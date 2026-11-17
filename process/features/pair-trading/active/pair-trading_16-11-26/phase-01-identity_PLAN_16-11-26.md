@@ -15,8 +15,8 @@ metadata:
 **Umbrella plan:** process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
 **Date**: 16-11-26
 **Complexity**: COMPLEX (one phase of a 9-phase program)
-**Status**: 🔨 CODE DONE
-**Phase status:** 🔨 CODE DONE (not VERIFIED: EVL, G6 owner registry review and G7 real-store check open)
+**Status**: 🧪 TESTING
+**Phase status:** 🧪 TESTING (EVL passed; review findings fixed `2f51f623`; G6 done `c3792419`; G7 real-store check open; not VERIFIED)
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-01-identity_REPORT_16-11-26.md (flat in the program task folder)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
 **Contracts:** pair-trading-contracts_REF_16-11-26.md. **Ownership:** phase-blast-radius-registry.md (Phase 01 rows)
@@ -190,7 +190,7 @@ Each step ends with its own test gate; fix inside the step before moving on. Nam
 - [x] G3. `web/e2e/pair-trading-screen.spec.ts`: nav entry opens the section; count and date shown; the no-market coin is listed with its phrase; the unverified cell shows no market name or figure; the renamed coin is one row with the marker; the thousand-unit row shows the unit factor; narrative filter changes the shown count; leg selection persists across reload; the status panel lists each source with a state; no sub-navigation link and no chart, headline, supply or conditions element is present; visible page text contains no word from the forbidden list.
 - [x] G4. `test_seed_universe.py`: the seeder's `check()` is proven to fail when a designed state is removed.
 - [x] G5. `api/scripts/pair_trading_identity_probe.py` (owner-PC, read-only network, refuses any host whose source is not approved, stops at the first 429): fetches the venue instrument lists and the mapping, compares with `identity.json`, and writes a dated proposal and difference report under `cache/pair_trading/identity_probe/`. It never edits `identity.json`. `test_identity_probe.py` covers it with recorded-shape fixtures and an opt-in `-m integration` shape pin.
-- [ ] G6. Owner runs the probe on the PC; the differences are reviewed; the owner approves the `identity.json` content, whose `status` becomes `reviewed` in a commit that cites the probe report. Coins still unresolved stay `unverified`.
+- [x] G6. Owner runs the probe on the PC; the differences are reviewed; the owner approves the `identity.json` content, whose `status` becomes `reviewed` in a commit that cites the probe report. Coins still unresolved stay `unverified`. (Owner approval 2026-11-17 "approve as proposed"; commit `c3792419` cites `api/data/cache/pair_trading/identity_probe/2026-11-17/report.md`; 122 verified / 308 unverified rows exactly as proposed; perp identity rule deferred to Phase 02.)
 - [ ] G7. Full gates once (Exit Gate). On the PC, against the real store and read-only: record the parity figure (count, snapshot date, `match: true`) and run the `no_verdict.py` payload-value check over the real `/universe` and `/section` responses (real coin and narrative names). Then `process/features/pair-trading/_GUIDE.md` status line updated.
 
 ---
@@ -375,7 +375,7 @@ Manual test for the owner after EVL: open `/pair-trading` over Tailscale, read t
 - Supporting context files loaded: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`; the umbrella plan; `pair-trading-contracts_REF_16-11-26.md`; `phase-blast-radius-registry.md`; the frozen SPEC
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-01-identity_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-- Next step: EVL (inner loop step 6) by an independent tester; then G6 owner review of the probe proposal (a re-run is needed for the coins the CoinGecko 429 left unread) and G7 on the real store.
+- Next step: G7 on the real store (parity figure, no-verdict payload check over the real `/universe` and `/section`), then UPDATE PROCESS (inner loop step 7).
 
 ## Execution Record (EXECUTE, 17-11-26)
 
@@ -407,6 +407,33 @@ Branch `claude/pair-trading-p01-identity`, base `bfac9ee7`, code commit `9d424f0
 - Live probe (Step G5 code + run, 03:58:13Z): no host refused; all four venue lists read; CoinGecko answered 429 after 5 of 73 coins, so the run stopped as designed. Proposal: 11 verified, 419 unverified, 0 legacy rows (verified only where the CoinGecko tickers were read). Files: `api/data/cache/pair_trading/identity_probe/2026-11-17/{proposal.json,report.md}`. `identity.json` not edited. G6 needs a full re-run when the CoinGecko free limit allows (for example `--sleep 15`).
 - `web/e2e/.pair-trading-manifest.json` untracked and unstaged after every E2E run (E12); backlog B-a stands.
 - Deviations: (1) `sources.json` also has an internal `attention-narratives` row so the narratives date has a source id; (2) `UniverseMarket` carries `registry_status` and `SectionResponse` carries `identity_status` beyond the REF main fields (needed for the legacy marker and the registry state on the page); (3) the conftest blocks non-loopback connects rather than all connects (Windows asyncio needs a loopback socketpair); (4) the shared `UniverseProvider` lives under `coins/**` so the selection bar and the list share one `/universe` load.
+
+### Review follow-up and G6 (17-11-26)
+
+Review findings (agent P01Review on `9d424f0a`) fixed in `2f51f623`; G6 in `c3792419`. Times UTC.
+
+- M1 `CoinTable`: the narrative filter applies only ids listed in `/universe` narratives plus `unassigned`, and nothing while narratives are unavailable; each ignored id gets a visible note. Vitest: hidden/unknown id and narratives-unavailable cases.
+- M2 conftest: the real-state check is module-scoped; cache tree limited to `cache/pair_trading/**`; sha256 kept on `watchlist.json`, `identity.json`, `sources.json`.
+- m1 `SourceStatus.covered` = cells in state ok (approved for display + current verified market), identical in `/section`, `/universe`, `/identity`; `coverage_by_source` keeps the registry counts (current verified row first), shown as "Registry rows (before approval)".
+- m2 `identity.state_for` gates on `display` by default (`action=` parameter for adapters).
+- m3 `IdentityMarket` is flat: `market` and `multiplier` are null unless the row is verified; the drawer reads "withheld until verified" / "not verified".
+- m4 probe: rows with multiplier ≠ 1 carry the flag "multiplier read from base-asset spelling; needs announcement" (`Market.flags`, shown in the drawer). `evidence.method` stays `venue-field` because it describes the instrument-list listing, not the multiplier.
+- m5 probe output `<date>/<HHMMSS>`, refuses to overwrite; default pause 15 s.
+- m6 `Parity.match` is false with a `reason` when there is no snapshot list or it is empty; `SectionResponse.eligible_count` is `Sourced[int]` (missing state, never a bare 0).
+- m7 `sources.json` loaded once per request (`_Ctx`), passed to `permits`/`state_for`/`status_rows`/`load_registry`.
+- m8 the `-m integration` shape pin builds every client through the probe's gate (`_client` -> host check + `sources.gated_client`).
+- m9 `payload_problems` walks the response schema; the `source_text` exemption is keyed on (schema, field). Test plants a word in `UniverseNarrative.name` (exempt) and in `Sourced_str_.reason` (red).
+- G6: `identity.json` markets merged from `identity_probe/2026-11-17/proposal.json` (run started 04:00:21Z, not stopped, no refusals, no errors): 122 verified, 308 unverified, 0 legacy; lineage and `references` preserved; 10 spelling-multiplier rows flagged; `status: reviewed`.
+
+| Gate (after the last edit, SHA `c3792419`) | Result | Time |
+|---|---|---|
+| `UV_FROZEN=1 uv run --project api pytest api/tests/pair_trading -q` | 123 passed, 1 deselected | 15:41Z |
+| `pnpm --filter web test` | 71 files, 704 passed | 15:41-15:43Z |
+| `pnpm --filter web exec tsc --noEmit --incremental false` | rc 0 | 15:44Z |
+| `pnpm --filter web build` | rc 0 (`/pair-trading` 5.05 kB) | 15:45Z |
+| `cd web && pnpm test:e2e pair-trading-screen` | 8 passed | 15:45-15:47Z |
+
+Full `pytest api/` not re-run: only files under `api/**/pair_trading/**` and `api/scripts/pair_trading*` changed. `web/e2e/.pair-trading-manifest.json` untracked, unstaged.
 
 ## EVL HANDOFF SUMMARY (independent tester, 17-11-26)
 
