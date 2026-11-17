@@ -129,11 +129,22 @@ def test_alt_id_used_twice_fails(fixture_registry):
         identity.load_registry()
 
 
-def test_committed_registry_has_no_market_rows_before_review():
-    """D-2: eligible coins keyed by CoinGecko id, `markets: []`, rename lineage with `ratio: null`."""
+def test_committed_registry_is_the_owner_reviewed_probe_proposal():
+    """G6 (owner approval 2026-11-17): rows exactly as the 2026-11-17 probe proposed them; lineage kept with
+    `ratio: null`; a multiplier read from the ticker spelling is never verified and carries the review flag."""
     reg = identity.load_registry()
-    assert reg.status == "proposed" and reg.coins
-    assert all(c.markets == [] for c in reg.coins.values())
+    assert reg.status == "reviewed" and len(reg.coins) == 73 and reg.references == {}
+    rows = [m for c in reg.coins.values() for m in c.markets]
+    assert sum(m.status == "verified" for m in rows) == 122
+    assert sum(m.status == "unverified" for m in rows) == 308
+    for m in rows:
+        assert m.evidence.checked_at == "2026-11-17"
+        if m.multiplier != 1:
+            assert m.status == "unverified"
+            assert m.flags == ["multiplier read from base-asset spelling; needs announcement"]
+        else:
+            assert m.flags == []
     for c in reg.coins.values():
         for r in c.lineage:
             assert r.ratio is None and "section 5 rule 7" in r.evidence.ref
+    assert {c.symbol for c in reg.coins.values() if c.lineage} == {"GRAM", "SKY", "POL", "RENDER"}
