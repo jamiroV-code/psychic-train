@@ -454,6 +454,27 @@ Worktree `my_site-pair-trading`, branch `claude/pair-trading-p01-identity`, HEAD
 - `web/e2e/.pair-trading-manifest.json` untracked and unstaged after the E2E run; no tracked file changed by any gate.
 - Verdict: **PASS**. Still open (not EVL scope): G6 owner registry review, G7 real-store check, the concurrent code review.
 
+### EVL DELTA (review fixes + G6) (independent tester P01EVL2, 17-11-26)
+
+Code under test: `2f51f623` (fixes) + `c3792419` (G6), HEAD `ca4d411a`. `UV_FROZEN=1`, times UTC.
+
+- Scope: `git diff --name-only 5a4e404c c3792419` = 19 paths, all under `api/**/pair_trading/**`, `api/scripts/pair_trading_*`, `web/**/pair-trading/**` (Phase 01 rows); full `pytest api/` not required.
+- Findings: M1, M2, m1-m9 all FIXED. Tests: M1 `CoinTable.test.tsx` (hidden/unknown narr ignored with note); m1 `test_covered_counts_shown_cells_the_same_way_everywhere`; m2 `test_collect_approval_without_display_reads_source_not_approved`; m3 `test_identity_withholds_unverified_market_name_and_unit_factor`; m4/m5 `test_identity_probe.py` (flag asserts, `test_a_rerun_never_overwrites_an_earlier_proposal`); m6 `test_section_without_a_snapshot_reads_missing_count_and_parity_false`; m9 `test_source_text_exemption_follows_the_schema_of_the_real_response` + planted (schema, field) test. M2 is a change to the guard fixture itself (module scope, `cache/pair_trading/**`); no test asserts the narrower window (observation, not a defect). m8 integration test is opt-in, not run.
+- identity.json: `status: reviewed`; 122 verified / 308 unverified / 0 legacy; `references`, coin set, `alt_ids` and lineage identical to `5a4e404c`; 10 flagged rows, each multiplier ≠ 1 and unverified, no unflagged multiplier ≠ 1; the 430 (coin, source_id, market, status) tuples equal `identity_probe/2026-11-17/proposal.json` exactly (0 extra, 0 missing).
+
+| Gate | Result | Baseline | Verdict |
+|---|---|---|---|
+| `uv run --project api pytest api/tests/pair_trading -q` | 123 passed, 1 deselected | green | PASS |
+| `pnpm --filter web test` | 71 files, 704 passed | green | PASS |
+| `pnpm --filter web exec tsc --noEmit --incremental false` | exit 0 | clean | PASS |
+| `cd web && pnpm build:islands` | exit 0 | ok | PASS |
+| `pnpm --filter web build` | exit 0 | ok | PASS |
+| `cd web && pnpm test:e2e pair-trading-screen pairs narrative contrast screener` | 46 passed, 3 failed: narrative.spec.ts:267, narrative.spec.ts:376, screener.spec.ts:59 | same 3 | PASS (no failure beyond baseline) |
+
+- Run 15:49:36-16:00:41Z (all six, exit codes as above); pytest, vitest and E2E re-run 16:00:47-16:08:03Z only to capture counts (first run's logs were not kept), same exit codes.
+- `web/e2e/.pair-trading-manifest.json` untracked and unstaged afterwards; no tracked file changed by any gate.
+- Verdict: **PASS**. Still open: G7 real-store check.
+
 ---
 
 ## Validate Contract
