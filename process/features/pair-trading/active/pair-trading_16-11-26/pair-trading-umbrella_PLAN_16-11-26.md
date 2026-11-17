@@ -13,7 +13,7 @@ metadata:
 
 **Date**: 16-11-26
 **Complexity**: COMPLEX
-**Status**: ⏳ PLANNED (plan artifacts only; nothing built; validate-contract pending)
+**Status**: 🧪 IN PROGRESS (Phase 01 ✅ VERIFIED 17-11-26; Phase 06 Stage 1 and Phase 02 at RESEARCH; phases 02-09 validate-contract pending)
 
 - Program type: PHASE PROGRAM (9 phases, gated joins, supervised)
 - Feature folder: `process/features/pair-trading/`
@@ -317,7 +317,7 @@ Not owner questions (technical defaults chosen from evidence at the phase's rese
 | Phase | Status |
 |---|---|
 | 0 - Pre-program (plan creation) | ✅ COMPLETE (plan set exited pre-program; first inner PVL Gate: PASS and EXECUTE authorized 17-11-26; its `phase-00-plan-set` report file is not written) |
-| 01 - Identity | 🧪 TESTING (all gates and G1-G7 done 17-11-26; report `phase-01-identity_REPORT_16-11-26.md`; awaiting the owner's User Confirmation on the PC) |
+| 01 - Identity | ✅ VERIFIED (17-11-26; owner User Confirmation "it works" on the PC; report `phase-01-identity_REPORT_16-11-26.md`) |
 | 02 - Collection | ⏳ PLANNED (plan drafted; validation pending) |
 | 03 - Screen | ⏳ PLANNED (plan drafted; validation pending) |
 | 04 - Pair | ⏳ PLANNED (plan drafted; validation pending) |
@@ -410,27 +410,27 @@ The usage lines of the two `vc-audit-plans` validators were read on 17-11-26: ea
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-- Last completed phase: Phase 0. Phase 01 is 🧪 TESTING: inner loop steps 1-7 done 17-11-26; the owner's User Confirmation on the PC is pending.
+- Last completed phase: Phase 01 ✅ VERIFIED (owner User Confirmation 2026-11-17). Phase 06 Stage 1 and Phase 02 at RESEARCH since 2026-11-17.
 - Validate-contract status: Phase 01 written, Gate: PASS (inner PVL 17-11-26); phases 02-09 pending (vc-validate-agent writes per phase)
 - Supporting context files loaded: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`; `process/development-protocols/phase-programs.md`; the frozen SPEC; session research notes (historical, re-checked at each phase).
-- Next step for a fresh agent: read this file, `phase-01-identity_REPORT_16-11-26.md` and the Phase 01 plan's Resume handoff. Do not edit the frozen SPEC.
-- Current phase: Phase 01. Next action: the owner's User Confirmation on the PC; then Phase 06 Stage 1 or Phase 02 per the Join Conditions.
-- Execute-agent start instruction: none. No later phase may execute until Phase 01 is ✅ VERIFIED, that phase passes PVL and the owner says "ENTER EXECUTE MODE" for it.
+- Next step for a fresh agent: read this file (Current Execution State), `phase-01-identity_REPORT_16-11-26.md`, and the Phase 06 and Phase 02 plans' Resume handoffs. Do not edit the frozen SPEC.
+- Current phases: Phase 06 Stage 1 and Phase 02, both at RESEARCH (research only; no source code, no provider calls beyond read-only documentation/terms pages).
+- Execute-agent start instruction: none. No phase may execute until it passes PVL and the owner says "ENTER EXECUTE MODE" for it.
 
 ---
 
 ## Current Execution State
 
-Last updated: 17-11-26 (Phase 01 UPDATE PROCESS)
-Completed phases: Phase 0 (plan creation) complete. Phase 01 not yet complete: 🧪 TESTING, awaiting the owner's User Confirmation.
-Current phase: Phase 01 - Identity (branch `claude/pair-trading-p01-identity`, worktree `C:/Users/jamir/Documents/my_site-pair-trading`; not pushed, no PR)
-Current loop step: UPDATE-PROCESS done; waiting for the owner's User Confirmation on the PC
+Last updated: 17-11-26 (Phase 01 VERIFIED; Phase 06 S1 and Phase 02 RESEARCH started)
+Completed phases: Phase 0 (plan creation); Phase 01 - Identity ✅ VERIFIED (owner User Confirmation 2026-11-17 "it works": local preview of the worktree build on the PC against a copy of the real store, 74 coins, snapshot 2026-11-11, drawer, leg selection reload).
+Current phases: Phase 06 Stage 1 (Supply daily archive) and Phase 02 (Collection), in parallel (branch `claude/pair-trading-p01-identity`, worktree `C:/Users/jamir/Documents/my_site-pair-trading`; not pushed, no PR)
+Current loop step: RESEARCH (Phase 06 Stage 1 and Phase 02, started 2026-11-17)
 Validate-contract status: Phase 01 Gate: PASS (inner PVL 17-11-26); phases 02-09 pending
 Program Net Gate: PENDING
 Phase 01 commits: code `9d424f0a`; review fixes `2f51f623` (M1-M2, m1-m9, independent Opus review, no blockers); G6 registry `c3792419` (owner "approve as proposed" 2026-11-17; 122 verified / 308 unverified / 0 legacy; `status: reviewed`); EVL PASS `5a4e404c`; EVL delta PASS `c4ece126`; process commits `9ae2a848`, `ca4d411a` and the Phase 01 report commit.
 Phase 01 evidence: baseline on `149a6c91` pytest 3905/6/5, vitest 67/642, E2E baseline failures `narrative.spec.ts:267`, `narrative.spec.ts:376`, `screener.spec.ts:59`; no failure beyond baseline at EVL and EVL delta. Probe re-run 2026-11-17T04:00:21Z-04:19Z, 0 errors (`api/data/cache/pair_trading/identity_probe/2026-11-17/report.md`). G7 2026-11-17T15:49:54Z on `ca4d411a`, read-only on a copy of the real store: parity 74 = 74 `match: true`, snapshot 2026-11-11, narratives 2026-10-18, `payload_problems` [] on `/universe` and `/section`.
 Owner decisions 17-11-26: perp identity rule deferred to Phase 02 research (D-PT-PERP; all perps `unverified`); EURC passes narrative eligibility, noted for the narrative section owner, Pair Trading keeps mirroring.
-Next phase options after confirmation: Phase 06 Stage 1 (needs Phase 01 VERIFIED and the emissions source approved) or Phase 02 (needs Phase 01 VERIFIED, D-PT-2, D-PT-4, P-PT-FX, P-PT-INV; D-PT-PERP resolved at its research).
+Entry still open: Phase 06 Stage 1 EXECUTE needs the emissions source approved; Phase 02 EXECUTE needs D-PT-2, D-PT-4, P-PT-FX, P-PT-INV, with D-PT-PERP proposed by its research.
 Backlog: `process/features/pair-trading/backlog/` B-a..B-e.
 Model: all phase work ran on Opus 5.5 (owner removed Fable from all roles).
 Contract changes since first draft: CR-PT-02-1 (`collector_jobs.py` shared entry file), CR-PT-02-2 (`identity.json` `references` block), CR-PT-03-1 (late-start rule on the anchor's own date), CR-PT-04-1 (notional `n`), Phase 07 composer pins (REF 11.4), all 16-11-26; CR-05-1 (venue-host shares in `budget_shares.json`, REF 9), CR-06-1 (supply-input candidates and rules, REF 6 and 12.1), CR-06-2 (`unlock_annotations.json`, REF 12.3), all 17-11-26. None open.

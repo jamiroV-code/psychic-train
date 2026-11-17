@@ -15,8 +15,8 @@ metadata:
 **Umbrella plan:** process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
 **Date**: 16-11-26
 **Complexity**: COMPLEX (one phase of a 9-phase program)
-**Status**: 🧪 TESTING
-**Phase status:** 🧪 TESTING (EVL passed; review findings fixed `2f51f623`; G6 done `c3792419`; G7 done 17-11-26; phase report written; awaiting the owner's User Confirmation on the PC; not VERIFIED)
+**Status**: ✅ VERIFIED
+**Phase status:** ✅ VERIFIED (17-11-26: EVL passed; review findings fixed `2f51f623`; G6 done `c3792419`; G7 done; phase report written; owner User Confirmation 2026-11-17 "it works" on the PC)
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-01-identity_REPORT_16-11-26.md (flat in the program task folder)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
 **Contracts:** pair-trading-contracts_REF_16-11-26.md. **Ownership:** phase-blast-radius-registry.md (Phase 01 rows)
@@ -94,10 +94,10 @@ Status meanings:
 - 🚧 BLOCKED - Has issues
 
 After each phase, document:
-- [ ] What was tested manually
-- [ ] Data verified in the store (show command + result)
-- [ ] Errors encountered and fixed
-- [ ] User confirmation received
+- [x] What was tested manually: owner, 2026-11-17, on the PC via a local preview of the worktree build (`claude/pair-trading-p01-identity`) against a copy of the real store: `/pair-trading` with 74 coins, snapshot 2026-11-11, coin detail drawer, long/short leg selection surviving reload
+- [x] Data verified in the store (show command + result): G7 read-only real-store check, parity `{narrative_eligible_count: 74, count: 74, match: true}`, `identity_status` reviewed, `payload_problems` [] (Verification Evidence, report section 6)
+- [x] Errors encountered and fixed: fix cycles in the Execution Record; review findings M1-M2, m1-m9 fixed in `2f51f623`
+- [x] User confirmation received: 2026-11-17, owner "it works" (User Confirmation)
 
 ---
 
@@ -245,11 +245,11 @@ git diff --stat <base>..HEAD -- api/routers/pairs.py web/app/pairs web/component
 # Expected: empty
 ```
 
-- All checklist items checked, including the owner-PC probe (G5-G6) with its report path recorded.
-- The parity figure from the real store recorded in the report (count, snapshot date, `match: true`).
-- Regression: `/pairs` and `/narrative` E2E pass unchanged.
-- Independent tester re-ran the gates; the owner reviewed the identity registry content and confirmed the coin list on the PC (User Confirmation).
-- Phase report written to the report destination above.
+- [x] All checklist items checked, including the owner-PC probe (G5-G6) with its report path recorded.
+- [x] The parity figure from the real store recorded in the report (count, snapshot date, `match: true`).
+- [x] Regression: `/pairs` and `/narrative` E2E pass unchanged.
+- [x] Independent tester re-ran the gates; the owner reviewed the identity registry content and confirmed the coin list on the PC (User Confirmation 2026-11-17, "it works").
+- [x] Phase report written to the report destination above.
 
 What green proves: the section exists, its list is the narrative list, identity is checked and visible, and the shared mechanisms work. What it does not prove: any price, bar, return or evidence figure; contract-level venue identity beyond what the probe could read.
 
@@ -370,12 +370,12 @@ Manual test for the owner after EVL: open `/pair-trading` over Tailscale, read t
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-01-identity_PLAN_16-11-26.md`
-- Last completed step: UPDATE PROCESS (inner loop step 7, 17-11-26), status 🧪 TESTING
+- Last completed step: UPDATE PROCESS (inner loop step 7, 17-11-26) and owner User Confirmation 2026-11-17; status ✅ VERIFIED
 - Validate-contract status: written 17-11-26, Gate: PASS (inner-pvl: phase-01)
 - Supporting context files loaded: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`; the umbrella plan; `pair-trading-contracts_REF_16-11-26.md`; `phase-blast-radius-registry.md`; the frozen SPEC
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-01-identity_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-- Next step: the owner's User Confirmation on the PC (manual test in Verification Evidence: `/pair-trading` over Tailscale, count and date against the narrative Discovery tab, three coins in the drawer, two legs, reload). On confirmation the phase becomes ✅ VERIFIED; then Phase 06 Stage 1 (needs the emissions source approved) or Phase 02 (needs D-PT-2, D-PT-4, P-PT-FX, P-PT-INV and the perp identity rule decision D-PT-PERP), per the umbrella Join Conditions.
+- Next step: Phase 01 is closed (✅ VERIFIED 2026-11-17). Phase 06 Stage 1 RESEARCH and Phase 02 RESEARCH, both started 2026-11-17 (research only; no EXECUTE before each phase's PVL and the owner's "ENTER EXECUTE MODE"). Phase 06 Stage 1 still needs the emissions source approved; Phase 02 needs D-PT-2, D-PT-4, P-PT-FX, P-PT-INV and the D-PT-PERP rule from its research, per the umbrella Join Conditions.
 
 ## Execution Record (EXECUTE, 17-11-26)
 
