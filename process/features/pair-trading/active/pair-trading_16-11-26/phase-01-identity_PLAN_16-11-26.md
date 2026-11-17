@@ -316,7 +316,7 @@ Orchestrator reads this before deciding which subagent to spawn next. The canoni
 - [x] 3. PLAN-SUPPLEMENT — plan-agent: this plan updated with research gaps; Inner Loop Refresh Note written (C2, D1, D5 and Step 0 changed; 17-11-26)
 - [x] 4. PVL — vc-validate-agent: full V1-V7 (inner PVL, 17-11-26); validate-contract written per `.claude/skills/vc-validate-findings/references/example-validate-output.md`; Gate: PASS; 7 plan fixes applied (P1-P7 in the contract)
 - [x] 5. EXECUTE — Steps A-F and G1-G5 done 17-11-26 on `claude/pair-trading-p01-identity` (code commit `9d424f0a`); per-step gates green; final gates no failure beyond baseline; live probe run (stopped at the first CoinGecko 429, proposal under `api/data/cache/pair_trading/identity_probe/2026-11-17/`). See Execution Record. G6 and G7 open.
-- [ ] 6. EVL — independent tester: all gates green; regression checked; EVL HANDOFF SUMMARY written
+- [x] 6. EVL — independent tester (P01EVL, 17-11-26): every gate re-run on `9d424f0a`, no failure beyond baseline; forbidden paths and guards unchanged; changed paths all inside the Phase 01 registry rows. See EVL HANDOFF SUMMARY.
 - [ ] 7. UPDATE PROCESS — phase report written, umbrella state updated, commit done; then STOP for the owner
 
 **Validate-contract required before execute.** If step 4 (PVL) is unchecked or `## Validate Contract`
@@ -407,6 +407,25 @@ Branch `claude/pair-trading-p01-identity`, base `bfac9ee7`, code commit `9d424f0
 - Live probe (Step G5 code + run, 03:58:13Z): no host refused; all four venue lists read; CoinGecko answered 429 after 5 of 73 coins, so the run stopped as designed. Proposal: 11 verified, 419 unverified, 0 legacy rows (verified only where the CoinGecko tickers were read). Files: `api/data/cache/pair_trading/identity_probe/2026-11-17/{proposal.json,report.md}`. `identity.json` not edited. G6 needs a full re-run when the CoinGecko free limit allows (for example `--sleep 15`).
 - `web/e2e/.pair-trading-manifest.json` untracked and unstaged after every E2E run (E12); backlog B-a stands.
 - Deviations: (1) `sources.json` also has an internal `attention-narratives` row so the narratives date has a source id; (2) `UniverseMarket` carries `registry_status` and `SectionResponse` carries `identity_status` beyond the REF main fields (needed for the legacy marker and the registry state on the page); (3) the conftest blocks non-loopback connects rather than all connects (Windows asyncio needs a loopback socketpair); (4) the shared `UniverseProvider` lives under `coins/**` so the selection bar and the list share one `/universe` load.
+
+## EVL HANDOFF SUMMARY (independent tester, 17-11-26)
+
+Worktree `my_site-pair-trading`, branch `claude/pair-trading-p01-identity`, HEAD `9ae2a848`, code under test `9d424f0a` (process-only commit on top). `UV_FROZEN=1`. Times UTC, each command run once from the worktree root.
+
+| Gate | Command | Result | Baseline | Verdict | Time |
+|---|---|---|---|---|---|
+| pytest | `uv run --project api pytest api/ -q` | 4022 passed, 6 skipped, 6 deselected, 0 failed, rc 0 (19m41s) | 3905/6/5, 0 failed (+117 new Phase 01 tests, +1 deselected integration pin) | PASS | 15:05:40-15:25:26 |
+| vitest | `pnpm --filter web test` | 71 files, 702 passed, rc 0 | 67 files, 642 passed (+4 files, +60 tests) | PASS | 15:25:26 |
+| tsc | `pnpm --filter web exec tsc --noEmit --incremental false` | rc 0 | rc 0 | PASS | 15:26:36 |
+| islands | `(cd web && pnpm build:islands)` | built, rc 0 | rc 0 | PASS | 15:06:12 |
+| next build | `pnpm --filter web build` | compiled, rc 0; `/pair-trading` static 4.83 kB | rc 0 | PASS | 15:06:30-15:07:38 |
+| E2E | `(cd web && pnpm test:e2e pair-trading-screen pairs screener narrative contrast)` | 46 passed, 3 failed: `narrative.spec.ts:267`, `narrative.spec.ts:376`, `screener.spec.ts:59` | same 3 baseline failures | PASS (no failure beyond baseline) | 15:26:50-15:31:15 |
+| forbidden paths | `git diff --stat bfac9ee7 9d424f0a -- api/analytics/attention api/data/attention api/routers/pairs.py web/app/pairs web/components/pairs .github .gitignore` | empty | empty | PASS | 15:05:34 |
+| guards / protected files | `git diff --stat bfac9ee7 9d424f0a` on `test_no_verdict_symbols.py`, `test_no_narrative_verdict_fields.py`, `test_screener_no_verdict_contract.py`, `seed_e2e_cache.py`, `seed_e2e_equities.py`, `discovery.json`, `attention_narratives.json`, `pyproject.toml`, `web/package.json`, `pairs.spec.ts` | empty | unchanged | PASS | 15:05 |
+| registry scope | `git diff --name-only bfac9ee7 9d424f0a` | 65 paths, every one inside the registry's Phase 01 rows (probe fixtures under `fixtures/identity/**`) | Phase 01 rows only | PASS | 15:05:34 |
+
+- `web/e2e/.pair-trading-manifest.json` untracked and unstaged after the E2E run; no tracked file changed by any gate.
+- Verdict: **PASS**. Still open (not EVL scope): G6 owner registry review, G7 real-store check, the concurrent code review.
 
 ---
 
