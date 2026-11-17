@@ -1,0 +1,437 @@
+---
+name: plan:pair-trading-umbrella
+description: "Pair Trading section - umbrella/orchestration plan for the 9-phase program (supervised, no autonomy)"
+date: 16-11-26
+metadata:
+  node_type: memory
+  type: plan
+  feature: pair-trading
+  phase: umbrella
+---
+
+# Pair Trading - Umbrella Plan
+
+**Date**: 16-11-26
+**Complexity**: COMPLEX
+**Status**: ⏳ PLANNED (plan artifacts only; nothing built; validate-contract pending)
+
+- Program type: PHASE PROGRAM (9 phases, gated joins, supervised)
+- Feature folder: `process/features/pair-trading/`
+- Program folder: `process/features/pair-trading/active/pair-trading_16-11-26/`
+- SPEC (frozen, canonical, not copied or moved): `process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md`
+- Shared contracts: `pair-trading-contracts_REF_16-11-26.md`. File ownership: `phase-blast-radius-registry.md`.
+
+**TL;DR:** Nine phases deliver the Pair Trading section the SPEC describes: universe and identity first, then bar collection, the screen chart, the pair workbench, headlines, unlock and supply evidence, the timeline, market conditions, and a final whole-section proof. This file fixes the order, the gates, the owner decisions and the safety rules. It approves nothing: each phase needs its own validation, the owner's explicit "ENTER EXECUTE MODE" and an independent check afterwards.
+
+## Overview
+
+The site today has a 30-coin screener and an 18-coin cointegration page at `/pairs`. The new section, at `/pair-trading`, covers every coin that passes the narrative top-100 filters (74 on the 11-11-26 snapshot), shows data only, and leaves `/pairs`, the screener and the narrative eligibility rules untouched. Context read for this plan: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`, `process/development-protocols/phase-programs.md`.
+
+Date note: `date +%d-%m-%y` returned 16-11-26 on the day of writing, which matches the approved folder date, so no date mismatch exists. The program folder has the same name as the SPEC's folder under `general-plans/active/`; that was approved at kickoff and is deliberate.
+
+Quick links: [Charter](#program-goal-charter) / [Goal block](#stable-program-goal-supervised-copy-paste-only-after-owner-approval) / [Phase Ordering](#phase-ordering) / [AC coverage](#acceptance-criteria-coverage) / [Owner decisions](#owner-decisions-and-prerequisites) / [Blockers](#open-blockers) / [Current state](#current-execution-state)
+
+---
+
+## Program Goal Charter
+
+```
+Pair Trading - Program Goal Charter
+
+North star:
+- One section where the trader compares every narrative-eligible coin from a shared starting
+  point, picks a long and a short leg, and reads dated, sourced evidence for each leg, with no
+  computed verdict and no invented or silently missing number.
+
+Definition of done (all of these work on the owner's PC with real approved sources):
+1. /pair-trading opens from the navigation; /pairs is unchanged in name, address and content.
+2. The coin list equals the narrative eligible list for the same snapshot; every source value is
+   attached by checked identity or reads "identity unverified".
+3. Bars for 1m, 5m, 15m, 1h, 4h, 1d are collected inside an owner-approved venue share, gaps kept.
+4. The workspace has exactly three views, Screen, Pair and Timeline, with a headline side lane;
+   status, supply evidence and market conditions sit inside them. Together they meet AC-4 to AC-18.
+   Every return, ratio, dollar result and unlock dollar measure is computed from US-dollar prices
+   through a dated, sourced quote-to-USD conversion; no peg is assumed.
+5. Any single source can fail or go stale and the section still opens with that area marked.
+6. The no-verdict gate passes over all section data and wording (AC-19).
+
+What "verified" means (program level):
+- A phase is VERIFIED only when: its automated gates pass on the head commit; its Hybrid
+  acceptance criteria have a recorded owner-PC probe; real data from approved sources flows for
+  the criteria it owns (a blanket "unavailable" panel does not count); regression checks on
+  earlier phases and on /pairs pass; an independent party re-ran the gates; the owner confirmed.
+- validate-contract gates must be recorded alongside phase gates and regression evidence for a
+  phase to reach VERIFIED. A phase without a validate-contract (or documented skip reason)
+  cannot be marked VERIFIED.
+
+Scope tiers -> phase mapping:
+- Tier 1 foundation (section, universe, identity, honesty contract) -> Phase 01
+- Tier 2 market data (budget, bars, screen, pair, conditions) -> Phases 02, 03, 04, 08
+- Tier 3 evidence (headlines, unlocks and supply, timeline, leg evidence) -> Phases 05, 06, 07
+- Tier 4 whole-section proof -> Phase 09
+- This program retires Tiers 1-4.
+
+Explicitly out of scope (deferred):
+- Everything in the SPEC "Research candidates" table (computed picks, thresholds, timeframe
+  suggestion, flush detection, wallet tracking, alerts, saved pairs, macro/options calendars).
+- Any change to /pairs, the screener, the narrative eligibility rules or the perp trigger system.
+- Paid data, bot-check bypass, orders, public access, full article text.
+
+Hard safety constraints (non-negotiable, per phase):
+- No provider call to a source without a recorded owner approval for that source.
+- No write outside the phase's rows in phase-blast-radius-registry.md; never touch .github/,
+  the perp lane's files or cache, /pairs, or unrelated modified files in the checkout.
+- Never fabricate, zero-fill, interpolate or carry forward a value; never bridge a source gap.
+- Never rewrite an archived daily snapshot; never commit archived third-party data.
+- Never push to main; never merge or close a PR without the D-32 readiness conditions.
+- Commit each phase's execution changes before starting the next phase.
+  Keep process/plan/context commits separate from execution commits.
+```
+
+---
+
+## Stable Program Goal (supervised; copy-paste only after owner approval)
+
+```
+SESSION GOAL: pair-trading - Pair Trading section (SUPERVISED)
+Ref: process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
+
+TARGET: advance ONE phase at a time until all 9 phases are VERIFIED:
+- all 20 SPEC acceptance criteria proven as mapped in the umbrella
+- every phase exit gate and regression check green, owner-PC probes recorded
+- Test tiers: automated (iterate-until-green) / hybrid (fix-if-in-blast-radius) / agent-probe (record-judgment, never sole proof)
+
+AUTONOMY: NONE. No standing approval exists. Before any subagent spawn read:
+1. Umbrella ## Current Execution State -> loop step + validate-contract status
+2. Phase plan ## Phase Loop Progress -> first unchecked box
+
+PER-PHASE LOOP (7-step inner loop R -> I -> P -> PVL -> E -> EVL -> UP, never skip, never reorder; SKIPS SPEC):
+  1 RESEARCH -> 2 INNOVATE -> 3 PLAN-SUPPLEMENT -> 4 PVL -> 5 EXECUTE -> 6 EVL -> 7 UPDATE-PROCESS
+- PVL NEVER skipped. Placeholder or partial validate-contract = blocked.
+- STOP after PVL: show the owner the contract; EXECUTE starts only on the owner's explicit
+  "ENTER EXECUTE MODE" naming that phase.
+- EVL is run by a party other than the implementer.
+- STOP after UPDATE-PROCESS: owner confirms before the next phase starts.
+- Every subagent FIRST ACTION: vc-context-discovery AND vc-plan-discovery.
+- Every phase-END: invoke vc-agent-strategy-compare for the next step.
+
+HARD STOPS (pause, wait for owner):
+- any source without a recorded approval; D-PT-2, D-PT-4, P-PT-INV or P-PT-FX not settled
+- irreversible or outward-facing action (push, merge, deploy, scheduled-task registration)
+- need to edit a file outside the phase's registry rows
+- net gate BLOCKED; a supply family below its real-data minimum
+- plan marks "pause required"; validate-contract is a placeholder
+
+SAFETY (never override):
+- no provider call without approval; no fabricated, filled or bridged value
+- never touch .github/, /pairs, narrative eligibility, perp lane files or cache
+- archived snapshots are immutable and never committed
+- commit each phase before advancing; process and execution commits separate
+
+TEST GATES (every phase exit; run once after the last edit):
+  node .claude/skills/vc-generate-plan/scripts/validate-plan-artifact.mjs <phase-plan>
+  node .claude/skills/vc-generate-phase-program/scripts/validate-phase-stub.mjs <phase-plan>
+  node .claude/skills/vc-generate-phase-program/scripts/validate-umbrella-artifact.mjs <umbrella>
+  node .claude/skills/vc-audit-plans/scripts/validate-umbrella-state.mjs <umbrella>
+  node .claude/skills/vc-audit-plans/scripts/validate-phase-reports.mjs <umbrella>
+  (<umbrella> = the Ref path above)
+  plus the phase's RT tier: uv run --project api pytest api/ -q | pnpm --filter web test |
+  pnpm --filter web exec tsc --noEmit | cd web && pnpm build:islands | cd web && pnpm test:e2e
+
+VALIDATE CONTRACT: per phase, written by vc-validate-agent into the phase plan before EXECUTE. Status today: pending for all phases.
+
+START: Phase 0 (outer plan validation) is current. Then Phase 01, loop step RESEARCH, only after the owner approves the plan set.
+```
+
+---
+
+## Phase Ordering
+
+| Phase | Plan file | Scope summary | ACs | Depends on |
+|---|---|---|---|---|
+| 0 (pre-program) | this file | Plan set written, validated once, approved by the owner | - | - |
+| 01 - Identity | `process/features/pair-trading/active/pair-trading_16-11-26/phase-01-identity_PLAN_16-11-26.md` | Section route and nav entry, coin list with per-source identity states, status panel, universe parity, identity registry, source gate, value envelope, no-verdict gate, seeder runner | 1, 2, 3; opens 19, 20 | Phase 0 |
+| 02 - Collection | `process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_PLAN_16-11-26.md` | Venue budget, bar store and collector for six intervals, quote-to-USD conversion series, collection diagnostics in the status panel | enables 4-8, 13, 18; part of 20 | 01 |
+| 03 - Screen | `process/features/pair-trading/active/pair-trading_16-11-26/phase-03-screen_PLAN_16-11-26.md` | Anchored percent-return chart and list, late start, gaps, narrative filter, counts | 4, 5 | 01, 02 |
+| 04 - Pair | `process/features/pair-trading/active/pair-trading_16-11-26/phase-04-pair_PLAN_16-11-26.md` | Ratio with real-width gaps, three separate figures, per-venue activity, pair context | 6, 7, 8 | 01, 02, 03 |
+| 05 - Headlines | `process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md` | Headline side lane: publisher and exchange-announcement lanes, rule tagging, dedupe, refresh, missing states, market-wide rows | 10, 11, 12 | 01 (exchange-host adapters: 02) |
+| 06 - Supply | `process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md` | Stage 1: daily as-published unlock archive. Stage 2: size measures, kinds, revisions, five supply families, shown in the coin drawer and later on Pair and Timeline | 13, 14, 15, 16 | Stage 1: 01. Stage 2: 02 |
+| 07 - Timeline | `process/features/pair-trading/active/pair-trading_16-11-26/phase-07-timeline_PLAN_16-11-26.md` | Governance collector, Timeline view with agenda and coverage counts, per-leg evidence panel on Pair | 17, 9 | 04, 05, 06, 08 |
+| 08 - Conditions | `process/features/pair-trading/active/pair-trading_16-11-26/phase-08-conditions_PLAN_16-11-26.md` | Market-condition numbers as a strip on Screen and Pair, no state name or suggestion | 18 | 02, 03, 04 |
+| 09 - Integrated proof | `process/features/pair-trading/active/pair-trading_16-11-26/phase-09-integrated-proof_PLAN_16-11-26.md` | Each source failed in turn, staleness, full no-verdict gate, all owner-PC probes, `/pairs` unchanged | 19, 20 final; re-proves 3, 8, 11, 14, 16 | 01-08 |
+
+Phase plans 02-09 were written by three plan workers (02/03/04/08, 05/06, 07/09) against the contracts REF; all nine phase drafts exist. Their open contract requests (CR-05-1, CR-06-1, CR-06-2) were resolved by the contract owner on 17-11-26 and propagated to the REF, the registry and the affected plans (Current Execution State).
+
+### Join Conditions
+
+- Phase 01 MUST NOT start until Phase 0 exit gate passes and the owner approves the plan set.
+- Default order, one phase at a time: 01 -> 06 Stage 1 -> 02 -> 03 -> 04 -> 08 -> 05 -> 06 Stage 2 -> 07 -> 09. The owner may start 05 or 06 Stage 2 any time after 02.
+- Phase 06 Stage 1 (the daily archive) starts as soon as Phase 01 is VERIFIED and the emissions source is approved, because that history cannot be recovered later. It waits for no chart phase and touches no shared entry file.
+- Phase 02 MUST NOT start until Phase 01 is VERIFIED. Phase 03 follows 02; Phase 04 follows 03; Phase 08 follows 04.
+- Phase 05's exchange-host adapters and all of Phase 06 Stage 2 MUST NOT start until Phase 02 is VERIFIED (venue budget and US-dollar conversion).
+- Phase 07 MUST NOT start until Phases 04, 05, 06 and 08 are VERIFIED. Phase 09 MUST NOT start until Phases 01-08 are VERIFIED.
+- Changes against the approved kickoff graph, flagged for the owner: with three views and explicit registration, phases that add to the same page run in sequence (03 -> 04 -> 08 -> 07 on the Screen and Pair pages); Phase 06's dollar measures and the exchange-host adapters of 05 and 06 wait for Phase 02. Shared entry files have one holder at a time; the transfer order is in the registry.
+
+---
+
+## Per-Phase Entry / Exit Gates
+
+| Phase | Entry | Exit gate (what green proves) |
+|---|---|---|
+| 0 | Program start | All ten plan files exist; three validators run once with no blocking failure; owner approves. Proves the plan set is coherent, nothing more. |
+| 01 | Phase 0 done | Coin list equals the narrative eligible list coin for coin; identity fixture cases pass; live identity matrix recorded on the owner's PC and the registry content reviewed by the owner; nav and `/pairs` E2E pass. Proves AC-1, AC-2, AC-3. |
+| 02 | 01 VERIFIED; D-PT-2 and D-PT-4 answered; P-PT-INV written; bar sources approved; P-PT-FX conversion source validated and approved for every non-USD quote in use | A full sweep stays inside the approved share (fake-clock test and owner-PC probe); bars and conversion bars round-trip the store; US-dollar values match hand-computed values with a moving rate; a missing conversion bar reads "conversion unavailable"; gaps reported, not filled. Proves collection and conversion, not any chart. |
+| 03 | 02 VERIFIED | Golden values for every anchor type and both modes; late-start, gap, unavailable and anchor-not-covered states seeded and shown. Proves AC-4, AC-5. |
+| 04 | 02, 03 VERIFIED; activity sources approved | Ratio, three figures and gap geometry match hand-computed values; per-venue activity never summed; real shapes pinned on the owner's PC. Proves AC-6, AC-7, AC-8. |
+| 05 | 01 VERIFIED; at least one publisher and one announcement source approved | Tagging, dedupe, refresh and missing-state scenarios pass; labelled-sample accuracy recorded and labels confirmed by the owner. Proves AC-10, AC-11, AC-12. |
+| 06 | Stage 1: 01 VERIFIED, emissions source approved. Stage 2: 02 VERIFIED, supply sources approved | Archive running daily on the owner's PC; four measures (dollar ones through the conversion rule), kinds and revisions match hand-computed values; each supply family at its real-data minimum or BLOCKED and with the owner. Proves AC-13 to AC-16. |
+| 07 | 04, 05, 06, 08 VERIFIED; governance source approved | Timeline and agenda show the same events with three coverage counts; real governance periods and market-wide rows flow; evidence panel states a reason per empty category; the workspace has exactly three views. Proves AC-17, AC-9. |
+| 08 | 02, 03, 04 VERIFIED | Golden values for each number; wording gate passes; strip shown on Screen and Pair. Proves AC-18. |
+| 09 | 01-08 VERIFIED | Each source failed in turn on the seeded stack; stale case; full payload wording gate; every owner-PC probe recorded; `/pairs` E2E unchanged. Proves AC-19, AC-20 for the whole section. |
+
+---
+
+## Per-Phase Loop
+
+Each phase runs the 7-step inner loop `R -> I -> P -> PVL -> E -> EVL -> UP` from `process/development-protocols/phase-programs.md` (SPEC is skipped; it ran once).
+
+1. **RESEARCH** - re-read the phase plan, the contracts REF, upstream reports and current source; record drift.
+2. **INNOVATE** - decide the approach; Decision Summary with rejected alternatives.
+3. **PLAN-SUPPLEMENT** - write gaps into the phase plan, or mark "n/a - research clean".
+4. **PVL** - vc-validate-agent writes the validate-contract in the phase plan.
+5. **EXECUTE** - only after the owner's explicit "ENTER EXECUTE MODE" for that phase.
+6. **EVL** - an independent tester re-runs the gates and the regression checks.
+7. **UPDATE PROCESS** - phase report, this file's Current Execution State, commit.
+
+**PVL is NEVER skipped.** A placeholder `## Validate Contract` = blocked.
+
+---
+
+## Supervised Execution Rules (this program has no autonomous mode)
+
+The template's "Autonomous Execution Rules" section is replaced. No `/goal` consent has been given.
+
+- The owner approves at three points in every phase: after PVL (before EXECUTE), at each owner decision or source approval, and after UPDATE PROCESS (before the next phase).
+- A CONDITIONAL or BLOCKED net gate goes to the owner. Nothing proceeds "autonomously with gaps on record".
+- Backlog is not a way to pass an acceptance criterion. A criterion that cannot be proven keeps its phase BLOCKED.
+- Plan workers and execute workers do not spawn subagents unless a phase plan's recorded strategy and the owner allow it.
+- An autonomous variant would be a separate, explicit owner opt-in later; it is not drafted here.
+
+Plan-creation strategy (vc-agent-strategy-compare, recorded at kickoff, score 6/7): contracts-first, one contract owner then three plan workers in one batch; agent-team mechanism unavailable in this harness, so coordination is through this file set and messages to the contract owner. Each phase plan records its own strategy result.
+
+---
+
+## Acceptance Criteria Coverage
+
+| AC | Phase | Strategy | Note |
+|---|---|---|---|
+| AC-1 | 01 | Fully-Automated | nav scenario plus `web/e2e/pairs.spec.ts` unchanged |
+| AC-2 | 01 | Fully-Automated | parity against `discovery.eligibility` on the same snapshot |
+| AC-3 | 01 (re-proved 09) | Hybrid | owner-PC identity matrix |
+| AC-4, AC-5 | 03 | Fully-Automated | late listing distinct from missing history (REF 8.4) |
+| AC-6, AC-7 | 04 | Fully-Automated | formulas frozen in REF 8.5 |
+| AC-8 | 04 (re-proved 09) | Hybrid | per-venue shapes pinned on the owner's PC |
+| AC-9 | 07 | Fully-Automated | |
+| AC-10, AC-12 | 05 | Fully-Automated | |
+| AC-11 | 05 (re-proved 09) | Hybrid | owner confirms labels once |
+| AC-13, AC-15 | 06 | Fully-Automated | |
+| AC-14, AC-16 | 06 (re-proved 09) | Hybrid | real minimums per family (REF 12.4) |
+| AC-17 | 07 | Fully-Automated plus real-source minimums | governance and market-wide sources assigned (REF 11.2, 11.3) |
+| AC-18 | 08 | Fully-Automated | |
+| AC-19 | opened 01, extended by every phase, final 09 | Fully-Automated | source text exempt from word checks, computed and third-party fields are not (REF 13) |
+| AC-20 | envelope 01, own sources in each phase, final 09 | Fully-Automated | |
+
+All 20 criteria have an owning phase. Agent-Probe is never the sole proof.
+
+---
+
+## Owner Decisions and Prerequisites
+
+None of these is answered. Each is asked at the phase that needs it; the plan worker for that phase states the options and a recommendation.
+
+| ID | Needed before | Question | Recommendation in the contracts REF |
+|---|---|---|---|
+| D-PT-2 | Phase 02 EXECUTE | Collector inside the API or as a separate process (a new always-on process on your PC)? | Separate process |
+| D-PT-4 | Phase 02 EXECUTE | Retention above the north-star "about 200 bars" note | 1m and 5m 31 days, 15m 90 days, 1h and 4h 2 years, 1d all |
+| P-PT-FX | Phase 02 EXECUTE | A validated, approved quote-to-USD conversion source for every non-USD quote the bar sources use (REF 8.6) | Candidates are validated at Phase 02 research; none is validated yet |
+| Later venue-host shares | Phase 05 Step I; Phase 06 Stage 2 borrow; Phase 04 only if a new host | Your approval of a share for each venue host a later phase newly calls, from that phase's caller inventory (REF 9, `budget_shares.json`) | Asked at that phase's research; no host is pre-approved |
+| Supply-input source | Phase 06 Stage 1 (snapshot), Stage 2 (live measures) | Which source gives circulating and maximum supply: the emissions files' own figures (A) or CoinGecko coin market data (B) (REF 12.1) | Phase 06 research recommends one after reading terms; neither is validated |
+| Identity review | Phase 01 exit | Your one-time review of the identity registry content after the live probe | Default verification rule in REF 5 |
+| Below-minimum supply family | Phase 06, only if it happens | What to do with a family that cannot reach its real-data minimum | Stays BLOCKED until you decide |
+| D-PT-5 | only if you want it | Shared Hyperliquid snapshot collection with the perp lane | No agreement exists; default is separate copies within the approved share |
+| P-PT-INV | Phase 02 EXECUTE | Written inventory of every caller of each exchange host from the owner's PC and other machines | Known callers listed in REF 9; unknown ones named there |
+| Source approvals | each phase | One approval per source through the existing workflow | REF 6 lists candidates; none is approved or validated |
+
+Not owner questions (technical defaults chosen from evidence at the phase's research and written into its plan): the order of bar sources per coin, the identity verification rule, the supply minimum numbers, and market-wide events coming from exchange-announcement rows. Read-only research on a candidate source (documentation and terms) proceeds at each phase's research step without waiting for approval; calling, keeping or showing its data does not.
+
+## Open Blockers
+
+| ID | Blocker | Affects | Safest next action |
+|---|---|---|---|
+| B-1 | No source is approved; per-source terms have not been read | every phase's real-data exit | Owner approves sources one at a time at each phase entry |
+| B-2 | No agreement with the perp lane on shared collection or on its planned word guard's scan scope; its code is not in this checkout | 02, 04, 05 | Plans assume no integration; Phase 02 and 05 research re-read the perp plan read-only and report |
+| B-3 | Venue callers outside this checkout are unknown (other worktrees, `mysite-feeder`, future home server) | 02 budget share | P-PT-INV before Phase 02 EXECUTE |
+| B-4 | "Large transfers to or from labelled wallets": research unresolved. Earlier research did not identify a free structured source; that is not proof none exists | 06, AC-16 | Phase 06 research continues the search and reads terms; without an approved source the family is BLOCKED and goes to the owner |
+| B-5 | "Buyback or burn amounts with method text": research unresolved, same status | 06, AC-16 | Same as B-4 |
+| B-10 | No quote-to-USD conversion source has been validated; without one, coins quoted in a stablecoin have no US-dollar figure | 02, then 03, 04, 06, 08 | P-PT-FX at Phase 02 research and entry; until then those figures read "conversion unavailable" |
+| B-6 | Contract-level venue identity is unverified for every coin; thousand-unit factors were read from symbol names only | 01, AC-3 | Phase 01 probe reads venue contract fields; unresolved coins stay "identity unverified" |
+| B-7 | Hyperliquid publishes no listing date and its daily history may have a floor near 2020-08-19 | 03, AC-5 | Listing start stays "unknown" unless an announcement is recorded; such coins read "anchor not covered", never "late listing" |
+| B-8 | Chain staking endpoints and Snapshot space ownership were not verified in this planning pass | 06, 07 | Named as candidates only; verified at those phases' research with approval |
+| B-9 | The checkout has 31 unrelated modified files and an untracked SPEC folder; other lanes are active | all | Each phase works on its own branch from an agreed base and touches only its registry rows |
+
+---
+
+## Global Constraints
+
+- SPEC constraints C-1 to C-20 apply to every phase; D-2 (data, not verdicts), D-16 (no bot-check bypass), D-26 (full RIPER for new slices), D-32 (merge readiness) from `process/context/decisions.md`.
+- Never lower or edit an existing guard test; never widen a source's approval scope without the owner.
+- Python computes every number; the web app formats only.
+- No new dependency in `api/pyproject.toml` or `web/package.json` without a stop-and-ask.
+- Live-provider checks are owner-PC steps; CI does not run Playwright, so E2E gates are run by workers and the independent tester.
+- Commit each phase's execution changes before starting the next phase. Keep process/plan/context commits separate from execution commits.
+
+---
+
+## Durable Report Destinations
+
+| Phase | Report path (inside this folder) |
+|---|---|
+| 0 | `process/features/pair-trading/active/pair-trading_16-11-26/phase-00-plan-set_REPORT_16-11-26.md` |
+| 01 | `.../phase-01-identity_REPORT_16-11-26.md` |
+| 02 | `.../phase-02-collection_REPORT_16-11-26.md` |
+| 03 | `.../phase-03-screen_REPORT_16-11-26.md` |
+| 04 | `.../phase-04-pair_REPORT_16-11-26.md` |
+| 05 | `.../phase-05-headlines_REPORT_16-11-26.md` |
+| 06 | `.../phase-06-supply_REPORT_16-11-26.md` |
+| 07 | `.../phase-07-timeline_REPORT_16-11-26.md` |
+| 08 | `.../phase-08-conditions_REPORT_16-11-26.md` |
+| 09 | `.../phase-09-integrated-proof_REPORT_16-11-26.md` |
+
+---
+
+## Program Status Table
+
+| Phase | Status |
+|---|---|
+| 0 - Pre-program (plan creation) | 🧪 TESTING (all ten plan files drafted; contract requests resolved 17-11-26; final artifact validation pending; no PVL has run) |
+| 01 - Identity | ⏳ PLANNED (plan drafted; validation pending) |
+| 02 - Collection | ⏳ PLANNED (plan drafted; validation pending) |
+| 03 - Screen | ⏳ PLANNED (plan drafted; validation pending) |
+| 04 - Pair | ⏳ PLANNED (plan drafted; validation pending) |
+| 05 - Headlines | ⏳ PLANNED (plan drafted; validation pending) |
+| 06 - Supply | ⏳ PLANNED (plan drafted; validation pending) |
+| 07 - Timeline | ⏳ PLANNED (plan drafted; validation pending) |
+| 08 - Conditions | ⏳ PLANNED (plan drafted; validation pending) |
+| 09 - Integrated proof | ⏳ PLANNED (plan drafted; validation pending) |
+
+Status values: ⏳ PLANNED | 🔨 CODE DONE | 🧪 TESTING | ✅ VERIFIED | 🚧 BLOCKED | ✅ COMPLETE. VERIFIED needs User Confirmation as well as evidence.
+
+---
+
+## Phased Delivery Plan and Implementation Checklist (Phase 0)
+
+- [x] Umbrella plan with charter (this file)
+- [x] Shared contracts REF
+- [x] Blast-radius registry
+- [x] Phase 01 plan
+- [x] Phase 02, 03, 04, 08 plans (market worker)
+- [x] Phase 05, 06 plans (evidence worker)
+- [x] Phase 07, 09 plans (composition and proof worker)
+- [x] Contract requests CR-05-1, CR-06-1, CR-06-2 resolved in the REF and registry and propagated to plans 02, 04, 05, 06, 09
+- [ ] Single validator round over all ten plan files (see Verification Evidence); a first local round on the drafts reported no failures, the final round over the files changed since is pending
+- [ ] Owner review of the plan set, including the dependency changes flagged under Join Conditions
+- [ ] Outer PVL per phase plan (separate strategy call)
+
+---
+
+## Touchpoints
+
+- Created by this program (all PROPOSED, exact paths in the registry): `api/{data,analytics,models,routers,tests}/pair_trading/**`, `api/scripts/pair_trading_*.py`, `api/scripts/pair_trading_seed/**`, `api/scripts/seed_e2e_pair_trading.py`, `web/app/pair-trading/**`, `web/components/pair-trading/**`, `web/lib/pair-trading/**`, `web/lib/api/pair-trading/**`, `web/lib/types/pair-trading/**`, `web/islands/pair-trading-*.svelte`, `web/e2e/pair-trading-*.spec.ts`, `deploy/pair-trading/**`.
+- Existing files edited additively, one owner each: `api/main.py`, `web/components/shell/AppNav.tsx`, `web/playwright.config.ts`, `web/islands/entry.js`.
+- Read only: narrative eligibility functions, `cache.py` helpers, existing guards and seeders.
+
+---
+
+## Public Contracts
+
+- Unchanged: every existing route and response, including `/api/pairs*`, `/api/screener/*`, `/api/narrative/*`; the `/pairs` page; `cache.Timeframe`; the screener's 30-coin cap; narrative eligibility output; existing env names.
+- New (PROPOSED): `/api/pair-trading/*` (REF section 10), the `/pair-trading` route, env names with the `PAIR_TRADING_` prefix, cache subtree `cache/pair_trading/`.
+- The section keeps working if the perp trigger system is absent or later removed.
+
+---
+
+## Blast Radius
+
+- Risk classes present: public API surface, new stores, external-source trust boundary, new runtime processes on the owner's PC (phases 02, 05, 06, 07).
+- Size: roughly 150-200 new files across `api/`, `web/` and `deploy/`; four existing files with one-line additive edits.
+- Exact per-phase paths and the forbidden list: `phase-blast-radius-registry.md`.
+
+---
+
+## Verification Evidence
+
+Not run during drafting, by instruction. A first local round over the drafts was reported by the orchestrator with no failures (Current Execution State); the final round below runs once over all ten plan files after the 17-11-26 reconciliation:
+
+```bash
+# every phase plan and the umbrella: generic plan contract
+node .claude/skills/vc-generate-plan/scripts/validate-plan-artifact.mjs \
+  process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md \
+  process/features/pair-trading/active/pair-trading_16-11-26/phase-01-identity_PLAN_16-11-26.md
+# Expected: "failures": [] (add the other eight phase plan paths)
+
+# umbrella shape, goal block length <= 4000, phase files exist
+node .claude/skills/vc-generate-phase-program/scripts/validate-umbrella-artifact.mjs \
+  process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
+# Expected: "failures": []
+
+# phase stub shape
+node .claude/skills/vc-generate-phase-program/scripts/validate-phase-stub.mjs \
+  process/features/pair-trading/active/pair-trading_16-11-26/phase-01-identity_PLAN_16-11-26.md
+# Expected: "failures": [] (repeat for each of the nine phase plans)
+
+# umbrella execution state and phase report destinations (each takes the umbrella path as its one argument)
+node .claude/skills/vc-audit-plans/scripts/validate-umbrella-state.mjs \
+  process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
+node .claude/skills/vc-audit-plans/scripts/validate-phase-reports.mjs \
+  process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
+# Expected: "failures": [] (no phase report exists yet; reports are written at each phase's UPDATE PROCESS)
+
+git diff --check
+# Expected: no output
+```
+
+The usage lines of the two `vc-audit-plans` validators were read on 17-11-26: each takes `<umbrella-plan-path>` as its one argument.
+
+---
+
+## Resume and Execution Handoff
+
+- Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
+- Last completed phase: none. Phase 0 is in progress: all ten plan files are drafted; final artifact validation and the owner's review are pending.
+- Validate-contract status: pending (vc-validate-agent writes per phase)
+- Supporting context files loaded: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`; `process/development-protocols/phase-programs.md`; the frozen SPEC; session research notes (historical, re-checked at each phase).
+- Next step for a fresh agent: read this file, the contracts REF and the registry; run the single final validator round (Verification Evidence) over the ten plan files; report results to the owner. Do not edit the frozen SPEC.
+- Current phase: Phase 0. Next action: final validator round, then owner review of the plan set and the flagged dependency changes.
+- Execute-agent start instruction: none yet. Nothing may be executed until Phase 0 exits, Phase 01 passes PVL and the owner says "ENTER EXECUTE MODE" for Phase 01.
+
+---
+
+## Current Execution State
+
+Last updated: 17-11-26
+Completed phases: none
+Current phase: Phase 0 (plan creation)
+Current loop step: PLAN-SUPPLEMENT (outer plan drafting complete; final artifact validation pending; no inner loop has started; no PVL has run)
+Validate-contract status: pending for all phases
+Program Net Gate: PENDING
+Latest validator run: a first local round over the nine phase drafts and the umbrella (plan artifact, phase stub, umbrella artifact, umbrella state, phase reports) was reported by the orchestrator with no failures and two warnings per phase plan (missing execute-anchor and supporting-phase-file notes, added 17-11-26). The final round over the files changed since is pending; this is not a PVL PASS.
+Contract changes since first draft: CR-PT-02-1 (`collector_jobs.py` shared entry file), CR-PT-02-2 (`identity.json` `references` block), CR-PT-03-1 (late-start rule on the anchor's own date), CR-PT-04-1 (notional `n`), Phase 07 composer pins (REF 11.4), all 16-11-26; CR-05-1 (venue-host shares in `budget_shares.json`, REF 9), CR-06-1 (supply-input candidates and rules, REF 6 and 12.1), CR-06-2 (`unlock_annotations.json`, REF 12.3), all 17-11-26. None open.
+
+Loop step values: RESEARCH | INNOVATE | PLAN-SUPPLEMENT | PVL | EXECUTE | EVL | UPDATE-PROCESS
+Orchestrator rule: read "Current loop step" and "Validate-contract status" before spawning any subagent. Never spawn an execute agent when the loop step is RESEARCH, INNOVATE, PLAN-SUPPLEMENT or PVL, or without the owner's explicit "ENTER EXECUTE MODE" for that phase.
+
+---
+
+## Validate Contract
+
+(placeholder — vc-validate-agent writes this section before EXECUTE)
