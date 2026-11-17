@@ -42,9 +42,9 @@ metadata:
 | E2E seeding | `web/playwright.config.ts` webServer chains `seed_e2e_cache.py && seed_e2e_equities.py && uvicorn`; `api/scripts/seed_e2e_cache.py :: _guard()`, `seed_pairs`, `check_pairs_results` | A second chained seeder script is an existing precedent (`seed_e2e_equities.py`). |
 | Test isolation | `api/tests/conftest.py :: isolated_cache` (opt-in); env defaults `SCREENER_REFRESH_WORKER=0`, `SCREENER_FALLBACK_PROVIDERS=""` | Every new test module that can reach a cache path needs a module-level autouse fixture depending on `isolated_cache` (all-tests.md rules 3, 9, 10). |
 | `/pairs` | `api/routers/pairs.py`, `web/app/pairs/**`, `web/components/pairs/**`, `web/e2e/pairs.spec.ts`, `api/data/pairs_universe.json` | Out of scope. Never edited by any phase (SPEC Out Of Scope, AC-1). |
-| Perp lane | `process/general-plans/active/perp-stance_10-11-26/` (plan + SPEC); worktree `C:/Users/jamir/Documents/my_site-perp-stance-s1`; local files `api/data/cache/perp/hl_snapshot/{BTC,ETH}/2026-11.jsonl` and `_last_run_hl-snapshot.json` (last run 2026-11-15T23:38Z) exist under this checkout's cache | No perp source code (`api/data/perp/`, `api/scripts/collect_perp.py`) is in this checkout. Its plan describes an hourly one-shot `metaAndAssetCtxs` job. Read-only for this program; no integration is assumed or required (C-5, C-9). |
+| Perp lane | `process/general-plans/active/perp-stance_10-11-26/` (plan + SPEC); worktree `C:/Users/jamir/Documents/my_site-perp-stance-s1`; perp S1 code IS in this checkout (merged PR #251; re-read 17-11-26, Phase 02 research R1): `api/data/perp/{hl_snapshot,paths,textlog}.py`, `api/scripts/collect_perp.py`, `deploy/run-perp-collector.ps1`; store root `api/data/perp/paths.py :: perp_root()` (`SCREENER_PERP_ROOT` or `<cache>/perp`); local files `api/data/cache/perp/hl_snapshot/{BTC,ETH}/2026-11.jsonl` and `_last_run_hl-snapshot.json` | Perp S1 is an hourly one-shot `metaAndAssetCtxs` job on `api.hyperliquid.xyz` (caller C6, section 9); perp S2 jobs are planned and not authorized (C7). The 16-11-26 text "no perp source code in this checkout" was wrong and is corrected here. Read-only for this program: nothing here reads, writes or locks the perp store; no integration is assumed or required (C-5, C-9). |
 
-Not in the repo today (grep 16-11-26): any `pair_trading` module, any Bybit, OKX, Snapshot or DefiLlama-emissions caller, any minute-bar store, any headline or unlock adapter.
+Not in the repo on 16-11-26 (grep): any `pair_trading` module, any Bybit, OKX, Snapshot or DefiLlama-emissions caller, any minute-bar store, any headline or unlock adapter. Since then Phase 01 added the `pair_trading` modules and `api/scripts/pair_trading_identity_probe.py` (the first Bybit caller); the rest was not re-checked.
 
 ## 2. Names (PROPOSED)
 
@@ -56,7 +56,7 @@ Not in the repo today (grep 16-11-26): any `pair_trading` module, any Bybit, OKX
 | API prefix | `/api/pair-trading` |
 | Python packages | `api/data/pair_trading/`, `api/analytics/pair_trading/`, `api/models/pair_trading/`, `api/routers/pair_trading/`, `api/tests/pair_trading/`, `api/scripts/pair_trading_seed/` |
 | Web folders | `web/app/pair-trading/`, `web/components/pair-trading/`, `web/lib/pair-trading/`, `web/lib/api/pair-trading/`, `web/lib/types/pair-trading/` |
-| Cache root | `cache.CACHE_ROOT / "pair_trading"` (already gitignored by the existing `api/data/cache/*` rule; no `.gitignore` edit is planned) |
+| Cache root | `cache.CACHE_ROOT / "pair_trading"`, that is `api/data/cache/pair_trading/` by default or `$SCREENER_CACHE_ROOT/pair_trading/` when that variable is set; already gitignored by the existing `api/data/cache/*` rule (`.gitignore:18`, `git check-ignore -v` 17-11-26); no `.gitignore` edit is planned. Every path written `cache/pair_trading/...` in this file and in the phase plans means this folder, built in code from `cache.CACHE_ROOT` at call time. A repo-root `cache/` folder is not ignored and is never used. |
 | API module ids (one router, model, analytics and seed module each; an API module is not a tab) | `universe`, `collection`, `screen`, `pair`, `headlines`, `supply`, `timeline`, `conditions` |
 
 Where each phase's result is shown:
@@ -78,11 +78,11 @@ Registration is explicit, as in the rest of the repo (`api/main.py` lists every 
 
 | Entry point | First owner | Later holders (each adds its own lines only) |
 |---|---|---|
-| `api/main.py` | Phase 01: one import, one `include_router` | Phase 02 only, and only if the in-API collector is chosen: one `start_from_env` / `stop_worker` pair |
+| `api/main.py` | Phase 01: one import, one `include_router` | none. D-PT-2 was answered 17-11-26 (separate process), so Phase 02 adds no `start_from_env` / `stop_worker` lines |
 | `api/routers/pair_trading/__init__.py` | Phase 01: `router = APIRouter(prefix="/api/pair-trading")` and `router.include_router(universe.router)` | every phase that adds an API module adds one import and one include, in execution order |
 | `api/scripts/seed_e2e_pair_trading.py` | Phase 01: guard, then `universe.seed()` and `universe.check()` | every phase adds one explicit call to its `api/scripts/pair_trading_seed/<id>.py` (`seed(today) -> dict`, `check(facts) -> list[str]`) |
 | `api/data/pair_trading/sources.json` | Phase 01: all candidate rows, every one `pending` | each phase edits only its own rows (approval record, validated fields) or adds a row for a newly validated source |
-| `api/data/pair_trading/identity.json` | Phase 01: eligible-coin rows, owner-reviewed | 02 adds owner-reviewed rows under `references` (conversion markets, BTC reference; section 5 rule 8). A later phase may add market rows only for its own approved sources. Every added row gets the same owner review before use. |
+| `api/data/pair_trading/identity.json` | Phase 01: eligible-coin rows, owner-reviewed | 02 adds owner-reviewed rows under `references` (conversion markets, BTC reference; section 5 rule 8) and, through identity probe v2 (section 5 rule 12), the owner-approved differences in the `coins` block: newly verified spot rows, perp rows verified under rules 9 and 10, Hyperliquid quote corrections (rule 11) and an entry for each eligible coin missing from the registry. A later phase may add market rows only for its own approved sources. Every added or changed row gets the same owner review before use. |
 | `api/data/pair_trading/collector_jobs.py` | Phase 02: explicit list of collector jobs (bar and conversion jobs) | 04 adds one line for its activity job. `collector.py` reads this list and is not edited by 04. |
 | `api/data/pair_trading/budget_shares.json` | Phase 02: one row per venue host its bar and conversion adapters call, share from P-PT-INV, owner-approved (section 9, CR-05-1) | 04 (only for a host without a row, or an owner-approved share change), 05 (announcement hosts), 06 Stage 2 (borrow hosts); actual order follows execution order. `budget.py` is never edited by a later phase. |
 | `web/components/shell/AppNav.tsx` | Phase 01: one row `{ href: "/pair-trading", label: "Pair Trading" }` | none |
@@ -160,7 +160,7 @@ Invariants (model validators, tested in Phase 01):
 
 ## 5. Identity registry (PROPOSED; AC-3, C-16)
 
-Files (Phase 01): `api/data/pair_trading/identity.json` (reviewed, committed, owner-approved content), `api/data/pair_trading/identity.py` (reader), `api/scripts/pair_trading_identity_probe.py` (owner-PC probe that writes a proposal file under the cache root and never edits the reviewed file).
+Files (Phase 01): `api/data/pair_trading/identity.json` (reviewed, committed, owner-approved content), `api/data/pair_trading/identity.py` (reader), `api/scripts/pair_trading_identity_probe.py` (owner-PC probe that writes a proposal file under the cache root and never edits the reviewed file). The probe, its test and fixtures, and the `coins` block of `identity.json` transfer to Phase 02 for identity probe v2 (rule 12; registry).
 
 Key: the CoinGecko id carried by the universe snapshot row (`id`), not the ticker.
 
@@ -175,7 +175,7 @@ Key: the CoinGecko id carried by the universe snapshot row (`id`), not the ticke
         "source_id": "binance-usdm", "market": "1000SHIBUSDT", "kind": "perp | spot",
         "quote": "USDT", "multiplier": 1000,
         "status": "verified | unverified | none | legacy",
-        "evidence": {"method": "venue-field | venue-announcement | third-party-mapping | owner-check",
+        "evidence": {"method": "venue-field | venue-announcement | third-party-mapping | owner-check | price-consistency",
                      "ref": "<url or report path>", "checked_at": "YYYY-MM-DD"},
         "listing_start": {"date": "YYYY-MM-DD", "at": "<ISO-8601 UTC instant, only when the venue field or announcement gives a time, else null>",
                           "basis": "venue-onboard-field | venue-announcement | unknown"},
@@ -198,6 +198,28 @@ Rules:
 6. `identity.py` interface: `load_registry() -> Registry`, `markets_for(coin_id, family) -> list[Market]`, `verified_market(coin_id, source_id) -> Market | None`, `state_for(coin_id, source_id) -> ValueState`, `to_coin_units(price, market) -> float`.
 7. Known traps to seed as fixtures and as first real rows (FROM-RESEARCH 15-11-26, to be re-probed): PUMP (Bybit `PUMPFUNUSDT`; Binance perp mapping disputed), old Binance spot `LITUSDT` is not Lighter, SHIB/PEPE thousand-unit perps, TON->GRAM, MKR->SKY (redenomination), MATIC->POL, RNDR->RENDER, ADA on Hyperliquid (mapping null), PEARL (builder-dex only), 17 coins with a second CoinGecko id form.
 8. Reference series outside the eligible list (CR-PT-02-2): `identity.json` has a second block `references`, keyed by a reference id, with the same market-row shape and the same evidence and review rules: `usdt-usd`, `usdc-usd` (one per non-USD quote in use) and `btc-reference`. They are never shown as universe coins and never counted in coverage. `markets_for` and `verified_market` accept a reference id. If BTC is in the eligible list, `btc-reference` points at the same verified markets; if it is not, the BTC-relative mode and the conditions numbers still have their reference.
+9. **Perp identity rule (D-PT-PERP; owner "go ahead" 2026-11-17; evidence method `venue-field`).** A perp market P on Binance USD-M (`binance-usdm`) or Bybit linear (`bybit-linear`) is `verified` for coin C only when all of these hold:
+   1. P is listed active as a perpetual: Binance `exchangeInfo` `contractType == "PERPETUAL"`, `status == "TRADING"`, `underlyingType == "COIN"`; Bybit linear `instruments-info` `contractType == "LinearPerpetual"`, `status == "Trading"`, `isPreListing == false`.
+   2. The venue's own index-constituent list for P names a spot market that is already `verified` for C (a `binance-spot` or `bybit-spot` row): Binance `GET /fapi/v1/constituents?symbol=<P>` has an entry whose (`exchange`, `symbol`) is that row; Bybit `GET /v5/market/index-price-components?indexName=<index of P>` has an entry whose (`exchange`, `spotPair`) is that row. "Already verified" means verified in the reviewed registry, or proposed verified in the same probe-v2 run; in the second case P can be approved only together with that spot row in the same owner review.
+   3. `multiplier` comes from the venue. Bybit: the matching component's `multiplier` field. Binance (no such field): the power of ten m (1, 10, 100, 1,000, ...) for which `|indexPrice / (m x linked spot price) - 1| <= 0.005`, with `indexPrice` from `GET /fapi/v1/premiumIndex?symbol=<P>` and the linked spot price from that spot market's venue ticker, both read in the same UTC minute. Exactly one m must satisfy the bound.
+   4. Any disagreement leaves P `unverified` with the reason as a flag: entries that name two different coins, no entry matching a verified spot row of C, an empty list, a Bybit `multiplier` that is not a power of ten, no single m within 0.5% (Binance), or a base-asset spelling that disagrees with the venue multiplier (rule 3: the spelling only raises a flag, it never sets the multiplier).
+   5. Evidence: `method: "venue-field"`, `ref` = the constituents or index-components request, `checked_at`.
+10. **Hyperliquid as a second venue (evidence method `price-consistency`, new 2026-11-17).** A `hyperliquid-perp` market H named N is `verified` for coin C only when all of these hold:
+    1. H is in `meta` and not `isDelisted`.
+    2. N equals C's symbol, or `k` + C's symbol (Hyperliquid's thousand-unit form).
+    3. C already has a Binance USD-M or Bybit linear perp that is `verified` under rule 9 (reviewed, or approved in the same owner review). Hyperliquid is never the only verified perp venue of a coin.
+    4. Price consistency: with H's `oraclePx` from `metaAndAssetCtxs` and the last price p of one of C's verified spot markets (its USDT market where one exists), both read in the same UTC minute, exactly one power of ten m satisfies `|oraclePx / (m x p) - 1| <= 0.01`. That m is the `multiplier`. m must be 1,000 when N has the `k` prefix and 1 otherwise; any other result is a flag.
+    5. Evidence: `method: "price-consistency"`, `ref` = the `metaAndAssetCtxs` request and the spot ticker used, with both read times, `checked_at`.
+    Otherwise H stays `unverified`, unless the owner checks it by hand (`owner-check`). Accepting the new method means adding `"price-consistency"` to `Evidence.method` in `api/models/pair_trading/universe.py` and to the `Evidence` union in `web/lib/types/pair-trading/universe.ts`. Phase 02 makes that one-value change by transfer (registry).
+11. **Hyperliquid quote (correction 2026-11-17).** Hyperliquid's contract specifications (https://hyperliquid.gitbook.io/hyperliquid-docs/trading/contract-specifications, read 17-11-26 by Phase 02 research R2) say perp prices are oracle prices denominated in USDT, with USDC as collateral. Only the PURR and HYPE perps are USDC-denominated. The Phase 01 probe hard-codes `quote: "USDC"` for every Hyperliquid row, so all 52 `hyperliquid-perp` rows have the wrong `quote`. None of them is `verified`, so no figure was ever converted with the wrong rate. Probe v2 sets each row's quote from that page, re-read at probe time (USDT, or USDC for the names the page lists). The correction goes through the owner's review of the differences. A Hyperliquid bar is converted with the conversion series of its corrected quote (section 8.6).
+12. **Identity probe v2 (owner-approved 2026-11-17; Phase 02 Step 0.10, before any other Phase 02 build).** Changes to `pair_trading_identity_probe.py`:
+    1. The independent mapping is read per exchange through CoinGecko `GET /coins/{id}/tickers` filtered by `exchange_ids` (`binance`, `bybit_spot`) and paged to the last page. The coin-detail ticker list used before left BNB, XRP and AVAX (31 of 73 coins in all) with no verified market [INFERENCE: that list is truncated].
+    2. Hyperliquid quote per rule 11.
+    3. The coin list is the eligible list of the PC's universe snapshot plus the registry coins. That way an eligible coin with no registry entry (registry 73, PC 74) gets a proposed entry under the normal rules.
+    4. Perp rules 9 and 10.
+    5. The probe is re-run on the owner's PC; it writes only its proposal and report under `cache/pair_trading/identity_probe/`.
+    6. The owner re-approves only the differences against the reviewed registry. Approved differences are written to `identity.json` and `status` stays `reviewed`; rejected ones are not written.
+    New calls go only to hosts the Phase 01 probe rows already list. The owner's 17-11-26 approval of the probe fix and the perp rule covers them.
 
 ## 6. Source registry, permissions and per-source gates (PROPOSED; C-1, C-12, AC-20)
 
@@ -225,14 +247,14 @@ Candidate sources and owning phase (all `pending`; hosts marked NEW have no call
 
 | Family | Candidate source | Host | Phase | Note |
 |---|---|---|---|---|
-| universe, identity ids | CoinGecko coin detail and exchange tickers | `api.coingecko.com` (EXISTING caller: attention jobs, `symbol_index`) | 01 probe | Shared free limit with the attention jobs; probe stops at the first 429. |
-| identity, instrument lists | Binance `exchangeInfo` spot and USD-M | `api.binance.com` (EXISTING), `fapi.binance.com` (NEW) | 01 probe | `onboardDate` is a listing-start basis. |
-| identity, instrument lists | Bybit instruments-info | `api.bybit.com` (NEW) | 01 probe | `launchTime` is a listing-start basis. |
-| identity, instrument lists | Hyperliquid `meta` | `api.hyperliquid.xyz` (EXISTING through ccxt) | 01 probe | No listing date in `meta`. |
+| universe, identity ids | CoinGecko coin detail and exchange tickers; probe v2 (17-11-26) reads `GET /coins/{id}/tickers?exchange_ids=` per exchange, paged | `api.coingecko.com` (EXISTING caller: attention jobs, `symbol_index`) | 01 probe; 02 probe v2 | Shared free limit with the attention jobs; probe stops at the first 429. |
+| identity, instrument lists | Binance `exchangeInfo` spot and USD-M; for the perp rule (section 5 rule 9) `GET /fapi/v1/constituents`, `GET /fapi/v1/premiumIndex` and the linked spot ticker | `api.binance.com` (EXISTING), `fapi.binance.com` (NEW) | 01 probe; 02 probe v2 | `onboardDate` is a listing-start basis. |
+| identity, instrument lists | Bybit instruments-info; for the perp rule `GET /v5/market/index-price-components` | `api.bybit.com` (NEW) | 01 probe; 02 probe v2 | `launchTime` is a listing-start basis. |
+| identity, instrument lists | Hyperliquid `meta`; for rule 10 `metaAndAssetCtxs` (`oraclePx`) | `api.hyperliquid.xyz` (EXISTING through ccxt) | 01 probe; 02 probe v2 | No listing date in `meta`. |
 | bars, activity | Binance USD-M / spot klines, funding, open interest; Bybit documented history; Hyperliquid `candleSnapshot`, `metaAndAssetCtxs` | as above | 02 (bars), 04 (activity) | Source order per coin is a technical default chosen from evidence at Phase 02 research (coverage, history depth, weight cost, quote) and written into the Phase 02 plan. The owner approves each source, not the order. |
-| quote -> USD conversion | USDT/USD and USDC/USD (and any other non-USD quote in use) bars from a venue with a real US-dollar market; candidates to validate at Phase 02 research, none validated | per venue (NEW) | 02 | PREREQ P-PT-FX, section 8.6. Must cover every collected interval or the interval is `conversion-unavailable` for that quote. |
-| unlocks | DefiLlama `emissionsIndex` and per-slug files | `defillama-datasets.llama.fi` (NEW) | 06 | Slug read from the index, never guessed. |
-| supply inputs: circulating and maximum supply (CR-06-1) | A: the figures the emissions files state themselves, if their pinned shape has them (row `defillama-emissions`, no second source); B: CoinGecko coin market data requested by CoinGecko id list, row `coingecko-supply` | A: `defillama-datasets.llama.fi`; B: `api.coingecko.com` (EXISTING caller: attention jobs) | 06 Stage 1 | Neither validated or approved; field names, units and terms are read at Phase 06 Stage 1 research. Section 12.1. |
+| quote -> USD conversion | Chosen 17-11-26 (owner): Bitstamp `usdtusd` and `usdcusd` (row `bitstamp-spot`), after a one-time probe that keeps no data and measures the share of 1m bars with trades over 7 days; a quote under 90% uses Kraken `USDTUSD` / `USDCUSD` (row `kraken-spot`) instead; no peg | `www.bitstamp.net` (NEW); fallback `api.kraken.com` (EXISTING caller: spot volume worker) | 02 | P-PT-FX, section 8.6. Must cover every collected interval or the interval is `conversion-unavailable` for that quote. |
+| unlocks | DefiLlama `emissionsIndex` and per-slug files: **rejected by the owner 2026-11-17** (undocumented file; terms, Phase 06 research). An alternative-source study is running | `defillama-datasets.llama.fi` (not used) | 06 | The schedule archive is blocked until the owner picks a source (umbrella B-11). Slug or key read from the chosen source's index, never guessed. |
+| supply inputs: circulating and maximum supply (CR-06-1) | Chosen 17-11-26: B, CoinGecko `GET /coins/markets` by CoinGecko id list, row `coingecko-supply`, with a free Demo key (section 12.1). A (the emissions files' own figures) is dropped with the emissions source | `api.coingecko.com` (EXISTING caller: attention jobs) | 06 Stage 1 | Section 12.1. |
 | supply: exchange balances | DefiLlama `protocol/{exchange}` | `api.llama.fi` (EXISTING caller: `attention/defillama.py`) | 06 | Disclosed wallets only. |
 | supply: staking | Each chain's own public endpoint | per chain (NEW) | 06 | One approval per chain endpoint. |
 | supply: borrow | Bybit and OKX documented margin endpoints | `api.bybit.com`, `www.okx.com` (NEW) | 06 | Venue hosts: section 9 applies. |
@@ -241,6 +263,19 @@ Candidate sources and owning phase (all `pending`; hosts marked NEW have no call
 | announcements | Bybit, OKX, KuCoin, Bitget, Bithumb documented endpoints | per venue (NEW) | 05 | Venue hosts: section 9 applies. |
 | governance | Snapshot GraphQL | `hub.snapshot.org` (NEW) | 07 | Section 11.2. |
 | market-wide events | Market-wide rows of the announcement lane (default, inside the SPEC); an owner-reviewed dated list only if the owner asks for one | - | 05 collects, 07 shows | Section 11.3. |
+
+Approval status (owner decisions 2026-11-17; the executing phase writes each row's approval record into `sources.json` and its phase report):
+
+| Source id | Host | Status | Scope | Date | `record_ref` | Note |
+|---|---|---|---|---|---|---|
+| `binance-spot` | `api.binance.com` | approved | collect, retain, display; `retain_raw` no | 2026-11-17 | `phase-02-collection_REPORT_16-11-26.md` | share 1,200 weight / 60 s (section 9) |
+| `bybit-spot` | `api.bybit.com` | approved | collect, retain, display; `retain_raw` no | 2026-11-17 | `phase-02-collection_REPORT_16-11-26.md` | share 50 requests / 5 s |
+| `bitstamp-spot` (conversion) | `www.bitstamp.net` | approved | collect, retain, display; `retain_raw` no | 2026-11-17 | `phase-02-collection_REPORT_16-11-26.md` | markets `usdtusd`, `usdcusd`; share 600 requests / 600 s. The first call is the one-time fill probe (no data kept). The `references` rows `usdt-usd` and `usdc-usd` name the market used per quote |
+| `kraken-spot` (conversion fallback) | `api.kraken.com` | pending until the Bitstamp probe | collect, retain, display, for a quote only if its Bitstamp 1m share is under 90% | decision 2026-11-17 | `phase-02-collection_REPORT_16-11-26.md` | no share approved for `api.kraken.com`; a fallback needs an owner-approved `budget_shares.json` row before its first call |
+| `binance-usdm`, `bybit-linear`, `hyperliquid-perp` | `fapi.binance.com`, `api.bybit.com`, `api.hyperliquid.xyz` | pending | - | - | - | wait until probe v2 verifies perp markets under section 5 rules 9 and 10 and their shares are approved (proposed: fapi 480 weight / 60 s, Hyperliquid 240 weight / 60 s) |
+| `coingecko-supply` | `api.coingecko.com` | approved | collect, retain; `retain_raw` no; display asked at Phase 06 Stage 2 | 2026-11-17 | `phase-06-supply_REPORT_16-11-26.md` | `/coins/markets` with a free Demo key (`key_required` true; section 14); daily 12:00 local with catch-up |
+| `defillama-emissions` | `defillama-datasets.llama.fi` | rejected | - | 2026-11-17 | `phase-06-supply_REPORT_16-11-26.md` | undocumented file; alternative-source study running |
+| Phase 01 identity-probe rows | the five probe hosts | approved at Phase 01 Step G | collect | Phase 01 report | `phase-01-identity_REPORT_16-11-26.md` | probe v2's added endpoints on the same hosts are covered by the 17-11-26 approval of the probe fix and the perp rule |
 
 Read-only research on a candidate (reading documentation and terms pages) may proceed at each phase's RESEARCH step. Calling a candidate's data endpoint, keeping its data or showing it needs the approval.
 
@@ -273,9 +308,9 @@ Owner: Phase 02. Readers: 03, 04, 06 (average volume), 08. Every comparative fig
 - Conversion series are stored the same way under `cache/pair_trading/bars/` as their own series (for example the USDT/USD market of the approved conversion source), with identity rows in `identity.json` like any other market.
 - Writes are atomic (temp + `os.replace`, existing `cache._atomic_to_parquet` pattern); reads go through a UTC-pinned connection (`cache._connect` pattern). At least one test writes and reads back across the Parquet/DuckDB boundary.
 
-### 8.2 Timeframes and retention (proposal; PREREQ D-PT-4, owner decides at Phase 02 entry)
+### 8.2 Timeframes and retention (D-PT-4 answered: option A, owner 2026-11-17)
 
-| Interval | Obtained | Retention proposal |
+| Interval | Obtained | Retention |
 |---|---|---|
 | 1m | fetched | 31 days, grown forward where no backfill exists |
 | 5m | derived from 1m | 31 days |
@@ -284,7 +319,7 @@ Owner: Phase 02. Readers: 03, 04, 06 (average volume), 08. Every comparative fig
 | 4h | derived from 1h | same as 1h |
 | 1d | fetched | all available |
 
-A derived bar exists only when every constituent bar exists. This exceeds the north-star "about 200 bars" note; the owner's decision is recorded before Phase 02 EXECUTE (decision-log edit by the Master Planner, not by a phase worker).
+A derived bar exists only when every constituent bar exists. This exceeds the north-star "about 200 bars" note. The owner chose this table on 2026-11-17 (1m 31 days, 15m 90 days, 1h 2 years, 1d all; 5m and 4h are derived and follow 1m and 1h). The entry in `process/context/decisions.md` is still to be written by the Master Planner, not by a phase worker.
 
 ### 8.3 Reader interface
 
@@ -336,7 +371,7 @@ All prices are US-dollar prices (section 8.6). On bars where both legs have a US
 - A missing conversion bar makes that bar's US-dollar values null with state `conversion-unavailable`; figures that need it are gaps or `unavailable-input`.
 - Derived intervals: 5m and 4h conversion bars are derived from 1m and 1h conversion bars by the same all-constituents rule as price bars.
 - The conversion series is a source like any other: identity row, approval, staleness, source status, and its provenance (`fx_source_id`, `fx_observed_at`) on every converted value.
-- P-PT-FX (before Phase 02 EXECUTE): for every non-USD quote used by an approved bar source, a conversion source is validated at research (a real US-dollar market for that quote, documented endpoint, history depth and interval coverage measured, terms read) and approved by the owner. Until then that quote's coins have native bars collected but every US-dollar figure reads `conversion-unavailable`; Phase 02 cannot reach VERIFIED in that state. No candidate has been validated in this planning pass.
+- P-PT-FX (before Phase 02 EXECUTE): for every non-USD quote used by an approved bar source, a conversion source is validated at research (a real US-dollar market for that quote, documented endpoint, history depth and interval coverage measured, terms read) and approved by the owner. Until then that quote's coins have native bars collected but every US-dollar figure reads `conversion-unavailable`; Phase 02 cannot reach VERIFIED in that state. Answered 2026-11-17: Bitstamp `usdtusd` and `usdcusd`. A one-time probe that keeps no data first measures, per pair, the share of 1m bars with trades over the last 7 days. A quote at 90% or more uses Bitstamp; a quote under 90% uses Kraken. A minute with no trade is `conversion-unavailable`; no earlier rate is carried and no peg is assumed. The choice per quote is validated when the probe result is recorded (Phase 02 Step D0).
 - A figure named `*_usd` anywhere in the section is produced by this rule or comes from a source that states the value in US dollars itself, with that source named.
 - Fixtures every bar-reading phase must include: one USD-quoted coin, one USDT-quoted coin, one USDC-quoted coin, conversion bars that differ from 1 and move, and one missing conversion bar.
 
@@ -352,19 +387,51 @@ def snapshot() -> dict[str, HostBudget]     # for GET /collection
 
 - File-backed ledger under `cache/pair_trading/_budget/<host>.json` with a lock file, so separate processes on the same PC that import this module share one count per host.
 - **Coordination scope, stated honestly.** The ledger covers only callers that import it. It does not see: the screener's `ccxt_adapter` (Hyperliquid), `spot_volume` and `exchange_volume` (Binance), the perp lane's hourly job, the attention collector, API instances started from other worktrees, GitHub runners (different IP), or any other machine. Per-IP limits are shared with all of them.
-- Therefore each host has a configured **share** of the documented limit, with the remainder left as headroom. The share is set from a caller inventory (PREREQ P-PT-INV, below) and approved by the owner. Where the venue returns a used-weight header (observed 15-11-26 on Binance), `report()` treats it as the IP-wide truth and slows down; a 429 or 418 halts that host for a back-off period for every caller of the ledger.
+- Therefore each host has a configured **share** of the documented limit, with the remainder left as headroom. The share is set from a caller inventory (P-PT-INV, below) and approved by the owner. Only Binance sends an IP-wide used-weight header (`X-MBX-USED-WEIGHT-1M`, observed 15-11-26). `report()` treats it as the IP-wide truth and slows down. Bybit's `X-Bapi-Limit-Status` counts per account and endpoint, not per IP, and Hyperliquid and Bitstamp document no such header, so for those hosts the ledger knows only its own count (Phase 02 research 17-11-26). A 429 or 418 (Bybit: 403 "access too frequent") halts that host for a back-off period for every caller of the ledger.
 - **Share file (CR-05-1).** Shares live in one reviewed data file, `api/data/pair_trading/budget_shares.json`, which `budget.py` reads; the ledger logic never holds a host table of its own. Shape: `{"as_of": "YYYY-MM-DD", "hosts": {"<host>": {"documented_limit": int, "unit": "weight | requests", "window_seconds": int, "share": int, "limit_ref": "<documentation url>", "added_by": "<phase>", "approval_ref": "<phase report path>", "approved_on": "YYYY-MM-DD"}}}`. A host with no row is refused (fail closed). The file is a shared entry file (section 3): Phase 02 creates it with its own hosts; a later phase that calls a venue host without a row adds that one row while it holds the file, after writing the caller inventory for that host in its own phase report (the P-PT-INV columns) and recording the owner's approval of the share. A host already in the file is used at its approved share by every ledger caller; changing an existing row's `share` needs a new owner approval, recorded in that row's `approval_ref` and `approved_on` by the phase holding the file, with the earlier value kept in that phase's report. No registration hook, no per-phase share file, no plugin mechanism.
-- Documented limits to re-read at Phase 02 research (FROM-RESEARCH 15-11-26): Hyperliquid REST 1200 weight/min per IP, `candleSnapshot` 20 + 1 per 60 candles; Binance spot 6000/min; Binance USD-M 2400/min.
-- PREREQ P-PT-INV (before Phase 02 EXECUTE): a written inventory of every process on the owner's PC and any other host that calls each venue host, with cadence and weight. Known from source today: `ccxt_adapter._exchange()` users (refresh worker 900 s tick, request-time fetches, `hyperliquid_narrative_adapter`), `attention/spot_volume.py` (daily, `api.binance.com` klines), `attention/exchange_volume.py` (`ccxt.binance`), the perp hourly snapshot. Not known: other worktrees' running APIs, the `mysite-feeder` checkout, the future EU home server.
-- Perp lane: no agreement exists and none is invented. Both lanes want the forward-only Hyperliquid `metaAndAssetCtxs` snapshot. Phase 02 and Phase 04 plans must work with the perp lane absent (C-9) and must not read, write or lock anything under `cache/perp/`. A shared-collection agreement is an owner decision (D-PT-5); until then this program collects its own copy within its share.
-- Phases 05 and 06: adapters that call a venue host (exchange announcements, margin borrow) call `budget.acquire`, so they wait for Phase 02, and each of their hosts needs a row in `budget_shares.json` (rule above). Phase 06 Stage 1 (the DefiLlama archive and the daily supply-input snapshot of section 12.1) and Phase 05's publisher feeds call no venue host and do not wait for the budget.
+- Documented limits, re-read 17-11-26 by Phase 02 research (sources in the Phase 02 plan):
+  - Hyperliquid REST: 1,200 weight/min per IP; most `info` requests weigh 20; `candleSnapshot` adds 1 per 60 items returned.
+  - Binance spot: 6,000 weight/min per IP; klines weigh 2.
+  - Binance USD-M: 2,400 weight/min per IP.
+  - Bybit: 600 requests per 5 s per IP; a 403 "access too frequent" means stop for at least 10 minutes.
+  - Bitstamp: 400 requests/s and 10,000 requests per 10 minutes.
+- P-PT-INV (answered 2026-11-17). The full inventory with weights is in the Phase 02 plan (rows C1-C13). Callers that share the PC's public IP:
+  - **C1** screener refresh worker (`refresh_worker` -> `ccxt_adapter`): `api.hyperliquid.xyz`, every 900 s.
+  - **C2** request-time chart fetches (`ccxt_adapter`, fallbacks gate, mexc, kucoin, bitfinex, bigone): `api.hyperliquid.xyz`.
+  - **C3** equities fallback (`equities_refresh` -> `equities_fallback`): `api.hyperliquid.xyz`, daily.
+  - **C4** symbol index (`symbol_index.py`): `api.hyperliquid.xyz`, `api.coingecko.com` `/coins/list`, gate, mexc, kucoin; daily.
+  - **C5** spot volume worker (`spot_volume_refresh` -> `attention/spot_volume.py`): `api.binance.com`, `api.exchange.coinbase.com`, `api.kraken.com`, DefiLlama; daily 00:40 UTC. Also `attention/exchange_volume.py` (`ccxt.binance`).
+  - **C6** perp S1 snapshot: `api.hyperliquid.xyz`, hourly at :55.
+  - **C7** perp S2 jobs (not authorized; not running): `fapi.binance.com`, `api.bybit.com`, `api.hyperliquid.xyz`, `data.binance.vision`.
+  - **C8** Phase 01 identity probe and its v2 (owner-run): all five probe hosts.
+  - **C13** the Phase 02 collector.
+  - The attention collector (`api/data/attention_collector.py` -> `attention_pc_refresh`) calls X and Reddit only, no exchange host (read 17-11-26).
+  - GitHub runners (C9-C12: attention refresh, narrative snapshot, pairs refresh, CoinGecko jobs) use other IPs.
 
-Collector placement (PREREQ D-PT-2, owner decision at Phase 02 entry; the Phase 02 plan must be executable for either answer):
+  The owner answered U1-U6 on 2026-11-17: "Only the deployed site API, the attention collector and the perps collector on this PC. No VPN or exit node." So:
+  - One API process runs C1-C5.
+  - `mysite-feeder`, a home server and other devices do not call these hosts from this IP.
+  - The public IP is the PC's own.
+  - Perp S2 is not running. When it is authorized, it uses the headroom left outside the shares.
+
+  Approved shares (owner, 2026-11-17; written by Phase 02 into `budget_shares.json`):
+
+  | Host | Documented limit | Share |
+  |---|---|---|
+  | `api.binance.com` | 6,000 weight / 60 s | 1,200 weight / 60 s |
+  | `api.bybit.com` | 600 requests / 5 s | 50 requests / 5 s |
+  | `www.bitstamp.net` | 10,000 requests / 600 s | 600 requests / 600 s |
+
+  Proposed and not yet approved, asked when the perp bar sources are: `fapi.binance.com` 480 weight / 60 s, `api.hyperliquid.xyz` 240 weight / 60 s. `api.kraken.com` has no share; one is asked only if the conversion fallback triggers.
+- Perp lane: no agreement exists and none is invented. Both lanes want the forward-only Hyperliquid `metaAndAssetCtxs` snapshot. Phase 02 and Phase 04 plans must work with the perp lane absent (C-9) and must not read, write or lock anything under `cache/perp/`. A shared-collection agreement is an owner decision (D-PT-5); until then this program collects its own copy within its share.
+- Phases 05 and 06: adapters that call a venue host (exchange announcements, margin borrow) call `budget.acquire`, so they wait for Phase 02, and each of their hosts needs a row in `budget_shares.json` (rule above). Phase 06 Stage 1 (the unlock-schedule archive and the daily supply-input snapshot of section 12.1) and Phase 05's publisher feeds call no venue host and do not wait for the budget.
+
+Collector placement (D-PT-2, answered 2026-11-17: **B, separate process with its own Windows logon task**):
 
 | Option | Shape | Trade-off |
 |---|---|---|
-| A in-API | worker started in `lifespan` like `spot_volume_refresh` | least operations; every API restart is a hole in forward-only minute data |
-| B separate process (recommended by this REF) | `python -m api.data.pair_trading.collector`, own launcher under `deploy/pair-trading/`, heartbeat file like `attention_collector` | survives API restarts; one more scheduled task for the owner |
+| A in-API | worker started in `lifespan` like `spot_volume_refresh` | not chosen, not built |
+| B separate process (chosen) | `python -m api.data.pair_trading.collector`, own launcher under `deploy/pair-trading/` with its own Windows scheduled task at logon, heartbeat file like `attention_collector` | survives API restarts; one more scheduled task, registered by the owner |
 
 The collector core (`run_once`, `run_forever`, injectable clock, fetch and sleep) is independent of FastAPI in both options. Phases 05 and 06 use their own one-shot scripts run by the host scheduler (precedent: `api/scripts/snapshot_liqtide.py` exit-code contract), so they do not depend on this decision.
 
@@ -462,19 +529,21 @@ Pinned for the composer (requests from the Phase 07 plan):
 
 ### 12.1 Daily archive (starts as soon as Phase 01 is VERIFIED and the source is approved; not blocked by chart work)
 
-- One-shot `api/scripts/pair_trading_archive_supply.py` run daily by the host scheduler on the owner's PC; launcher under `deploy/pair-trading/`.
-- Store `cache/pair_trading/supply/archive/<source_id>/<YYYY-MM-DD>/`: an allow-listed factual projection of the index and of each universe coin's schedule file (slug read from that day's index), plus `fetched_at`, HTTP `Last-Modified`, `ETag`, byte count and SHA-256 of the raw body. The raw body itself is kept only if the approval scope has `retain_raw`.
+- One-shot `api/scripts/pair_trading_archive_supply.py` run daily by its own Windows scheduled task on the owner's PC, at 12:00 local time with "run as soon as possible after a missed start", so a PC that was off still archives that day when it starts (owner 2026-11-17); launcher under `deploy/pair-trading/`.
+- Store `cache/pair_trading/supply/archive/<source_id>/<YYYY-MM-DD>/` (under `cache.CACHE_ROOT`, section 2): an allow-listed factual projection of the index and of each universe coin's schedule file (slug read from that day's index), plus `fetched_at`, HTTP `Last-Modified`, `ETag`, byte count and SHA-256 of the raw body. The raw body itself is kept only if the approval scope has `retain_raw`.
+- Schedule source (owner 2026-11-17): the DefiLlama emissions file is rejected (undocumented file). An alternative-source study is running. The schedule archive stays BLOCKED until the owner picks a source (umbrella B-11); that source's row, adapter name and projection replace the DefiLlama ones through the contract owner. The supply-input snapshot below does not wait for it.
 - First write for a date wins; a snapshot is never rewritten. A missed day is a recorded gap. Nothing is committed to git (local, gitignored; the owner backs it up) until a redistribution check is recorded.
 - Timestamps kept apart: fetch time, HTTP modification, schedule revision first seen, supply timestamp, valuation timestamp.
 - Also archived daily for the same reason: the eligible list with ids and ranks (from the Phase 01 universe, no provider call), and the supply inputs below. Price inputs are not archived here: `usd_value` reads Phase 02's daily bars and conversion bars (section 8.6), which are kept for all available history (8.2) and never rewritten.
 
 Supply inputs for `pct_circulating` and `pct_max_supply` (CR-06-1; Phase 06 Stage 1 builds, Stage 2 reads):
 
-- Source: candidate A or B of section 6, chosen at Phase 06 Stage 1 research from documentation and terms, and approved by the owner (`collect`, `retain`; `display` at Stage 2; `retain_raw` asked). With A the figures stay inside the emissions projection and no second adapter exists. With B (or any other approved source) the adapter is `api/data/pair_trading/supply_inputs_<source>.py`, called by the same daily one-shot after the schedules, and its projection is archived as the member `supply_inputs.json` under `cache/pair_trading/supply/archive/<source_id>/<YYYY-MM-DD>/` through the same first-write-wins writer.
+- Source (chosen 2026-11-17): candidate B, CoinGecko `GET /coins/markets` requested by CoinGecko id list, row `coingecko-supply`, approved for `collect` and `retain`; `retain_raw` = no; `display` is asked at Stage 2. Candidate A is dropped with the emissions source. The adapter is `api/data/pair_trading/supply_inputs_coingecko.py`, called by the same daily one-shot, and its projection is archived as the member `supply_inputs.json` under `cache/pair_trading/supply/archive/coingecko-supply/<YYYY-MM-DD>/` through the same first-write-wins writer.
 - Identity: rows are keyed by the CoinGecko id of the universe snapshot (accepting `alt_ids` from `identity.json`), never by ticker. A coin the source does not return reads `missing` for that day. Where the identity registry records a redenomination without a `ratio`, a supply figure is not paired with schedule tokens of the other unit; the measure is `unavailable-input`.
 - Fields and units (allow-list): `circulating_supply` and `max_supply` in tokens (whole coins of that asset, `unit = "tokens"`), as the source states them; `total_supply` kept apart and never substituted for either; no price, market value or volume field is kept, so no second US-dollar path exists. `max_supply` stated as none gives `pct_max_supply` = `missing` with the reason "the source states no maximum supply".
 - Time: `observed_at` = the source's own update time for that coin (ISO-8601 UTC), `fetched_at` = fetch time, archive date = UTC fetch date; the three are kept apart. A measure uses the newest archived supply snapshot dated on or before its computation date, never a later one and never an interpolated value; that snapshot's `observed_at` is the measure's `prov.observed_at`, and a snapshot older than the source's `stale_after_seconds` makes the measure `stale`, shown with its date.
 - Calls: one batched request per daily run for the eligible ids (paging limit read from the documentation), stopping at the first 429. The source is not a venue host, so it does not use the budget ledger (it runs before Phase 02 exists); its daily call is added to the list of callers of that host in the Phase 06 Stage 1 report, because a free limit is shared with the existing attention jobs.
+- Key (owner 2026-11-17): a free CoinGecko Demo key, created by the owner and set only in the private environment on the PC as `PAIR_TRADING_COINGECKO_DEMO_KEY` (section 14). The adapter reads it at call time and sends it as CoinGecko documents for Demo keys. It never logs, archives, commits or echoes the key. With the variable unset, nothing is requested and that day's supply snapshot is recorded as failed with the reason "Demo key not set". The row's `key_required` is `true`.
 - Permission: until the chosen source is approved, nothing is requested and both measures read `unavailable-input` with the reason naming the unapproved input. Minimum for Phase 06 VERIFIED: approved supply inputs archived for the universe coins with an upcoming unlock; otherwise AC-13's real-data leg is BLOCKED and goes to the owner.
 
 ### 12.2 Revisions (AC-15)
@@ -533,7 +602,7 @@ Coordination note (not an agreement): the perp lane plans its own site-wide labe
 
 ## 14. Seeder, env names and tests (PROPOSED)
 
-- Env: `SCREENER_CACHE_ROOT` (EXISTING) redirects everything under `cache/pair_trading/`. New path overrides, resolved at call time, refused by the seeder when they point at the real files: `PAIR_TRADING_IDENTITY_PATH`, `PAIR_TRADING_SOURCES_PATH`. Phase 02 flag `PAIR_TRADING_COLLECTOR` (off under pytest and in the E2E env). Later phases declare their own override names in their plans with the same prefix.
+- Env: `SCREENER_CACHE_ROOT` (EXISTING) redirects everything under `cache/pair_trading/`. New path overrides, resolved at call time, refused by the seeder when they point at the real files: `PAIR_TRADING_IDENTITY_PATH`, `PAIR_TRADING_SOURCES_PATH`. Phase 02 flag `PAIR_TRADING_COLLECTOR` (off under pytest and in the E2E env). Phase 06 Stage 1 secret `PAIR_TRADING_COINGECKO_DEMO_KEY` (owner 2026-11-17): the owner's free CoinGecko Demo key, set only in the private env on the owner's PC. It is never in the repo, `deploy/` files, `playwright.config.ts`, logs or archives, and no test or seeder needs it (tests inject a fake key). Later phases declare their own override names in their plans with the same prefix.
 - `api/scripts/seed_e2e_pair_trading.py` calls each phase's seed module explicitly. Seed modules write through the real store writers and run the real analytics, then `check()` asserts every designed state is present and exits non-zero with the missing states (pattern `seed_pairs` / `check_pairs_results`).
 - Facts file: `web/e2e/.pair-trading-manifest.json`.
 - E2E specs: `web/e2e/pair-trading-screen.spec.ts` (Phase 01 creates it for the coin list and status panel; 03 and 08 extend it while they hold the Screen page), `pair-trading-pair.spec.ts` (04; 08 and 07 extend), `pair-trading-timeline.spec.ts` (07), `pair-trading-headlines.spec.ts` (05, side lane), `pair-trading-supply.spec.ts` (06, drawer block), `pair-trading-section.spec.ts` (09). `web/e2e/pairs.spec.ts` must pass unchanged in every phase.
@@ -549,3 +618,16 @@ Resolved change requests (contract owner, 17-11-26; phase plans 02, 04, 05, 06, 
 - CR-05-1 (section 9, section 3): venue-host shares live in `budget_shares.json`, a shared entry file held 02 -> 04 (conditional) -> 05 -> 06 Stage 2 in execution order; a later phase adds only the row of a host it newly calls, with its own caller inventory and the owner's approval.
 - CR-06-1 (sections 6, 12.1): supply-input candidates A and B added as `pending` candidates; adapter path `supply_inputs_<source>.py` (Phase 06 Stage 1, only for an approved source other than A); identity, units, time and permission rules fixed. No source is validated or approved by this change.
 - CR-06-2 (section 12.3): reviewed project-statement file `unlock_annotations.json` and its reader, owned by Phase 06 Stage 2; primary-source and exact-match rules fixed.
+
+Changes from the owner decisions of 2026-11-17 (contract owner, 17-11-26; Phase 02 plan, umbrella and registry reconciled the same day):
+
+- CR-PT-02-3 (section 5 rules 9-10, section 6): perp identity rule (method `venue-field`, index constituents, venue multiplier) and the new evidence method `price-consistency` for Hyperliquid as a second venue. `Evidence.method` in `api/models/pair_trading/universe.py` and `web/lib/types/pair-trading/universe.ts` gains the value (Phase 02 by transfer).
+- CR-PT-02-4 (section 5 rules 11-12, section 3): Hyperliquid quote correction and identity probe v2. The probe, its test and fixtures, and the `coins` block of `identity.json` transfer 01 -> 02.
+- Owner decisions recorded:
+  - D-PT-2: B, separate process. Sections 3 and 9.
+  - D-PT-4: A. Section 8.2.
+  - P-PT-INV answer and the three approved shares. Section 9.
+  - P-PT-FX: Bitstamp after the fill probe, Kraken fallback. Sections 6 and 8.6.
+  - Source approvals. Section 6.
+  - Phase 06 supply input: CoinGecko `/coins/markets`, Demo key, `retain_raw` no, 12:00 local with catch-up; DefiLlama rejected. Sections 6, 12.1 and 14.
+- Corrections: section 1 (perp S1 code is in this checkout), section 2 (cache path is relative to `CACHE_ROOT`).

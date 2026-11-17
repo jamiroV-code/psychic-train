@@ -13,7 +13,7 @@ metadata:
 
 **Date**: 16-11-26
 **Complexity**: COMPLEX
-**Status**: 🧪 IN PROGRESS (Phase 01 ✅ VERIFIED 17-11-26; Phase 06 Stage 1 and Phase 02 at RESEARCH; phases 02-09 validate-contract pending)
+**Status**: 🧪 IN PROGRESS (Phase 01 ✅ VERIFIED 17-11-26; Phase 02 loop steps 1-3 done and owner decisions recorded 17-11-26, ready for PVL; Phase 06 Stage 1 research done, schedule archive blocked until the owner picks an unlock-schedule source; phases 02-09 validate-contract pending)
 
 - Program type: PHASE PROGRAM (9 phases, gated joins, supervised)
 - Feature folder: `process/features/pair-trading/`
@@ -247,21 +247,23 @@ All 20 criteria have an owning phase. Agent-Probe is never the sole proof.
 
 ## Owner Decisions and Prerequisites
 
-Each is asked at the phase that needs it; the plan worker for that phase states the options and a recommendation. Answered so far: Identity review (G6, 17-11-26) and D-PT-PERP (deferral, 17-11-26).
+Each is asked at the phase that needs it; the plan worker for that phase states the options and a recommendation. Answered so far: Identity review (G6, 17-11-26); D-PT-PERP (deferred 17-11-26, then "go ahead" with the rule 17-11-26); and on 17-11-26 D-PT-2, D-PT-4, P-PT-INV, P-PT-FX, the Phase 02 source approvals, and the Phase 06 supply input, `retain_raw` and run time. Open: the Phase 06 unlock-schedule source and the owner's review of the identity probe v2 differences.
 
-| ID | Needed before | Question | Recommendation in the contracts REF |
+| ID | Needed before | Question | Answer or recommendation |
 |---|---|---|---|
-| D-PT-2 | Phase 02 EXECUTE | Collector inside the API or as a separate process (a new always-on process on your PC)? | Separate process |
-| D-PT-4 | Phase 02 EXECUTE | Retention above the north-star "about 200 bars" note | 1m and 5m 31 days, 15m 90 days, 1h and 4h 2 years, 1d all |
-| P-PT-FX | Phase 02 EXECUTE | A validated, approved quote-to-USD conversion source for every non-USD quote the bar sources use (REF 8.6) | Candidates are validated at Phase 02 research; none is validated yet |
-| Later venue-host shares | Phase 05 Step I; Phase 06 Stage 2 borrow; Phase 04 only if a new host | Your approval of a share for each venue host a later phase newly calls, from that phase's caller inventory (REF 9, `budget_shares.json`) | Asked at that phase's research; no host is pre-approved |
-| Supply-input source | Phase 06 Stage 1 (snapshot), Stage 2 (live measures) | Which source gives circulating and maximum supply: the emissions files' own figures (A) or CoinGecko coin market data (B) (REF 12.1) | Phase 06 research recommends one after reading terms; neither is validated |
-| Identity review | Phase 01 exit | Your one-time review of the identity registry content after the live probe | ANSWERED 2026-11-17: "approve as proposed" (122 verified / 308 unverified / 0 legacy, `status: reviewed`, commit `c3792419`) |
+| D-PT-2 | Phase 02 EXECUTE | Collector inside the API or as a separate process (a new always-on process on your PC)? | ANSWERED 2026-11-17: B, a separate process with its own Windows logon task (REF 9). `api/main.py` is not edited by Phase 02 |
+| D-PT-4 | Phase 02 EXECUTE | Retention above the north-star "about 200 bars" note | ANSWERED 2026-11-17: A. 1m 31 days, 15m 90 days, 1h 2 years, 1d all; 5m and 4h are derived (REF 8.2). The entry in `process/context/decisions.md` is still owed by the Master Planner |
+| P-PT-FX | Phase 02 EXECUTE | A validated, approved quote-to-USD conversion source for every non-USD quote the bar sources use (REF 8.6) | ANSWERED 2026-11-17: Bitstamp `usdtusd` and `usdcusd`, after a one-time probe that keeps no data and measures 1m trade coverage. A quote under 90% uses Kraken; no peg. A Kraken share is asked only if the fallback triggers |
+| Later venue-host shares | Phase 05 Step I; Phase 06 Stage 2 borrow; Phase 04 only if a new host; perp bar hosts | Your approval of a share for each venue host a later phase newly calls, from that phase's caller inventory (REF 9, `budget_shares.json`) | Asked at that phase's research. Proposed for the perp bar sources: `fapi.binance.com` 480 weight/min, `api.hyperliquid.xyz` 240 weight/min; not approved |
+| Supply-input source | Phase 06 Stage 1 (snapshot), Stage 2 (live measures) | Which source gives circulating and maximum supply (REF 12.1) | ANSWERED 2026-11-17: CoinGecko `/coins/markets` (row `coingecko-supply`) with a free Demo key. The owner creates the key and sets it in the private env as `PAIR_TRADING_COINGECKO_DEMO_KEY` (REF 14). Collect and retain; `retain_raw` = no; display asked at Stage 2 |
+| Phase 06 run time | Phase 06 Stage 1 | Local time of the daily archive task | ANSWERED 2026-11-17: 12:00 local, with catch-up after a missed start |
+| Phase 06 unlock-schedule source | Phase 06 Stage 1 schedule archive | Which source gives the unlock schedules | OPEN. The owner rejected DefiLlama's undocumented file on 2026-11-17. An alternative-source study is running; the schedule archive stays blocked until you pick one (B-11) |
+| Identity review | Phase 01 exit | Your one-time review of the identity registry content after the live probe | ANSWERED 2026-11-17: "approve as proposed" (122 verified / 308 unverified / 0 legacy, `status: reviewed`, commit `c3792419`). Probe v2 differences: OPEN, you re-approve only the differences after the re-run (Phase 02 Step 0.10) |
 | Below-minimum supply family | Phase 06, only if it happens | What to do with a family that cannot reach its real-data minimum | Stays BLOCKED until you decide |
 | D-PT-5 | only if you want it | Shared Hyperliquid snapshot collection with the perp lane | No agreement exists; default is separate copies within the approved share |
-| P-PT-INV | Phase 02 EXECUTE | Written inventory of every caller of each exchange host from the owner's PC and other machines | Known callers listed in REF 9; unknown ones named there |
-| Source approvals | each phase | One approval per source through the existing workflow | REF 6 lists candidates; none is approved or validated |
-| D-PT-PERP | Phase 02 entry (before any perp data in Phase 02/04) | Rule for verifying perp-market identity (the CoinGecko free mapping covers spot only, so every perp market is `unverified` today) | ANSWERED 2026-11-17: deferred to Phase 02 research, which proposes the rule; until then all perps stay `unverified` (backlog `perp-market-identity-rule_NOTE_17-11-26.md`) |
+| P-PT-INV | Phase 02 EXECUTE | Written inventory of every caller of each exchange host from the owner's PC and other machines | ANSWERED 2026-11-17: "Only the deployed site API, the attention collector and the perps collector on this PC. No VPN or exit node." Approved shares: Binance spot 1,200 of 6,000 weight/min; Bybit 50 of 600 requests per 5 s; Bitstamp 600 of 10,000 requests per 10 min (REF 9) |
+| Source approvals | each phase | One approval per source through the existing workflow | Approved 2026-11-17 (collect, retain, display): `binance-spot`, `bybit-spot`, the conversion source (Bitstamp, or Kraken for a quote the probe sends there). `coingecko-supply` collect and retain. Rejected: `defillama-emissions`. Perp bar sources wait for verified perp markets. Table in REF 6 |
+| D-PT-PERP | Phase 02 entry (before any perp data in Phase 02/04) | Rule for verifying perp-market identity | ANSWERED 2026-11-17: go ahead (REF 5 rules 9-10). A perp is verified when the venue's own index-constituent list names an already verified spot market of the coin, with the multiplier from the venue. Hyperliquid passes only as a second venue, through `price-consistency`. The probe fix (per-exchange CoinGecko tickers, Hyperliquid quote, missing coin) is approved and runs before Phase 02 builds (REF 5 rules 11-12) |
 
 Observation (owner, 2026-11-17): EURC (euro stablecoin) passes narrative eligibility. Pair Trading keeps mirroring the narrative list; the question belongs to the narrative section owner (backlog `eurc-narrative-eligibility_NOTE_17-11-26.md`).
 
@@ -271,12 +273,13 @@ Not owner questions (technical defaults chosen from evidence at the phase's rese
 
 | ID | Blocker | Affects | Safest next action |
 |---|---|---|---|
-| B-1 | No source is approved; per-source terms have not been read | every phase's real-data exit | Owner approves sources one at a time at each phase entry |
-| B-2 | No agreement with the perp lane on shared collection or on its planned word guard's scan scope; its code is not in this checkout | 02, 04, 05 | Plans assume no integration; Phase 02 and 05 research re-read the perp plan read-only and report |
-| B-3 | Venue callers outside this checkout are unknown (other worktrees, `mysite-feeder`, future home server) | 02 budget share | P-PT-INV before Phase 02 EXECUTE |
+| B-1 | Most sources are not approved yet. Approved: the Phase 01 probe hosts; on 17-11-26 `binance-spot`, `bybit-spot`, the conversion source and `coingecko-supply` | every phase's real-data exit | Owner approves sources one at a time at each phase entry |
+| B-2 | No agreement with the perp lane on shared collection or on its planned word guard's scan scope. Its S1 code is in this checkout (REF 1, corrected 17-11-26) and is read-only for this program | 02, 04, 05 | Plans assume no integration; Phase 02 and 05 research re-read the perp plan read-only and report |
+| B-3 | RESOLVED 17-11-26. Venue callers outside this checkout were unknown; the owner answered: only the deployed API, the attention collector and the perp collector, no VPN or exit node | 02 budget share | Shares approved (REF 9) |
 | B-4 | "Large transfers to or from labelled wallets": research unresolved. Earlier research did not identify a free structured source; that is not proof none exists | 06, AC-16 | Phase 06 research continues the search and reads terms; without an approved source the family is BLOCKED and goes to the owner |
 | B-5 | "Buyback or burn amounts with method text": research unresolved, same status | 06, AC-16 | Same as B-4 |
-| B-10 | No quote-to-USD conversion source has been validated; without one, coins quoted in a stablecoin have no US-dollar figure | 02, then 03, 04, 06, 08 | P-PT-FX at Phase 02 research and entry; until then those figures read "conversion unavailable" |
+| B-10 | Conversion source chosen 17-11-26 (Bitstamp); its 1m trade coverage is not measured yet. If a quote falls under 90%, Kraken serves that quote, and `api.kraken.com` has no approved share | 02, then 03, 04, 06, 08 | Phase 02 Step D0 fill probe; a fallback asks the owner for a Kraken share before its first call. Until then, those figures read "conversion unavailable" |
+| B-11 | No unlock-schedule source: the owner rejected DefiLlama's undocumented emissions file on 17-11-26. An alternative-source study is running | Phase 06 Stage 1 schedule archive (AC-13 to AC-15), then 07 | The owner picks a source from the study; the contract owner then renames the Phase 06 rows. The supply-input snapshot (`coingecko-supply`) is not blocked |
 | B-6 | Contract-level venue identity is unverified for every coin; thousand-unit factors were read from symbol names only | 01, AC-3 | Phase 01 probe reads venue contract fields; unresolved coins stay "identity unverified" |
 | B-7 | Hyperliquid publishes no listing date and its daily history may have a floor near 2020-08-19 | 03, AC-5 | Listing start stays "unknown" unless an announcement is recorded; such coins read "anchor not covered", never "late listing" |
 | B-8 | Chain staking endpoints and Snapshot space ownership were not verified in this planning pass | 06, 07 | Named as candidates only; verified at those phases' research with approval |
@@ -318,11 +321,11 @@ Not owner questions (technical defaults chosen from evidence at the phase's rese
 |---|---|
 | 0 - Pre-program (plan creation) | ✅ COMPLETE (plan set exited pre-program; first inner PVL Gate: PASS and EXECUTE authorized 17-11-26; its `phase-00-plan-set` report file is not written) |
 | 01 - Identity | ✅ VERIFIED (17-11-26; owner User Confirmation "it works" on the PC; report `phase-01-identity_REPORT_16-11-26.md`) |
-| 02 - Collection | ⏳ PLANNED (plan drafted; validation pending) |
+| 02 - Collection | ⏳ PLANNED (loop steps 1-3 finished 17-11-26; owner decisions recorded 17-11-26; next: PVL) |
 | 03 - Screen | ⏳ PLANNED (plan drafted; validation pending) |
 | 04 - Pair | ⏳ PLANNED (plan drafted; validation pending) |
 | 05 - Headlines | ⏳ PLANNED (plan drafted; validation pending) |
-| 06 - Supply | ⏳ PLANNED (plan drafted; validation pending) |
+| 06 - Supply | ⏳ PLANNED (Stage 1 research finished 17-11-26; schedule archive blocked pending the unlock-source pick; supply-input snapshot decided) |
 | 07 - Timeline | ⏳ PLANNED (plan drafted; validation pending) |
 | 08 - Conditions | ⏳ PLANNED (plan drafted; validation pending) |
 | 09 - Integrated proof | ⏳ PLANNED (plan drafted; validation pending) |
@@ -410,30 +413,44 @@ The usage lines of the two `vc-audit-plans` validators were read on 17-11-26: ea
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-- Last completed phase: Phase 01 ✅ VERIFIED (owner User Confirmation 2026-11-17). Phase 06 Stage 1 and Phase 02 at RESEARCH since 2026-11-17.
+- Last completed phase: Phase 01 ✅ VERIFIED (owner User Confirmation 2026-11-17). Phase 02 inner loop steps 1-3 finished 17-11-26 and owner decisions recorded 17-11-26; Phase 06 Stage 1 steps 1-3 finished 17-11-26.
 - Validate-contract status: Phase 01 written, Gate: PASS (inner PVL 17-11-26); phases 02-09 pending (vc-validate-agent writes per phase)
 - Supporting context files loaded: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`; `process/development-protocols/phase-programs.md`; the frozen SPEC; session research notes (historical, re-checked at each phase).
-- Next step for a fresh agent: read this file (Current Execution State), `phase-01-identity_REPORT_16-11-26.md`, and the Phase 06 and Phase 02 plans' Resume handoffs. Do not edit the frozen SPEC.
-- Current phases: Phase 06 Stage 1 and Phase 02, both at RESEARCH (research only; no source code, no provider calls beyond read-only documentation/terms pages).
+- Next step for a fresh agent: read this file (Current Execution State), `phase-01-identity_REPORT_16-11-26.md`, and the Phase 02 and Phase 06 plans' Resume handoffs. Do not edit the frozen SPEC.
+- Current phases: Phase 02 ready for PVL (its first EXECUTE step is Step 0.10, identity probe v2); Phase 06 Stage 1: supply-input snapshot decided, schedule archive blocked until the owner picks an unlock-schedule source.
 - Execute-agent start instruction: none. No phase may execute until it passes PVL and the owner says "ENTER EXECUTE MODE" for it.
 
 ---
 
 ## Current Execution State
 
-Last updated: 17-11-26 (Phase 01 VERIFIED; Phase 06 S1 and Phase 02 RESEARCH started)
+Last updated: 17-11-26 (owner decisions for Phase 02 and Phase 06 recorded in the REF, the registry, this file and the Phase 02 plan)
 Completed phases: Phase 0 (plan creation); Phase 01 - Identity ✅ VERIFIED (owner User Confirmation 2026-11-17 "it works": local preview of the worktree build on the PC against a copy of the real store, 74 coins, snapshot 2026-11-11, drawer, leg selection reload).
-Current phases: Phase 06 Stage 1 (Supply daily archive) and Phase 02 (Collection), in parallel (branch `claude/pair-trading-p01-identity`, worktree `C:/Users/jamir/Documents/my_site-pair-trading`; not pushed, no PR)
-Current loop step: RESEARCH (Phase 06 Stage 1 and Phase 02, started 2026-11-17)
+Current phases: Phase 02 (Collection) and Phase 06 Stage 1 (Supply daily archive). Branch `claude/pair-trading-p02-collection`, worktree `C:/Users/jamir/Documents/my_site-pair-trading`; not pushed, no PR.
+Current loop step: PVL (Phase 02 is ready for PVL: loop steps 1-3 finished and its owner decisions recorded 17-11-26). Phase 06 Stage 1 is at PLAN-SUPPLEMENT: its plan is being updated with the 17-11-26 decisions, and its schedule archive is blocked pending the unlock-source pick (B-11).
 Validate-contract status: Phase 01 Gate: PASS (inner PVL 17-11-26); phases 02-09 pending
 Program Net Gate: PENDING
 Phase 01 commits: code `9d424f0a`; review fixes `2f51f623` (M1-M2, m1-m9, independent Opus review, no blockers); G6 registry `c3792419` (owner "approve as proposed" 2026-11-17; 122 verified / 308 unverified / 0 legacy; `status: reviewed`); EVL PASS `5a4e404c`; EVL delta PASS `c4ece126`; process commits `9ae2a848`, `ca4d411a` and the Phase 01 report commit.
 Phase 01 evidence: baseline on `149a6c91` pytest 3905/6/5, vitest 67/642, E2E baseline failures `narrative.spec.ts:267`, `narrative.spec.ts:376`, `screener.spec.ts:59`; no failure beyond baseline at EVL and EVL delta. Probe re-run 2026-11-17T04:00:21Z-04:19Z, 0 errors (`api/data/cache/pair_trading/identity_probe/2026-11-17/report.md`). G7 2026-11-17T15:49:54Z on `ca4d411a`, read-only on a copy of the real store: parity 74 = 74 `match: true`, snapshot 2026-11-11, narratives 2026-10-18, `payload_problems` [] on `/universe` and `/section`.
-Owner decisions 17-11-26: perp identity rule deferred to Phase 02 research (D-PT-PERP; all perps `unverified`); EURC passes narrative eligibility, noted for the narrative section owner, Pair Trading keeps mirroring.
-Entry still open: Phase 06 Stage 1 EXECUTE needs the emissions source approved; Phase 02 EXECUTE needs D-PT-2, D-PT-4, P-PT-FX, P-PT-INV, with D-PT-PERP proposed by its research.
+Owner decisions 17-11-26 (first batch): perp identity rule deferred to Phase 02 research (D-PT-PERP); EURC passes narrative eligibility, noted for the narrative section owner, Pair Trading keeps mirroring.
+Owner decisions 17-11-26 (Phase 02 batch):
+- D-PT-2: B, separate process with its own Windows logon task.
+- D-PT-4: A. 1m 31 days, 15m 90 days, 1h 2 years, 1d all.
+- P-PT-INV: "Only the deployed site API, the attention collector and the perps collector on this PC. No VPN or exit node."
+- Shares: Binance spot 1,200 of 6,000 weight/min; Bybit 50 of 600 requests per 5 s; Bitstamp 600 of 10,000 requests per 10 min.
+- P-PT-FX: Bitstamp `usdtusd` and `usdcusd` after a one-time no-retention probe of 1m trade coverage. A quote under 90% uses Kraken; no peg.
+- Approved (collect, retain, display): `binance-spot`, `bybit-spot`, the conversion source. Perp bar sources wait for the perp rule.
+- D-PT-PERP: "go ahead" with the index-constituent rule; Hyperliquid only through `price-consistency` as a second venue.
+- The probe fix is approved before Phase 02 builds: per-exchange CoinGecko tickers, Hyperliquid quote, the missing coin, re-run, owner re-approves only the differences.
+
+Owner decisions 17-11-26 (Phase 06 batch, recorded in the REF and here only): supply input CoinGecko `/coins/markets` with a free Demo key (env `PAIR_TRADING_COINGECKO_DEMO_KEY`, set by the owner in the private env); `retain_raw` = no; daily run 12:00 local with catch-up; DefiLlama's undocumented emissions file rejected, alternative-source study running.
+Entry still open:
+- Phase 02: PVL, then "ENTER EXECUTE MODE". In EXECUTE, Step 0.10 (identity probe v2 and the owner's approval of its differences) comes before Step A, and the Step D0 fill probe before the conversion adapter.
+- Phase 06 Stage 1: the unlock-schedule source pick (B-11) for the archive; the Demo key in the private env for the supply-input snapshot.
+
 Backlog: `process/features/pair-trading/backlog/` B-a..B-e.
 Model: all phase work ran on Opus 5.5 (owner removed Fable from all roles).
-Contract changes since first draft: CR-PT-02-1 (`collector_jobs.py` shared entry file), CR-PT-02-2 (`identity.json` `references` block), CR-PT-03-1 (late-start rule on the anchor's own date), CR-PT-04-1 (notional `n`), Phase 07 composer pins (REF 11.4), all 16-11-26; CR-05-1 (venue-host shares in `budget_shares.json`, REF 9), CR-06-1 (supply-input candidates and rules, REF 6 and 12.1), CR-06-2 (`unlock_annotations.json`, REF 12.3), all 17-11-26. None open.
+Contract changes since first draft: CR-PT-02-1 (`collector_jobs.py` shared entry file), CR-PT-02-2 (`identity.json` `references` block), CR-PT-03-1 (late-start rule on the anchor's own date), CR-PT-04-1 (notional `n`), Phase 07 composer pins (REF 11.4), all 16-11-26; CR-05-1 (venue-host shares in `budget_shares.json`, REF 9), CR-06-1 (supply-input candidates and rules, REF 6 and 12.1), CR-06-2 (`unlock_annotations.json`, REF 12.3), CR-PT-02-3 (perp identity rule and evidence method `price-consistency`, REF 5 rules 9-10), CR-PT-02-4 (Hyperliquid quote correction and identity probe v2 with the probe and `coins` block transferred 01 -> 02, REF 5 rules 11-12), all 17-11-26. None open.
 
 Loop step values: RESEARCH | INNOVATE | PLAN-SUPPLEMENT | PVL | EXECUTE | EVL | UPDATE-PROCESS
 Orchestrator rule: read "Current loop step" and "Validate-contract status" before spawning any subagent. Never spawn an execute agent when the loop step is RESEARCH, INNOVATE, PLAN-SUPPLEMENT or PVL, or without the owner's explicit "ENTER EXECUTE MODE" for that phase.

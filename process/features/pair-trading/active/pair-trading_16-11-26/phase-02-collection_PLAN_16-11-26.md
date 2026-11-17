@@ -15,13 +15,13 @@ metadata:
 **Umbrella plan:** process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
 **Date**: 16-11-26
 **Complexity**: COMPLEX (one phase of a 9-phase program)
-**Status**: ⏳ PLANNED (inner loop steps 1-3 RESEARCH, INNOVATE, PLAN-SUPPLEMENT done 17-11-26; owner decisions pending, see [Owner decision request](#owner-decision-request-draft-17-11-26))
+**Status**: ⏳ PLANNED (inner loop steps 1-3 RESEARCH, INNOVATE, PLAN-SUPPLEMENT done 17-11-26; owner decisions recorded 17-11-26, see [Decision Summary](#decision-summary-innovate-17-11-26) O-1 to O-9; next: PVL)
 **Phase status:** ⏳ PLANNED
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_REPORT_16-11-26.md (flat in the program task folder)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
 **Contracts:** pair-trading-contracts_REF_16-11-26.md (sections 6, 8.1-8.3, 8.6, 9, 10, 14). **Ownership:** phase-blast-radius-registry.md (Phase 02 rows)
 
-**TL;DR:** After this phase your PC collects price bars for every eligible coin with a verified market, at 1m, 5m, 15m, 1h, 4h and 1d, inside a share of each exchange's request limit that you approved, and keeps real gaps as gaps. Every bar can be read in US dollars through a dated, sourced conversion bar, with no peg assumed; where the conversion bar is missing the value reads "conversion unavailable". The status panel gains a collection block showing what is covered, the gaps, the conversion coverage, the budget use and whether the collector is alive. No chart is built here. Four things must be settled by you before any build: where the collector runs (D-PT-2), how long bars are kept (D-PT-4), the caller inventory (P-PT-INV) and the conversion source (P-PT-FX).
+**TL;DR:** After this phase your PC collects price bars for every eligible coin with a verified market, at 1m, 5m, 15m, 1h, 4h and 1d, inside a share of each exchange's request limit that you approved, and keeps real gaps as gaps. Every bar can be read in US dollars through a dated, sourced conversion bar, with no peg assumed; where the conversion bar is missing the value reads "conversion unavailable". The status panel gains a collection block showing what is covered, the gaps, the conversion coverage, the budget use and whether the collector is alive. No chart is built here. You settled the entry questions on 17-11-26: the collector runs as its own process (D-PT-2), bars are kept per option A (D-PT-4), the caller inventory and three shares (P-PT-INV), and Bitstamp for conversion after a fill probe (P-PT-FX). The first build step is identity probe v2 (Step 0.10), so more coins and the perp markets get checked identities before any bar is collected.
 
 Quick links: [Purpose](#purpose) / [Research Findings](#research-findings-17-11-26) / [Owner decision request](#owner-decision-request-draft-17-11-26) / [Entry Gate](#entry-gate) / [Checklist](#implementation-checklist) / [Acceptance Criteria](#acceptance-criteria) / [Exit Gate](#exit-gate) / [Verification Evidence](#verification-evidence) / [Handoff](#resume-and-execution-handoff)
 
@@ -48,16 +48,16 @@ Existing code this phase copies patterns from and never edits (REF section 1; re
 | Binance returns HTTP 451 to GitHub runners | `api/data/attention/spot_volume.py` |
 | Test isolation and worker-off defaults | `api/tests/conftest.py :: isolated_cache` |
 
-### Owner decisions and prerequisites asked at entry (none is answered; research done 17-11-26)
+### Owner decisions and prerequisites asked at entry (answered 17-11-26)
 
-| ID | Question | Options | Recommendation (from the research below) |
+| ID | Question | Options | Owner answer 2026-11-17 |
 |---|---|---|---|
-| D-PT-2 | Where does the collector run? | A: inside the API (started in `lifespan`). B: its own process with a launcher and heartbeat. | B. Numbers in [D-PT-2 and D-PT-4](#d-pt-2-and-d-pt-4-restated-with-numbers). The plan is executable for either answer (Step F has an A branch and a B branch; only one is built). |
-| D-PT-4 | How long are bars kept? | A: REF 8.2 table (1m 31 days, 15m 90 days, 1h 2 years, 1d all). B: north-star "about 200 bars". C: 1m 8 days, rest as A. | A: about 9.2 million rows, roughly 0.4-0.6 GB on disk for today's 124 series. The decision-log edit is made by the Master Planner, not by this phase. |
-| P-PT-INV | Confirm the caller inventory and approve a share per host | [Inventory](#p-pt-inv-caller-inventory-step-03) | api.binance.com 1,200 weight/min; api.bybit.com 50 requests/5 s; www.bitstamp.net 600 requests/10 min; fapi.binance.com 480 weight/min and api.hyperliquid.xyz 240 weight/min only after D-PT-PERP. Plus answers to the unknowns U1-U6. |
-| P-PT-FX | One conversion source for USDT and USDC | [Candidates](#p-pt-fx-conversion-source-step-05) | Bitstamp `usdtusd` and `usdcusd`, on condition that its probe shows the 1m bars are filled (fallback Kraken). Without an approved source the phase cannot reach VERIFIED. |
-| D-PT-PERP | Rule that turns a perp market `verified` (deferred to this research on 17-11-26) | [Proposal](#d-pt-perp-perp-identity-rule-proposal) | Venue index-constituent rule for Binance USD-M and Bybit; Hyperliquid only as a second venue. Needs a contract and registry change first (Main). |
-| Source approvals | One per bar source and per conversion source | REF 6 workflow | Now: `binance-spot`, `bybit-spot` and the conversion source. `binance-usdm`, `bybit-linear`, `hyperliquid-perp` wait for D-PT-PERP (no market of theirs is verified, so they would collect nothing). |
+| D-PT-2 | Where does the collector run? | A: inside the API (started in `lifespan`). B: its own process with a launcher and heartbeat. | **B**, a separate process with its own Windows logon task. Step F-B is built; F-A is not built and `api/main.py` is not edited. |
+| D-PT-4 | How long are bars kept? | A: REF 8.2 table (1m 31 days, 15m 90 days, 1h 2 years, 1d all). B: north-star "about 200 bars". C: 1m 8 days, rest as A. | **A**. About 9.2 million rows, roughly 0.4-0.6 GB today. The decision-log entry is written by the Master Planner, not by this phase. |
+| P-PT-INV | Confirm the caller inventory and approve a share per host | [Inventory](#p-pt-inv-caller-inventory-step-03) | "Only the deployed site API, the attention collector and the perps collector on this PC. No VPN or exit node." Shares approved: api.binance.com 1,200 of 6,000 weight/min; api.bybit.com 50 of 600 requests per 5 s; www.bitstamp.net 600 of 10,000 requests per 10 min. fapi.binance.com and api.hyperliquid.xyz are asked later, with the perp bar sources. |
+| P-PT-FX | One conversion source for USDT and USDC | [Candidates](#p-pt-fx-conversion-source-step-05) | **Bitstamp** `usdtusd` and `usdcusd`, after a one-time probe that keeps no data and measures 1m trade coverage (Step D0). A quote under 90% uses Kraken; no peg. |
+| D-PT-PERP | Rule that turns a perp market `verified` | [Proposal](#d-pt-perp-perp-identity-rule-proposal) | **Go ahead** with the rule, now REF 5 rules 9 and 10. Hyperliquid passes only as a second venue, through the new method `price-consistency`. The probe fix runs first (Step 0.10). |
+| Source approvals | One per bar source and per conversion source | REF 6 workflow | Approved (collect, retain, display): `binance-spot`, `bybit-spot` and the conversion source (Bitstamp, or Kraken for a quote the probe sends there). `binance-usdm`, `bybit-linear` and `hyperliquid-perp` wait until probe v2 verifies perp markets and their shares are approved. |
 
 ### Bar-source order per coin (technical default, not an owner question; filled from evidence 17-11-26)
 
@@ -151,6 +151,14 @@ Unknowns (questions for the owner):
 - U5 Does the PC use a VPN or a Tailscale exit node for outbound traffic? Then the public IP and its other users change.
 - U6 When will the perp S2 daily job and its backfill run (C7)?
 
+Owner answer 2026-11-17 (U1-U6): "Only the deployed site API, the attention collector and the perps collector on this PC. No VPN or exit node."
+- U1: one API process (the deployed one) runs C1-C5.
+- U2, U3, U4: `mysite-feeder`, a home server and other devices are not calling these hosts from this IP.
+- U5: no VPN or exit node.
+- U6: perp S2 (C7) is not running; when it is authorized, it falls in the headroom outside the shares.
+- The attention collector calls only X and Reddit (`api/data/attention_collector.py` -> `attention_pc_refresh`, read 17-11-26), so it adds no exchange-host row.
+- The perps collector is C6.
+
 Proposed shares (one row per host in `budget_shares.json`; a host with no row is refused):
 
 | Host | Documented limit (unit, window) | Others' known PC peak | Proposed share | Share / limit | Headroom left for unknowns |
@@ -160,6 +168,8 @@ Proposed shares (one row per host in `budget_shares.json`; a host with no row is
 | www.bitstamp.net (conversion, if chosen) | 10,000 requests / 600 s (and 400 per second) [9] | none in this repo | 600 requests / 600 s | 6% | 9,400 |
 | fapi.binance.com (after D-PT-PERP) | 2,400 weight / 60 s | about 1 (C8); C7 funding uses its own 500 per 5 min limit | 480 weight / 60 s | 20% | 1,920 |
 | api.hyperliquid.xyz (after D-PT-PERP) | 1,200 weight / 60 s | C1 about 1,750-2,250 per 900 s, possibly inside one minute; C6 20-80 per hour | 240 weight / 60 s | 20% | the screener alone may use the rest; see note |
+
+Approved 17-11-26: the first three rows as proposed (Binance spot 1,200, Bybit 50, Bitstamp 600). The fapi.binance.com and api.hyperliquid.xyz rows stay proposals until the perp bar sources are asked. api.kraken.com has no row; one is asked only if Step D0 sends a quote to Kraken.
 
 Note on Hyperliquid: the existing screener tick (C1) may by itself approach the documented limit in one minute and is not under the ledger. A 20% share keeps this program's own use small, but it cannot prevent a 429 caused by C1. The collector treats a 429 as a halt for that host (Step A2) and records the gap. This is a reason to start Hyperliquid collection only after D-PT-PERP and after the H3 probe has shown the real 429 rate.
 
@@ -189,7 +199,7 @@ Needed quotes: USDT and USDC (every verified market today is USDT or USDC; Hyper
 | Binance spot `USDCUSDT` (api.binance.com) | USDC/USDT cross | all | 1,000 | from listing | as Binance spot | - | Not a US-dollar market. Usable only multiplied by a USDT/USD bar from another source; REF 8.6 has no rule for a chained series. Rejected |
 | CoinGecko USDT and USDC prices | aggregate price, not a market | 5-minute or hourly points, not same-interval bars | - | - | keyless per IP, shared with C9, C12 | - | Not a bar series. Rejected |
 
-Recommendation: **Bitstamp, both quotes, one host**, because it is the only candidate that has a real US-dollar market for both quotes, offers every needed interval, documents history paging and its request limits, and states its data terms. Condition before approval of `collect` and `retain`: the owner approves a probe-only call (no retention) to measure, for each pair, the first available bar per interval and the share of 1m bars over the last 7 days with volume above zero. If either pair has a 1m share below 90% (proposed threshold), that quote switches to Kraken (forward collection; history beyond the 720-bar window stays `conversion-unavailable`). No peg is assumed in any case.
+Recommendation: **Bitstamp, both quotes, one host**, because it is the only candidate that has a real US-dollar market for both quotes, offers every needed interval, documents history paging and its request limits, and states its data terms. Condition before approval of `collect` and `retain`: the owner approves a probe-only call (no retention) to measure, for each pair, the first available bar per interval and the share of 1m bars over the last 7 days with volume above zero. If either pair has a 1m share below 90% (proposed threshold), that quote switches to Kraken (forward collection; history beyond the 720-bar window stays `conversion-unavailable`). No peg is assumed in any case. Owner decision 17-11-26: as recommended; the probe is Step D0.
 
 ### D-PT-PERP perp identity rule (proposal)
 
@@ -210,7 +220,7 @@ Hyperliquid (method `price-consistency`, not in the REF 5 list today): `name` eq
 
 Coverage, upper bounds from today's `identity.json` (the probe gives the real count): of 61 coins with a perp row, 39 can pass, because the rule needs a verified spot row and 22 have none (ATOM, AVAX, BNB, BTW, CAKE, CC, CRO, GRAM, HBAR, INJ, JUP, M, OKB, ONDO, POL, QNT, RENDER, STX, WLD, XDC, XMR, XRP). Per venue: Binance USD-M up to 38 coins (34 with a verified Binance-spot row on the same venue), Bybit linear up to 38 (36 same-venue), Hyperliquid up to 36. The thousand-unit markets SHIB and PEPE (all three venues) are covered by Bybit's `multiplier` field and by the price check elsewhere. Probe cost: about 57 `constituents` calls x 2 = 114 weight on fapi.binance.com and about 60 Bybit calls, once.
 
-Prerequisites outside this plan (sent to Main): the probe and the `identity.json` coins-block edit are not in any Phase 02 registry row (Phase 02 holds only the `references` block); `price-consistency` is not an allowed evidence method in REF 5. Until both are settled every perp stays `unverified` and the perp bar sources stay unapproved.
+Prerequisites, settled 17-11-26: the owner said "go ahead". The contract owner wrote the rule into REF 5 rules 9 and 10 (CR-PT-02-3, including the new method `price-consistency`) and the Hyperliquid quote and probe v2 into rules 11 and 12 (CR-PT-02-4). The registry transfers to this phase the probe, its test and probe fixtures, the `coins` block of `identity.json`, and the one-value `Evidence.method` change. All of it is built in Step 0.10. Until 0.10f is approved, every perp stays `unverified` and the perp bar sources stay unapproved.
 
 ### D-PT-2 and D-PT-4 restated with numbers
 
@@ -248,6 +258,15 @@ D-PT-4, retention, storage for today's 124 series (122 verified spot markets + 2
 | I-5 | Sources to approve first | `binance-spot`, `bybit-spot`, the conversion source | perp bar sources now: no verified market, they would collect nothing |
 | I-6 | Conversion | one source for both quotes (Bitstamp), conditional on the 1m fill check | Coinbase (USDT only), Binance `USDCUSDT` (a cross, no rule), CoinGecko (not bars) |
 | I-7 | Hyperliquid bar quote | per contract specifications: USDT for all perps except PURR and HYPE (USDC) | the probe's fixed `USDC`: contradicts the venue's documentation (R2) |
+| O-1 | D-PT-2 (owner 17-11-26) | B: separate process with its own Windows logon task; Step F-B is built | A in-API: not chosen; F-A is recorded as not built |
+| O-2 | D-PT-4 (owner 17-11-26) | A: 1m 31 days, 15m 90 days, 1h 2 years, 1d all; 5m and 4h derived | B (about 200 bars): no day anchor at 1m, no month anchor at 1h. C (1m 8 days): no month anchor at 1m |
+| O-3 | P-PT-INV (owner 17-11-26) | Inventory confirmed by the U1-U6 answer; shares: api.binance.com 1,200 / 60 s, api.bybit.com 50 / 5 s, www.bitstamp.net 600 / 600 s | larger shares: less headroom for callers the ledger cannot see |
+| O-4 | P-PT-FX (owner 17-11-26) | Bitstamp `usdtusd` and `usdcusd` after the Step D0 fill probe; a quote under 90% uses Kraken; no peg | Coinbase, Binance `USDCUSDT`, CoinGecko (I-6) |
+| O-5 | Source approvals (owner 17-11-26) | `binance-spot`, `bybit-spot`, the conversion source: collect, retain, display | perp bar sources now: no verified perp market yet |
+| O-6 | D-PT-PERP (owner 17-11-26) | Go ahead: REF 5 rule 9 (index constituents, venue multiplier) and rule 10 (Hyperliquid by `price-consistency`, second venue only) | keep perps unverified |
+| O-7 | Probe fix (owner 17-11-26) | Identity probe v2 before any other build (Step 0.10). It uses per-exchange CoinGecko tickers, the Hyperliquid quote per its contract specifications, and the eligible list as the coin set; perp rules are applied, the probe is re-run, and the owner approves only the differences | collecting with today's registry: 31 coins would have no market and every Hyperliquid row would carry the wrong quote |
+| O-8 | Caller answer (owner 17-11-26) | "Only the deployed site API, the attention collector and the perps collector on this PC. No VPN or exit node." | - |
+| O-9 | Kraken fallback share | Asked only if Step D0 sends a quote to Kraken. HARD STOP before the first Kraken call | pre-approving a share for a host that may never be called |
 
 Execution strategy recorded above stays: sequential, one agent per loop step, opus only (owner rule 17-11-26: no Fable).
 
@@ -255,11 +274,23 @@ Execution strategy recorded above stays: sequential, one agent per loop step, op
 
 Sections changed: Status lines; Owner decisions table (recommendations, D-PT-PERP row); Bar-source order (filled); this Research Findings section (new); Step 0 (0.1-0.8 ticked, 0.3 now in this plan instead of a separate REF file); Step B1 (layout per I-2); Step E2 and E5 (downtime per I-3); manual test text; Touchpoints (no separate inventory file); Phase Loop Progress (steps 1-3); Resume handoff. Not changed: acceptance criteria IDs, Exit Gate commands, Public Contracts names. Pending outside this plan (Main routes): R2, R4 and the D-PT-PERP prerequisites; until they are settled Steps D and E cover only `binance-spot`, `bybit-spot` and the conversion source.
 
+Decision record (17-11-26, contract owner, Opus): the owner's answers are recorded in these places:
+- Status lines and TL;DR.
+- The owner decisions table, the P-PT-INV answer and the approved shares, the P-PT-FX recommendation line, and the D-PT-PERP prerequisites.
+- Decision Summary O-1 to O-9.
+- Entry Gate, Blast Radius and Step 0.9.
+- New Step 0.10 (identity probe v2), Step A1a (approved shares), Step C5a, new Step D0 (fill probe), Step D1 (approvals), Step F (branch B chosen).
+- Acceptance Criteria P02-15 and P02-16, Exit Gate, Blockers, Touchpoints, Public Contracts, Verification Evidence and the Resume handoff.
+
+REF sections 1, 2, 3, 5 (rules 9-12), 6, 8.2, 8.6, 9, 12.1, 14 and 15, the registry and the umbrella were updated the same day. Not changed: the earlier acceptance criteria IDs P02-1 to P02-14 and the Exit Gate commands.
+
 Sources: [1] https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/rest-api.md, https://developers.binance.com/en/docs/products/spot/rest-api.md; [2] https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data, https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/general-info; [3] https://bybit-exchange.github.io/docs/v5/rate-limit; [4] https://bybit-exchange.github.io/docs/v5/market/kline; [5] https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/rate-limits-and-user-limits; [6] https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint; [7] https://hyperliquid.gitbook.io/hyperliquid-docs/trading/contract-specifications; [8] https://docs.coingecko.com/docs/errors-and-rate-limits; [9] https://www.bitstamp.net/api/ (Request limits, Commercial Use, OHLC); [10] https://www.bitstamp.net/markets/USDT/USD/, https://www.bitstamp.net/markets/usdc/usd/ (search result listing only), https://www.tradingview.com/symbols/USDCUSD/markets/?exchange=BITSTAMP (search snippet); [11] https://docs.kraken.com/api-reference/market-data/get-ohlc-data; [12] https://docs.kraken.com/exchange/guides/general/historical-data, https://docs.kraken.com/api/docs/guides/spot-rest-ratelimits; [13] https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles; [14] https://docs.cdp.coinbase.com/exchange/introduction/rate-limits-overview; [15] https://bybit-exchange.github.io/docs/v5/market/instrument; [16] https://bybit-exchange.github.io/docs/v5/market/index-components; [17] https://hyperliquid.gitbook.io/hyperliquid-docs/hypercore/oracle.
 
 ### Owner decision request (draft, 17-11-26)
 
 Short version for the owner; Main sends it.
+
+Sent by Main and answered by the owner on 17-11-26; the answers are in the Decision Summary (O-1 to O-9).
 
 1. **Where the collector runs (D-PT-2).** Recommended: its own process (one more scheduled task you register). Inside the API also works now, because missed bars are fetched again from the same exchange when it still has them. Answer A or B.
 2. **How long bars are kept (D-PT-4).** Recommended: 1m 31 days, 15m 90 days, 1h 2 years, 1d all. That is about 9 million rows, roughly half a gigabyte today. Answer A, B (about 200 bars) or C (1m 8 days).
@@ -297,10 +328,11 @@ After each phase, document:
 
 ## Entry Gate
 
-- Phase 01 is ✅ VERIFIED (identity registry reviewed by the owner, `common.py` with `BarInterval` frozen, source gate working). Phase 06 Stage 1 may be running; it shares no file with this phase except its own `sources.json` rows (`defillama-emissions`, and `coingecko-supply` if chosen).
+- Phase 01 is ✅ VERIFIED (identity registry reviewed by the owner, `common.py` with `BarInterval` frozen, source gate working). Phase 06 Stage 1 may be running; it shares no file with this phase except its own `sources.json` rows (`coingecko-supply`, the unlock-schedule source the owner picks, and the `defillama-emissions` rejection record).
 - This plan's `## Validate Contract` is written by vc-validate-agent (PVL). Today it is a placeholder, so EXECUTE is blocked.
-- Before EXECUTE, all recorded in the phase report: D-PT-2 answered; D-PT-4 answered and entered in the decision log by the Master Planner; P-PT-INV inventory confirmed by the owner with a share per host; P-PT-FX conversion source validated and approved for every non-USD quote used by an approved bar source; at least one bar source approved with `collect`, `retain` and `display` scope.
-- Contract changes accepted on 16-11-26 and 17-11-26 and now in the REF and registry: `api/data/pair_trading/collector_jobs.py` is a shared entry file (holder 02, then 04); `identity.json` transfers 01 -> 02 for the `references` block (REF 5 rule 8); host shares live in the shared entry file `api/data/pair_trading/budget_shares.json`, created here and later extended by 04 (conditional), 05 and 06 Stage 2 with rows for hosts they newly call (REF 9, CR-05-1).
+- Before EXECUTE, recorded in this plan on 17-11-26 and copied into the phase report at UPDATE PROCESS: D-PT-2 answered (B, separate process); D-PT-4 answered (A), with its decision-log entry still to be written by the Master Planner; P-PT-INV confirmed by the owner with three approved host shares; P-PT-FX answered (Bitstamp after the Step D0 fill probe, Kraken fallback); `binance-spot`, `bybit-spot` and the conversion source approved with `collect`, `retain` and `display` scope; D-PT-PERP answered ("go ahead").
+- Contract changes accepted on 16-11-26 and 17-11-26 and now in the REF and registry: `api/data/pair_trading/collector_jobs.py` is a shared entry file (holder 02, then 04); `identity.json` transfers 01 -> 02 for the `references` block (REF 5 rule 8) and for the `coins` block through identity probe v2 (CR-PT-02-4); the probe, its test and probe fixtures, and the one-value `Evidence.method` change in `api/models/pair_trading/universe.py` and `web/lib/types/pair-trading/universe.ts` transfer 01 -> 02 (CR-PT-02-3); host shares live in the shared entry file `api/data/pair_trading/budget_shares.json`, created here and later extended by 04 (conditional), 05 and 06 Stage 2 with rows for hosts they newly call (REF 9, CR-05-1).
+- Inside EXECUTE, Step 0.10 (identity probe v2, including the owner's approval of its differences) is finished before Step A starts.
 - The owner said "ENTER EXECUTE MODE" for Phase 02.
 - A work branch from the agreed base, with a saved test baseline for that commit (pytest, vitest, tsc, island build, `pairs.spec.ts`, `pair-trading-screen.spec.ts`).
 - Step 0 (research) needs no approval for reading documentation and terms pages. It makes no call to any candidate's data endpoint.
@@ -311,10 +343,11 @@ After each phase, document:
 
 Exact list: `phase-blast-radius-registry.md`, section "Phase 02". Summary:
 
-- New: `api/data/pair_trading/{budget,bar_store,bar_derive,usd_conversion,collector,collector_heartbeat}.py`; `bars_<source>.py` and `fx_<source>.py`, one per approved source only; `api/models/pair_trading/collection.py`, `api/analytics/pair_trading/collection.py`, `api/routers/pair_trading/collection.py`; `api/scripts/pair_trading_seed/collection.py`, `api/scripts/pair_trading_probe_bars.py`; `api/tests/pair_trading/test_budget*.py`, `test_bar_store*.py`, `test_bar_derive.py`, `test_usd_conversion.py`, `test_collector*.py`, `test_bars_*.py`, `test_fx_*.py`, `test_collection_router.py`, `fixtures/bars/**`; `web/components/pair-trading/status/CollectionStatus.tsx`, `web/lib/api/pair-trading/collection.ts`, `web/lib/types/pair-trading/collection.ts` and their vitest files.
-- Only under option B: `deploy/pair-trading/start-pair-collector.ps1`, `register-collector-task.ps1`, `README-collector.md`.
-- By transfer, own lines only: `api/routers/pair_trading/__init__.py` (one import, one include), `api/scripts/seed_e2e_pair_trading.py` (one call), `api/data/pair_trading/sources.json` (own rows), `api/tests/pair_trading/no_verdict.py` and `test_no_verdict_contract.py` (own models and requests), `web/components/pair-trading/status/SectionStatus.tsx` (mounts the collection block). Only under option A: `api/main.py` (one `start_from_env()`, one `stop_worker()`).
-- By transfer as well (accepted contract changes): `api/data/pair_trading/collector_jobs.py` (created here; Phase 04 later adds one line), `api/data/pair_trading/identity.json` (this phase adds owner-reviewed rows in the `references` block only: `usdt-usd`, `usdc-usd`, one per non-USD quote in use, and `btc-reference`) and `api/data/pair_trading/budget_shares.json` (created here with one owner-approved row per host this phase's bar and conversion adapters call; later phases add only rows for hosts they newly call, REF 9).
+- New: `api/data/pair_trading/{budget,bar_store,bar_derive,usd_conversion,collector,collector_heartbeat}.py`; `bars_<source>.py` and `fx_<source>.py`, one per approved source only (`bars_binance_spot.py`, `bars_bybit_spot.py`, `fx_bitstamp.py`, and `fx_kraken.py` only if Step D0 sends a quote to Kraken); `api/models/pair_trading/collection.py`, `api/analytics/pair_trading/collection.py`, `api/routers/pair_trading/collection.py`; `api/scripts/pair_trading_seed/collection.py`, `api/scripts/pair_trading_probe_bars.py`; `api/tests/pair_trading/test_budget*.py`, `test_bar_store*.py`, `test_bar_derive.py`, `test_usd_conversion.py`, `test_collector*.py`, `test_bars_*.py`, `test_fx_*.py`, `test_probe_bars.py`, `test_collection_router.py`, `fixtures/bars/**`; `web/components/pair-trading/status/CollectionStatus.tsx`, `web/lib/api/pair-trading/collection.ts`, `web/lib/types/pair-trading/collection.ts` and their vitest files.
+- Chosen option B (D-PT-2, 17-11-26): `deploy/pair-trading/start-pair-collector.ps1`, `register-collector-task.ps1`, `README-collector.md`.
+- By transfer, own lines only: `api/routers/pair_trading/__init__.py` (one import, one include), `api/scripts/seed_e2e_pair_trading.py` (one call), `api/data/pair_trading/sources.json` (own rows), `api/tests/pair_trading/no_verdict.py` and `test_no_verdict_contract.py` (own models and requests), `web/components/pair-trading/status/SectionStatus.tsx` (mounts the collection block). `api/main.py` is not edited.
+- By transfer as well (accepted contract changes): `api/data/pair_trading/collector_jobs.py` (created here; Phase 04 later adds one line), `api/data/pair_trading/identity.json` (owner-reviewed rows in the `references` block: `usdt-usd`, `usdc-usd`, one per non-USD quote in use, and `btc-reference`; plus the owner-approved probe-v2 differences in the `coins` block) and `api/data/pair_trading/budget_shares.json` (created here with one owner-approved row per host this phase's bar and conversion adapters call; later phases add only rows for hosts they newly call, REF 9).
+- By transfer from Phase 01 for Step 0.10 (CR-PT-02-3, CR-PT-02-4): `api/scripts/pair_trading_identity_probe.py`, `api/tests/pair_trading/test_identity_probe.py`, `api/tests/pair_trading/fixtures/identity/probe/**`, and one value in `api/models/pair_trading/universe.py` and `web/lib/types/pair-trading/universe.ts`.
 - Risk tier: RT4 (a new long-running process or worker on the owner's PC, new external hosts, new store). Registering a scheduled task is an owner action and a hard stop.
 - Not touched: the registry's forbidden list, in particular `api/data/ccxt_adapter.py`, `api/data/cache.py`, `api/data/freshness.py`, `api/data/refresh_worker.py`, `cache/ohlcv/**`, `api/data/cache/perp/**`, `deploy/start-collector.ps1`, `deploy/register-tasks.ps1`, `deploy/README.md`, `.github/**`, `api/pyproject.toml`. `web/e2e/pair-trading-screen.spec.ts` is not held by this phase; the E2E assertion for the collection block is written by Phase 03 when it holds that file.
 
@@ -334,12 +367,56 @@ Each step ends with its own test gate; fix inside the step before moving on. Nam
 - [x] 0.6 Decide derive-at-read or derive-at-write for 5m and 4h (default: at read, from stored 1m and 1h bars, so there is no second copy to keep consistent), and the on-disk partition layout under `cache/pair_trading/bars/`. Done 17-11-26: decisions I-1 and I-2.
 - [x] 0.7 Confirm with the perp plan (read-only) that nothing here reads, writes or locks `cache/perp/**` and that the section works with the perp lane absent. Done 17-11-26 ([Other Step 0 items](#other-step-0-items)).
 - [x] 0.8 Check planned file, field and copy names against the three existing guard tests and the section gate's word lists (REF 13). Done 17-11-26: no hit.
-- [ ] 0.9 Record the test baseline. Present findings, the inventory, the weight plan and the D-PT-2, D-PT-4, P-PT-INV, P-PT-FX, D-PT-PERP and source-approval questions to the owner. PAUSE. Status 17-11-26: the [owner decision request](#owner-decision-request-draft-17-11-26) is drafted for Main to send; the test baseline is taken on the EXECUTE base commit.
+- [x] 0.9 Record the test baseline. Present findings, the inventory, the weight plan and the D-PT-2, D-PT-4, P-PT-INV, P-PT-FX, D-PT-PERP and source-approval questions to the owner. PAUSE. Done 17-11-26: Main sent the [owner decision request](#owner-decision-request-draft-17-11-26) and the owner answered the same day (Decision Summary O-1 to O-9). The test baseline is taken on the EXECUTE base commit (Entry Gate), because no build happens before PVL.
+
+### Step 0.10 - Identity probe v2 (first EXECUTE step; before Step A)
+
+Owner-approved 17-11-26 (REF 5 rules 9-12; O-6, O-7). Files by transfer from Phase 01 (registry): `api/scripts/pair_trading_identity_probe.py`, `api/tests/pair_trading/test_identity_probe.py`, `api/tests/pair_trading/fixtures/identity/probe/**`, the `coins` block of `api/data/pair_trading/identity.json`, and one value in `api/models/pair_trading/universe.py` and `web/lib/types/pair-trading/universe.ts`. No item of Steps A-H starts before 0.10f is recorded.
+
+- [ ] 0.10a Per-exchange mapping (REF 5 rule 12.1). Replace the coin-detail ticker read with CoinGecko `GET /coins/{id}/tickers` filtered by `exchange_ids` (`binance`, `bybit_spot`). Use one exchange per request unless the documentation allows a list, and page until a page returns fewer tickers than the page size. Keep the 15 s pause and the stop at the first 429. Record the documentation URL and the page size read at this step. The matching rule (REF 5 rule 2) is unchanged.
+- [ ] 0.10b Hyperliquid quote (REF 5 rule 11). Re-read the contract specifications page. Set `quote` to USDT for every Hyperliquid perp except the names the page lists as USDC-denominated (PURR and HYPE on 17-11-26). Keep those names in one constant with the page URL and read date; the fixed `"USDC"` for all rows goes.
+- [ ] 0.10c Coin set (REF 5 rule 12.3). Probe the eligible list of the PC's universe snapshot, read through Phase 01's `api/data/pair_trading/universe.py` (read only), plus every registry coin. An eligible coin with no registry entry gets a proposed entry under the same rules: symbol and CoinGecko id from the universe row, `alt_ids` empty unless the mapping names a second id. The report names each such coin.
+- [ ] 0.10d Perp rules (REF 5 rules 9 and 10). The probe reads these sources:
+  - Binance USD-M: the `exchangeInfo` filter, `GET /fapi/v1/constituents?symbol=` (weight 2), and `premiumIndex` (weight 1) with the linked spot ticker read in the same UTC minute.
+  - Bybit linear: the `instruments-info` filter and `GET /v5/market/index-price-components?indexName=`.
+  - Hyperliquid: `metaAndAssetCtxs` `oraclePx` with the spot ticker in the same minute, only for coins that have a rule-9 perp.
+
+  Add `"price-consistency"` to `Evidence.method`, one value in the Python `Literal` and one in the TypeScript union. Every disagreement becomes a flag and leaves the row `unverified`. A perp linked to a spot row proposed in the same run carries that dependency in the proposal. The report records the call count per host (research estimate: about 114 weight on fapi.binance.com and about 60 Bybit requests).
+- [ ] 0.10e Tests in `test_identity_probe.py` (httpx MockTransport with recorded shapes, new fixtures under `fixtures/identity/probe/`, no network), including one `Evidence` model case in the same file, so no Phase 01 test file is edited:
+  - Paging: a coin whose Binance tickers span two pages is verified from the second page. A 429 on page 2 stops the run with `stopped` set.
+  - A coin missing from the coin-detail list but present on the per-exchange list is proposed verified (BNB-shaped fixture).
+  - Hyperliquid quote: an ordinary perp gets `USDT`; PURR and HYPE get `USDC`.
+  - Coin set: an eligible coin absent from the registry gets a proposed entry and is named in the report.
+  - Rule 9, Binance:
+    - A constituent names a verified spot row and exactly one m lies within 0.5%: the row is verified, method `venue-field`, multiplier from the ratio (a 1000SHIB-shaped fixture gives 1000).
+    - Two candidate m values, or none: `unverified` with a flag.
+    - Constituents naming another coin: `unverified`.
+    - Spelling that disagrees with m: a flag.
+  - Rule 9, Bybit:
+    - The `multiplier` field is used (SHIB1000 gives 1000).
+    - A multiplier that is not a power of ten raises a flag.
+    - No constituent matching a verified spot row: `unverified`.
+  - Rule 10, Hyperliquid:
+    - With a rule-9 perp and `oraclePx` within 1%: verified, method `price-consistency`.
+    - With no rule-9 perp: `unverified`, even with a perfect price.
+    - A `k` prefix with m other than 1,000: a flag.
+    - A price outside 1%: `unverified`.
+  - Dependency: a perp whose linked spot row is only proposed in the same run carries that dependency.
+  - The probe still never writes `identity.json`, and a refused source still constructs no client.
+  - `Evidence` accepts `price-consistency` and still rejects an unknown method.
+
+  Run the touched test files and `pnpm --filter web exec tsc --noEmit --incremental false`; both must be green.
+- [ ] 0.10f Owner-PC re-run. The owner runs the probe (read-only network, approved hosts only). Recorded:
+  - the run path under `cache/pair_trading/identity_probe/`, stop reason and errors;
+  - verified, unverified and legacy counts per source;
+  - a difference list against the reviewed registry: rows added, status changes, quote changes, multiplier changes, new coin entries.
+
+  **HARD STOP:** the owner approves only the differences. Approved differences are written to `identity.json`, and `status` stays `reviewed`. Rejected ones are not written, and neither is a perp row whose linked spot row is rejected. This change is committed on its own. Steps D and E take their series list from the registry after this step.
 
 ### Step A - Venue budget ledger (first build step; later phases depend on it)
 
 - [ ] A1. `api/data/pair_trading/budget.py`: `acquire(host, weight, *, caller, timeout_s) -> Grant | Refused`, `report(host, *, used_weight_header, status)`, `snapshot() -> dict[str, HostBudget]`. File-backed ledger `cache/pair_trading/_budget/<host>.json` with a lock file; rolling one-minute window; injectable clock. Shares are read from `api/data/pair_trading/budget_shares.json` (REF 9 shape: documented limit, unit, window, approved share, documentation reference, adding phase, approval reference and date per host) through `load_shares(path=None)`; tests pass a fixture path, so no environment name is added. `budget.py` holds no host table of its own. An unknown host is refused, not defaulted; a malformed row fails loudly with the host named.
-- [ ] A1a. `budget_shares.json`: one row per host this phase's approved bar and conversion adapters call, with the share from the P-PT-INV inventory (Step 0.3) and the owner's approval reference. Hosts of later phases are not pre-filled.
+- [ ] A1a. `budget_shares.json`: one row per host this phase's approved bar and conversion adapters call, with the shares the owner approved on 17-11-26 (`approved_on` 2026-11-17, `approval_ref` the phase report, `added_by` 02). Rows: `api.binance.com` limit 6,000 weight per 60 s, share 1,200; `api.bybit.com` limit 600 requests per 5 s, share 50; `www.bitstamp.net` limit 10,000 requests per 600 s, share 600. No row for `fapi.binance.com`, `api.hyperliquid.xyz` or `api.kraken.com` until the owner approves one. Hosts of later phases are not pre-filled.
 - [ ] A2. `report()`: a used-weight header is treated as the IP-wide figure, and when it is above the ledger's own count the ledger adopts it and slows down; status 429 or 418 halts that host for a back-off period for every caller of the ledger, with the halt time stored and returned by `snapshot()`.
 - [ ] A3. Tests `test_budget.py` (fake clock): grants never exceed the share inside any rolling minute; a request above the remaining share waits then is `Refused` at `timeout_s`; the header above the local count slows grants; 429 and 418 halt the host and other hosts continue; halt ends after the back-off; the window rolls; an unknown host (no row in the share file) is refused; a malformed share row fails loudly; `snapshot()` reports share, used, halted-until and last header.
 - [ ] A4. `test_budget_processes.py`: two processes acquiring against one ledger directory never jointly exceed the share (real lock file, temp directory); a stale lock left by a killed process is recovered.
@@ -361,11 +438,21 @@ Each step ends with its own test gate; fix inside the step before moving on. Nam
 - [ ] C3. A quote with no approved conversion source: native bars are still collected and readable through `read_bars`; `read_usd_bars` returns every bar `conversion-unavailable` with the reason naming the quote.
 - [ ] C4. Tests `test_usd_conversion.py` with the REF 8.6 fixture set (one USD-quoted coin, one USDT-quoted coin, one USDC-quoted coin, conversion bars that differ from 1 and move, one missing conversion bar), hand-computed: USDT bar open 100 close 120 with conversion open 1.000 close 0.999 gives `open_usd` 100.00 and `close_usd` 119.88; USDC bar open 50 close 45 with conversion open 1.000 close 1.001 gives 50.000 and 45.045; `volume_quote` 1,000 with `fx_close` 0.999 gives `volume_usd` 999.0; the USD coin is unchanged with `fx_source_id` null; the bar whose conversion bar is missing has null US-dollar fields and the neighbouring bars are unaffected; a conversion bar one interval earlier is proven not to be used; a later corrected conversion bar changes the US-dollar read and leaves the stored native bar byte-identical.
 - [ ] C5. `identity.json`, `references` block (REF 5 rule 8): rows `usdt-usd` and `usdc-usd` (one per non-USD quote in use) pointing at the approved conversion markets, and `btc-reference` (pointing at the same verified markets as BTC's universe row when BTC is eligible), each with the normal row shape, evidence and `checked_at`. The owner reviews these rows before they are used. Reference ids are never shown as universe coins and never counted in coverage; `read_bars`, `read_usd_bars`, `primary_series`, `markets_for` and `verified_market` accept them (REF 8.3). Tests in `test_usd_conversion.py` and `test_bar_store.py`: a reference id reads like any series; it is absent from `/universe` and from every coverage count; an `unverified` reference row yields `identity-unverified` and no conversion.
+- [ ] C5a. The real `usdt-usd` and `usdc-usd` rows are written only after Step D0 has chosen the market per quote (Bitstamp, or Kraken for a quote under 90%), and the owner reviews them before use. Until then C5 is proven on fixture rows.
 - [ ] C6. Run the touched test files - green.
 
 ### Step D - Source adapters (one per validated and approved source; none before approval)
 
-- [ ] D1. `sources.json`: this phase's rows only. Each bar source and conversion source row gets its approval record (`status`, `date`, `scope`, `record_ref` pointing at the phase report), `stale_after_seconds` and validated hosts. A candidate the owner did not approve stays `pending` and gets no adapter file.
+- [ ] D0. Conversion fill probe (P-PT-FX, owner-approved 17-11-26; no data kept). `api/scripts/pair_trading_probe_bars.py --fx-fill` runs on the owner's PC through `sources.permits("bitstamp-spot", "collect")` and the ledger (`www.bitstamp.net` share 600 per 600 s). For `usdtusd` and `usdcusd` it records the first available bar per interval (1m, 15m, 1h, 1d) and the share of 1m bars over the last 7 days with volume above zero. Nothing goes to the bar store; the dated report goes under `cache/pair_trading/probe_bars/`. Per quote:
+  - 90% or more: Bitstamp (`fx_bitstamp.py`), and its `references` row points at the Bitstamp market.
+  - Under 90%: Kraken for that quote (`fx_kraken.py`). **HARD STOP before any Kraken call:** the owner approves a share for `api.kraken.com` (C5 already calls it daily at 00:40 UTC, paced 1.2 s), its `budget_shares.json` row is added, and `kraken-spot` is set to approved.
+
+  Test `test_probe_bars.py` (fixtures, no network): hand-computed shares, for example 10,080 minutes with 9,072 traded gives 90.0% and Bitstamp, 9,071 gives 89.99% and Kraken. Also: no store file is written, and an unapproved source constructs no client.
+- [ ] D1. `sources.json`: this phase's rows only.
+  - `binance-spot`, `bybit-spot` and `bitstamp-spot` get their approval record: `status` approved, `date` 2026-11-17, `scope` collect, retain and display with `retain_raw` false, `record_ref` the phase report. Each also gets `stale_after_seconds` and its validated hosts.
+  - `kraken-spot` is added as `pending` and changes only per D0.
+  - `binance-usdm`, `bybit-linear` and `hyperliquid-perp` stay `pending` and get no adapter until probe v2 has verified perp markets and the owner approves those sources and their shares.
+  - Before the first call, the venue terms of Binance and Bybit (not read at research) are read and summarised in the report. A term that forbids private local storage goes back to the owner.
 - [ ] D2. `bars_<source>.py` per approved bar source: `fetch_bars(market, interval, start, end) -> list[row]`. Order inside every call: `sources.permits(source_id, "collect")` (refusal returns `source-not-approved` and constructs no client), `budget.acquire(host, weight, ...)`, the request, `budget.report(...)`. Allow-list projection of the documented fields; prices divided by the identity `multiplier` through `identity.to_coin_units`; the still-open bar is dropped; only the fetched intervals 1m, 15m, 1h, 1d are requested.
 - [ ] D3. `fx_<source>.py` per approved conversion source: same order and rules, producing conversion bars for 1m, 15m, 1h, 1d. A bar with zero volume (or a trade count of 0 where the source gives one) is not stored, so a minute without trades reads `conversion-unavailable` and never carries an earlier rate.
 - [ ] D4. Tests `test_bars_<source>.py`, `test_fx_<source>.py` on recorded-shape fixtures under `fixtures/bars/`: projection keeps only the allow-listed fields; a thousand-unit market is stored per coin (hand-computed); the open bar is dropped; an unapproved source constructs no client (injected factory asserted not called); `acquire` is called before the request and `report` after it, including on an error status; a `Refused` grant makes no request; a 429 is reported and returns `source-unavailable`, not an exception that stops the sweep. One opt-in `-m integration` real-shape pin per adapter, never run by default.
@@ -383,8 +470,13 @@ Each step ends with its own test gate; fix inside the step before moving on. Nam
 
 ### Step F - Collector placement (build exactly one branch, per D-PT-2)
 
-- [ ] F-A (option A, in-API). `api/main.py`: one `start_from_env()` and one `stop_worker()` in `lifespan`, nothing else. Test `test_collector_placement.py`: with the flag on the worker starts and stops with the app; with it off it does not. The report states that every API restart is a hole in forward-only minute data.
-- [ ] F-B (option B, separate process; recommended). `deploy/pair-trading/start-pair-collector.ps1` (launches `python -m api.data.pair_trading.collector` with the same env pattern as the existing collector launcher), `register-collector-task.ps1` (written, **not run** by the worker), `README-collector.md` (start, stop, heartbeat location, what a gap after downtime looks like). `api/main.py` is not edited. Test: `main()` runs one tick with injected clock and exits cleanly on stop. Registering the scheduled task is done by the owner; the proposed text for `deploy/README.md` is handed to the Master Planner.
+- [ ] F-A (option A, in-API). **Not built:** the owner chose B on 17-11-26 (D-PT-2). `api/main.py` is not edited, and the report records this branch as not built.
+- [ ] F-B (option B, separate process; chosen 17-11-26). Files:
+  - `deploy/pair-trading/start-pair-collector.ps1` launches `python -m api.data.pair_trading.collector` with the same env pattern as the existing collector launcher.
+  - `register-collector-task.ps1` registers its own Windows scheduled task with an at-logon trigger. The worker writes it and does **not** run it.
+  - `README-collector.md` covers start, stop, the heartbeat location, and what a gap after downtime looks like.
+
+  `api/main.py` is not edited. Test: `main()` runs one tick with an injected clock and exits cleanly on stop. The owner registers the scheduled task; the proposed text for `deploy/README.md` goes to the Master Planner.
 - [ ] F2. Run the touched test files - green.
 
 ### Step G - `/collection` and the status-panel block
@@ -423,6 +515,8 @@ Each step ends with its own test gate; fix inside the step before moving on. Nam
 | P02-12 (part of AC-19) | No verdict field, value or wording in `/collection` or the collection block | `test_no_verdict_contract.py` with this phase's lists; vitest rendered-copy check |
 | P02-13 (C-9, Out Of Scope) | The screener's bar files, `cache.Timeframe`, `/pairs` and the perp cache are unchanged | `git diff --stat` gate; probe H3 file check |
 | P02-14 (real data) | Real bars and real conversion bars from approved sources are in the store on the owner's PC | probes H2 and H3 (Hybrid) |
+| P02-15 (AC-3 carried; REF 5 rules 9-12) | Identity probe v2 reads per-exchange tickers with paging, sets the Hyperliquid quote from the venue page, covers every eligible coin, and verifies perps only by rules 9 and 10. The owner approved its differences before any bar is collected | `test_identity_probe.py`, `Evidence` model test, `tsc`; owner-PC re-run and difference approval 0.10f (Hybrid) |
+| P02-16 (P-PT-FX) | The conversion market per quote follows the measured 1m fill share (90% threshold); no Kraken call happens without an approved share | `test_probe_bars.py`; owner-PC D0 report (Hybrid) |
 
 ---
 
@@ -453,8 +547,8 @@ git diff --stat <base>..HEAD -- api/data/ccxt_adapter.py api/data/cache.py api/d
 # Expected: empty
 ```
 
-- All checklist items checked, with exactly one branch of Step F built and the other recorded as not built.
-- D-PT-2, D-PT-4, P-PT-INV, P-PT-FX and each source approval recorded in the report with dates.
+- All checklist items checked, Step F-B built and F-A recorded as not built (D-PT-2 = B).
+- D-PT-2, D-PT-4, P-PT-INV, P-PT-FX, D-PT-PERP and each source approval recorded in the report with dates (all 2026-11-17), the Step 0.10f difference approval and the Step D0 result included.
 - Owner-PC probes H2 and H3 recorded: peak weight per host below the share, real bars and real conversion bars present, a USDT coin and a USDC coin readable in US dollars.
 - Regression: Phase 01 gates, `/pairs` E2E and the screener tests pass unchanged.
 - Independent tester re-ran the gates; the owner confirmed the collection block on the PC (User Confirmation).
@@ -467,8 +561,9 @@ What green proves: collection inside the approved share, an honest store, and th
 ## Blockers That Would Justify BLOCKED Status
 
 - Phase 01 not VERIFIED, the validate-contract still a placeholder, or no "ENTER EXECUTE MODE" from the owner.
-- D-PT-2, D-PT-4 or P-PT-INV unanswered.
-- P-PT-FX: no conversion source validated and approved for a non-USD quote in use. Native bars can be collected, every US-dollar figure reads "conversion unavailable", and the phase stays below VERIFIED. A conversion source that lacks a needed interval is reported to the owner the same way.
+- D-PT-2, D-PT-4 or P-PT-INV unanswered (all answered 17-11-26).
+- P-PT-FX: no conversion source validated and approved for a non-USD quote in use. Bitstamp is approved (17-11-26) and validated per quote only by the Step D0 result. A quote that falls to Kraken stays without conversion until the owner approves a share for `api.kraken.com`. Native bars can be collected meanwhile, every US-dollar figure reads "conversion unavailable", and the phase stays below VERIFIED. A conversion source that lacks a needed interval is reported to the owner the same way.
+- Step 0.10f not approved by the owner: the bar series list would rest on the old registry (31 coins without a market, wrong Hyperliquid quotes), so Steps A-H do not start.
 - No bar source approved, or an approved source whose measured weight cannot fit the share for the eligible count.
 - The owner has not reviewed the `references` rows in `identity.json` (Step C5): conversion and the BTC reference stay `identity-unverified`.
 - The inventory shows the share cannot be set safely because a caller outside this checkout is unknown and the owner cannot state it.
@@ -484,7 +579,7 @@ Orchestrator reads this before deciding which subagent to spawn next. The canoni
 
 - [x] 1. RESEARCH — research-agent: Step 0 done; Phase 01 report read; test context loaded; plan drift checked; inventory and candidate findings shown to the owner. Done 17-11-26 (P02Research, Opus): Step 0.1-0.8 in [Research Findings](#research-findings-17-11-26); showing them to the owner is item 0.9, drafted for Main.
 - [x] 2. INNOVATE — innovate-agent: approach confirmed against the contracts REF (derive at read or write, partition layout); Decision Summary written. Done 17-11-26: [Decision Summary](#decision-summary-innovate-17-11-26) I-1 to I-7.
-- [x] 3. PLAN-SUPPLEMENT — plan-agent: this plan updated with the bar-source order, the approved shares, the chosen Step F branch and the approved source list; Inner Loop Refresh Note if sections changed (or "n/a — research clean"). Done 17-11-26 with proposals: bar-source order filled; shares, Step F branch and source list are recommendations until the owner answers; [Inner Loop Refresh Note](#inner-loop-refresh-note-plan-supplement-17-11-26) written.
+- [x] 3. PLAN-SUPPLEMENT — plan-agent: this plan updated with the bar-source order, the approved shares, the chosen Step F branch and the approved source list; Inner Loop Refresh Note if sections changed (or "n/a — research clean"). Done 17-11-26 with proposals; the owner's answers of 17-11-26 are recorded (Decision Summary O-1 to O-9; Step F-B chosen; shares and sources approved; Step 0.10 added as the first EXECUTE step).
 - [ ] 4. PVL — vc-validate-agent: full V1-V7; validate-contract written per `.claude/skills/vc-validate-findings/references/example-validate-output.md` (Status / Gate / Plan updates applied / Execute-agent instructions / Test gates / High-risk pack / Backlog artifacts / Known gaps / Accepted by); then STOP for the owner
 - [ ] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 02; all checklist items done; per-step test gates green
 - [ ] 6. EVL — independent tester: all gates green; regression checked; EVL HANDOFF SUMMARY written
@@ -501,15 +596,15 @@ is still not permission to execute.
 ## Touchpoints
 
 - Created: the Phase 02 rows of `phase-blast-radius-registry.md` (listed under Blast Radius above). The caller inventory lives in this plan ([P-PT-INV](#p-pt-inv-caller-inventory-step-03)); no separate inventory file.
-- Edited by transfer, own lines only: `api/routers/pair_trading/__init__.py`, `api/scripts/seed_e2e_pair_trading.py`, `api/data/pair_trading/sources.json`, `api/tests/pair_trading/no_verdict.py`, `test_no_verdict_contract.py`, `web/components/pair-trading/status/SectionStatus.tsx`; `api/main.py` only under option A.
+- Edited by transfer, own lines only: `api/routers/pair_trading/__init__.py`, `api/scripts/seed_e2e_pair_trading.py`, `api/data/pair_trading/sources.json`, `api/tests/pair_trading/no_verdict.py`, `test_no_verdict_contract.py`, `web/components/pair-trading/status/SectionStatus.tsx`; for Step 0.10, `api/scripts/pair_trading_identity_probe.py`, `test_identity_probe.py`, `fixtures/identity/probe/**`, the `coins` block of `identity.json`, and one value in `api/models/pair_trading/universe.py` and `web/lib/types/pair-trading/universe.ts`. `api/main.py` is not edited.
 - Read only: `api/data/cache.py` helpers, `api/data/attention_collector.py`, `deploy/start-collector.ps1`, `api/data/ccxt_adapter.py`, `api/data/attention/spot_volume.py`, `exchange_volume.py`, the perp plan, `api/data/pair_trading/identity.py`, `sources.py`, `api/models/pair_trading/common.py`.
-- External hosts (only after approval): the approved bar sources' hosts and the approved conversion sources' hosts.
+- External hosts (only after approval): `api.binance.com`, `api.bybit.com`, `www.bitstamp.net` (approved 17-11-26); `api.kraken.com` only per Step D0 with an approved share; for Step 0.10 the five Phase 01 probe hosts.
 
 ---
 
 ## Public Contracts
 
-- New: `GET /api/pair-trading/collection`; `bar_store.read_bars`, `read_usd_bars`, `primary_series`, `coverage` (REF 8.3), accepting the reference ids `usdt-usd`, `usdc-usd`, `btc-reference`; `budget.acquire`, `report`, `snapshot`, `load_shares` (REF 9) and the reviewed share file `budget_shares.json`; the collector `Job` type and the explicit job list `collector_jobs.py`; cache subtrees `cache/pair_trading/bars/`, `_budget/`, `_collector/`, `probe_bars/`; flag `PAIR_TRADING_COLLECTOR`; under option B the launcher `deploy/pair-trading/start-pair-collector.ps1`.
+- New: `GET /api/pair-trading/collection`; `bar_store.read_bars`, `read_usd_bars`, `primary_series`, `coverage` (REF 8.3), accepting the reference ids `usdt-usd`, `usdc-usd`, `btc-reference`; `budget.acquire`, `report`, `snapshot`, `load_shares` (REF 9) and the reviewed share file `budget_shares.json`; the collector `Job` type and the explicit job list `collector_jobs.py`; cache subtrees `cache/pair_trading/bars/`, `_budget/`, `_collector/`, `probe_bars/`; flag `PAIR_TRADING_COLLECTOR`; the launcher `deploy/pair-trading/start-pair-collector.ps1` and its logon task (option B, chosen 17-11-26); the evidence method value `price-consistency` (REF 5 rule 10).
 - Unchanged: every existing route, response and env name; `cache.Timeframe`, `cache/ohlcv/**`, `RETAIN_BARS`; the screener's refresh worker; `/pairs`; the attention collector and its launcher; the perp lane's files and cache.
 - Compatibility rule for later phases: readers call `read_usd_bars` for every comparative figure and never divide prices of different quotes; adapters that call a venue host (Phases 04, 05, 06) call `sources.permits` then `budget.acquire` before any request; a later phase that calls a host without a row adds that row to `budget_shares.json` (its own inventory and the owner's approval first) and never edits `budget.py`; Phase 04 adds its job only by one line in `collector_jobs.py`.
 
@@ -526,6 +621,8 @@ is still not permission to execute.
 | conversion-unavailable scenario: missing conversion bar, no substitute rate | Fully-Automated | part of AC-20; C-3 |
 | collection source-failure-and-staleness scenario: `test_collection_router.py`, `test_bar_store_states.py`, vitest branches | Fully-Automated | part of AC-20 (this phase's sources) |
 | `test_bars_*.py`, `test_fx_*.py`: no client for an unapproved source, allow-list projection, per-coin unit | Fully-Automated | C-12; AC-3 carried |
+| Identity probe v2: `test_identity_probe.py` (paging, per-exchange mapping, Hyperliquid quote, coin set, rules 9 and 10), `Evidence` model test, `tsc`; owner-PC re-run with the difference approval (0.10f) | Fully-Automated + Hybrid | AC-3 carried; REF 5 rules 9-12 |
+| Conversion fill probe: `test_probe_bars.py` (90% threshold, no store write); owner-PC D0 report | Fully-Automated + Hybrid | REF 8.6 (P-PT-FX) |
 | `test_no_verdict_contract.py` with this phase's models and request + vitest rendered-copy check + three existing guards | Fully-Automated | part of AC-19 |
 | Owner-PC `pair_trading_probe_bars.py` reports and the one-hour collection probe (peak weight below share, real bars and conversion bars) | Hybrid | C-10, C-12 on real sources; real-data requirement for VERIFIED |
 | `git diff --stat` on forbidden paths empty; `pairs.spec.ts` unchanged and green | Fully-Automated | AC-1 regression; SPEC Out Of Scope |
@@ -543,13 +640,13 @@ Manual test for the owner after EVL: open `/pair-trading`, open the status panel
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_PLAN_16-11-26.md`
-- Last completed step: inner loop steps 1-3 (RESEARCH, INNOVATE, PLAN-SUPPLEMENT) on 17-11-26; owner decision request drafted
+- Last completed step: inner loop steps 1-3 (RESEARCH, INNOVATE, PLAN-SUPPLEMENT) on 17-11-26; owner decisions recorded 17-11-26 (O-1 to O-9)
 - Validate-contract status: pending
 - Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md` (sections 1, 3, 5, 6, 8, 8.6, 9); `phase-blast-radius-registry.md`; the Phase 01 report; `process/context/data-sources/all-data-sources.md` (provider rows); the perp plan (read only); the documentation pages listed under Research Findings
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-- Contract changes: CR-PT-02-1 (`collector_jobs.py`) and CR-PT-02-2 (`identity.json` `references` block) accepted by the contract owner on 16-11-26; CR-05-1 resolved 17-11-26 (host shares in the shared file `budget_shares.json`, created by this phase, read by `budget.py`); none open
-- Next step: Main sends the [owner decision request](#owner-decision-request-draft-17-11-26) and routes the REF and registry items (R2, R4, D-PT-PERP prerequisites). After the answers: record them in this plan and the phase report, then PVL (loop step 4). Do not call any candidate's data endpoint before its approval (the Bitstamp fill probe and the perp-identity probe each need their own approval); do not execute without the owner's "ENTER EXECUTE MODE" for Phase 02 (RIPER-5).
+- Contract changes: CR-PT-02-1 (`collector_jobs.py`) and CR-PT-02-2 (`identity.json` `references` block) accepted by the contract owner on 16-11-26. CR-05-1 resolved 17-11-26 (host shares in the shared file `budget_shares.json`, created by this phase, read by `budget.py`). CR-PT-02-3 (perp identity rule, evidence method `price-consistency`) and CR-PT-02-4 (Hyperliquid quote, identity probe v2 with its transfers) resolved 17-11-26. None open.
+- Next step: PVL (loop step 4, vc-validate-agent) on this plan, then STOP for the owner's "ENTER EXECUTE MODE" for Phase 02. In EXECUTE, Step 0.10 (identity probe v2 and the owner's approval of its differences) comes first. The Step D0 fill probe runs before the conversion adapter is chosen. Any Kraken call needs an approved share first. The D-PT-4 decision-log entry is owed by the Master Planner. No candidate data endpoint is called outside these approved steps (RIPER-5).
 
 ---
 

@@ -12,7 +12,7 @@ metadata:
 
 **TL;DR:** Every source path this program may create or change has one owning phase, or, for a short list of shared entry files, one holder at a time with a recorded transfer order. All paths are PROPOSED (none exists on 16-11-26) unless marked EXISTING. A phase plan may list only paths from its own rows. Names and interfaces: `pair-trading-contracts_REF_16-11-26.md` (same folder).
 
-Status of every phase entry: `claimed (plan stage)`. No file has been modified.
+Status: Phase 01 rows are built and ✅ VERIFIED (17-11-26, owner User Confirmation; code `9d424f0a`, review fixes `2f51f623`, reviewed registry `c3792419`). Every other phase entry is `claimed (plan stage)`, and none of their files has been modified.
 
 The finished workspace has exactly three views: Screen (`/pair-trading`), Pair (`/pair-trading/pair`), Timeline (`/pair-trading/timeline`), plus shared surfaces that are not views: the section status panel, the headline side lane, the coin detail drawer and the selection bar. API modules (`universe`, `collection`, `screen`, `pair`, `headlines`, `supply`, `timeline`, `conditions`) are separate files; they are not tabs.
 
@@ -37,17 +37,19 @@ The finished workspace has exactly three views: Screen (`/pair-trading`), Pair (
 
 ## Default execution order
 
-The program is supervised and advances one phase at a time. Default order: **01 -> 06 Stage 1 (archive only) -> 02 -> 03 -> 04 -> 08 -> 05 -> 06 Stage 2 -> 07 -> 09.** The owner may start 05 or 06 Stage 2 earlier, any time after 02, as long as only one phase is in EXECUTE or EVL. Phase 06 Stage 1 touches no shared entry file except its own rows in `sources.json` (`defillama-emissions`, and `coingecko-supply` if that supply-input candidate is chosen), so it may run while Phase 02 is being prepared; this is the only overlap allowed.
+The program is supervised and advances one phase at a time. Default order: **01 -> 06 Stage 1 (archive only) -> 02 -> 03 -> 04 -> 08 -> 05 -> 06 Stage 2 -> 07 -> 09.** The owner may start 05 or 06 Stage 2 earlier, any time after 02, as long as only one phase is in EXECUTE or EVL. Phase 06 Stage 1 touches no shared entry file except its own rows in `sources.json` (`coingecko-supply`, chosen 17-11-26; the row of the unlock-schedule source the owner picks; and the rejection record of `defillama-emissions`), so it may run while Phase 02 is being prepared; this is the only overlap allowed.
 
 ## Shared entry files: holder and transfer order
 
 | File | First holder and edit | Transfer order (each adds its own lines only) |
 |---|---|---|
-| `api/main.py` (EXISTING) | 01: one import of `api.routers.pair_trading`, one `app.include_router(...)` after `pairs.router` | 02, only if the owner chooses the in-API collector: one `start_from_env()` and one `stop_worker()` in `lifespan`. No other phase. |
+| `api/main.py` (EXISTING) | 01: one import of `api.routers.pair_trading`, one `app.include_router(...)` after `pairs.router` | none. The owner chose the separate collector process (D-PT-2 B, 17-11-26), so Phase 02 does not edit this file. |
 | `api/routers/pair_trading/__init__.py` | 01: router with prefix, includes `universe.router` | 02 (`collection`), 03 (`screen`), 04 (`pair`), 08 (`conditions`), 05 (`headlines`), 06 Stage 2 (`supply`), 07 (`timeline`); actual order follows execution order |
 | `api/scripts/seed_e2e_pair_trading.py` | 01: guard, universe seed and check | same phases, one explicit call each |
-| `api/data/pair_trading/sources.json` | 01: every candidate row, all `pending` | each phase edits or adds only its own rows; 06 Stage 1 may edit its `defillama-emissions` and `coingecko-supply` rows while another phase holds the file for a different row |
-| `api/data/pair_trading/identity.json` | 01: eligible-coin rows, owner-reviewed | 02: owner-reviewed `references` rows (conversion markets, BTC reference). A later phase may add market rows only for its own approved sources, with the same review. |
+| `api/data/pair_trading/sources.json` | 01: every candidate row, all `pending` | each phase edits or adds only its own rows; 06 Stage 1 may edit its `coingecko-supply`, `defillama-emissions` and chosen unlock-schedule rows while another phase holds the file for a different row |
+| `api/data/pair_trading/identity.json` | 01: eligible-coin rows, owner-reviewed (VERIFIED 17-11-26) | 02: owner-reviewed `references` rows (conversion markets, BTC reference) and, by transfer of the `coins` block (CR-PT-02-4), the owner-approved differences from identity probe v2 (REF 5 rules 9-12). A later phase may add market rows only for its own approved sources, with the same review. |
+| `api/scripts/pair_trading_identity_probe.py`, `api/tests/pair_trading/test_identity_probe.py`, `api/tests/pair_trading/fixtures/identity/probe/**` | 01 (built, VERIFIED 17-11-26) | 02 for identity probe v2 (REF 5 rule 12, CR-PT-02-4): per-exchange CoinGecko tickers, Hyperliquid quote, eligible-list coin set, perp rules 9 and 10 |
+| `api/models/pair_trading/universe.py`, `web/lib/types/pair-trading/universe.ts` | 01 (VERIFIED 17-11-26) | 02: only the added value `"price-consistency"` in `Evidence.method` and in the TypeScript `Evidence` union (CR-PT-02-3); no other line |
 | `api/data/pair_trading/collector_jobs.py` | 02: explicit job list (bar and conversion jobs) | 04: one line for its activity job |
 | `api/data/pair_trading/budget_shares.json` | 02: one row per venue host its bar and conversion adapters call (P-PT-INV, owner-approved; REF 9) | 04 (only a host without a row, or an owner-approved share change), 05 (one row per announcement host without a row), 06 Stage 2 (one row per borrow host without a row); actual order follows execution order; `budget.py` stays 02's alone |
 | `api/tests/pair_trading/no_verdict.py`, `test_no_verdict_contract.py` | 01: lists and the universe models and responses | each phase adds its own models, seeded requests and source-text fields |
@@ -65,6 +67,8 @@ The program is supervised and advances one phase at a time. Default order: **01 
 | `api/models/pair_trading/common.py`, `events.py`, `web/lib/pair-trading/selection.ts`, `web/lib/types/pair-trading/common.ts` | 01 | frozen; changed only by the contract owner |
 
 ## Phase 01 - identity, universe, contracts
+
+Status: built, ✅ VERIFIED 17-11-26 (report `phase-01-identity_REPORT_16-11-26.md`). Transferred to Phase 02 on 17-11-26: the identity probe, its test and probe fixtures, the `identity.json` `coins` block, and the one-value `Evidence.method` change in `universe.py` / `universe.ts` (shared entry table above).
 
 | Path | Purpose |
 |---|---|
@@ -88,15 +92,18 @@ The program is supervised and advances one phase at a time. Default order: **01 
 
 | Path | Purpose |
 |---|---|
+| `api/scripts/pair_trading_identity_probe.py`, `api/tests/pair_trading/test_identity_probe.py`, `api/tests/pair_trading/fixtures/identity/probe/**` (by transfer from 01, VERIFIED) | identity probe v2, Step 0.10 (REF 5 rule 12): per-exchange CoinGecko tickers, Hyperliquid quote, eligible-list coin set, perp rules 9 and 10 |
+| `api/data/pair_trading/identity.json` `coins` block (by transfer from 01, VERIFIED) | only the owner-approved differences from probe v2; the `references` block as before |
+| `api/models/pair_trading/universe.py`, `web/lib/types/pair-trading/universe.ts` (by transfer, one value) | `price-consistency` in `Evidence.method` (REF 5 rule 10) |
 | `api/data/pair_trading/budget.py`, `budget_shares.json` | venue budget ledger (first step) and the reviewed host share file it reads (shared entry file above) |
 | `api/data/pair_trading/bar_store.py`, `bar_derive.py`, `usd_conversion.py`, `collector.py`, `collector_heartbeat.py`, `collector_jobs.py` | bar store (`read_bars`, `read_usd_bars`), derived intervals, quote-to-USD rule, collector core, explicit job list that `collector.py` reads |
 | `api/data/pair_trading/bars_<source>.py` (one per approved bar source), `fx_<source>.py` (one per approved conversion source) | adapters; built only for validated and approved sources |
 | `api/models/pair_trading/collection.py`, `api/analytics/pair_trading/collection.py`, `api/routers/pair_trading/collection.py` | `/collection` |
 | `api/scripts/pair_trading_seed/collection.py`, `api/scripts/pair_trading_probe_bars.py` | seeded bars and conversion bars (USD, USDT and USDC quoted coins, moving rates, one missing conversion bar), owner-PC probes |
-| `api/tests/pair_trading/test_budget*.py`, `test_bar_store*.py`, `test_bar_derive.py`, `test_usd_conversion.py`, `test_collector*.py`, `test_bars_*.py`, `test_fx_*.py`, `test_collection_router.py`, `fixtures/bars/**` | tests |
-| `deploy/pair-trading/start-pair-collector.ps1`, `register-collector-task.ps1`, `README-collector.md` | only if the owner picks the separate process |
+| `api/tests/pair_trading/test_budget*.py`, `test_bar_store*.py`, `test_bar_derive.py`, `test_usd_conversion.py`, `test_collector*.py`, `test_bars_*.py`, `test_fx_*.py`, `test_probe_bars.py`, `test_collection_router.py`, `fixtures/bars/**` | tests (`test_probe_bars.py`: the Step D0 conversion fill probe) |
+| `deploy/pair-trading/start-pair-collector.ps1`, `register-collector-task.ps1`, `README-collector.md` | the owner chose the separate process (D-PT-2 B, 17-11-26): launcher, Windows logon-task registration script (written by the worker, run only by the owner), README |
 | `web/components/pair-trading/status/CollectionStatus.tsx`, `web/lib/api/pair-trading/collection.ts`, `web/lib/types/pair-trading/collection.ts`, vitest for these | collection diagnostics inside the status panel (no page, no tab) |
-| by transfer | `api/routers/pair_trading/__init__.py`, seeder runner, `sources.json` rows, gate lists, `SectionStatus.tsx`, `api/main.py` (in-API option only) |
+| by transfer | `api/routers/pair_trading/__init__.py`, seeder runner, `sources.json` rows (`binance-spot`, `bybit-spot`, `bitstamp-spot`, `kraken-spot` if the fallback triggers, the perp bar rows once verified, and the approval record of the identity-probe rows for v2), gate lists, `SectionStatus.tsx`, plus the identity-probe, `identity.json` and `Evidence` rows above. `api/main.py` is not edited (separate process chosen). |
 
 ## Phase 03 - Screen
 
@@ -136,7 +143,9 @@ The program is supervised and advances one phase at a time. Default order: **01 
 
 ## Phase 06 - unlock and supply archive and evidence
 
-Stage 1 (archive only, right after Phase 01, needs only the emissions source approval):
+Stage 1 (archive only, right after Phase 01; the schedule archive needs an approved unlock-schedule source, the supply-input snapshot needs `coingecko-supply`, approved 17-11-26):
+
+Note 17-11-26: the owner rejected the DefiLlama emissions file. The names `unlocks_defillama.py`, `test_unlocks_defillama.py` and the `defillama-emissions` row below change to the unlock-schedule source the owner picks; the contract owner edits these rows then. Until then the schedule archive is blocked (umbrella B-11). The supply-input snapshot (`supply_inputs_coingecko.py`, row `coingecko-supply`, chosen 17-11-26) is not blocked.
 
 | Path | Purpose |
 |---|---|
@@ -145,7 +154,7 @@ Stage 1 (archive only, right after Phase 01, needs only the emissions source app
 | `api/scripts/pair_trading_archive_supply.py` | daily one-shot |
 | `deploy/pair-trading/start-pair-archive.ps1`, `register-archive-task.ps1`, `README-archive.md` | scheduler launcher |
 | `api/tests/pair_trading/test_supply_archive*.py`, `test_unlocks_defillama.py`, `test_supply_inputs_<source>.py`, `fixtures/supply/archive/**`, `fixtures/supply/inputs/**` | tests |
-| `sources.json`: the `defillama-emissions` row and, if chosen, the `coingecko-supply` row only | approval records |
+| `sources.json`: the `defillama-emissions` row (rejection record), the row of the unlock-schedule source the owner picks, and the `coingecko-supply` row only | approval records |
 
 Stage 2 (after Phase 02 for US-dollar measures and exchange-host adapters):
 
@@ -199,8 +208,8 @@ Stage 2 (after Phase 02 for US-dollar measures and exchange-host adapters):
 | Phase | Needs VERIFIED | Entry prerequisites |
 |---|---|---|
 | 01 | Phase 0 (plans validated, owner approval) | approvals for the probe hosts before the live probe (Step G only) |
-| 06 Stage 1 | 01 | emissions source validated and approved (schedule archive); the supply-input source (REF 12.1 candidate A or B) validated and approved before its daily snapshot starts |
-| 02 | 01 | D-PT-2 collector placement (process); D-PT-4 retention; P-PT-INV caller inventory; P-PT-FX conversion source validated and approved for each non-USD quote; bar source approvals |
+| 06 Stage 1 | 01 | unlock-schedule source picked and approved by the owner (DefiLlama rejected 17-11-26; alternative under study) for the schedule archive; supply input `coingecko-supply` approved 17-11-26, with the owner's Demo key set in the private env before its first run |
+| 02 | 01 | answered 17-11-26: D-PT-2 B (separate process), D-PT-4 A, P-PT-INV and three host shares, P-PT-FX (Bitstamp after its fill probe, Kraken fallback), approvals `binance-spot`, `bybit-spot` and the conversion source. Still open inside the phase: Step 0.10 identity probe v2 with the owner's approval of its differences (before Step A), and the conversion fill probe (Step D0) |
 | 03 | 01, 02 | none |
 | 04 | 01, 02, 03 | activity source approvals |
 | 08 | 02, 03, 04 | none |
