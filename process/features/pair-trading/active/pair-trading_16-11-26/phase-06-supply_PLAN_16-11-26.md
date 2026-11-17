@@ -16,7 +16,7 @@ metadata:
 **Date**: 16-11-26
 **Complexity**: COMPLEX (one phase of a 9-phase program, delivered in two stages)
 **Status**: ⏳ PLANNED
-**Phase status:** ⏳ PLANNED
+**Phase status:** ⏳ PLANNED (Stage 1 loop steps 1-3 done 17-11-26; emissions source cannot be approved on its published terms, see "Stage 1 Research Findings"; owner decision open)
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md (flat in the program task folder; one file with a Stage 1 section and a Stage 2 section)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
 **Contracts:** pair-trading-contracts_REF_16-11-26.md (sections 6, 8.3, 8.6, 9, 10, 11.4, 12, 13, 14). **Ownership:** phase-blast-radius-registry.md (Phase 06 rows, Stage 1 and Stage 2)
@@ -52,8 +52,10 @@ Facts this plan rests on (all re-checked at each stage's Step 0):
 | The emissions index (372 entries) matched 44 of 74 eligible coins by CoinGecko id, 41 with at least one event, 30 with no entry; the detail name differs from the coin id and must be read from the index; BTC and SKY have entries with zero events | SPEC B2 | VERIFIED 15-11-26 |
 | Schedules mix real vesting with recorded treasury transfers and re-locks (ARB, ZRO, ENA cases) | SPEC B3 | VERIFIED 15-11-26 |
 | Disclosed exchange-wallet balances per token exist daily; staking totals from each chain's own endpoint for about 15 chains; margin borrow public on Bybit and OKX with no history | SPEC B8 | VERIFIED access 15-11-26; terms not read |
-| The emissions files' exact field names (event list, release type, supply and price fields) | not read in this pass | [INFERENCE] until Stage 1 Step 0 |
-| `cache/pair_trading/` is covered by the existing `api/data/cache/*` ignore rule | REF 2 | EXISTING rule, re-checked at Stage 1 Step 0 |
+| The emissions files' exact field names (event list, release type, supply and price fields) | Not readable without a body request; the Pro documentation of the matching paid endpoint lists `token, sources, protocolId, name, circSupply, circSupply30d, totalLocked, maxSupply, gecko_id, events, nextEvent, unlocksPerDay, mcap` | [INFERENCE] that the dataset file has the same fields; pinned by the S1-0.4 dry run after approval |
+| `cache/pair_trading/` is covered by the existing `api/data/cache/*` ignore rule | REF 2; `.gitignore:18` | VERIFIED 17-11-26 (`git check-ignore -v`); the path means `cache.CACHE_ROOT / "pair_trading"`, a repo-root `cache/` folder is NOT ignored |
+| The emissions index is about 23.6 MB and changes during the day | HEAD 17-11-26 16:21 UTC | VERIFIED 17-11-26 |
+| DefiLlama documents emissions only as Pro (paid) endpoints; its terms forbid programmatic access to any API other than its official public API | api-docs.defillama.com, defillama.com/terms | VERIFIED 17-11-26 (see Stage 1 Research Findings) |
 
 ### Design decisions fixed by this plan (technical defaults, not owner questions)
 
@@ -109,6 +111,110 @@ Score 5/7 (HIGH).
 | Agent team | M3 x R1 = 3 | Right by score, unavailable in this harness; supervision gates replace live cross-talk. |
 
 Recommended: sequential, one agent per loop step in each stage, opus only for EXECUTE, sonnet elsewhere; EVL by an independent tester in each stage. Cost guard not triggered. The owner confirms this before each EXECUTE.
+
+---
+
+## Stage 1 Research Findings (RESEARCH, INNOVATE, PLAN-SUPPLEMENT; 17-11-26)
+
+Worker P06Research, model Opus, worktree `C:/Users/jamir/Documents/my_site-pair-trading` at `3e3ca46b`. Read only: no source code changed, no data endpoint called. One metadata request was made (HEAD of the emissions index, below). Context loaded: vc-context-discovery for `pair-trading`, REF 6, 12.1, 14 and 15, the Phase 01 report, `sources.py`, `sources.json`, `universe.py`, `api/data/cache.py` (write helpers), `api/scripts/snapshot_liqtide.py`, `deploy/start-collector.ps1`, `deploy/register-tasks.ps1` (triggers only), SPEC B2, B3, B10, `process/context/data-sources/all-data-sources.md` ("New dataset workflow").
+
+### S1-0.1 Drift against the built Phase 01 code
+
+| # | Where | Plan or REF says | Built code says | Effect |
+|---|---|---|---|---|
+| D1 | `sources.py` | "`sources.permits(...)` before a client exists" | `permits(source_id, action, rows=None)` plus `gated_client(source_id, action, factory)` ("the only way an adapter gets a client") | S1-A1 and S1-A4 get their client through `gated_client`; the no-client test asserts the factory was never called. |
+| D2 | `sources.py` | `sources.record_status` | `record_status(source_id, *, ok, at, reason="")`, written to `CACHE_ROOT/pair_trading/_status/<id>.json` | The one-shot calls it once per source per run with `at` = run time; no drift in meaning. |
+| D3 | `api/data/cache.py` | "temporary name then move" (design decision 2) | `_atomic_write_bytes` / `_atomic_write_json` end in `os.replace`, which overwrites an existing file | They cannot give first-write-wins. `supply_archive.write_member` writes the temporary file, then `os.link(tmp, final)` (fails with `FileExistsError` on NTFS and POSIX, atomic) and removes the temporary file; a raised `FileExistsError` is the refusal. `cache.py` is not edited. |
+| D4 | `universe.py` | "eligible list with ids and market-value positions" | `load(today) -> PairUniverse(reason, as_of, coins[UniverseRow(symbol, coin_id or None, name, market_cap_rank)], ...)` | A coin with `coin_id = None` (reference override) is recorded per coin as `no-coin-id`, a fourth outcome next to `absent-from-index`; `universe.json` records `reason` and `as_of`. `alt_ids` are not in `universe.py`; they are read from `identity.json` through the Phase 01 identity reader. |
+| D5 | `sources.json` | REF 6 example row | `defillama-emissions` row present, `pending`, `docs_url` null, `stale_after_seconds` 172800; `coingecko-supply` row already present, `pending`, `stale_after_seconds` null; an extra internal row `attention-narratives` (Phase 01 deviation 1) | Proposed values for both rows are listed below; written only at S1-D2 after approval. |
+| D6 | Path wording | `cache/pair_trading/supply/archive/...` | Real path `api/data/cache/pair_trading/...` (or `SCREENER_CACHE_ROOT`); `git check-ignore -v` matched `.gitignore:18:api/data/cache/*` | Code always builds the path from `cache.CACHE_ROOT`; the Exit Gate command already uses the real path. |
+| D7 | `snapshot_liqtide.py` exit codes | "per the existing one-shot precedent" | `0` clean, `1` fetch or write failed (nothing usable), `2` archived but flagged | One-shot: `0` every eligible coin archived or classified; `1` index fetch failed or nothing written; `2` written with at least one `fetch-failed` coin or a failed supply snapshot; `3` source not approved (nothing requested). |
+| D8 | Launcher pattern | `deploy/start-collector.ps1` | Dot-sources `_common.ps1`, `Import-MySiteConfig -LogName`, sets `SCREENER_CACHE_ROOT` from `CacheRoot`, `-DryRun` prints and exits 0, runs `uv run --project api python ...` in `RepoRoot`, logs the exit code with its meanings | `start-pair-archive.ps1` copies this shape (log name `pair-archive`, `-DryRun`, passes `--dry-run` only when asked). |
+| D9 | Scheduled task | "daily task" | `deploy/register-tasks.ps1` registers only `-AtLogOn` triggers | A daily trigger is a new pattern: `New-ScheduledTaskTrigger -Daily -At <time>` with `StartWhenAvailable` so a missed start runs at next boot; `register-archive-task.ps1` is separate and `register-tasks.ps1` is not edited. |
+| D10 | Phase 01 | Entry gate: Phase 01 VERIFIED | Report status 🧪 TESTING at `3e3ca46b`; owner confirmed on the PC 17-11-26 | Closed by the Phase 01 close in this batch (not this plan's file). |
+
+### S1-0.2 Emissions source (`defillama-emissions`)
+
+| Question | Finding | Evidence |
+|---|---|---|
+| Documented address | The documented unlock endpoints are `GET /api/emissions` and `GET /api/emission/{protocol}` on `https://pro-api.llama.fi/{KEY}`, marked Pro, "requires a paid API key ($300/mo)" and "NOT available on the free API". `defillama-datasets.llama.fi/emissionsIndex` and its per-slug files appear in no DefiLlama documentation found. | https://api-docs.defillama.com/llms.txt (Pro-only list: "Token Unlocks: /api/emissions, /api/emission/{protocol}"); https://api-docs.defillama.com/llms-pro.txt ("Token Unlocks"); https://raw.githubusercontent.com/DefiLlama/api-docs/main/llms-pro.txt |
+| Terms: collect | Clause 8.9: users agree not to "programmatically access any API other than our official public API"; 8.12: not to "use robots, spiders or other automated means to access the Site for any purpose". The datasets host is not part of the official public API, so a daily automated fetch conflicts with 8.9 as written. | https://defillama.com/terms (effective 24 June 2025, read 17-11-26) |
+| Terms: keep, keep raw | Clause 7: licence "to access and use the Site for personal, non-commercial purposes"; 8.1: not to "modify or copy the materials"; 8.4: not to "mirror" the materials. Nothing grants keeping a copy; a daily archive is a copy. | same |
+| Terms: show privately | Personal, non-commercial viewing is licensed (clause 7); showing on the owner's private site is the closest fit, but it rests on data collected in conflict with 8.9. | same |
+| Terms: redistribute | 8.6 no reselling, 8.7 "republish the data in any form without permission": no. | same |
+| Enforcement | Clause 14: termination, injunction, and liquidated damages "up to USD 100,000 per violation". | same |
+| Update cadence | `Last-Modified: Tue, 17 Nov 2026 16:04:27 GMT` at 16:21 UTC: the file changes during the day. DefiLlama's methodology describes unlock schedules as "built from vesting contracts and documented allocations"; its FDV page says maximum-supply data is "imported directly from coingecko". No published refresh time. | HEAD below; https://docs.llama.fi/llms-full.txt ("Unlocks / Emissions", "Fully Diluted Valuation") |
+| Rate limit | None published for the datasets host; the free API says only "Standard". | https://api-docs.defillama.com/llms.txt |
+| Metadata request (the one allowed) | `curl -sI https://defillama-datasets.llama.fi/emissionsIndex` -> `200`, `Content-Type: application/json`, `Content-Length: 23632049`, `ETag: "663471282d2a8740315e49bc4d948855"`, `Last-Modified: Tue, 17 Nov 2026 16:04:27 GMT`, `Server: cloudflare`, `cf-cache-status: DYNAMIC`. No body read, nothing written. | 17-11-26 16:21:48 UTC |
+| Row proposal (only if approved) | `docs_url`: none exists for this host (put the terms URL and the approval record instead); `hosts`: `["defillama-datasets.llama.fi"]`; `key_required`: false; `stale_after_seconds`: 172800 (unchanged). | - |
+
+Conclusion: the source cannot be validated as a documented endpoint with terms that allow collecting and keeping it. REF 6 rule 3 allows an undocumented endpoint only with the owner's explicit approval "as such", and SPEC C-1 / D-16 rule out the paid Pro tier. This plan's blocker "the emissions source not approved, or its terms do not allow keeping the data" therefore applies now, and goes to the owner at once (each day without the archive is lost history). The SPEC's own research fetched this host once (SPEC B1 sources); that does not settle permission (SPEC B10).
+
+Options for the owner (the worker recommends 1, and 3 only after 1 is refused or unanswered for a period the owner sets):
+
+1. **Ask DefiLlama for written permission** (clause 8.9 and 8.7 both say "without permission"): one daily automated fetch of `emissionsIndex` and the per-slug files for the eligible coins (about 75 files), kept privately for personal, non-commercial use, never republished. Contact: the e-mail on https://defillama.com/terms ("Questions or requests regarding these Terms"). With a "yes" in writing, approve `collect`, `retain`, and `retain_raw` per the answer below; the archive starts the next day.
+2. **Pay for the Pro API** ($300 a month): documented endpoints, but it breaks the SPEC's free-sources rule (C-1, D-16); that is an owner change to the frozen SPEC.
+3. **Approve the undocumented host explicitly as such**, accepting the terms conflict and its stated penalties. Not recommended.
+4. **Keep Stage 1 BLOCKED** and accept that schedule history is not archived until one of the above. AC-15 (revisions) then has no data, and the Phase 06 VERIFIED path is blocked.
+
+`retain_raw` (only relevant once collecting is allowed): recommend **no**. The index alone is about 23.6 MB a day (about 8.6 GB a year) before per-coin files; the SHA-256, byte count, `ETag` and `Last-Modified` already prove what was fetched, and an allow-listed projection is the only copy the analytics need. Say yes only if the permission granted under option 1 explicitly covers keeping the files as published.
+
+### S1-0.2a Supply inputs: candidate A or B
+
+| | A: figures inside the emissions files | B: CoinGecko `/coins/markets` by id list (`coingecko-supply`) |
+|---|---|---|
+| Documented | Only for the paid Pro endpoint (`circSupply`, `circSupply30d`, `maxSupply`, `gecko_id`); no unit or per-coin time field documented | Yes, keyless and Demo: `GET https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=<comma list>`; "Maximum of 250 IDs per request"; `per_page` 1..250 (https://docs.coingecko.com/demo/reference/coins-markets) |
+| Fields | `circSupply`, `maxSupply` [INFERENCE: same in the dataset file]; units not stated | `circulating_supply`, `total_supply`, `max_supply` (tokens; `max_supply` can be null), `last_updated` (ISO-8601 per coin) = `observed_at` |
+| Calls | none extra | one request per day for the 74 eligible ids (one page) |
+| Key | n/a | none needed; keyless pool "~5 calls/min (dynamic)", shared per IP (https://docs.coingecko.com/docs/keyless-public-api); a free Demo key gives 100 calls/min (https://docs.coingecko.com/docs/errors-and-rate-limits). No CoinGecko key is used anywhere in `api/` or `deploy/` today (only a redaction test mentions `x_cg_demo_api_key`). |
+| Terms | Same blocker as the schedules (above); and DefiLlama says its maximum-supply data comes from CoinGecko, so A is CoinGecko data second-hand | API Terms (https://www.coingecko.com/en/api_terms) clause 6: "We do not encourage caching or storage of Data. However, if you must cache or store Data: You should refresh the cache at least every 24 hours", apply security measures, and delete all stored Data if access is terminated; storing is otherwise not allowed "except as expressly permitted". Attribution: "Powered by CoinGecko", legible, at least size 10, where the data is displayed. The keyless page says it is "not suitable for production workloads, scheduled polling" and is governed by the API Terms. |
+| Redistribute | no | no (repo constant `COINGECKO_REDISTRIBUTABLE = False` in `api/analytics/narrative/history.py`) |
+| Other callers of `api.coingecko.com` in this repo | - | `api/data/attention/coingecko_attention.py` (`/coins/markets`, `/coins/{id}/market_chart`, `/coins/{id}`), `api/data/coingecko_adapter.py` (`/search/trending`, nightly narrative snapshot), `api/data/symbol_index.py` (`/coins/list`, at most daily), `api/scripts/pair_trading_identity_probe.py` (`/coins/{id}`, owner-run). This phase adds one request a day. |
+
+Recommendation: **B**. Reasons: it is documented and free; it gives the exact REF 12.1 fields with a per-coin update time; it is independent of the emissions blocker; A has no documented unit or time field and is the same CoinGecko data second-hand under DefiLlama's stricter terms. Conditions: a daily snapshot is a refresh within 24 hours, which clause 6 asks for; keeping dated snapshots is storage "if you must", for the stated reason that `pct_circulating` must use the supply as of its date; `retain_raw` **no** (the response carries price and market-value fields the allow-list drops, and storing them serves nothing); display (Stage 2) only with "Powered by CoinGecko" next to the figures; delete everything if CoinGecko ends access. Keyless use for one scheduled call a day is against the keyless page's advice; the owner may prefer a free Demo key (one secret, owner-held, outside the repo; an env name would need a REF 14 entry). Recommended: keyless first, stop at the first 429, and move to a Demo key only if 429s are recorded.
+
+Row proposal for `coingecko-supply`: `docs_url` `https://docs.coingecko.com/reference/coins-markets`; `hosts` `["api.coingecko.com"]`; `key_required` false; `stale_after_seconds` 172800 (one missed day tolerated).
+
+### S1-0.3 Ignore rule and patterns
+
+- `git check-ignore -v api/data/cache/pair_trading/supply/archive/defillama-emissions/probe` -> `.gitignore:18:api/data/cache/*` (ignored). No `.gitignore` edit needed.
+- Exit codes and launcher: D7, D8, D9 above.
+
+### S1-0.4 Shape-pin method (decided)
+
+1. Only after approval. The owner runs `start-pair-archive.ps1 -DryRun` then `pair_trading_archive_supply.py --dry-run` on the PC.
+2. `--dry-run` fetches the index and one schedule file per distinct shape (and, with B, one `/coins/markets` page), writes nothing, and prints a key tree only: every JSON path with its type and how many entries carry it, never a value. With 23.6 MB of index this is the only readable form.
+3. The worker writes the allow-list from that tree and a hand-made fixture with the real field names and invented values marked `"TEST-VALUE"` or obviously round numbers; no third-party value is committed.
+4. The opt-in `-m integration` test compares the live key tree with the allow-list and reports added or removed paths; it never asserts values.
+
+### Decision Summary (INNOVATE)
+
+| Decision | Choice | Rejected | Why |
+|---|---|---|---|
+| Archive layout | As design decision 1, per `source_id` and UTC fetch date; `universe.json` adds `reason`, `as_of`; per-coin outcomes add `no-coin-id` | One file per day | Per-member first-write-wins and same-day refill need separate files. |
+| Index projection | Keep the id-to-slug map for every index entry (small) plus the allow-listed fields of the eligible coins' entries; drop the rest | Keep the whole index projected | 23.6 MB a day; only eligible coins are used; the full id map still shows when a new coin appears. |
+| First-write-wins | Temporary file, then `os.link` to the final name; `FileExistsError` = refused | `os.replace` (cache helpers), check-then-rename | `os.replace` overwrites; check-then-rename races. |
+| Supply inputs | Candidate B, one request a day, keyless, stop at first 429 | A | See S1-0.2a. |
+| Shape pin | Key-tree dry run, hand-made fixtures | Committing a recorded response | Terms (no copy or republish); size. |
+| Schedule time | Daily, owner's choice of time, `StartWhenAvailable` | At logon | The archive date is the UTC fetch date; one run a day is the contract. |
+
+### Inner Loop Refresh Note (PLAN-SUPPLEMENT, 17-11-26)
+
+Sections changed: Phase status line; Overview facts table (field names, ignore rule, index size, terms); this findings section; Step S1-0 boxes; Stage 1 loop steps 1-3; Resume handoff. Checklist steps S1-A to S1-D are unchanged in scope; their method details are fixed by D1-D9 and the Decision Summary (PVL to fold them into the Validate Contract). Open: S1-0.5 (test baseline at the PVL base) and the owner's answers below. No REF or registry edit here; REF issues are returned to Main.
+
+### Owner approval request (draft for Main to present)
+
+> **Phase 06 Stage 1: three answers needed.**
+>
+> 1. **Unlock schedules (DefiLlama).** DefiLlama documents unlock data only in its paid API ($300 a month). The free file we planned to read daily is not documented, and DefiLlama's terms (defillama.com/terms, clause 8.9) forbid automated access to anything but its official public API, and copying or republishing without permission. I cannot ask you to approve it as it stands. Choose one:
+>    a. I draft a short e-mail asking DefiLlama for written permission to fetch the file once a day and keep it privately (recommended);
+>    b. pay for the Pro API (changes the free-only rule in the SPEC);
+>    c. approve the undocumented file anyway, accepting the terms risk (not recommended);
+>    d. leave the archive blocked for now.
+>    If permission comes: approve `collect` and `retain`; keep raw files: **no** recommended (about 24 MB a day; the stored hashes prove what was fetched).
+> 2. **Circulating and maximum supply.** Recommended: CoinGecko's documented coin-market list, one request a day for the 74 coins, no key, only the three supply figures and CoinGecko's update time kept, never shared, shown later with "Powered by CoinGecko". Approve `collect` and `retain` for `coingecko-supply`? Keep raw responses: **no** recommended. (Alternative: the figures inside the DefiLlama file, which share question 1's problem.)
+> 3. **Daily run time.** At what local time should the Windows task run each day? Suggested: 12:00, with "run as soon as possible after a missed start" so a PC that was off still archives that day when it starts.
+
 
 ---
 
@@ -185,11 +291,11 @@ Each step ends with its own test gate; fix inside the step before moving on. Nam
 
 No data endpoint is called in this step.
 
-- [ ] S1-0.1 Re-read REF 6, 12.1, 14, the Phase 01 report and the built `sources.py` (`permits`, `record_status`), `universe.py` and `cache.py` helpers; record drift.
-- [ ] S1-0.2 Emissions source, read-only: documentation, terms of use (collect, keep, keep raw, show privately, redistribute), documented addresses of the index and per-slug files, update cadence, any rate limit. Fill the row's `docs_url`, `hosts`, `key_required`, `stale_after_seconds` proposal. Present the approval request with the `retain_raw` question.
-- [ ] S1-0.2a Supply inputs (REF 12.1), read-only: for candidate A, whether the emissions documentation states circulating and maximum supply and in which unit and time fields; for candidate B, the documented CoinGecko endpoint that returns circulating, maximum and total supply by id list, its paging limit, update-time field, key requirement, terms (collect, keep, keep raw, show privately, attribution) and the other callers of that host in this repo (attention jobs, the Phase 01 probe). Recommend one candidate with reasons; present its approval request. Nothing is requested from either data endpoint here.
-- [ ] S1-0.3 Confirm with `git check-ignore` (read-only) that the archive path is ignored by the existing rule, and read `api/scripts/snapshot_liqtide.py` for the exit-code contract and `deploy/start-collector.ps1` for the launcher pattern.
-- [ ] S1-0.4 Decide how the real file shape is pinned without committing third-party data: after approval, the owner runs the adapter once in dry-run mode; the worker reads the field names from that output and writes the allow-list and a hand-made fixture with the real field names and invented, clearly marked test values.
+- [x] S1-0.1 Re-read REF 6, 12.1, 14, the Phase 01 report and the built `sources.py` (`permits`, `record_status`), `universe.py` and `cache.py` helpers; record drift. (17-11-26: drift D1-D10 under "Stage 1 Research Findings".)
+- [x] S1-0.2 Emissions source, read-only: documentation, terms of use (collect, keep, keep raw, show privately, redistribute), documented addresses of the index and per-slug files, update cadence, any rate limit. Fill the row's `docs_url`, `hosts`, `key_required`, `stale_after_seconds` proposal. Present the approval request with the `retain_raw` question. (17-11-26: documented only as paid Pro; terms clause 8.9 conflict; owner options and `retain_raw` = no recommended.)
+- [x] S1-0.2a Supply inputs (REF 12.1), read-only: for candidate A, whether the emissions documentation states circulating and maximum supply and in which unit and time fields; for candidate B, the documented CoinGecko endpoint that returns circulating, maximum and total supply by id list, its paging limit, update-time field, key requirement, terms (collect, keep, keep raw, show privately, attribution) and the other callers of that host in this repo (attention jobs, the Phase 01 probe). Recommend one candidate with reasons; present its approval request. Nothing is requested from either data endpoint here. (17-11-26: B recommended.)
+- [x] S1-0.3 Confirm with `git check-ignore` (read-only) that the archive path is ignored by the existing rule, and read `api/scripts/snapshot_liqtide.py` for the exit-code contract and `deploy/start-collector.ps1` for the launcher pattern. (17-11-26: ignored by `.gitignore:18`; D7-D9.)
+- [x] S1-0.4 Decide how the real file shape is pinned without committing third-party data: after approval, the owner runs the adapter once in dry-run mode; the worker reads the field names from that output and writes the allow-list and a hand-made fixture with the real field names and invented, clearly marked test values. (17-11-26: key-tree dry run, see S1-0.4 method.)
 - [ ] S1-0.5 Record the test baseline. Present findings to the owner. PAUSE.
 
 #### Step S1-A - Adapter
@@ -413,9 +519,9 @@ the loop twice, once per stage; the Stage 1 list must be complete before the Sta
 
 Stage 1 (archive):
 
-- [ ] 1. RESEARCH — research-agent: Step S1-0 done; Phase 01 report read; test context loaded; plan drift checked; approval request shown to the owner
-- [ ] 2. INNOVATE — innovate-agent: archive layout and shape-pin method confirmed against the contracts REF; Decision Summary written
-- [ ] 3. PLAN-SUPPLEMENT — plan-agent: this plan updated with research gaps; Inner Loop Refresh Note if sections changed (or "n/a — research clean")
+- [x] 1. RESEARCH — research-agent: Step S1-0 done; Phase 01 report read; test context loaded; plan drift checked; approval request shown to the owner (17-11-26: S1-0.1..S1-0.4 done; approval request drafted for Main to present; S1-0.5 test baseline still open)
+- [x] 2. INNOVATE — innovate-agent: archive layout and shape-pin method confirmed against the contracts REF; Decision Summary written (17-11-26)
+- [x] 3. PLAN-SUPPLEMENT — plan-agent: this plan updated with research gaps; Inner Loop Refresh Note if sections changed (or "n/a — research clean") (17-11-26)
 - [ ] 4. PVL — vc-validate-agent: full V1-V7 for Stage 1; validate-contract written per `.claude/skills/vc-validate-findings/references/example-validate-output.md` (Status / Gate / Plan updates applied / Execute-agent instructions / Test gates / High-risk pack / Backlog artifacts / Known gaps / Accepted by); then STOP for the owner
 - [ ] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 06 Stage 1; Stage 1 checklist done; per-step test gates green
 - [ ] 6. EVL — independent tester: Stage 1 gates green; EVL HANDOFF SUMMARY written
@@ -488,13 +594,13 @@ Manual test for the owner after Stage 1 EVL: open the archive folder, see two da
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md`
-- Last completed step: not started (plan drafted 16-11-26)
+- Last completed step: Stage 1 loop steps 1-3 (RESEARCH, INNOVATE, PLAN-SUPPLEMENT), 17-11-26; see "Stage 1 Research Findings"
 - Validate-contract status: pending (needed once for Stage 1 and refreshed for Stage 2)
 - Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md` and `phase-blast-radius-registry.md` (re-read after their 16-11-26 revisions); `phase-01-identity_PLAN_16-11-26.md`; the Phase 02 and Phase 07 plans for the interfaces they give and expect; the frozen SPEC. To load at RESEARCH: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`, and the upstream phase reports.
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
 - Open items a fresh agent must check first: which stage is current (umbrella Current Execution State); the emissions source approval and the `retain_raw` answer; which supply-input candidate (REF 12.1) was chosen and approved; for Stage 2, the `budget_shares.json` rows for the borrow hosts and the outcome recorded for B-4 and B-5.
-- Next step: as soon as Phase 01 is VERIFIED, spawn the research agent for Stage 1 RESEARCH (Step S1-0). Do not execute either stage without its PVL and the owner's "ENTER EXECUTE MODE" naming Phase 06 and the stage (RIPER-5).
+- Next step: the owner answers the three-part approval request in "Stage 1 Research Findings" (emissions source blocked on DefiLlama's terms; supply input B recommended; run time). Then S1-0.5 test baseline and PVL for Stage 1. Nothing is fetched without approval (RIPER-5).
 
 ---
 
