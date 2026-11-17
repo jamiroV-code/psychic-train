@@ -120,9 +120,10 @@ def get(source_id: str) -> SourceRow:
     return rows[source_id]
 
 
-def permits(source_id: str, action: str) -> bool:
-    """True only for an `approved` row whose scope grants `action`. Unknown id or action: False."""
-    row = load().get(source_id)
+def permits(source_id: str, action: str, rows: dict[str, SourceRow] | None = None) -> bool:
+    """True only for an `approved` row whose scope grants `action`. Unknown id or action: False. `rows` lets a
+    request pass the registry it loaded once, so every check in that request reads the same file state."""
+    row = (load() if rows is None else rows).get(source_id)
     if row is None or action not in ACTIONS:
         return False
     return row.approval["status"] == "approved" and row.approval["scope"][action] is True
@@ -178,12 +179,13 @@ def _state(row: SourceRow, last_success: str | None, since: str | None, now: dat
 
 
 def status_rows(*, total: int, covered: dict[str, int], now: datetime,
-                internal_success: dict[str, str | None] | None = None) -> list[SourceStatus]:
+                internal_success: dict[str, str | None] | None = None,
+                rows: dict[str, SourceRow] | None = None) -> list[SourceStatus]:
     """One `SourceStatus` per registry row, file order. `internal_success` gives the last success of a source this
     site does not fetch itself (the universe snapshot date)."""
     internal = internal_success or {}
     out = []
-    for sid, row in load().items():
+    for sid, row in (load() if rows is None else rows).items():
         if sid in internal:
             last, since = internal[sid], None
         else:

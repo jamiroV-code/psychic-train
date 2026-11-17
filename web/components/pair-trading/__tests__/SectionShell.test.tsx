@@ -21,12 +21,15 @@ describe("SectionStatus", () => {
     expect(forbiddenIn(container)).toEqual([]);
   });
 
-  it("missing list date reads the state phrase", async () => {
+  it("missing list date and count read the state phrase, never a bare 0", async () => {
     const data = sectionResponse();
     data.universe_as_of = { value: null, state: "missing", reason: "no universe rows", prov: null,
                             unavailable_since: null };
+    data.eligible_count = { value: null, state: "missing", reason: "no universe rows", prov: null,
+                            unavailable_since: null };
     render(<SectionStatus fetchData={() => Promise.resolve(data)} />);
     expect((await screen.findByTestId("pt-list-date")).textContent).toBe("missing");
+    expect(screen.getByTestId("pt-count").textContent).toBe("missing");
   });
 
   it("a failed request says so", async () => {
@@ -57,7 +60,15 @@ describe("CoinDetail", () => {
     expect(table.textContent).toContain("venue-announcement · fixture notice · 2026-11-17");
     expect(table.textContent).toContain("2024-09-13T10:00:00Z (venue-announcement)");
     expect(table.textContent).toContain("basis unknown");
-    expect(table.textContent).toContain("legacy");
+    expect(screen.getByTestId("pt-coin-detail-row-0").textContent).toContain("POLUSDT");
+    const legacy = screen.getByTestId("pt-coin-detail-row-1").textContent ?? "";
+    expect(legacy).toContain("legacy");
+    expect(legacy).toContain("withheld until verified");
+    expect(legacy).not.toContain("MATICUSDT");
+    const unverified = screen.getByTestId("pt-coin-detail-row-2").textContent ?? "";
+    expect(unverified).toContain("not verified");
+    expect(unverified).not.toMatch(/\b1000\b/);
+    expect(unverified).toContain("multiplier read from base-asset spelling; needs announcement");
     expect(screen.getByTestId("pt-coin-detail-lineage").textContent).toContain("Renamed from MATIC");
     expect(forbiddenIn(container)).toEqual([]);
     fireEvent.click(screen.getByText("Close"));

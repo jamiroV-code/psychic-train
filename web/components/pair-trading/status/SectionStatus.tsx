@@ -26,7 +26,10 @@ export function SectionStatus({ fetchData = fetchSection }: SectionStatusProps) 
   return (
     <section aria-label="Section status" data-testid="pt-section-status">
       <p>
-        <span data-testid="pt-count">{data.eligible_count}</span> coins · list date{" "}
+        <span data-testid="pt-count" data-state={data.eligible_count.state}>
+          {data.eligible_count.value ?? VALUE_STATE_PHRASE[data.eligible_count.state]}
+        </span>{" "}
+        coins · list date{" "}
         <span data-testid="pt-list-date" data-state={asOf.state}>
           {asOf.value ?? VALUE_STATE_PHRASE[asOf.state]}
         </span>{" "}

@@ -38,10 +38,10 @@ def path() -> Path:
     return Path(raw) if raw else DEFAULT_PATH
 
 
-def _validate(doc) -> Registry:
+def _validate(doc, known: dict[str, sources.SourceRow] | None = None) -> Registry:
     if not isinstance(doc, dict):
         raise IdentityError("identity: file must be a JSON object")
-    known = sources.load()
+    known = sources.load() if known is None else known
     for block in ("coins", "references"):
         entries = doc.get(block, {} if block == "references" else None)
         if not isinstance(entries, dict):
@@ -72,13 +72,13 @@ def _validate(doc) -> Registry:
     return reg
 
 
-def load_registry() -> Registry:
+def load_registry(rows: dict[str, sources.SourceRow] | None = None) -> Registry:
     p = path()
     try:
         doc = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise IdentityError(f"identity: cannot read {p}: {exc}") from exc
-    return _validate(doc)
+    return _validate(doc, rows)
 
 
 def _entry(reg: Registry, coin_id: str | None) -> CoinIdentity | None:
@@ -103,11 +103,12 @@ def _current(m: Market) -> bool:
     return m.valid_to is None
 
 
-def markets_for(coin_id: str | None, family: str, reg: Registry | None = None) -> list[Market]:
+def markets_for(coin_id: str | None, family: str, reg: Registry | None = None,
+                rows: dict[str, sources.SourceRow] | None = None) -> list[Market]:
     coin = entry(coin_id, reg)
     if coin is None:
         return []
-    fam = {sid for sid, row in sources.load().items() if row.family == family}
+    fam = {sid for sid, row in (sources.load() if rows is None else rows).items() if row.family == family}
     return [m for m in coin.markets if m.source_id in fam]
 
 
@@ -119,9 +120,11 @@ def verified_market(coin_id: str | None, source_id: str, reg: Registry | None = 
                 None)
 
 
-def state_for(coin_id: str | None, source_id: str, reg: Registry | None = None) -> ValueState:
-    """Current state of this coin on this source. Approval first: an unapproved source gives no data at all."""
-    if not sources.permits(source_id, "collect"):
+def state_for(coin_id: str | None, source_id: str, reg: Registry | None = None, *, action: str = "display",
+              rows: dict[str, sources.SourceRow] | None = None) -> ValueState:
+    """Current state of this coin on this source. Approval first: a source not approved for `action` (the page
+    shows data, so `display` by default) gives no data at all."""
+    if not sources.permits(source_id, action, rows):
         return "source-not-approved"
     coin = entry(coin_id, reg)
     if coin is None:
@@ -134,11 +137,12 @@ def state_for(coin_id: str | None, source_id: str, reg: Registry | None = None) 
     return "no-market-data-source"
 
 
-def history_state(coin_id: str | None, source_id: str, day: date, reg: Registry | None = None) -> ValueState:
+def history_state(coin_id: str | None, source_id: str, day: date, reg: Registry | None = None, *,
+                  action: str = "display", rows: dict[str, sources.SourceRow] | None = None) -> ValueState:
     """State of a past day. A redenomination without `ratio` leaves every day before the change unverified; when the
     change date is not recorded, no past day can be placed after it, so all history reads unverified."""
-    reg = reg or load_registry()
-    now = state_for(coin_id, source_id, reg)
+    reg = reg or load_registry(rows)
+    now = state_for(coin_id, source_id, reg, action=action, rows=rows)
     if now != "ok":
         return now
     for r in entry(coin_id, reg).lineage:

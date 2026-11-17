@@ -86,7 +86,10 @@ def test_proposal_and_report_are_written_under_the_cache_root_only(registry, iso
     assert shib[("binance-usdm", "1000SHIBUSDT")]["listing_start"] == {
         "date": "2021-05-03", "at": "2021-05-03T00:00:00Z", "basis": "venue-onboard-field"}
     assert shib[("bybit-linear", "SHIB1000USDT")]["multiplier"] == 1000
+    assert shib[("binance-usdm", "1000SHIBUSDT")]["flags"] == [probe.MULTIPLIER_FLAG]   # spelling, not a field
+    assert shib[("bybit-linear", "SHIB1000USDT")]["flags"] == [probe.MULTIPLIER_FLAG]
     assert shib[("binance-spot", "SHIBUSDT")]["status"] == "verified"
+    assert shib[("binance-spot", "SHIBUSDT")]["flags"] == []
     assert ("binance-spot", "SHIBBTC") not in shib and ("binance-usdm", "SHIBUSDT_251226") not in shib
 
     pump = rows["pump-fun"]
@@ -154,6 +157,23 @@ def test_coingecko_429_stops_the_coin_loop(registry, isolated_cache):
     assert all(not c["mapping_read"] for c in doc["coins"].values())
 
 
+def test_a_rerun_never_overwrites_an_earlier_proposal(registry, isolated_cache):
+    from datetime import datetime, timezone
+    started = datetime(2026, 11, 17, 4, 19, 5, tzinfo=timezone.utc)
+    factory = lambda: httpx.Client(transport=httpx.MockTransport(Recorder()))  # noqa: E731
+    out = probe.run(factory=factory, sleep=lambda _s: None, started=started)
+    assert out == isolated_cache / "pair_trading" / "identity_probe" / "2026-11-17" / "041905"
+    with pytest.raises(FileExistsError):
+        probe.run(factory=factory, sleep=lambda _s: None, started=started)
+    assert json.loads((out / "proposal.json").read_text())["status"] == "proposed"
+
+
+def test_default_pause_between_coingecko_requests_is_15_seconds(registry, isolated_cache):
+    pauses = []
+    probe.run(factory=lambda: httpx.Client(transport=httpx.MockTransport(Recorder())), sleep=pauses.append)
+    assert pauses == [15.0, 15.0]
+
+
 @pytest.mark.parametrize("base,expected", [("1000SHIB", ("SHIB", 1000)), ("SHIB1000", ("SHIB", 1000)),
                                            ("kPEPE", ("PEPE", 1000)), ("1000000MOG", ("MOG", 1000000)),
                                            ("POL", ("POL", 1)), ("1INCH", ("1INCH", 1))])
@@ -163,14 +183,25 @@ def test_split_multiplier_reads_the_venue_base_field(base, expected):
 
 @pytest.mark.integration
 def test_real_shapes_pin():
-    """Opt-in (`-m integration`, owner PC, approved hosts): the fields the probe reads are present."""
-    with httpx.Client(timeout=20.0) as c:
-        assert {"symbol", "status", "baseAsset", "quoteAsset"} <= set(
-            c.get(probe.VENUE_LISTS["binance-spot-instruments"][1]).json()["symbols"][0])
-        assert "onboardDate" in c.get(probe.VENUE_LISTS["binance-usdm-instruments"][1]).json()["symbols"][0]
-        row = c.get(probe.VENUE_LISTS["bybit-instruments"][1],
-                    params={"category": "linear", "limit": 1}).json()["result"]["list"][0]
+    """Opt-in (`-m integration`, owner PC, approved hosts): the fields the probe reads are present. Every client is
+    built through the probe's gate (host on the approved row, `sources.gated_client`)."""
+    def gated(sid: str, url: str) -> httpx.Client:
+        return probe._client(sid, url, lambda: httpx.Client(timeout=20.0))
+
+    url = probe.VENUE_LISTS["binance-spot-instruments"][1]
+    with gated("binance-spot-instruments", url) as c:
+        assert {"symbol", "status", "baseAsset", "quoteAsset"} <= set(c.get(url).json()["symbols"][0])
+    url = probe.VENUE_LISTS["binance-usdm-instruments"][1]
+    with gated("binance-usdm-instruments", url) as c:
+        assert "onboardDate" in c.get(url).json()["symbols"][0]
+    url = probe.VENUE_LISTS["bybit-instruments"][1]
+    with gated("bybit-instruments", url) as c:
+        row = c.get(url, params={"category": "linear", "limit": 1}).json()["result"]["list"][0]
         assert {"symbol", "baseCoin", "quoteCoin", "status", "launchTime", "contractType"} <= set(row)
-        assert "name" in c.post(probe.VENUE_LISTS["hyperliquid-meta"][1], json={"type": "meta"}).json()["universe"][0]
-        doc = c.get(probe.COINGECKO_URL.format(id="bitcoin"), params={"tickers": "true", "market_data": "false"}).json()
+    url = probe.VENUE_LISTS["hyperliquid-meta"][1]
+    with gated("hyperliquid-meta", url) as c:
+        assert "name" in c.post(url, json={"type": "meta"}).json()["universe"][0]
+    url = probe.COINGECKO_URL.format(id="bitcoin")
+    with gated(probe.COINGECKO, url) as c:
+        doc = c.get(url, params={"tickers": "true", "market_data": "false"}).json()
         assert {"base", "target", "market", "coin_id"} <= set(doc["tickers"][0])

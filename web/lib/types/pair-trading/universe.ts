@@ -26,6 +26,7 @@ export interface Market {
   listing_start: ListingStart;
   valid_from: string | null;
   valid_to: string | null;
+  flags: string[];
 }
 
 export interface LineageRow {
@@ -79,6 +80,7 @@ export interface Parity {
   narrative_eligible_count: number;
   count: number;
   match: boolean;
+  reason: string;
 }
 
 export interface UniverseResponse {
@@ -97,15 +99,25 @@ export interface SectionResponse {
   generated_at: string;
   sources: SourceStatus[];
   universe_as_of: Sourced<string>;
-  eligible_count: number;
+  eligible_count: Sourced<number>;
   identity_status: "proposed" | "reviewed";
 }
 
+/** A registry row with its state; `market` and `multiplier` are null unless the row is verified. */
 export interface IdentityMarket {
   source_id: string;
   label: string;
   state: ValueState;
-  row: Market;
+  registry_status: MarketStatus;
+  kind: "perp" | "spot";
+  quote: "USDT" | "USDC" | "USD";
+  market: string | null;
+  multiplier: number | null;
+  evidence: Evidence;
+  listing_start: ListingStart;
+  valid_from: string | null;
+  valid_to: string | null;
+  flags: string[];
 }
 
 export interface IdentityResponse {

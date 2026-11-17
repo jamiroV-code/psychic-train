@@ -130,7 +130,7 @@ export function universeResponse(): UniverseResponse {
     ],
     coverage_by_source: SOURCES.map(([source_id, label]) => ({ source_id, label, verified: 0, unverified: 0,
                                                                absent: 5, total: 5 })),
-    parity: { narrative_eligible_count: 5, count: 5, match: true },
+    parity: { narrative_eligible_count: 5, count: 5, match: true, reason: "" },
   };
 }
 
@@ -139,7 +139,7 @@ export function sectionResponse(): SectionResponse {
     generated_at: "2026-11-17T06:00:00Z",
     sources: STATUS,
     universe_as_of: ok("2026-11-16"),
-    eligible_count: 5,
+    eligible_count: { value: 5, state: "ok", reason: "", prov: PROV, unavailable_since: null },
     identity_status: "proposed",
   };
 }
@@ -155,15 +155,18 @@ export function identityResponse(): IdentityResponse {
     alt_ids: ["matic-network"],
     identity_status: "proposed",
     markets: [
-      { source_id: "binance-spot", label: "Binance spot", state: "ok",
-        row: { source_id: "binance-spot", market: "POLUSDT", kind: "spot", quote: "USDT", multiplier: 1,
-               status: "verified", evidence: ev,
-               listing_start: { date: "2024-09-13", at: "2024-09-13T10:00:00Z", basis: "venue-announcement" },
-               valid_from: null, valid_to: null } },
-      { source_id: "binance-spot", label: "Binance spot", state: "identity-unverified",
-        row: { source_id: "binance-spot", market: "MATICUSDT", kind: "spot", quote: "USDT", multiplier: 1,
-               status: "legacy", evidence: ev, listing_start: { date: null, at: null, basis: "unknown" },
-               valid_from: null, valid_to: "2024-09-10" } },
+      { source_id: "binance-spot", label: "Binance spot", state: "ok", registry_status: "verified", kind: "spot",
+        quote: "USDT", market: "POLUSDT", multiplier: 1, evidence: ev,
+        listing_start: { date: "2024-09-13", at: "2024-09-13T10:00:00Z", basis: "venue-announcement" },
+        valid_from: null, valid_to: null, flags: [] },
+      { source_id: "binance-spot", label: "Binance spot", state: "identity-unverified", registry_status: "legacy",
+        kind: "spot", quote: "USDT", market: null, multiplier: null, evidence: ev,
+        listing_start: { date: null, at: null, basis: "unknown" }, valid_from: null, valid_to: "2024-09-10",
+        flags: [] },
+      { source_id: "binance-usdm", label: "Binance USD-M", state: "identity-unverified", registry_status: "unverified",
+        kind: "perp", quote: "USDT", market: null, multiplier: null, evidence: ev,
+        listing_start: { date: null, at: null, basis: "unknown" }, valid_from: null, valid_to: null,
+        flags: ["multiplier read from base-asset spelling; needs announcement"] },
     ],
     lineage: [{ prior_symbol: "MATIC", change: "rename", ratio: null, effective_date: "2024-09-10",
                 evidence: { method: null, ref: "fixture notice", checked_at: null } }],

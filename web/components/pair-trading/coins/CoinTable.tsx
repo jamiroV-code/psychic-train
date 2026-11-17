@@ -19,12 +19,28 @@ function inFilter(coin: UniverseCoin, narr: string[]): boolean {
 function Coverage({ data }: { data: UniverseResponse }) {
   return (
     <p data-testid="pt-coverage">
-      Coverage:{" "}
+      Registry rows (before approval):{" "}
       {data.coverage_by_source
         .map((c) => `${c.label} ${c.verified} verified, ${c.unverified} unverified, ${c.absent} without a row`)
         .join(" · ")}
     </p>
   );
+}
+
+/** The narrative ids from the URL that can apply: known ids (plus Unassigned) while narratives are available. */
+function narrativeFilter(data: UniverseResponse | null, narr: string[]) {
+  if (!data) return { active: [] as string[], notes: [] as string[] };
+  const available = data.narratives_as_of.state === "ok";
+  const known = new Set([...data.narratives.map((n) => n.id), UNASSIGNED]);
+  const active = available ? narr.filter((id) => known.has(id)) : [];
+  const notes = narr
+    .filter((id) => !active.includes(id))
+    .map((id) =>
+      available
+        ? `Narrative "${id}" is not in the list and was ignored.`
+        : `Narrative filter "${id}" was ignored: narratives unavailable.`,
+    );
+  return { active, notes };
 }
 
 /**
@@ -36,9 +52,10 @@ export function CoinTable() {
   const { selection, update } = usePairSelection(symbols);
   const [detail, setDetail] = useState<string | null>(null);
 
+  const filter = useMemo(() => narrativeFilter(data, selection.narr), [data, selection.narr]);
   const shown = useMemo(
-    () => (data ? data.coins.filter((c) => inFilter(c, selection.narr)) : []),
-    [data, selection.narr],
+    () => (data ? data.coins.filter((c) => inFilter(c, filter.active)) : []),
+    [data, filter.active],
   );
 
   if (!data) {
@@ -47,7 +64,7 @@ export function CoinTable() {
   }
 
   const toggle = (id: string) =>
-    update({ narr: selection.narr.includes(id) ? selection.narr.filter((n) => n !== id) : [...selection.narr, id] });
+    update({ narr: filter.active.includes(id) ? filter.active.filter((n) => n !== id) : [...filter.active, id] });
   const unassignedCount = data.coins.filter((c) => c.unassigned).length;
   const names = new Map(data.narratives.map((n) => [n.id, n.name]));
   const sourceCols = data.coins[0]?.markets ?? [];
@@ -71,7 +88,7 @@ export function CoinTable() {
               <button
                 key={n.id}
                 type="button"
-                aria-pressed={selection.narr.includes(n.id)}
+                aria-pressed={filter.active.includes(n.id)}
                 data-testid={`pt-narr-${n.id}`}
                 onClick={() => toggle(n.id)}
               >
@@ -80,7 +97,7 @@ export function CoinTable() {
             ))}
             <button
               type="button"
-              aria-pressed={selection.narr.includes(UNASSIGNED)}
+              aria-pressed={filter.active.includes(UNASSIGNED)}
               data-testid={`pt-narr-${UNASSIGNED}`}
               onClick={() => toggle(UNASSIGNED)}
             >
@@ -92,6 +109,11 @@ export function CoinTable() {
           Reload list
         </button>
       </div>
+      {filter.notes.map((n) => (
+        <p key={n} role="note" data-testid="pt-narr-note">
+          {n}
+        </p>
+      ))}
       <p data-testid="pt-shown-counts">
         Showing <span data-testid="pt-shown">{shown.length}</span>, hidden{" "}
         <span data-testid="pt-hidden">{data.count - shown.length}</span>, total{" "}

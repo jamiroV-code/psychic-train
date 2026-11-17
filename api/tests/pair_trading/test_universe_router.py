@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from api.analytics.attention import narratives
-from api.data.pair_trading import sources
+from api.data.pair_trading import identity, sources
 from api.main import app
 from api.tests.pair_trading.conftest import SNAPSHOT_DATE
 
@@ -78,30 +78,70 @@ def test_section_returns_date_count_and_one_status_row_per_source_and_no_view_li
     body = client.get("/api/pair-trading/section").json()
     assert set(body) == {"generated_at", "sources", "universe_as_of", "eligible_count", "identity_status"}
     assert body["universe_as_of"]["value"] == SNAPSHOT_DATE
-    assert body["eligible_count"] == client.get("/api/pair-trading/universe").json()["count"]
+    assert body["eligible_count"]["value"] == client.get("/api/pair-trading/universe").json()["count"]
+    assert body["eligible_count"]["state"] == "ok" and body["eligible_count"]["prov"]["observed_at"] == SNAPSHOT_DATE
     assert [s["source_id"] for s in body["sources"]] == list(sources.load())
     states = {s["source_id"]: s for s in body["sources"]}
     assert states["defillama-emissions"]["state"] == "not-approved"
-    assert states["binance-usdm"]["covered"] == 1 and states["binance-usdm"]["total"] == body["eligible_count"]
+    assert states["binance-usdm"]["covered"] == 1
+    assert states["binance-usdm"]["total"] == body["eligible_count"]["value"]
     assert states["attention-universe"]["last_success_at"] == SNAPSHOT_DATE
 
 
-def test_section_on_committed_registries_reads_everything_not_approved(isolated_cache):
+def test_covered_counts_shown_cells_the_same_way_everywhere(seeded, tmp_path, monkeypatch):
+    """`SourceStatus.covered` counts cells in state ok (approved for display + current verified market) in every
+    response; `coverage_by_source` keeps the registry count under its own fields."""
+    import json
+    import os
+    doc = json.loads(open(os.environ["PAIR_TRADING_SOURCES_PATH"]).read())
+    for r in doc["sources"]:
+        if r["id"] == "binance-spot":
+            r["approval"]["scope"]["display"] = False          # collect approved, display not
+    p = tmp_path / "sources-no-display.json"
+    p.write_text(json.dumps(doc))
+    monkeypatch.setenv("PAIR_TRADING_SOURCES_PATH", str(p))
+    uni = client.get("/api/pair-trading/universe").json()
+    covered = {path: {s["source_id"]: s["covered"] for s in client.get(path, **kw).json()["sources"]}
+               for path, kw in (("/api/pair-trading/section", {}), ("/api/pair-trading/universe", {}),
+                                ("/api/pair-trading/identity", {"params": {"symbol": "POL"}}))}
+    assert len({tuple(sorted(c.items())) for c in covered.values()}) == 1
+    assert covered["/api/pair-trading/section"]["binance-spot"] == 0
+    assert {c["symbol"]: c for c in uni["coins"]}["POL"]["markets"][1]["state"] == "source-not-approved"
+    reg = {c["source_id"]: c for c in uni["coverage_by_source"]}
+    assert (reg["binance-spot"]["verified"], reg["binance-spot"]["unverified"]) == (2, 0)   # POL, SKY rows
+    assert (reg["binance-usdm"]["verified"], reg["binance-usdm"]["unverified"]) == (1, 1)   # SHIB; PUMP
+
+
+def test_section_without_a_snapshot_reads_missing_count_and_parity_false(isolated_cache):
     body = client.get("/api/pair-trading/section").json()
-    assert body["identity_status"] == "proposed" and body["eligible_count"] == 0
+    assert body["identity_status"] == identity.load_registry().status
+    assert body["eligible_count"]["state"] == "missing" and body["eligible_count"]["value"] is None
     assert body["universe_as_of"]["state"] == "missing"
     assert {s["state"] for s in body["sources"] if s["family"] == "bars"} == {"not-approved"}
+    parity = client.get("/api/pair-trading/universe").json()["parity"]
+    assert parity["match"] is False and "no snapshot list" in parity["reason"]
 
 
 def test_identity_detail_shows_evidence_listing_start_and_lineage(seeded):
     body = client.get("/api/pair-trading/identity", params={"symbol": "POL"}).json()
     assert body["coin_id"] == "polygon-ecosystem-token" and body["alt_ids"] == ["matic-network"]
-    rows = {m["row"]["market"]: m for m in body["markets"]}
-    assert rows["POLUSDT"]["state"] == "ok"
-    assert rows["POLUSDT"]["row"]["listing_start"]["basis"] == "venue-announcement"
-    assert rows["MATICUSDT"]["state"] == "identity-unverified" and rows["MATICUSDT"]["row"]["status"] == "legacy"
+    verified, legacy = body["markets"]
+    assert (verified["market"], verified["state"], verified["multiplier"]) == ("POLUSDT", "ok", 1.0)
+    assert verified["listing_start"]["basis"] == "venue-announcement"
+    assert verified["evidence"]["method"] == "venue-announcement"
+    assert (legacy["registry_status"], legacy["state"]) == ("legacy", "identity-unverified")
+    assert legacy["market"] is None and legacy["multiplier"] is None             # withheld: not verified
+    assert legacy["valid_to"] == "2024-09-10" and legacy["evidence"]["ref"]
     assert body["lineage"][0]["prior_symbol"] == "MATIC"
     assert body["sources"] and body["generated_at"]
+
+
+def test_identity_withholds_unverified_market_name_and_unit_factor(seeded):
+    body = client.get("/api/pair-trading/identity", params={"symbol": "PUMP"}).json()
+    rows = {m["source_id"]: m for m in body["markets"]}
+    assert rows["binance-usdm"]["registry_status"] == "unverified"
+    assert rows["binance-usdm"]["market"] is None and rows["binance-usdm"]["multiplier"] is None
+    assert rows["bybit-linear"]["market"] == "PUMPFUNUSDT"
 
 
 def test_identity_for_coin_without_registry_rows(seeded):

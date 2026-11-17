@@ -121,18 +121,39 @@ def exception_problems(schemas: dict[str, dict],
     return out
 
 
-def payload_problems(payload, source_text_keys: frozenset[str] = frozenset(
-        f for _, f in SOURCE_TEXT_FIELDS), path: str = "$") -> list[str]:
-    """Every string value not under a `source_text` field."""
+def _ref_name(node) -> str | None:
+    """The component name a property schema points at, through `$ref`, `items` and `anyOf`/`oneOf` (nullable)."""
+    if not isinstance(node, dict):
+        return None
+    ref = node.get("$ref")
+    if isinstance(ref, str):
+        return ref.rsplit("/", 1)[1]
+    if "items" in node:
+        return _ref_name(node["items"])
+    for key in ("anyOf", "oneOf", "allOf"):
+        for alt in node.get(key, []) or []:
+            if (name := _ref_name(alt)) is not None:
+                return name
+    if isinstance(node.get("additionalProperties"), dict):
+        return _ref_name(node["additionalProperties"])
+    return None
+
+
+def payload_problems(payload, schema: str | None = None, schemas: dict[str, dict] | None = None,
+                     source_text: frozenset[tuple[str, str]] = SOURCE_TEXT_FIELDS, path: str = "$") -> list[str]:
+    """Every string value not under a `source_text` field. The exemption is keyed on (schema, field): the walk
+    follows the response schema, so a `title` key is exempt only on the model that marks it."""
+    schemas = schemas or {}
     out = []
     if isinstance(payload, dict):
+        props = (schemas.get(schema) or {}).get("properties") or {} if schema else {}
         for k, v in payload.items():
-            if k in source_text_keys:
+            if schema is not None and (schema, k) in source_text:
                 continue
-            out.extend(payload_problems(v, source_text_keys, f"{path}.{k}"))
+            out.extend(payload_problems(v, _ref_name(props.get(k)), schemas, source_text, f"{path}.{k}"))
     elif isinstance(payload, list):
         for i, v in enumerate(payload):
-            out.extend(payload_problems(v, source_text_keys, f"{path}[{i}]"))
+            out.extend(payload_problems(v, schema, schemas, source_text, f"{path}[{i}]"))
     elif isinstance(payload, str) and (w := hits(payload, VALUE_WORDS)):
         out.append(f"{path}: {payload!r} contains {w}")
     return out

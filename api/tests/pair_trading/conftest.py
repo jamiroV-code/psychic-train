@@ -1,9 +1,10 @@
 """Isolation for every Pair Trading test module (Phase 01 D6, P2).
 
 One autouse fixture: the cache root is a throwaway directory (`isolated_cache`), the watchlist is redirected, the
-identity and source registries are tmp copies reached through their env overrides, and any socket connect fails.
-A session fixture snapshots the real cache tree (size + mtime) and sha256 of the real watchlist, identity and
-source files before the first test and asserts nothing changed after the last.
+identity and source registries are tmp copies reached through their env overrides, and any non-loopback connect fails.
+A module fixture snapshots the real `cache/pair_trading/**` tree (size + mtime) and sha256 of the real watchlist,
+identity and source files before each test module and asserts nothing changed after it. The window is one module
+and the tree is this section's own, so writers outside Pair Trading (API, collectors) cannot trip it.
 """
 from __future__ import annotations
 
@@ -59,12 +60,12 @@ def _block_external_network(monkeypatch) -> None:
 
 
 def real_state() -> dict:
-    root = cache.DEFAULT_CACHE_ROOT
+    root = cache.DEFAULT_CACHE_ROOT / "pair_trading"
     return {"cache": tree_snapshot(root) if root.exists() else {},
             "files": {str(p): _sha(p) for p in REAL_FILES}}
 
 
-@pytest.fixture(scope="session", autouse=True)
+@pytest.fixture(scope="module", autouse=True)
 def _real_files_untouched():
     before = real_state()
     yield before
@@ -72,7 +73,7 @@ def _real_files_untouched():
     assert after["files"] == before["files"], "a Pair Trading test changed a real registry or watchlist file"
     changed = sorted(k for k in set(before["cache"]) | set(after["cache"])
                      if before["cache"].get(k) != after["cache"].get(k))
-    assert not changed, f"a Pair Trading test touched the real cache: {changed[:5]}"
+    assert not changed, f"a Pair Trading test touched the real cache/pair_trading tree: {changed[:5]}"
 
 
 @pytest.fixture(autouse=True)

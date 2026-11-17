@@ -27,6 +27,26 @@ def approve(monkeypatch, tmp_path, ids=BAR_SOURCES):
     monkeypatch.setenv("PAIR_TRADING_SOURCES_PATH", str(p))
 
 
+def test_collect_approval_without_display_reads_source_not_approved(tmp_path, monkeypatch):
+    p = tmp_path / "identity-display.json"
+    shutil.copyfile(FIXTURE, p)
+    monkeypatch.setenv("PAIR_TRADING_IDENTITY_PATH", str(p))
+    doc = json.loads(sources.DEFAULT_PATH.read_text())
+    for r in doc["sources"]:
+        if r["id"] == "binance-usdm":
+            r["approval"] = {"status": "approved", "date": "2026-11-17", "record_ref": "test fixture",
+                             "scope": {"collect": True, "retain": True, "display": False, "retain_raw": False}}
+    s = tmp_path / "sources-collect-only.json"
+    s.write_text(json.dumps(doc))
+    monkeypatch.setenv("PAIR_TRADING_SOURCES_PATH", str(s))
+    assert identity.state_for("shiba-inu", "binance-usdm") == "source-not-approved"     # the page needs display
+    assert identity.state_for("shiba-inu", "binance-usdm", action="collect") == "ok"
+    rows = sources.load()
+    assert identity.state_for("shiba-inu", "binance-usdm", rows=rows) == "source-not-approved"
+    p.write_text(json.dumps(doc))
+    monkeypatch.setenv("PAIR_TRADING_SOURCES_PATH", str(p))
+
+
 @pytest.fixture
 def fixture_registry(tmp_path, monkeypatch):
     p = tmp_path / "identity-fixture.json"

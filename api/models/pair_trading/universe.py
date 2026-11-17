@@ -37,6 +37,7 @@ class Market(BaseModel):
     listing_start: ListingStart = ListingStart()
     valid_from: str | None = None
     valid_to: str | None = None
+    flags: list[str] = []                     # review notes, e.g. a multiplier read from the ticker spelling
 
     @model_validator(mode="after")
     def _evidence(self):
@@ -101,6 +102,8 @@ class UniverseNarrative(BaseModel):
 
 
 class SourceCoverage(BaseModel):
+    """Registry rows per price source (independent of approval): coins with a current verified row, coins with only
+    unverified or legacy rows, coins with no row. `SourceStatus.covered` is the shown count (state ok)."""
     source_id: str
     label: str
     verified: int
@@ -112,7 +115,8 @@ class SourceCoverage(BaseModel):
 class Parity(BaseModel):
     narrative_eligible_count: int
     count: int
-    match: bool
+    match: bool                               # False when there is no snapshot list to compare
+    reason: str = ""                          # why match is False when the counts were not comparable
 
 
 class UniverseResponse(BaseModel):
@@ -131,16 +135,26 @@ class SectionResponse(BaseModel):
     generated_at: str
     sources: list[SourceStatus]
     universe_as_of: Sourced[str]
-    eligible_count: int
+    eligible_count: Sourced[int]
     identity_status: Literal["proposed", "reviewed"]
 
 
 class IdentityMarket(BaseModel):
-    """A registry row with its current state; the venue market name is withheld unless verified."""
+    """A registry row with its current state. The venue market name and the unit factor are withheld (None) unless
+    the row is verified (REF 5 rule 1: an unverified row gives no market and no figure)."""
     source_id: str
     label: str
     state: ValueState
-    row: Market
+    registry_status: MarketStatus
+    kind: Literal["perp", "spot"]
+    quote: Literal["USDT", "USDC", "USD"]
+    market: str | None
+    multiplier: float | None
+    evidence: Evidence
+    listing_start: ListingStart
+    valid_from: str | None
+    valid_to: str | None
+    flags: list[str]
 
 
 class IdentityResponse(BaseModel):

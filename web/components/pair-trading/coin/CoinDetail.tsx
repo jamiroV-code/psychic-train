@@ -59,30 +59,31 @@ export function CoinDetail({ symbol, onClose, fetchData = fetchIdentity }: CoinD
                   <th>Evidence</th>
                   <th>Listing start</th>
                   <th>Valid</th>
+                  <th>Notes</th>
                 </tr>
               </thead>
               <tbody>
-                {data.markets.map((m) => (
-                  <tr key={`${m.source_id}-${m.row.market}`} data-state={m.state}>
+                {data.markets.map((m, i) => (
+                  <tr key={`${m.source_id}-${i}`} data-state={m.state} data-testid={`pt-coin-detail-row-${i}`}>
                     <td>{m.label}</td>
                     <td>
-                      {m.row.market} ({m.row.kind}, {m.row.quote})
+                      {m.market ?? "withheld until verified"} ({m.kind}, {m.quote})
                     </td>
-                    <td>{MARKET_STATUS_PHRASE[m.row.status]}</td>
+                    <td>{MARKET_STATUS_PHRASE[m.registry_status]}</td>
                     <td>{VALUE_STATE_PHRASE[m.state]}</td>
-                    <td>{m.row.multiplier}</td>
+                    <td>{m.multiplier ?? "not verified"}</td>
                     <td>
-                      {m.row.evidence.method ?? "no method"} · {m.row.evidence.ref} ·{" "}
-                      {m.row.evidence.checked_at ?? "undated"}
+                      {m.evidence.method ?? "no method"} · {m.evidence.ref} · {m.evidence.checked_at ?? "undated"}
                     </td>
                     <td>
-                      {m.row.listing_start.basis === "unknown"
+                      {m.listing_start.basis === "unknown"
                         ? "basis unknown"
-                        : `${m.row.listing_start.at ?? m.row.listing_start.date ?? "undated"} (${m.row.listing_start.basis})`}
+                        : `${m.listing_start.at ?? m.listing_start.date ?? "undated"} (${m.listing_start.basis})`}
                     </td>
                     <td>
-                      {m.row.valid_from ?? "open"} to {m.row.valid_to ?? "now"}
+                      {m.valid_from ?? "open"} to {m.valid_to ?? "now"}
                     </td>
+                    <td>{m.flags.join("; ")}</td>
                   </tr>
                 ))}
               </tbody>

@@ -14,10 +14,13 @@ enter that file only through the owner's review (Step G6).
 
 Proposal rule (REF 5 rule 2): a venue market is proposed `verified` only when the venue lists it as trading AND the
 CoinGecko tickers name the same coin id on that venue with the same base and quote; every other ticker match is
-`unverified`. A market under a lineage prior symbol is `legacy`. `multiplier` comes from the venue's base-asset
-field (`1000SHIB`, `SHIB1000`, `kPEPE`); such rows are always `unverified` (owner check).
+`unverified`. A market under a lineage prior symbol is `legacy`. A `multiplier` other than 1 is read from the
+spelling of the venue's base-asset field (`1000SHIB`, `SHIB1000`, `kPEPE`), not from a contract field, so such
+rows are always `unverified` and carry the flag `MULTIPLIER_FLAG` until an announcement or owner check confirms it.
 
-    uv run --project api python api/scripts/pair_trading_identity_probe.py [--sleep 2.5] [--limit N]
+Each run writes a new `<UTC date>/<HHMMSS>` directory and never overwrites an earlier run.
+
+    uv run --project api python api/scripts/pair_trading_identity_probe.py [--sleep 15] [--limit N]
 """
 from __future__ import annotations
 
@@ -51,6 +54,7 @@ VENUE_LISTS = {
 }
 COINGECKO = "coingecko-coin-detail"
 COINGECKO_URL = "https://api.coingecko.com/api/v3/coins/{id}"
+MULTIPLIER_FLAG = "multiplier read from base-asset spelling; needs announcement"
 _MULT = [(re.compile(r"^(1000000|10000|1000)([A-Z0-9]+)$"), 1, 2), (re.compile(r"^([A-Z0-9]+?)(1000000|10000|1000)$"), 2, 1),
          (re.compile(r"^k([A-Z0-9]+)$"), None, 1)]
 
@@ -154,7 +158,7 @@ def _hyperliquid(data: dict, ref: str) -> list[VenueMarket]:
 
 
 def probe(coin_ids: list[str], *, factory: Callable[[], httpx.Client], sleep: Callable[[float], None] = time.sleep,
-          pause: float = 2.5) -> ProbeResult:
+          pause: float = 15.0) -> ProbeResult:
     res = ProbeResult(started_at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
     try:
         for sid, (_, url, _) in VENUE_LISTS.items():
@@ -242,7 +246,8 @@ def propose(reg: identity.Registry, res: ProbeResult, today: str) -> dict:
                                 "multiplier": m.multiplier, "status": status,
                                 "evidence": {"method": method, "ref": m.evidence_ref, "checked_at": today},
                                 "listing_start": {"date": d, "at": at, "basis": basis},
-                                "valid_from": None, "valid_to": None})
+                                "valid_from": None, "valid_to": None,
+                                "flags": [MULTIPLIER_FLAG] if m.multiplier != 1 else []})
         coins[cid] = {"symbol": coin.symbol, "alt_ids": coin.alt_ids, "markets": markets,
                       "lineage": [r.model_dump() for r in coin.lineage], "flags": flags,
                       "mapping_read": cid in res.mapping}
@@ -262,31 +267,36 @@ def report(reg: identity.Registry, proposal: dict) -> str:
         for m in p["markets"]:
             counts[m["status"]] += 1
         committed = ", ".join(f"{m.source_id}:{m.market}:{m.status}" for m in reg.coins[cid].markets) or "none"
-        proposed = ", ".join(f"{m['source_id']}:{m['market']}:{m['status']}" for m in p["markets"]) or "none"
+        proposed = ", ".join(f"{m['source_id']}:{m['market']}:{m['status']}{'*' if m['flags'] else ''}"
+                             for m in p["markets"]) or "none"
         mapping = "" if p["mapping_read"] else "mapping not read; "
         lines.append(f"| {cid} | {p['symbol']} | {committed} | {proposed} | {mapping}{'; '.join(p['flags'])} |")
     lines[6:6] = [f"- proposed rows: {counts['verified']} verified, {counts['unverified']} unverified, "
                   f"{counts['legacy']} legacy", ""]
-    lines += ["", "This file and proposal.json are a proposal only. identity.json is changed only by the owner's "
+    lines += ["", f"`*` = {MULTIPLIER_FLAG}.",
+              "", "This file and proposal.json are a proposal only. identity.json is changed only by the owner's "
                   "review (Phase 01 Step G6)."]
     if proposal["errors"]:
         lines += ["", "## Errors", *[f"- {e}" for e in proposal["errors"]]]
     return "\n".join(lines) + "\n"
 
 
-def out_dir(today: str) -> Path:
-    return cache.CACHE_ROOT / "pair_trading" / "identity_probe" / today
+def out_dir(started: datetime) -> Path:
+    """`<date>/<HHMMSS>` of the run start: a re-run never replaces an earlier proposal."""
+    return (cache.CACHE_ROOT / "pair_trading" / "identity_probe" / started.date().isoformat()
+            / started.strftime("%H%M%S"))
 
 
-def run(*, factory: Callable[[], httpx.Client], sleep: Callable[[float], None] = time.sleep, pause: float = 2.5,
-        limit: int | None = None) -> Path:
+def run(*, factory: Callable[[], httpx.Client], sleep: Callable[[float], None] = time.sleep, pause: float = 15.0,
+        limit: int | None = None, started: datetime | None = None) -> Path:
     reg = identity.load_registry()
-    today = datetime.now(timezone.utc).date().isoformat()
+    started = started or datetime.now(timezone.utc)
+    d = out_dir(started)
+    d.mkdir(parents=True, exist_ok=False)
+    today = started.date().isoformat()
     ids = list(reg.coins)[:limit] if limit else list(reg.coins)
     res = probe(ids, factory=factory, sleep=sleep, pause=pause)
     proposal = propose(reg, res, today)
-    d = out_dir(today)
-    d.mkdir(parents=True, exist_ok=True)
     cache._atomic_write_json(proposal, d / "proposal.json")
     (d / "report.md").write_text(report(reg, proposal), encoding="utf-8")
     return d
@@ -294,7 +304,7 @@ def run(*, factory: Callable[[], httpx.Client], sleep: Callable[[float], None] =
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--sleep", type=float, default=2.5, help="seconds between CoinGecko coin requests")
+    ap.add_argument("--sleep", type=float, default=15.0, help="seconds between CoinGecko coin requests")
     ap.add_argument("--limit", type=int, default=None, help="probe only the first N registry coins")
     args = ap.parse_args()
     d = run(factory=lambda: httpx.Client(timeout=20.0, headers={"User-Agent": "my_site identity probe"}),

@@ -117,6 +117,33 @@ describe("CoinTable", () => {
     expect(screen.getByTestId("pt-coin-row-SHIB")).toBeInTheDocument();
   });
 
+  it("a hidden or unknown narrative id in the URL is ignored with a note, not an empty list", async () => {
+    nav.query = "narr=privacy,memecoins";
+    renderWith(() => Promise.resolve(universeResponse()));
+    await screen.findByTestId("pt-coin-table");
+    expect(screen.getByTestId("pt-shown-counts").textContent).toBe("Showing 2, hidden 3, total 5");
+    expect(screen.getAllByTestId("pt-narr-note").map((n) => n.textContent)).toEqual([
+      'Narrative "privacy" is not in the list and was ignored.']);
+    expect(screen.getByTestId("pt-narr-memecoins")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByTestId("pt-narr-memecoins"));
+    expect(nav.replace).toHaveBeenLastCalledWith("/pair-trading", { scroll: false });
+  });
+
+  it("with narratives unavailable every narrative filter is ignored with a note", async () => {
+    nav.query = "narr=memecoins,unassigned";
+    const data = universeResponse();
+    data.narratives_as_of = { value: null, state: "source-unavailable", reason: "narratives file could not be read",
+                              prov: null, unavailable_since: null };
+    data.narratives = [];
+    data.coins = data.coins.map((c) => ({ ...c, narratives: [], unassigned: false }));
+    renderWith(() => Promise.resolve(data));
+    await screen.findByTestId("pt-coin-table");
+    expect(screen.getByTestId("pt-shown-counts").textContent).toBe("Showing 5, hidden 0, total 5");
+    expect(screen.getAllByTestId("pt-narr-note").map((n) => n.textContent)).toEqual([
+      'Narrative filter "memecoins" was ignored: narratives unavailable.',
+      'Narrative filter "unassigned" was ignored: narratives unavailable.']);
+  });
+
   it("first load failing shows the error and no table", async () => {
     renderWith(() => Promise.reject(new Error("API request timed out after 10000ms")));
     expect((await screen.findByTestId("pt-api-error")).textContent).toContain("timed out");

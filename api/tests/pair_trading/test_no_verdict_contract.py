@@ -20,7 +20,7 @@ def _schemas():
 
 def test_section_schemas_are_reached():
     names = set(_schemas())
-    assert {"SectionResponse", "UniverseResponse", "IdentityResponse", "UniverseCoin", "Market",
+    assert {"SectionResponse", "UniverseResponse", "IdentityResponse", "UniverseCoin", "IdentityMarket",
             "SourceStatus"} <= names
 
 
@@ -39,11 +39,27 @@ def test_every_section_response_carries_generated_at_and_sources():
     assert responses == {m.__name__ for m in nv.SECTION_MODELS}
 
 
+def _response_schema(path: str) -> str:
+    op = app.openapi()["paths"][path]["get"]
+    return op["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]
+
+
 @pytest.mark.parametrize("path,params", nv.SEEDED_REQUESTS)
 def test_seeded_payload_values_are_clean(seeded, path, params):
     r = client.get(path, params=params)
     assert r.status_code == 200
-    assert nv.payload_problems(r.json()) == []
+    assert nv.payload_problems(r.json(), _response_schema(path), _schemas()) == []
+
+
+def test_source_text_exemption_follows_the_schema_of_the_real_response(seeded):
+    """The walk resolves nested models through $ref, lists and nullable unions: an exemption on one (schema, field)
+    covers that field only, never the same key name elsewhere."""
+    body = client.get("/api/pair-trading/universe").json()
+    body["narratives"][0]["name"] = "bullish theme"
+    body["coins"][0]["name"]["reason"] = "bullish note"
+    exempt = frozenset({("UniverseNarrative", "name")})
+    problems = nv.payload_problems(body, "UniverseResponse", _schemas(), exempt)
+    assert problems == ["$.coins[0].name.reason: 'bullish note' contains ['bullish']"]
 
 
 # --- planted labels: the gate must go red -------------------------------------------------------------------
@@ -63,12 +79,25 @@ def test_planted_enum_value_turns_gate_red():
     assert nv.schema_problems(nv.schemas_of([PlantedState])) == ["enum value PlantedState: 'heavy-selling'"]
 
 
-def test_planted_payload_word_turns_gate_red_and_source_text_stays_green():
-    payload = {"coins": [{"symbol": "AAA", "reason": "Strong Buying"}], "title": "Analyst says bullish"}
-    assert nv.payload_problems(payload) == [
-        "$.coins[0].reason: 'Strong Buying' contains ['buying']", "$.title: 'Analyst says bullish' contains ['bullish']"]
-    assert nv.payload_problems(payload, source_text_keys=frozenset({"title"})) == [
-        "$.coins[0].reason: 'Strong Buying' contains ['buying']"]
+def test_planted_payload_word_turns_gate_red_and_source_text_stays_green_on_its_own_model_only():
+    class Item(BaseModel):
+        reason: str
+        title: str
+
+    class Headline(BaseModel):
+        title: str
+
+    class Planted(BaseModel):
+        coins: list[Item]
+        headline: Headline | None
+
+    schemas = nv.schemas_of([Planted])
+    payload = {"coins": [{"reason": "Strong Buying", "title": "bearish"}], "headline": {"title": "says bullish"}}
+    assert nv.payload_problems(payload, "Planted", schemas) == [
+        "$.coins[0].reason: 'Strong Buying' contains ['buying']", "$.coins[0].title: 'bearish' contains ['bearish']",
+        "$.headline.title: 'says bullish' contains ['bullish']"]
+    assert nv.payload_problems(payload, "Planted", schemas, frozenset({("Headline", "title")})) == [
+        "$.coins[0].reason: 'Strong Buying' contains ['buying']", "$.coins[0].title: 'bearish' contains ['bearish']"]
 
 
 def test_source_text_field_is_exempt_only_when_on_the_closed_list():
