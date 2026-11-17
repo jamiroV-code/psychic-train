@@ -15,7 +15,7 @@ metadata:
 **Umbrella plan:** process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
 **Date**: 16-11-26
 **Complexity**: COMPLEX (one phase of a 9-phase program)
-**Status**: ⏳ PLANNED
+**Status**: ⏳ PLANNED (inner loop steps 1-3 RESEARCH, INNOVATE, PLAN-SUPPLEMENT done 17-11-26; owner decisions pending, see [Owner decision request](#owner-decision-request-draft-17-11-26))
 **Phase status:** ⏳ PLANNED
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_REPORT_16-11-26.md (flat in the program task folder)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
@@ -23,7 +23,7 @@ metadata:
 
 **TL;DR:** After this phase your PC collects price bars for every eligible coin with a verified market, at 1m, 5m, 15m, 1h, 4h and 1d, inside a share of each exchange's request limit that you approved, and keeps real gaps as gaps. Every bar can be read in US dollars through a dated, sourced conversion bar, with no peg assumed; where the conversion bar is missing the value reads "conversion unavailable". The status panel gains a collection block showing what is covered, the gaps, the conversion coverage, the budget use and whether the collector is alive. No chart is built here. Four things must be settled by you before any build: where the collector runs (D-PT-2), how long bars are kept (D-PT-4), the caller inventory (P-PT-INV) and the conversion source (P-PT-FX).
 
-Quick links: [Purpose](#purpose) / [Entry Gate](#entry-gate) / [Checklist](#implementation-checklist) / [Acceptance Criteria](#acceptance-criteria) / [Exit Gate](#exit-gate) / [Verification Evidence](#verification-evidence) / [Handoff](#resume-and-execution-handoff)
+Quick links: [Purpose](#purpose) / [Research Findings](#research-findings-17-11-26) / [Owner decision request](#owner-decision-request-draft-17-11-26) / [Entry Gate](#entry-gate) / [Checklist](#implementation-checklist) / [Acceptance Criteria](#acceptance-criteria) / [Exit Gate](#exit-gate) / [Verification Evidence](#verification-evidence) / [Handoff](#resume-and-execution-handoff)
 
 ---
 
@@ -48,19 +48,20 @@ Existing code this phase copies patterns from and never edits (REF section 1; re
 | Binance returns HTTP 451 to GitHub runners | `api/data/attention/spot_volume.py` |
 | Test isolation and worker-off defaults | `api/tests/conftest.py :: isolated_cache` |
 
-### Owner decisions and prerequisites asked at entry (none is answered)
+### Owner decisions and prerequisites asked at entry (none is answered; research done 17-11-26)
 
-| ID | Question | Options | Recommendation |
+| ID | Question | Options | Recommendation (from the research below) |
 |---|---|---|---|
-| D-PT-2 | Where does the collector run? | A: inside the API (started in `lifespan`). B: its own process with a launcher and heartbeat. | B. Minute bars are forward-only for some sources; under A every API restart is a hole. Cost of B: one more scheduled task on your PC. The plan is executable for either answer (Step F has an A branch and a B branch; only one is built). |
-| D-PT-4 | How long are bars kept? | REF 8.2 table: 1m and 5m 31 days, 15m 90 days, 1h and 4h 2 years, 1d all available. Or the north-star "about 200 bars" note. | REF 8.2 table. The decision-log edit is made by the Master Planner, not by this phase. |
-| P-PT-INV | Written inventory of every caller of each exchange host | Produced at Step 0.3 from source plus your answers about machines outside this checkout | You confirm it and approve a share per host. |
-| P-PT-FX | A conversion source for each non-USD quote | Candidates are validated at Step 0.5; none is validated today | You approve one source per quote. Without it the phase cannot reach VERIFIED. |
-| Source approvals | One per bar source and per conversion source | REF 6 workflow | Asked one at a time after Step 0. |
+| D-PT-2 | Where does the collector run? | A: inside the API (started in `lifespan`). B: its own process with a launcher and heartbeat. | B. Numbers in [D-PT-2 and D-PT-4](#d-pt-2-and-d-pt-4-restated-with-numbers). The plan is executable for either answer (Step F has an A branch and a B branch; only one is built). |
+| D-PT-4 | How long are bars kept? | A: REF 8.2 table (1m 31 days, 15m 90 days, 1h 2 years, 1d all). B: north-star "about 200 bars". C: 1m 8 days, rest as A. | A: about 9.2 million rows, roughly 0.4-0.6 GB on disk for today's 124 series. The decision-log edit is made by the Master Planner, not by this phase. |
+| P-PT-INV | Confirm the caller inventory and approve a share per host | [Inventory](#p-pt-inv-caller-inventory-step-03) | api.binance.com 1,200 weight/min; api.bybit.com 50 requests/5 s; www.bitstamp.net 600 requests/10 min; fapi.binance.com 480 weight/min and api.hyperliquid.xyz 240 weight/min only after D-PT-PERP. Plus answers to the unknowns U1-U6. |
+| P-PT-FX | One conversion source for USDT and USDC | [Candidates](#p-pt-fx-conversion-source-step-05) | Bitstamp `usdtusd` and `usdcusd`, on condition that its probe shows the 1m bars are filled (fallback Kraken). Without an approved source the phase cannot reach VERIFIED. |
+| D-PT-PERP | Rule that turns a perp market `verified` (deferred to this research on 17-11-26) | [Proposal](#d-pt-perp-perp-identity-rule-proposal) | Venue index-constituent rule for Binance USD-M and Bybit; Hyperliquid only as a second venue. Needs a contract and registry change first (Main). |
+| Source approvals | One per bar source and per conversion source | REF 6 workflow | Now: `binance-spot`, `bybit-spot` and the conversion source. `binance-usdm`, `bybit-linear`, `hyperliquid-perp` wait for D-PT-PERP (no market of theirs is verified, so they would collect nothing). |
 
-### Bar-source order per coin (technical default, not an owner question)
+### Bar-source order per coin (technical default, not an owner question; filled from evidence 17-11-26)
 
-The rule is fixed here; the resulting order is written into this plan at PLAN-SUPPLEMENT from the evidence measured at Step 0.4 (REF 6). For each coin, among approved sources where the coin has a `verified` market, the primary series is the first by: (1) 1m history depth available by documented backfill, (2) presence of `trade_count` and `taker_buy_base` in the documented bar shape, (3) lowest request weight per bar, (4) a quote with an approved conversion source. Provisional order to confirm or replace with that evidence [INFERENCE, not measured]: Binance USD-M, Binance spot, Bybit, Hyperliquid. A coin's secondary sources are still collected as their own series when the share allows; series are never merged (REF 8.1).
+The rule is fixed here (REF 6). For each coin, among approved sources where the coin has a `verified` market, the primary series is the first by: (1) 1m history depth available by documented backfill, (2) presence of `trade_count` and `taker_buy_base` in the documented bar shape, (3) lowest request weight per bar, (4) a quote with an approved conversion source; tie-break (5): the USDT market before the USDC market of the same source (the USDT market is the one every Binance-spot coin has today; history depth is re-checked by the probe D5). Evidence is in [Source facts](#source-facts-step-02). Resulting order: **Binance spot, Binance USD-M, Bybit spot, Bybit linear, Hyperliquid perp.** Binance spot beats Binance USD-M only on step 3 (weight 2 per 1,000 bars against 4 per 998 bars at limit 499); Bybit loses step 2 (no trade count, no taker volume); Hyperliquid loses step 1 (only the newest 5,000 candles, so 1m reaches back about 3.5 days). Today only the two spot sources have verified markets, so the primary series is Binance spot for 35 coins and Bybit spot for 7 (HTX, KAS, KCS, LIT, MNT, PIEVERSE, VVV); 31 registry coins have no verified market and read `identity-unverified` or `no-market-data-source`. A coin's secondary sources are still collected as their own series when the share allows; series are never merged (REF 8.1).
 
 ### Execution strategy (vc-agent-strategy-compare, Simple Mode, recorded 16-11-26)
 
@@ -84,6 +85,188 @@ Score 5/7 (HIGH).
 | Agent team | M3 x R1 = 3 | Right by score, but team tooling is unavailable here and this program allows no subagent without the owner. |
 
 Recommended: sequential, one agent per loop step, opus only for EXECUTE, sonnet elsewhere; EVL by an independent tester. Cost guard not triggered. The owner confirms this before EXECUTE.
+
+---
+
+## Research Findings (17-11-26)
+
+Inner loop steps 1-3 (RESEARCH, INNOVATE, PLAN-SUPPLEMENT), Opus, worktree `C:/Users/jamir/Documents/my_site-pair-trading` at `3e3ca46b`. Read only: documentation and terms pages over HTTP, this worktree's source, the perp plan in `C:/Users/jamir/Documents/my_site-perp-stance-s1` (read only). No data endpoint of any candidate was called. `vc-context-discovery` and `vc-plan-discovery` were run for feature `pair-trading`.
+
+### Drift record (step 0.1)
+
+| # | What | REF / plan said | Found 17-11-26 | Effect |
+|---|---|---|---|---|
+| R1 | Perp code in this checkout | REF 1: no perp source code here | `api/data/perp/{hl_snapshot,paths,textlog}.py`, `api/scripts/collect_perp.py`, `deploy/run-perp-collector.ps1` exist (perp S1, merged PR #251) | Inventory row; store root `<cache>/perp` via `perp.paths.perp_root()`, no overlap with `<cache>/pair_trading` |
+| R2 | Hyperliquid perp quote | identity rows: all 52 `hyperliquid-perp` rows `quote: USDC` (probe hard-codes it) | Hyperliquid contract specifications: oracle price is denominated in USDT with USDC collateral; only PURR and HYPE perps are USDC-denominated | Conversion of a Hyperliquid bar must use USDT/USD, not USDC/USD. Phase 01 data; sent to Main |
+| R3 | Registry size | 74 eligible on the PC (G7) | `identity.json` has 73 coin entries (worktree snapshot 2026-11-16), no `alt_ids`; at least one PC-eligible coin has no entry | That coin reads `no-market-data-source`; coverage counts use the registry lookup, not a fixed 74 |
+| R4 | Verified markets | (none stated) | 42 of 73 coins have a verified market (Binance spot 35 coins / 68 markets, Bybit spot 40 coins / 54 markets); 31 have none, including BNB, XRP, AVAX, whose venue spot rows are `unverified` with no flag [INFERENCE: the CoinGecko coin detail lists only part of the tickers] | Phase 02 can collect for 42 coins today. Phase 01 data; sent to Main |
+| R5 | USD-quoted rows | REF 8.6: quote `USD` gives factor exactly 1 | 6 `unverified` rows with quote `USD` (Binance spot BTCUSD, ETHUSD, BNBUSD, SOLUSD; Bybit spot BTCUSD, ETHUSD) | Before any `USD` row is verified, the review must confirm the quote asset is the US dollar, not a dollar-named token |
+| R6 | ccxt Hyperliquid cost | REF 9: `candleSnapshot` weight 20 + per 60 items | ccxt 4.5.78 `hyperliquid.py` gives `candleSnapshot` cost 4 against `rateLimit` 50 ms; documented weight is 20 | The screener's own throttle under-counts its Hyperliquid weight by about 5x [INFERENCE on the real peak]; forbidden file, observation only |
+| R7 | EXISTING symbols (REF 4, 6) | `BarInterval`, `Sourced`, `Provenance`, `sources.permits` | `common.py:38 BarInterval = Literal["1m","5m","15m","1h","4h","1d"]`; `Provenance` has `quote`, `fx_source_id`, `fx_observed_at`; `sources.permits(source_id, action, rows=None)`, `gated_client(...)`, `record_status(...)`, `status_rows(...)`; `identity.to_coin_units(price, market)` | As REF; no drift |
+| R8 | `sources.json` | REF 6 candidate list | Bar rows `binance-usdm`, `binance-spot`, `bybit-linear`, `bybit-spot`, `hyperliquid-perp` are `pending` with `docs_url: null`; no conversion candidate row exists | Phase 02 fills its bar rows and adds one row for the approved conversion source (REF 3 allows a row for a newly validated source) |
+| R9 | Worker defaults | REF 9 lists callers | `refresh_worker` and `spot_volume_refresh` start in every API process unless `SCREENER_REFRESH_WORKER=0` / `SPOT_VOLUME_REFRESH=0` | Every API started from any worktree is a caller (unknown U1) |
+| R10 | Backfill versus "restart leaves a gap" | Step E5 test: a restart leaves a real gap and does not fill it; REF 8.2: "grown forward where no backfill exists" | Binance spot and USD-M document `startTime` paging from listing; Bybit pages by `start`; Hyperliquid serves only the newest 5,000 candles | Decision I-3 below: a collector-downtime span is fetched again from the same source when that source still serves it; it stays a gap only where the source no longer serves it |
+
+Test context: Phase 01 baseline on `149a6c91` was pytest 3905 passed / 6 skipped / 5 deselected, vitest 67 files / 642 tests, E2E baseline failures `narrative.spec.ts:267`, `narrative.spec.ts:376`, `screener.spec.ts:59`; after Phase 01 pytest 4022 passed. Phase 02's own baseline is taken on its EXECUTE base commit (Entry Gate); no suite was run in this research.
+
+### Source facts (step 0.2)
+
+Documentation read 17-11-26. "Depth" means what the documentation promises; measured depth comes from the probe D5 after approval.
+
+| Source (host) | Documented limit | Bar endpoint, max per call, weight | Intervals | Documented 1m depth | Fields | Native quote |
+|---|---|---|---|---|---|---|
+| Binance spot (`api.binance.com`) | 6,000 REQUEST_WEIGHT per minute per IP (exchangeInfo example); 418 ban after ignored 429s, 2 min to 3 days; `X-MBX-USED-WEIGHT-1M` header [1] | `GET /api/v3/klines`, 1,000 bars, weight 2 | 1s, 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 8h, 12h, 1d, 3d, 1w, 1M | `startTime` paging, any time [1] | trade count, taker buy base and quote volume, quote volume | USDT, USDC per market |
+| Binance USD-M (`fapi.binance.com`) | 2,400 REQUEST_WEIGHT per minute per IP (exchangeInfo example), same header and ban rules [2] | `GET /fapi/v1/klines`, max 1,500; weight 1 (<100), 2 (100-499), 5 (500-1000), 10 (>1000) | as spot | `startTime` paging [2] | as spot (12-field tuple) | USDT, USDC per contract |
+| Bybit spot and linear (`api.bybit.com`) | 600 requests per 5 s per IP; "403 access too frequent" means stop all sessions for at least 10 min [3] | `GET /v5/market/kline`, 1,000 bars (default 200), one request | 1, 3, 5, 15, 30, 60, 120, 240, 360, 720, D, W, M [4] | `start`/`end` paging; depth not stated [4] | volume (base) and turnover (quote) only; no trade count, no taker volume | USDT, USDC per symbol |
+| Hyperliquid perps (`api.hyperliquid.xyz`) | 1,200 weight per minute per IP; most `info` requests weight 20; `candleSnapshot` adds weight per 60 items returned [5] | `info` `candleSnapshot`, 500 per time-range response, "only the most recent 5000 candles are available" [6] | 1m ... 1M incl. 1m, 5m, 15m, 1h, 4h, 1d [6] | 5,000 candles: 1m about 3.5 days, 15m 52 days, 1h 208 days [6] | o, h, l, c, v (base), n (trade count); no quote volume, no taker volume [6] | Oracle in USDT, collateral USDC; PURR and HYPE in USDC [7] |
+
+No used-weight header is documented by Hyperliquid or Bybit for the IP limit (Bybit's `X-Bapi-Limit-Status` is per UID and endpoint [3]), so only Binance lets `budget.report()` learn the IP-wide figure.
+
+### P-PT-INV caller inventory (step 0.3)
+
+Kept in this plan rather than a separate REF file (this batch may edit only this plan). Weights are per the documentation above; cadences are from source. "PC" = the owner's PC (one public IP, shared by every device behind the same router).
+
+| # | Caller (file) | Process / machine | Host | Cadence | Weight per call | Peak per minute (estimate) |
+|---|---|---|---|---|---|---|
+| C1 | Screener refresh worker (`api/data/refresh_worker.py` -> `ccxt_adapter.fetch_ohlcv`) | every API process, PC | api.hyperliquid.xyz | tick every 900 s; refetches every (coin, 15m/1h/4h/1d) pair whose cache is older than `FORMING_TTL` (180-900 s), so in practice all of them; coins = watchlist (16 on the PC) + BTC, HYPE; pair-screener universe (18) adds 1d | `candleSnapshot` 200 bars: 20 + 3 = 23; 1d 500 bars: 20 + 8 = 28 | about 18 x (3 x 23 + 28) = 1,750 per tick, up to about 2,250 with the extra 1d pairs. Calls are serialised on one lock with ccxt pacing of 200 ms per call (R6), so a tick may land most of its weight inside one minute [INFERENCE] |
+| C2 | Request-time chart fetches (`ccxt_adapter.fetch_ohlcv`, fallback `gate`, `mexc`, `kucoin`, pinned `bitfinex`, `bigone`) | every API process, PC | api.hyperliquid.xyz (+ other venues) | only when a page asks for a pair whose cache is not fresh | 23-28 | unknown; bounded by page use |
+| C3 | Equities fallback (`equities_refresh` -> `equities_fallback`) | every API process with an LSE key, PC | api.hyperliquid.xyz | daily (86,400 s), only tickers LSE cannot serve | 20 + per 60 bars | small |
+| C4 | Symbol index (`symbol_index.py`) | every API process, PC | api.hyperliquid.xyz (ccxt `load_markets`), api.coingecko.com `/coins/list`, gate, mexc, kucoin | once per 24 h, background thread | a few `info` calls at 20; CoinGecko 1 call | small |
+| C5 | Spot volume worker (`spot_volume_refresh` -> `attention/spot_volume.py`) | every API process, PC | api.binance.com, api.exchange.coinbase.com, api.kraken.com, DefiLlama | daily 00:40 UTC, retry after 1 h on failure; one request per eligible coin (74) per venue, paced 0.1 s / 0.2 s / 1.2 s | Binance klines limit 120: weight 2 | Binance about 148 in one minute; Coinbase about 74; Kraken about 50 per minute for about 90 s |
+| C6 | Perp S1 snapshot (`collect_perp.py --job hl-snapshot`) | Task Scheduler, PC (observed running 15-16 Nov) | api.hyperliquid.xyz | hourly at :55, up to 3 retries inside 180 s | `metaAndAssetCtxs` 20 | 20-80 |
+| C7 | Perp S2 jobs (perp plan RFC-002; not authorized to run yet) | Task Scheduler, PC | fapi.binance.com (`fundingRate`, own 500 per 5 min limit), api.bybit.com (funding, open interest), api.hyperliquid.xyz (`fundingHistory`, 20 + per 20 items), data.binance.vision | daily 13:00 UTC; one long backfill run | small daily; backfill about 66 Hyperliquid windows per coin, serial | daily small; backfill run up to about 1,200 on Hyperliquid if unpaced [INFERENCE] |
+| C8 | Phase 01 identity probe (`pair_trading_identity_probe.py`) | owner-run, PC | api.binance.com, fapi.binance.com, api.bybit.com, api.hyperliquid.xyz, api.coingecko.com | one-off, by hand | exchangeInfo 20 (spot) / 1 (USD-M); Bybit 1 request per page; `meta` 20; CoinGecko 1 per coin every 15 s | small |
+| C9 | Attention refresh (`attention-refresh.yml` -> `refresh_attention.py`) | GitHub runner (other IP) | api.coingecko.com, api.binance.com via `ccxt.binance` (gets HTTP 451), api.hyperliquid.xyz (`fetch_tickers`) | daily 07:23 UTC | - | not on the PC's IP |
+| C10 | Narrative snapshot (`narrative-snapshot.yml`) | GitHub runner | api.coingecko.com trending, api.hyperliquid.xyz | daily 12:47 UTC | - | not on the PC's IP |
+| C11 | Pairs refresh (`pairs-refresh-snapshot.yml` -> `refresh_cache`, `compute_pairs`) | GitHub runner | api.hyperliquid.xyz (and fallbacks) | daily 11:17 UTC | - | not on the PC's IP |
+| C12 | CoinGecko attention jobs (`coingecko_attention.py`), trending (`coingecko_adapter.py`) | GitHub runner (C9, C10); request-time trending on the PC [INFERENCE] | api.coingecko.com | daily; trending staleness 6 h | keyless, per-IP limit not stated (Demo key 100 calls/min) [8] | Phase 02 makes no CoinGecko call |
+| C13 | Phase 02 collector (this plan) | PC (placement D-PT-2) | api.binance.com, api.bybit.com, conversion host; fapi.binance.com and api.hyperliquid.xyz only after D-PT-PERP | see the weight plan | see the weight plan | see the weight plan |
+
+Unknowns (questions for the owner):
+
+- U1 How many API processes run on the PC besides the deployed one (dev servers or previews from other worktrees)? Each one starts C1, C3, C4 and C5 by default (R9).
+- U2 What does the `mysite-feeder` checkout run, where, and does it call any of these hosts?
+- U3 Is the future EU home server running anything yet? If it shares the PC's public IP, its callers join this list.
+- U4 Any other device or program behind the same router calling these hosts (another PC, a trading tool, a phone app using the API)? Limits are per public IP.
+- U5 Does the PC use a VPN or a Tailscale exit node for outbound traffic? Then the public IP and its other users change.
+- U6 When will the perp S2 daily job and its backfill run (C7)?
+
+Proposed shares (one row per host in `budget_shares.json`; a host with no row is refused):
+
+| Host | Documented limit (unit, window) | Others' known PC peak | Proposed share | Share / limit | Headroom left for unknowns |
+|---|---|---|---|---|---|
+| api.binance.com | 6,000 weight / 60 s | about 148 (C5 at 00:40 UTC) + 20 one-off (C8) | 1,200 weight / 60 s | 20% | 4,800 (about 32x the known peak) |
+| api.bybit.com | 600 requests / 5 s | a few (C7, C8) | 50 requests / 5 s | 8.3% | 550 per 5 s |
+| www.bitstamp.net (conversion, if chosen) | 10,000 requests / 600 s (and 400 per second) [9] | none in this repo | 600 requests / 600 s | 6% | 9,400 |
+| fapi.binance.com (after D-PT-PERP) | 2,400 weight / 60 s | about 1 (C8); C7 funding uses its own 500 per 5 min limit | 480 weight / 60 s | 20% | 1,920 |
+| api.hyperliquid.xyz (after D-PT-PERP) | 1,200 weight / 60 s | C1 about 1,750-2,250 per 900 s, possibly inside one minute; C6 20-80 per hour | 240 weight / 60 s | 20% | the screener alone may use the rest; see note |
+
+Note on Hyperliquid: the existing screener tick (C1) may by itself approach the documented limit in one minute and is not under the ledger. A 20% share keeps this program's own use small, but it cannot prevent a 429 caused by C1. The collector treats a 429 as a halt for that host (Step A2) and records the gap. This is a reason to start Hyperliquid collection only after D-PT-PERP and after the H3 probe has shown the real 429 rate.
+
+### Weight plan (step 0.4)
+
+Sweep cadence per fetched interval: 1m every 5 min (Hyperliquid: every 10 min), 15m every 15 min, 1h every 60 min, 1d once a day at 00:05 UTC. Requests per series per hour: 12 + 4 + 1 + 1/24 = 17.04 (Hyperliquid 11.04). Backfill is lowest priority and is held to half the share so sweeps are never starved. Retention for the backfill sums: D-PT-4 option A (1m 31 days = 44,640 bars, 15m 90 days = 8,640, 1h 2 years = 17,520, 1d up to about 3,400).
+
+| Host | Series today | Steady average | Worst minute (all intervals due at 00:05 UTC) | Fits share? | One-time backfill |
+|---|---|---|---|---|---|
+| api.binance.com | 68 (35 primary USDT + 33 USDC) | 68 x 17.04 x 2 = 2,318 weight/h = 38.6/min | 68 x 4 x 2 = 544 | yes (1,200) | 45 + 9 + 18 + 4 = 76 requests x 2 = 152 weight per series; 68 x 152 = 10,336 weight; at 600/min about 17 min |
+| api.bybit.com | 54 (7 primary + 47 secondary) | 54 x 17.04 = 920 requests/h = 1.3 per 5 s | 216 requests, spread by the ledger over about 22 s at 50 per 5 s | yes | 76 x 54 = 4,104 requests; at 25 per 5 s about 14 min |
+| www.bitstamp.net | 2 (`usdtusd`, `usdcusd`) | 34 requests/h | 8 | yes (600 / 10 min) | 45 + 9 + 18 + 3 = 75 per pair = 150 requests, inside one 10-minute window |
+| fapi.binance.com (after D-PT-PERP) | up to 38 | weight 1 per sweep call (<100 bars): 38 x 17.04 = 648/h = 10.8/min | 152 | yes (480) | at limit 499 (weight 2): 90 + 18 + 36 + 7 = 151 calls = 302 weight per series; 38 x 302 = 11,476; at 240/min about 48 min |
+| api.hyperliquid.xyz (after D-PT-PERP) | up to 36 | 11.04 x 20 = 221 weight/h per series; 36 -> 7,950/h = 132.5/min | 144 calls x 20 = 2,880, paced by the ledger over about 12 min | average yes (240); peak only by pacing | the 5,000-candle cap bounds it: about 600 weight per series; 36 x 600 = 21,600; at 100/min about 3.6 h |
+
+The collector test (Step E5) simulates a full day of these sweeps plus backfill against these shares with a fake clock.
+
+### P-PT-FX conversion source (step 0.5)
+
+Needed quotes: USDT and USDC (every verified market today is USDT or USDC; Hyperliquid perps are USDT-denominated, R2). Candidates, documentation read 17-11-26:
+
+| Candidate | Pairs | 1m, 15m, 1h, 1d (5m, 4h) | Per call | Documented depth | Limit | Terms read | Notes |
+|---|---|---|---|---|---|---|---|
+| **Bitstamp** `GET /api/v2/ohlc/{market}/` (www.bitstamp.net) [9] | `usdtusd`, `usdcusd` (market pages exist [10]) | all, plus 5m and 4h natively (`step` 60, 300, 900, 3600, 14400, 86400) | 1,000 | `start`/`end` paging; first bar not stated; `exclude_current_candle` drops the open bar | 400 per s; 10,000 per 10 min | API page "Commercial Use of Bitstamp's Exchange Data": redistribution allowed; commercial use needs a data licence. Personal local use only here | Liquidity of the two pairs unknown; a third-party listing showed "No trades" for USDC/USD [10]. Minutes with no trade must read `conversion-unavailable`, not a carried price |
+| Kraken `GET /0/public/OHLC` (api.kraken.com, EXISTING caller C5) [11] | `USDTUSD`, `USDCUSD` | all (1, 5, 15, 60, 240, 1440) | 720 | reference page: "up to 720 most recent entries, older data cannot be retrieved regardless of `since`" (1m = 12 h, 15m = 7.5 days, 1h = 30 days, 1d = about 2 years); the historical-data guide describes paging with `since` [12]: conflicting, to be measured | public per-IP limit not stated in the rate-limit page read (the per-key counter does not apply); this repo paces 1.2 s | Global terms not read | Each bar carries `count` (trades): a bar with count 0 is treated as missing. Last entry is the open bar: dropped |
+| Coinbase Exchange `GET /products/{id}/candles` (api.exchange.coinbase.com, EXISTING caller C5) [13] | `USDT-USD` only | 60, 300, 900, 3600, 21600, 86400 (no 4h; 4h derived from 1h anyway) | 300 | `start`/`end` paging; "historical rate data may be incomplete; no data is published for intervals where there are no ticks" | 10 per s per IP, bursts 15 [14] | not read | No USDC market on this list [INFERENCE: Coinbase treats USDC as dollars 1:1, which would be a peg]. USDT only |
+| Binance spot `USDCUSDT` (api.binance.com) | USDC/USDT cross | all | 1,000 | from listing | as Binance spot | - | Not a US-dollar market. Usable only multiplied by a USDT/USD bar from another source; REF 8.6 has no rule for a chained series. Rejected |
+| CoinGecko USDT and USDC prices | aggregate price, not a market | 5-minute or hourly points, not same-interval bars | - | - | keyless per IP, shared with C9, C12 | - | Not a bar series. Rejected |
+
+Recommendation: **Bitstamp, both quotes, one host**, because it is the only candidate that has a real US-dollar market for both quotes, offers every needed interval, documents history paging and its request limits, and states its data terms. Condition before approval of `collect` and `retain`: the owner approves a probe-only call (no retention) to measure, for each pair, the first available bar per interval and the share of 1m bars over the last 7 days with volume above zero. If either pair has a 1m share below 90% (proposed threshold), that quote switches to Kraken (forward collection; history beyond the 720-bar window stays `conversion-unavailable`). No peg is assumed in any case.
+
+### D-PT-PERP perp identity rule (proposal)
+
+Venue fields that exist (documentation read 17-11-26):
+
+- Binance USD-M `exchangeInfo`: `contractType`, `status`, `baseAsset` (for example `1000SHIB`), `quoteAsset`, `marginAsset`, `underlyingType` (`COIN`), `underlyingSubType`, `onboardDate`. No contract-size or multiplier field for USD-M contracts [2]. `GET /fapi/v1/constituents?symbol=` (weight 2) lists the index constituents: `exchange`, `symbol`, `price`, `weight` [2].
+- Bybit `instruments-info` (linear): `contractType`, `status`, `baseCoin` (for example `SHIB1000`), `quoteCoin`, `settleCoin`, `launchTime`, `isPreListing`, `displayName`, `fullName` (the underlying's full name) [15]. No contract size. `GET /v5/market/index-price-components?indexName=` lists `exchange`, `spotPair`, `multiplier`, `price`, `equivalentPrice`, `weight` [16].
+- Hyperliquid `meta`: `name`, `szDecimals`, `maxLeverage`, `isDelisted`. No base-asset mapping and no multiplier field; the contract is "1 unit of underlying spot asset" on an oracle that is the weighted median of Binance, OKX, Bybit, Kraken, KuCoin, Gate, MEXC and Hyperliquid spot mids [7][17].
+
+Proposed rule (method `venue-field`): a perp market P on venue V becomes `verified` for coin C only when all hold:
+
+1. P is listed active as a perpetual on V (Binance `contractType == PERPETUAL`, `status == TRADING`, `underlyingType == COIN`; Bybit `contractType == LinearPerpetual`, `status == Trading`, `isPreListing == false`).
+2. V's own index field names a spot market already `verified` for C: Binance `constituents` has an entry whose (`exchange`, `symbol`) is a verified Binance-spot or Bybit-spot row of C; Bybit `index-price-components` has an entry whose (`exchange`, `spotPair`) is such a row.
+3. The multiplier comes from a venue field: Bybit `components[].multiplier`. Binance has none, so the multiplier is the power of ten m with `|indexPrice / (m * linked spot price) - 1| <= 0.5%`, both read from the venue in the same minute (`premiumIndex` weight 1, the linked spot ticker); the symbol spelling is used only to raise a flag when it disagrees.
+4. Any disagreement (two different coins named, multiplier not a power of ten within 0.5%, constituent list empty) leaves P `unverified` with the reason as a flag.
+
+Hyperliquid (method `price-consistency`, not in the REF 5 list today): `name` equals C's symbol or `k` + symbol, its `oraclePx` is within 1% of m x the verified spot price in the same minute (m a power of ten), and C's Binance or Bybit perp is already verified by the rule above. Otherwise it stays `unverified` (or the owner checks it by hand, method `owner-check`).
+
+Coverage, upper bounds from today's `identity.json` (the probe gives the real count): of 61 coins with a perp row, 39 can pass, because the rule needs a verified spot row and 22 have none (ATOM, AVAX, BNB, BTW, CAKE, CC, CRO, GRAM, HBAR, INJ, JUP, M, OKB, ONDO, POL, QNT, RENDER, STX, WLD, XDC, XMR, XRP). Per venue: Binance USD-M up to 38 coins (34 with a verified Binance-spot row on the same venue), Bybit linear up to 38 (36 same-venue), Hyperliquid up to 36. The thousand-unit markets SHIB and PEPE (all three venues) are covered by Bybit's `multiplier` field and by the price check elsewhere. Probe cost: about 57 `constituents` calls x 2 = 114 weight on fapi.binance.com and about 60 Bybit calls, once.
+
+Prerequisites outside this plan (sent to Main): the probe and the `identity.json` coins-block edit are not in any Phase 02 registry row (Phase 02 holds only the `references` block); `price-consistency` is not an allowed evidence method in REF 5. Until both are settled every perp stays `unverified` and the perp bar sources stay unapproved.
+
+### D-PT-2 and D-PT-4 restated with numbers
+
+D-PT-2, collector placement:
+
+| Option | What it costs | What it risks |
+|---|---|---|
+| A in-API | no new scheduled task | Collector work (about 1,160 Binance and 920 Bybit requests an hour plus backfill) runs in the API's threads; with decision I-3, a restart leaves a hole only where the source no longer serves it (Hyperliquid 1m after about 3.5 days; Kraken 1m after 12 h if Kraken is used), but every API process started with the flag on would try to start a collector (the single-instance lock refuses the second) |
+| B separate process (recommended) | one more scheduled task the owner registers | survives API restarts and deploys; one place for the lock and heartbeat; same pattern as the attention collector |
+
+D-PT-4, retention, storage for today's 124 series (122 verified spot markets + 2 conversion pairs) at 40-60 bytes per stored row [INFERENCE: 13 columns in compressed Parquet; measured at H3]:
+
+| Option | Rows per series | Total rows | Disk | What it allows |
+|---|---|---|---|---|
+| A REF 8.2 (recommended) | 44,640 + 8,640 + 17,520 + up to 3,400 = about 74,200 | about 9.2 million | about 0.37-0.55 GB (about 0.7-1.05 GB once up to 112 perp series are added) | every anchor (day, week, month) at every interval; 2 years of 1h and 4h |
+| B about 200 bars | 800 (200 per fetched interval) | about 99,000 | about 5 MB | 1m reaches back 3 h 20 min and 1h about 8 days: the day anchor at 1m and the month anchor at 1h are not possible |
+| C 1m 8 days, rest as A | about 41,000 | about 5.1 million | about 0.2-0.3 GB | week anchor at 1m, not month |
+
+5m and 4h are not stored (derived at read), so they add nothing. Write load (decision I-2): with 1m files per UTC day, a 5-minute sweep rewrites on average half a day file (about 36 KB) per series, about 4.5 MB per sweep for 124 series, about 1.3 GB written per day [INFERENCE].
+
+### Other Step 0 items
+
+- 0.6: derive at read (5m from stored 1m, 4h from stored 1h; no second copy). Layout in decision I-2.
+- 0.7: the perp lane writes only under `perp_root()` (`SCREENER_PERP_ROOT` or `<cache>/perp`); nothing in this plan reads, writes or locks it, and the section works with the perp lane absent. Shared IP only: C6 and C7 are inventory rows.
+- 0.8: planned names (REF 8.1 row fields, `HostBudget` fields, collector states `running`, `not-running`, `not-started`, placements `in-api`, `process`, state `conversion-unavailable`) contain none of `no_verdict.FIELD_WORDS` / `VALUE_WORDS` or the `TOKENS` of `test_no_verdict_symbols.py`. Copy rule for EXECUTE: say "taker buy volume", never "buying".
+
+### Decision Summary (INNOVATE, 17-11-26)
+
+| # | Decision | Chosen | Rejected and why |
+|---|---|---|---|
+| I-1 | 5m and 4h | derive at read from 1m and 1h | derive at write: a second copy to keep consistent; native 5m/4h fetch: more weight and a second series per interval |
+| I-2 | On-disk layout | `cache/pair_trading/bars/<coin_or_reference_id>/<source_id>/<market>/<interval>/` with one Parquet file per UTC day for 1m (at most 1,440 rows), per month for 15m (at most 2,976), per year for 1h (at most 8,784) and one file for 1d; atomic temp + `os.replace` per file | one file per series: each 5-minute sweep would rewrite up to 2.2 MB per series (about 270 MB per sweep) |
+| I-3 | Collector downtime | the backfill job fetches missing completed bars inside the retention window from the same source, when that source still serves them; spans it no longer serves stay gaps with their real start and end | "every restart is a permanent hole": throws away bars the source documents; filling from another source: forbidden (REF 8.1) |
+| I-4 | Bar-source order | Binance spot, Binance USD-M, Bybit spot, Bybit linear, Hyperliquid perp (evidence above) | the provisional order with Binance USD-M first: loses on weight per bar, and no perp market is verified today |
+| I-5 | Sources to approve first | `binance-spot`, `bybit-spot`, the conversion source | perp bar sources now: no verified market, they would collect nothing |
+| I-6 | Conversion | one source for both quotes (Bitstamp), conditional on the 1m fill check | Coinbase (USDT only), Binance `USDCUSDT` (a cross, no rule), CoinGecko (not bars) |
+| I-7 | Hyperliquid bar quote | per contract specifications: USDT for all perps except PURR and HYPE (USDC) | the probe's fixed `USDC`: contradicts the venue's documentation (R2) |
+
+Execution strategy recorded above stays: sequential, one agent per loop step, opus only (owner rule 17-11-26: no Fable).
+
+### Inner Loop Refresh Note (PLAN-SUPPLEMENT, 17-11-26)
+
+Sections changed: Status lines; Owner decisions table (recommendations, D-PT-PERP row); Bar-source order (filled); this Research Findings section (new); Step 0 (0.1-0.8 ticked, 0.3 now in this plan instead of a separate REF file); Step B1 (layout per I-2); Step E2 and E5 (downtime per I-3); manual test text; Touchpoints (no separate inventory file); Phase Loop Progress (steps 1-3); Resume handoff. Not changed: acceptance criteria IDs, Exit Gate commands, Public Contracts names. Pending outside this plan (Main routes): R2, R4 and the D-PT-PERP prerequisites; until they are settled Steps D and E cover only `binance-spot`, `bybit-spot` and the conversion source.
+
+Sources: [1] https://raw.githubusercontent.com/binance/binance-spot-api-docs/master/rest-api.md, https://developers.binance.com/en/docs/products/spot/rest-api.md; [2] https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data, https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/general-info; [3] https://bybit-exchange.github.io/docs/v5/rate-limit; [4] https://bybit-exchange.github.io/docs/v5/market/kline; [5] https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/rate-limits-and-user-limits; [6] https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint; [7] https://hyperliquid.gitbook.io/hyperliquid-docs/trading/contract-specifications; [8] https://docs.coingecko.com/docs/errors-and-rate-limits; [9] https://www.bitstamp.net/api/ (Request limits, Commercial Use, OHLC); [10] https://www.bitstamp.net/markets/USDT/USD/, https://www.bitstamp.net/markets/usdc/usd/ (search result listing only), https://www.tradingview.com/symbols/USDCUSD/markets/?exchange=BITSTAMP (search snippet); [11] https://docs.kraken.com/api-reference/market-data/get-ohlc-data; [12] https://docs.kraken.com/exchange/guides/general/historical-data, https://docs.kraken.com/api/docs/guides/spot-rest-ratelimits; [13] https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles; [14] https://docs.cdp.coinbase.com/exchange/introduction/rate-limits-overview; [15] https://bybit-exchange.github.io/docs/v5/market/instrument; [16] https://bybit-exchange.github.io/docs/v5/market/index-components; [17] https://hyperliquid.gitbook.io/hyperliquid-docs/hypercore/oracle.
+
+### Owner decision request (draft, 17-11-26)
+
+Short version for the owner; Main sends it.
+
+1. **Where the collector runs (D-PT-2).** Recommended: its own process (one more scheduled task you register). Inside the API also works now, because missed bars are fetched again from the same exchange when it still has them. Answer A or B.
+2. **How long bars are kept (D-PT-4).** Recommended: 1m 31 days, 15m 90 days, 1h 2 years, 1d all. That is about 9 million rows, roughly half a gigabyte today. Answer A, B (about 200 bars) or C (1m 8 days).
+3. **Caller inventory (P-PT-INV).** Please confirm the list and answer U1-U6 (other running APIs, `mysite-feeder`, home server, other devices on your network, VPN or exit node, perp daily job timing). Then approve these shares: Binance spot 1,200 of 6,000 weight per minute; Bybit 50 of 600 requests per 5 seconds; Bitstamp 600 of 10,000 requests per 10 minutes. Binance futures and Hyperliquid shares are asked later, with the perp rule.
+4. **Conversion source (P-PT-FX).** Recommended: Bitstamp for both USDT and USDC. First approve a one-time probe (no data kept) that checks how many 1-minute bars actually have trades; if under 90%, that quote uses Kraken instead.
+5. **Source approvals now:** `binance-spot`, `bybit-spot` and the conversion source (collect, retain, display). The three perp bar sources wait.
+6. **Perp identity rule (D-PT-PERP).** Proposed: a perp counts as the same coin when the exchange's own index list names a spot market we already verified, with the multiplier taken from the exchange (Bybit) or from the price ratio (Binance); Hyperliquid only as a second venue with a price check. Up to 39 coins could pass. Needs a contract change first; answer "go ahead" or "keep perps unverified".
 
 ---
 
@@ -143,15 +326,15 @@ Each step ends with its own test gate; fix inside the step before moving on. Nam
 
 ### Step 0 - Pre-phase research (RESEARCH loop step; present findings and STOP)
 
-- [ ] 0.1 Re-read the EXISTING symbols in the Overview table and the Phase 01 report; record drift. Confirm `BarInterval`, `Sourced`, `Provenance` and `sources.permits` are as REF sections 4 and 6.
-- [ ] 0.2 Re-read each candidate bar source's documentation and terms (read-only): documented rate limits and weights, kline shape, history depth per interval, maximum bars per request, whether `trade_count` and taker-buy volume exist, and the native quote of each market. Limits recorded on 15-11-26 to confirm: Hyperliquid 1200 weight per minute per IP with `candleSnapshot` 20 + 1 per 60 candles; Binance spot 6000 per minute; Binance USD-M 2400 per minute. For Hyperliquid, record from the venue's own documentation what the price is quoted in; do not assume it.
-- [ ] 0.3 **P-PT-INV.** Write `phase-02-caller-inventory_REF_16-11-26.md` in the program folder: one row per caller per host (`api.binance.com`, `fapi.binance.com`, `api.bybit.com`, `api.hyperliquid.xyz`, each conversion candidate's host) with process, machine, cadence, weight per call and weight per minute at peak. Known from source: the refresh worker (900 s tick) and request-time fetches through `ccxt_adapter._exchange()`, `hyperliquid_narrative_adapter`, `attention/spot_volume.py` (daily), `attention/exchange_volume.py`, the perp lane's hourly snapshot (read its plan read-only). Listed as questions for the owner: APIs running from other worktrees, the `mysite-feeder` checkout, the future home server. End with a proposed share per host = documented limit minus the inventoried peak minus headroom, and the arithmetic shown.
-- [ ] 0.4 Weight plan: for each interval and source, requests and weight per sweep for the current eligible count, the sweep cadence, and the one-time backfill cost for the D-PT-4 retention. Show that the steady state plus backfill pacing fits the proposed share with the arithmetic. Fill the bar-source order from this evidence.
-- [ ] 0.5 **P-PT-FX.** For each non-USD quote used by a candidate bar source (expected USDT and USDC), list candidate conversion sources that have a real US-dollar market for that quote, and for each record: documented endpoint, intervals offered, history depth per interval, whether 1m, 15m, 1h and 1d all exist (5m and 4h are derived), terms read, rate limit. A candidate that lacks an interval makes that interval `conversion-unavailable` for that quote; say so. No candidate is validated today and none is named as chosen here.
-- [ ] 0.6 Decide derive-at-read or derive-at-write for 5m and 4h (default: at read, from stored 1m and 1h bars, so there is no second copy to keep consistent), and the on-disk partition layout under `cache/pair_trading/bars/`.
-- [ ] 0.7 Confirm with the perp plan (read-only) that nothing here reads, writes or locks `cache/perp/**` and that the section works with the perp lane absent.
-- [ ] 0.8 Check planned file, field and copy names against the three existing guard tests and the section gate's word lists (REF 13).
-- [ ] 0.9 Record the test baseline. Present findings, the inventory, the weight plan and the D-PT-2, D-PT-4, P-PT-INV, P-PT-FX and source-approval questions to the owner. PAUSE.
+- [x] 0.1 Re-read the EXISTING symbols in the Overview table and the Phase 01 report; record drift. Confirm `BarInterval`, `Sourced`, `Provenance` and `sources.permits` are as REF sections 4 and 6. Done 17-11-26: [Drift record](#drift-record-step-01) R1-R10.
+- [x] 0.2 Re-read each candidate bar source's documentation and terms (read-only): documented rate limits and weights, kline shape, history depth per interval, maximum bars per request, whether `trade_count` and taker-buy volume exist, and the native quote of each market. Limits recorded on 15-11-26 to confirm: Hyperliquid 1200 weight per minute per IP with `candleSnapshot` 20 + 1 per 60 candles; Binance spot 6000 per minute; Binance USD-M 2400 per minute. For Hyperliquid, record from the venue's own documentation what the price is quoted in; do not assume it. Done 17-11-26: [Source facts](#source-facts-step-02); limits confirmed, Bybit 600 requests per 5 s added; Hyperliquid quotes in USDT except PURR and HYPE (R2). Venue terms for Binance, Bybit and Hyperliquid were not read in this pass; they are read with each source's approval request.
+- [x] 0.3 **P-PT-INV.** Inventory with one row per caller per host (`api.binance.com`, `fapi.binance.com`, `api.bybit.com`, `api.hyperliquid.xyz`, each conversion candidate's host): process, machine, cadence, weight per call and weight per minute at peak; owner questions for callers outside this checkout; a proposed share per host with the arithmetic. Done 17-11-26 inside this plan ([P-PT-INV](#p-pt-inv-caller-inventory-step-03)), not as a separate REF file.
+- [x] 0.4 Weight plan: for each interval and source, requests and weight per sweep for the current eligible count, the sweep cadence, and the one-time backfill cost for the D-PT-4 retention. Show that the steady state plus backfill pacing fits the proposed share with the arithmetic. Fill the bar-source order from this evidence. Done 17-11-26: [Weight plan](#weight-plan-step-04); bar-source order filled in the Overview.
+- [x] 0.5 **P-PT-FX.** For each non-USD quote used by a candidate bar source (expected USDT and USDC), list candidate conversion sources that have a real US-dollar market for that quote, and for each record: documented endpoint, intervals offered, history depth per interval, whether 1m, 15m, 1h and 1d all exist (5m and 4h are derived), terms read, rate limit. A candidate that lacks an interval makes that interval `conversion-unavailable` for that quote; say so. Done 17-11-26: [P-PT-FX](#p-pt-fx-conversion-source-step-05); recommendation Bitstamp for both quotes, conditional on the 1m fill probe. Not validated until that probe and the owner's approval.
+- [x] 0.6 Decide derive-at-read or derive-at-write for 5m and 4h (default: at read, from stored 1m and 1h bars, so there is no second copy to keep consistent), and the on-disk partition layout under `cache/pair_trading/bars/`. Done 17-11-26: decisions I-1 and I-2.
+- [x] 0.7 Confirm with the perp plan (read-only) that nothing here reads, writes or locks `cache/perp/**` and that the section works with the perp lane absent. Done 17-11-26 ([Other Step 0 items](#other-step-0-items)).
+- [x] 0.8 Check planned file, field and copy names against the three existing guard tests and the section gate's word lists (REF 13). Done 17-11-26: no hit.
+- [ ] 0.9 Record the test baseline. Present findings, the inventory, the weight plan and the D-PT-2, D-PT-4, P-PT-INV, P-PT-FX, D-PT-PERP and source-approval questions to the owner. PAUSE. Status 17-11-26: the [owner decision request](#owner-decision-request-draft-17-11-26) is drafted for Main to send; the test baseline is taken on the EXECUTE base commit.
 
 ### Step A - Venue budget ledger (first build step; later phases depend on it)
 
@@ -164,7 +347,7 @@ Each step ends with its own test gate; fix inside the step before moving on. Nam
 
 ### Step B - Bar store
 
-- [ ] B1. `api/data/pair_trading/bar_store.py`: one series per `(coin_id, source_id, market)` under `cache/pair_trading/bars/`; row exactly as REF 8.1 (`ts_open`, `open`, `high`, `low`, `close` in native quote per one coin, `volume_base`, `volume_quote`, `trade_count`, `taker_buy_base`, `source_id`, `market`, `quote`, `fetched_at`); `write_bars(...)` atomic (temp file + `os.replace`), idempotent on `ts_open`, rejects a bar off the fixed grid, a bar not yet completed and a row with a quote different from the series' quote.
+- [ ] B1. `api/data/pair_trading/bar_store.py`: one series per `(coin_id, source_id, market)` under `cache/pair_trading/bars/`; row exactly as REF 8.1 (`ts_open`, `open`, `high`, `low`, `close` in native quote per one coin, `volume_base`, `volume_quote`, `trade_count`, `taker_buy_base`, `source_id`, `market`, `quote`, `fetched_at`); `write_bars(...)` atomic (temp file + `os.replace`), idempotent on `ts_open`, rejects a bar off the fixed grid, a bar not yet completed and a row with a quote different from the series' quote. Layout per decision I-2: `bars/<coin_or_reference_id>/<source_id>/<market>/<interval>/` with one file per UTC day (1m), month (15m), year (1h) and one file for 1d; a write touches only the files its bars fall in.
 - [ ] B2. `read_bars(coin_id, interval, start, end, *, source_id=None) -> BarSeries` through a UTC-pinned connection; `gaps` computed on the fixed grid between `first_bar` and the newest completed bar; `state` from the identity state first (`identity-unverified` and `no-market-data-source` return no frame), then `not-collected-yet`, `stale` per the source's `stale_after_seconds`, `source-unavailable` with the last good bars and `unavailable_since`. `primary_series(coin_id, interval)` from the source order; `coverage(interval)`.
 - [ ] B3. `api/data/pair_trading/bar_derive.py`: 5m from 1m and 4h from 1h on the UTC grid; a derived bar exists only when every constituent exists; open of the first, close of the last, max high, min low, summed volumes and counts, `null` where any constituent field is `null`.
 - [ ] B4. Retention (D-PT-4): `prune(now)` removes bars older than the approved period per interval and nothing else; the retention table is one constant citing the decision-log entry. After pruning, `first_bar` moves forward and no gap is reported for the pruned span.
@@ -184,7 +367,7 @@ Each step ends with its own test gate; fix inside the step before moving on. Nam
 
 - [ ] D1. `sources.json`: this phase's rows only. Each bar source and conversion source row gets its approval record (`status`, `date`, `scope`, `record_ref` pointing at the phase report), `stale_after_seconds` and validated hosts. A candidate the owner did not approve stays `pending` and gets no adapter file.
 - [ ] D2. `bars_<source>.py` per approved bar source: `fetch_bars(market, interval, start, end) -> list[row]`. Order inside every call: `sources.permits(source_id, "collect")` (refusal returns `source-not-approved` and constructs no client), `budget.acquire(host, weight, ...)`, the request, `budget.report(...)`. Allow-list projection of the documented fields; prices divided by the identity `multiplier` through `identity.to_coin_units`; the still-open bar is dropped; only the fetched intervals 1m, 15m, 1h, 1d are requested.
-- [ ] D3. `fx_<source>.py` per approved conversion source: same order and rules, producing conversion bars for 1m, 15m, 1h, 1d.
+- [ ] D3. `fx_<source>.py` per approved conversion source: same order and rules, producing conversion bars for 1m, 15m, 1h, 1d. A bar with zero volume (or a trade count of 0 where the source gives one) is not stored, so a minute without trades reads `conversion-unavailable` and never carries an earlier rate.
 - [ ] D4. Tests `test_bars_<source>.py`, `test_fx_<source>.py` on recorded-shape fixtures under `fixtures/bars/`: projection keeps only the allow-listed fields; a thousand-unit market is stored per coin (hand-computed); the open bar is dropped; an unapproved source constructs no client (injected factory asserted not called); `acquire` is called before the request and `report` after it, including on an error status; a `Refused` grant makes no request; a 429 is reported and returns `source-unavailable`, not an exception that stops the sweep. One opt-in `-m integration` real-shape pin per adapter, never run by default.
 - [ ] D5. `api/scripts/pair_trading_probe_bars.py` (owner PC, read-only network, approved sources only, goes through the ledger, stops at the first 429): fetches a small fixed sample per source and interval, compares the shape with the fixtures, measures history depth and used weight, writes a dated report under `cache/pair_trading/probe_bars/`. It writes nothing to the bar store.
 - [ ] D6. Run the touched test files - green.
@@ -192,10 +375,10 @@ Each step ends with its own test gate; fix inside the step before moving on. Nam
 ### Step E - Collector core (independent of FastAPI; usable for either D-PT-2 answer)
 
 - [ ] E1. `api/data/pair_trading/collector.py`: `Job` (`name`, `host`, `cadence_s`, `priority`, `run(ctx) -> JobResult`), `run_once(now, jobs)`, `run_forever(jobs, *, clock, sleep, stop)`, `start_from_env()` / `stop_worker()` (thin wrappers used only by option A), and `main()` for `python -m api.data.pair_trading.collector` (option B). Clock, fetch and sleep are injected. No import of FastAPI or of `api/main.py`.
-- [ ] E2. Built-in jobs: forward sweep per fetched interval over every `(coin, source, market)` with a verified identity; backfill at the lowest priority, paced so steady-state sweeps are never starved; conversion-series sweep with the same cadence as the price sweep of the same interval; prune once a day. A coin failing does not stop the sweep; a host halted by the ledger is skipped until its back-off ends and the skipped span is left as a gap.
+- [ ] E2. Built-in jobs: forward sweep per fetched interval over every `(coin, source, market)` with a verified identity; backfill at the lowest priority, paced so steady-state sweeps are never starved and held to half the host share; conversion-series sweep with the same cadence as the price sweep of the same interval; prune once a day. A coin failing does not stop the sweep; a host halted by the ledger is skipped until its back-off ends. Per decision I-3, backfill later fetches a skipped or downtime span from the same source if that source still serves it inside the retention window; a span the source no longer serves (Hyperliquid beyond its newest 5,000 candles, a 720-bar Kraken window) stays a gap with its real start and end. Nothing is ever taken from another source.
 - [ ] E3. `collector_heartbeat.py`: heartbeat file under `cache/pair_trading/_collector/` with last tick, last sweep per interval, last error, process id and placement (`in-api` or `process`); a single-instance lock so two collectors on one PC cannot run together. `PAIR_TRADING_COLLECTOR` off (the default under pytest and in the E2E env) means nothing starts.
 - [ ] E4. **Job registration for Phase 04.** `api/data/pair_trading/collector_jobs.py` (shared entry file, REF 3): one explicit ordered list of job factories, read by `collector.py`; this phase writes the bar and conversion job lines. Phase 04 later adds one line for its activity job and never edits `collector.py`. No discovery mechanism. A job receives a context with the ledger, the clock, `sources.permits` and a status recorder, so an activity job follows the same permit, acquire, request, report order.
-- [ ] E5. Tests `test_collector.py` (fake clock, fake adapters): a full simulated day of sweeps for the current eligible count stays inside every host share at every rolling minute; backfill yields to forward sweeps; a failed coin is recorded and the rest continue; a halted host is skipped and resumes; a restart leaves a real gap and does not fill it; an injected extra job registered through the hook runs on its cadence and its failure does not stop bar sweeps; with the flag off nothing runs. `test_collector_heartbeat.py`: heartbeat fields, stale heartbeat reads as not running, second instance refused.
+- [ ] E5. Tests `test_collector.py` (fake clock, fake adapters): a full simulated day of sweeps plus backfill for the current series count (weight plan above) stays inside every host share at every rolling window; backfill yields to forward sweeps; a failed coin is recorded and the rest continue; a halted host is skipped and resumes; after a restart the downtime span is fetched again from the same source when the fake source still serves it, and stays a gap with its exact start and end when the fake source no longer serves it, with no bar from another source in either case; an injected extra job registered through the hook runs on its cadence and its failure does not stop bar sweeps; with the flag off nothing runs. `test_collector_heartbeat.py`: heartbeat fields, stale heartbeat reads as not running, second instance refused.
 - [ ] E6. Run the touched test files - green.
 
 ### Step F - Collector placement (build exactly one branch, per D-PT-2)
@@ -299,9 +482,9 @@ What green proves: collection inside the approved share, an honest store, and th
 Orchestrator reads this before deciding which subagent to spawn next. The canonical 7-step inner loop
 `R → I → P → PVL → E → EVL → UP` SKIPS SPEC (SPEC ran once in the outer program loop).
 
-- [ ] 1. RESEARCH — research-agent: Step 0 done; Phase 01 report read; test context loaded; plan drift checked; inventory and candidate findings shown to the owner
-- [ ] 2. INNOVATE — innovate-agent: approach confirmed against the contracts REF (derive at read or write, partition layout); Decision Summary written
-- [ ] 3. PLAN-SUPPLEMENT — plan-agent: this plan updated with the bar-source order, the approved shares, the chosen Step F branch and the approved source list; Inner Loop Refresh Note if sections changed (or "n/a — research clean")
+- [x] 1. RESEARCH — research-agent: Step 0 done; Phase 01 report read; test context loaded; plan drift checked; inventory and candidate findings shown to the owner. Done 17-11-26 (P02Research, Opus): Step 0.1-0.8 in [Research Findings](#research-findings-17-11-26); showing them to the owner is item 0.9, drafted for Main.
+- [x] 2. INNOVATE — innovate-agent: approach confirmed against the contracts REF (derive at read or write, partition layout); Decision Summary written. Done 17-11-26: [Decision Summary](#decision-summary-innovate-17-11-26) I-1 to I-7.
+- [x] 3. PLAN-SUPPLEMENT — plan-agent: this plan updated with the bar-source order, the approved shares, the chosen Step F branch and the approved source list; Inner Loop Refresh Note if sections changed (or "n/a — research clean"). Done 17-11-26 with proposals: bar-source order filled; shares, Step F branch and source list are recommendations until the owner answers; [Inner Loop Refresh Note](#inner-loop-refresh-note-plan-supplement-17-11-26) written.
 - [ ] 4. PVL — vc-validate-agent: full V1-V7; validate-contract written per `.claude/skills/vc-validate-findings/references/example-validate-output.md` (Status / Gate / Plan updates applied / Execute-agent instructions / Test gates / High-risk pack / Backlog artifacts / Known gaps / Accepted by); then STOP for the owner
 - [ ] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 02; all checklist items done; per-step test gates green
 - [ ] 6. EVL — independent tester: all gates green; regression checked; EVL HANDOFF SUMMARY written
@@ -317,7 +500,7 @@ is still not permission to execute.
 
 ## Touchpoints
 
-- Created: the Phase 02 rows of `phase-blast-radius-registry.md` (listed under Blast Radius above); the reference file `phase-02-caller-inventory_REF_16-11-26.md` in the program folder.
+- Created: the Phase 02 rows of `phase-blast-radius-registry.md` (listed under Blast Radius above). The caller inventory lives in this plan ([P-PT-INV](#p-pt-inv-caller-inventory-step-03)); no separate inventory file.
 - Edited by transfer, own lines only: `api/routers/pair_trading/__init__.py`, `api/scripts/seed_e2e_pair_trading.py`, `api/data/pair_trading/sources.json`, `api/tests/pair_trading/no_verdict.py`, `test_no_verdict_contract.py`, `web/components/pair-trading/status/SectionStatus.tsx`; `api/main.py` only under option A.
 - Read only: `api/data/cache.py` helpers, `api/data/attention_collector.py`, `deploy/start-collector.ps1`, `api/data/ccxt_adapter.py`, `api/data/attention/spot_volume.py`, `exchange_volume.py`, the perp plan, `api/data/pair_trading/identity.py`, `sources.py`, `api/models/pair_trading/common.py`.
 - External hosts (only after approval): the approved bar sources' hosts and the approved conversion sources' hosts.
@@ -347,7 +530,7 @@ is still not permission to execute.
 | Owner-PC `pair_trading_probe_bars.py` reports and the one-hour collection probe (peak weight below share, real bars and conversion bars) | Hybrid | C-10, C-12 on real sources; real-data requirement for VERIFIED |
 | `git diff --stat` on forbidden paths empty; `pairs.spec.ts` unchanged and green | Fully-Automated | AC-1 regression; SPEC Out Of Scope |
 
-Manual test for the owner after EVL: open `/pair-trading`, open the status panel, read the collection block (each source's newest bar age, gap count, conversion coverage, budget use against the share, collector state), then stop the collector for a few minutes, start it, and confirm the downtime shows as a gap and not as filled bars.
+Manual test for the owner after EVL: open `/pair-trading`, open the status panel, read the collection block (each source's newest bar age, gap count, conversion coverage, budget use against the share, collector state), then stop the collector for a few minutes and start it. For Binance and Bybit series the missed minutes come back from the same exchange once backfill has run (decision I-3); a span the exchange no longer serves stays a gap; no bar is ever copied from another exchange.
 
 ---
 
@@ -360,13 +543,13 @@ Manual test for the owner after EVL: open `/pair-trading`, open the status panel
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_PLAN_16-11-26.md`
-- Last completed step: not started (plan drafted 16-11-26)
+- Last completed step: inner loop steps 1-3 (RESEARCH, INNOVATE, PLAN-SUPPLEMENT) on 17-11-26; owner decision request drafted
 - Validate-contract status: pending
-- Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md`; `phase-blast-radius-registry.md`; the Phase 01 plan; the frozen SPEC. To load at RESEARCH: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`, the Phase 01 report
+- Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md` (sections 1, 3, 5, 6, 8, 8.6, 9); `phase-blast-radius-registry.md`; the Phase 01 report; `process/context/data-sources/all-data-sources.md` (provider rows); the perp plan (read only); the documentation pages listed under Research Findings
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
 - Contract changes: CR-PT-02-1 (`collector_jobs.py`) and CR-PT-02-2 (`identity.json` `references` block) accepted by the contract owner on 16-11-26; CR-05-1 resolved 17-11-26 (host shares in the shared file `budget_shares.json`, created by this phase, read by `budget.py`); none open
-- Next step: after Phase 01 is VERIFIED and the owner confirms, spawn the research agent for RESEARCH (Step 0). Do not call any candidate's data endpoint before its approval; do not execute without the owner's "ENTER EXECUTE MODE" for Phase 02 (RIPER-5).
+- Next step: Main sends the [owner decision request](#owner-decision-request-draft-17-11-26) and routes the REF and registry items (R2, R4, D-PT-PERP prerequisites). After the answers: record them in this plan and the phase report, then PVL (loop step 4). Do not call any candidate's data endpoint before its approval (the Bitstamp fill probe and the perp-identity probe each need their own approval); do not execute without the owner's "ENTER EXECUTE MODE" for Phase 02 (RIPER-5).
 
 ---
 
