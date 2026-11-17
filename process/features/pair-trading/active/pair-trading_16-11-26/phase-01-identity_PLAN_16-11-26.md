@@ -16,7 +16,7 @@ metadata:
 **Date**: 16-11-26
 **Complexity**: COMPLEX (one phase of a 9-phase program)
 **Status**: 🧪 TESTING
-**Phase status:** 🧪 TESTING (EVL passed; review findings fixed `2f51f623`; G6 done `c3792419`; G7 real-store check open; not VERIFIED)
+**Phase status:** 🧪 TESTING (EVL passed; review findings fixed `2f51f623`; G6 done `c3792419`; G7 done 17-11-26; phase report written; awaiting the owner's User Confirmation on the PC; not VERIFIED)
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-01-identity_REPORT_16-11-26.md (flat in the program task folder)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
 **Contracts:** pair-trading-contracts_REF_16-11-26.md. **Ownership:** phase-blast-radius-registry.md (Phase 01 rows)
@@ -191,7 +191,7 @@ Each step ends with its own test gate; fix inside the step before moving on. Nam
 - [x] G4. `test_seed_universe.py`: the seeder's `check()` is proven to fail when a designed state is removed.
 - [x] G5. `api/scripts/pair_trading_identity_probe.py` (owner-PC, read-only network, refuses any host whose source is not approved, stops at the first 429): fetches the venue instrument lists and the mapping, compares with `identity.json`, and writes a dated proposal and difference report under `cache/pair_trading/identity_probe/`. It never edits `identity.json`. `test_identity_probe.py` covers it with recorded-shape fixtures and an opt-in `-m integration` shape pin.
 - [x] G6. Owner runs the probe on the PC; the differences are reviewed; the owner approves the `identity.json` content, whose `status` becomes `reviewed` in a commit that cites the probe report. Coins still unresolved stay `unverified`. (Owner approval 2026-11-17 "approve as proposed"; commit `c3792419` cites `api/data/cache/pair_trading/identity_probe/2026-11-17/report.md`; 122 verified / 308 unverified rows exactly as proposed; perp identity rule deferred to Phase 02.)
-- [ ] G7. Full gates once (Exit Gate). On the PC, against the real store and read-only: record the parity figure (count, snapshot date, `match: true`) and run the `no_verdict.py` payload-value check over the real `/universe` and `/section` responses (real coin and narrative names). Then `process/features/pair-trading/_GUIDE.md` status line updated.
+- [x] G7. Full gates once (Exit Gate). On the PC, against the real store and read-only: record the parity figure (count, snapshot date, `match: true`) and run the `no_verdict.py` payload-value check over the real `/universe` and `/section` responses (real coin and narrative names). Then `process/features/pair-trading/_GUIDE.md` status line updated. (Main, 2026-11-17T15:49:54Z, SHA `ca4d411a`, read-only on a temporary copy of the owner's real store `C:/Users/jamir/documents/my_site/api/data/cache` attention + narrative: `/universe` 200, parity `{narrative_eligible_count: 74, count: 74, match: true}`, snapshot 2026-11-11, narratives 2026-10-18; `/section` `eligible_count` 74, `identity_status` reviewed; `payload_problems` [] on `/universe` and `/section`; `eligible_discovery_symbols()` = 74. Full gates: EVL `5a4e404c` and EVL delta `c4ece126`, no failure beyond baseline. `_GUIDE.md` status line updated 17-11-26.)
 
 ---
 
@@ -317,7 +317,7 @@ Orchestrator reads this before deciding which subagent to spawn next. The canoni
 - [x] 4. PVL — vc-validate-agent: full V1-V7 (inner PVL, 17-11-26); validate-contract written per `.claude/skills/vc-validate-findings/references/example-validate-output.md`; Gate: PASS; 7 plan fixes applied (P1-P7 in the contract)
 - [x] 5. EXECUTE — Steps A-F and G1-G5 done 17-11-26 on `claude/pair-trading-p01-identity` (code commit `9d424f0a`); per-step gates green; final gates no failure beyond baseline; live probe run (stopped at the first CoinGecko 429, proposal under `api/data/cache/pair_trading/identity_probe/2026-11-17/`). See Execution Record. G6 and G7 open.
 - [x] 6. EVL — independent tester (P01EVL, 17-11-26): every gate re-run on `9d424f0a`, no failure beyond baseline; forbidden paths and guards unchanged; changed paths all inside the Phase 01 registry rows. See EVL HANDOFF SUMMARY.
-- [ ] 7. UPDATE PROCESS — phase report written, umbrella state updated, commit done; then STOP for the owner
+- [x] 7. UPDATE PROCESS — phase report `phase-01-identity_REPORT_16-11-26.md` written, umbrella state updated, backlog notes B-a..B-e written, process commit done (17-11-26); STOP for the owner
 
 **Validate-contract required before execute.** If step 4 (PVL) is unchecked or `## Validate Contract`
 reads "(placeholder — vc-validate-agent writes this section before EXECUTE)", the orchestrator must
@@ -370,12 +370,12 @@ Manual test for the owner after EVL: open `/pair-trading` over Tailscale, read t
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-01-identity_PLAN_16-11-26.md`
-- Last completed step: EXECUTE (inner loop step 5, 17-11-26), status 🔨 CODE DONE
+- Last completed step: UPDATE PROCESS (inner loop step 7, 17-11-26), status 🧪 TESTING
 - Validate-contract status: written 17-11-26, Gate: PASS (inner-pvl: phase-01)
 - Supporting context files loaded: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`; the umbrella plan; `pair-trading-contracts_REF_16-11-26.md`; `phase-blast-radius-registry.md`; the frozen SPEC
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-01-identity_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-- Next step: G7 on the real store (parity figure, no-verdict payload check over the real `/universe` and `/section`), then UPDATE PROCESS (inner loop step 7).
+- Next step: the owner's User Confirmation on the PC (manual test in Verification Evidence: `/pair-trading` over Tailscale, count and date against the narrative Discovery tab, three coins in the drawer, two legs, reload). On confirmation the phase becomes ✅ VERIFIED; then Phase 06 Stage 1 (needs the emissions source approved) or Phase 02 (needs D-PT-2, D-PT-4, P-PT-FX, P-PT-INV and the perp identity rule decision D-PT-PERP), per the umbrella Join Conditions.
 
 ## Execution Record (EXECUTE, 17-11-26)
 
@@ -665,6 +665,8 @@ Class: public API (3 new GET routes), external-source trust boundary (source gat
 | B-a `pair-trading-manifest-gitignore_NOTE_17-11-26.md` | `.gitignore` line for `web/e2e/.pair-trading-manifest.json` (forbidden for phases; Master Planner) |
 | B-b `narrative-e2e-ranking-off-state_NOTE_17-11-26.md` | the seeded stack now has a universe snapshot, so the live "ranking is off" basket state is reachable only by route mock (narrative.spec already mocks it) |
 | B-c `next-build-in-ci_NOTE_17-11-26.md` | CI runs no `next build`; the deploy path is gated only by agents |
+| B-d `eurc-narrative-eligibility_NOTE_17-11-26.md` | EURC (euro stablecoin) passes narrative eligibility; narrative section owner decides; Pair Trading keeps mirroring |
+| B-e `perp-market-identity-rule_NOTE_17-11-26.md` | perp-market identity rule needed before Phase 02/04 perp data (all perps unverified; owner deferral 17-11-26) |
 
 ### Known gaps (named residuals, not PVL blockers)
 

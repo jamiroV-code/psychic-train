@@ -247,7 +247,7 @@ All 20 criteria have an owning phase. Agent-Probe is never the sole proof.
 
 ## Owner Decisions and Prerequisites
 
-None of these is answered. Each is asked at the phase that needs it; the plan worker for that phase states the options and a recommendation.
+Each is asked at the phase that needs it; the plan worker for that phase states the options and a recommendation. Answered so far: Identity review (G6, 17-11-26) and D-PT-PERP (deferral, 17-11-26).
 
 | ID | Needed before | Question | Recommendation in the contracts REF |
 |---|---|---|---|
@@ -256,11 +256,14 @@ None of these is answered. Each is asked at the phase that needs it; the plan wo
 | P-PT-FX | Phase 02 EXECUTE | A validated, approved quote-to-USD conversion source for every non-USD quote the bar sources use (REF 8.6) | Candidates are validated at Phase 02 research; none is validated yet |
 | Later venue-host shares | Phase 05 Step I; Phase 06 Stage 2 borrow; Phase 04 only if a new host | Your approval of a share for each venue host a later phase newly calls, from that phase's caller inventory (REF 9, `budget_shares.json`) | Asked at that phase's research; no host is pre-approved |
 | Supply-input source | Phase 06 Stage 1 (snapshot), Stage 2 (live measures) | Which source gives circulating and maximum supply: the emissions files' own figures (A) or CoinGecko coin market data (B) (REF 12.1) | Phase 06 research recommends one after reading terms; neither is validated |
-| Identity review | Phase 01 exit | Your one-time review of the identity registry content after the live probe | Default verification rule in REF 5 |
+| Identity review | Phase 01 exit | Your one-time review of the identity registry content after the live probe | ANSWERED 2026-11-17: "approve as proposed" (122 verified / 308 unverified / 0 legacy, `status: reviewed`, commit `c3792419`) |
 | Below-minimum supply family | Phase 06, only if it happens | What to do with a family that cannot reach its real-data minimum | Stays BLOCKED until you decide |
 | D-PT-5 | only if you want it | Shared Hyperliquid snapshot collection with the perp lane | No agreement exists; default is separate copies within the approved share |
 | P-PT-INV | Phase 02 EXECUTE | Written inventory of every caller of each exchange host from the owner's PC and other machines | Known callers listed in REF 9; unknown ones named there |
 | Source approvals | each phase | One approval per source through the existing workflow | REF 6 lists candidates; none is approved or validated |
+| D-PT-PERP | Phase 02 entry (before any perp data in Phase 02/04) | Rule for verifying perp-market identity (the CoinGecko free mapping covers spot only, so every perp market is `unverified` today) | ANSWERED 2026-11-17: deferred to Phase 02 research, which proposes the rule; until then all perps stay `unverified` (backlog `perp-market-identity-rule_NOTE_17-11-26.md`) |
+
+Observation (owner, 2026-11-17): EURC (euro stablecoin) passes narrative eligibility. Pair Trading keeps mirroring the narrative list; the question belongs to the narrative section owner (backlog `eurc-narrative-eligibility_NOTE_17-11-26.md`).
 
 Not owner questions (technical defaults chosen from evidence at the phase's research and written into its plan): the order of bar sources per coin, the identity verification rule, the supply minimum numbers, and market-wide events coming from exchange-announcement rows. Read-only research on a candidate source (documentation and terms) proceeds at each phase's research step without waiting for approval; calling, keeping or showing its data does not.
 
@@ -313,8 +316,8 @@ Not owner questions (technical defaults chosen from evidence at the phase's rese
 
 | Phase | Status |
 |---|---|
-| 0 - Pre-program (plan creation) | 🧪 TESTING (all ten plan files drafted; contract requests resolved 17-11-26; final artifact validation pending; no PVL has run) |
-| 01 - Identity | ⏳ PLANNED (plan drafted; validation pending) |
+| 0 - Pre-program (plan creation) | ✅ COMPLETE (plan set exited pre-program; first inner PVL Gate: PASS and EXECUTE authorized 17-11-26; its `phase-00-plan-set` report file is not written) |
+| 01 - Identity | 🧪 TESTING (all gates and G1-G7 done 17-11-26; report `phase-01-identity_REPORT_16-11-26.md`; awaiting the owner's User Confirmation on the PC) |
 | 02 - Collection | ⏳ PLANNED (plan drafted; validation pending) |
 | 03 - Screen | ⏳ PLANNED (plan drafted; validation pending) |
 | 04 - Pair | ⏳ PLANNED (plan drafted; validation pending) |
@@ -407,24 +410,29 @@ The usage lines of the two `vc-audit-plans` validators were read on 17-11-26: ea
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-- Last completed phase: none. Phase 0 is in progress: all ten plan files are drafted; final artifact validation and the owner's review are pending.
-- Validate-contract status: pending (vc-validate-agent writes per phase)
+- Last completed phase: Phase 0. Phase 01 is 🧪 TESTING: inner loop steps 1-7 done 17-11-26; the owner's User Confirmation on the PC is pending.
+- Validate-contract status: Phase 01 written, Gate: PASS (inner PVL 17-11-26); phases 02-09 pending (vc-validate-agent writes per phase)
 - Supporting context files loaded: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`; `process/development-protocols/phase-programs.md`; the frozen SPEC; session research notes (historical, re-checked at each phase).
-- Next step for a fresh agent: read this file, the contracts REF and the registry; run the single final validator round (Verification Evidence) over the ten plan files; report results to the owner. Do not edit the frozen SPEC.
-- Current phase: Phase 0. Next action: final validator round, then owner review of the plan set and the flagged dependency changes.
-- Execute-agent start instruction: none yet. Nothing may be executed until Phase 0 exits, Phase 01 passes PVL and the owner says "ENTER EXECUTE MODE" for Phase 01.
+- Next step for a fresh agent: read this file, `phase-01-identity_REPORT_16-11-26.md` and the Phase 01 plan's Resume handoff. Do not edit the frozen SPEC.
+- Current phase: Phase 01. Next action: the owner's User Confirmation on the PC; then Phase 06 Stage 1 or Phase 02 per the Join Conditions.
+- Execute-agent start instruction: none. No later phase may execute until Phase 01 is ✅ VERIFIED, that phase passes PVL and the owner says "ENTER EXECUTE MODE" for it.
 
 ---
 
 ## Current Execution State
 
-Last updated: 17-11-26
-Completed phases: none
-Current phase: Phase 0 (plan creation)
-Current loop step: PLAN-SUPPLEMENT (outer plan drafting complete; final artifact validation pending; no inner loop has started; no PVL has run)
-Validate-contract status: pending for all phases
+Last updated: 17-11-26 (Phase 01 UPDATE PROCESS)
+Completed phases: Phase 0 (plan creation) complete. Phase 01 not yet complete: 🧪 TESTING, awaiting the owner's User Confirmation.
+Current phase: Phase 01 - Identity (branch `claude/pair-trading-p01-identity`, worktree `C:/Users/jamir/Documents/my_site-pair-trading`; not pushed, no PR)
+Current loop step: UPDATE-PROCESS done; waiting for the owner's User Confirmation on the PC
+Validate-contract status: Phase 01 Gate: PASS (inner PVL 17-11-26); phases 02-09 pending
 Program Net Gate: PENDING
-Latest validator run: a first local round over the nine phase drafts and the umbrella (plan artifact, phase stub, umbrella artifact, umbrella state, phase reports) was reported by the orchestrator with no failures and two warnings per phase plan (missing execute-anchor and supporting-phase-file notes, added 17-11-26). The final round over the files changed since is pending; this is not a PVL PASS.
+Phase 01 commits: code `9d424f0a`; review fixes `2f51f623` (M1-M2, m1-m9, independent Opus review, no blockers); G6 registry `c3792419` (owner "approve as proposed" 2026-11-17; 122 verified / 308 unverified / 0 legacy; `status: reviewed`); EVL PASS `5a4e404c`; EVL delta PASS `c4ece126`; process commits `9ae2a848`, `ca4d411a` and the Phase 01 report commit.
+Phase 01 evidence: baseline on `149a6c91` pytest 3905/6/5, vitest 67/642, E2E baseline failures `narrative.spec.ts:267`, `narrative.spec.ts:376`, `screener.spec.ts:59`; no failure beyond baseline at EVL and EVL delta. Probe re-run 2026-11-17T04:00:21Z-04:19Z, 0 errors (`api/data/cache/pair_trading/identity_probe/2026-11-17/report.md`). G7 2026-11-17T15:49:54Z on `ca4d411a`, read-only on a copy of the real store: parity 74 = 74 `match: true`, snapshot 2026-11-11, narratives 2026-10-18, `payload_problems` [] on `/universe` and `/section`.
+Owner decisions 17-11-26: perp identity rule deferred to Phase 02 research (D-PT-PERP; all perps `unverified`); EURC passes narrative eligibility, noted for the narrative section owner, Pair Trading keeps mirroring.
+Next phase options after confirmation: Phase 06 Stage 1 (needs Phase 01 VERIFIED and the emissions source approved) or Phase 02 (needs Phase 01 VERIFIED, D-PT-2, D-PT-4, P-PT-FX, P-PT-INV; D-PT-PERP resolved at its research).
+Backlog: `process/features/pair-trading/backlog/` B-a..B-e.
+Model: all phase work ran on Opus 5.5 (owner removed Fable from all roles).
 Contract changes since first draft: CR-PT-02-1 (`collector_jobs.py` shared entry file), CR-PT-02-2 (`identity.json` `references` block), CR-PT-03-1 (late-start rule on the anchor's own date), CR-PT-04-1 (notional `n`), Phase 07 composer pins (REF 11.4), all 16-11-26; CR-05-1 (venue-host shares in `budget_shares.json`, REF 9), CR-06-1 (supply-input candidates and rules, REF 6 and 12.1), CR-06-2 (`unlock_annotations.json`, REF 12.3), all 17-11-26. None open.
 
 Loop step values: RESEARCH | INNOVATE | PLAN-SUPPLEMENT | PVL | EXECUTE | EVL | UPDATE-PROCESS

@@ -23,7 +23,7 @@ None exist yet. Planned paths (all proposals) are listed per phase in
 
 ## Current Status
 
-Status: not-started (16-11-26). Plan set in drafting; nothing validated, approved for execution or built.
+Status: Phase 01 (Identity) 🧪 TESTING (17-11-26) on branch `claude/pair-trading-p01-identity` (not merged): `/pair-trading` section, coin list, identity registry (`status: reviewed`), source gate; real-store parity 74 = 74. Awaiting the owner's User Confirmation; phases 02-09 not started. Report: `active/pair-trading_16-11-26/phase-01-identity_REPORT_16-11-26.md`.
 
 ## Folder Contents
 
