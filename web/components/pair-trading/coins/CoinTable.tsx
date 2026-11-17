@@ -1,0 +1,170 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { CoinDetail } from "@/components/pair-trading/coin/CoinDetail";
+import { MarketCell } from "@/components/pair-trading/coins/MarketCell";
+import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
+import { ValueCell } from "@/components/pair-trading/ValueCell";
+import { VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
+import { usePairSelection } from "@/lib/pair-trading/selection";
+import type { UniverseCoin, UniverseResponse } from "@/lib/types/pair-trading/universe";
+
+const UNASSIGNED = "unassigned";
+
+function inFilter(coin: UniverseCoin, narr: string[]): boolean {
+  if (narr.length === 0) return true;
+  return narr.some((id) => (id === UNASSIGNED ? coin.unassigned : coin.narratives.includes(id)));
+}
+
+function Coverage({ data }: { data: UniverseResponse }) {
+  return (
+    <p data-testid="pt-coverage">
+      Coverage:{" "}
+      {data.coverage_by_source
+        .map((c) => `${c.label} ${c.verified} verified, ${c.unverified} unverified, ${c.absent} without a row`)
+        .join(" · ")}
+    </p>
+  );
+}
+
+/**
+ * The coin list: every coin of the narrative eligible list with its narratives and one cell per price source.
+ * Must render inside `<Suspense>` (reads the selection from the URL). The web app computes nothing.
+ */
+export function CoinTable() {
+  const { data, error, failedAt, loading, symbols, reload } = useUniverse();
+  const { selection, update } = usePairSelection(symbols);
+  const [detail, setDetail] = useState<string | null>(null);
+
+  const shown = useMemo(
+    () => (data ? data.coins.filter((c) => inFilter(c, selection.narr)) : []),
+    [data, selection.narr],
+  );
+
+  if (!data) {
+    if (error) return <p data-testid="pt-api-error">The coin list could not be loaded: {error}</p>;
+    return <p>{loading ? "Loading the coin list…" : "No list."}</p>;
+  }
+
+  const toggle = (id: string) =>
+    update({ narr: selection.narr.includes(id) ? selection.narr.filter((n) => n !== id) : [...selection.narr, id] });
+  const unassignedCount = data.coins.filter((c) => c.unassigned).length;
+  const names = new Map(data.narratives.map((n) => [n.id, n.name]));
+  const sourceCols = data.coins[0]?.markets ?? [];
+
+  return (
+    <section aria-label="Coin list" data-testid="pt-coin-list">
+      {error && (
+        <p role="status" data-testid="pt-api-error">
+          Refresh failed at {formatWhen(failedAt)}: {error}. Showing the list loaded at {formatWhen(data.generated_at)}.
+        </p>
+      )}
+      <div role="group" aria-label="Narrative filter" data-testid="pt-narr-filter" style={{ margin: "8px 0" }}>
+        Narratives:{" "}
+        {data.narratives_as_of.state !== "ok" ? (
+          <span data-testid="pt-narratives-unavailable">
+            narratives unavailable ({VALUE_STATE_PHRASE[data.narratives_as_of.state]})
+          </span>
+        ) : (
+          <>
+            {data.narratives.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                aria-pressed={selection.narr.includes(n.id)}
+                data-testid={`pt-narr-${n.id}`}
+                onClick={() => toggle(n.id)}
+              >
+                {n.name} ({n.count})
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-pressed={selection.narr.includes(UNASSIGNED)}
+              data-testid={`pt-narr-${UNASSIGNED}`}
+              onClick={() => toggle(UNASSIGNED)}
+            >
+              Unassigned ({unassignedCount})
+            </button>
+          </>
+        )}{" "}
+        <button type="button" onClick={reload}>
+          Reload list
+        </button>
+      </div>
+      <p data-testid="pt-shown-counts">
+        Showing <span data-testid="pt-shown">{shown.length}</span>, hidden{" "}
+        <span data-testid="pt-hidden">{data.count - shown.length}</span>, total{" "}
+        <span data-testid="pt-total">{data.count}</span>
+      </p>
+      <Coverage data={data} />
+      {detail && <CoinDetail symbol={detail} onClose={() => setDetail(null)} />}
+      <table data-testid="pt-coin-table">
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Name</th>
+            <th>Market-value position</th>
+            <th>Narratives</th>
+            {sourceCols.map((m) => (
+              <th key={m.source_id}>{m.label}</th>
+            ))}
+            <th>Price source</th>
+            <th>Legs</th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((c) => (
+            <tr key={c.symbol} data-testid={`pt-coin-row-${c.symbol}`}>
+              <td>
+                <button type="button" onClick={() => setDetail(c.symbol)} data-testid={`pt-detail-${c.symbol}`}>
+                  {c.symbol}
+                </button>
+                {c.lineage.map((l) => (
+                  <span key={l.prior_symbol} data-testid={`pt-rename-${c.symbol}`} style={{ marginLeft: 6 }}>
+                    {l.change === "rename" ? "renamed" : "redenominated"} from {l.prior_symbol}
+                  </span>
+                ))}
+              </td>
+              <td>
+                <ValueCell value={c.name} />
+              </td>
+              <td>{c.market_cap_rank}</td>
+              <td>
+                {data.narratives_as_of.state !== "ok"
+                  ? "narratives unavailable"
+                  : c.unassigned
+                    ? "Unassigned"
+                    : c.narratives.map((id) => names.get(id) ?? id).join(", ")}
+              </td>
+              {c.markets.map((m) => (
+                <MarketCell key={m.source_id} symbol={c.symbol} cell={m} />
+              ))}
+              <td>
+                <ValueCell value={c.price_source} testId={`pt-price-source-${c.symbol}`} />
+              </td>
+              <td>
+                <button
+                  type="button"
+                  aria-pressed={selection.long === c.symbol}
+                  data-testid={`pt-choose-long-${c.symbol}`}
+                  onClick={() => update({ long: c.symbol, short: selection.short === c.symbol ? null : selection.short })}
+                >
+                  Choose as long leg
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={selection.short === c.symbol}
+                  data-testid={`pt-choose-short-${c.symbol}`}
+                  onClick={() => update({ short: c.symbol, long: selection.long === c.symbol ? null : selection.long })}
+                >
+                  Choose as short leg
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}

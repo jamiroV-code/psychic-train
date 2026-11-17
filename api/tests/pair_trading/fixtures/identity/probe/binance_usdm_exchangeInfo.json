@@ -1,0 +1,30 @@
+{
+ "timezone": "UTC",
+ "symbols": [
+  {
+   "symbol": "1000SHIBUSDT",
+   "pair": "1000SHIBUSDT",
+   "contractType": "PERPETUAL",
+   "status": "TRADING",
+   "baseAsset": "1000SHIB",
+   "quoteAsset": "USDT",
+   "onboardDate": 1620000000000
+  },
+  {
+   "symbol": "PUMPUSDT",
+   "pair": "PUMPUSDT",
+   "contractType": "PERPETUAL",
+   "status": "TRADING",
+   "baseAsset": "PUMP",
+   "quoteAsset": "USDT",
+   "onboardDate": 1752300000000
+  },
+  {
+   "symbol": "SHIBUSDT_251226",
+   "contractType": "CURRENT_QUARTER",
+   "status": "TRADING",
+   "baseAsset": "SHIB",
+   "quoteAsset": "USDT"
+  }
+ ]
+}

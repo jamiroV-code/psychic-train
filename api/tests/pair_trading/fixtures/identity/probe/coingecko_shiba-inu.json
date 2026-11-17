@@ -1,0 +1,16 @@
+{
+ "id": "shiba-inu",
+ "symbol": "shib",
+ "name": "Shiba Inu",
+ "tickers": [
+  {
+   "base": "SHIB",
+   "target": "USDT",
+   "market": {
+    "name": "Binance",
+    "identifier": "binance"
+   },
+   "coin_id": "shiba-inu"
+  }
+ ]
+}

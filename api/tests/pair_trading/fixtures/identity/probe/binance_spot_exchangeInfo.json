@@ -1,0 +1,37 @@
+{
+ "timezone": "UTC",
+ "serverTime": 1763337600000,
+ "symbols": [
+  {
+   "symbol": "POLUSDT",
+   "status": "TRADING",
+   "baseAsset": "POL",
+   "quoteAsset": "USDT",
+   "permissions": []
+  },
+  {
+   "symbol": "MATICUSDT",
+   "status": "TRADING",
+   "baseAsset": "MATIC",
+   "quoteAsset": "USDT"
+  },
+  {
+   "symbol": "SHIBUSDT",
+   "status": "TRADING",
+   "baseAsset": "SHIB",
+   "quoteAsset": "USDT"
+  },
+  {
+   "symbol": "SHIBBTC",
+   "status": "TRADING",
+   "baseAsset": "SHIB",
+   "quoteAsset": "BTC"
+  },
+  {
+   "symbol": "OLDUSDT",
+   "status": "BREAK",
+   "baseAsset": "OLD",
+   "quoteAsset": "USDT"
+  }
+ ]
+}

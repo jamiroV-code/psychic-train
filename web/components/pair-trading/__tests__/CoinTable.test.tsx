@@ -1,0 +1,160 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { Suspense } from "react";
+import { CoinTable } from "@/components/pair-trading/coins/CoinTable";
+import { UniverseProvider } from "@/components/pair-trading/coins/UniverseProvider";
+import { SelectionBar } from "@/components/pair-trading/SelectionBar";
+import { forbiddenIn, identityResponse, universeResponse } from "@/components/pair-trading/__tests__/fixtures";
+import type { UniverseResponse } from "@/lib/types/pair-trading/universe";
+
+const nav = vi.hoisted(() => ({ query: "", replace: vi.fn() }));
+
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(nav.query),
+  usePathname: () => "/pair-trading",
+  useRouter: () => ({ replace: nav.replace }),
+}));
+
+vi.mock("@/lib/api/pair-trading/universe", () => ({
+  fetchIdentity: () => Promise.resolve(identityResponse()),
+  fetchSection: vi.fn(),
+  fetchUniverse: vi.fn(),
+}));
+
+function renderWith(fetchData: () => Promise<UniverseResponse>) {
+  return render(
+    <UniverseProvider fetchData={fetchData}>
+      <Suspense fallback={null}>
+        <SelectionBar />
+        <CoinTable />
+      </Suspense>
+    </UniverseProvider>,
+  );
+}
+
+beforeEach(() => {
+  nav.query = "";
+  nav.replace.mockReset();
+});
+
+describe("CoinTable", () => {
+  it("lists every coin with counts and coverage", async () => {
+    renderWith(() => Promise.resolve(universeResponse()));
+    const table = await screen.findByTestId("pt-coin-table");
+    expect(within(table).getAllByTestId(/^pt-coin-row-/).map((r) => r.dataset.testid)).toEqual([
+      "pt-coin-row-SHIB", "pt-coin-row-PUMP", "pt-coin-row-POL", "pt-coin-row-MNT", "pt-coin-row-QZX"]);
+    expect(screen.getByTestId("pt-shown-counts").textContent).toBe("Showing 5, hidden 0, total 5");
+    expect(screen.getByTestId("pt-coverage").textContent).toContain("Binance USD-M 0 verified");
+    expect(screen.getByText("Market-value position")).toBeInTheDocument();
+  });
+
+  it("verified cell shows the market name, quote and unit factor", async () => {
+    renderWith(() => Promise.resolve(universeResponse()));
+    const cell = await screen.findByTestId("pt-cell-SHIB-binance-usdm");
+    expect(cell.dataset.state).toBe("ok");
+    expect(cell.textContent).toContain("1000SHIBUSDT");
+    expect(cell.textContent).toContain("USDT");
+    expect(screen.getByTestId("pt-unit-factor-SHIB-binance-usdm").textContent).toContain("unit factor 1000");
+    expect(screen.getByTestId("pt-price-source-SHIB").textContent).toBe("Binance USD-M 1000SHIBUSDT");
+  });
+
+  it("unverified cell shows the phrase and no market name", async () => {
+    renderWith(() => Promise.resolve(universeResponse()));
+    const cell = await screen.findByTestId("pt-cell-PUMP-binance-usdm");
+    expect(cell.textContent).toBe("identity unverified");
+  });
+
+  it("legacy cell is marked and the renamed coin is one row with the marker", async () => {
+    renderWith(() => Promise.resolve(universeResponse()));
+    expect((await screen.findByTestId("pt-cell-POL-binance-spot")).textContent).toBe(
+      "legacy market, identity unverified");
+    expect(screen.getByTestId("pt-rename-POL").textContent).toBe("renamed from MATIC");
+    expect(screen.getAllByTestId(/^pt-coin-row-POL$/)).toHaveLength(1);
+  });
+
+  it("no-market coin reads no market data source; unapproved source reads source not approved", async () => {
+    renderWith(() => Promise.resolve(universeResponse()));
+    expect((await screen.findByTestId("pt-price-source-QZX")).textContent).toBe("no market data source");
+    expect(screen.getByTestId("pt-cell-QZX-binance-usdm").textContent).toBe("no market data source");
+    expect(screen.getByTestId("pt-cell-QZX-hyperliquid-perp").textContent).toBe("source not approved");
+    expect(within(screen.getByTestId("pt-coin-row-QZX")).getByText("missing")).toBeInTheDocument();
+  });
+
+  it("filters by narrative and lists Unassigned coins as a group", async () => {
+    nav.query = "narr=unassigned";
+    renderWith(() => Promise.resolve(universeResponse()));
+    await screen.findByTestId("pt-coin-table");
+    expect(screen.getAllByTestId(/^pt-coin-row-/).map((r) => r.dataset.testid)).toEqual(["pt-coin-row-QZX"]);
+    expect(screen.getByTestId("pt-shown-counts").textContent).toBe("Showing 1, hidden 4, total 5");
+    expect(screen.getByTestId("pt-narr-unassigned").textContent).toBe("Unassigned (1)");
+    fireEvent.click(screen.getByTestId("pt-narr-layer-2"));
+    expect(nav.replace).toHaveBeenCalledWith("/pair-trading?narr=unassigned,layer-2", { scroll: false });
+  });
+
+  it("narratives unavailable is stated, not hidden", async () => {
+    const data = universeResponse();
+    data.narratives_as_of = { value: null, state: "source-unavailable", reason: "narratives file could not be read",
+                              prov: null, unavailable_since: null };
+    data.narratives = [];
+    data.coins = data.coins.map((c) => ({ ...c, narratives: [], unassigned: false }));
+    renderWith(() => Promise.resolve(data));
+    expect((await screen.findByTestId("pt-narratives-unavailable")).textContent).toContain("source unavailable");
+    expect(screen.queryByTestId("pt-narr-unassigned")).toBeNull();
+    expect(within(screen.getByTestId("pt-coin-row-SHIB")).getByText("narratives unavailable")).toBeInTheDocument();
+  });
+
+  it("an API error keeps the last data with a dated note", async () => {
+    const fetchData = vi.fn().mockResolvedValueOnce(universeResponse()).mockRejectedValueOnce(
+      new Error("API request failed: /api/pair-trading/universe -> 503"));
+    renderWith(fetchData);
+    await screen.findByTestId("pt-coin-table");
+    await act(async () => {
+      fireEvent.click(screen.getByText("Reload list"));
+    });
+    const note = await screen.findByTestId("pt-api-error");
+    expect(note.textContent).toMatch(/Refresh failed at \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC: .*503/);
+    expect(note.textContent).toContain("Showing the list loaded at 2026-11-17 06:00 UTC");
+    expect(screen.getByTestId("pt-coin-row-SHIB")).toBeInTheDocument();
+  });
+
+  it("first load failing shows the error and no table", async () => {
+    renderWith(() => Promise.reject(new Error("API request timed out after 10000ms")));
+    expect((await screen.findByTestId("pt-api-error")).textContent).toContain("timed out");
+    expect(screen.queryByTestId("pt-coin-table")).toBeNull();
+  });
+
+  it("choosing legs writes the URL; the bar shows the chosen legs and drops unknown ones", async () => {
+    nav.query = "long=SHIB&short=DOGE";
+    renderWith(() => Promise.resolve(universeResponse()));
+    await screen.findByTestId("pt-coin-table");
+    expect(screen.getByTestId("pt-long-leg").textContent).toContain("Long leg: SHIB");
+    expect(screen.getByTestId("pt-short-leg").textContent).toContain("Short leg: none chosen");
+    expect(screen.getByTestId("pt-selection-note").textContent).toBe(
+      "Short leg DOGE is not in the list and was dropped.");
+    fireEvent.click(screen.getByTestId("pt-choose-short-PUMP"));
+    expect(nav.replace).toHaveBeenLastCalledWith("/pair-trading?long=SHIB&short=PUMP", { scroll: false });
+    fireEvent.click(screen.getByTestId("pt-choose-short-SHIB"));
+    expect(nav.replace).toHaveBeenLastCalledWith("/pair-trading?short=SHIB", { scroll: false });
+  });
+
+  it("opens the identity drawer from a row", async () => {
+    renderWith(() => Promise.resolve(universeResponse()));
+    fireEvent.click(await screen.findByTestId("pt-detail-POL"));
+    const drawer = await screen.findByTestId("pt-coin-detail-markets");
+    expect(drawer.textContent).toContain("POLUSDT");
+    expect(screen.getByTestId("pt-coin-detail-lineage").textContent).toContain("Renamed from MATIC on 2024-09-10");
+  });
+
+  it("rendered copy contains no forbidden word", async () => {
+    const { container } = renderWith(() => Promise.resolve(universeResponse()));
+    fireEvent.click(await screen.findByTestId("pt-detail-POL"));
+    await screen.findByTestId("pt-coin-detail-markets");
+    expect(forbiddenIn(container)).toEqual([]);
+  });
+
+  it("the copy check goes red on a planted word and ignores data-source-text", () => {
+    const el = document.createElement("div");
+    el.innerHTML = "<p>Top pick</p><span data-source-text>bullish headline</span>";
+    expect(forbiddenIn(el)).toEqual(["pick"]);
+  });
+});

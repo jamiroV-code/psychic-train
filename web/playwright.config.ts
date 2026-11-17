@@ -45,6 +45,9 @@ const apiEnv = {
   PAIRS_UNIVERSE_PATH: E2E_PAIRS_UNIVERSE,
   NARRATIVES_PATH: E2E_NARRATIVES,
   SCREENER_EQUITIES_PATH: E2E_EQUITIES,
+  PAIR_TRADING_IDENTITY_PATH: path.join(E2E_CACHE_ROOT, "pair_trading_identity.json"),
+  PAIR_TRADING_SOURCES_PATH: path.join(E2E_CACHE_ROOT, "pair_trading_sources.json"),
+  PAIR_TRADING_COLLECTOR: "0",
   // Empty, so the equities refresh can never reach the data vendor: an add
   // reports a missing key and the board serves the seeded cache only.
   LSE_API_KEY: "",
@@ -108,6 +111,7 @@ export default defineConfig({
           ? `uv run --project api python -m api.tests.daily_gap_e2e seed && uv run --project api python -m api.tests.daily_gap_e2e serve`
           : `uv run --project api python api/scripts/seed_e2e_cache.py && ` +
             `uv run --project api python api/scripts/seed_e2e_equities.py && ` +
+            `uv run --project api python api/scripts/seed_e2e_pair_trading.py && ` +
             `uv run --project api uvicorn api.main:app --host 127.0.0.1 --port ${API_PORT}`,
       cwd: REPO_ROOT,
       url: `${API_BASE_URL}/api/health`,

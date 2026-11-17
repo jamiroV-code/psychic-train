@@ -1,0 +1,18 @@
+{
+ "universe": [
+  {
+   "name": "kPEPE",
+   "szDecimals": 0,
+   "maxLeverage": 10
+  },
+  {
+   "name": "POL",
+   "szDecimals": 0
+  },
+  {
+   "name": "OLDX",
+   "szDecimals": 0,
+   "isDelisted": true
+  }
+ ]
+}

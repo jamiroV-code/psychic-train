@@ -21,6 +21,7 @@ const ROUTES = [
   { href: "/regime", label: "Regime" },
   { href: "/narrative", label: "Narrative" },
   { href: "/pairs", label: "Pairs" },
+  { href: "/pair-trading", label: "Pair Trading" },
   { href: "/onchain", label: "On-chain" },
 ] as const;
 

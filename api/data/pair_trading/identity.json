@@ -1,0 +1,485 @@
+{
+  "as_of": "2026-11-17",
+  "status": "proposed",
+  "coins": {
+    "bitcoin": {
+      "symbol": "BTC",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "ethereum": {
+      "symbol": "ETH",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "binancecoin": {
+      "symbol": "BNB",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "ripple": {
+      "symbol": "XRP",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "solana": {
+      "symbol": "SOL",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "tron": {
+      "symbol": "TRX",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "hyperliquid": {
+      "symbol": "HYPE",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "zcash": {
+      "symbol": "ZEC",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "monero": {
+      "symbol": "XMR",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "dogecoin": {
+      "symbol": "DOGE",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "leo-token": {
+      "symbol": "LEO",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "whitebit": {
+      "symbol": "WBT",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "chainlink": {
+      "symbol": "LINK",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "cardano": {
+      "symbol": "ADA",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "rain": {
+      "symbol": "RAIN",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "stellar": {
+      "symbol": "XLM",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "bitcoin-cash": {
+      "symbol": "BCH",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "near": {
+      "symbol": "NEAR",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "litecoin": {
+      "symbol": "LTC",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "canton-network": {
+      "symbol": "CC",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "avalanche-2": {
+      "symbol": "AVAX",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "uniswap": {
+      "symbol": "UNI",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "the-open-network": {
+      "symbol": "GRAM",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": [
+        {
+          "prior_symbol": "TON",
+          "change": "rename",
+          "ratio": null,
+          "effective_date": null,
+          "evidence": {
+            "ref": "process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md section 5 rule 7 (named in program research 15-11-26, to be re-probed)"
+          }
+        }
+      ]
+    },
+    "sui": {
+      "symbol": "SUI",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "hedera-hashgraph": {
+      "symbol": "HBAR",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "quant-network": {
+      "symbol": "QNT",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "shiba-inu": {
+      "symbol": "SHIB",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "crypto-com-chain": {
+      "symbol": "CRO",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "bittensor": {
+      "symbol": "TAO",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "memecore": {
+      "symbol": "M",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "okb": {
+      "symbol": "OKB",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "aave": {
+      "symbol": "AAVE",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "pepe": {
+      "symbol": "PEPE",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "ethena": {
+      "symbol": "ENA",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "ondo-finance": {
+      "symbol": "ONDO",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "aster-2": {
+      "symbol": "ASTER",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "world-liberty-financial": {
+      "symbol": "WLFI",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "internet-computer": {
+      "symbol": "ICP",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "htx-dao": {
+      "symbol": "HTX",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "pump-fun": {
+      "symbol": "PUMP",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "polkadot": {
+      "symbol": "DOT",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "morpho": {
+      "symbol": "MORPHO",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "mantle": {
+      "symbol": "MNT",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "sky": {
+      "symbol": "SKY",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": [
+        {
+          "prior_symbol": "MKR",
+          "change": "redenomination",
+          "ratio": null,
+          "effective_date": null,
+          "evidence": {
+            "ref": "process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md section 5 rule 7 (named in program research 15-11-26, to be re-probed)"
+          }
+        }
+      ]
+    },
+    "just": {
+      "symbol": "JST",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "bitget-token": {
+      "symbol": "BGB",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "worldcoin-wld": {
+      "symbol": "WLD",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "venice-token": {
+      "symbol": "VVV",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "ethereum-classic": {
+      "symbol": "ETC",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "arbitrum": {
+      "symbol": "ARB",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "kucoin-shares": {
+      "symbol": "KCS",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "polygon-ecosystem-token": {
+      "symbol": "POL",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": [
+        {
+          "prior_symbol": "MATIC",
+          "change": "rename",
+          "ratio": null,
+          "effective_date": null,
+          "evidence": {
+            "ref": "process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md section 5 rule 7 (named in program research 15-11-26, to be re-probed)"
+          }
+        }
+      ]
+    },
+    "jupiter-exchange-solana": {
+      "symbol": "JUP",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "gatechain-token": {
+      "symbol": "GT",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "render-token": {
+      "symbol": "RENDER",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": [
+        {
+          "prior_symbol": "RNDR",
+          "change": "rename",
+          "ratio": null,
+          "effective_date": null,
+          "evidence": {
+            "ref": "process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md section 5 rule 7 (named in program research 15-11-26, to be re-probed)"
+          }
+        }
+      ]
+    },
+    "kaspa": {
+      "symbol": "KAS",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "midnight-3": {
+      "symbol": "NIGHT",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "algorand": {
+      "symbol": "ALGO",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "cosmos": {
+      "symbol": "ATOM",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "pi-network": {
+      "symbol": "PI",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "injective-protocol": {
+      "symbol": "INJ",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "nexo": {
+      "symbol": "NEXO",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "lighter": {
+      "symbol": "LIT",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "pearl-2": {
+      "symbol": "PEARL",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "bitway": {
+      "symbol": "BTW",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "layerzero": {
+      "symbol": "ZRO",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "xdce-crowd-sale": {
+      "symbol": "XDC",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "pieverse": {
+      "symbol": "PIEVERSE",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "beldex": {
+      "symbol": "BDX",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "filecoin": {
+      "symbol": "FIL",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "euro-coin": {
+      "symbol": "EURC",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "pancakeswap-token": {
+      "symbol": "CAKE",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    },
+    "blockstack": {
+      "symbol": "STX",
+      "alt_ids": [],
+      "markets": [],
+      "lineage": []
+    }
+  },
+  "references": {}
+}

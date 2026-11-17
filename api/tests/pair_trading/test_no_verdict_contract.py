@@ -1,0 +1,97 @@
+"""No-verdict gate for the section's schemas and seeded payloads (REF 13), with planted-label checks."""
+from __future__ import annotations
+
+from typing import Literal
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import BaseModel, Field
+
+from api.main import app
+from api.models.pair_trading.common import SourceStatus
+from api.tests.pair_trading import no_verdict as nv
+
+client = TestClient(app)
+
+
+def _schemas():
+    return nv.section_schemas(app.openapi())
+
+
+def test_section_schemas_are_reached():
+    names = set(_schemas())
+    assert {"SectionResponse", "UniverseResponse", "IdentityResponse", "UniverseCoin", "Market",
+            "SourceStatus"} <= names
+
+
+def test_schema_field_names_and_enum_values_are_clean():
+    assert nv.schema_problems(_schemas()) == []
+    assert nv.exception_problems(_schemas()) == []
+
+
+def test_every_section_response_carries_generated_at_and_sources():
+    for m in nv.SECTION_MODELS:
+        assert {"generated_at", "sources"} <= set(m.model_fields), m.__name__
+        assert m.model_fields["sources"].annotation == list[SourceStatus]
+    responses = {op["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]
+                 for p, item in app.openapi()["paths"].items() if p.startswith(nv.SECTION_PREFIX)
+                 for op in item.values()}
+    assert responses == {m.__name__ for m in nv.SECTION_MODELS}
+
+
+@pytest.mark.parametrize("path,params", nv.SEEDED_REQUESTS)
+def test_seeded_payload_values_are_clean(seeded, path, params):
+    r = client.get(path, params=params)
+    assert r.status_code == 200
+    assert nv.payload_problems(r.json()) == []
+
+
+# --- planted labels: the gate must go red -------------------------------------------------------------------
+
+def test_planted_verdict_field_turns_gate_red():
+    class PlantedCoin(BaseModel):
+        symbol: str
+        momentum_score: float
+
+    assert nv.schema_problems(nv.schemas_of([PlantedCoin])) == ["field name PlantedCoin.momentum_score"]
+
+
+def test_planted_enum_value_turns_gate_red():
+    class PlantedState(BaseModel):
+        state: Literal["ok", "heavy-selling"]
+
+    assert nv.schema_problems(nv.schemas_of([PlantedState])) == ["enum value PlantedState: 'heavy-selling'"]
+
+
+def test_planted_payload_word_turns_gate_red_and_source_text_stays_green():
+    payload = {"coins": [{"symbol": "AAA", "reason": "Strong Buying"}], "title": "Analyst says bullish"}
+    assert nv.payload_problems(payload) == [
+        "$.coins[0].reason: 'Strong Buying' contains ['buying']", "$.title: 'Analyst says bullish' contains ['bullish']"]
+    assert nv.payload_problems(payload, source_text_keys=frozenset({"title"})) == [
+        "$.coins[0].reason: 'Strong Buying' contains ['buying']"]
+
+
+def test_source_text_field_is_exempt_only_when_on_the_closed_list():
+    class Headline(BaseModel):
+        title: str = Field(json_schema_extra={"source_text": True})
+
+    schemas = nv.schemas_of([Headline])
+    assert nv.schema_problems(schemas) == ["source_text marker outside the closed list: Headline.title"]
+    assert nv.schema_problems(schemas, source_text=frozenset({("Headline", "title")})) == []
+
+
+def test_market_cap_rank_on_another_model_turns_gate_red():
+    class OtherCoin(BaseModel):
+        market_cap_rank: int
+
+    schemas = nv.schemas_of([OtherCoin])
+    assert nv.exception_problems(schemas) == ["market_cap_rank on OtherCoin"]
+    assert nv.schema_problems(schemas) == ["field name OtherCoin.market_cap_rank"]
+
+
+def test_second_exception_or_missing_reason_turns_gate_red():
+    extra = {**nv.FACTUAL_EXCEPTIONS, ("UniverseCoin", "volume_rank"): ""}
+    assert nv.exception_problems(_schemas(), extra) == ["the factual exception list changed"]
+    assert "exception UniverseCoin.volume_rank has no reason" in nv.schema_problems(_schemas(), extra)
+    blank = {k: " " for k in nv.FACTUAL_EXCEPTIONS}
+    assert nv.exception_problems(_schemas(), blank) == ["the factual exception list changed"]
