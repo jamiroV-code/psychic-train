@@ -15,7 +15,7 @@ metadata:
 **Umbrella plan:** process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
 **Date**: 16-11-26
 **Complexity**: COMPLEX (one phase of a 9-phase program)
-**Status**: ⏳ PLANNED (inner loop steps 1-3 RESEARCH, INNOVATE, PLAN-SUPPLEMENT done 17-11-26; owner decisions recorded 17-11-26, see [Decision Summary](#decision-summary-innovate-17-11-26) O-1 to O-9; next: PVL)
+**Status**: ⏳ PLANNED (inner loop steps 1-3 RESEARCH, INNOVATE, PLAN-SUPPLEMENT done 17-11-26; owner decisions recorded 17-11-26, see [Decision Summary](#decision-summary-innovate-17-11-26) O-1 to O-9; PVL done 18-11-26, Gate CONDITIONAL: EXECUTE waits for Main's registry and REF items R-1 to R-3, the fresh test baseline and the owner's "ENTER EXECUTE MODE", see [Validate Contract](#validate-contract))
 **Phase status:** ⏳ PLANNED
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_REPORT_16-11-26.md (flat in the program task folder)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
@@ -84,7 +84,7 @@ Score 5/7 (HIGH).
 | Workflow | P7 x A1 x I1 = 7 | Rejected: no workflow runner in this harness; owner stops are not automatable. |
 | Agent team | M3 x R1 = 3 | Right by score, but team tooling is unavailable here and this program allows no subagent without the owner. |
 
-Recommended: sequential, one agent per loop step, opus only for EXECUTE, sonnet elsewhere; EVL by an independent tester. Cost guard not triggered. The owner confirms this before EXECUTE.
+Recommended: sequential, one agent per loop step, Opus for every step (owner rule 17-11-26: no Fable); EVL by an independent tester. Cost guard not triggered. The owner confirms this before EXECUTE.
 
 ---
 
@@ -329,12 +329,13 @@ After each phase, document:
 ## Entry Gate
 
 - Phase 01 is ✅ VERIFIED (identity registry reviewed by the owner, `common.py` with `BarInterval` frozen, source gate working). Phase 06 Stage 1 may be running; it shares no file with this phase except its own `sources.json` rows (`coingecko-supply`, the unlock-schedule source the owner picks, and the `defillama-emissions` rejection record).
-- This plan's `## Validate Contract` is written by vc-validate-agent (PVL). Today it is a placeholder, so EXECUTE is blocked.
+- This plan's `## Validate Contract` was written by vc-validate-agent (inner PVL, 18-11-26) with Gate CONDITIONAL. EXECUTE stays blocked until its conditions are met: Main records R-1 to R-3 in the registry and REF, and the fresh baseline below is saved.
 - Before EXECUTE, recorded in this plan on 17-11-26 and copied into the phase report at UPDATE PROCESS: D-PT-2 answered (B, separate process); D-PT-4 answered (A), with its decision-log entry still to be written by the Master Planner; P-PT-INV confirmed by the owner with three approved host shares; P-PT-FX answered (Bitstamp after the Step D0 fill probe, Kraken fallback); `binance-spot`, `bybit-spot` and the conversion source approved with `collect`, `retain` and `display` scope; D-PT-PERP answered ("go ahead").
 - Contract changes accepted on 16-11-26 and 17-11-26 and now in the REF and registry: `api/data/pair_trading/collector_jobs.py` is a shared entry file (holder 02, then 04); `identity.json` transfers 01 -> 02 for the `references` block (REF 5 rule 8) and for the `coins` block through identity probe v2 (CR-PT-02-4); the probe, its test and probe fixtures, and the one-value `Evidence.method` change in `api/models/pair_trading/universe.py` and `web/lib/types/pair-trading/universe.ts` transfer 01 -> 02 (CR-PT-02-3); host shares live in the shared entry file `api/data/pair_trading/budget_shares.json`, created here and later extended by 04 (conditional), 05 and 06 Stage 2 with rows for hosts they newly call (REF 9, CR-05-1).
 - Inside EXECUTE, Step 0.10 (identity probe v2, including the owner's approval of its differences) is finished before Step A starts.
+- Registry and REF items from PVL 18-11-26 (Validate Contract R-1 to R-3), recorded by Main before EXECUTE: R-1, the four Phase 01 test assertions that this phase's data and route changes break are transferred to Phase 02 for those lines only; R-2, `api/tests/pair_trading/test_seed_collection.py` is added to the Phase 02 rows; R-3, REF 6 names the source family `conversion` for `bitstamp-spot` and `kraken-spot`.
 - The owner said "ENTER EXECUTE MODE" for Phase 02.
-- A work branch from the agreed base, with a saved test baseline for that commit (pytest, vitest, tsc, island build, `pairs.spec.ts`, `pair-trading-screen.spec.ts`).
+- A work branch from the agreed base, with a saved test baseline for that commit recorded by Main before EXECUTE (pytest, vitest, tsc, island build, `pairs.spec.ts`, `pair-trading-screen.spec.ts`). The Phase 01 baseline on `149a6c91` is not reused: Phase 01 added 117 pytest and 60 vitest tests after it.
 - Step 0 (research) needs no approval for reading documentation and terms pages. It makes no call to any candidate's data endpoint.
 
 ---
@@ -382,7 +383,7 @@ Owner-approved 17-11-26 (REF 5 rules 9-12; O-6, O-7). Files by transfer from Pha
   - Hyperliquid: `metaAndAssetCtxs` `oraclePx` with the spot ticker in the same minute, only for coins that have a rule-9 perp.
 
   Add `"price-consistency"` to `Evidence.method`, one value in the Python `Literal` and one in the TypeScript union. Every disagreement becomes a flag and leaves the row `unverified`. A perp linked to a spot row proposed in the same run carries that dependency in the proposal. The report records the call count per host (research estimate: about 114 weight on fapi.binance.com and about 60 Bybit requests).
-- [ ] 0.10e Tests in `test_identity_probe.py` (httpx MockTransport with recorded shapes, new fixtures under `fixtures/identity/probe/`, no network), including one `Evidence` model case in the same file, so no Phase 01 test file is edited:
+- [ ] 0.10e Tests in `test_identity_probe.py` (httpx MockTransport with recorded shapes, new fixtures under `fixtures/identity/probe/`, no network), including one `Evidence` model case in the same file, so no Phase 01 test file is edited in 0.10e (the committed-registry assertion in `test_identity.py` changes only at 0.10f, under R-1):
   - Paging: a coin whose Binance tickers span two pages is verified from the second page. A 429 on page 2 stops the run with `stopped` set.
   - A coin missing from the coin-detail list but present on the per-exchange list is proposed verified (BNB-shaped fixture).
   - Hyperliquid quote: an ordinary perp gets `USDT`; PURR and HYPE get `USDC`.
@@ -404,6 +405,8 @@ Owner-approved 17-11-26 (REF 5 rules 9-12; O-6, O-7). Files by transfer from Pha
   - Dependency: a perp whose linked spot row is only proposed in the same run carries that dependency.
   - The probe still never writes `identity.json`, and a refused source still constructs no client.
   - `Evidence` accepts `price-consistency` and still rejects an unknown method.
+  - Difference list: `differences(reg, proposal)` returns rows added, status changes, quote changes, multiplier changes and new coin entries against the reviewed registry, each keyed by (`coin_id`, `source_id`, `market`); a hand-built fixture pair gives the exact list, and `report.md` prints it.
+  - Applying approved differences: a pure function `apply_approved(doc, proposal, approved_keys) -> dict` returns the new registry document. Approved rows are added or changed; rejected rows are not; a perp row whose linked spot row is rejected is not written; `status` stays `reviewed`; proposal-only keys (`mapping_read`, coin-level `flags`) are dropped, so `identity.load_registry()` accepts the result. The function writes nothing, and the probe run still never writes `identity.json`.
 
   Run the touched test files and `pnpm --filter web exec tsc --noEmit --incremental false`; both must be green.
 - [ ] 0.10f Owner-PC re-run. The owner runs the probe (read-only network, approved hosts only). Recorded:
@@ -411,14 +414,14 @@ Owner-approved 17-11-26 (REF 5 rules 9-12; O-6, O-7). Files by transfer from Pha
   - verified, unverified and legacy counts per source;
   - a difference list against the reviewed registry: rows added, status changes, quote changes, multiplier changes, new coin entries.
 
-  **HARD STOP:** the owner approves only the differences. Approved differences are written to `identity.json`, and `status` stays `reviewed`. Rejected ones are not written, and neither is a perp row whose linked spot row is rejected. This change is committed on its own. Steps D and E take their series list from the registry after this step.
+  **HARD STOP:** the owner approves only the differences, by key from the difference list. The executor writes the result of `apply_approved(...)` to `identity.json` once, checks that `identity.load_registry()` loads it, and in the same commit updates the transferred assertion `test_identity.py::test_committed_registry_is_the_owner_reviewed_probe_proposal` (R-1) to the new reviewed counts. `status` stays `reviewed`. Rejected rows are not written, and neither is a perp row whose linked spot row is rejected. This change is committed on its own. Steps D and E take their series list from the registry after this step.
 
 ### Step A - Venue budget ledger (first build step; later phases depend on it)
 
-- [ ] A1. `api/data/pair_trading/budget.py`: `acquire(host, weight, *, caller, timeout_s) -> Grant | Refused`, `report(host, *, used_weight_header, status)`, `snapshot() -> dict[str, HostBudget]`. File-backed ledger `cache/pair_trading/_budget/<host>.json` with a lock file; rolling one-minute window; injectable clock. Shares are read from `api/data/pair_trading/budget_shares.json` (REF 9 shape: documented limit, unit, window, approved share, documentation reference, adding phase, approval reference and date per host) through `load_shares(path=None)`; tests pass a fixture path, so no environment name is added. `budget.py` holds no host table of its own. An unknown host is refused, not defaulted; a malformed row fails loudly with the host named.
+- [ ] A1. `api/data/pair_trading/budget.py`: `acquire(host, weight, *, caller, timeout_s) -> Grant | Refused`, `report(host, *, used_weight_header, status)`, `snapshot() -> dict[str, HostBudget]`. File-backed ledger `cache/pair_trading/_budget/<host>.json` (path built from `cache.CACHE_ROOT` at call time) with a lock file; a rolling window of each host's own `window_seconds` from the share file (60 s for Binance spot, 5 s for Bybit, 600 s for Bitstamp); injectable clock and sleep. The lock uses the standard library only (`os.open` with `O_CREAT | O_EXCL`, holder pid and time written inside), because `api/pyproject.toml` is forbidden and no lock package is installed. Shares are read from `api/data/pair_trading/budget_shares.json` (REF 9 shape: documented limit, unit, window, approved share, documentation reference, adding phase, approval reference and date per host) through `load_shares(path=None)`; tests pass a fixture path, so no environment name is added. `budget.py` holds no host table of its own. An unknown host is refused, not defaulted; a malformed row fails loudly with the host named.
 - [ ] A1a. `budget_shares.json`: one row per host this phase's approved bar and conversion adapters call, with the shares the owner approved on 17-11-26 (`approved_on` 2026-11-17, `approval_ref` the phase report, `added_by` 02). Rows: `api.binance.com` limit 6,000 weight per 60 s, share 1,200; `api.bybit.com` limit 600 requests per 5 s, share 50; `www.bitstamp.net` limit 10,000 requests per 600 s, share 600. No row for `fapi.binance.com`, `api.hyperliquid.xyz` or `api.kraken.com` until the owner approves one. Hosts of later phases are not pre-filled.
-- [ ] A2. `report()`: a used-weight header is treated as the IP-wide figure, and when it is above the ledger's own count the ledger adopts it and slows down; status 429 or 418 halts that host for a back-off period for every caller of the ledger, with the halt time stored and returned by `snapshot()`.
-- [ ] A3. Tests `test_budget.py` (fake clock): grants never exceed the share inside any rolling minute; a request above the remaining share waits then is `Refused` at `timeout_s`; the header above the local count slows grants; 429 and 418 halt the host and other hosts continue; halt ends after the back-off; the window rolls; an unknown host (no row in the share file) is refused; a malformed share row fails loudly; `snapshot()` reports share, used, halted-until and last header.
+- [ ] A2. `report()`: a used-weight header (only `X-MBX-USED-WEIGHT-1M` from `api.binance.com`; other hosts pass `None`) is treated as the IP-wide figure, and when it is above the ledger's own count the ledger adopts it and slows down. A halt applies to that host for every caller of the ledger, with the halt end stored and returned by `snapshot()`: status 429 halts for 60 s; 403 (Bybit "access too frequent", Binance WAF limit) halts for 600 s, the ten minutes Bybit documents; 418 halts for 3,600 s, doubled when the host's previous halt was also a 418, up to 3 days (Binance's longest documented ban). These back-off constants sit in `budget.py` with their documentation links; they are status rules, not a host table.
+- [ ] A3. Tests `test_budget.py` (fake clock): grants never exceed the share inside any rolling window of the host's own length (a 5 s window and a 600 s window roll at their own length); a request above the remaining share waits then is `Refused` at `timeout_s`; the header above the local count slows grants; 429, 403 and 418 halt the host for their back-off and other hosts continue; a repeated 418 doubles the halt; the halt ends after the back-off; an unknown host (no row in the share file) is refused; a malformed share row fails loudly; `snapshot()` reports share, used, halted-until and last header.
 - [ ] A4. `test_budget_processes.py`: two processes acquiring against one ledger directory never jointly exceed the share (real lock file, temp directory); a stale lock left by a killed process is recovered.
 - [ ] A5. The module docstring states the coordination scope exactly as REF 9: it counts only callers that import it. Run the touched test files - green.
 
@@ -443,14 +446,16 @@ Owner-approved 17-11-26 (REF 5 rules 9-12; O-6, O-7). Files by transfer from Pha
 
 ### Step D - Source adapters (one per validated and approved source; none before approval)
 
-- [ ] D0. Conversion fill probe (P-PT-FX, owner-approved 17-11-26; no data kept). `api/scripts/pair_trading_probe_bars.py --fx-fill` runs on the owner's PC through `sources.permits("bitstamp-spot", "collect")` and the ledger (`www.bitstamp.net` share 600 per 600 s). For `usdtusd` and `usdcusd` it records the first available bar per interval (1m, 15m, 1h, 1d) and the share of 1m bars over the last 7 days with volume above zero. Nothing goes to the bar store; the dated report goes under `cache/pair_trading/probe_bars/`. Per quote:
+Order inside Step D: D1 first (the `sources.json` rows that D0's `permits` call and the `references` rows need), then D0, then D2 to D6.
+
+- [ ] D0. Conversion fill probe (P-PT-FX, owner-approved 17-11-26; no data kept). `api/scripts/pair_trading_probe_bars.py --fx-fill` runs on the owner's PC through `sources.permits("bitstamp-spot", "collect")` and the ledger (`www.bitstamp.net` share 600 per 600 s). For `usdtusd` and `usdcusd` it records the first available bar per interval (1m, 15m, 1h, 1d) and the share of 1m bars over the last 7 days (the last 10,080 completed minutes) with volume above zero. Nothing goes to the bar store; the dated report goes under `cache/pair_trading/probe_bars/` and holds counts, first-bar timestamps and the request count per host, never a price or volume value. The owner runs it: the executor stops after building and testing it, and resumes D3 and C5a only with the owner's D0 report. Per quote:
   - 90% or more: Bitstamp (`fx_bitstamp.py`), and its `references` row points at the Bitstamp market.
   - Under 90%: Kraken for that quote (`fx_kraken.py`). **HARD STOP before any Kraken call:** the owner approves a share for `api.kraken.com` (C5 already calls it daily at 00:40 UTC, paced 1.2 s), its `budget_shares.json` row is added, and `kraken-spot` is set to approved.
 
-  Test `test_probe_bars.py` (fixtures, no network): hand-computed shares, for example 10,080 minutes with 9,072 traded gives 90.0% and Bitstamp, 9,071 gives 89.99% and Kraken. Also: no store file is written, and an unapproved source constructs no client.
+  Test `test_probe_bars.py` (fixtures, no network): hand-computed shares, for example 10,080 minutes with 9,072 traded gives 90.0% and Bitstamp, 9,071 gives 89.99% and Kraken. Also: no store file is written, the report contains no open, high, low, close or volume value, and an unapproved source constructs no client.
 - [ ] D1. `sources.json`: this phase's rows only.
-  - `binance-spot`, `bybit-spot` and `bitstamp-spot` get their approval record: `status` approved, `date` 2026-11-17, `scope` collect, retain and display with `retain_raw` false, `record_ref` the phase report. Each also gets `stale_after_seconds` and its validated hosts.
-  - `kraken-spot` is added as `pending` and changes only per D0.
+  - `binance-spot`, `bybit-spot` and `bitstamp-spot` get their approval record: `status` approved, `date` 2026-11-17, `scope` collect, retain and display with `retain_raw` false, `record_ref` the phase report. Each also gets `stale_after_seconds` and its validated hosts. `bitstamp-spot` is a new row: family `conversion` (never `bars`: the coin list makes one price column per `bars` row, `api/analytics/pair_trading/universe.py :: PRICE_FAMILY`), host `www.bitstamp.net`, `docs_url` the OHLC documentation page, `key_required` false, phase `02`. The same commit updates the transferred assertions (R-1) `test_sources_gate.py::test_real_file_rows_pending_except_probe_and_internal` (approved set) and `test_universe_router.py::test_section_without_a_snapshot_reads_missing_count_and_parity_false` (bar-family states).
+  - `kraken-spot` is added as `pending` with family `conversion` and host `api.kraken.com`, and changes only per D0.
   - `binance-usdm`, `bybit-linear` and `hyperliquid-perp` stay `pending` and get no adapter until probe v2 has verified perp markets and the owner approves those sources and their shares.
   - Before the first call, the venue terms of Binance and Bybit (not read at research) are read and summarised in the report. A term that forbids private local storage goes back to the owner.
 - [ ] D2. `bars_<source>.py` per approved bar source: `fetch_bars(market, interval, start, end) -> list[row]`. Order inside every call: `sources.permits(source_id, "collect")` (refusal returns `source-not-approved` and constructs no client), `budget.acquire(host, weight, ...)`, the request, `budget.report(...)`. Allow-list projection of the documented fields; prices divided by the identity `multiplier` through `identity.to_coin_units`; the still-open bar is dropped; only the fetched intervals 1m, 15m, 1h, 1d are requested.
@@ -461,9 +466,9 @@ Owner-approved 17-11-26 (REF 5 rules 9-12; O-6, O-7). Files by transfer from Pha
 
 ### Step E - Collector core (independent of FastAPI; usable for either D-PT-2 answer)
 
-- [ ] E1. `api/data/pair_trading/collector.py`: `Job` (`name`, `host`, `cadence_s`, `priority`, `run(ctx) -> JobResult`), `run_once(now, jobs)`, `run_forever(jobs, *, clock, sleep, stop)`, `start_from_env()` / `stop_worker()` (thin wrappers used only by option A), and `main()` for `python -m api.data.pair_trading.collector` (option B). Clock, fetch and sleep are injected. No import of FastAPI or of `api/main.py`.
+- [ ] E1. `api/data/pair_trading/collector.py`: `Job` (`name`, `host`, `cadence_s`, `priority`, `run(ctx) -> JobResult`), `run_once(now, jobs)`, `run_forever(jobs, *, clock, sleep, stop)` and `main()` for `python -m api.data.pair_trading.collector`. `main()` starts nothing unless `PAIR_TRADING_COLLECTOR` is exactly `1` (exit 2), refuses while another collector holds the single-instance lock (exit 3), exits 0 after a clean stop and 4 on a start failure (the attention collector's codes). Clock, fetch and sleep are injected. No import of FastAPI or of `api/main.py`. No `start_from_env` / `stop_worker`: option A is not built (D-PT-2 B).
 - [ ] E2. Built-in jobs: forward sweep per fetched interval over every `(coin, source, market)` with a verified identity; backfill at the lowest priority, paced so steady-state sweeps are never starved and held to half the host share; conversion-series sweep with the same cadence as the price sweep of the same interval; prune once a day. A coin failing does not stop the sweep; a host halted by the ledger is skipped until its back-off ends. Per decision I-3, backfill later fetches a skipped or downtime span from the same source if that source still serves it inside the retention window; a span the source no longer serves (Hyperliquid beyond its newest 5,000 candles, a 720-bar Kraken window) stays a gap with its real start and end. Nothing is ever taken from another source.
-- [ ] E3. `collector_heartbeat.py`: heartbeat file under `cache/pair_trading/_collector/` with last tick, last sweep per interval, last error, process id and placement (`in-api` or `process`); a single-instance lock so two collectors on one PC cannot run together. `PAIR_TRADING_COLLECTOR` off (the default under pytest and in the E2E env) means nothing starts.
+- [ ] E3. `collector_heartbeat.py`: heartbeat file under `cache/pair_trading/_collector/` with last tick, last sweep per interval, last error, process id and placement (`process`; `in-api` is not built); a single-instance lock file in the same folder (exclusive create with pid and start time; a lock whose pid is gone is taken over), so two collectors on one cache root cannot run together. `/collection` reads the state as: no heartbeat file gives `not-started`; a clean stop, a beat older than its freshness limit or a dead pid gives `not-running` with the last tick; otherwise `running`. `PAIR_TRADING_COLLECTOR` unset or anything but `1` (the default under pytest and in the E2E env) means nothing starts.
 - [ ] E4. **Job registration for Phase 04.** `api/data/pair_trading/collector_jobs.py` (shared entry file, REF 3): one explicit ordered list of job factories, read by `collector.py`; this phase writes the bar and conversion job lines. Phase 04 later adds one line for its activity job and never edits `collector.py`. No discovery mechanism. A job receives a context with the ledger, the clock, `sources.permits` and a status recorder, so an activity job follows the same permit, acquire, request, report order.
 - [ ] E5. Tests `test_collector.py` (fake clock, fake adapters): a full simulated day of sweeps plus backfill for the current series count (weight plan above) stays inside every host share at every rolling window; backfill yields to forward sweeps; a failed coin is recorded and the rest continue; a halted host is skipped and resumes; after a restart the downtime span is fetched again from the same source when the fake source still serves it, and stays a gap with its exact start and end when the fake source no longer serves it, with no bar from another source in either case; an injected extra job registered through the hook runs on its cadence and its failure does not stop bar sweeps; with the flag off nothing runs. `test_collector_heartbeat.py`: heartbeat fields, stale heartbeat reads as not running, second instance refused.
 - [ ] E6. Run the touched test files - green.
@@ -472,17 +477,17 @@ Owner-approved 17-11-26 (REF 5 rules 9-12; O-6, O-7). Files by transfer from Pha
 
 - [ ] F-A (option A, in-API). **Not built:** the owner chose B on 17-11-26 (D-PT-2). `api/main.py` is not edited, and the report records this branch as not built.
 - [ ] F-B (option B, separate process; chosen 17-11-26). Files:
-  - `deploy/pair-trading/start-pair-collector.ps1` launches `python -m api.data.pair_trading.collector` with the same env pattern as the existing collector launcher.
-  - `register-collector-task.ps1` registers its own Windows scheduled task with an at-logon trigger. The worker writes it and does **not** run it.
-  - `README-collector.md` covers start, stop, the heartbeat location, and what a gap after downtime looks like.
+  - `deploy/pair-trading/start-pair-collector.ps1` launches `python -m api.data.pair_trading.collector` the way `deploy/start-collector.ps1` launches the attention collector: it dot-sources `..\_common.ps1`, sets `SCREENER_CACHE_ROOT` from the config as the API does (so `/collection` reads the same heartbeat and ledger), sets `PAIR_TRADING_COLLECTOR=1` for its own process only, has `-DryRun`, logs the exit code, and carries the `UNRUN` header line until the owner has run it.
+  - `register-collector-task.ps1` registers its own Windows scheduled task with an at-logon trigger and the settings of `deploy/register-tasks.ps1` (interactive user, no elevation, 3 restarts 1 minute apart, no time limit), with `-DryRun`. The worker writes it and does **not** run it.
+  - `README-collector.md` covers start, stop, the heartbeat location, one collector per PC (the lock and the ledger are per cache root, so a collector started from another checkout with another cache root is not seen), and what a gap after downtime looks like.
 
-  `api/main.py` is not edited. Test: `main()` runs one tick with an injected clock and exits cleanly on stop. The owner registers the scheduled task; the proposed text for `deploy/README.md` goes to the Master Planner.
+  `api/main.py` is not edited. Tests: `main()` runs one tick with an injected clock and exits cleanly on stop; with the flag off it returns 2 and writes no heartbeat; with the lock held it returns 3; `test_collector_deploy.py` reads both scripts as text and asserts the flag line, the cache-root line, `-DryRun`, the at-logon trigger and that no key or secret name appears. **HARD STOP (owner):** the owner registers the scheduled task (the owner may run the launcher by hand for H3 before that); the report records the date. The proposed text for `deploy/README.md` goes to the Master Planner.
 - [ ] F2. Run the touched test files - green.
 
 ### Step G - `/collection` and the status-panel block
 
 - [ ] G1. `api/models/pair_trading/collection.py`, `api/analytics/pair_trading/collection.py`, `api/routers/pair_trading/collection.py`: `GET /api/pair-trading/collection` from the store, the ledger snapshot and the heartbeat only (no provider call): per source and interval coins covered, first and last bar, gap count; conversion coverage per quote and interval; last sweep; budget share, use and halt per host; collector state (`running`, `not-running`, `not-started`) with placement and last tick; `sources`, `generated_at`. Every figure that can be missing is `Sourced`.
-- [ ] G2. `api/routers/pair_trading/__init__.py`: one import and one include. Gate lists in `no_verdict.py` and `test_no_verdict_contract.py`: this phase's models and seeded request.
+- [ ] G2. `api/routers/pair_trading/__init__.py`: one import and one include. Gate lists in `no_verdict.py` and `test_no_verdict_contract.py`: this phase's models and seeded request. The same commit updates the transferred assertion `test_universe_router.py::test_only_three_pair_trading_paths_exist` (R-1) to the Phase 01 paths plus `/collection`.
 - [ ] G3. Tests `test_collection_router.py`: shapes; a source with no bars reads `not-collected-yet`, not zero; a halted host is shown with its time; a stopped collector reads `not-running` with the last tick; a failed source reads `source-unavailable` with `unavailable_since` and the last good bar time while other sources are unaffected; conversion coverage shows the quote with a missing conversion bar; the path list under `/api/pair-trading/` is the Phase 01 paths plus `/collection`.
 - [ ] G4. Web: `web/lib/types/pair-trading/collection.ts`, `web/lib/api/pair-trading/collection.ts`, `web/components/pair-trading/status/CollectionStatus.tsx`, mounted by one line in `SectionStatus.tsx`. It shows per source the intervals, coverage counts, newest bar age, gap count, conversion coverage per quote, budget use against the share, and the collector state. It is a block in the status panel: no page, no tab, no link in `views.ts`. The web app computes nothing.
 - [ ] G5. Vitest: render branches (collected, `not-collected-yet`, stale, source unavailable since, host halted, collector not running, conversion unavailable for a quote, API error keeps the last data with a dated note); rendered-copy check against the forbidden word list; mutation-check each distinct branch once.
@@ -509,7 +514,7 @@ Owner-approved 17-11-26 (REF 5 rules 9-12; O-6, O-7). Files by transfer from Pha
 | P02-6 (C-12) | No request is made to an unapproved source; vendor fields outside the allow-list never reach disk | `test_bars_*.py`, `test_fx_*.py` |
 | P02-7 (AC-3 carried) | A thousand-unit market is stored per one coin; an unverified market is never collected | `test_bars_*.py`, `test_collector.py` |
 | P02-8 (part of AC-20) | With a bar source or the conversion source failed or stale, `/collection` and the status panel mark that source with its time, keep the last good data dated, and other sources are unaffected | collection source-failure-and-staleness scenario: `test_collection_router.py`, `test_bar_store_states.py`, vitest |
-| P02-9 (D-PT-2) | The collector core is the same code in either placement; with the flag off nothing starts | `test_collector.py`, the built branch of Step F |
+| P02-9 (D-PT-2) | The collector core runs as its own process through `main()`; with `PAIR_TRADING_COLLECTOR` not exactly `1` nothing starts; a second instance on the same cache root is refused | `test_collector.py`, `test_collector_heartbeat.py`, `test_collector_deploy.py`; owner-registered logon task (Hybrid) |
 | P02-10 (D-PT-4) | Retention removes only bars older than the approved period | `test_bar_store_retention.py` |
 | P02-11 (job list) | A job added by one line in `collector_jobs.py` runs without any edit to `collector.py` | `test_collector.py` extra-job case |
 | P02-12 (part of AC-19) | No verdict field, value or wording in `/collection` or the collection block | `test_no_verdict_contract.py` with this phase's lists; vitest rendered-copy check |
@@ -543,14 +548,14 @@ cd web && pnpm build:islands
 cd web && SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-screen pairs
 # Expected: both spec files pass unmodified (regression only)
 
-git diff --stat <base>..HEAD -- api/data/ccxt_adapter.py api/data/cache.py api/data/freshness.py api/data/refresh_worker.py api/routers/pairs.py web/app/pairs api/analytics/attention api/data/attention deploy/start-collector.ps1 deploy/register-tasks.ps1 .github
+git diff --stat <base>..HEAD -- api/main.py api/data/ccxt_adapter.py api/data/cache.py api/data/freshness.py api/data/refresh_worker.py api/routers/pairs.py web/app/pairs web/e2e/pairs.spec.ts api/analytics/attention api/data/attention api/data/perp api/scripts/collect_perp.py deploy/start-collector.ps1 deploy/register-tasks.ps1 deploy/README.md api/pyproject.toml api/uv.lock web/package.json .github
 # Expected: empty
 ```
 
 - All checklist items checked, Step F-B built and F-A recorded as not built (D-PT-2 = B).
 - D-PT-2, D-PT-4, P-PT-INV, P-PT-FX, D-PT-PERP and each source approval recorded in the report with dates (all 2026-11-17), the Step 0.10f difference approval and the Step D0 result included.
 - Owner-PC probes H2 and H3 recorded: peak weight per host below the share, real bars and real conversion bars present, a USDT coin and a USDC coin readable in US dollars.
-- Regression: Phase 01 gates, `/pairs` E2E and the screener tests pass unchanged.
+- Regression: Phase 01 gates, `/pairs` E2E and the screener tests pass. The only Phase 01 test lines changed are the four assertions transferred under R-1, each changed in the step that changes its data (0.10f and C5a, D1, G2).
 - Independent tester re-ran the gates; the owner confirmed the collection block on the PC (User Confirmation).
 - Phase report written to the report destination above.
 
@@ -580,7 +585,7 @@ Orchestrator reads this before deciding which subagent to spawn next. The canoni
 - [x] 1. RESEARCH — research-agent: Step 0 done; Phase 01 report read; test context loaded; plan drift checked; inventory and candidate findings shown to the owner. Done 17-11-26 (P02Research, Opus): Step 0.1-0.8 in [Research Findings](#research-findings-17-11-26); showing them to the owner is item 0.9, drafted for Main.
 - [x] 2. INNOVATE — innovate-agent: approach confirmed against the contracts REF (derive at read or write, partition layout); Decision Summary written. Done 17-11-26: [Decision Summary](#decision-summary-innovate-17-11-26) I-1 to I-7.
 - [x] 3. PLAN-SUPPLEMENT — plan-agent: this plan updated with the bar-source order, the approved shares, the chosen Step F branch and the approved source list; Inner Loop Refresh Note if sections changed (or "n/a — research clean"). Done 17-11-26 with proposals; the owner's answers of 17-11-26 are recorded (Decision Summary O-1 to O-9; Step F-B chosen; shares and sources approved; Step 0.10 added as the first EXECUTE step).
-- [ ] 4. PVL — vc-validate-agent: full V1-V7; validate-contract written per `.claude/skills/vc-validate-findings/references/example-validate-output.md` (Status / Gate / Plan updates applied / Execute-agent instructions / Test gates / High-risk pack / Backlog artifacts / Known gaps / Accepted by); then STOP for the owner
+- [x] 4. PVL — vc-validate-agent: full V1-V7; validate-contract written per `.claude/skills/vc-validate-findings/references/example-validate-output.md` (Status / Gate / Plan updates applied / Execute-agent instructions / Test gates / High-risk pack / Backlog artifacts / Known gaps / Accepted by); then STOP for the owner. Done 18-11-26 (P02Validate, Opus): Gate CONDITIONAL, P1-P14 applied, conditions R-1 to R-3 for Main, see [Validate Contract](#validate-contract).
 - [ ] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 02; all checklist items done; per-step test gates green
 - [ ] 6. EVL — independent tester: all gates green; regression checked; EVL HANDOFF SUMMARY written
 - [ ] 7. UPDATE PROCESS — phase report written, umbrella state updated, commit done; then STOP for the owner
@@ -597,6 +602,7 @@ is still not permission to execute.
 
 - Created: the Phase 02 rows of `phase-blast-radius-registry.md` (listed under Blast Radius above). The caller inventory lives in this plan ([P-PT-INV](#p-pt-inv-caller-inventory-step-03)); no separate inventory file.
 - Edited by transfer, own lines only: `api/routers/pair_trading/__init__.py`, `api/scripts/seed_e2e_pair_trading.py`, `api/data/pair_trading/sources.json`, `api/tests/pair_trading/no_verdict.py`, `test_no_verdict_contract.py`, `web/components/pair-trading/status/SectionStatus.tsx`; for Step 0.10, `api/scripts/pair_trading_identity_probe.py`, `test_identity_probe.py`, `fixtures/identity/probe/**`, the `coins` block of `identity.json`, and one value in `api/models/pair_trading/universe.py` and `web/lib/types/pair-trading/universe.ts`. `api/main.py` is not edited.
+- Edited by transfer under R-1 (assertion lines only, once Main records the transfer): `api/tests/pair_trading/test_identity.py::test_committed_registry_is_the_owner_reviewed_probe_proposal`, `test_sources_gate.py::test_real_file_rows_pending_except_probe_and_internal`, `test_universe_router.py::test_only_three_pair_trading_paths_exist` and `::test_section_without_a_snapshot_reads_missing_count_and_parity_false`.
 - Read only: `api/data/cache.py` helpers, `api/data/attention_collector.py`, `deploy/start-collector.ps1`, `api/data/ccxt_adapter.py`, `api/data/attention/spot_volume.py`, `exchange_volume.py`, the perp plan, `api/data/pair_trading/identity.py`, `sources.py`, `api/models/pair_trading/common.py`.
 - External hosts (only after approval): `api.binance.com`, `api.bybit.com`, `www.bitstamp.net` (approved 17-11-26); `api.kraken.com` only per Step D0 with an approved share; for Step 0.10 the five Phase 01 probe hosts.
 
@@ -640,16 +646,182 @@ Manual test for the owner after EVL: open `/pair-trading`, open the status panel
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_PLAN_16-11-26.md`
-- Last completed step: inner loop steps 1-3 (RESEARCH, INNOVATE, PLAN-SUPPLEMENT) on 17-11-26; owner decisions recorded 17-11-26 (O-1 to O-9)
-- Validate-contract status: pending
+- Last completed step: inner loop steps 1-3 (RESEARCH, INNOVATE, PLAN-SUPPLEMENT) on 17-11-26; owner decisions recorded 17-11-26 (O-1 to O-9); PVL (loop step 4) on 18-11-26, Gate CONDITIONAL
+- Validate-contract status: written 18-11-26 (inner-pvl: phase-02), Gate CONDITIONAL; conditions R-1 to R-3 and the fresh baseline are Main's
 - Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md` (sections 1, 3, 5, 6, 8, 8.6, 9); `phase-blast-radius-registry.md`; the Phase 01 report; `process/context/data-sources/all-data-sources.md` (provider rows); the perp plan (read only); the documentation pages listed under Research Findings
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
 - Contract changes: CR-PT-02-1 (`collector_jobs.py`) and CR-PT-02-2 (`identity.json` `references` block) accepted by the contract owner on 16-11-26. CR-05-1 resolved 17-11-26 (host shares in the shared file `budget_shares.json`, created by this phase, read by `budget.py`). CR-PT-02-3 (perp identity rule, evidence method `price-consistency`) and CR-PT-02-4 (Hyperliquid quote, identity probe v2 with its transfers) resolved 17-11-26. None open.
-- Next step: PVL (loop step 4, vc-validate-agent) on this plan, then STOP for the owner's "ENTER EXECUTE MODE" for Phase 02. In EXECUTE, Step 0.10 (identity probe v2 and the owner's approval of its differences) comes first. The Step D0 fill probe runs before the conversion adapter is chosen. Any Kraken call needs an approved share first. The D-PT-4 decision-log entry is owed by the Master Planner. No candidate data endpoint is called outside these approved steps (RIPER-5).
+- Next step: Main records R-1 to R-3 in the registry and REF and saves the test baseline on the EXECUTE base commit; then STOP for the owner's "ENTER EXECUTE MODE" for Phase 02. In EXECUTE, Step 0.10 (identity probe v2 and the owner's approval of its differences) comes first. The Step D0 fill probe runs before the conversion adapter is chosen. Any Kraken call needs an approved share first. The D-PT-4 decision-log entry is owed by the Master Planner. No candidate data endpoint is called outside these approved steps (RIPER-5).
 
 ---
 
 ## Validate Contract
 
-(placeholder — vc-validate-agent writes this section before EXECUTE)
+Status: CONDITIONAL
+Date: 18-11-26
+date: 2026-11-18
+generated-by: inner-pvl: phase-02
+
+**TL;DR:** The plan is sound and, after fourteen fixes applied above (P1-P14), executable, with one exception it cannot fix itself: this phase's own data and route changes break four Phase 01 test assertions that the registry does not give to Phase 02, and its seed test has no registry row. Main records three registry and REF items (R-1 to R-3) and the fresh baseline; then the conditions are met and no re-validation is needed if the items are recorded as worded below. The probe v2 owner stop (0.10f), the Bitstamp fill probe and Kraken gate (D0), the ledger, the separate collector with its owner-registered logon task, the bar store and the conversion rule were checked against the current source and are executable as written.
+
+### V1 pre-check (18-11-26)
+
+- Tier-0 restatement: validating `phase-02-collection_PLAN_16-11-26.md` (Phase 02 - Venue Budget, Bar Collection and US-Dollar Conversion) of the pair-trading program, inner loop step 4, against the worktree `C:/Users/jamir/Documents/my_site-pair-trading` (branch `claude/pair-trading-p02-collection`, HEAD `f2df7928`), REF sections 2, 3, 5 (rules 9-12), 6, 8, 8.2, 8.6, 9, 10, 14, the registry's Phase 02 rows and SPEC AC-4 to AC-8, AC-18, AC-20.
+- `V1 RE-VALIDATE TRIGGERED: Inner Loop Refresh Note dated 17-11-26 is newer than existing contract` (the prior section was a placeholder, so no `supersedes:`).
+- `validate-plan-artifact.mjs` on this plan: 0 failures, 0 warnings. Dependency: Phase 01 ✅ VERIFIED (registry); no Phase Ordering dependency is BLOCKED. Umbrella has `## Stable Program Goal`, so BRANCH B: no Autonomous Goal Block in this plan.
+- Paths: every EXISTING path named in the Overview, Touchpoints and Step 0.10 resolves (`sources.py` `permits`/`gated_client`/`record_status`, `identity.py`, `universe.py :: load(today)`, `pair_trading_identity_probe.py`, `api/tests/pair_trading/conftest.py`, `deploy/start-collector.ps1`, `deploy/register-tasks.ps1`, `SectionStatus.tsx`, `web/lib/api/pair-trading/client.ts`). New paths are in the Phase 02 registry rows except `test_seed_collection.py` (R-2).
+- Mode: Deep (phase program; new long-running process). V2 ran sequentially inside one Opus worker (subagent spawning is disabled in this session): the four Layer 1 dimensions and one Layer 2 pass per plan step, each answering the four questions; `vc-security` STRIDE pass inline.
+
+### Parallel strategy
+
+Choice: sequential. Signals 5/7 (S2 store schema and `/collection`, S3, S4 phase program, S6 new process and new external hosts, S7 about 40 files); dominant: S6. Agent count: 1 EXECUTE agent per loop step (Opus), then 1 independent EVL tester. The build is a strict chain (ledger, store, conversion, adapters, collector, endpoint, web) with six owner stops between steps; parallel writers would meet in `collector.py` and `sources.json`. Cost guard not triggered.
+
+### Layer 1 dimension findings
+
+Dimension findings:
+- Infra fit: CONCERN, fixed — D0 called `permits("bitstamp-spot")` before D1 created that row (P5); A1 had a one-minute window for hosts with 5 s and 600 s limits (P2); no lock package is installed and `api/pyproject.toml` is forbidden (P2, standard-library lock); the launcher had no cache-root rule, so the API could read another heartbeat and ledger than the collector writes (P11). The ledger and the single-instance lock are per cache root (known gap K3).
+- Test coverage: FAIL, fixed in plan, condition R-1/R-2 for Main — four Phase 01 assertions break deterministically: `test_identity.py` pins 73 coins, `references == {}` and 122 verified rows (broken by 0.10f and C5a); `test_sources_gate.py` pins the approved set and `binance-spot` pending (broken by D1); `test_universe_router.py` pins exactly three paths (broken by G2) and all bar-family rows `not-approved` on the real source file copy (broken by D1). The plan said "Phase 01 gates pass unchanged". `test_seed_collection.py` (H1) matches no Phase 02 registry glob. Probe v2 lacked a tested way to turn the owner's approval into `identity.json` content (P7).
+- Breaking changes: CONCERN, fixed — a conversion row with family `bars` would add a price column per coin to `/universe`, the coin list and the E2E page (`PRICE_FAMILY == "bars"`); P5 sets family `conversion` (R-3 for the REF). `/section` gains the `bitstamp-spot` and `kraken-spot` rows (additive). `/collection` is the only new route. `api/main.py` untouched (D-PT-2 B).
+- Security surface: PASS — `vc-security` STRIDE inline: no secret or key (all three hosts keyless public endpoints); spoofing and elevation: the logon task is registered only by the owner, no elevation; tampering: `identity.json` changes only through the owner-approved difference list, the probe never writes it; information disclosure: none, the D0 report keeps no price values, `retain_raw` false; denial of service against the owner's IP (exchange bans): ledger shares, 429/403/418 halts (P3), probes stop at the first 429; tests cannot reach the network (`conftest._block_external_network` unless `-m integration`, deselected by `addopts`).
+
+### Layer 2 per-section feasibility
+
+| Section | Status | Mechanical feasibility | Gaps / conflicts | Highest-risk edit + mitigation |
+|---|---|---|---|---|
+| 0.10 probe v2 | CONCERN, fixed | `_client` checks the host against the row and `gated_client("collect")`; every new endpoint is on a host its probe row lists; `universe.load(today)` gives the eligible list; `Evidence.method` is one `Literal` and one TS union, no exhaustive switch elsewhere (grep) | no tested difference list or apply path (P7); the committed-registry test breaks (R-1); a universe row without a CoinGecko id cannot get an entry (E4) | writing `identity.json` from the approval: pure `apply_approved`, `load_registry()` check, own commit |
+| A ledger | FAIL, fixed | new files only | window length per host (P2), Bybit 403 and back-off lengths missing (P3), no lock library (P2) | cross-process count: A4 with real processes on a temp cache root (E5) |
+| B store | CONCERN | new files; `cache._atomic_to_parquet` and `cache._connect` exist for import | `BarSeries`, `UsdBarSeries`, `SeriesCoverage` have no home (E6); staleness of a 1d series (E7); Windows replace while a reader holds the file (E8) | the per-day/month/year split: write only the files a batch touches; round-trip test across the Parquet and DuckDB boundary |
+| C conversion | PASS (condition R-1) | `Market.quote` accepts `USD` for the `usdtusd` and `usdcusd` rows; `identity._validate` needs `bitstamp-spot` in `sources.json` before a `references` row names it (ordered by P5) | C5a breaks `references == {}` in the Phase 01 test (R-1) | a nearby-rate substitution: the earlier-bar and later-bar tests in C4 |
+| D adapters and probes | FAIL, fixed | new files; `permits`, `record_status`, `to_coin_units` exist | D0 before D1 (P5); conversion family (P5); D0 is an owner run (P6); the report must hold no prices (P6) | the first Bitstamp call: only through `--fx-fill`, the ledger and `permits` |
+| E collector | CONCERN, fixed | new files | option-A wrappers would be dead code (P1); flag and exit codes (P1); lock and state rule (P10); `record_status` per sweep (E7) | backfill starving sweeps: simulated day in E5 |
+| F placement | CONCERN, fixed | `deploy/pair-trading/` is new; the deploy shape tests glob only `deploy/*.ps1` | launcher cache root, `-DryRun`, `UNRUN`, settings of `register-tasks.ps1`, shape test (P11) | registering the task: owner HARD STOP, never run by the worker |
+| G `/collection` and web | CONCERN, fixed | `__init__.py` include pattern exists; `SectionStatus` takes an injected fetch | paths assertion (R-1, P12); Phase 01 `SectionShell.test.tsx` renders `SectionStatus` without a collection fetch (E11) | mounting the block: optional `fetchCollection` passed through, failure branch catches |
+| H seeder and gates | PASS (condition R-2) | `seed_e2e_pair_trading.py` takes one call | `test_seed_collection.py` needs a registry row (R-2) | none beyond the regression run |
+
+Totals: 3 FAILs (all fixed in plan text) / 7 CONCERNs (fixed in plan or bound by execute-agent instructions) / 3 PASS. Net gate: CONDITIONAL, because R-1 to R-3 sit in files this phase does not own.
+
+### Plan updates applied
+
+- [x] P1 E1: `start_from_env` / `stop_worker` removed (option A not built); `main()` flag exactly `1`, exit codes 0/2/3/4 as the attention collector.
+- [x] P2 A1: rolling window per host from `window_seconds`; injectable clock and sleep; standard-library lock.
+- [x] P3 A2: Bybit/Binance 403 halt; back-off 429 60 s, 403 600 s, 418 3,600 s doubling to 3 days.
+- [x] P4 A3: tests for the per-host windows, 403 and a repeated 418.
+- [x] P5 Step D order D1, D0, D2-D6; D1 `bitstamp-spot` new row and `kraken-spot` with family `conversion`, never `bars`; R-1 assertion updates in the D1 commit.
+- [x] P6 D0: the owner runs it; the executor stops and resumes D3 and C5a only with the report; the report holds counts, timestamps and request counts only; test asserts no price or volume value.
+- [x] P7 0.10e/0.10f: `differences()` and pure `apply_approved()` with tests; the executor writes the approved result once, checks `load_registry()`, updates the R-1 assertion in the same commit.
+- [x] P8 Entry Gate: placeholder line replaced; R-1 to R-3 and the fresh baseline (Phase 01 added 117 pytest and 60 vitest) required before EXECUTE.
+- [x] P9 E3: single-instance lock file with pid takeover; state rule `not-started` / `not-running` / `running`.
+- [x] P10 P02-9 restated for the separate process (flag, lock, deploy shape test, owner-registered task).
+- [x] P11 F-B: launcher sets `SCREENER_CACHE_ROOT` from config and the flag for itself, `-DryRun`, `UNRUN`; registration script mirrors `register-tasks.ps1` settings with `-DryRun`; README covers one collector per PC; `test_collector_deploy.py`; owner HARD STOP for registration.
+- [x] P12 G2: R-1 paths assertion updated in the G2 commit.
+- [x] P13 Exit Gate: `git diff --stat` list adds `api/main.py`, `web/e2e/pairs.spec.ts`, the perp files, `deploy/README.md`, `api/pyproject.toml`, `api/uv.lock`, `web/package.json`; regression line names the four R-1 assertions as the only Phase 01 test lines changed.
+- [x] P14 Status lines, model line (Opus for every step), Touchpoints, Phase Loop Progress step 4, Resume handoff.
+
+### Conditions for Main (registry and REF; this phase does not edit those files)
+
+- R-1 (registry, Phase 02 rows "by transfer", assertion lines only): `api/tests/pair_trading/test_identity.py::test_committed_registry_is_the_owner_reviewed_probe_proposal` (changed at 0.10f and C5a); `test_sources_gate.py::test_real_file_rows_pending_except_probe_and_internal` (changed at D1; Phase 06 Stage 1's `coingecko-supply` approval breaks the same assertion, so Main routes both lanes' lines, or makes this assertion a shared entry); `test_universe_router.py::test_only_three_pair_trading_paths_exist` (changed at G2; every later phase that adds a module breaks it again, so a shared-entry row with "each phase adds its own path" is the lasting form); `test_universe_router.py::test_section_without_a_snapshot_reads_missing_count_and_parity_false`, its bar-family state line (changed at D1).
+- R-2 (registry, Phase 02 rows): add `api/tests/pair_trading/test_seed_collection.py`. Optional in the same edit: name `web/components/pair-trading/__tests__/CollectionStatus.test.tsx` as the "vitest for these" path.
+- R-3 (REF 6): the conversion rows `bitstamp-spot` and `kraken-spot` have family `conversion` (not `bars`, which drives the coin-list price columns). Optional: record the P3 back-off lengths in REF 9 next to the Bybit 403 sentence.
+
+### Execute-agent instructions
+
+Stop conditions (stop, report, do not work around):
+- S1. R-1, R-2 or R-3 not recorded, or no saved baseline for the EXECUTE base commit: do not start Step 0.10.
+- S2. 0.10f: no item of Steps A-H before the owner's difference approval is recorded and committed.
+- S3. D0: after building and testing `--fx-fill`, stop until the owner's run report exists; a quote under 90%: stop before any `api.kraken.com` call until the owner approves its share, its `budget_shares.json` row is added and `kraken-spot` is approved.
+- S4. C5/C5a: the `references` rows are used only after the owner has reviewed them.
+- S5. F-B: never run `register-collector-task.ps1` or `Register-ScheduledTask`; the owner registers.
+- S6. Any needed edit outside the Phase 02 rows (after R-1 and R-2), or to a forbidden file: stop and ask Main (registry rule 3).
+
+Instructions:
+- E1. Entry: confirm R-1 to R-3 in the registry and REF and the baseline numbers in the phase report before Step 0.10.
+- E2. 0.10a: one exchange per request unless the documentation read at that step allows a list; with the 15 s pause expect about 150 CoinGecko requests, about 40 minutes; state the count in the report.
+- E3. 0.10d: read each venue's all-symbol endpoints in one burst inside one UTC minute (Binance `premiumIndex` without `symbol` and spot `ticker/price` without `symbol`; Bybit tickers by category; Hyperliquid `metaAndAssetCtxs` once), recording each read time; if a pair of reads crosses a minute boundary, re-read both once, else flag the row. The exchange-name mapping for constituents and index components (`binance` to `binance-spot`, `bybit` to `bybit-spot`, case-insensitive) is one constant checked against the recorded fixtures; any other exchange name never verifies a row. Re-read the documented weights at that step.
+- E4. 0.10c: a universe row without a CoinGecko id (`reference` override) gets no proposed entry; the report names it.
+- E5. Step A: the ledger path comes from `cache.CACHE_ROOT` at call time. In A4, child processes get `SCREENER_CACHE_ROOT` pointing at the test's temp root and a small share (for example 20 per 2 s) so the test is fast and never touches the real cache (`_real_files_untouched` checks it).
+- E6. Step B: `BarSeries`, `UsdBarSeries` and `SeriesCoverage` are dataclasses in `bar_store.py` (`common.py` is frozen); response models live in `api/models/pair_trading/collection.py`. `write_bars` takes `now` for the completed-bar check. Reads go through `cache._connect()`, writes through `cache._atomic_to_parquet` (imported, never edited).
+- E7. `stale` for a series comes from its source's last successful sweep (`sources.record_status`, called once per source per sweep by the collector) against `stale_after_seconds`, never from the age of a 1d bar.
+- E8. A `PermissionError` from `os.replace` (Windows, a reader holds the file) is that series' error for the sweep; the next sweep or backfill writes it; one `test_collector.py` case with a patched replace.
+- E9. Adapters take `ledger` and `client_factory` keyword arguments (defaults: the `budget` module and an `httpx.Client` factory) so tests inject fakes; only the Binance adapter passes `used_weight_header`.
+- E10. D0 first-bar check: request from a fixed early `start`; if the response ignores `start`, record "not determinable" and do not page further back. About 30 requests in total, inside the 600 per 600 s share.
+- E11. G4: `CollectionStatus` takes `fetchData`; `SectionStatus` gains an optional `fetchCollection` prop passed through; the Phase 01 `SectionShell.test.tsx` must pass unchanged, so the block catches a failed fetch without an unhandled rejection. Vitest file `web/components/pair-trading/__tests__/CollectionStatus.test.tsx`.
+- E12. D0, D5, H2 and H3 run from the same checkout and cache root as the collector, so they share one ledger; H3 records that only one collector ran.
+- E13. Commits: the 0.10f `identity.json` change on its own; nothing from the real cache is committed; untracked files that are not this phase's (for example `web/e2e/.pair-trading-manifest.json` until the seeder regenerates it) are never staged by hand.
+
+### Test gates
+
+Baseline: the EXECUTE base commit (HEAD `f2df7928` or its successor), recorded by Main before EXECUTE: `uv run --project api pytest api/tests/pair_trading -q`, `UV_FROZEN=1 uv run --project api pytest api/ -q`, `pnpm --filter web test`, `pnpm --filter web exec tsc --noEmit --incremental false`, `cd web && pnpm build:islands`, `cd web && SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-screen pairs`. Expected about 4,022 pytest passed (3,905 + 117) and about 702 vitest tests (642 + 60) [INFERENCE: Phase 01 baseline plus its added tests]; the recorded numbers govern. Every suite-wide gate reads "no failure beyond baseline".
+
+| criterion id | behavior | strategy | proving test | gap-resolution |
+|---|---|---|---|---|
+| P02-1 | grants stay inside each host's share in its own window; 429/403/418 halt every ledger caller | Fully-Automated | `uv run --project api pytest api/tests/pair_trading/test_budget.py api/tests/pair_trading/test_budget_processes.py -q` | B |
+| P02-1 | a simulated day of sweeps plus backfill stays inside every share | Fully-Automated | `uv run --project api pytest api/tests/pair_trading/test_collector.py -q` | B |
+| P02-2, P02-3 | round trip across Parquet and DuckDB; derived 5m/4h only from full constituents; gaps reported, never filled | Fully-Automated | `uv run --project api pytest api/tests/pair_trading/test_bar_store.py api/tests/pair_trading/test_bar_derive.py api/tests/pair_trading/test_bar_store_states.py -q` | B |
+| P02-4, P02-5 | hand-computed US-dollar values with moving rates; missing conversion bar is `conversion-unavailable`, no nearby rate | Fully-Automated | `uv run --project api pytest api/tests/pair_trading/test_usd_conversion.py -q` | B |
+| P02-6, P02-7 | no client for an unapproved source; allow-list projection; per-coin units; open bar dropped | Fully-Automated | `uv run --project api pytest api/tests/pair_trading -q -k "bars_ or fx_"` | B |
+| P02-8 | failed or stale source dated, others unaffected | Fully-Automated | `uv run --project api pytest api/tests/pair_trading/test_collection_router.py -q` and `pnpm --filter web test -- CollectionStatus` | B |
+| P02-9 | flag, lock, `main()` tick, deploy script shape | Fully-Automated | `uv run --project api pytest api/tests/pair_trading/test_collector_heartbeat.py api/tests/pair_trading/test_collector_deploy.py -q` | B |
+| P02-9 | the logon task starts the collector and `/collection` reads `running` | Hybrid | owner registers the task, logs off and on; precondition: S5 owner stop | B |
+| P02-10 | retention removes only bars older than the approved period | Fully-Automated | `uv run --project api pytest api/tests/pair_trading/test_bar_store_retention.py -q` | B |
+| P02-11 | an extra job in `collector_jobs.py` runs without editing `collector.py` | Fully-Automated | `test_collector.py` extra-job case | B |
+| P02-12 | no verdict field, value or wording | Fully-Automated | `uv run --project api pytest api/tests/pair_trading/test_no_verdict_contract.py -q` + vitest rendered-copy case | B |
+| P02-13 | screener, perp and `/pairs` files unchanged | Fully-Automated | Exit Gate `git diff --stat` (empty) + H3 file check | B |
+| P02-14 | real bars and conversion bars in the store, peak use under share | Hybrid | H2 and H3 on the owner's PC; precondition: approvals, D0 result, owner present | B |
+| P02-15 | probe v2 paging, quote, coin set, rules 9 and 10, difference list, `apply_approved` | Fully-Automated | `uv run --project api pytest api/tests/pair_trading/test_identity_probe.py -q` + `pnpm --filter web exec tsc --noEmit --incremental false` | B |
+| P02-15 | real differences approved by the owner | Hybrid | 0.10f owner run and approval (S2) | B |
+| P02-16 | 90% threshold, no store write, no prices in the report | Fully-Automated | `uv run --project api pytest api/tests/pair_trading/test_probe_bars.py -q` | B |
+| P02-16 | real fill share per quote | Hybrid | D0 owner run (S3) | B |
+| H1 | seeder `check()` fails when a designed state is removed | Fully-Automated | `uv run --project api pytest api/tests/pair_trading/test_seed_collection.py -q` (after R-2) | B |
+| regression | Phase 01 and existing suites no worse than baseline | Fully-Automated | the six Exit Gate commands | B |
+
+Failing stubs (TDD, written first in each step's test file):
+- `def test_grants_never_exceed_share_in_host_window(): raise NotImplementedError("TDD stub: share per host window")`
+- `def test_simulated_day_inside_every_share(): raise NotImplementedError("TDD stub: simulated day")`
+- `def test_round_trip_and_gap_never_filled(): raise NotImplementedError("TDD stub: store round trip and gaps")`
+- `def test_usd_values_hand_computed_and_missing_fx_bar(): raise NotImplementedError("TDD stub: REF 8.6 fixture set")`
+- `def test_unapproved_source_builds_no_client(): raise NotImplementedError("TDD stub: adapter gate")`
+- `def test_failed_source_dated_others_unaffected(): raise NotImplementedError("TDD stub: /collection failure")`
+- `def test_flag_off_and_lock_held_start_nothing(): raise NotImplementedError("TDD stub: main exit codes")`
+- `def test_prune_keeps_boundary_bar(): raise NotImplementedError("TDD stub: retention")`
+- `def test_extra_job_runs_without_collector_edit(): raise NotImplementedError("TDD stub: job hook")`
+- `def test_collection_models_carry_no_verdict(): raise NotImplementedError("TDD stub: no-verdict lists")`
+- `def test_probe_v2_differences_and_apply_approved(): raise NotImplementedError("TDD stub: probe v2")`
+- `def test_fill_share_threshold_and_report_has_no_prices(): raise NotImplementedError("TDD stub: D0")`
+- `def test_check_fails_when_designed_state_removed(): raise NotImplementedError("TDD stub: seed check")`
+
+Legacy line form:
+- budget: Fully-automated: `uv run --project api pytest api/tests/pair_trading/test_budget.py api/tests/pair_trading/test_budget_processes.py -q`
+- store and conversion: Fully-automated: `uv run --project api pytest api/tests/pair_trading -q -k "bar_ or usd_"`
+- collector: Fully-automated: `uv run --project api pytest api/tests/pair_trading -q -k collector` | hybrid: owner logon-task check
+- `/collection` and web: Fully-automated: `uv run --project api pytest api/tests/pair_trading/test_collection_router.py -q`, `pnpm --filter web test`
+- probes: Fully-automated: `test_identity_probe.py`, `test_probe_bars.py` | hybrid: 0.10f, D0, H2, H3 owner runs
+- E2E collection block: known-gap: carried by Phase 03 Step E2 (gap-resolution C)
+
+What this coverage does NOT prove:
+- Ledger tests: callers that do not import `budget.py` (C1-C7, other checkouts, other machines; REF 9), and Binance's server-side minute versus the ledger's rolling window.
+- Simulated day: real response times, real 429 rates and the real backfill depth (H2/H3 measure them).
+- Store tests: disk use at full retention (about 0.4-0.6 GB [INFERENCE]) and a Windows reader holding a file during `os.replace` beyond the patched case.
+- Conversion tests: the real fill of Bitstamp minutes (D0) and the real liquidity of the conversion markets.
+- Adapter tests: shapes beyond the recorded fixtures; the opt-in `-m integration` pins run only by hand.
+- Collector process tests: behaviour across a Windows logoff, sleep or reboot (owner check after registration).
+- `/collection` and vitest: the block inside the real page (Phase 03 E2E carries it).
+- Probe v2 tests: whether CoinGecko's per-exchange lists and the venues' constituent lists name every real market (the owner run shows the real counts).
+
+### High-risk pack
+
+Required: yes (RT4: a new long-running process on the owner's PC, new external hosts, a new store). Evidence for the phase report (`vc-risk-evidence-pack`): (1) the baseline and exit numbers per suite; (2) each owner stop with its date and answer: 0.10f difference approval (keys approved and rejected), D0 report path and per-quote share and choice, C5 references review, Kraken share if asked, task registration; (3) H2 report paths, measured history depth and used weight; (4) H3: peak rolling use per host against its share, bars written per interval, `/collection` output, one US-dollar read for a USDT coin and a USDC coin with the conversion bar shown, and an unchanged listing of `cache/ohlcv/` and `cache/perp/`; (5) the `git diff --stat` gate output (empty); (6) the four R-1 assertion diffs, each in the commit that changed its data.
+
+### Backlog artifacts
+
+None from this PVL. The E2E assertion for the collection block is already Phase 03 Step E2; the one-collector-per-PC rule goes into `README-collector.md` (F-B).
+
+### Known gaps on record
+
+- K1 E2E of the collection block: Phase 03 Step E2 (gap-resolution C).
+- K2 Logon-task behaviour across logoff, sleep and reboot: owner check after S5 (Hybrid), not automatable here.
+- K3 The ledger and the single-instance lock are per cache root: a collector or probe started from another checkout with another cache root is not seen. Stated in the README and REF 9's coordination scope; H3 records that one collector ran.
+- K4 Callers outside the ledger (C1-C7) can still trigger a 429 on a shared host; the ledger halts and records the gap (REF 9).
+
+Gate: CONDITIONAL (3 FAILs and 7 CONCERNs fixed in plan text P1-P14 or bound by S1-S6 and E1-E13; open only the external conditions R-1, R-2, R-3 and the fresh baseline)
+Accepted by: not yet accepted. Main records R-1 (Phase 01 assertion transfer), R-2 (seed test row) and R-3 (`conversion` family) and the baseline; the owner accepts the contract by saying "ENTER EXECUTE MODE" for Phase 02. Known gaps K1-K4 are named residuals for that acceptance.

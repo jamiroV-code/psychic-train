@@ -143,25 +143,27 @@ Status: built, ✅ VERIFIED 17-11-26 (report `phase-01-identity_REPORT_16-11-26.
 
 ## Phase 06 - unlock and supply archive and evidence
 
-Stage 1 (archive only, right after Phase 01; the schedule archive needs an approved unlock-schedule source, the supply-input snapshot needs `coingecko-supply`, approved 17-11-26):
+Stage 1 (right after Phase 01): the curated unlock-schedule file and its daily snapshot (owner 2026-11-18), the cited-page watcher, the XRPL escrow check, and the supply-input snapshot (`coingecko-supply`, approved 17-11-26).
 
-Note 17-11-26: the owner rejected the DefiLlama emissions file. The names `unlocks_defillama.py`, `test_unlocks_defillama.py` and the `defillama-emissions` row below change to the unlock-schedule source the owner picks; the contract owner edits these rows then. Until then the schedule archive is blocked (umbrella B-11). The supply-input snapshot (`supply_inputs_coingecko.py`, row `coingecko-supply`, chosen 17-11-26) is not blocked.
+Note 18-11-26: the owner chose the curated schedule file as the unlock source (umbrella B-11 resolved). The DefiLlama names (`unlocks_defillama.py`, `test_unlocks_defillama.py`) are removed; `defillama-emissions` stays only as a rejection record in `sources.json`. The annotation file planned for Stage 2 is withdrawn (flags live in the curated file).
 
 | Path | Purpose |
 |---|---|
-| `api/data/pair_trading/unlocks_defillama.py`, `supply_archive.py` | adapter with allow-list projection; immutable daily archive |
-| `api/data/pair_trading/supply_inputs_<source>.py` (only if an approved supply-input source other than the emissions files is chosen; REF 12.1) | circulating and maximum supply snapshot, archived daily |
-| `api/scripts/pair_trading_archive_supply.py` | daily one-shot |
+| `api/data/pair_trading/unlock_schedules/<coin_id>.json` | reviewed curated schedule, one file per coin, added batch by batch with the owner's approval per entry (REF 12.1) |
+| `api/data/pair_trading/unlock_schedules.py`, `api/scripts/pair_trading_unlock_review.py` | schema validator and reader; batch review table, approval writer and folder check |
+| `api/data/pair_trading/supply_archive.py` | immutable daily archive (first write wins) |
+| `api/data/pair_trading/supply_inputs_coingecko.py`, `onchain_xrpl_escrow.py`, `unlock_page_watch.py` | supply-input snapshot (Demo key), XRPL escrow evidence check, cited-page watcher (metadata only) |
+| `api/scripts/pair_trading_archive_supply.py` | daily one-shot (`--dry-run`, `--review`) |
 | `deploy/pair-trading/start-pair-archive.ps1`, `register-archive-task.ps1`, `README-archive.md` | scheduler launcher |
-| `api/tests/pair_trading/test_supply_archive*.py`, `test_unlocks_defillama.py`, `test_supply_inputs_<source>.py`, `fixtures/supply/archive/**`, `fixtures/supply/inputs/**` | tests |
-| `sources.json`: the `defillama-emissions` row (rejection record), the row of the unlock-schedule source the owner picks, and the `coingecko-supply` row only | approval records |
+| `api/tests/pair_trading/test_unlock_schedules.py`, `test_unlock_schedules_committed.py`, `test_unlock_review_script.py`, `test_supply_archive*.py`, `test_supply_inputs_coingecko.py`, `test_onchain_xrpl_escrow.py`, `test_unlock_page_watch.py`, `fixtures/supply/schedules/**`, `fixtures/supply/archive/**`, `fixtures/supply/inputs/**`, `fixtures/supply/xrpl/**`, `fixtures/supply/watch/**` | tests |
+| `sources.json`: the rows `curated-unlock-schedules`, `unlock-page-watch` (its `hosts` grow with each approved batch), `xrpl-escrow`, `coingecko-supply`, and `defillama-emissions` (rejection record) only | approval records |
 
 Stage 2 (after Phase 02 for US-dollar measures and exchange-host adapters):
 
 | Path | Purpose |
 |---|---|
 | `api/data/pair_trading/supply_staking_<chain>.py`, `supply_exchange_balances.py`, `supply_borrow_<venue>.py`, `supply_transfers.py`, `supply_buyback.py`, `supply_store.py` | supply adapters and forward stores; a family's adapter is built only with a validated, approved source |
-| `api/data/pair_trading/unlock_annotations.json`, `unlock_annotations.py` | reviewed project-statement file for the `treasury_transfer` and `relocked` flags and its reader (REF 12.3) |
+| `api/data/pair_trading/unlock_schedules/<coin_id>.json` (continued) | curation batches keep adding and re-approving coin files through Stage 2; flags `treasury_transfer` and `relocked` live in these files (REF 12.3), no separate annotation file |
 | `api/analytics/pair_trading/supply.py`, `unlock_measures.py`, `unlock_revisions.py` | four size measures (US-dollar ones through the conversion rule), kinds, revision diff, coverage, `unlock_events`, `schedule_coverage` |
 | `api/models/pair_trading/supply.py`, `api/routers/pair_trading/supply.py` | `/supply/*` |
 | `api/scripts/pair_trading_seed/supply.py`, `api/scripts/pair_trading_probe_supply.py` | seed, owner-PC probes |
@@ -208,13 +210,13 @@ Stage 2 (after Phase 02 for US-dollar measures and exchange-host adapters):
 | Phase | Needs VERIFIED | Entry prerequisites |
 |---|---|---|
 | 01 | Phase 0 (plans validated, owner approval) | approvals for the probe hosts before the live probe (Step G only) |
-| 06 Stage 1 | 01 | unlock-schedule source picked and approved by the owner (DefiLlama rejected 17-11-26; alternative under study) for the schedule archive; supply input `coingecko-supply` approved 17-11-26, with the owner's Demo key set in the private env before its first run |
+| 06 Stage 1 | 01 | answered 18-11-26: unlock source = curated schedule file, page watcher, on-chain checks (XRP first). Still open: the XRPL server approval (after Phase 06 Step S1-0.7), batch B01 approved entry by entry before the first real snapshot, and the owner's Demo key set in the private env before the first supply run (`coingecko-supply` approved 17-11-26) |
 | 02 | 01 | answered 17-11-26: D-PT-2 B (separate process), D-PT-4 A, P-PT-INV and three host shares, P-PT-FX (Bitstamp after its fill probe, Kraken fallback), approvals `binance-spot`, `bybit-spot` and the conversion source. Still open inside the phase: Step 0.10 identity probe v2 with the owner's approval of its differences (before Step A), and the conversion fill probe (Step D0) |
 | 03 | 01, 02 | none |
 | 04 | 01, 02, 03 | activity source approvals |
 | 08 | 02, 03, 04 | none |
 | 05 | 01; 02 for exchange-host adapters (budget) | publisher and announcement source approvals; a `budget_shares.json` row per announcement host |
-| 06 Stage 2 | 01, 02, 06 Stage 1 | supply source approvals per family; supply inputs archived from an approved source; a `budget_shares.json` row per borrow host |
+| 06 Stage 2 | 01, 02, 06 Stage 1 | supply source approvals per family; supply inputs archived from an approved source; a `budget_shares.json` row per borrow host; `display` for `curated-unlock-schedules` and `coingecko-supply`; curation complete or each remaining coin decided by the owner |
 | 07 | 04, 05, 06, 08 | governance source approval |
 | 09 | 01-08 | all owner-PC probes recorded |
 
