@@ -13,7 +13,7 @@ metadata:
 
 **Date**: 16-11-26
 **Complexity**: COMPLEX
-**Status**: 🧪 IN PROGRESS (Phase 01 ✅ VERIFIED 17-11-26; Phase 02 loop steps 1-3 done and owner decisions recorded 17-11-26, ready for PVL; Phase 06 Stage 1 research done, schedule archive blocked until the owner picks an unlock-schedule source; phases 02-09 validate-contract pending)
+**Status**: 🧪 IN PROGRESS (Phase 01 ✅ VERIFIED 17-11-26; Phase 02 PVL 18-11-26 Gate CONDITIONAL, conditions R-1 to R-3 recorded 18-11-26, waiting for the fresh baseline and the owner's "ENTER EXECUTE MODE"; Phase 06 Stage 1 replanned 18-11-26 around the owner-curated unlock schedule files, next research step S1-0.7 then PVL; phases 03-09 validate-contract pending)
 
 - Program type: PHASE PROGRAM (9 phases, gated joins, supervised)
 - Feature folder: `process/features/pair-trading/`
@@ -166,7 +166,7 @@ Phase plans 02-09 were written by three plan workers (02/03/04/08, 05/06, 07/09)
 
 - Phase 01 MUST NOT start until Phase 0 exit gate passes and the owner approves the plan set.
 - Default order, one phase at a time: 01 -> 06 Stage 1 -> 02 -> 03 -> 04 -> 08 -> 05 -> 06 Stage 2 -> 07 -> 09. The owner may start 05 or 06 Stage 2 any time after 02.
-- Phase 06 Stage 1 (the daily archive) starts as soon as Phase 01 is VERIFIED and the emissions source is approved, because that history cannot be recovered later. It waits for no chart phase and touches no shared entry file.
+- Phase 06 Stage 1 (the daily archive) starts as soon as Phase 01 is VERIFIED, Stage 1 passes PVL and curation batch B01 is approved by the owner entry by entry (unlock source chosen 18-11-26: curated schedule files `curated-unlock-schedules`, with `unlock-page-watch` and `xrpl-escrow`), because that history cannot be recovered later. It waits for no chart phase and touches no shared entry file except its own `sources.json` rows and its own lines in the shared sources-gate assertion.
 - Phase 02 MUST NOT start until Phase 01 is VERIFIED. Phase 03 follows 02; Phase 04 follows 03; Phase 08 follows 04.
 - Phase 05's exchange-host adapters and all of Phase 06 Stage 2 MUST NOT start until Phase 02 is VERIFIED (venue budget and US-dollar conversion).
 - Phase 07 MUST NOT start until Phases 04, 05, 06 and 08 are VERIFIED. Phase 09 MUST NOT start until Phases 01-08 are VERIFIED.
@@ -184,7 +184,7 @@ Phase plans 02-09 were written by three plan workers (02/03/04/08, 05/06, 07/09)
 | 03 | 02 VERIFIED | Golden values for every anchor type and both modes; late-start, gap, unavailable and anchor-not-covered states seeded and shown. Proves AC-4, AC-5. |
 | 04 | 02, 03 VERIFIED; activity sources approved | Ratio, three figures and gap geometry match hand-computed values; per-venue activity never summed; real shapes pinned on the owner's PC. Proves AC-6, AC-7, AC-8. |
 | 05 | 01 VERIFIED; at least one publisher and one announcement source approved | Tagging, dedupe, refresh and missing-state scenarios pass; labelled-sample accuracy recorded and labels confirmed by the owner. Proves AC-10, AC-11, AC-12. |
-| 06 | Stage 1: 01 VERIFIED, emissions source approved. Stage 2: 02 VERIFIED, supply sources approved | Archive running daily on the owner's PC; four measures (dollar ones through the conversion rule), kinds and revisions match hand-computed values; each supply family at its real-data minimum or BLOCKED and with the owner. Proves AC-13 to AC-16. |
+| 06 | Stage 1: 01 VERIFIED; `curated-unlock-schedules` approved (18-11-26) and batch B01 approved entry by entry; XRPL server approved after S1-0.7 before the escrow check; Demo key set. Stage 2: 02 VERIFIED, supply sources approved, curation complete or each remaining coin decided by the owner | Archive running daily on the owner's PC (batch B01 in two consecutive daily snapshots); four measures (dollar ones through the conversion rule), kinds and revisions match hand-computed values; each supply family at its real-data minimum or BLOCKED and with the owner. Proves AC-13 to AC-16. |
 | 07 | 04, 05, 06, 08 VERIFIED; governance source approved | Timeline and agenda show the same events with three coverage counts; real governance periods and market-wide rows flow; evidence panel states a reason per empty category; the workspace has exactly three views. Proves AC-17, AC-9. |
 | 08 | 02, 03, 04 VERIFIED | Golden values for each number; wording gate passes; strip shown on Screen and Pair. Proves AC-18. |
 | 09 | 01-08 VERIFIED | Each source failed in turn on the seeded stack; stale case; full payload wording gate; every owner-PC probe recorded; `/pairs` E2E unchanged. Proves AC-19, AC-20 for the whole section. |
@@ -247,7 +247,7 @@ All 20 criteria have an owning phase. Agent-Probe is never the sole proof.
 
 ## Owner Decisions and Prerequisites
 
-Each is asked at the phase that needs it; the plan worker for that phase states the options and a recommendation. Answered so far: Identity review (G6, 17-11-26); D-PT-PERP (deferred 17-11-26, then "go ahead" with the rule 17-11-26); and on 17-11-26 D-PT-2, D-PT-4, P-PT-INV, P-PT-FX, the Phase 02 source approvals, and the Phase 06 supply input, `retain_raw` and run time. Open: the Phase 06 unlock-schedule source and the owner's review of the identity probe v2 differences.
+Each is asked at the phase that needs it; the plan worker for that phase states the options and a recommendation. Answered so far: Identity review (G6, 17-11-26); D-PT-PERP (deferred 17-11-26, then "go ahead" with the rule 17-11-26); on 17-11-26 D-PT-2, D-PT-4, P-PT-INV, P-PT-FX, the Phase 02 source approvals, and the Phase 06 supply input, `retain_raw` and run time; on 18-11-26 the Phase 06 unlock-schedule source (curated schedule files, page watcher, on-chain checks with XRP first; B-11 resolved). Open: the owner's review of the identity probe v2 differences; the XRPL server approval (after S1-0.7); XRP in batch 1; the Demo key's presence on the PC; the curation batch reviews.
 
 | ID | Needed before | Question | Answer or recommendation |
 |---|---|---|---|
@@ -325,7 +325,7 @@ Not owner questions (technical defaults chosen from evidence at the phase's rese
 |---|---|
 | 0 - Pre-program (plan creation) | ✅ COMPLETE (plan set exited pre-program; first inner PVL Gate: PASS and EXECUTE authorized 17-11-26; its `phase-00-plan-set` report file is not written) |
 | 01 - Identity | ✅ VERIFIED (17-11-26; owner User Confirmation "it works" on the PC; report `phase-01-identity_REPORT_16-11-26.md`) |
-| 02 - Collection | ⏳ PLANNED (loop steps 1-3 finished 17-11-26; owner decisions recorded 17-11-26; next: PVL) |
+| 02 - Collection | ⏳ PLANNED (PVL 18-11-26 Gate CONDITIONAL; R-1 to R-3 recorded 18-11-26; next: fresh baseline, then the owner's "ENTER EXECUTE MODE") |
 | 03 - Screen | ⏳ PLANNED (plan drafted; validation pending) |
 | 04 - Pair | ⏳ PLANNED (plan drafted; validation pending) |
 | 05 - Headlines | ⏳ PLANNED (plan drafted; validation pending) |
@@ -417,22 +417,22 @@ The usage lines of the two `vc-audit-plans` validators were read on 17-11-26: ea
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-- Last completed phase: Phase 01 ✅ VERIFIED (owner User Confirmation 2026-11-17). Phase 02 inner loop steps 1-3 finished 17-11-26 and owner decisions recorded 17-11-26; Phase 06 Stage 1 steps 1-3 finished 17-11-26.
-- Validate-contract status: Phase 01 written, Gate: PASS (inner PVL 17-11-26); phases 02-09 pending (vc-validate-agent writes per phase)
+- Last completed phase: Phase 01 ✅ VERIFIED (owner User Confirmation 2026-11-17). Phase 02 inner loop steps 1-4 finished (PVL 18-11-26, Gate CONDITIONAL; R-1 to R-3 recorded 18-11-26). Phase 06 Stage 1 replanned 18-11-26 for the curated unlock schedule files.
+- Validate-contract status: Phase 01 written, Gate: PASS (inner PVL 17-11-26); Phase 02 written 18-11-26, Gate: CONDITIONAL (only the fresh baseline open); phases 03-09 and Phase 06 pending (vc-validate-agent writes per phase)
 - Supporting context files loaded: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`; `process/development-protocols/phase-programs.md`; the frozen SPEC; session research notes (historical, re-checked at each phase).
 - Next step for a fresh agent: read this file (Current Execution State), `phase-01-identity_REPORT_16-11-26.md`, and the Phase 02 and Phase 06 plans' Resume handoffs. Do not edit the frozen SPEC.
-- Current phases: Phase 02 ready for PVL (its first EXECUTE step is Step 0.10, identity probe v2); Phase 06 Stage 1: supply-input snapshot decided, schedule archive blocked until the owner picks an unlock-schedule source.
+- Current phases: Phase 02 waits for the fresh baseline on the EXECUTE base, then the owner's "ENTER EXECUTE MODE" (its first EXECUTE step is Step 0.10, identity probe v2); Phase 06 Stage 1 replanned, next research step S1-0.7 (XRPL method page and server terms), then PVL, then the owner items (XRPL server approval, XRP in batch 1, Demo key presence, batch reviews).
 - Execute-agent start instruction: none. No phase may execute until it passes PVL and the owner says "ENTER EXECUTE MODE" for it.
 
 ---
 
 ## Current Execution State
 
-Last updated: 17-11-26 (owner decisions for Phase 02 and Phase 06 recorded in the REF, the registry, this file and the Phase 02 plan)
+Last updated: 18-11-26 (Phase 02 PVL Gate CONDITIONAL resolved by R-1 to R-3 in the registry and REF; Phase 06 Stage 1 replanned around the curated unlock schedule files; CR-06-2 withdrawn)
 Completed phases: Phase 0 (plan creation); Phase 01 - Identity ✅ VERIFIED (owner User Confirmation 2026-11-17 "it works": local preview of the worktree build on the PC against a copy of the real store, 74 coins, snapshot 2026-11-11, drawer, leg selection reload).
 Current phases: Phase 02 (Collection) and Phase 06 Stage 1 (Supply daily archive). Branch `claude/pair-trading-p02-collection`, worktree `C:/Users/jamir/Documents/my_site-pair-trading`; not pushed, no PR.
-Current loop step: PVL (Phase 02 is ready for PVL: loop steps 1-3 finished and its owner decisions recorded 17-11-26). Phase 06 Stage 1 is at PLAN-SUPPLEMENT: its plan is being updated with the 17-11-26 decisions, and its schedule archive is blocked pending the unlock-source pick (B-11).
-Validate-contract status: Phase 01 Gate: PASS (inner PVL 17-11-26); phases 02-09 pending
+Current loop step: Phase 02 PVL done (Gate CONDITIONAL; R-1 to R-3 recorded 18-11-26), awaiting the fresh baseline and then the owner's "ENTER EXECUTE MODE". Phase 06 Stage 1 is at PLAN-SUPPLEMENT after the 18-11-26 replan: research step S1-0.7 next, then PVL.
+Validate-contract status: Phase 01 Gate: PASS (inner PVL 17-11-26); Phase 02 Gate: CONDITIONAL (18-11-26; only the baseline open); phases 03-09 and Phase 06 pending
 Program Net Gate: PENDING
 Phase 01 commits: code `9d424f0a`; review fixes `2f51f623` (M1-M2, m1-m9, independent Opus review, no blockers); G6 registry `c3792419` (owner "approve as proposed" 2026-11-17; 122 verified / 308 unverified / 0 legacy; `status: reviewed`); EVL PASS `5a4e404c`; EVL delta PASS `c4ece126`; process commits `9ae2a848`, `ca4d411a` and the Phase 01 report commit.
 Phase 01 evidence: baseline on `149a6c91` pytest 3905/6/5, vitest 67/642, E2E baseline failures `narrative.spec.ts:267`, `narrative.spec.ts:376`, `screener.spec.ts:59`; no failure beyond baseline at EVL and EVL delta. Probe re-run 2026-11-17T04:00:21Z-04:19Z, 0 errors (`api/data/cache/pair_trading/identity_probe/2026-11-17/report.md`). G7 2026-11-17T15:49:54Z on `ca4d411a`, read-only on a copy of the real store: parity 74 = 74 `match: true`, snapshot 2026-11-11, narratives 2026-10-18, `payload_problems` [] on `/universe` and `/section`.
@@ -447,14 +447,15 @@ Owner decisions 17-11-26 (Phase 02 batch):
 - D-PT-PERP: "go ahead" with the index-constituent rule; Hyperliquid only through `price-consistency` as a second venue.
 - The probe fix is approved before Phase 02 builds: per-exchange CoinGecko tickers, Hyperliquid quote, the missing coin, re-run, owner re-approves only the differences.
 
-Owner decisions 17-11-26 (Phase 06 batch, recorded in the REF and here only): supply input CoinGecko `/coins/markets` with a free Demo key (env `PAIR_TRADING_COINGECKO_DEMO_KEY`, set by the owner in the private env); `retain_raw` = no; daily run 12:00 local with catch-up; DefiLlama's undocumented emissions file rejected, alternative-source study running.
+Owner decisions 17-11-26 (Phase 06 batch, recorded in the REF and here only): supply input CoinGecko `/coins/markets` with a free Demo key (env `PAIR_TRADING_COINGECKO_DEMO_KEY`, set by the owner in the private env); `retain_raw` = no; daily run 12:00 local with catch-up; DefiLlama's undocumented emissions file rejected.
+Owner decision 18-11-26 (Phase 06 unlock source, B-11 resolved): owner-curated schedule files `api/data/pair_trading/unlock_schedules/<coin_id>.json` (row `curated-unlock-schedules`), the cited-page watcher (`unlock-page-watch`) and the XRPL escrow check (`xrpl-escrow`, server pending S1-0.7). CR-06-2 withdrawn.
 Entry still open:
-- Phase 02: PVL, then "ENTER EXECUTE MODE". In EXECUTE, Step 0.10 (identity probe v2 and the owner's approval of its differences) comes before Step A, and the Step D0 fill probe before the conversion adapter.
-- Phase 06 Stage 1: the unlock-schedule source pick (B-11) for the archive; the Demo key in the private env for the supply-input snapshot.
+- Phase 02: the fresh test baseline on the EXECUTE base, then "ENTER EXECUTE MODE". In EXECUTE, Step 0.10 (identity probe v2 and the owner's approval of its differences) comes before Step A, and the Step D0 fill probe before the conversion adapter.
+- Phase 06 Stage 1: research step S1-0.7, PVL, then the owner items: XRPL server approval, XRP in batch 1, Demo key presence on the PC, batch reviews (B01 before the first real snapshot).
 
 Backlog: `process/features/pair-trading/backlog/` B-a..B-e.
 Model: all phase work ran on Opus 5.5 (owner removed Fable from all roles).
-Contract changes since first draft: CR-PT-02-1 (`collector_jobs.py` shared entry file), CR-PT-02-2 (`identity.json` `references` block), CR-PT-03-1 (late-start rule on the anchor's own date), CR-PT-04-1 (notional `n`), Phase 07 composer pins (REF 11.4), all 16-11-26; CR-05-1 (venue-host shares in `budget_shares.json`, REF 9), CR-06-1 (supply-input candidates and rules, REF 6 and 12.1), CR-06-2 (`unlock_annotations.json`, REF 12.3), CR-PT-02-3 (perp identity rule and evidence method `price-consistency`, REF 5 rules 9-10), CR-PT-02-4 (Hyperliquid quote correction and identity probe v2 with the probe and `coins` block transferred 01 -> 02, REF 5 rules 11-12), all 17-11-26. None open.
+Contract changes since first draft: CR-PT-02-1 (`collector_jobs.py` shared entry file), CR-PT-02-2 (`identity.json` `references` block), CR-PT-03-1 (late-start rule on the anchor's own date), CR-PT-04-1 (notional `n`), Phase 07 composer pins (REF 11.4), all 16-11-26; CR-05-1 (venue-host shares in `budget_shares.json`, REF 9), CR-06-1 (supply-input candidates and rules, REF 6 and 12.1), CR-06-2 (`unlock_annotations.json`, REF 12.3; withdrawn 18-11-26), CR-PT-02-3 (perp identity rule and evidence method `price-consistency`, REF 5 rules 9-10), CR-PT-02-4 (Hyperliquid quote correction and identity probe v2 with the probe and `coins` block transferred 01 -> 02, REF 5 rules 11-12), all 17-11-26; on 18-11-26 REF sections 6, 12 and 13 for the curated unlock source, and R-1 to R-3 from the Phase 02 PVL (registry shared entry for four Phase 01 assertions, Phase 02 test rows, `conversion` family and back-off lengths; REF 15). None open.
 
 Loop step values: RESEARCH | INNOVATE | PLAN-SUPPLEMENT | PVL | EXECUTE | EVL | UPDATE-PROCESS
 Orchestrator rule: read "Current loop step" and "Validate-contract status" before spawning any subagent. Never spawn an execute agent when the loop step is RESEARCH, INNOVATE, PLAN-SUPPLEMENT or PVL, or without the owner's explicit "ENTER EXECUTE MODE" for that phase.

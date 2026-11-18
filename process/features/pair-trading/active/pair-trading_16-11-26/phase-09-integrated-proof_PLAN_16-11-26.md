@@ -172,7 +172,7 @@ Each step ends with its own test gate. A red result caused by another phase's co
 
 ### Step D - Owner-PC probe roll-up (re-proves AC-3, AC-8, AC-11, AC-14, AC-16)
 
-- [ ] D1. `api/scripts/pair_trading_probe_all.py`: runs the recorded probes in order, each as its own invocation with its own approval checks left intact, and writes one dated roll-up under `cache/pair_trading/probe_all/<YYYY-MM-DD>/` (`rollup.json` and `rollup.md`): per probe the command, exit code, output path, sources called, request count and budget use, and per criterion the facts listed in D2. It edits no reviewed file (`identity.json`, `sources.json`, `budget_shares.json`, tag rules, space map, `unlock_annotations.json`), refuses any probe whose source is not approved, stops at the first rate-limit response of a host, and supports `--dry-run` (lists what would be called, no network).
+- [ ] D1. `api/scripts/pair_trading_probe_all.py`: runs the recorded probes in order, each as its own invocation with its own approval checks left intact, and writes one dated roll-up under `cache/pair_trading/probe_all/<YYYY-MM-DD>/` (`rollup.json` and `rollup.md`): per probe the command, exit code, output path, sources called, request count and budget use, and per criterion the facts listed in D2. It edits no reviewed file (`identity.json`, `sources.json`, `budget_shares.json`, tag rules, space map, `unlock_schedules/**`), refuses any probe whose source is not approved, stops at the first rate-limit response of a host, and supports `--dry-run` (lists what would be called, no network).
 - [ ] D2. What the roll-up records per criterion:
 
 | Criterion | Probe | Recorded facts |
