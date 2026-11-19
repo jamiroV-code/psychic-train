@@ -947,7 +947,7 @@ High-risk pack (RT4): secrets (Demo key) — Fully-Automated planted-key test pl
 
 ### Conditions (CONDITIONAL gate)
 
-- C1: S1-0.5 test baseline at the Stage 1 base recorded by Main (a full run is in progress in this worktree; this worker did not run pytest).
+- C1: S1-0.5 test baseline at the Stage 1 base recorded by Main (a full run is in progress in this worktree; this worker did not run pytest). Update 2026-11-19: the baseline on `559d1664` is recorded in the Phase 02 Validate Contract (pytest 4028/6/6, vitest 71/704, tsc, islands, `next build` rc 0, E2E 46 passed with the 3 known baseline failures). Because Phase 06 Stage 1 now runs after Phase 02 on a branch from Phase 02's head, Stage 1's own baseline is Phase 02's exit numbers on that head (recorded at Phase 02 EVL); C1 closes when Main copies them here before Stage 1 EXECUTE.
 - C2: Registry R-1 row names the holder order "02 (its approved rows), then 06 Stage 1", while the default order runs 06 Stage 1 first and line 40 allows Stage 1's own line as the one overlap. Execution is possible as written (own-lines pattern, E4); Main should reword the R-1 row to "06 Stage 1 and 02 in execution order, each adding only its own lines" and point Phase 02's D1 at the same subtract-own-set pattern.
 - Owner items 1-6 (XRPL server; XRP into B01; Demo key set; batch review; User-Agent contact; Ripple account list) gate S1-G0's `xrpl-escrow` status, S1-G1, S1-H3 and the watcher's first request, not S1-A to S1-F.
 
