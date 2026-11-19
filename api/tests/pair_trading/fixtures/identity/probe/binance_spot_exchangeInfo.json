@@ -22,6 +22,12 @@
    "quoteAsset": "USDT"
   },
   {
+   "symbol": "BNBUSDT",
+   "status": "TRADING",
+   "baseAsset": "BNB",
+   "quoteAsset": "USDT"
+  },
+  {
    "symbol": "SHIBBTC",
    "status": "TRADING",
    "baseAsset": "SHIB",

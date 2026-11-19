@@ -15,7 +15,8 @@ MarketStatus = Literal["verified", "unverified", "none", "legacy"]
 
 
 class Evidence(BaseModel):
-    method: Literal["venue-field", "venue-announcement", "third-party-mapping", "owner-check"] | None = None
+    method: Literal["venue-field", "venue-announcement", "third-party-mapping", "owner-check",
+                    "price-consistency"] | None = None
     ref: str
     checked_at: str | None = None
 

@@ -10,6 +10,18 @@
    "szDecimals": 0
   },
   {
+   "name": "kSHIB",
+   "szDecimals": 0
+  },
+  {
+   "name": "HYPE",
+   "szDecimals": 2
+  },
+  {
+   "name": "PURR",
+   "szDecimals": 0
+  },
+  {
    "name": "OLDX",
    "szDecimals": 0,
    "isDelisted": true

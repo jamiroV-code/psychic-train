@@ -1,0 +1,15 @@
+{
+ "name": "avalanche-2",
+ "tickers": [
+  {
+   "base": "AVAX",
+   "target": "USDT",
+   "market": {
+    "name": "bybit_spot",
+    "identifier": "bybit_spot"
+   },
+   "coin_id": "avalanche-2",
+   "target_coin_id": "tether"
+  }
+ ]
+}

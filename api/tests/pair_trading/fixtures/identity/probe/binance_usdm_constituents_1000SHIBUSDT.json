@@ -1,0 +1,18 @@
+{
+ "symbol": "1000SHIBUSDT",
+ "time": 1763546400000,
+ "constituents": [
+  {
+   "exchange": "binance",
+   "symbol": "SHIBUSDT",
+   "price": "0.01001000",
+   "weight": "0.5"
+  },
+  {
+   "exchange": "okex",
+   "symbol": "SHIB-USDT",
+   "price": "0.01000000",
+   "weight": "0.5"
+  }
+ ]
+}

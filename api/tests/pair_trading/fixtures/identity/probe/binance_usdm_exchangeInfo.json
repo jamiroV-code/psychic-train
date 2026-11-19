@@ -8,7 +8,8 @@
    "status": "TRADING",
    "baseAsset": "1000SHIB",
    "quoteAsset": "USDT",
-   "onboardDate": 1620000000000
+   "onboardDate": 1620000000000,
+   "underlyingType": "COIN"
   },
   {
    "symbol": "PUMPUSDT",
@@ -17,14 +18,16 @@
    "status": "TRADING",
    "baseAsset": "PUMP",
    "quoteAsset": "USDT",
-   "onboardDate": 1752300000000
+   "onboardDate": 1752300000000,
+   "underlyingType": "COIN"
   },
   {
    "symbol": "SHIBUSDT_251226",
    "contractType": "CURRENT_QUARTER",
    "status": "TRADING",
    "baseAsset": "SHIB",
-   "quoteAsset": "USDT"
+   "quoteAsset": "USDT",
+   "underlyingType": "COIN"
   }
  ]
 }

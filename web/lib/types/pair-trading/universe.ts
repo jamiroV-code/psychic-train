@@ -4,7 +4,7 @@ import type { SourceStatus, Sourced, ValueState } from "@/lib/types/pair-trading
 export type MarketStatus = "verified" | "unverified" | "none" | "legacy";
 
 export interface Evidence {
-  method: "venue-field" | "venue-announcement" | "third-party-mapping" | "owner-check" | null;
+  method: "venue-field" | "venue-announcement" | "third-party-mapping" | "owner-check" | "price-consistency" | null;
   ref: string;
   checked_at: string | null;
 }

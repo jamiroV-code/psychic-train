@@ -9,6 +9,12 @@
     "baseCoin": "POL",
     "quoteCoin": "USDT",
     "status": "Trading"
+   },
+   {
+    "symbol": "AVAXUSDT",
+    "baseCoin": "AVAX",
+    "quoteCoin": "USDT",
+    "status": "Trading"
    }
   ]
  }

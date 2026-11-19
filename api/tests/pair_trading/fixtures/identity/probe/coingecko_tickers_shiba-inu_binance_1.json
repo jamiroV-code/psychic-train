@@ -1,16 +1,15 @@
 {
- "id": "shiba-inu",
- "symbol": "shib",
- "name": "Shiba Inu",
+ "name": "shiba-inu",
  "tickers": [
   {
    "base": "SHIB",
    "target": "USDT",
    "market": {
-    "name": "Binance",
+    "name": "binance",
     "identifier": "binance"
    },
-   "coin_id": "shiba-inu"
+   "coin_id": "shiba-inu",
+   "target_coin_id": "tether"
   }
  ]
 }

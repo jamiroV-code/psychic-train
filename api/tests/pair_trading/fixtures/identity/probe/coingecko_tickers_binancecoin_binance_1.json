@@ -1,0 +1,15 @@
+{
+ "name": "binancecoin",
+ "tickers": [
+  {
+   "base": "BNB",
+   "target": "USDT",
+   "market": {
+    "name": "binance",
+    "identifier": "binance"
+   },
+   "coin_id": "binancecoin",
+   "target_coin_id": "tether"
+  }
+ ]
+}

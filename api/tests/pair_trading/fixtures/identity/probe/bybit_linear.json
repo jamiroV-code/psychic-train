@@ -10,7 +10,8 @@
     "status": "Trading",
     "baseCoin": "PUMPFUN",
     "quoteCoin": "USDT",
-    "launchTime": "1752600000000"
+    "launchTime": "1752600000000",
+    "isPreListing": false
    },
    {
     "symbol": "SHIB1000USDT",
@@ -18,7 +19,8 @@
     "status": "Trading",
     "baseCoin": "SHIB1000",
     "quoteCoin": "USDT",
-    "launchTime": "1620000000000"
+    "launchTime": "1620000000000",
+    "isPreListing": false
    }
   ]
  }
