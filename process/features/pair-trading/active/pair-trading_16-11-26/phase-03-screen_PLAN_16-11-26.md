@@ -221,6 +221,11 @@ Each step ends with its own test gate; fix inside the step before moving on. Nam
 - [ ] D6. Vitest: `screen-lines` mapping (null kept, late start offset, no fill); render branches (same-period, late start, `anchor-not-covered`, `conversion-unavailable`, `identity-unverified`, `no-market-data-source`, source unavailable since, stale, BTC series missing, API error keeps the last data with a dated note, 422 span message); the two lists never mix; sorting changes order only; rendered-copy check against the forbidden word list; mutation-check each distinct render branch once.
 - [ ] D7. Run `pnpm --filter web test` for the touched files, `pnpm --filter web exec tsc --noEmit --incremental false`, `cd web && pnpm build:islands` - green.
 
+### Step D2 - CoinGecko attribution (owner 19-11-26; REF 16.4, terms 4.3)
+
+- [ ] CG1. `web/components/pair-trading/CoinGeckoAttribution.tsx`: the text "Powered by CoinGecko" linked to https://www.coingecko.com (opens in a new tab, `rel="noopener noreferrer"`), neutral styling; one mount line in `web/app/pair-trading/layout.tsx` (by transfer) so the Screen view, the coin drawer and every later view carry it. The Phase 01 coin list already shows CoinGecko-sourced universe fields, so the mount does not wait for a CoinGecko row of this phase.
+- [ ] CG2. Tests: `web/components/pair-trading/__tests__/CoinGeckoAttribution.test.tsx` (text, link target, one instance per page); an assertion in `pair-trading-screen.spec.ts` that the attribution text and link are visible on `/pair-trading`.
+
 ### Step E - Seeder and E2E
 
 - [ ] E1. `api/scripts/pair_trading_seed/screen.py` (`seed`, `check`) and one explicit call in `seed_e2e_pair_trading.py`: extends the Phase 02 seed through the real writers and runs the real `build_screen`; `check()` fails naming any missing designed state: same-period coins in USD, USDT and USDC quotes, a late-start coin, a gapped coin, an `anchor-not-covered` coin with listing unknown, a `conversion-unavailable` coin, an `identity-unverified` coin, a `no-market-data-source` coin, and hand-computed manifest values for one coin in each mode. Test `test_seed_screen.py` proves `check()` fails when a state is removed. The seeder pins `now` so week and month anchors are deterministic.
@@ -246,6 +251,7 @@ Each step ends with its own test gate; fix inside the step before moving on. Nam
 | P03-10 (part of AC-20) | With a bar source or the conversion source failed or stale, its coins are marked with the time, the last good values stay dated, other coins are unaffected | `test_screen_router.py`, `test_screen_states.py`, vitest |
 | P03-11 (REF 8.6) | No peg: the unconverted figures are proven not to be returned; the same-quote shortcut equals the converted path | `test_screen_golden.py` B7 |
 | P03-12 (real data) | The Screen view shows real approved-source bars on the owner's PC | owner-PC check E3 |
+| P03-13 (REF 16.4, CoinGecko terms 4.3) | "Powered by CoinGecko" with a link to coingecko.com is visible once on every section page | `CoinGeckoAttribution.test.tsx`; E2E Step CG2 |
 
 ---
 

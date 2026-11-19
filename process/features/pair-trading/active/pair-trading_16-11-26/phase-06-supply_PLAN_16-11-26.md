@@ -522,6 +522,14 @@ No data endpoint is called in this step.
 - [ ] S1-G2. Approved coins written with `approve`; B01's approved hosts added to the `unlock-page-watch` row's `hosts` (the row exists from S1-G0; no other field changes); S1-A5 green; Main commits; the report records the batch (coins approved, coins changed with reasons, hosts added, the owner's words).
 - [ ] S1-G3. Batches B02 to B08 the same way, one at a time, during and after Stage 1; they do not hold Stage 1 acceptance. Each batch also works the open review items of its coins (watcher and XRPL), or a review-only batch is run when no new coins remain.
 
+#### Step S1-CG - CoinGecko rows 1 and 4 (owner 19-11-26; REF 16; needs Phase 02 VERIFIED for `budget.acquire` and the `api.coingecko.com` row)
+
+- [ ] S1-CG0. RESEARCH: re-read the Demo pages for `/coins/markets` and `/coins/{id}` and the terms (4.2(i), 4.3, 6.1); record whether 6.1 requires row 4 (weekly) to be refreshed daily or removed after 24 h (an owner question if it does).
+- [ ] S1-CG1. `api/data/pair_trading/coingecko_client.py` (shared; read by 04, 08, 06 Stage 2): key read at call time from `PAIR_TRADING_COINGECKO_DEMO_KEY`, sent only in `x-cg-demo-api-key`; every call through `budget.acquire("api.coingecko.com", 1, ...)`; REF 16.3 reasons `monthly-budget-reached`, `Demo key missing`, `Demo key rejected` as `source-unavailable` with no request (or no retry); allow-list projection helper. `coingecko_store.py`: per-row store under `cache/pair_trading/coingecko/<source_id>/`. If Phase 02's built code already holds a CoinGecko client for the probe, PVL reconciles to one module before this step.
+- [ ] S1-CG2. Row 1: `supply_inputs_coingecko.py` widened to the REF 16.1 row 1 allow-list and run hourly as a `collector_jobs.py` line (by transfer); the daily one-shot archives the supply projection of the newest row-1 snapshot (REF 12.1, no extra call). Row 4: `coingecko_coin_profile.py`, weekly job line; its links feed curation batches as candidates only.
+- [ ] S1-CG3. `sources.json`: `coingecko-supply` updated (display true, 19-11-26 record) and `coingecko-coin-profile` added as REF 16.5 states; ids in `UNLOCK_STAGE1_IDS`.
+- [ ] S1-CG4. Tests `test_coingecko_client.py`, `test_coingecko_store.py`, `test_coingecko_coin_profile.py`, `test_supply_inputs_coingecko.py` (updated): key never in logs, URLs or error text; the three failure reasons; budget refusal makes no request; excluded fields (REF 13 list) absent after projection and on disk; the archive member holds supply fields only; a stale (>24 h) row-1 snapshot is archived as failed with its age.
+
 #### Step S1-H - Owner-PC start
 
 - [ ] S1-H1. `deploy/pair-trading/start-pair-archive.ps1`, `register-archive-task.ps1` (daily at 12:00 local with `StartWhenAvailable`; run by the owner, never by a worker), `README-archive.md` (what it calls, where the archive lives, that it is not in git and must be in the owner's backup, how to read `gaps()` and `--review`, the Demo key's variable name and never its value, how the owner sets it as a user environment variable so the scheduled task inherits it, and that a change to the curated file reaches the archive on the first run after the PC's checkout has it). Workers write these files and S1-F2a's guards; no worker runs any of them, `-DryRun` included, and no worker calls `Register-ScheduledTask`.
@@ -615,6 +623,12 @@ No data endpoint of an unapproved source is called.
 - [ ] S2-I4. Any family below its minimum: phase 🚧 BLOCKED, question to the owner as set out under "B-4 and B-5". No workaround is built.
 - [ ] S2-I5. Curation completeness: every universe coin with a CoinGecko id has an effective entry with a status other than `not-yet-researched`. A coin whose documents could not be read (bot checks, robots) is named with the pages tried; the owner decides per coin whether to keep the phase BLOCKED while research continues or to accept `not-yet-researched` for it. No coin is passed silently.
 
+#### Step S2-CG - CoinGecko row 8 (owner 19-11-26; REF 16)
+
+- [ ] S2-CG1. RESEARCH: re-read the Demo public-treasury pages (holdings by coin id, transaction history by entity id) and terms 6.1 for a weekly row; confirm ~40 calls a month for the universe coins that have treasury entries.
+- [ ] S2-CG2. `sources.json` row `coingecko-treasury` (REF 16.5); `supply_treasury_coingecko.py` through `coingecko_client.py`, weekly job line in `collector_jobs.py`; shown in the drawer supply evidence as "Public treasury holdings (CoinGecko)" with its date and coverage list.
+- [ ] S2-CG3. Tests `test_supply_treasury_coingecko.py`: projection, the three failure reasons, a coin outside coverage reads `not-covered`.
+
 #### Step S2-J - Close
 
 - [ ] S2-J1. Full gates once (Exit Gate, Stage 2).
@@ -641,6 +655,8 @@ No data endpoint of an unapproved source is called.
 | P06-13 (Stage 1, owner 2026-11-18) | The page watcher checks only cited URLs on approved hosts, keeps only status, `ETag`, `Last-Modified`, hash, byte count and time, and lists every change for review | `test_unlock_page_watch.py`, `test_supply_archive_script.py` (`--review`); owner-PC record S1-H4 |
 | P06-14 (Stage 1, owner 2026-11-18) | The XRPL escrow check reads only approved accounts from one approved server and reports `matches`, `differs`, `no-onchain-counterpart`, `onchain-only` without changing the curated schedule | `test_onchain_xrpl_escrow.py`; owner-PC record S1-H4 (or the recorded waiting state) |
 | P06-15 (Stage 2) | Every universe coin with a CoinGecko id has an effective curated entry, or the owner has decided each remaining coin by name | Step S2-I5 record |
+| P06-16 (REF 16 rows 1, 4; Stage 1) | Rows 1 and 4 call CoinGecko only through the ledger with the Demo key in its header, keep only allow-listed fields and report the three failure reasons; the daily archive reads the hourly snapshot without an extra call | Step S1-CG4 tests |
+| P06-17 (REF 16 row 8; Stage 2) | Treasury holdings are shown dated with their coverage list; uncovered coins read not covered | Step S2-CG3 tests; E2E |
 
 AC mapping: AC-13 = P06-3 (live leg needs approved supply inputs, S2-I3); AC-14 = P06-4 (kinds and flags come from the curated file); AC-15 = P06-5 (dates are archive dates of effective snapshots, owner-accepted); AC-16 = P06-6 and P06-7. P06-12 to P06-14 cover the Stage 1 mechanisms the owner chose on 2026-11-18; they are this plan's criteria, not SPEC criteria.
 
@@ -835,6 +851,8 @@ generated-by: inner-pvl: phase-06 (Stage 1)
 Scope: Phase 06 Stage 1 only (Steps S1-0 to S1-H, Exit Gate Stage 1, P06-1, P06-2, P06-12 to P06-14, the Stage 1 legs of AC-13 to AC-16 and C-11). A contract written for Stage 1 is a placeholder for Stage 2.
 Gate: CONDITIONAL — 0 open FAILs (4 found, all fixed in plan text), 4 CONCERNs carried as conditions or execute-agent instructions, Known gaps named below.
 
+PVL REFRESH NEEDED (19-11-26, owner CoinGecko free plan, REF 16): this contract predates rows 1 and 4. Step S1-CG (shared client and store, row 1 hourly with display, row 4 weekly, `collector_jobs.py` lines, dependency on Phase 02 VERIFIED, terms 6.1 check) and P06-16 are not validated; re-run PVL for Stage 1 before "ENTER EXECUTE MODE".
+
 ### V1 pre-check (worker P06Validate2, Opus, worktree `C:/Users/jamir/Documents/my_site-pair-trading`, branch `claude/pair-trading-p02-collection`, HEAD `559d1664`)
 
 - Tier-0 restatement: validate `phase-06-supply_PLAN_16-11-26.md` Stage 1 (curated unlock file, immutable archive, page watcher, XRPL check, CoinGecko supply snapshot, daily one-shot, launcher) against the built Phase 01 code, REF 6, 12, 13, 14, the registry's Phase 06 Stage 1 rows and R-1 row, and SPEC AC-13 to AC-16 (AC-15 dating as accepted 2026-11-18).
@@ -955,6 +973,7 @@ High-risk pack (RT4): secrets (Demo key) — Fully-Automated planted-key test pl
 
 - C2 resolved: registry R-1 row reworded (02 and 06 Stage 1 in execution order, 02 first; each holder adds its own ids constant plus `assert <IDS> <= approved` and `approved -= <IDS>` before the shared assert); Phase 02 D1 points at the same pattern (`PHASE02_APPROVED_IDS`). Execution order fixed 18-11-26: Phase 02 EXECUTE first, then Phase 06 Stage 1 on its own branch from Phase 02's head, so E4's rebase case applies.
 - Owner items answered 2026-11-18: (1) `xrplcluster.com` approved for `xrpl-escrow` (collect, retain; personal non-commercial use), `s2.ripple.com` fallback only; (2) XRP in batch B01; (3) Demo key NOT yet set on the PC: `coingecko-supply` keeps its approval but the one-shot records "Demo key missing" until the owner sets `PAIR_TRADING_COINGECKO_DEMO_KEY`; (4) batch review as described; (5) User-Agent `justowling-unlock-watch/1.0` with no contact; (6) Ripple accounts from `ripple.com/.well-known/xrp-ledger.toml` plus a one-time on-ledger domain check (20 requests, inside the 40-request cap of a separate run).
+- Owner item 3 update (2026-11-19): the owner created a free CoinGecko Demo-plan key (no payment) and set `PAIR_TRADING_COINGECKO_DEMO_KEY` as a Windows user environment variable himself; the key never passed through chat or any file. Main checked presence only (set, 27 characters, no whitespace) and one documented `GET /api/v3/ping` with the `x-cg-demo-api-key` header returned 200. No data endpoint was called.
 - Owner pre-authorized Phase 06 Stage 1 EXECUTE to start automatically if the gate is PASS; this contract is CONDITIONAL, so it starts once C1 (baseline at the Stage 1 base) is recorded, which turns the remaining condition into PASS.
 
 Open gaps: none beyond C1 and C2.

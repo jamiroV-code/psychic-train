@@ -39,6 +39,8 @@ The finished workspace has exactly three views: Screen (`/pair-trading`), Pair (
 
 The program is supervised and advances one phase at a time. Default order: **01 -> 06 Stage 1 (archive only) -> 02 -> 03 -> 04 -> 08 -> 05 -> 06 Stage 2 -> 07 -> 09.** The owner may start 05 or 06 Stage 2 earlier, any time after 02, as long as only one phase is in EXECUTE or EVL. Phase 06 Stage 1 touches no shared entry file except its own rows in `sources.json` (`coingecko-supply`, approved 17-11-26; `curated-unlock-schedules`, `unlock-page-watch` and `xrpl-escrow`, the unlock source the owner chose on 18-11-26; and the rejection record of `defillama-emissions`) and its own line in the shared sources-gate assertion below, so it may run while Phase 02 is being prepared; this is the only overlap allowed.
 
+CoinGecko free plan (owner 19-11-26, REF 16): every CoinGecko Demo-key call goes through Phase 02's `budget.acquire`, so Phase 06 Stage 1's CoinGecko steps (rows 1 and 4, the shared client and store) run after Phase 02 is VERIFIED; Stage 1 already runs after Phase 02 on a branch from Phase 02's head (Phase 06 Validate Contract C1, 19-11-26). Rows: 1 and 4 -> 06 Stage 1; 2 and 3 -> 04; 5, 6 and 7 -> 08; 8 -> 06 Stage 2; 9 -> 02. Attribution component -> 03.
+
 ## Shared entry files: holder and transfer order
 
 | File | First holder and edit | Transfer order (each adds its own lines only) |
@@ -51,14 +53,15 @@ The program is supervised and advances one phase at a time. Default order: **01 
 | `api/scripts/pair_trading_identity_probe.py`, `api/tests/pair_trading/test_identity_probe.py`, `api/tests/pair_trading/fixtures/identity/probe/**` | 01 (built, VERIFIED 17-11-26) | 02 for identity probe v2 (REF 5 rule 12, CR-PT-02-4): per-exchange CoinGecko tickers, Hyperliquid quote, eligible-list coin set, perp rules 9 and 10 |
 | `api/models/pair_trading/universe.py`, `web/lib/types/pair-trading/universe.ts` | 01 (VERIFIED 17-11-26) | 02: only the added value `"price-consistency"` in `Evidence.method` and in the TypeScript `Evidence` union (CR-PT-02-3); no other line |
 | Phase 01 data-pinning assertions (shared entry, R-1 18-11-26): `api/tests/pair_trading/test_identity.py::test_committed_registry_is_the_owner_reviewed_probe_proposal`, `test_sources_gate.py::test_real_file_rows_pending_except_probe_and_internal`, `test_universe_router.py::test_only_three_pair_trading_paths_exist`, `test_universe_router.py::test_section_without_a_snapshot_reads_missing_count_and_parity_false` | 01 (VERIFIED 17-11-26); the rest of each test file stays 01's | sequential holders, each editing only its own lines in that assertion: `test_committed_registry_...`: 02 (probe v2 differences, `references`). `test_real_file_rows_...`: 02 and 06 Stage 1 in execution order (18-11-26: 02 first, then 06 Stage 1), then each later phase that approves a row; every holder adds one module constant with its own approved ids (`PHASE02_APPROVED_IDS`, `UNLOCK_STAGE1_IDS`, ...) and two lines placed before the shared `assert approved == ...`: `assert <ITS_IDS> <= approved` and `approved -= <ITS_IDS>`; no existing line changes. `test_only_three_..._paths_exist`: each phase that adds a route adds only its own path (02 first). `test_section_without_a_snapshot_...`: 02 (`bars` rows and collection fields) |
-| `api/data/pair_trading/collector_jobs.py` | 02: explicit job list (bar and conversion jobs) | 04: one line for its activity job |
-| `api/data/pair_trading/budget_shares.json` | 02: one row per venue host its bar and conversion adapters call (P-PT-INV, owner-approved; REF 9) | 04 (only a host without a row, or an owner-approved share change), 05 (one row per announcement host without a row), 06 Stage 2 (one row per borrow host without a row); actual order follows execution order; `budget.py` stays 02's alone |
+| `api/data/pair_trading/collector_jobs.py` | 02: explicit job list (bar and conversion jobs; its identity-probe job, REF 16 row 9) | in execution order: 06 Stage 1 (CoinGecko rows 1 and 4, REF 16), 04 (its activity job and CoinGecko rows 2 and 3), 08 (CoinGecko rows 5, 6, 7), 06 Stage 2 (CoinGecko row 8); each adds only its own job lines |
+| `api/data/pair_trading/budget_shares.json` | 02: one row per venue host its bar and conversion adapters call (P-PT-INV, owner-approved; REF 9), plus the `api.coingecko.com` row (owner 19-11-26: 9,500 per UTC month, 50 per 60 s; REF 16) | 04 (only a host without a row, or an owner-approved share change), 05 (one row per announcement host without a row), 06 Stage 2 (one row per borrow host without a row); actual order follows execution order; `budget.py` stays 02's alone; no later phase edits the `api.coingecko.com` row |
 | `api/tests/pair_trading/no_verdict.py`, `test_no_verdict_contract.py` | 01: lists and the universe models and responses | each phase adds its own models, seeded requests and source-text fields |
 | `web/components/shell/AppNav.tsx` (EXISTING) | 01: one `ROUTES` row | none |
 | `web/playwright.config.ts` (EXISTING) | 01: one chained seeder command; env `PAIR_TRADING_IDENTITY_PATH`, `PAIR_TRADING_SOURCES_PATH`, `PAIR_TRADING_COLLECTOR: "0"` | a phase needing a new E2E env name adds it while it executes |
 | `web/lib/pair-trading/views.ts`, `web/components/pair-trading/SectionNav.tsx` | 01: one surface, no sub-navigation rendered | 03 (label Screen), 04 (adds Pair), 07 (adds Timeline) |
-| `web/app/pair-trading/layout.tsx` | 01: header, status panel, selection bar | 05 (mounts the headline side lane) |
-| `web/app/pair-trading/page.tsx` | 01: coin list | 03 (chart and controls beside the list), 08 (conditions strip) |
+| `web/app/pair-trading/layout.tsx` | 01: header, status panel, selection bar | 03 (one mount of `CoinGeckoAttribution`, REF 16.4), 05 (mounts the headline side lane) |
+| `web/app/pair-trading/page.tsx` | 01: coin list | 03 (chart and controls beside the list), 08 (conditions strip; CoinGecko market block) |
+| `web/components/pair-trading/coins/CoinTable.tsx` | 01: coin list | 08 (one "CoinGecko aggregate" price cell for `no-market-data-source` coins, REF 16.4) |
 | `web/app/pair-trading/pair/page.tsx` | 04 | 08 (conditions strip), 07 (evidence panel) |
 | `web/components/pair-trading/status/SectionStatus.tsx` | 01: source status list | 02 (collection diagnostics block) |
 | `web/components/pair-trading/coin/CoinDetail.tsx` | 01: identity detail | 06 Stage 2 (unlocks and supply block) |
@@ -115,7 +118,8 @@ Status: built, ✅ VERIFIED 17-11-26 (report `phase-01-identity_REPORT_16-11-26.
 | `api/scripts/pair_trading_seed/screen.py` | designed states: late start, gap, unavailable, anchor-not-covered, conversion-unavailable |
 | `api/tests/pair_trading/test_anchors.py`, `test_screen*.py` | golden values, store round trip |
 | `web/components/pair-trading/screen/**`, `web/islands/pair-trading-screen.svelte`, `web/lib/pair-trading/screen-lines.ts`, `web/lib/api/pair-trading/screen.ts`, `web/lib/types/pair-trading/screen.ts`, vitest | chart, controls, list columns |
-| by transfer | router `__init__`, seeder runner, gate lists, `web/app/pair-trading/page.tsx`, `views.ts` + `SectionNav.tsx`, `web/islands/entry.js`, `pair-trading-screen.spec.ts` |
+| `web/components/pair-trading/CoinGeckoAttribution.tsx`, `web/components/pair-trading/__tests__/CoinGeckoAttribution.test.tsx` | "Powered by CoinGecko" attribution with link (REF 16.4, terms 4.3), mounted once in the section layout |
+| by transfer | router `__init__`, seeder runner, gate lists, `web/app/pair-trading/page.tsx`, `web/app/pair-trading/layout.tsx` (one attribution mount), `views.ts` + `SectionNav.tsx`, `web/islands/entry.js`, `pair-trading-screen.spec.ts` |
 
 ## Phase 04 - Pair
 
@@ -123,11 +127,12 @@ Status: built, ✅ VERIFIED 17-11-26 (report `phase-01-identity_REPORT_16-11-26.
 |---|---|
 | `api/analytics/pair_trading/pair.py`, `activity.py`, `pair_context.py` | ratio and three figures from US-dollar prices, per-venue activity, co-movement |
 | `api/data/pair_trading/activity_<source>.py`, `activity_store.py` | per-venue activity adapters and forward-only store; the activity job is added as one line in `collector_jobs.py` (by transfer); `collector.py` is not edited |
+| `api/data/pair_trading/activity_coingecko_tickers.py`, `activity_coingecko_derivatives.py`, `api/tests/pair_trading/test_activity_coingecko_tickers.py`, `test_activity_coingecko_derivatives.py`, `fixtures/activity/coingecko/**` | CoinGecko rows 2 and 3 (REF 16): per-venue spread, depth, volume, stale and anomaly flags via CoinGecko; derivatives funding, open interest, basis, volume per venue, attached only to `verified` perp rows; two job lines in `collector_jobs.py` |
 | `api/models/pair_trading/pair.py`, `api/routers/pair_trading/pair.py` | `/pair`, `/pair/activity`, `/pair/context` |
 | `api/scripts/pair_trading_seed/pair.py`, `api/scripts/pair_trading_probe_activity.py` | seed (incl. the two-quote worked case), owner-PC shape probe |
 | `api/tests/pair_trading/test_pair*.py`, `test_activity*.py`, `fixtures/activity/**` | tests |
 | `web/app/pair-trading/pair/page.tsx`, `web/components/pair-trading/pair/**`, `web/islands/pair-trading-ratio.svelte`, `web/lib/api/pair-trading/pair.ts`, `web/lib/types/pair-trading/pair.ts`, `web/e2e/pair-trading-pair.spec.ts`, vitest | Pair view |
-| by transfer | router `__init__`, seeder runner, `sources.json` rows, gate lists, `views.ts` + `SectionNav.tsx`, `web/islands/entry.js`, `budget_shares.json` (only a new host row or an owner-approved share change) |
+| by transfer | router `__init__`, seeder runner, `sources.json` rows (incl. `coingecko-tickers`, `coingecko-derivatives`), gate lists, `views.ts` + `SectionNav.tsx`, `web/islands/entry.js`, `budget_shares.json` (only a new host row or an owner-approved share change), `collector_jobs.py` |
 
 ## Phase 05 - headlines and exchange announcements (side lane)
 
@@ -153,24 +158,26 @@ Note 18-11-26: the owner chose the curated schedule file as the unlock source (u
 | `api/data/pair_trading/unlock_schedules/<coin_id>.json` | reviewed curated schedule, one file per coin, added batch by batch with the owner's approval per entry (REF 12.1) |
 | `api/data/pair_trading/unlock_schedules.py`, `api/scripts/pair_trading_unlock_review.py` | schema validator and reader; batch review table, approval writer and folder check |
 | `api/data/pair_trading/supply_archive.py` | immutable daily archive (first write wins) |
-| `api/data/pair_trading/supply_inputs_coingecko.py`, `onchain_xrpl_escrow.py`, `unlock_page_watch.py` | supply-input snapshot (Demo key), XRPL escrow evidence check, cited-page watcher (metadata only) |
+| `api/data/pair_trading/supply_inputs_coingecko.py`, `onchain_xrpl_escrow.py`, `unlock_page_watch.py` | supply-input snapshot (REF 16 row 1, hourly collector job since 19-11-26), XRPL escrow evidence check, cited-page watcher (metadata only) |
+| `api/data/pair_trading/coingecko_client.py`, `coingecko_store.py`, `coingecko_coin_profile.py`, `api/tests/pair_trading/test_coingecko_client.py`, `test_coingecko_store.py`, `test_coingecko_coin_profile.py`, `fixtures/coingecko/**` | shared CoinGecko Demo-key client (header, `budget.acquire`, REF 16.3 failure states, allow-list projection), per-row store, row 4 coin profile (contract addresses, links, categories); read by phases 04, 08 and 06 Stage 2 |
 | `api/scripts/pair_trading_archive_supply.py` | daily one-shot (`--dry-run`, `--review`) |
 | `deploy/pair-trading/start-pair-archive.ps1`, `register-archive-task.ps1`, `README-archive.md` | scheduler launcher |
 | `api/tests/pair_trading/test_unlock_schedules.py`, `test_unlock_schedules_committed.py`, `test_unlock_review_script.py`, `test_supply_archive*.py`, `test_supply_inputs_coingecko.py`, `test_onchain_xrpl_escrow.py`, `test_unlock_page_watch.py`, `fixtures/supply/schedules/**`, `fixtures/supply/archive/**`, `fixtures/supply/inputs/**`, `fixtures/supply/xrpl/**`, `fixtures/supply/watch/**` | tests |
-| `sources.json`: the rows `curated-unlock-schedules`, `unlock-page-watch` (its `hosts` grow with each approved batch), `xrpl-escrow`, `coingecko-supply`, and `defillama-emissions` (rejection record) only | approval records |
+| `sources.json`: the rows `curated-unlock-schedules`, `unlock-page-watch` (its `hosts` grow with each approved batch), `xrpl-escrow`, `coingecko-supply` (REF 16 row 1), `coingecko-coin-profile` (REF 16 row 4), and `defillama-emissions` (rejection record) only; `collector_jobs.py` by transfer: the row 1 and row 4 job lines only | approval records and job lines |
 
 Stage 2 (after Phase 02 for US-dollar measures and exchange-host adapters):
 
 | Path | Purpose |
 |---|---|
 | `api/data/pair_trading/supply_staking_<chain>.py`, `supply_exchange_balances.py`, `supply_borrow_<venue>.py`, `supply_transfers.py`, `supply_buyback.py`, `supply_store.py` | supply adapters and forward stores; a family's adapter is built only with a validated, approved source |
+| `api/data/pair_trading/supply_treasury_coingecko.py`, `api/tests/pair_trading/test_supply_treasury_coingecko.py`, `fixtures/supply/treasury/**` | CoinGecko row 8 (REF 16): public treasury holdings and transactions by coin, weekly job line in `collector_jobs.py` |
 | `api/data/pair_trading/unlock_schedules/<coin_id>.json` (continued) | curation batches keep adding and re-approving coin files through Stage 2; flags `treasury_transfer` and `relocked` live in these files (REF 12.3), no separate annotation file |
 | `api/analytics/pair_trading/supply.py`, `unlock_measures.py`, `unlock_revisions.py` | four size measures (US-dollar ones through the conversion rule), kinds, revision diff, coverage, `unlock_events`, `schedule_coverage` |
 | `api/models/pair_trading/supply.py`, `api/routers/pair_trading/supply.py` | `/supply/*` |
 | `api/scripts/pair_trading_seed/supply.py`, `api/scripts/pair_trading_probe_supply.py` | seed, owner-PC probes |
 | `api/tests/pair_trading/test_unlock*.py`, `test_supply*.py`, `fixtures/supply/**` (incl. `fixtures/supply/annotations/**`) | tests |
 | `web/components/pair-trading/supply/**` (unlock table, revision list, supply evidence table, coverage list, dated research note), `web/lib/api/pair-trading/supply.ts`, `web/lib/types/pair-trading/supply.ts`, `web/e2e/pair-trading-supply.spec.ts`, vitest | components shown first in the coin drawer, reused by Phase 07 on Pair and Timeline (no page, no tab) |
-| by transfer | router `__init__`, seeder runner, `sources.json` rows, gate lists, `web/components/pair-trading/coin/CoinDetail.tsx`, `budget_shares.json` (borrow host rows) |
+| by transfer | router `__init__`, seeder runner, `sources.json` rows (incl. `coingecko-treasury`), gate lists, `web/components/pair-trading/coin/CoinDetail.tsx`, `budget_shares.json` (borrow host rows), `collector_jobs.py` (row 8 line) |
 
 ## Phase 07 - Timeline and leg evidence
 
@@ -190,11 +197,13 @@ Stage 2 (after Phase 02 for US-dollar measures and exchange-host adapters):
 | Path | Purpose |
 |---|---|
 | `api/analytics/pair_trading/conditions.py` | numbers only, from US-dollar bars |
-| `api/models/pair_trading/conditions.py`, `api/routers/pair_trading/conditions.py` | `/conditions` |
+| `api/data/pair_trading/coingecko_market_chart.py`, `coingecko_global.py`, `coingecko_categories.py`, `api/scripts/pair_trading_coingecko_backfill.py` | CoinGecko rows 5, 6, 7 (REF 16); one-time 365-day backfill command for row 5; three job lines in `collector_jobs.py` |
+| `api/analytics/pair_trading/coingecko_market.py` | row 5 aggregate-price selection (no-market coins only) and the dated row 6 and 7 figures |
+| `api/models/pair_trading/conditions.py`, `api/routers/pair_trading/conditions.py` | `/conditions`, `/conditions/market`, `/conditions/aggregate-prices` |
 | `api/scripts/pair_trading_seed/conditions.py` | seed |
-| `api/tests/pair_trading/test_conditions*.py` | golden values |
-| `web/components/pair-trading/conditions/**`, `web/lib/api/pair-trading/conditions.ts`, `web/lib/types/pair-trading/conditions.ts`, vitest | conditions strip (no page, no tab) |
-| by transfer | router `__init__`, seeder runner, gate lists, `web/app/pair-trading/page.tsx`, `web/app/pair-trading/pair/page.tsx`, `pair-trading-screen.spec.ts`, `pair-trading-pair.spec.ts` |
+| `api/tests/pair_trading/test_conditions*.py`, `test_coingecko_market_chart.py`, `test_coingecko_global.py`, `test_coingecko_categories.py`, `test_coingecko_market.py`, `fixtures/coingecko_market/**` | golden values, adapters, separation of the aggregate series |
+| `web/components/pair-trading/conditions/**` (incl. the CoinGecko market block and the aggregate-price cell), `web/lib/api/pair-trading/conditions.ts`, `web/lib/types/pair-trading/conditions.ts`, vitest | conditions strip and CoinGecko market block (no page, no tab) |
+| by transfer | router `__init__`, seeder runner, gate lists, `sources.json` rows (`coingecko-market-chart`, `coingecko-global`, `coingecko-categories`), `collector_jobs.py` (row 5, 6, 7 lines), `web/app/pair-trading/page.tsx`, `web/components/pair-trading/coins/CoinTable.tsx` (one cell), `web/app/pair-trading/pair/page.tsx`, `pair-trading-screen.spec.ts`, `pair-trading-pair.spec.ts` |
 
 ## Phase 09 - integrated proof
 
@@ -211,13 +220,13 @@ Stage 2 (after Phase 02 for US-dollar measures and exchange-host adapters):
 | Phase | Needs VERIFIED | Entry prerequisites |
 |---|---|---|
 | 01 | Phase 0 (plans validated, owner approval) | approvals for the probe hosts before the live probe (Step G only) |
-| 06 Stage 1 | 01 | answered 18-11-26: unlock source = curated schedule file, page watcher, on-chain checks (XRP first). Still open: the XRPL server approval (after Phase 06 Step S1-0.7), batch B01 approved entry by entry before the first real snapshot, and the owner's Demo key set in the private env before the first supply run (`coingecko-supply` approved 17-11-26) |
+| 06 Stage 1 | 01; 02 for the CoinGecko steps (budget ledger and `api.coingecko.com` row, REF 16) | answered 18-11-26: unlock source = curated schedule file, page watcher, on-chain checks (XRP first). Answered 19-11-26: CoinGecko rows 1 and 4 approved (REF 16), Demo key set as a Windows user env variable. Still open: the XRPL server approval (after Phase 06 Step S1-0.7), batch B01 approved entry by entry before the first real snapshot, and the PVL refresh for rows 1 and 4 |
 | 02 | 01 | answered 17-11-26: D-PT-2 B (separate process), D-PT-4 A, P-PT-INV and three host shares, P-PT-FX (Bitstamp after its fill probe, Kraken fallback), approvals `binance-spot`, `bybit-spot` and the conversion source. Still open inside the phase: Step 0.10 identity probe v2 with the owner's approval of its differences (before Step A), and the conversion fill probe (Step D0) |
-| 03 | 01, 02 | none |
-| 04 | 01, 02, 03 | activity source approvals |
-| 08 | 02, 03, 04 | none |
+| 03 | 01, 02 | none (attribution component, REF 16.4) |
+| 04 | 01, 02, 03 | activity source approvals (CoinGecko rows 2 and 3 approved 19-11-26) |
+| 08 | 02, 03, 04 | none (CoinGecko rows 5, 6, 7 approved 19-11-26) |
 | 05 | 01; 02 for exchange-host adapters (budget) | publisher and announcement source approvals; a `budget_shares.json` row per announcement host |
-| 06 Stage 2 | 01, 02, 06 Stage 1 | supply source approvals per family; supply inputs archived from an approved source; a `budget_shares.json` row per borrow host; `display` for `curated-unlock-schedules` and `coingecko-supply`; curation complete or each remaining coin decided by the owner |
+| 06 Stage 2 | 01, 02, 06 Stage 1 | supply source approvals per family (CoinGecko row 8 approved 19-11-26); supply inputs archived from an approved source; a `budget_shares.json` row per borrow host; `display` for `curated-unlock-schedules` (`coingecko-supply` display approved 19-11-26); curation complete or each remaining coin decided by the owner |
 | 07 | 04, 05, 06, 08 | governance source approval |
 | 09 | 01-08 | all owner-PC probes recorded |
 

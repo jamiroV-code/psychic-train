@@ -203,6 +203,16 @@ Each step ends with its own test gate. Names are from the contracts REF. Every f
 - [ ] E4. Vitest: `ratio-geometry` (the x positions of the bars on both sides of a gap equal their positions in the ungapped fixture; the gap band's width equals two bar widths; no segment crosses the gap); figure cards (three distinct titles, the costs line present, dollar and percent both shown, the amount echoed); render branches (each state of A3 and C5, `not-enough-history`, API error keeps the last data with a dated note, no legs chosen); the activity table has no totals row for a two-venue fixture; rendered-copy check against the forbidden word list plus "profit" and "loss" appearing only inside the fixed sentence; mutation-check each distinct branch once.
 - [ ] E5. Run `pnpm --filter web test` for the touched files, `pnpm --filter web exec tsc --noEmit --incremental false`, `cd web && pnpm build:islands` - green.
 
+### Step E2 - CoinGecko rows 2 and 3 (owner 19-11-26; REF 16)
+
+- [ ] CG0. RESEARCH: re-read the Demo pages for `/coins/{id}/tickers` (with `depth=true`) and `/derivatives` and the terms (4.2(i), 4.3, 6.1); record pages per coin for row 2 and confirm the monthly total stays inside REF 16.2 (lower the run frequency of row 2, not the cap, if it does not).
+- [ ] CG1. `sources.json`: `coingecko-tickers` and `coingecko-derivatives` written as REF 16.5 states (approved 2026-11-19, collect, retain, display, `retain_raw` false, `key_required` true); their ids added to this phase's constant in the sources-gate assertion (R-1 pattern).
+- [ ] CG2. `api/data/pair_trading/activity_coingecko_tickers.py` (row 2) through Phase 06 Stage 1's `coingecko_client.py`: allow-list projection of REF 16.1 row 2, rows keyed by the requested CoinGecko id and labelled "<venue> via CoinGecko"; written to the activity store under source id `coingecko-tickers`; never joined to a verified bar market and never summed with a venue's own row.
+- [ ] CG3. `api/data/pair_trading/activity_coingecko_derivatives.py` (row 3): projection of row 3; a ticker attaches to a coin only when (`market`, `symbol`) equals a `verified` perp row in `identity.json` (REF 5 rules 9 and 10); every other ticker is `identity-unverified` and yields no figure.
+- [ ] CG4. Two job lines in `collector_jobs.py` (by transfer): row 2 twice daily, row 3 every 4 h.
+- [ ] CG5. Tests `test_activity_coingecko_tickers.py`, `test_activity_coingecko_derivatives.py` (fixtures under `fixtures/activity/coingecko/`): projection drops `trust_score` and every unlisted field (REF 13 list); key only in the `x-cg-demo-api-key` header and never in logs; `Demo key missing`, `Demo key rejected` and `monthly-budget-reached` give `source-unavailable` with that reason and no request; an unmatched derivative symbol is `identity-unverified`; `/pair/activity` shows a "via CoinGecko" row next to a venue's own row without a total.
+- [ ] CG6. Owner-PC: one real call per row through `pair_trading_probe_activity.py`; shapes compared with the allow-lists and recorded.
+
 ### Step F - Seeder, E2E, owner-PC probe
 
 - [ ] F1. `api/scripts/pair_trading_seed/pair.py` (`seed`, `check`) and one call in `seed_e2e_pair_trading.py`: through the real writers and the real analytics, a one-quote pair and the two-quote worked case with their manifest values, a leg with a two-bar gap, a pair whose short leg is `anchor-not-covered`, two venues with different activity values for one leg, a venue without open interest, an `identity-unverified` venue row, a pair with too few bars for context. `check()` fails naming any missing state; `test_seed_pair.py` proves it.
@@ -230,6 +240,7 @@ Each step ends with its own test gate. Names are from the contracts REF. Every f
 | P04-11 (part of AC-20) | With one activity source, one bar source or the conversion source failed or stale, only that area is marked with its time, last good data stays dated | pair source-failure-and-staleness scenario: `test_pair_router.py`, `test_pair_states.py`, `test_activity.py`, vitest |
 | P04-12 (C-12, C-10) | No request to an unapproved source; the activity job stays inside the host shares | `test_activity_<source>.py`, `test_activity_job.py`; owner-PC check F4 |
 | P04-13 (C-9) | `collector.py` is unedited; nothing under `cache/perp/**` or `/pairs` is read or changed | `git diff --stat` gate |
+| P04-14 (REF 16 rows 2, 3) | CoinGecko ticker and derivative rows are shown per venue labelled "via CoinGecko", never summed; a derivative row attaches only to a `verified` perp market; excluded fields never reach disk; the three failure reasons are named | Step CG5 tests; owner-PC record CG6 |
 
 ---
 

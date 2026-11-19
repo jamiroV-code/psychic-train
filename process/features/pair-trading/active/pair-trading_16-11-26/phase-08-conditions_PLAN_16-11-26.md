@@ -185,6 +185,15 @@ Each step ends with its own test gate. Names are from the contracts REF. Every n
 - [ ] C4. Vitest: each number renders with name, value and date; each missing state renders its phrase; the left-out and without-trade-count counts are visible; the class and style of a value cell are identical for a positive, a negative and a large value (no value-dependent styling); API error keeps the last data with a dated note; rendered-copy check against the gate's word lists plus the Step 0.4 words; mutation-check each distinct render branch once.
 - [ ] C5. Run `pnpm --filter web test` for the touched files, then `pnpm --filter web exec tsc --noEmit --incremental false` - green.
 
+### Step C2 - CoinGecko rows 5, 6 and 7 (owner 19-11-26; REF 16)
+
+- [ ] CG0. RESEARCH: re-read the Demo pages for `/coins/{id}/market_chart`, `/global`, `/coins/categories` and the terms; record whether terms 6.1 requires row 5 to be refreshed daily or removed after 24 h (an owner question if it does).
+- [ ] CG1. `sources.json`: `coingecko-market-chart`, `coingecko-global`, `coingecko-categories` written as REF 16.5 states; ids added to this phase's constant in the sources-gate assertion.
+- [ ] CG2. Adapters through `coingecko_client.py`: `coingecko_market_chart.py` (row 5; series kind `coingecko-aggregate-daily`), `coingecko_global.py` (row 6), `coingecko_categories.py` (row 7); `api/scripts/pair_trading_coingecko_backfill.py` for the one-time 365-day backfill (owner-run, inside the ledger); three job lines in `collector_jobs.py`: row 5 monthly, row 6 hourly, row 7 daily.
+- [ ] CG3. `api/analytics/pair_trading/coingecko_market.py` and routes `GET /conditions/market` (rows 6 and 7, dated, labelled "CoinGecko") and `GET /conditions/aggregate-prices` (row 5, only for coins whose state is `no-market-data-source`); each route added to the paths assertion. The aggregate series is never read by `read_bars` / `read_usd_bars` or by any `/conditions` number.
+- [ ] CG4. Web: a CoinGecko market block beside the strip on Screen, and one "CoinGecko aggregate" price cell in `CoinTable.tsx` (by transfer) for no-market coins only, with its date.
+- [ ] CG5. Tests `test_coingecko_market_chart.py`, `test_coingecko_global.py`, `test_coingecko_categories.py`, `test_coingecko_market.py`, vitest for the block and the cell: projection drops every unlisted field; the three failure reasons; a coin with a verified market gets no aggregate price; a `/conditions` golden value is unchanged when the aggregate store holds data (no mixing); E2E: the no-market seed coin shows the labelled aggregate price, a market coin does not.
+
 ### Step D - Seeder, E2E, real-data check
 
 - [ ] D1. `api/scripts/pair_trading_seed/conditions.py` (`seed`, `check`) and one call in `seed_e2e_pair_trading.py`: through the real writers and the real analytics, enough bars for one interval's BTC average with a hand-computed manifest value, one interval with too few bars (`not-enough-history`), a coin left out by a gap, a coin whose source has no trade count, cross-quote coins with a moving conversion. `check()` fails naming any missing state; `test_seed_conditions.py` proves it.
@@ -209,6 +218,7 @@ Each step ends with its own test gate. Names are from the contracts REF. Every n
 | P08-9 (part of AC-20) | With a bar source or the conversion source failed or stale, the affected numbers are marked with their time and the rest are unaffected | conditions source-failure-and-staleness scenario: `test_conditions_states.py`, vitest |
 | P08-10 (program rule) | The strip is shown on Screen and on Pair; the workspace still has exactly the views built so far (Screen, Pair) and no new tab | E2E on both specs |
 | P08-11 (real data) | The strip shows real approved-source numbers on the owner's PC | owner-PC check D3 |
+| P08-12 (REF 16 rows 5-7) | Global and category figures are dated and labelled CoinGecko; the CoinGecko aggregate price appears only for no-market coins, labelled, and never feeds a ratio, return or condition number | Step CG5 tests, vitest, E2E |
 
 ---
 

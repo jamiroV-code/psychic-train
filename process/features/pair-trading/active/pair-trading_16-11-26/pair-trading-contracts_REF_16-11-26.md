@@ -281,6 +281,8 @@ Approval status (owner decisions 2026-11-17; the executing phase writes each row
 | `xrpl-escrow` | one XRPL public server (candidate `xrplcluster.com`) | pending | proposed: collect, retain; `retain_raw` no; display no in Stage 1 | decision 2026-11-18 (on-chain checks, XRP first) | `phase-06-supply_REPORT_16-11-26.md` | the server is approved after Phase 06 Step S1-0.7 reads the method page and the server's terms |
 | `defillama-emissions` | `defillama-datasets.llama.fi` | rejected | - | 2026-11-17 | `phase-06-supply_REPORT_16-11-26.md` | undocumented file; replaced by `curated-unlock-schedules` 2026-11-18 |
 | Phase 01 identity-probe rows | the five probe hosts | approved at Phase 01 Step G | collect | Phase 01 report | `phase-01-identity_REPORT_16-11-26.md` | probe v2's added endpoints on the same hosts are covered by the 17-11-26 approval of the probe fix and the perp rule |
+| `coingecko-supply` widened to row 1 of section 16 (label "CoinGecko markets") | `api.coingecko.com` | approved by owner 19-11-26 | collect, retain, display; `retain_raw` no | 2026-11-19 | this REF section 16 (owner decision 19-11-26) | hourly `/coins/markets`; the id is kept so the 17-11-26 record and the Stage 1 pins stay valid; replaces the 17-11-26 row's "display asked at Stage 2" |
+| `coingecko-tickers`, `coingecko-derivatives`, `coingecko-coin-profile`, `coingecko-market-chart`, `coingecko-global`, `coingecko-categories`, `coingecko-treasury` | `api.coingecko.com` | approved by owner 19-11-26 | collect, retain, display; `retain_raw` no | 2026-11-19 | this REF section 16 (owner decision 19-11-26) | rows 2-8 of section 16; each written into `sources.json` by its owning phase (section 16.5) |
 
 Read-only research on a candidate (reading documentation and terms pages) may proceed at each phase's RESEARCH step. Calling a candidate's data endpoint, keeping its data or showing it needs the approval.
 
@@ -404,12 +406,13 @@ def snapshot() -> dict[str, HostBudget]     # for GET /collection
   - **C1** screener refresh worker (`refresh_worker` -> `ccxt_adapter`): `api.hyperliquid.xyz`, every 900 s.
   - **C2** request-time chart fetches (`ccxt_adapter`, fallbacks gate, mexc, kucoin, bitfinex, bigone): `api.hyperliquid.xyz`.
   - **C3** equities fallback (`equities_refresh` -> `equities_fallback`): `api.hyperliquid.xyz`, daily.
-  - **C4** symbol index (`symbol_index.py`): `api.hyperliquid.xyz`, `api.coingecko.com` `/coins/list`, gate, mexc, kucoin; daily.
+  - **C4** symbol index (`symbol_index.py`): `api.hyperliquid.xyz`, `api.coingecko.com` `/coins/list` (keyless, so it does not count against the Demo key's monthly allowance [INFERENCE from the key-based count]), gate, mexc, kucoin; daily.
   - **C5** spot volume worker (`spot_volume_refresh` -> `attention/spot_volume.py`): `api.binance.com`, `api.exchange.coinbase.com`, `api.kraken.com`, DefiLlama; daily 00:40 UTC. Also `attention/exchange_volume.py` (`ccxt.binance`).
   - **C6** perp S1 snapshot: `api.hyperliquid.xyz`, hourly at :55.
   - **C7** perp S2 jobs (not authorized; not running): `fapi.binance.com`, `api.bybit.com`, `api.hyperliquid.xyz`, `data.binance.vision`.
   - **C8** Phase 01 identity probe and its v2 (owner-run): all five probe hosts.
   - **C13** the Phase 02 collector.
+  - **C14** this program's CoinGecko Demo-key callers (section 16 rows 1-9): `api.coingecko.com`, all through `budget.acquire` with the section 16 caps.
   - The attention collector (`api/data/attention_collector.py` -> `attention_pc_refresh`) calls X and Reddit only, no exchange host (read 17-11-26).
   - GitHub runners (C9-C12: attention refresh, narrative snapshot, pairs refresh, CoinGecko jobs) use other IPs.
 
@@ -426,10 +429,11 @@ def snapshot() -> dict[str, HostBudget]     # for GET /collection
   | `api.binance.com` | 6,000 weight / 60 s | 1,200 weight / 60 s |
   | `api.bybit.com` | 600 requests / 5 s | 50 requests / 5 s |
   | `www.bitstamp.net` | 10,000 requests / 600 s | 600 requests / 600 s |
+  | `api.coingecko.com` (Demo key, owner 19-11-26) | 100 requests / 60 s and 10,000 calls / calendar month | 50 requests / 60 s and 9,500 calls / UTC month (multi-window ledger, section 16) |
 
   Proposed and not yet approved, asked when the perp bar sources are: `fapi.binance.com` 480 weight / 60 s, `api.hyperliquid.xyz` 240 weight / 60 s. `api.kraken.com` has no share; one is asked only if the conversion fallback triggers.
 - Perp lane: no agreement exists and none is invented. Both lanes want the forward-only Hyperliquid `metaAndAssetCtxs` snapshot. Phase 02 and Phase 04 plans must work with the perp lane absent (C-9) and must not read, write or lock anything under `cache/perp/`. A shared-collection agreement is an owner decision (D-PT-5); until then this program collects its own copy within its share.
-- Phases 05 and 06: adapters that call a venue host (exchange announcements, margin borrow) call `budget.acquire`, so they wait for Phase 02, and each of their hosts needs a row in `budget_shares.json` (rule above). Phase 06 Stage 1 (the unlock-schedule archive and the daily supply-input snapshot of section 12.1) and Phase 05's publisher feeds call no venue host and do not wait for the budget.
+- Phases 05 and 06: adapters that call a venue host (exchange announcements, margin borrow) call `budget.acquire`, so they wait for Phase 02, and each of their hosts needs a row in `budget_shares.json` (rule above). Since 19-11-26 every CoinGecko Demo-key call (section 16, including Phase 06 Stage 1's rows 1 and 4) also goes through `budget.acquire` for `api.coingecko.com`, so those steps wait for Phase 02. Phase 06 Stage 1's curated-file archive, page watcher and XRPL check and Phase 05's publisher feeds call no budgeted host.
 
 Collector placement (D-PT-2, answered 2026-11-17: **B, separate process with its own Windows logon task**):
 
@@ -458,6 +462,7 @@ All `GET`, all read from the store only (no provider call inside a request), all
 | 06 | `/supply/unlocks?coin=`, `/supply/unlocks/revisions?coin=`, `/supply/evidence?coin=`, `/supply/coverage` | section 12 (shown in the coin drawer, then in the Pair evidence panel and the Timeline) |
 | 07 | `/timeline?start=&end=&long=&short=&narr=`, `/evidence?long=&short=` | section 11.4. `/evidence` returns five per-leg blocks, each with a stated reason when empty: next unlocks, tagged headlines, other supply evidence, narrative, and `dated_events` (the SPEC's "catalyst strip for the two legs": the same composition as `/timeline` limited to the two legs, shown inside the evidence panel on the Pair view; no new view) |
 | 08 | `/conditions?tf=` | dated numbers only, from US-dollar bars: BTC against its long moving average per interval (close, average, length, distance percent), share of universe above its own average, return dispersion, co-movement, relative volume, relative trade count, volatility, optional typical move next to a stated fee. No state name, no wording field. Shown as a strip on Screen and Pair. |
+| 08 | `/conditions/market`, `/conditions/aggregate-prices` | section 16: CoinGecko global and category figures (rows 6, 7), dated and labelled "CoinGecko"; daily "CoinGecko aggregate" US-dollar price for `no-market-data-source` coins only (row 5). Not a bar and not an input to any other figure. |
 | 09 | none | proof only |
 
 Rules: symbols validated against the universe (404 unknown, 422 malformed, pattern like EXISTING `routers/pairs.py::_TICKER`); a sorted list is a plain sortable number column with no computed position or label field (C-7); `market_cap_rank` is the source's own market-value position from the universe snapshot, a fact about the list and the only rank-like field allowed; calculations are done once in `api/analytics/pair_trading/<id>.py` and never in TypeScript (C-10).
@@ -545,12 +550,12 @@ Pinned for the composer (requests from the Phase 07 plan):
 
 Supply inputs for `pct_circulating` and `pct_max_supply` (CR-06-1; Phase 06 Stage 1 builds, Stage 2 reads):
 
-- Source (chosen 2026-11-17): candidate B, CoinGecko `GET /coins/markets` requested by CoinGecko id list, row `coingecko-supply`, approved for `collect` and `retain`; `retain_raw` = no; `display` is asked at Stage 2. Candidate A is dropped with the emissions source. The adapter is `api/data/pair_trading/supply_inputs_coingecko.py`, called by the same daily one-shot, and its projection is archived as the member `supply_inputs.json` under `cache/pair_trading/supply/archive/coingecko-supply/<YYYY-MM-DD>/` through the same first-write-wins writer.
+- Source (chosen 2026-11-17; widened 19-11-26 to row 1 of section 16): candidate B, CoinGecko `GET /coins/markets` requested by CoinGecko id list, row `coingecko-supply`, approved for `collect`, `retain` and (19-11-26) `display`; `retain_raw` = no. Candidate A is dropped with the emissions source. The adapter is `api/data/pair_trading/supply_inputs_coingecko.py`, run hourly as a collector job (section 16.5); the daily one-shot archives its supply projection as the member `supply_inputs.json` under `cache/pair_trading/supply/archive/coingecko-supply/<YYYY-MM-DD>/` through the same first-write-wins writer.
 - Identity: rows are keyed by the CoinGecko id of the universe snapshot (accepting `alt_ids` from `identity.json`), never by ticker. A coin the source does not return reads `missing` for that day. Where the identity registry records a redenomination without a `ratio`, a supply figure is not paired with schedule tokens of the other unit; the measure is `unavailable-input`.
-- Fields and units (allow-list): `circulating_supply` and `max_supply` in tokens (whole coins of that asset, `unit = "tokens"`), as the source states them; `total_supply` kept apart and never substituted for either; no price, market value or volume field is kept, so no second US-dollar path exists. `max_supply` stated as none gives `pct_max_supply` = `missing` with the reason "the source states no maximum supply".
+- Fields and units (allow-list of the archived member): `circulating_supply` and `max_supply` in tokens (whole coins of that asset, `unit = "tokens"`), as the source states them; `total_supply` kept apart and never substituted for either. Row 1's price, market value and volume fields (section 16.1) live only in the section 16 store, are labelled CoinGecko aggregate values and never feed `usd_value`, so no second US-dollar path exists for the measures. `max_supply` stated as none gives `pct_max_supply` = `missing` with the reason "the source states no maximum supply".
 - Time: `observed_at` = the source's own update time for that coin (ISO-8601 UTC), `fetched_at` = fetch time, archive date = UTC fetch date; the three are kept apart. A measure uses the newest archived supply snapshot dated on or before its computation date, never a later one and never an interpolated value; that snapshot's `observed_at` is the measure's `prov.observed_at`, and a snapshot older than the source's `stale_after_seconds` makes the measure `stale`, shown with its date.
-- Calls: one batched request per daily run for the eligible ids (paging limit read from the documentation), stopping at the first 429. The source is not a venue host, so it does not use the budget ledger (it runs before Phase 02 exists); its daily call is added to the list of callers of that host in the Phase 06 Stage 1 report, because a free limit is shared with the existing attention jobs.
-- Key (owner 2026-11-17): a free CoinGecko Demo key, created by the owner and set only in the private environment on the PC as `PAIR_TRADING_COINGECKO_DEMO_KEY` (section 14). The adapter reads it at call time and sends it as CoinGecko documents for Demo keys. It never logs, archives, commits or echoes the key. With the variable unset, nothing is requested and that day's supply snapshot is recorded as failed with the reason "Demo key not set". The row's `key_required` is `true`.
+- Calls (changed 19-11-26, section 16): the hourly row-1 job of section 16 is the only `/coins/markets` caller; the daily one-shot archives, as `supply_inputs.json`, the supply projection of the newest row-1 snapshot fetched at or before the run (no extra call; a snapshot older than 24 h is archived as failed with its age). Every call goes through `budget.acquire("api.coingecko.com", ...)` (section 9) and stops at the first 429.
+- Key (owner 2026-11-17): a free CoinGecko Demo key, created by the owner and set only in the private environment on the PC as `PAIR_TRADING_COINGECKO_DEMO_KEY` (section 14). The adapter reads it at call time and sends it as CoinGecko documents for Demo keys. It never logs, archives, commits or echoes the key. With the variable unset, nothing is requested and that day's supply snapshot is recorded as failed with the reason "Demo key missing" (section 16.3). The row's `key_required` is `true`.
 - Permission: until the chosen source is approved, nothing is requested and both measures read `unavailable-input` with the reason naming the unapproved input. Minimum for Phase 06 VERIFIED: approved supply inputs archived for the universe coins with an upcoming unlock; otherwise AC-13's real-data leg is BLOCKED and goes to the owner.
 
 ### 12.2 Revisions (AC-15)
@@ -602,11 +607,13 @@ Files: `api/tests/pair_trading/test_no_verdict_contract.py` with lists in `api/t
 
 Fields marked `json_schema_extra={"source_text": True}` are exempt from word checks and only from word checks. The marker may be put only on verbatim third-party text (headline title, summary, matched text, recipient label, method text, `kind_text` (the project document's own wording of how an unlock is released, section 12.1), proposal title, proposal choice label); the gate holds the closed list of marked fields, so a computed field cannot hide behind the marker. A computed verdict is never exempt, whatever it is called. The three existing guard tests keep passing unchanged.
 
+Vendor fields never kept (section 6 gate rule 5; owner 19-11-26, section 16): CoinGecko `trust_score` (tickers), `sentiment_votes_up_percentage` / `sentiment_votes_down_percentage`, `coingecko_score`, `developer_score`, `community_score`, `liquidity_score`, `public_interest_score`, `watchlist_portfolio_users`, any "insights" field and any fear-and-greed index. Each CoinGecko adapter's allow-list omits them and a fixture carrying them proves they are absent after projection and on disk.
+
 Coordination note (not an agreement): the perp lane plans its own site-wide label guard. Checked-in headline fixtures that contain its reserved words could trip it, depending on its scan scope. Phase 05 checks that scope at RESEARCH and reports; it does not edit the perp guard.
 
 ## 14. Seeder, env names and tests (PROPOSED)
 
-- Env: `SCREENER_CACHE_ROOT` (EXISTING) redirects everything under `cache/pair_trading/`. New path overrides, resolved at call time, refused by the seeder when they point at the real files: `PAIR_TRADING_IDENTITY_PATH`, `PAIR_TRADING_SOURCES_PATH`. Phase 02 flag `PAIR_TRADING_COLLECTOR` (off under pytest and in the E2E env). Phase 06 Stage 1 secret `PAIR_TRADING_COINGECKO_DEMO_KEY` (owner 2026-11-17): the owner's free CoinGecko Demo key, set only in the private env on the owner's PC. It is never in the repo, `deploy/` files, `playwright.config.ts`, logs or archives, and no test or seeder needs it (tests inject a fake key). Later phases declare their own override names in their plans with the same prefix.
+- Env: `SCREENER_CACHE_ROOT` (EXISTING) redirects everything under `cache/pair_trading/`. New path overrides, resolved at call time, refused by the seeder when they point at the real files: `PAIR_TRADING_IDENTITY_PATH`, `PAIR_TRADING_SOURCES_PATH`. Phase 02 flag `PAIR_TRADING_COLLECTOR` (off under pytest and in the E2E env). Secret `PAIR_TRADING_COINGECKO_DEMO_KEY` (owner 2026-11-17; set 19-11-26 as a Windows user environment variable on the owner's PC): the owner's free CoinGecko Demo key, read at call time by every section 16 caller (Phase 02 identity probe; the Phase 04, 06 and 08 CoinGecko jobs) and sent only in the `x-cg-demo-api-key` header. It is never in the repo, `deploy/` files, `playwright.config.ts`, logs, URLs, error text or archives, and no test or seeder needs it (tests inject a fake key). Later phases declare their own override names in their plans with the same prefix.
 - `api/scripts/seed_e2e_pair_trading.py` calls each phase's seed module explicitly. Seed modules write through the real store writers and run the real analytics, then `check()` asserts every designed state is present and exits non-zero with the missing states (pattern `seed_pairs` / `check_pairs_results`).
 - Facts file: `web/e2e/.pair-trading-manifest.json`.
 - E2E specs: `web/e2e/pair-trading-screen.spec.ts` (Phase 01 creates it for the coin list and status panel; 03 and 08 extend it while they hold the Screen page), `pair-trading-pair.spec.ts` (04; 08 and 07 extend), `pair-trading-timeline.spec.ts` (07), `pair-trading-headlines.spec.ts` (05, side lane), `pair-trading-supply.spec.ts` (06, drawer block), `pair-trading-section.spec.ts` (09). `web/e2e/pairs.spec.ts` must pass unchanged in every phase.
@@ -643,3 +650,75 @@ Changes from the owner decisions of 2026-11-18 and the Phase 02 validation (cont
 - R-1 (registry): the four Phase 01 data-pinning assertions became a shared entry with sequential holders (02 first; 06 Stage 1 and later approving phases on the sources-gate assertion; each route-adding phase on the paths assertion).
 - R-2 (registry): Phase 02 rows name `test_seed_collection.py` and `CollectionStatus.test.tsx`.
 - R-3 (sections 6, 9): `bitstamp-spot` and `kraken-spot` have family `conversion`; back-off lengths 429 60 s, 403 600 s, 418 3,600 s doubling to 3 days.
+
+Changes from the owner decision of 2026-11-19 (CoinGecko free plan; contract owner, 19-11-26; registry, umbrella and phase plans 03, 04, 06 and 08 reconciled the same day; the Phase 02 plan was not edited because its EXECUTE was running):
+
+- CR-CG-1 (new section 16): nine CoinGecko Demo-plan rows with cadence, allow-lists, identity rules, attribution, refresh rule, failure states and owning phase.
+- Section 6: approval records for `coingecko-supply` (widened to row 1, display added) and the seven new row ids.
+- Section 9: caller C14 and the `api.coingecko.com` caps (9,500 per UTC month, 50 per 60 s; Phase 02 builds the multi-window ledger and the row).
+- Section 12.1: the daily archive reads the hourly row-1 snapshot (no extra call) and goes through the budget; key failure reason renamed "Demo key missing".
+- Section 13: CoinGecko vendor fields never kept. Section 14: the key's header and callers.
+
+## 16. CoinGecko free plan (19-11-26)
+
+Owner decision 2026-11-19. Free Demo plan: 10,000 calls per calendar month, 100 per minute, allowance renews on the 1st. Key: `PAIR_TRADING_COINGECKO_DEMO_KEY` (section 14), header `x-cg-demo-api-key` only, base `https://api.coingecko.com/api/v3`. Endpoints are the Demo reference set listed at https://docs.coingecko.com/llms.txt (`demo/reference/*`, read 19-11-26); each owning phase re-reads its endpoint page at RESEARCH and pins the real shape on the owner's PC before its adapter is accepted.
+
+Terms (https://www.coingecko.com/en/api_terms, as summarised by the owner 19-11-26; each owning phase re-reads them at RESEARCH): 4.2(i) no circumvention of limits (one key, no key rotation, no keyless fallback when the key is refused or the budget is spent); 4.3 "Powered by CoinGecko" attribution with a link on every page that shows CoinGecko data; 6.1 stored CoinGecko data is refreshed at least every 24 h.
+
+Excluded (not requested, or dropped at projection): `trust_score`, insights and fear-and-greed (vendor verdicts, D-2; section 13 list); paid-only endpoints (news, circulating-supply charts, token holders). Trending searches are not a row of this program (backlog `coingecko-trending-narrative_NOTE_19-11-26.md`).
+
+### 16.1 Rows
+
+| Row | Source id | Endpoint (Demo) | Cadence | Calls / month | Allow-listed fields | Identity rule | Owning phase |
+|---|---|---|---|---|---|---|---|
+| 1 | `coingecko-supply` (label "CoinGecko markets") | `GET /coins/markets?vs_currency=usd&ids=<universe ids>` | hourly | ~744 | `id`, `current_price`, `market_cap`, `circulating_supply`, `total_supply`, `max_supply`, `total_volume` (24 h aggregate), `price_change_percentage_24h`, `last_updated` | CoinGecko id of the universe snapshot (plus `alt_ids`) | 06 Stage 1 |
+| 2 | `coingecko-tickers` | `GET /coins/{id}/tickers?depth=true` (paged) | twice daily | ~4,600 | per ticker: `market.identifier`, `market.name`, `base`, `target`, `coin_id`, `target_coin_id`, `bid_ask_spread_percentage`, `cost_to_move_up_usd`, `cost_to_move_down_usd`, `volume`, `converted_volume.usd`, `last_traded_at`, `timestamp`, `is_stale`, `is_anomaly` | the request's CoinGecko id (registry key); rows are CoinGecko's per-venue view, labelled with the venue name and "via CoinGecko", never joined to a verified bar market | 04 |
+| 3 | `coingecko-derivatives` | `GET /derivatives` | every 4 h | ~186 | `market`, `symbol`, `index_id`, `contract_type`, `price`, `index`, `basis`, `funding_rate`, `open_interest`, `volume_24h`, `last_traded_at` | symbol strings only: a row attaches to a coin only when (`market`, `symbol`) equals a `verified` perp row of that coin in `identity.json` (section 5 rules 9 and 10); otherwise `identity-unverified`, no figure | 04 |
+| 4 | `coingecko-coin-profile` | `GET /coins/{id}?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false&sparkline=false` | weekly | ~300 | `id`, `symbol`, `platforms` / `detail_platforms` (contract address per platform), `links.homepage`, `links.blockchain_site`, `links.whitepaper`, `links.repos_url`, `categories`, `last_updated` | CoinGecko id | 06 Stage 1 |
+| 5 | `coingecko-market-chart` | `GET /coins/{id}/market_chart?vs_currency=usd&days=365&interval=daily` | 365-day backfill once, then monthly | ~150 | `prices`, `market_caps`, `total_volumes` (time, value) | CoinGecko id | 08 |
+| 6 | `coingecko-global` | `GET /global` | hourly | ~744 | `total_market_cap.usd`, `total_volume.usd`, `market_cap_percentage`, `market_cap_change_percentage_24h_usd`, `active_cryptocurrencies`, `markets`, `updated_at` | none (market-wide) | 08 |
+| 7 | `coingecko-categories` | `GET /coins/categories` | daily | ~31 | `id`, `name`, `market_cap`, `market_cap_change_24h`, `volume_24h`, `updated_at` | category id; a coin's categories come from row 4 | 08 |
+| 8 | `coingecko-treasury` | public treasury holdings by coin id (companies, governments) and transaction history by entity id for the entities listed there (paths re-read at Phase 06 Stage 2 research) | weekly | ~40 | entity `name`, `symbol`, `country`, `total_holdings`, `total_entry_value_usd`, `percentage_of_total_supply`; transactions: date, type, amount, source link | CoinGecko id | 06 Stage 2 |
+| 9 | identity probe (Phase 01/02 probe rows) | `GET /coins/{id}/tickers?exchange_ids=` per exchange, paged (section 5 rule 12) | weekly | ~600 | as Phase 02's probe | section 5 | 02 (already) |
+
+Any field not listed is dropped at the adapter boundary (section 6 rule 5). Row 4's links are curation inputs (Phase 06 Stage 1 batches) and identity evidence candidates; they never make a market `verified` on their own.
+
+### 16.2 Budget
+
+| | Calls / month |
+|---|---|
+| Rows 1-9 | 744 + 4,600 + 186 + 300 + 150 + 744 + 31 + 40 + 600 = 7,395 (~7,400) |
+| Owner cap (ledger) | 9,500 per UTC month; 50 per 60 s |
+| Left under the cap | ~2,100 (paging of rows 2 and 9, calls after a 429 back-off, owner-PC shape probes) |
+| Plan allowance | 10,000; 500 kept outside the cap |
+
+Row 2 at 74 coins x 2 runs x 31 days = 4,588 before paging; a coin needing a second page costs one more call per run, so the owning phase records pages per coin at RESEARCH and lowers its own run frequency, not the cap, if the total would pass 9,500. The ledger (Phase 02: `budget.py` with a monthly and a 60 s window for `api.coingecko.com` in `budget_shares.json`) is the only gate; no caller keeps its own count.
+
+### 16.3 Failure states (`Sourced.state` / `SourceStatus.state`, section 4; no new `ValueState` value)
+
+| Condition | State | `reason` (exact text) | Behaviour |
+|---|---|---|---|
+| Ledger refuses: 9,500 reached this UTC month | `source-unavailable` (last good value dated) | `monthly-budget-reached` | no request until 00:00 UTC on the 1st |
+| Variable unset or empty | `source-unavailable` | `Demo key missing` | no request, no keyless fallback |
+| 401 or 403 naming the key | `source-unavailable` | `Demo key rejected` | that job stops for the run; no retry with another key or none |
+| 429 | section 9 back-off | `rate-limited` | host halted for every ledger caller |
+
+### 16.4 Storage, refresh and display
+
+- Store per row: `cache/pair_trading/coingecko/<source_id>/` through `api/data/pair_trading/coingecko_store.py` (append per fetch, atomic, UTC; `observed_at` = the source's update time, `fetched_at` kept apart). `retain_raw` no.
+- Refresh rule (terms 6.1): rows 1, 2, 3, 6 and 7 refresh within 24 h by cadence. Rows 4, 5, 8 and 9 do not; a displayed value from them is shown with its date, and the owning phase records at RESEARCH whether 6.1 requires a daily refresh or a deletion for that row (an owner question if it does; umbrella Owner Decisions).
+- Row 5 is a separate series kind, `coingecko-aggregate-daily`: labelled "CoinGecko aggregate", never read by `read_bars` / `read_usd_bars`, never a bar source for a ratio, return or condition number and never mixed with venue bars, unless the owner later approves otherwise. Its only display is a daily aggregate US-dollar price for coins that read `no-market-data-source` (section 5 rule 1), in the coin list on Screen by Phase 08 (Phase 08 holds `web/app/pair-trading/page.tsx` after Phase 03 and is the first holder of that surface once row 5 exists).
+- Attribution: `web/components/pair-trading/CoinGeckoAttribution.tsx` ("Powered by CoinGecko", linked to coingecko.com), owned by Phase 03, mounted once in `web/app/pair-trading/layout.tsx` so every view and the drawer carry it.
+
+### 16.5 Routing
+
+| Row | Phase | `collector_jobs.py` line | New files (registry) |
+|---|---|---|---|
+| shared | 06 Stage 1 | - | `coingecko_client.py` (key header, `budget.acquire`, failure states, projection helper), `coingecko_store.py`, their tests |
+| 1, 4 | 06 Stage 1 | hourly row 1, weekly row 4 | `supply_inputs_coingecko.py` (row 1, now hourly), `coingecko_coin_profile.py` |
+| 2, 3 | 04 | twice-daily row 2, 4-hourly row 3 | `activity_coingecko_tickers.py`, `activity_coingecko_derivatives.py` (venue rows in `/pair/activity` labelled "via CoinGecko", never summed) |
+| 5, 6, 7 | 08 | monthly row 5 (plus a one-time backfill command), hourly row 6, daily row 7 | `coingecko_market_chart.py`, `coingecko_global.py`, `coingecko_categories.py`; `GET /conditions/market` (rows 6, 7) and `GET /conditions/aggregate-prices` (row 5, no-market coins only) |
+| 8 | 06 Stage 2 | weekly row 8 | `supply_treasury_coingecko.py` (drawer supply evidence) |
+| 9 | 02 | Phase 02's own line | Phase 02's probe files |
+
+`collector_jobs.py` holders in execution order: 02 -> 06 Stage 1 -> 04 -> 08 -> 06 Stage 2, each adding only its own job lines. Each row's `sources.json` record is written by its owning phase: status `approved`, date 2026-11-19, scope collect, retain, display, `retain_raw` false, `key_required` true, `record_ref` "pair-trading-contracts_REF_16-11-26.md section 16 (owner decision 2026-11-19)".
