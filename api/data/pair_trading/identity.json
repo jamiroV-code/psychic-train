@@ -75,11 +75,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=BTCUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2019-09-08",
@@ -96,11 +96,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=BTCUSDC",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-01-03",
@@ -180,11 +180,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=BTCPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-01-14",
@@ -201,11 +201,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=BTCUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-03-15",
@@ -220,13 +220,13 @@
           "source_id": "hyperliquid-perp",
           "market": "BTC",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price BTCUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -313,11 +313,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=ETHUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2019-11-27",
@@ -334,11 +334,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=ETHUSDC",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-01-03",
@@ -376,11 +376,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -418,11 +418,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ETHPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2022-08-05",
@@ -439,11 +439,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ETHUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-03-15",
@@ -458,13 +458,13 @@
           "source_id": "hyperliquid-perp",
           "market": "ETH",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price ETHUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -480,7 +480,9 @@
     },
     "binancecoin": {
       "symbol": "BNB",
-      "alt_ids": [],
+      "alt_ids": [
+        "bnb"
+      ],
       "markets": [
         {
           "source_id": "binance-spot",
@@ -488,11 +490,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -509,11 +511,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -551,11 +553,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=BNBUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-02-10",
@@ -572,11 +574,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=BNBUSDC",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-01-03",
@@ -593,11 +595,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -614,11 +616,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -635,11 +637,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=BNBPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2022-09-29",
@@ -656,11 +658,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=BNBUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-06-29",
@@ -675,13 +677,13 @@
           "source_id": "hyperliquid-perp",
           "market": "BNB",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price BNBUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -697,7 +699,9 @@
     },
     "ripple": {
       "symbol": "XRP",
-      "alt_ids": [],
+      "alt_ids": [
+        "xrp"
+      ],
       "markets": [
         {
           "source_id": "binance-spot",
@@ -705,11 +709,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -726,11 +730,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -747,11 +751,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=XRPUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-01-06",
@@ -768,11 +772,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=XRPUSDC",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-01-03",
@@ -789,11 +793,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -810,11 +814,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -831,11 +835,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=XRPPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2022-08-05",
@@ -852,11 +856,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=XRPUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-05-13",
@@ -871,13 +875,13 @@
           "source_id": "hyperliquid-perp",
           "market": "XRP",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price XRPUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -964,11 +968,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=SOLUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-09-14",
@@ -985,11 +989,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=SOLUSDC",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-01-03",
@@ -1048,11 +1052,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=SOLPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2022-08-05",
@@ -1069,11 +1073,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=SOLUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-10-15",
@@ -1088,13 +1092,13 @@
           "source_id": "hyperliquid-perp",
           "market": "SOL",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price SOLUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -1160,11 +1164,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=TRXUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-01-15",
@@ -1223,11 +1227,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -1244,11 +1248,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=TRXPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2026-03-19",
@@ -1265,11 +1269,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=TRXUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-08-12",
@@ -1284,13 +1288,13 @@
           "source_id": "hyperliquid-perp",
           "market": "TRX",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price TRXUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -1356,11 +1360,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=HYPEUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-05-30",
@@ -1419,11 +1423,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=HYPEPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-04-30",
@@ -1440,11 +1444,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=HYPEUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-12-04",
@@ -1461,11 +1465,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price HYPEUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -1531,11 +1535,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=ZECUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-02-05",
@@ -1573,11 +1577,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ZECUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-11-24",
@@ -1592,13 +1596,13 @@
           "source_id": "hyperliquid-perp",
           "market": "ZEC",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price ZECUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -1683,13 +1687,13 @@
           "source_id": "hyperliquid-perp",
           "market": "XMR",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
           "status": "unverified",
           "evidence": {
             "method": "venue-field",
             "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -1698,7 +1702,10 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": []
+          "flags": [
+            "no Binance USD-M or Bybit linear perp verified under rule 9",
+            "no verified spot market with a ticker price"
+          ]
         }
       ],
       "lineage": []
@@ -1755,11 +1762,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=DOGEUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-07-10",
@@ -1839,11 +1846,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=DOGEPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-04-22",
@@ -1860,11 +1867,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=DOGEUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-06-02",
@@ -1879,13 +1886,13 @@
           "source_id": "hyperliquid-perp",
           "market": "DOGE",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price DOGEUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -1963,11 +1970,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=LINKUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-01-17",
@@ -1984,11 +1991,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=LINKUSDC",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-02-16",
@@ -2026,11 +2033,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -2047,11 +2054,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=LINKPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-11-28",
@@ -2068,11 +2075,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=LINKUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2018-01-01",
@@ -2087,13 +2094,13 @@
           "source_id": "hyperliquid-perp",
           "market": "LINK",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price LINKUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -2159,11 +2166,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=ADAUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-01-31",
@@ -2180,11 +2187,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=ADAUSDC",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-03-06",
@@ -2222,11 +2229,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -2243,11 +2250,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ADAUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-01-15",
@@ -2262,13 +2269,13 @@
           "source_id": "hyperliquid-perp",
           "market": "ADA",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price ADAUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -2340,11 +2347,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=XLMUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-01-20",
@@ -2403,11 +2410,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=XLMPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-11-28",
@@ -2424,11 +2431,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=XLMUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-08-12",
@@ -2443,13 +2450,13 @@
           "source_id": "hyperliquid-perp",
           "market": "XLM",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price XLMUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -2515,11 +2522,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=BCHUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2019-12-19",
@@ -2578,11 +2585,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -2599,11 +2606,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=BCHPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-04-30",
@@ -2620,11 +2627,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=BCHUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2018-01-01",
@@ -2639,13 +2646,13 @@
           "source_id": "hyperliquid-perp",
           "market": "BCH",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price BCHUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -2711,11 +2718,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=NEARUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-10-15",
@@ -2732,11 +2739,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=NEARUSDC",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-04-11",
@@ -2774,11 +2781,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -2795,11 +2802,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=NEARUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-10-11",
@@ -2814,13 +2821,13 @@
           "source_id": "hyperliquid-perp",
           "market": "NEAR",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price NEARUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -2886,11 +2893,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=LTCUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-01-09",
@@ -2907,11 +2914,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=LTCUSDC",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-04-11",
@@ -2949,11 +2956,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -2970,11 +2977,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=LTCPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-04-30",
@@ -2991,11 +2998,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=LTCUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2018-01-01",
@@ -3010,13 +3017,13 @@
           "source_id": "hyperliquid-perp",
           "market": "LTC",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price LTCUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3032,7 +3039,9 @@
     },
     "canton-network": {
       "symbol": "CC",
-      "alt_ids": [],
+      "alt_ids": [
+        "canton"
+      ],
       "markets": [
         {
           "source_id": "binance-usdm",
@@ -3040,11 +3049,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=CCUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-10-31",
@@ -3061,11 +3070,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3082,11 +3091,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3103,11 +3112,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=CCUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-10-31",
@@ -3122,13 +3131,13 @@
           "source_id": "hyperliquid-perp",
           "market": "CC",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.bybit.com/v5/market/tickers?category=spot CCUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3144,7 +3153,9 @@
     },
     "avalanche-2": {
       "symbol": "AVAX",
-      "alt_ids": [],
+      "alt_ids": [
+        "avalanche"
+      ],
       "markets": [
         {
           "source_id": "binance-spot",
@@ -3152,11 +3163,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3173,11 +3184,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3194,11 +3205,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=AVAXUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-09-23",
@@ -3215,11 +3226,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=AVAXUSDC",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-03-20",
@@ -3236,11 +3247,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3257,11 +3268,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3278,11 +3289,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=AVAXUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-09-15",
@@ -3297,13 +3308,13 @@
           "source_id": "hyperliquid-perp",
           "market": "AVAX",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price AVAXUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3369,11 +3380,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=UNIUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-09-18",
@@ -3432,11 +3443,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3453,11 +3464,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=UNIPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-04-30",
@@ -3474,11 +3485,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=UNIUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-11-30",
@@ -3493,13 +3504,13 @@
           "source_id": "hyperliquid-perp",
           "market": "UNI",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price UNIUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3515,7 +3526,9 @@
     },
     "the-open-network": {
       "symbol": "GRAM",
-      "alt_ids": [],
+      "alt_ids": [
+        "gram"
+      ],
       "markets": [
         {
           "source_id": "binance-spot",
@@ -3523,11 +3536,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3544,11 +3557,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3565,11 +3578,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=GRAMUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2026-07-02",
@@ -3586,11 +3599,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3607,11 +3620,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3628,11 +3641,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=GRAMUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2026-06-22",
@@ -3647,13 +3660,13 @@
           "source_id": "hyperliquid-perp",
           "market": "GRAM",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price GRAMUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3729,11 +3742,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=SUIUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2023-05-03",
@@ -3750,11 +3763,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=SUIUSDC",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-02-08",
@@ -3813,11 +3826,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=SUIPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-04-26",
@@ -3834,11 +3847,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=SUIUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2023-05-02",
@@ -3853,13 +3866,13 @@
           "source_id": "hyperliquid-perp",
           "market": "SUI",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price SUIUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3875,7 +3888,9 @@
     },
     "hedera-hashgraph": {
       "symbol": "HBAR",
-      "alt_ids": [],
+      "alt_ids": [
+        "hedera"
+      ],
       "markets": [
         {
           "source_id": "binance-spot",
@@ -3883,11 +3898,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3904,11 +3919,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3925,11 +3940,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=HBARUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-03-17",
@@ -3967,11 +3982,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -3988,11 +4003,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -4009,11 +4024,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=HBARPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-07-22",
@@ -4030,11 +4045,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=HBARUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-10-25",
@@ -4049,13 +4064,13 @@
           "source_id": "hyperliquid-perp",
           "market": "HBAR",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price HBARUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -4071,7 +4086,9 @@
     },
     "quant-network": {
       "symbol": "QNT",
-      "alt_ids": [],
+      "alt_ids": [
+        "quant"
+      ],
       "markets": [
         {
           "source_id": "binance-spot",
@@ -4079,11 +4096,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -4100,11 +4117,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=QNTUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2022-10-18",
@@ -4121,11 +4138,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -4142,11 +4159,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=QNTUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2023-06-19",
@@ -4212,11 +4229,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1000,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=1000SHIBUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-05-10",
@@ -4225,9 +4242,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "multiplier read from base-asset spelling; needs announcement"
-          ]
+          "flags": []
         },
         {
           "source_id": "binance-usdm",
@@ -4235,11 +4250,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1000,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=1000SHIBUSDC",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-03-28",
@@ -4248,9 +4263,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "multiplier read from base-asset spelling; needs announcement"
-          ]
+          "flags": []
         },
         {
           "source_id": "bybit-spot",
@@ -4300,11 +4313,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1000,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=SHIB1000PERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-05-10",
@@ -4313,9 +4326,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "multiplier read from base-asset spelling; needs announcement"
-          ]
+          "flags": []
         },
         {
           "source_id": "bybit-linear",
@@ -4323,11 +4334,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1000,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=SHIB1000USDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-10-20",
@@ -4336,21 +4347,19 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "multiplier read from base-asset spelling; needs announcement"
-          ]
+          "flags": []
         },
         {
           "source_id": "hyperliquid-perp",
           "market": "kSHIB",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1000,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price SHIBUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -4359,9 +4368,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "multiplier read from base-asset spelling; needs announcement"
-          ]
+          "flags": []
         }
       ],
       "lineage": []
@@ -4446,11 +4453,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=TAOUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-04-11",
@@ -4467,11 +4474,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=TAOPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-07-22",
@@ -4488,11 +4495,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=TAOUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-01-30",
@@ -4507,13 +4514,13 @@
           "source_id": "hyperliquid-perp",
           "market": "TAO",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price TAOUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -4656,11 +4663,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=AAVEUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-10-16",
@@ -4719,11 +4726,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -4740,11 +4747,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=AAVEPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-04-30",
@@ -4761,11 +4768,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=AAVEUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-05-13",
@@ -4780,13 +4787,13 @@
           "source_id": "hyperliquid-perp",
           "market": "AAVE",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price AAVEUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -4852,11 +4859,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1000,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=1000PEPEUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2023-05-05",
@@ -4865,9 +4872,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "multiplier read from base-asset spelling; needs announcement"
-          ]
+          "flags": []
         },
         {
           "source_id": "binance-usdm",
@@ -4919,11 +4924,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -4940,11 +4945,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1000,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=1000PEPEPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-04-24",
@@ -4953,9 +4958,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "multiplier read from base-asset spelling; needs announcement"
-          ]
+          "flags": []
         },
         {
           "source_id": "bybit-linear",
@@ -4963,11 +4966,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1000,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=1000PEPEUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2023-05-03",
@@ -4976,21 +4979,19 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "multiplier read from base-asset spelling; needs announcement"
-          ]
+          "flags": []
         },
         {
           "source_id": "hyperliquid-perp",
           "market": "kPEPE",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1000,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price PEPEUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -4999,9 +5000,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "multiplier read from base-asset spelling; needs announcement"
-          ]
+          "flags": []
         }
       ],
       "lineage": []
@@ -5058,11 +5057,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=ENAUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-04-02",
@@ -5121,11 +5120,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -5142,11 +5141,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ENAPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-11-28",
@@ -5163,11 +5162,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ENAUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-04-02",
@@ -5182,13 +5181,13 @@
           "source_id": "hyperliquid-perp",
           "market": "ENA",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price ENAUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -5204,7 +5203,9 @@
     },
     "ondo-finance": {
       "symbol": "ONDO",
-      "alt_ids": [],
+      "alt_ids": [
+        "ondo"
+      ],
       "markets": [
         {
           "source_id": "binance-spot",
@@ -5212,11 +5213,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -5233,11 +5234,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -5254,11 +5255,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=ONDOUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-01-20",
@@ -5275,11 +5276,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -5296,11 +5297,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -5317,11 +5318,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ONDOPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-05-08",
@@ -5338,11 +5339,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ONDOUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-01-22",
@@ -5357,13 +5358,13 @@
           "source_id": "hyperliquid-perp",
           "market": "ONDO",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price ONDOUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -5429,11 +5430,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=ASTERUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-09-19",
@@ -5471,11 +5472,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ASTERPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2026-01-20",
@@ -5492,11 +5493,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ASTERUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-09-19",
@@ -5511,13 +5512,13 @@
           "source_id": "hyperliquid-perp",
           "market": "ASTER",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price ASTERUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -5583,11 +5584,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=WLFIUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-08-23",
@@ -5646,11 +5647,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=WLFIPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-09-16",
@@ -5667,11 +5668,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=WLFIUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-08-23",
@@ -5686,13 +5687,13 @@
           "source_id": "hyperliquid-perp",
           "market": "WLFI",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price WLFIUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -5758,11 +5759,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=ICPUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-07-30",
@@ -5821,11 +5822,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ICPPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2026-01-21",
@@ -5842,11 +5843,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ICPUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-09-15",
@@ -5861,13 +5862,13 @@
           "source_id": "hyperliquid-perp",
           "market": "ICP",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price ICPUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -5961,11 +5962,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=PUMPUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-07-10",
@@ -6022,13 +6023,13 @@
           "source_id": "hyperliquid-perp",
           "market": "PUMP",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price PUMPUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -6094,11 +6095,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=DOTUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-08-22",
@@ -6136,11 +6137,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -6157,11 +6158,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=DOTPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-11-28",
@@ -6178,11 +6179,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=DOTUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-03-18",
@@ -6197,13 +6198,13 @@
           "source_id": "hyperliquid-perp",
           "market": "DOT",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price DOTUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -6269,11 +6270,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=MORPHOUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-11-27",
@@ -6311,11 +6312,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=MORPHOUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-11-22",
@@ -6330,13 +6331,13 @@
           "source_id": "hyperliquid-perp",
           "market": "MORPHO",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price MORPHOUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -6402,11 +6403,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=MNTPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-04-24",
@@ -6423,11 +6424,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=MNTUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2023-10-02",
@@ -6442,13 +6443,13 @@
           "source_id": "hyperliquid-perp",
           "market": "MNT",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.bybit.com/v5/market/tickers?category=spot MNTUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -6514,11 +6515,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=SKYUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-09-09",
@@ -6556,11 +6557,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=SKYUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-08-11",
@@ -6575,13 +6576,13 @@
           "source_id": "hyperliquid-perp",
           "market": "SKY",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price SKYUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -6636,11 +6637,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=JSTUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-04-28",
@@ -6678,11 +6679,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=JSTUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2022-02-18",
@@ -6704,7 +6705,9 @@
     },
     "worldcoin-wld": {
       "symbol": "WLD",
-      "alt_ids": [],
+      "alt_ids": [
+        "worldcoin"
+      ],
       "markets": [
         {
           "source_id": "binance-spot",
@@ -6712,11 +6715,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -6733,11 +6736,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -6754,11 +6757,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=WLDUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2023-07-24",
@@ -6775,11 +6778,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=WLDUSDC",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-03-14",
@@ -6796,11 +6799,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -6817,11 +6820,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -6838,11 +6841,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=WLDPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-05-10",
@@ -6859,11 +6862,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=WLDUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2023-07-24",
@@ -6878,13 +6881,13 @@
           "source_id": "hyperliquid-perp",
           "market": "WLD",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price WLDUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -6908,11 +6911,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=VVVUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-01-29",
@@ -6950,11 +6953,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=VVVUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-01-28",
@@ -6969,13 +6972,13 @@
           "source_id": "hyperliquid-perp",
           "market": "VVV",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.bybit.com/v5/market/tickers?category=spot VVVUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7041,11 +7044,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=ETCUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-01-16",
@@ -7083,11 +7086,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ETCPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2022-09-01",
@@ -7104,11 +7107,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ETCUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-06-29",
@@ -7123,13 +7126,13 @@
           "source_id": "hyperliquid-perp",
           "market": "ETC",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price ETCUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7195,11 +7198,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=ARBUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2023-03-23",
@@ -7216,11 +7219,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=ARBUSDC",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-04-18",
@@ -7279,11 +7282,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ARBPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-04-22",
@@ -7300,11 +7303,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ARBUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2023-03-23",
@@ -7319,13 +7322,13 @@
           "source_id": "hyperliquid-perp",
           "market": "ARB",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price ARBUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7369,7 +7372,9 @@
     },
     "polygon-ecosystem-token": {
       "symbol": "POL",
-      "alt_ids": [],
+      "alt_ids": [
+        "polygon"
+      ],
       "markets": [
         {
           "source_id": "binance-spot",
@@ -7377,11 +7382,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7398,11 +7403,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7419,11 +7424,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=POLUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-09-13",
@@ -7440,11 +7445,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7461,11 +7466,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7482,11 +7487,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=POLPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-09-18",
@@ -7503,11 +7508,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=POLUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-09-05",
@@ -7522,13 +7527,13 @@
           "source_id": "hyperliquid-perp",
           "market": "POL",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price POLUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7554,7 +7559,9 @@
     },
     "jupiter-exchange-solana": {
       "symbol": "JUP",
-      "alt_ids": [],
+      "alt_ids": [
+        "jupiter"
+      ],
       "markets": [
         {
           "source_id": "binance-spot",
@@ -7562,11 +7569,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7583,11 +7590,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7604,11 +7611,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=JUPUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-01-31",
@@ -7625,11 +7632,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7646,11 +7653,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7667,11 +7674,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=JUPUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-01-31",
@@ -7686,13 +7693,13 @@
           "source_id": "hyperliquid-perp",
           "market": "JUP",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price JUPUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7714,7 +7721,9 @@
     },
     "render-token": {
       "symbol": "RENDER",
-      "alt_ids": [],
+      "alt_ids": [
+        "render"
+      ],
       "markets": [
         {
           "source_id": "binance-spot",
@@ -7722,11 +7731,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7743,11 +7752,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7764,11 +7773,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=RENDERUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-07-26",
@@ -7785,11 +7794,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7806,11 +7815,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7827,11 +7836,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=RENDERUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-07-26",
@@ -7846,13 +7855,13 @@
           "source_id": "hyperliquid-perp",
           "market": "RENDER",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price RENDERUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -7886,11 +7895,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=KASUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2023-11-17",
@@ -7949,11 +7958,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=KASPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2026-03-20",
@@ -7970,11 +7979,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=KASUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2023-08-04",
@@ -7989,13 +7998,13 @@
           "source_id": "hyperliquid-perp",
           "market": "KAS",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.bybit.com/v5/market/tickers?category=spot KASUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -8061,11 +8070,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=NIGHTUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-12-10",
@@ -8103,11 +8112,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=NIGHTPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2026-03-19",
@@ -8124,11 +8133,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=NIGHTUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-12-09",
@@ -8194,11 +8203,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=ALGOUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-06-16",
@@ -8257,11 +8266,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ALGOUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-09-23",
@@ -8276,13 +8285,13 @@
           "source_id": "hyperliquid-perp",
           "market": "ALGO",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price ALGOUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -8298,7 +8307,9 @@
     },
     "cosmos": {
       "symbol": "ATOM",
-      "alt_ids": [],
+      "alt_ids": [
+        "cosmos-hub"
+      ],
       "markets": [
         {
           "source_id": "binance-spot",
@@ -8306,11 +8317,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -8327,11 +8338,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -8348,11 +8359,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=ATOMUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-02-07",
@@ -8369,11 +8380,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -8390,11 +8401,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -8411,11 +8422,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ATOMUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-10-11",
@@ -8430,13 +8441,13 @@
           "source_id": "hyperliquid-perp",
           "market": "ATOM",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price ATOMUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -8458,7 +8469,9 @@
     },
     "injective-protocol": {
       "symbol": "INJ",
-      "alt_ids": [],
+      "alt_ids": [
+        "injective"
+      ],
       "markets": [
         {
           "source_id": "binance-spot",
@@ -8466,11 +8479,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -8487,11 +8500,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -8508,11 +8521,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=INJUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2022-08-16",
@@ -8529,11 +8542,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -8550,11 +8563,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -8571,11 +8584,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=INJPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-07-22",
@@ -8592,11 +8605,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=INJUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2022-08-17",
@@ -8611,13 +8624,13 @@
           "source_id": "hyperliquid-perp",
           "market": "INJ",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price INJUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -8690,11 +8703,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=LITUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-12-23",
@@ -8732,11 +8745,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=LITUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-12-30",
@@ -8751,13 +8764,13 @@
           "source_id": "hyperliquid-perp",
           "market": "LIT",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.bybit.com/v5/market/tickers?category=spot LITUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -8878,11 +8891,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=ZROUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-06-20",
@@ -8941,11 +8954,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ZROUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2024-06-20",
@@ -8960,13 +8973,13 @@
           "source_id": "hyperliquid-perp",
           "market": "ZRO",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price ZROUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -8982,7 +8995,9 @@
     },
     "xdce-crowd-sale": {
       "symbol": "XDC",
-      "alt_ids": [],
+      "alt_ids": [
+        "xdc-network"
+      ],
       "markets": [
         {
           "source_id": "bybit-spot",
@@ -8990,11 +9005,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -9011,11 +9026,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=XDCUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-02-10",
@@ -9039,11 +9054,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=PIEVERSEUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-11-14",
@@ -9081,11 +9096,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=PIEVERSEUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2025-11-14",
@@ -9157,11 +9172,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=FILUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2020-10-16",
@@ -9241,11 +9256,11 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=FILPERP",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2026-01-21",
@@ -9262,11 +9277,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=FILUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-06-29",
@@ -9281,13 +9296,13 @@
           "source_id": "hyperliquid-perp",
           "market": "FIL",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price FILUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -9309,7 +9324,9 @@
     },
     "pancakeswap-token": {
       "symbol": "CAKE",
-      "alt_ids": [],
+      "alt_ids": [
+        "pancakeswap"
+      ],
       "markets": [
         {
           "source_id": "binance-spot",
@@ -9317,11 +9334,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -9338,11 +9355,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -9359,11 +9376,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=CAKEUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2023-11-02",
@@ -9380,11 +9397,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -9401,11 +9418,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=CAKEUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2023-11-03",
@@ -9420,13 +9437,13 @@
           "source_id": "hyperliquid-perp",
           "market": "CAKE",
           "kind": "perp",
-          "quote": "USDC",
+          "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price CAKEUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -9442,7 +9459,9 @@
     },
     "blockstack": {
       "symbol": "STX",
-      "alt_ids": [],
+      "alt_ids": [
+        "stacks"
+      ],
       "markets": [
         {
           "source_id": "binance-spot",
@@ -9450,11 +9469,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -9471,11 +9490,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.binance.com/api/v3/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -9492,11 +9511,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=STXUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2023-02-20",
@@ -9513,11 +9532,11 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -9534,11 +9553,11 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
-            "method": "venue-field",
+            "method": "third-party-mapping",
             "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
-            "checked_at": "2026-11-17"
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,
@@ -9555,11 +9574,11 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.bybit.com/v5/market/instruments-info?category=linear",
-            "checked_at": "2026-11-17"
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=STXUSDT",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": "2021-11-30",
@@ -9574,13 +9593,456 @@
           "source_id": "hyperliquid-perp",
           "market": "STX",
           "kind": "perp",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price STXUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        }
+      ],
+      "lineage": []
+    },
+    "ether-fi": {
+      "symbol": "ETHFI",
+      "alt_ids": [],
+      "markets": [
+        {
+          "source_id": "binance-spot",
+          "market": "ETHFIUSDT",
+          "kind": "spot",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "third-party-mapping",
+            "ref": "https://api.binance.com/api/v3/exchangeInfo",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        },
+        {
+          "source_id": "binance-spot",
+          "market": "ETHFIUSDC",
+          "kind": "spot",
+          "quote": "USDC",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "third-party-mapping",
+            "ref": "https://api.binance.com/api/v3/exchangeInfo",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        },
+        {
+          "source_id": "binance-usdm",
+          "market": "ETHFIUSDT",
+          "kind": "perp",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "venue-field",
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=ETHFIUSDT",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": "2024-03-18",
+            "at": "2024-03-18T15:30:00Z",
+            "basis": "venue-onboard-field"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        },
+        {
+          "source_id": "binance-usdm",
+          "market": "ETHFIUSDC",
+          "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
           "status": "unverified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.hyperliquid.xyz/info",
-            "checked_at": "2026-11-17"
+            "ref": "https://fapi.binance.com/fapi/v1/exchangeInfo",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": "2024-05-02",
+            "at": "2024-05-02T07:15:00Z",
+            "basis": "venue-onboard-field"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": [
+            "no index constituent is a verified spot market of this coin"
+          ]
+        },
+        {
+          "source_id": "bybit-spot",
+          "market": "ETHFIUSDT",
+          "kind": "spot",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "third-party-mapping",
+            "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        },
+        {
+          "source_id": "bybit-linear",
+          "market": "ETHFIPERP",
+          "kind": "perp",
+          "quote": "USDC",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "venue-field",
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ETHFIPERP",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": "2024-04-24",
+            "at": "2024-04-24T12:21:09Z",
+            "basis": "venue-onboard-field"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        },
+        {
+          "source_id": "bybit-linear",
+          "market": "ETHFIUSDT",
+          "kind": "perp",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "venue-field",
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=ETHFIUSDT",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": "2024-03-18",
+            "at": "2024-03-18T13:16:43Z",
+            "basis": "venue-onboard-field"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        },
+        {
+          "source_id": "hyperliquid-perp",
+          "market": "ETHFI",
+          "kind": "perp",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price ETHFIUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        }
+      ],
+      "lineage": []
+    },
+    "pyth-network": {
+      "symbol": "PYTH",
+      "alt_ids": [],
+      "markets": [
+        {
+          "source_id": "binance-spot",
+          "market": "PYTHUSDT",
+          "kind": "spot",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "third-party-mapping",
+            "ref": "https://api.binance.com/api/v3/exchangeInfo",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        },
+        {
+          "source_id": "binance-spot",
+          "market": "PYTHUSDC",
+          "kind": "spot",
+          "quote": "USDC",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "third-party-mapping",
+            "ref": "https://api.binance.com/api/v3/exchangeInfo",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        },
+        {
+          "source_id": "binance-usdm",
+          "market": "PYTHUSDT",
+          "kind": "perp",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "venue-field",
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=PYTHUSDT",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": "2023-11-22",
+            "at": "2023-11-22T14:30:00Z",
+            "basis": "venue-onboard-field"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        },
+        {
+          "source_id": "bybit-spot",
+          "market": "PYTHUSDT",
+          "kind": "spot",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "third-party-mapping",
+            "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        },
+        {
+          "source_id": "bybit-spot",
+          "market": "PYTHUSDC",
+          "kind": "spot",
+          "quote": "USDC",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "third-party-mapping",
+            "ref": "https://api.bybit.com/v5/market/instruments-info?category=spot",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        },
+        {
+          "source_id": "bybit-linear",
+          "market": "PYTHUSDT",
+          "kind": "perp",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "venue-field",
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=PYTHUSDT",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": "2023-11-21",
+            "at": "2023-11-21T05:09:10Z",
+            "basis": "venue-onboard-field"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        },
+        {
+          "source_id": "hyperliquid-perp",
+          "market": "PYTH",
+          "kind": "perp",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price PYTHUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        }
+      ],
+      "lineage": []
+    },
+    "dash": {
+      "symbol": "DASH",
+      "alt_ids": [],
+      "markets": [
+        {
+          "source_id": "binance-spot",
+          "market": "DASHUSDT",
+          "kind": "spot",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "third-party-mapping",
+            "ref": "https://api.binance.com/api/v3/exchangeInfo",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        },
+        {
+          "source_id": "binance-spot",
+          "market": "DASHUSDC",
+          "kind": "spot",
+          "quote": "USDC",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "third-party-mapping",
+            "ref": "https://api.binance.com/api/v3/exchangeInfo",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        },
+        {
+          "source_id": "binance-usdm",
+          "market": "DASHUSDT",
+          "kind": "perp",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "venue-field",
+            "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=DASHUSDT",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": "2020-02-04",
+            "at": "2020-02-04T08:05:00Z",
+            "basis": "venue-onboard-field"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        },
+        {
+          "source_id": "bybit-linear",
+          "market": "DASHUSDT",
+          "kind": "perp",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "venue-field",
+            "ref": "https://api.bybit.com/v5/market/index-price-components?indexName=DASHUSDT",
+            "checked_at": "2026-11-19"
+          },
+          "listing_start": {
+            "date": "2021-10-12",
+            "at": "2021-10-12T00:00:00Z",
+            "basis": "venue-onboard-field"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": []
+        },
+        {
+          "source_id": "hyperliquid-perp",
+          "market": "DASH",
+          "kind": "perp",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "price-consistency",
+            "ref": "https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price DASHUSDT read 2026-11-19T18:17:52Z",
+            "checked_at": "2026-11-19"
           },
           "listing_start": {
             "date": null,

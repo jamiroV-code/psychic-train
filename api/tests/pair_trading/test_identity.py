@@ -130,20 +130,23 @@ def test_alt_id_used_twice_fails(fixture_registry):
 
 
 def test_committed_registry_is_the_owner_reviewed_probe_proposal():
-    """G6 (owner approval 2026-11-17): rows exactly as the 2026-11-17 probe proposed them; lineage kept with
-    `ratio: null`; a multiplier read from the ticker spelling is never verified and carries the review flag."""
+    """G6 (owner approval 2026-11-17) plus the Phase 02 Step 0.10f differences of the probe-v2 run 2026-11-19 (owner
+    approval 2026-11-19, six USD-quoted spot rows rejected); lineage kept with `ratio: null`; a multiplier other than
+    1 is verified only from a venue field or the price check (rules 9, 10), else it carries the spelling flag."""
     reg = identity.load_registry()
-    assert reg.status == "reviewed" and len(reg.coins) == 73 and reg.references == {}
+    assert reg.status == "reviewed" and len(reg.coins) == 76 and reg.references == {}
     rows = [m for c in reg.coins.values() for m in c.markets]
-    assert sum(m.status == "verified" for m in rows) == 122
-    assert sum(m.status == "unverified" for m in rows) == 308
+    assert sum(m.status == "verified" for m in rows) == 421
+    assert sum(m.status == "unverified" for m in rows) == 29
+    assert not any(m.quote == "USD" and m.status == "verified" for m in rows)
     for m in rows:
-        assert m.evidence.checked_at == "2026-11-17"
-        if m.multiplier != 1:
-            assert m.status == "unverified"
-            assert m.flags == ["multiplier read from base-asset spelling; needs announcement"]
-        else:
+        assert m.evidence.checked_at in ("2026-11-17", "2026-11-19")
+        if m.status == "verified":
             assert m.flags == []
+            if m.multiplier != 1:
+                assert m.evidence.method in ("venue-field", "price-consistency")
+        elif m.multiplier != 1:
+            assert "multiplier read from base-asset spelling; needs announcement" in m.flags
     for c in reg.coins.values():
         for r in c.lineage:
             assert r.ratio is None and "section 5 rule 7" in r.evidence.ref
