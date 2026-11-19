@@ -162,10 +162,31 @@ def test_proposal_and_report_are_written_under_the_cache_root_only(registry, iso
 
 
 def test_coin_missing_from_the_coin_detail_list_is_verified_from_the_exchange_list(registry, isolated_cache):
-    """BNB shape: the old coin-detail ticker list did not carry BNBUSDT; the per-exchange list does."""
+    """BNB shape (real run 2026-11-19): the per-exchange list for `binancecoin` names the coin `bnb`, a second
+    CoinGecko id form. The row is verified through that id, which is proposed as an `alt_id` the row depends on."""
     doc = json.loads((_run(Recorder()) / "proposal.json").read_text())
     bnb = _rows(doc)["binancecoin"][("binance-spot", "BNBUSDT")]
     assert (bnb["status"], bnb["evidence"]["method"]) == ("verified", "third-party-mapping")
+    assert bnb["depends_on"] == [["binancecoin", "alt_id", "bnb"]]
+    assert doc["coins"]["binancecoin"]["alt_ids"] == ["bnb"]
+    assert ("binancecoin", "alt_id", "bnb") in [tuple(d["key"]) for d in
+                                                 probe.differences(identity.load_registry(), doc)]
+
+
+def test_second_id_already_used_by_another_coin_is_not_proposed():
+    reg = _reg({"binancecoin": ("BNB", []), "bnb": ("BNBX", [])})
+    res = _res({"binance-spot-instruments": [_vm("binance-spot", "BNBUSDT", "BNB")]})
+    res.mapping = {"binancecoin": [{"base": "BNB", "target": "USDT", "venue": "binance", "coin_id": "bnb"}]}
+    prop = probe.propose(reg, res, "2026-11-19")
+    assert prop["coins"]["binancecoin"]["alt_ids"] == []
+    assert _one(prop, "binancecoin", "binance-spot", "BNBUSDT")["status"] == "unverified"
+    assert any("already used by bnb" in f for f in prop["coins"]["binancecoin"]["flags"])
+
+
+@pytest.mark.parametrize("raw,expected", [("SHIBUSDT*1000", ("SHIBUSDT", 1000)), ("BNBUSDT", ("BNBUSDT", None)),
+                                          ("BNBFDUSD*FDUSDUSDT", ("BNBFDUSD*FDUSDUSDT", None))])
+def test_binance_constituent_symbol_suffix(raw, expected):
+    assert probe.binance_constituent(raw) == expected
 
 
 def test_paging_reads_the_second_page_of_binance_tickers(registry, isolated_cache):
@@ -410,6 +431,14 @@ def test_rule9_constituents_naming_another_coin_stay_unverified():
     assert row["status"] == "unverified" and any("another coin: pepe" in f for f in row["flags"])
 
 
+def test_rule9_binance_constituent_factor_that_disagrees_with_the_ratio_is_a_flag():
+    res = _res(BIN_SHIB, {("binance-usdm", "1000SHIBUSDT"): {"ref": "r", "entries": [
+                   {"exchange": "binance", "symbol": "SHIBUSDT", "factor": 100}]}},
+               {"binance-usdm": {"1000SHIBUSDT": 0.01002}, "binance-spot": {"SHIBUSDT": 0.00001}})
+    row = _one(probe.propose(_reg(SHIB_REG), res, "2026-11-19"), "shiba-inu", "binance-usdm", "1000SHIBUSDT")
+    assert row["status"] == "unverified" and any("factor 100 disagrees" in f for f in row["flags"])
+
+
 def test_rule9_spelling_that_disagrees_with_the_ratio_is_a_flag():
     res = _res({"binance-usdm-instruments": [_vm("binance-usdm", "SHIBUSDT", "SHIB")]},
                {("binance-usdm", "SHIBUSDT"): {"ref": "r", "entries": [{"exchange": "binance", "symbol": "SHIBUSDT"}]}},
@@ -585,6 +614,29 @@ def test_apply_approved_writes_a_perp_with_its_approved_spot_row_and_skips_an_un
     assert rows[("binance-usdm", "1000SHIBUSDT")]["status"] == "verified"
     assert ("bybit-spot", "SHIBUSDC") not in rows                            # approved removal
     assert "avalanche-2" not in out["coins"]                                 # coin key not approved
+
+
+def test_alt_id_difference_gates_the_rows_verified_through_it(tmp_path, monkeypatch):
+    reviewed = {"as_of": "2026-11-17", "status": "reviewed", "references": {}, "coins": {
+        "binancecoin": {"symbol": "BNB", "alt_ids": [], "lineage": [],
+                        "markets": [_row("binance-spot", "BNBUSDT", "unverified")]}}}
+    prop = {"as_of": "2026-11-19", "venues_read": ["binance-spot"], "coins": {"binancecoin": {
+        "symbol": "BNB", "alt_ids": ["bnb"], "lineage": [], "flags": [], "mapping_read": True,
+        "markets": [{**_row("binance-spot", "BNBUSDT"), "depends_on": [["binancecoin", "alt_id", "bnb"]]}]}}}
+    kinds = [(tuple(d["key"]), d["kind"]) for d in probe.differences(reviewed, prop)]
+    assert kinds == [(("binancecoin", "alt_id", "bnb"), "alt-id-added"),
+                     (("binancecoin", "binance-spot", "BNBUSDT"), "status-change")]
+    row_only = probe.apply_approved(reviewed, prop, {("binancecoin", "binance-spot", "BNBUSDT")})
+    assert row_only["coins"]["binancecoin"]["markets"][0]["status"] == "unverified"
+    assert row_only["coins"]["binancecoin"]["alt_ids"] == []
+    both = probe.apply_approved(reviewed, prop, {("binancecoin", "binance-spot", "BNBUSDT"),
+                                                 ("binancecoin", "alt_id", "bnb")})
+    assert both["coins"]["binancecoin"]["alt_ids"] == ["bnb"]
+    assert both["coins"]["binancecoin"]["markets"][0]["status"] == "verified"
+    p = tmp_path / "applied.json"
+    p.write_text(json.dumps(both))
+    monkeypatch.setenv("PAIR_TRADING_IDENTITY_PATH", str(p))
+    assert identity.entry("bnb", identity.load_registry()).symbol == "BNB"
 
 
 def test_apply_approved_is_never_called_by_the_probe_run(registry, isolated_cache, monkeypatch):

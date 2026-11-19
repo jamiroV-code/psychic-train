@@ -336,8 +336,9 @@ def _index_lists(res: ProbeResult, cl: _Clients, symbols: set[str]) -> None:
             try:
                 if m.source_id == "binance-usdm":
                     doc = _get(res, client, "GET", url, params={"symbol": m.market})
-                    entries = [{"exchange": e.get("exchange"), "symbol": e.get("symbol")}
-                               for e in doc.get("constituents") or []]
+                    entries = [{"exchange": e.get("exchange"), "symbol": sym, "factor": factor}
+                               for e in doc.get("constituents") or []
+                               for sym, factor in [binance_constituent(str(e.get("symbol") or ""))]]
                     ref = f"{url}?symbol={m.market}"
                 else:
                     doc = _get(res, client, "GET", url, params={"indexName": m.market})
@@ -450,6 +451,13 @@ def _power_of_ten(v) -> int | None:
     return next((k for k in POWERS if x == k), None)
 
 
+def binance_constituent(raw: str) -> tuple[str, int | None]:
+    """Binance constituent symbol -> (spot symbol, factor). Real shape 2026-11-19: `SHIBUSDT*1000` for a
+    thousand-unit contract; a non-numeric tail (`BNBFDUSD*FDUSDUSDT`, a cross) is left whole and matches no row."""
+    head, _, tail = raw.partition("*")
+    return (head, int(tail)) if tail.isdigit() else (raw, None)
+
+
 def _same_minute(res: ProbeResult, a: str, b: str) -> bool:
     ta, tb = res.price_read_at.get(a), res.price_read_at.get(b)
     return bool(ta and tb and ta[:16] == tb[:16])
@@ -493,7 +501,7 @@ def _rule9(cid: str, m: VenueMarket, res: ProbeResult, spot_ok: dict, today: str
             idx = res.prices.get("binance-usdm", {}).get(m.market)
             if idx is None:
                 flags.append("premiumIndex indexPrice not read")
-            for key, _, _ in matched:
+            for key, _, e in matched:
                 p = res.prices.get(key[1], {}).get(key[2])
                 if idx is None or p is None:
                     if p is None:
@@ -507,6 +515,9 @@ def _rule9(cid: str, m: VenueMarket, res: ProbeResult, spot_ok: dict, today: str
                     flags.append(f"no single power of ten within 0.5% for {key[2]} ({found or 'none'})")
                 else:
                     ms.add(found[0])
+                    if e.get("factor") is not None and e["factor"] != found[0]:
+                        flags.append(f"constituent factor {e['factor']} disagrees with the ratio multiplier "
+                                     f"{found[0]} for {key[2]}")
         if len(ms) > 1:
             flags.append(f"multiplier candidates disagree: {sorted(ms)}")
         elif len(ms) == 1 and not flags:
@@ -564,6 +575,9 @@ def propose(reg: identity.Registry, res: ProbeResult, today: str, *, new_coins: 
     for cid, sym in (new_coins or {}).items():
         entries[cid] = (sym, [], set(), [])
     venue_rows = [m for rows in res.venues.values() for m in rows]
+    id_owner = {i: cid for cid, (_, alt, _, _) in entries.items() for i in (cid, *alt)}
+    new_alt: dict[str, list[str]] = {}
+    coin_flags: dict[str, list[str]] = {}
     spot_ok: dict[tuple[str, str], tuple[str, bool]] = {}
     perp9_reviewed: dict[str, list[Key]] = {}
     for cid, c in reg.coins.items():
@@ -575,8 +589,15 @@ def propose(reg: identity.Registry, res: ProbeResult, today: str, *, new_coins: 
                     perp9_reviewed.setdefault(cid, []).append((cid, r.source_id, r.market))
 
     rows: dict[str, dict[tuple[str, str], dict | VenueMarket]] = {}
-    for cid, (sym, _, priors, _) in entries.items():
+    for cid, (sym, alt_ids, priors, _) in entries.items():
         mapped = res.mapping.get(cid, [])
+        own = {cid, *alt_ids}
+        new_alt[cid], coin_flags[cid] = [], []
+        for other in sorted({t["coin_id"] for t in mapped if t["base"] == sym and t["coin_id"]} - own):
+            if id_owner.get(other, cid) != cid:
+                coin_flags[cid].append(f"CoinGecko names this coin {other}, already used by {id_owner[other]}")
+            else:
+                new_alt[cid].append(other)              # a second id form: proposed as an alt_id
         out = rows[cid] = {}
         for m in venue_rows:
             if m.coin_symbol != sym and m.coin_symbol not in priors:
@@ -585,11 +606,13 @@ def propose(reg: identity.Registry, res: ProbeResult, today: str, *, new_coins: 
                 out[(m.source_id, m.market)] = _row(m, "legacy", "venue-field", m.evidence_ref, today, m.multiplier,
                                                     [MULTIPLIER_FLAG] if m.multiplier != 1 else [])
             elif m.kind == "spot":
-                named = any(t["venue"] == SPOT_CG_EXCHANGE.get(m.source_id) and t["coin_id"] == cid
-                            and t["base"] == m.base and t["target"] == m.quote for t in mapped)
-                if named and m.multiplier == 1:
+                ids = {t["coin_id"] for t in mapped if t["venue"] == SPOT_CG_EXCHANGE.get(m.source_id)
+                       and t["base"] == m.base and t["target"] == m.quote}
+                via_alt = sorted(ids & set(new_alt[cid]))
+                if (ids & own or via_alt) and m.multiplier == 1:
+                    deps = [] if ids & own else [(cid, "alt_id", via_alt[0])]
                     out[(m.source_id, m.market)] = _row(m, "verified", "third-party-mapping", m.evidence_ref, today,
-                                                        1, [])
+                                                        1, [], deps)
                     spot_ok.setdefault((m.source_id, m.market), (cid, False))
                 else:
                     out[(m.source_id, m.market)] = _unverified(m, today, [])
@@ -617,8 +640,9 @@ def propose(reg: identity.Registry, res: ProbeResult, today: str, *, new_coins: 
     coins = {}
     for cid, (sym, alt_ids, _, lineage) in entries.items():
         new = cid not in reg.coins
-        coins[cid] = {"symbol": sym, "alt_ids": alt_ids, "markets": list(rows[cid].values()), "lineage": lineage,
-                      "flags": ["new entry from the universe row"] if new else [],
+        coins[cid] = {"symbol": sym, "alt_ids": alt_ids + new_alt.get(cid, []), "markets": list(rows[cid].values()),
+                      "lineage": lineage,
+                      "flags": (["new entry from the universe row"] if new else []) + coin_flags.get(cid, []),
                       "mapping_read": cid in res.mapping_read, "proposed_new": new}
     return {"as_of": today, "status": "proposed", "probe_started_at": res.started_at, "stopped": res.stopped,
             "refused": res.refused, "errors": res.errors, "calls": dict(sorted(res.calls.items())),
@@ -649,6 +673,9 @@ def differences(reg, proposal: dict) -> list[dict]:
         old = doc["coins"].get(cid)
         if old is None:
             out.append({"key": (cid, None, None), "kind": "coin-added", "from": None, "to": p["symbol"]})
+        for alt in p.get("alt_ids", []):
+            if alt not in (old or {}).get("alt_ids", []):
+                out.append({"key": (cid, "alt_id", alt), "kind": "alt-id-added", "from": None, "to": alt})
         old_rows = {(r["source_id"], r["market"]): r for r in (old or {}).get("markets", [])}
         new_rows = {(r["source_id"], r["market"]): r for r in p["markets"]}
         for k, r in new_rows.items():
@@ -700,7 +727,9 @@ def apply_approved(doc, proposal: dict, approved_keys: Iterable) -> dict:
         for k, r in proposed.items():
             if k[0] == cid and k in take and k not in seen:
                 markets.append({f: copy.deepcopy(r[f]) for f in MARKET_KEYS if f in r})
-        out["coins"][cid] = {f: coin[f] for f in COIN_KEYS if f in coin} | {"markets": markets}
+        alt_ids = list(coin.get("alt_ids", [])) + [k[2] for k in sorted(take) if k[0] == cid and k[1] == "alt_id"
+                                                   and k[2] not in coin.get("alt_ids", [])]
+        out["coins"][cid] = {f: coin[f] for f in COIN_KEYS if f in coin} | {"markets": markets, "alt_ids": alt_ids}
     return out
 
 
