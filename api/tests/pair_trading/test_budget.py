@@ -1,0 +1,192 @@
+"""Venue budget ledger (Phase 02 Step A; contracts REF 9, 16.2) on a fake clock. No network."""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+
+import pytest
+
+from api.data.pair_trading import budget
+
+T0 = datetime(2026, 11, 19, 12, 0, 0, tzinfo=timezone.utc).timestamp()
+
+
+class Clock:
+    def __init__(self, t: float = T0):
+        self.t = t
+        self.slept: list[float] = []
+
+    def __call__(self) -> float:
+        return self.t
+
+    def sleep(self, s: float) -> None:
+        self.slept.append(s)
+        self.t += s
+
+
+def _row(limit, share, window, unit="requests", **extra):
+    return {"documented_limit": limit, "unit": unit, "window_seconds": window, "share": share,
+            "limit_ref": "https://docs.example/limits", "added_by": "02",
+            "approval_ref": "phase-02-collection_REPORT_16-11-26.md", "approved_on": "2026-11-17", **extra}
+
+
+HOSTS = {
+    "fast.example": _row(600, 10, 5),
+    "slow.example": _row(10000, 20, 600),
+    "api.binance.com": _row(6000, 1200, 60, unit="weight"),
+    "api.coingecko.com": _row(100, 50, 60, windows=[
+        {"documented_limit": 10000, "share": 9500, "window": "utc-month"}]),
+    "monthly.example": _row(100, 3, 60, windows=[{"documented_limit": 10, "share": 5, "window": "utc-month"}]),
+}
+
+
+@pytest.fixture
+def shares(tmp_path, monkeypatch):
+    p = tmp_path / "budget_shares.json"
+    p.write_text(json.dumps({"as_of": "2026-11-19", "hosts": HOSTS}))
+    monkeypatch.setattr(budget, "SHARES_PATH", p)
+    return p
+
+
+@pytest.fixture
+def clock():
+    return Clock()
+
+
+def _acq(clock, host, weight=1, timeout_s=0.0):
+    return budget.acquire(host, weight, caller="test", timeout_s=timeout_s, clock=clock, sleep=clock.sleep)
+
+
+def _rep(clock, host, status, header=None):
+    budget.report(host, used_weight_header=header, status=status, clock=clock)
+
+
+def test_grants_never_exceed_share_in_host_window(shares, clock):
+    for host, window, share, step, steps in (("fast.example", 5, 10, 0.25, 160), ("slow.example", 600, 20, 10.0, 150)):
+        start, ts = clock.t, []
+        for _ in range(steps):                                 # 40 s and 25 min of steady requests
+            if isinstance(_acq(clock, host), budget.Grant):
+                ts.append(clock.t)
+            clock.t += step
+        assert len(ts) > share                                 # the window rolls at its own length
+        assert max(sum(1 for u in ts if t - window < u <= t) for t in ts) == share
+
+
+def test_request_above_remaining_share_waits_then_is_refused(shares, clock):
+    for _ in range(10):
+        assert isinstance(_acq(clock, "fast.example"), budget.Grant)
+    r = _acq(clock, "fast.example", timeout_s=2.0)
+    assert isinstance(r, budget.Refused) and r.reason == "share-exhausted"
+    assert clock.t - T0 <= 2.0 + 1e-9 and clock.slept
+    g = _acq(clock, "fast.example", timeout_s=10.0)            # waits for the window to roll
+    assert isinstance(g, budget.Grant) and clock.t - T0 >= 5.0
+
+
+def test_weight_above_the_share_is_refused_at_once(shares, clock):
+    r = _acq(clock, "fast.example", weight=11, timeout_s=100.0)
+    assert isinstance(r, budget.Refused) and not clock.slept
+
+
+def test_used_weight_header_above_the_local_count_slows_grants(shares, clock):
+    assert isinstance(_acq(clock, "api.binance.com", weight=2), budget.Grant)
+    _rep(clock, "api.binance.com", 200, header=1150)
+    assert isinstance(_acq(clock, "api.binance.com", weight=100), budget.Refused)
+    assert isinstance(_acq(clock, "api.binance.com", weight=40), budget.Grant)
+    clock.t += 61                                              # the header's minute has passed
+    assert isinstance(_acq(clock, "api.binance.com", weight=100), budget.Grant)
+
+
+@pytest.mark.parametrize("status,seconds", [(429, 60), (403, 600), (418, 3600)])
+def test_error_status_halts_the_host_for_its_back_off(shares, clock, status, seconds):
+    _rep(clock, "fast.example", status)
+    r = _acq(clock, "fast.example", timeout_s=0)
+    assert isinstance(r, budget.Refused) and r.reason == "halted" and r.retry_at == pytest.approx(T0 + seconds)
+    assert isinstance(_acq(clock, "slow.example"), budget.Grant)   # other hosts continue
+    clock.t = T0 + seconds - 1
+    assert isinstance(_acq(clock, "fast.example"), budget.Refused)
+    clock.t = T0 + seconds
+    assert isinstance(_acq(clock, "fast.example"), budget.Grant)
+
+
+def test_repeated_418_doubles_up_to_three_days(shares, clock):
+    lengths = []
+    for _ in range(9):
+        _rep(clock, "fast.example", 418)
+        until = budget.snapshot(clock=clock)["fast.example"].halted_until
+        lengths.append(until - clock.t)
+        clock.t = until
+    assert lengths[:4] == [3600, 7200, 14400, 28800]
+    assert max(lengths) == 3 * 86400
+
+
+def test_a_429_after_a_418_does_not_double(shares, clock):
+    _rep(clock, "fast.example", 418)
+    _rep(clock, "fast.example", 429)
+    assert budget.snapshot(clock=clock)["fast.example"].halted_until == pytest.approx(T0 + 3600)
+
+
+def test_unknown_host_is_refused(shares, clock):
+    r = _acq(clock, "nowhere.example", timeout_s=10)
+    assert isinstance(r, budget.Refused) and r.reason == "no-share" and not clock.slept
+
+
+def test_malformed_share_row_fails_loudly(tmp_path, monkeypatch, clock):
+    p = tmp_path / "bad.json"
+    p.write_text(json.dumps({"as_of": "2026-11-19", "hosts": {"x.example": {"share": "lots"}}}))
+    monkeypatch.setattr(budget, "SHARES_PATH", p)
+    with pytest.raises(budget.BudgetConfigError, match="x.example"):
+        _acq(clock, "x.example")
+    p.write_text(json.dumps({"as_of": "2026-11-19", "hosts": {"x.example": _row(10, 20, 5)}}))
+    with pytest.raises(budget.BudgetConfigError, match="share above"):
+        budget.load_shares()
+
+
+def test_snapshot_reports_share_used_halt_and_header(shares, clock):
+    _acq(clock, "api.binance.com", weight=6)
+    _rep(clock, "api.binance.com", 200, header=40)
+    _rep(clock, "fast.example", 429)
+    snap = budget.snapshot(clock=clock)
+    b = snap["api.binance.com"]
+    assert (b.share, b.used, b.window_seconds, b.halted_until, b.last_header) == (1200, 40, 60, None, 40)
+    assert snap["fast.example"].halted_until == pytest.approx(T0 + 60)
+    assert set(snap) == set(HOSTS)
+
+
+def test_monthly_window_refuses_with_its_state_until_the_first(shares, clock):
+    clock.t = datetime(2026, 11, 30, 23, 0, tzinfo=timezone.utc).timestamp()
+    got = []
+    for _ in range(8):
+        got.append(_acq(clock, "monthly.example", timeout_s=120))   # the 60 s window waits, the month does not
+    assert sum(isinstance(g, budget.Grant) for g in got) == 5
+    r = got[-1]
+    first = datetime(2026, 12, 1, tzinfo=timezone.utc).timestamp()
+    assert isinstance(r, budget.Refused) and r.reason == "monthly-budget-reached" and r.retry_at == first
+    before = clock.t
+    r2 = _acq(clock, "monthly.example", timeout_s=7200)       # refused at once, never waits for the month
+    assert isinstance(r2, budget.Refused) and r2.reason == "monthly-budget-reached" and clock.t == before
+    snap = budget.snapshot(clock=clock)["monthly.example"]
+    assert (snap.month_used, snap.month_share) == (5, 5)
+    clock.t = first                                            # rollover on the 1st, 00:00 UTC
+    assert isinstance(_acq(clock, "monthly.example"), budget.Grant)
+    assert budget.snapshot(clock=clock)["monthly.example"].month_used == 1
+
+
+def test_both_coingecko_windows_are_enforced(shares, clock):
+    got = [_acq(clock, "api.coingecko.com") for _ in range(51)]
+    assert sum(isinstance(g, budget.Grant) for g in got) == 50
+    assert got[-1].reason == "share-exhausted"
+
+
+def test_ledger_lives_under_the_cache_root_at_call_time(shares, clock, isolated_cache):
+    _acq(clock, "fast.example")
+    assert (isolated_cache / "pair_trading" / "_budget" / "fast.example.json").exists()
+
+
+def test_committed_share_file_holds_the_owner_approved_rows():
+    rows = budget.load_shares(budget.DEFAULT_SHARES_PATH)
+    assert {h: (r.windows[0].share, r.windows[0].window_seconds) for h, r in rows.items()} == {
+        "api.binance.com": (1200, 60), "api.bybit.com": (50, 5), "www.bitstamp.net": (600, 600),
+        "api.coingecko.com": (50, 60)}
+    cg = rows["api.coingecko.com"].windows
+    assert (cg[1].share, cg[1].calendar) == (9500, "utc-month")
+    assert all(r.added_by == "02" for r in rows.values())
