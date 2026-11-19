@@ -96,6 +96,7 @@ def registry(tmp_path, monkeypatch):
     p = tmp_path / "identity-probe.json"
     p.write_text(json.dumps(REGISTRY))
     monkeypatch.setenv("PAIR_TRADING_IDENTITY_PATH", str(p))
+    monkeypatch.delenv(probe.COINGECKO_KEY_ENV, raising=False)       # keyless unless a test sets the key
     return p
 
 
@@ -299,11 +300,28 @@ def test_a_rerun_never_overwrites_an_earlier_proposal(registry, isolated_cache):
     assert json.loads((out / "proposal.json").read_text())["status"] == "proposed"
 
 
-def test_default_pause_between_coingecko_requests_is_15_seconds(registry, isolated_cache):
-    pauses = []
-    probe.run(factory=lambda: httpx.Client(transport=httpx.MockTransport(Recorder())), sleep=pauses.append,
+def test_demo_key_goes_only_in_the_coingecko_header_with_a_short_pause(registry, isolated_cache, monkeypatch):
+    monkeypatch.setenv(probe.COINGECKO_KEY_ENV, "CG-secret-test-key")
+    rec, pauses = Recorder(), []
+    out = probe.run(factory=lambda: httpx.Client(transport=httpx.MockTransport(rec)), sleep=pauses.append,
+                    universe_loader=_no_universe)
+    cg = [r for r in rec.requests if r.url.host == "api.coingecko.com"]
+    assert cg and all(r.headers.get("x-cg-demo-api-key") == "CG-secret-test-key" for r in cg)
+    assert all("secret" not in str(r.url) for r in rec.requests)                      # never in the query string
+    assert not any("x-cg-demo-api-key" in r.headers for r in rec.requests if r.url.host != "api.coingecko.com")
+    assert pauses == [probe.KEYED_PAUSE] * 7 and probe.KEYED_PAUSE == 1.5
+    for f in out.iterdir():
+        assert "CG-secret-test-key" not in f.read_text()                               # never in reports
+    assert json.loads((out / "proposal.json").read_text())["coingecko_tickers"]["keyed"] is True
+
+
+def test_without_the_demo_key_the_pause_stays_15_seconds_and_no_header(registry, isolated_cache, monkeypatch):
+    monkeypatch.delenv(probe.COINGECKO_KEY_ENV, raising=False)
+    rec, pauses = Recorder(), []
+    probe.run(factory=lambda: httpx.Client(transport=httpx.MockTransport(rec)), sleep=pauses.append,
               universe_loader=_no_universe)
-    assert pauses == [15.0] * 7                               # 8 requests, a pause before each but the first
+    assert pauses == [15.0] * 7
+    assert not any("x-cg-demo-api-key" in r.headers for r in rec.requests)
 
 
 @pytest.mark.parametrize("base,expected", [("1000SHIB", ("SHIB", 1000)), ("SHIB1000", ("SHIB", 1000)),

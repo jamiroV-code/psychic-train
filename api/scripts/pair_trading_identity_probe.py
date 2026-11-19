@@ -41,6 +41,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import os
 import re
 import sys
 import time
@@ -76,6 +77,12 @@ COINGECKO_TICKERS_URL = "https://api.coingecko.com/api/v3/coins/{id}/tickers"
 # documented), so one exchange per request.
 COINGECKO_TICKERS_DOC = "https://docs.coingecko.com/v3.0.1/reference/coins-id-tickers"
 COINGECKO_PAGE_SIZE = 100
+# Owner approval 2026-11-19 (Phase 02 O-10): the free Demo-plan key, sent only as this header (never in the query
+# string, never logged or written to a report), with a 1.5 s pause; keyless runs keep 15 s.
+COINGECKO_KEY_ENV = "PAIR_TRADING_COINGECKO_DEMO_KEY"
+COINGECKO_KEY_HEADER = "x-cg-demo-api-key"
+KEYED_PAUSE = 1.5
+KEYLESS_PAUSE = 15.0
 SPOT_CG_EXCHANGE = {"binance-spot": "binance", "bybit-spot": "bybit_spot"}
 # Rule 11, contract specifications read 2026-11-19: "the oracle price is denominated in USDT ... Currently, the only
 # USDC-denominated perpetual contracts are PURR-USD and HYPE-USD".
@@ -146,6 +153,7 @@ class ProbeResult:
     refused: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     stopped: str | None = None
+    keyed: bool = False                                               # the CoinGecko Demo key was used
 
 
 def split_multiplier(base: str) -> tuple[str, int]:
@@ -280,7 +288,8 @@ def _venue_lists(res: ProbeResult, cl: _Clients) -> None:
 
 
 def _coingecko(res: ProbeResult, cl: _Clients, coin_ids: list[str], sleep: Callable[[float], None],
-               pause: float) -> None:
+               pause: float, key: str | None) -> None:
+    headers = {COINGECKO_KEY_HEADER: key} if key else {}
     try:
         client = cl.get(COINGECKO, COINGECKO_TICKERS_URL.format(id="x"))
     except Refused:
@@ -296,7 +305,7 @@ def _coingecko(res: ProbeResult, cl: _Clients, coin_ids: list[str], sleep: Calla
                 n += 1
                 try:
                     doc = _get(res, client, "GET", COINGECKO_TICKERS_URL.format(id=cid),
-                               params={"exchange_ids": exchange, "page": page})
+                               params={"exchange_ids": exchange, "page": page}, headers=headers)
                 except httpx.HTTPError as exc:
                     res.errors.append(f"{COINGECKO} {cid} {exchange} page {page}: {type(exc).__name__}: {exc}")
                     complete = False
@@ -390,13 +399,15 @@ def _price_burst(res: ProbeResult, cl: _Clients, clock: Callable[[], datetime]) 
 
 
 def probe(coins: dict[str, str], *, factory: Callable[[], httpx.Client], sleep: Callable[[float], None] = time.sleep,
-          pause: float = 15.0, clock: Callable[[], datetime] = _utcnow) -> ProbeResult:
-    """`coins`: CoinGecko id -> symbol, in request order."""
-    res = ProbeResult(started_at=_iso(clock()))
+          pause: float | None = None, clock: Callable[[], datetime] = _utcnow) -> ProbeResult:
+    """`coins`: CoinGecko id -> symbol, in request order. `pause` defaults by whether the Demo key is set."""
+    key = os.environ.get(COINGECKO_KEY_ENV) or None
+    pause = pause if pause is not None else (KEYED_PAUSE if key else KEYLESS_PAUSE)
+    res = ProbeResult(started_at=_iso(clock()), keyed=bool(key))
     cl = _Clients(factory, res)
     try:
         _venue_lists(res, cl)
-        _coingecko(res, cl, list(coins), sleep, pause)
+        _coingecko(res, cl, list(coins), sleep, pause, key)
         _index_lists(res, cl, set(coins.values()))
         _price_burst(res, cl, clock)
     except RateLimited as exc:
@@ -616,7 +627,7 @@ def propose(reg: identity.Registry, res: ProbeResult, today: str, *, new_coins: 
             "hyperliquid_quote": {"url": HL_CONTRACT_SPEC_URL, "read": HL_CONTRACT_SPEC_READ,
                                   "usdc": sorted(HL_USDC_PERPS)},
             "coingecko_tickers": {"url": COINGECKO_TICKERS_DOC, "page_size": COINGECKO_PAGE_SIZE,
-                                  "exchanges": list(SPOT_CG_EXCHANGE.values())},
+                                  "exchanges": list(SPOT_CG_EXCHANGE.values()), "keyed": res.keyed},
             "universe": universe_info or {"reason": None, "as_of": None, "eligible": 0, "new_coins": [],
                                           "without_id": []},
             "coins": coins}
@@ -774,7 +785,8 @@ def _eligible(reg: identity.Registry, loader: Callable[[date], pair_universe.Pai
                  "without_id": [r.symbol for r in u.coins if not r.coin_id]}
 
 
-def run(*, factory: Callable[[], httpx.Client], sleep: Callable[[float], None] = time.sleep, pause: float = 15.0,
+def run(*, factory: Callable[[], httpx.Client], sleep: Callable[[float], None] = time.sleep,
+        pause: float | None = None,
         limit: int | None = None, started: datetime | None = None, clock: Callable[[], datetime] = _utcnow,
         universe_loader: Callable[[date], pair_universe.PairUniverse] = pair_universe.load) -> Path:
     reg = identity.load_registry()
@@ -796,7 +808,9 @@ def run(*, factory: Callable[[], httpx.Client], sleep: Callable[[float], None] =
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--sleep", type=float, default=15.0, help="seconds between CoinGecko requests")
+    ap.add_argument("--sleep", type=float, default=None,
+                    help=f"seconds between CoinGecko requests (default {KEYED_PAUSE} with the Demo key, "
+                         f"{KEYLESS_PAUSE} without)")
     ap.add_argument("--limit", type=int, default=None, help="probe only the first N coins")
     args = ap.parse_args()
     d = run(factory=lambda: httpx.Client(timeout=20.0, headers={"User-Agent": "my_site identity probe"}),
