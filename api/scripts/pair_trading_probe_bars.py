@@ -1,5 +1,10 @@
 """Owner-PC bar probes (Phase 02 Steps D0 and D5). Read-only network, approved sources only, through the ledger.
 
+`--bars` (Step D5, owner runs it as H2): per approved bar and conversion source and per fetched interval, a
+sample of the newest bars through the adapters, the null-field shape against the documented fields, the first
+available bar (Binance from `startTime=0`; Bybit "not determinable"; Kraken the oldest of its 720 bars) and the ledger
+use per host. Nothing goes to the bar store.
+
 `--fx-fill` (Step D0, P-PT-FX, owner-approved 2026-11-17; no data kept): for Bitstamp `usdtusd` and `usdcusd` it
 records the first available bar per interval (1m, 15m, 1h, 1d) and the share of the last 10,080 completed minutes
 (7 days) that have a 1m bar with volume above zero. A quote at 90% or more keeps Bitstamp (`bitstamp-spot`); a quote
@@ -188,11 +193,113 @@ def _markdown(doc: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+# --- Step D5: bar-source sample, shape and history depth ------------------------------------------------------------
+
+BAR_INTERVALS = ("1m", "15m", "1h", "1d")
+SAMPLE_BARS = 5
+EXPECTED_NULLS = {"binance-spot": set(), "bybit-spot": {"trade_count", "taker_buy_base"},
+                  "kraken-spot": {"taker_buy_base"}}
+
+
+def _binance_first_bar(factory, interval: str) -> str:
+    """Binance documents `startTime` paging from listing: one `limit=1` call from `startTime=0` gives the first bar."""
+    from api.data.pair_trading import bars_binance_spot as bn
+    client = sources.gated_client(bn.SOURCE, "collect", factory)
+    if client is None:
+        return NOT_DETERMINABLE
+    g = budget.acquire(bn.HOST, bn.WEIGHT, caller="probe-bars", timeout_s=120.0)
+    if isinstance(g, budget.Refused):
+        raise Stop(f"ledger refused {bn.HOST}: {g.reason}")
+    status, header = 0, None
+    try:
+        with client:
+            r = client.get(bn.URL, params={"symbol": "BTCUSDT", "interval": interval, "startTime": 0, "limit": 1})
+            status = r.status_code
+            header = int(r.headers.get(bn.HEADER)) if (r.headers.get(bn.HEADER) or "").isdigit() else None
+            if status in bn.HALT_STATUSES:
+                raise Stop(f"{bn.HOST} answered {status}")
+            rows = r.json() if status == 200 else []
+    finally:
+        budget.report(bn.HOST, used_weight_header=header, status=status)
+    return _iso(int(rows[0][0]) // 1000) if rows else NOT_DETERMINABLE
+
+
+def run_bars(*, factory: Callable[[], httpx.Client], now: datetime | None = None, coin: str = "bitcoin") -> Path:
+    """Sample, shape and depth per approved bar and conversion source (Step D5). Writes nothing to the bar store;
+    the report holds counts, field presence and timestamps only."""
+    from datetime import timedelta
+
+    from api.data.pair_trading import bar_store, bars_binance_spot, bars_bybit_spot, fx_kraken, identity
+    now = now or datetime.now(timezone.utc)
+    out = cache.CACHE_ROOT / "pair_trading" / "probe_bars" / now.date().isoformat() / f"bars-{now:%H%M%S}"
+    out.mkdir(parents=True, exist_ok=False)
+    entry = identity.entry(coin)
+    doc = {"probe": "bars", "run_at": _iso(int(now.timestamp())), "coin": coin, "sources": {}, "stopped": None}
+    adapters = {"binance-spot": bars_binance_spot, "bybit-spot": bars_bybit_spot}
+    before = {h: b.used for h, b in budget.snapshot().items()}
+    try:
+        for sid, mod in adapters.items():
+            m = next((x for x in entry.markets if x.source_id == sid and x.status == "verified" and x.quote == "USDT"),
+                     None) if entry else None
+            if m is None or not sources.permits(sid, "collect"):
+                doc["sources"][sid] = {"skipped": "not approved or no verified USDT market"}
+                continue
+            s = doc["sources"][sid] = {"market": m.market, "intervals": {}}
+            for iv in BAR_INTERVALS:
+                step = bar_store.STEP_S[iv]
+                res = mod.fetch_bars(m, iv, now - timedelta(seconds=step * (SAMPLE_BARS + 1)), now, now=now,
+                                     client_factory=factory, caller="probe-bars")
+                if res.reason == "rate-limited":
+                    raise Stop(f"{sid} rate-limited")
+                nulls = sorted({k for r in res.rows for k, v in r.items() if v is None})
+                first = (_binance_first_bar(factory, iv) if sid == "binance-spot" else NOT_DETERMINABLE)
+                s["intervals"][iv] = {"state": res.state, "bars": len(res.rows), "requests": res.requests,
+                                      "null_fields": nulls, "shape_ok": set(nulls) <= EXPECTED_NULLS[sid] and all(
+                                          set(r) == set(bar_store.COLUMNS) for r in res.rows),
+                                      "first_bar": first}
+        if sources.permits(fx_kraken.SOURCE, "collect"):
+            k = doc["sources"][fx_kraken.SOURCE] = {"intervals": {}}
+            for iv in BAR_INTERVALS:
+                res = fx_kraken.fetch_bars("USDTUSD", iv, now=now, client_factory=factory, caller="probe-bars")
+                if res.reason == "rate-limited":
+                    raise Stop("kraken-spot rate-limited")
+                nulls = sorted({x for r in res.rows for x, v in r.items() if v is None})
+                k["intervals"][iv] = {"state": res.state, "bars": len(res.rows), "requests": res.requests,
+                                      "null_fields": nulls,
+                                      "shape_ok": set(nulls) <= EXPECTED_NULLS["kraken-spot"],
+                                      "first_bar": _iso(int(res.rows[0]["ts_open"].timestamp())) if res.rows
+                                      else NOT_DETERMINABLE,
+                                      "depth_note": "Kraken serves the newest 720 bars only"}
+    except Stop as exc:
+        doc["stopped"] = str(exc)
+    after = budget.snapshot()
+    doc["ledger_used_in_window"] = {h: {"used": b.used, "share": b.share, "window_seconds": b.window_seconds,
+                                        "before": before.get(h)} for h, b in after.items()}
+    cache._atomic_write_json(doc, out / "report.json")
+    lines = [f"# Bar source probe {doc['run_at']}", "", f"- coin: {coin}; stopped early: {doc['stopped'] or 'no'}",
+             "", "| source | interval | state | bars | requests | null fields | shape ok | first bar |",
+             "|---|---|---|---|---|---|---|---|"]
+    for sid, s in doc["sources"].items():
+        for iv, v in s.get("intervals", {}).items():
+            lines.append(f"| {sid} | {iv} | {v['state']} | {v['bars']} | {v['requests']} | "
+                         f"{', '.join(v['null_fields']) or '-'} | {v['shape_ok']} | {v['first_bar']} |")
+        if "skipped" in s:
+            lines.append(f"| {sid} | - | skipped: {s['skipped']} | | | | | |")
+    lines += ["", "Ledger use per host at the end (rolling window): " + ", ".join(
+        f"{h} {v['used']}/{v['share']} per {v['window_seconds']} s" for h, v in doc["ledger_used_in_window"].items()),
+              "", "Nothing was written to the bar store; no price or volume value is in this report."]
+    (out / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--fx-fill", action="store_true", required=True, help="Step D0 conversion fill probe")
-    ap.parse_args()
-    out = run_fx_fill(factory=lambda: httpx.Client(timeout=20.0, headers={"User-Agent": "my_site bar probe"}))
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--fx-fill", action="store_true", help="Step D0 conversion fill probe")
+    mode.add_argument("--bars", action="store_true", help="Step D5 bar-source sample, shape and depth (H2)")
+    args = ap.parse_args()
+    factory = lambda: httpx.Client(timeout=20.0, headers={"User-Agent": "my_site bar probe"})  # noqa: E731
+    out = run_fx_fill(factory=factory) if args.fx_fill else run_bars(factory=factory)
     print(f"report written to {out}")
     print((out / "report.md").read_text(encoding="utf-8"))
     return 0

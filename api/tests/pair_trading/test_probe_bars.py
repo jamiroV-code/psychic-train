@@ -119,3 +119,50 @@ def test_requests_go_through_the_ledger(monkeypatch):
     rec = Bitstamp()
     _run(rec)
     assert seen and set(seen) == {"www.bitstamp.net"} and len(seen) == len(rec.calls)
+
+
+# --- Step D5: bar-source sample, shape and depth ---------------------------------------------------------------------
+
+def _bars_server(calls):
+    def handler(req):
+        calls.append(req)
+        u, now = req.url, int(NOW.timestamp())
+        if u.host == "api.binance.com":
+            step = {"1m": 60, "15m": 900, "1h": 3600, "1d": 86400}[u.params["interval"]]
+            if u.params.get("startTime") == "0":
+                return httpx.Response(200, json=[[1502942400000, PRICE, PRICE, PRICE, PRICE, "1", 0, "1", 1, "1", "1",
+                                                  "0"]])
+            hi = now // step * step
+            ts = range(int(u.params["startTime"]) // 1000 // step * step, hi + 1, step)
+            return httpx.Response(200, json=[[t * 1000, PRICE, PRICE, PRICE, PRICE, "1.5", 0, "1.5", 3, "0.5", "0.5",
+                                              "0"] for t in ts])
+        if u.host == "api.bybit.com":
+            step = {"1": 60, "15": 900, "60": 3600, "D": 86400}[u.params["interval"]]
+            hi = now // step * step
+            ts = range(int(u.params["start"]) // 1000 // step * step + step, hi + 1, step)
+            return httpx.Response(200, json={"retCode": 0, "result": {"list": [
+                [str(t * 1000), PRICE, PRICE, PRICE, PRICE, "2", "2"] for t in reversed(ts)]}})
+        if u.host == "api.kraken.com":
+            step = int(u.params["interval"]) * 60
+            hi = now // step * step
+            return httpx.Response(200, json={"error": [], "result": {"USDTZUSD": [
+                [t, PRICE, PRICE, PRICE, PRICE, PRICE, "3", 2] for t in range(hi - 719 * step, hi + 1, step)],
+                "last": hi}})
+        return httpx.Response(404)
+    return handler
+
+
+def test_bars_probe_reports_shape_and_depth_without_prices(isolated_cache, tmp_path, monkeypatch):
+    install(tmp_path, monkeypatch, approved=("binance-spot", "bybit-spot", "kraken-spot"))
+    calls = []
+    out = probe.run_bars(factory=lambda: httpx.Client(transport=httpx.MockTransport(_bars_server(calls))), now=NOW)
+    doc = json.loads((out / "report.json").read_text())
+    bn, by, kr = (doc["sources"][s]["intervals"] for s in ("binance-spot", "bybit-spot", "kraken-spot"))
+    assert bn["1m"]["first_bar"] == "2017-08-17T04:00:00Z" and all(v["shape_ok"] for v in bn.values())
+    assert by["1h"]["null_fields"] == ["taker_buy_base", "trade_count"] and by["1d"]["first_bar"] == "not determinable"
+    assert all(v["bars"] > 0 and v["shape_ok"] for v in kr.values()) and kr["1m"]["bars"] == 719
+    assert doc["stopped"] is None and set(doc["ledger_used_in_window"]) >= {"api.binance.com", "api.bybit.com"}
+    text = (out / "report.md").read_text() + (out / "report.json").read_text()
+    assert PRICE not in text
+    assert not (isolated_cache / "pair_trading" / "bars").exists()
+    assert {c.url.host for c in calls} == {"api.binance.com", "api.bybit.com", "api.kraken.com"}
