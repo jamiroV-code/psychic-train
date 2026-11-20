@@ -179,6 +179,26 @@ def write_bars(coin_id: str, source_id: str, market: str, interval: str, rows, *
     return len(f)
 
 
+def last_bar(coin_id: str, source_id: str, market: str, interval: str) -> pd.Timestamp | None:
+    """Newest stored `ts_open` of a fetched-interval series (reads only the newest partition file)."""
+    files = sorted(series_dir(coin_id, source_id, market, interval).glob("*.parquet"))
+    if not files:
+        return None
+    with cache._connect() as conn:
+        t, = conn.execute("SELECT max(ts_open)::TIMESTAMP FROM read_parquet(?)", [str(files[-1])]).fetchone()
+    return pd.Timestamp(t, tz="UTC") if t is not None else None
+
+
+def first_bar(coin_id: str, source_id: str, market: str, interval: str) -> pd.Timestamp | None:
+    """Oldest stored `ts_open` of a fetched-interval series (reads only the oldest partition file)."""
+    files = sorted(series_dir(coin_id, source_id, market, interval).glob("*.parquet"))
+    if not files:
+        return None
+    with cache._connect() as conn:
+        t, = conn.execute("SELECT min(ts_open)::TIMESTAMP FROM read_parquet(?)", [str(files[0])]).fetchone()
+    return pd.Timestamp(t, tz="UTC") if t is not None else None
+
+
 # --- reading -------------------------------------------------------------------------------------------------------
 
 def _verified(coin, source_id: str) -> list[Market]:
@@ -329,12 +349,27 @@ def read_usd_bars(coin_id: str, interval: str, start, end, *, source_id: str | N
     return UsdBarSeries(frame=frame, conversion_gaps=cgaps, **base)
 
 
+def series_stats(coin_id: str, source_id: str, market: str, interval: str
+                 ) -> tuple[pd.Timestamp, pd.Timestamp, int] | None:
+    """(first bar, newest bar, gap count) of a fetched-interval series; None when nothing is stored."""
+    files = sorted(series_dir(coin_id, source_id, market, interval).glob("*.parquet"))
+    if not files:
+        return None
+    with cache._connect() as conn:
+        lo, hi, n_gaps = conn.execute(
+            "SELECT min(ts_open)::TIMESTAMP, max(ts_open)::TIMESTAMP, "
+            "count(*) FILTER (WHERE epoch(ts_open) - epoch(prev) > ?) FROM "
+            "(SELECT ts_open, lag(ts_open) OVER (ORDER BY ts_open) AS prev FROM read_parquet(?))",
+            [STEP_S[interval], [str(p) for p in files]]).fetchone()
+    return pd.Timestamp(lo, tz="UTC"), pd.Timestamp(hi, tz="UTC"), int(n_gaps)
+
+
 def coverage(interval: str) -> dict[str, SeriesCoverage]:
     """Per approved bar source: universe coins with bars, first and newest bar, and gap count. Reference ids are
     never counted."""
     reg = identity.load_registry()
     rows = sources.load()
-    base, step = _base(interval), STEP_S[_base(interval)]
+    base = _base(interval)
     out = {}
     for sid, row in rows.items():
         if row.family != "bars" or not sources.permits(sid, "display", rows):
@@ -342,19 +377,13 @@ def coverage(interval: str) -> dict[str, SeriesCoverage]:
         coins, firsts, lasts, gaps = 0, [], [], 0
         for cid in reg.coins:
             for m in _verified(reg.coins[cid], sid):
-                files = sorted(series_dir(cid, sid, m.market, base).glob("*.parquet"))
-                if not files:
+                st = series_stats(cid, sid, m.market, base)
+                if st is None:
                     continue
-                with cache._connect() as conn:
-                    lo, hi, n_gaps = conn.execute(
-                        "SELECT min(ts_open)::TIMESTAMP, max(ts_open)::TIMESTAMP, "
-                        "count(*) FILTER (WHERE epoch(ts_open) - epoch(prev) > ?) FROM "
-                        "(SELECT ts_open, lag(ts_open) OVER (ORDER BY ts_open) AS prev FROM read_parquet(?))",
-                        [step, [str(p) for p in files]]).fetchone()
                 coins += 1
-                firsts.append(pd.Timestamp(lo, tz="UTC"))
-                lasts.append(pd.Timestamp(hi, tz="UTC"))
-                gaps += int(n_gaps)
+                firsts.append(st[0])
+                lasts.append(st[1])
+                gaps += st[2]
                 break                                       # one series per coin per source counts once
         out[sid] = SeriesCoverage(sid, interval, coins, min(firsts) if firsts else None,
                                   max(lasts) if lasts else None, gaps)

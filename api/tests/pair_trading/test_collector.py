@@ -1,0 +1,310 @@
+"""Collector core (Phase 02 Steps E1-E5) with a fake clock, fake sources and a recording ledger. No network."""
+from __future__ import annotations
+
+import os
+import threading
+from collections import defaultdict, deque
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import pandas as pd
+import pytest
+
+from api.data.pair_trading import bar_store, budget, collector, collector_jobs, sources
+from api.data.pair_trading.bars_binance_spot import FetchResult
+from api.tests.pair_trading.fixtures.bars.helpers import install
+
+DAY0 = datetime(2026, 11, 21, tzinfo=timezone.utc)
+WEIGHT = {"api.binance.com": 2, "api.bybit.com": 1, "api.kraken.com": 1}
+
+
+class Clock:
+    def __init__(self, t: datetime):
+        self.t = t.timestamp()
+
+    def __call__(self) -> float:
+        return self.t
+
+    def sleep(self, s: float) -> None:
+        self.t += s
+
+
+class Ledger:
+    """In-memory ledger with the real share file's rolling windows; keeps a full log of every grant."""
+
+    def __init__(self):
+        self.rows = budget.load_shares()
+        self.grants: dict[str, list[tuple[float, int]]] = defaultdict(list)     # full log, for the assertions
+        self.live: dict[str, deque] = defaultdict(deque)                        # grants inside the window
+        self.total: dict[str, int] = defaultdict(int)
+        self.halted: dict[str, float] = {}
+
+    def _used(self, host, now):
+        w = self.rows[host].windows[0].window_seconds
+        q = self.live[host]
+        while q and q[0][0] <= now - w:
+            self.total[host] -= q.popleft()[1]
+        return self.total[host]
+
+    def acquire(self, host, weight, *, caller, timeout_s, clock, sleep):
+        share = self.rows[host].windows[0].share
+        deadline = clock() + timeout_s
+        while True:
+            now = clock()
+            if self.halted.get(host, 0) > now:
+                return budget.Refused(host, "halted", self.halted[host])
+            if self._used(host, now) + weight <= share:
+                self.grants[host].append((now, weight))
+                self.live[host].append((now, weight))
+                self.total[host] += weight
+                return budget.Grant(host, weight, caller, now)
+            w = self.rows[host].windows[0].window_seconds
+            wait = self.live[host][0][0] + w - now + 1e-6
+            if now + wait > deadline:
+                return budget.Refused(host, "share-exhausted", now + wait)
+            sleep(wait)
+
+    def snapshot(self, *, clock):
+        now = clock()
+        return {h: SimpleNamespace(used=self._used(h, now), share=r.windows[0].share,
+                                   halted_until=self.halted[h] if self.halted.get(h, 0) > now else None)
+                for h, r in self.rows.items()}
+
+    def max_in_window(self, host):
+        """Largest total inside any rolling window ending at a grant (two-pointer walk)."""
+        w = self.rows[host].windows[0].window_seconds
+        ts, best, total, lo = self.grants[host], 0, 0, 0
+        for t, x in ts:
+            total += x
+            while ts[lo][0] <= t - w:
+                total -= ts[lo][1]
+                lo += 1
+            best = max(best, total)
+        return best
+
+
+class Source:
+    """A fake venue serving every grid bar from `listing` up to now, at most `depth` bars back."""
+
+    def __init__(self, host, *, listing=DAY0 - timedelta(days=4000), depth=None, fail_coins=(), calls=None,
+                 sparse=False):
+        self.host, self.listing, self.depth, self.fail_coins = host, listing, depth, set(fail_coins)
+        self.sparse = sparse                                    # first and last bar only (memory store in the day run)
+        self.calls = calls if calls is not None else []
+
+    def __call__(self, market, interval, start, end, *, now, ctx):
+        self.calls.append((market.market, interval, start, end))
+        g = ctx.ledger.acquire(self.host, WEIGHT[self.host], caller="t", timeout_s=60, clock=ctx.clock,
+                               sleep=ctx.sleep)
+        if isinstance(g, budget.Refused):
+            return FetchResult([], "source-unavailable", f"ledger refused {self.host}: {g.reason}", 0)
+        if market.market in self.fail_coins:
+            return FetchResult([], "source-unavailable", "HTTP 500", 1)
+        step = bar_store.STEP_S[interval]
+        start_s, end_s, now_s = (int(pd.Timestamp(x).timestamp()) for x in (start, end, now))
+        lo = max(start_s, int(self.listing.timestamp()))
+        lo = -(-lo // step) * step
+        newest = now_s // step * step - step
+        if self.depth is not None:
+            lo = max(lo, newest - step * (self.depth - 1))
+        hi = min(newest, -(-end_s // step) * step - step)
+        if hi < lo:
+            return FetchResult([], "ok", "", 1)
+        ts = lambda x: pd.Timestamp(x, unit="s", tz="UTC")  # noqa: E731
+        if self.sparse:
+            return FetchResult([_row(ts(lo), market), _row(ts(hi), market)], "ok", "", 1)
+        return FetchResult([_row(ts(t), market) for t in range(lo, hi + 1, step)], "ok", "", 1)
+
+
+def _row(t, market):
+    return {"ts_open": t.to_pydatetime(), "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume_base": 1.0,
+            "volume_quote": 1.0, "trade_count": 1, "taker_buy_base": 1.0, "source_id": market.source_id,
+            "market": market.market, "quote": market.quote, "fetched_at": DAY0}
+
+
+class MemoryStore:
+    """Replaces the store in the simulated day: keeps first and newest bar per series only."""
+
+    def __init__(self):
+        self.first, self.last, self.writes = {}, {}, 0
+
+    def write(self, cid, sid, market, interval, rows, *, now):
+        k = (cid, sid, market, interval)
+        ts = [pd.Timestamp(r["ts_open"]) for r in rows]
+        self.first[k] = min([*ts, self.first.get(k, max(ts))])
+        self.last[k] = max([*ts, self.last.get(k, min(ts))])
+        self.writes += 1
+        return len(rows)
+
+
+@pytest.fixture
+def real_sources(tmp_path, monkeypatch, isolated_cache):
+    """The committed registry and source file (approved binance-spot, bybit-spot, kraken-spot), real shares."""
+    monkeypatch.setenv("PAIR_TRADING_IDENTITY_PATH", str(collector.identity.DEFAULT_PATH))
+    monkeypatch.setenv("PAIR_TRADING_SOURCES_PATH", str(sources.DEFAULT_PATH))
+    monkeypatch.setattr(budget, "SHARES_PATH", budget.DEFAULT_SHARES_PATH)
+
+
+def _ctx(clock, ledger, fetchers):
+    return collector.Context(clock=clock, sleep=clock.sleep, ledger=ledger, fetchers=fetchers)
+
+
+def test_simulated_day_inside_every_share(real_sources, monkeypatch):
+    store = MemoryStore()
+    monkeypatch.setattr(collector.bar_store, "write_bars", store.write)
+    monkeypatch.setattr(collector.bar_store, "last_bar", lambda *k: store.last.get(k))
+    monkeypatch.setattr(collector.bar_store, "first_bar", lambda *k: store.first.get(k))
+    monkeypatch.setattr(collector.bar_store, "prune", lambda now: 0)
+    clock, ledger = Clock(DAY0), Ledger()
+    fetchers = {sid: Source(collector.HOSTS[sid], sparse=True) for sid in ("binance-spot", "bybit-spot", "kraken-spot")}
+    ctx = _ctx(clock, ledger, fetchers)
+    jobs = [j for f in (collector.bar_sweep_jobs, collector.conversion_jobs, collector.backfill_jobs,
+                        collector.prune_jobs) for j in f()]
+    bar_series = collector.series("bars")
+    assert len(bar_series) == 203                               # 103 Binance + 100 Bybit verified spot markets
+    last, runs = {}, defaultdict(int)
+    end = (DAY0 + timedelta(days=1)).timestamp()
+    while clock() < end:
+        for name, r in collector.run_once(clock(), jobs, last, ctx):
+            runs[name] += 1
+        clock.sleep(collector.TICK_S)
+    for host in ("api.binance.com", "api.bybit.com", "api.kraken.com"):
+        assert 0 < ledger.max_in_window(host) <= ledger.rows[host].windows[0].share
+    assert runs["bars-1m"] >= 280 and runs["bars-15m"] >= 94 and runs["bars-1h"] >= 23 and runs["bars-1d"] in (1, 2)   # at start, then 00:05 UTC
+    now = pd.Timestamp(clock(), unit="s", tz="UTC")
+    for cid, sid, m in bar_series:                               # forward sweeps kept up all day
+        assert now - store.last[(cid, sid, m.market, "1m")] <= pd.Timedelta(minutes=12)
+        for iv in ("1m", "15m", "1h"):                          # backfill reached the retention start
+            assert store.first[(cid, sid, m.market, iv)] <= now - bar_store.RETENTION[iv] + pd.Timedelta(hours=1)
+
+
+def test_backfill_yields_to_forward_sweeps(real_sources):
+    jobs = [j for f in (collector.backfill_jobs, collector.bar_sweep_jobs) for j in f()]
+    order = []
+    for j in jobs:
+        j.run = (lambda name: lambda ctx: order.append(name) or collector.JobResult(ok=True))(j.name)
+    collector.run_once(DAY0.timestamp() + 300, jobs, {}, _ctx(Clock(DAY0), Ledger(), {}))
+    assert order[-1] == "backfill" and order[0].startswith("bars-")
+
+
+def test_backfill_is_held_to_half_the_host_share(tmp_path, monkeypatch, isolated_cache):
+    install(tmp_path, monkeypatch)
+    monkeypatch.setattr(budget, "SHARES_PATH", budget.DEFAULT_SHARES_PATH)
+    clock, ledger = Clock(DAY0), Ledger()
+    ledger.grants["api.binance.com"] = [(clock(), 600)]          # half of 1,200 already used this minute
+    ledger.live["api.binance.com"].append((clock(), 600))
+    ledger.total["api.binance.com"] = 600
+    calls = []
+    src = Source("api.binance.com", calls=calls)
+    bar_store.write_bars("bitcoin", "binance-spot", "BTCUSDT", "1h",
+                         [_row(pd.Timestamp(DAY0 - timedelta(hours=2)), SimpleNamespace(
+                             source_id="binance-spot", market="BTCUSDT", quote="USDT"))], now=DAY0)
+    collector._backfill(_ctx(clock, ledger, {"binance-spot": src, "bybit-spot": src}))
+    assert not [c for c in calls if c[0] == "BTCUSDT"]
+
+
+def test_a_failed_coin_is_recorded_and_the_rest_continue(tmp_path, monkeypatch, isolated_cache):
+    install(tmp_path, monkeypatch)
+    clock = Clock(DAY0 + timedelta(hours=1))
+    fetch = Source("api.binance.com", fail_coins={"BTCUSDC"})
+    res = collector._sweep("1h", "bars")(_ctx(clock, Ledger(), {"binance-spot": fetch,
+                                                                 "bybit-spot": Source("api.bybit.com")}))
+    assert any("BTCUSDC" in e and "HTTP 500" in e for e in res.errors)
+    assert bar_store.last_bar("bitcoin", "binance-spot", "BTCUSDT", "1h") is not None
+    assert bar_store.last_bar("bitcoin", "bybit-spot", "BTCUSDT", "1h") is not None
+    assert sources._read_status("binance-spot")["unavailable_since"] is None     # a coin failure, not the source
+
+
+def test_a_halted_host_is_skipped_and_resumes(tmp_path, monkeypatch, isolated_cache):
+    install(tmp_path, monkeypatch)
+    clock, ledger = Clock(DAY0 + timedelta(hours=1)), Ledger()
+    ledger.halted["api.binance.com"] = clock() + 600
+    bn = Source("api.binance.com")
+    ctx = _ctx(clock, ledger, {"binance-spot": bn, "bybit-spot": Source("api.bybit.com")})
+    res = collector._sweep("1h", "bars")(ctx)
+    assert bn.calls == [] and not res.ok
+    assert sources._read_status("binance-spot")["reason"] == "host halted by the ledger"
+    assert sources._read_status("bybit-spot")["unavailable_since"] is None
+    clock.sleep(601)
+    assert collector._sweep("1h", "bars")(ctx).ok and bn.calls
+
+
+def test_restart_refetches_downtime_from_the_same_source_or_leaves_a_real_gap(tmp_path, monkeypatch, isolated_cache):
+    install(tmp_path, monkeypatch, approved=("binance-spot",))
+    t1 = DAY0 + timedelta(hours=1)
+    clock = Clock(t1)
+    collector._sweep("1m", "bars")(_ctx(clock, Ledger(), {"binance-spot": Source("api.binance.com")}))
+    clock.sleep(3 * 3600)                                       # collector down for three hours, then restarted
+    serving = Source("api.binance.com")
+    collector._sweep("1m", "bars")(_ctx(clock, Ledger(), {"binance-spot": serving}))
+    s = bar_store.read_bars("bitcoin", "1m", DAY0, DAY0 + timedelta(hours=5), source_id="binance-spot",
+                            now=datetime.fromtimestamp(clock(), timezone.utc))
+    assert s.gaps == [] and serving.calls[0][2] == t1                  # fetched again from the newest stored bar
+    # A source that serves only its newest 60 bars: the older part of the downtime stays a gap.
+    install(tmp_path, monkeypatch, approved=("bybit-spot",))
+    clock2 = Clock(t1)
+    collector._sweep("1m", "bars")(_ctx(clock2, Ledger(), {"bybit-spot": Source("api.bybit.com")}))
+    clock2.sleep(3 * 3600)
+    collector._sweep("1m", "bars")(_ctx(clock2, Ledger(), {"bybit-spot": Source("api.bybit.com", depth=60)}))
+    s = bar_store.read_bars("bitcoin", "1m", DAY0, DAY0 + timedelta(hours=5), source_id="bybit-spot",
+                            now=datetime.fromtimestamp(clock2(), timezone.utc))
+    assert s.gaps == [(pd.Timestamp(t1), pd.Timestamp(t1 + timedelta(hours=2)))]
+    assert set(s.frame["source_id"]) == {"bybit-spot"}            # nothing from another source
+
+
+def test_write_permission_error_is_that_series_error(tmp_path, monkeypatch, isolated_cache):
+    install(tmp_path, monkeypatch, approved=("binance-spot",))
+    real = os.replace
+
+    def flaky(src, dst):
+        if "BTCUSDC" in str(dst):
+            raise PermissionError(32, "The process cannot access the file")
+        return real(src, dst)
+
+    monkeypatch.setattr(os, "replace", flaky)
+    res = collector._sweep("1h", "bars")(_ctx(Clock(DAY0 + timedelta(hours=2)), Ledger(),
+                                               {"binance-spot": Source("api.binance.com")}))
+    assert any("BTCUSDC" in e and "PermissionError" in e for e in res.errors)
+    assert bar_store.last_bar("bitcoin", "binance-spot", "BTCUSDT", "1h") is not None
+
+
+def test_extra_job_runs_without_collector_edit(tmp_path, monkeypatch, isolated_cache):
+    install(tmp_path, monkeypatch)
+    ran = []
+
+    def extra_jobs():
+        return [collector.Job("phase04-activity", None, 60, 3, lambda ctx: ran.append(ctx.now()) or
+                              collector.JobResult(ok=True)),
+                collector.Job("phase04-broken", None, 60, 1, lambda ctx: 1 / 0)]
+
+    monkeypatch.setattr(collector_jobs, "JOB_FACTORIES", [collector.bar_sweep_jobs, extra_jobs])
+    clock = Clock(DAY0 + timedelta(hours=1))
+    ctx = _ctx(clock, Ledger(), {"binance-spot": Source("api.binance.com"), "bybit-spot": Source("api.bybit.com")})
+    out = collector.run_once(clock(), collector_jobs.build(), {}, ctx)
+    names = {n: r for n, r in out}
+    assert ran and not names["phase04-broken"].ok and "ZeroDivisionError" in names["phase04-broken"].detail
+    assert names["bars-1m"].ok                                  # the failing job did not stop the bar sweeps
+
+
+def test_the_committed_job_list_is_explicit_and_ordered():
+    assert collector_jobs.JOB_FACTORIES == [collector.bar_sweep_jobs, collector.conversion_jobs,
+                                            collector.backfill_jobs, collector.prune_jobs,
+                                            collector.identity_probe_jobs]
+
+
+def test_daily_job_runs_once_after_00_05_utc():
+    job = collector.Job("d", None, 86400, 0, lambda ctx: None, daily_at_s=300)
+    t = DAY0.timestamp()
+    assert not job.due(t + 200, t - 3600) and job.due(t + 301, t - 3600) and not job.due(t + 4000, t + 301)
+
+
+def test_flag_off_and_lock_held_start_nothing(isolated_cache):
+    assert collector.main({}) == collector.EXIT_FLAG_OFF
+    assert collector.main({"PAIR_TRADING_COLLECTOR": "true"}) == collector.EXIT_FLAG_OFF
+    assert not (isolated_cache / "pair_trading" / "_collector" / "heartbeat.json").exists()
+
+
+def test_weekly_identity_probe_needs_the_demo_key(monkeypatch):
+    monkeypatch.delenv("PAIR_TRADING_COINGECKO_DEMO_KEY", raising=False)
+    r = collector._identity_probe(collector.Context())
+    assert (r.ok, r.detail) == (False, "Demo key missing")

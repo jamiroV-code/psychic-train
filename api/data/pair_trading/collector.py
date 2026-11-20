@@ -1,0 +1,373 @@
+"""Pair Trading collector (Phase 02 Steps E1-E2; D-PT-2 option B: its own process; contracts REF 8, 9).
+
+    PAIR_TRADING_COLLECTOR=1 uv run --project api python -m api.data.pair_trading.collector
+
+`main()` starts nothing unless `PAIR_TRADING_COLLECTOR` is exactly `1` (exit 2), refuses while another collector
+holds the single-instance lock on this cache root (exit 3), exits 0 after a clean stop (CTRL+C, CTRL+BREAK,
+SIGTERM, console close or logoff) and 4 when it cannot start, the attention collector's codes. No FastAPI import and
+no `api/main.py` change: the in-API placement (option A) is not built.
+
+The job list is `collector_jobs.build()`: one explicit ordered list of job factories (Phase 04 adds its one line
+there and never edits this file). Built-in jobs (E2):
+  - forward sweep per fetched interval (1m every 5 min, 15m every 15 min, 1h every 60 min, 1d daily at 00:05 UTC)
+    over every `(coin, source, market)` with a verified identity on an approved bar source, from the newest stored
+    bar (so a collector downtime span is fetched again from the same source when the source still serves it,
+    decision I-3; a span it no longer serves stays a gap with its real start and end);
+  - the conversion sweep of the verified `usdt-usd` / `usdc-usd` reference series on the same cadences;
+  - backfill towards the retention start at the lowest priority, one chunk per series per tick and only while the
+    host's ledger use is below half its share, so forward sweeps are never starved;
+  - prune once a day.
+A coin that fails is recorded and the sweep goes on; a host the ledger has halted is skipped until its back-off
+ends; `sources.record_status` is called once per source per sweep. Nothing is ever taken from another source.
+"""
+from __future__ import annotations
+
+import logging
+import os
+import sys
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+
+import pandas as pd
+
+from api.data.pair_trading import (bar_store, bars_binance_spot, bars_bybit_spot, budget, collector_heartbeat,
+                                   fx_kraken, identity, sources)
+from api.models.pair_trading.universe import Market
+
+log = logging.getLogger(__name__)
+
+EXIT_OK, EXIT_FLAG_OFF, EXIT_REFUSED, EXIT_START_FAILED = 0, 2, 3, 4
+FLAG = "PAIR_TRADING_COLLECTOR"
+TICK_S = 10.0
+SWEEP_CADENCE_S = {"1m": 300, "15m": 900, "1h": 3600, "1d": 86400}
+DAILY_AT_S = 300                                    # 00:05 UTC
+FIRST_SWEEP_BARS = 1000                             # a series without bars starts this far back; backfill does the rest
+BACKFILL_CHUNK_BARS = 1000
+ONE_D_HISTORY = timedelta(days=3650)                # 1d retention is "all": backfill looks back ten years at most
+HOSTS = {"binance-spot": bars_binance_spot.HOST, "bybit-spot": bars_bybit_spot.HOST, "kraken-spot": fx_kraken.HOST}
+
+
+@dataclass
+class JobResult:
+    ok: bool
+    detail: str = ""
+    requests: int = 0
+    errors: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Context:
+    """What a job may use: the ledger, the clock, the source gate and the status recorder (REF 9 order)."""
+    clock: Callable[[], float] = time.time
+    sleep: Callable[[float], None] = time.sleep
+    ledger: object = budget
+    permits: Callable[..., bool] = sources.permits
+    record_status: Callable[..., None] = sources.record_status
+    fetchers: dict[str, Callable] = field(default_factory=dict)
+    last_bars: dict[tuple, pd.Timestamp | None] = field(default_factory=dict)
+    first_bars: dict[tuple, pd.Timestamp | None] = field(default_factory=dict)
+    exhausted: dict[tuple, float] = field(default_factory=dict)
+
+    def now(self) -> datetime:
+        return datetime.fromtimestamp(self.clock(), tz=timezone.utc)
+
+
+@dataclass
+class Job:
+    name: str
+    host: str | None
+    cadence_s: int
+    priority: int                                   # lower runs first
+    run: Callable[[Context], JobResult]
+    daily_at_s: int | None = None                   # daily jobs: seconds after 00:00 UTC
+    sweep_interval: str | None = None
+
+    def due(self, now: float, last: float | None) -> bool:
+        if last is None:
+            return True
+        if self.daily_at_s is not None:
+            slot = now // 86400 * 86400 + self.daily_at_s
+            if now < slot:
+                slot -= 86400
+            return last < slot <= now
+        return now - last >= self.cadence_s
+
+
+# --- fetchers (real adapters; tests inject fakes through Context.fetchers) --------------------------------------------
+
+def _bars_fetcher(module):
+    def fetch(market: Market, interval: str, start: datetime, end: datetime, *, now: datetime, ctx: Context):
+        return module.fetch_bars(market, interval, start, end, now=now, caller="collector")
+    return fetch
+
+
+def _kraken_fetcher(market: Market, interval: str, start: datetime, end: datetime, *, now: datetime, ctx: Context):
+    res = fx_kraken.fetch_bars(market.market, interval, now=now, since=int(start.timestamp()) - 1, caller="collector")
+    res.rows = [r for r in res.rows if start <= r["ts_open"] < end]
+    return res
+
+
+DEFAULT_FETCHERS = {"binance-spot": _bars_fetcher(bars_binance_spot), "bybit-spot": _bars_fetcher(bars_bybit_spot),
+                    "kraken-spot": _kraken_fetcher}
+
+
+def _fetcher(ctx: Context, sid: str):
+    return ctx.fetchers.get(sid) or DEFAULT_FETCHERS.get(sid)
+
+
+# --- series --------------------------------------------------------------------------------------------------------
+
+def series(kind: str = "bars") -> list[tuple[str, str, Market]]:
+    """`(coin_or_reference_id, source_id, market)` for every verified market on an approved source with a fetcher:
+    universe coins for `bars`, the conversion references for `conversion`."""
+    reg = identity.load_registry()
+    rows = sources.load()
+    block = reg.coins if kind == "bars" else {k: v for k, v in reg.references.items() if k in fx_kraken.REFERENCE.values()}
+    family = "bars" if kind == "bars" else "conversion"
+    out = []
+    for cid, coin in block.items():
+        for m in coin.markets:
+            row = rows.get(m.source_id)
+            if (m.status == "verified" and m.valid_to is None and row and row.family == family
+                    and m.source_id in DEFAULT_FETCHERS and sources.permits(m.source_id, "collect", rows)):
+                out.append((cid, m.source_id, m))
+    return out
+
+
+def _retention_start(interval: str, now: datetime) -> datetime:
+    keep = bar_store.RETENTION[interval]
+    return now - (keep if keep is not None else ONE_D_HISTORY)
+
+
+def _halted(ctx: Context, host: str) -> bool:
+    snap = ctx.ledger.snapshot(clock=ctx.clock).get(host)
+    return bool(snap and snap.halted_until)
+
+
+def _write(cid: str, sid: str, m: Market, interval: str, rows: list[dict], now: datetime, ctx: Context) -> str | None:
+    """Store rows; a write failure (for example `PermissionError` from `os.replace` while a reader holds the file on
+    Windows) is that series' error for this sweep, and the next sweep or backfill writes the bars."""
+    if not rows:
+        return None
+    try:
+        bar_store.write_bars(cid, sid, m.market, interval, rows, now=now)
+    except (OSError, bar_store.StoreError) as exc:
+        return f"{cid} {sid} {m.market} {interval}: {type(exc).__name__}: {exc}"
+    key = (cid, sid, m.market, interval)
+    newest = max(pd.Timestamp(r["ts_open"]) for r in rows)
+    oldest = min(pd.Timestamp(r["ts_open"]) for r in rows)
+    old = ctx.last_bars.get(key)
+    ctx.last_bars[key] = newest if old is None or newest > old else old
+    if key in ctx.first_bars:
+        first = ctx.first_bars[key]
+        ctx.first_bars[key] = oldest if first is None or oldest < first else first
+    return None
+
+
+def _last(ctx: Context, cid: str, sid: str, market: str, interval: str) -> pd.Timestamp | None:
+    key = (cid, sid, market, interval)
+    if key not in ctx.last_bars:
+        ctx.last_bars[key] = bar_store.last_bar(cid, sid, market, interval)
+    return ctx.last_bars[key]
+
+
+def _sweep(interval: str, kind: str) -> Callable[[Context], JobResult]:
+    step = timedelta(seconds=bar_store.STEP_S[interval])
+
+    def run(ctx: Context) -> JobResult:
+        now = ctx.now()
+        res = JobResult(ok=True)
+        failed_sources: dict[str, str] = {}
+        touched: set[str] = set()
+        for cid, sid, m in series(kind):
+            host = HOSTS[sid]
+            touched.add(sid)
+            if sid in failed_sources or _halted(ctx, host):
+                failed_sources.setdefault(sid, "host halted by the ledger")
+                continue
+            last = _last(ctx, cid, sid, m.market, interval)
+            start = max(last + step if last is not None else now - step * FIRST_SWEEP_BARS,
+                        _retention_start(interval, now))
+            r = _fetcher(ctx, sid)(m, interval, start.to_pydatetime() if hasattr(start, "to_pydatetime") else start,
+                                   now, now=now, ctx=ctx)
+            res.requests += r.requests
+            if r.state != "ok":
+                res.errors.append(f"{cid} {sid} {m.market} {interval}: {r.state} {r.reason}")
+                if r.state == "source-not-approved" or r.reason == "rate-limited" or "ledger refused" in r.reason:
+                    failed_sources[sid] = r.reason or r.state
+                continue
+            err = _write(cid, sid, m, interval, r.rows, now, ctx)
+            if err:
+                res.errors.append(err)
+        at = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+        for sid in sorted(touched):
+            ctx.record_status(sid, ok=sid not in failed_sources, at=at, reason=failed_sources.get(sid, ""))
+        res.ok = not failed_sources
+        res.detail = f"{kind} {interval}: {len(res.errors)} errors"
+        return res
+    return run
+
+
+def _backfill(ctx: Context) -> JobResult:
+    """One chunk per series and interval towards the retention start, while the host uses under half its share."""
+    now = ctx.now()
+    res = JobResult(ok=True)
+    full: set[str] = set()
+    for cid, sid, m in series("bars"):
+        host = HOSTS[sid]
+        if host in full:
+            continue
+        for interval in bar_store.FETCHED:
+            snap = ctx.ledger.snapshot(clock=ctx.clock).get(host)
+            if snap is None or snap.halted_until or snap.used * 2 >= snap.share:
+                full.add(host)
+                break
+            key = (cid, sid, m.market, interval)
+            if ctx.clock() - ctx.exhausted.get(key, float("-inf")) < 86400:
+                continue
+            if key not in ctx.first_bars:
+                ctx.first_bars[key] = bar_store.first_bar(cid, sid, m.market, interval)
+            first = ctx.first_bars[key]
+            target = _retention_start(interval, now)
+            step = timedelta(seconds=bar_store.STEP_S[interval])
+            if first is None or first - step < pd.Timestamp(target):
+                continue
+            start = max(pd.Timestamp(target), first - step * BACKFILL_CHUNK_BARS)
+            r = _fetcher(ctx, sid)(m, interval, start.to_pydatetime(), first.to_pydatetime(), now=now, ctx=ctx)
+            res.requests += r.requests
+            if r.state != "ok":
+                res.errors.append(f"backfill {cid} {sid} {interval}: {r.state} {r.reason}")
+                continue
+            if not r.rows:                          # the source no longer serves this span: it stays a gap
+                ctx.exhausted[key] = ctx.clock()
+                continue
+            err = _write(cid, sid, m, interval, r.rows, now, ctx)
+            if err:
+                res.errors.append(err)
+    res.detail = f"backfill: {res.requests} requests"
+    return res
+
+
+def _prune(ctx: Context) -> JobResult:
+    n = bar_store.prune(ctx.now())
+    ctx.last_bars.clear()
+    ctx.first_bars.clear()
+    return JobResult(ok=True, detail=f"pruned {n} rows")
+
+
+def bar_sweep_jobs() -> list[Job]:
+    return [Job(f"bars-{iv}", None, SWEEP_CADENCE_S[iv], 0, _sweep(iv, "bars"),
+                DAILY_AT_S if iv == "1d" else None, iv) for iv in bar_store.FETCHED]
+
+
+def conversion_jobs() -> list[Job]:
+    return [Job(f"conversion-{iv}", fx_kraken.HOST, SWEEP_CADENCE_S[iv], 0, _sweep(iv, "conversion"),
+                DAILY_AT_S if iv == "1d" else None, iv) for iv in bar_store.FETCHED]
+
+
+def backfill_jobs() -> list[Job]:
+    return [Job("backfill", None, 60, 9, _backfill)]
+
+
+def prune_jobs() -> list[Job]:
+    return [Job("prune", None, 86400, 5, _prune, DAILY_AT_S + 600)]
+
+
+def _identity_probe(ctx: Context) -> JobResult:
+    """Weekly identity probe v2 in proposal-only mode (owner O-10): writes a dated proposal and difference report
+    under `cache/pair_trading/identity_probe/`, never `identity.json`. Needs the CoinGecko Demo key (REF 16.3: no
+    keyless run from the collector); its CoinGecko requests go through the ledger's two windows."""
+    import httpx
+
+    from api.scripts import pair_trading_identity_probe as probe
+    if not os.environ.get(probe.COINGECKO_KEY_ENV):
+        return JobResult(ok=False, detail="Demo key missing")
+    out = probe.run(factory=lambda: httpx.Client(timeout=20.0, headers={"User-Agent": "my_site identity probe"}))
+    return JobResult(ok=True, detail=f"proposal written to {out}")
+
+
+def identity_probe_jobs() -> list[Job]:
+    return [Job("identity-probe-weekly", "api.coingecko.com", 7 * 86400, 8, _identity_probe)]
+
+
+# --- loop ----------------------------------------------------------------------------------------------------------
+
+def run_once(now: float, jobs: list[Job], last: dict[str, float], ctx: Context) -> list[tuple[str, JobResult]]:
+    out = []
+    for job in sorted(jobs, key=lambda j: j.priority):
+        if not job.due(now, last.get(job.name)):
+            continue
+        try:
+            r = job.run(ctx)
+        except Exception as exc:  # noqa: BLE001 - a failing job never stops the bar sweeps
+            log.exception("job %s failed", job.name)
+            r = JobResult(ok=False, detail=f"{type(exc).__name__}: {exc}")
+        last[job.name] = now
+        out.append((job.name, r))
+    return out
+
+
+def run_forever(jobs: list[Job], *, ctx: Context, stop: threading.Event, tick_s: float = TICK_S,
+                max_ticks: int | None = None) -> None:
+    last: dict[str, float] = {}
+    collector_heartbeat.beat(ctx.now(), started_at=ctx.now())
+    ticks = 0
+    while not stop.is_set() and (max_ticks is None or ticks < max_ticks):
+        results = run_once(ctx.clock(), jobs, last, ctx)
+        sweeps = {j.sweep_interval: ctx.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+                  for j in jobs for name, r in results if name == j.name and j.sweep_interval and r.ok
+                  and j.name.startswith("bars-")}
+        errors = [f"{n}: {r.detail or ''} {'; '.join(r.errors[:2])}" for n, r in results if not r.ok or r.errors]
+        collector_heartbeat.beat(ctx.now(), sweep=sweeps, error=errors[0] if errors else None)
+        ticks += 1
+        if stop.is_set() or (max_ticks is not None and ticks >= max_ticks):
+            break
+        if ctx.sleep is time.sleep:
+            stop.wait(tick_s)                       # a stop signal ends the wait at once
+        else:
+            ctx.sleep(tick_s)
+
+
+def main(env=None, *, stop: threading.Event | None = None, ctx: Context | None = None,
+         max_ticks: int | None = None, install_signals: bool = True) -> int:
+    env = os.environ if env is None else env
+    if env.get(FLAG) != "1":
+        log.info("%s is not exactly 1: nothing started", FLAG)
+        return EXIT_FLAG_OFF
+    ctx = ctx or Context()
+    if not collector_heartbeat.acquire_lock(ctx.now()):
+        log.info("another collector holds the lock on this cache root")
+        return EXIT_REFUSED
+    stop = stop or threading.Event()
+    restore = lambda: None  # noqa: E731
+    try:
+        from api.data.pair_trading import collector_jobs
+        jobs = collector_jobs.build()
+        if install_signals:
+            from api.data.attention_collector import _install_signal_handlers
+            done = threading.Event()
+            undo = _install_signal_handlers(stop, done)
+
+            def restore() -> None:
+                done.set()
+                undo()
+    except Exception:  # noqa: BLE001
+        log.exception("collector could not start")
+        collector_heartbeat.release_lock()
+        return EXIT_START_FAILED
+    try:
+        run_forever(jobs, ctx=ctx, stop=stop, max_ticks=max_ticks)
+    finally:
+        collector_heartbeat.mark_stopped(ctx.now())
+        collector_heartbeat.release_lock()
+        restore()
+    return EXIT_OK
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)sZ %(levelname)s %(name)s %(message)s",
+                        stream=sys.stdout)
+    sys.exit(main())

@@ -60,7 +60,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from api.data import cache  # noqa: E402
-from api.data.pair_trading import identity, sources  # noqa: E402
+from api.data.pair_trading import budget, identity, sources  # noqa: E402
 from api.data.pair_trading import universe as pair_universe  # noqa: E402
 
 QUOTES = ("USDT", "USDC", "USD")
@@ -173,14 +173,27 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+LEDGER_HOSTS = ("api.coingecko.com",)     # Demo-key calls count against the ledger's two windows (REF 9, 16.2)
+
+
 def _get(res: ProbeResult, client: httpx.Client, method: str, url: str, **kw) -> dict | list:
     host = urlsplit(url).hostname
+    if host in LEDGER_HOSTS:
+        g = budget.acquire(host, 1, caller="identity-probe", timeout_s=120.0)
+        if isinstance(g, budget.Refused):
+            raise RateLimited(f"ledger refused {host}: {g.reason}")
     res.calls[host] += 1
-    r = client.request(method, url, **kw)
-    if r.status_code == 429:
-        raise RateLimited(f"{host} answered 429")
-    r.raise_for_status()
-    return r.json()
+    status = 0
+    try:
+        r = client.request(method, url, **kw)
+        status = r.status_code
+        if status == 429:
+            raise RateLimited(f"{host} answered 429")
+        r.raise_for_status()
+        return r.json()
+    finally:
+        if host in LEDGER_HOSTS:
+            budget.report(host, used_weight_header=None, status=status)
 
 
 def _client(source_id: str, url: str, factory: Callable[[], httpx.Client]) -> httpx.Client:

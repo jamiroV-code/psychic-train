@@ -1,0 +1,22 @@
+"""The collector's job list (shared entry file, contracts REF 3; Phase 02 holds it first, Phase 04 next).
+
+One explicit ordered list of job factories, read by `collector.py`. A later phase adds exactly one line for its own
+job (Phase 04: its activity job; the CoinGecko rows of REF 16.5 in their owning phases) and never edits
+`collector.py`. No discovery mechanism. A job receives `collector.Context` (ledger, clock, `sources.permits`, status
+recorder), so every job follows the same permit, acquire, request, report order.
+"""
+from __future__ import annotations
+
+from api.data.pair_trading import collector
+
+JOB_FACTORIES = [
+    collector.bar_sweep_jobs,           # Phase 02: forward bar sweeps 1m, 15m, 1h, 1d
+    collector.conversion_jobs,          # Phase 02: usdt-usd / usdc-usd conversion sweeps (Kraken, O-12)
+    collector.backfill_jobs,            # Phase 02: backfill to the retention start, lowest priority
+    collector.prune_jobs,               # Phase 02: retention (D-PT-4), daily
+    collector.identity_probe_jobs,      # Phase 02: weekly identity probe, proposal only (O-10)
+]
+
+
+def build() -> list[collector.Job]:
+    return [job for factory in JOB_FACTORIES for job in factory()]

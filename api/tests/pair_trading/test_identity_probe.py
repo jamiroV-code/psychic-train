@@ -674,3 +674,19 @@ def test_real_shapes_pin():
     with gated(probe.COINGECKO, url) as c:
         doc = c.get(url, params={"exchange_ids": "binance", "page": 1}).json()
         assert {"base", "target", "market", "coin_id"} <= set(doc["tickers"][0])
+
+
+def test_coingecko_requests_go_through_the_ledger(registry, isolated_cache, monkeypatch):
+    seen, real = [], probe.budget.acquire
+    monkeypatch.setattr(probe.budget, "acquire", lambda host, w, **k: seen.append(host) or real(host, w, **k))
+    rec = Recorder()
+    _run(rec)
+    assert seen == ["api.coingecko.com"] * len([c for c in rec.calls if c.startswith("api.coingecko.com")])
+    assert probe.budget.snapshot()["api.coingecko.com"].month_used == len(seen)
+
+
+def test_a_ledger_refusal_stops_the_run(registry, isolated_cache, monkeypatch):
+    monkeypatch.setattr(probe.budget, "acquire", lambda host, w, **k: probe.budget.Refused(
+        host, "monthly-budget-reached", None))
+    doc = json.loads((_run(Recorder()) / "proposal.json").read_text())
+    assert doc["stopped"] == "ledger refused api.coingecko.com: monthly-budget-reached"
