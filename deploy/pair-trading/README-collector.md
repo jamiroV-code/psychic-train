@@ -15,6 +15,9 @@ owner-approved share of each exchange's request limit (`api/data/pair_trading/bu
   restarts up to three times a minute apart and has no time limit.
 - Exit codes: 0 stopped cleanly, 2 `PAIR_TRADING_COLLECTOR` is not exactly `1`, 3 another collector already runs on
   this cache root, 4 it could not start. The launcher logs them under `%LOCALAPPDATA%\my_site\logs\pair-collector.log`.
+- The collector reads its job list (`api/data/pair_trading/collector_jobs.py`) once, when it starts. After a pull
+  that adds or changes job lines (later phases add their own lines there), restart it: stop the task or process
+  and start it again, otherwise the new jobs do not run.
 
 ## Where its state lives
 
