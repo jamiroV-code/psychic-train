@@ -89,8 +89,7 @@ def seed(today: date) -> dict:
         for interval in bar_store.FETCHED:
             bar_store.write_bars(cid, sid, market, interval, _rows(cid, interval, now), now=now)
     at = now.strftime("%Y-%m-%dT%H:%M:%SZ")
-    for sid in ("binance-usdm", "binance-spot", "bybit-linear", "hyperliquid-perp", "kraken-spot"):
-        sources.record_status(sid, ok=True, at=at)
+    # No `sources.record_status` here: the Phase 01 fixture's source states ("not collected yet") stay as designed.
     budget.acquire("api.binance.com", 24, caller="e2e-seed", timeout_s=0)
     budget.report("api.bybit.com", used_weight_header=None, status=403)          # a halted host
     collector_heartbeat.beat(now - timedelta(seconds=30), started_at=now - timedelta(hours=1),
