@@ -25,7 +25,7 @@ from pathlib import Path
 import pandas as pd
 
 from api.data import cache
-from api.data.pair_trading import bar_derive, identity, sources
+from api.data.pair_trading import bar_derive, identity, sources, usd_conversion
 from api.models.pair_trading.common import Provenance, ValueState
 from api.models.pair_trading.universe import Market
 
@@ -60,6 +60,13 @@ class BarSeries:
     first_bar: pd.Timestamp | None = None
     unavailable_since: str | None = None
     reason: str = ""
+
+
+@dataclass
+class UsdBarSeries(BarSeries):
+    """`frame` adds `open_usd`, `close_usd`, `volume_usd` (null where the conversion bar is missing) and
+    `usd_state`; `conversion_gaps` are spans of bars without a conversion bar; `prov` names `fx_source_id`."""
+    conversion_gaps: list[tuple[pd.Timestamp, pd.Timestamp]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -280,6 +287,46 @@ def read_bars(coin_id: str, interval: str, start, end, *, source_id: str | None 
                       fetched_at=fetched, unit=f"{mkt.quote} per coin", quote=mkt.quote)
     return BarSeries(frame=frame, state=state, interval=interval, source_id=sid, market=mkt, prov=prov, gaps=gaps,
                      first_bar=first_bar, unavailable_since=since if state == "source-unavailable" else None)
+
+
+def read_usd_bars(coin_id: str, interval: str, start, end, *, source_id: str | None = None,
+                  now: datetime | None = None) -> UsdBarSeries:
+    """`read_bars` plus US-dollar values by the REF 8.6 rule (`usd_conversion`)."""
+    s = read_bars(coin_id, interval, start, end, source_id=source_id, now=now)
+    base = {k: getattr(s, k) for k in ("state", "interval", "source_id", "market", "prov", "gaps", "first_bar",
+                                       "unavailable_since", "reason")}
+    if s.market is None:
+        frame = s.frame.copy()
+        for c in usd_conversion.USD_COLUMNS:
+            frame[c] = pd.Series(dtype="float64" if c != "usd_state" else "object")
+        return UsdBarSeries(frame=frame, **base)
+    quote, fx, fx_prov, reason = s.market.quote, None, None, ""
+    if quote != "USD":
+        ref = usd_conversion.REFERENCE_FOR_QUOTE.get(quote)
+        conv = read_bars(ref, interval, start, end, now=now) if ref else None
+        if conv is None:
+            reason = f"no conversion series for quote {quote}"
+        elif conv.market is None or conv.frame.empty:
+            reason = f"conversion {ref} for quote {quote}: {conv.state}"
+        else:
+            fx, fx_prov = conv.frame, conv.prov
+    frame = usd_conversion.convert(s.frame, quote, fx)
+    step = pd.Timedelta(seconds=STEP_S[interval])
+    cgaps: list[tuple[pd.Timestamp, pd.Timestamp]] = []
+    run: list[pd.Timestamp] = []                        # consecutive stored bars that lack a conversion bar
+    for t, st in zip(frame["ts_open"], frame["usd_state"]):
+        if st == "conversion-unavailable":
+            run.append(t)
+            continue
+        if run:
+            cgaps.append((run[0], run[-1] + step))
+            run = []
+    if run:
+        cgaps.append((run[0], run[-1] + step))
+    prov = s.prov.model_copy(update={"fx_source_id": fx_prov.source_id if fx_prov else None,
+                                     "fx_observed_at": fx_prov.observed_at if fx_prov else None}) if s.prov else None
+    base.update(prov=prov, reason=reason or s.reason)
+    return UsdBarSeries(frame=frame, conversion_gaps=cgaps, **base)
 
 
 def coverage(interval: str) -> dict[str, SeriesCoverage]:
