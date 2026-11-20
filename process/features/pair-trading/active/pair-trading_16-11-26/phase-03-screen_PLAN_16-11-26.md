@@ -1,6 +1,6 @@
 ---
 name: plan:pair-trading-phase-03-screen
-description: "Pair Trading - Phase 03: Screen view - anchored percent-return chart and list in US dollars and relative to BTC, late start, gaps, counts"
+description: "Pair Trading - Phase 03: Screen view - anchored percent-return chart and list in US dollars and relative to BTC, late start, gaps, counts; co-movement with BTC tab, columns and drawer block (owner 2026-11-20)"
 date: 16-11-26
 metadata:
   node_type: memory
@@ -19,9 +19,11 @@ metadata:
 **Phase status:** ⏳ PLANNED
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-03-screen_REPORT_16-11-26.md (flat in the program task folder)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
-**Contracts:** pair-trading-contracts_REF_16-11-26.md (sections 7, 8.3, 8.4, 8.6, 10, 13, 14). **Ownership:** phase-blast-radius-registry.md (Phase 03 rows)
+**Contracts:** pair-trading-contracts_REF_16-11-26.md (sections 7, 8.3, 8.4, 8.6, 10, 13, 14, 17). **Ownership:** phase-blast-radius-registry.md (Phase 03 rows)
 
 **TL;DR:** After this phase `/pair-trading` is the Screen view: beside the coin list from Phase 01 there is one chart with a line per coin showing percent return since a starting point you choose (today, this week, this month, N bars back, or your own date and time), in US dollars or relative to BTC, on the timeframe you choose. A coin that listed after the starting point starts at 0% at its own first bar and is kept apart; a coin whose bars simply do not reach back that far reads "anchor not covered" and is never dressed up as a late listing. Missing bars are breaks, never filled. Nothing is built until this plan passes validation and you say "ENTER EXECUTE MODE" for Phase 03.
+
+**Added 20-11-26 (owner decision, CR-CM-1, REF 17):** the Screen view also gets a second chart tab "Co-movement with BTC" (one dot per coin: correlation of returns with BTC across, ratio volatility vs BTC up), co-movement columns in the coin list, and a co-movement block in the coin drawer. Default: 1h returns over 30 days; 7 and 90 days as context with BTC's own volatility beside them; a value only with at least 80% of the window's bars. Facts only: no badges, no colour by value, no direction arrows, no pair scores.
 
 Quick links: [Purpose](#purpose) / [Entry Gate](#entry-gate) / [Checklist](#implementation-checklist) / [Acceptance Criteria](#acceptance-criteria) / [Exit Gate](#exit-gate) / [Verification Evidence](#verification-evidence) / [Handoff](#resume-and-execution-handoff)
 
@@ -32,6 +34,8 @@ Quick links: [Purpose](#purpose) / [Entry Gate](#entry-gate) / [Checklist](#impl
 This phase turns Phase 02's bars into the first comparison the trader asked for (US-3, SPEC outcomes 6-11). It owns AC-4 (0% at the anchor and hand-checked returns for every anchor type in both modes) and AC-5 (late start, breaks for missing bars, drawn / hidden / unavailable counts, narrative filter). It also creates `anchors.py`, the one anchor resolver that Phases 04 and 08 read, so the three places can never disagree about where "start of this week" is.
 
 What this phase is not: no ratio, no pair figure, no activity, no conditions strip, no second view. The page keeps one view; `views.ts` gains only the label "Screen".
+
+Co-movement with BTC (owner decision 2026-11-20, CR-CM-1, REF 17) is also this phase's. It is an owner-approved addition beyond the frozen SPEC's wording (the SPEC names pair co-movement only, outcome 16, for Phase 04); it is recorded as an owner decision in the umbrella and REF 17, not as a SPEC edit. It sits beside AC-4 and AC-5 as Screen context and is held to AC-19 (no verdict) and AC-20 (missing states). Phase 04 reads `co_movement.py` for the Pair view's leg context. Evidence behind the design: `research-btc-correlation.md` (pre-registered; low correlation goes with larger later moves against BTC but adds nothing beyond residual volatility; no direction survives costs) and `research-btc-correlation-display.md` (Option A, mockup `corr_display_mockup.svg`), both 19-20 Nov 2026, session artifacts of the owner's research.
 
 ## Overview
 
@@ -117,7 +121,7 @@ After each phase, document:
 ## Entry Gate
 
 - Phases 01 and 02 are ✅ VERIFIED: real bars and real conversion bars are being collected on the owner's PC, and the BTC reference series exists in the store.
-- This plan's `## Validate Contract` is written by vc-validate-agent (PVL). Today it is a placeholder, so EXECUTE is blocked.
+- This plan's `## Validate Contract` is written by vc-validate-agent (PVL). Today it is a placeholder, so EXECUTE is blocked. The PVL must cover the co-movement steps added 20-11-26 (CR-CM-1, Step CM).
 - The owner said "ENTER EXECUTE MODE" for Phase 03.
 - No owner decision and no new source approval is needed: this phase calls no provider.
 - A work branch from the agreed base with a saved test baseline for that commit.
@@ -129,10 +133,10 @@ After each phase, document:
 
 Exact list: `phase-blast-radius-registry.md`, section "Phase 03". Summary:
 
-- New: `api/analytics/pair_trading/anchors.py`, `screen.py`; `api/models/pair_trading/screen.py`; `api/routers/pair_trading/screen.py`; `api/scripts/pair_trading_seed/screen.py`; `api/tests/pair_trading/test_anchors.py`, `test_screen*.py`; `web/components/pair-trading/screen/**`; `web/islands/pair-trading-screen.svelte`; `web/lib/pair-trading/screen-lines.ts`; `web/lib/api/pair-trading/screen.ts`; `web/lib/types/pair-trading/screen.ts`; vitest files for these.
-- By transfer, own lines only: `api/routers/pair_trading/__init__.py` (one import, one include), `api/scripts/seed_e2e_pair_trading.py` (one call), `api/tests/pair_trading/no_verdict.py` and `test_no_verdict_contract.py` (own models and requests), `web/app/pair-trading/page.tsx` (chart and controls beside the list), `web/lib/pair-trading/views.ts` and `web/components/pair-trading/SectionNav.tsx` (label "Screen"; still one view, so still no sub-navigation link), `web/islands/entry.js` (one mount export), `web/e2e/pair-trading-screen.spec.ts`.
+- New: `api/analytics/pair_trading/anchors.py`, `screen.py`, `co_movement.py`; `api/models/pair_trading/screen.py`; `api/routers/pair_trading/screen.py`; `api/scripts/pair_trading_seed/screen.py`; `api/tests/pair_trading/test_anchors.py`, `test_screen*.py`, `test_co_movement*.py`, `test_seed_screen.py`; `web/components/pair-trading/screen/**`, `web/components/pair-trading/co-movement/**`; `web/islands/pair-trading-screen.svelte`, `pair-trading-co-movement.svelte`; `web/lib/pair-trading/screen-lines.ts`, `co-movement.ts`; `web/lib/api/pair-trading/screen.ts`, `co-movement.ts`; `web/lib/types/pair-trading/screen.ts`, `co-movement.ts`; vitest files for these.
+- By transfer, own lines only: `api/routers/pair_trading/__init__.py` (one import, one include), `api/scripts/seed_e2e_pair_trading.py` (one call), `api/tests/pair_trading/no_verdict.py` and `test_no_verdict_contract.py` (own models and requests), `web/app/pair-trading/page.tsx` (chart, chart tab switch and controls beside the list), `web/lib/pair-trading/views.ts` and `web/components/pair-trading/SectionNav.tsx` (label "Screen"; still one view, so still no sub-navigation link), `web/islands/entry.js` (two mount exports), `web/e2e/pair-trading-screen.spec.ts`, `web/components/pair-trading/coins/CoinTable.tsx` (co-movement columns; 03 holds it before 08), `web/components/pair-trading/coin/CoinDetail.tsx` (one co-movement block mount; 03 holds it before 06 Stage 2), `web/lib/pair-trading/selection.ts` and `__tests__/selection.test.ts` (`chart` and `cm` lines only, CR-CM-1).
 - Risk tier: RT3 plus Playwright (public API, shared page file, island build). No provider call, no runtime or deploy change, no new dependency.
-- Not touched: the registry's forbidden list, in particular `web/islands/simple-lines.svelte`, `web/components/screener/**`, `api/analytics/screener_board.py`, `/pairs`; and the frozen `selection.ts`, `common.py`, `bar_store.py`.
+- Not touched: the registry's forbidden list, in particular `web/islands/simple-lines.svelte`, `web/components/screener/**`, `api/analytics/screener_board.py`, `/pairs`; and the frozen `common.py`, `bar_store.py`; `selection.ts` only for the `chart` and `cm` lines.
 
 ---
 
@@ -226,6 +230,35 @@ Each step ends with its own test gate; fix inside the step before moving on. Nam
 - [ ] CG1. `web/components/pair-trading/CoinGeckoAttribution.tsx`: the text "Powered by CoinGecko" linked to https://www.coingecko.com (opens in a new tab, `rel="noopener noreferrer"`), neutral styling; one mount line in `web/app/pair-trading/layout.tsx` (by transfer) so the Screen view, the coin drawer and every later view carry it. The Phase 01 coin list already shows CoinGecko-sourced universe fields, so the mount does not wait for a CoinGecko row of this phase.
 - [ ] CG2. Tests: `web/components/pair-trading/__tests__/CoinGeckoAttribution.test.tsx` (text, link target, one instance per page); an assertion in `pair-trading-screen.spec.ts` that the attribution text and link are visible on `/pair-trading`.
 
+### Step CM - Co-movement with BTC (owner 2026-11-20; CR-CM-1, REF 17)
+
+Formulas, windows, coverage rule, display and wording are REF 17; do not restate them differently.
+
+- [ ] CM0. RESEARCH (inside Step 0): confirm the 1h, 4h and 1d `btc-reference` bars cover 90 days on the owner's PC; read the coin list's current `CoinTable.tsx` and `CoinDetail.tsx` to place the columns and the block with own lines only; check every planned field, enum and copy string against REF 13 including the co-movement word list.
+- [ ] CM1. `web/lib/pair-trading/selection.ts` (CR-CM-1, own lines): `chart` (`returns` default, `co-movement`) and `cm` (`<tf>-<window>`, default `1h-30d`, `1d-7d` refused with a visible note, unknown values dropped with a note); cases added to `selection.test.ts`.
+- [ ] CM2. `api/analytics/pair_trading/co_movement.py`: `co_movement_stats(r_coin, r_ref, bars_per_day) -> CoMoveStats` (pure), `paired_log_returns(series_a, series_b) -> (ra, rb, bars_used)` (log returns of `close_usd`, a return only where both bars and both conversion bars exist, pairwise deletion, never filled), `coverage_ok(bars_used, bars_expected)` (`bars_used >= ceil(0.8 * bars_expected)`), `build_co_movement(tf, window, narr, with_symbol, now) -> CoMoveResult` and `build_co_movement_grid(symbol, now)`. Ratio volatility may use native prices only when coin and BTC share a quote; correlation, beta and residual volatility always use converted returns. The OLS intercept stays internal.
+- [ ] CM3. Golden values `test_co_movement_golden.py` on a six-return fixture (closes built from these log returns; expected values held as hand-worked fractions in comments, not as code output). BTC `r_b` = 0.010, -0.020, 0.030, 0.000, -0.010, 0.020; coin C `r_c` = 0.025, -0.035, 0.050, 0.010, -0.030, 0.040; coin S `r_s` = 0.005, -0.010, 0.020, -0.005, 0.000, 0.010; 1h bars (√24).
+
+| Measure | Hand working | C | S |
+|---|---|---|---|
+| `S_bb`, `S_xb`, `S_xx` | sums of deviation products | 7/4000, 13/4000, 127/20000 | 7/4000, 19/20000, 7/12000 |
+| correlation `r` | `S_xb / sqrt(S_xx * S_bb)` | 0.974939 | 0.940256 |
+| 95% range (n = 6) | `tanh(atanh(r) -/+ 1.96/sqrt(3))` | 0.782538 .. 0.997364 | 0.543175 .. 0.993615 |
+| beta | `S_xb / S_bb` | 13/7 = 1.857143 | 19/35 = 0.542857 |
+| residual volatility per day | `sqrt(S_xx (1 - r^2) / 5) * sqrt(24)` | 0.038840 | 0.018016 |
+| ratio volatility vs BTC per day | `std(r_x - r_b) * sqrt(24)` | 0.087636 | 0.045607 |
+| BTC volatility per day | `sqrt(S_bb / 5) * sqrt(24)` | 0.091652 | 0.091652 |
+
+  Also asserted: residual volatility equals `std(r_x) * sqrt(1 - r^2) * sqrt(24)` to float tolerance; a perfectly co-moving coin gives `r` = 1 and an opposite one -1 with the range collapsing to that value; zero variance gives `unavailable-input`, never a division error.
+- [ ] CM4. `test_co_movement_coverage.py`: 1h x 30d with 576 of 720 returns gives a value, 575 of 720 (79.86%) gives `not-enough-history` with 575, 720 and the first bar; 1h x 7d 135 of 168 gives a value, 134 does not; a two-bar hole removes exactly three returns from `bars_used` and nothing is filled (the rolling line has `null` there, never 0); a coin listed inside the window has fewer returns and no borrowed values; `tf=1d&window=7d` is refused; no `btc-reference` bars gives `unavailable-input` on every row naming the BTC series; no conversion bars at all for a quote gives `conversion-unavailable`, some missing conversion bars only lower `bars_used`.
+- [ ] CM5. `test_co_movement_usd.py`: a USDT coin with a moving USDT/USD rate: the correlation and beta from converted returns differ from the native ones and the converted values are returned; the same-quote ratio volatility equals the fully converted path to float tolerance; a USDC coin against the USDT BTC series is converted on both sides.
+- [ ] CM6. Models in `api/models/pair_trading/screen.py`: `CorrValue`, `WindowSpan`, `CoMoveRow`, `CoMoveResponse`, `CoMoveGridResponse` (REF 17.4); no position, order, label or verdict field. Router in `api/routers/pair_trading/screen.py`: `GET /screen/co-movement?tf=&window=&narr=&with=` and `GET /screen/co-movement/grid?symbol=`; 422 and 404 as REF 17.4. Gate lists: the three models and seeded requests in `no_verdict.py` and `test_no_verdict_contract.py`, with the co-movement word list; a planted "rank", "confidence" or "decoupling" label must turn the gate red. `test_co_movement_router.py`: shapes, validation, `with=` adds `corr_with_leg`, `narr` changes `coverage`, a failed bar source marks only its coins, the path list is the earlier paths plus these two.
+- [ ] CM7. Web: `web/lib/types/pair-trading/co-movement.ts`, `web/lib/api/pair-trading/co-movement.ts`, `web/lib/pair-trading/co-movement.ts` (pure: sort on server numbers with rows without a value last in both directions, brushing filter of a rectangle in data space, sparkline geometry on the shared -0.2..1.0 scale with breaks at `null`); `web/islands/pair-trading-co-movement.svelte` (scatter per REF 17.3: neutral dots, leg colours only for the chosen legs, no threshold lines, log y, brushing, `role="img"` summary) with one mount export in `entry.js`; `web/components/pair-trading/co-movement/**` (chart tab switch through `chart`, bar size and window control through `cm` showing each option's expected bar count, list columns, "Co-movement with <LEG>" column once a leg is chosen, drawer block with the 3 x 3 grid, rolling 30-day line with gaps, BTC's own 7d and 90d volatility next to the 7d and 90d values, "Past data only; not a forecast."); own lines in `CoinTable.tsx` (columns) and `CoinDetail.tsx` (one block mount); `page.tsx` tab switch.
+- [ ] CM8. Vitest `co-movement.test.ts` and `co-movement*.test.tsx`: sort changes order only and keeps rows without a value last in both directions with the caption count; brushing filters the list and Clear restores it; the sparkline breaks at `null`; cells have the same class whatever the value (no colour by value); the 95% range bar spans `low..high`; each state renders its phrase with bars used and expected; the 1d x 7d cell reads "not shown"; rendered copy has no word from REF 13 or the co-movement list; mutation-check each render branch once.
+- [ ] CM9. Seeder: `pair_trading_seed/screen.py` writes a 30-day 1h fixture through the real writers with an `ok` coin whose manifest values are hand-computed, a coin at 575 of 720 (`not-enough-history`), a gapped coin, a USDT coin with a moving rate, and `check()` fails naming any missing co-movement state (`test_seed_screen.py`).
+- [ ] CM10. E2E in `pair-trading-screen.spec.ts`: switching to "Co-movement with BTC" updates `chart` in the URL and survives reload; changing `cm` updates the columns and the scatter; the manifest coin's correlation, 95% range and beta are shown; the `not-enough-history` coin is listed below the plot as not drawn and sits last in the sorted column; choosing a leg from a row button sets `long` or `short` in the URL, adds the "Co-movement with <LEG>" column and colours that dot; opening the drawer shows the 3 x 3 grid; no forbidden word is visible.
+- [ ] CM11. Run the touched test files, `pnpm --filter web exec tsc --noEmit --incremental false`, `cd web && pnpm build:islands` - green. Owner-PC check: open the tab on the real store at `1h-30d`, record three coins' values, bars used and sources in the report.
+
 ### Step E - Seeder and E2E
 
 - [ ] E1. `api/scripts/pair_trading_seed/screen.py` (`seed`, `check`) and one explicit call in `seed_e2e_pair_trading.py`: extends the Phase 02 seed through the real writers and runs the real `build_screen`; `check()` fails naming any missing designed state: same-period coins in USD, USDT and USDC quotes, a late-start coin, a gapped coin, an `anchor-not-covered` coin with listing unknown, a `conversion-unavailable` coin, an `identity-unverified` coin, a `no-market-data-source` coin, and hand-computed manifest values for one coin in each mode. Test `test_seed_screen.py` proves `check()` fails when a state is removed. The seeder pins `now` so week and month anchors are deterministic.
@@ -252,6 +285,12 @@ Each step ends with its own test gate; fix inside the step before moving on. Nam
 | P03-11 (REF 8.6) | No peg: the unconverted figures are proven not to be returned; the same-quote shortcut equals the converted path | `test_screen_golden.py` B7 |
 | P03-12 (real data) | The Screen view shows real approved-source bars on the owner's PC | owner-PC check E3 |
 | P03-13 (REF 16.4, CoinGecko terms 4.3) | "Powered by CoinGecko" with a link to coingecko.com is visible once on every section page | `CoinGeckoAttribution.test.tsx`; E2E Step CG2 |
+| P03-14 (owner decision 2026-11-20, REF 17.1; context to AC-4/AC-5) | Correlation, 95% range, beta, residual volatility, ratio volatility and BTC volatility match hand-computed values; converted returns are used | `test_co_movement_golden.py`, `test_co_movement_usd.py` |
+| P03-15 (REF 17.2; AC-20) | 80% coverage rule at its boundary (576/720 value, 575/720 `not-enough-history`); gaps are never filled; each missing state is named | `test_co_movement_coverage.py`; vitest states |
+| P03-16 (REF 17.3, 13; AC-19) | No badge, colour by value, direction arrow, pair score or forbidden word in the co-movement payload or rendered copy; planted labels turn the gate red | `test_no_verdict_contract.py`; vitest and E2E rendered-copy checks |
+| P03-17 (REF 17.3, C-7) | Sorting is on server numbers with rows without a value last; brushing filters the list; no position field | vitest `co-movement.test.ts`; `test_co_movement_router.py` schema |
+| P03-18 (REF 7, 17.3) | Tab switch and `cm` persist in the URL; choosing a leg from a row adds the "with <LEG>" column | E2E CM10 |
+| P03-19 (real data) | The co-movement tab shows real values on the owner's PC | owner-PC check CM11 |
 
 ---
 
@@ -278,8 +317,11 @@ cd web && pnpm build:islands
 cd web && SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-screen pairs screener
 # Expected: all pass; pairs.spec.ts and the screener spec unmodified
 
-git diff --stat <base>..HEAD -- web/islands/simple-lines.svelte web/components/screener api/analytics/screener_board.py api/routers/pairs.py web/app/pairs api/data/pair_trading/bar_store.py web/lib/pair-trading/selection.ts api/models/pair_trading/common.py .github
+git diff --stat <base>..HEAD -- web/islands/simple-lines.svelte web/components/screener api/analytics/screener_board.py api/routers/pairs.py web/app/pairs api/data/pair_trading/bar_store.py api/models/pair_trading/common.py .github
 # Expected: empty
+
+git diff <base>..HEAD -- web/lib/pair-trading/selection.ts
+# Expected: only the `chart` and `cm` lines (CR-CM-1)
 ```
 
 - All checklist items checked; the golden table's hand workings are in the test file.
@@ -288,7 +330,7 @@ git diff --stat <base>..HEAD -- web/islands/simple-lines.svelte web/components/s
 - Independent tester re-ran the gates; the owner confirmed the Screen view on the PC (User Confirmation).
 - Phase report written to the report destination above.
 
-What green proves: AC-4 and AC-5 on seeded and real bars. What it does not prove: any pair figure; that a coin shown as "anchor not covered" could not have been a late listing (that needs a recorded listing date in the identity registry, blocker B-7).
+What green proves: AC-4 and AC-5 on seeded and real bars; the co-movement measures (owner decision 2026-11-20) on hand-computed values. What it does not prove: any pair figure; that a coin shown as "anchor not covered" could not have been a late listing (that needs a recorded listing date in the identity registry, blocker B-7); any direction of future moves (none is claimed; REF 17.5).
 
 ---
 
@@ -298,7 +340,7 @@ What green proves: AC-4 and AC-5 on seeded and real bars. What it does not prove
 - No `btc-reference` series in the store, or its identity row not reviewed: `mode=btc` cannot be proven on real data.
 - No approved conversion source for a quote in use: `mode=usd` reads "conversion unavailable" for those coins and AC-4 cannot be proven on real data for them.
 - The existing chart library cannot draw a broken line or a late-starting line without a new dependency.
-- A needed edit falls outside the Phase 03 registry rows, or would change `bar_store.py`, `selection.ts` or `common.py`.
+- A needed edit falls outside the Phase 03 registry rows, or would change `bar_store.py` or `common.py`, or `selection.ts` beyond the `chart` and `cm` lines.
 - An existing guard test, `pairs.spec.ts` or an earlier phase's gate fails because of this phase's change.
 
 ---
@@ -327,16 +369,16 @@ is still not permission to execute.
 ## Touchpoints
 
 - Created: the Phase 03 rows of `phase-blast-radius-registry.md` (listed under Blast Radius above).
-- Edited by transfer, own lines only: `api/routers/pair_trading/__init__.py`, `api/scripts/seed_e2e_pair_trading.py`, `api/tests/pair_trading/no_verdict.py`, `test_no_verdict_contract.py`, `web/app/pair-trading/page.tsx`, `web/lib/pair-trading/views.ts`, `web/components/pair-trading/SectionNav.tsx`, `web/islands/entry.js`, `web/e2e/pair-trading-screen.spec.ts`.
-- Read only: `api/data/pair_trading/bar_store.py`, `identity.py`, `universe.py`; `api/models/pair_trading/common.py`; `web/lib/pair-trading/selection.ts`; one existing island for the pattern.
+- Edited by transfer, own lines only: `api/routers/pair_trading/__init__.py`, `api/scripts/seed_e2e_pair_trading.py`, `api/tests/pair_trading/no_verdict.py`, `test_no_verdict_contract.py`, `web/app/pair-trading/page.tsx`, `web/lib/pair-trading/views.ts`, `web/components/pair-trading/SectionNav.tsx`, `web/islands/entry.js`, `web/e2e/pair-trading-screen.spec.ts`, `web/components/pair-trading/coins/CoinTable.tsx`, `web/components/pair-trading/coin/CoinDetail.tsx`, `web/lib/pair-trading/selection.ts` and its test (`chart`, `cm`).
+- Read only: `api/data/pair_trading/bar_store.py`, `identity.py`, `universe.py`; `api/models/pair_trading/common.py`; one existing island for the pattern.
 
 ---
 
 ## Public Contracts
 
-- New: `GET /api/pair-trading/screen`; `anchors.resolve_anchor` and `anchors.baseline`, read by Phases 04 and 08; the Screen view on `/pair-trading`; the island mount export.
-- Unchanged: every existing route, response and page; the screener and its own chart; `/pairs`; `selection.ts`, `common.py`, `bar_store.py`; the Phase 01 coin list and status panel behaviour.
-- Compatibility rule for later phases: Phases 04 and 08 resolve anchors only through `anchors.py`; Phase 08 adds its strip to `page.tsx` with its own lines; no later phase changes `ScreenResponse` field meanings.
+- New: `GET /api/pair-trading/screen`, `/screen/co-movement`, `/screen/co-movement/grid`; `anchors.resolve_anchor` and `anchors.baseline`, read by Phases 04 and 08; `co_movement.py` (`co_movement_stats`, `paired_log_returns`, `coverage_ok`), read by Phase 04; selection parameters `chart`, `cm`; the Screen view on `/pair-trading`; two island mount exports.
+- Unchanged: every existing route, response and page; the screener and its own chart; `/pairs`; `common.py`, `bar_store.py`; `selection.ts` apart from `chart` and `cm`; the Phase 01 coin list and status panel behaviour.
+- Compatibility rule for later phases: Phases 04 and 08 resolve anchors only through `anchors.py`; Phase 04 computes leg co-movement only through `co_movement.py`; Phase 08 adds its strip to `page.tsx` and its cell to `CoinTable.tsx` with its own lines; no later phase changes `ScreenResponse` or `CoMoveResponse` field meanings.
 
 ---
 
@@ -352,6 +394,10 @@ is still not permission to execute.
 | `test_no_verdict_contract.py` with this phase's models and requests + vitest and E2E rendered-copy checks + three existing guards | Fully-Automated | part of AC-19 |
 | screen source-failure-and-staleness scenario: `test_screen_router.py`, `test_screen_states.py`, vitest | Fully-Automated | part of AC-20 |
 | E2E collection block assertion in the status panel | Fully-Automated | Phase 02 surface (program rule: diagnostics inside the status panel) |
+| co-movement golden-value scenario: `test_co_movement_golden.py`, `test_co_movement_usd.py` | Fully-Automated | owner decision 2026-11-20 (context to AC-4 / AC-5) |
+| co-movement coverage-and-gaps scenario: `test_co_movement_coverage.py` (79.86% / 80.0% boundary, gaps, states), vitest states | Fully-Automated | part of AC-20 |
+| co-movement no-verdict scenario: gate lists with the co-movement word list, planted labels, vitest and E2E rendered copy | Fully-Automated | part of AC-19 |
+| co-movement interaction scenario: vitest sort / brushing / missing-last, E2E tab switch, `cm`, leg set from a row | Fully-Automated | owner decision 2026-11-20 |
 | Owner-PC check on the real store (each anchor type, both modes) | Hybrid | real-data requirement for VERIFIED |
 | `pairs.spec.ts` and screener spec unchanged and green | Fully-Automated | AC-1 regression; SPEC Out Of Scope |
 
@@ -373,11 +419,13 @@ Manual test for the owner after EVL: open `/pair-trading`, choose "this week" at
 - Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md`; `phase-blast-radius-registry.md`; the Phase 01 plan; the frozen SPEC. To load at RESEARCH: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `tests/all-tests.md`, the Phase 01 and Phase 02 reports
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-03-screen_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-- Contract questions: none open. CR-PT-03-1 (listing on the anchor's own date) answered and applied 16-11-26; the BTC reference series is `btc-reference` (REF 5 rule 8)
+- Contract questions: none open. CR-PT-03-1 (listing on the anchor's own date) answered and applied 16-11-26; the BTC reference series is `btc-reference` (REF 5 rule 8). CR-CM-1 (co-movement with BTC, REF 17, owner 2026-11-20) applied 20-11-26: Step CM, P03-14 to P03-19; the PVL must cover it.
 - Next step: after Phase 02 is VERIFIED and the owner confirms, spawn the research agent for RESEARCH (Step 0). Do not execute without the owner's "ENTER EXECUTE MODE" for Phase 03 (RIPER-5).
 
 ---
 
 ## Validate Contract
+
+Needs PVL (20-11-26): the co-movement addition (CR-CM-1, Step CM) came after drafting; vc-validate-agent validates it with the rest of the plan.
 
 (placeholder — vc-validate-agent writes this section before EXECUTE)

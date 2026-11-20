@@ -65,8 +65,8 @@ Where each phase's result is shown:
 |---|---|
 | 01 | `/pair-trading` shows the coin list (universe, narratives, per-source identity states) and the status panel. This list later sits beside the Screen chart; it is not a separate view. |
 | 02 | collection diagnostics inside the section status panel |
-| 03 | the chart and controls are added to `/pair-trading`, which is then labelled Screen |
-| 04 | `/pair-trading/pair` |
+| 03 | the chart and controls are added to `/pair-trading`, which is then labelled Screen; plus the "Co-movement with BTC" chart tab, the co-movement columns in the coin list and the co-movement block in the coin drawer (section 17) |
+| 04 | `/pair-trading/pair`, including the legs' co-movement context and BTC exposure at the split (section 17) |
 | 05 | headline side lane in the section layout, visible beside all three views |
 | 06 | interim: an "Unlocks and supply" block in the coin detail drawer; final placement in the Pair evidence panel and the Timeline (Phase 07) |
 | 07 | `/pair-trading/timeline` and the per-leg evidence panel on the Pair view |
@@ -91,10 +91,11 @@ Registration is explicit, as in the rest of the repo (`api/main.py` lists every 
 | `web/app/pair-trading/page.tsx` | Phase 01: coin list | 03 (chart and controls), then 08 (conditions strip) |
 | `web/app/pair-trading/pair/page.tsx` | Phase 04 | 08 (conditions strip), then 07 (evidence panel) |
 | `web/components/pair-trading/status/SectionStatus.tsx` | Phase 01: source status list | 02 (collection diagnostics block) |
-| `web/components/pair-trading/coin/CoinDetail.tsx` | Phase 01: identity detail | 06 (unlocks and supply block) |
+| `web/components/pair-trading/coin/CoinDetail.tsx` | Phase 01: identity detail | 03 (co-movement block, CR-CM-1), then 06 Stage 2 (unlocks and supply block) |
+| `web/components/pair-trading/coins/CoinTable.tsx` | Phase 01: coin list | 03 (co-movement columns, CR-CM-1), then 08 (aggregate-price cell, section 16.4) |
 | `web/islands/entry.js` (EXISTING) | Phase 03: one mount export | 04, then 07 |
 | `web/playwright.config.ts` (EXISTING) | Phase 01: one chained seeder command and env names (section 14) | a phase needing a new E2E env name adds it while it holds the file |
-| `web/lib/pair-trading/selection.ts`, `api/models/pair_trading/common.py`, `events.py` | Phase 01 | frozen; change only through the contract owner |
+| `web/lib/pair-trading/selection.ts`, `api/models/pair_trading/common.py`, `events.py` | Phase 01 | frozen; change only through the contract owner. CR-CM-1 (20-11-26): Phase 03 adds the `chart` and `cm` parameters to `selection.ts` and its tests, own lines only |
 | No-verdict gate helpers | Phase 01 | each phase adds its own models and responses to the gate's explicit lists (section 13) |
 | `deploy/README.md`, `process/context/**`, `process/MASTER-PLAN.md` | not owned by any phase plan | edits go through the Master Planner / UPDATE PROCESS; Phase 09 proposes the text |
 | `.github/**` | nobody | never touched; Binance returns HTTP 451 to GitHub runners (`api/data/attention/spot_volume.py`), so all collection is on the owner's PC |
@@ -299,6 +300,8 @@ File: `web/lib/pair-trading/selection.ts` (Phase 01). State lives in the URL que
 | `mode` | `usd` \| `btc` | 03 |
 | `wl` | long weight, 0 < wl < 1, default 0.5 (short weight = 1 - wl) | 04 |
 | `n` | gross dollar notional for the fixed-amount result, a positive number, default 1000, editable on the Pair view | 04 |
+| `chart` | `returns` (default) \| `co-movement`: the Screen chart tab (CR-CM-1) | 03 |
+| `cm` | `<tf>-<window>` with `tf` in `1h`, `4h`, `1d` and `window` in `7d`, `30d`, `90d`, default `1h-30d`; `1d-7d` is refused (section 17.2). Shared by the co-movement tab, columns, drawer highlight and Pair context (CR-CM-1) | 03 |
 
 Interface: `parseSelection(searchParams) -> Selection`, `serializeSelection(Selection) -> string`, `usePairSelection()`. Phase 01 implements and tests all parsing, and renders controls only for `long`, `short`, `narr`. Phases 03 and 04 render their own controls through the same hook. The server re-validates every parameter (422 on a bad value).
 
@@ -455,9 +458,10 @@ All `GET`, all read from the store only (no provider call inside a request), all
 | 01 | `/identity?symbol=` | one coin's full registry rows with evidence, listing start and lineage |
 | 02 | `/collection` | per source and interval: coins covered, first and last bar, gap count, conversion coverage per quote, last sweep, budget use and share, collector state (shown in the status panel) |
 | 03 | `/screen?anchor=&tf=&mode=&narr=` | shared `times[]`, `lines[]: {coin_id, symbol, values[] (null = gap), state, quote, source_id, fx_source_id, own_start}`, `list[]` (same-period) and `own_start_list[]`, `coverage: Coverage`, `anchor_resolved` |
+| 03 | `/screen/co-movement?tf=&window=&narr=&with=`, `/screen/co-movement/grid?symbol=` | section 17.4: per coin `corr_btc` with 95% range, 7d and 90d context, change vs 90d, beta, residual and ratio volatility, rolling 30-day line, bars used and expected; BTC's own 7d and 90d volatility; `coverage` |
 | 04 | `/pair?long=&short=&anchor=&tf=&wl=&n=` | `ratio: {times[], values[], gaps[]}`, `ratio_change`, `fixed_amount_result_usd` (for notional `n`, echoed back), `fixed_amount_result_fraction` (+ label text key), `long_change`, `short_change`, each `Sourced` with conversion provenance |
 | 04 | `/pair/activity?long=&short=` | per leg, per venue: `volume`, `buyer_initiated_volume`, `seller_initiated_volume`, `open_interest`, `funding_rate`, `perp_spot_gap`, each `Sourced`; no cross-venue total field exists |
-| 04 | `/pair/context?long=&short=&tf=&window=` | co-movement of the legs and each leg against BTC with window and bar count; `not-enough-history` |
+| 04 | `/pair/context?long=&short=&tf=&window=&wl=` | co-movement of the legs and each leg against BTC with window and bar count; `not-enough-history`; extended by section 17.4: each leg's beta and residual volatility, the pair's trailing 30-day spread volatility, BTC exposure at split `wl` |
 | 05 | `/headlines?coin=&lane=&since=&hide_roundups=` | section 11.1 (shown in the side lane; reused by the Pair evidence panel) |
 | 06 | `/supply/unlocks?coin=`, `/supply/unlocks/revisions?coin=`, `/supply/evidence?coin=`, `/supply/coverage` | section 12 (shown in the coin drawer, then in the Pair evidence panel and the Timeline) |
 | 07 | `/timeline?start=&end=&long=&short=&narr=`, `/evidence?long=&short=` | section 11.4. `/evidence` returns five per-leg blocks, each with a stated reason when empty: next unlocks, tagged headlines, other supply evidence, narrative, and `dated_events` (the SPEC's "catalyst strip for the two legs": the same composition as `/timeline` limited to the two legs, shown inside the evidence panel on the Pair view; no new view) |
@@ -609,6 +613,8 @@ Fields marked `json_schema_extra={"source_text": True}` are exempt from word che
 
 Vendor fields never kept (section 6 gate rule 5; owner 19-11-26, section 16): CoinGecko `trust_score` (tickers), `sentiment_votes_up_percentage` / `sentiment_votes_down_percentage`, `coingecko_score`, `developer_score`, `community_score`, `liquidity_score`, `public_interest_score`, `watchlist_portfolio_users`, any "insights" field and any fear-and-greed index. Each CoinGecko adapter's allow-list omits them and a fixture carrying them proves they are absent after projection and on disk.
 
+Co-movement word list (CR-CM-1, section 17): in addition to the lists above, the field names, enum values, payload values and rendered copy of the co-movement models (`CoMoveResponse`, `CoMoveRow`, `CoMoveGridResponse`, the `/pair/context` additions) and of the co-movement components must not contain: decoupl, decorrelat, alpha, opportunit, strong, weak, "will move", "likely" (the caption "Past data only; not a forecast." is the one allowed use of "forecast"). The planted-label check covers this list too ("rank" and "confidence" planted in a co-movement label must fail). Allowed wording: "correlation of returns", "95% range", "residual volatility", "ratio volatility vs BTC", "BTC exposure at this split".
+
 Coordination note (not an agreement): the perp lane plans its own site-wide label guard. Checked-in headline fixtures that contain its reserved words could trip it, depending on its scan scope. Phase 05 checks that scope at RESEARCH and reports; it does not edit the perp guard.
 
 ## 14. Seeder, env names and tests (PROPOSED)
@@ -658,6 +664,10 @@ Changes from the owner decision of 2026-11-19 (CoinGecko free plan; contract own
 - Section 9: caller C14 and the `api.coingecko.com` caps (9,500 per UTC month, 50 per 60 s; Phase 02 builds the multi-window ledger and the row).
 - Section 12.1: the daily archive reads the hourly row-1 snapshot (no extra call) and goes through the budget; key failure reason renamed "Demo key missing".
 - Section 13: CoinGecko vendor fields never kept. Section 14: the key's header and callers.
+
+Change from the owner decision of 2026-11-20 (co-movement with BTC; contract owner, 20-11-26; registry, umbrella and phase plans 03 and 04 reconciled the same day; the Phase 02 plan was not edited because its EXECUTE was running):
+
+- CR-CM-1 (new section 17): co-movement measures, windows, the 80% coverage rule, display rules and wording. Section 7: parameters `chart` and `cm` (Phase 03 adds their parsing to the frozen `selection.ts` by this change, own lines only). Section 10: `/screen/co-movement`, `/screen/co-movement/grid`, and the `/pair/context` extension. Section 13: the co-movement word list and the new models. Section 3 and the registry: `CoinTable.tsx` holders 01 -> 03 -> 08, `CoinDetail.tsx` holders 01 -> 03 -> 06 Stage 2. Phase 03 and Phase 04 Validate Contracts need a PVL that covers this change.
 
 ## 16. CoinGecko free plan (19-11-26)
 
@@ -722,3 +732,55 @@ Row 2 at 74 coins x 2 runs x 31 days = 4,588 before paging; a coin needing a sec
 | 9 | 02 | Phase 02's own line | Phase 02's probe files |
 
 `collector_jobs.py` holders in execution order: 02 -> 06 Stage 1 -> 04 -> 08 -> 06 Stage 2, each adding only its own job lines. Each row's `sources.json` record is written by its owning phase: status `approved`, date 2026-11-19, scope collect, retain, display, `retain_raw` false, `key_required` true, `record_ref` "pair-trading-contracts_REF_16-11-26.md section 16 (owner decision 2026-11-19)".
+
+## 17. Co-movement with BTC (owner decision 2026-11-20; CR-CM-1)
+
+Owner decision 2026-11-20: build it, the Screen part in Phase 03 and the Pair-view part in Phase 04. Design Option A of the display study (`research-btc-correlation-display.md`, 19-11-26; mockup `corr_display_mockup.svg`), with the owner's defaults below replacing that study's 60-bar minimum. Evidence (`research-btc-correlation.md`, pre-registered, 2026-11-20): low correlation with BTC goes with larger later moves against BTC and larger pair spreads (also in the 2025-26 holdout), but adds nothing beyond residual volatility; most falls in correlation reflect BTC calming down or a change of beta; no direction result survives costs; the best predictor of a pair's spread swing is the pair's own trailing 30-day spread volatility. So the feature shows measured facts only. This is an addition beyond the frozen SPEC's wording (SPEC outcome 16 names pair co-movement only); it is recorded as an owner decision, the SPEC is not edited.
+
+### 17.1 Measures (computed once in `api/analytics/pair_trading/co_movement.py`, Phase 03; C-10)
+
+All inputs are US-dollar bars from `read_usd_bars` (section 8.6). Per bar, the log return `r_t = ln(close_usd_t / close_usd_{t-1})`; a return exists only when both bars and both conversion bars exist (no return spans a gap). Coin and `btc-reference` returns are paired on `ts_open` (pairwise deletion); nothing is filled, carried or interpolated. Standard deviations use `n - 1`.
+
+| Measure | Field | Formula |
+|---|---|---|
+| Correlation of returns with BTC | `corr_btc` (`CorrValue`: `r`, `low`, `high`) | Pearson `r = S_cb / sqrt(S_cc * S_bb)` over the `n` paired returns (`S_xy` = sum of products of deviations from the mean) |
+| 95% range | `low`, `high` | Fisher z: `tanh(atanh(r) -/+ 1.96 / sqrt(n - 3))`; shown as "95% range" |
+| Beta to BTC | `beta_btc` | OLS slope `S_cb / S_bb` on the same returns |
+| Residual volatility per day | `residual_vol_per_day` | `sqrt(SSR / (n - 1)) * sqrt(bars per day)`, `SSR` = sum of squared OLS residuals `r_c - a - beta * r_b` (`a` is internal, never returned or named in a field); equals `std(r_c) * sqrt(1 - r^2) * sqrt(bars per day)` |
+| Ratio volatility vs BTC per day | `ratio_vol_per_day` | `std(r_c - r_b) * sqrt(bars per day)` (std of `Δ ln(close_usd_c / close_usd_btc)`). Here, and only here, the same-quote shortcut of 8.4 is exact: when coin and BTC share a native quote the conversion cancels in the ratio and native prices may be used. Correlation, beta and residual volatility never use the shortcut |
+| BTC's own volatility per day (context) | `btc_vol_per_day` | `std(r_b) * sqrt(bars per day)` over the same window; returned for the 7d and 90d windows and shown next to the 7d and 90d correlation |
+| Change against the 90-day value | `corr_btc_change_vs_90d` | `corr_btc(window).r - corr_btc(90d).r`, same bar size; a signed number |
+| Rolling 30-day line | `corr_btc_history` | rolling 30-day `r` at the chosen bar size, one point per day over the last 90 days; `null` where that point's window fails the coverage rule (a gap in the line, never 0) |
+| With the chosen leg | `corr_with_leg` | same as `corr_btc` against the leg's series, only when `with=` is given |
+| Pair spread volatility (Phase 04) | `pair_spread_vol_per_day` | `std(r_L - r_S) * sqrt(bars per day)` over the trailing 30 days at the chosen bar size (std of `Δ ln(close_usd_L / close_usd_S)`); same-quote legs may use native prices (exact cancellation, as 8.5) |
+| BTC exposure at the split (Phase 04) | `btc_exposure_at_split` | `wl * beta_L - (1 - wl) * beta_S`, at the user's `wl`; the arithmetic is printed beside it. No "neutral" split is computed or shown |
+
+`bars per day`: 24 (1h), 6 (4h), 1 (1d); the label states the factor ("scaled by √24").
+
+### 17.2 Windows, bar sizes and the coverage rule
+
+- Bar sizes `1h`, `4h`, `1d`; windows `7d`, `30d`, `90d`. Default `1h` over `30d` (720 returns). The 7d and 90d values are shown as context next to the default.
+- Expected returns per cell: 1h 168 / 720 / 2,160; 4h 42 / 180 / 540; 1d 7 / 30 / 90. The cell 1d x 7d is **not shown** (owner: no daily-return correlation under 30 days); it reads "not shown: daily returns over 7 days" and the server refuses `tf=1d&window=7d` with 422.
+- **Coverage rule (replaces the display study's 60-bar minimum):** a value is computed only when `bars_used >= ceil(0.8 * bars_expected)`; otherwise the state is `not-enough-history` with `bars_used`, `bars_expected` and the coin's first bar. Example 1h x 30d: 576 of 720 (80.0%) gives a value, 575 of 720 (79.86%) does not. A coin listed inside the window simply has fewer returns; nothing is borrowed from another venue.
+- No `btc-reference` bars in the window: every row `unavailable-input` naming the BTC series. A series with zero variance: `unavailable-input` for that coin. No conversion bar at all in the window for a quote: `conversion-unavailable`; some missing conversion bars only lower `bars_used`. Other states as section 4 (`identity-unverified`, `no-market-data-source`, `not-collected-yet`, `source-unavailable` and `stale` with the last good value dated).
+
+### 17.3 Display rules (Option A)
+
+- Screen: a second chart tab "Co-movement with BTC" beside "Returns since anchor" (URL `chart`, section 7). Scatter: x = correlation of returns with BTC (fixed domain -0.2..1.0, lower values drawn at the edge and listed), y = ratio volatility vs BTC per day on a log scale. Neutral dots; the chosen legs keep their leg colour; no threshold lines; labels only on the chosen legs and the hovered coin. Brushing a rectangle filters the coin list (view state, not URL). Coins not drawn are listed by name with their state.
+- Coin list columns: correlation (dot on a fixed -1..+1 track with its 95% range bar and the number), 90-day sparkline on one shared scale for every row, change vs 90d, beta, residual volatility per day, bars used (`612/720`); "Co-movement with <LEG>" once a leg is chosen. Sorting is client-side on server numbers; rows without a value stay last in both directions, with their count in the caption.
+- Coin drawer: a 3 x 3 grid (1h / 4h / 1d x 7d / 30d / 90d; each cell value, 95% range and bars used, or its state), the rolling 30-day line with gaps, residual and ratio volatility, BTC's own 7d and 90d volatility, source, quote and conversion source.
+- Pair view (Phase 04): each leg's beta and residual volatility, the pair's own trailing 30-day spread volatility, and BTC exposure at the chosen split.
+- Not shown, anywhere: decorrelation badges or alerts, colour by value (cells have no fill; position carries the value), pair scores such as `|rho_A - rho_B|` or `min(rho_A, rho_B)`, direction arrows, daily-return correlation under 30 days, a computed neutral split, auto-labelled extremes.
+- Wording: "correlation of returns", "95% range", "residual volatility", "ratio volatility vs BTC", "BTC exposure at this split", "Past data only; not a forecast." Never "rank", "confidence", "score", "decoupling", "alpha", "opportunity", "strong", "weak" (section 13 co-movement list).
+
+### 17.4 Endpoints (section 10)
+
+- `GET /api/pair-trading/screen/co-movement?tf=&window=&narr=&with=` (Phase 03, module `screen`): `CoMoveResponse` with `tf`, `window`, `coverage_rule` ("80% of expected returns"), `reference` (`Sourced[WindowSpan]` of `btc-reference`, plus `btc_vol_per_day` for 7d and 90d at `tf`), `with_leg`, `rows[]: CoMoveRow` (`coin_id`, `symbol`, `corr_btc`, `corr_btc_7d`, `corr_btc_90d`, `corr_btc_change_vs_90d`, `beta_btc`, `residual_vol_per_day`, `ratio_vol_per_day`, `corr_btc_history`, `corr_with_leg`, `span: WindowSpan` with `start`, `end`, `bars_expected`, `bars_used`, `first_bar`; `quote`, `source_id`, `fx_source_id`), `coverage`, `sources`, `generated_at`. Rows in universe order; no position or order field. 422 on a bad `tf`, `window`, the pair `1d`/`7d`, or an unknown narrative; 404 on an unknown `with`.
+- `GET /api/pair-trading/screen/co-movement/grid?symbol=` (Phase 03): `CoMoveGridResponse`, one coin's 3 x 3 grid and rolling line for the drawer, same value types.
+- `GET /api/pair-trading/pair/context?long=&short=&tf=&window=&wl=` (Phase 04, extended): adds per leg `beta_btc`, `residual_vol_per_day`, `corr_btc` (from `co_movement.py`, not recomputed), and for the pair `pair_spread_vol_per_day` (trailing 30 days) and `btc_exposure_at_split` with `wl` echoed; each `Sourced` with its `WindowSpan`.
+
+Every `Sourced` carries `prov` with `source_id`, `venue`, `quote`, `fx_source_id`, `fx_observed_at` (newest conversion bar used), `observed_at` (close of the newest bar used) and `unit`.
+
+### 17.5 Research candidate (not a feature)
+
+Re-run the pre-registered direction test (`research-btc-correlation.md`, `PREREG.md`) on the site's own bars once six months of Phase 02 1h bars exist for the eligible list, cost- and funding-adjusted, out of sample. Until then no direction is shown or implied. Recorded in the umbrella and as backlog note `btc-comovement-direction-retest_NOTE_20-11-26.md`.

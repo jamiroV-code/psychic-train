@@ -19,9 +19,11 @@ metadata:
 **Phase status:** ⏳ PLANNED
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-04-pair_REPORT_16-11-26.md (flat in the program task folder)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
-**Contracts:** pair-trading-contracts_REF_16-11-26.md (sections 3, 6, 7, 8.3-8.6, 9, 10, 13, 14). **Ownership:** phase-blast-radius-registry.md (Phase 04 rows)
+**Contracts:** pair-trading-contracts_REF_16-11-26.md (sections 3, 6, 7, 8.3-8.6, 9, 10, 13, 14, 17). **Ownership:** phase-blast-radius-registry.md (Phase 04 rows)
 
 **TL;DR:** After this phase there is a second view, Pair, at `/pair-trading/pair`. With a long and a short leg chosen it shows the ratio of the two prices over time, with a missing bar on either leg left as a gap at its real width; three separately named figures since the anchor (the ratio change, the result of holding fixed dollar amounts with your split, and each leg's own change), all from US-dollar prices; trading activity per leg and per exchange, each exchange on its own row and never added together; and numbers for how the legs have moved together. The ratio is never called profit or loss, and the fixed-amount result is labelled "before fees, funding, borrowing and slippage". Activity sources need your approval before any call.
+
+**Added 20-11-26 (owner decision, CR-CM-1, REF 17):** the pair context also shows each leg's beta to BTC and residual volatility, the pair's own trailing 30-day spread volatility, and the BTC exposure at your chosen split (`wl * beta_long - (1 - wl) * beta_short`, arithmetic printed). No "neutral" split is computed.
 
 Quick links: [Purpose](#purpose) / [Entry Gate](#entry-gate) / [Checklist](#implementation-checklist) / [Acceptance Criteria](#acceptance-criteria) / [Exit Gate](#exit-gate) / [Verification Evidence](#verification-evidence) / [Handoff](#resume-and-execution-handoff)
 
@@ -32,6 +34,8 @@ Quick links: [Purpose](#purpose) / [Entry Gate](#entry-gate) / [Checklist](#impl
 The trader judges a pair, not two coins (US-4, US-5; SPEC outcomes 12-14, 16). This phase owns AC-6 (ratio only where both legs are priced, gaps at real width), AC-7 (three separately labelled figures that match hand-computed values where they differ) and AC-8 (activity per exchange, never summed, missing measures named). It creates the Pair page that Phase 08 (conditions strip) and Phase 07 (evidence panel) later add to, and it adds the activity collection job to the Phase 02 collector by one line in `collector_jobs.py`.
 
 What this phase is not: no evidence panel (Phase 07, AC-9), no conditions strip (Phase 08), no computed pick, no sizing advice, no hedge ratio, no cointegration statistic (that is `/pairs`, untouched).
+
+Leg co-movement context (owner decision 2026-11-20, CR-CM-1, REF 17): an owner-approved addition beyond the frozen SPEC's wording of outcome 16, recorded as an owner decision in the umbrella and REF 17, not as a SPEC edit. It reads Phase 03's `co_movement.py` and adds only pair-level figures. The research behind it found the pair's own trailing 30-day spread volatility to be the best predictor of its later spread swing; the site shows that number as a fact, with no forecast attached.
 
 ## Overview
 
@@ -64,7 +68,7 @@ On bars where both legs have a US-dollar bar (inner join on `ts_open`):
 | Late-start leg | If either leg's baseline is `own_start`, `anchor-not-covered` or `conversion-unavailable`, the pair figures take that state and no figure is computed from a different start | REF 8.5: both legs must have the anchor bar |
 | Buyer- and seller-initiated volume | Buyer-initiated = the source's taker-buy volume; seller-initiated = volume minus taker-buy volume from the same bar of the same venue, marked as derived from those two source fields | SPEC outcome 14, C-20 wording |
 | Perp-to-spot gap | Computed only from a perp price and a spot price of the **same venue**, same timestamp bucket, both with verified identity; otherwise `unavailable-input` | Exchanges are never combined |
-| Context window | `window` in bars, bounded; fewer than the minimum usable bars gives `not-enough-history`; the minimum is set at RESEARCH and returned with the result | SPEC outcome 16 |
+| Context window | `cm` (REF 7, 17.2): bar size `1h`/`4h`/`1d` and window `7d`/`30d`/`90d`, default `1h-30d`; a value needs at least 80% of the window's returns (`co_movement.coverage_ok`), otherwise `not-enough-history` with the counts; replaces the earlier "minimum set at RESEARCH" (owner 2026-11-20) | SPEC outcome 16; REF 17 |
 | Activity history | Forward-only store; a measure before its first sample reads `not-collected-yet` | C-11 |
 
 ### Execution strategy (vc-agent-strategy-compare, Simple Mode, recorded 16-11-26)
@@ -120,7 +124,7 @@ After each phase, document:
 ## Entry Gate
 
 - Phases 01, 02 and 03 are ✅ VERIFIED.
-- This plan's `## Validate Contract` is written by vc-validate-agent (PVL). Today it is a placeholder, so EXECUTE is blocked.
+- This plan's `## Validate Contract` is written by vc-validate-agent (PVL). Today it is a placeholder, so EXECUTE is blocked. The PVL must cover the co-movement context added 20-11-26 (CR-CM-1, Steps B1-B5).
 - The owner said "ENTER EXECUTE MODE" for Phase 04.
 - Activity source approvals recorded, one per source, each with `collect`, `retain` and `display` scope, after Step 0 presents the candidates. Steps A, B and the web for the ratio need no approval; Step C adapters are built only for approved sources.
 - The host shares approved at Phase 02 (rows of `budget_shares.json`, REF 9) still hold with the activity job's added weight (shown at Step 0.4); if not, the owner approves a changed share or a slower cadence first. An activity source on a host without a row gets that row only after this phase records the host's caller inventory in its report and the owner approves the share.
@@ -135,7 +139,7 @@ Exact list: `phase-blast-radius-registry.md`, section "Phase 04". Summary:
 - New: `api/analytics/pair_trading/pair.py`, `activity.py`, `pair_context.py`; `api/data/pair_trading/activity_<source>.py` (one per approved source), `activity_store.py`; `api/models/pair_trading/pair.py`; `api/routers/pair_trading/pair.py`; `api/scripts/pair_trading_seed/pair.py`, `api/scripts/pair_trading_probe_activity.py`; `api/tests/pair_trading/test_pair*.py`, `test_activity*.py`, `fixtures/activity/**`; `web/app/pair-trading/pair/page.tsx`; `web/components/pair-trading/pair/**`; `web/islands/pair-trading-ratio.svelte`; `web/lib/api/pair-trading/pair.ts`; `web/lib/types/pair-trading/pair.ts`; `web/e2e/pair-trading-pair.spec.ts`; vitest files.
 - By transfer, own lines only: `api/routers/pair_trading/__init__.py` (one import, one include), `api/scripts/seed_e2e_pair_trading.py` (one call), `api/data/pair_trading/sources.json` (own activity rows), `api/data/pair_trading/collector_jobs.py` (one line), `api/tests/pair_trading/no_verdict.py` and `test_no_verdict_contract.py`, `web/lib/pair-trading/views.ts` and `web/components/pair-trading/SectionNav.tsx` (adds Pair; sub-navigation now renders two links), `web/islands/entry.js` (one mount export), and only if needed `api/data/pair_trading/budget_shares.json` (a row for a host without one, or an owner-approved share change recorded in that row; REF 9).
 - Risk tier: RT4 (a new job in the running collector on the owner's PC, new external endpoints, new store) plus Playwright.
-- Not touched: `collector.py`, `budget.py`, `bar_store.py`, `anchors.py`, `selection.ts`, `common.py`; the registry's forbidden list, in particular everything under `/pairs` (`api/routers/pairs.py`, `api/analytics/cointegration/**`, `web/app/pairs/**`, `web/lib/api/pairs.ts`) and `api/data/cache/perp/**`.
+- Not touched: `collector.py`, `budget.py`, `bar_store.py`, `anchors.py`, `co_movement.py` (read only, Phase 03), `selection.ts`, `common.py`; the registry's forbidden list, in particular everything under `/pairs` (`api/routers/pairs.py`, `api/analytics/cointegration/**`, `web/app/pairs/**`, `web/lib/api/pairs.ts`) and `api/data/cache/perp/**`.
 
 ---
 
@@ -172,9 +176,22 @@ Each step ends with its own test gate. Names are from the contracts REF. Every f
 
 ### Step B - Pair context (co-movement)
 
-- [ ] B1. `api/analytics/pair_trading/pair_context.py :: build_context(long, short, tf, window, now)`: on US-dollar bars present in both series, the correlation of simple bar returns of the two legs; the same for each leg against `btc-reference`; each leg's BTC-relative change over the window (REF 8.4 `mode=btc` formula). Each result carries the window start and end and the number of bars actually used. Bars missing on either side are dropped pairwise, never filled; fewer usable bars than the minimum gives `not-enough-history` with the count.
-- [ ] B2. Tests `test_pair_context.py`: hand-computed correlation on a six-bar fixture (including a perfectly co-moving pair = 1 and an opposite pair = -1); bar count excludes a gapped bar; `not-enough-history` below the minimum, never a number; a zero-variance leg gives `unavailable-input`, not a division error; BTC series absent gives `unavailable-input` for the BTC rows only.
-- [ ] B3. Run the touched test file - green.
+- [ ] B1. `api/analytics/pair_trading/pair_context.py :: build_context(long, short, cm, wl, now)`: through Phase 03's `co_movement.py` (`paired_log_returns`, `co_movement_stats`, `coverage_ok`; read only, never re-implemented): the correlation of log returns of the two legs; each leg's `corr_btc` with 95% range, `beta_btc` and `residual_vol_per_day` against `btc-reference`; each leg's BTC-relative change over the window (REF 8.4 `mode=btc` formula). Each result carries the window start and end, `bars_used` and `bars_expected`. Bars missing on either side are dropped pairwise, never filled; under 80% coverage gives `not-enough-history` with the counts.
+- [ ] B2. Pair additions (REF 17.1): `pair_spread_vol_per_day` = `std(r_L - r_S) * sqrt(bars per day)` over the trailing 30 days at the `cm` bar size (native prices allowed only for same-quote legs, an exact cancellation); `btc_exposure_at_split` = `wl * beta_L - (1 - wl) * beta_S` with `wl` echoed and the arithmetic returned as a text key with the three numbers. Either beta missing makes the exposure `unavailable-input` naming the leg.
+- [ ] B3. Tests `test_pair_context.py`, with the Phase 03 six-return fixture (expected values as hand-worked fractions in comments): long C, short S, BTC as in Phase 03 Step CM3, 1h bars.
+
+| Figure | Hand working | Expected |
+|---|---|---|
+| leg-leg correlation | `S_cs / sqrt(S_cc * S_ss)` | 0.844322 |
+| beta long, beta short | `S_cb / S_bb`, `S_sb / S_bb` | 13/7 = 1.857143, 19/35 = 0.542857 |
+| residual volatility per day, long and short | as Phase 03 CM3 | 0.038840, 0.018016 |
+| pair spread volatility per day | `std(r_c - r_s) * sqrt(24)`, spread returns 0.020, -0.025, 0.030, 0.015, -0.030, 0.030 | 0.132966 |
+| BTC exposure at `wl` = 0.5 | `0.5 * 13/7 - 0.5 * 19/35` | 23/35 = 0.657143 |
+| BTC exposure at `wl` = 0.7 | `0.7 * 13/7 - 0.3 * 19/35` | 199/175 = 1.137143 |
+
+  Also: a perfectly co-moving pair gives 1 and an opposite pair -1; the bar count excludes a gapped bar's returns; 575 of 720 gives `not-enough-history`, 576 a value; a zero-variance leg gives `unavailable-input`, not a division error; BTC series absent gives `unavailable-input` for the BTC rows and the exposure only, while the leg-leg correlation and spread volatility still compute; same-quote spread volatility equals the converted path; changing `wl` changes only the exposure; the response has no "neutral split", hedge ratio or verdict field.
+- [ ] B4. Run the touched test file - green.
+- [ ] B5. Web (inside Step E): the context block shows per leg correlation with BTC and its 95% range, beta and residual volatility, the leg-leg correlation, "Pair spread volatility (30 days)" and "BTC exposure at this split" with its arithmetic ("0.5 x 1.86 - 0.5 x 0.54 = 0.66"), each with bars used and window; "Past data only; not a forecast."; the `cm` control shared with Screen; vitest for each state and for the exposure changing with `wl`, rendered copy checked against REF 13 and its co-movement word list.
 
 ### Step C - Per-venue activity (adapters only for approved sources)
 
@@ -189,8 +206,8 @@ Each step ends with its own test gate. Names are from the contracts REF. Every f
 
 ### Step D - Models, router, gate lists
 
-- [ ] D1. `api/models/pair_trading/pair.py`: `PairResponse` (`ratio: {times[], values[], gaps[]}`, `ratio_change`, `fixed_amount_result_usd`, `fixed_amount_result_fraction`, `fixed_amount_label_key`, `long_change`, `short_change`, `anchor_resolved`, `tf`, `wl`, `n`, `sources`, `generated_at`), `PairActivityResponse`, `PairContextResponse`.
-- [ ] D2. `api/routers/pair_trading/pair.py`: `GET /pair?long=&short=&anchor=&tf=&wl=&n=`, `GET /pair/activity?long=&short=`, `GET /pair/context?long=&short=&tf=&window=`; store reads only; 404 unknown symbol, 422 malformed, equal legs, `wl` outside (0, 1), `n` not positive, span above the Phase 03 point limit, `window` out of bounds. `__init__.py`: one import and one include.
+- [ ] D1. `api/models/pair_trading/pair.py`: `PairResponse` (`ratio: {times[], values[], gaps[]}`, `ratio_change`, `fixed_amount_result_usd`, `fixed_amount_result_fraction`, `fixed_amount_label_key`, `long_change`, `short_change`, `anchor_resolved`, `tf`, `wl`, `n`, `sources`, `generated_at`), `PairActivityResponse`, `PairContextResponse` (with the REF 17.4 additions: per leg `corr_btc`, `beta_btc`, `residual_vol_per_day`; pair `pair_spread_vol_per_day`, `btc_exposure_at_split`, `wl`; each with its `WindowSpan`).
+- [ ] D2. `api/routers/pair_trading/pair.py`: `GET /pair?long=&short=&anchor=&tf=&wl=&n=`, `GET /pair/activity?long=&short=`, `GET /pair/context?long=&short=&tf=&window=&wl=`; store reads only; 404 unknown symbol, 422 malformed, equal legs, `wl` outside (0, 1), `n` not positive, span above the Phase 03 point limit, `tf`/`window` outside REF 17.2 (incl. `1d` with `7d`). `__init__.py`: one import and one include.
 - [ ] D3. Gate lists: the three response models and seeded requests added to `no_verdict.py` and `test_no_verdict_contract.py`.
 - [ ] D4. Tests `test_pair_router.py`: shapes; validation cases; the three figures are three distinct fields with distinct label keys; one failed activity source marks only its venue rows; a failed bar source for one leg marks the pair figures with the leg named; the path list is the earlier phases' paths plus these three.
 - [ ] D5. Run the touched test files with the three existing guard tests - green.
@@ -235,7 +252,8 @@ Each step ends with its own test gate. Names are from the contracts REF. Every f
 | P04-6 (AC-8) | Activity is shown per leg and per exchange with the exchange named; no figure is a sum across exchanges; no total field exists | per-venue-activity scenario: `test_activity.py` schema and two-venue cases; vitest no-totals; E2E |
 | P04-7 (AC-8) | A measure a source does not provide reads as a named missing state, never zero or blank | per-venue-activity scenario: `test_activity.py`; vitest; E2E |
 | P04-8 (AC-8 live leg) | Real response shapes are pinned on the owner's PC for each approved activity source | `pair_trading_probe_activity.py` report; opt-in integration pins (Hybrid) |
-| P04-9 (SPEC outcome 16) | Co-movement of the legs and of each leg against BTC is shown with window and bar count; too little history reads "not enough history" | `test_pair_context.py`; vitest |
+| P04-9 (SPEC outcome 16; owner decision 2026-11-20, REF 17) | Co-movement of the legs and of each leg against BTC is shown with window and bars used; under 80% coverage reads "not enough history"; each leg's beta and residual volatility, the pair's trailing 30-day spread volatility and the BTC exposure at the split match hand-computed values | `test_pair_context.py` (B3 table); vitest B5 |
+| P04-15 (REF 17.3, 13; AC-19) | No neutral split, hedge ratio, pair score or forbidden co-movement word in `/pair/context` or the context block | `test_no_verdict_contract.py` with the co-movement list; vitest and E2E rendered copy |
 | P04-10 (part of AC-19) | No verdict field, value or wording in the three endpoints or the Pair view; "buyer-initiated / seller-initiated volume" wording only | `test_no_verdict_contract.py` with this phase's lists; vitest and E2E rendered-copy checks; three existing guards |
 | P04-11 (part of AC-20) | With one activity source, one bar source or the conversion source failed or stale, only that area is marked with its time, last good data stays dated | pair source-failure-and-staleness scenario: `test_pair_router.py`, `test_pair_states.py`, `test_activity.py`, vitest |
 | P04-12 (C-12, C-10) | No request to an unapproved source; the activity job stays inside the host shares | `test_activity_<source>.py`, `test_activity_job.py`; owner-PC check F4 |
@@ -267,7 +285,7 @@ cd web && pnpm build:islands
 cd web && SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-pair pair-trading-screen pairs
 # Expected: all pass; pairs.spec.ts unmodified
 
-git diff --stat <base>..HEAD -- api/data/pair_trading/collector.py api/data/pair_trading/budget.py api/data/pair_trading/bar_store.py api/analytics/pair_trading/anchors.py web/lib/pair-trading/selection.ts api/models/pair_trading/common.py api/routers/pairs.py api/analytics/cointegration web/app/pairs web/lib/api/pairs.ts api/data/cache/perp .github
+git diff --stat <base>..HEAD -- api/data/pair_trading/collector.py api/data/pair_trading/budget.py api/data/pair_trading/bar_store.py api/analytics/pair_trading/anchors.py api/analytics/pair_trading/co_movement.py web/lib/pair-trading/selection.ts api/models/pair_trading/common.py api/routers/pairs.py api/analytics/cointegration web/app/pairs web/lib/api/pairs.ts api/data/cache/perp .github
 # Expected: empty
 ```
 
@@ -325,7 +343,7 @@ is still not permission to execute.
 
 ## Public Contracts
 
-- New: `GET /api/pair-trading/pair`, `/pair/activity`, `/pair/context`; route `/pair-trading/pair`; cache subtrees `cache/pair_trading/activity/`, `probe_activity/`; one job line in `collector_jobs.py`; `activity_store.read_latest` / `read_range` for Phase 07's evidence panel if it needs them.
+- New: `GET /api/pair-trading/pair`, `/pair/activity`, `/pair/context` (with the REF 17.4 additions and `wl`); route `/pair-trading/pair`; cache subtrees `cache/pair_trading/activity/`, `probe_activity/`; one job line in `collector_jobs.py`; `activity_store.read_latest` / `read_range` for Phase 07's evidence panel if it needs them.
 - Unchanged: every existing route and response; `/pairs` and its statistics; the Screen view; `collector.py`, `budget.py`, `bar_store.py`, `anchors.py`, `selection.ts`, `common.py`.
 - Compatibility rule for later phases: Phase 08 adds its strip and Phase 07 its evidence panel to `pair/page.tsx` and `pair-trading-pair.spec.ts` with their own lines only; no later phase adds a cross-venue total.
 
@@ -340,7 +358,7 @@ is still not permission to execute.
 | label check: costs line present, ratio never labelled profit or loss (`test_pair_router.py`, vitest, E2E) | Fully-Automated | AC-7; C-4 |
 | per-venue-activity scenario: `test_activity.py` (two exchanges with different values, one without the measure, no total field), vitest no-totals row, E2E table | Fully-Automated | AC-8 (automated leg) |
 | Owner-PC `pair_trading_probe_activity.py` report + opt-in `-m integration` shape pins per approved source | Hybrid | AC-8 (live leg) |
-| `test_pair_context.py` (hand-computed co-movement, bar count, not enough history) | Fully-Automated | SPEC outcome 16 |
+| `test_pair_context.py` (hand-computed co-movement, beta, residual volatility, spread volatility, BTC exposure at 50/50 and 70/30, 80% coverage boundary) | Fully-Automated | SPEC outcome 16; owner decision 2026-11-20 |
 | `test_no_verdict_contract.py` with this phase's models and requests + vitest and E2E rendered-copy checks + three existing guards | Fully-Automated | part of AC-19; C-20 |
 | pair source-failure-and-staleness scenario: `test_pair_router.py`, `test_pair_states.py`, `test_activity.py`, vitest | Fully-Automated | part of AC-20 |
 | `test_activity_job.py` fake-clock share check + owner-PC one-hour run | Hybrid | C-10, C-12 |
@@ -364,11 +382,13 @@ Manual test for the owner after EVL: on Screen pick a long and a short leg, open
 - Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md` (as amended 16-11-26: `n`, `collector_jobs.py`, `references`); `phase-blast-radius-registry.md`; the Phase 01 plan; the frozen SPEC. To load at RESEARCH: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`, the Phase 01-03 reports
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-04-pair_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-- Contract changes: CR-PT-04-1 answered 16-11-26 (notional is selection parameter `n`, default 1000, always returned); CR-05-1 resolved 17-11-26 (this phase adds a `budget_shares.json` row only for an activity host without one, or records an owner-approved share change; REF 9); none open
+- Contract changes: CR-PT-04-1 answered 16-11-26 (notional is selection parameter `n`, default 1000, always returned); CR-05-1 resolved 17-11-26 (this phase adds a `budget_shares.json` row only for an activity host without one, or records an owner-approved share change; REF 9); CR-CM-1 applied 20-11-26 (owner decision: leg co-movement context, spread volatility and BTC exposure at the split, REF 17; Steps B1-B5, P04-9, P04-15; `co_movement.py` read only); none open
 - Next step: after Phase 03 is VERIFIED and the owner confirms, spawn the research agent for RESEARCH (Step 0). Do not call any activity source before its approval; do not execute without the owner's "ENTER EXECUTE MODE" for Phase 04 (RIPER-5).
 
 ---
 
 ## Validate Contract
+
+Needs PVL (20-11-26): the co-movement context addition (CR-CM-1, Steps B1-B5) came after drafting; vc-validate-agent validates it with the rest of the plan.
 
 (placeholder — vc-validate-agent writes this section before EXECUTE)

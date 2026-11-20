@@ -61,14 +61,14 @@ CoinGecko free plan (owner 19-11-26, REF 16): every CoinGecko Demo-key call goes
 | `web/lib/pair-trading/views.ts`, `web/components/pair-trading/SectionNav.tsx` | 01: one surface, no sub-navigation rendered | 03 (label Screen), 04 (adds Pair), 07 (adds Timeline) |
 | `web/app/pair-trading/layout.tsx` | 01: header, status panel, selection bar | 03 (one mount of `CoinGeckoAttribution`, REF 16.4), 05 (mounts the headline side lane) |
 | `web/app/pair-trading/page.tsx` | 01: coin list | 03 (chart and controls beside the list), 08 (conditions strip; CoinGecko market block) |
-| `web/components/pair-trading/coins/CoinTable.tsx` | 01: coin list | 08 (one "CoinGecko aggregate" price cell for `no-market-data-source` coins, REF 16.4) |
+| `web/components/pair-trading/coins/CoinTable.tsx` | 01: coin list | in execution order: 03 (co-movement columns and the "Co-movement with <LEG>" column, REF 17, CR-CM-1 20-11-26), then 08 (one "CoinGecko aggregate" price cell for `no-market-data-source` coins, REF 16.4) |
 | `web/app/pair-trading/pair/page.tsx` | 04 | 08 (conditions strip), 07 (evidence panel) |
 | `web/components/pair-trading/status/SectionStatus.tsx` | 01: source status list | 02 (collection diagnostics block) |
-| `web/components/pair-trading/coin/CoinDetail.tsx` | 01: identity detail | 06 Stage 2 (unlocks and supply block) |
+| `web/components/pair-trading/coin/CoinDetail.tsx` | 01: identity detail | in execution order: 03 (one mount of the co-movement block, REF 17, CR-CM-1 20-11-26), then 06 Stage 2 (unlocks and supply block). 03 runs before 06 Stage 2 under the default order; if the owner starts 06 Stage 2 earlier, 06 Stage 2 holds first and 03 follows it |
 | `web/islands/entry.js` (EXISTING) | 03: one mount export | 04, 07 |
 | `web/e2e/pair-trading-screen.spec.ts` | 01 | 03, 08 |
 | `web/e2e/pair-trading-pair.spec.ts` | 04 | 08, 07 |
-| `api/models/pair_trading/common.py`, `events.py`, `web/lib/pair-trading/selection.ts`, `web/lib/types/pair-trading/common.ts` | 01 | frozen; changed only by the contract owner |
+| `api/models/pair_trading/common.py`, `events.py`, `web/lib/pair-trading/selection.ts`, `web/lib/types/pair-trading/common.ts` | 01 | frozen; changed only by the contract owner. CR-CM-1 (20-11-26): the contract owner assigns Phase 03 the `chart` and `cm` parameter lines in `selection.ts` and their cases in `web/lib/pair-trading/__tests__/selection.test.ts` (REF 7), own lines only |
 
 ## Phase 01 - identity, universe, contracts
 
@@ -118,20 +118,24 @@ Status: built, ✅ VERIFIED 17-11-26 (report `phase-01-identity_REPORT_16-11-26.
 | `api/scripts/pair_trading_seed/screen.py` | designed states: late start, gap, unavailable, anchor-not-covered, conversion-unavailable |
 | `api/tests/pair_trading/test_anchors.py`, `test_screen*.py` | golden values, store round trip |
 | `web/components/pair-trading/screen/**`, `web/islands/pair-trading-screen.svelte`, `web/lib/pair-trading/screen-lines.ts`, `web/lib/api/pair-trading/screen.ts`, `web/lib/types/pair-trading/screen.ts`, vitest | chart, controls, list columns |
+| `api/analytics/pair_trading/co_movement.py`, `api/tests/pair_trading/test_co_movement*.py` | co-movement measures (REF 17.1, CR-CM-1 20-11-26): correlation of log returns with BTC, 95% range, beta, residual and ratio volatility, BTC's own volatility, rolling line, 80% coverage rule; also read by Phase 04 |
+| `api/models/pair_trading/screen.py` (co-movement models `CoMoveResponse`, `CoMoveRow`, `CoMoveGridResponse`), `api/routers/pair_trading/screen.py` (`/screen/co-movement`, `/screen/co-movement/grid`) | same Phase 03 files, extended; no new router module and no new `__init__` include |
+| `api/scripts/pair_trading_seed/screen.py` (co-movement states), `api/tests/pair_trading/test_seed_screen.py` | seeded co-movement states and their check |
+| `web/components/pair-trading/co-movement/**` (columns, sparkline, range bar, drawer block, chart tab switch), `web/islands/pair-trading-co-movement.svelte`, `web/lib/pair-trading/co-movement.ts` (pure mapping: sort with missing last, brushing filter, sparkline geometry), `web/lib/api/pair-trading/co-movement.ts`, `web/lib/types/pair-trading/co-movement.ts`, `web/components/pair-trading/__tests__/co-movement*.test.tsx`, `web/lib/pair-trading/__tests__/co-movement.test.ts` | co-movement chart tab, list columns, drawer block |
 | `web/components/pair-trading/CoinGeckoAttribution.tsx`, `web/components/pair-trading/__tests__/CoinGeckoAttribution.test.tsx` | "Powered by CoinGecko" attribution with link (REF 16.4, terms 4.3), mounted once in the section layout |
-| by transfer | router `__init__`, seeder runner, gate lists, `web/app/pair-trading/page.tsx`, `web/app/pair-trading/layout.tsx` (one attribution mount), `views.ts` + `SectionNav.tsx`, `web/islands/entry.js`, `pair-trading-screen.spec.ts` |
+| by transfer | router `__init__`, seeder runner, gate lists, `web/app/pair-trading/page.tsx`, `web/app/pair-trading/layout.tsx` (one attribution mount), `views.ts` + `SectionNav.tsx`, `web/islands/entry.js` (two mount exports: returns chart and co-movement scatter), `pair-trading-screen.spec.ts`, `web/components/pair-trading/coins/CoinTable.tsx` (co-movement columns), `web/components/pair-trading/coin/CoinDetail.tsx` (one co-movement block mount), `selection.ts` and its test (`chart`, `cm` lines only, CR-CM-1) |
 
 ## Phase 04 - Pair
 
 | Path | Purpose |
 |---|---|
-| `api/analytics/pair_trading/pair.py`, `activity.py`, `pair_context.py` | ratio and three figures from US-dollar prices, per-venue activity, co-movement |
+| `api/analytics/pair_trading/pair.py`, `activity.py`, `pair_context.py` | ratio and three figures from US-dollar prices, per-venue activity, co-movement; `pair_context.py` reads Phase 03's `co_movement.py` for each leg's correlation, beta and residual volatility and adds the pair's trailing 30-day spread volatility and BTC exposure at the split (REF 17, CR-CM-1 20-11-26); `co_movement.py` is read only |
 | `api/data/pair_trading/activity_<source>.py`, `activity_store.py` | per-venue activity adapters and forward-only store; the activity job is added as one line in `collector_jobs.py` (by transfer); `collector.py` is not edited |
 | `api/data/pair_trading/activity_coingecko_tickers.py`, `activity_coingecko_derivatives.py`, `api/tests/pair_trading/test_activity_coingecko_tickers.py`, `test_activity_coingecko_derivatives.py`, `fixtures/activity/coingecko/**` | CoinGecko rows 2 and 3 (REF 16): per-venue spread, depth, volume, stale and anomaly flags via CoinGecko; derivatives funding, open interest, basis, volume per venue, attached only to `verified` perp rows; two job lines in `collector_jobs.py` |
 | `api/models/pair_trading/pair.py`, `api/routers/pair_trading/pair.py` | `/pair`, `/pair/activity`, `/pair/context` |
 | `api/scripts/pair_trading_seed/pair.py`, `api/scripts/pair_trading_probe_activity.py` | seed (incl. the two-quote worked case), owner-PC shape probe |
 | `api/tests/pair_trading/test_pair*.py`, `test_activity*.py`, `fixtures/activity/**` | tests |
-| `web/app/pair-trading/pair/page.tsx`, `web/components/pair-trading/pair/**`, `web/islands/pair-trading-ratio.svelte`, `web/lib/api/pair-trading/pair.ts`, `web/lib/types/pair-trading/pair.ts`, `web/e2e/pair-trading-pair.spec.ts`, vitest | Pair view |
+| `web/app/pair-trading/pair/page.tsx`, `web/components/pair-trading/pair/**` (incl. the leg co-movement context block), `web/islands/pair-trading-ratio.svelte`, `web/lib/api/pair-trading/pair.ts`, `web/lib/types/pair-trading/pair.ts`, `web/e2e/pair-trading-pair.spec.ts`, vitest | Pair view |
 | by transfer | router `__init__`, seeder runner, `sources.json` rows (incl. `coingecko-tickers`, `coingecko-derivatives`), gate lists, `views.ts` + `SectionNav.tsx`, `web/islands/entry.js`, `budget_shares.json` (only a new host row or an owner-approved share change), `collector_jobs.py` |
 
 ## Phase 05 - headlines and exchange announcements (side lane)
