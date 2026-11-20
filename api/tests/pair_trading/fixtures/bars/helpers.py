@@ -47,7 +47,8 @@ BITSTAMP_ROW = {"id": "bitstamp-spot", "label": "Bitstamp (conversion)", "family
 
 
 def install(tmp_path, monkeypatch, registry: dict | None = None, approved=APPROVED) -> None:
-    """Fixture registry plus a sources copy with `approved` approved for collect, retain and display."""
+    """Fixture registry plus a sources copy where exactly the bar and conversion sources in `approved` are approved
+    for collect, retain and display."""
     doc = json.loads(sources.DEFAULT_PATH.read_text())
     if not any(r["id"] == "bitstamp-spot" for r in doc["sources"]):
         doc["sources"].append(json.loads(json.dumps(BITSTAMP_ROW)))
@@ -56,6 +57,8 @@ def install(tmp_path, monkeypatch, registry: dict | None = None, approved=APPROV
             r["approval"] = {"status": "approved", "date": "2026-11-17",
                              "scope": {"collect": True, "retain": True, "display": True, "retain_raw": False},
                              "record_ref": "test fixture"}
+        elif r["family"] in ("bars", "conversion"):              # only `approved` price and conversion sources
+            r["approval"] = json.loads(json.dumps(BITSTAMP_ROW["approval"]))
     sp = tmp_path / "sources-bars.json"
     sp.write_text(json.dumps(doc))
     monkeypatch.setenv("PAIR_TRADING_SOURCES_PATH", str(sp))

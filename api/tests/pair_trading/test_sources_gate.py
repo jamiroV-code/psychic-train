@@ -31,15 +31,17 @@ def _write(tmp_path, monkeypatch, rows):
 def test_real_file_rows_pending_except_probe_and_internal():
     rows = sources.load()
     approved = {sid for sid, r in rows.items() if r.approval["status"] == "approved"}
-    assert approved == PROBE_IDS | {"attention-universe", "attention-narratives"}
+    assert approved == PROBE_IDS | {"attention-universe", "attention-narratives"} | {
+        "binance-spot", "bybit-spot", "bitstamp-spot"}                    # Phase 02 D1 (owner 2026-11-17)
     for sid in PROBE_IDS:
         r = rows[sid]
         assert r.approval["date"] == "2026-11-17" and r.approval["record_ref"]
         assert r.approval["scope"] == {"collect": True, "retain": True, "display": False, "retain_raw": False}
         assert r.family == "identity"
     # approving a probe row approves no price source on the same venue
-    for sid in ("binance-usdm", "binance-spot", "bybit-linear", "hyperliquid-perp"):
+    for sid in ("binance-usdm", "bybit-linear", "hyperliquid-perp", "kraken-spot"):
         assert rows[sid].approval["status"] == "pending" and not sources.permits(sid, "collect")
+    assert rows["bitstamp-spot"].family == rows["kraken-spot"].family == "conversion"
 
 
 def test_pending_source_builds_no_client(tmp_path, monkeypatch):

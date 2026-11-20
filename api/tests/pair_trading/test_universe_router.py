@@ -117,7 +117,9 @@ def test_section_without_a_snapshot_reads_missing_count_and_parity_false(isolate
     assert body["identity_status"] == identity.load_registry().status
     assert body["eligible_count"]["state"] == "missing" and body["eligible_count"]["value"] is None
     assert body["universe_as_of"]["state"] == "missing"
-    assert {s["state"] for s in body["sources"] if s["family"] == "bars"} == {"not-approved"}
+    assert {s["source_id"]: s["state"] for s in body["sources"] if s["family"] == "bars"} == {
+        "binance-usdm": "not-approved", "binance-spot": "not-collected-yet", "bybit-linear": "not-approved",
+        "bybit-spot": "not-collected-yet", "hyperliquid-perp": "not-approved"}   # Phase 02 D1 approvals
     parity = client.get("/api/pair-trading/universe").json()["parity"]
     assert parity["match"] is False and "no snapshot list" in parity["reason"]
 

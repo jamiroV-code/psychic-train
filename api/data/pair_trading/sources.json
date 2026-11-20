@@ -187,19 +187,19 @@
       "hosts": [
         "api.binance.com"
       ],
-      "docs_url": null,
+      "docs_url": "https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints#klinecandlestick-data",
       "key_required": false,
       "phase": "02",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "approved",
+        "date": "2026-11-17",
         "scope": {
-          "collect": false,
-          "retain": false,
-          "display": false,
+          "collect": true,
+          "retain": true,
+          "display": true,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_REPORT_16-11-26.md"
       },
       "stale_after_seconds": 7200
     },
@@ -233,19 +233,19 @@
       "hosts": [
         "api.bybit.com"
       ],
-      "docs_url": null,
+      "docs_url": "https://bybit-exchange.github.io/docs/v5/market/kline",
       "key_required": false,
       "phase": "02",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "approved",
+        "date": "2026-11-17",
         "scope": {
-          "collect": false,
-          "retain": false,
-          "display": false,
+          "collect": true,
+          "retain": true,
+          "display": true,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_REPORT_16-11-26.md"
       },
       "stale_after_seconds": 7200
     },
@@ -593,6 +593,52 @@
         "record_ref": null
       },
       "stale_after_seconds": null
+    },
+    {
+      "id": "bitstamp-spot",
+      "label": "Bitstamp (USD conversion)",
+      "family": "conversion",
+      "hosts": [
+        "www.bitstamp.net"
+      ],
+      "docs_url": "https://www.bitstamp.net/api/#tag/Market-info/operation/GetOHLCData",
+      "key_required": false,
+      "phase": "02",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-17",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_REPORT_16-11-26.md"
+      },
+      "stale_after_seconds": 7200
+    },
+    {
+      "id": "kraken-spot",
+      "label": "Kraken (USD conversion fallback)",
+      "family": "conversion",
+      "hosts": [
+        "api.kraken.com"
+      ],
+      "docs_url": "https://docs.kraken.com/api/docs/rest-api/get-ohlc-data",
+      "key_required": false,
+      "phase": "02",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": 7200
     }
   ]
 }
