@@ -134,7 +134,12 @@ def test_committed_registry_is_the_owner_reviewed_probe_proposal():
     approval 2026-11-19, six USD-quoted spot rows rejected); lineage kept with `ratio: null`; a multiplier other than
     1 is verified only from a venue field or the price check (rules 9, 10), else it carries the spelling flag."""
     reg = identity.load_registry()
-    assert reg.status == "reviewed" and len(reg.coins) == 76 and reg.references == {}
+    assert reg.status == "reviewed" and len(reg.coins) == 76
+    # Phase 02 C5 (2026-11-20): reference rows written for the owner's review; none is used until verified
+    assert set(reg.references) == {"usdt-usd", "usdc-usd", "btc-reference"}
+    assert [(m.source_id, m.market) for m in reg.references["usdt-usd"].markets] == [("kraken-spot", "USDTUSD")]
+    assert [(m.source_id, m.market) for m in reg.references["usdc-usd"].markets] == [("kraken-spot", "USDCUSD")]
+    assert all(m.status == "unverified" for r in reg.references.values() for m in r.markets)
     rows = [m for c in reg.coins.values() for m in c.markets]
     assert sum(m.status == "verified" for m in rows) == 421
     assert sum(m.status == "unverified" for m in rows) == 29

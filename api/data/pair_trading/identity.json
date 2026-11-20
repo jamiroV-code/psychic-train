@@ -10057,5 +10057,280 @@
       "lineage": []
     }
   },
-  "references": {}
+  "references": {
+    "usdt-usd": {
+      "symbol": "USDT",
+      "alt_ids": [],
+      "markets": [
+        {
+          "source_id": "kraken-spot",
+          "market": "USDTUSD",
+          "kind": "spot",
+          "quote": "USD",
+          "multiplier": 1,
+          "status": "unverified",
+          "evidence": {
+            "method": "venue-field",
+            "ref": "https://api.kraken.com/0/public/AssetPairs?pair=USDTUSD (base USDT, quote ZUSD, status online, read 2026-11-20); D0 report api/data/cache/pair_trading/probe_bars/2026-11-20/055013/report.md",
+            "checked_at": "2026-11-20"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": [
+            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
+          ]
+        }
+      ],
+      "lineage": []
+    },
+    "usdc-usd": {
+      "symbol": "USDC",
+      "alt_ids": [],
+      "markets": [
+        {
+          "source_id": "kraken-spot",
+          "market": "USDCUSD",
+          "kind": "spot",
+          "quote": "USD",
+          "multiplier": 1,
+          "status": "unverified",
+          "evidence": {
+            "method": "venue-field",
+            "ref": "https://api.kraken.com/0/public/AssetPairs?pair=USDCUSD (base USDC, quote ZUSD, status online, read 2026-11-20); D0 report api/data/cache/pair_trading/probe_bars/2026-11-20/055013/report.md",
+            "checked_at": "2026-11-20"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": [
+            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
+          ]
+        }
+      ],
+      "lineage": []
+    },
+    "btc-reference": {
+      "symbol": "BTC",
+      "alt_ids": [],
+      "markets": [
+        {
+          "source_id": "binance-spot",
+          "market": "BTCUSDT",
+          "kind": "spot",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "unverified",
+          "evidence": {
+            "method": "third-party-mapping",
+            "ref": "same market as the reviewed bitcoin row (https://api.binance.com/api/v3/exchangeInfo)",
+            "checked_at": "2026-11-20"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": [
+            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
+          ]
+        },
+        {
+          "source_id": "binance-spot",
+          "market": "BTCUSDC",
+          "kind": "spot",
+          "quote": "USDC",
+          "multiplier": 1,
+          "status": "unverified",
+          "evidence": {
+            "method": "third-party-mapping",
+            "ref": "same market as the reviewed bitcoin row (https://api.binance.com/api/v3/exchangeInfo)",
+            "checked_at": "2026-11-20"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": [
+            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
+          ]
+        },
+        {
+          "source_id": "binance-usdm",
+          "market": "BTCUSDT",
+          "kind": "perp",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "unverified",
+          "evidence": {
+            "method": "venue-field",
+            "ref": "same market as the reviewed bitcoin row (https://fapi.binance.com/fapi/v1/constituents?symbol=BTCUSDT)",
+            "checked_at": "2026-11-20"
+          },
+          "listing_start": {
+            "date": "2019-09-08",
+            "at": "2019-09-08T17:55:00Z",
+            "basis": "venue-onboard-field"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": [
+            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
+          ]
+        },
+        {
+          "source_id": "binance-usdm",
+          "market": "BTCUSDC",
+          "kind": "perp",
+          "quote": "USDC",
+          "multiplier": 1,
+          "status": "unverified",
+          "evidence": {
+            "method": "venue-field",
+            "ref": "same market as the reviewed bitcoin row (https://fapi.binance.com/fapi/v1/constituents?symbol=BTCUSDC)",
+            "checked_at": "2026-11-20"
+          },
+          "listing_start": {
+            "date": "2024-01-03",
+            "at": "2024-01-03T12:30:00Z",
+            "basis": "venue-onboard-field"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": [
+            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
+          ]
+        },
+        {
+          "source_id": "bybit-spot",
+          "market": "BTCUSDT",
+          "kind": "spot",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "unverified",
+          "evidence": {
+            "method": "third-party-mapping",
+            "ref": "same market as the reviewed bitcoin row (https://api.bybit.com/v5/market/instruments-info?category=spot)",
+            "checked_at": "2026-11-20"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": [
+            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
+          ]
+        },
+        {
+          "source_id": "bybit-spot",
+          "market": "BTCUSDC",
+          "kind": "spot",
+          "quote": "USDC",
+          "multiplier": 1,
+          "status": "unverified",
+          "evidence": {
+            "method": "third-party-mapping",
+            "ref": "same market as the reviewed bitcoin row (https://api.bybit.com/v5/market/instruments-info?category=spot)",
+            "checked_at": "2026-11-20"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": [
+            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
+          ]
+        },
+        {
+          "source_id": "bybit-linear",
+          "market": "BTCPERP",
+          "kind": "perp",
+          "quote": "USDC",
+          "multiplier": 1,
+          "status": "unverified",
+          "evidence": {
+            "method": "venue-field",
+            "ref": "same market as the reviewed bitcoin row (https://api.bybit.com/v5/market/index-price-components?indexName=BTCPERP)",
+            "checked_at": "2026-11-20"
+          },
+          "listing_start": {
+            "date": "2021-01-14",
+            "at": "2021-01-14T06:03:51Z",
+            "basis": "venue-onboard-field"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": [
+            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
+          ]
+        },
+        {
+          "source_id": "bybit-linear",
+          "market": "BTCUSDT",
+          "kind": "perp",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "unverified",
+          "evidence": {
+            "method": "venue-field",
+            "ref": "same market as the reviewed bitcoin row (https://api.bybit.com/v5/market/index-price-components?indexName=BTCUSDT)",
+            "checked_at": "2026-11-20"
+          },
+          "listing_start": {
+            "date": "2020-03-15",
+            "at": "2020-03-15T00:00:00Z",
+            "basis": "venue-onboard-field"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": [
+            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
+          ]
+        },
+        {
+          "source_id": "hyperliquid-perp",
+          "market": "BTC",
+          "kind": "perp",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "unverified",
+          "evidence": {
+            "method": "price-consistency",
+            "ref": "same market as the reviewed bitcoin row (https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price BTCUSDT read 2026-11-19T18:17:52Z)",
+            "checked_at": "2026-11-20"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null,
+          "flags": [
+            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
+          ]
+        }
+      ],
+      "lineage": []
+    }
+  }
 }
