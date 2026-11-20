@@ -1,0 +1,341 @@
+"""Bar store (Phase 02 Step B; contracts REF 8.1-8.3, decisions I-1, I-2, D-PT-4).
+
+One series per `(coin_or_reference_id, source_id, market)` under `<cache root>/pair_trading/bars/` (never under
+`cache/ohlcv/`), one folder per fetched interval, one Parquet file per UTC day (1m), month (15m), year (1h) and one
+file for 1d. A write touches only the files its bars fall in and is atomic (`cache._atomic_to_parquet`); reads go
+through the UTC-pinned `cache._connect()`.
+
+Rows are REF 8.1 exactly: prices in the native quote per one coin (the adapter already divided by the identity
+`multiplier`), only completed bars on the fixed UTC grid. A series is never completed from another source; a source
+gap stays a gap. `gaps` are half-open spans `[first missing ts_open, ts_open after the last missing bar)` on the grid
+between the series' first bar and the newest bar read. 5m and 4h are derived at read from 1m and 1h (`bar_derive`).
+
+State order: source approval, then identity (`identity-unverified`, `no-market-data-source`: no frame), then
+`not-collected-yet` (no bars), then the source's own sweep status (`source-unavailable` with the last good bars and
+`unavailable_since`; `stale` from the last successful sweep against `stale_after_seconds`, never from bar age).
+"""
+from __future__ import annotations
+
+import re
+import shutil
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pandas as pd
+
+from api.data import cache
+from api.data.pair_trading import bar_derive, identity, sources
+from api.models.pair_trading.common import Provenance, ValueState
+from api.models.pair_trading.universe import Market
+
+FETCHED = ("1m", "15m", "1h", "1d")
+STEP_S = {"1m": 60, "5m": 300, "15m": 900, "1h": 3600, "4h": 14400, "1d": 86400}
+# D-PT-4 option A (owner 2026-11-17; REF 8.2). The decision-log entry is owed by the Master Planner.
+RETENTION: dict[str, timedelta | None] = {"1m": timedelta(days=31), "15m": timedelta(days=90),
+                                          "1h": timedelta(days=730), "1d": None}
+# Bar-source order (Phase 02 plan, decision I-4); conversion sources serve the reference ids.
+SOURCE_ORDER = ("binance-spot", "binance-usdm", "bybit-spot", "bybit-linear", "hyperliquid-perp",
+                "bitstamp-spot", "kraken-spot")
+QUOTE_ORDER = ("USDT", "USDC", "USD")
+COLUMNS = ["ts_open", "open", "high", "low", "close", "volume_base", "volume_quote", "trade_count", "taker_buy_base",
+           "source_id", "market", "quote", "fetched_at"]
+NULLABLE = ("volume_quote", "trade_count", "taker_buy_base")
+_SAFE = re.compile(r"^[A-Za-z0-9._-]+$")
+
+
+class StoreError(ValueError):
+    """A write that would break the store's rules; nothing is written."""
+
+
+@dataclass
+class BarSeries:
+    frame: pd.DataFrame
+    state: ValueState
+    interval: str
+    source_id: str | None = None
+    market: Market | None = None
+    prov: Provenance | None = None
+    gaps: list[tuple[pd.Timestamp, pd.Timestamp]] = field(default_factory=list)
+    first_bar: pd.Timestamp | None = None
+    unavailable_since: str | None = None
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class SeriesCoverage:
+    source_id: str
+    interval: str
+    coins: int
+    first_bar: pd.Timestamp | None
+    last_bar: pd.Timestamp | None
+    gap_count: int
+
+
+def _root() -> Path:
+    return cache.CACHE_ROOT / "pair_trading" / "bars"
+
+
+def _part(name: str) -> str:
+    if not _SAFE.match(name):
+        raise StoreError(f"bar_store: unsafe path part {name!r}")
+    return name
+
+
+def series_dir(coin_id: str, source_id: str, market: str, interval: str) -> Path:
+    return _root() / _part(coin_id) / _part(source_id) / _part(market) / _part(interval)
+
+
+def _key(t: pd.Timestamp, interval: str) -> str:
+    return {"1m": t.strftime("%Y-%m-%d"), "15m": t.strftime("%Y-%m"), "1h": t.strftime("%Y"), "1d": "all"}[interval]
+
+
+def _key_end(key: str) -> pd.Timestamp | None:
+    if key == "all":
+        return None
+    if len(key) == 10:
+        return pd.Timestamp(key, tz="UTC") + pd.Timedelta(days=1)
+    if len(key) == 7:
+        return pd.Timestamp(key + "-01", tz="UTC") + pd.offsets.MonthBegin(1)
+    return pd.Timestamp(f"{int(key) + 1}-01-01", tz="UTC")
+
+
+def _naive(t) -> datetime:
+    """A naive UTC datetime for DuckDB parameters (the connection is pinned to UTC; no pytz needed)."""
+    return pd.Timestamp(t).tz_convert("UTC").tz_localize(None).to_pydatetime()
+
+
+def _iso(t) -> str:
+    return pd.Timestamp(t).tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _normalize(rows) -> pd.DataFrame:
+    f = pd.DataFrame(rows).copy() if not isinstance(rows, pd.DataFrame) else rows.copy()
+    missing = [c for c in COLUMNS if c not in f.columns]
+    if missing:
+        raise StoreError(f"bar_store: rows lack {missing}")
+    f = f[COLUMNS]
+    f["ts_open"] = pd.to_datetime(f["ts_open"], utc=True)
+    f["fetched_at"] = pd.to_datetime(f["fetched_at"], utc=True)
+    for c in ("open", "high", "low", "close", "volume_base", "volume_quote", "taker_buy_base"):
+        f[c] = pd.to_numeric(f[c], errors="raise").astype("float64")
+    f["trade_count"] = pd.to_numeric(f["trade_count"], errors="raise").astype("Int64")
+    for c in ("source_id", "market", "quote"):
+        f[c] = f[c].astype(str)
+    return f
+
+
+def _read_files(files: list[Path], where: str = "", params: list | None = None) -> pd.DataFrame:
+    if not files:
+        return pd.DataFrame(columns=COLUMNS)
+    with cache._connect() as conn:
+        f = conn.execute("SELECT * REPLACE (ts_open::TIMESTAMP AS ts_open, fetched_at::TIMESTAMP AS fetched_at) "
+                         f"FROM read_parquet(?) {where} ORDER BY ts_open",
+                         [[str(p) for p in files], *(params or [])]).df()
+    for c in ("ts_open", "fetched_at"):
+        f[c] = pd.to_datetime(f[c], utc=True)
+    f["trade_count"] = f["trade_count"].astype("Int64")
+    return f[COLUMNS]
+
+
+def write_bars(coin_id: str, source_id: str, market: str, interval: str, rows, *, now: datetime) -> int:
+    """Store completed bars of one series; idempotent on `ts_open` (a re-fetched bar replaces the stored one)."""
+    if interval not in FETCHED:
+        raise StoreError(f"bar_store: interval {interval} is not stored (5m and 4h are derived at read)")
+    f = _normalize(rows)
+    if f.empty:
+        return 0
+    step = STEP_S[interval]
+    if (f["ts_open"].dt.floor(f"{step}s") != f["ts_open"]).any():
+        raise StoreError(f"bar_store: a bar is off the {interval} grid")
+    if (f["ts_open"] + pd.Timedelta(seconds=step) > pd.Timestamp(now)).any():
+        raise StoreError("bar_store: a bar is not completed yet")
+    if set(f["source_id"]) != {source_id} or set(f["market"]) != {market}:
+        raise StoreError("bar_store: rows name another source or market than the series")
+    quotes = set(f["quote"])
+    d = series_dir(coin_id, source_id, market, interval)
+    existing = sorted(d.glob("*.parquet"))
+    if existing:
+        with cache._connect() as conn:
+            stored = conn.execute("SELECT quote FROM read_parquet(?) LIMIT 1", [str(existing[0])]).fetchone()
+        if stored:
+            quotes.add(stored[0])
+    if len(quotes) != 1:
+        raise StoreError(f"bar_store: a series has one quote; got {sorted(quotes)}")
+    d.mkdir(parents=True, exist_ok=True)
+    f = f.drop_duplicates("ts_open", keep="last")
+    for key, part in f.groupby(f["ts_open"].map(lambda t: _key(t, interval))):
+        p = d / f"{key}.parquet"
+        old = _read_files([p]) if p.exists() else pd.DataFrame(columns=COLUMNS)
+        merged = pd.concat([old[~old["ts_open"].isin(part["ts_open"])], part]) if not old.empty else part
+        cache._atomic_to_parquet(merged.sort_values("ts_open").reset_index(drop=True), p)
+    return len(f)
+
+
+# --- reading -------------------------------------------------------------------------------------------------------
+
+def _verified(coin, source_id: str) -> list[Market]:
+    ms = [m for m in coin.markets if m.source_id == source_id and m.status == "verified" and m.valid_to is None]
+    return sorted(ms, key=lambda m: QUOTE_ORDER.index(m.quote) if m.quote in QUOTE_ORDER else 9)
+
+
+def primary_series(coin_id: str, interval: str) -> tuple[str, str] | None:
+    """(source_id, market) of the first approved source, in `SOURCE_ORDER`, with a verified market (USDT first)."""
+    coin = identity.entry(coin_id)
+    if coin is None:
+        return None
+    rows = sources.load()
+    for sid in SOURCE_ORDER:
+        if sid in rows and sources.permits(sid, "display", rows):
+            ms = _verified(coin, sid)
+            if ms:
+                return sid, ms[0].market
+    return None
+
+
+def _empty(state: ValueState, interval: str, **kw) -> BarSeries:
+    return BarSeries(frame=pd.DataFrame(columns=COLUMNS), state=state, interval=interval, **kw)
+
+
+def _base(interval: str) -> str:
+    return bar_derive.DERIVED[interval][0] if interval in bar_derive.DERIVED else interval
+
+
+def _gaps(present: pd.Series, lo: pd.Timestamp, hi: pd.Timestamp, step: int) -> list[tuple]:
+    if hi < lo:
+        return []
+    grid = pd.date_range(lo, hi, freq=f"{step}s", tz="UTC")
+    missing = grid.difference(pd.DatetimeIndex(present))
+    out, run = [], []
+    for t in missing:
+        if run and t - run[-1] != pd.Timedelta(seconds=step):
+            out.append((run[0], run[-1] + pd.Timedelta(seconds=step)))
+            run = []
+        run.append(t)
+    if run:
+        out.append((run[0], run[-1] + pd.Timedelta(seconds=step)))
+    return out
+
+
+def _source_state(sid: str, now: datetime) -> tuple[str, str | None]:
+    row = sources.get(sid)
+    st = sources._read_status(sid) or {}
+    state = sources._state(row, st.get("last_success_at"), st.get("unavailable_since"), now)
+    return state, st.get("unavailable_since")
+
+
+def read_bars(coin_id: str, interval: str, start, end, *, source_id: str | None = None,
+              now: datetime | None = None) -> BarSeries:
+    """Bars of one series with `start <= ts_open < end`, native quote. `coin_id` may be a reference id."""
+    now = now or datetime.now(timezone.utc)
+    if source_id is not None and not sources.permits(source_id, "display"):
+        return _empty("source-not-approved", interval, source_id=source_id)
+    coin = identity.entry(coin_id)
+    if coin is None:
+        return _empty("no-market-data-source", interval)
+    if source_id is None:
+        ps = primary_series(coin_id, interval)
+        sid, market = ps if ps else (None, None)
+    else:
+        ms = _verified(coin, source_id)
+        sid, market = (source_id, ms[0].market) if ms else (None, None)
+    if sid is None:
+        candidates = {source_id} if source_id else {s for s in sources.load() if sources.permits(s, "display")}
+        unverified = any(m.source_id in candidates and m.status in ("unverified", "legacy") for m in coin.markets)
+        return _empty("identity-unverified" if unverified else "no-market-data-source", interval,
+                      source_id=source_id)
+    mkt = next(m for m in coin.markets if m.source_id == sid and m.market == market)
+    base = _base(interval)
+    files = sorted(series_dir(coin_id, sid, market, base).glob("*.parquet"))
+    if not files:
+        return _empty("not-collected-yet", interval, source_id=sid, market=mkt)
+    start, end = pd.Timestamp(start), pd.Timestamp(end)
+    with cache._connect() as conn:
+        first, = conn.execute("SELECT min(ts_open)::TIMESTAMP FROM read_parquet(?)",
+                              [[str(p) for p in files]]).fetchone()
+    step = STEP_S[interval]
+    first_bar = pd.Timestamp(first, tz="UTC")
+    if interval != base:
+        first_bar = first_bar.ceil(f"{step}s")
+        lo_read = start.floor(f"{step}s")
+    else:
+        lo_read = start
+    frame = _read_files(files, "WHERE ts_open::TIMESTAMP >= ? AND ts_open::TIMESTAMP < ?", [_naive(lo_read), _naive(end)])
+    newest = frame["ts_open"].iloc[-1] if not frame.empty else None
+    if interval != base:
+        if newest is not None:                              # the last derived slot the base bars have closed
+            newest = (newest + pd.Timedelta(seconds=STEP_S[base])).floor(f"{step}s") - pd.Timedelta(seconds=step)
+        frame = bar_derive.derive(frame, interval)
+    frame = frame[(frame["ts_open"] >= start) & (frame["ts_open"] < end)].reset_index(drop=True)
+    gaps = []
+    if newest is not None:
+        gaps = _gaps(frame["ts_open"], max(start.ceil(f"{step}s"), first_bar), min(newest, end - pd.Timedelta(
+            seconds=step)), step)
+    row = sources.get(sid)
+    src_state, since = _source_state(sid, now)
+    state: ValueState = {"unavailable": "source-unavailable", "stale": "stale"}.get(src_state, "ok")
+    observed = _iso(frame["ts_open"].iloc[-1] + pd.Timedelta(seconds=step)) if not frame.empty else None
+    fetched = _iso(frame["fetched_at"].max()) if not frame.empty else None
+    prov = Provenance(source_id=sid, source_label=row.label, venue=row.label, observed_at=observed,
+                      fetched_at=fetched, unit=f"{mkt.quote} per coin", quote=mkt.quote)
+    return BarSeries(frame=frame, state=state, interval=interval, source_id=sid, market=mkt, prov=prov, gaps=gaps,
+                     first_bar=first_bar, unavailable_since=since if state == "source-unavailable" else None)
+
+
+def coverage(interval: str) -> dict[str, SeriesCoverage]:
+    """Per approved bar source: universe coins with bars, first and newest bar, and gap count. Reference ids are
+    never counted."""
+    reg = identity.load_registry()
+    rows = sources.load()
+    base, step = _base(interval), STEP_S[_base(interval)]
+    out = {}
+    for sid, row in rows.items():
+        if row.family != "bars" or not sources.permits(sid, "display", rows):
+            continue
+        coins, firsts, lasts, gaps = 0, [], [], 0
+        for cid in reg.coins:
+            for m in _verified(reg.coins[cid], sid):
+                files = sorted(series_dir(cid, sid, m.market, base).glob("*.parquet"))
+                if not files:
+                    continue
+                with cache._connect() as conn:
+                    lo, hi, n_gaps = conn.execute(
+                        "SELECT min(ts_open)::TIMESTAMP, max(ts_open)::TIMESTAMP, "
+                        "count(*) FILTER (WHERE epoch(ts_open) - epoch(prev) > ?) FROM "
+                        "(SELECT ts_open, lag(ts_open) OVER (ORDER BY ts_open) AS prev FROM read_parquet(?))",
+                        [step, [str(p) for p in files]]).fetchone()
+                coins += 1
+                firsts.append(pd.Timestamp(lo, tz="UTC"))
+                lasts.append(pd.Timestamp(hi, tz="UTC"))
+                gaps += int(n_gaps)
+                break                                       # one series per coin per source counts once
+        out[sid] = SeriesCoverage(sid, interval, coins, min(firsts) if firsts else None,
+                                  max(lasts) if lasts else None, gaps)
+    return out
+
+
+def prune(now: datetime) -> int:
+    """Remove bars older than the D-PT-4 retention per interval, and nothing else. Returns rows removed."""
+    removed = 0
+    root = _root()
+    if not root.exists():
+        return 0
+    for interval, keep in RETENTION.items():
+        if keep is None:
+            continue
+        cutoff = pd.Timestamp(now) - keep
+        for p in root.glob(f"*/*/*/{interval}/*.parquet"):
+            end = _key_end(p.stem)
+            f = _read_files([p])
+            if end is not None and end <= cutoff:
+                removed += len(f)
+                p.unlink()
+                continue
+            old = f["ts_open"] < cutoff
+            if old.any():
+                removed += int(old.sum())
+                cache._atomic_to_parquet(f[~old].reset_index(drop=True), p)
+        for d in root.glob(f"*/*/*/{interval}"):
+            if d.is_dir() and not any(d.iterdir()):
+                shutil.rmtree(d)
+    return removed
