@@ -1,0 +1,43 @@
+# Pair Trading collector
+
+The Pair Trading section's bar collector runs as its own process (owner decision D-PT-2, option B), separate from
+the API. It collects price bars (1m, 15m, 1h, 1d) for every eligible coin with a verified market on an approved
+source (Binance spot, Bybit spot) and the US-dollar conversion bars (`usdt-usd`, `usdc-usd` from Kraken), inside the
+owner-approved share of each exchange's request limit (`api/data/pair_trading/budget_shares.json`).
+
+## Start and stop
+
+- By hand: `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\pair-trading\start-pair-collector.ps1`.
+  Stop with CTRL+C or by closing the window. `-DryRun` prints what would run and starts nothing.
+- At logon: the owner registers the task once with
+  `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\pair-trading\register-collector-task.ps1`
+  (`-DryRun` to preview, `-Remove` to delete it). The task `mysite-pair-collector` runs as you, without elevation,
+  restarts up to three times a minute apart and has no time limit.
+- Exit codes: 0 stopped cleanly, 2 `PAIR_TRADING_COLLECTOR` is not exactly `1`, 3 another collector already runs on
+  this cache root, 4 it could not start. The launcher logs them under `%LOCALAPPDATA%\my_site\logs\pair-collector.log`.
+
+## Where its state lives
+
+Everything is under the cache root the API uses (`CacheRoot` in `%LOCALAPPDATA%\my_site\deploy.psd1`, else
+`api\data\cache` in the repo):
+
+- `pair_trading\_collector\heartbeat.json`: process id, last tick, last sweep per interval, last error;
+  `collector.lock`: the single-instance lock.
+- `pair_trading\_budget\<host>.json`: the venue budget ledger shared by every program caller that imports it.
+- `pair_trading\bars\...`: the bars, one folder per coin, source, market and interval.
+
+The status panel on `/pair-trading` reads the collector state from the heartbeat: `running`, `not-running` (with
+the last tick) or `not-started`.
+
+## One collector per PC
+
+The lock and the ledger are per cache root. A collector started from another checkout or with another cache root
+does not see this one and would spend the same exchange limits a second time. Run exactly one, from the deployed
+checkout.
+
+## What a gap after downtime looks like
+
+When the collector was off, the next sweep fetches the missed bars again from the same exchange, as long as the
+exchange still serves them (Binance and Bybit page back far; Kraken serves only its newest 720 bars per interval).
+A span the exchange no longer serves stays a gap with its real start and end. A bar is never copied from another
+exchange, and a minute without trades on the conversion market reads "conversion unavailable".
