@@ -190,3 +190,19 @@ def test_committed_share_file_holds_the_owner_approved_rows():
     cg = rows["api.coingecko.com"].windows
     assert (cg[1].share, cg[1].calendar) == (9500, "utc-month")
     assert all(r.added_by == "02" for r in rows.values())
+
+
+def test_a_ledger_write_retries_while_a_reader_holds_the_file(shares, clock, monkeypatch):
+    """Windows: `os.replace` raises PermissionError while another process reads the target (found in H3)."""
+    import os
+    real, fails = os.replace, {"n": 2}
+
+    def flaky(src, dst):
+        if fails["n"]:
+            fails["n"] -= 1
+            raise PermissionError(5, "Access is denied")
+        return real(src, dst)
+
+    monkeypatch.setattr(os, "replace", flaky)
+    assert isinstance(_acq(clock, "fast.example"), budget.Grant) and fails["n"] == 0
+    assert budget.snapshot(clock=clock)["fast.example"].used == 1

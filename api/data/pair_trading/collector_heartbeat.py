@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from api.data import cache
-from api.data.pair_trading.budget import _pid_alive
+from api.data.pair_trading.budget import _pid_alive, write_json_retrying
 
 PLACEMENT = "process"
 FRESH_S = 300           # five 60 s ticks
@@ -97,7 +97,7 @@ def beat(now: datetime, *, started_at: datetime | None = None, sweep: dict[str, 
         doc["last_error"] = {"at": _iso(now), "message": error[:300]}
     p = heartbeat_path()
     p.parent.mkdir(parents=True, exist_ok=True)
-    cache._atomic_write_json(doc, p)
+    write_json_retrying(doc, p)
 
 
 def mark_stopped(now: datetime) -> None:
@@ -105,7 +105,7 @@ def mark_stopped(now: datetime) -> None:
     if doc is None or doc.get("pid") != os.getpid():
         return
     doc["stopped_at"] = _iso(now)
-    cache._atomic_write_json(doc, heartbeat_path())
+    write_json_retrying(doc, heartbeat_path())
 
 
 def state(now: datetime | None = None, *, fresh_s: int = FRESH_S) -> dict:

@@ -308,3 +308,38 @@ def test_weekly_identity_probe_needs_the_demo_key(monkeypatch):
     monkeypatch.delenv("PAIR_TRADING_COINGECKO_DEMO_KEY", raising=False)
     r = collector._identity_probe(collector.Context())
     assert (r.ok, r.detail) == (False, "Demo key missing")
+
+
+def test_the_heartbeat_beats_after_every_job_not_only_after_a_tick(isolated_cache, monkeypatch):
+    """A first tick can take many minutes (every series from scratch); the heartbeat must stay fresh within it."""
+    from api.data.pair_trading import collector_heartbeat
+    clock = Clock(DAY0)
+    ticks = []
+    monkeypatch.setattr(collector_heartbeat, "beat", lambda now, **k: ticks.append(now))
+
+    def slow(ctx):
+        clock.sleep(400)                                        # longer than the heartbeat's freshness limit
+        return collector.JobResult(ok=True)
+
+    jobs = [collector.Job(f"slow-{i}", None, 60, i, slow) for i in range(3)]
+    collector.run_forever(jobs, ctx=_ctx(clock, Ledger(), {}), stop=threading.Event(), max_ticks=1)
+    gaps = [(b - a).total_seconds() for a, b in zip(ticks, ticks[1:])]
+    assert len(ticks) >= 4 and max(gaps) <= 400
+
+
+def test_a_stop_signal_ends_the_tick_at_the_next_series_or_job(tmp_path, monkeypatch, isolated_cache):
+    """A first tick can run for minutes; a stop must not wait for it (found in H3)."""
+    install(tmp_path, monkeypatch)
+    stop = threading.Event()
+    calls = []
+
+    def fetch(market, interval, start, end, *, now, ctx):
+        calls.append(market.market)
+        stop.set()                                              # the signal arrives during the first fetch
+        return FetchResult([], "ok", "", 1)
+
+    ctx = _ctx(Clock(DAY0 + timedelta(hours=1)), Ledger(), {"binance-spot": fetch, "bybit-spot": fetch})
+    ctx.stop = stop
+    jobs = collector.bar_sweep_jobs()
+    out = collector.run_once(ctx.clock(), jobs, {}, ctx)
+    assert len(calls) == 1 and [n for n, _ in out] == ["bars-1m"]

@@ -70,6 +70,10 @@ class Context:
     last_bars: dict[tuple, pd.Timestamp | None] = field(default_factory=dict)
     first_bars: dict[tuple, pd.Timestamp | None] = field(default_factory=dict)
     exhausted: dict[tuple, float] = field(default_factory=dict)
+    stop: threading.Event | None = None             # set by a stop signal; jobs end at the next series boundary
+
+    def stopping(self) -> bool:
+        return self.stop is not None and self.stop.is_set()
 
     def now(self) -> datetime:
         return datetime.fromtimestamp(self.clock(), tz=timezone.utc)
@@ -183,6 +187,8 @@ def _sweep(interval: str, kind: str) -> Callable[[Context], JobResult]:
         failed_sources: dict[str, str] = {}
         touched: set[str] = set()
         for cid, sid, m in series(kind):
+            if ctx.stopping():
+                break
             host = HOSTS[sid]
             touched.add(sid)
             if sid in failed_sources or _halted(ctx, host):
@@ -217,6 +223,8 @@ def _backfill(ctx: Context) -> JobResult:
     res = JobResult(ok=True)
     full: set[str] = set()
     for cid, sid, m in series("bars"):
+        if ctx.stopping():
+            break
         host = HOSTS[sid]
         if host in full:
             continue
@@ -295,9 +303,14 @@ def identity_probe_jobs() -> list[Job]:
 
 # --- loop ----------------------------------------------------------------------------------------------------------
 
-def run_once(now: float, jobs: list[Job], last: dict[str, float], ctx: Context) -> list[tuple[str, JobResult]]:
+def run_once(now: float, jobs: list[Job], last: dict[str, float], ctx: Context,
+             after_job: Callable[[Job, JobResult], None] | None = None) -> list[tuple[str, JobResult]]:
+    """Run every due job once, by priority. `after_job` runs after each job (the heartbeat), so a long first tick
+    still beats between jobs."""
     out = []
     for job in sorted(jobs, key=lambda j: j.priority):
+        if ctx.stopping():
+            break
         if not job.due(now, last.get(job.name)):
             continue
         try:
@@ -307,6 +320,8 @@ def run_once(now: float, jobs: list[Job], last: dict[str, float], ctx: Context) 
             r = JobResult(ok=False, detail=f"{type(exc).__name__}: {exc}")
         last[job.name] = now
         out.append((job.name, r))
+        if after_job is not None:
+            after_job(job, r)
     return out
 
 
@@ -315,13 +330,16 @@ def run_forever(jobs: list[Job], *, ctx: Context, stop: threading.Event, tick_s:
     last: dict[str, float] = {}
     collector_heartbeat.beat(ctx.now(), started_at=ctx.now())
     ticks = 0
+    def after_job(job: Job, r: JobResult) -> None:
+        at = ctx.now()
+        sweep = ({job.sweep_interval: at.strftime("%Y-%m-%dT%H:%M:%SZ")}
+                 if job.sweep_interval and r.ok and job.name.startswith("bars-") else None)
+        error = f"{job.name}: {r.detail} {'; '.join(r.errors[:2])}".strip() if not r.ok or r.errors else None
+        collector_heartbeat.beat(at, sweep=sweep, error=error)
+
     while not stop.is_set() and (max_ticks is None or ticks < max_ticks):
-        results = run_once(ctx.clock(), jobs, last, ctx)
-        sweeps = {j.sweep_interval: ctx.now().strftime("%Y-%m-%dT%H:%M:%SZ")
-                  for j in jobs for name, r in results if name == j.name and j.sweep_interval and r.ok
-                  and j.name.startswith("bars-")}
-        errors = [f"{n}: {r.detail or ''} {'; '.join(r.errors[:2])}" for n, r in results if not r.ok or r.errors]
-        collector_heartbeat.beat(ctx.now(), sweep=sweeps, error=errors[0] if errors else None)
+        run_once(ctx.clock(), jobs, last, ctx, after_job)
+        collector_heartbeat.beat(ctx.now())
         ticks += 1
         if stop.is_set() or (max_ticks is not None and ticks >= max_ticks):
             break
@@ -342,6 +360,7 @@ def main(env=None, *, stop: threading.Event | None = None, ctx: Context | None =
         log.info("another collector holds the lock on this cache root")
         return EXIT_REFUSED
     stop = stop or threading.Event()
+    ctx.stop = stop
     restore = lambda: None  # noqa: E731
     try:
         from api.data.pair_trading import collector_jobs
@@ -368,6 +387,8 @@ def main(env=None, *, stop: threading.Event | None = None, ctx: Context | None =
 
 
 if __name__ == "__main__":
+    logging.Formatter.converter = time.gmtime          # the trailing Z in the format is true: log times are UTC
     logging.basicConfig(level=logging.INFO, format="%(asctime)sZ %(levelname)s %(name)s %(message)s",
-                        stream=sys.stdout)
+                        datefmt="%Y-%m-%dT%H:%M:%S", stream=sys.stdout)
+    logging.getLogger("httpx").setLevel(logging.WARNING)   # one line per request is noise; errors still show
     sys.exit(main())

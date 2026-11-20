@@ -231,8 +231,25 @@ def _read(host: str) -> dict:
         return {}
 
 
+REPLACE_RETRY_S = 2.0
+
+
+def write_json_retrying(obj: dict, path: Path) -> None:
+    """`cache._atomic_write_json`, retried for up to `REPLACE_RETRY_S`: on Windows `os.replace` fails with
+    `PermissionError` while another process (a `/collection` reader, the snapshot) has the target open for a moment."""
+    deadline = time.monotonic() + REPLACE_RETRY_S
+    while True:
+        try:
+            cache._atomic_write_json(obj, path)
+            return
+        except PermissionError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(LOCK_SPIN_S)
+
+
 def _write(host: str, state: dict) -> None:
-    cache._atomic_write_json(state, _dir() / f"{host}.json")
+    write_json_retrying(state, _dir() / f"{host}.json")
 
 
 def _month(t: float) -> str:
