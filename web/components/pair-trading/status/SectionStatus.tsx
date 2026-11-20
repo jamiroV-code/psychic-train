@@ -1,16 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CollectionStatus } from "@/components/pair-trading/status/CollectionStatus";
+import { fetchCollection as fetchCollectionDefault } from "@/lib/api/pair-trading/collection";
 import { fetchSection } from "@/lib/api/pair-trading/universe";
 import { SOURCE_STATE_PHRASE, VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
+import type { CollectionResponse } from "@/lib/types/pair-trading/collection";
 import type { SectionResponse } from "@/lib/types/pair-trading/universe";
 
 export interface SectionStatusProps {
   fetchData?: () => Promise<SectionResponse>;
+  fetchCollection?: () => Promise<CollectionResponse>;
 }
 
 /** List count and date, then one row per source with its state and dates (`/section`). */
-export function SectionStatus({ fetchData = fetchSection }: SectionStatusProps) {
+export function SectionStatus({ fetchData = fetchSection, fetchCollection = fetchCollectionDefault }: SectionStatusProps) {
   const [data, setData] = useState<SectionResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,6 +68,7 @@ export function SectionStatus({ fetchData = fetchSection }: SectionStatusProps) 
           </tbody>
         </table>
       </details>
+      <CollectionStatus fetchData={fetchCollection} />
     </section>
   );
 }
