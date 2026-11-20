@@ -14,7 +14,7 @@ def test_launcher_sets_the_flag_for_itself_and_the_api_cache_root():
     assert "$env:PAIR_TRADING_COLLECTOR = '1'" in LAUNCHER
     assert "if ($config.CacheRoot) { $env:SCREENER_CACHE_ROOT = [string]$config.CacheRoot }" in LAUNCHER
     assert "'-m', 'api.data.pair_trading.collector'" in LAUNCHER
-    assert "param([switch]$DryRun)" in LAUNCHER and "UNRUN" in LAUNCHER
+    assert "param([switch]$DryRun)" in LAUNCHER and "DRY-RUN ONLY" in LAUNCHER and "DRY-RUN ONLY" in REGISTER
     assert '. "$PSScriptRoot\\..\\_common.ps1"' in LAUNCHER
 
 

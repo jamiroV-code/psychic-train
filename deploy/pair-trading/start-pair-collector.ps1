@@ -11,7 +11,9 @@
 # /api/pair-trading/collection reads this collector's heartbeat. A collector started from another checkout with
 # another cache root is not seen by this one.
 #
-# UNRUN: written without running PowerShell; see deploy\pair-trading\README-collector.md.
+# DRY-RUN ONLY: `-DryRun` ran on the owner's PC 2026-11-20 (Windows PowerShell 5.1: parsed, printed, exit 0;
+# nothing started or registered). A real start or registration has not run; registration waits until Phase 02
+# is in the code the deployed checkout runs (owner O-18). See deploy\pair-trading\README-collector.md.
 param([switch]$DryRun)
 
 . "$PSScriptRoot\..\_common.ps1"

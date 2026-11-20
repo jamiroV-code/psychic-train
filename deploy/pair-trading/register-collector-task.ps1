@@ -6,7 +6,9 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\pair-trading\register-collector-task.ps1 [-DryRun] [-Remove]
 #
 # The owner runs this script; it is never run by an agent (Phase 02 stop S5).
-# UNRUN: written without running PowerShell; see deploy\pair-trading\README-collector.md.
+# DRY-RUN ONLY: `-DryRun` ran on the owner's PC 2026-11-20 (Windows PowerShell 5.1: parsed, printed, exit 0;
+# nothing started or registered). A real start or registration has not run; registration waits until Phase 02
+# is in the code the deployed checkout runs (owner O-18). See deploy\pair-trading\README-collector.md.
 param([switch]$Remove, [switch]$DryRun)
 
 . "$PSScriptRoot\..\_common.ps1"
