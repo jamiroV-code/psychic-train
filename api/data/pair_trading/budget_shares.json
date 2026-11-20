@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-11-19",
+  "as_of": "2026-11-20",
   "hosts": {
     "api.binance.com": {
       "documented_limit": 6000,
@@ -37,12 +37,26 @@
       "window_seconds": 60,
       "share": 50,
       "windows": [
-        {"documented_limit": 10000, "share": 9500, "window": "utc-month"}
+        {
+          "documented_limit": 10000,
+          "share": 9500,
+          "window": "utc-month"
+        }
       ],
       "limit_ref": "https://docs.coingecko.com/llms.txt (Demo plan: 100 calls/min, 10,000 calls/month)",
       "added_by": "02",
       "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md section 16 (owner decisions O-10, O-11, 2026-11-19)",
       "approved_on": "2026-11-19"
+    },
+    "api.kraken.com": {
+      "documented_limit": 60,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 10,
+      "limit_ref": "https://support.kraken.com/articles/206548367-what-are-the-api-rate-limits- (public: 1 per second or less stays within the limits; no exact per-IP figure published)",
+      "added_by": "02",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_PLAN_16-11-26.md Decision Summary O-12 (owner 2026-11-20)",
+      "approved_on": "2026-11-20"
     }
   }
 }

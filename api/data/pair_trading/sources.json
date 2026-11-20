@@ -624,19 +624,19 @@
       "hosts": [
         "api.kraken.com"
       ],
-      "docs_url": "https://docs.kraken.com/api/docs/rest-api/get-ohlc-data",
+      "docs_url": "https://docs.kraken.com/api-reference/market-data/get-ohlc-data",
       "key_required": false,
       "phase": "02",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "approved",
+        "date": "2026-11-20",
         "scope": {
-          "collect": false,
-          "retain": false,
-          "display": false,
+          "collect": true,
+          "retain": true,
+          "display": true,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_REPORT_16-11-26.md"
       },
       "stale_after_seconds": 7200
     }

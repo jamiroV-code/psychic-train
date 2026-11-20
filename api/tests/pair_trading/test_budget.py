@@ -186,7 +186,7 @@ def test_committed_share_file_holds_the_owner_approved_rows():
     rows = budget.load_shares(budget.DEFAULT_SHARES_PATH)
     assert {h: (r.windows[0].share, r.windows[0].window_seconds) for h, r in rows.items()} == {
         "api.binance.com": (1200, 60), "api.bybit.com": (50, 5), "www.bitstamp.net": (600, 600),
-        "api.coingecko.com": (50, 60)}
+        "api.coingecko.com": (50, 60), "api.kraken.com": (10, 60)}           # Kraken: owner O-12, 2026-11-20
     cg = rows["api.coingecko.com"].windows
     assert (cg[1].share, cg[1].calendar) == (9500, "utc-month")
     assert all(r.added_by == "02" for r in rows.values())
