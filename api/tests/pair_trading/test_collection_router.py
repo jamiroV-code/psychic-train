@@ -17,6 +17,9 @@ DAY = (NOW - timedelta(days=1)).replace(hour=0, minute=0)
 
 @pytest.fixture(autouse=True)
 def _setup(tmp_path, monkeypatch, isolated_cache):
+    global NOW, DAY                                   # per test: /collection reads the real clock
+    NOW = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+    DAY = (NOW - timedelta(days=1)).replace(hour=0, minute=0)
     install(tmp_path, monkeypatch, approved=(*APPROVED, "kraken-spot"))
     monkeypatch.setattr(budget, "SHARES_PATH", budget.DEFAULT_SHARES_PATH)
 
