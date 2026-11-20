@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from api.routers.pair_trading import universe
+from api.routers.pair_trading import collection, universe
 
 router = APIRouter(prefix="/api/pair-trading")
 router.include_router(universe.router)
+router.include_router(collection.router)                    # Phase 02

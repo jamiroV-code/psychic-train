@@ -9,7 +9,8 @@ from api.main import app
 from api.tests.pair_trading.conftest import SNAPSHOT_DATE
 
 client = TestClient(app)
-PHASE_01_PATHS = {"/api/pair-trading/section", "/api/pair-trading/universe", "/api/pair-trading/identity"}
+PHASE_01_PATHS = {"/api/pair-trading/section", "/api/pair-trading/universe", "/api/pair-trading/identity",
+                  "/api/pair-trading/collection"}                     # Phase 02 G2 (shared entry R-1)
 
 
 def _coins():
