@@ -10068,10 +10068,10 @@
           "kind": "spot",
           "quote": "USD",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.kraken.com/0/public/AssetPairs?pair=USDTUSD (base USDT, quote ZUSD, status online, read 2026-11-20); D0 report api/data/cache/pair_trading/probe_bars/2026-11-20/055013/report.md",
+            "ref": "https://api.kraken.com/0/public/AssetPairs?pair=USDTUSD (base USDT, quote ZUSD, status online, read 2026-11-20); D0 report api/data/cache/pair_trading/probe_bars/2026-11-20/055013/report.md; owner approval O-14 2026-11-20 (Phase 02 plan Decision Summary)",
             "checked_at": "2026-11-20"
           },
           "listing_start": {
@@ -10081,9 +10081,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
-          ]
+          "flags": []
         }
       ],
       "lineage": []
@@ -10098,10 +10096,10 @@
           "kind": "spot",
           "quote": "USD",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "https://api.kraken.com/0/public/AssetPairs?pair=USDCUSD (base USDC, quote ZUSD, status online, read 2026-11-20); D0 report api/data/cache/pair_trading/probe_bars/2026-11-20/055013/report.md",
+            "ref": "https://api.kraken.com/0/public/AssetPairs?pair=USDCUSD (base USDC, quote ZUSD, status online, read 2026-11-20); D0 report api/data/cache/pair_trading/probe_bars/2026-11-20/055013/report.md; owner approval O-14 2026-11-20 (Phase 02 plan Decision Summary)",
             "checked_at": "2026-11-20"
           },
           "listing_start": {
@@ -10111,9 +10109,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
-          ]
+          "flags": []
         }
       ],
       "lineage": []
@@ -10128,10 +10124,10 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "third-party-mapping",
-            "ref": "same market as the reviewed bitcoin row (https://api.binance.com/api/v3/exchangeInfo)",
+            "ref": "same market as the reviewed bitcoin row (https://api.binance.com/api/v3/exchangeInfo); owner approval O-14 2026-11-20 (Phase 02 plan Decision Summary)",
             "checked_at": "2026-11-20"
           },
           "listing_start": {
@@ -10141,9 +10137,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
-          ]
+          "flags": []
         },
         {
           "source_id": "binance-spot",
@@ -10151,10 +10145,10 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "third-party-mapping",
-            "ref": "same market as the reviewed bitcoin row (https://api.binance.com/api/v3/exchangeInfo)",
+            "ref": "same market as the reviewed bitcoin row (https://api.binance.com/api/v3/exchangeInfo); owner approval O-14 2026-11-20 (Phase 02 plan Decision Summary)",
             "checked_at": "2026-11-20"
           },
           "listing_start": {
@@ -10164,9 +10158,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
-          ]
+          "flags": []
         },
         {
           "source_id": "binance-usdm",
@@ -10174,10 +10166,10 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "same market as the reviewed bitcoin row (https://fapi.binance.com/fapi/v1/constituents?symbol=BTCUSDT)",
+            "ref": "same market as the reviewed bitcoin row (https://fapi.binance.com/fapi/v1/constituents?symbol=BTCUSDT); owner approval O-14 2026-11-20 (Phase 02 plan Decision Summary)",
             "checked_at": "2026-11-20"
           },
           "listing_start": {
@@ -10187,9 +10179,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
-          ]
+          "flags": []
         },
         {
           "source_id": "binance-usdm",
@@ -10197,10 +10187,10 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "same market as the reviewed bitcoin row (https://fapi.binance.com/fapi/v1/constituents?symbol=BTCUSDC)",
+            "ref": "same market as the reviewed bitcoin row (https://fapi.binance.com/fapi/v1/constituents?symbol=BTCUSDC); owner approval O-14 2026-11-20 (Phase 02 plan Decision Summary)",
             "checked_at": "2026-11-20"
           },
           "listing_start": {
@@ -10210,9 +10200,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
-          ]
+          "flags": []
         },
         {
           "source_id": "bybit-spot",
@@ -10220,10 +10208,10 @@
           "kind": "spot",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "third-party-mapping",
-            "ref": "same market as the reviewed bitcoin row (https://api.bybit.com/v5/market/instruments-info?category=spot)",
+            "ref": "same market as the reviewed bitcoin row (https://api.bybit.com/v5/market/instruments-info?category=spot); owner approval O-14 2026-11-20 (Phase 02 plan Decision Summary)",
             "checked_at": "2026-11-20"
           },
           "listing_start": {
@@ -10233,9 +10221,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
-          ]
+          "flags": []
         },
         {
           "source_id": "bybit-spot",
@@ -10243,10 +10229,10 @@
           "kind": "spot",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "third-party-mapping",
-            "ref": "same market as the reviewed bitcoin row (https://api.bybit.com/v5/market/instruments-info?category=spot)",
+            "ref": "same market as the reviewed bitcoin row (https://api.bybit.com/v5/market/instruments-info?category=spot); owner approval O-14 2026-11-20 (Phase 02 plan Decision Summary)",
             "checked_at": "2026-11-20"
           },
           "listing_start": {
@@ -10256,9 +10242,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
-          ]
+          "flags": []
         },
         {
           "source_id": "bybit-linear",
@@ -10266,10 +10250,10 @@
           "kind": "perp",
           "quote": "USDC",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "same market as the reviewed bitcoin row (https://api.bybit.com/v5/market/index-price-components?indexName=BTCPERP)",
+            "ref": "same market as the reviewed bitcoin row (https://api.bybit.com/v5/market/index-price-components?indexName=BTCPERP); owner approval O-14 2026-11-20 (Phase 02 plan Decision Summary)",
             "checked_at": "2026-11-20"
           },
           "listing_start": {
@@ -10279,9 +10263,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
-          ]
+          "flags": []
         },
         {
           "source_id": "bybit-linear",
@@ -10289,10 +10271,10 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "venue-field",
-            "ref": "same market as the reviewed bitcoin row (https://api.bybit.com/v5/market/index-price-components?indexName=BTCUSDT)",
+            "ref": "same market as the reviewed bitcoin row (https://api.bybit.com/v5/market/index-price-components?indexName=BTCUSDT); owner approval O-14 2026-11-20 (Phase 02 plan Decision Summary)",
             "checked_at": "2026-11-20"
           },
           "listing_start": {
@@ -10302,9 +10284,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
-          ]
+          "flags": []
         },
         {
           "source_id": "hyperliquid-perp",
@@ -10312,10 +10292,10 @@
           "kind": "perp",
           "quote": "USDT",
           "multiplier": 1,
-          "status": "unverified",
+          "status": "verified",
           "evidence": {
             "method": "price-consistency",
-            "ref": "same market as the reviewed bitcoin row (https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price BTCUSDT read 2026-11-19T18:17:52Z)",
+            "ref": "same market as the reviewed bitcoin row (https://api.hyperliquid.xyz/info metaAndAssetCtxs read 2026-11-19T18:17:53Z; https://api.binance.com/api/v3/ticker/price BTCUSDT read 2026-11-19T18:17:52Z); owner approval O-14 2026-11-20 (Phase 02 plan Decision Summary)",
             "checked_at": "2026-11-20"
           },
           "listing_start": {
@@ -10325,9 +10305,7 @@
           },
           "valid_from": null,
           "valid_to": null,
-          "flags": [
-            "awaiting owner review of the references block (Phase 02 C5/C5a); not used until verified"
-          ]
+          "flags": []
         }
       ],
       "lineage": []
