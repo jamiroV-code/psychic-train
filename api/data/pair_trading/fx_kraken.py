@@ -89,7 +89,12 @@ class _Session:
                 raise RateLimited("rate-limited")
             if status >= 400:
                 raise Unavailable(f"HTTP {status}")
-            body = r.json()
+            try:
+                body = r.json()
+            except ValueError as exc:
+                raise Unavailable("reply is not JSON") from exc
+            if not isinstance(body, dict):
+                raise Unavailable("reply is not a JSON object")
             errs = body.get("error") or []
             if any(e.startswith(RATE_ERRORS) for e in errs):
                 status = 429

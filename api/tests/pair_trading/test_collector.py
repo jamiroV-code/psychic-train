@@ -343,3 +343,70 @@ def test_a_stop_signal_ends_the_tick_at_the_next_series_or_job(tmp_path, monkeyp
     jobs = collector.bar_sweep_jobs()
     out = collector.run_once(ctx.clock(), jobs, {}, ctx)
     assert len(calls) == 1 and [n for n, _ in out] == ["bars-1m"]
+
+
+# --- review fixes 2026-11-21 ------------------------------------------------------------------------------------------
+
+def test_a_restart_does_not_rerun_the_weekly_probe(isolated_cache):
+    """H1: last-run times of jobs with a cadence of a day or more survive a restart."""
+    runs = []
+    weekly = collector.Job("weekly", None, 7 * 86400, 0, lambda ctx: runs.append(ctx.now()) or
+                           collector.JobResult(ok=True))
+    clock = Clock(DAY0)
+    collector.run_forever([weekly], ctx=_ctx(clock, Ledger(), {}), stop=threading.Event(), max_ticks=1)
+    clock.sleep(3600)                                           # the process restarts an hour later
+    collector.run_forever([weekly], ctx=_ctx(clock, Ledger(), {}), stop=threading.Event(), max_ticks=1)
+    assert len(runs) == 1
+    clock.sleep(7 * 86400)
+    collector.run_forever([weekly], ctx=_ctx(clock, Ledger(), {}), stop=threading.Event(), max_ticks=1)
+    assert len(runs) == 2
+
+
+def test_a_source_whose_every_request_failed_is_recorded_unavailable(tmp_path, monkeypatch, isolated_cache):
+    """H2: network errors, timeouts, 5xx and venue codes on every series make the source unavailable."""
+    install(tmp_path, monkeypatch)
+
+    def down(market, interval, start, end, *, now, ctx):
+        return FetchResult([], "source-unavailable", "HTTP 503", 1)
+
+    ctx = _ctx(Clock(DAY0 + timedelta(hours=1)), Ledger(), {"binance-spot": down,
+                                                             "bybit-spot": Source("api.bybit.com")})
+    res = collector._sweep("1h", "bars")(ctx)
+    st = sources._read_status("binance-spot")
+    assert not res.ok and st["unavailable_since"] is not None and "HTTP 503" in st["reason"]
+    assert sources._read_status("bybit-spot")["unavailable_since"] is None
+
+
+def test_the_heartbeat_beats_between_series_of_a_long_sweep(tmp_path, monkeypatch, isolated_cache):
+    """M3: a sweep over many slow series keeps the heartbeat fresh."""
+    install(tmp_path, monkeypatch)
+    clock = Clock(DAY0 + timedelta(hours=1))
+    pulses = []
+
+    def slow(market, interval, start, end, *, now, ctx):
+        clock.sleep(200)
+        return FetchResult([], "ok", "", 1)
+
+    ctx = _ctx(clock, Ledger(), {"binance-spot": slow, "bybit-spot": slow})
+    ctx.on_pulse = lambda: pulses.append(clock())
+    collector._sweep("1h", "bars")(ctx)
+    assert len(pulses) >= 4 and max(b - a for a, b in zip(pulses, pulses[1:])) <= 400
+
+
+def test_the_identity_probe_job_reports_a_stopped_run(monkeypatch, tmp_path, isolated_cache):
+    """M1/M3: a rejected Demo key or a stop ends the run and the job is not ok; the stop and pulse reach it."""
+    from api.scripts import pair_trading_identity_probe as probe
+    monkeypatch.setenv(probe.COINGECKO_KEY_ENV, "k")
+    seen = {}
+
+    def fake_run(**kw):
+        seen.update(kw)
+        out = tmp_path / "run"
+        out.mkdir(exist_ok=True)
+        (out / "proposal.json").write_text('{"stopped": "Demo key rejected"}')
+        return out
+
+    monkeypatch.setattr(probe, "run", fake_run)
+    ctx = collector.Context(stop=threading.Event())
+    r = collector._identity_probe(ctx)
+    assert (r.ok, r.detail) == (False, "Demo key rejected") and seen["stop"] is ctx.stop and seen["pulse"]

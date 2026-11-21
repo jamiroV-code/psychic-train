@@ -173,27 +173,42 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-LEDGER_HOSTS = ("api.coingecko.com",)     # Demo-key calls count against the ledger's two windows (REF 9, 16.2)
+# Every probe host goes through the ledger (owner O-19, 2026-11-21: fapi.binance.com and api.hyperliquid.xyz rows for
+# these verification calls). Weight per (host, path) as documented, re-read 2026-11-21: Binance spot exchangeInfo 20
+# and ticker/price without symbol 4; USD-M exchangeInfo 1, constituents 2, premiumIndex without symbol 10; Hyperliquid
+# `info` 20; Bybit and CoinGecko one request each.
+LEDGER_HOSTS = ("api.coingecko.com", "api.binance.com", "fapi.binance.com", "api.bybit.com", "api.hyperliquid.xyz")
+WEIGHTS = {("api.binance.com", "/api/v3/exchangeInfo"): 20, ("api.binance.com", "/api/v3/ticker/price"): 4,
+           ("fapi.binance.com", "/fapi/v1/exchangeInfo"): 1, ("fapi.binance.com", "/fapi/v1/constituents"): 2,
+           ("fapi.binance.com", "/fapi/v1/premiumIndex"): 10, ("api.hyperliquid.xyz", "/info"): 20}
+USED_WEIGHT_HEADER = "X-MBX-USED-WEIGHT-1M"
+KEY_REJECTED = "Demo key rejected"
 
 
 def _get(res: ProbeResult, client: httpx.Client, method: str, url: str, **kw) -> dict | list:
-    host = urlsplit(url).hostname
+    parts = urlsplit(url)
+    host = parts.hostname
+    weight = WEIGHTS.get((host, parts.path), 1)
     if host in LEDGER_HOSTS:
-        g = budget.acquire(host, 1, caller="identity-probe", timeout_s=120.0)
+        g = budget.acquire(host, weight, caller="identity-probe", timeout_s=120.0)
         if isinstance(g, budget.Refused):
             raise RateLimited(f"ledger refused {host}: {g.reason}")
     res.calls[host] += 1
-    status = 0
+    status, header = 0, None
     try:
         r = client.request(method, url, **kw)
         status = r.status_code
+        h = r.headers.get(USED_WEIGHT_HEADER)
+        header = int(h) if h and h.isdigit() and host in ("api.binance.com", "fapi.binance.com") else None
         if status == 429:
             raise RateLimited(f"{host} answered 429")
+        if host == "api.coingecko.com" and status in (401, 403):
+            raise RateLimited(KEY_REJECTED)                # REF 16.3: the job stops; no retry with or without a key
         r.raise_for_status()
         return r.json()
     finally:
         if host in LEDGER_HOSTS:
-            budget.report(host, used_weight_header=None, status=status)
+            budget.report(host, used_weight_header=header, status=status)
 
 
 def _client(source_id: str, url: str, factory: Callable[[], httpx.Client]) -> httpx.Client:
@@ -300,8 +315,11 @@ def _venue_lists(res: ProbeResult, cl: _Clients) -> None:
             res.errors.append(f"{sid}: {type(exc).__name__}: {exc}")
 
 
+STOPPED = "stopped by the collector"
+
+
 def _coingecko(res: ProbeResult, cl: _Clients, coin_ids: list[str], sleep: Callable[[float], None],
-               pause: float, key: str | None) -> None:
+               pause: float, key: str | None, stop=None, pulse: Callable[[], None] | None = None) -> None:
     headers = {COINGECKO_KEY_HEADER: key} if key else {}
     try:
         client = cl.get(COINGECKO, COINGECKO_TICKERS_URL.format(id="x"))
@@ -309,6 +327,10 @@ def _coingecko(res: ProbeResult, cl: _Clients, coin_ids: list[str], sleep: Calla
         return
     n = 0
     for cid in coin_ids:
+        if stop is not None and stop.is_set():
+            raise RateLimited(STOPPED)
+        if pulse is not None:
+            pulse()
         tickers, complete = [], True
         for exchange in SPOT_CG_EXCHANGE.values():
             page = 1
@@ -413,17 +435,21 @@ def _price_burst(res: ProbeResult, cl: _Clients, clock: Callable[[], datetime]) 
 
 
 def probe(coins: dict[str, str], *, factory: Callable[[], httpx.Client], sleep: Callable[[float], None] = time.sleep,
-          pause: float | None = None, clock: Callable[[], datetime] = _utcnow) -> ProbeResult:
-    """`coins`: CoinGecko id -> symbol, in request order. `pause` defaults by whether the Demo key is set."""
+          pause: float | None = None, clock: Callable[[], datetime] = _utcnow, stop=None,
+          pulse: Callable[[], None] | None = None) -> ProbeResult:
+    """`coins`: CoinGecko id -> symbol, in request order. `pause` defaults by whether the Demo key is set. `stop` (an
+    event) ends the run between coins and steps with `STOPPED`; `pulse` runs once per coin (the collector heartbeat)."""
     key = os.environ.get(COINGECKO_KEY_ENV) or None
     pause = pause if pause is not None else (KEYED_PAUSE if key else KEYLESS_PAUSE)
     res = ProbeResult(started_at=_iso(clock()), keyed=bool(key))
     cl = _Clients(factory, res)
     try:
         _venue_lists(res, cl)
-        _coingecko(res, cl, list(coins), sleep, pause, key)
-        _index_lists(res, cl, set(coins.values()))
-        _price_burst(res, cl, clock)
+        _coingecko(res, cl, list(coins), sleep, pause, key, stop, pulse)
+        for step in (lambda: _index_lists(res, cl, set(coins.values())), lambda: _price_burst(res, cl, clock)):
+            if stop is not None and stop.is_set():
+                raise RateLimited(STOPPED)
+            step()
     except RateLimited as exc:
         res.stopped = str(exc)
     finally:
@@ -676,6 +702,16 @@ def _doc(reg) -> dict:
     return reg.model_dump() if isinstance(reg, BaseModel) else reg
 
 
+# Keys the owner rejected by a recorded decision. A later run that proposes the same change lists it as previously
+# rejected (still visible, never a new difference, never applied without a new approval).
+_USD_ROWS = "Phase 02 0.10f owner decision 2026-11-19: USD-quoted spot rows stay unverified (thin fiat markets)"
+OWNER_REJECTED: dict[tuple, dict] = {
+    (cid, sid, mkt): {"date": "2026-11-19", "decision": _USD_ROWS, "to": "verified"}
+    for cid, sid, mkt in (("bitcoin", "binance-spot", "BTCUSD"), ("ethereum", "binance-spot", "ETHUSD"),
+                          ("binancecoin", "binance-spot", "BNBUSD"), ("solana", "binance-spot", "SOLUSD"),
+                          ("bitcoin", "bybit-spot", "BTCUSD"), ("ethereum", "bybit-spot", "ETHUSD"))}
+
+
 def differences(reg, proposal: dict) -> list[dict]:
     """Rows added, status, quote and multiplier changes, rows removed (only for a source whose venue list was read)
     and new coin entries, against the reviewed registry, each keyed by (coin_id, source_id, market)."""
@@ -698,7 +734,11 @@ def differences(reg, proposal: dict) -> list[dict]:
                 continue
             for f in ("status", "quote", "multiplier"):
                 if o[f] != r[f]:
-                    out.append({"key": (cid, *k), "kind": f"{f}-change", "from": o[f], "to": r[f]})
+                    d = {"key": (cid, *k), "kind": f"{f}-change", "from": o[f], "to": r[f]}
+                    rej = OWNER_REJECTED.get((cid, *k))
+                    if f == "status" and rej and rej["to"] == r[f]:
+                        d["previously_rejected"] = {"date": rej["date"], "decision": rej["decision"]}
+                    out.append(d)
         for k, o in old_rows.items():
             if k not in new_rows and o["source_id"] in read:
                 out.append({"key": (cid, *k), "kind": "row-removed", "from": o["status"], "to": None})
@@ -779,10 +819,17 @@ def report(reg: identity.Registry, proposal: dict) -> str:
     lines += ["## Proposed rows per source", "", "| source | verified | unverified | legacy |", "|---|---|---|---|"]
     lines += [f"| {s} | {c['verified']} | {c['unverified']} | {c['legacy']} |" for s, c in sorted(counts.items())]
     diffs = differences(reg, proposal)
-    lines += ["", f"## Differences against the reviewed registry ({len(diffs)})", "",
+    new = [d for d in diffs if "previously_rejected" not in d]
+    old = [d for d in diffs if "previously_rejected" in d]
+    lines += ["", f"## Differences against the reviewed registry ({len(new)} new, {len(old)} previously rejected)", "",
               "The owner approves by key; `apply_approved()` writes only approved keys.", "",
               "| key | kind | from | to |", "|---|---|---|---|"]
-    lines += [f"| {_k(d['key'])} | {d['kind']} | {d['from']} | {d['to']} |" for d in diffs]
+    lines += [f"| {_k(d['key'])} | {d['kind']} | {d['from']} | {d['to']} |" for d in new]
+    if old:
+        lines += ["", "### Previously rejected (shown again, not new; applied only with a new approval)", "",
+                  "| key | kind | from | to | rejected on | decision |", "|---|---|---|---|---|---|"]
+        lines += [f"| {_k(d['key'])} | {d['kind']} | {d['from']} | {d['to']} | {d['previously_rejected']['date']} | "
+                  f"{d['previously_rejected']['decision']} |" for d in old]
     lines += ["", "## Perps verified by rules 9 and 10", "",
               "| coin | source | market | multiplier | method | depends on |", "|---|---|---|---|---|---|"]
     for cid, p in proposal["coins"].items():
@@ -830,7 +877,8 @@ def _eligible(reg: identity.Registry, loader: Callable[[date], pair_universe.Pai
 def run(*, factory: Callable[[], httpx.Client], sleep: Callable[[float], None] = time.sleep,
         pause: float | None = None,
         limit: int | None = None, started: datetime | None = None, clock: Callable[[], datetime] = _utcnow,
-        universe_loader: Callable[[date], pair_universe.PairUniverse] = pair_universe.load) -> Path:
+        universe_loader: Callable[[date], pair_universe.PairUniverse] = pair_universe.load, stop=None,
+        pulse: Callable[[], None] | None = None) -> Path:
     reg = identity.load_registry()
     started = started or _utcnow()
     d = out_dir(started)
@@ -841,7 +889,7 @@ def run(*, factory: Callable[[], httpx.Client], sleep: Callable[[float], None] =
     if limit:
         coins = dict(list(coins.items())[:limit])
         new = {k: v for k, v in new.items() if k in coins}
-    res = probe(coins, factory=factory, sleep=sleep, pause=pause, clock=clock)
+    res = probe(coins, factory=factory, sleep=sleep, pause=pause, clock=clock, stop=stop, pulse=pulse)
     proposal = propose(reg, res, today, new_coins=new, universe_info=info)
     cache._atomic_write_json(proposal, d / "proposal.json")
     (d / "report.md").write_text(report(reg, proposal), encoding="utf-8")

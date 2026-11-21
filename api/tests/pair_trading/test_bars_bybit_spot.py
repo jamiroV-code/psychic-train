@@ -95,3 +95,15 @@ def test_real_shape_pin():
     now = datetime.now(timezone.utc)
     res = adapter.fetch_bars(_market(), "1m", now - timedelta(minutes=5), now, now=now)
     assert res.state == "ok" and res.rows and set(res.rows[0]) == set(bar_store.COLUMNS)
+
+
+def test_exactly_one_page_with_an_off_grid_start_needs_one_request():
+    """L5: 1,000 bars back to an off-grid start: no second request for an empty span."""
+    now = T0 + timedelta(minutes=1000, seconds=10)
+    start = T0 - timedelta(seconds=30)                        # off the grid, just before the first bar
+    rows = [[str(int((T0 + timedelta(minutes=i)).timestamp() * 1000)), "1", "1", "1", "1", "1", "1"]
+            for i in reversed(range(1000))]
+    rec = Rec(httpx.Response(200, json={"retCode": 0, "result": {"list": rows}}))
+    res = adapter.fetch_bars(_market(), "1m", start, now, now=now,
+                             client_factory=lambda: httpx.Client(transport=httpx.MockTransport(rec)))
+    assert res.state == "ok" and len(res.rows) == 1000 and len(rec.calls) == 1

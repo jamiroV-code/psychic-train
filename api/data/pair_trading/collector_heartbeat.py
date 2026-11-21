@@ -3,9 +3,11 @@
 Files under `<cache root>/pair_trading/_collector/` (cache root read at call time):
   - `heartbeat.json`: process id, placement (`process`; the in-API placement is not built), start time, last tick,
     last sweep per interval, last error, and `stopped_at` after a clean stop;
-  - `collector.lock`: created exclusively with the holder's pid and start time. A lock whose pid is gone is taken
-    over, so two collectors on one cache root never run together. A collector started from another checkout with
-    another cache root is not seen (REF 9 coordination scope).
+  - `collector.lock`: created exclusively with the holder's pid, process creation time and start time. A lock whose
+    pid is gone, or whose pid now names another process (pid reuse: other creation time), is taken over, so two
+    collectors on one cache root never run together. A collector started from another checkout with another cache
+    root is not seen (REF 9 coordination scope);
+  - `job_runs.json`: last-run times of jobs with a cadence of a day or more, so a restart does not rerun them.
 
 `state()` is what `/collection` shows: no heartbeat file -> `not-started`; a clean stop, a beat older than
 `FRESH_S` or a dead pid -> `not-running` with the last tick; otherwise `running`.
@@ -14,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -36,8 +39,43 @@ def lock_path() -> Path:
     return _dir() / "collector.lock"
 
 
+def job_runs_path() -> Path:
+    return _dir() / "job_runs.json"
+
+
 def _iso(t: datetime) -> str:
     return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def process_created(pid: int) -> float | None:
+    """Creation time of a live process (seconds, platform clock), or None when unknown. Together with the pid it names
+    one process, so a pid reused by another process does not look like the lock holder."""
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, pid)              # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return None
+        try:
+            c, e, kt, ut = (wintypes.FILETIME() for _ in range(4))
+            if not k.GetProcessTimes(h, ctypes.byref(c), ctypes.byref(e), ctypes.byref(kt), ctypes.byref(ut)):
+                return None
+            return ((c.dwHighDateTime << 32) | c.dwLowDateTime) / 1e7
+        finally:
+            k.CloseHandle(h)
+    try:
+        return float(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19])
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def _holder_alive(held: dict) -> bool:
+    pid = int(held["pid"])
+    if not _pid_alive(pid):
+        return False
+    created, now_created = held.get("created"), process_created(pid)
+    return created is None or now_created is None or abs(float(created) - now_created) < 1.0
 
 
 def acquire_lock(now: datetime | None = None) -> bool:
@@ -50,7 +88,7 @@ def acquire_lock(now: datetime | None = None) -> bool:
         except (FileExistsError, PermissionError):
             try:
                 held = json.loads(p.read_text(encoding="utf-8"))
-                alive = _pid_alive(int(held["pid"]))
+                alive = _holder_alive(held)
             except (OSError, ValueError, KeyError, TypeError):
                 alive = False
             if alive:
@@ -61,7 +99,8 @@ def acquire_lock(now: datetime | None = None) -> bool:
                 pass
             continue
         with os.fdopen(fd, "w") as f:
-            f.write(json.dumps({"pid": os.getpid(), "started_at": _iso(now or datetime.now(timezone.utc))}))
+            f.write(json.dumps({"pid": os.getpid(), "created": process_created(os.getpid()),
+                                "started_at": _iso(now or datetime.now(timezone.utc))}))
         return True
     return False
 
@@ -75,6 +114,23 @@ def release_lock() -> None:
         p.unlink()
     except (OSError, ValueError):
         pass
+
+
+def load_job_runs() -> dict[str, float]:
+    """Last-run times (epoch seconds) of the jobs saved by `save_job_run`; empty when none were saved."""
+    try:
+        doc = json.loads(job_runs_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: float(v) for k, v in doc.items() if isinstance(v, (int, float))} if isinstance(doc, dict) else {}
+
+
+def save_job_run(name: str, at: float) -> None:
+    doc = load_job_runs()
+    doc[name] = at
+    p = job_runs_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    write_json_retrying(doc, p)
 
 
 def read() -> dict | None:
@@ -120,4 +176,3 @@ def state(now: datetime | None = None, *, fresh_s: int = FRESH_S) -> dict:
     if doc.get("stopped_at") or age is None or age > fresh_s or not _pid_alive(int(doc.get("pid", -1))):
         return {"state": "not-running", **out}
     return {"state": "running", **out}
-

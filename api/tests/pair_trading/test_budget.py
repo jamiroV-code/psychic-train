@@ -72,12 +72,9 @@ def test_grants_never_exceed_share_in_host_window(shares, clock):
         assert max(sum(1 for u in ts if t - window < u <= t) for t in ts) == share
 
 
-def test_request_above_remaining_share_waits_then_is_refused(shares, clock):
+def test_request_above_remaining_share_waits_for_the_window(shares, clock):
     for _ in range(10):
         assert isinstance(_acq(clock, "fast.example"), budget.Grant)
-    r = _acq(clock, "fast.example", timeout_s=2.0)
-    assert isinstance(r, budget.Refused) and r.reason == "share-exhausted"
-    assert clock.t - T0 <= 2.0 + 1e-9 and clock.slept
     g = _acq(clock, "fast.example", timeout_s=10.0)            # waits for the window to roll
     assert isinstance(g, budget.Grant) and clock.t - T0 >= 5.0
 
@@ -186,7 +183,8 @@ def test_committed_share_file_holds_the_owner_approved_rows():
     rows = budget.load_shares(budget.DEFAULT_SHARES_PATH)
     assert {h: (r.windows[0].share, r.windows[0].window_seconds) for h, r in rows.items()} == {
         "api.binance.com": (1200, 60), "api.bybit.com": (50, 5), "www.bitstamp.net": (600, 600),
-        "api.coingecko.com": (50, 60), "api.kraken.com": (10, 60)}           # Kraken: owner O-12, 2026-11-20
+        "api.coingecko.com": (50, 60), "api.kraken.com": (10, 60),           # Kraken: owner O-12, 2026-11-20
+        "fapi.binance.com": (240, 60), "api.hyperliquid.xyz": (120, 60)}     # probe verification: O-19, 2026-11-21
     cg = rows["api.coingecko.com"].windows
     assert (cg[1].share, cg[1].calendar) == (9500, "utc-month")
     assert all(r.added_by == "02" for r in rows.values())
@@ -206,3 +204,28 @@ def test_a_ledger_write_retries_while_a_reader_holds_the_file(shares, clock, mon
     monkeypatch.setattr(os, "replace", flaky)
     assert isinstance(_acq(clock, "fast.example"), budget.Grant) and fails["n"] == 0
     assert budget.snapshot(clock=clock)["fast.example"].used == 1
+
+
+def test_a_wait_past_the_deadline_is_refused_at_once(shares, clock):
+    """L3: no sleeping out the whole timeout when the wait cannot end before the deadline."""
+    for _ in range(10):
+        _acq(clock, "fast.example")
+    r = _acq(clock, "fast.example", timeout_s=2.0)
+    assert isinstance(r, budget.Refused) and r.reason == "share-exhausted" and clock.slept == []
+    assert r.retry_at == pytest.approx(T0 + 5, abs=0.01)
+
+
+def test_a_later_success_resets_the_418_doubling(shares, clock):
+    """L2."""
+    _rep(clock, "fast.example", 418)
+    clock.t += 3600
+    _rep(clock, "fast.example", 200)
+    _rep(clock, "fast.example", 418)
+    assert budget.snapshot(clock=clock)["fast.example"].halted_until == pytest.approx(clock.t + 3600)
+
+
+def test_probe_verification_hosts_have_owner_approved_rows():
+    """L4 / O-19 (2026-11-21): identity-probe verification calls only, no collect or retain change."""
+    rows = budget.load_shares(budget.DEFAULT_SHARES_PATH)
+    assert (rows["fapi.binance.com"].windows[0].share, rows["fapi.binance.com"].windows[0].window_seconds) == (240, 60)
+    assert (rows["api.hyperliquid.xyz"].windows[0].share, rows["api.hyperliquid.xyz"].unit) == (120, "weight")

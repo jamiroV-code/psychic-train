@@ -81,3 +81,21 @@ def test_main_runs_one_tick_and_exits_cleanly(tmp_path, monkeypatch, isolated_ca
     doc = hb.read()
     assert doc["stopped_at"] and doc["placement"] == "process" and doc["pid"] == os.getpid()
     assert not hb.lock_path().exists()                        # the lock is released on a clean stop
+
+
+def test_a_lock_whose_pid_was_reused_by_another_process_is_taken_over(isolated_cache):
+    """M2: the lock records the holder's process creation time; a live pid with another creation time is a
+    different process (pid reuse), so the lock is abandoned."""
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        hb.lock_path().parent.mkdir(parents=True, exist_ok=True)
+        hb.lock_path().write_text(json.dumps({"pid": other.pid, "created": 1.0, "started_at": "x"}))
+        assert hb.acquire_lock(NOW)
+        held = json.loads(hb.lock_path().read_text())
+        assert held["pid"] == os.getpid() and held["created"] is not None
+        hb.lock_path().write_text(json.dumps({"pid": other.pid, "created": hb.process_created(other.pid),
+                                              "started_at": "x"}))
+        assert not hb.acquire_lock(NOW)                       # the same live process still holds it
+    finally:
+        other.kill()
+        other.wait()

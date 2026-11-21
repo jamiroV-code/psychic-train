@@ -681,12 +681,75 @@ def test_coingecko_requests_go_through_the_ledger(registry, isolated_cache, monk
     monkeypatch.setattr(probe.budget, "acquire", lambda host, w, **k: seen.append(host) or real(host, w, **k))
     rec = Recorder()
     _run(rec)
-    assert seen == ["api.coingecko.com"] * len([c for c in rec.calls if c.startswith("api.coingecko.com")])
-    assert probe.budget.snapshot()["api.coingecko.com"].month_used == len(seen)
+    cg = [h for h in seen if h == "api.coingecko.com"]
+    assert cg and len(cg) == len([c for c in rec.calls if c.startswith("api.coingecko.com")])
+    assert probe.budget.snapshot()["api.coingecko.com"].month_used == len(cg)
 
 
 def test_a_ledger_refusal_stops_the_run(registry, isolated_cache, monkeypatch):
+    real = probe.budget.acquire
     monkeypatch.setattr(probe.budget, "acquire", lambda host, w, **k: probe.budget.Refused(
-        host, "monthly-budget-reached", None))
+        host, "monthly-budget-reached", None) if host == "api.coingecko.com" else real(host, w, **k))
     doc = json.loads((_run(Recorder()) / "proposal.json").read_text())
     assert doc["stopped"] == "ledger refused api.coingecko.com: monthly-budget-reached"
+
+
+# --- review fixes 2026-11-21 ------------------------------------------------------------------------------------------
+
+def test_a_rejected_demo_key_stops_the_run(registry, isolated_cache, monkeypatch):
+    """M1 (REF 16.3): a 401 or 403 from CoinGecko ends the run; no further CoinGecko request."""
+    monkeypatch.setenv(probe.COINGECKO_KEY_ENV, "bad-key")
+    rec = Recorder(override=lambda req: httpx.Response(401) if req.url.host == "api.coingecko.com" else None)
+    doc = json.loads((_run(rec) / "proposal.json").read_text())
+    assert doc["stopped"] == "Demo key rejected"
+    assert len([c for c in rec.calls if c.startswith("api.coingecko.com")]) == 1
+
+
+def test_a_stop_event_ends_the_coin_loop_and_pulse_runs_per_coin(registry, isolated_cache):
+    """M3: the collector's stop reaches the probe; the heartbeat pulse runs per coin."""
+    import threading
+    stop, pulses = threading.Event(), []
+
+    def pulse():
+        pulses.append(1)
+        if len(pulses) == 2:
+            stop.set()
+
+    rec = Recorder()
+    doc = json.loads((_run(rec, stop=stop, pulse=pulse) / "proposal.json").read_text())
+    assert doc["stopped"] == "stopped by the collector"
+    assert len([c for c in rec.calls if c.startswith("api.coingecko.com")]) == 4     # two coins x two exchanges
+
+
+def test_every_venue_request_goes_through_the_ledger_with_its_weight(registry, isolated_cache, monkeypatch):
+    """L4 / O-19: api.binance.com, api.bybit.com, fapi.binance.com, api.hyperliquid.xyz and api.coingecko.com."""
+    seen, real = [], probe.budget.acquire
+    monkeypatch.setattr(probe.budget, "acquire", lambda host, w, **k: seen.append((host, w)) or real(host, w, **k))
+    rec = Recorder()
+    _run(rec)
+    assert len(seen) == len(rec.calls)
+    w = {}
+    for host, weight in seen:
+        w.setdefault(host, set()).add(weight)
+    assert w["api.binance.com"] == {20, 4} and w["fapi.binance.com"] == {1, 2, 10}
+    assert w["api.hyperliquid.xyz"] == {20} and w["api.bybit.com"] == {1} and w["api.coingecko.com"] == {1}
+
+
+def test_owner_rejected_keys_are_marked_previously_rejected_not_new():
+    """L6: a key rejected by a recorded owner decision stays visible, marked, and is never a new difference."""
+    reviewed = {"as_of": "2026-11-19", "status": "reviewed", "references": {}, "coins": {
+        "bitcoin": {"symbol": "BTC", "alt_ids": [], "lineage": [],
+                    "markets": [_row("binance-spot", "BTCUSD", "unverified", quote="USD"),
+                                _row("binance-spot", "BTCUSDT", "unverified")]}}}
+    prop = {"as_of": "2026-11-26", "venues_read": ["binance-spot"], "coins": {"bitcoin": {
+        "symbol": "BTC", "alt_ids": [], "lineage": [], "flags": [], "mapping_read": True,
+        "markets": [_row("binance-spot", "BTCUSD", "verified", quote="USD"), _row("binance-spot", "BTCUSDT")]}}}
+    diffs = {tuple(d["key"]): d for d in probe.differences(reviewed, prop)}
+    usd = diffs[("bitcoin", "binance-spot", "BTCUSD")]
+    assert usd["previously_rejected"]["date"] == "2026-11-19" and "0.10f" in usd["previously_rejected"]["decision"]
+    assert "previously_rejected" not in diffs[("bitcoin", "binance-spot", "BTCUSDT")]
+    text = probe.report(identity._validate(reviewed), {**prop, "probe_started_at": "x", "stopped": None,
+                                                       "refused": [], "errors": []})
+    assert "## Differences against the reviewed registry (1 new" in text and "Previously rejected" in text
+    out = probe.apply_approved(reviewed, prop, set())
+    assert out["coins"]["bitcoin"]["markets"][0]["status"] == "unverified"        # never auto-applied

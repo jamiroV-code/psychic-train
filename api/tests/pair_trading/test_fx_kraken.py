@@ -223,3 +223,11 @@ def test_estimate_counts_trades_from_daily_ohlc():
     assert est["requests_total"] == 2 * usdt["requests"] and est["requests_used"] == 3
     assert est["pairs"]["USDTUSD"] == {"base": "USDT", "quote": "ZUSD", "status": "online"}
     assert est["over_limit"] is (est["requests_total"] > 15000)
+
+
+@pytest.mark.parametrize("resp", [httpx.Response(200, text="<html>maintenance</html>"),
+                                  httpx.Response(200, json=["not", "a", "dict"])])
+def test_a_non_json_or_non_object_reply_is_source_unavailable(resp):
+    """L1."""
+    res = fx_kraken.fetch_bars("USDTUSD", "1m", now=NOW, client_factory=_client(Kraken(lambda req: resp)))
+    assert res.state == "source-unavailable"

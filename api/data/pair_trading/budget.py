@@ -332,9 +332,7 @@ def acquire(host: str, weight: int, *, caller: str, timeout_s: float,
                 state["month_used"] += weight
                 _write(host, state)
                 return Grant(host, weight, caller, now)
-        if now + wait > deadline:
-            if deadline > now:
-                sleep(deadline - now)
+        if now + wait > deadline:                 # the wait cannot end before the deadline: refuse at once
             return Refused(host, reason, retry)
         sleep(wait)
 
@@ -356,6 +354,8 @@ def report(host: str, *, used_weight_header: int | None, status: int,
                 length = min(state.get("last_halt_s", length) * 2, BAN_MAX_S)
             state["halt_until"] = max(state.get("halt_until") or 0.0, now + length)
             state["last_halt_status"], state["last_halt_s"] = status, length
+        elif status and status < 400:
+            state["last_halt_status"] = None              # a success after a ban ends the 418 doubling
         _write(host, state)
 
 

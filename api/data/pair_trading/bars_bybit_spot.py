@@ -86,7 +86,9 @@ def fetch_bars(market: Market, interval: str, start: datetime, end: datetime, *,
                            "market": market.market, "quote": market.quote, "fetched_at": now}
             if len(raw) < LIMIT:
                 break
-            hi = min(int(k[0]) for k in raw) - 1
+            prev, hi = hi, min(int(k[0]) for k in raw) - 1
+            if hi >= prev or hi < -(-lo // (step * 1000)) * step * 1000:
+                break                                   # no progress, or no grid bar left above an off-grid start
     return FetchResult(_sorted(rows), "ok", "", requests)
 
 

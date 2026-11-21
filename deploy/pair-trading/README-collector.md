@@ -25,7 +25,8 @@ Everything is under the cache root the API uses (`CacheRoot` in `%LOCALAPPDATA%\
 `api\data\cache` in the repo):
 
 - `pair_trading\_collector\heartbeat.json`: process id, last tick, last sweep per interval, last error;
-  `collector.lock`: the single-instance lock.
+  `collector.lock`: the single-instance lock (pid and process creation time, so a reused pid does not hold it);
+  `job_runs.json`: last runs of the daily and weekly jobs (prune, identity probe), so a restart does not rerun them.
 - `pair_trading\_budget\<host>.json`: the venue budget ledger shared by every program caller that imports it.
 - `pair_trading\bars\...`: the bars, one folder per coin, source, market and interval.
 

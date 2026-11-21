@@ -22,6 +22,7 @@ ends; `sources.record_status` is called once per source per sweep. Nothing is ev
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import sys
@@ -42,6 +43,8 @@ log = logging.getLogger(__name__)
 EXIT_OK, EXIT_FLAG_OFF, EXIT_REFUSED, EXIT_START_FAILED = 0, 2, 3, 4
 FLAG = "PAIR_TRADING_COLLECTOR"
 TICK_S = 10.0
+PULSE_S = 60.0
+PERSISTED_CADENCE_S = 86400                         # jobs this slow keep their last run across restarts
 SWEEP_CADENCE_S = {"1m": 300, "15m": 900, "1h": 3600, "1d": 86400}
 DAILY_AT_S = 300                                    # 00:05 UTC
 FIRST_SWEEP_BARS = 1000                             # a series without bars starts this far back; backfill does the rest
@@ -71,9 +74,18 @@ class Context:
     first_bars: dict[tuple, pd.Timestamp | None] = field(default_factory=dict)
     exhausted: dict[tuple, float] = field(default_factory=dict)
     stop: threading.Event | None = None             # set by a stop signal; jobs end at the next series boundary
+    on_pulse: Callable[[], None] | None = None      # the heartbeat, called between series of long jobs
+    last_pulse: float = float("-inf")
 
     def stopping(self) -> bool:
         return self.stop is not None and self.stop.is_set()
+
+    def pulse(self) -> None:
+        """Beat the heartbeat between series, at most every `PULSE_S`, so a long job never reads `not-running`."""
+        now = self.clock()
+        if self.on_pulse is not None and now - self.last_pulse >= PULSE_S:
+            self.last_pulse = now
+            self.on_pulse()
 
     def now(self) -> datetime:
         return datetime.fromtimestamp(self.clock(), tz=timezone.utc)
@@ -186,9 +198,13 @@ def _sweep(interval: str, kind: str) -> Callable[[Context], JobResult]:
         res = JobResult(ok=True)
         failed_sources: dict[str, str] = {}
         touched: set[str] = set()
+        attempts: dict[str, int] = {}
+        successes: dict[str, int] = {}
+        first_error: dict[str, str] = {}
         for cid, sid, m in series(kind):
             if ctx.stopping():
                 break
+            ctx.pulse()
             host = HOSTS[sid]
             touched.add(sid)
             if sid in failed_sources or _halted(ctx, host):
@@ -200,14 +216,20 @@ def _sweep(interval: str, kind: str) -> Callable[[Context], JobResult]:
             r = _fetcher(ctx, sid)(m, interval, start.to_pydatetime() if hasattr(start, "to_pydatetime") else start,
                                    now, now=now, ctx=ctx)
             res.requests += r.requests
+            attempts[sid] = attempts.get(sid, 0) + 1
             if r.state != "ok":
                 res.errors.append(f"{cid} {sid} {m.market} {interval}: {r.state} {r.reason}")
+                first_error.setdefault(sid, r.reason or r.state)
                 if r.state == "source-not-approved" or r.reason == "rate-limited" or "ledger refused" in r.reason:
                     failed_sources[sid] = r.reason or r.state
                 continue
+            successes[sid] = successes.get(sid, 0) + 1
             err = _write(cid, sid, m, interval, r.rows, now, ctx)
             if err:
                 res.errors.append(err)
+        for sid, n in attempts.items():               # every request of the source failed: the source is down
+            if n and not successes.get(sid):
+                failed_sources.setdefault(sid, first_error[sid])
         at = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         for sid in sorted(touched):
             ctx.record_status(sid, ok=sid not in failed_sources, at=at, reason=failed_sources.get(sid, ""))
@@ -225,6 +247,7 @@ def _backfill(ctx: Context) -> JobResult:
     for cid, sid, m in series("bars"):
         if ctx.stopping():
             break
+        ctx.pulse()
         host = HOSTS[sid]
         if host in full:
             continue
@@ -293,7 +316,11 @@ def _identity_probe(ctx: Context) -> JobResult:
     from api.scripts import pair_trading_identity_probe as probe
     if not os.environ.get(probe.COINGECKO_KEY_ENV):
         return JobResult(ok=False, detail="Demo key missing")
-    out = probe.run(factory=lambda: httpx.Client(timeout=20.0, headers={"User-Agent": "my_site identity probe"}))
+    out = probe.run(factory=lambda: httpx.Client(timeout=20.0, headers={"User-Agent": "my_site identity probe"}),
+                    stop=ctx.stop, pulse=ctx.pulse)
+    stopped = json.loads((out / "proposal.json").read_text(encoding="utf-8")).get("stopped")
+    if stopped:                                     # Demo key rejected, rate-limited, ledger refusal or a stop
+        return JobResult(ok=False, detail=stopped)
     return JobResult(ok=True, detail=f"proposal written to {out}")
 
 
@@ -327,10 +354,15 @@ def run_once(now: float, jobs: list[Job], last: dict[str, float], ctx: Context,
 
 def run_forever(jobs: list[Job], *, ctx: Context, stop: threading.Event, tick_s: float = TICK_S,
                 max_ticks: int | None = None) -> None:
-    last: dict[str, float] = {}
+    slow = {j.name for j in jobs if j.cadence_s >= PERSISTED_CADENCE_S}
+    last: dict[str, float] = {k: v for k, v in collector_heartbeat.load_job_runs().items() if k in slow}
     collector_heartbeat.beat(ctx.now(), started_at=ctx.now())
+    ctx.on_pulse = lambda: collector_heartbeat.beat(ctx.now())
     ticks = 0
+
     def after_job(job: Job, r: JobResult) -> None:
+        if job.name in slow:                        # a restart does not rerun a daily or weekly job
+            collector_heartbeat.save_job_run(job.name, last[job.name])
         at = ctx.now()
         sweep = ({job.sweep_interval: at.strftime("%Y-%m-%dT%H:%M:%SZ")}
                  if job.sweep_interval and r.ok and job.name.startswith("bars-") else None)
