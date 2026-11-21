@@ -1,0 +1,460 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 900" width="1280" height="900" font-family="ui-sans-serif, system-ui, Segoe UI, sans-serif" role="img" aria-label="Mockup: Screen view with co-movement scatter, coin list columns, coin drawer and Pair view leg context">
+<rect x="0" y="0" width="1280" height="900" fill="#0c0f14" />
+<text x="16" y="28" font-size="16" fill="#e9ecf1" text-anchor="start" font-weight="600" >Pair Trading</text>
+<text x="150" y="28" font-size="13" fill="#e9ecf1" text-anchor="start" >Screen</text>
+<line x1="150" y1="34" x2="194" y2="34" stroke="#6b9bd4" stroke-width="2" />
+<text x="230" y="28" font-size="13" fill="#a4adbb" text-anchor="start" >Pair</text>
+<text x="310" y="28" font-size="13" fill="#a4adbb" text-anchor="start" >Timeline</text>
+<text x="1264" y="28" font-size="11" fill="#a4adbb" text-anchor="end" >Status: 1 source stale ◐  Powered by CoinGecko</text>
+<rect x="16" y="46" width="1248" height="30" fill="#141922" stroke="#2b3340" rx="4" />
+<text x="28" y="66" font-size="12" fill="#e9ecf1" text-anchor="start" >Long leg: SOL [Clear]   Short leg: none chosen</text>
+<text x="1252" y="66" font-size="12" fill="#a4adbb" text-anchor="end" >Narratives: [All] AI DeFi L1 Memes Unassigned</text>
+<rect x="16" y="86" width="600" height="474" fill="#fcfcfb" stroke="#e1e0d9" rx="6" />
+<text x="30" y="108" font-size="12" fill="#52514e" text-anchor="start" >Returns since anchor</text>
+<text x="176" y="108" font-size="12" fill="#0b0b0b" text-anchor="start" font-weight="600" >Co-movement with BTC</text>
+<line x1="176" y1="113" x2="312" y2="113" stroke="#0b0b0b" stroke-width="2" />
+<line x1="16" y1="118" x2="616" y2="118" stroke="#e1e0d9" stroke-width="1" />
+<text x="30" y="138" font-size="11" fill="#52514e" text-anchor="start" >Bars</text>
+<rect x="62" y="126" width="30" height="18" fill="#e9ecf1" stroke="#c3c2b7" rx="3" />
+<text x="77" y="139" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600" >1h</text>
+<rect x="96" y="126" width="30" height="18" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="111" y="139" font-size="11" fill="#0b0b0b" text-anchor="middle" >4h</text>
+<rect x="130" y="126" width="30" height="18" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="145" y="139" font-size="11" fill="#0b0b0b" text-anchor="middle" >1d</text>
+<text x="176" y="138" font-size="11" fill="#52514e" text-anchor="start" >Window</text>
+<rect x="222" y="126" width="36" height="18" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="240" y="139" font-size="11" fill="#0b0b0b" text-anchor="middle" >7d</text>
+<rect x="262" y="126" width="36" height="18" fill="#e9ecf1" stroke="#c3c2b7" rx="3" />
+<text x="280" y="139" font-size="11" fill="#0b0b0b" text-anchor="middle" font-weight="600" >30d</text>
+<rect x="302" y="126" width="36" height="18" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="320" y="139" font-size="11" fill="#0b0b0b" text-anchor="middle" >90d</text>
+<text x="352" y="138" font-size="11" fill="#52514e" text-anchor="start" >720 bars · 10-01 23:00 → 10-31 23:00 UTC</text>
+<line x1="78" y1="160" x2="78" y2="452" stroke="#e1e0d9" stroke-width="1" />
+<text x="78" y="466" font-size="10" fill="#52514e" text-anchor="middle" >-0.2</text>
+<line x1="164.3" y1="160" x2="164.3" y2="452" stroke="#c3c2b7" stroke-width="1" />
+<text x="164.3" y="466" font-size="10" fill="#52514e" text-anchor="middle" >0.0</text>
+<line x1="250.7" y1="160" x2="250.7" y2="452" stroke="#e1e0d9" stroke-width="1" />
+<text x="250.7" y="466" font-size="10" fill="#52514e" text-anchor="middle" >0.2</text>
+<line x1="337" y1="160" x2="337" y2="452" stroke="#e1e0d9" stroke-width="1" />
+<text x="337" y="466" font-size="10" fill="#52514e" text-anchor="middle" >0.4</text>
+<line x1="423.3" y1="160" x2="423.3" y2="452" stroke="#e1e0d9" stroke-width="1" />
+<text x="423.3" y="466" font-size="10" fill="#52514e" text-anchor="middle" >0.6</text>
+<line x1="509.7" y1="160" x2="509.7" y2="452" stroke="#e1e0d9" stroke-width="1" />
+<text x="509.7" y="466" font-size="10" fill="#52514e" text-anchor="middle" >0.8</text>
+<line x1="596" y1="160" x2="596" y2="452" stroke="#e1e0d9" stroke-width="1" />
+<text x="596" y="466" font-size="10" fill="#52514e" text-anchor="middle" >1.0</text>
+<line x1="78" y1="434.3" x2="596" y2="434.3" stroke="#e1e0d9" stroke-width="1" />
+<text x="72" y="437.3" font-size="10" fill="#52514e" text-anchor="end" >1%</text>
+<line x1="78" y1="379.5" x2="596" y2="379.5" stroke="#e1e0d9" stroke-width="1" />
+<text x="72" y="382.5" font-size="10" fill="#52514e" text-anchor="end" >2%</text>
+<line x1="78" y1="306.9" x2="596" y2="306.9" stroke="#e1e0d9" stroke-width="1" />
+<text x="72" y="309.9" font-size="10" fill="#52514e" text-anchor="end" >5%</text>
+<line x1="78" y1="252.1" x2="596" y2="252.1" stroke="#e1e0d9" stroke-width="1" />
+<text x="72" y="255.1" font-size="10" fill="#52514e" text-anchor="end" >10%</text>
+<line x1="78" y1="197.2" x2="596" y2="197.2" stroke="#e1e0d9" stroke-width="1" />
+<text x="72" y="200.2" font-size="10" fill="#52514e" text-anchor="end" >20%</text>
+<line x1="78" y1="165.1" x2="596" y2="165.1" stroke="#e1e0d9" stroke-width="1" />
+<text x="72" y="168.1" font-size="10" fill="#52514e" text-anchor="end" >30%</text>
+<text x="337" y="482" font-size="11" fill="#52514e" text-anchor="middle" >Co-movement with BTC (correlation of 1h returns, past 30 days)</text>
+<text x="24" y="306" font-size="11" fill="#52514e" text-anchor="middle" transform="rotate(-90 24 306.0)">Ratio volatility vs BTC, % per day (log scale)</text>
+<circle cx="435.1" cy="308.2" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="500.8" cy="378.4" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="475.3" cy="342.5" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="507.7" cy="352.2" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="397.8" cy="314.2" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="202.8" cy="219.9" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="212.8" cy="195" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="450.2" cy="310.5" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="462" cy="318.2" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="448.3" cy="378.5" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="392.7" cy="325.5" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="484" cy="350.2" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="274" cy="256.1" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="474.1" cy="352.9" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="500.3" cy="409.3" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="166.8" cy="210.6" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="181.9" cy="200.8" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="131" cy="217.7" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="358.7" cy="272.5" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="377.1" cy="314.9" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="443.3" cy="336.6" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="526" cy="385.7" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="430.6" cy="321.7" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="441.5" cy="301.1" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="258.8" cy="249.9" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="498.8" cy="373.2" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="447.2" cy="308" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="546.9" cy="423.3" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="477.1" cy="318.3" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="469.6" cy="314.4" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="412.9" cy="307.9" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="373" cy="280.1" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="178.8" cy="192.7" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="462.9" cy="354.3" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="433.3" cy="332.1" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="420.6" cy="304.1" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="162.6" cy="175.3" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="441.5" cy="322.5" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="465.9" cy="319.2" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="510.3" cy="366.8" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="371.3" cy="292.6" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="458" cy="366" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="448.5" cy="300.3" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="268.1" cy="259.8" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="475.7" cy="324.6" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="435.4" cy="311.6" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="487" cy="330.3" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="425.1" cy="291.1" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="356.9" cy="293.6" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="147.3" cy="166.6" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="392.3" cy="304.3" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="474.2" cy="322.9" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="207.1" cy="222.4" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="300.2" cy="265.6" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="295.6" cy="243.2" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="498.3" cy="341.4" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="502.1" cy="344.1" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="357.1" cy="278.7" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="481.3" cy="348.3" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="192.5" cy="354.7" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="474.9" cy="332.5" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="449.6" cy="279.8" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="206.7" cy="213.3" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="411.3" cy="301.7" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="429.6" cy="301.7" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="311.5" cy="368.3" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="504.7" cy="376.6" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="285.4" cy="328.8" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="436.4" cy="322" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="536.6" cy="402.1" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="472.8" cy="318.5" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="376.9" cy="278.6" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="205.7" cy="197.1" r="3.5" fill="#898781" fill-opacity="0.55"/>
+<circle cx="539.5" cy="399" r="5.5" fill="#2a78d6"/>
+<text x="531.5" y="403" font-size="11" fill="#2a78d6" text-anchor="end" font-weight="600" >SOL (long leg)</text>
+<circle cx="407.2" cy="346.9" r="4" fill="#0b0b0b"/><circle cx="407.2" cy="346.9" r="8" fill="none" stroke="#0b0b0b" stroke-width="1.5"/>
+<line x1="384.7" y1="346.9" x2="427.9" y2="346.9" stroke="#0b0b0b" stroke-width="1.5" />
+<rect x="117.2" y="196.9" width="282" height="112" fill="#ffffff" stroke="#c3c2b7" rx="4" filter="none"/>
+<text x="125.2" y="212.9" font-size="11" fill="#0b0b0b" text-anchor="start" font-weight="600" >HYPE · hover or keyboard focus</text>
+<text x="125.2" y="227.9" font-size="10.5" fill="#0b0b0b" text-anchor="start" >Co-movement with BTC 0.56 (95% range 0.51–0.61)</text>
+<text x="125.2" y="242.9" font-size="10.5" fill="#52514e" text-anchor="start" >Beta to BTC 1.20   Ratio volatility 3.0% / day</text>
+<text x="125.2" y="257.9" font-size="10.5" fill="#52514e" text-anchor="start" >30-day value 0.56, 90-day value 0.54</text>
+<text x="125.2" y="272.9" font-size="10.5" fill="#52514e" text-anchor="start" >720 of 720 bars · 10-01 23:00 → 10-31 23:00 UTC</text>
+<text x="125.2" y="287.9" font-size="10.5" fill="#52514e" text-anchor="start" >Binance USD-M · USDT→USD: Bitstamp</text>
+<text x="125.2" y="302.9" font-size="10.5" fill="#52514e" text-anchor="start" >[Choose as long leg] [Choose as short leg] [Details]</text>
+<line x1="399.2" y1="252.9" x2="399.2" y2="343.9" stroke="#c3c2b7" stroke-width="1" />
+<text x="30" y="500" font-size="10.5" fill="#52514e" text-anchor="start" >Not drawn (2): PUMP — not enough history (41 of 720 bars, first bar 10-30 06:00) · LIT — identity unverified</text>
+<text x="30" y="516" font-size="10.5" fill="#52514e" text-anchor="start" >Each dot is one coin; position only, one neutral colour; the chosen legs keep their leg colour.</text>
+<text x="30" y="532" font-size="10.5" fill="#52514e" text-anchor="start" >Drag on the plot to brush a group: the list shows the same coins. Past data only; not a forecast.</text>
+<text x="30" y="550" font-size="10" fill="#898781" text-anchor="start" >Illustrative numbers: Binance USD-M 1h pilot through 2026-10-31 (USDT, not yet US-dollar converted).</text>
+<rect x="628" y="86" width="594" height="474" fill="#fcfcfb" stroke="#e1e0d9" rx="6" />
+<text x="640" y="106" font-size="12" fill="#0b0b0b" text-anchor="start" font-weight="600" >Coins — showing 74 of 74 · 2 without a value listed last</text>
+<text x="1212" y="106" font-size="11" fill="#52514e" text-anchor="end" >Window: 1h · 30d (same as chart)</text>
+<text x="640" y="132" font-size="10.5" fill="#52514e" text-anchor="start" font-weight="600" >Symbol</text>
+<text x="768" y="132" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="600" >Since anchor</text>
+<text x="780" y="132" font-size="10.5" fill="#52514e" text-anchor="start" font-weight="600" >Co-movement with BTC ▲</text>
+<text x="912" y="132" font-size="10.5" fill="#52514e" text-anchor="start" font-weight="600" >Last 90 d</text>
+<text x="1012" y="132" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="600" >vs 90 d</text>
+<text x="1050" y="132" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="600" >Beta</text>
+<text x="1112" y="132" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="600" >Ratio vol/d</text>
+<text x="1160" y="132" font-size="10.5" fill="#52514e" text-anchor="end" font-weight="600" >Bars</text>
+<text x="1172" y="132" font-size="10.5" fill="#52514e" text-anchor="start" font-weight="600" >Legs</text>
+<line x1="628" y1="140" x2="1222" y2="140" stroke="#c3c2b7" stroke-width="1" />
+<text x="640" y="156" font-size="11.5" fill="#0b0b0b" text-anchor="start" font-weight="600" >TRX</text>
+<text x="768" y="156" font-size="11" fill="#0b0b0b" text-anchor="end" >-10.0%</text>
+<line x1="780" y1="152" x2="870" y2="152" stroke="#e1e0d9" stroke-width="1" />
+<line x1="825" y1="147" x2="825" y2="157" stroke="#c3c2b7" stroke-width="1" />
+<line x1="824.6" y1="152" x2="831.2" y2="152" stroke="#52514e" stroke-width="2" />
+<circle cx="827.9" cy="152" r="3" fill="#0b0b0b"/>
+<text x="904" y="156" font-size="11" fill="#0b0b0b" text-anchor="end" >0.07</text>
+<line x1="912" y1="157" x2="972" y2="157" stroke="#e1e0d9" stroke-width="1" />
+<polyline points="912,153.5 917,153.9 922,153.4 927,152.8 932,151.9 937,151.9 942,151.3 947,152 952,152.9 957,152.8 962,152.9 967,152.8 972,156" fill="none" stroke="#52514e" stroke-width="1.2"/>
+<circle cx="972" cy="156" r="2" fill="#0b0b0b"/>
+<text x="1012" y="156" font-size="11" fill="#0b0b0b" text-anchor="end" >-0.09</text>
+<text x="1050" y="156" font-size="11" fill="#0b0b0b" text-anchor="end" >0.09</text>
+<text x="1112" y="156" font-size="11" fill="#0b0b0b" text-anchor="end" >2.7%</text>
+<text x="1160" y="156" font-size="10.5" fill="#52514e" text-anchor="end" >720/720</text>
+<rect x="1172" y="144" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1181" y="156" font-size="10" fill="#0b0b0b" text-anchor="middle" >L</text>
+<rect x="1194" y="144" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1203" y="156" font-size="10" fill="#0b0b0b" text-anchor="middle" >S</text>
+<rect x="629" y="165" width="592" height="24" fill="#f1f0ea" />
+<text x="640" y="181" font-size="11.5" fill="#0b0b0b" text-anchor="start" font-weight="600" >HYPE</text>
+<text x="768" y="181" font-size="11" fill="#0b0b0b" text-anchor="end" >-3.2%</text>
+<line x1="780" y1="177" x2="870" y2="177" stroke="#e1e0d9" stroke-width="1" />
+<line x1="825" y1="172" x2="825" y2="182" stroke="#c3c2b7" stroke-width="1" />
+<line x1="848" y1="177" x2="852.5" y2="177" stroke="#52514e" stroke-width="2" />
+<circle cx="850.3" cy="177" r="3" fill="#0b0b0b"/>
+<text x="904" y="181" font-size="11" fill="#0b0b0b" text-anchor="end" >0.56</text>
+<line x1="912" y1="182" x2="972" y2="182" stroke="#e1e0d9" stroke-width="1" />
+<polyline points="912,174 917,174.3 922,175.1 927,174.6 932,174.4 937,173.9 942,172.9 947,173 952,173.4 957,173.6 962,173.4 967,172.3 972,173.6" fill="none" stroke="#52514e" stroke-width="1.2"/>
+<circle cx="972" cy="173.6" r="2" fill="#0b0b0b"/>
+<text x="1012" y="181" font-size="11" fill="#0b0b0b" text-anchor="end" >+0.02</text>
+<text x="1050" y="181" font-size="11" fill="#0b0b0b" text-anchor="end" >1.20</text>
+<text x="1112" y="181" font-size="11" fill="#0b0b0b" text-anchor="end" >3.0%</text>
+<text x="1160" y="181" font-size="10.5" fill="#52514e" text-anchor="end" >720/720</text>
+<rect x="1172" y="169" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1181" y="181" font-size="10" fill="#0b0b0b" text-anchor="middle" >L</text>
+<rect x="1194" y="169" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1203" y="181" font-size="10" fill="#0b0b0b" text-anchor="middle" >S</text>
+<text x="640" y="206" font-size="11.5" fill="#0b0b0b" text-anchor="start" font-weight="600" >WLD</text>
+<text x="768" y="206" font-size="11" fill="#0b0b0b" text-anchor="end" >-25.6%</text>
+<line x1="780" y1="202" x2="870" y2="202" stroke="#e1e0d9" stroke-width="1" />
+<line x1="825" y1="197" x2="825" y2="207" stroke="#c3c2b7" stroke-width="1" />
+<line x1="850.5" y1="202" x2="854.6" y2="202" stroke="#52514e" stroke-width="2" />
+<circle cx="852.7" cy="202" r="3" fill="#0b0b0b"/>
+<text x="904" y="206" font-size="11" fill="#0b0b0b" text-anchor="end" >0.61</text>
+<line x1="912" y1="207" x2="972" y2="207" stroke="#e1e0d9" stroke-width="1" />
+<polyline points="912,199.7 917,200 922,200.2 927,199.7 932,199.2 937,198.8 942,199 947,199.6 952,200.2 957,200 962,199.9 967,199 972,197.8" fill="none" stroke="#52514e" stroke-width="1.2"/>
+<circle cx="972" cy="197.8" r="2" fill="#0b0b0b"/>
+<text x="1012" y="206" font-size="11" fill="#0b0b0b" text-anchor="end" >+0.09</text>
+<text x="1050" y="206" font-size="11" fill="#0b0b0b" text-anchor="end" >2.24</text>
+<text x="1112" y="206" font-size="11" fill="#0b0b0b" text-anchor="end" >5.3%</text>
+<text x="1160" y="206" font-size="10.5" fill="#52514e" text-anchor="end" >720/720</text>
+<rect x="1172" y="194" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1181" y="206" font-size="10" fill="#0b0b0b" text-anchor="middle" >L</text>
+<rect x="1194" y="194" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1203" y="206" font-size="10" fill="#0b0b0b" text-anchor="middle" >S</text>
+<text x="640" y="231" font-size="11.5" fill="#0b0b0b" text-anchor="start" font-weight="600" >DOT</text>
+<text x="768" y="231" font-size="11" fill="#0b0b0b" text-anchor="end" >-22.7%</text>
+<line x1="780" y1="227" x2="870" y2="227" stroke="#e1e0d9" stroke-width="1" />
+<line x1="825" y1="222" x2="825" y2="232" stroke="#c3c2b7" stroke-width="1" />
+<line x1="850.6" y1="227" x2="854.7" y2="227" stroke="#52514e" stroke-width="2" />
+<circle cx="852.8" cy="227" r="3" fill="#0b0b0b"/>
+<text x="904" y="231" font-size="11" fill="#0b0b0b" text-anchor="end" >0.62</text>
+<line x1="912" y1="232" x2="972" y2="232" stroke="#e1e0d9" stroke-width="1" />
+<polyline points="912,223.4 917,223.6 922,224.4 927,224 932,223.6 937,224.9 942,224.7 947,225.3 952,225.2 957,224.3 962,224.2 967,223.6 972,222.7" fill="none" stroke="#52514e" stroke-width="1.2"/>
+<circle cx="972" cy="222.7" r="2" fill="#0b0b0b"/>
+<text x="1012" y="231" font-size="11" fill="#0b0b0b" text-anchor="end" >+0.10</text>
+<text x="1050" y="231" font-size="11" fill="#0b0b0b" text-anchor="end" >1.80</text>
+<text x="1112" y="231" font-size="11" fill="#0b0b0b" text-anchor="end" >4.1%</text>
+<text x="1160" y="231" font-size="10.5" fill="#52514e" text-anchor="end" >720/720</text>
+<rect x="1172" y="219" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1181" y="231" font-size="10" fill="#0b0b0b" text-anchor="middle" >L</text>
+<rect x="1194" y="219" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1203" y="231" font-size="10" fill="#0b0b0b" text-anchor="middle" >S</text>
+<text x="640" y="256" font-size="11.5" fill="#0b0b0b" text-anchor="start" font-weight="600" >ENA</text>
+<text x="768" y="256" font-size="11" fill="#0b0b0b" text-anchor="end" >-28.7%</text>
+<line x1="780" y1="252" x2="870" y2="252" stroke="#e1e0d9" stroke-width="1" />
+<line x1="825" y1="247" x2="825" y2="257" stroke="#c3c2b7" stroke-width="1" />
+<line x1="851.9" y1="252" x2="855.7" y2="252" stroke="#52514e" stroke-width="2" />
+<circle cx="853.9" cy="252" r="3" fill="#0b0b0b"/>
+<text x="904" y="256" font-size="11" fill="#0b0b0b" text-anchor="end" >0.64</text>
+<line x1="912" y1="257" x2="972" y2="257" stroke="#e1e0d9" stroke-width="1" />
+<polyline points="912,248.5 917,248.7 922,249 927,250.7 932,250.2 937,249.7 942,249.7 947,250.3 952,250.4 957,250.5 962,250.3 967,248.8 972,247.4" fill="none" stroke="#52514e" stroke-width="1.2"/>
+<circle cx="972" cy="247.4" r="2" fill="#0b0b0b"/>
+<text x="1012" y="256" font-size="11" fill="#0b0b0b" text-anchor="end" >+0.14</text>
+<text x="1050" y="256" font-size="11" fill="#0b0b0b" text-anchor="end" >2.38</text>
+<text x="1112" y="256" font-size="11" fill="#0b0b0b" text-anchor="end" >5.4%</text>
+<text x="1160" y="256" font-size="10.5" fill="#52514e" text-anchor="end" >720/720</text>
+<rect x="1172" y="244" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1181" y="256" font-size="10" fill="#0b0b0b" text-anchor="middle" >L</text>
+<rect x="1194" y="244" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1203" y="256" font-size="10" fill="#0b0b0b" text-anchor="middle" >S</text>
+<text x="640" y="281" font-size="11.5" fill="#0b0b0b" text-anchor="start" font-weight="600" >NEAR</text>
+<text x="768" y="281" font-size="11" fill="#0b0b0b" text-anchor="end" >-17.0%</text>
+<line x1="780" y1="277" x2="870" y2="277" stroke="#e1e0d9" stroke-width="1" />
+<line x1="825" y1="272" x2="825" y2="282" stroke="#c3c2b7" stroke-width="1" />
+<line x1="852.7" y1="277" x2="856.4" y2="277" stroke="#52514e" stroke-width="2" />
+<circle cx="854.6" cy="277" r="3" fill="#0b0b0b"/>
+<text x="904" y="281" font-size="11" fill="#0b0b0b" text-anchor="end" >0.66</text>
+<line x1="912" y1="282" x2="972" y2="282" stroke="#e1e0d9" stroke-width="1" />
+<polyline points="912,273.9 917,274.4 922,274.4 927,274.2 932,274.1 937,274.4 942,274.8 947,276.3 952,276.4 957,276.2 962,275.5 967,273.1 972,272.1" fill="none" stroke="#52514e" stroke-width="1.2"/>
+<circle cx="972" cy="272.1" r="2" fill="#0b0b0b"/>
+<text x="1012" y="281" font-size="11" fill="#0b0b0b" text-anchor="end" >+0.17</text>
+<text x="1050" y="281" font-size="11" fill="#0b0b0b" text-anchor="end" >2.47</text>
+<text x="1112" y="281" font-size="11" fill="#0b0b0b" text-anchor="end" >5.4%</text>
+<text x="1160" y="281" font-size="10.5" fill="#52514e" text-anchor="end" >720/720</text>
+<rect x="1172" y="269" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1181" y="281" font-size="10" fill="#0b0b0b" text-anchor="middle" >L</text>
+<rect x="1194" y="269" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1203" y="281" font-size="10" fill="#0b0b0b" text-anchor="middle" >S</text>
+<text x="640" y="306" font-size="11.5" fill="#0b0b0b" text-anchor="start" font-weight="600" >LTC</text>
+<text x="768" y="306" font-size="11" fill="#0b0b0b" text-anchor="end" >-17.1%</text>
+<line x1="780" y1="302" x2="870" y2="302" stroke="#e1e0d9" stroke-width="1" />
+<line x1="825" y1="297" x2="825" y2="307" stroke="#c3c2b7" stroke-width="1" />
+<line x1="853.8" y1="302" x2="857.3" y2="302" stroke="#52514e" stroke-width="2" />
+<circle cx="855.6" cy="302" r="3" fill="#0b0b0b"/>
+<text x="904" y="306" font-size="11" fill="#0b0b0b" text-anchor="end" >0.68</text>
+<line x1="912" y1="307" x2="972" y2="307" stroke="#e1e0d9" stroke-width="1" />
+<polyline points="912,298.2 917,299.1 922,298.1 927,297.6 932,297.7 937,298.1 942,297.9 947,299.8 952,300 957,299.9 962,299.4 967,298 972,296.8" fill="none" stroke="#52514e" stroke-width="1.2"/>
+<circle cx="972" cy="296.8" r="2" fill="#0b0b0b"/>
+<text x="1012" y="306" font-size="11" fill="#0b0b0b" text-anchor="end" >+0.11</text>
+<text x="1050" y="306" font-size="11" fill="#0b0b0b" text-anchor="end" >1.27</text>
+<text x="1112" y="306" font-size="11" fill="#0b0b0b" text-anchor="end" >2.4%</text>
+<text x="1160" y="306" font-size="10.5" fill="#52514e" text-anchor="end" >720/720</text>
+<rect x="1172" y="294" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1181" y="306" font-size="10" fill="#0b0b0b" text-anchor="middle" >L</text>
+<rect x="1194" y="294" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1203" y="306" font-size="10" fill="#0b0b0b" text-anchor="middle" >S</text>
+<text x="640" y="331" font-size="11.5" fill="#0b0b0b" text-anchor="start" font-weight="600" >ZEC</text>
+<text x="768" y="331" font-size="11" fill="#0b0b0b" text-anchor="end" >-13.0%</text>
+<line x1="780" y1="327" x2="870" y2="327" stroke="#e1e0d9" stroke-width="1" />
+<line x1="825" y1="322" x2="825" y2="332" stroke="#c3c2b7" stroke-width="1" />
+<line x1="855.5" y1="327" x2="858.7" y2="327" stroke="#52514e" stroke-width="2" />
+<circle cx="857.2" cy="327" r="3" fill="#0b0b0b"/>
+<text x="904" y="331" font-size="11" fill="#0b0b0b" text-anchor="end" >0.71</text>
+<line x1="912" y1="332" x2="972" y2="332" stroke="#e1e0d9" stroke-width="1" />
+<polyline points="912,323.6 917,323.5 922,325.1 927,325.1 932,324.6 937,324.4 942,325 947,325.2 952,325.2 957,324.8 962,324 967,322 972,321.3" fill="none" stroke="#52514e" stroke-width="1.2"/>
+<circle cx="972" cy="321.3" r="2" fill="#0b0b0b"/>
+<text x="1012" y="331" font-size="11" fill="#0b0b0b" text-anchor="end" >+0.18</text>
+<text x="1050" y="331" font-size="11" fill="#0b0b0b" text-anchor="end" >2.25</text>
+<text x="1112" y="331" font-size="11" fill="#0b0b0b" text-anchor="end" >4.3%</text>
+<text x="1160" y="331" font-size="10.5" fill="#52514e" text-anchor="end" >720/720</text>
+<rect x="1172" y="319" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1181" y="331" font-size="10" fill="#0b0b0b" text-anchor="middle" >L</text>
+<rect x="1194" y="319" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1203" y="331" font-size="10" fill="#0b0b0b" text-anchor="middle" >S</text>
+<text x="640" y="356" font-size="11.5" fill="#0b0b0b" text-anchor="start" font-weight="600" >AAVE</text>
+<text x="768" y="356" font-size="11" fill="#0b0b0b" text-anchor="end" >-16.1%</text>
+<line x1="780" y1="352" x2="870" y2="352" stroke="#e1e0d9" stroke-width="1" />
+<line x1="825" y1="347" x2="825" y2="357" stroke="#c3c2b7" stroke-width="1" />
+<line x1="855.8" y1="352" x2="858.9" y2="352" stroke="#52514e" stroke-width="2" />
+<circle cx="857.4" cy="352" r="3" fill="#0b0b0b"/>
+<text x="904" y="356" font-size="11" fill="#0b0b0b" text-anchor="end" >0.72</text>
+<line x1="912" y1="357" x2="972" y2="357" stroke="#e1e0d9" stroke-width="1" />
+<polyline points="912,349.6 917,348.8 922,348.4 927,349 932,348.6 937,348.2 942,348.2 947,347.7 952,348.3 957,348.3 962,348.1 967,347.1 972,346.2" fill="none" stroke="#52514e" stroke-width="1.2"/>
+<circle cx="972" cy="346.2" r="2" fill="#0b0b0b"/>
+<text x="1012" y="356" font-size="11" fill="#0b0b0b" text-anchor="end" >+0.11</text>
+<text x="1050" y="356" font-size="11" fill="#0b0b0b" text-anchor="end" >1.77</text>
+<text x="1112" y="356" font-size="11" fill="#0b0b0b" text-anchor="end" >3.2%</text>
+<text x="1160" y="356" font-size="10.5" fill="#52514e" text-anchor="end" >720/720</text>
+<rect x="1172" y="344" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1181" y="356" font-size="10" fill="#0b0b0b" text-anchor="middle" >L</text>
+<rect x="1194" y="344" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1203" y="356" font-size="10" fill="#0b0b0b" text-anchor="middle" >S</text>
+<text x="640" y="381" font-size="11.5" fill="#0b0b0b" text-anchor="start" font-weight="600" >UNI</text>
+<text x="768" y="381" font-size="11" fill="#0b0b0b" text-anchor="end" >-20.2%</text>
+<line x1="780" y1="377" x2="870" y2="377" stroke="#e1e0d9" stroke-width="1" />
+<line x1="825" y1="372" x2="825" y2="382" stroke="#c3c2b7" stroke-width="1" />
+<line x1="855.7" y1="377" x2="858.9" y2="377" stroke="#52514e" stroke-width="2" />
+<circle cx="857.4" cy="377" r="3" fill="#0b0b0b"/>
+<text x="904" y="381" font-size="11" fill="#0b0b0b" text-anchor="end" >0.72</text>
+<line x1="912" y1="382" x2="972" y2="382" stroke="#e1e0d9" stroke-width="1" />
+<polyline points="912,374.9 917,375.6 922,374.9 927,374.1 932,374.8 937,374.4 942,374.8 947,376.1 952,375.5 957,375.1 962,374.7 967,371.3 972,371.2" fill="none" stroke="#52514e" stroke-width="1.2"/>
+<circle cx="972" cy="371.2" r="2" fill="#0b0b0b"/>
+<text x="1012" y="381" font-size="11" fill="#0b0b0b" text-anchor="end" >+0.21</text>
+<text x="1050" y="381" font-size="11" fill="#0b0b0b" text-anchor="end" >1.96</text>
+<text x="1112" y="381" font-size="11" fill="#0b0b0b" text-anchor="end" >3.6%</text>
+<text x="1160" y="381" font-size="10.5" fill="#52514e" text-anchor="end" >720/720</text>
+<rect x="1172" y="369" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1181" y="381" font-size="10" fill="#0b0b0b" text-anchor="middle" >L</text>
+<rect x="1194" y="369" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1203" y="381" font-size="10" fill="#0b0b0b" text-anchor="middle" >S</text>
+<rect x="629" y="390" width="3" height="24" fill="#2a78d6" />
+<text x="640" y="406" font-size="11.5" fill="#0b0b0b" text-anchor="start" font-weight="600" >SOL</text>
+<text x="768" y="406" font-size="11" fill="#0b0b0b" text-anchor="end" >-19.2%</text>
+<line x1="780" y1="402" x2="870" y2="402" stroke="#e1e0d9" stroke-width="1" />
+<line x1="825" y1="397" x2="825" y2="407" stroke="#c3c2b7" stroke-width="1" />
+<line x1="863.3" y1="402" x2="864.9" y2="402" stroke="#52514e" stroke-width="2" />
+<circle cx="864.1" cy="402" r="3" fill="#0b0b0b"/>
+<text x="904" y="406" font-size="11" fill="#0b0b0b" text-anchor="end" >0.87</text>
+<line x1="912" y1="407" x2="972" y2="407" stroke="#e1e0d9" stroke-width="1" />
+<polyline points="912,394.5 917,394.8 922,395.8 927,396.7 932,396.3 937,395.9 942,395.5 947,394.7 952,394.4 957,394.5 962,394.4 967,394.2 972,394" fill="none" stroke="#52514e" stroke-width="1.2"/>
+<circle cx="972" cy="394" r="2" fill="#0b0b0b"/>
+<text x="1012" y="406" font-size="11" fill="#0b0b0b" text-anchor="end" >+0.07</text>
+<text x="1050" y="406" font-size="11" fill="#0b0b0b" text-anchor="end" >1.43</text>
+<text x="1112" y="406" font-size="11" fill="#0b0b0b" text-anchor="end" >1.6%</text>
+<text x="1160" y="406" font-size="10.5" fill="#52514e" text-anchor="end" >720/720</text>
+<rect x="1172" y="394" width="18" height="16" fill="#2a78d6" stroke="#c3c2b7" rx="3" />
+<text x="1181" y="406" font-size="10" fill="#fff" text-anchor="middle" >L</text>
+<rect x="1194" y="394" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1203" y="406" font-size="10" fill="#0b0b0b" text-anchor="middle" >S</text>
+<text x="640" y="431" font-size="11.5" fill="#0b0b0b" text-anchor="start" font-weight="600" >ETH</text>
+<text x="768" y="431" font-size="11" fill="#0b0b0b" text-anchor="end" >-16.0%</text>
+<line x1="780" y1="427" x2="870" y2="427" stroke="#e1e0d9" stroke-width="1" />
+<line x1="825" y1="422" x2="825" y2="432" stroke="#c3c2b7" stroke-width="1" />
+<line x1="864.1" y1="427" x2="865.5" y2="427" stroke="#52514e" stroke-width="2" />
+<circle cx="864.9" cy="427" r="3" fill="#0b0b0b"/>
+<text x="904" y="431" font-size="11" fill="#0b0b0b" text-anchor="end" >0.89</text>
+<line x1="912" y1="432" x2="972" y2="432" stroke="#e1e0d9" stroke-width="1" />
+<polyline points="912,419.1 917,418.9 922,419.6 927,419.6 932,419.4 937,419.3 942,419.1 947,419.1 952,419.1 957,419.3 962,419 967,418.7 972,418.7" fill="none" stroke="#52514e" stroke-width="1.2"/>
+<circle cx="972" cy="418.7" r="2" fill="#0b0b0b"/>
+<text x="1012" y="431" font-size="11" fill="#0b0b0b" text-anchor="end" >+0.03</text>
+<text x="1050" y="431" font-size="11" fill="#0b0b0b" text-anchor="end" >1.22</text>
+<text x="1112" y="431" font-size="11" fill="#0b0b0b" text-anchor="end" >1.1%</text>
+<text x="1160" y="431" font-size="10.5" fill="#52514e" text-anchor="end" >720/720</text>
+<rect x="1172" y="419" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1181" y="431" font-size="10" fill="#0b0b0b" text-anchor="middle" >L</text>
+<rect x="1194" y="419" width="18" height="16" fill="#fff" stroke="#c3c2b7" rx="3" />
+<text x="1203" y="431" font-size="10" fill="#0b0b0b" text-anchor="middle" >S</text>
+<text x="640" y="456" font-size="11" fill="#52514e" text-anchor="start" >…</text>
+<text x="640" y="478" font-size="11.5" fill="#0b0b0b" text-anchor="start" font-weight="600" >PUMP</text>
+<text x="688" y="478" font-size="10.5" fill="#52514e" text-anchor="start" >○ not enough history — 41 of 720 bars (minimum 60), first bar 10-30 06:00 UTC</text>
+<text x="640" y="500" font-size="11.5" fill="#0b0b0b" text-anchor="start" font-weight="600" >LIT</text>
+<text x="688" y="500" font-size="10.5" fill="#52514e" text-anchor="start" >○ identity unverified — no figure</text>
+<text x="640" y="534" font-size="9.5" fill="#52514e" text-anchor="start" >Dot = value, bar = 95% range; scale −1 to +1 (tick at 0). Last 90 d: rolling 30-day value, weekly, same scale for every row.</text>
+<text x="640" y="548" font-size="9.5" fill="#52514e" text-anchor="start" >Sort is a plain column sort; coins without a value stay last in either direction.</text>
+<rect x="1232" y="86" width="32" height="474" fill="#141922" stroke="#2b3340" rx="4" />
+<text x="1248" y="320" font-size="11" fill="#a4adbb" text-anchor="middle" transform="rotate(-90 1248 320)">Headlines ▸</text>
+<rect x="16" y="572" width="600" height="316" fill="#fcfcfb" stroke="#e1e0d9" rx="6" />
+<text x="30" y="594" font-size="12" fill="#0b0b0b" text-anchor="start" font-weight="600" >Coin drawer · HYPE · co-movement with BTC</text>
+<text x="604" y="594" font-size="11" fill="#52514e" text-anchor="end" >[Close]</text>
+<text x="30" y="618" font-size="10.5" fill="#52514e" text-anchor="start" >Bars \ window</text>
+<text x="120" y="618" font-size="10.5" fill="#52514e" text-anchor="start" font-weight="600" >7 days</text>
+<text x="250" y="618" font-size="10.5" fill="#52514e" text-anchor="start" font-weight="600" >30 days</text>
+<text x="380" y="618" font-size="10.5" fill="#52514e" text-anchor="start" font-weight="600" >90 days</text>
+<text x="30" y="640" font-size="11" fill="#0b0b0b" text-anchor="start" font-weight="600" >1h</text>
+<text x="120" y="640" font-size="11" fill="#0b0b0b" text-anchor="start" >0.42</text>
+<text x="150" y="640" font-size="10" fill="#52514e" text-anchor="start" >168 bars</text>
+<text x="250" y="640" font-size="11" fill="#0b0b0b" text-anchor="start" font-weight="600" >0.56</text>
+<text x="280" y="640" font-size="10" fill="#52514e" text-anchor="start" >720 bars</text>
+<text x="380" y="640" font-size="11" fill="#0b0b0b" text-anchor="start" >0.54</text>
+<text x="410" y="640" font-size="10" fill="#52514e" text-anchor="start" >2160 bars</text>
+<text x="30" y="662" font-size="11" fill="#0b0b0b" text-anchor="start" font-weight="600" >4h</text>
+<text x="120" y="662" font-size="10" fill="#52514e" text-anchor="start" >not enough history (42 bars)</text>
+<text x="250" y="662" font-size="11" fill="#0b0b0b" text-anchor="start" >0.69</text>
+<text x="280" y="662" font-size="10" fill="#52514e" text-anchor="start" >180 bars</text>
+<text x="380" y="662" font-size="11" fill="#0b0b0b" text-anchor="start" >0.53</text>
+<text x="410" y="662" font-size="10" fill="#52514e" text-anchor="start" >540 bars</text>
+<text x="30" y="684" font-size="11" fill="#0b0b0b" text-anchor="start" font-weight="600" >1d</text>
+<text x="120" y="684" font-size="10" fill="#52514e" text-anchor="start" >not enough history (7 bars)</text>
+<text x="250" y="684" font-size="10" fill="#52514e" text-anchor="start" >not enough history (30 bars)</text>
+<text x="380" y="684" font-size="11" fill="#0b0b0b" text-anchor="start" >0.53</text>
+<text x="410" y="684" font-size="10" fill="#52514e" text-anchor="start" >90 bars</text>
+<text x="30" y="712" font-size="10" fill="#52514e" text-anchor="start" >Below 60 bars no value is computed: at 7 daily bars this coin read −0.75, at 30 daily bars 0.12.</text>
+<line x1="60" y1="831" x2="596" y2="831" stroke="#c3c2b7" stroke-width="1" />
+<text x="54" y="834" font-size="10" fill="#52514e" text-anchor="end" >0.0</text>
+<line x1="60" y1="783.5" x2="596" y2="783.5" stroke="#e1e0d9" stroke-width="1" />
+<text x="54" y="786.5" font-size="10" fill="#52514e" text-anchor="end" >0.5</text>
+<line x1="60" y1="736" x2="596" y2="736" stroke="#e1e0d9" stroke-width="1" />
+<text x="54" y="739" font-size="10" fill="#52514e" text-anchor="end" >1.0</text>
+<polyline points="60,780.6 104.7,782.2 149.3,787.6 194,784.3 238.7,782.6 283.3,779.6 328,773.6 372.7,773.8 417.3,776.6 462,778 506.7,776.4 551.3,769.3 596,777.5" fill="none" stroke="#0b0b0b" stroke-width="1.6"/>
+<circle cx="60" cy="780.6" r="2" fill="#0b0b0b"/>
+<circle cx="104.7" cy="782.2" r="2" fill="#0b0b0b"/>
+<circle cx="149.3" cy="787.6" r="2" fill="#0b0b0b"/>
+<circle cx="194" cy="784.3" r="2" fill="#0b0b0b"/>
+<circle cx="238.7" cy="782.6" r="2" fill="#0b0b0b"/>
+<circle cx="283.3" cy="779.6" r="2" fill="#0b0b0b"/>
+<circle cx="328" cy="773.6" r="2" fill="#0b0b0b"/>
+<circle cx="372.7" cy="773.8" r="2" fill="#0b0b0b"/>
+<circle cx="417.3" cy="776.6" r="2" fill="#0b0b0b"/>
+<circle cx="462" cy="778" r="2" fill="#0b0b0b"/>
+<circle cx="506.7" cy="776.4" r="2" fill="#0b0b0b"/>
+<circle cx="551.3" cy="769.3" r="2" fill="#0b0b0b"/>
+<circle cx="596" cy="777.5" r="2" fill="#0b0b0b"/>
+<text x="60" y="864" font-size="10" fill="#52514e" text-anchor="start" >08-08</text>
+<text x="596" y="866" font-size="10" fill="#52514e" text-anchor="end" >10-31</text>
+<text x="60" y="882" font-size="10" fill="#52514e" text-anchor="start" >Rolling 30-day co-movement with BTC, 1h bars, one point per week; a gap in the line is a missing window, never a 0.</text>
+<rect x="628" y="572" width="636" height="316" fill="#fcfcfb" stroke="#e1e0d9" rx="6" />
+<text x="642" y="594" font-size="12" fill="#0b0b0b" text-anchor="start" font-weight="600" >Pair view · leg context (SOL long / ENA short · 1h · 30 days · 720 bars)</text>
+<text x="642" y="622" font-size="11" fill="#52514e" text-anchor="start" >Co-movement of the two legs</text>
+<text x="900" y="622" font-size="12" fill="#0b0b0b" text-anchor="end" font-weight="600" >0.69</text>
+<text x="912" y="622" font-size="10" fill="#52514e" text-anchor="start" >95% range 0.66–0.72</text>
+<text x="642" y="652" font-size="11" fill="#52514e" text-anchor="start" >SOL with BTC</text>
+<text x="900" y="652" font-size="12" fill="#0b0b0b" text-anchor="end" font-weight="600" >0.87</text>
+<text x="912" y="652" font-size="10" fill="#52514e" text-anchor="start" >beta 1.43 · ratio volatility vs BTC 1.6% / day</text>
+<text x="642" y="682" font-size="11" fill="#52514e" text-anchor="start" >ENA with BTC</text>
+<text x="900" y="682" font-size="12" fill="#0b0b0b" text-anchor="end" font-weight="600" >0.64</text>
+<text x="912" y="682" font-size="10" fill="#52514e" text-anchor="start" >beta 2.38 · ratio volatility vs BTC 5.4% / day</text>
+<text x="642" y="712" font-size="11" fill="#52514e" text-anchor="start" >Ratio volatility SOL / ENA</text>
+<text x="900" y="712" font-size="12" fill="#0b0b0b" text-anchor="end" font-weight="600" >4.8% / day</text>
+<text x="912" y="712" font-size="10" fill="#52514e" text-anchor="start" >std of the log ratio change, scaled by √24</text>
+<text x="642" y="742" font-size="11" fill="#52514e" text-anchor="start" >BTC exposure at this split (50/50)</text>
+<text x="900" y="742" font-size="12" fill="#0b0b0b" text-anchor="end" font-weight="600" >−0.48</text>
+<text x="912" y="742" font-size="10" fill="#52514e" text-anchor="start" >0.50×1.43 − 0.50×2.38; per +1% BTC, past average</text>
+<text x="642" y="778" font-size="10.5" fill="#52514e" text-anchor="start" >When a leg is chosen, the coin list gains one column: “Co-movement with SOL” (same window), sortable like the rest.</text>
+<text x="642" y="796" font-size="10.5" fill="#52514e" text-anchor="start" >Each figure: window start and end, bars used, source and conversion source on hover; missing legs read their state.</text>
+<text x="642" y="822" font-size="10.5" fill="#52514e" text-anchor="start" >Not shown anywhere: “decoupled”, “strong/weak”, hedge quality, pair choices, colour by value.</text>
+<text x="642" y="850" font-size="10.5" fill="#0b0b0b" text-anchor="start" >Past co-movement describes the window only. It does not say which way the ratio moves next.</text>
+</svg>
