@@ -19,6 +19,9 @@ summary is a cache that is never trusted against the files; `rebuild_summaries` 
 State order: source approval, then identity (`identity-unverified`, `no-market-data-source`: no frame), then
 `not-collected-yet` (no bars), then the source's own sweep status (`source-unavailable` with the last good bars and
 `unavailable_since`; `stale` from the last successful sweep against `stale_after_seconds`, never from bar age).
+
+A reference id whose market is a universe coin's verified market (`btc-reference` on binance-spot BTCUSDT) reads that
+coin's series folder (`series_owner`); the collector never fetches it separately.
 """
 from __future__ import annotations
 
@@ -35,7 +38,7 @@ from pathlib import Path
 import pandas as pd
 
 from api.data import cache
-from api.data.pair_trading import bar_derive, identity, sources, usd_conversion
+from api.data.pair_trading import bar_derive, budget, identity, sources, usd_conversion
 from api.models.pair_trading.common import Provenance, ValueState
 from api.models.pair_trading.universe import Market
 
@@ -53,6 +56,7 @@ COLUMNS = ["ts_open", "open", "high", "low", "close", "volume_base", "volume_quo
 NULLABLE = ("volume_quote", "trade_count", "taker_buy_base")
 _SAFE = re.compile(r"^[A-Za-z0-9._-]+$")
 SUMMARY = "_summary.json"
+LOCK = ".write.lock"                                # per series folder: one read-merge-replace at a time
 log = logging.getLogger(__name__)
 
 
@@ -184,7 +188,7 @@ def write_bars(coin_id: str, source_id: str, market: str, interval: str, rows, *
     quotes = set(f["quote"])
     d = series_dir(coin_id, source_id, market, interval)
     existing = sorted(d.glob("*.parquet"))
-    if existing:
+    if existing:                                    # a series' quote never changes: read outside the lock
         with cache._connect() as conn:
             stored = conn.execute("SELECT quote FROM read_parquet(?) LIMIT 1", [str(existing[0])]).fetchone()
         if stored:
@@ -193,15 +197,16 @@ def write_bars(coin_id: str, source_id: str, market: str, interval: str, rows, *
         raise StoreError(f"bar_store: a series has one quote; got {sorted(quotes)}")
     d.mkdir(parents=True, exist_ok=True)
     f = f.drop_duplicates("ts_open", keep="last")
-    touched = {}
     for key, part in f.groupby(f["ts_open"].map(lambda t: _key(t, interval))):
-        p = d / f"{key}.parquet"
-        old = _read_files([p]) if p.exists() else pd.DataFrame(columns=COLUMNS)
-        merged = pd.concat([old[~old["ts_open"].isin(part["ts_open"])], part]) if not old.empty else part
-        merged = merged.sort_values("ts_open").reset_index(drop=True)
-        cache._atomic_to_parquet(merged, p)
-        touched[key] = _entry(p, merged["ts_open"], step)
-    _save_summary(d, touched)
+        # One partition at a time under the series lock (held well under `budget.LOCK_STALE_S`), so two writers
+        # of one series (a backfill and a sweep) lose no bar and the summary entry pairs this file with its bars.
+        with budget._Lock(path=d / LOCK):
+            p = d / f"{key}.parquet"
+            old = _read_files([p]) if p.exists() else pd.DataFrame(columns=COLUMNS)
+            merged = pd.concat([old[~old["ts_open"].isin(part["ts_open"])], part]) if not old.empty else part
+            merged = merged.sort_values("ts_open").reset_index(drop=True)
+            cache._atomic_to_parquet(merged, p)
+            _save_summary(d, {key: _entry(p, merged["ts_open"], step)})
     return len(f)
 
 
@@ -350,6 +355,20 @@ def primary_series(coin_id: str, interval: str) -> tuple[str, str] | None:
     return None
 
 
+def series_owner(series_id: str, source_id: str, market: str, reg: identity.Registry | None = None) -> str:
+    """The id whose series folder holds `(source_id, market)` bars for `series_id`. A reference whose market is a
+    universe coin's verified current market reads that coin's series (REF 5 rule 8: `btc-reference` points at BTC's
+    verified markets): no second copy and no second request. Otherwise the id itself (`usdt-usd`, `usdc-usd`)."""
+    reg = reg or identity.load_registry()
+    if series_id not in reg.references:
+        return series_id
+    for cid, coin in reg.coins.items():
+        if any(m.source_id == source_id and m.market == market and m.status == "verified" and m.valid_to is None
+               for m in coin.markets):
+            return cid
+    return series_id
+
+
 def _empty(state: ValueState, interval: str, **kw) -> BarSeries:
     return BarSeries(frame=pd.DataFrame(columns=COLUMNS), state=state, interval=interval, **kw)
 
@@ -387,7 +406,8 @@ def read_bars(coin_id: str, interval: str, start, end, *, source_id: str | None 
     now = now or datetime.now(timezone.utc)
     if source_id is not None and not sources.permits(source_id, "display"):
         return _empty("source-not-approved", interval, source_id=source_id)
-    coin = identity.entry(coin_id)
+    reg = identity.load_registry()
+    coin = identity.entry(coin_id, reg)
     if coin is None:
         return _empty("no-market-data-source", interval)
     if source_id is None:
@@ -403,7 +423,7 @@ def read_bars(coin_id: str, interval: str, start, end, *, source_id: str | None 
                       source_id=source_id)
     mkt = next(m for m in coin.markets if m.source_id == sid and m.market == market)
     base = _base(interval)
-    files = sorted(series_dir(coin_id, sid, market, base).glob("*.parquet"))
+    files = sorted(series_dir(series_owner(coin_id, sid, market, reg), sid, market, base).glob("*.parquet"))
     if not files:
         return _empty("not-collected-yet", interval, source_id=sid, market=mkt)
     start, end = pd.Timestamp(start), pd.Timestamp(end)
@@ -539,7 +559,6 @@ def prune(now: datetime, *, pulse: Callable[[], None] | None = None) -> int:
         if keep is None:
             continue
         cutoff = pd.Timestamp(now) - keep
-        changes: dict[Path, dict[str, dict | None]] = {}
         for p in root.glob(f"*/*/*/{interval}/*.parquet"):
             start = _key_start(p.stem)
             if start is not None and start >= cutoff:
@@ -547,22 +566,23 @@ def prune(now: datetime, *, pulse: Callable[[], None] | None = None) -> int:
             if pulse is not None:
                 pulse()
             end = _key_end(p.stem)
-            f = _read_files([p])
-            if end is not None and end <= cutoff:
-                removed += len(f)
-                p.unlink()
-                changes.setdefault(p.parent, {})[p.stem] = None
-                continue
-            old = f["ts_open"] < cutoff
-            if old.any():
-                removed += int(old.sum())
-                kept = f[~old].reset_index(drop=True)
-                cache._atomic_to_parquet(kept, p)
-                changes.setdefault(p.parent, {})[p.stem] = _entry(p, kept["ts_open"], STEP_S[interval])
-        for d, ch in changes.items():
-            if any(d.glob("*.parquet")):
-                _save_summary(d, ch)
+            with budget._Lock(path=p.parent / LOCK):
+                f = _read_files([p])
+                if end is not None and end <= cutoff:
+                    removed += len(f)
+                    p.unlink()
+                    _save_summary(p.parent, {p.stem: None})
+                    continue
+                old = f["ts_open"] < cutoff
+                if old.any():
+                    removed += int(old.sum())
+                    kept = f[~old].reset_index(drop=True)
+                    cache._atomic_to_parquet(kept, p)
+                    _save_summary(p.parent, {p.stem: _entry(p, kept["ts_open"], STEP_S[interval])})
         for d in root.glob(f"*/*/*/{interval}"):
             if d.is_dir() and not any(d.glob("*.parquet")):
-                shutil.rmtree(d)
+                try:
+                    shutil.rmtree(d)
+                except OSError as exc:              # Windows: a reader is saving its summary there; next prune
+                    log.warning("empty series folder %s not removed yet: %s", d, exc)
     return removed

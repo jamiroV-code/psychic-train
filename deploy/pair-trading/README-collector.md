@@ -32,7 +32,8 @@ Everything is under the cache root the API uses (`CacheRoot` in `%LOCALAPPDATA%\
   `_summary.json` (per day, month or year file: first and newest bar, row count, gaps), which `/collection` reads
   instead of the bar files. The collector brings every summary up to date when it starts (about 15 s for the H3
   store); until then the first `/collection` call on a store without summaries reads every bar file once (about
-  35 s there) and saves them.
+  35 s there) and saves them. `.write.lock` in a folder is held while one partition is merged (a stale one is taken
+  over). `btc-reference` has no folder of its own: it reads `bitcoin\binance-spot\BTCUSDT`.
 
 The status panel on `/pair-trading` reads the collector state from the heartbeat: `running`, `not-running` (with
 the last tick) or `not-started`.

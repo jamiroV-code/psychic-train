@@ -97,8 +97,9 @@ def _conversion(reg, rows, now, stored: dict[str, set[str]], served: dict[str, s
         st = _status(row, now)
         served.setdefault(m.source_id, set()).add(ref)
         got = stored.setdefault(m.source_id, set())
+        folder = bar_store.series_owner(ref, m.source_id, m.market, reg)       # a coin's series when it is one
         out.append(ConversionCoverage(quote=quote, reference_id=ref, source_id=m.source_id, market=m.market,
-                                      intervals=[_interval(row, st, iv, [(ref, m.market)], 1, got)
+                                      intervals=[_interval(row, st, iv, [(folder, m.market)], 1, got)
                                                  for iv in INTERVALS]))
     return out
 

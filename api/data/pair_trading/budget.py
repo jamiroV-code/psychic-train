@@ -176,8 +176,11 @@ def _pid_alive(pid: int) -> bool:
 
 
 class _Lock:
-    def __init__(self, host: str):
-        self.path = _dir() / f"{host}.lock"
+    """Exclusive lock file: per host here; `path` names another (the bar store's per-series write lock). A holder
+    that died or held it past `LOCK_STALE_S` is taken over."""
+
+    def __init__(self, host: str | None = None, *, path: Path | None = None):
+        self.path = path if path is not None else _dir() / f"{host}.lock"
 
     def __enter__(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
