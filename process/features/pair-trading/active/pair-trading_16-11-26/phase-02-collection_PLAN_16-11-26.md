@@ -955,3 +955,43 @@ Review findings from Main (2026-11-21), one fix cycle. Tests first: 15 new or ch
   - Gates on `9a9b5f3f`: `api/tests/pair_trading` 307 passed, 3 deselected (06:40:34Z-06:43:33Z); `UV_FROZEN=1 uv run --project api pytest api/ -q` 4212 passed, 6 skipped, 8 deselected, 0 failed (06:43:33Z-07:07:42Z); `git diff --check a0315fcb..HEAD` clean.
 - Review re-check 3 (P02Review, 2026-11-21): the three items of `9a9b5f3f` closed; one Low: `last_notice` never reached `/collection`. Fixed tests first (red 07:08:01Z on `9a9b5f3f`: 3 pytest, 1 vitest failed; green 07:09:04Z), commit `2b2de1aa`: `collector_heartbeat.state()` returns `last_notice`; `CollectorStatus.last_notice: str | None` (model and TS type); `CollectionStatus.tsx` shows ` · last notice <at>: <message>` beside the last error. Tests `test_state_returns_the_last_notice_apart_from_the_last_error`, `test_the_collector_notice_is_shown_apart_from_the_last_error`, vitest "a collector notice is shown on its own, apart from the last error"; the shape test and fixtures carry the new key.
   - Gates on `2b2de1aa`: `pnpm --filter web test` 72 files, 715 passed (07:10:16Z); `pnpm --filter web exec tsc --noEmit --incremental false` rc 0 (07:11:14Z); `pnpm build:islands` rc 0 (07:11:23Z); `pnpm --filter web build` rc 0 (07:11:33Z); `cd web && pnpm test:e2e pair-trading-screen pairs` 17 passed (07:12:19Z-07:13:46Z); `api/tests/pair_trading` 309 passed, 3 deselected (07:13:46Z-07:16:25Z); `git diff --check a0315fcb..HEAD` clean. Only pair_trading API code changed, so the full API suite was not rerun (per Main).
+
+### EVL delta (P02EVL, 21-11-26)
+
+Two runs. Run 1: `ba73dd08` (review fixes `ed26a430`, `795b33a7` and the re-check Lows). Run 2 (final): `e52b0cd2`, code last changed in `2b2de1aa` (`9a9b5f3f` collector retry logic, `2b2de1aa` `last_notice` on `/collection` including web). Base `a0315fcb`. `UV_FROZEN=1`, times UTC. Each run's full pytest and E2E ran in a pinned temporary worktree under `%TEMP%`, because the shared worktree changed during the first attempt (below).
+
+**Run 2, `e52b0cd2` (final).** Pinned worktree checked out with `core.autocrlf=false`, venv `UV_LINK_MODE=copy`. The E2E ran after pytest, not beside it.
+
+| Gate | Result | UTC | Baseline | Verdict |
+|---|---|---|---|---|
+| `UV_FROZEN=1 uv run --project api pytest api/ -q` | 4214 passed, 6 skipped, 8 deselected, 0 failed | 07:18:11-07:40:21Z | 4028 passed | PASS |
+| `pnpm --filter web test` | 72 files, 715 passed | 07:18:11-07:19:26Z | 71 / 704 | PASS |
+| `pnpm --filter web exec tsc --noEmit --incremental false` | rc 0 | 07:19:39Z | rc 0 | PASS |
+| `cd web && pnpm build:islands` | rc 0 | 07:19:53Z | rc 0 | PASS |
+| `pnpm --filter web build` | rc 0 | 07:21:04Z | rc 0 | PASS |
+| `cd web && pnpm test:e2e pair-trading-screen pairs screener narrative contrast` | 46 passed, 3 failed: narrative.spec.ts:267, narrative.spec.ts:376, screener.spec.ts:79 | 07:40:24-07:44:09Z | 267, 376, screener.spec.ts:59 | PASS (79 flaky, below) |
+| `git diff --stat a0315fcb..e52b0cd2 -- <Exit Gate forbidden list>` | empty | 07:18:11Z | empty | PASS |
+| `git diff --check a0315fcb..e52b0cd2` | clean | 07:18:11Z | - | PASS |
+| `validate-plan-artifact`, `validate-phase-stub` (this plan) | 0 failures, 0 warnings (LF checkout) | 07:18:11Z | - | PASS |
+| `validate-umbrella-state`, `validate-phase-reports` (umbrella) | 0 failures, 0 warnings | 07:18:11Z | - | PASS |
+
+- `screener.spec.ts:79` ("switching timeframe issues a new board request"): flaky, not a regression. It fails the same way as the baseline failure `screener.spec.ts:59`: `coin-panel-BTC` not visible within 15 s. `screener.spec.ts` run alone passed 11/11 twice on a temporary worktree of base `a0315fcb` (07:45:05Z, 07:47:20Z) and twice on `e52b0cd2` (07:48:48Z, 07:50:25Z). The baseline `:59` passes there too, so the board-load flake is environmental. Phase 02 changes no screener file: the web files changed since `ba73dd08` are `CollectionStatus.tsx`, its test and `web/lib/types/pair-trading/collection.ts`.
+
+**Run 1, `ba73dd08`.**
+
+| Gate | Result | UTC | Baseline | Verdict |
+|---|---|---|---|---|
+| `git diff --name-only fa7b608d..ba73dd08 -- web` | empty (no web file changed; vitest, tsc, islands, next build not re-run) | 06:33:37Z | - | n/a |
+| `UV_FROZEN=1 uv run --project api pytest api/ -q` | 4207 passed, 6 skipped, 8 deselected, 0 failed | 06:33:31-06:58:25Z | 4028 passed | PASS |
+| `cd web && pnpm test:e2e pair-trading-screen pairs screener narrative contrast` | 46 passed, 3 failed: narrative.spec.ts:192 (768px), narrative.spec.ts:267, narrative.spec.ts:376 | 06:33:31-06:38:43Z | 267, 376, screener.spec.ts:59 | PASS (192 flaky under load, below) |
+| `git diff --stat a0315fcb..ba73dd08 -- <Exit Gate forbidden list>` | empty | 06:33:37Z | empty | PASS |
+| `git diff --check a0315fcb..ba73dd08` | clean (the EOF blank line of the first EVL is fixed) | 06:33:37Z | - | PASS |
+| `validate-plan-artifact`, `validate-phase-stub` (this plan) | 0 failures, 0 warnings | 06:33:57Z | - | PASS |
+| `validate-umbrella-state`, `validate-phase-reports` (umbrella) | 0 failures, 0 warnings | 06:33:57Z | - | PASS |
+
+- First attempt (shared worktree, started on `d2da021e`): E2E 06:08:07-06:12:22Z = 46 passed, the 3 baseline failures exactly. Full pytest 06:09:10-06:32:17Z = 4204 passed, 3 failed, discarded as torn: HEAD moved to `ba73dd08` at 06:10:10Z while it ran (the executor's red run of the Low tests was 06:08:31Z in the same worktree), and the 3 failures are exactly that commit's new tests (`test_prune_does_not_open_partitions_wholly_after_the_cutoff`, `test_a_failed_weekly_job_reruns_at_the_next_tick_and_is_not_persisted`, `test_a_keyless_401_stops_with_the_status_not_a_key_rejection`). All three pass in the pinned run.
+- `narrative.spec.ts:192` ("removing a coin in the screener names the basket"): flaky under load, not a regression. It failed at 768px in the gate run and at 375px when re-run alone at 06:58:31Z, both while two full pytest suites ran on the PC; with the PC quiet it passed 3/3 twice on a temporary worktree of base `a0315fcb` (07:01:21Z, 07:03:25Z) and twice on `ba73dd08` (07:04:44Z, 07:06:06Z). It waits for the screener board's "remove ETH" button, the same board the baseline failure `screener.spec.ts:59` waits for. That test passed in the gate run. No web file and no screener or narrative path changed since `fa7b608d`.
+- Validators: the pinned worktree checks files out with CRLF (`core.autocrlf=true`), and `validate-phase-stub` then fails on frontmatter (line 1 `---\r`). That comes from the checkout, not the plan: the result above is from the shared LF worktree at `ba73dd08`.
+- Cleanup: all temporary worktrees removed from git and pruned. Run 2's folders (`p02evl-final`, `p02evl-base3`, venvs copied with `UV_LINK_MODE=copy`) deleted fully. Run 1 left 184 `.pyd`/`.dll` files of its uv venvs under `%TEMP%\p02evl-delta` and `%TEMP%\p02evl-base2` because they could not be deleted. [INFERENCE] They are hardlinks to the uv cache that running processes have loaded (for example the deployed API). They can be deleted once those processes stop.
+- `web/e2e/.pair-trading-manifest.json` untracked and unstaged; no tracked file changed by any gate.
+- Verdict: **PASS** for `ba73dd08` and for the final `e52b0cd2`: no failure beyond the baseline (two board-load flakes shown on base and head). Still open from the first EVL: User Confirmation, and O-18 registration after the merge.
