@@ -1,6 +1,7 @@
 """Collector core (Phase 02 Steps E1-E5) with a fake clock, fake sources and a recording ledger. No network."""
 from __future__ import annotations
 
+import json
 import os
 import threading
 from collections import defaultdict, deque
@@ -438,3 +439,89 @@ def test_a_failed_weekly_job_reruns_at_the_next_tick_and_is_not_persisted(isolat
     collector.run_once(clock() + 60, [busy], last, ctx)
     collector.run_once(clock() + 3600, [busy], last, ctx)
     assert len(calls) == 2
+
+
+# --- review re-check 2 (2026-11-21): retry of failed daily/weekly jobs --------------------------------------------------
+
+def _probe_job(monkeypatch, tmp_path, stopped: str | None, calls: dict | None = None, key: str | None = "k"):
+    from api.scripts import pair_trading_identity_probe as probe
+    if key:
+        monkeypatch.setenv(probe.COINGECKO_KEY_ENV, key)
+    else:
+        monkeypatch.delenv(probe.COINGECKO_KEY_ENV, raising=False)
+    runs = []
+
+    def fake_run(**kw):
+        runs.append(1)
+        out = tmp_path / f"run{len(runs)}"
+        out.mkdir()
+        (out / "proposal.json").write_text(json.dumps({"stopped": stopped, "calls": calls or {}}))
+        return out
+
+    monkeypatch.setattr(probe, "run", fake_run)
+    job, = collector.identity_probe_jobs()
+    counted = []
+    real = job.run
+    job.run = lambda ctx: counted.append(1) or real(ctx)
+    return job, counted
+
+
+def _ticks(job, clock, offsets):
+    last: dict[str, float] = {}
+    ctx = _ctx(clock, Ledger(), {})
+    t0 = clock()
+    for off in offsets:
+        clock.t = t0 + off
+        collector.run_once(clock(), [job], last, ctx)
+
+
+def test_a_slow_job_that_raises_waits_the_failed_retry(isolated_cache):
+    """Medium: an exception says nothing about the requests made; the job is retried after FAILED_RETRY_S."""
+    calls = []
+
+    def boom(ctx):
+        calls.append(1)
+        raise ValueError("damaged")
+
+    job = collector.Job("weekly", None, 7 * 86400, 0, boom)
+    _ticks(job, Clock(DAY0), [0, 60, collector.FAILED_RETRY_S - 1, collector.FAILED_RETRY_S])
+    assert len(calls) == 2
+
+
+def test_a_rejected_demo_key_keeps_the_weekly_cadence(monkeypatch, tmp_path, isolated_cache):
+    """Low A."""
+    job, runs = _probe_job(monkeypatch, tmp_path, "Demo key rejected", {"api.coingecko.com": 1, "api.binance.com": 1})
+    _ticks(job, Clock(DAY0), [0, 3600, 6 * 86400, 7 * 86400])
+    assert len(runs) == 2
+
+
+def test_a_monthly_budget_refusal_waits_for_the_next_month(monkeypatch, tmp_path, isolated_cache):
+    """Low A: the CoinGecko monthly budget resets on the 1st UTC."""
+    job, runs = _probe_job(monkeypatch, tmp_path, "ledger refused api.coingecko.com: monthly-budget-reached",
+                           {"api.coingecko.com": 40})
+    first_of_month = datetime(2026, 12, 1, tzinfo=timezone.utc).timestamp() - DAY0.timestamp()
+    _ticks(job, Clock(DAY0), [0, 3600, first_of_month - 1, first_of_month])
+    assert len(runs) == 2
+
+
+def test_a_429_stop_retries_in_an_hour(monkeypatch, tmp_path, isolated_cache):
+    """Low A: 429 and transient ledger refusals stay on the one-hour retry."""
+    job, runs = _probe_job(monkeypatch, tmp_path, "api.coingecko.com answered 429", {"api.coingecko.com": 40})
+    _ticks(job, Clock(DAY0), [0, 60, collector.FAILED_RETRY_S])
+    assert len(runs) == 2
+
+
+def test_a_missing_demo_key_is_checked_hourly_and_does_not_mask_errors(monkeypatch, tmp_path, isolated_cache):
+    """Low B: no request is made; the check repeats hourly, and the heartbeat keeps it apart from last_error."""
+    job, runs = _probe_job(monkeypatch, tmp_path, None, key=None)
+    _ticks(job, Clock(DAY0), [0, 60, collector.FAILED_RETRY_S - 1, collector.FAILED_RETRY_S])
+    assert len(runs) == 2
+
+    failing = collector.Job("bars-1m", None, 60, 0, lambda ctx: collector.JobResult(ok=False, detail="sweep failed"))
+    probe_job, _ = _probe_job(monkeypatch, tmp_path / "b", None, key=None)
+    (tmp_path / "b").mkdir()
+    collector.run_forever([failing, probe_job], ctx=_ctx(Clock(DAY0), Ledger(), {}), stop=threading.Event(),
+                          max_ticks=1)
+    doc = collector_heartbeat.read()
+    assert doc["last_error"]["message"].startswith("bars-1m: sweep failed")
+    assert doc["last_notice"]["message"].startswith("identity-probe-weekly: Demo key missing")

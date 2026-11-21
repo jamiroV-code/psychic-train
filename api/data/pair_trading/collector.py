@@ -60,6 +60,8 @@ class JobResult:
     detail: str = ""
     requests: int = 0
     errors: list[str] = field(default_factory=list)
+    retry_at: float | None = None                   # a failed daily/weekly job: run again at this time
+    notice: bool = False                            # a condition, not a data-path error: heartbeat `last_notice`
 
 
 @dataclass
@@ -315,16 +317,29 @@ def _identity_probe(ctx: Context) -> JobResult:
     import httpx
 
     from api.scripts import pair_trading_identity_probe as probe
-    if not os.environ.get(probe.COINGECKO_KEY_ENV):
-        return JobResult(ok=False, detail="Demo key missing")
+    if not os.environ.get(probe.COINGECKO_KEY_ENV):  # no request made; checked again in an hour
+        return JobResult(ok=False, detail="Demo key missing", retry_at=ctx.clock() + FAILED_RETRY_S, notice=True)
     out = probe.run(factory=lambda: httpx.Client(timeout=20.0, headers={"User-Agent": "my_site identity probe"}),
                     stop=ctx.stop, pulse=ctx.pulse)
     doc = json.loads((out / "proposal.json").read_text(encoding="utf-8"))
     stopped = doc.get("stopped")
     if stopped:                                     # Demo key rejected, rate-limited, ledger refusal or a stop
-        return JobResult(ok=False, detail=stopped,
+        return JobResult(ok=False, detail=stopped, retry_at=_probe_retry_at(stopped, ctx),
                          requests=0 if stopped == probe.STOPPED else sum((doc.get("calls") or {}).values()))
     return JobResult(ok=True, detail=f"proposal written to {out}")
+
+
+def _probe_retry_at(stopped: str, ctx: Context) -> float | None:
+    """A rejected Demo key waits for the normal weekly run; a reached monthly CoinGecko budget waits for the 1st UTC.
+    Other stops (429, transient ledger refusals) take the one-hour retry; a collector stop the next tick."""
+    from api.scripts import pair_trading_identity_probe as probe
+    if stopped == probe.KEY_REJECTED:
+        return ctx.clock() + 7 * 86400
+    if stopped.endswith("monthly-budget-reached"):
+        now = ctx.now()
+        first = datetime(now.year + now.month // 12, now.month % 12 + 1, 1, tzinfo=timezone.utc)
+        return first.timestamp()
+    return None
 
 
 def identity_probe_jobs() -> list[Job]:
@@ -332,6 +347,11 @@ def identity_probe_jobs() -> list[Job]:
 
 
 # --- loop ----------------------------------------------------------------------------------------------------------
+
+def _retry_last(job: Job, now: float, at: float) -> float:
+    """The in-memory last-run time that makes `job` due again at `at` (a daily job: at its next daily slot)."""
+    return now if job.daily_at_s is not None else at - job.cadence_s
+
 
 def run_once(now: float, jobs: list[Job], last: dict[str, float], ctx: Context,
              after_job: Callable[[Job, JobResult], None] | None = None) -> list[tuple[str, JobResult]]:
@@ -343,16 +363,19 @@ def run_once(now: float, jobs: list[Job], last: dict[str, float], ctx: Context,
             break
         if not job.due(now, last.get(job.name)):
             continue
+        raised = False
         try:
             r = job.run(ctx)
         except Exception as exc:  # noqa: BLE001 - a failing job never stops the bar sweeps
             log.exception("job %s failed", job.name)
-            r = JobResult(ok=False, detail=f"{type(exc).__name__}: {exc}")
+            r, raised = JobResult(ok=False, detail=f"{type(exc).__name__}: {exc}"), True
         if r.ok or job.cadence_s < PERSISTED_CADENCE_S:
             last[job.name] = now
-        elif r.requests:                            # a daily or weekly job that failed after requests: retry in an hour
-            last[job.name] = now - job.cadence_s + FAILED_RETRY_S if job.daily_at_s is None else now
-        else:                                       # failed before any request (Demo key missing) or stopped: next tick
+        elif r.retry_at is not None:                # the job named its next run (rejected key, monthly budget, no key)
+            last[job.name] = _retry_last(job, now, r.retry_at)
+        elif raised or r.requests:                  # requests made or unknown (an exception): retry in an hour
+            last[job.name] = _retry_last(job, now, now + FAILED_RETRY_S)
+        else:                                       # returned before any request (a collector stop): next tick
             last.pop(job.name, None)
         out.append((job.name, r))
         if after_job is not None:
@@ -375,7 +398,10 @@ def run_forever(jobs: list[Job], *, ctx: Context, stop: threading.Event, tick_s:
         sweep = ({job.sweep_interval: at.strftime("%Y-%m-%dT%H:%M:%SZ")}
                  if job.sweep_interval and r.ok and job.name.startswith("bars-") else None)
         error = f"{job.name}: {r.detail} {'; '.join(r.errors[:2])}".strip() if not r.ok or r.errors else None
-        collector_heartbeat.beat(at, sweep=sweep, error=error)
+        if r.notice:                                # kept apart, so it never hides a sweep error on /collection
+            collector_heartbeat.beat(at, sweep=sweep, notice=error)
+        else:
+            collector_heartbeat.beat(at, sweep=sweep, error=error)
 
     while not stop.is_set() and (max_ticks is None or ticks < max_ticks):
         run_once(ctx.clock(), jobs, last, ctx, after_job)

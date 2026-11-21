@@ -2,7 +2,8 @@
 
 Files under `<cache root>/pair_trading/_collector/` (cache root read at call time):
   - `heartbeat.json`: process id, placement (`process`; the in-API placement is not built), start time, last tick,
-    last sweep per interval, last error, and `stopped_at` after a clean stop;
+    last sweep per interval, last error, last notice (a condition such as a missing Demo key, kept apart from the
+    errors) and `stopped_at` after a clean stop;
   - `collector.lock`: created exclusively with the holder's pid, process creation time and start time. A lock whose
     pid is gone, or whose pid now names another process (pid reuse: other creation time), is taken over, so two
     collectors on one cache root never run together. A collector started from another checkout with another cache
@@ -142,15 +143,17 @@ def read() -> dict | None:
 
 
 def beat(now: datetime, *, started_at: datetime | None = None, sweep: dict[str, str] | None = None,
-         error: str | None = None) -> None:
+         error: str | None = None, notice: str | None = None) -> None:
     doc = read() or {}
     if started_at is not None or doc.get("pid") != os.getpid():
         doc = {"pid": os.getpid(), "placement": PLACEMENT, "started_at": _iso(started_at or now),
-               "last_tick": None, "last_sweep": {}, "last_error": None, "stopped_at": None}
+               "last_tick": None, "last_sweep": {}, "last_error": None, "last_notice": None, "stopped_at": None}
     doc["last_tick"] = _iso(now)
     doc["last_sweep"].update(sweep or {})
     if error:
         doc["last_error"] = {"at": _iso(now), "message": error[:300]}
+    if notice:
+        doc["last_notice"] = {"at": _iso(now), "message": notice[:300]}
     p = heartbeat_path()
     p.parent.mkdir(parents=True, exist_ok=True)
     write_json_retrying(doc, p)
