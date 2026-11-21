@@ -99,3 +99,12 @@ def test_a_lock_whose_pid_was_reused_by_another_process_is_taken_over(isolated_c
     finally:
         other.kill()
         other.wait()
+
+
+def test_state_returns_the_last_notice_apart_from_the_last_error(isolated_cache):
+    """Review re-check: the missing-key notice reaches /collection."""
+    hb.beat(NOW, started_at=NOW, error="bars-1m: sweep failed")
+    hb.beat(NOW, notice="identity-probe-weekly: Demo key missing")
+    s = hb.state(NOW + timedelta(seconds=5))
+    assert s["last_notice"] == {"at": "2026-11-21T12:00:00Z", "message": "identity-probe-weekly: Demo key missing"}
+    assert s["last_error"]["message"] == "bars-1m: sweep failed"

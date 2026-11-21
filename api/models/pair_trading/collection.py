@@ -55,6 +55,7 @@ class CollectorStatus(BaseModel):
     last_tick: str | None
     last_sweep: dict[str, str]
     last_error: str | None
+    last_notice: str | None                         # a condition such as a missing Demo key, never a data-path error
 
 
 class CollectionResponse(BaseModel):

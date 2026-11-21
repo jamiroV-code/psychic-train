@@ -47,6 +47,7 @@ export interface CollectorStatus {
   last_tick: string | null;
   last_sweep: Record<string, string>;
   last_error: string | null;
+  last_notice: string | null;
 }
 
 export interface CollectionResponse {

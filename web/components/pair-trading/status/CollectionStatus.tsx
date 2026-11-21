@@ -89,6 +89,7 @@ export function CollectionStatus({ fetchData = fetchCollection }: CollectionStat
         {c.last_tick ? ` · last tick ${formatWhen(c.last_tick)}` : ""}
         {c.placement ? ` · ${c.placement === "process" ? "own process" : "inside the API"}` : ""}
         {c.last_error ? ` · last error ${c.last_error}` : ""}
+        {c.last_notice ? ` · last notice ${c.last_notice}` : ""}
       </p>
       <button type="button" onClick={load} data-testid="pt-coll-refresh">Refresh</button>
       {data.bar_sources.map((s) => (

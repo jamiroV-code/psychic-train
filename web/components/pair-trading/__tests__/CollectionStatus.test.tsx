@@ -52,7 +52,7 @@ function collection(): CollectionResponse {
         last_status: 200, month_share: 9500, month_used: 152 },
     ],
     collector: { state: "running", placement: "process", last_tick: "2026-11-20T12:01:50Z",
-                 last_sweep: { "1m": "2026-11-20T12:00:00Z" }, last_error: null },
+                 last_sweep: { "1m": "2026-11-20T12:00:00Z" }, last_error: null, last_notice: null },
   };
 }
 
@@ -114,9 +114,19 @@ describe("CollectionStatus", () => {
 
   it("a never started collector says so", async () => {
     const d = collection();
-    d.collector = { state: "not-started", placement: null, last_tick: null, last_sweep: {}, last_error: null };
+    d.collector = { state: "not-started", placement: null, last_tick: null, last_sweep: {}, last_error: null,
+                    last_notice: null };
     await show(d);
     expect(screen.getByTestId("pt-coll-collector").textContent).toBe("Collector not started");
+  });
+
+  it("a collector notice is shown on its own, apart from the last error", async () => {
+    const d = collection();
+    d.collector.last_notice = "2026-11-20T12:00:05Z: identity-probe-weekly: Demo key missing";
+    await show(d);
+    const c = screen.getByTestId("pt-coll-collector").textContent;
+    expect(c).toContain("last notice 2026-11-20T12:00:05Z: identity-probe-weekly: Demo key missing");
+    expect(c).not.toContain("last error");
   });
 
   it("a quote without conversion reads conversion unavailable", async () => {

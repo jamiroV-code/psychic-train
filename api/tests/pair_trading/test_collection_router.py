@@ -51,7 +51,7 @@ def test_shape_and_a_source_with_no_bars_reads_not_collected_yet():
     assert one["gap_count"] == {"value": None, "state": "not-collected-yet", "reason": "no bars stored yet",
                                 "prov": None, "unavailable_since": None}
     assert body["collector"] == {"state": "not-started", "placement": None, "last_tick": None, "last_sweep": {},
-                                 "last_error": None}
+                                 "last_error": None, "last_notice": None}
 
 
 def test_covered_counts_first_last_and_gaps():
@@ -108,3 +108,10 @@ def test_the_paths_are_the_phase_01_paths_plus_collection():
     paths = {p for p in app.openapi()["paths"] if p.startswith("/api/pair-trading")}
     assert paths == {"/api/pair-trading/section", "/api/pair-trading/universe", "/api/pair-trading/identity",
                      "/api/pair-trading/collection"}
+
+
+def test_the_collector_notice_is_shown_apart_from_the_last_error():
+    """Review re-check: a missing Demo key is a notice, not an error, and /collection carries it."""
+    collector_heartbeat.beat(NOW, started_at=NOW, notice="identity-probe-weekly: Demo key missing")
+    c = _get()["collector"]
+    assert c["last_notice"] == f"{_iso(NOW)}: identity-probe-weekly: Demo key missing" and c["last_error"] is None

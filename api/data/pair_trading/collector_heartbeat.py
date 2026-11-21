@@ -171,9 +171,10 @@ def state(now: datetime | None = None, *, fresh_s: int = FRESH_S) -> dict:
     now = now or datetime.now(timezone.utc)
     doc = read()
     if doc is None:
-        return {"state": "not-started", "placement": None, "last_tick": None, "last_sweep": {}, "last_error": None}
+        return {"state": "not-started", "placement": None, "last_tick": None, "last_sweep": {}, "last_error": None,
+                "last_notice": None}
     out = {"placement": doc.get("placement"), "last_tick": doc.get("last_tick"), "last_sweep": doc.get("last_sweep", {}),
-           "last_error": doc.get("last_error")}
+           "last_error": doc.get("last_error"), "last_notice": doc.get("last_notice")}
     tick = doc.get("last_tick")
     age = (now - datetime.fromisoformat(tick.replace("Z", "+00:00"))).total_seconds() if tick else None
     if doc.get("stopped_at") or age is None or age > fresh_s or not _pid_alive(int(doc.get("pid", -1))):

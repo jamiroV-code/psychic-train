@@ -106,10 +106,11 @@ def _budget(now: datetime) -> list[HostUse]:
 
 def _collector(now: datetime) -> CollectorStatus:
     s = collector_heartbeat.state(now)
-    err = s.get("last_error")
+    def line(x) -> str | None:
+        return f"{x['at']}: {x['message']}" if isinstance(x, dict) else None
     return CollectorStatus(state=s["state"], placement=s.get("placement"), last_tick=s.get("last_tick"),
-                           last_sweep=s.get("last_sweep") or {},
-                           last_error=f"{err['at']}: {err['message']}" if isinstance(err, dict) else None)
+                           last_sweep=s.get("last_sweep") or {}, last_error=line(s.get("last_error")),
+                           last_notice=line(s.get("last_notice")))
 
 
 def build_collection(now: datetime | None = None) -> CollectionResponse:
