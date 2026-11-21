@@ -25,6 +25,15 @@ function iv(interval: IntervalCoverage["interval"], over: Partial<IntervalCovera
            gap_count: ok(2), ...over };
 }
 
+function empty(interval: IntervalCoverage["interval"], state: Sourced<string>["state"] = "not-collected-yet") {
+  return iv(interval, { covered: 0, first_bar: none(state), last_bar: none(state), gap_count: none(state) });
+}
+
+const LONG_ERROR = "2026-11-20T21:50:12Z: bars-1m: bars 1m: 1 errors bitcoin binance-spot BTCUSDT 1m: write failed "
+  + "OSError: [WinError 32] The process cannot access the file because it is being used by another process: "
+  + "'C:\\Users\\jamir\\Documents\\my_site-pair-trading-cache\\pair_trading\\bars\\bitcoin\\binance-spot"
+  + "\\BTCUSDT\\1m\\2026-11-20.parquet'";
+
 function collection(): CollectionResponse {
   return {
     generated_at: "2026-11-20T12:02:00Z",
@@ -33,9 +42,7 @@ function collection(): CollectionResponse {
       { source_id: "binance-spot", label: "Binance spot", state: "ok", last_success_at: "2026-11-20T12:00:00Z",
         unavailable_since: null, intervals: [iv("1m"), iv("15m"), iv("1h"), iv("1d")] },
       { source_id: "bybit-spot", label: "Bybit spot", state: "not-collected-yet", last_success_at: null,
-        unavailable_since: null,
-        intervals: [iv("1m", { covered: 0, first_bar: none("not-collected-yet"), last_bar: none("not-collected-yet"),
-                               gap_count: none("not-collected-yet") })] },
+        unavailable_since: null, intervals: (["1m", "15m", "1h", "1d"] as const).map((i) => empty(i)) },
     ],
     conversion: [
       { quote: "USDT", reference_id: "usdt-usd", source_id: "kraken-spot", market: "USDTUSD", intervals: [iv("1m")] },
@@ -72,14 +79,24 @@ describe("CollectionStatus", () => {
     expect(forbiddenIn(container)).toEqual([]);
   });
 
-  it("a source with no bars reads not collected yet, never 0", async () => {
-    await show(collection());
-    const row = screen.getByTestId("pt-coll-bybit-spot-1m");
-    expect(row.textContent).toContain("not collected yet");
-    expect(row.querySelectorAll("td")[4].textContent).toBe("not collected yet");
+  it("a missing figure in a source with bars still reads its state phrase, never blank or 0", async () => {
+    const d = collection();
+    d.bar_sources[0].intervals[3] = empty("1d");
+    await show(d);
+    const cells = screen.getByTestId("pt-coll-binance-spot-1d").querySelectorAll("td");
+    expect([...cells].map((c) => c.textContent)).toEqual(
+      ["0 of 4", "not collected yet", "not collected yet", "not collected yet"]);
   });
 
-  it("a stale source and a source unavailable since a time keep their dated last bar", async () => {
+  it("a source with no bars in any interval is one line naming that state, not a grid", async () => {
+    await show(collection());
+    const line = screen.getByTestId("pt-coll-source-bybit-spot");
+    expect(line.tagName).toBe("P");
+    expect(line.textContent).toBe("Bybit spot: not collected yet (no bars for 1m, 15m, 1h, 1d)");
+    expect(screen.queryByTestId("pt-coll-bybit-spot-1m")).toBeNull();
+  });
+
+  it("a cell shows its state only when it differs from the state in its source heading", async () => {
     const d = collection();
     d.bar_sources[0].state = "unavailable";
     d.bar_sources[0].unavailable_since = "2026-11-20T11:50:00Z";
@@ -87,11 +104,57 @@ describe("CollectionStatus", () => {
                                                unavailable_since: "2026-11-20T11:50:00Z" };
     d.bar_sources[0].intervals[1].last_bar = { ...ok("2026-11-20T09:45:00Z"), state: "stale" };
     await show(d);
-    expect(screen.getByTestId("pt-coll-source-binance-spot").textContent).toContain(
+    expect(screen.getByTestId("pt-coll-source-binance-spot").querySelector("caption")?.textContent).toContain(
       "unavailable since 2026-11-20 11:50 UTC");
-    expect(screen.getByTestId("pt-coll-binance-spot-1m").textContent).toContain(
-      "2026-11-20 11:49 UTC (source unavailable since 2026-11-20 11:50 UTC)");
-    expect(screen.getByTestId("pt-coll-binance-spot-15m").textContent).toContain("(stale)");
+    const one = screen.getByTestId("pt-coll-binance-spot-1m").querySelectorAll("td");
+    expect(one[2].textContent).toBe("2026-11-20 11:49 UTC");                    // the heading already says so
+    expect(screen.getByTestId("pt-coll-binance-spot-15m").querySelectorAll("td")[2].textContent).toBe(
+      "2026-11-20 09:45 UTC (stale)");
+  });
+
+  it("a stale heading does not repeat stale in every cell", async () => {
+    const d = collection();
+    d.bar_sources[0].state = "stale";
+    d.bar_sources[0].intervals = d.bar_sources[0].intervals.map((r) => ({
+      ...r, first_bar: { ...r.first_bar, state: "stale" }, last_bar: { ...r.last_bar, state: "stale" },
+      gap_count: { ...r.gap_count, state: "stale" } }));
+    await show(d);
+    const table = screen.getByTestId("pt-coll-source-binance-spot");
+    expect(table.querySelector("caption")?.textContent).toContain("Binance spot: stale");
+    expect(table.querySelector("tbody")?.textContent).not.toContain("stale");
+  });
+
+  it("tables are real tables with column and row headers and left-aligned headings", async () => {
+    await show(collection());
+    const table = screen.getByTestId("pt-coll-source-binance-spot");
+    expect(table.querySelectorAll("thead th[scope=col]").length).toBe(5);
+    expect(table.querySelectorAll("tbody th[scope=row]").length).toBe(4);
+    expect(table.querySelector("caption")?.style.textAlign).toBe("left");
+    expect((table.querySelector("td") as HTMLElement).style.padding).not.toBe("");
+    const budget = screen.getByTestId("pt-coll-budget");
+    expect([...budget.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(
+      ["Host", "Used / share", "This month", "Halted until"]);
+    const binance = screen.getByTestId("pt-coll-host-api.binance.com");
+    expect(binance.textContent).toContain("no monthly allowance");
+    expect(binance.textContent).toContain("not halted");
+  });
+
+  it("the last error is one short line; the full text is one expand away", async () => {
+    const d = collection();
+    d.collector.last_error = LONG_ERROR;
+    const { container } = await show(d);
+    const box = screen.getByTestId("pt-coll-last-error");
+    expect(box.tagName).toBe("DETAILS");
+    const line = box.querySelector("summary")?.textContent ?? "";
+    expect(line).toContain("2026-11-20 21:50 UTC");
+    expect(line).toContain("bars-1m");
+    expect(line).toContain("OSError");
+    expect(line).toContain("2026-11-20.parquet");
+    expect(line).not.toContain("C:\\");
+    expect(line.length).toBeLessThanOrEqual(200);
+    expect(box.textContent).toContain("C:\\Users\\jamir\\Documents\\my_site-pair-trading-cache");
+    expect(screen.getByTestId("pt-coll-collector").textContent).not.toContain("OSError");
+    expect(forbiddenIn(container)).toEqual([]);
   });
 
   it("a halted host shows its halt time; the monthly allowance shows use against share", async () => {
@@ -120,20 +183,45 @@ describe("CollectionStatus", () => {
     expect(screen.getByTestId("pt-coll-collector").textContent).toBe("Collector not started");
   });
 
+  it("a path written with doubled backslashes (a Python repr) is cut to its file name too", async () => {
+    const d = collection();
+    d.collector.last_error = "2026-11-20T21:09:36Z: backfill: PermissionError: [WinError 5] Access is denied: "
+      + "'C:\\\\Users\\\\jamir\\\\cache\\\\_budget\\\\.api.binance.com.json.ky2m_uco.tmp' -> "
+      + "'C:\\\\Users\\\\jamir\\\\cache\\\\_budget\\\\api.binance.com.json'";
+    await show(d);
+    expect(screen.getByTestId("pt-coll-last-error").querySelector("summary")?.textContent).toBe(
+      "Last error 2026-11-20 21:09 UTC · backfill: PermissionError: [WinError 5] Access is denied: "
+      + ".api.binance.com.json.ky2m_uco.tmp -> api.binance.com.json");
+  });
+
+  it("a conversion table names its source's state once, in the heading", async () => {
+    const d = collection();
+    d.sources = [{ source_id: "kraken-spot", label: "Kraken spot", family: "conversion", state: "stale",
+                   last_success_at: "2026-11-20T11:53:00Z", unavailable_since: null, covered: 2, total: 2 }];
+    d.conversion[0].intervals = [iv("1m", { first_bar: { ...ok("2026-10-20T21:01:00Z"), state: "stale" },
+                                            last_bar: { ...ok("2026-11-20T11:53:00Z"), state: "stale" },
+                                            gap_count: { ...ok(47), state: "stale" } })];
+    await show(d);
+    const t = screen.getByTestId("pt-coll-fx-USDT");
+    expect(t.querySelector("caption")?.textContent).toBe(
+      "USDT to US dollar: kraken-spot USDTUSD · stale · last sweep 2026-11-20 11:53 UTC");
+    expect(t.querySelector("tbody")?.textContent).not.toContain("stale");
+  });
+
   it("a collector notice is shown on its own, apart from the last error", async () => {
     const d = collection();
     d.collector.last_notice = "2026-11-20T12:00:05Z: identity-probe-weekly: Demo key missing";
     await show(d);
-    const c = screen.getByTestId("pt-coll-collector").textContent;
-    expect(c).toContain("last notice 2026-11-20T12:00:05Z: identity-probe-weekly: Demo key missing");
-    expect(c).not.toContain("last error");
+    const n = screen.getByTestId("pt-coll-last-notice").querySelector("summary")?.textContent ?? "";
+    expect(n).toBe("Last notice 2026-11-20 12:00 UTC · identity-probe-weekly: Demo key missing");
+    expect(screen.queryByTestId("pt-coll-last-error")).toBeNull();
   });
 
   it("a quote without conversion reads conversion unavailable", async () => {
     await show(collection());
-    expect(screen.getByTestId("pt-coll-fx-USDC").textContent).toContain("conversion unavailable");
+    expect(screen.getByTestId("pt-coll-fx-USDC").textContent).toBe(
+      "USDC to US dollar: conversion unavailable (identity unverified for 1m)");
     expect(screen.getByTestId("pt-coll-fx-USDT").textContent).toContain("kraken-spot USDTUSD");
-    expect(screen.getByTestId("pt-coll-fx-USDC-1m").textContent).toContain("identity unverified");
   });
 
   it("an API error keeps the last data with a dated note", async () => {
