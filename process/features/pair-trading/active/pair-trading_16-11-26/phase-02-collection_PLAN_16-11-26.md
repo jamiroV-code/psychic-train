@@ -15,8 +15,8 @@ metadata:
 **Umbrella plan:** process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
 **Date**: 16-11-26
 **Complexity**: COMPLEX (one phase of a 9-phase program)
-**Status**: ⏳ PLANNED (inner loop steps 1-3 RESEARCH, INNOVATE, PLAN-SUPPLEMENT done 17-11-26; owner decisions recorded 17-11-26, see [Decision Summary](#decision-summary-innovate-17-11-26) O-1 to O-9; PVL done 18-11-26, Gate CONDITIONAL: EXECUTE waits for Main's registry and REF items R-1 to R-3, the fresh test baseline and the owner's "ENTER EXECUTE MODE", see [Validate Contract](#validate-contract))
-**Phase status:** ⏳ PLANNED
+**Status**: ✅ VERIFIED
+**Phase status:** ✅ VERIFIED (21-11-26: EXECUTE done, H2/H3 recorded, review findings closed, EVL PASS at `1cab2dac` (API certified `bc1c6660`), phase report written; owner User Confirmation 2026-11-21 "works" on the PC; logon-task registration owner-deferred to post-merge, O-18)
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_REPORT_16-11-26.md (flat in the program task folder)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
 **Contracts:** pair-trading-contracts_REF_16-11-26.md (sections 6, 8.1-8.3, 8.6, 9, 10, 14). **Ownership:** phase-blast-radius-registry.md (Phase 02 rows)
@@ -329,10 +329,10 @@ Status meanings:
 - 🚧 BLOCKED - Has issues
 
 After each phase, document:
-- [ ] What was tested manually
-- [ ] Data verified in the store (show command + result)
-- [ ] Errors encountered and fixed
-- [ ] User confirmation received
+- [x] What was tested manually (owner preview on the PC 2026-11-21: data, then the reworked collection block)
+- [x] Data verified in the store (H2, H3 on the pilot cache root; see the phase report)
+- [x] Errors encountered and fixed (Execution Record, review fix cycles, preview fixes)
+- [x] User confirmation received (2026-11-21, "works")
 
 ---
 
@@ -596,9 +596,9 @@ Orchestrator reads this before deciding which subagent to spawn next. The canoni
 - [x] 2. INNOVATE — innovate-agent: approach confirmed against the contracts REF (derive at read or write, partition layout); Decision Summary written. Done 17-11-26: [Decision Summary](#decision-summary-innovate-17-11-26) I-1 to I-7.
 - [x] 3. PLAN-SUPPLEMENT — plan-agent: this plan updated with the bar-source order, the approved shares, the chosen Step F branch and the approved source list; Inner Loop Refresh Note if sections changed (or "n/a — research clean"). Done 17-11-26 with proposals; the owner's answers of 17-11-26 are recorded (Decision Summary O-1 to O-9; Step F-B chosen; shares and sources approved; Step 0.10 added as the first EXECUTE step).
 - [x] 4. PVL — vc-validate-agent: full V1-V7; validate-contract written per `.claude/skills/vc-validate-findings/references/example-validate-output.md` (Status / Gate / Plan updates applied / Execute-agent instructions / Test gates / High-risk pack / Backlog artifacts / Known gaps / Accepted by); then STOP for the owner. Done 18-11-26 (P02Validate, Opus): Gate CONDITIONAL, P1-P14 applied, conditions R-1 to R-3 for Main, see [Validate Contract](#validate-contract).
-- [ ] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 02; all checklist items done; per-step test gates green
-- [ ] 6. EVL — independent tester: all gates green; regression checked; EVL HANDOFF SUMMARY written
-- [ ] 7. UPDATE PROCESS — phase report written, umbrella state updated, commit done; then STOP for the owner
+- [x] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 02; all checklist items done; per-step test gates green. Done 19-21-11-26 (P02Execute, Opus): Steps 0.10, A-H, review and preview fixes; code final `1cab2dac`.
+- [x] 6. EVL — independent tester: all gates green; regression checked; EVL HANDOFF SUMMARY written. Done 20-21-11-26 (P02EVL): first EVL PASS_WITH_CONCERNS, EVL delta runs 1-4, closing verdict PASS at `1cab2dac`.
+- [x] 7. UPDATE PROCESS — phase report written, umbrella state updated, commit done; then STOP for the owner. Done 21-11-26: `phase-02-collection_REPORT_16-11-26.md`; owner User Confirmation 2026-11-21; commit by Main.
 
 **Validate-contract required before execute.** If step 4 (PVL) is unchecked or `## Validate Contract`
 reads "(placeholder — vc-validate-agent writes this section before EXECUTE)", the orchestrator must
@@ -656,13 +656,13 @@ Manual test for the owner after EVL: open `/pair-trading`, open the status panel
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_PLAN_16-11-26.md`
-- Last completed step: inner loop steps 1-3 (RESEARCH, INNOVATE, PLAN-SUPPLEMENT) on 17-11-26; owner decisions recorded 17-11-26 (O-1 to O-9); PVL (loop step 4) on 18-11-26, Gate CONDITIONAL
-- Validate-contract status: written 18-11-26 (inner-pvl: phase-02), Gate CONDITIONAL; conditions R-1 to R-3 and the fresh baseline are Main's
+- Last completed step: UPDATE PROCESS (inner loop step 7, 21-11-26) and owner User Confirmation 2026-11-21; status ✅ VERIFIED. Report: `process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_REPORT_16-11-26.md`
+- Validate-contract status: written 18-11-26 (inner-pvl: phase-02), Gate CONDITIONAL; conditions R-1 to R-3 and the baseline met before EXECUTE
 - Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md` (sections 1, 3, 5, 6, 8, 8.6, 9); `phase-blast-radius-registry.md`; the Phase 01 report; `process/context/data-sources/all-data-sources.md` (provider rows); the perp plan (read only); the documentation pages listed under Research Findings
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
 - Contract changes: CR-PT-02-1 (`collector_jobs.py`) and CR-PT-02-2 (`identity.json` `references` block) accepted by the contract owner on 16-11-26. CR-05-1 resolved 17-11-26 (host shares in the shared file `budget_shares.json`, created by this phase, read by `budget.py`). CR-PT-02-3 (perp identity rule, evidence method `price-consistency`) and CR-PT-02-4 (Hyperliquid quote, identity probe v2 with its transfers) resolved 17-11-26. None open.
-- Next step: Main records R-1 to R-3 in the registry and REF and saves the test baseline on the EXECUTE base commit; then STOP for the owner's "ENTER EXECUTE MODE" for Phase 02. In EXECUTE, Step 0.10 (identity probe v2 and the owner's approval of its differences) comes first. The Step D0 fill probe runs before the conversion adapter is chosen. Any Kraken call needs an approved share first. The D-PT-4 decision-log entry is owed by the Master Planner. No candidate data endpoint is called outside these approved steps (RIPER-5).
+- Next step: Phase 02 is closed (✅ VERIFIED 2026-11-21). Next phase (owner decision 2026-11-21): Phase 03 - Screen (`phase-03-screen_PLAN_16-11-26.md`), on a branch from Phase 02's head; it starts with a mockup of the Screen and Pair views for the owner, then RESEARCH, PLAN-SUPPLEMENT and PVL. Phase 03's baseline may reuse Phase 02's EVL numbers (`api`/`deploy` unchanged since `bc1c6660`, `web` since `1cab2dac`). Phase 06 Stage 1 follows Phase 03, from Phase 03's head. After the merge the owner copies the pilot cache data and registers the collector task (O-18; backlog B-h).
 
 ---
 
