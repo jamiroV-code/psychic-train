@@ -413,7 +413,7 @@ def snapshot() -> dict[str, HostBudget]     # for GET /collection
   - **C5** spot volume worker (`spot_volume_refresh` -> `attention/spot_volume.py`): `api.binance.com`, `api.exchange.coinbase.com`, `api.kraken.com`, DefiLlama; daily 00:40 UTC. Also `attention/exchange_volume.py` (`ccxt.binance`).
   - **C6** perp S1 snapshot: `api.hyperliquid.xyz`, hourly at :55.
   - **C7** perp S2 jobs (not authorized; not running): `fapi.binance.com`, `api.bybit.com`, `api.hyperliquid.xyz`, `data.binance.vision`.
-  - **C8** Phase 01 identity probe and its v2 (owner-run): all five probe hosts.
+  - **C8** Phase 01 identity probe and its v2 (owner-run): all five probe hosts. Since owner decision O-19 (2026-11-21) the Phase 02 weekly identity probe's verification calls to `fapi.binance.com` and `api.hyperliquid.xyz` go through `budget.acquire` on their own shares (table below), and its `api.binance.com` and `api.bybit.com` calls go through the ledger on the existing shares of those hosts.
   - **C13** the Phase 02 collector.
   - **C14** this program's CoinGecko Demo-key callers (section 16 rows 1-9): `api.coingecko.com`, all through `budget.acquire` with the section 16 caps.
   - The attention collector (`api/data/attention_collector.py` -> `attention_pc_refresh`) calls X and Reddit only, no exchange host (read 17-11-26).
@@ -433,8 +433,10 @@ def snapshot() -> dict[str, HostBudget]     # for GET /collection
   | `api.bybit.com` | 600 requests / 5 s | 50 requests / 5 s |
   | `www.bitstamp.net` | 10,000 requests / 600 s | 600 requests / 600 s |
   | `api.coingecko.com` (Demo key, owner 19-11-26) | 100 requests / 60 s and 10,000 calls / calendar month | 50 requests / 60 s and 9,500 calls / UTC month (multi-window ledger, section 16) |
+  | `fapi.binance.com` (owner 2026-11-21, O-19) | 2,400 weight / 60 s | 240 weight / 60 s, for the Phase 02 weekly identity probe's verification calls only |
+  | `api.hyperliquid.xyz` (owner 2026-11-21, O-19) | 1,200 weight / 60 s | 120 weight / 60 s, for the Phase 02 weekly identity probe's verification calls only |
 
-  Proposed and not yet approved, asked when the perp bar sources are: `fapi.binance.com` 480 weight / 60 s, `api.hyperliquid.xyz` 240 weight / 60 s. `api.kraken.com` has no share; one is asked only if the conversion fallback triggers.
+  O-19 (owner 2026-11-21) approves these two shares for the probe's identity verification reads only (perp rules 9 and 10, section 5); it changes no source's `collect`, `retain` or `display` scope and approves no perp bar collection. Phase 02 writes the two `budget_shares.json` rows. A later use of either host (perp bar sources, Phase 04 activity) needs its own owner approval; the earlier proposal for the perp bar sources (`fapi.binance.com` 480 weight / 60 s, `api.hyperliquid.xyz` 240 weight / 60 s) is still not approved. `api.kraken.com` has its own share from Phase 02 decision O-12 (10 requests / 60 s, 2026-11-20).
 - Perp lane: no agreement exists and none is invented. Both lanes want the forward-only Hyperliquid `metaAndAssetCtxs` snapshot. Phase 02 and Phase 04 plans must work with the perp lane absent (C-9) and must not read, write or lock anything under `cache/perp/`. A shared-collection agreement is an owner decision (D-PT-5); until then this program collects its own copy within its share.
 - Phases 05 and 06: adapters that call a venue host (exchange announcements, margin borrow) call `budget.acquire`, so they wait for Phase 02, and each of their hosts needs a row in `budget_shares.json` (rule above). Since 19-11-26 every CoinGecko Demo-key call (section 16, including Phase 06 Stage 1's rows 1 and 4) also goes through `budget.acquire` for `api.coingecko.com`, so those steps wait for Phase 02. Phase 06 Stage 1's curated-file archive, page watcher and XRPL check and Phase 05's publisher feeds call no budgeted host.
 
@@ -676,6 +678,10 @@ Changes from the owner decisions of 2026-11-20 on CoinGecko storage (Q-CG-1 and 
 - CR-CG-3 (O-CG-ENC, option "dpapi"; sections 16.3, 16.4, 12.1): every stored CoinGecko response value (prices, supply, volumes, market values, profiles, tickers, derivatives, global and category figures, treasury) is encrypted at rest with Windows DPAPI (`CryptProtectData`, per-user scope) in `coingecko_store.py` (Phase 06 Stage 1 S1-CG1); readers decrypt; a file that fails to decrypt reads `source-unavailable`, reason `stored CoinGecko file unreadable`, value `None`, never 0. No new `ValueState` value.
 - CR-CG-4 (section 16.3; Phase 02 Decision Summary O-10): the owner-run identity-probe script may run keyless with a 15 s pause; collector jobs (row 9's weekly job included) never call CoinGecko without the key. Closes Phase 06 condition C5's REF part; the probe's keyless script path is allowed, not a Phase 02 defect.
 - R-4 (registry, Phase 06 Stage 1 condition C4): `api/tests/pair_trading/test_collector.py::test_the_committed_job_list_is_explicit_and_ordered` is a shared-entry assertion with the `collector_jobs.py` holder chain 02 -> 06 Stage 1 -> 04 -> 08 -> 06 Stage 2, each holder adding only its own lines (R-1 pattern); registry default order corrected to 01 -> 02 -> 06 Stage 1 -> 03 -> ...; Phase 02 hand-off: the collector is restarted after any pull that adds job lines.
+
+Change from the owner decision of 2026-11-21 (Phase 02 identity-probe shares; contract owner, 21-11-26; umbrella reconciled the same day; the Phase 02 plan and `budget_shares.json` are Phase 02's and were not edited here):
+
+- CR-PT-02-5 (O-19; section 9 caller C8 and the shares table): `fapi.binance.com` 240 of 2,400 weight per 60 s and `api.hyperliquid.xyz` 120 of 1,200 weight per 60 s, approved for the Phase 02 weekly identity probe's verification calls only, with no `collect`, `retain` or `display` change; the probe's `api.binance.com` and `api.bybit.com` calls also go through the ledger on those hosts' existing shares.
 
 ## 16. CoinGecko free plan (19-11-26)
 
