@@ -753,3 +753,12 @@ def test_owner_rejected_keys_are_marked_previously_rejected_not_new():
     assert "## Differences against the reviewed registry (1 new" in text and "Previously rejected" in text
     out = probe.apply_approved(reviewed, prop, set())
     assert out["coins"]["bitcoin"]["markets"][0]["status"] == "unverified"        # never auto-applied
+
+
+def test_a_keyless_401_stops_with_the_status_not_a_key_rejection(registry, isolated_cache, monkeypatch):
+    """Re-check Low 2: no key was sent, so the reason names the status; the run still stops."""
+    monkeypatch.delenv(probe.COINGECKO_KEY_ENV, raising=False)
+    rec = Recorder(override=lambda req: httpx.Response(403) if req.url.host == "api.coingecko.com" else None)
+    doc = json.loads((_run(rec) / "proposal.json").read_text())
+    assert doc["stopped"] == "api.coingecko.com answered 403"
+    assert len([c for c in rec.calls if c.startswith("api.coingecko.com")]) == 1

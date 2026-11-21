@@ -43,3 +43,18 @@ def test_prune_drops_whole_old_files_and_never_touches_1d():
     d = bar_store.series_dir("bitcoin", "binance-spot", "BTCUSDT", "1m")
     assert list(d.glob("*.parquet")) == []
     assert len(bar_store.read_bars("bitcoin", "1d", ts("2015-01-01"), NOW, now=NOW).frame) == 3
+
+
+def test_prune_does_not_open_partitions_wholly_after_the_cutoff(monkeypatch):
+    """Re-check Low 3: only partitions that can hold a bar older than the cutoff are read; boundaries unchanged."""
+    cutoff = NOW - bar_store.RETENTION["1m"]
+    bar_store.write_bars("bitcoin", "binance-spot", "BTCUSDT", "1m", bars(cutoff - timedelta(minutes=2), 5), now=NOW)
+    bar_store.write_bars("bitcoin", "binance-spot", "BTCUSDT", "1m", bars(NOW - timedelta(days=3), 5), now=NOW)
+    bar_store.write_bars("bitcoin", "binance-spot", "BTCUSDT", "1m", bars(NOW - timedelta(days=1), 5), now=NOW)
+    opened, real = [], bar_store._read_files
+    monkeypatch.setattr(bar_store, "_read_files", lambda files, *a, **k: opened.extend(files) or real(files, *a, **k))
+    pulses = []
+    assert bar_store.prune(NOW, pulse=lambda: pulses.append(1)) == 2
+    assert [p.stem for p in opened] == [cutoff.strftime("%Y-%m-%d")] and pulses
+    s = bar_store.read_bars("bitcoin", "1m", cutoff - timedelta(minutes=5), NOW, now=NOW)
+    assert s.first_bar == cutoff and len(s.frame) == 13

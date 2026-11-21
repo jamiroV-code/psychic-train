@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -105,6 +106,16 @@ def _key_end(key: str) -> pd.Timestamp | None:
     if len(key) == 7:
         return pd.Timestamp(key + "-01", tz="UTC") + pd.offsets.MonthBegin(1)
     return pd.Timestamp(f"{int(key) + 1}-01-01", tz="UTC")
+
+
+def _key_start(key: str) -> pd.Timestamp | None:
+    if key == "all":
+        return None
+    if len(key) == 10:
+        return pd.Timestamp(key, tz="UTC")
+    if len(key) == 7:
+        return pd.Timestamp(key + "-01", tz="UTC")
+    return pd.Timestamp(f"{int(key)}-01-01", tz="UTC")
 
 
 def _naive(t) -> datetime:
@@ -390,8 +401,10 @@ def coverage(interval: str) -> dict[str, SeriesCoverage]:
     return out
 
 
-def prune(now: datetime) -> int:
-    """Remove bars older than the D-PT-4 retention per interval, and nothing else. Returns rows removed."""
+def prune(now: datetime, *, pulse: Callable[[], None] | None = None) -> int:
+    """Remove bars older than the D-PT-4 retention per interval, and nothing else. Returns rows removed. A partition
+    that starts at or after the cutoff holds no old bar and is not read; `pulse` (the collector heartbeat) runs per
+    partition read."""
     removed = 0
     root = _root()
     if not root.exists():
@@ -401,6 +414,11 @@ def prune(now: datetime) -> int:
             continue
         cutoff = pd.Timestamp(now) - keep
         for p in root.glob(f"*/*/*/{interval}/*.parquet"):
+            start = _key_start(p.stem)
+            if start is not None and start >= cutoff:
+                continue
+            if pulse is not None:
+                pulse()
             end = _key_end(p.stem)
             f = _read_files([p])
             if end is not None and end <= cutoff:

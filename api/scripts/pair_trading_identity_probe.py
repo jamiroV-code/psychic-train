@@ -202,8 +202,9 @@ def _get(res: ProbeResult, client: httpx.Client, method: str, url: str, **kw) ->
         header = int(h) if h and h.isdigit() and host in ("api.binance.com", "fapi.binance.com") else None
         if status == 429:
             raise RateLimited(f"{host} answered 429")
-        if host == "api.coingecko.com" and status in (401, 403):
-            raise RateLimited(KEY_REJECTED)                # REF 16.3: the job stops; no retry with or without a key
+        if host == "api.coingecko.com" and status in (401, 403):   # REF 16.3: the run stops either way
+            keyed = bool((kw.get("headers") or {}).get(COINGECKO_KEY_HEADER))
+            raise RateLimited(KEY_REJECTED if keyed else f"{host} answered {status}")
         r.raise_for_status()
         return r.json()
     finally:

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from api.data.pair_trading import bar_store, budget, collector, collector_jobs, sources
+from api.data.pair_trading import bar_store, budget, collector, collector_heartbeat, collector_jobs, sources
 from api.data.pair_trading.bars_binance_spot import FetchResult
 from api.tests.pair_trading.fixtures.bars.helpers import install
 
@@ -410,3 +410,31 @@ def test_the_identity_probe_job_reports_a_stopped_run(monkeypatch, tmp_path, iso
     ctx = collector.Context(stop=threading.Event())
     r = collector._identity_probe(ctx)
     assert (r.ok, r.detail) == (False, "Demo key rejected") and seen["stop"] is ctx.stop and seen["pulse"]
+
+
+def test_a_failed_weekly_job_reruns_at_the_next_tick_and_is_not_persisted(isolated_cache):
+    """Re-check Low 1: a probe that failed without a request (Demo key missing) or was stopped is retried at the next
+    tick; only an ok run is saved. A failed run that made requests waits an hour, not seven days."""
+    results = [collector.JobResult(ok=False, detail="Demo key missing"), collector.JobResult(ok=True)]
+    runs = []
+
+    def run(ctx):
+        runs.append(ctx.clock())
+        return results.pop(0)
+
+    weekly = collector.Job("weekly", None, 7 * 86400, 0, run)
+    clock = Clock(DAY0)
+    collector.run_forever([weekly], ctx=_ctx(clock, Ledger(), {}), stop=threading.Event(), max_ticks=1)
+    assert collector_heartbeat.load_job_runs() == {}
+    collector.run_forever([weekly], ctx=_ctx(clock, Ledger(), {}), stop=threading.Event(), max_ticks=1)
+    assert len(runs) == 2 and "weekly" in collector_heartbeat.load_job_runs()
+
+    calls = []
+    busy = collector.Job("busy", None, 7 * 86400, 0, lambda ctx: calls.append(1) or collector.JobResult(
+        ok=False, detail="api.coingecko.com answered 429", requests=3))
+    last: dict[str, float] = {}
+    ctx = _ctx(clock, Ledger(), {})
+    collector.run_once(clock(), [busy], last, ctx)
+    collector.run_once(clock() + 60, [busy], last, ctx)
+    collector.run_once(clock() + 3600, [busy], last, ctx)
+    assert len(calls) == 2

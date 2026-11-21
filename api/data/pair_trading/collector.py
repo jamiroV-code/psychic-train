@@ -44,7 +44,8 @@ EXIT_OK, EXIT_FLAG_OFF, EXIT_REFUSED, EXIT_START_FAILED = 0, 2, 3, 4
 FLAG = "PAIR_TRADING_COLLECTOR"
 TICK_S = 10.0
 PULSE_S = 60.0
-PERSISTED_CADENCE_S = 86400                         # jobs this slow keep their last run across restarts
+PERSISTED_CADENCE_S = 86400                         # jobs this slow keep their last ok run across restarts
+FAILED_RETRY_S = 3600                               # a slow job that failed after making requests retries this late
 SWEEP_CADENCE_S = {"1m": 300, "15m": 900, "1h": 3600, "1d": 86400}
 DAILY_AT_S = 300                                    # 00:05 UTC
 FIRST_SWEEP_BARS = 1000                             # a series without bars starts this far back; backfill does the rest
@@ -283,7 +284,7 @@ def _backfill(ctx: Context) -> JobResult:
 
 
 def _prune(ctx: Context) -> JobResult:
-    n = bar_store.prune(ctx.now())
+    n = bar_store.prune(ctx.now(), pulse=ctx.pulse)
     ctx.last_bars.clear()
     ctx.first_bars.clear()
     return JobResult(ok=True, detail=f"pruned {n} rows")
@@ -318,9 +319,11 @@ def _identity_probe(ctx: Context) -> JobResult:
         return JobResult(ok=False, detail="Demo key missing")
     out = probe.run(factory=lambda: httpx.Client(timeout=20.0, headers={"User-Agent": "my_site identity probe"}),
                     stop=ctx.stop, pulse=ctx.pulse)
-    stopped = json.loads((out / "proposal.json").read_text(encoding="utf-8")).get("stopped")
+    doc = json.loads((out / "proposal.json").read_text(encoding="utf-8"))
+    stopped = doc.get("stopped")
     if stopped:                                     # Demo key rejected, rate-limited, ledger refusal or a stop
-        return JobResult(ok=False, detail=stopped)
+        return JobResult(ok=False, detail=stopped,
+                         requests=0 if stopped == probe.STOPPED else sum((doc.get("calls") or {}).values()))
     return JobResult(ok=True, detail=f"proposal written to {out}")
 
 
@@ -345,7 +348,12 @@ def run_once(now: float, jobs: list[Job], last: dict[str, float], ctx: Context,
         except Exception as exc:  # noqa: BLE001 - a failing job never stops the bar sweeps
             log.exception("job %s failed", job.name)
             r = JobResult(ok=False, detail=f"{type(exc).__name__}: {exc}")
-        last[job.name] = now
+        if r.ok or job.cadence_s < PERSISTED_CADENCE_S:
+            last[job.name] = now
+        elif r.requests:                            # a daily or weekly job that failed after requests: retry in an hour
+            last[job.name] = now - job.cadence_s + FAILED_RETRY_S if job.daily_at_s is None else now
+        else:                                       # failed before any request (Demo key missing) or stopped: next tick
+            last.pop(job.name, None)
         out.append((job.name, r))
         if after_job is not None:
             after_job(job, r)
@@ -361,7 +369,7 @@ def run_forever(jobs: list[Job], *, ctx: Context, stop: threading.Event, tick_s:
     ticks = 0
 
     def after_job(job: Job, r: JobResult) -> None:
-        if job.name in slow:                        # a restart does not rerun a daily or weekly job
+        if job.name in slow and r.ok:               # a restart does not rerun a daily or weekly job that succeeded
             collector_heartbeat.save_job_run(job.name, last[job.name])
         at = ctx.now()
         sweep = ({job.sweep_interval: at.strftime("%Y-%m-%dT%H:%M:%SZ")}
