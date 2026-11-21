@@ -1,6 +1,8 @@
 """`/collection` (Phase 02 Step G1): coverage, gaps, conversion coverage, budget use and collector state.
 
-Read from the bar store, the ledger snapshot and the collector heartbeat only; no provider call inside the request.
+Read from the bar store's per-series summaries (never the bar files themselves), the ledger snapshot and the collector
+heartbeat only; no provider call inside the request. `sources[]` counts, per source, the coins (bar sources) or
+reference ids (conversion sources) with at least one stored bar.
 A source with no stored bar reads `not-collected-yet`, never zero; a failed source keeps its last good bar time with
 `unavailable_since`; a halted host shows its halt end.
 """
@@ -36,12 +38,14 @@ def _value_state(st: SourceStatus) -> tuple[str, str | None]:
 
 
 def _interval(row: sources.SourceRow, st: SourceStatus, interval: str, series: list[tuple[str, str]],
-              total: int) -> IntervalCoverage:
+              total: int, stored: set[str]) -> IntervalCoverage:
+    """Coverage of one interval; adds the ids with stored bars to `stored`."""
     stats = {}
     for cid, market in series:
         s = bar_store.series_stats(cid, row.id, market, interval)
         if s is not None:
             stats[(cid, market)] = s
+    stored.update(cid for cid, _ in stats)
     covered = len({cid for cid, _ in stats})
     if not stats:
         missing = Sourced(value=None, state="not-collected-yet", reason="no bars stored yet")
@@ -58,7 +62,7 @@ def _interval(row: sources.SourceRow, st: SourceStatus, interval: str, series: l
                             gap_count=Sourced(value=sum(s[2] for s in stats.values()), **kw))
 
 
-def _bar_sources(reg, rows, now) -> list[SourceCollection]:
+def _bar_sources(reg, rows, now, stored: dict[str, set[str]]) -> list[SourceCollection]:
     out = []
     for sid, row in rows.items():
         if row.family != "bars":
@@ -68,14 +72,16 @@ def _bar_sources(reg, rows, now) -> list[SourceCollection]:
                   if m.source_id == sid and m.status == "verified" and m.valid_to is None]
         total = len({cid for cid, _ in series})
         approved = sources.permits(sid, "display", rows)
+        got = stored.setdefault(sid, set())
         out.append(SourceCollection(
             source_id=sid, label=row.label, state=st.state, last_success_at=st.last_success_at,
             unavailable_since=st.unavailable_since,
-            intervals=[_interval(row, st, iv, series if approved else [], total) for iv in INTERVALS]))
+            intervals=[_interval(row, st, iv, series if approved else [], total, got) for iv in INTERVALS]))
     return out
 
 
-def _conversion(reg, rows, now) -> list[ConversionCoverage]:
+def _conversion(reg, rows, now, stored: dict[str, set[str]], served: dict[str, set[str]]
+                ) -> list[ConversionCoverage]:
     out = []
     for quote, ref in usd_conversion.REFERENCE_FOR_QUOTE.items():
         entry = reg.references.get(ref)
@@ -89,8 +95,11 @@ def _conversion(reg, rows, now) -> list[ConversionCoverage]:
             continue
         row = rows[m.source_id]
         st = _status(row, now)
+        served.setdefault(m.source_id, set()).add(ref)
+        got = stored.setdefault(m.source_id, set())
         out.append(ConversionCoverage(quote=quote, reference_id=ref, source_id=m.source_id, market=m.market,
-                                      intervals=[_interval(row, st, iv, [(ref, m.market)], 1) for iv in INTERVALS]))
+                                      intervals=[_interval(row, st, iv, [(ref, m.market)], 1, got)
+                                                 for iv in INTERVALS]))
     return out
 
 
@@ -117,7 +126,16 @@ def build_collection(now: datetime | None = None) -> CollectionResponse:
     now = now or datetime.now(timezone.utc)
     rows = sources.load()
     reg = identity.load_registry(rows)
-    statuses = [s for s in sources.status_rows(total=len(reg.coins), covered={}, now=now, rows=rows)
-                if s.family in ("bars", "conversion")]
-    return CollectionResponse(generated_at=_iso(now), sources=statuses, bar_sources=_bar_sources(reg, rows, now),
-                              conversion=_conversion(reg, rows, now), budget=_budget(now), collector=_collector(now))
+    stored: dict[str, set[str]] = {}
+    served: dict[str, set[str]] = {}
+    bar_sources = _bar_sources(reg, rows, now, stored)
+    conversion = _conversion(reg, rows, now, stored, served)
+    statuses = []
+    for s in sources.status_rows(total=len(reg.coins), covered={k: len(v) for k, v in stored.items()}, now=now,
+                                 rows=rows):
+        if s.family == "conversion":                # counted against the reference ids it serves, not the coins
+            s = s.model_copy(update={"total": len(served.get(s.source_id, ()))})
+        if s.family in ("bars", "conversion"):
+            statuses.append(s)
+    return CollectionResponse(generated_at=_iso(now), sources=statuses, bar_sources=bar_sources,
+                              conversion=conversion, budget=_budget(now), collector=_collector(now))

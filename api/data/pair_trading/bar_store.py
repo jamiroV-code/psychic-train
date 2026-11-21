@@ -10,12 +10,21 @@ Rows are REF 8.1 exactly: prices in the native quote per one coin (the adapter a
 gap stays a gap. `gaps` are half-open spans `[first missing ts_open, ts_open after the last missing bar)` on the grid
 between the series' first bar and the newest bar read. 5m and 4h are derived at read from 1m and 1h (`bar_derive`).
 
+Each series folder keeps `_summary.json`: per partition file its size and mtime, row count, first and newest bar and
+the gaps inside it. `write_bars` and `prune` update it; `series_stats` (and with it `/collection` and `coverage`)
+reads it instead of the bar files. An entry whose file size or mtime no longer match (a lost update between two
+writers, a file changed by hand) or a missing summary is recomputed from that file alone and saved again, so the
+summary is a cache that is never trusted against the files; `rebuild_summaries` fills it for an existing store.
+
 State order: source approval, then identity (`identity-unverified`, `no-market-data-source`: no frame), then
 `not-collected-yet` (no bars), then the source's own sweep status (`source-unavailable` with the last good bars and
 `unavailable_since`; `stale` from the last successful sweep against `stale_after_seconds`, never from bar age).
 """
 from __future__ import annotations
 
+import json
+import logging
+import os
 import re
 import shutil
 from collections.abc import Callable
@@ -43,6 +52,8 @@ COLUMNS = ["ts_open", "open", "high", "low", "close", "volume_base", "volume_quo
            "source_id", "market", "quote", "fetched_at"]
 NULLABLE = ("volume_quote", "trade_count", "taker_buy_base")
 _SAFE = re.compile(r"^[A-Za-z0-9._-]+$")
+SUMMARY = "_summary.json"
+log = logging.getLogger(__name__)
 
 
 class StoreError(ValueError):
@@ -182,12 +193,120 @@ def write_bars(coin_id: str, source_id: str, market: str, interval: str, rows, *
         raise StoreError(f"bar_store: a series has one quote; got {sorted(quotes)}")
     d.mkdir(parents=True, exist_ok=True)
     f = f.drop_duplicates("ts_open", keep="last")
+    touched = {}
     for key, part in f.groupby(f["ts_open"].map(lambda t: _key(t, interval))):
         p = d / f"{key}.parquet"
         old = _read_files([p]) if p.exists() else pd.DataFrame(columns=COLUMNS)
         merged = pd.concat([old[~old["ts_open"].isin(part["ts_open"])], part]) if not old.empty else part
-        cache._atomic_to_parquet(merged.sort_values("ts_open").reset_index(drop=True), p)
+        merged = merged.sort_values("ts_open").reset_index(drop=True)
+        cache._atomic_to_parquet(merged, p)
+        touched[key] = _entry(p, merged["ts_open"], step)
+    _save_summary(d, touched)
     return len(f)
+
+
+# --- per-series summary -------------------------------------------------------------------------------------------
+
+def _stat(p: Path) -> tuple[int, int] | None:
+    try:
+        st = p.stat()
+    except FileNotFoundError:
+        return None
+    return st.st_mtime_ns, st.st_size
+
+
+def _entry(p: Path, ts: pd.Series, step: int, stat: tuple[int, int] | None = None) -> dict | None:
+    """Summary entry of one partition file from its sorted `ts_open` values (as written)."""
+    stat = stat or _stat(p)
+    if stat is None:
+        return None
+    secs = [int(t.timestamp()) for t in ts]
+    gaps = sum(1 for a, b in zip(secs, secs[1:]) if b - a > step)
+    return {"mtime_ns": stat[0], "size": stat[1], "rows": len(secs), "first": secs[0] if secs else None,
+            "last": secs[-1] if secs else None, "gaps": gaps}
+
+
+def _load_summary(d: Path) -> dict:
+    try:
+        doc = json.loads((d / SUMMARY).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    parts = doc.get("parts") if isinstance(doc, dict) else None
+    return parts if isinstance(parts, dict) else {}
+
+
+def _save_summary(d: Path, changes: dict[str, dict | None]) -> dict:
+    """Merge `changes` (None removes a partition) into the saved summary. A failed save (a Windows sharing violation
+    while another process replaces the file) only leaves an entry that the next read recomputes."""
+    parts = _load_summary(d)
+    for key, e in changes.items():
+        if e is None:
+            parts.pop(key, None)
+        else:
+            parts[key] = e
+    try:
+        cache._atomic_write_json({"parts": parts}, d / SUMMARY)
+    except OSError as exc:
+        log.warning("bar summary of %s not saved: %s", d, exc)
+    return parts
+
+
+def _scan_parts(files: dict[str, Path], step: int, conn=None) -> dict[str, tuple[int, int | None, int | None, int]]:
+    """(rows, first, newest, gaps inside) per partition key, read from the files in one query (on `conn` when
+    given, so a rebuild opens one connection for the whole store)."""
+    if conn is None:
+        with cache._connect() as own:
+            return _scan_parts(files, step, own)
+    got = conn.execute(
+        "SELECT filename, count(*), epoch(min(ts_open))::BIGINT, epoch(max(ts_open))::BIGINT, "
+        "count(*) FILTER (WHERE epoch(ts_open) - epoch(prev) > ?) FROM "
+        "(SELECT filename, ts_open, lag(ts_open) OVER (PARTITION BY filename ORDER BY ts_open) AS prev "
+        "FROM read_parquet(?, filename = true)) GROUP BY filename",
+        [step, [str(p) for p in files.values()]]).fetchall()
+    by_name = {Path(name).stem: (int(n), lo, hi, int(g)) for name, n, lo, hi, g in got}
+    return {key: by_name.get(key, (0, None, None, 0)) for key in files}
+
+
+def _parts(d: Path, interval: str, conn=None) -> tuple[list[dict] | None, bool]:
+    """Summary entries of every partition file of a series folder, in time order; entries that do not match their
+    file are recomputed from that file and saved. None when the folder holds no partition file; the flag says
+    whether the summary was written."""
+    try:
+        with os.scandir(d) as it:
+            files = {e.name[:-8]: (Path(e.path), (e.stat().st_mtime_ns, e.stat().st_size))
+                     for e in it if e.name.endswith(".parquet") and not e.name.startswith(".")}
+    except (FileNotFoundError, NotADirectoryError):
+        return None, False
+    if not files:
+        return None, False
+    parts = _load_summary(d)
+    stale = {k: p for k, (p, st) in files.items()
+             if not isinstance(parts.get(k), dict) or (parts[k].get("mtime_ns"), parts[k].get("size")) != st}
+    changes: dict[str, dict | None] = {k: None for k in parts if k not in files}
+    if stale:
+        for k, (n, lo, hi, g) in _scan_parts(stale, STEP_S[interval], conn).items():
+            changes[k] = {"mtime_ns": files[k][1][0], "size": files[k][1][1], "rows": n, "first": lo, "last": hi,
+                          "gaps": g}
+    if changes:
+        _save_summary(d, changes)
+        parts.update({k: e for k, e in changes.items() if e is not None})
+    return [parts[k] for k in sorted(files)], bool(changes)
+
+
+def rebuild_summaries(pulse: Callable[[], None] | None = None) -> int:
+    """Bring every series folder's summary up to date (only files without a matching entry are read), on one
+    database connection. Returns the number of folders whose summary was written."""
+    root = _root()
+    if not root.exists():
+        return 0
+    n = 0
+    with cache._connect() as conn:
+        for interval in FETCHED:
+            for d in root.glob(f"*/*/*/{interval}"):
+                if pulse is not None:
+                    pulse()
+                n += _parts(d, interval, conn)[1]
+    return n
 
 
 def last_bar(coin_id: str, source_id: str, market: str, interval: str) -> pd.Timestamp | None:
@@ -362,17 +481,24 @@ def read_usd_bars(coin_id: str, interval: str, start, end, *, source_id: str | N
 
 def series_stats(coin_id: str, source_id: str, market: str, interval: str
                  ) -> tuple[pd.Timestamp, pd.Timestamp, int] | None:
-    """(first bar, newest bar, gap count) of a fetched-interval series; None when nothing is stored."""
-    files = sorted(series_dir(coin_id, source_id, market, interval).glob("*.parquet"))
-    if not files:
+    """(first bar, newest bar, gap count) of a fetched-interval series; None when nothing is stored. Read from the
+    series summary: partitions in time order, the gaps inside each plus one where the next partition's first bar
+    is more than one step after the previous partition's newest bar."""
+    parts, _ = _parts(series_dir(coin_id, source_id, market, interval), interval)
+    step = STEP_S[interval]
+    lo = hi = None
+    gaps = 0
+    for e in parts or []:
+        if not e["rows"]:
+            continue
+        if hi is not None and e["first"] - hi > step:
+            gaps += 1
+        lo = e["first"] if lo is None else lo
+        hi = e["last"]
+        gaps += e["gaps"]
+    if lo is None:
         return None
-    with cache._connect() as conn:
-        lo, hi, n_gaps = conn.execute(
-            "SELECT min(ts_open)::TIMESTAMP, max(ts_open)::TIMESTAMP, "
-            "count(*) FILTER (WHERE epoch(ts_open) - epoch(prev) > ?) FROM "
-            "(SELECT ts_open, lag(ts_open) OVER (ORDER BY ts_open) AS prev FROM read_parquet(?))",
-            [STEP_S[interval], [str(p) for p in files]]).fetchone()
-    return pd.Timestamp(lo, tz="UTC"), pd.Timestamp(hi, tz="UTC"), int(n_gaps)
+    return pd.Timestamp(lo, unit="s", tz="UTC"), pd.Timestamp(hi, unit="s", tz="UTC"), gaps
 
 
 def coverage(interval: str) -> dict[str, SeriesCoverage]:
@@ -413,6 +539,7 @@ def prune(now: datetime, *, pulse: Callable[[], None] | None = None) -> int:
         if keep is None:
             continue
         cutoff = pd.Timestamp(now) - keep
+        changes: dict[Path, dict[str, dict | None]] = {}
         for p in root.glob(f"*/*/*/{interval}/*.parquet"):
             start = _key_start(p.stem)
             if start is not None and start >= cutoff:
@@ -424,12 +551,18 @@ def prune(now: datetime, *, pulse: Callable[[], None] | None = None) -> int:
             if end is not None and end <= cutoff:
                 removed += len(f)
                 p.unlink()
+                changes.setdefault(p.parent, {})[p.stem] = None
                 continue
             old = f["ts_open"] < cutoff
             if old.any():
                 removed += int(old.sum())
-                cache._atomic_to_parquet(f[~old].reset_index(drop=True), p)
+                kept = f[~old].reset_index(drop=True)
+                cache._atomic_to_parquet(kept, p)
+                changes.setdefault(p.parent, {})[p.stem] = _entry(p, kept["ts_open"], STEP_S[interval])
+        for d, ch in changes.items():
+            if any(d.glob("*.parquet")):
+                _save_summary(d, ch)
         for d in root.glob(f"*/*/*/{interval}"):
-            if d.is_dir() and not any(d.iterdir()):
+            if d.is_dir() and not any(d.glob("*.parquet")):
                 shutil.rmtree(d)
     return removed

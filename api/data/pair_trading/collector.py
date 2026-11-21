@@ -444,6 +444,12 @@ def main(env=None, *, stop: threading.Event | None = None, ctx: Context | None =
         collector_heartbeat.release_lock()
         return EXIT_START_FAILED
     try:
+        try:                                        # a store written before the summaries existed: fill them once
+            n = bar_store.rebuild_summaries()
+            if n:
+                log.info("bar summaries written for %d series folders", n)
+        except Exception:  # noqa: BLE001 - /collection recomputes a missing summary itself
+            log.exception("bar summaries not rebuilt")
         run_forever(jobs, ctx=ctx, stop=stop, max_ticks=max_ticks)
     finally:
         collector_heartbeat.mark_stopped(ctx.now())

@@ -115,3 +115,14 @@ def test_the_collector_notice_is_shown_apart_from_the_last_error():
     collector_heartbeat.beat(NOW, started_at=NOW, notice="identity-probe-weekly: Demo key missing")
     c = _get()["collector"]
     assert c["last_notice"] == f"{_iso(NOW)}: identity-probe-weekly: Demo key missing" and c["last_error"] is None
+
+
+def test_sources_count_coins_with_stored_bars_never_a_false_zero():
+    """Preview fix 2026-11-21: `sources[]` covered = coins with at least one stored bar on that source."""
+    bar_store.write_bars("bitcoin", "binance-spot", "BTCUSDT", "1m", bars(DAY, 3), now=NOW)
+    bar_store.write_bars("bitcoin", "binance-spot", "BTCUSDT", "1h", bars(DAY, 2, "1h"), now=NOW)
+    body = _get()
+    rows = {s["source_id"]: s for s in body["sources"]}
+    assert rows["binance-spot"]["covered"] == 1
+    assert rows["bybit-spot"]["covered"] == 0                   # truly none stored
+    assert rows["binance-spot"]["total"] == rows["bybit-spot"]["total"]

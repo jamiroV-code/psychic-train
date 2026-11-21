@@ -177,13 +177,13 @@ def test_backfill_writes_trade_bars_and_resumes_after_interruption(isolated_cach
     r2 = fx_kraken.backfill("USDTUSD", start=start, end=end, now=NOW, client_factory=_client(rec2), page=40)
     assert r2["done"] is True and int(rec2.calls[0].url.params["since"]) >= int(start.timestamp() * 1e9)
     assert len(rec1.calls) == 3                                              # two pages, then the failure
-    one = bar_store._read_files(sorted(bar_store.series_dir("usdt-usd", "kraken-spot", "USDTUSD", "1m").glob("*")))
+    one = bar_store._read_files(sorted(bar_store.series_dir("usdt-usd", "kraken-spot", "USDTUSD", "1m").glob("*.parquet")))
     expected = fx_kraken.trades_to_bars(trades, "1m", covered_from=start.timestamp(),
                                         covered_until=end.timestamp(), market="USDTUSD", fetched_at=NOW)
     assert list(one["ts_open"]) == [r["ts_open"] for r in expected]           # resume lost nothing
     assert list(one["close"]) == pytest.approx([r["close"] for r in expected])
     assert len(one) < 180                                                    # silent minutes stay gaps
-    hours = bar_store._read_files(sorted(bar_store.series_dir("usdt-usd", "kraken-spot", "USDTUSD", "1h").glob("*")))
+    hours = bar_store._read_files(sorted(bar_store.series_dir("usdt-usd", "kraken-spot", "USDTUSD", "1h").glob("*.parquet")))
     assert len(hours) == 3
     manifest = json.loads(fx_kraken.manifest_path("USDTUSD").read_text())
     assert manifest["label"] == "kraken-spot trades" and manifest["done"] is True
@@ -197,8 +197,8 @@ def test_backfill_retention_per_interval(isolated_cache):
     start = end - timedelta(days=40)
     trades = [_t(1.0, 1, start.timestamp() + 3600 * h + 10) for h in range(40 * 24)]
     fx_kraken.backfill("USDTUSD", start=start, end=end, now=NOW, client_factory=_client(Kraken(_trades_server(trades))))
-    one = bar_store._read_files(sorted(bar_store.series_dir("usdt-usd", "kraken-spot", "USDTUSD", "1m").glob("*")))
-    hour = bar_store._read_files(sorted(bar_store.series_dir("usdt-usd", "kraken-spot", "USDTUSD", "1h").glob("*")))
+    one = bar_store._read_files(sorted(bar_store.series_dir("usdt-usd", "kraken-spot", "USDTUSD", "1m").glob("*.parquet")))
+    hour = bar_store._read_files(sorted(bar_store.series_dir("usdt-usd", "kraken-spot", "USDTUSD", "1h").glob("*.parquet")))
     assert one["ts_open"].min() >= ts("2026-10-20 06:00") and len(hour) == 40 * 24
 
 

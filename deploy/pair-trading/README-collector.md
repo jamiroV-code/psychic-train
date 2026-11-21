@@ -28,7 +28,11 @@ Everything is under the cache root the API uses (`CacheRoot` in `%LOCALAPPDATA%\
   `collector.lock`: the single-instance lock (pid and process creation time, so a reused pid does not hold it);
   `job_runs.json`: last runs of the daily and weekly jobs (prune, identity probe), so a restart does not rerun them.
 - `pair_trading\_budget\<host>.json`: the venue budget ledger shared by every program caller that imports it.
-- `pair_trading\bars\...`: the bars, one folder per coin, source, market and interval.
+- `pair_trading\bars\...`: the bars, one folder per coin, source, market and interval. Each folder keeps
+  `_summary.json` (per day, month or year file: first and newest bar, row count, gaps), which `/collection` reads
+  instead of the bar files. The collector brings every summary up to date when it starts (about 15 s for the H3
+  store); until then the first `/collection` call on a store without summaries reads every bar file once (about
+  35 s there) and saves them.
 
 The status panel on `/pair-trading` reads the collector state from the heartbeat: `running`, `not-running` (with
 the last tick) or `not-started`.
