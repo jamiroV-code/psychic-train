@@ -904,3 +904,26 @@ EXECUTE worker P02Execute (Opus), worktree `C:/Users/jamir/Documents/my_site-pai
   - E2E: the plan's form `pnpm test:e2e -- pair-trading-screen pairs` passes `--` through and ran the whole suite (98 tests, 22:07:11Z-22:13:58Z): 94 passed, 4 failed: `pair-trading-screen.spec.ts:104` (this phase: the collection seed recorded source statuses, so `binance-usdm` read stale instead of "not collected yet"; fixed in `37ab11ee`), two narrative screenshots (baseline failures), and `daily-data-gap` (ENOENT on a temp manifest, outside the pair-trading and pairs specs). Re-run `pnpm test:e2e pair-trading-screen pairs` after the fix: 17 passed (22:16:12Z-22:17:46Z, `37ab11ee`).
   - `uv run --project api pytest api/tests/pair_trading -q` 284 passed (22:02:03Z-22:04:14Z); `UV_FROZEN=1 uv run --project api pytest api/ -q` on `55437799`: 4189 passed, 6 skipped, 8 deselected, 0 failed (22:04:27Z-22:26:44Z; baseline 4028 passed). The later seed fix `37ab11ee` changes only `pair_trading_seed/collection.py`: `test_seed_collection.py` 7 passed and the E2E re-run above cover it.
 - **Next:** EVL by an independent tester (Phase loop step 6), then UPDATE PROCESS (phase report). The owner registers the logon task after the merge (O-18).
+
+### EVL (independent tester P02EVL, 20-11-26)
+
+Code under test: HEAD `fa7b608d` (code last changed in `37ab11ee`), base `a0315fcb`. `UV_FROZEN=1`, times UTC, each gate run once.
+
+| Gate | Result | UTC | Baseline | Verdict |
+|---|---|---|---|---|
+| `uv run --project api pytest api/ -q` | 4189 passed, 6 skipped, 8 deselected, 0 failed | 22:30:23-22:52:17Z | 4028 passed | PASS |
+| `pnpm --filter web test` | 72 files, 714 passed | 22:30:23-22:31:34Z | 71 / 704 | PASS |
+| `pnpm --filter web exec tsc --noEmit --incremental false` | rc 0 | 22:31:45Z | rc 0 | PASS |
+| `cd web && pnpm build:islands` | rc 0 | 22:31:58Z | rc 0 | PASS |
+| `pnpm --filter web build` | rc 0 | 22:33:10Z | rc 0 | PASS |
+| `cd web && pnpm test:e2e pair-trading-screen pairs screener narrative contrast` | 46 passed, 3 failed: narrative.spec.ts:267, narrative.spec.ts:376, screener.spec.ts:59 | 22:33:16-22:37:26Z | same 3 | PASS (no failure beyond baseline) |
+| `git diff --stat a0315fcb..HEAD -- <Exit Gate forbidden list>` | empty | 22:31:29Z | empty | PASS |
+| `git diff --check a0315fcb..HEAD` | rc 2: `api/data/pair_trading/collector_heartbeat.py:123: new blank line at EOF` (from `eba2b9e0`/`55437799`) | 22:31:29Z | - | CONCERN (whitespace only) |
+| `validate-plan-artifact`, `validate-phase-stub` (this plan) | 0 failures, 0 warnings | 22:31:39Z | - | PASS |
+| `validate-umbrella-state`, `validate-phase-reports` (umbrella) | 0 failures, 0 warnings | 22:31:39Z | - | PASS |
+
+- `daily-data-gap` (the executor's H4 4th failure): environmental, not a regression. The spec reads `<tmp>/screener-e2e-cache/manifest.json`, which only the `D18_E2E=1` web server (`api.tests.daily_gap_e2e seed`) writes; without `D18_E2E` it is never seeded. `pnpm test:e2e daily-data-gap` fails with the same ENOENT on `fa7b608d` (22:37:32-22:38:46Z) and on a temporary worktree of base `a0315fcb` (22:38:46-22:40:48Z, removed afterwards); `playwright.config.ts`, the spec and `daily_gap_e2e.py` are unchanged since the base.
+- Acceptance: every Fully-Automated row of the test-gate table has its test file (`test_budget*`, `test_collector*`, `test_bar_store*`, `test_bar_derive`, `test_usd_conversion`, `test_bars_binance_spot`, `test_bars_bybit_spot`, `test_fx_kraken`, `test_collection_router`, `test_no_verdict_contract`, `test_identity_probe`, `test_probe_bars`, `test_seed_collection`, `test_extra_job_runs_without_collector_edit`, `CollectionStatus.test.tsx`), all inside the green pytest/vitest runs above. Hybrid evidence present (read-only): H2 `my_site-pair-trading-cache/pair_trading/probe_bars/2026-11-20/bars-162939/report.{md,json}`, H3 `my_site-pair-trading-cache/_h3/` (`h3-report.json`, `collection.json`, `usd-reads.json`, `grants.jsonl`). Owner stops O-1..O-18 each carry a recorded answer.
+- Gaps (not failures): P02-9 logon task not registered (owner-deferred, O-18; K2); P02-13 "unchanged" shown by the empty diff gate only, the owner checkout's `ohlcv/`/`perp/` are live and not claimed (as recorded in H3); Exit Gate "owner confirmed the collection block on the PC (User Confirmation)" not yet recorded; K1 collection-block E2E carried by Phase 03.
+- `web/e2e/.pair-trading-manifest.json` untracked and unstaged afterwards; no tracked file changed by any gate.
+- Verdict: **PASS_WITH_CONCERNS** (no failure beyond baseline; concerns: the EOF blank line, the open User Confirmation, O-18 registration).
