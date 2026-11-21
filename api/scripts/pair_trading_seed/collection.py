@@ -90,8 +90,9 @@ def seed(today: date) -> dict:
             bar_store.write_bars(cid, sid, market, interval, _rows(cid, interval, now), now=now)
     at = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     # No `sources.record_status` here: the Phase 01 fixture's source states ("not collected yet") stay as designed.
-    budget.acquire("api.binance.com", 24, caller="e2e-seed", timeout_s=0)
-    budget.report("api.bybit.com", used_weight_header=None, status=403)          # a halted host
+    seed_clock = lambda: now.timestamp() - 30                                      # noqa: E731 - the seed's own clock
+    budget.acquire("api.binance.com", 24, caller="e2e-seed", timeout_s=0, clock=seed_clock)
+    budget.report("api.bybit.com", used_weight_header=None, status=403, clock=seed_clock)   # a halted host
     collector_heartbeat.beat(now - timedelta(seconds=30), started_at=now - timedelta(hours=1),
                              sweep={"1m": at})
     collector_heartbeat.mark_stopped(now)
