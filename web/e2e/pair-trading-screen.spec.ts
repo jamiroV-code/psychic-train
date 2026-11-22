@@ -218,7 +218,9 @@ test.describe("/pair-trading Screen (Phase 03)", () => {
     const series = JSON.parse((await page.getByTestId("pt-chart").getAttribute("data-series")) ?? "[]") as
       { symbol: string; values: (number | null)[] }[];
     const bch = series.find((s) => s.symbol === "BCH")!.values;
-    const nulls = bch.map((v, i) => (v === null ? i : -1)).filter((i) => i > 0);
+    // breaks inside the line; trailing nulls are hours after the seed's newest bar (the API reads the wall clock)
+    const lastValue = bch.map((v, i) => (v === null ? -1 : i)).reduce((m, i) => Math.max(m, i), -1);
+    const nulls = bch.map((v, i) => (v === null ? i : -1)).filter((i) => i > 0 && i < lastValue);
     expect(nulls.length).toBe(2);
     expect(bch[nulls[0] - 1]).not.toBeNull();
     expect(bch[nulls[1] + 1]).not.toBeNull();
