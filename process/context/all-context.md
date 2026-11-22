@@ -1,6 +1,6 @@
 # my_site - All Context
 
-Last updated: 2026-11-22 (Perp S1–S5 complete/archived, private site owner-confirmed; physical-phone/Tailscale-on/off/LAN gate subsequently passed by owner report. Source committed locally as `8fde2ba3`, no push/merge. Registry empty; direction-model UI research/drafts requested before implementation, model rules/framework still unimplemented).
+Last updated: 2026-11-22 (Perp complete/archived and privately published, physical phone/network gate owner-passed; source committed locally as `8fde2ba3`, no push/merge. Direction research now has an exercised engraved interactive study and gated plan. Owner confirmed CYCLE → grouped HTF/MTF/LTF → shortest PERP; actual weights/gates and visual/production approval remain unresolved. Registry empty; no live direction implementation).
 
 This file is the root context router. Read it first, pick the smallest relevant doc from the tables
 below, then load only that. It is not the full knowledge: follow its routes.

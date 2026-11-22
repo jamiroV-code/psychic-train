@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="552" viewBox="0 0 960 552" role="img" aria-labelledby="owl-sb-title owl-sb-desc" xml:lang="en">
+  <title id="owl-sb-title">Owl motion storyboard: rest, blink, two-degree tilt, settle</title>
+  <desc id="owl-sb-desc">Four static frames of a one-second study of the existing owl mark. Frame 1, rest, 0.00 seconds, eyes open, 0 degrees. Frame 2, blink, 0.08 seconds, eyes closing, 0 degrees. Frame 3, tilt, 0.28 seconds, eyes shut, 2 degrees clockwise. Frame 4, settle, 0.75 seconds, eyes open, 1 degree clockwise and returning. Illustrative draft, not a live reading. Still frames of Grok 4.7 motion code, not generated video. No animation in this file.</desc>
+  <g font-family="Segoe UI, system-ui, sans-serif">
+    <text x="24" y="36" font-size="18" fill="var(--fg)">Owl motion storyboard</text>
+    <text x="24" y="60" font-size="16" fill="var(--muted)">One second: blink, two-degree tilt, settle. Then still.</text>
+  </g>
+  <g role="group">
+    <title>Frame 1, rest at 0.00 seconds. Eyes open, no tilt.</title>
+    <rect x="24" y="80" width="216" height="300" fill="none" stroke="var(--border)" stroke-width="1"/>
+    <g transform="translate(132 262.75) rotate(0) scale(5) translate(-32 -38)">
+      <path fill="var(--fg)" d="M26.8 17.4C24.6 15.4 22.4 14.0 21.0 13.6C21.4 16.4 21.9 19.2 22.9 21.8Z"/>
+      <path fill="var(--fg)" d="M37.2 17.4C39.4 15.4 41.6 14.0 43.0 13.6C42.6 16.4 42.1 19.2 41.1 21.8Z"/>
+      <path fill="var(--c1)" d="M26.2 29.4C22.2 31.4 19.9 35.4 19.9 39.6C19.9 42.3 20.8 44.3 22.2 45.4C23.3 41.6 24.5 35.8 26.2 29.4Z"/>
+      <path fill="var(--c1)" d="M37.8 29.4C41.8 31.4 44.1 35.4 44.1 39.6C44.1 42.3 43.2 44.3 41.8 45.4C40.7 41.6 39.5 35.8 37.8 29.4Z"/>
+      <path fill="var(--fg)" d="M32 14.1C38.3 14.1 43.4 19.2 43.4 25.5C43.4 29.4 41.6 32.9 38.6 35.0C37.9 39.2 36.5 44.4 34.4 47.6C33.6 48.8 32.8 49.3 32 49.3C31.2 49.3 30.4 48.8 29.6 47.6C27.5 44.4 26.1 39.2 25.4 35.0C22.4 32.9 20.6 29.4 20.6 25.5C20.6 19.2 25.7 14.1 32 14.1Z"/>
+      <path fill="var(--surface)" d="M25.63 19.92A3.7 3.7 0 1 0 30.10 21.55Z"/>
+      <path fill="var(--surface)" d="M38.37 19.92A3.7 3.7 0 1 1 33.90 21.55Z"/>
+      <circle cx="27.5" cy="23.6" r="1.3" fill="var(--fg)"/>
+      <circle cx="36.5" cy="23.6" r="1.3" fill="var(--fg)"/>
+      <path fill="var(--border)" d="M32 25.0C33.1 26.2 33.2 27.4 32 29.6C30.8 27.4 30.9 26.2 32 25.0Z"/>
+    </g>
+    <text x="132" y="404" text-anchor="middle" font-size="16" fill="var(--fg)" font-family="Segoe UI, system-ui, sans-serif">1 · Rest</text>
+    <text x="132" y="428" text-anchor="middle" font-size="16" fill="var(--muted)" font-family="Segoe UI, system-ui, sans-serif">Open · 0.00 s · 0°</text>
+  </g>
+  <g role="group">
+    <title>Frame 2, blink at 0.08 seconds. Eyes closing, no tilt yet.</title>
+    <rect x="256" y="80" width="216" height="300" fill="none" stroke="var(--border)" stroke-width="1"/>
+    <g transform="translate(364 262.75) rotate(0) scale(5) translate(-32 -38)">
+      <path fill="var(--fg)" d="M26.8 17.4C24.6 15.4 22.4 14.0 21.0 13.6C21.4 16.4 21.9 19.2 22.9 21.8Z"/>
+      <path fill="var(--fg)" d="M37.2 17.4C39.4 15.4 41.6 14.0 43.0 13.6C42.6 16.4 42.1 19.2 41.1 21.8Z"/>
+      <path fill="var(--c1)" d="M26.2 29.4C22.2 31.4 19.9 35.4 19.9 39.6C19.9 42.3 20.8 44.3 22.2 45.4C23.3 41.6 24.5 35.8 26.2 29.4Z"/>
+      <path fill="var(--c1)" d="M37.8 29.4C41.8 31.4 44.1 35.4 44.1 39.6C44.1 42.3 43.2 44.3 41.8 45.4C40.7 41.6 39.5 35.8 37.8 29.4Z"/>
+      <path fill="var(--fg)" d="M32 14.1C38.3 14.1 43.4 19.2 43.4 25.5C43.4 29.4 41.6 32.9 38.6 35.0C37.9 39.2 36.5 44.4 34.4 47.6C33.6 48.8 32.8 49.3 32 49.3C31.2 49.3 30.4 48.8 29.6 47.6C27.5 44.4 26.1 39.2 25.4 35.0C22.4 32.9 20.6 29.4 20.6 25.5C20.6 19.2 25.7 14.1 32 14.1Z"/>
+      <path fill="var(--surface)" d="M25.63 19.92A3.7 3.7 0 1 0 30.10 21.55Z"/>
+      <path fill="var(--surface)" d="M38.37 19.92A3.7 3.7 0 1 1 33.90 21.55Z"/>
+      <circle cx="27.5" cy="23.6" r="1.3" fill="var(--fg)"/>
+      <circle cx="36.5" cy="23.6" r="1.3" fill="var(--fg)"/>
+      <path fill="var(--fg)" d="M25.45 19.99L25.28 20.07L25.12 20.15L24.95 20.25L24.80 20.35L24.64 20.46L24.50 20.58L24.36 20.71L24.22 20.84L24.10 20.98L23.98 21.12L23.86 21.27L23.76 21.43L23.66 21.59L23.58 21.76L23.50 21.93L23.43 22.11L23.37 22.28L23.31 22.46L23.27 22.65L23.24 22.83L23.21 23.02L23.20 23.21L23.19 23.40L23.20 23.58L23.20 23.66L30.58 23.66L30.59 23.53L30.59 23.35L30.59 23.16L30.57 22.97L30.54 22.78L30.51 22.60L30.46 22.42L30.41 22.24L30.34 22.06L30.27 21.89L30.19 21.72L30.10 21.55L25.63 19.92Z"/>
+      <path fill="var(--fg)" d="M24.75 26.41L24.79 26.44L24.95 26.55L25.11 26.64L25.28 26.73L25.45 26.80L25.63 26.87L25.81 26.93L25.99 26.98L26.17 27.03L26.36 27.06L26.54 27.08L26.73 27.09L26.92 27.10L27.11 27.09L27.29 27.08L27.48 27.05L27.67 27.02L27.85 26.97L28.03 26.92L28.21 26.86L28.38 26.78L28.55 26.70L28.72 26.62L28.88 26.52L29.04 26.41Z"/>
+      <path fill="var(--fg)" d="M38.55 19.99L38.72 20.07L38.88 20.15L39.05 20.25L39.20 20.35L39.36 20.46L39.50 20.58L39.64 20.71L39.78 20.84L39.90 20.98L40.02 21.12L40.14 21.27L40.24 21.43L40.34 21.59L40.42 21.76L40.50 21.93L40.57 22.11L40.63 22.28L40.69 22.46L40.73 22.65L40.76 22.83L40.79 23.02L40.80 23.21L40.81 23.40L40.80 23.58L40.80 23.66L33.42 23.66L33.41 23.53L33.41 23.35L33.41 23.16L33.43 22.97L33.46 22.78L33.49 22.60L33.54 22.42L33.59 22.24L33.66 22.06L33.73 21.89L33.81 21.72L33.90 21.55L38.37 19.92Z"/>
+      <path fill="var(--fg)" d="M39.25 26.41L39.21 26.44L39.05 26.55L38.89 26.64L38.72 26.73L38.55 26.80L38.37 26.87L38.19 26.93L38.01 26.98L37.83 27.03L37.64 27.06L37.46 27.08L37.27 27.09L37.08 27.10L36.89 27.09L36.71 27.08L36.52 27.05L36.33 27.02L36.15 26.97L35.97 26.92L35.79 26.86L35.62 26.78L35.45 26.70L35.28 26.62L35.12 26.52L34.96 26.41Z"/>
+      <path fill="var(--border)" d="M32 25.0C33.1 26.2 33.2 27.4 32 29.6C30.8 27.4 30.9 26.2 32 25.0Z"/>
+    </g>
+    <text x="364" y="404" text-anchor="middle" font-size="16" fill="var(--fg)" font-family="Segoe UI, system-ui, sans-serif">2 · Blink</text>
+    <text x="364" y="428" text-anchor="middle" font-size="16" fill="var(--muted)" font-family="Segoe UI, system-ui, sans-serif">Closing · 0.08 s · 0°</text>
+  </g>
+  <g role="group">
+    <title>Frame 3, tilt at 0.28 seconds. Eyes shut, two degrees clockwise.</title>
+    <rect x="488" y="80" width="216" height="300" fill="none" stroke="var(--border)" stroke-width="1"/>
+    <g transform="translate(596 262.75) rotate(2) scale(5) translate(-32 -38)">
+      <path fill="var(--fg)" d="M26.8 17.4C24.6 15.4 22.4 14.0 21.0 13.6C21.4 16.4 21.9 19.2 22.9 21.8Z"/>
+      <path fill="var(--fg)" d="M37.2 17.4C39.4 15.4 41.6 14.0 43.0 13.6C42.6 16.4 42.1 19.2 41.1 21.8Z"/>
+      <path fill="var(--c1)" d="M26.2 29.4C22.2 31.4 19.9 35.4 19.9 39.6C19.9 42.3 20.8 44.3 22.2 45.4C23.3 41.6 24.5 35.8 26.2 29.4Z"/>
+      <path fill="var(--c1)" d="M37.8 29.4C41.8 31.4 44.1 35.4 44.1 39.6C44.1 42.3 43.2 44.3 41.8 45.4C40.7 41.6 39.5 35.8 37.8 29.4Z"/>
+      <path fill="var(--fg)" d="M32 14.1C38.3 14.1 43.4 19.2 43.4 25.5C43.4 29.4 41.6 32.9 38.6 35.0C37.9 39.2 36.5 44.4 34.4 47.6C33.6 48.8 32.8 49.3 32 49.3C31.2 49.3 30.4 48.8 29.6 47.6C27.5 44.4 26.1 39.2 25.4 35.0C22.4 32.9 20.6 29.4 20.6 25.5C20.6 19.2 25.7 14.1 32 14.1Z"/>
+      <path fill="var(--surface)" d="M25.63 19.92A3.7 3.7 0 1 0 30.10 21.55Z"/>
+      <path fill="var(--surface)" d="M38.37 19.92A3.7 3.7 0 1 1 33.90 21.55Z"/>
+      <circle cx="27.5" cy="23.6" r="1.3" fill="var(--fg)"/>
+      <circle cx="36.5" cy="23.6" r="1.3" fill="var(--fg)"/>
+      <path fill="var(--fg)" d="M25.45 19.99L25.28 20.07L25.12 20.15L24.95 20.25L24.80 20.35L24.64 20.46L24.50 20.58L24.36 20.71L24.22 20.84L24.10 20.98L23.98 21.12L23.86 21.27L23.76 21.43L23.66 21.59L23.58 21.76L23.50 21.93L23.43 22.11L23.37 22.28L23.31 22.46L23.27 22.65L23.24 22.83L23.21 23.02L23.20 23.21L23.19 23.40L23.20 23.58L23.21 23.77L23.24 23.96L23.27 24.14L23.31 24.33L23.36 24.51L23.43 24.69L23.50 24.86L23.57 25.03L23.66 25.20L23.76 25.36L23.77 25.37L30.02 25.37L30.06 25.32L30.15 25.16L30.23 24.99L30.31 24.82L30.38 24.64L30.44 24.46L30.49 24.28L30.53 24.10L30.56 23.91L30.58 23.72L30.59 23.53L30.59 23.35L30.59 23.16L30.57 22.97L30.54 22.78L30.51 22.60L30.46 22.42L30.41 22.24L30.34 22.06L30.27 21.89L30.19 21.72L30.10 21.55L25.63 19.92Z"/>
+      <path fill="var(--fg)" d="M24.36 26.09L24.49 26.21L24.64 26.33L24.79 26.44L24.95 26.55L25.11 26.64L25.28 26.73L25.45 26.80L25.63 26.87L25.81 26.93L25.99 26.98L26.17 27.03L26.36 27.06L26.54 27.08L26.73 27.09L26.92 27.10L27.11 27.09L27.29 27.08L27.48 27.05L27.67 27.02L27.85 26.97L28.03 26.92L28.21 26.86L28.38 26.78L28.55 26.70L28.72 26.62L28.88 26.52L29.04 26.41L29.19 26.30L29.33 26.18L29.43 26.09Z"/>
+      <path fill="var(--fg)" d="M38.55 19.99L38.72 20.07L38.88 20.15L39.05 20.25L39.20 20.35L39.36 20.46L39.50 20.58L39.64 20.71L39.78 20.84L39.90 20.98L40.02 21.12L40.14 21.27L40.24 21.43L40.34 21.59L40.42 21.76L40.50 21.93L40.57 22.11L40.63 22.28L40.69 22.46L40.73 22.65L40.76 22.83L40.79 23.02L40.80 23.21L40.81 23.40L40.80 23.58L40.79 23.77L40.76 23.96L40.73 24.14L40.69 24.33L40.64 24.51L40.57 24.69L40.50 24.86L40.43 25.03L40.34 25.20L40.24 25.36L40.23 25.37L33.98 25.37L33.94 25.32L33.85 25.16L33.77 24.99L33.69 24.82L33.62 24.64L33.56 24.46L33.51 24.28L33.47 24.10L33.44 23.91L33.42 23.72L33.41 23.53L33.41 23.35L33.41 23.16L33.43 22.97L33.46 22.78L33.49 22.60L33.54 22.42L33.59 22.24L33.66 22.06L33.73 21.89L33.81 21.72L33.90 21.55L38.37 19.92Z"/>
+      <path fill="var(--fg)" d="M39.64 26.09L39.51 26.21L39.36 26.33L39.21 26.44L39.05 26.55L38.89 26.64L38.72 26.73L38.55 26.80L38.37 26.87L38.19 26.93L38.01 26.98L37.83 27.03L37.64 27.06L37.46 27.08L37.27 27.09L37.08 27.10L36.89 27.09L36.71 27.08L36.52 27.05L36.33 27.02L36.15 26.97L35.97 26.92L35.79 26.86L35.62 26.78L35.45 26.70L35.28 26.62L35.12 26.52L34.96 26.41L34.81 26.30L34.67 26.18L34.57 26.09Z"/>
+      <path fill="var(--border)" d="M32 25.0C33.1 26.2 33.2 27.4 32 29.6C30.8 27.4 30.9 26.2 32 25.0Z"/>
+    </g>
+    <text x="596" y="404" text-anchor="middle" font-size="16" fill="var(--fg)" font-family="Segoe UI, system-ui, sans-serif">3 · Tilt</text>
+    <text x="596" y="428" text-anchor="middle" font-size="16" fill="var(--muted)" font-family="Segoe UI, system-ui, sans-serif">Shut · 0.28 s · 2°</text>
+  </g>
+  <g role="group">
+    <title>Frame 4, settle at 0.75 seconds. Eyes open, one degree clockwise and returning.</title>
+    <rect x="720" y="80" width="216" height="300" fill="none" stroke="var(--border)" stroke-width="1"/>
+    <g transform="translate(828 262.75) rotate(1) scale(5) translate(-32 -38)">
+      <path fill="var(--fg)" d="M26.8 17.4C24.6 15.4 22.4 14.0 21.0 13.6C21.4 16.4 21.9 19.2 22.9 21.8Z"/>
+      <path fill="var(--fg)" d="M37.2 17.4C39.4 15.4 41.6 14.0 43.0 13.6C42.6 16.4 42.1 19.2 41.1 21.8Z"/>
+      <path fill="var(--c1)" d="M26.2 29.4C22.2 31.4 19.9 35.4 19.9 39.6C19.9 42.3 20.8 44.3 22.2 45.4C23.3 41.6 24.5 35.8 26.2 29.4Z"/>
+      <path fill="var(--c1)" d="M37.8 29.4C41.8 31.4 44.1 35.4 44.1 39.6C44.1 42.3 43.2 44.3 41.8 45.4C40.7 41.6 39.5 35.8 37.8 29.4Z"/>
+      <path fill="var(--fg)" d="M32 14.1C38.3 14.1 43.4 19.2 43.4 25.5C43.4 29.4 41.6 32.9 38.6 35.0C37.9 39.2 36.5 44.4 34.4 47.6C33.6 48.8 32.8 49.3 32 49.3C31.2 49.3 30.4 48.8 29.6 47.6C27.5 44.4 26.1 39.2 25.4 35.0C22.4 32.9 20.6 29.4 20.6 25.5C20.6 19.2 25.7 14.1 32 14.1Z"/>
+      <path fill="var(--surface)" d="M25.63 19.92A3.7 3.7 0 1 0 30.10 21.55Z"/>
+      <path fill="var(--surface)" d="M38.37 19.92A3.7 3.7 0 1 1 33.90 21.55Z"/>
+      <circle cx="27.5" cy="23.6" r="1.3" fill="var(--fg)"/>
+      <circle cx="36.5" cy="23.6" r="1.3" fill="var(--fg)"/>
+      <path fill="var(--border)" d="M32 25.0C33.1 26.2 33.2 27.4 32 29.6C30.8 27.4 30.9 26.2 32 25.0Z"/>
+    </g>
+    <text x="828" y="404" text-anchor="middle" font-size="16" fill="var(--fg)" font-family="Segoe UI, system-ui, sans-serif">4 · Settle</text>
+    <text x="828" y="428" text-anchor="middle" font-size="16" fill="var(--muted)" font-family="Segoe UI, system-ui, sans-serif">Open · 0.75 s · 1°</text>
+  </g>
+  <g font-family="Segoe UI, system-ui, sans-serif">
+    <text x="24" y="468" font-size="16" fill="var(--muted)">Still frames of Grok 4.7 motion code, not generated video.</text>
+    <text x="24" y="492" font-size="16" fill="var(--muted)">Illustrative draft. Not a live reading. Clockwise tilt is the true angle, not exaggerated.</text>
+    <text x="24" y="516" font-size="16" fill="var(--muted)">Samples match progress 0, 0.08, 0.28, and 0.75. No market reading is shown.</text>
+  </g>
+</svg>

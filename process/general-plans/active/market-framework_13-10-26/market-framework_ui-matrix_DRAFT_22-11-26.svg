@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="536" viewBox="0 0 960 536" role="img" aria-labelledby="title desc">
+  <title id="title">Evidence matrix — direction model design study</title>
+  <desc id="desc">Illustrative, not live. Five independent lanes in aligned confirmed, pending and freshness columns. The expanded MTF input review keeps the accepted classification separate from a changed suggestion. PERP has no confirmed reading. Research navigation remains below the direction area.</desc>
+  <style>
+    text { font-family: "Segoe UI", system-ui, sans-serif; font-size: 15px; fill: var(--fg); font-variant-numeric: tabular-nums; }
+    .muted { fill: var(--muted); }
+    .small { font-size: 14px; }
+    .label { font-size: 14px; font-weight: 600; }
+    .strong { font-weight: 600; }
+    .accent { fill: var(--accent); }
+    .warn { fill: var(--warning); }
+    .rule { stroke: var(--border); stroke-width: 1; }
+    .panel { fill: var(--surface); stroke: var(--border); stroke-width: 1; }
+  </style>
+  <text x="24" y="24" class="small muted">Design study — illustrative, not live</text>
+  <text x="936" y="24" text-anchor="end" class="small muted">B / Evidence matrix</text>
+  <text x="24" y="59" style="font-size:26px;font-weight:600">my_site</text>
+  <text x="152" y="58" class="muted">Market research tooling</text>
+  <line x1="24" y1="76" x2="936" y2="76" class="rule"/>
+
+  <text x="24" y="105" style="font-size:20px;font-weight:600">Direction model</text>
+  <text x="936" y="104" text-anchor="end" class="small muted">Fictional snapshot · 18 Jun 2026, 08:00 UTC</text>
+  <text x="24" y="128" class="small muted">Five independent readings. Pending suggestions do not replace accepted inputs.</text>
+
+  <text x="40" y="157" class="label muted">LANE</text>
+  <text x="136" y="157" class="label muted">CONFIRMED READING</text>
+  <text x="416" y="157" class="label muted">PENDING SUGGESTION</text>
+  <text x="740" y="157" class="label muted">FRESHNESS</text>
+  <line x1="24" y1="168" x2="936" y2="168" class="rule"/>
+
+  <text x="40" y="192" class="strong">LTF</text>
+  <text x="136" y="192" class="strong">Bullish</text>
+  <text x="416" y="192" class="muted">None</text>
+  <text x="740" y="192" class="small muted">Current · 07:40</text>
+  <line x1="24" y1="204" x2="936" y2="204" class="rule"/>
+
+  <rect x="24" y="205" width="912" height="36" fill="var(--surface)"/>
+  <rect x="24" y="205" width="3" height="36" fill="var(--accent)"/>
+  <text x="40" y="228" class="strong">MTF</text>
+  <text x="136" y="228" class="strong">Bearish</text>
+  <circle cx="422" cy="223" r="3" fill="var(--accent)"/>
+  <text x="436" y="228" class="accent">Input review · Neutral</text>
+  <text x="740" y="228" class="small muted">Current · 07:35</text>
+  <line x1="24" y1="241" x2="936" y2="241" class="rule"/>
+
+  <text x="40" y="265" class="strong">HTF</text>
+  <text x="136" y="265" class="strong">Conflicted</text>
+  <text x="416" y="265" class="muted">None</text>
+  <text x="740" y="265" class="small warn">Stale · 16 Jun</text>
+  <line x1="24" y1="277" x2="936" y2="277" class="rule"/>
+
+  <text x="40" y="301" class="strong">CYCLE</text>
+  <text x="136" y="301" class="strong">Insufficient data</text>
+  <text x="416" y="301" class="muted">No suggestion</text>
+  <text x="740" y="301" class="small muted">Missing history</text>
+  <line x1="24" y1="313" x2="936" y2="313" class="rule"/>
+
+  <text x="40" y="337" class="strong">PERP</text>
+  <text x="136" y="337" class="strong">No confirmed perp reading</text>
+  <text x="416" y="337" class="accent">Manage only in Perp →</text>
+  <text x="740" y="337" class="small muted">Not received</text>
+  <line x1="24" y1="349" x2="936" y2="349" class="rule"/>
+
+  <rect x="24" y="361" width="912" height="104" rx="4" class="panel"/>
+  <text x="40" y="385" class="strong">MTF / why this is pending</text>
+  <text x="916" y="385" text-anchor="end" class="accent">Review input →</text>
+  <text x="40" y="409">Trend input: accepted Bearish → suggested Neutral. Confirmed classification stays Bearish.</text>
+  <text x="40" y="432" class="small muted">Fictional source: closed-bar trend · as of 18 Jun, 07:35 UTC · current · suggestions enabled</text>
+  <text x="40" y="453" class="small muted">Changed suggestion excluded until an explicit input decision; other accepted inputs are unchanged.</text>
+
+  <text x="24" y="493" class="label muted">RESEARCH</text>
+  <text x="936" y="493" text-anchor="end" class="small muted">Continue into the existing research surfaces</text>
+  <text x="24" y="522" class="accent">Screener ↗</text>
+  <text x="168" y="522" class="accent">Regime ↗</text>
+  <text x="304" y="522" class="accent">Narrative ↗</text>
+  <text x="456" y="522" class="accent">Pair screener ↗</text>
+  <text x="652" y="522" class="accent">On-chain growth ↗</text>
+  <text x="866" y="522" class="accent">Perp ↗</text>
+</svg>

@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="375" height="1620" viewBox="0 0 375 1620" role="img" aria-labelledby="title desc">
+  <title id="title">Direction briefing — refined mobile design study</title>
+  <desc id="desc">A complete 375-pixel-wide, vertically scrollable synthetic illustration, not live. Five independent lanes share one continuous briefing: confirmed Bullish LTF with one pending input, conflicted MTF, confirmed Bearish HTF with stale evidence, missing Cycle data, and an empty imported-only Perp lane. One LTF input workspace separates confirmed input from an uncounted suggestion and shows the supporting evidence. All proposed actions have at least 44-pixel target height. Existing research routes follow. The actual owl rests in the header. This static drawing implements no actions or animation and shows no combined score or confidence.</desc>
+  <style>
+    text { font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; fill: var(--fg); font-variant-numeric: tabular-nums; }
+    .muted { fill: var(--muted); }
+    .accent { fill: var(--accent); }
+    .warning { fill: var(--warning); }
+    .strong { font-weight: 600; }
+    .title { font-size: 22px; font-weight: 600; }
+    .reading { font-size: 22px; font-weight: 600; }
+    .rule { stroke: var(--border); stroke-width: 1; fill: none; }
+    .control { stroke: var(--muted); stroke-width: 1; fill: none; }
+    .selected { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+  </style>
+
+  <text x="16" y="24" class="muted">Synthetic illustration · not live</text>
+  <g transform="translate(-10 22) scale(1.5)" aria-hidden="true">
+    <path fill="var(--c1)" d="M26.2 29.4 C22.2 31.4 19.9 35.4 19.9 39.6 C19.9 42.3 20.8 44.3 22.2 45.4 C23.3 41.6 24.5 35.8 26.2 29.4 Z M37.8 29.4 C41.8 31.4 44.1 35.4 44.1 39.6 C44.1 42.3 43.2 44.3 41.8 45.4 C40.7 41.6 39.5 35.8 37.8 29.4 Z"/>
+    <path fill="var(--fg)" d="M26.8 17.4 C24.6 15.4 22.4 14.0 21.0 13.6 C21.4 16.4 21.9 19.2 22.9 21.8 Z M37.2 17.4 C39.4 15.4 41.6 14.0 43.0 13.6 C42.6 16.4 42.1 19.2 41.1 21.8 Z M32 14.1 C38.3 14.1 43.4 19.2 43.4 25.5 C43.4 29.4 41.6 32.9 38.6 35.0 C37.9 39.2 36.5 44.4 34.4 47.6 C33.6 48.8 32.8 49.3 32 49.3 C31.2 49.3 30.4 48.8 29.6 47.6 C27.5 44.4 26.1 39.2 25.4 35.0 C22.4 32.9 20.6 29.4 20.6 25.5 C20.6 19.2 25.7 14.1 32 14.1 Z"/>
+    <path fill="var(--surface)" d="M25.63 19.92 A3.7 3.7 0 1 0 30.10 21.55 Z M38.37 19.92 A3.7 3.7 0 1 1 33.90 21.55 Z M32 25.0 C33.1 26.2 33.2 27.4 32 29.6 C30.8 27.4 30.9 26.2 32 25.0 Z"/>
+    <circle cx="27.5" cy="23.6" r="1.3" fill="var(--fg)"/>
+    <circle cx="36.5" cy="23.6" r="1.3" fill="var(--fg)"/>
+  </g>
+  <text x="72" y="62" class="title">Direction briefing</text>
+  <text x="72" y="86" class="muted">my_site / Research</text>
+  <text x="16" y="116" class="muted">Five independent lanes. No combined score.</text>
+  <line x1="16" y1="132" x2="359" y2="132" class="rule"/>
+
+  <rect x="16" y="152" width="343" height="532" rx="4" fill="var(--surface)"/>
+  <path d="M16 152V280" fill="none" stroke="var(--accent)" stroke-width="3"/>
+  <path d="M32 280H343 M32 372H343 M32 464H343 M32 556H343" class="rule"/>
+  <text x="32" y="180" class="accent strong">LTF</text>
+  <text x="104" y="182" class="reading">Bullish</text>
+  <text x="104" y="206" class="muted">Confirmed · 20 Nov</text>
+  <rect x="104" y="220" width="239" height="44" rx="4" class="selected"/>
+  <text x="223.5" y="247" text-anchor="middle" class="accent strong">1 change · review below ↓</text>
+
+  <text x="32" y="308" class="muted strong">MTF</text>
+  <text x="104" y="310" class="reading">Conflicted</text>
+  <text x="104" y="334" class="muted">Confirmed inputs differ</text>
+  <text x="104" y="358" class="muted">No pending changes</text>
+
+  <text x="32" y="400" class="muted strong">HTF</text>
+  <text x="104" y="402" class="reading">Bearish</text>
+  <text x="104" y="426" class="muted">Confirmed · 18 Nov</text>
+  <text x="104" y="450" class="warning">Evidence stale</text>
+
+  <text x="32" y="492" class="muted strong">CYCLE</text>
+  <text x="104" y="494" class="reading">Missing</text>
+  <text x="104" y="518" class="muted">Insufficient data</text>
+  <text x="104" y="542" class="muted">History too short</text>
+
+  <text x="32" y="584" class="muted strong">PERP</text>
+  <text x="104" y="586" class="reading">No reading</text>
+  <text x="104" y="610" class="muted">Confirmed import only</text>
+  <rect x="104" y="624" width="239" height="44" rx="4" class="control"/>
+  <text x="223.5" y="651" text-anchor="middle" class="accent strong">Open Perp ↗</text>
+  <text x="16" y="710" class="muted">No confirmed hand-over received.</text>
+  <text x="16" y="732" class="muted">Perp confirms; its feed must be approved.</text>
+  <text x="16" y="754" class="muted">Import here, without confirming twice.</text>
+
+  <rect x="16" y="784" width="343" height="532" rx="4" fill="var(--surface)"/>
+  <text x="32" y="816" class="title">Review one input</text>
+  <text x="32" y="840" class="muted">LTF / Input A · synthetic fixture</text>
+  <line x1="32" y1="856" x2="343" y2="856" class="rule"/>
+  <text x="32" y="884" class="muted">Confirmed input</text>
+  <text x="32" y="914" class="reading">Bullish</text>
+  <text x="32" y="938" class="muted">+1 · owner-confirmed</text>
+  <text x="200" y="884" class="accent">New suggestion</text>
+  <text x="200" y="914" class="reading accent">Neutral</text>
+  <text x="200" y="938" class="accent">0 · not counted</text>
+  <line x1="32" y1="958" x2="343" y2="958" class="rule"/>
+  <text x="32" y="984" class="strong">Evidence for this input</text>
+  <text x="32" y="1010" class="muted">Confirmed: +1 · 20 Nov, 12:00 UTC</text>
+  <text x="32" y="1034" class="muted">Suggested: 0 · 21 Nov, 12:00 UTC</text>
+  <text x="32" y="1058">Rule: accepted +1 &gt; 0 → Bullish</text>
+  <text x="32" y="1082" class="muted">Weight 1 · synthetic values and dates</text>
+  <text x="32" y="1118">Confirmed LTF remains Bullish</text>
+  <text x="32" y="1140">until you choose for this input.</text>
+  <rect x="32" y="1160" width="311" height="44" rx="4" class="selected"/>
+  <text x="187.5" y="1187" text-anchor="middle" class="accent strong">Accept this suggestion</text>
+  <rect x="32" y="1216" width="311" height="44" rx="4" class="control"/>
+  <text x="187.5" y="1243" text-anchor="middle" class="strong">Keep confirmed input</text>
+  <text x="32" y="1292" class="muted">Proposed controls · static study</text>
+
+  <text x="16" y="1356" class="title">Continue research</text>
+  <text x="16" y="1380" class="muted">Existing routes · unchanged</text>
+  <rect x="16" y="1400" width="165" height="44" rx="4" class="control"/>
+  <text x="98.5" y="1427" text-anchor="middle" class="accent">Screener ↗</text>
+  <rect x="194" y="1400" width="165" height="44" rx="4" class="control"/>
+  <text x="276.5" y="1427" text-anchor="middle" class="accent">Regime ↗</text>
+  <rect x="16" y="1456" width="165" height="44" rx="4" class="control"/>
+  <text x="98.5" y="1483" text-anchor="middle" class="accent">Narrative ↗</text>
+  <rect x="194" y="1456" width="165" height="44" rx="4" class="control"/>
+  <text x="276.5" y="1483" text-anchor="middle" class="accent">Pair screener ↗</text>
+  <rect x="16" y="1512" width="165" height="44" rx="4" class="control"/>
+  <text x="98.5" y="1539" text-anchor="middle" class="accent">On-chain growth ↗</text>
+  <rect x="194" y="1512" width="165" height="44" rx="4" class="control"/>
+  <text x="276.5" y="1539" text-anchor="middle" class="accent">Perp ↗</text>
+  <text x="16" y="1592" class="muted">Synthetic illustration, not market guidance.</text>
+</svg>

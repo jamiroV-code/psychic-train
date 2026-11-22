@@ -2,10 +2,17 @@
 name: context:current-state
 description: "Observed, timestamped state of the repo: commit, workflows, tests, validator results, scheduled-job evidence, and what is unverified. Re-verify when stale."
 keywords: current state, status, branch, commit, working tree, validators, baseline, ground truth, stale, verified, unverified, snapshot, cron
-date: 21-11-26
+date: 22-11-26
 ---
 
 # Current State
+
+## Direction instrument research and confirmed temporal hierarchy (22-11-26)
+
+- Owner requests research, visible interactive drafts and a plan before building the homepage: engraved/drawing-like compass or barometer, smart/smooth motion, stronger contrast and branded owl animation. The main style reference is the third owner image, not photoreal brass or equal dashboard cards.
+- Explicit clarification form confirms three temporal layers: broad **CYCLE → grouped HTF/MTF/LTF → distinct shortest-term PERP trigger**. Bullish Cycle supplies context to all horizons; exact strength/rules and horizon-to-Perp gates remain unapproved. Perp must not silently rewrite upper confirmed readings. This changes the old independent-lane draft assumptions; successor contract reconciliation is required, not a silent edit to the paused historical SPEC.
+- Standalone fictional instrument and Grok 4.7-authored owl motion were actually exercised in-browser: pending hold/keep/accept, missing/conflict/stale, Perp eligibility isolation, keyboard, 375px overflow/actions and reduced motion. Primary Perp import leakage in the draft was corrected and the actual loopback-served page rechecked. Contrast pairs meet the prototype targets; mobile plate inscriptions/hand overlap/main-page density still require production/owner review, not a full accessibility certification.
+- A running loopback-only preview URL is supplied for owner review; no inferred visual approval. No real model, backend history/contract, homepage source, production build or production service, provider or security setting changed. Production execution remains gated on owner design/rules/contract approval; real Perp registration stays empty.
 
 ## Perp completed; phone checks and local source commit closed (22-11-26)
 

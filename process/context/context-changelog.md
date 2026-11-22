@@ -13,6 +13,13 @@ Read this file only when you need the history of a decision, a past finding, or 
 
 ---
 
+## 2026-11-22 — Direction instrument research and temporal clarification
+
+- Owner requested deep compass/barometer research and drafts before implementation, favoring the engraved third reference, smooth restrained motion, contrast and an owl. Grok 4.7 supplied actual Canvas owl motion, not a claimed video-generation service.
+- Owner explicitly selected three bands: broad CYCLE, grouped HTF/MTF/LTF, then distinct shortest-term PERP. Bullish Cycle context reaches all three horizons; strength and downstream gates are undefined. This supersedes the equal independent-lane design assumption without silently rewriting the paused historical framework draft.
+- Delivered a standalone loopback interactive study, cited research, measured contrast, browser/state/motion evidence and a gated implementation plan. Corrected the draft's ineligible-Perp primary-reading leakage and rechecked the actually served page. Synthetic examples are not production rules; unseen prior form images/default choices are not visual approval.
+- No homepage/model/backend/store/deployment/security change, private-data operation or new real confirmation. Owner visual review and real model/contract approval precede formal validation and any explicit source execution.
+
 ## 2026-11-22 — Perp physical-phone acceptance and local source commit
 
 - Owner revoked the earlier prepare-only hold and explicitly authorized source commits. Exact prepared 89-file source scope committed as `8fde2ba3b9c06a62b6139baeddc40b8078f4d52e`; 87 source hashes matched the earlier prepared checkpoint, with deployed history-read deadline/runbook changes separately observed. Native CRLF was recognized by a one-command whitespace policy without changing verified source bytes or disabling actual trailing-space checks. No push/PR/merge; private task evidence/data and unrelated root package/catalog excluded.
