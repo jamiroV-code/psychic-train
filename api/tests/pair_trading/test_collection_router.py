@@ -104,10 +104,9 @@ def test_conversion_coverage_shows_the_quote_with_a_missing_conversion_bar():
     assert _iv(conv["USDC"], "1m")["first_bar"]["state"] == "not-collected-yet"
 
 
-def test_the_paths_are_the_phase_01_paths_plus_collection():
+def test_the_collection_path_is_served():
     paths = {p for p in app.openapi()["paths"] if p.startswith("/api/pair-trading")}
-    assert paths == {"/api/pair-trading/section", "/api/pair-trading/universe", "/api/pair-trading/identity",
-                     "/api/pair-trading/collection"}
+    assert "/api/pair-trading/collection" in paths          # exact set: PHASE_01_PATHS (R-1); T-P03-1
 
 
 def test_the_collector_notice_is_shown_apart_from_the_last_error():

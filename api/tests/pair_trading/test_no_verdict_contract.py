@@ -124,3 +124,28 @@ def test_second_exception_or_missing_reason_turns_gate_red():
     assert "exception UniverseCoin.volume_rank has no reason" in nv.schema_problems(_schemas(), extra)
     blank = {k: " " for k in nv.FACTUAL_EXCEPTIONS}
     assert nv.exception_problems(_schemas(), blank) == ["the factual exception list changed"]
+
+
+# --- co-movement word list (Phase 03, REF 13, CR-CM-1) ---------------------------------------------------------
+
+def test_co_movement_schemas_are_clean_against_both_lists():
+    schemas = nv.schemas_of(nv.COMOVE_MODELS)
+    assert {"CoMoveResponse", "CoMoveRow", "CoMoveGridResponse", "CorrValue", "WindowSpan"} <= set(schemas)
+    assert nv.comove_schema_problems(schemas) == []
+
+
+@pytest.mark.parametrize("path,params", [r for r in nv.SEEDED_REQUESTS if r[0] in nv.COMOVE_PATHS])
+def test_seeded_co_movement_payloads_are_clean(seeded, path, params):
+    r = client.get(path, params=params)
+    assert r.status_code == 200
+    assert nv.comove_payload_problems(r.json()) == []
+
+
+@pytest.mark.parametrize("label,field", [("rank", "corr_rank"), ("confidence", "confidence_band"),
+                                         ("decoupling", "decoupling_flag")])
+def test_planted_co_movement_label_turns_gate_red(label, field):
+    planted = type("PlantedRow", (BaseModel,), {"__annotations__": {"symbol": str, field: str}})
+    assert nv.comove_schema_problems(nv.schemas_of([planted])) == [f"field name PlantedRow.{field}"]
+    payload = {"rows": [{"note": f"{label} label"}]}
+    found = nv.comove_payload_problems(payload) + nv.payload_problems(payload)
+    assert found and all(f"'{label} label'" in p for p in found)

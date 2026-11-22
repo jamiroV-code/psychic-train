@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from pydantic.json_schema import models_json_schema
 
 from api.models.pair_trading.collection import CollectionResponse
-from api.models.pair_trading.screen import ScreenResponse
+from api.models.pair_trading.screen import CoMoveGridResponse, CoMoveResponse, CoMoveRow, ScreenResponse
 from api.models.pair_trading.universe import IdentityResponse, SectionResponse, UniverseResponse
 
 FIELD_WORDS = ("sentiment", "score", "rank", "signal", "verdict", "rating", "confidence", "bullish", "bearish",
@@ -35,7 +35,8 @@ SOURCE_TEXT_FIELDS: frozenset[tuple[str, str]] = frozenset()
 SECTION_PREFIX = "/api/pair-trading/"
 SECTION_MODELS: tuple[type[BaseModel], ...] = (SectionResponse, UniverseResponse, IdentityResponse,
                                                 CollectionResponse,            # Phase 02
-                                                ScreenResponse)                # Phase 03
+                                                ScreenResponse, CoMoveResponse,    # Phase 03
+                                                CoMoveGridResponse)                # Phase 03
 SEEDED_REQUESTS: tuple[tuple[str, dict], ...] = (
     ("/api/pair-trading/section", {}),
     ("/api/pair-trading/universe", {}),
@@ -47,7 +48,43 @@ SEEDED_REQUESTS: tuple[tuple[str, dict], ...] = (
     ("/api/pair-trading/collection", {}),                                           # Phase 02
     ("/api/pair-trading/screen", {}),                                               # Phase 03
     ("/api/pair-trading/screen", {"anchor": "week", "mode": "btc"}),                # Phase 03
+    ("/api/pair-trading/screen/co-movement", {}),                                   # Phase 03
+    ("/api/pair-trading/screen/co-movement", {"tf": "4h", "window": "90d", "with": "SHIB"}),   # Phase 03
+    ("/api/pair-trading/screen/co-movement/grid", {"symbol": "SHIB"}),              # Phase 03
 )
+
+# Co-movement word list (REF 13, CR-CM-1): on top of the lists above, for the co-movement models and endpoints.
+# "Past data only; not a forecast." is rendered copy, never a payload value, so "forecast" is not listed here.
+COMOVE_WORDS = ("decoupl", "decorrelat", "alpha", "opportunit", "strong", "weak", "will move", "likely")
+COMOVE_MODELS: tuple[type[BaseModel], ...] = (CoMoveResponse, CoMoveRow, CoMoveGridResponse)
+COMOVE_PATHS = ("/api/pair-trading/screen/co-movement", "/api/pair-trading/screen/co-movement/grid")
+
+
+def comove_schema_problems(schemas: dict[str, dict]) -> list[str]:
+    """Field names and enum values of the co-movement schemas against both lists."""
+    out = []
+    for name, sch in schemas.items():
+        for field in sch.get("properties") or {}:
+            if hits(field, FIELD_WORDS + COMOVE_WORDS):
+                out.append(f"field name {name}.{field}")
+        for v in _enum_values(sch):
+            if hits(v, VALUE_WORDS + COMOVE_WORDS):
+                out.append(f"enum value {name}: {v!r}")
+    return out
+
+
+def comove_payload_problems(payload, path: str = "$") -> list[str]:
+    """Every string value of a co-movement payload against the co-movement word list (no source_text fields)."""
+    out = []
+    if isinstance(payload, dict):
+        for k, v in payload.items():
+            out.extend(comove_payload_problems(v, f"{path}.{k}"))
+    elif isinstance(payload, list):
+        for i, v in enumerate(payload):
+            out.extend(comove_payload_problems(v, f"{path}[{i}]"))
+    elif isinstance(payload, str) and (w := hits(payload, COMOVE_WORDS)):
+        out.append(f"{path}: {payload!r} contains {w}")
+    return out
 
 
 def hits(text: str, words: Iterable[str]) -> list[str]:

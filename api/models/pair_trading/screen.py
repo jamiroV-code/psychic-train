@@ -68,3 +68,87 @@ class ScreenResponse(BaseModel):
     unavailable_by_state: dict[str, int]
     universe_as_of: str | None
     btc_series: str = "btc-reference"
+
+
+# --- co-movement with BTC (Phase 03 Step CM6; REF 17.4; CR-CM-1) ---------------------------------------------------
+
+class CorrValue(BaseModel):
+    r: float
+    low: float | None            # 95% range (Fisher z); None with three returns or fewer
+    high: float | None
+
+
+class WindowSpan(BaseModel):
+    start: str                   # open of the lead-in bar
+    end: str                     # close of the newest completed btc-reference bar
+    bars_expected: int
+    bars_used: int
+    first_bar: str | None        # the coin's first stored bar at this bar size
+
+
+class CoMoveReference(BaseModel):
+    span: Sourced[WindowSpan]    # the btc-reference window
+    btc_vol_per_day: dict[str, Sourced[float]]      # "7d" and "90d", BTC's own volatility per day (context)
+
+
+class CoMoveRow(BaseModel):
+    coin_id: str | None
+    symbol: str
+    state: ValueState            # state of `corr_btc`, so rows without a value list their reason
+    reason: str = ""
+    corr_btc: Sourced[CorrValue]
+    corr_btc_7d: Sourced[CorrValue]
+    corr_btc_90d: Sourced[CorrValue]
+    corr_btc_change_vs_90d: Sourced[float]
+    beta_btc: Sourced[float]
+    residual_vol_per_day: Sourced[float]
+    ratio_vol_per_day: Sourced[float]
+    corr_btc_history: list[float | None]            # one per `history_times`; null = window fails coverage
+    corr_with_leg: Sourced[CorrValue] | None
+    span: WindowSpan
+    quote: str | None
+    source_id: str | None
+    market: str | None
+    fx_source_id: str | None
+    is_btc_reference: bool       # true only for the row whose series is the btc-reference series
+
+
+class CoMoveResponse(BaseModel):
+    generated_at: str
+    sources: list[SourceStatus]
+    tf: str
+    window: str
+    coverage_rule: str
+    reference: CoMoveReference
+    with_leg: str | None
+    rows: list[CoMoveRow]
+    coverage: Coverage
+    history_times: list[str]
+    universe_as_of: str | None
+
+
+class CoMoveGridCell(BaseModel):
+    tf: str
+    window: str
+    corr: Sourced[CorrValue]
+    span: WindowSpan | None
+
+
+class CoMoveGridResponse(BaseModel):
+    generated_at: str
+    sources: list[SourceStatus]
+    symbol: str
+    coin_id: str | None
+    cells: list[CoMoveGridCell]  # 1h / 4h / 1d x 7d / 30d / 90d
+    history_tf: str
+    history_times: list[str]
+    corr_btc_history: list[float | None]
+    corr_btc_change_vs_90d: Sourced[float]
+    residual_vol_per_day: Sourced[float]
+    ratio_vol_per_day: Sourced[float]
+    btc_vol_per_day: dict[str, Sourced[float]]
+    quote: str | None
+    source_id: str | None
+    market: str | None
+    fx_source_id: str | None
+    is_btc_reference: bool
