@@ -872,3 +872,39 @@ Commits 80a60189 (visual and review fixes), af61b5b3 (E2E waits and plan Default
   - E2E spec set (12:25-12:31Z, 80a60189): 55 passed. Failures: narrative.spec.ts:267 and :376 (baseline), screener.spec.ts:59 (baseline), and pair-trading-screen.spec.ts:207 and :260. Those two were test faults: a regex broken by ";" inside reasons, and clicks racing the URL write. Both were fixed in af61b5b3, and the spec re-ran at 12:34Z with 19/19 passed.
   - Diff checks on 28527443: forbidden list empty; bar_store.py additions only; wording 1+1 lines; `git diff --check` clean; manifest untracked.
 - **Full-page screenshots:** `%TEMP%/pt_p03shots/v2-*.png`.
+
+### Fix cycle 3 (22-11-26, Main's coin-list review)
+
+Commits: e500b925 (the coin list fits 1400 px; each state shown once) and cd646152 (an E2E break count that depended on the wall clock). Final SHA: see the closing process commit.
+
+**What changed**
+- **T-P03-2, extended by Main.** The toggle is now called "Show more columns" and is off by default on the Screen view. Behind it, besides the per-source market columns and Price source, are Phase 01's Name and Market-value position columns. Both stay in the page. The coin's name is the symbol button's title and is also in the drawer. The default order is unchanged: universe (market-value) order. No Phase 01 assertion changed or needed the toggle.
+- **Other width fixes.**
+  - Series is compact ("Binance spot SOLUSDT → Kraken"); the full label is the title.
+  - Narratives wrap, the narrative chips row wraps, and cell padding is smaller.
+- **Measured at 1400 px** (with the site sidebar, SOL long and ETH short chosen, so the extra "Co-movement with SOL" column is shown): the table is 1,196 px wide in a 1,196 px container, and the document is 1,400 px wide. Nothing scrolls sideways.
+- **Each state shown once (Phase 02 rule).**
+  - The Screen header announces each drawn source's state and the newest bar: "Binance spot: stale · Bybit spot: stale · newest bar 2026-11-20 20:00 UTC".
+  - A "Since anchor" cell or a line-list entry shows its state only when it differs from its source's state.
+  - A missing value still reads its named state.
+  - Tested in vitest, in screen-lines and ScreenView.
+
+**Gates**
+| Gate | Result | UTC | SHA |
+|---|---|---|---|
+| pytest api/ | 4355 passed / 6 skipped / 8 deselected | 12:53-13:20Z | e500b925 |
+| vitest | 775 passed in 77 files | 12:53Z | e500b925 |
+| tsc / build:islands / next build | rc 0 | 12:54-12:56Z | e500b925 |
+| E2E spec set | 56 passed; 4 failed | 12:56-13:02Z | e500b925 |
+| E2E pair-trading-screen, re-run | 19/19 passed | 13:05Z | cd646152 code |
+| diff checks | forbidden list empty; bar_store.py additions only; wording 1+1 lines; `--check` clean; manifest untracked | — | cd646152 |
+
+The four E2E failures:
+- narrative:267, narrative:376 and screener:59 are baseline failures.
+- pair-trading-screen:207 was a test fault. It counted the hours after the seed's newest bar as breaks, and those hours exist because the E2E API reads the wall clock. Fixed in cd646152, then re-run (19/19 passed).
+
+**Screenshots** (`%TEMP%/pt_p03shots/`):
+- v3-1-default-full.png
+- v3-2-sol-long-eth-short-full.png
+- v3-3-co-movement-sol-eth-full.png
+- v3-4-coin-list-1400.png
