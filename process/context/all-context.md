@@ -1,8 +1,6 @@
 # my_site - All Context
 
-Last updated: 2026-10-03 (master-planner-recovery Gate 2: slimmed to a router; history moved to
-context-changelog.md; layout, stack and patterns moved to architecture.md; commands and test tiers
-moved to operating-instructions.md). Base commit for the move: `5878b16`.
+Last updated: 2026-11-22 (Perp S1–S5 complete/archived, private site owner-confirmed; physical-phone/Tailscale-on/off/LAN gate subsequently passed by owner report. Source committed locally as `8fde2ba3`, no push/merge. Registry empty; direction-model UI research/drafts requested before implementation, model rules/framework still unimplemented).
 
 This file is the root context router. Read it first, pick the smallest relevant doc from the tables
 below, then load only that. It is not the full knowledge: follow its routes.
@@ -121,13 +119,9 @@ When durable project knowledge changes:
 
 ## Repository Structure
 
-Top level: `web/` (Next.js app, Svelte chart islands, Playwright e2e), `api/` (FastAPI: routers,
-analytics, data adapters plus Parquet cache, models, scripts, tests), `deploy/` (home-PC PowerShell
-launchers), `.github/workflows/` (`ci.yml` plus six nightly snapshot/refresh jobs), `process/`
-(agent harness: context, protocols, plans, `MASTER-PLAN.md`, archive index), `.claude/`, `.codex/`,
-`.agents/` (agent and skill surfaces).
+Top level: `web/` (Next.js app, Svelte chart islands, Playwright e2e), `api/` (FastAPI: routers, analytics, provider adapters, Parquet cache and local Perp snapshot/history store, models, scripts, tests), `deploy/` (home-PC PowerShell launchers), `.github/workflows/` (`ci.yml` plus six nightly snapshot/refresh jobs), `process/` (agent harness: context, protocols, plans, `MASTER-PLAN.md`, archive index), `.claude/`, `.codex/`, `.agents/` (agent and skill surfaces).
 
-Pages: `/screener`, `/regime`, `/narrative`, `/pairs`, `/onchain` (shipped); `/equities` queued.
+Routes include `/screener`, `/equities`, `/regime`, `/narrative`, `/pairs`, `/onchain` and the now-published `/perp`. The existing private site at `http://100.112.66.11:3000` serves the approved Perp candidate through source-specific API/web scheduled-task launchers; shared deployment config and real canonical stores remain unchanged for collectors. Perp has four default panes (maximum six), shared range/hover, one independent-axis overlay, markers and raw-unit provenance readouts. BTC confirmation and feed approval are separate; ETH is display-only, production model registration remains empty, framework PAUSED. Offline S3–S5 approvals remain recorded; the later direct user request authorized actual-site publication, and actual BTC/ETH/full-history browser proof passed. Series/marker requests allow 30 seconds for validated archives; control/decision requests, including local confirmation-history reads, retain 10 seconds, no retries. Accepted Narrative/package-driver/context-audit concerns remain disclosed; no phone/auth-boundary or public-internet readiness claim. Route to current-state.md for publication evidence, architecture.md for data boundaries, tests/all-tests.md for prior gates/deviations, and `deploy/README.md` for current source/rebuild/rollback.
 
 Detailed layout per folder: architecture.md (Repo layout).
 

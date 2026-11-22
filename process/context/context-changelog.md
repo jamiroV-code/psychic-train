@@ -13,6 +13,43 @@ Read this file only when you need the history of a decision, a past finding, or 
 
 ---
 
+## 2026-11-22 — Perp physical-phone acceptance and local source commit
+
+- Owner revoked the earlier prepare-only hold and explicitly authorized source commits. Exact prepared 89-file source scope committed as `8fde2ba3b9c06a62b6139baeddc40b8078f4d52e`; 87 source hashes matched the earlier prepared checkpoint, with deployed history-read deadline/runbook changes separately observed. Native CRLF was recognized by a one-command whitespace policy without changing verified source bytes or disabling actual trailing-space checks. No push/PR/merge; private task evidence/data and unrelated root package/catalog excluded.
+- Actual phone forms: charts/controls with Tailscale on passed; both addresses with it off blocked; dedicated same-Wi-Fi LAN follow-up “all tests show good results”. PC-side socket/probe evidence corroborates Tailscale-only binding. No application login, pairing/permission grant, security or collector change.
+- New owner intent: real models may be pursued, then the direction model; latest priority is UI inspiration and visual drafts before building. Research remains separate from implementation/production labels; model rules and framework input/aggregation decisions remain unresolved. Original frozen SPEC and historical closeout evidence are not rewritten.
+- Source commit invalidated the old dirty-build web-tree fingerprint, as the actual dry-run guard reported. Rebuilt the same published source, retained the prior build outside the repo and restarted only web: `hOPelSsGQv5ECm5-7Ga-P`, clean marker for `8fde2ba3`, startup guard current, served Perp 200/web task Running. API and collectors/security unchanged; no direction-model implementation.
+
+## 2026-11-22 — Perp full-plan completion and archive
+
+- After actual private-site publication, the owner confirmed “ok seems to work” and requested full-plan completion. Reconciled stale completion/S5 checkboxes against existing evidence, preserving historical scoped VALIDATE results and accepted exceptions rather than inventing a whole-plan PASS.
+- Whole taskfolder archived with byte-preservation provenance and local privacy exclusions retained; no staging/commit/push, branch/worktree deletion, real-data operation or runtime/deployment change. Durable context keeps facts rather than concrete links into movable taskfolders.
+- Phone/network boundary remains deferred by owner, not passed or waived for broader/real operations. Backup/recovery, provider terms, future-server/CI and held Git publication remain explicit operational follow-ups. Registry empty/framework PAUSED; real model creation is outside the completed five-slice plan.
+
+## 2026-11-22 — Perp published on the actual private site
+
+- Later explicit user request authorized publication on the existing site, not a separate preview. Candidate production build/type checks passed; final served build `OmZAoVO6XWxHNFaRQBxLW`, URL `http://100.112.66.11:3000/perp`.
+- Only `mysite-api` / `mysite-web` task actions retargeted to source-specific local launchers. Both run; triggers/principals/settings, global deployment config, collectors and private bind remain unchanged. Canonical real stores preserved; no Git commit/push, firewall/Funnel, synthetic data, real model or confirmation.
+- First actual BTC→ETH workflow exposed the 10-second archive-read deadline. Series/marker reads now have a bounded 30-second budget; controls/decisions stay 10 seconds with explicit errors and no retries. Same actual-site workflow then passed: four BTC panes, range switch, ETH display-only, complete 2,525-day history/All; seven API responses 200, no page errors/failed requests/write attempts.
+- Original task action/XML backup and canonical build retained for rollback; current source/rebuild procedure documented. Physical phone/authentication boundary remains unverified, not silently waived or claimed passed. Evidence: selected taskfolder `harness/site-activation/`; earlier S5 offline evidence remains historical.
+
+## 2026-11-22 — Perp S5 approved offline with concerns
+
+- Actual owner final form approved exact applied D33 governance plus removal/finish reports. D32 and independent exceptions remain unchanged; framework PAUSED, real registry empty. Scoped source/rendered guards, multiline controls and filesystem/planted-new-route proof pass.
+- Independent source-only copy removal is exercised, not a fake fallback: absent imports/API/UI/activation, real 404/nav/island proof; generic protected-root/link/unmarked active or damaged-history safety and privacy guards retained. Parent feature intact, no operational retirement.
+- Final parent API 4,352 passed / 15 skipped / 5 deselected; copy 3,817 / 9 / 5; web unit 664/648; type/build passed. Parent browser 106 passed / two accepted Narrative375px failures; copy broad 87/3 plus corrected affected Screener case passed; D18 separately passed each. No corrected full-copy rerun or all-green browser claim.
+- All 46 original canonical Perp prefixes preserved, only 12 independent-consistent hourly appends per coin, three real logs absent; parent HEAD/index unchanged. Owned fixture/listener/scaffold cleanup complete, logs/provenance and authorized reviewable source copy retained. Python audit is not an OS/native sandbox.
+- Context audit six pass/two existing metadata/indexing failures; pre-existing package-driver diff and historical unattributed S4 source-price changes preserved. Phone/network remains mandatory pre-live, not an offline blocker. S1/S2 approved; S3–S5 approved offline with concerns. No live/provider/model/history/security/Scheduler/parent-commit/publication authority. Evidence: taskfolder `harness/rfc005-s5/` and 22-11-26 finish/removal reports.
+
+## 2026-11-21 — Perp S4 approved offline with concerns
+
+- Product: `/perp` workbench, four default panes/max six, shared logical-date range and cursor, one independent-axis overlay, markers, raw-unit provenance/no-data readouts and explicit BTC local decisions; ETH remains display-only. No real model or direction consumer.
+- Verification: full API 4,307 passed / 15 skipped / 5 deselected; web 664 passed, TypeScript and island build passed. Workbench browser cases passed repeatedly; broad compatibility recorded 96 passed and exactly the two already accepted Narrative mobile failures, plus dedicated D18 passing. The browser command is not all-green.
+- Actual cached-data desktop/375px proof matched two visible/plotted values to stored rows with an empty registry and zero private-probe provider/refresh/price-write/HTTP-write attempts. Owner accepted the look, defaults, overlay, wheel and measured bundle increase in the final form.
+- Preservation: all 46 original Perp prefixes intact, only independent hourly snapshot appends, all three real confirmation paths absent; owned scratch sources/stores/listeners removed. Concurrent real source price hash changes remain unattributed and were not reverted; no global price-immutability claim.
+- Limits at this historical S4 checkpoint: physical phone/network proof deferred before live activation; S5 not started; no publication/deployment or operational mutation. The pre-existing E2E runner script diff is preserved, dependencies/locks unchanged. Detailed store/browser/owner evidence and the source-removal inventory were retained; that inventory alone was not a removal rehearsal.
+
+
 ## Former all-context.md header (to 2026-10-01, moved 03-10-26)
 
 Last updated: 2026-09-28, 2nd session (narrative-v2 EVL confirmation + RFC-3 scale-drift fix on

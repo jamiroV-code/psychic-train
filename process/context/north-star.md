@@ -9,6 +9,8 @@ date: 03-10-26
 
 **my_site is a personal-use data-tracking tool for one trader. It shows data as clearly as possible so the user draws their own market conclusions. It shows data, not verdicts.**
 
+Exception (D-33, 21-11-26): the PERP section shows perp data-model signals and the owner's confirmed perp reading, which feeds the direction model. Only owner-confirmed readings from owner-approved models count; nothing is auto-accepted. This is a scoped PERP exception, not permission for labels elsewhere or for confidence scores, probabilities, signal agreement, edge claims, shorts, leverage, position sizing or price levels. The direction model stays PAUSED and is not implemented by this exception; until separately resumed nothing on `/` consumes the hand-over. D-2 and previously recorded exceptions remain unchanged.
+
 Decided 02-10-26 by the user. Sources: `process/general-plans/active/personal-tracker-realignment_02-10-26/` and `process/general-plans/active/narrative-baskets_02-10-26/` (the two SPECs). Decision log: decisions.md.
 
 ## What the app is
