@@ -223,6 +223,17 @@ describe("ScreenView", () => {
     expect((await screen.findByTestId("pt-since-SHIB")).textContent).toBe("loading");
   });
 
+  it("a stale source is announced once in the header; its cells do not repeat it", async () => {
+    const r = base();
+    r.sources = r.sources.map((x) => (x.source_id === "binance-usdm" ? { ...x, state: "stale" as const } : x));
+    renderScreen(() => Promise.resolve(r));
+    expect((await screen.findByTestId("pt-screen-sources")).textContent).toContain("Binance USD-M: stale");
+    expect(screen.getByTestId("pt-since-MNT").textContent).toContain("-9.91%");
+    expect(screen.getByTestId("pt-since-MNT").textContent).not.toContain("stale");
+    expect(screen.getByTestId("pt-since-POL").textContent).toBe("anchor not covered");     // missing: named state
+    expect(screen.getByTestId("pt-since-QZX").textContent).toContain("(source unavailable)"); // differs: shown
+  });
+
   it("captions are exact per mode", async () => {
     renderScreen(() => Promise.resolve(base()));
     expect((await screen.findByTestId("pt-caption")).textContent).toBe(

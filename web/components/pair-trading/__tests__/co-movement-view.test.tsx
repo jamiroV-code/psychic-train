@@ -78,7 +78,9 @@ describe("co-movement columns, tab and drawer", () => {
     const cell = await screen.findByTestId("pt-cm-corr-SHIB");
     expect(cell.textContent).toBe("0.88 (0.87–0.90)");
     expect(screen.getByTestId("pt-cm-used-SHIB").textContent).toBe("720/720");
-    expect(screen.getByTestId("pt-cm-series-SHIB").textContent).toBe("Binance spot SHIBUSDT → Bitstamp (conversion) USDT/USD");
+    const series = screen.getByTestId("pt-cm-series-SHIB");
+    expect(series.textContent).toBe("Binance spot SHIBUSDT → Bitstamp");
+    expect(series.querySelector("span")?.getAttribute("title")).toBe("Binance spot SHIBUSDT → Bitstamp (conversion) USDT/USD");
     const styles = ["SHIB", "POL", "QZX"].map((s) => screen.getByTestId(`pt-cm-corr-${s}`).getAttribute("style") +
       (screen.getByTestId(`pt-cm-corr-${s}`).className ?? ""));
     expect(new Set(styles).size).toBe(1);

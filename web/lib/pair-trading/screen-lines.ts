@@ -1,7 +1,7 @@
 // Pure mapping from the `/screen` response to what the Screen draws (Phase 03 Step D2). The server computes every
 // value; this file only copies them, multiplies a fraction by 100 for display and compares values with the axis
 // bounds (display geometry, C-10).
-import { VALUE_STATE_PHRASE } from "@/lib/pair-trading/format-value-state";
+import { SOURCE_STATE_PHRASE, VALUE_STATE_PHRASE } from "@/lib/pair-trading/format-value-state";
 import type { ValueState } from "@/lib/types/pair-trading/common";
 import type { ScreenLine, ScreenResponse } from "@/lib/types/pair-trading/screen";
 
@@ -179,4 +179,26 @@ export function sortByValue<T>(rows: readonly T[], value: (r: T) => number | nul
   const none = rows.filter((r) => typeof value(r) !== "number");
   const sign = dir === "asc" ? 1 : -1;
   return [...has.sort((a, b) => sign * ((value(a) as number) - (value(b) as number))), ...none];
+}
+
+/** The line state that a source's announced state implies (stale source -> stale line, unavailable -> source-unavailable). */
+const ANNOUNCED: Partial<Record<string, ValueState>> = { ok: "ok", stale: "stale", unavailable: "source-unavailable" };
+
+/**
+ * The state note a cell or label shows (Phase 02 rule, accepted by the owner for the collection block): a state is
+ * announced once with its source in the Screen header, and a line repeats it only when it differs from that.
+ * Returns the phrase to show, or null.
+ */
+export function stateNote(l: ScreenLine, r: ScreenResponse): string | null {
+  if (l.state === "ok") return null;
+  const src = r.sources.find((x) => x.source_id === l.source_id);
+  if (src && ANNOUNCED[src.state] === l.state) return null;
+  return VALUE_STATE_PHRASE[l.state];
+}
+
+/** "Binance spot: stale · Bybit spot: ok" for the sources of the drawn lines, in the response's source order. */
+export function sourceStates(r: ScreenResponse): string {
+  const used = new Set(r.lines.filter(isDrawn).map((l) => l.source_id));
+  return r.sources.filter((x) => used.has(x.source_id))
+    .map((x) => `${x.label}: ${SOURCE_STATE_PHRASE[x.state]}`).join(" · ");
 }

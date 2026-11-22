@@ -159,3 +159,21 @@ describe("utcTick", () => {
     expect(utcTick(Date.parse("2026-11-01T06:00:00Z"), 86_400_000)).toBe("Nov 01 06:00");
   });
 });
+
+describe("state shown once (Phase 02 rule: a cell shows its state only when it differs from its source's)", () => {
+  it("a stale line on a stale source carries no note; a different state does", async () => {
+    const { sourceStates, stateNote } = await import("@/lib/pair-trading/screen-lines");
+    const r = response([line("A", [0, 0.1, null, null], { state: "stale" }),
+      line("B", [0, 0.1, null, null], { state: "stale", source_id: "bybit-spot" })], {
+      sources: [
+        { source_id: "binance-spot", label: "Binance spot", family: "bars", state: "stale", last_success_at: null,
+          unavailable_since: null, covered: 1, total: 2 },
+        { source_id: "bybit-spot", label: "Bybit spot", family: "bars", state: "ok", last_success_at: null,
+          unavailable_since: null, covered: 1, total: 2 },
+      ] });
+    expect(stateNote(r.lines[0], r)).toBeNull();
+    expect(stateNote(r.lines[1], r)).toBe("stale");
+    expect(stateNote(line("C", [0, 0.1, 0.1, 0.1]), r)).toBeNull();
+    expect(sourceStates(r)).toBe("Binance spot: stale · Bybit spot: ok");
+  });
+});

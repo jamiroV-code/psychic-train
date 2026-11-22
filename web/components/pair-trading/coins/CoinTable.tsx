@@ -173,20 +173,23 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
       )}
       {screenState && (
         <style>{"[data-testid=pt-coin-table]{border-collapse:collapse;font-size:12px}"
-          + "[data-testid=pt-coin-table] td,[data-testid=pt-coin-table] th{padding:3px 8px;white-space:nowrap;"
+          + "[data-testid=pt-coin-table] td,[data-testid=pt-coin-table] th{padding:3px 6px;white-space:nowrap;"
           + "text-align:left;border-bottom:1px solid rgba(156,163,175,.2)}"
           + "[data-testid=pt-coin-table] th{white-space:normal;vertical-align:bottom;max-width:130px}"
           + "[data-testid=pt-coin-table] td[data-testid^=pt-cm-]{white-space:nowrap}"
           + "[data-testid=pt-coin-table] td:nth-child(4),[data-testid=pt-coin-table] td:first-child{white-space:normal;max-width:200px}"
-          + "[data-testid=pt-coin-table] td[data-testid^=pt-cm-series-]{white-space:nowrap;max-width:none}"
           + "[data-testid=pt-coin-table] th button{white-space:normal;text-align:left}"
           + "[data-testid=pt-coin-table] button{padding:1px 6px}"
-          + "[data-markets=hidden] td[data-testid^=pt-cell-],[data-markets=hidden] .pt-src{display:none}"}</style>
+          + "[data-markets=hidden] td[data-testid^=pt-cell-],[data-markets=hidden] .pt-src{display:none}"
+          + "[data-testid=pt-narr-filter]{display:flex;flex-wrap:wrap;gap:4px;align-items:center}"
+          + "[data-testid=pt-coin-list],[data-testid=pt-section]{min-width:0;max-width:100%}"
+          + "[data-testid=pt-coin-table] td[data-testid^=pt-cm-series-]{white-space:normal;max-width:170px}"
+          + "[data-testid=pt-coin-table] td:first-child{max-width:90px}"}</style>
       )}
       {screenState && (
         <button type="button" data-testid="pt-toggle-markets" aria-pressed={showMarkets}
           onClick={() => setShowMarkets((v) => !v)} style={{ marginBottom: 6 }}>
-          {showMarkets ? "Hide market columns" : "Show market columns"}
+          {showMarkets ? "Show fewer columns" : "Show more columns"}
         </button>
       )}
       <div style={screenState ? { overflowX: "auto", maxWidth: "100%" } : undefined} data-testid="pt-coin-table-scroll">
@@ -194,8 +197,8 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
         <thead>
           <tr>
             <th>Symbol</th>
-            <th>Name</th>
-            <th>Market-value position</th>
+            <th className="pt-src">Name</th>
+            <th className="pt-src">Market-value position</th>
             <th>Narratives</th>
             {screenState && (
               <th aria-sort={sort?.key === "since" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
@@ -225,7 +228,8 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
           {rows.map((c) => (
             <tr key={c.symbol} data-testid={`pt-coin-row-${c.symbol}`}>
               <td>
-                <button type="button" onClick={() => setDetail(c.symbol)} data-testid={`pt-detail-${c.symbol}`}>
+                <button type="button" onClick={() => setDetail(c.symbol)} data-testid={`pt-detail-${c.symbol}`}
+                  title={c.name.value ?? undefined}>
                   {c.symbol}
                 </button>
                 {c.lineage.map((l) => (
@@ -234,10 +238,10 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
                   </span>
                 ))}
               </td>
-              <td>
+              <td className="pt-src">
                 <ValueCell value={c.name} />
               </td>
-              <td>{c.market_cap_rank}</td>
+              <td className="pt-src">{c.market_cap_rank}</td>
               <td>
                 {data.narratives_as_of.state !== "ok"
                   ? "narratives unavailable"

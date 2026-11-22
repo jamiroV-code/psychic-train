@@ -35,6 +35,14 @@ function seriesLabel(r: CoMoveRow, labels: Map<string, string>): string {
   return `${src} → ${r.fx_source_id ? `${labels.get(r.fx_source_id) ?? r.fx_source_id} ${r.quote}/USD` : "no conversion"}`;
 }
 
+/** "Binance spot SOLUSDT → Kraken" (venue and market, then the conversion venue); the full label is the title. */
+function shortSeries(r: CoMoveRow, labels: Map<string, string>): string {
+  if (!r.source_id) return "no series";
+  const venue = (id: string) => (labels.get(id) ?? id).replace(/\s*\(.*\)$/, "");
+  const src = `${venue(r.source_id)} ${r.market ?? ""}`.trim();
+  return r.quote === "USD" || !r.fx_source_id ? src : `${src} → ${venue(r.fx_source_id)}`;
+}
+
 /**
  * The co-movement columns of the coin list (owner mockup 2026-11-21, Q-P03-3 = A): no fill or colour by value; the
  * BTC row reads "reference (1.00)" and "reference series" from `is_btc_reference`.
@@ -55,7 +63,8 @@ export function cmColumns(data: CoMoveResponse, leg: string | null): CmColumn[] 
     { key: "ratio", header: "Ratio vol vs BTC per day", value: (r) => r.ratio_vol_per_day.value,
       cell: (r) => ref(r, numCell(r.ratio_vol_per_day, fmtVol), "reference series") },
     { key: "used", header: "Bars used", value: (r) => r.span.bars_used, cell: (r) => barsUsed(r.span) },
-    { key: "series", header: "Series (quote → USD)", value: () => null, cell: (r) => seriesLabel(r, labels) },
+    { key: "series", header: "Series (quote → USD)", value: () => null,
+      cell: (r) => <span title={seriesLabel(r, labels)}>{shortSeries(r, labels)}</span> },
   ];
   if (leg && data.with_leg === leg) {
     cols.push({ key: "leg", header: `Co-movement with ${leg}`, value: (r) => r.corr_with_leg?.value?.r ?? null,
