@@ -266,8 +266,8 @@ PVL F1-7: the two caption rows ("Each point: close of a ... bar ..." and "Scaled
 
 ### Step W - Budget-table wording (owner 2026-11-21; transfer R-P03-2 granted by Q-P03-2 = A)
 
-- [ ] W1. `web/components/pair-trading/status/CollectionStatus.tsx` line 211: "no monthly allowance" becomes "no monthly limit (per-minute limit only)"; `web/components/pair-trading/__tests__/CollectionStatus.test.tsx` line 138 asserts the new text. Nothing else in either file changes (transfer granted 21-11-26, R-P03-2).
-  - PVL: the exact text waits for owner question Q-P03-5 (Validate Contract): `api.bybit.com` (5 s window) and `www.bitstamp.net` (600 s window) also have no monthly share, so "per-minute limit only" is not true on those two rows. Either answer stays one line in each file.
+- [ ] W1. `web/components/pair-trading/status/CollectionStatus.tsx` line 211: "no monthly allowance" becomes, per host, `no monthly limit (per-minute limit only)` when the host's `window_seconds` is 60, else `no monthly limit (only the per-<window_seconds> s limit)` (today `api.bybit.com` "(only the per-5 s limit)", `www.bitstamp.net` "(only the per-600 s limit)"). The window comes from the row's `window_seconds` (from `budget_shares.json` through `/collection`), never from a host name; it stays one line (an expression inside the existing ternary). `web/components/pair-trading/__tests__/CollectionStatus.test.tsx` line 138 becomes one line asserting both the 60 s row (`api.binance.com`, the owner's exact words) and the 5 s row (`api.bybit.com`, already in the fixture at line 56). Nothing else in either file changes (transfer R-P03-2; owner answer Q-P03-5 = B, 2026-11-22).
+  - PVL F2-1: Q-P03-5 answered B by the owner on 2026-11-22 (wording above). E2 K1 asserts the 60 s wording on `api.binance.com` (the E2E reads the real `budget_shares.json`).
 - [ ] W2. Run `pnpm --filter web test -- CollectionStatus` - green.
 
 ### Step A - Anchor resolution (shared with Phases 04 and 08)
@@ -636,12 +636,23 @@ Edits (exact text):
 
 ## Validate Contract
 
-Status: CONDITIONAL
+Status: PASS (fix cycle F2, 22-11-26; was CONDITIONAL after F1)
 Date: 22-11-26
 date: 2026-11-22
 generated-by: inner-pvl: phase-03 (worker P03Validate, Opus; independent of the RESEARCH / PLAN-SUPPLEMENT author)
 
-**TL;DR:** The plan is sound and, after fix cycle F1 (sixteen plan-text fixes inside Phase 03's own sections, marked "PVL F1-n" above), executable against the real Phase 01/02 code. Every owner decision and mockup element maps to a step, a test and an acceptance row; the golden tables were recomputed by hand and are right; contracts match REF 7, 10 and 17 after R-P03-1..7. Three things remain open and none can be fixed in plan text: C1 two small contract-owner edits (the coin-list "Since anchor" cell sits outside the literal `CoinTable.tsx` transfer, and `is_btc_reference` on `/screen` lines should be mirrored in REF 10); C2 owner question Q-P03-5 (the approved budget wording is untrue for two hosts); C3 the EXECUTE base and baseline record. No re-validation is needed if C1 is recorded as worded and Q-P03-5 is answered with any listed option.
+**TL;DR:** The plan is sound and, after fix cycle F1 (sixteen plan-text fixes inside Phase 03's own sections, marked "PVL F1-n" above), executable against the real Phase 01/02 code. Every owner decision and mockup element maps to a step, a test and an acceptance row; the golden tables were recomputed by hand and are right; contracts match REF 7, 10 and 17 after R-P03-1..7. F1 left three conditions (C1 contract-owner text for the "Since anchor" cell and `is_btc_reference` on `/screen` lines; C2 owner question Q-P03-5 on the budget wording; C3 the EXECUTE base and baseline). Fix cycle F2 (22-11-26, below) found all three closed and applied the owner's Q-P03-5 = B wording to Step W: Gate PASS.
+
+### PVL re-check 22-11-26 (fix cycle F2; worker P03Validate, Opus; HEAD `c392bad6`; plan text only: this section and Step W)
+
+| Condition | Check | Result | Evidence |
+|---|---|---|---|
+| C1 (a) | `CoinTable.tsx` transfer covers the "Since anchor" cell and per-coin toggle | closed | `c392bad6`: registry shared-entry row (line 65) "03 (the "Since anchor" cell with its per-coin show/hide toggle, SPEC outcome 11 ...; the co-movement columns and the "Co-movement with <LEG>" column ...)", Phase 03 "by transfer" row (line 133); REF 3 row (line 95); REF 15 entry (line 700) |
+| C1 (b) | REF 10 `/screen` `lines[]` has `is_btc_reference` | closed | REF line 466: `lines[]` ends `..., observed_at, is_btc_reference}` with the same meaning as `CoMoveRow` (17.4) |
+| C2 | Owner answer Q-P03-5 | closed: B (owner 2026-11-22) | Step W1 rewritten (F2-1): 60 s hosts read "no monthly limit (per-minute limit only)"; others "no monthly limit (only the per-<window_seconds> s limit)" from the row's `window_seconds` (`budget_shares.json:7,17,27,37`); one line in each file, test asserts the 60 s and the 5 s row on line 138 (fixture `CollectionStatus.test.tsx:54,56`) |
+| C3 | EXECUTE base and baseline | closed | base `c392bad6` (or the commit recording this re-check); at HEAD `c392bad6` `git diff --name-only 1cab2dac..HEAD -- api web deploy` and `git diff --name-only bc1c6660..HEAD -- api deploy` are both empty, so the Phase 02 exit numbers are the baseline: pytest 4228 passed / 6 skipped / 8 deselected (`bc1c6660`); vitest 721 in 72 files; tsc rc 0; build:islands rc 0; next build rc 0; E2E `pair-trading-screen pairs screener narrative contrast` 46 passed + 3 baseline failures (`narrative.spec.ts:267`, `:376`, `screener.spec.ts:59`), known flakes `screener.spec.ts:79`/`:102`, `narrative.spec.ts:192` |
+
+Fixes applied in this cycle: F2-1 Step W1 wording and test line (Q-P03-5 = B); F2-2 Status, Gate and Accepted lines of this section. Nothing new found. Validators after F2: `validate-plan-artifact.mjs` 0 / 0, `validate-phase-stub.mjs` 0 / 0, `git diff --check` clean. Not edited by this cycle (outside the re-check scope): the plan header Status line, Phase Loop step 4 and the Resume handoff still describe the F1 CONDITIONAL state; Main updates them at commit. The umbrella's O-WORDING-03 row still carries the single 2026-11-21 wording; Main records the B answer there.
 
 ### V1 pre-check (22-11-26)
 
@@ -801,5 +812,5 @@ None new. B-i stays recorded (R-P03-6 applied in the umbrella); its fix belongs 
 - K3 Payload near 3 MB at `MAX_POINTS` [INFERENCE]; rounding fallback in F1-6.
 - K4 B-7: late listings stay `anchor-not-covered` where the registry has no listing date.
 
-Gate: CONDITIONAL — 4 FAILs and 7 CONCERNs found and fixed in plan text (fix cycle F1, F1-1 to F1-16); open: C1 (registry and REF text), C2 (owner Q-P03-5), C3 (EXECUTE base and baseline). EXECUTE is legal only after Gate PASS, a recorded fix cycle closing the conditions, or the owner's acceptance of the open CONDITIONAL items (results.tsv rule).
-Accepted by: not yet accepted. Main records C1 and C3; the owner answers Q-P03-5 and says "ENTER EXECUTE MODE" for Phase 03. Known gaps K1-K4 are named residuals for that acceptance.
+Gate: PASS — fix cycle F1 (22-11-26): 4 FAILs and 7 CONCERNs fixed in plan text (F1-1 to F1-16); fix cycle F2 (22-11-26): C1 closed by contract-owner commit `c392bad6`, C2 closed by the owner's answer Q-P03-5 = B (Step W1, F2-1), C3 closed (base `c392bad6`, Phase 02 exit numbers as baseline, API/web/deploy unchanged since `1cab2dac`/`bc1c6660`). No open condition; known gaps K1-K4 remain named residuals.
+Accepted by: the owner said "ENTER EXECUTE MODE" for Phase 03 on 2026-11-22, conditional on this re-check passing (relayed by Main); the re-check passed, so EXECUTE may start on base `c392bad6` (or the commit recording this re-check) under the stop conditions S1-S4 (S1 and S2 now satisfied) and instructions E1-E7.
