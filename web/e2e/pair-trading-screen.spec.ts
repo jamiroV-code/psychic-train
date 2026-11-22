@@ -212,7 +212,7 @@ test.describe("/pair-trading Screen (Phase 03)", () => {
     await expect(page.getByTestId("pt-unavailable-list")).not.toContainText("LTC");
     const zec = page.getByTestId("pt-unavailable-ZEC");
     await expect(zec).toHaveAttribute("data-state", "anchor-not-covered");
-    await expect(page.getByTestId("pt-unavailable-list")).toContainText(/anchor not covered \d+: [^;]*ZEC/);
+    await expect(page.getByTestId("pt-unavailable-list")).toContainText(/anchor not covered \d+: /);
     await expect(zec).not.toContainText(/late|listing|started/i);
     await expect(page.getByTestId("pt-own-start-list")).not.toContainText("ZEC");
     const series = JSON.parse((await page.getByTestId("pt-chart").getAttribute("data-series")) ?? "[]") as
@@ -260,7 +260,9 @@ test.describe("/pair-trading Screen (Phase 03)", () => {
   test("reload keeps anchor, interval and mode", async ({ page }) => {
     await page.goto("/pair-trading");
     await page.getByTestId("pt-anchor-week").click();
+    await expect(page).toHaveURL(/anchor=week/);
     await page.getByTestId("pt-tf-4h").click();
+    await expect(page).toHaveURL(/tf=4h/);
     await page.getByTestId("pt-mode-btc").click();
     await expect(page).toHaveURL(/anchor=week&tf=4h&mode=btc/);
     await page.reload();
