@@ -7,6 +7,9 @@ import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { ValueCell } from "@/components/pair-trading/ValueCell";
 import { SinceAnchorCell, sinceAnchorValues } from "@/components/pair-trading/screen/SinceAnchorCell";
 import { useScreen } from "@/components/pair-trading/screen/ScreenProvider";
+import { btcVolLine, cmColumns } from "@/components/pair-trading/co-movement/CoMoveColumns";
+import { useCoMove } from "@/components/pair-trading/co-movement/CoMoveProvider";
+import { brushFilter, cmCaption } from "@/lib/pair-trading/co-movement";
 import { sortByValue } from "@/lib/pair-trading/screen-lines";
 import { VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
 import { usePairSelection } from "@/lib/pair-trading/selection";
@@ -57,6 +60,11 @@ export function CoinTable() {
   const screenState = useScreen();
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
   const since = useMemo(() => sinceAnchorValues(screenState?.data ?? null), [screenState?.data]);
+  const coMove = useCoMove();
+  const cmData = coMove?.data ?? null;
+  const cmBySymbol = useMemo(() => new Map((cmData?.rows ?? []).map((r) => [r.symbol, r])), [cmData]);
+  const cols = useMemo(() => (cmData ? cmColumns(cmData, selection.long ?? selection.short) : []),
+    [cmData, selection.long, selection.short]);
 
   const filter = useMemo(() => narrativeFilter(data, selection.narr), [data, selection.narr]);
   const shown = useMemo(
@@ -74,7 +82,14 @@ export function CoinTable() {
   const unassignedCount = data.coins.filter((c) => c.unassigned).length;
   const names = new Map(data.narratives.map((n) => [n.id, n.name]));
   const sourceCols = data.coins[0]?.markets ?? [];
-  const rows = sort?.key === "since" ? sortByValue(shown, (c) => since.get(c.symbol), sort.dir) : shown;
+  const brushed = coMove?.brush && cmData ? new Set(brushFilter(cmData.rows, coMove.brush).map((r) => r.symbol)) : null;
+  const inBrush = brushed ? shown.filter((c) => brushed.has(c.symbol)) : shown;
+  const sortCol = cols.find((col) => col.key === sort?.key);
+  const rows = !sort ? inBrush : sort.key === "since" ? sortByValue(inBrush, (c) => since.get(c.symbol), sort.dir)
+    : sortCol ? sortByValue(inBrush, (c) => { const r = cmBySymbol.get(c.symbol); return r ? sortCol.value(r) : null; },
+      sort.dir) : inBrush;
+  const noValue = sortCol ? inBrush.filter((c) => { const r = cmBySymbol.get(c.symbol); return !r || sortCol.value(r) === null; }).length
+    : sort?.key === "since" ? inBrush.filter((c) => typeof since.get(c.symbol) !== "number").length : 0;
   const sortBy = (key: string) =>
     setSort((s) => (s?.key === key ? (s.dir === "desc" ? { key, dir: "asc" } : null) : { key, dir: "desc" }));
 
@@ -130,7 +145,24 @@ export function CoinTable() {
       </p>
       <Coverage data={data} />
       {detail && <CoinDetail symbol={detail} onClose={() => setDetail(null)} />}
-      {screenState && <p data-testid="pt-list-order">universe order · click a header to sort</p>}
+      {screenState && (
+        <p data-testid="pt-list-order">
+          {sort ? `sorted by ${sort.key === "since" ? "Since anchor" : sortCol?.header ?? sort.key} (${sort.dir === "asc" ? "low to high" : "high to low"}); ${noValue} rows without a value last` : "universe order"} · click a header to sort
+        </p>
+      )}
+      {cmData && (
+        <p data-testid="pt-cm-list-span">
+          {cmData.reference.span.value
+            ? `${cmData.tf} bars, ${cmData.window} = ${cmData.reference.span.value.bars_expected} returns ending ${formatWhen(cmData.reference.span.value.end)}`
+            : "BTC series unavailable for co-movement"} · <span data-testid="pt-btc-vol">{btcVolLine(cmData)}</span>
+        </p>
+      )}
+      {brushed && (
+        <p data-testid="pt-brush-note">
+          Showing the {inBrush.length} coins inside the brushed rectangle.{" "}
+          <button type="button" data-testid="pt-brush-clear" onClick={() => coMove?.setBrush(null)}>Clear</button>
+        </p>
+      )}
       <table data-testid="pt-coin-table">
         <thead>
           <tr>
@@ -147,6 +179,15 @@ export function CoinTable() {
             )}
             {sourceCols.map((m) => (
               <th key={m.source_id}>{m.label}</th>
+            ))}
+            {cols.map((col) => (
+              <th key={col.key} aria-sort={sort?.key === col.key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+                {col.key === "series" ? col.header : (
+                  <button type="button" data-testid={`pt-sort-${col.key}`} onClick={() => sortBy(col.key)}>
+                    {col.header}
+                  </button>
+                )}
+              </th>
             ))}
             <th>Price source</th>
             <th>Legs</th>
@@ -180,6 +221,14 @@ export function CoinTable() {
               {c.markets.map((m) => (
                 <MarketCell key={m.source_id} symbol={c.symbol} cell={m} />
               ))}
+              {cols.map((col) => {
+                const r = cmBySymbol.get(c.symbol);
+                return (
+                  <td key={col.key} data-testid={`pt-cm-${col.key}-${c.symbol}`}>
+                    {r ? col.cell(r) : "hidden by narrative filter"}
+                  </td>
+                );
+              })}
               <td>
                 <ValueCell value={c.price_source} testId={`pt-price-source-${c.symbol}`} />
               </td>
@@ -205,6 +254,7 @@ export function CoinTable() {
           ))}
         </tbody>
       </table>
+      {cmData && <p data-testid="pt-cm-list-caption">{cmCaption(cmData.tf)}</p>}
     </section>
   );
 }

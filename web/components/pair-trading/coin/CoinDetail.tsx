@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CoMoveBlock } from "@/components/pair-trading/co-movement/CoMoveBlock";
+import { useCoMove } from "@/components/pair-trading/co-movement/CoMoveProvider";
 import { fetchIdentity } from "@/lib/api/pair-trading/universe";
+import type { CoMoveGridResponse } from "@/lib/types/pair-trading/co-movement";
 import { MARKET_STATUS_PHRASE, VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
 import type { IdentityResponse } from "@/lib/types/pair-trading/universe";
 
@@ -9,10 +12,14 @@ export interface CoinDetailProps {
   symbol: string;
   onClose: () => void;
   fetchData?: (symbol: string) => Promise<IdentityResponse>;
+  /** Co-movement grid fetch (Phase 03); defaults to the page's co-movement client, absent outside the page. */
+  fetchCoMoveGrid?: (symbol: string) => Promise<CoMoveGridResponse>;
 }
 
 /** Identity drawer for one coin: every registry row with its evidence, listing-start basis and lineage. */
-export function CoinDetail({ symbol, onClose, fetchData = fetchIdentity }: CoinDetailProps) {
+export function CoinDetail({ symbol, onClose, fetchData = fetchIdentity, fetchCoMoveGrid }: CoinDetailProps) {
+  const coMove = useCoMove();
+  const fetchGrid = fetchCoMoveGrid ?? coMove?.fetchGrid;
   const [data, setData] = useState<IdentityResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -106,6 +113,7 @@ export function CoinDetail({ symbol, onClose, fetchData = fetchIdentity }: CoinD
           <p>Loaded {formatWhen(data.generated_at)}</p>
         </>
       )}
+      {fetchGrid && <CoMoveBlock symbol={symbol} fetchGrid={fetchGrid} />}
     </aside>
   );
 }

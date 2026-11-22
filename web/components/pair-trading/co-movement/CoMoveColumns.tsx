@@ -1,0 +1,68 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { barsUsed, fmt2, fmtCorr, fmtVol, statePhrase } from "@/lib/pair-trading/co-movement";
+import type { Sourced } from "@/lib/types/pair-trading/common";
+import type { CoMoveResponse, CoMoveRow, CorrValue } from "@/lib/types/pair-trading/co-movement";
+
+export interface CmColumn {
+  key: string;
+  header: string;
+  /** The server number the column sorts on (null: no value, sorted last). */
+  value: (r: CoMoveRow) => number | null;
+  cell: (r: CoMoveRow) => ReactNode;
+}
+
+function corrCell(v: Sourced<CorrValue>, full: boolean): ReactNode {
+  if (v.value === null) return <span data-state={v.state}>{statePhrase(v)}</span>;
+  return <span data-state={v.state}>{full ? fmtCorr(v.value) : fmt2(v.value.r)}</span>;
+}
+
+function numCell(v: Sourced<number>, f: (x: number) => string): ReactNode {
+  return <span data-state={v.state}>{v.value === null ? statePhrase(v) : f(v.value)}</span>;
+}
+
+function seriesLabel(r: CoMoveRow, labels: Map<string, string>): string {
+  if (!r.source_id) return "no series";
+  const src = `${labels.get(r.source_id) ?? r.source_id} ${r.market ?? ""}`.trim();
+  if (r.quote === "USD") return `${src} (USD)`;
+  return `${src} → ${r.fx_source_id ? `${labels.get(r.fx_source_id) ?? r.fx_source_id} ${r.quote}/USD` : "no conversion"}`;
+}
+
+/**
+ * The co-movement columns of the coin list (owner mockup 2026-11-21, Q-P03-3 = A): no fill or colour by value; the
+ * BTC row reads "reference (1.00)" and "reference series" from `is_btc_reference`.
+ */
+export function cmColumns(data: CoMoveResponse, leg: string | null): CmColumn[] {
+  const labels = new Map(data.sources.map((s) => [s.source_id, s.label]));
+  const ref = (r: CoMoveRow, node: ReactNode, text: string) => (r.is_btc_reference ? text : node);
+  const cols: CmColumn[] = [
+    { key: "corr", header: `Corr. of returns with BTC, ${data.window} (95% range)`,
+      value: (r) => r.corr_btc.value?.r ?? null,
+      cell: (r) => ref(r, corrCell(r.corr_btc, true), `reference (${fmt2(r.corr_btc.value?.r ?? 1)})`) },
+    { key: "c7", header: "7d", value: (r) => r.corr_btc_7d.value?.r ?? null, cell: (r) => corrCell(r.corr_btc_7d, false) },
+    { key: "c90", header: "90d", value: (r) => r.corr_btc_90d.value?.r ?? null,
+      cell: (r) => corrCell(r.corr_btc_90d, false) },
+    { key: "beta", header: "Beta", value: (r) => r.beta_btc.value, cell: (r) => numCell(r.beta_btc, fmt2) },
+    { key: "resid", header: "Residual vol per day", value: (r) => r.residual_vol_per_day.value,
+      cell: (r) => ref(r, numCell(r.residual_vol_per_day, fmtVol), "reference series") },
+    { key: "ratio", header: "Ratio vol vs BTC per day", value: (r) => r.ratio_vol_per_day.value,
+      cell: (r) => ref(r, numCell(r.ratio_vol_per_day, fmtVol), "reference series") },
+    { key: "used", header: "Bars used", value: (r) => r.span.bars_used, cell: (r) => barsUsed(r.span) },
+    { key: "series", header: "Series (quote → USD)", value: () => null, cell: (r) => seriesLabel(r, labels) },
+  ];
+  if (leg && data.with_leg === leg) {
+    cols.push({ key: "leg", header: `Co-movement with ${leg}`, value: (r) => r.corr_with_leg?.value?.r ?? null,
+      cell: (r) => (r.corr_with_leg ? corrCell(r.corr_with_leg, true) : "not requested") });
+  }
+  return cols;
+}
+
+/** "BTC vol 7d x%/day · 90d y%/day", or each value's missing state (never 0). */
+export function btcVolLine(data: CoMoveResponse): string {
+  const part = (w: string) => {
+    const v = data.reference.btc_vol_per_day[w];
+    return v && v.value !== null ? `${fmtVol(v.value)}/day` : v ? statePhrase(v) : "not available";
+  };
+  return `BTC vol 7d ${part("7d")} · 90d ${part("90d")}`;
+}

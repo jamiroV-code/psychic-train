@@ -1,0 +1,185 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { Suspense } from "react";
+import { CoinTable } from "@/components/pair-trading/coins/CoinTable";
+import { UniverseProvider } from "@/components/pair-trading/coins/UniverseProvider";
+import { CoMoveProvider } from "@/components/pair-trading/co-movement/CoMoveProvider";
+import { ScreenProvider } from "@/components/pair-trading/screen/ScreenProvider";
+import { ScreenView } from "@/components/pair-trading/screen/ScreenView";
+import { cmResponse, cmRow, gridResponse, none } from "@/components/pair-trading/__tests__/co-movement-fixtures";
+import { FORBIDDEN_WORDS, forbiddenIn, identityResponse, universeResponse } from "@/components/pair-trading/__tests__/fixtures";
+import type { CoMoveQuery } from "@/lib/api/pair-trading/co-movement";
+import type { CoMoveResponse } from "@/lib/types/pair-trading/co-movement";
+import type { ScreenResponse } from "@/lib/types/pair-trading/screen";
+
+const nav = vi.hoisted(() => ({ query: "", replace: vi.fn() }));
+const island = vi.hoisted(() => ({ props: [] as Record<string, unknown>[] }));
+
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(nav.query),
+  usePathname: () => "/pair-trading",
+  useRouter: () => ({ replace: nav.replace }),
+}));
+vi.mock("@/lib/api/pair-trading/universe", () => ({
+  fetchIdentity: () => Promise.resolve(identityResponse()),
+  fetchSection: vi.fn(),
+  fetchUniverse: vi.fn(),
+}));
+vi.mock("@/lib/island-loader", () => ({
+  loadIslands: () => Promise.resolve({
+    mountPairTradingScreen: () => Object.assign(() => undefined, { update: () => undefined }),
+    mountPairTradingCoMovement: (_t: HTMLElement, p: Record<string, unknown>) => {
+      island.props.push(p);
+      return Object.assign(() => undefined, { update: (n: Record<string, unknown>) => island.props.push(n) });
+    },
+  }),
+}));
+
+const COMOVE_WORDS = ["decoupl", "decorrelat", "alpha", "opportunit", "strong", "weak", "will move", "likely"];
+
+function data(extra: Partial<CoMoveResponse> = {}) {
+  return cmResponse([
+    cmRow("SHIB", 0.8812, 0.042, { corr_btc: { value: { r: 0.8812, low: 0.8703, high: 0.9049 }, state: "ok", reason: "",
+      prov: null, unavailable_since: null } }),
+    cmRow("PUMP", null, null, { corr_btc: none("not-enough-history",
+      "1376/2160 returns (needs 1,728 = 80%); first stored 1h bar 2026-09-24T11:00:00Z") }),
+    cmRow("POL", 0.3, 0.09),
+    cmRow("MNT", 1, 0, { is_btc_reference: true }),
+    cmRow("QZX", 0.6, 0.05),
+  ], extra);
+}
+
+const emptyScreen = (): Promise<ScreenResponse> => new Promise(() => undefined);
+
+function renderPage(fetchCm: (q: CoMoveQuery) => Promise<CoMoveResponse>) {
+  return render(
+    <UniverseProvider fetchData={() => Promise.resolve(universeResponse())}>
+      <Suspense fallback={null}>
+        <ScreenProvider fetchData={emptyScreen}>
+          <CoMoveProvider fetchData={fetchCm} fetchGrid={(s) => Promise.resolve(gridResponse(s))}>
+            <ScreenView />
+            <CoinTable />
+          </CoMoveProvider>
+        </ScreenProvider>
+      </Suspense>
+    </UniverseProvider>,
+  );
+}
+
+beforeEach(() => {
+  nav.query = "";
+  nav.replace.mockReset();
+  island.props = [];
+});
+
+describe("co-movement columns, tab and drawer", () => {
+  it("columns read the mockup format with no colour by value", async () => {
+    renderPage(() => Promise.resolve(data()));
+    const cell = await screen.findByTestId("pt-cm-corr-SHIB");
+    expect(cell.textContent).toBe("0.88 (0.87–0.90)");
+    expect(screen.getByTestId("pt-cm-used-SHIB").textContent).toBe("720/720");
+    expect(screen.getByTestId("pt-cm-series-SHIB").textContent).toBe("Binance spot SHIBUSDT → Bitstamp (conversion) USDT/USD");
+    const styles = ["SHIB", "POL", "QZX"].map((s) => screen.getByTestId(`pt-cm-corr-${s}`).getAttribute("style") +
+      (screen.getByTestId(`pt-cm-corr-${s}`).className ?? ""));
+    expect(new Set(styles).size).toBe(1);
+    expect(screen.getByText("Corr. of returns with BTC, 30d (95% range)")).toBeInTheDocument();
+  });
+
+  it("the BTC row reads reference (1.00) and reference series", async () => {
+    renderPage(() => Promise.resolve(data()));
+    expect((await screen.findByTestId("pt-cm-corr-MNT")).textContent).toBe("reference (1.00)");
+    expect(screen.getByTestId("pt-cm-resid-MNT").textContent).toBe("reference series");
+    expect(screen.getByTestId("pt-cm-ratio-MNT").textContent).toBe("reference series");
+  });
+
+  it("a state cell reads its phrase with bars used and needed and the first stored bar", async () => {
+    renderPage(() => Promise.resolve(data()));
+    expect((await screen.findByTestId("pt-cm-corr-PUMP")).textContent).toBe(
+      "not enough history, 1376/2160 returns (needs 1,728 = 80%); first stored 1h bar 2026-09-24 11:00 UTC");
+  });
+
+  it("BTC's own volatility is shown once, or its missing state (never 0)", async () => {
+    const { unmount } = renderPage(() => Promise.resolve(data()));
+    expect((await screen.findByTestId("pt-btc-vol")).textContent).toBe("BTC vol 7d 1.82%/day · 90d 2.41%/day");
+    expect(screen.getAllByText(/BTC vol 7d/)).toHaveLength(1);
+    unmount();
+    renderPage(() => Promise.resolve(data({ reference: { span: none("unavailable-input", "BTC series (btc-reference): not-collected-yet"),
+      btc_vol_per_day: { "7d": none("unavailable-input"), "90d": none("unavailable-input") } } })));
+    expect((await screen.findByTestId("pt-btc-vol")).textContent).toBe("BTC vol 7d input unavailable · 90d input unavailable");
+  });
+
+  it("sorting keeps rows without a value last in both directions and says how many", async () => {
+    renderPage(() => Promise.resolve(data()));
+    await screen.findByTestId("pt-cm-corr-SHIB");
+    const order = () => within(screen.getByTestId("pt-coin-table")).getAllByTestId(/^pt-coin-row-/)
+      .map((r) => r.dataset.testid?.replace("pt-coin-row-", ""));
+    fireEvent.click(screen.getByTestId("pt-sort-corr"));
+    expect(order()).toEqual(["MNT", "SHIB", "QZX", "POL", "PUMP"]);
+    fireEvent.click(screen.getByTestId("pt-sort-corr"));
+    expect(order()).toEqual(["POL", "QZX", "SHIB", "MNT", "PUMP"]);
+    expect(screen.getByTestId("pt-list-order").textContent).toContain("1 rows without a value last");
+  });
+
+  it("choosing a leg adds the 'Co-movement with <LEG>' column", async () => {
+    nav.query = "long=SHIB";
+    const fetch = vi.fn((_q: CoMoveQuery) => Promise.resolve(data({ with_leg: "SHIB" })));
+    renderPage(fetch);
+    await screen.findByTestId("pt-cm-corr-SHIB");
+    expect(fetch).toHaveBeenLastCalledWith({ cm: "1h-30d", narr: [], with: "SHIB" });
+    expect(screen.getByText("Co-movement with SHIB")).toBeInTheDocument();
+  });
+
+  it("the tab switch and the cm control write the URL; the scatter colours only the legs", async () => {
+    nav.query = "chart=co-movement&short=POL";
+    renderPage(() => Promise.resolve(data()));
+    expect((await screen.findByTestId("pt-cm-caption")).textContent).toBe(
+      "Scaled by √24 for 1h bars. Past data only; not a forecast.");
+    fireEvent.click(screen.getByTestId("pt-cm-4h-90d"));
+    expect(nav.replace.mock.calls.at(-1)?.[0]).toBe("/pair-trading?short=POL&chart=co-movement&cm=4h-90d");
+    expect(screen.getByTestId("pt-cm-1h-30d").textContent).toBe("1h · 30d (720 returns)");
+    expect(screen.getByTestId("pt-cm-1d-7d")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("pt-tab-returns"));
+    expect(nav.replace.mock.calls.at(-1)?.[0]).toBe("/pair-trading?short=POL");
+    await act(async () => {});
+    const dots = (island.props.at(-1) as { dots: { symbol: string; kind: string }[] }).dots;
+    expect(dots.filter((d) => d.kind !== "other").map((d) => [d.symbol, d.kind])).toEqual([["POL", "short"]]);
+    expect(dots.map((d) => d.symbol)).not.toContain("PUMP");
+    expect(screen.getByTestId("pt-cm-not-drawn-PUMP").textContent).toContain("not enough history");
+    expect(screen.getByTestId("pt-cm-not-drawn-MNT").textContent).toContain("reference series");
+  });
+
+  it("brushing filters the list and Clear restores it", async () => {
+    nav.query = "chart=co-movement";
+    renderPage(() => Promise.resolve(data()));
+    await screen.findByTestId("pt-cm-caption");
+    await act(async () => {});
+    const onBrush = (island.props.at(-1) as { onBrush: (b: unknown) => void }).onBrush;
+    act(() => onBrush({ x0: 0.5, x1: 0.95, y0: 0.01, y1: 0.06 }));
+    const rows = () => within(screen.getByTestId("pt-coin-table")).getAllByTestId(/^pt-coin-row-/).length;
+    expect(rows()).toBe(2);
+    fireEvent.click(screen.getByTestId("pt-brush-clear"));
+    expect(rows()).toBe(5);
+  });
+
+  it("the drawer shows the 3 x 3 grid, the sparkline with its break and the change vs 90d", async () => {
+    renderPage(() => Promise.resolve(data()));
+    fireEvent.click(await screen.findByTestId("pt-detail-SHIB"));
+    expect((await screen.findByTestId("pt-cm-cell-1h-30d")).textContent).toBe("0.80 (0.75–0.85) · 700/720");
+    expect(screen.getByTestId("pt-cm-cell-1d-7d").textContent).toBe("not covered, not shown: daily returns over 7 days");
+    expect(screen.getByTestId("pt-cm-sparkline").querySelectorAll("path")).toHaveLength(2);
+    expect(screen.getByTestId("pt-cm-change").textContent).toContain("-0.04");
+    expect(screen.getByTestId("pt-cm-vols").textContent).toContain("BTC vol 7d 1.82%/day · 90d 2.41%/day");
+  });
+
+  it("rendered copy has no forbidden or co-movement word", async () => {
+    nav.query = "chart=co-movement";
+    const { container } = renderPage(() => Promise.resolve(data()));
+    await screen.findByTestId("pt-cm-caption");
+    fireEvent.click(screen.getByTestId("pt-detail-SHIB"));
+    await screen.findByTestId("pt-cm-grid");
+    expect(forbiddenIn(container)).toEqual([]);
+    const text = (container.textContent ?? "").toLowerCase().replace("past data only; not a forecast.", "");
+    expect(COMOVE_WORDS.filter((w) => text.includes(w))).toEqual([]);
+    expect(FORBIDDEN_WORDS.length).toBeGreaterThan(0);
+  });
+});

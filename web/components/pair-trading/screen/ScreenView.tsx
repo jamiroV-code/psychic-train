@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
+import { CoMoveView } from "@/components/pair-trading/co-movement/CoMoveView";
 import { ScreenChart } from "@/components/pair-trading/screen/ScreenChart";
 import { useScreen } from "@/components/pair-trading/screen/ScreenProvider";
 import { VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
@@ -178,14 +179,36 @@ function Lists({ data }: { data: ScreenResponse }) {
 /** The Screen view above the coin list (owner mockup 2026-11-21). The web app computes nothing. */
 export function ScreenView() {
   const universe = useUniverse();
-  const { selection } = usePairSelection(universe.symbols);
+  const { selection, update } = usePairSelection(universe.symbols);
   const screen = useScreen();
   if (!screen) return null;
   const { data, error, failedAt, loading, hidden } = screen;
   const legs = { long: selection.long, short: selection.short };
+  const tabs = (
+    <div role="tablist" aria-label="Chart" data-testid="pt-chart-tabs" style={{ margin: "8px 0" }}>
+      <button type="button" role="tab" aria-selected={selection.chart === "returns"} data-testid="pt-tab-returns"
+        onClick={() => update({ chart: "returns" })}>
+        Returns since anchor
+      </button>
+      <button type="button" role="tab" aria-selected={selection.chart === "co-movement"}
+        data-testid="pt-tab-co-movement" onClick={() => update({ chart: "co-movement" })}>
+        Co-movement with BTC
+      </button>
+    </div>
+  );
+  if (selection.chart === "co-movement") {
+    return (
+      <section aria-label="Screen" data-testid="pt-screen">
+        {data && <Header data={data} />}
+        {tabs}
+        <CoMoveView />
+      </section>
+    );
+  }
   return (
     <section aria-label="Screen" data-testid="pt-screen">
       {data && <Header data={data} />}
+      {tabs}
       <Controls />
       {data && (
         <p data-testid="pt-anchor-resolved">

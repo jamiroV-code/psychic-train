@@ -6,6 +6,7 @@ import OnchainPanel from "./onchain-panel.svelte";
 import OnchainOverlay from "./onchain-overlay.svelte";
 import SimpleLines from "./simple-lines.svelte";
 import PairTradingScreen from "./pair-trading-screen.svelte";
+import PairTradingCoMovement from "./pair-trading-co-movement.svelte";
 import { createPanelSync } from "./panel-sync.svelte.js";
 import { createLiveProps } from "./live-props.svelte.js";
 
@@ -85,5 +86,14 @@ const PAIR_TRADING_SCREEN_KEYS = ["times", "series", "lo", "hi", "top", "bottom"
 export function mountPairTradingScreen(target, props) {
   const live = createLiveProps(props, PAIR_TRADING_SCREEN_KEYS);
   const app = mount(PairTradingScreen, { target, props: live.props });
+  return Object.assign(() => unmount(app), { update: (next) => live.set(next) });
+}
+
+/** Pair Trading co-movement scatter (Phase 03): one dot per coin, brushing reported to the page. Updated in place. */
+const PAIR_TRADING_CO_MOVEMENT_KEYS = ["dots", "height", "summary", "onBrush", "brush", "format", "formatVol"];
+
+export function mountPairTradingCoMovement(target, props) {
+  const live = createLiveProps(props, PAIR_TRADING_CO_MOVEMENT_KEYS);
+  const app = mount(PairTradingCoMovement, { target, props: live.props });
   return Object.assign(() => unmount(app), { update: (next) => live.set(next) });
 }
