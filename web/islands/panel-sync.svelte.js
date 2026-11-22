@@ -1,7 +1,8 @@
 import { visibleRangeAttribute } from "../lib/regime-chart-sync";
+import { clampRange, pan, zoomAt as zoomRange } from "../lib/chart-viewport";
 
 /**
- * Shared state for the seven synced /regime panels.
+ * Shared state for synchronized analytical panels.
  *
  * The panels are interleaved with React-owned chrome (header, meta, notices,
  * drill-down), so each plot is mounted as its own island. An island boundary
@@ -10,10 +11,9 @@ import { visibleRangeAttribute } from "../lib/regime-chart-sync";
  * do not talk to each other at all — they read the same range and the same
  * hover index, so "sync" is just shared state rather than a fan-out.
  *
- * That is the whole reason this file is ~80 lines where lib/regime-chart-sync.ts
- * is 184: lightweight-charts is imperative, so it needs a registration fan-out
- * and re-entrancy guards to stop panels echoing changes at each other. Nothing
- * echoes here, so there is nothing to guard.
+ * A shared reactive store needs no registration fan-out or echo guards.
+ * Existing chart families retain their range behavior; Perp's additive
+ * viewport methods clamp to the real daily grid.
  *
  * The range is kept in LOGICAL grid indices, not dates, because that is the
  * existing observable contract: every panel is fed the same grid, so index i
@@ -22,8 +22,9 @@ import { visibleRangeAttribute } from "../lib/regime-chart-sync";
  * `visibleRangeAttribute` the lightweight-charts path uses, so the attribute
  * an end-to-end test reads is byte-identical between the two implementations.
  */
-export function createPanelSync({ gridDates, gridTimes, initialRange, onHover }) {
+export function createPanelSync({ gridDates, gridTimes, initialRange, onHover, onRangeChange }) {
   const lastIndex = Math.max(0, gridDates.length - 1);
+  const extent = { from: 0, to: lastIndex, minSpan: Math.min(2, lastIndex) };
 
   const state = $state({
     from: initialRange ? initialRange.from : 0,
@@ -45,10 +46,40 @@ export function createPanelSync({ gridDates, gridTimes, initialRange, onHover })
     state.from = from;
     state.to = to;
     markAll();
+    onRangeChange?.({ from, to });
+  }
+
+  function applyRange(next) {
+    if (next.from === state.from && next.to === state.to) return;
+    state.from = next.from;
+    state.to = next.to;
+    markAll();
+    onRangeChange?.(next);
+  }
+
+  function setWindow(from, to) {
+    if (!Number.isFinite(from) || !Number.isFinite(to) || to < from) return;
+    applyRange(clampRange({ from, to }, extent));
   }
 
   return {
     state,
+
+    setWindow,
+
+    panBy(fraction) {
+      if (!Number.isFinite(fraction)) return;
+      applyRange(pan({ from: state.from, to: state.to }, fraction, extent));
+    },
+
+    zoomBy(fraction, factor) {
+      if (!Number.isFinite(fraction) || !Number.isFinite(factor) || factor <= 0) return;
+      applyRange(zoomRange({ from: state.from, to: state.to }, fraction, factor, extent));
+    },
+
+    reset() {
+      applyRange({ from: 0, to: lastIndex });
+    },
 
     registerElement(id, el) {
       elements.set(id, el);

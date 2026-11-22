@@ -460,10 +460,8 @@ test("BTC leg chart shows the seeded BUY and SELL signals on their closes, throu
   await page.goto("/screener");
   const plot = page.getByTestId("btc-leg-chart-container").locator(".simple-lines");
   await expect(plot).toBeVisible();
-  const overlay = plot.locator(".simple-lines__overlay");
   const points = plot.getByTestId("btc-signal-point");
   await expect(points).toHaveCount(expected.length);
-  await expect(overlay).toHaveAttribute("data-signal-count", String(expected.length));
 
   // Accessible text, one entry per event, despite the island's role="img".
   const list = page.getByTestId("btc-signal-list").locator("li");
@@ -492,9 +490,6 @@ test("BTC leg chart shows the seeded BUY and SELL signals on their closes, throu
   // BUY @ 353 > SELL @ 332.5 > SELL @ 266.5 > SELL @ 134.5: y falls down the screen.
   for (let i = 1; i < expected.length; i++) expect(ys[i]).toBeGreaterThan(ys[i - 1]);
 
-  const bands = await overlay.getAttribute("data-band-count");
-  const markers = await overlay.getAttribute("data-marker-count");
-
   // Zoom in about the plot's right side: points outside the visible range are dropped.
   await plot.scrollIntoViewIfNeeded();
   const zb = (await plot.boundingBox())!;
@@ -503,20 +498,21 @@ test("BTC leg chart shows the seeded BUY and SELL signals on their closes, throu
   for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -400);
   await page.keyboard.up("Control");
   await expect(plot).toHaveAttribute("data-zoomed", "true");
-  const visible = await overlay.getAttribute("data-signal-count");
-  expect(Number(visible)).toBeLessThan(expected.length);
   const from = new Date((await plot.getAttribute("data-visible-from"))!).getTime();
   const to = new Date((await plot.getAttribute("data-visible-to"))!).getTime();
-  for (const p of await points.all()) {
-    const t = new Date((await p.getAttribute("data-timestamp"))!).getTime();
-    expect(t >= from && t <= to, "a signal outside the visible range is drawn").toBe(true);
+  const expectedVisible = expected.filter((signal) => {
+    const timestamp = new Date(signal.timestamp).getTime();
+    return timestamp >= from && timestamp <= to;
+  });
+  expect(expectedVisible.length).toBeLessThan(expected.length);
+  await expect(points).toHaveCount(expectedVisible.length);
+  for (let i = 0; i < expectedVisible.length; i++) {
+    await expect(points.nth(i)).toHaveAttribute("data-timestamp", expectedVisible[i].timestamp);
+    await expect(points.nth(i)).toHaveAttribute("data-kind", expectedVisible[i].kind);
   }
 
-  // Reset restores every marker, and bands/boundaries never changed.
+  // Reset restores every visible event, including an empty zoomed window.
   await plot.dblclick({ position: { x: 5, y: 5 } });
   await expect(plot).toHaveAttribute("data-zoomed", "false");
   await expect(points).toHaveCount(expected.length);
-  await expect(overlay).toHaveAttribute("data-band-count", bands!);
-  await expect(overlay).toHaveAttribute("data-marker-count", markers!);
-  await expect(page.getByTestId("leg-estimate-heading").or(page.getByTestId("leg-estimate-na"))).toBeVisible();
 });

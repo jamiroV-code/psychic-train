@@ -6,7 +6,7 @@ import { OwlMark } from "@/components/brand/OwlMark";
 
 /**
  * The persistent shell navigation — previously the app had none at all, and the
- * only way between the five routes was the home page's list of links or the
+ * only way between routes was the home page's list of links or the
  * browser back button.
  *
  * Deliberately NOT included: the per-route data-health pip shown in the
@@ -22,6 +22,7 @@ const ROUTES = [
   { href: "/narrative", label: "Narrative" },
   { href: "/pairs", label: "Pairs" },
   { href: "/onchain", label: "On-chain" },
+  { href: "/perp", label: "Perp" },
 ] as const;
 
 export function AppNav() {

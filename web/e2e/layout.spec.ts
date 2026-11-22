@@ -10,16 +10,14 @@
  */
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
+import { API_BASE_URL, E2E_CACHE_ROOT } from "../playwright.config";
 const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, ".fixture-manifest.json"), "utf-8")) as {
   watchlist: string[];
   thin_symbol: string;
 };
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8001";
-const E2E_CACHE_ROOT = path.join(os.tmpdir(), "screener-e2e-cache");
 const CAP_TEXT = "Screener is full: 30 coins maximum. Remove a coin to add another.";
 
 async function watchlist(request: APIRequestContext): Promise<string[]> {

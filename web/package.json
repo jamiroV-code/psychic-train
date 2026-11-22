@@ -8,7 +8,7 @@
     "start": "next start",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
+    "test:e2e": "node test-e2e.mjs",
     "test:e2e:ui": "playwright test --ui",
     "build:islands": "vite build --config vite.islands.config.mjs",
     "build:islands:watch": "vite build --config vite.islands.config.mjs --watch"

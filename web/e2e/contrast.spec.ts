@@ -25,13 +25,7 @@
  *    plot paints at all is asserted by the per-route specs.
  */
 import { expect, test, type Page } from "@playwright/test";
-import fs from "node:fs";
-import path from "node:path";
-
-const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, ".fixture-manifest.json"), "utf-8")) as {
-  pairs: { significant_pair: [string, string] };
-};
-const [pairA, pairB] = manifest.pairs.significant_pair;
+import { createRouteInventory } from "./route-inventory";
 
 interface Offender {
   ratio: number;
@@ -116,18 +110,8 @@ async function textContrastOffenders(page: Page): Promise<Offender[]> {
   });
 }
 
-const ROUTES: { name: string; path: string; ready: string | null }[] = [
-  { name: "home", path: "/", ready: null },
-  { name: "screener", path: "/screener", ready: '[data-testid="spaghetti-legend"]' },
-  { name: "equities", path: "/equities", ready: '[data-testid="spaghetti-legend"]' },
-  { name: "regime", path: "/regime", ready: '[data-testid="regime-chart-net_liquidity"] canvas' },
-  { name: "narrative", path: "/narrative", ready: '[data-testid="attention-chart"]' },
-  { name: "pairs table", path: "/pairs", ready: '[data-testid="pairs-table"]' },
-  { name: "pair detail", path: `/pairs/${pairA}/${pairB}`, ready: null },
-  { name: "onchain", path: "/onchain", ready: '[data-testid="onchain-chart-ethereum"] canvas' },
-];
 
-for (const route of ROUTES) {
+for (const route of createRouteInventory()) {
   test(`${route.name}: all text is legible against what it is painted on`, async ({ page }) => {
     await page.goto(route.path);
     if (route.ready) await page.waitForSelector(route.ready, { timeout: 30_000 });
