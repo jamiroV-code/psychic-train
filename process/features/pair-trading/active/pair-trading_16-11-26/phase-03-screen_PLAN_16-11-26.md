@@ -908,3 +908,20 @@ The four E2E failures:
 - v3-2-sol-long-eth-short-full.png
 - v3-3-co-movement-sol-eth-full.png
 - v3-4-coin-list-1400.png
+
+### Fix cycle 4 (22-11-26, Main: two small coin-list fixes)
+
+- **Commit:** 319c777f.
+- **Series cell:** reads "Binance SOLUSDT" on one line, with the full label as the title.
+  - The conversion is named ("→ Kraken") only when a row's conversion differs from the one most rows use. The header already announces that one ("in US dollars via ...").
+  - A native USD market reads "(USD)".
+- **Leg buttons:** the chosen long leg's L button is filled blue and the short leg's S button orange, the same colours as the chart. aria-pressed is kept.
+- **Tests:** two vitest cases, written alongside the change; no separate red run was recorded.
+- **Gates (319c777f):**
+  - vitest: 777 passed in 77 files.
+  - tsc, build:islands, next build: rc 0 (13:21-13:24Z).
+  - E2E `pair-trading-screen pairs`: 28 passed (13:24-13:26Z).
+  - `git diff --check 3b0855dc..HEAD`: clean.
+- **Layout at 1400 px:** the table is 1,196 px and the document 1,400 px wide. Rows take more than one line only where Narratives wrap.
+- **Screenshot:** `%TEMP%/pt_p03shots/v4-coin-list-1400.png` (SOL long / ETH short).
+- **Next:** the full Exit Gate is left to the independent EVL.
