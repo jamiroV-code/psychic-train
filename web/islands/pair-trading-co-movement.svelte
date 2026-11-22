@@ -19,7 +19,7 @@
   } = $props();
 
   const PAD = { left: 56, right: 16, top: 12, bottom: 30 };
-  const COLOR = { long: "#2563eb", short: "#c2410c", other: "#6b7280" };
+  const COLOR = { long: "#3b82f6", short: "#f97316", other: "#9ca3af" };
   let width = $state(800);
   let hover = $state(null);
   let drag = $state(null);
@@ -104,10 +104,11 @@
     user-select: none;
   }
   .grid {
-    stroke: #e5e7eb;
+    stroke: rgba(156, 163, 175, 0.25);
   }
   text {
-    fill: #374151;
+    fill: currentColor;
+    opacity: 0.8;
   }
   .label {
     font-weight: 600;

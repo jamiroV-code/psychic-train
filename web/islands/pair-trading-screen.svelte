@@ -25,7 +25,8 @@
     labels = {},
   } = $props();
 
-  const COLOR = { btc: "#1f2937", long: "#2563eb", short: "#c2410c", other: "#c4c8cf" };
+  // BTC takes the page's text colour (dark on a light page, light on a dark one); other coins a mid grey.
+  const COLOR = { btc: "currentColor", long: "#3b82f6", short: "#f97316", other: "#9ca3af" };
   const ORDER = { other: 0, btc: 1, short: 2, long: 3 };
   const PAD = { left: 52, right: 150, top: 10, bottom: 22 };
 
@@ -43,6 +44,20 @@
       })),
   );
   const marked = $derived(lines.filter((l) => l.kind !== "other"));
+  // Line-end labels, pushed apart vertically so two close values stay readable (positions only, values unchanged).
+  const LABEL_GAP = 14;
+  const placedLabels = $derived.by(() => {
+    const plot = height - PAD.top - PAD.bottom;
+    const items = marked
+      .map((l) => ({ l, v: lastValue(l) }))
+      .filter((x) => x.v !== null)
+      .map((x) => ({ ...x, y: PAD.top + plot * fy(clamp(x.v)) }))
+      .sort((a, b) => a.y - b.y);
+    for (let i = 1; i < items.length; i += 1) {
+      if (items[i].y - items[i - 1].y < LABEL_GAP) items[i].y = items[i - 1].y + LABEL_GAP;
+    }
+    return items;
+  });
   const lateStarts = $derived(lines.filter((l) => l.late && l.points.length && l.points[0].value !== null));
 
   const fy = (v) => (hi - v) / (hi - lo);
@@ -77,6 +92,7 @@
             defined={(d) => d.value !== null}
             stroke={COLOR[line.kind]}
             stroke-width={line.kind === "other" ? 1 : 2}
+            stroke-opacity={line.kind === "other" ? 0.55 : 1}
             stroke-dasharray={line.kind === "btc" ? "6 4" : line.late ? "2 3" : undefined}
             data-key={line.key}
           />
@@ -89,14 +105,11 @@
         <div class="pt-screen__start" style="left: {left(fx(l.points[0].date))}; top: {topOf(fy(0))}"
           title="{l.symbol} own start"></div>
       {/each}
-      {#each marked as l (l.key)}
-        {@const v = lastValue(l)}
-        {#if v !== null}
-          <div class="pt-screen__label" style="top: {topOf(fy(clamp(v)))}; color: {COLOR[l.kind]}"
-            data-testid="pt-line-label-{l.symbol}" data-kind={l.kind}>
-            {labels[l.kind] ? labels[l.kind](l.symbol) : l.symbol} {format(v)}
-          </div>
-        {/if}
+      {#each placedLabels as { l, v, y } (l.key)}
+        <div class="pt-screen__label" style="top: {y}px; color: {COLOR[l.kind]}"
+          data-testid="pt-line-label-{l.symbol}" data-kind={l.kind}>
+          {labels[l.kind] ? labels[l.kind](l.symbol) : l.symbol} {format(v)}
+        </div>
       {/each}
     </div>
   {/if}
@@ -125,7 +138,6 @@
     bottom: 22px;
     border-left: 1px dashed #6b7280;
     padding-left: 3px;
-    color: #374151;
   }
   .pt-screen__start {
     position: absolute;
@@ -151,8 +163,8 @@
     z-index: 1;
     padding: 2px 6px;
     border: 1px solid #9ca3af;
-    background: #fff;
-    color: #111827;
+    background: Canvas;
+    color: CanvasText;
   }
   .pt-screen__edge--top {
     top: 0;

@@ -39,7 +39,7 @@ export function CoMoveBlock({ symbol, fetchGrid }: {
       {!data && !error && <p>Loading co-movement…</p>}
       {data && (
         <>
-          <table data-testid="pt-cm-grid">
+          <table data-testid="pt-cm-grid" style={{ borderSpacing: "12px 2px" }}>
             <thead>
               <tr>
                 <th>Bar size</th>
@@ -69,10 +69,10 @@ export function CoMoveBlock({ symbol, fetchGrid }: {
           </p>
           <svg width={270} height={48} role="img" data-testid="pt-cm-sparkline"
             aria-label={`Rolling 30-day correlation, ${data.corr_btc_history.filter((v) => v === null).length} days without a value`}
-            data-values={JSON.stringify(data.corr_btc_history)} style={{ border: "1px solid #e5e7eb" }}>
-            <line x1={0} x2={270} y1={48 - (0.2 / 1.2) * 48} y2={48 - (0.2 / 1.2) * 48} stroke="#e5e7eb" />
+            data-values={JSON.stringify(data.corr_btc_history)} style={{ border: "1px solid #6b7280" }}>
+            <line x1={0} x2={270} y1={48 - (0.2 / 1.2) * 48} y2={48 - (0.2 / 1.2) * 48} stroke="#6b7280" strokeDasharray="2 3" />
             {sparklinePaths(data.corr_btc_history, 270, 48).map((d) => (
-              <path key={d} d={d} fill="none" stroke="#374151" strokeWidth={1.5} />
+              <path key={d} d={d} fill="none" stroke="currentColor" strokeWidth={1.5} />
             ))}
           </svg>
           <p data-testid="pt-cm-change">
