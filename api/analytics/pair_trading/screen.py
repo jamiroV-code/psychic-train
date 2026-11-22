@@ -152,9 +152,9 @@ def build_screen(anchor: str | None, tf: str | None, mode: str | None, narr: lis
     if mode not in MODES:
         raise AnchorError("bad", f"Mode {mode!r} is not usd or btc.")
     resolved = anchors.resolve_anchor(anchor, tf, now)
-    n = anchors.check(resolved, now)
     pu = universe if universe is not None else universe_data.load(pd.Timestamp(now).date())
-    shown = narrative_filter(pu, narr)
+    shown = narrative_filter(pu, narr)                      # a bad value first, then retention, span, zero span
+    n = anchors.check(resolved, now)
     key = ("screen", resolved.requested, resolved.instant, resolved.tf, mode, tuple(sorted(narr)),
            anchors.newest_close(resolved.tf, now), tuple((c.symbol, c.coin_id) for c in pu.coins),
            str(cache.CACHE_ROOT), str(identity.path()), str(sources.path()))

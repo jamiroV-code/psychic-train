@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from pydantic.json_schema import models_json_schema
 
 from api.models.pair_trading.collection import CollectionResponse
+from api.models.pair_trading.screen import ScreenResponse
 from api.models.pair_trading.universe import IdentityResponse, SectionResponse, UniverseResponse
 
 FIELD_WORDS = ("sentiment", "score", "rank", "signal", "verdict", "rating", "confidence", "bullish", "bearish",
@@ -33,7 +34,8 @@ SOURCE_TEXT_FIELDS: frozenset[tuple[str, str]] = frozenset()
 
 SECTION_PREFIX = "/api/pair-trading/"
 SECTION_MODELS: tuple[type[BaseModel], ...] = (SectionResponse, UniverseResponse, IdentityResponse,
-                                                CollectionResponse)            # Phase 02
+                                                CollectionResponse,            # Phase 02
+                                                ScreenResponse)                # Phase 03
 SEEDED_REQUESTS: tuple[tuple[str, dict], ...] = (
     ("/api/pair-trading/section", {}),
     ("/api/pair-trading/universe", {}),
@@ -43,6 +45,8 @@ SEEDED_REQUESTS: tuple[tuple[str, dict], ...] = (
     ("/api/pair-trading/identity", {"symbol": "SKY"}),
     ("/api/pair-trading/identity", {"symbol": "QZX"}),
     ("/api/pair-trading/collection", {}),                                           # Phase 02
+    ("/api/pair-trading/screen", {}),                                               # Phase 03
+    ("/api/pair-trading/screen", {"anchor": "week", "mode": "btc"}),                # Phase 03
 )
 
 
