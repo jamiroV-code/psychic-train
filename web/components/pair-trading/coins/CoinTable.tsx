@@ -5,6 +5,9 @@ import { CoinDetail } from "@/components/pair-trading/coin/CoinDetail";
 import { MarketCell } from "@/components/pair-trading/coins/MarketCell";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { ValueCell } from "@/components/pair-trading/ValueCell";
+import { SinceAnchorCell, sinceAnchorValues } from "@/components/pair-trading/screen/SinceAnchorCell";
+import { useScreen } from "@/components/pair-trading/screen/ScreenProvider";
+import { sortByValue } from "@/lib/pair-trading/screen-lines";
 import { VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import type { UniverseCoin, UniverseResponse } from "@/lib/types/pair-trading/universe";
@@ -51,6 +54,9 @@ export function CoinTable() {
   const { data, error, failedAt, loading, symbols, reload } = useUniverse();
   const { selection, update } = usePairSelection(symbols);
   const [detail, setDetail] = useState<string | null>(null);
+  const screenState = useScreen();
+  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
+  const since = useMemo(() => sinceAnchorValues(screenState?.data ?? null), [screenState?.data]);
 
   const filter = useMemo(() => narrativeFilter(data, selection.narr), [data, selection.narr]);
   const shown = useMemo(
@@ -68,6 +74,9 @@ export function CoinTable() {
   const unassignedCount = data.coins.filter((c) => c.unassigned).length;
   const names = new Map(data.narratives.map((n) => [n.id, n.name]));
   const sourceCols = data.coins[0]?.markets ?? [];
+  const rows = sort?.key === "since" ? sortByValue(shown, (c) => since.get(c.symbol), sort.dir) : shown;
+  const sortBy = (key: string) =>
+    setSort((s) => (s?.key === key ? (s.dir === "desc" ? { key, dir: "asc" } : null) : { key, dir: "desc" }));
 
   return (
     <section aria-label="Coin list" data-testid="pt-coin-list">
@@ -121,6 +130,7 @@ export function CoinTable() {
       </p>
       <Coverage data={data} />
       {detail && <CoinDetail symbol={detail} onClose={() => setDetail(null)} />}
+      {screenState && <p data-testid="pt-list-order">universe order · click a header to sort</p>}
       <table data-testid="pt-coin-table">
         <thead>
           <tr>
@@ -128,6 +138,13 @@ export function CoinTable() {
             <th>Name</th>
             <th>Market-value position</th>
             <th>Narratives</th>
+            {screenState && (
+              <th aria-sort={sort?.key === "since" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+                <button type="button" data-testid="pt-sort-since" onClick={() => sortBy("since")}>
+                  Since anchor
+                </button>
+              </th>
+            )}
             {sourceCols.map((m) => (
               <th key={m.source_id}>{m.label}</th>
             ))}
@@ -136,7 +153,7 @@ export function CoinTable() {
           </tr>
         </thead>
         <tbody>
-          {shown.map((c) => (
+          {rows.map((c) => (
             <tr key={c.symbol} data-testid={`pt-coin-row-${c.symbol}`}>
               <td>
                 <button type="button" onClick={() => setDetail(c.symbol)} data-testid={`pt-detail-${c.symbol}`}>
@@ -159,6 +176,7 @@ export function CoinTable() {
                     ? "Unassigned"
                     : c.narratives.map((id) => names.get(id) ?? id).join(", ")}
               </td>
+              {screenState && <SinceAnchorCell symbol={c.symbol} screen={screenState} />}
               {c.markets.map((m) => (
                 <MarketCell key={m.source_id} symbol={c.symbol} cell={m} />
               ))}

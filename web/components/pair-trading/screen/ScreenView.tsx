@@ -1,0 +1,218 @@
+"use client";
+
+import { useState } from "react";
+import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
+import { ScreenChart } from "@/components/pair-trading/screen/ScreenChart";
+import { useScreen } from "@/components/pair-trading/screen/ScreenProvider";
+import { VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
+import {
+  captionFor,
+  countsLine,
+  fmtPct,
+  fmtUtc,
+  isDrawn,
+  lineKey,
+  toSeries,
+  visibleLines,
+} from "@/lib/pair-trading/screen-lines";
+import { usePairSelection, type Tf } from "@/lib/pair-trading/selection";
+import type { ScreenResponse } from "@/lib/types/pair-trading/screen";
+
+const INTERVALS: readonly Tf[] = ["1m", "15m", "1h", "4h", "1d"];
+const ANCHORS = [
+  { id: "day", label: "Today" },
+  { id: "week", label: "This week" },
+  { id: "month", label: "This month" },
+] as const;
+const NO_BARS = new Set(["identity-unverified", "no-market-data-source", "not-collected-yet", "source-not-approved"]);
+
+/** "API request failed: /x -> 422: message" -> "message" (the server's plain words). */
+function plainError(msg: string): string {
+  const m = /-> \d{3}: (.*)$/.exec(msg);
+  return m ? m[1] : msg;
+}
+
+function labelsOf(data: ScreenResponse): Map<string, string> {
+  return new Map(data.sources.map((s) => [s.source_id, s.label]));
+}
+
+function joinLabels(ids: (string | null)[], labels: Map<string, string>): string {
+  const uniq = [...new Set(ids.filter((x): x is string => !!x))];
+  return uniq.map((id) => labels.get(id) ?? id).join(", ");
+}
+
+function Header({ data }: { data: ScreenResponse }) {
+  const labels = labelsOf(data);
+  const withBars = data.lines.filter((l) => !NO_BARS.has(l.state)).length;
+  const noSource = data.lines.filter((l) => l.state === "no-market-data-source").length;
+  const drawn = data.lines.filter(isDrawn);
+  const fx = joinLabels(drawn.map((l) => l.fx_source_id), labels);
+  const newest = data.times[data.times.length - 1];
+  return (
+    <>
+      <p data-testid="pt-screen-header">
+        Screen · {data.coverage.total} coins · coin list of {data.universe_as_of ?? "an undated list"}
+      </p>
+      <p data-testid="pt-screen-coverage">
+        {withBars} coins with collected bars · {noSource} no market data source · conversion {fx || "not used"}
+      </p>
+      <p data-testid="pt-data-span">
+        {joinLabels(drawn.map((l) => l.source_id), labels) || "No source"} {data.tf} bars,{" "}
+        {fmtUtc(data.anchor_resolved.instant).replace(" UTC", "")} → {fmtUtc(newest)}, in US dollars
+        {fx ? ` via ${fx}` : ""}
+      </p>
+    </>
+  );
+}
+
+function Controls() {
+  const universe = useUniverse();
+  const { selection, update } = usePairSelection(universe.symbols);
+  const [bars, setBars] = useState("24");
+  const [custom, setCustom] = useState("");
+  const tf = selection.tf ?? "1h";
+  const anchor = selection.anchor ?? "month";
+  return (
+    <div data-testid="pt-screen-controls" style={{ display: "flex", flexWrap: "wrap", gap: 12, margin: "8px 0" }}>
+      <div role="group" aria-label="Interval">
+        Interval:{" "}
+        {INTERVALS.map((t) => (
+          <button key={t} type="button" aria-pressed={tf === t} data-testid={`pt-tf-${t}`}
+            onClick={() => update({ tf: t })}>
+            {t}
+          </button>
+        ))}
+      </div>
+      <div role="group" aria-label="Anchor">
+        Anchor:{" "}
+        {ANCHORS.map((a) => (
+          <button key={a.id} type="button" aria-pressed={anchor === a.id} data-testid={`pt-anchor-${a.id}`}
+            onClick={() => update({ anchor: a.id })}>
+            {a.label}
+          </button>
+        ))}
+        <label>
+          {" "}Last{" "}
+          <input type="number" min={1} max={2000} value={bars} aria-label="Number of bars"
+            data-testid="pt-anchor-bars-n" onChange={(e) => setBars(e.target.value)} style={{ width: 64 }} />
+        </label>
+        <button type="button" aria-pressed={anchor.startsWith("bars:")} data-testid="pt-anchor-bars"
+          onClick={() => /^[1-9]\d{0,5}$/.test(bars) && update({ anchor: `bars:${bars}` })}>
+          bars
+        </button>
+        <label>
+          {" "}Custom date and time (UTC){" "}
+          <input type="datetime-local" value={custom} aria-label="Custom date and time (UTC)"
+            data-testid="pt-anchor-custom-input" onChange={(e) => setCustom(e.target.value)} />
+        </label>
+        <button type="button" aria-pressed={/T/.test(anchor)} data-testid="pt-anchor-custom"
+          onClick={() => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(custom) && update({ anchor: `${custom}Z` })}>
+          Use
+        </button>
+      </div>
+      <div role="group" aria-label="Mode">
+        <button type="button" aria-pressed={selection.mode === "usd"} data-testid="pt-mode-usd"
+          onClick={() => update({ mode: "usd" })}>
+          US dollars
+        </button>
+        <button type="button" aria-pressed={selection.mode === "btc"} data-testid="pt-mode-btc"
+          onClick={() => update({ mode: "btc" })}>
+          Relative to BTC
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Lists({ data }: { data: ScreenResponse }) {
+  const screen = useScreen();
+  const unavailable = data.lines.filter((l) => !isDrawn(l));
+  const drawn = data.lines.filter(isDrawn);
+  return (
+    <>
+      <section aria-label="Started after anchor" data-testid="pt-own-start-list">
+        <h3>Started after anchor ({data.own_start_list.length})</h3>
+        {data.own_start_list.length === 0 ? (
+          <p>None.</p>
+        ) : (
+          <ul>
+            {data.own_start_list.map((r) => (
+              <li key={r.symbol} data-testid={`pt-own-start-${r.symbol}`}>
+                {r.symbol} {r.change.value !== null ? fmtPct(r.change.value) : VALUE_STATE_PHRASE[r.change.state]} ·
+                started after anchor: own start date {r.own_start_date}, not the same period as the other coins
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section aria-label="Unavailable" data-testid="pt-unavailable-list">
+        <h3>Unavailable ({unavailable.length})</h3>
+        {unavailable.length === 0 ? (
+          <p>None.</p>
+        ) : (
+          <ul>
+            {unavailable.map((l) => (
+              <li key={lineKey(l)} data-testid={`pt-unavailable-${l.symbol}`} data-state={l.state}>
+                {l.symbol}: {VALUE_STATE_PHRASE[l.state]}
+                {l.reason ? ` (${l.reason})` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <details data-testid="pt-line-list">
+        <summary>Lines ({drawn.length}): show or hide each coin</summary>
+        {drawn.map((l) => (
+          <label key={lineKey(l)} style={{ marginRight: 10, whiteSpace: "nowrap" }}>
+            <input type="checkbox" checked={!screen?.hidden.has(lineKey(l))} data-testid={`pt-line-toggle-${l.symbol}`}
+              onChange={() => screen?.toggle(lineKey(l))} />
+            {l.symbol}
+            {l.state !== "ok" && ` (${VALUE_STATE_PHRASE[l.state]}${l.unavailable_since ? ` since ${formatWhen(l.unavailable_since)}` : ""})`}
+          </label>
+        ))}
+      </details>
+    </>
+  );
+}
+
+/** The Screen view above the coin list (owner mockup 2026-11-21). The web app computes nothing. */
+export function ScreenView() {
+  const universe = useUniverse();
+  const { selection } = usePairSelection(universe.symbols);
+  const screen = useScreen();
+  if (!screen) return null;
+  const { data, error, failedAt, loading, hidden } = screen;
+  const legs = { long: selection.long, short: selection.short };
+  return (
+    <section aria-label="Screen" data-testid="pt-screen">
+      {data && <Header data={data} />}
+      <Controls />
+      {data && (
+        <p data-testid="pt-anchor-resolved">
+          = {fmtUtc(data.anchor_resolved.instant)}
+          {data.anchor_resolved.rounded && ` (${data.anchor_resolved.requested} rounded up to the next ${data.tf} bar)`}
+        </p>
+      )}
+      {error && (
+        <p role="status" data-testid="pt-screen-error">
+          {plainError(error)}
+          {data ? ` Showing the chart loaded at ${formatWhen(data.generated_at)} (failed at ${formatWhen(failedAt)}).` : ""}
+        </p>
+      )}
+      {!data && !error && <p>{loading ? "Loading the chart…" : "No chart."}</p>}
+      {data && (
+        <>
+          <p data-testid="pt-counts">{countsLine(data, hidden)}</p>
+          <ScreenChart data={data} series={toSeries(data, legs, hidden)} legs={legs} hidden={hidden} />
+          <p data-testid="pt-legend">
+            BTC (reference): dark, dashed · long leg and short leg: leg colours, named at the line end · Other coins:
+            light grey, one line each ({visibleLines(data, hidden).filter((l) => !l.is_btc_reference &&
+              l.symbol !== legs.long && l.symbol !== legs.short).length}) · started after anchor: dotted
+          </p>
+          <p data-testid="pt-caption">{captionFor(data.mode, data.tf)}</p>
+          <Lists data={data} />
+        </>
+      )}
+    </section>
+  );
+}

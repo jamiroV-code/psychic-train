@@ -5,6 +5,7 @@ import NarrativePanel from "./narrative-panel.svelte";
 import OnchainPanel from "./onchain-panel.svelte";
 import OnchainOverlay from "./onchain-overlay.svelte";
 import SimpleLines from "./simple-lines.svelte";
+import PairTradingScreen from "./pair-trading-screen.svelte";
 import { createPanelSync } from "./panel-sync.svelte.js";
 import { createLiveProps } from "./live-props.svelte.js";
 
@@ -75,5 +76,14 @@ const SIMPLE_LINES_KEYS = ["series", "height", "format", "label", "timeframe", "
 export function mountSimpleLines(target, props) {
   const live = createLiveProps(props, SIMPLE_LINES_KEYS);
   const app = mount(SimpleLines, { target, props: live.props });
+  return Object.assign(() => unmount(app), { update: (next) => live.set(next) });
+}
+
+/** Pair Trading Screen (Phase 03): percent return since the anchor, one line per coin. Updated in place. */
+const PAIR_TRADING_SCREEN_KEYS = ["times", "series", "lo", "hi", "top", "bottom", "height", "summary", "dataSeries", "format", "axisFormat", "tick", "labels"];
+
+export function mountPairTradingScreen(target, props) {
+  const live = createLiveProps(props, PAIR_TRADING_SCREEN_KEYS);
+  const app = mount(PairTradingScreen, { target, props: live.props });
   return Object.assign(() => unmount(app), { update: (next) => live.set(next) });
 }

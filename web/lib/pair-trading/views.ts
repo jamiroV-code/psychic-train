@@ -6,4 +6,4 @@ export interface SectionView {
   label: string;
 }
 
-export const VIEWS: readonly SectionView[] = [{ id: "screen", href: "/pair-trading", label: "Coins" }];
+export const VIEWS: readonly SectionView[] = [{ id: "screen", href: "/pair-trading", label: "Screen" }];

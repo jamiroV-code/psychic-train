@@ -1,0 +1,249 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { Suspense } from "react";
+import { CoinTable } from "@/components/pair-trading/coins/CoinTable";
+import { UniverseProvider } from "@/components/pair-trading/coins/UniverseProvider";
+import { ScreenProvider } from "@/components/pair-trading/screen/ScreenProvider";
+import { ScreenView } from "@/components/pair-trading/screen/ScreenView";
+import { forbiddenIn, identityResponse, universeResponse } from "@/components/pair-trading/__tests__/fixtures";
+import type { ScreenQuery } from "@/lib/api/pair-trading/screen";
+import type { ValueState } from "@/lib/types/pair-trading/common";
+import type { ScreenLine, ScreenResponse } from "@/lib/types/pair-trading/screen";
+
+const nav = vi.hoisted(() => ({ query: "", replace: vi.fn() }));
+const island = vi.hoisted(() => ({ props: [] as Record<string, unknown>[] }));
+
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(nav.query),
+  usePathname: () => "/pair-trading",
+  useRouter: () => ({ replace: nav.replace }),
+}));
+vi.mock("@/lib/api/pair-trading/universe", () => ({
+  fetchIdentity: () => Promise.resolve(identityResponse()),
+  fetchSection: vi.fn(),
+  fetchUniverse: vi.fn(),
+}));
+vi.mock("@/lib/island-loader", () => ({
+  loadIslands: () => Promise.resolve({
+    mountPairTradingScreen: (_t: HTMLElement, p: Record<string, unknown>) => {
+      island.props.push(p);
+      return Object.assign(() => undefined, { update: (n: Record<string, unknown>) => island.props.push(n) });
+    },
+  }),
+}));
+
+const TIMES = ["2026-11-01T00:00:00Z", "2026-11-01T01:00:00Z", "2026-11-01T02:00:00Z", "2026-11-01T03:00:00Z"];
+
+function ln(symbol: string, state: ValueState, values: (number | null)[], extra: Partial<ScreenLine> = {}): ScreenLine {
+  return { coin_id: symbol.toLowerCase(), symbol, values, state, reason: "", quote: "USDT",
+    source_id: "binance-usdm", market: `${symbol}USDT`, fx_source_id: "bitstamp-spot", own_start: null,
+    first_bar: "2026-10-01T00:00:00Z", unavailable_since: null, observed_at: TIMES[3], is_btc_reference: false,
+    ...extra };
+}
+
+const NONE = [null, null, null, null];
+
+function resp(lines: ScreenLine[], extra: Partial<ScreenResponse> = {}): ScreenResponse {
+  const drawn = lines.filter((l) => ["ok", "stale", "source-unavailable"].includes(l.state));
+  const row = (l: ScreenLine) => {
+    const vals = l.values.filter((v): v is number => v !== null);
+    return { coin_id: l.coin_id, symbol: l.symbol, at: TIMES[3], change: { value: vals[vals.length - 1], state: l.state,
+      reason: "", prov: { source_id: "binance-usdm", source_label: "Binance USD-M", venue: null, observed_at: TIMES[3],
+        fetched_at: null, unit: null, quote: "USDT", fx_source_id: null, fx_observed_at: null },
+      unavailable_since: l.unavailable_since } };
+  };
+  const byState: Partial<Record<ValueState, number>> = {};
+  lines.filter((l) => !drawn.includes(l)).forEach((l) => { byState[l.state] = (byState[l.state] ?? 0) + 1; });
+  return {
+    generated_at: "2026-11-18T12:30:00Z",
+    sources: [{ source_id: "binance-usdm", label: "Binance USD-M", family: "bars", state: "ok", last_success_at: null,
+      unavailable_since: null, covered: 1, total: 5 }, { source_id: "bitstamp-spot", label: "Bitstamp (conversion)",
+      family: "conversion", state: "ok", last_success_at: null, unavailable_since: null, covered: 0, total: 5 }],
+    anchor_resolved: { instant: TIMES[0], kind: "month", requested: "month", rounded: false, tf: "1h" },
+    tf: "1h", mode: "usd", times: TIMES, lines,
+    list: drawn.filter((l) => !l.own_start).map(row),
+    own_start_list: drawn.filter((l) => l.own_start).map((l) => ({ ...row(l), own_start_date: l.own_start!.date,
+      note: "started-after-anchor" as const })),
+    coverage: { shown: drawn.length, hidden: 5 - lines.length, unavailable: lines.length - drawn.length, total: 5 },
+    unavailable_by_state: byState, universe_as_of: "2026-11-16", btc_series: "btc-reference", ...extra,
+  };
+}
+
+function base(): ScreenResponse {
+  return resp([
+    ln("SHIB", "ok", [0, 0.05, null, 0.1988]),
+    ln("PUMP", "ok", [null, null, 0, 0.25], { own_start: { date: "2026-11-01", first_bar: TIMES[2] } }),
+    ln("POL", "anchor-not-covered", NONE, { reason: "no bar at the anchor; first collected bar 2026-11-01T02:00:00Z" }),
+    ln("MNT", "stale", [0, -0.02, -0.05, -0.0991]),
+    ln("QZX", "source-unavailable", [0, 0.01, 0.02, 0.03], { unavailable_since: "2026-11-01T02:30:00Z" }),
+  ]);
+}
+
+function renderScreen(fetchScreen: (q: ScreenQuery) => Promise<ScreenResponse>) {
+  return render(
+    <UniverseProvider fetchData={() => Promise.resolve(universeResponse())}>
+      <Suspense fallback={null}>
+        <ScreenProvider fetchData={fetchScreen}>
+          <ScreenView />
+          <CoinTable />
+        </ScreenProvider>
+      </Suspense>
+    </UniverseProvider>,
+  );
+}
+
+beforeEach(() => {
+  nav.query = "";
+  nav.replace.mockReset();
+  island.props = [];
+});
+
+const lastIsland = () => island.props[island.props.length - 1] as {
+  series: { symbol: string; kind: string; values: (number | null)[]; late: boolean }[]; top: unknown[]; dataSeries: string;
+};
+
+describe("ScreenView", () => {
+  it("defaults: This month, 1h, US dollars, nothing written to the URL", async () => {
+    const fetch = vi.fn((_q: ScreenQuery) => Promise.resolve(base()));
+    renderScreen(fetch);
+    await screen.findByTestId("pt-counts");
+    expect(screen.getByTestId("pt-anchor-month").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("pt-tf-1h").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("pt-mode-usd").getAttribute("aria-pressed")).toBe("true");
+    expect(fetch).toHaveBeenCalledWith({ anchor: null, tf: null, mode: "usd", narr: [] });
+    expect(nav.replace).not.toHaveBeenCalled();
+    expect(screen.getByTestId("pt-anchor-resolved").textContent).toBe("= 2026-11-01 00:00 UTC");
+    expect(screen.getByTestId("pt-screen-header").textContent).toBe("Screen · 5 coins · coin list of 2026-11-16");
+    expect(screen.queryByText(/Open in Pair view/)).toBeNull();
+    expect(document.querySelector("[data-testid^=pt-headline]")).toBeNull();
+  });
+
+  it("a control writes the URL; a stale narrative id is not sent", async () => {
+    nav.query = "narr=memecoins,gone";
+    const fetch = vi.fn((_q: ScreenQuery) => Promise.resolve(base()));
+    renderScreen(fetch);
+    await screen.findByTestId("pt-counts");
+    expect(fetch).toHaveBeenLastCalledWith({ anchor: null, tf: null, mode: "usd", narr: ["memecoins"] });
+    fireEvent.click(screen.getByTestId("pt-anchor-week"));
+    expect(nav.replace).toHaveBeenLastCalledWith("/pair-trading?narr=memecoins,gone&anchor=week", { scroll: false });
+    fireEvent.click(screen.getByTestId("pt-mode-btc"));
+    expect(nav.replace.mock.calls.at(-1)?.[0]).toContain("mode=btc");
+  });
+
+  it("same period, late start and unavailable are three separate lists", async () => {
+    renderScreen(() => Promise.resolve(base()));
+    await screen.findByTestId("pt-counts");
+    const own = screen.getByTestId("pt-own-start-list");
+    expect(own.textContent).toContain("PUMP +25.00%");
+    expect(own.textContent).toContain("started after anchor: own start date 2026-11-01, not the same period as the other coins");
+    expect(own.textContent).not.toContain("SHIB");
+    const un = screen.getByTestId("pt-unavailable-list");
+    expect(screen.getByTestId("pt-unavailable-POL").textContent).toBe(
+      "POL: anchor not covered (no bar at the anchor; first collected bar 2026-11-01T02:00:00Z)");
+    expect(un.textContent).not.toMatch(/late|listing|started after/i);
+    expect(within(un).queryByText(/PUMP|SHIB/)).toBeNull();
+    expect(screen.getByTestId("pt-since-SHIB").textContent).toContain("+19.88%");
+    expect(screen.getByTestId("pt-since-PUMP").textContent).toContain("(own start 2026-11-01)");
+    expect(screen.getByTestId("pt-since-POL").textContent).toBe("anchor not covered");
+    expect(screen.getByTestId("pt-counts").textContent).toBe(
+      "Drawn 4 · hidden by you 0 · hidden by narrative filter 0 · unavailable 1 (anchor not covered 1) = 5");
+  });
+
+  it("stale and source-unavailable lines are drawn and dated", async () => {
+    renderScreen(() => Promise.resolve(base()));
+    await screen.findByTestId("pt-counts");
+    await act(async () => {});
+    expect(lastIsland().series.map((s) => s.symbol)).toEqual(["SHIB", "PUMP", "MNT", "QZX"]);
+    expect(screen.getByTestId("pt-line-toggle-QZX").parentElement?.textContent).toContain(
+      "source unavailable since 2026-11-01 02:30 UTC");
+    expect(screen.getByTestId("pt-since-MNT").textContent).toContain("(stale)");
+    expect(JSON.parse(lastIsland().dataSeries)[0].values).toEqual([0, 0.05, null, 0.1988]);   // break kept
+  });
+
+  it.each<[ValueState, string]>([
+    ["conversion-unavailable", "conversion unavailable"],
+    ["identity-unverified", "identity unverified"],
+    ["no-market-data-source", "no market data source"],
+    ["not-collected-yet", "not collected yet"],
+    ["unavailable-input", "input unavailable"],
+  ])("state %s reads its phrase and draws nothing", async (state, phrase) => {
+    renderScreen(() => Promise.resolve(resp([ln("SHIB", "ok", [0, 0.1, 0.1, 0.1]),
+      ln("MNT", state, NONE, { reason: state === "unavailable-input" ? "BTC series (btc-reference) has no usable bar" : "" })])));
+    await screen.findByTestId("pt-counts");
+    expect(screen.getByTestId("pt-unavailable-MNT").textContent).toContain(`MNT: ${phrase}`);
+    expect(screen.getByTestId("pt-since-MNT").textContent).toBe(phrase);
+    await act(async () => {});
+    expect(lastIsland().series.map((s) => s.symbol)).toEqual(["SHIB"]);
+  });
+
+  it("an error after a good load keeps the chart and dates it", async () => {
+    const calls = { n: 0 };
+    const { rerender } = renderScreen(() => (calls.n++ === 0 ? Promise.resolve(base()) :
+      Promise.reject(new Error("API request failed: /x -> 422: There is no completed 1d bar since the anchor yet."))));
+    await screen.findByTestId("pt-counts");
+    nav.query = "tf=1d&anchor=day";
+    rerender(
+      <UniverseProvider fetchData={() => Promise.resolve(universeResponse())}>
+        <Suspense fallback={null}>
+          <ScreenProvider fetchData={() => Promise.reject(new Error("API request failed: /x -> 422: There is no completed 1d bar since the anchor yet."))}>
+            <ScreenView />
+          </ScreenProvider>
+        </Suspense>
+      </UniverseProvider>,
+    );
+    const note = await screen.findByTestId("pt-screen-error");
+    expect(note.textContent).toMatch(/^There is no completed 1d bar since the anchor yet\. Showing the chart loaded at 2026-11-18 12:30 UTC \(failed at .+ UTC\)\.$/);
+    expect(screen.getByTestId("pt-counts")).toBeInTheDocument();
+  });
+
+  it("the per-coin toggle changes the drawn set and the toggle count only", async () => {
+    renderScreen(() => Promise.resolve(base()));
+    await screen.findByTestId("pt-counts");
+    fireEvent.click(screen.getByTestId("pt-toggle-SHIB"));
+    expect(screen.getByTestId("pt-counts").textContent).toBe(
+      "Drawn 3 · hidden by you 1 · hidden by narrative filter 0 · unavailable 1 (anchor not covered 1) = 5");
+    await act(async () => {});
+    expect(lastIsland().series.map((s) => s.symbol)).not.toContain("SHIB");
+    expect(JSON.parse(lastIsland().dataSeries).map((s: { symbol: string }) => s.symbol)).not.toContain("SHIB");
+    fireEvent.click(screen.getByTestId("pt-toggle-SHIB"));
+    expect(screen.getByTestId("pt-counts").textContent).toContain("Drawn 4 · hidden by you 0");
+  });
+
+  it("captions are exact per mode", async () => {
+    renderScreen(() => Promise.resolve(base()));
+    expect((await screen.findByTestId("pt-caption")).textContent).toBe(
+      "Each point: close of a 1h bar in US dollars ÷ open of the anchor bar − 1. A gap breaks the line; it is never filled.");
+  });
+
+  it("in btc mode the BTC line is the dashed reference at 0% and legs carry leg styles", async () => {
+    nav.query = "mode=btc&long=SHIB&short=MNT";
+    const r = resp([ln("SHIB", "ok", [0, 0.1, 0.1, 0.1]), ln("MNT", "ok", [0, -0.1, -0.1, -0.1]),
+      ln("QZX", "ok", [0, 0, 0, 0], { is_btc_reference: true, symbol: "QZX" })], { mode: "btc" });
+    renderScreen(() => Promise.resolve(r));
+    expect((await screen.findByTestId("pt-caption")).textContent).toContain("(1 + coin return) ÷ (1 + BTC return) − 1");
+    await act(async () => {});
+    const s = lastIsland().series;
+    expect(s.find((x) => x.symbol === "QZX")).toMatchObject({ kind: "btc", values: [0, 0, 0, 0] });
+    expect(s.find((x) => x.symbol === "SHIB")?.kind).toBe("long");
+    expect(s.find((x) => x.symbol === "MNT")?.kind).toBe("short");
+  });
+
+  it("sorting the Since-anchor column changes order only, rows without a value last", async () => {
+    renderScreen(() => Promise.resolve(base()));
+    await screen.findByTestId("pt-counts");
+    const order = () => within(screen.getByTestId("pt-coin-table")).getAllByTestId(/^pt-coin-row-/)
+      .map((r) => r.dataset.testid?.replace("pt-coin-row-", ""));
+    expect(order()).toEqual(["SHIB", "PUMP", "POL", "MNT", "QZX"]);
+    fireEvent.click(screen.getByTestId("pt-sort-since"));
+    expect(order()).toEqual(["PUMP", "SHIB", "QZX", "MNT", "POL"]);
+    fireEvent.click(screen.getByTestId("pt-sort-since"));
+    expect(order()).toEqual(["MNT", "QZX", "SHIB", "PUMP", "POL"]);
+    expect(screen.getByTestId("pt-since-SHIB").textContent).toContain("+19.88%");
+  });
+
+  it("rendered copy has no forbidden word", async () => {
+    const { container } = renderScreen(() => Promise.resolve(base()));
+    await screen.findByTestId("pt-counts");
+    expect(forbiddenIn(container)).toEqual([]);
+  });
+});
