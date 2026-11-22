@@ -208,7 +208,7 @@ export function CollectionStatus({ fetchData = fetchCollection }: CollectionStat
             <tr key={h.host} data-testid={`pt-coll-host-${h.host}`} data-halted={h.halted_until ? "yes" : "no"}>
               <th scope="row" style={HEAD_CELL}>{h.host}</th>
               <td style={NUM}>{h.used} / {h.share} {h.unit} per {h.window_seconds} s</td>
-              <td style={NUM}>{h.month_share !== null ? `${h.month_used} / ${h.month_share}` : "no monthly allowance"}</td>
+              <td style={NUM}>{h.month_share !== null ? `${h.month_used} / ${h.month_share}` : h.window_seconds === 60 ? "no monthly limit (per-minute limit only)" : `no monthly limit (only the per-${h.window_seconds} s limit)`}</td>
               <td style={CELL}>{h.halted_until ? formatWhen(h.halted_until) : "not halted"}</td>
             </tr>
           ))}

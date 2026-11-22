@@ -135,7 +135,7 @@ describe("CollectionStatus", () => {
     expect([...budget.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(
       ["Host", "Used / share", "This month", "Halted until"]);
     const binance = screen.getByTestId("pt-coll-host-api.binance.com");
-    expect(binance.textContent).toContain("no monthly allowance");
+    expect([binance, screen.getByTestId("pt-coll-host-api.bybit.com")].map((r) => r.textContent?.match(/no monthly limit \([^)]*\)/)?.[0])).toEqual(["no monthly limit (per-minute limit only)", "no monthly limit (only the per-5 s limit)"]);
     expect(binance.textContent).toContain("not halted");
   });
 
