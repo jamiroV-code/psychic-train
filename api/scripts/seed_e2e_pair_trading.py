@@ -42,12 +42,15 @@ def _guard() -> Path:
 def main() -> int:
     root = _guard()
     from api.scripts.pair_trading_seed import collection, universe
+    from api.scripts.pair_trading_seed import screen as screen_seed
 
     today = datetime.now(timezone.utc).date()
     facts = {"universe": universe.seed(today)}
     facts["collection"] = collection.seed(today)                                    # Phase 02
     problems = [f"universe: {p}" for p in universe.check(facts["universe"])]
     problems += [f"collection: {p}" for p in collection.check(facts["collection"])]
+    facts["screen"] = screen_seed.seed(today, facts)                                # Phase 03 (refreshes universe facts)
+    problems += [f"screen: {p}" for p in screen_seed.check(facts["screen"], facts["universe"])]
     if problems:
         sys.exit("PAIR TRADING FIXTURE DID NOT COME OUT AS DESIGNED:\n  " + "\n  ".join(problems))
     MANIFEST_PATH.write_text(json.dumps(facts, indent=2), encoding="utf-8")
