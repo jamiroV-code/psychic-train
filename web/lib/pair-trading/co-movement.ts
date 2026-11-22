@@ -87,4 +87,3 @@ export function sparklinePaths(values: readonly (number | null)[], width: number
 export function cmCaption(tf: string): string {
   return `Scaled by √${BARS_PER_DAY[tf]} for ${tf} bars. Past data only; not a forecast.`;
 }
-
