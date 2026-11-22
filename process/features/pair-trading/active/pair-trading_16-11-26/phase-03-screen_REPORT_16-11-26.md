@@ -149,3 +149,39 @@ All three are on binance-spot (USDT) and converted with kraken-spot. The BTC row
 - That the `day` anchor reads all `anchor-not-covered` on a stale store. This is correct behaviour: there is no bar at today's 00:00.
 - EVL re-runs the gates.
 - B-i: the cold `/collection` call took 8.2 s on a copy with file times kept. This is close to the 10 s web timeout. It belongs to Phase 02 / B-h.
+
+
+## Fix cycle 2 (22-11-26, Main's mockup review and review P03Review: 0 Critical, 0 High, 2 Medium, 6 Low)
+
+Commits 80a60189 (visual and review fixes), af61b5b3 (E2E waits and plan Defaults text), 28527443 (whitespace). Final SHA 28527443.
+- **Visual changes, Main's points 1-8:**
+  - Clipped-line notes now sit under the plot on the page background. They were white boxes painted over the plot.
+  - Plot margins are wider, and tick labels read like the mockup ("Nov 01", "+10%").
+  - Line drawing: BTC is dashed, 2.5 px, in the page text colour, and drawn above the grey lines. The legs are 2.75 px in leg colours and drawn on top. Grey lines are 0.8 px at 35% opacity.
+  - "Unavailable" and "Started after anchor" are now one wrapped line each, grouped by state. The co-movement "Not drawn" list is one wrapped line too.
+  - Control groups are segmented and separated, and the selected button is filled.
+  - The drawer grid is a padded table with one cell per value. The sparkline is 240x60 on the fixed -0.2..1.0 scale, with ticks and window dates.
+  - The co-movement window is a select.
+  - Page order matches the mockup: the chart sits between the narrative chips and the coin list (CoinTable `chart` slot).
+- **Coin list:**
+  - Compact styling.
+  - L/S labels on the leg buttons.
+  - Short state phrases in the cells, with full reasons in footnotes under the list (as in the mockup).
+  - Coins with no series read their state once across the co-movement columns.
+- **T-P03-2 (Main, 22-11-26):** the per-source market columns and Price source stay in the DOM behind "Show market columns", which is off by default on the Screen view. No Phase 01 assertion changed and none needed the toggle: the Phase 01 E2E reads those cells by text.
+- **Review fixes:**
+  - M1: the "Co-movement with <LEG>" column matches coin and leg only. Red run 12:14Z showed 717, the fix gives 720.
+  - M2: Since-anchor and co-movement cells read "loading" or "not loaded (failed at ...)", and the co-movement error is shown with its time.
+  - L1: an empty partition no longer fails with a ValueError. Red run 12:14Z; parity test added.
+  - L2: bars:N is refused in check(), after the narrative id. Red run 12:16Z.
+  - L3: the legend text now matches the drawing.
+  - L4: tests for the BTC window end and the btc-mode break.
+  - L5: the hand value is used in the axis test.
+  - L6: the sparkline keeps the shared fixed scale.
+- **Gates:**
+  - pytest api/: 4355 passed / 6 skipped / 8 deselected (12:23-12:49Z, 80a60189; API unchanged after it).
+  - vitest: 773 in 77 files.
+  - tsc, build:islands and next build: all rc 0 (12:23-12:25Z, 80a60189).
+  - E2E spec set (12:25-12:31Z, 80a60189): 55 passed. Failures: narrative.spec.ts:267 and :376 (baseline), screener.spec.ts:59 (baseline), and pair-trading-screen.spec.ts:207 and :260. Those two were test faults: a regex broken by ";" inside reasons, and clicks racing the URL write. Both were fixed in af61b5b3, and the spec re-ran at 12:34Z with 19/19 passed.
+  - Diff checks on 28527443: forbidden list empty; bar_store.py additions only; wording 1+1 lines; `git diff --check` clean; manifest untracked.
+- **Full-page screenshots:** `%TEMP%/pt_p03shots/v2-*.png`.
