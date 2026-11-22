@@ -16,6 +16,11 @@ import { usePairSelection } from "@/lib/pair-trading/selection";
 import type { UniverseCoin, UniverseResponse } from "@/lib/types/pair-trading/universe";
 
 const UNASSIGNED = "unassigned";
+/** The chosen leg's button, filled in the leg colour the chart uses (blue long, orange short). */
+const LEG_ON = {
+  long: { background: "#3b82f6", borderColor: "#3b82f6", color: "#fff", fontWeight: 600 },
+  short: { background: "#f97316", borderColor: "#f97316", color: "#fff", fontWeight: 600 },
+} as const;
 
 function inFilter(coin: UniverseCoin, narr: string[]): boolean {
   if (narr.length === 0) return true;
@@ -183,7 +188,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
           + "[data-markets=hidden] td[data-testid^=pt-cell-],[data-markets=hidden] .pt-src{display:none}"
           + "[data-testid=pt-narr-filter]{display:flex;flex-wrap:wrap;gap:4px;align-items:center}"
           + "[data-testid=pt-coin-list],[data-testid=pt-section]{min-width:0;max-width:100%}"
-          + "[data-testid=pt-coin-table] td[data-testid^=pt-cm-series-]{white-space:normal;max-width:170px}"
+          + "[data-testid=pt-coin-table] td[data-testid^=pt-cm-series-]{white-space:nowrap}"
           + "[data-testid=pt-coin-table] td:first-child{max-width:90px}"}</style>
       )}
       {screenState && (
@@ -281,6 +286,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
                   type="button"
                   aria-pressed={selection.long === c.symbol}
                   data-testid={`pt-choose-long-${c.symbol}`}
+                  style={screenState && selection.long === c.symbol ? LEG_ON.long : undefined}
                   onClick={() => update({ long: c.symbol, short: selection.short === c.symbol ? null : selection.short })}
                 >
                   {screenState ? <span aria-label="Choose as long leg">L</span> : "Choose as long leg"}
@@ -289,6 +295,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
                   type="button"
                   aria-pressed={selection.short === c.symbol}
                   data-testid={`pt-choose-short-${c.symbol}`}
+                  style={screenState && selection.short === c.symbol ? LEG_ON.short : undefined}
                   onClick={() => update({ short: c.symbol, long: selection.long === c.symbol ? null : selection.long })}
                 >
                   {screenState ? <span aria-label="Choose as short leg">S</span> : "Choose as short leg"}

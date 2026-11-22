@@ -79,12 +79,32 @@ describe("co-movement columns, tab and drawer", () => {
     expect(cell.textContent).toBe("0.88 (0.87–0.90)");
     expect(screen.getByTestId("pt-cm-used-SHIB").textContent).toBe("720/720");
     const series = screen.getByTestId("pt-cm-series-SHIB");
-    expect(series.textContent).toBe("Binance spot SHIBUSDT → Bitstamp");
+    expect(series.textContent).toBe("Binance SHIBUSDT");                  // the usual conversion is not repeated
     expect(series.querySelector("span")?.getAttribute("title")).toBe("Binance spot SHIBUSDT → Bitstamp (conversion) USDT/USD");
     const styles = ["SHIB", "POL", "QZX"].map((s) => screen.getByTestId(`pt-cm-corr-${s}`).getAttribute("style") +
       (screen.getByTestId(`pt-cm-corr-${s}`).className ?? ""));
     expect(new Set(styles).size).toBe(1);
     expect(screen.getByText("Corr. of returns with BTC, 30d (95% range)")).toBeInTheDocument();
+  });
+
+  it("the Series cell names a conversion only when it differs from the usual one; a USD market reads (USD)", async () => {
+    renderPage(() => Promise.resolve(data({ rows: [
+      cmRow("SHIB", 0.8, 0.04), cmRow("POL", 0.3, 0.09), cmRow("QZX", 0.6, 0.05, { fx_source_id: "kraken-spot" }),
+      cmRow("MNT", 0.5, 0.05, { quote: "USD", fx_source_id: null, market: "MNTUSD" }),
+    ] })));
+    expect((await screen.findByTestId("pt-cm-series-SHIB")).textContent).toBe("Binance SHIBUSDT");
+    expect(screen.getByTestId("pt-cm-series-QZX").textContent).toBe("Binance QZXUSDT → kraken-spot");
+    expect(screen.getByTestId("pt-cm-series-MNT").textContent).toBe("Binance MNTUSD (USD)");
+  });
+
+  it("the chosen legs' buttons are filled in the leg colours", async () => {
+    nav.query = "long=SHIB&short=POL";
+    renderPage(() => Promise.resolve(data()));
+    await screen.findByTestId("pt-cm-corr-SHIB");
+    expect(screen.getByTestId("pt-choose-long-SHIB").style.background).toBe("rgb(59, 130, 246)");
+    expect(screen.getByTestId("pt-choose-short-POL").style.background).toBe("rgb(249, 115, 22)");
+    expect(screen.getByTestId("pt-choose-long-POL").style.background).toBe("");
+    expect(screen.getByTestId("pt-choose-long-SHIB").getAttribute("aria-pressed")).toBe("true");
   });
 
   it("the BTC row reads reference (1.00) and reference series", async () => {

@@ -35,12 +35,24 @@ function seriesLabel(r: CoMoveRow, labels: Map<string, string>): string {
   return `${src} → ${r.fx_source_id ? `${labels.get(r.fx_source_id) ?? r.fx_source_id} ${r.quote}/USD` : "no conversion"}`;
 }
 
-/** "Binance spot SOLUSDT → Kraken" (venue and market, then the conversion venue); the full label is the title. */
-function shortSeries(r: CoMoveRow, labels: Map<string, string>): string {
+/**
+ * "Binance SOLUSDT": venue short name and market, one text line. The conversion is named ("→ Kraken") only when it
+ * differs from the one most rows use, which the Screen header announces; a native USD market reads "(USD)".
+ */
+function shortSeries(r: CoMoveRow, labels: Map<string, string>, usualFx: string | null): string {
   if (!r.source_id) return "no series";
-  const venue = (id: string) => (labels.get(id) ?? id).replace(/\s*\(.*\)$/, "");
+  const venue = (id: string) => (labels.get(id) ?? id).split(" ")[0];
   const src = `${venue(r.source_id)} ${r.market ?? ""}`.trim();
-  return r.quote === "USD" || !r.fx_source_id ? src : `${src} → ${venue(r.fx_source_id)}`;
+  if (r.quote === "USD") return `${src} (USD)`;
+  if (!r.fx_source_id) return `${src} → no conversion`;
+  return r.fx_source_id === usualFx ? src : `${src} → ${venue(r.fx_source_id)}`;
+}
+
+/** The conversion source most converted rows use (the one the header announces). */
+function usualConversion(rows: readonly CoMoveRow[]): string | null {
+  const n = new Map<string, number>();
+  for (const r of rows) if (r.fx_source_id) n.set(r.fx_source_id, (n.get(r.fx_source_id) ?? 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
 /**
@@ -49,6 +61,7 @@ function shortSeries(r: CoMoveRow, labels: Map<string, string>): string {
  */
 export function cmColumns(data: CoMoveResponse, leg: string | null): CmColumn[] {
   const labels = new Map(data.sources.map((s) => [s.source_id, s.label]));
+  const usualFx = usualConversion(data.rows);
   const ref = (r: CoMoveRow, node: ReactNode, text: string) => (r.is_btc_reference ? text : node);
   const cols: CmColumn[] = [
     { key: "corr", header: `Corr. of returns with BTC, ${data.window} (95% range)`,
@@ -64,7 +77,7 @@ export function cmColumns(data: CoMoveResponse, leg: string | null): CmColumn[] 
       cell: (r) => ref(r, numCell(r.ratio_vol_per_day, fmtVol), "reference series") },
     { key: "used", header: "Bars used", value: (r) => r.span.bars_used, cell: (r) => barsUsed(r.span) },
     { key: "series", header: "Series (quote → USD)", value: () => null,
-      cell: (r) => <span title={seriesLabel(r, labels)}>{shortSeries(r, labels)}</span> },
+      cell: (r) => <span title={seriesLabel(r, labels)}>{shortSeries(r, labels, usualFx)}</span> },
   ];
   if (leg && data.with_leg === leg) {
     cols.push({ key: "leg", header: `Co-movement with ${leg}`, value: (r) => r.corr_with_leg?.value?.r ?? null,
