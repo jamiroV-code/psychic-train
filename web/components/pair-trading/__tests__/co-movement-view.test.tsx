@@ -97,6 +97,26 @@ describe("co-movement columns, tab and drawer", () => {
     expect(screen.getByTestId("pt-cm-series-MNT").textContent).toBe("Binance MNTUSD (USD)");
   });
 
+  it("N2: a row whose BTC input is missing keeps its leg column and Series; only no-series rows merge", async () => {
+    nav.query = "long=SHIB";
+    const btcMissing = none("unavailable-input", "BTC series (btc-reference): not-collected-yet");
+    renderPage(() => Promise.resolve(data({ with_leg: "SHIB", rows: [
+      cmRow("SHIB", 0.8, 0.04),
+      cmRow("POL", null, null, { state: "unavailable-input", corr_btc: btcMissing, corr_btc_7d: btcMissing,
+        corr_btc_90d: btcMissing, span: { start: "x", end: "x", bars_expected: 720, bars_used: 0, first_bar: null },
+        corr_with_leg: { value: { r: 0.42, low: 0.4, high: 0.44 }, state: "ok", reason: "", prov: null, unavailable_since: null } }),
+      cmRow("QZX", null, null, { state: "no-market-data-source", corr_btc: none("no-market-data-source"),
+        source_id: null, market: null, span: { start: "x", end: "x", bars_expected: 720, bars_used: 0, first_bar: null } }),
+    ] })));
+    await screen.findByTestId("pt-cm-corr-SHIB");
+    expect(screen.queryByTestId("pt-cm-none-POL")).toBeNull();
+    expect(screen.getByTestId("pt-cm-leg-POL").textContent).toBe("0.42 (0.40–0.44)");
+    expect(screen.getByTestId("pt-cm-series-POL").textContent).toBe("Binance POLUSDT");
+    expect(screen.getByTestId("pt-cm-none-QZX")).toBeInTheDocument();
+    expect(screen.getByTestId("pt-cm-series-QZX").textContent).toBe("no series");
+    expect(screen.getByTestId("pt-cm-leg-QZX")).toBeInTheDocument();
+  });
+
   it("the chosen legs' buttons are filled in the leg colours", async () => {
     nav.query = "long=SHIB&short=POL";
     renderPage(() => Promise.resolve(data()));

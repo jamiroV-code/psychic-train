@@ -2,7 +2,7 @@
 
 import type { ScreenState } from "@/components/pair-trading/screen/ScreenProvider";
 import { VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
-import { fmtPct, isDrawn, lineKey, stateNote } from "@/lib/pair-trading/screen-lines";
+import { fmtPct, isDrawn, lineKey, sinceNote, stateNote } from "@/lib/pair-trading/screen-lines";
 import type { ScreenResponse } from "@/lib/types/pair-trading/screen";
 
 /** Latest value since the anchor per symbol, from the server's two lists (sorting uses these numbers only). */
@@ -45,7 +45,8 @@ export function SinceAnchorCell({ symbol, screen }: { symbol: string; screen: Sc
     <td data-testid={`pt-since-${symbol}`} data-state={line.state} title={title || undefined}>
       {fmtPct(row.change.value)}
       {line.own_start && <> (own start {line.own_start.date})</>}
-      {stateNote(line, data) && <> ({stateNote(line, data)})</>}{" "}
+      {(stateNote(line, data) || sinceNote(line, data))
+        && <> ({[stateNote(line, data), sinceNote(line, data)].filter(Boolean).join(" ")})</>}{" "}
       <button type="button" aria-pressed={!hidden} data-testid={`pt-toggle-${symbol}`} onClick={() => screen.toggle(key)}>
         {hidden ? "show line" : "hide line"}
       </button>

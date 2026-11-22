@@ -14,6 +14,7 @@ import {
   fmtUtc,
   isDrawn,
   lineKey,
+  sinceNote,
   sourceStates,
   stateNote,
   toSeries,
@@ -52,7 +53,6 @@ function Header({ data }: { data: ScreenResponse }) {
   const drawn = data.lines.filter(isDrawn);
   const fx = joinLabels(drawn.map((l) => l.fx_source_id), labels);
   const newest = data.times[data.times.length - 1];
-  const newestBar = drawn.map((l) => l.observed_at).filter((x): x is string => !!x).sort().at(-1);
   return (
     <>
       <p data-testid="pt-screen-header">
@@ -60,7 +60,6 @@ function Header({ data }: { data: ScreenResponse }) {
       </p>
       <p data-testid="pt-screen-sources">
         {sourceStates(data) || "No bar source drawn"}
-        {newestBar ? ` · newest bar ${fmtUtc(newestBar)}` : ""}
       </p>
       <p data-testid="pt-screen-coverage">
         {withBars} coins with collected bars · {noSource} no market data source · conversion {fx || "not used"}
@@ -162,7 +161,8 @@ function Lists({ data }: { data: ScreenResponse }) {
             <input type="checkbox" checked={!screen?.hidden.has(lineKey(l))} data-testid={`pt-line-toggle-${l.symbol}`}
               onChange={() => screen?.toggle(lineKey(l))} />
             {l.symbol}
-            {stateNote(l, data) && ` (${stateNote(l, data)}${l.unavailable_since ? ` since ${formatWhen(l.unavailable_since)}` : ""})`}
+            {(stateNote(l, data) || sinceNote(l, data))
+              && ` (${[stateNote(l, data), sinceNote(l, data)].filter(Boolean).join(" ")})`}
           </label>
         ))}
       </details>

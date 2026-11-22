@@ -231,7 +231,8 @@ describe("ScreenView", () => {
     expect(screen.getByTestId("pt-since-MNT").textContent).toContain("-9.91%");
     expect(screen.getByTestId("pt-since-MNT").textContent).not.toContain("stale");
     expect(screen.getByTestId("pt-since-POL").textContent).toBe("anchor not covered");     // missing: named state
-    expect(screen.getByTestId("pt-since-QZX").textContent).toContain("(source unavailable)"); // differs: shown
+    expect(screen.getByTestId("pt-since-QZX").textContent)                                    // differs: shown, dated
+      .toContain("(source unavailable since 2026-11-01 02:30 UTC)");
   });
 
   it("captions are exact per mode", async () => {

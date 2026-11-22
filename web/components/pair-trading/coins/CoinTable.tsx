@@ -16,6 +16,8 @@ import { usePairSelection } from "@/lib/pair-trading/selection";
 import type { UniverseCoin, UniverseResponse } from "@/lib/types/pair-trading/universe";
 
 const UNASSIGNED = "unassigned";
+/** Co-movement row states where the coin itself has no series (the value columns merge into one cell). */
+const NO_SERIES: ReadonlySet<string> = new Set(["no-market-data-source", "identity-unverified", "not-collected-yet"]);
 /** The chosen leg's button, filled in the leg colour the chart uses (blue long, orange short). */
 const LEG_ON = {
   long: { background: "#3b82f6", borderColor: "#3b82f6", color: "#fff", fontWeight: 600 },
@@ -260,24 +262,23 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
               ))}
               {(() => {
                 const r = cmBySymbol.get(c.symbol);
-                // A coin with no series at all reads its state once across the co-movement columns (owner mockup).
-                if (!r || cols.length === 0 || r.span.bars_used > 0 || r.corr_btc.value !== null) return null;
-                return (
-                  <td colSpan={cols.length} data-testid={`pt-cm-none-${c.symbol}`} data-state={r.corr_btc.state}
-                    style={{ opacity: 0.8 }}>
-                    {VALUE_STATE_PHRASE[r.corr_btc.state]} · counted in the {r.corr_btc.state === "no-market-data-source" || r.corr_btc.state === "identity-unverified" || r.corr_btc.state === "not-collected-yet" ? "unavailable" : "not drawn"} coins
-                  </td>
-                );
-              })()}
-              {cols.map((col) => {
-                const r = cmBySymbol.get(c.symbol);
-                if (r && r.span.bars_used === 0 && r.corr_btc.value === null) return null;
-                return (
+                const cell = (col: (typeof cols)[number]) => (
                   <td key={col.key} data-testid={`pt-cm-${col.key}-${c.symbol}`}>
                     {r ? col.cell(r) : coMove?.error ? `not loaded (failed at ${formatWhen(coMove.failedAt)})` : "loading"}
                   </td>
                 );
-              })}
+                // A coin whose own state draws nothing reads it once across the value columns (owner mockup); the
+                // Series and "Co-movement with <LEG>" columns always keep their own cells.
+                if (!r || !NO_SERIES.has(r.state)) return cols.map(cell);
+                const valueCols = cols.filter((col) => col.key !== "series" && col.key !== "leg");
+                return [
+                  <td key="none" colSpan={valueCols.length} data-testid={`pt-cm-none-${c.symbol}`} data-state={r.state}
+                    style={{ opacity: 0.8 }}>
+                    {VALUE_STATE_PHRASE[r.state]} · counted in the unavailable coins
+                  </td>,
+                  ...cols.filter((col) => col.key === "series" || col.key === "leg").map(cell),
+                ];
+              })()}
               <td className="pt-src">
                 <ValueCell value={c.price_source} testId={`pt-price-source-${c.symbol}`} />
               </td>

@@ -174,6 +174,27 @@ describe("state shown once (Phase 02 rule: a cell shows its state only when it d
     expect(stateNote(r.lines[0], r)).toBeNull();
     expect(stateNote(r.lines[1], r)).toBe("stale");
     expect(stateNote(line("C", [0, 0.1, 0.1, 0.1]), r)).toBeNull();
-    expect(sourceStates(r)).toBe("Binance spot: stale · Bybit spot: ok");
+    expect(sourceStates(r)).toBe("Binance spot: stale; Bybit spot: ok");
+  });
+
+  it("N1: the header dates each source (unavailable since, its own newest bar); a line's own date shows when it differs", async () => {
+    const { sinceNote, sourceStates } = await import("@/lib/pair-trading/screen-lines");
+    const r = response([
+      line("A", [0, 0.1, null, null], { state: "source-unavailable", unavailable_since: "2026-11-01T02:30:00Z",
+        observed_at: "2026-11-01T02:00:00Z" }),
+      line("B", [0, 0.1, 0.2, null], { state: "source-unavailable", unavailable_since: "2026-11-01T01:30:00Z",
+        observed_at: "2026-11-01T01:00:00Z" }),
+      line("C", [0, 0.1, 0.2, 0.3], { source_id: "bybit-spot", observed_at: "2026-11-01T03:00:00Z" }),
+    ], { sources: [
+      { source_id: "binance-spot", label: "Binance spot", family: "bars", state: "unavailable", last_success_at: null,
+        unavailable_since: "2026-11-01T02:30:00Z", covered: 2, total: 3 },
+      { source_id: "bybit-spot", label: "Bybit spot", family: "bars", state: "ok", last_success_at: null,
+        unavailable_since: null, covered: 1, total: 3 },
+    ] });
+    expect(sourceStates(r)).toBe(
+      "Binance spot: unavailable since 2026-11-01 02:30 UTC · newest bar 2026-11-01 02:00 UTC; "
+      + "Bybit spot: ok · newest bar 2026-11-01 03:00 UTC");
+    expect(sinceNote(r.lines[0], r)).toBeNull();                                // same as its source's
+    expect(sinceNote(r.lines[1], r)).toBe("since 2026-11-01 01:30 UTC");       // differs: shown on the line
   });
 });

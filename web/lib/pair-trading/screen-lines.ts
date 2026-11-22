@@ -196,9 +196,23 @@ export function stateNote(l: ScreenLine, r: ScreenResponse): string | null {
   return VALUE_STATE_PHRASE[l.state];
 }
 
-/** "Binance spot: stale · Bybit spot: ok" for the sources of the drawn lines, in the response's source order. */
+/**
+ * Per source of the drawn lines, in the response's source order: its state, "since <time>" when it is unavailable,
+ * and its own newest bar ("Binance spot: unavailable since 2026-11-01 02:30 UTC · newest bar ...; Bybit spot: ok").
+ */
 export function sourceStates(r: ScreenResponse): string {
-  const used = new Set(r.lines.filter(isDrawn).map((l) => l.source_id));
-  return r.sources.filter((x) => used.has(x.source_id))
-    .map((x) => `${x.label}: ${SOURCE_STATE_PHRASE[x.state]}`).join(" · ");
+  const drawn = r.lines.filter(isDrawn);
+  return r.sources.filter((x) => drawn.some((l) => l.source_id === x.source_id)).map((x) => {
+    const newest = drawn.filter((l) => l.source_id === x.source_id).map((l) => l.observed_at)
+      .filter((t): t is string => !!t).sort().at(-1);
+    const since = x.state === "unavailable" && x.unavailable_since ? ` since ${fmtUtc(x.unavailable_since)}` : "";
+    return `${x.label}: ${SOURCE_STATE_PHRASE[x.state]}${since}${newest ? ` · newest bar ${fmtUtc(newest)}` : ""}`;
+  }).join("; ");
+}
+
+/** A line's own "since <time>" when it differs from the time its source announces (AC-20: last good data dated). */
+export function sinceNote(l: ScreenLine, r: ScreenResponse): string | null {
+  if (!l.unavailable_since) return null;
+  const src = r.sources.find((x) => x.source_id === l.source_id);
+  return src?.unavailable_since === l.unavailable_since ? null : `since ${fmtUtc(l.unavailable_since)}`;
 }
