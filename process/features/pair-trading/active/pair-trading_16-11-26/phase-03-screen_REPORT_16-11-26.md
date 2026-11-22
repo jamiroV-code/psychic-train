@@ -1,0 +1,151 @@
+---
+name: report:pair-trading-phase-03-screen
+description: "Pair Trading Phase 03 EXECUTE report: Screen view, co-movement with BTC, gates, P4 timing, seed facts, owner-PC figures"
+date: 16-11-26
+metadata:
+  node_type: memory
+  type: report
+  feature: pair-trading
+  phase: phase-03
+---
+
+# Phase 03 - Screen: EXECUTE report (22-11-26)
+
+**Status:** 🔨 CODE DONE. EVL and the owner's confirmation are still to come.
+**Plan:** phase-03-screen_PLAN_16-11-26.md. **Branch:** claude/pair-trading-p03-screen. **Base:** 3b0855dc. **Head:** b841511f. Worker: P03Execute (Opus). Nothing was pushed, no PR was opened and nothing was merged.
+
+## Steps done
+
+P (P1-P6), A (A1-A5), B (B1-B10), C (C1-C5), W (W1-W2), D (D1-D7), CG (CG1-CG2), CM (CM1-CM11), E (E1-E4). There were no S1-S4 stops. One possible S4 came up: the Phase 02 path test failed once `/screen` existed. Main answered it with transfer **T-P03-1**, and Main recorded it in the registry at 2aa95fa9.
+
+## Commits
+
+d9542f4f P · 75dd1d0d A · b7a5c49a B+P3 · 553467a5 C · f1473f5c W · 630c7ae6 D · 41f3816d CG · 72457d33 CM1 · fe754959 CM2-CM6 + T-P03-1 · c90cb1a5 CM7-CM8 · 4ece457f E1/CM9 · 8692ab0c P4 script · 33d31ca9 E2/CM10 · b841511f readability fix.
+
+These red runs were recorded before the code they test:
+- P: 06:49Z, AttributeError
+- A: 06:53Z, ImportError
+- B: 06:56Z, ImportError
+- W: 07:01Z, 1 failed
+- CG: 07:09Z, unresolved import
+- CM1: 07:10Z, 2 failed
+
+## Gates (Exit Gate on b841511f)
+
+| Command | Result | UTC | SHA |
+|---|---|---|---|
+| `UV_FROZEN=1 uv run --project api pytest api/ -q` | 4350 passed / 6 skipped / 8 deselected (baseline 4228 + 122 new) | 07:39-08:04Z | b841511f |
+| `uv run --project api pytest api/tests/pair_trading -q` | 434 passed + 1 failed (the Phase 02 path test, fixed by T-P03-1); per-file reruns green after the fix | 07:25Z | fe754959 (pre-commit) |
+| `pnpm --filter web test` | 769 passed in 77 files (baseline 721 / 72) | 07:40Z | b841511f |
+| `pnpm --filter web exec tsc --noEmit --incremental false` | rc 0 | 07:41Z | b841511f |
+| `cd web && pnpm build:islands` | rc 0 | 07:41Z | b841511f |
+| `pnpm --filter web build` | rc 0 | 07:43Z | b841511f |
+| `cd web && SCREENER_REFRESH_WORKER=0 pnpm test:e2e pair-trading-screen pairs screener narrative contrast` | 57 passed (46 + 11 new); 3 failures: narrative.spec.ts:267 and :376 (baseline) and :192 (known flake) | 07:43-07:48Z | b841511f |
+| `pnpm test:e2e narrative.spec.ts:192` alone | passed | 07:50Z | b841511f |
+| P4 timing script | every limit met (below) | 07:34Z | 8692ab0c code |
+| Exit Gate `git diff` checks | forbidden list empty; bar_store.py has additions only (0 removed lines); CollectionStatus.tsx and its test change 1 line each; selection.ts has `chart`/`cm` lines only; the manifest is `??`; `git diff --check` is clean | 07:40Z | b841511f |
+
+`screener.spec.ts:59` is a baseline failure, and it passed in this run.
+
+## P4 timings
+
+These ran on `%TEMP%/pt_p03store`, a copy of `pt_p02preview/store` made with robocopy `/E /COPY:DAT /DCOPY:T`. The copy check found the mtime kept on 3 sampled 1h partitions. Each endpoint ran in a fresh process. The timer wraps `client.get` only. The OS file cache was not flushed.
+
+| Endpoint | Cold | Warm (3rd call) | Size | Limit |
+|---|---|---|---|---|
+| /screen month 1h usd | 3.35 s | 0.549 s | 716,611 B | met |
+| /screen month 1h btc | 4.80 s | 0.579 s | 709,862 B | met |
+| /screen bars:2000 1h (MAX_POINTS) | 6.31 s | 0.836 s | 2,623,991 B (< 3 MB, no rounding needed) | met |
+| /screen/co-movement 1h 30d | 4.32 s | 0.288 s | 295,781 B | met |
+| /screen/co-movement/grid SOL | 1.14 s | 0.340 s | 15,426 B | met |
+| /collection (B-i record) | 8.18 s | 0.393 s | 25,694 B | record only |
+
+**B-i (P5):** recorded only, not fixed. The copy kept file times, but the cold `/collection` call still took 8.2 s. The fix belongs to the B-h runbook (R-P03-6).
+
+**Result cache (P3):** a source state change, or a newly written bar, shows on the next call, because the store token changes. A purely time-based `stale` flip can wait up to 300 s (K2).
+
+## Seed facts before and after (E5)
+
+Coins added to the E2E universe (14): TRX, ADA, AVAX, SUI, HBAR, LINK, QNT, FIL, ZRO, XLM, BCH, LTC, ZEC, XMR. They sit in the layer-1, infrastructure, payments and privacy narratives. None is in memecoins or Unassigned, none is on the watchlist (BTC/ETH/THIN), and none is a narrative perp or a pairs symbol.
+
+| Phase 01 fact | Before | After |
+|---|---|---|
+| universe count | 8 | 22 |
+| `narrative_count` | unchanged | unchanged |
+| `unassigned_count` | unchanged | unchanged |
+| `parity_match` | unchanged | unchanged |
+
+`check()` asserts that the last three are equal, and `test_seed_screen.py` covers that assertion.
+
+No Phase 02 bar was rewritten. Shared series (`btc-reference`, `usdt-usd`, `usdc-usd`) were extended only outside the span the Phase 02 seed had stored. `test_seed_screen.py` asserts that SHIB 1m keeps its gaps and its bar count. No `sources.record_status` was called.
+
+Designed states, at a custom anchor 20 days back:
+- Same-period lines in USD (TRX), USDT (AVAX) and USDC (HBAR).
+- A late start (LTC).
+- A gap (BCH).
+- `anchor-not-covered` with an unknown listing date (ZEC).
+- `identity-unverified` (XMR) and `no-market-data-source` (QZX).
+- An outlier: ZRO, about +240%.
+- 12 drawn lines.
+- `conversion-unavailable` (HBAR at a second anchor one day later).
+
+Co-movement states:
+- TRX: ok, with r and beta worked by plain numpy from the stored closes.
+- ADA: 575/720, `not-enough-history`.
+- BCH: 717/720.
+
+BTC 7d/90d volatility is present.
+
+## Owner-PC checks: E3 and CM11 (preview on the store copy)
+
+I ran a preview API on port 8130 and the web app on port 3130, both from this worktree and both against `pt_p03store`. Neither the owner's checkout nor the pilot cache was touched. The copy's newest bars date from 2026-11-20 20:00 UTC, the preview store's last sweep, so every source reads `stale`.
+
+**Counts:**
+- Each anchor (week, month, bars:48, custom 2026-11-19 08:00Z), in both modes: drawn 61 · unavailable 13 (all `no-market-data-source`) = 74.
+- `day` (2026-11-22): 0 drawn, 61 `anchor-not-covered`, 13 no market source. There are no bars today because the store copy is stale.
+
+| Coin | week usd / btc | month usd / btc | bars:48 usd / btc | custom usd / btc |
+|---|---|---|---|---|
+| SOL | -6.333% / +4.621% | -28.611% / -5.399% | -6.471% / -0.844% | -8.995% / -0.916% |
+| ETH | -12.464% / -2.227% | -28.729% / -5.556% | -8.157% / -2.632% | -10.907% / -2.998% |
+| DOGE | -11.299% / -0.925% | -29.717% / -6.864% | -7.938% / -2.400% | -10.802% / -2.884% |
+
+Every coin in the table comes from Binance spot (SOLUSDT, ETHUSDT, DOGEUSDT) and is converted with kraken-spot. The newest bar closes at 2026-11-20 20:00Z.
+
+**CM11, co-movement 1h-30d:** the window holds 720/720 returns and ends 2026-11-20 20:00Z. BTC volatility is 3.45%/day over 7d and 2.02%/day over 90d. Counts are 61 stale and 13 `no-market-data-source`.
+
+| Coin | Correlation (95% range) | Beta | Returns used |
+|---|---|---|---|
+| ETH | 0.922 (0.910–0.932) | 1.222 | 720/720 |
+| BNB | 0.852 (0.831–0.871) | 0.949 | 720/720 |
+| XRP | 0.802 (0.774–0.827) | 1.075 | 720/720 |
+
+All three are on binance-spot (USDT) and converted with kraken-spot. The BTC row reads 1.00 (1.00–1.00) and is flagged `is_btc_reference`.
+
+## Screenshots (1400 px viewport, preview on the store copy)
+
+- `C:/Users/jamir/AppData/Local/Temp/pt_p03shots/1-screen-default.png`
+- `C:/Users/jamir/AppData/Local/Temp/pt_p03shots/2-screen-sol-long-eth-short.png`
+- `C:/Users/jamir/AppData/Local/Temp/pt_p03shots/3-co-movement-tab.png`
+- `C:/Users/jamir/AppData/Local/Temp/pt_p03shots/4-coin-drawer-SOL.png`
+- `C:/Users/jamir/AppData/Local/Temp/pt_p03shots/5-collection-block-expanded.png`
+
+## Deviations
+
+1. **T-P03-1.** `test_collection_router.py` now asserts only its own route. Main approved this transfer.
+2. **Axis rule below 11 lines.** With fewer than 11 drawn lines the axis spans every line. This rule comes from the plan's note that the top line stays out of the 90th percentile only from 11 lines, and D6 requires that 5 lines plus a far line widen the axis. With exactly linear p90 and 6 lines, that far line would still be clipped.
+3. **Tests written alongside or after code.** In some steps the tests were written with or after the code, not red-first. For C, D, the CM2-CM8 tests, the seed and the P3 cache tests, no separate red run was recorded. Each step's gate ran green.
+4. **Grid reads.** The grid endpoint reads 1h, 4h and 1d separately. 4h is derived inside the store reader, not from the same 1h read. It stays within the timing limit.
+5. **Ratio volatility.** It uses converted returns everywhere. The plan allows the same-quote shortcut but does not require it, and the shortcut is exactly equal.
+6. **Co-movement sharing.** The coin list and the drawer take co-movement data from a page-level `CoMoveProvider`. Outside the page, nothing is fetched. CoinDetail has an optional `fetchCoMoveGrid` prop. Phase 01 tests pass unchanged.
+7. **BTC line colour.** The BTC line uses the page's text colour so it stays visible on the site's dark theme. The mockup's "dark dashed" was drawn on a light background.
+8. **Late-start date.** The E1 late-start listing date is the anchor date + 3 days, with the first bar 2 h after that date opens.
+9. **Payload rounding.** None was needed (2.62 MB < 3 MB).
+
+## What the owner must confirm next
+
+- The Screen view on the PC, using the plan's manual test and the screenshots above, plus "it works" (User Confirmation).
+- The dark-theme line colours (deviation 7).
+- That the `day` anchor reads all `anchor-not-covered` on a stale store. This is correct behaviour: there is no bar at today's 00:00.
+- EVL re-runs the gates.
+- B-i: the cold `/collection` call took 8.2 s on a copy with file times kept. This is close to the 10 s web timeout. It belongs to Phase 02 / B-h.
