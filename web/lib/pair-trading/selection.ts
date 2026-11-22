@@ -11,6 +11,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 export type Mode = "usd" | "btc";
 export type Tf = "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
+export type ChartTab = "returns" | "co-movement";
 
 export interface Selection {
   long: string | null;
@@ -21,6 +22,8 @@ export interface Selection {
   mode: Mode;
   wl: number;
   n: number;
+  chart: ChartTab;
+  cm: string;
   /** Plain-text notes for every value that was dropped while parsing. */
   notes: string[];
 }
@@ -34,6 +37,8 @@ export const DEFAULT_SELECTION: Selection = {
   mode: "usd",
   wl: 0.5,
   n: 1000,
+  chart: "returns",
+  cm: "1h-30d",
   notes: [],
 };
 
@@ -43,6 +48,8 @@ const ANCHOR_RE = /^(day|week|month|bars:[1-9][0-9]{0,5})$/;
 const INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/;
 const TFS: readonly Tf[] = ["1m", "5m", "15m", "1h", "4h", "1d"];
 const MODES: readonly Mode[] = ["usd", "btc"];
+const CHARTS: readonly ChartTab[] = ["returns", "co-movement"];
+const CM_RE = /^(1h|4h|1d)-(7d|30d|90d)$/;
 
 export interface ParamSource {
   get(name: string): string | null;
@@ -118,6 +125,18 @@ export function parseSelection(params: ParamSource, universe?: ReadonlySet<strin
     if (v !== null && v > 0) out.n = v;
     else notes.push(`Notional "${n}" must be a positive number and was dropped.`);
   }
+  const chart = params.get("chart");
+  if (chart !== null && chart !== "") {
+    if ((CHARTS as readonly string[]).includes(chart)) out.chart = chart as ChartTab;
+    else notes.push(`Chart "${chart}" is not valid and was dropped.`);
+  }
+
+  const cm = params.get("cm");
+  if (cm !== null && cm !== "") {
+    if (cm === "1d-7d") notes.push("Co-movement 1d-7d is not shown: daily returns over 7 days.");
+    else if (CM_RE.test(cm)) out.cm = cm;
+    else notes.push(`Co-movement window "${cm}" is not valid and was dropped.`);
+  }
   return out;
 }
 
@@ -132,6 +151,8 @@ export function serializeSelection(s: Selection): string {
   if (s.mode !== DEFAULT_SELECTION.mode) q.set("mode", s.mode);
   if (s.wl !== DEFAULT_SELECTION.wl) q.set("wl", String(s.wl));
   if (s.n !== DEFAULT_SELECTION.n) q.set("n", String(s.n));
+  if (s.chart !== DEFAULT_SELECTION.chart) q.set("chart", s.chart);
+  if (s.cm !== DEFAULT_SELECTION.cm) q.set("cm", s.cm);
   return q.toString().replace(/%2C/g, ",").replace(/%3A/g, ":");
 }
 

@@ -5,10 +5,10 @@ const q = (s: string) => new URLSearchParams(s);
 
 describe("parseSelection / serializeSelection", () => {
   it("round-trips every parameter of REF section 7", () => {
-    const qs = "long=SHIB&short=PEPE&narr=memecoins,unassigned&anchor=bars:30&tf=4h&mode=btc&wl=0.25&n=2500";
+    const qs = "long=SHIB&short=PEPE&narr=memecoins,unassigned&anchor=bars:30&tf=4h&mode=btc&wl=0.25&n=2500&chart=co-movement&cm=4h-90d";
     const s = parseSelection(q(qs));
     expect(s).toEqual({ long: "SHIB", short: "PEPE", narr: ["memecoins", "unassigned"], anchor: "bars:30", tf: "4h",
-                        mode: "btc", wl: 0.25, n: 2500, notes: [] });
+                        mode: "btc", wl: 0.25, n: 2500, chart: "co-movement", cm: "4h-90d", notes: [] });
     expect(serializeSelection(s)).toBe(qs);
     expect(parseSelection(q(serializeSelection(s)))).toEqual(s);
   });
@@ -61,5 +61,25 @@ describe("parseSelection / serializeSelection", () => {
     const s = parseSelection(q("narr=layer-2,layer-2,Bad_Id"));
     expect(s.narr).toEqual(["layer-2"]);
     expect(s.notes).toHaveLength(1);
+  });
+});
+
+describe("chart and cm (Phase 03, CR-CM-1)", () => {
+  it("defaults stay out of the URL; set values round-trip", () => {
+    const d = parseSelection(q(""));
+    expect([d.chart, d.cm]).toEqual(["returns", "1h-30d"]);
+    expect(serializeSelection(d)).toBe("");
+    const s = parseSelection(q("chart=co-movement&cm=4h-90d"));
+    expect([s.chart, s.cm, s.notes]).toEqual(["co-movement", "4h-90d", []]);
+    expect(serializeSelection(s)).toBe("chart=co-movement&cm=4h-90d");
+  });
+
+  it("refuses 1d-7d with a visible note and drops unknown values with a note", () => {
+    const s = parseSelection(q("cm=1d-7d"));
+    expect(s.cm).toBe("1h-30d");
+    expect(s.notes).toEqual(["Co-movement 1d-7d is not shown: daily returns over 7 days."]);
+    const u = parseSelection(q("cm=1m-30d&chart=scatter"));
+    expect([u.cm, u.chart]).toEqual(["1h-30d", "returns"]);
+    expect(u.notes).toHaveLength(2);
   });
 });
