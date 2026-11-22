@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { CoinGeckoAttribution } from "@/components/pair-trading/CoinGeckoAttribution";
 import { SectionNav } from "@/components/pair-trading/SectionNav";
 import { SelectionBar } from "@/components/pair-trading/SelectionBar";
 import { UniverseProvider } from "@/components/pair-trading/coins/UniverseProvider";
@@ -20,6 +21,7 @@ export default function PairTradingLayout({ children }: { children: ReactNode })
         </Suspense>
         {children}
       </UniverseProvider>
+      <CoinGeckoAttribution />
     </main>
   );
 }
