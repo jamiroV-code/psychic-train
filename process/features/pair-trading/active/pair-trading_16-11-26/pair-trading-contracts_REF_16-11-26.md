@@ -92,7 +92,7 @@ Registration is explicit, as in the rest of the repo (`api/main.py` lists every 
 | `web/app/pair-trading/pair/page.tsx` | Phase 04 | 08 (conditions strip), then 07 (evidence panel) |
 | `web/components/pair-trading/status/SectionStatus.tsx` | Phase 01: source status list | 02 (collection diagnostics block) |
 | `web/components/pair-trading/coin/CoinDetail.tsx` | Phase 01: identity detail | 03 (co-movement block, CR-CM-1), then 06 Stage 2 (unlocks and supply block) |
-| `web/components/pair-trading/coins/CoinTable.tsx` | Phase 01: coin list | 03 (co-movement columns, CR-CM-1), then 08 (aggregate-price cell, section 16.4) |
+| `web/components/pair-trading/coins/CoinTable.tsx` | Phase 01: coin list | 03 (the "Since anchor" cell with its per-coin show/hide toggle, SPEC outcome 11, and the co-movement columns, CR-CM-1), then 08 (aggregate-price cell, section 16.4); each phase adds only its own lines |
 | `web/islands/entry.js` (EXISTING) | Phase 03: one mount export | 04, then 07 |
 | `web/playwright.config.ts` (EXISTING) | Phase 01: one chained seeder command and env names (section 14) | a phase needing a new E2E env name adds it while it holds the file |
 | `web/lib/pair-trading/selection.ts`, `api/models/pair_trading/common.py`, `events.py` | Phase 01 | frozen; change only through the contract owner. CR-CM-1 (20-11-26): Phase 03 adds the `chart` and `cm` parameters to `selection.ts` and its tests, own lines only |
@@ -463,7 +463,7 @@ All `GET`, all read from the store only (no provider call inside a request), all
 | 01 | `/universe` | `as_of`, `narratives_as_of`, `count`, `coins[]: {coin_id, symbol, name, market_cap_rank, narratives[], primary_narrative, unassigned: bool, price_source: Sourced[str], markets[]: {source_id, label, kind, state: ValueState, market, quote, multiplier}, lineage[]}`, `narratives[]: {id, name, count}`, `coverage_by_source[]`, `parity: {narrative_eligible_count, match: bool}` |
 | 01 | `/identity?symbol=` | one coin's full registry rows with evidence, listing start and lineage |
 | 02 | `/collection` | per source and interval: coins covered, first and last bar, gap count, conversion coverage per quote, last sweep, budget use and share, collector state (shown in the status panel) |
-| 03 | `/screen?anchor=&tf=&mode=&narr=` | shared `times[]`, `lines[]: {coin_id, symbol, values[] (null = gap), state, reason, quote, source_id, market, fx_source_id, own_start, first_bar, unavailable_since, observed_at}`, `list[]` (same-period) and `own_start_list[]`, `coverage: Coverage, unavailable_by_state, universe_as_of`, `anchor_resolved` |
+| 03 | `/screen?anchor=&tf=&mode=&narr=` | shared `times[]`, `lines[]: {coin_id, symbol, values[] (null = gap), state, reason, quote, source_id, market, fx_source_id, own_start, first_bar, unavailable_since, observed_at, is_btc_reference}` (`is_btc_reference` as on `CoMoveRow`, section 17.4: true only for the line whose series is the `btc-reference` series; the web draws that line as the dashed BTC reference line without hard-coding a coin id), `list[]` (same-period) and `own_start_list[]`, `coverage: Coverage, unavailable_by_state, universe_as_of`, `anchor_resolved` |
 | 03 | `/screen/co-movement?tf=&window=&narr=&with=`, `/screen/co-movement/grid?symbol=` | section 17.4: per coin `corr_btc` with 95% range, 7d and 90d context, change vs 90d, beta, residual and ratio volatility, rolling 30-day line, bars used and expected; BTC's own 7d and 90d volatility; `coverage` |
 | 04 | `/pair?long=&short=&anchor=&tf=&wl=&n=` | `ratio: {times[], values[], gaps[]}`, `ratio_change`, `fixed_amount_result_usd` (for notional `n`, echoed back), `fixed_amount_result_fraction` (+ label text key), `long_change`, `short_change`, each `Sourced` with conversion provenance |
 | 04 | `/pair/activity?long=&short=` | per leg, per venue: `volume`, `buyer_initiated_volume`, `seller_initiated_volume`, `open_interest`, `funding_rate`, `perp_spot_gap`, each `Sourced`; no cross-venue total field exists |
@@ -697,6 +697,7 @@ Changes from the Phase 03 PLAN-SUPPLEMENT of 2026-11-21 (contract owner, 22-11-2
 - R-P03-1 (section 10 `/screen` row, section 17.4 `CoMoveRow`): `lines[]` gains `reason`, `market`, `first_bar`, `unavailable_since`, `observed_at`; the response gains `unavailable_by_state`, `universe_as_of`; `CoMoveRow` gains `market` and `is_btc_reference`.
 - R-P03-3 (section 17.3 "Not shown, anywhere"): clipped lines on the returns chart are all listed at the axis edge (owner 2026-11-21); not an auto-labelled selection.
 - R-P03-7 (section 17.3 "Coin list columns"): list columns follow the owner-approved mockup; the 90-day sparkline and change vs 90d move to the coin drawer.
+- Phase 03 PVL condition C1 (21/22-11-26, contract owner on Main's request; closes C1): section 3 and the registry: Phase 03's `CoinTable.tsx` transfer covers the co-movement columns and the "Since anchor" cell with its per-coin show/hide toggle (SPEC outcome 11; Phase 03 plan P03-30), each phase adding only its own lines. Section 10 `/screen`: `lines[]` gains `is_btc_reference`, same meaning as on `CoMoveRow`.
 
 ## 16. CoinGecko free plan (19-11-26)
 
