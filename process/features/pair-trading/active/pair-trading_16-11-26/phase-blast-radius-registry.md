@@ -70,6 +70,9 @@ CoinGecko free plan (owner 19-11-26, REF 16): every CoinGecko Demo-key call goes
 | `web/e2e/pair-trading-screen.spec.ts` | 01 | 03, 08 |
 | `web/e2e/pair-trading-pair.spec.ts` | 04 | 08, 07 |
 | `api/models/pair_trading/common.py`, `events.py`, `web/lib/pair-trading/selection.ts`, `web/lib/types/pair-trading/common.ts` | 01 | frozen; changed only by the contract owner. CR-CM-1 (20-11-26): the contract owner assigns Phase 03 the `chart` and `cm` parameter lines in `selection.ts` and their cases in `web/lib/pair-trading/__tests__/selection.test.ts` (REF 7), own lines only |
+| web/components/pair-trading/status/CollectionStatus.tsx, web/components/pair-trading/__tests__/CollectionStatus.test.tsx | 02: collection diagnostics | 03 (owner wording 2026-11-21: the budget cell "no monthly allowance" becomes "no monthly limit (per-minute limit only)", one line in each file) |
+| web/components/pair-trading/SelectionBar.tsx | 01: leg chips | 04 ("Open in Pair view" link) |
+| api/data/pair_trading/bar_store.py | 02 | 03 (adds read_usd_bars_many only; existing Phase 02 functions unchanged) |
 
 ## Phase 01 - identity, universe, contracts
 
@@ -126,7 +129,8 @@ Status: built, ✅ VERIFIED 21-11-26 (report `phase-02-collection_REPORT_16-11-2
 | `api/scripts/pair_trading_seed/screen.py` (co-movement states), `api/tests/pair_trading/test_seed_screen.py` | seeded co-movement states and their check |
 | `web/components/pair-trading/co-movement/**` (columns, sparkline, range bar, drawer block, chart tab switch), `web/islands/pair-trading-co-movement.svelte`, `web/lib/pair-trading/co-movement.ts` (pure mapping: sort with missing last, brushing filter, sparkline geometry), `web/lib/api/pair-trading/co-movement.ts`, `web/lib/types/pair-trading/co-movement.ts`, `web/components/pair-trading/__tests__/co-movement*.test.tsx`, `web/lib/pair-trading/__tests__/co-movement.test.ts` | co-movement chart tab, list columns, drawer block |
 | `web/components/pair-trading/CoinGeckoAttribution.tsx`, `web/components/pair-trading/__tests__/CoinGeckoAttribution.test.tsx` | "Powered by CoinGecko" attribution with link (REF 16.4, terms 4.3), mounted once in the section layout |
-| by transfer | router `__init__`, seeder runner, gate lists, `web/app/pair-trading/page.tsx`, `web/app/pair-trading/layout.tsx` (one attribution mount), `views.ts` + `SectionNav.tsx`, `web/islands/entry.js` (two mount exports: returns chart and co-movement scatter), `pair-trading-screen.spec.ts`, `web/components/pair-trading/coins/CoinTable.tsx` (co-movement columns), `web/components/pair-trading/coin/CoinDetail.tsx` (one co-movement block mount), `selection.ts` and its test (`chart`, `cm` lines only, CR-CM-1) |
+| api/tests/pair_trading/test_bar_store_many.py, api/scripts/pair_trading_screen_timing.py | batched-read parity test; read-only endpoint timing on a store copy that keeps file times |
+| by transfer | router `__init__`, seeder runner, gate lists, `web/app/pair-trading/page.tsx`, `web/app/pair-trading/layout.tsx` (one attribution mount), `views.ts` + `SectionNav.tsx`, `web/islands/entry.js` (two mount exports: returns chart and co-movement scatter), `pair-trading-screen.spec.ts`, `web/components/pair-trading/coins/CoinTable.tsx` (co-movement columns), `web/components/pair-trading/coin/CoinDetail.tsx` (one co-movement block mount), `selection.ts` and its test (`chart`, `cm` lines only, CR-CM-1), CollectionStatus.tsx and its test (budget-cell wording only, owner 2026-11-21) |
 
 ## Phase 04 - Pair
 
@@ -139,7 +143,7 @@ Status: built, ✅ VERIFIED 21-11-26 (report `phase-02-collection_REPORT_16-11-2
 | `api/scripts/pair_trading_seed/pair.py`, `api/scripts/pair_trading_probe_activity.py` | seed (incl. the two-quote worked case), owner-PC shape probe |
 | `api/tests/pair_trading/test_pair*.py`, `test_activity*.py`, `fixtures/activity/**` | tests |
 | `web/app/pair-trading/pair/page.tsx`, `web/components/pair-trading/pair/**` (incl. the leg co-movement context block), `web/islands/pair-trading-ratio.svelte`, `web/lib/api/pair-trading/pair.ts`, `web/lib/types/pair-trading/pair.ts`, `web/e2e/pair-trading-pair.spec.ts`, vitest | Pair view |
-| by transfer | router `__init__`, seeder runner, `sources.json` rows (incl. `coingecko-tickers`, `coingecko-derivatives`), gate lists, `views.ts` + `SectionNav.tsx`, `web/islands/entry.js`, `budget_shares.json` (only a new host row or an owner-approved share change), `collector_jobs.py`, its own lines in the job-list pin `test_collector.py::test_the_committed_job_list_is_explicit_and_ordered` (R-4) |
+| by transfer | router `__init__`, seeder runner, `sources.json` rows (incl. `coingecko-tickers`, `coingecko-derivatives`), gate lists, `views.ts` + `SectionNav.tsx`, `web/islands/entry.js`, `budget_shares.json` (only a new host row or an owner-approved share change), `collector_jobs.py`, its own lines in the job-list pin `test_collector.py::test_the_committed_job_list_is_explicit_and_ordered` (R-4), web/components/pair-trading/SelectionBar.tsx (one "Open in Pair view" link, shown when both legs are chosen; owner mockup 2026-11-21, added by Phase 04 because the route is Phase 04's) |
 
 ## Phase 05 - headlines and exchange announcements (side lane)
 
