@@ -499,6 +499,180 @@ def read_usd_bars(coin_id: str, interval: str, start, end, *, source_id: str | N
     return UsdBarSeries(frame=frame, conversion_gaps=cgaps, **base)
 
 
+# --- batched read (Phase 03 Step P, R-P03-5; the functions above are unchanged) -----------------------------------
+
+@dataclass
+class _Plan:
+    """What `read_bars` resolves before it reads bars: an early answer, or the series and its files."""
+    early: BarSeries | None = None
+    sid: str | None = None
+    mkt: Market | None = None
+    files: list[Path] = field(default_factory=list)
+
+
+def _plan(coin_id: str, interval: str, reg: identity.Registry, rows: dict) -> _Plan:
+    coin = identity.entry(coin_id, reg)
+    if coin is None:
+        return _Plan(early=_empty("no-market-data-source", interval))
+    sid = market = None
+    for s in SOURCE_ORDER:
+        if s in rows and sources.permits(s, "display", rows):
+            ms = _verified(coin, s)
+            if ms:
+                sid, market = s, ms[0].market
+                break
+    if sid is None:
+        candidates = {s for s in rows if sources.permits(s, "display", rows)}
+        unverified = any(m.source_id in candidates and m.status in ("unverified", "legacy") for m in coin.markets)
+        return _Plan(early=_empty("identity-unverified" if unverified else "no-market-data-source", interval,
+                                  source_id=None))
+    mkt = next(m for m in coin.markets if m.source_id == sid and m.market == market)
+    files = sorted(series_dir(series_owner(coin_id, sid, market, reg), sid, market, _base(interval)).glob("*.parquet"))
+    if not files:
+        return _Plan(early=_empty("not-collected-yet", interval, source_id=sid, market=mkt))
+    return _Plan(sid=sid, mkt=mkt, files=files)
+
+
+def _batch_frames(files: list[Path], lo, hi) -> tuple[pd.DataFrame, dict[str, pd.Timestamp]]:
+    """One connection: the bars of every file with `lo <= ts_open < hi` (with their `filename`) and each file's
+    oldest `ts_open`. Reads no summary and writes nothing."""
+    names = [str(p) for p in files]
+    with cache._connect() as conn:
+        firsts = {name: t for name, t in conn.execute(
+            "SELECT filename, min(ts_open)::TIMESTAMP FROM read_parquet(?, filename = true, union_by_name = true) "
+            "GROUP BY filename", [names]).fetchall()}
+        f = conn.execute("SELECT * REPLACE (ts_open::TIMESTAMP AS ts_open, fetched_at::TIMESTAMP AS fetched_at) "
+                         "FROM read_parquet(?, filename = true, union_by_name = true) "
+                         "WHERE ts_open::TIMESTAMP >= ? AND ts_open::TIMESTAMP < ? ORDER BY ts_open",
+                         [names, _naive(lo), _naive(hi)]).df()
+    return f, firsts
+
+
+def _series_from(p: _Plan, f: pd.DataFrame, firsts: dict, interval: str, start, end, now: datetime,
+                 rows: dict, status: dict) -> BarSeries:
+    """The tail of `read_bars` on frames read by `_batch_frames`."""
+    names = {str(x) for x in p.files}
+    frame = f[f["filename"].isin(names)].drop(columns="filename").reset_index(drop=True)
+    for c in ("ts_open", "fetched_at"):
+        frame[c] = pd.to_datetime(frame[c], utc=True)
+    frame["trade_count"] = frame["trade_count"].astype("Int64")
+    frame = frame[COLUMNS]
+    base = _base(interval)
+    step = STEP_S[interval]
+    first_bar = pd.Timestamp(min(firsts[n] for n in names if firsts.get(n) is not None), tz="UTC")
+    if interval != base:
+        first_bar = first_bar.ceil(f"{step}s")
+    newest = frame["ts_open"].iloc[-1] if not frame.empty else None
+    if interval != base:
+        if newest is not None:
+            newest = (newest + pd.Timedelta(seconds=STEP_S[base])).floor(f"{step}s") - pd.Timedelta(seconds=step)
+        frame = bar_derive.derive(frame, interval)
+    frame = frame[(frame["ts_open"] >= start) & (frame["ts_open"] < end)].reset_index(drop=True)
+    gaps = []
+    if newest is not None:
+        gaps = _gaps(frame["ts_open"], max(start.ceil(f"{step}s"), first_bar), min(newest, end - pd.Timedelta(
+            seconds=step)), step)
+    row = rows[p.sid]
+    if p.sid not in status:
+        st = sources._read_status(p.sid) or {}
+        status[p.sid] = (sources._state(row, st.get("last_success_at"), st.get("unavailable_since"), now),
+                         st.get("unavailable_since"))
+    src_state, since = status[p.sid]
+    state: ValueState = {"unavailable": "source-unavailable", "stale": "stale"}.get(src_state, "ok")
+    observed = _iso(frame["ts_open"].iloc[-1] + pd.Timedelta(seconds=step)) if not frame.empty else None
+    fetched = _iso(frame["fetched_at"].max()) if not frame.empty else None
+    prov = Provenance(source_id=p.sid, source_label=row.label, venue=row.label, observed_at=observed,
+                      fetched_at=fetched, unit=f"{p.mkt.quote} per coin", quote=p.mkt.quote)
+    return BarSeries(frame=frame, state=state, interval=interval, source_id=p.sid, market=p.mkt, prov=prov, gaps=gaps,
+                     first_bar=first_bar, unavailable_since=since if state == "source-unavailable" else None)
+
+
+def _read_planned(plans: dict[str, _Plan], interval: str, start, end, now, rows, status) -> dict[str, BarSeries]:
+    """Bars of every planned id on one connection; a read error retries the batch once, then reads each id alone so
+    one replaced file never fails the others (a coin whose own read still fails names the error)."""
+    base = _base(interval)
+    lo = start.floor(f"{STEP_S[interval]}s") if interval != base else start
+    todo = {cid: p for cid, p in plans.items() if p.early is None}
+    out = {cid: p.early for cid, p in plans.items() if p.early is not None}
+    if not todo:
+        return out
+    files = sorted({x for p in todo.values() for x in p.files})
+    for _ in range(2):
+        try:
+            f, firsts = _batch_frames(files, lo, end)
+        except (OSError, RuntimeError, ValueError) as exc:      # duckdb errors derive from RuntimeError/ValueError
+            log.warning("batched bar read failed, retrying: %s", exc)
+            continue
+        out.update({cid: _series_from(p, f, firsts, interval, start, end, now, rows, status)
+                    for cid, p in todo.items()})
+        return out
+    for cid, p in todo.items():
+        try:
+            f, firsts = _batch_frames(p.files, lo, end)
+            out[cid] = _series_from(p, f, firsts, interval, start, end, now, rows, status)
+        except (OSError, RuntimeError, ValueError) as exc:
+            out[cid] = _empty("source-unavailable", interval, source_id=p.sid, market=p.mkt,
+                              unavailable_since=_iso(pd.Timestamp(now)), reason=f"bar file could not be read: {exc}")
+    return out
+
+
+def read_usd_bars_many(coin_ids: list[str], interval: str, start, end, *,
+                       now: datetime | None = None) -> dict[str, UsdBarSeries]:
+    """`read_usd_bars` for many ids at once (same result per id), with one registry load, one source-registry load,
+    one connection for every coin file and the conversion series read once and shared by every coin of that quote.
+    Keys in the order given."""
+    now = now or datetime.now(timezone.utc)
+    rows = sources.load()
+    reg = identity.load_registry(rows)
+    start, end = pd.Timestamp(start), pd.Timestamp(end)
+    plans = {cid: _plan(cid, interval, reg, rows) for cid in dict.fromkeys(coin_ids)}
+    quotes = {p.mkt.quote for p in plans.values() if p.mkt is not None and p.mkt.quote != "USD"}
+    refs = {usd_conversion.REFERENCE_FOR_QUOTE[q] for q in quotes if q in usd_conversion.REFERENCE_FOR_QUOTE}
+    for ref in refs:
+        plans.setdefault(f"\0{ref}", _plan(ref, interval, reg, rows))
+    status: dict = {}
+    read = _read_planned(plans, interval, start, end, now, rows, status)
+    out: dict[str, UsdBarSeries] = {}
+    for cid in dict.fromkeys(coin_ids):
+        s = read[cid]
+        base = {k: getattr(s, k) for k in ("state", "interval", "source_id", "market", "prov", "gaps", "first_bar",
+                                           "unavailable_since", "reason")}
+        if s.market is None:
+            frame = s.frame.copy()
+            for c in usd_conversion.USD_COLUMNS:
+                frame[c] = pd.Series(dtype="float64" if c != "usd_state" else "object")
+            out[cid] = UsdBarSeries(frame=frame, **base)
+            continue
+        quote, fx, fx_prov, reason = s.market.quote, None, None, ""
+        if quote != "USD":
+            ref = usd_conversion.REFERENCE_FOR_QUOTE.get(quote)
+            conv = (read.get(f"\0{ref}") or read.get(ref)) if ref else None
+            if conv is None:
+                reason = f"no conversion series for quote {quote}"
+            elif conv.market is None or conv.frame.empty:
+                reason = f"conversion {ref} for quote {quote}: {conv.state}"
+            else:
+                fx, fx_prov = conv.frame, conv.prov
+        frame = usd_conversion.convert(s.frame, quote, fx)
+        step = pd.Timedelta(seconds=STEP_S[interval])
+        cgaps: list[tuple[pd.Timestamp, pd.Timestamp]] = []
+        run: list[pd.Timestamp] = []
+        for t, st in zip(frame["ts_open"], frame["usd_state"]):
+            if st == "conversion-unavailable":
+                run.append(t)
+                continue
+            if run:
+                cgaps.append((run[0], run[-1] + step))
+                run = []
+        if run:
+            cgaps.append((run[0], run[-1] + step))
+        prov = s.prov.model_copy(update={"fx_source_id": fx_prov.source_id if fx_prov else None,
+                                         "fx_observed_at": fx_prov.observed_at if fx_prov else None}) if s.prov else None
+        base.update(prov=prov, reason=reason or s.reason)
+        out[cid] = UsdBarSeries(frame=frame, conversion_gaps=cgaps, **base)
+    return out
+
+
 def series_stats(coin_id: str, source_id: str, market: str, interval: str
                  ) -> tuple[pd.Timestamp, pd.Timestamp, int] | None:
     """(first bar, newest bar, gap count) of a fetched-interval series; None when nothing is stored. Read from the
