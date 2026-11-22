@@ -159,6 +159,17 @@ class _Ctx:
         self.step = pd.Timedelta(seconds=bar_store.STEP_S[tf])
         self.end = _window_end(btc, tf, now)
         self.state, self.reason = "ok", ""
+        # The coin's own state (for the leg column, which matches coin and leg only, REF 17.1).
+        self.coin_state, self.coin_reason = "ok", ""
+        if s is None:
+            self.coin_state, self.coin_reason = "no-market-data-source", missing_reason or "no CoinGecko id for this coin"
+        elif s.market is None or s.state not in CARRIES_VALUE:
+            self.coin_state, self.coin_reason = s.state, s.reason
+        elif s.market.quote != "USD" and not s.frame.empty and s.frame["close_usd"].notna().sum() == 0:
+            self.coin_state, self.coin_reason = "conversion-unavailable", s.reason or f"no {s.market.quote} to USD bars"
+        else:
+            self.coin_state = s.state
+        self.rc = log_returns(s) if self.coin_state in CARRIES_VALUE else pd.Series(dtype="float64")
         if s is None:
             self.state, self.reason = "no-market-data-source", missing_reason or "no CoinGecko id for this coin"
         elif s.market is None or s.state not in CARRIES_VALUE:
@@ -185,13 +196,14 @@ class _Ctx:
     def stats(self, window: str, other: pd.Series | None = None) -> tuple[CoMoveStats | None, WindowSpan, str, str]:
         """Stats over `window` against BTC (or against `other` returns); (stats, span, state, reason)."""
         exp = bars_expected(self.tf, window)
-        if self.state not in CARRIES_VALUE:
-            return None, self.span(window, 0), self.state, self.reason
+        state, reason = (self.state, self.reason) if other is None else (self.coin_state, self.coin_reason)
+        if state not in CARRIES_VALUE:
+            return None, self.span(window, 0), state, reason
         if other is None:
             rx, rb = _slice(self.rx, self.end, exp, self.step), _slice(self.rb, self.end, exp, self.step)
-        else:
-            idx = self.rx.index.intersection(other.index)
-            rx, rb = _slice(self.rx.loc[idx], self.end, exp, self.step), _slice(other.loc[idx], self.end, exp,
+        else:                                      # coin and leg matched on their own bars (REF 17.1)
+            idx = self.rc.index.intersection(other.index)
+            rx, rb = _slice(self.rc.loc[idx], self.end, exp, self.step), _slice(other.loc[idx], self.end, exp,
                                                                                 self.step)
         span = self.span(window, len(rx))
         if not coverage_ok(len(rx), exp):
@@ -202,7 +214,7 @@ class _Ctx:
         st = co_movement_stats(rx.to_numpy(), rb.to_numpy(), BARS_PER_DAY[self.tf])
         if st.state != "ok":
             return st, span, st.state, st.reason
-        return st, span, self.state, ""
+        return st, span, state, ""
 
     def corr(self, window: str, other: pd.Series | None = None) -> tuple[Sourced[CorrValue], CoMoveStats | None,
                                                                          WindowSpan]:

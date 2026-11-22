@@ -81,9 +81,7 @@ def resolve_anchor(anchor: str | None, tf: str | None, now: datetime) -> AnchorR
         return AnchorResolved(today.replace(day=1), "month", requested, False, tf)
     m = _BARS.match(requested)
     if m:
-        n = int(m.group(1))
-        if n > MAX_POINTS:
-            raise AnchorError("span", f"At most {MAX_POINTS:,} bars per line; bars:{n} asks for {n:,}.")
+        n = int(m.group(1))                     # 1..999,999 (selection.ts); above MAX_POINTS `check` refuses it
         return AnchorResolved(newest_close(tf, t) - n * _step(tf), "bars", requested, False, tf)
     if _INSTANT.match(requested):
         try:

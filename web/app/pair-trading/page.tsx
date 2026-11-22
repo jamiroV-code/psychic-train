@@ -9,8 +9,7 @@ export default function PairTradingPage() {
     <Suspense fallback={<p>Loading the coin list…</p>}>
       <ScreenProvider>
         <CoMoveProvider>
-          <ScreenView />
-          <CoinTable />
+          <CoinTable chart={<ScreenView />} />
         </CoMoveProvider>
       </ScreenProvider>
     </Suspense>

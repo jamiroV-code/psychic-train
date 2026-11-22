@@ -139,7 +139,10 @@ describe("ScreenView", () => {
     expect(own.textContent).not.toContain("SHIB");
     const un = screen.getByTestId("pt-unavailable-list");
     expect(screen.getByTestId("pt-unavailable-POL").textContent).toBe(
-      "POL: anchor not covered (no bar at the anchor; first collected bar 2026-11-01T02:00:00Z)");
+      "POL (no bar at the anchor; first collected bar 2026-11-01T02:00:00Z)");
+    expect(screen.getByTestId("pt-unavailable-POL").dataset.state).toBe("anchor-not-covered");
+    expect(un.textContent).toBe(
+      "Unavailable 1 — anchor not covered 1: POL (no bar at the anchor; first collected bar 2026-11-01T02:00:00Z)");
     expect(un.textContent).not.toMatch(/late|listing|started after/i);
     expect(within(un).queryByText(/PUMP|SHIB/)).toBeNull();
     expect(screen.getByTestId("pt-since-SHIB").textContent).toContain("+19.88%");
@@ -170,7 +173,7 @@ describe("ScreenView", () => {
     renderScreen(() => Promise.resolve(resp([ln("SHIB", "ok", [0, 0.1, 0.1, 0.1]),
       ln("MNT", state, NONE, { reason: state === "unavailable-input" ? "BTC series (btc-reference) has no usable bar" : "" })])));
     await screen.findByTestId("pt-counts");
-    expect(screen.getByTestId("pt-unavailable-MNT").textContent).toContain(`MNT: ${phrase}`);
+    expect(screen.getByTestId("pt-unavailable-list").textContent).toContain(`${phrase} 1: MNT`);
     expect(screen.getByTestId("pt-since-MNT").textContent).toBe(phrase);
     await act(async () => {});
     expect(lastIsland().series.map((s) => s.symbol)).toEqual(["SHIB"]);
@@ -207,6 +210,17 @@ describe("ScreenView", () => {
     expect(JSON.parse(lastIsland().dataSeries).map((s: { symbol: string }) => s.symbol)).not.toContain("SHIB");
     fireEvent.click(screen.getByTestId("pt-toggle-SHIB"));
     expect(screen.getByTestId("pt-counts").textContent).toContain("Drawn 4 · hidden by you 0");
+  });
+
+  it("a failed /screen request reads 'not loaded' in the Since-anchor cells, never a filter phrase", async () => {
+    renderScreen(() => Promise.reject(new Error("API request failed: /x -> 500: boom")));
+    await screen.findByTestId("pt-screen-error");
+    expect(screen.getByTestId("pt-since-SHIB").textContent).toMatch(/^not loaded \(failed at .+ UTC\)$/);
+  });
+
+  it("a pending /screen request reads 'loading'", async () => {
+    renderScreen(() => new Promise(() => undefined));
+    expect((await screen.findByTestId("pt-since-SHIB")).textContent).toBe("loading");
   });
 
   it("captions are exact per mode", async () => {

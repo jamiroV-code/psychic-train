@@ -54,6 +54,8 @@ def _same(a: bar_store.UsdBarSeries, b: bar_store.UsdBarSeries, cid: str) -> Non
         x, y = getattr(a, f.name), getattr(b, f.name)
         if f.name == "frame":
             pd.testing.assert_frame_equal(x, y, obj=f"{cid}.frame")
+        elif x is pd.NaT or y is pd.NaT:
+            assert x is y, f"{cid}.{f.name}: {x!r} != {y!r}"
         else:
             assert x == y, f"{cid}.{f.name}: {x!r} != {y!r}"
 
@@ -128,3 +130,20 @@ def test_reads_no_summary_and_writes_nothing():
     bar_store.read_usd_bars_many(IDS, "1h", DAY - timedelta(days=2), NOW, now=NOW)
     after = {p: p.stat().st_mtime_ns for p in root.rglob("*") if p.is_file()}
     assert after == before
+
+
+def test_a_series_whose_only_partition_is_empty_reads_as_the_single_reader():
+    """L1 (review): prune can leave an empty partition file; no 500, same result as `read_usd_bars`."""
+    d = bar_store.series_dir("quiet-fixture", "binance-spot", "QTXUSDT", "1h")
+    d.mkdir(parents=True, exist_ok=True)
+    empty = pd.DataFrame({c: pd.Series(dtype="float64") for c in bar_store.COLUMNS})
+    for c in ("ts_open", "fetched_at"):
+        empty[c] = pd.Series(dtype="datetime64[ns, UTC]")
+    for c in ("source_id", "market", "quote"):
+        empty[c] = pd.Series(dtype="object")
+    empty["trade_count"] = pd.Series(dtype="Int64")
+    cache._atomic_to_parquet(empty, d / "2026.parquet")
+    many = bar_store.read_usd_bars_many(["quiet-fixture", "bitcoin"], "1h", DAY - timedelta(days=2), NOW, now=NOW)
+    for cid in ("quiet-fixture", "bitcoin"):
+        _same(many[cid], bar_store.read_usd_bars(cid, "1h", DAY - timedelta(days=2), NOW, now=NOW), cid)
+    assert many["quiet-fixture"].frame.empty

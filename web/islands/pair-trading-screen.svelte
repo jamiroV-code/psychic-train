@@ -6,8 +6,10 @@
    * Pair Trading Screen (Phase 03 Step D3): one line per coin, percent return since the anchor, on a UTC time axis.
    * Every number comes from the server; `lib/pair-trading/screen-lines.ts` sets the axis and the clipped lists.
    * A null value breaks the line (`defined`), nothing is filled. A line leaving the axis is drawn along the edge and
-   * named in the edge box. Colour carries identity only: BTC dark and dashed, the chosen legs in two leg colours,
-   * other coins light grey, late starts dotted with a marker at their own first point. No up/down colour.
+   * named in the clipped-line notes under the plot (page background, never over the lines). Colour carries identity
+   * only: BTC dashed in the page text colour, the chosen legs in two leg colours, other coins thin light grey, late
+   * starts dotted with a marker at their own first point. BTC and the legs are drawn above the grey lines and named
+   * at their line ends in the column right of the plot. No up/down colour.
    */
   let {
     times = [],
@@ -16,7 +18,7 @@
     hi = 0.05,
     top = [],
     bottom = [],
-    height = 380,
+    height = 400,
     summary = "",
     dataSeries = "[]",
     format = (v) => String(v),
@@ -25,10 +27,11 @@
     labels = {},
   } = $props();
 
-  // BTC takes the page's text colour (dark on a light page, light on a dark one); other coins a mid grey.
   const COLOR = { btc: "currentColor", long: "#3b82f6", short: "#f97316", other: "#9ca3af" };
+  const WIDTH = { btc: 2.5, long: 2.75, short: 2.75, other: 0.8 };
+  const OPACITY = { btc: 1, long: 1, short: 1, other: 0.35 };
   const ORDER = { other: 0, btc: 1, short: 2, long: 3 };
-  const PAD = { left: 52, right: 150, top: 10, bottom: 22 };
+  const PAD = { left: 72, right: 190, top: 14, bottom: 34 };
 
   const t = $derived(times.map((s) => Date.parse(s)));
   const xDomain = $derived(t.length > 1 ? [t[0], t[t.length - 1]] : null);
@@ -44,14 +47,13 @@
       })),
   );
   const marked = $derived(lines.filter((l) => l.kind !== "other"));
-  // Line-end labels, pushed apart vertically so two close values stay readable (positions only, values unchanged).
-  const LABEL_GAP = 14;
+  const LABEL_GAP = 16;
+  const plotH = $derived(height - PAD.top - PAD.bottom);
   const placedLabels = $derived.by(() => {
-    const plot = height - PAD.top - PAD.bottom;
     const items = marked
       .map((l) => ({ l, v: lastValue(l) }))
       .filter((x) => x.v !== null)
-      .map((x) => ({ ...x, y: PAD.top + plot * fy(clamp(x.v)) }))
+      .map((x) => ({ ...x, y: PAD.top + plotH * fy(clamp(x.v)) }))
       .sort((a, b) => a.y - b.y);
     for (let i = 1; i < items.length; i += 1) {
       if (items[i].y - items[i - 1].y < LABEL_GAP) items[i].y = items[i - 1].y + LABEL_GAP;
@@ -63,7 +65,6 @@
   const fy = (v) => (hi - v) / (hi - lo);
   const fx = (ms) => (xDomain ? (ms - xDomain[0]) / (xDomain[1] - xDomain[0]) : 0);
   const left = (f) => `calc(${PAD.left}px + (100% - ${PAD.left + PAD.right}px) * ${f})`;
-  const topOf = (f) => `calc(${PAD.top}px + (100% - ${PAD.top + PAD.bottom}px) * ${f})`;
 
   function lastValue(l) {
     for (let i = l.values.length - 1; i >= 0; i -= 1) if (l.values[i] !== null) return l.values[i];
@@ -71,61 +72,89 @@
   }
 </script>
 
-<div class="pt-screen" style="height: {height}px" role="img" aria-label={summary} data-testid="pt-chart"
-  data-series={dataSeries}>
-  {#if top.length}
-    <div class="pt-screen__edge pt-screen__edge--top" data-testid="pt-clipped-top">
-      Clipped at the top (axis stops at {axisFormat(hi)}):
-      {#each top as c, i (c.symbol)}{i ? " · " : " "}<span data-testid="pt-clipped-{c.symbol}">{c.symbol} peak {format(c.extreme)} / end {format(c.end)}</span>{/each}
-    </div>
-  {/if}
-  {#if xDomain}
-    <Chart x="date" xScale={scaleUtc()} {xDomain} y="value" yScale={scaleLinear()} yDomain={[lo, hi]} padding={PAD}>
-      <Svg>
-        <Axis placement="left" grid rule ticks={6} format={axisFormat} />
-        <Axis placement="bottom" rule ticks={5} format={(d) => tick(+d, span)} />
-        <Spline data={[{ date: t[0], value: 0 }, { date: t[t.length - 1], value: 0 }]} stroke="#6b7280"
-          stroke-width="1" />
-        {#each lines as line (line.key)}
-          <Spline
-            data={line.points}
-            defined={(d) => d.value !== null}
-            stroke={COLOR[line.kind]}
-            stroke-width={line.kind === "other" ? 1 : 2}
-            stroke-opacity={line.kind === "other" ? 0.55 : 1}
-            stroke-dasharray={line.kind === "btc" ? "6 4" : line.late ? "2 3" : undefined}
-            data-key={line.key}
-          />
+<div class="pt-screen" role="img" aria-label={summary} data-testid="pt-chart" data-series={dataSeries}>
+  <div class="pt-screen__plot" style="height: {height}px">
+    <div class="pt-screen__ylabel" style="top: {PAD.top}px; height: {plotH}px">% change since anchor (USD)</div>
+    {#if xDomain}
+      <Chart x="date" xScale={scaleUtc()} {xDomain} y="value" yScale={scaleLinear()} yDomain={[lo, hi]} padding={PAD}>
+        <Svg>
+          <Axis placement="left" grid rule ticks={7} format={axisFormat} tickLabelProps={{ class: "pt-screen__tick" }} />
+          <Axis placement="bottom" rule ticks={8} format={(d) => tick(+d, span)}
+            tickLabelProps={{ class: "pt-screen__tick" }} />
+          <Spline data={[{ date: t[0], value: 0 }, { date: t[t.length - 1], value: 0 }]} stroke="#6b7280"
+            stroke-width="1" />
+          {#each lines as line (line.key)}
+            <Spline
+              data={line.points}
+              defined={(d) => d.value !== null}
+              stroke={COLOR[line.kind]}
+              strokeWidth={WIDTH[line.kind]}
+              opacity={OPACITY[line.kind]}
+              stroke-dasharray={line.kind === "btc" ? "7 4" : line.late ? "2 3" : undefined}
+              data-key={line.key}
+            />
+          {/each}
+        </Svg>
+      </Chart>
+      <div class="pt-screen__overlay">
+        <div class="pt-screen__anchor" style="left: {left(0)}; top: {PAD.top}px; height: {plotH}px"
+          data-testid="pt-anchor-marker"><span>anchor 0%</span></div>
+        {#each lateStarts as l (l.key)}
+          <div class="pt-screen__start"
+            style="left: {left(fx(l.points[0].date))}; top: {PAD.top + plotH * fy(0)}px" title="{l.symbol} own start">
+          </div>
         {/each}
-      </Svg>
-    </Chart>
-    <div class="pt-screen__overlay">
-      <div class="pt-screen__anchor" style="left: {left(0)}" data-testid="pt-anchor-marker">anchor 0%</div>
-      {#each lateStarts as l (l.key)}
-        <div class="pt-screen__start" style="left: {left(fx(l.points[0].date))}; top: {topOf(fy(0))}"
-          title="{l.symbol} own start"></div>
-      {/each}
-      {#each placedLabels as { l, v, y } (l.key)}
-        <div class="pt-screen__label" style="top: {y}px; color: {COLOR[l.kind]}"
-          data-testid="pt-line-label-{l.symbol}" data-kind={l.kind}>
-          {labels[l.kind] ? labels[l.kind](l.symbol) : l.symbol} {format(v)}
-        </div>
-      {/each}
-    </div>
-  {/if}
-  {#if bottom.length}
-    <div class="pt-screen__edge pt-screen__edge--bottom" data-testid="pt-clipped-bottom">
-      Clipped at the bottom (axis stops at {axisFormat(lo)}):
-      {#each bottom as c, i (c.symbol)}{i ? " · " : " "}<span data-testid="pt-clipped-{c.symbol}">{c.symbol} low {format(c.extreme)} / end {format(c.end)}</span>{/each}
+        {#each placedLabels as { l, v, y } (l.key)}
+          <div class="pt-screen__label" style="top: {y}px; color: {COLOR[l.kind]}"
+            data-testid="pt-line-label-{l.symbol}" data-kind={l.kind}>
+            {labels[l.kind] ? labels[l.kind](l.symbol) : l.symbol} {format(v)}
+          </div>
+        {/each}
+      </div>
+    {/if}
+  </div>
+  {#if top.length || bottom.length}
+    <div class="pt-screen__clipped" style="margin-left: {PAD.left}px">
+      {#if top.length}
+        <p data-testid="pt-clipped-top">
+          Clipped at the top (axis stops at {axisFormat(hi)}), peak / end:
+          {#each top as c, i (c.symbol)}{i ? " · " : " "}<span data-testid="pt-clipped-{c.symbol}">{c.symbol} peak {format(c.extreme)} / end {format(c.end)}</span>{/each}
+        </p>
+      {/if}
+      {#if bottom.length}
+        <p data-testid="pt-clipped-bottom">
+          Clipped at the bottom (axis stops at {axisFormat(lo)}), low / end:
+          {#each bottom as c, i (c.symbol)}{i ? " · " : " "}<span data-testid="pt-clipped-{c.symbol}">{c.symbol} low {format(c.extreme)} / end {format(c.end)}</span>{/each}
+        </p>
+      {/if}
     </div>
   {/if}
 </div>
 
 <style>
   .pt-screen {
+    width: 100%;
+    font-size: 12px;
+  }
+  .pt-screen__plot {
     position: relative;
     width: 100%;
+  }
+  .pt-screen :global(.pt-screen__tick) {
+    font-size: 12px;
+    fill: currentColor;
+    stroke: none;
+    opacity: 0.85;
+  }
+  .pt-screen__ylabel {
+    position: absolute;
+    left: 0;
+    width: 16px;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    text-align: center;
     font-size: 11px;
+    opacity: 0.7;
   }
   .pt-screen__overlay {
     position: absolute;
@@ -134,42 +163,34 @@
   }
   .pt-screen__anchor {
     position: absolute;
-    top: 0;
-    bottom: 22px;
     border-left: 1px dashed #6b7280;
-    padding-left: 3px;
+  }
+  .pt-screen__anchor span {
+    position: absolute;
+    top: 2px;
+    left: 4px;
+    white-space: nowrap;
+    font-size: 11px;
+    opacity: 0.85;
   }
   .pt-screen__start {
     position: absolute;
-    width: 6px;
-    height: 6px;
-    margin: -3px 0 0 -3px;
-    border: 1px solid #374151;
+    width: 7px;
+    height: 7px;
+    margin: -3.5px 0 0 -3.5px;
+    border: 1.5px solid currentColor;
     border-radius: 50%;
-    background: #fff;
   }
   .pt-screen__label {
     position: absolute;
-    right: 4px;
-    width: 140px;
+    right: 0;
+    width: 180px;
     transform: translateY(-50%);
     font-weight: 600;
     white-space: nowrap;
   }
-  .pt-screen__edge {
-    position: absolute;
-    left: 56px;
-    right: 150px;
-    z-index: 1;
-    padding: 2px 6px;
-    border: 1px solid #9ca3af;
-    background: Canvas;
-    color: CanvasText;
-  }
-  .pt-screen__edge--top {
-    top: 0;
-  }
-  .pt-screen__edge--bottom {
-    bottom: 22px;
+  .pt-screen__clipped p {
+    margin: 4px 0;
+    line-height: 1.4;
   }
 </style>

@@ -211,7 +211,8 @@ test.describe("/pair-trading Screen (Phase 03)", () => {
       `own start date ${f.screen.own_start.LTC}, not the same period as the other coins`);
     await expect(page.getByTestId("pt-unavailable-list")).not.toContainText("LTC");
     const zec = page.getByTestId("pt-unavailable-ZEC");
-    await expect(zec).toContainText("anchor not covered");
+    await expect(zec).toHaveAttribute("data-state", "anchor-not-covered");
+    await expect(page.getByTestId("pt-unavailable-list")).toContainText(/anchor not covered \d+: [^;]*ZEC/);
     await expect(zec).not.toContainText(/late|listing|started/i);
     await expect(page.getByTestId("pt-own-start-list")).not.toContainText("ZEC");
     const series = JSON.parse((await page.getByTestId("pt-chart").getAttribute("data-series")) ?? "[]") as
@@ -307,7 +308,7 @@ test.describe("/pair-trading Screen (Phase 03)", () => {
         (r as HTMLElement).dataset.testid!.replace("pt-coin-row-", "")));
       const withValue = Object.entries(f.co_movement.rows).filter(([, r]) => r.r !== null).map(([s]) => s);
       expect(order.indexOf("ADA")).toBeGreaterThan(Math.max(...withValue.map((s) => order.indexOf(s))));
-      await page.getByTestId("pt-cm-4h-90d").click();
+      await page.getByTestId("pt-cm-select").selectOption("4h-90d");
       await expect(page).toHaveURL(/cm=4h-90d/);
       await expect(page.getByTestId("pt-sort-corr")).toHaveText("Corr. of returns with BTC, 90d (95% range)");
       await page.getByTestId("pt-choose-long-TRX").click();

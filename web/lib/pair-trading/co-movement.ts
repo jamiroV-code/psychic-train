@@ -60,12 +60,13 @@ export function brushFilter(rows: readonly CoMoveRow[], b: Brush | null): CoMove
 }
 
 /**
- * Sparkline paths on the shared -0.2..1.0 scale: one "M..L.." path per unbroken run, a null is a break (never 0).
- * Values below -0.2 sit on the bottom edge.
+ * Sparkline paths on the shared -0.2..1.0 scale (or `domain`): one "M..L.." path per unbroken run, a null is a
+ * break (never 0). Values outside the domain sit on its edge.
  */
-export function sparklinePaths(values: readonly (number | null)[], width: number, height: number): string[] {
+export function sparklinePaths(values: readonly (number | null)[], width: number, height: number,
+  domain: readonly [number, number] = CORR_DOMAIN): string[] {
   const n = values.length;
-  const [lo, hi] = CORR_DOMAIN;
+  const [lo, hi] = domain;
   const x = (i: number) => (n <= 1 ? 0 : (i / (n - 1)) * width);
   const y = (v: number) => height - ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * height;
   const out: string[] = [];
@@ -86,3 +87,4 @@ export function sparklinePaths(values: readonly (number | null)[], width: number
 export function cmCaption(tf: string): string {
   return `Scaled by √${BARS_PER_DAY[tf]} for ${tf} bars. Past data only; not a forecast.`;
 }
+

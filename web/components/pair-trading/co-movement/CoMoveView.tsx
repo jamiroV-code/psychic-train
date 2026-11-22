@@ -86,16 +86,16 @@ export function CoMoveView() {
   const edge = data ? data.rows.filter((r) => (r.corr_btc.value?.r ?? 0) < -0.2) : [];
   return (
     <section aria-label="Co-movement with BTC" data-testid="pt-cm-view">
-      <div role="group" aria-label="Bar size and window" data-testid="pt-cm-control">
-        Bar size and window:{" "}
-        {CM_OPTIONS.map((o) => (
-          <button key={o} type="button" aria-pressed={selection.cm === o} data-testid={`pt-cm-${o}`}
-            onClick={() => update({ cm: o })}>
-            {o.replace("-", " · ")} ({expectedBars(o)} returns)
-          </button>
-        ))}
-        <button type="button" disabled data-testid="pt-cm-1d-7d">1d · 7d (not shown: daily returns over 7 days)</button>
-      </div>
+      <label data-testid="pt-cm-control" style={{ display: "inline-block", margin: "6px 0" }}>
+        <span style={{ marginRight: 8, opacity: 0.75 }}>Bar size and window</span>
+        <select data-testid="pt-cm-select" value={selection.cm} onChange={(e) => update({ cm: e.target.value })}
+          style={{ background: "transparent", color: "inherit", border: "1px solid #4b5563", padding: "3px 6px" }}>
+          {CM_OPTIONS.map((o) => (
+            <option key={o} value={o} style={{ color: "#111827" }}>{o.replace("-", " · ")} ({expectedBars(o)} returns)</option>
+          ))}
+          <option value="1d-7d" disabled style={{ color: "#6b7280" }}>1d · 7d (not shown: daily returns over 7 days)</option>
+        </select>
+      </label>
       {cm.error && (
         <p role="status" data-testid="pt-cm-error">
           {cm.error.replace(/^.*-> \d{3}: /, "")}
@@ -123,16 +123,14 @@ export function CoMoveView() {
               Drawn at the left edge (below −0.2): {edge.map((r) => `${r.symbol} ${fmt2(r.corr_btc.value!.r)}`).join(", ")}
             </p>
           )}
-          <section aria-label="Not drawn" data-testid="pt-cm-not-drawn">
-            <h3>Not drawn ({notDrawn(data).length})</h3>
-            <ul>
-              {notDrawn(data).map((r) => (
-                <li key={r.symbol} data-testid={`pt-cm-not-drawn-${r.symbol}`}>
-                  {r.symbol}: {r.is_btc_reference ? "reference series (ratio volatility vs itself is 0)" : statePhrase(r.corr_btc.value === null ? r.corr_btc : r.ratio_vol_per_day)}
-                </li>
-              ))}
-            </ul>
-          </section>
+          <p aria-label="Not drawn" data-testid="pt-cm-not-drawn" style={{ margin: "4px 0" }}>
+            <strong>Not drawn {notDrawn(data).length}:</strong>{" "}
+            {notDrawn(data).length === 0 ? "none" : notDrawn(data).map((r, k) => (
+              <span key={r.symbol} data-testid={`pt-cm-not-drawn-${r.symbol}`}>
+                {k ? "; " : ""}{r.symbol}: {r.is_btc_reference ? "reference series (ratio volatility vs itself is 0)" : statePhrase(r.corr_btc.value === null ? r.corr_btc : r.ratio_vol_per_day)}
+              </span>
+            ))}
+          </p>
           <p data-testid="pt-cm-caption">{cmCaption(data.tf)}</p>
         </>
       )}

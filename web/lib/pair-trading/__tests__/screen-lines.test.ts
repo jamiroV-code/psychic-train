@@ -72,8 +72,8 @@ describe("axisGeometry", () => {
     const bulk = Array.from({ length: 20 }, (_, i) => line(`C${i}`, [0, -0.1 + i * 0.01, 0.1 - i * 0.01, 0.0]));
     const far = line("FAR", [0, 2.4, 1.5, 1.2]);
     const g = axisGeometry([...bulk, far], { long: null, short: null }, new Set());
-    const maxes = [...bulk.map((l) => Math.max(...(l.values as number[]))), 2.4];
-    expect(g.hi).toBeCloseTo(Math.ceil(percentile(maxes, 90) * 20 - 1e-9) / 20);
+    // maxima: C0 0.10, C19 0.09 ... ; the 90th percentile of the 21 maxima is 0.09 (hand-sorted), rounded out to 0.10
+    expect(g.hi).toBeCloseTo(0.1);
     expect(g.hi).toBeLessThan(2.4);
     expect(g.top).toEqual([{ symbol: "FAR", coinId: "far", extreme: 2.4, end: 1.2 }]);
     expect(g.bottom).toEqual([]);
@@ -149,5 +149,13 @@ describe("sortByValue", () => {
     expect(sortByValue(rows, (r) => r.v, "desc").map((r) => r.k)).toEqual(["d", "a", "c", "b"]);
     expect(sortByValue(rows, (r) => r.v, "asc").map((r) => r.k)).toEqual(["c", "a", "d", "b"]);
     expect(rows.map((r) => r.k)).toEqual(["a", "b", "c", "d"]);
+  });
+});
+
+describe("utcTick", () => {
+  it("reads like the mockup", async () => {
+    const { utcTick } = await import("@/lib/pair-trading/screen-lines");
+    expect(utcTick(Date.parse("2026-11-01T00:00:00Z"), 20 * 86_400_000)).toBe("Nov 01");
+    expect(utcTick(Date.parse("2026-11-01T06:00:00Z"), 86_400_000)).toBe("Nov 01 06:00");
   });
 });

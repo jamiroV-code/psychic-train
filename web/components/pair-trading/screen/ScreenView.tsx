@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { CoMoveView } from "@/components/pair-trading/co-movement/CoMoveView";
+import { Group, SegButton } from "@/components/pair-trading/screen/Segmented";
 import { ScreenChart } from "@/components/pair-trading/screen/ScreenChart";
 import { useScreen } from "@/components/pair-trading/screen/ScreenProvider";
 import { VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
@@ -73,54 +74,45 @@ function Controls() {
   const [custom, setCustom] = useState("");
   const tf = selection.tf ?? "1h";
   const anchor = selection.anchor ?? "month";
+  const input = { background: "transparent", color: "inherit", border: "1px solid #4b5563", padding: "2px 4px" };
   return (
-    <div data-testid="pt-screen-controls" style={{ display: "flex", flexWrap: "wrap", gap: 12, margin: "8px 0" }}>
-      <div role="group" aria-label="Interval">
-        Interval:{" "}
+    <div data-testid="pt-screen-controls" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", margin: "8px 0" }}>
+      <Group label="Interval">
         {INTERVALS.map((t) => (
-          <button key={t} type="button" aria-pressed={tf === t} data-testid={`pt-tf-${t}`}
-            onClick={() => update({ tf: t })}>
-            {t}
-          </button>
+          <SegButton key={t} on={tf === t} testId={`pt-tf-${t}`} onClick={() => update({ tf: t })}>{t}</SegButton>
         ))}
-      </div>
-      <div role="group" aria-label="Anchor">
-        Anchor:{" "}
+      </Group>
+      <Group label="Anchor">
         {ANCHORS.map((a) => (
-          <button key={a.id} type="button" aria-pressed={anchor === a.id} data-testid={`pt-anchor-${a.id}`}
-            onClick={() => update({ anchor: a.id })}>
+          <SegButton key={a.id} on={anchor === a.id} testId={`pt-anchor-${a.id}`} onClick={() => update({ anchor: a.id })}>
             {a.label}
-          </button>
+          </SegButton>
         ))}
-        <label>
-          {" "}Last{" "}
-          <input type="number" min={1} max={2000} value={bars} aria-label="Number of bars"
-            data-testid="pt-anchor-bars-n" onChange={(e) => setBars(e.target.value)} style={{ width: 64 }} />
-        </label>
-        <button type="button" aria-pressed={anchor.startsWith("bars:")} data-testid="pt-anchor-bars"
-          onClick={() => /^[1-9]\d{0,5}$/.test(bars) && update({ anchor: `bars:${bars}` })}>
+      </Group>
+      <Group label="Last">
+        <input type="number" min={1} max={2000} value={bars} aria-label="Number of bars" data-testid="pt-anchor-bars-n"
+          onChange={(e) => setBars(e.target.value)} style={{ ...input, width: 64, marginRight: 4 }} />
+        <SegButton on={anchor.startsWith("bars:")} testId="pt-anchor-bars"
+          onClick={() => { if (/^[1-9]\d{0,5}$/.test(bars)) update({ anchor: `bars:${bars}` }); }}>
           bars
-        </button>
-        <label>
-          {" "}Custom date and time (UTC){" "}
-          <input type="datetime-local" value={custom} aria-label="Custom date and time (UTC)"
-            data-testid="pt-anchor-custom-input" onChange={(e) => setCustom(e.target.value)} />
-        </label>
-        <button type="button" aria-pressed={/T/.test(anchor)} data-testid="pt-anchor-custom"
-          onClick={() => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(custom) && update({ anchor: `${custom}Z` })}>
+        </SegButton>
+      </Group>
+      <Group label="Custom date and time (UTC)">
+        <input type="datetime-local" value={custom} aria-label="Custom date and time (UTC)"
+          data-testid="pt-anchor-custom-input" onChange={(e) => setCustom(e.target.value)} style={{ ...input, marginRight: 4 }} />
+        <SegButton on={/T/.test(anchor)} testId="pt-anchor-custom"
+          onClick={() => { if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(custom)) update({ anchor: `${custom}Z` }); }}>
           Use
-        </button>
-      </div>
-      <div role="group" aria-label="Mode">
-        <button type="button" aria-pressed={selection.mode === "usd"} data-testid="pt-mode-usd"
-          onClick={() => update({ mode: "usd" })}>
+        </SegButton>
+      </Group>
+      <Group label="Mode">
+        <SegButton on={selection.mode === "usd"} testId="pt-mode-usd" onClick={() => update({ mode: "usd" })}>
           US dollars
-        </button>
-        <button type="button" aria-pressed={selection.mode === "btc"} data-testid="pt-mode-btc"
-          onClick={() => update({ mode: "btc" })}>
+        </SegButton>
+        <SegButton on={selection.mode === "btc"} testId="pt-mode-btc" onClick={() => update({ mode: "btc" })}>
           Relative to BTC
-        </button>
-      </div>
+        </SegButton>
+      </Group>
     </div>
   );
 }
@@ -131,36 +123,31 @@ function Lists({ data }: { data: ScreenResponse }) {
   const drawn = data.lines.filter(isDrawn);
   return (
     <>
-      <section aria-label="Started after anchor" data-testid="pt-own-start-list">
-        <h3>Started after anchor ({data.own_start_list.length})</h3>
-        {data.own_start_list.length === 0 ? (
-          <p>None.</p>
-        ) : (
-          <ul>
-            {data.own_start_list.map((r) => (
-              <li key={r.symbol} data-testid={`pt-own-start-${r.symbol}`}>
-                {r.symbol} {r.change.value !== null ? fmtPct(r.change.value) : VALUE_STATE_PHRASE[r.change.state]} ·
-                started after anchor: own start date {r.own_start_date}, not the same period as the other coins
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section aria-label="Unavailable" data-testid="pt-unavailable-list">
-        <h3>Unavailable ({unavailable.length})</h3>
-        {unavailable.length === 0 ? (
-          <p>None.</p>
-        ) : (
-          <ul>
-            {unavailable.map((l) => (
-              <li key={lineKey(l)} data-testid={`pt-unavailable-${l.symbol}`} data-state={l.state}>
-                {l.symbol}: {VALUE_STATE_PHRASE[l.state]}
-                {l.reason ? ` (${l.reason})` : ""}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <p aria-label="Started after anchor" data-testid="pt-own-start-list" style={{ margin: "4px 0" }}>
+        <strong>Started after anchor{data.own_start_list.length ? ` ${data.own_start_list.length}` : ""}:</strong>{" "}
+        {data.own_start_list.length === 0 ? "none" : data.own_start_list.map((r, k) => (
+          <span key={r.symbol} data-testid={`pt-own-start-${r.symbol}`}>
+            {k ? "; " : ""}{r.symbol} {r.change.value !== null ? fmtPct(r.change.value) : VALUE_STATE_PHRASE[r.change.state]} ·
+            started after anchor: own start date {r.own_start_date}, not the same period as the other coins
+          </span>
+        ))}
+      </p>
+      <p aria-label="Unavailable" data-testid="pt-unavailable-list" style={{ margin: "4px 0" }}>
+        <strong>Unavailable {unavailable.length}{unavailable.length === 0 ? ": none" : ""}</strong>
+        {[...new Set(unavailable.map((l) => l.state))].map((st, g) => {
+          const group = unavailable.filter((l) => l.state === st);
+          return (
+            <span key={st}>
+              {g ? "; " : " — "}{VALUE_STATE_PHRASE[st]} {group.length}:{" "}
+              {group.map((l, k) => (
+                <span key={lineKey(l)} data-testid={`pt-unavailable-${l.symbol}`} data-state={l.state}>
+                  {k ? ", " : ""}{l.symbol}{l.reason && st !== "no-market-data-source" ? ` (${l.reason})` : ""}
+                </span>
+              ))}
+            </span>
+          );
+        })}
+      </p>
       <details data-testid="pt-line-list">
         <summary>Lines ({drawn.length}): show or hide each coin</summary>
         {drawn.map((l) => (
@@ -186,14 +173,13 @@ export function ScreenView() {
   const legs = { long: selection.long, short: selection.short };
   const tabs = (
     <div role="tablist" aria-label="Chart" data-testid="pt-chart-tabs" style={{ margin: "8px 0" }}>
-      <button type="button" role="tab" aria-selected={selection.chart === "returns"} data-testid="pt-tab-returns"
-        onClick={() => update({ chart: "returns" })}>
+      <SegButton role="tab" on={selection.chart === "returns"} testId="pt-tab-returns" onClick={() => update({ chart: "returns" })}>
         Returns since anchor
-      </button>
-      <button type="button" role="tab" aria-selected={selection.chart === "co-movement"}
-        data-testid="pt-tab-co-movement" onClick={() => update({ chart: "co-movement" })}>
+      </SegButton>
+      <SegButton role="tab" on={selection.chart === "co-movement"} testId="pt-tab-co-movement"
+        onClick={() => update({ chart: "co-movement" })}>
         Co-movement with BTC
-      </button>
+      </SegButton>
     </div>
   );
   if (selection.chart === "co-movement") {
@@ -228,7 +214,7 @@ export function ScreenView() {
           <p data-testid="pt-counts">{countsLine(data, hidden)}</p>
           <ScreenChart data={data} series={toSeries(data, legs, hidden)} legs={legs} hidden={hidden} />
           <p data-testid="pt-legend">
-            BTC (reference): dark, dashed · long leg and short leg: leg colours, named at the line end · Other coins:
+            BTC (reference): dashed, page text colour · long leg and short leg: leg colours, named at the line end · Other coins:
             light grey, one line each ({visibleLines(data, hidden).filter((l) => !l.is_btc_reference &&
               l.symbol !== legs.long && l.symbol !== legs.short).length}) · started after anchor: dotted
           </p>

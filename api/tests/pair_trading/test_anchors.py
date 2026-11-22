@@ -55,9 +55,9 @@ def test_defaults_bounds_span_and_retention():
     d = anchors.resolve_anchor(None, None, NOW)
     assert (d.kind, d.tf, d.instant, d.requested) == ("month", "1h", T("2026-11-01T00:00"), "month")
     for tf in ("1m", "5m", "15m", "1h", "4h", "1d"):
-        assert anchors.resolve_anchor("bars:2000", tf, NOW).instant is not None
-        with pytest.raises(anchors.AnchorError) as e:
-            anchors.resolve_anchor("bars:2001", tf, NOW)
+        assert anchors.check(anchors.resolve_anchor("bars:2000", tf, NOW), NOW) == 2000
+        with pytest.raises(anchors.AnchorError) as e:                 # parsed, refused by the span check (L2)
+            anchors.check(anchors.resolve_anchor("bars:2001", tf, NOW), NOW)
         assert e.value.kind == "span"
     assert anchors.span_bars(r("month", "15m"), NOW) == 17 * 96 + 50          # 1,682: allowed
     assert anchors.span_bars(r("month", "1m"), NOW) == 17 * 1440 + 750        # 25,230: refused

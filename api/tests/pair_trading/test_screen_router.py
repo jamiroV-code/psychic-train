@@ -66,6 +66,12 @@ def test_422_order_and_zero_span(golden, params, needle):
     assert r.status_code == 422 and needle in r.json()["detail"]
 
 
+def test_bad_value_comes_before_the_span_refusal(seeded):
+    """L2 (review): bars:N above MAX_POINTS is a span refusal, checked after the narrative id."""
+    r = client.get(URL, params={"anchor": "bars:3000", "narr": "nope"})
+    assert r.status_code == 422 and "Unknown narrative id: nope" in r.json()["detail"]
+
+
 def test_bad_value_comes_before_retention(seeded):
     r = client.get(URL, params={"anchor": "2026-10-01T00:00Z", "tf": "1m", "narr": "nope"})
     assert r.status_code == 422 and "Unknown narrative id: nope" in r.json()["detail"]

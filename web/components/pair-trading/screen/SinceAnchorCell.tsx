@@ -17,7 +17,11 @@ export function SinceAnchorCell({ symbol, screen }: { symbol: string; screen: Sc
   const data = screen.data;
   const line = data?.lines.find((l) => l.symbol === symbol);
   if (!data || !line) {
-    return <td data-testid={`pt-since-${symbol}`}>{data ? "hidden by narrative filter" : "loading"}</td>;
+    return (
+      <td data-testid={`pt-since-${symbol}`}>
+        {screen.error ? `not loaded (failed at ${formatWhen(screen.failedAt)})` : "loading"}
+      </td>
+    );
   }
   const row = [...data.list, ...data.own_start_list].find((r) => r.symbol === symbol);
   const labels = new Map(data.sources.map((s) => [s.source_id, s.label]));

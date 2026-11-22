@@ -7,6 +7,8 @@ import type { Sourced } from "@/lib/types/pair-trading/common";
 import type { CoMoveGridResponse } from "@/lib/types/pair-trading/co-movement";
 
 const TFS = ["1h", "4h", "1d"];
+const ZERO_Y = 60 - (0.2 / 1.2) * 60;                // 0 on the shared -0.2..1.0 scale, 60 px high
+const CELL = { padding: "3px 10px", textAlign: "left" as const, borderBottom: "1px solid #374151", whiteSpace: "nowrap" as const };
 const WINDOWS = ["7d", "30d", "90d"];
 
 function num(v: Sourced<number> | undefined, f: (x: number) => string): string {
@@ -39,42 +41,71 @@ export function CoMoveBlock({ symbol, fetchGrid }: {
       {!data && !error && <p>Loading co-movement…</p>}
       {data && (
         <>
-          <table data-testid="pt-cm-grid" style={{ borderSpacing: "12px 2px" }}>
+          <table data-testid="pt-cm-grid" style={{ borderCollapse: "collapse", margin: "6px 0" }}>
             <thead>
               <tr>
-                <th>Bar size</th>
-                {WINDOWS.map((w) => <th key={w}>{w}{w !== "30d" && ` (BTC vol ${num(data.btc_vol_per_day[w], (x) => `${fmtVol(x)}/day`)})`}</th>)}
+                <th style={CELL}>Bar size</th>
+                {WINDOWS.map((w) => (
+                  <th key={w} colSpan={2} style={CELL}>
+                    {w}{w !== "30d" && <div style={{ fontWeight: 400, opacity: 0.75 }}>BTC vol {num(data.btc_vol_per_day[w], (x) => `${fmtVol(x)}/day`)}</div>}
+                  </th>
+                ))}
+              </tr>
+              <tr>
+                <th style={CELL} />
+                {WINDOWS.map((w) => [
+                  <th key={`${w}-c`} style={CELL}>corr. (95% range)</th>,
+                  <th key={`${w}-b`} style={CELL}>returns</th>,
+                ])}
               </tr>
             </thead>
             <tbody>
               {TFS.map((tf) => (
                 <tr key={tf}>
-                  <th scope="row">{tf}</th>
+                  <th scope="row" style={CELL}>{tf}</th>
                   {WINDOWS.map((w) => {
                     const c = data.cells.find((x) => x.tf === tf && x.window === w);
-                    return (
-                      <td key={w} data-testid={`pt-cm-cell-${tf}-${w}`} data-state={c?.corr.state}>
-                        {!c ? "not available" : c.corr.value === null ? statePhrase(c.corr)
-                          : `${data.is_btc_reference ? "reference " : ""}${fmtCorr(c.corr.value)} · ${c.span ? barsUsed(c.span) : ""}`}
-                      </td>
-                    );
+                    if (!c || c.corr.value === null) {
+                      return (
+                        <td key={w} colSpan={2} style={CELL} data-testid={`pt-cm-cell-${tf}-${w}`} data-state={c?.corr.state}>
+                          {c ? statePhrase(c.corr) : "not available"}
+                        </td>
+                      );
+                    }
+                    return [
+                      <td key={`${w}-c`} style={CELL} data-testid={`pt-cm-cell-${tf}-${w}`} data-state={c.corr.state}>
+                        {data.is_btc_reference ? "reference " : ""}{fmtCorr(c.corr.value)}
+                      </td>,
+                      <td key={`${w}-b`} style={CELL} data-testid={`pt-cm-used-${tf}-${w}`}>{c.span ? barsUsed(c.span) : ""}</td>,
+                    ];
                   })}
                 </tr>
               ))}
             </tbody>
           </table>
-          <p>
-            Rolling 30-day correlation of {data.history_tf} returns, one point per day over 90 days
-            {data.history_times.length > 0 && ` (${formatWhen(data.history_times[0])} → ${formatWhen(data.history_times[data.history_times.length - 1])})`}:
-          </p>
-          <svg width={270} height={48} role="img" data-testid="pt-cm-sparkline"
-            aria-label={`Rolling 30-day correlation, ${data.corr_btc_history.filter((v) => v === null).length} days without a value`}
-            data-values={JSON.stringify(data.corr_btc_history)} style={{ border: "1px solid #6b7280" }}>
-            <line x1={0} x2={270} y1={48 - (0.2 / 1.2) * 48} y2={48 - (0.2 / 1.2) * 48} stroke="#6b7280" strokeDasharray="2 3" />
-            {sparklinePaths(data.corr_btc_history, 270, 48).map((d) => (
-              <path key={d} d={d} fill="none" stroke="currentColor" strokeWidth={1.5} />
-            ))}
-          </svg>
+          <p style={{ margin: "6px 0 2px" }}>Rolling 30-day correlation of {data.history_tf} returns, one point per day over 90 days (scale −0.2 to 1.0):</p>
+          <div style={{ display: "flex", alignItems: "stretch", gap: 6 }}>
+            <div style={{ position: "relative", width: 28, height: 60, fontSize: 11, opacity: 0.8, textAlign: "right" }}
+              data-testid="pt-cm-spark-range">
+              <span style={{ position: "absolute", right: 0, top: -6 }}>1.0</span>
+              <span style={{ position: "absolute", right: 0, top: ZERO_Y - 6 }}>0</span>
+              <span style={{ position: "absolute", right: 0, top: 54 }}>−0.2</span>
+            </div>
+            <div>
+              <svg width={240} height={60} role="img" data-testid="pt-cm-sparkline"
+                aria-label={`Rolling 30-day correlation, ${data.corr_btc_history.filter((v) => v === null).length} days without a value`}
+                data-values={JSON.stringify(data.corr_btc_history)} style={{ border: "1px solid #4b5563", display: "block" }}>
+                <line x1={0} x2={240} y1={ZERO_Y} y2={ZERO_Y} stroke="#6b7280" strokeDasharray="2 3" />
+                {sparklinePaths(data.corr_btc_history, 240, 60).map((d) => (
+                  <path key={d} d={d} fill="none" stroke="currentColor" strokeWidth={1.5} />
+                ))}
+              </svg>
+              <div style={{ display: "flex", justifyContent: "space-between", width: 240, fontSize: 11, opacity: 0.8 }}>
+                <span>{data.history_times.length ? formatWhen(data.history_times[0]).slice(0, 10) : ""}</span>
+                <span>{data.history_times.length ? formatWhen(data.history_times[data.history_times.length - 1]).slice(0, 10) : ""}</span>
+              </div>
+            </div>
+          </div>
           <p data-testid="pt-cm-change">
             Change vs 90d ({data.history_tf}, 30d − 90d): {num(data.corr_btc_change_vs_90d, (x) => `${x >= 0 ? "+" : ""}${fmt2(x)}`)}
           </p>

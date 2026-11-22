@@ -70,10 +70,10 @@ def last(k):
     return range(SPAN - k, SPAN)
 
 
-def write_store(*, skip_fx: dict | None = None, no_btc=False, no_fx: tuple = ()) -> None:
+def write_store(*, skip_fx: dict | None = None, no_btc=False, no_fx: tuple = (), btc_skip=()) -> None:
     skip_fx = skip_fx or {}
     c_btc, c_coin = closes(R_BTC, 50000), closes(R_COIN, 20)
-    plan = {"bitcoin": (range(SPAN), c_btc), "full-fixture": (range(SPAN), c_coin),
+    plan = {"bitcoin": ([i for i in range(SPAN) if i not in btc_skip], c_btc), "full-fixture": (range(SPAN), c_coin),
             "n576-fixture": (last(577), c_coin), "n575-fixture": (last(576), c_coin),
             "w135-fixture": (last(136), c_coin), "w134-fixture": (last(135), c_coin),
             "gap-fixture": ([i for i in range(SPAN) if i not in (SPAN - 50, SPAN - 49)], c_coin),
@@ -163,3 +163,22 @@ def test_conversion_missing_entirely_or_partly():
     write_store(skip_fx={"usdc-usd": {SPAN - 10, SPAN - 20}})
     r = _rows(cm.build_co_movement("1h", "30d", [], None, NOW, universe=universe()))
     assert r["UCX"].corr_btc.state == "ok" and r["UCX"].span.bars_used == 716     # each missing bar: two returns
+
+
+def test_leg_column_matches_coin_and_leg_only():
+    """M1 (review): a BTC gap must not remove coin-leg returns; coin and leg complete -> 720 of 720."""
+    write_store(btc_skip={SPAN - 30, SPAN - 31})
+    read = bar_store.read_usd_bars_many(["usdt-fixture", "full-fixture", "btc-reference"], "1h",
+                                        END - 121 * 24 * H, END, now=NOW)
+    ctx = cm._Ctx(read["usdt-fixture"], read["btc-reference"], "1h", NOW, {})
+    st, span, state, _ = ctx.stats("30d", cm.log_returns(read["full-fixture"]))
+    assert state == "ok" and span.bars_used == 720
+    _, btc_span, _, _ = ctx.stats("30d")
+    assert btc_span.bars_used == 717                      # against BTC the two-bar hole removes three returns
+
+
+def test_window_ends_at_the_newest_btc_bar():
+    """L4: BTC's newest bar 3 h before now -> the window ends at its close and holds 720 returns."""
+    write_store(btc_skip={SPAN - 1, SPAN - 2, SPAN - 3})
+    r = _rows(cm.build_co_movement("1h", "30d", [], None, NOW, universe=universe()))
+    assert r["FUL"].span.end == bar_store._iso(END - 3 * H) and r["FUL"].span.bars_used == 720

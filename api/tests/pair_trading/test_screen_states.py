@@ -161,3 +161,15 @@ def test_stale_and_source_unavailable_lines_are_drawn_and_dated(tmp_path, monkey
     assert a.state == "source-unavailable" and a.unavailable_since == iso(NOW - timedelta(minutes=30))
     assert a.values[-1] is not None and _line(r, "ccc-fixture").state == "ok"     # bybit-spot unaffected
     assert r.coverage.shown == sum(x.state in ("ok", "stale", "source-unavailable") for x in r.lines)
+
+
+def test_a_missing_btc_bar_is_a_break_in_btc_mode(tmp_path, monkeypatch):
+    """L4 (review): one native bitcoin 1h bar removed -> BBB (same quote, native ratio) is null at that bar."""
+    k = N - 4
+    _setup(tmp_path, monkeypatch, skip={"bitcoin": {k}})
+    b = screen.build_screen("day", "1h", "btc", [], NOW, universe=_u())
+    i = _idx(b, (START + (k + 1) * H).strftime("%Y-%m-%dT%H:%M"))        # close of bar k
+    bbb = _line(b, "bbb-fixture")
+    assert bbb.values[i] is None and bbb.values[i - 1] is not None and bbb.values[i + 1] is not None
+    u = screen.build_screen("day", "1h", "usd", [], NOW, universe=_u())
+    assert _line(u, "bbb-fixture").values[i] is not None                  # US dollars: no BTC needed

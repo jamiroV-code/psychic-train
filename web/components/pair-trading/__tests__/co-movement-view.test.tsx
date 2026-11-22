@@ -94,8 +94,9 @@ describe("co-movement columns, tab and drawer", () => {
 
   it("a state cell reads its phrase with bars used and needed and the first stored bar", async () => {
     renderPage(() => Promise.resolve(data()));
-    expect((await screen.findByTestId("pt-cm-corr-PUMP")).textContent).toBe(
-      "not enough history, 1376/2160 returns (needs 1,728 = 80%); first stored 1h bar 2026-09-24 11:00 UTC");
+    expect((await screen.findByTestId("pt-cm-corr-PUMP")).textContent).toBe("not enough history");
+    expect(screen.getByTestId("pt-cm-footnotes").textContent).toContain(
+      "PUMP 30d: not enough history, 1376/2160 returns (needs 1,728 = 80%); first stored 1h bar 2026-09-24 11:00 UTC");
   });
 
   it("BTC's own volatility is shown once, or its missing state (never 0)", async () => {
@@ -134,10 +135,11 @@ describe("co-movement columns, tab and drawer", () => {
     renderPage(() => Promise.resolve(data()));
     expect((await screen.findByTestId("pt-cm-caption")).textContent).toBe(
       "Scaled by √24 for 1h bars. Past data only; not a forecast.");
-    fireEvent.click(screen.getByTestId("pt-cm-4h-90d"));
+    fireEvent.change(screen.getByTestId("pt-cm-select"), { target: { value: "4h-90d" } });
     expect(nav.replace.mock.calls.at(-1)?.[0]).toBe("/pair-trading?short=POL&chart=co-movement&cm=4h-90d");
-    expect(screen.getByTestId("pt-cm-1h-30d").textContent).toBe("1h · 30d (720 returns)");
-    expect(screen.getByTestId("pt-cm-1d-7d")).toBeDisabled();
+    const opts = [...screen.getByTestId("pt-cm-select").querySelectorAll("option")];
+    expect(opts.find((o) => o.value === "1h-30d")?.textContent).toBe("1h · 30d (720 returns)");
+    expect(opts.find((o) => o.value === "1d-7d")?.disabled).toBe(true);
     fireEvent.click(screen.getByTestId("pt-tab-returns"));
     expect(nav.replace.mock.calls.at(-1)?.[0]).toBe("/pair-trading?short=POL");
     await act(async () => {});
@@ -164,11 +166,19 @@ describe("co-movement columns, tab and drawer", () => {
   it("the drawer shows the 3 x 3 grid, the sparkline with its break and the change vs 90d", async () => {
     renderPage(() => Promise.resolve(data()));
     fireEvent.click(await screen.findByTestId("pt-detail-SHIB"));
-    expect((await screen.findByTestId("pt-cm-cell-1h-30d")).textContent).toBe("0.80 (0.75–0.85) · 700/720");
+    expect((await screen.findByTestId("pt-cm-cell-1h-30d")).textContent).toBe("0.80 (0.75–0.85)");
+    expect(screen.getByTestId("pt-cm-used-1h-30d").textContent).toBe("700/720");
     expect(screen.getByTestId("pt-cm-cell-1d-7d").textContent).toBe("not covered, not shown: daily returns over 7 days");
+    expect(screen.getByTestId("pt-cm-spark-range").textContent).toBe("1.00−0.2");
     expect(screen.getByTestId("pt-cm-sparkline").querySelectorAll("path")).toHaveLength(2);
     expect(screen.getByTestId("pt-cm-change").textContent).toContain("-0.04");
     expect(screen.getByTestId("pt-cm-vols").textContent).toContain("BTC vol 7d 1.82%/day · 90d 2.41%/day");
+  });
+
+  it("a failed co-movement request is shown with its time next to the list span", async () => {
+    renderPage(() => Promise.reject(new Error("API request failed: /x -> 422: Not shown: daily returns over 7 days.")));
+    expect((await screen.findByTestId("pt-cm-list-error")).textContent).toMatch(
+      /^Co-movement could not be loaded at .+ UTC: Not shown: daily returns over 7 days\.$/);
   });
 
   it("rendered copy has no forbidden or co-movement word", async () => {

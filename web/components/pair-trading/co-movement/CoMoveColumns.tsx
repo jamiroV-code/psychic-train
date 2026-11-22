@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { barsUsed, fmt2, fmtCorr, fmtVol, statePhrase } from "@/lib/pair-trading/co-movement";
+import { VALUE_STATE_PHRASE } from "@/lib/pair-trading/format-value-state";
 import type { Sourced } from "@/lib/types/pair-trading/common";
 import type { CoMoveResponse, CoMoveRow, CorrValue } from "@/lib/types/pair-trading/co-movement";
 
@@ -13,13 +14,18 @@ export interface CmColumn {
   cell: (r: CoMoveRow) => ReactNode;
 }
 
+/** A missing value reads its short phrase; the full reason is in the title and in the footnotes under the list. */
+function missing(v: Sourced<unknown>): ReactNode {
+  return <span data-state={v.state} title={statePhrase(v)}>{VALUE_STATE_PHRASE[v.state]}</span>;
+}
+
 function corrCell(v: Sourced<CorrValue>, full: boolean): ReactNode {
-  if (v.value === null) return <span data-state={v.state}>{statePhrase(v)}</span>;
+  if (v.value === null) return missing(v);
   return <span data-state={v.state}>{full ? fmtCorr(v.value) : fmt2(v.value.r)}</span>;
 }
 
 function numCell(v: Sourced<number>, f: (x: number) => string): ReactNode {
-  return <span data-state={v.state}>{v.value === null ? statePhrase(v) : f(v.value)}</span>;
+  return v.value === null ? missing(v) : <span data-state={v.state}>{f(v.value)}</span>;
 }
 
 function seriesLabel(r: CoMoveRow, labels: Map<string, string>): string {
@@ -65,4 +71,18 @@ export function btcVolLine(data: CoMoveResponse): string {
     return v && v.value !== null ? `${fmtVol(v.value)}/day` : v ? statePhrase(v) : "not available";
   };
   return `BTC vol 7d ${part("7d")} · 90d ${part("90d")}`;
+}
+
+/** Footnotes under the list (owner mockup): each not-enough-history value with its counts and first stored bar. */
+export function cmFootnotes(data: CoMoveResponse): string[] {
+  const out: string[] = [];
+  for (const r of data.rows) {
+    for (const [label, v] of [[data.window, r.corr_btc], ["7d", r.corr_btc_7d], ["90d", r.corr_btc_90d]] as const) {
+      if (v.state === "not-enough-history" && !(label === "7d" && data.window === "7d")
+          && !(label === "90d" && data.window === "90d")) {
+        out.push(`${r.symbol} ${label}: ${statePhrase(v)}`);
+      }
+    }
+  }
+  return out;
 }

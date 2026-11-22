@@ -163,10 +163,13 @@ export function fmtUtc(iso: string): string {
   return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
 }
 
-/** UTC tick label: date and time for spans up to two days, else the date. */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** UTC tick label as in the mockup: "Nov 01"; with the time ("Nov 01 06:00") for spans up to two days. */
 export function utcTick(ms: number, spanMs: number): string {
-  const iso = new Date(ms).toISOString();
-  return spanMs <= 2 * 86_400_000 ? `${iso.slice(5, 10)} ${iso.slice(11, 16)}` : iso.slice(5, 10);
+  const d = new Date(ms);
+  const day = `${MONTHS[d.getUTCMonth()]} ${String(d.getUTCDate()).padStart(2, "0")}`;
+  return spanMs <= 2 * 86_400_000 ? `${day} ${d.toISOString().slice(11, 16)}` : day;
 }
 
 /** Plain column sort on server numbers; rows without a value stay last in both directions. Copies the input. */

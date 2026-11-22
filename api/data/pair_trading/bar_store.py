@@ -552,14 +552,19 @@ def _series_from(p: _Plan, f: pd.DataFrame, firsts: dict, interval: str, start, 
                  rows: dict, status: dict) -> BarSeries:
     """The tail of `read_bars` on frames read by `_batch_frames`."""
     names = {str(x) for x in p.files}
-    frame = f[f["filename"].isin(names)].drop(columns="filename").reset_index(drop=True)
-    for c in ("ts_open", "fetched_at"):
-        frame[c] = pd.to_datetime(frame[c], utc=True)
-    frame["trade_count"] = frame["trade_count"].astype("Int64")
-    frame = frame[COLUMNS]
     base = _base(interval)
+    frame = f[f["filename"].isin(names)].drop(columns="filename").reset_index(drop=True)
+    if frame.empty:                                     # no bar in the window: the single reader's empty frame
+        lo = start.floor(f"{STEP_S[interval]}s") if interval != base else start
+        frame = _read_files(p.files, "WHERE ts_open::TIMESTAMP >= ? AND ts_open::TIMESTAMP < ?",
+                            [_naive(lo), _naive(end)])
+    else:
+        for c in ("ts_open", "fetched_at"):
+            frame[c] = pd.to_datetime(frame[c], utc=True)
+        frame["trade_count"] = frame["trade_count"].astype("Int64")
+        frame = frame[COLUMNS]
     step = STEP_S[interval]
-    first_bar = pd.Timestamp(min(firsts[n] for n in names if firsts.get(n) is not None), tz="UTC")
+    first_bar = pd.Timestamp(min((firsts[n] for n in names if firsts.get(n) is not None), default=None), tz="UTC")
     if interval != base:
         first_bar = first_bar.ceil(f"{step}s")
     newest = frame["ts_open"].iloc[-1] if not frame.empty else None
