@@ -33,7 +33,7 @@ export function ComputationStatusBanner({ envelope }: { envelope: PairsEnvelope 
 export function ApiUnavailableNotice({ error }: { error: string }) {
   const answered = error.startsWith("API request failed:");
   return (
-    <div data-testid="pairs-api-error" data-kind={answered ? "http" : "unreachable"} role="alert" style={bannerStyle}>
+    <div data-testid="pairs-api-error" data-kind={answered ? "http" : "unreachable"} role="alert" style={{ ...bannerStyle, borderColor: "var(--sev-bad)", color: "var(--sev-bad)" }}>
       {answered
         ? `Pair screener request failed (${error}).`
         : `Pair screener unavailable — could not reach the API (${error}).`}
@@ -41,4 +41,4 @@ export function ApiUnavailableNotice({ error }: { error: string }) {
   );
 }
 
-const bannerStyle = { border: "1px solid #ff9800", padding: "8px 12px", margin: "8px 0" } as const;
+const bannerStyle = { border: "1px solid var(--sev-prov)", color: "var(--sev-prov)", padding: "8px 12px", margin: "8px 0" } as const;

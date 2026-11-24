@@ -1,3 +1,4 @@
+import { SERIES } from "./chart-palette";
 import type {
   ChainGrowth,
   ComparisonSeries,
@@ -15,50 +16,31 @@ import type {
  */
 
 /**
- * Categorical slots (dataviz palette.md), assigned in FIXED order per chain
- * entity. Colour follows the chain, never its rank or the current filter.
- * Validated with validate_palette.js in both modes (see the RFC-5 report).
+ * Fixed categorical order per chain entity. Colour follows the chain, never
+ * its rank, current filter or shell palette; every plot remains light.
  */
 export const CHAIN_SLOT_ORDER = ["ethereum", "base", "arbitrum", "optimism", "polygon", "robinhood"] as const;
-const LIGHT_SLOTS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300"];
-const DARK_SLOTS = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300"];
+const CHAIN_COLORS = [SERIES.primary, SERIES.secondary, SERIES.green, SERIES.amber, SERIES.pink, SERIES.darkGreen];
 /** A chain outside the six slots gets muted ink, never a generated 7th hue. */
-export const UNSLOTTED_COLOR = "#898781";
+export const UNSLOTTED_COLOR = "#65594d";
 
-export function chainColor(id: string, mode: "light" | "dark" = "light"): string {
+export function chainColor(id: string): string {
   const slot = (CHAIN_SLOT_ORDER as readonly string[]).indexOf(id);
   if (slot < 0) return UNSLOTTED_COLOR;
-  return (mode === "dark" ? DARK_SLOTS : LIGHT_SLOTS)[slot];
+  return CHAIN_COLORS[slot];
 }
 
-/** Text and chrome tokens (palette.md §Chart chrome & ink, light). Text never uses a series colour. */
-/**
- * Two surfaces, two sets.
- *
- * `primary/secondary/muted` are PAGE text, which sits on the dark shell; the
- * rest is CHART ink, which sits on the light plot panel. They were one set of
- * light-surface values back when the whole page was light — after Direction D
- * that left every chain label as #0b0b0b on a #0c0f14 shell, a contrast ratio
- * of about 1:1, i.e. invisible. Splitting them is the fix.
- *
- * Mirrors the tokens in app/globals.css; __tests__/onchain-ink.test.ts parses
- * that file to prove they still match. A canvas mark cannot read a CSS custom
- * property, which is why these literals exist at all.
- */
+/** Adaptive page text/chrome, and literal context colours for light Canvas plots. */
 export const INK = {
-  /** --ink-1, on the dark shell */
-  primary: "#e9ecf1",
-  /** --ink-2, on the dark shell */
-  secondary: "#a4adbb",
-  /** --ink-3, on the dark shell */
-  muted: "#8590a3",
-  /** --an-grid, on the light plot */
-  gridline: "#e1e0d9",
-  /** --an-axis, on the light plot */
-  baseline: "#c3c2b7",
-  /** Pre-launch points: muted, so they read as context, not signal (D2). */
-  preLaunch: "#c3c2b7",
-  preLaunchFill: "rgba(195, 194, 183, 0.25)",
+  primary: "var(--ink-1)",
+  secondary: "var(--ink-2)",
+  muted: "var(--ink-3)",
+  /** Literal --an-grid for Canvas consumers. */
+  gridline: "#ded5c8",
+  baseline: "var(--control-rule)",
+  /** Pre-launch context stays visible without posing as a chain hue. */
+  preLaunch: "#857361",
+  preLaunchFill: "rgba(133, 115, 97, 0.15)",
 } as const;
 
 export const METRIC_LABELS: Record<OnchainMetric, string> = {

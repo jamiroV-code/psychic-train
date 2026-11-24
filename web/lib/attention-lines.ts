@@ -1,23 +1,22 @@
-import { CATEGORICAL, SERIES } from "@/lib/chart-palette";
+import { SERIES } from "@/lib/chart-palette";
 import type { SimpleLineSeries } from "@/lib/island-loader";
 import type { BasketAttention } from "@/lib/types/attention";
 
 export const NO_DATA = "no data";
 
-/**
- * The attention chart sits on the page's dark surface, not on a light slab.
- * Indigo (--series-4) is 2.06:1 on --sh-1 and a line is a graphic (3:1), so it
- * is the one categorical slot left out; the other seven measure 3.56:1 or more.
- */
-const BASKET_COLORS = CATEGORICAL.filter((color) => color !== SERIES.indigo);
+/** Preserve the existing seven basket slots so the light-plot cutover does not remap identities. */
+const BASKET_COLORS = [
+  SERIES.primary, SERIES.secondary, SERIES.green, SERIES.pink,
+  SERIES.darkGreen, SERIES.amber, SERIES.red,
+];
 
 /** Colour of a basket, by its position in the response (stable per payload). */
 export function basketColor(index: number): string {
   return BASKET_COLORS[index % BASKET_COLORS.length];
 }
 
-/** The faint start = 100 reference line, a step above --sh-rule (a canvas line cannot read a CSS variable). */
-const BASELINE_COLOR = "#4b5568";
+/** Start = 100 reference on the light plot; a Canvas line needs a literal. */
+const BASELINE_COLOR = "#857361";
 
 /** A flat line at 100 across the drawn range, or null when nothing is drawn. */
 export function baselineSeries(lines: readonly SimpleLineSeries[]): SimpleLineSeries | null {

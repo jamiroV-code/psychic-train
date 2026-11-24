@@ -13,10 +13,8 @@ import { formatRegimeStatus } from "@/lib/format-regime-value";
 import { buildRegimeGridModel } from "@/lib/regime-view-model";
 import type { RegimeComponentsResponse } from "@/lib/types/regime";
 
-// Canvas marks cannot read a CSS custom property, so the series colours come
-// from the shared constants rather than from globals.css directly; a test keeps
-// the two in step (lib/__tests__/chart-palette.test.ts). No theme toggle —
-// decision 8.
+// Canvas marks use literal colours from the shared analytical palette.
+// Their light plot surface is unchanged by the surrounding shell palette.
 const COMPONENT_COLOR = SERIES.primary;
 const REPRODUCED_COLOR = SERIES.primary;
 const PUBLISHED_COLOR = SERIES.secondary;

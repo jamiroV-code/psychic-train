@@ -3,7 +3,7 @@
   import { Chart, Canvas, Svg, Axis, Spline, Points } from "layerchart";
   import { scaleUtc, scaleLinear } from "d3-scale";
   import { toLineSegments, clipSegmentToWindow } from "../lib/chart-segments";
-  import { formatPerpValue, perpGapDates } from "../lib/perp-chart";
+  import { perpGapDates } from "../lib/perp-chart";
   import {
     isZoomed, pinchFactor, wheelFactor, isDoubleTap,
     shouldHandleWheel, touchActionFor,
@@ -14,8 +14,23 @@
     height = 220, label, unit, showXAxis = true,
   } = $props();
 
-  // All panes reserve both axes, including panes without an overlay.
-  const padding = { left: 76, right: 76, top: 8, bottom: 24 };
+  // Every pane reserves the same two gutters, even without axis B. Narrow
+  // labels are compact display formatting; the readout keeps full precision.
+  const padding = $derived({
+    left: width > 0 && width < 480 ? 56 : 76,
+    right: width > 0 && width < 480 ? 56 : 76,
+    top: 8, bottom: 28,
+  });
+  const axisText = { fontSize: 12, fontWeight: 400 };
+  const compactAxis = new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 2 });
+  const compactWideAxis = new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 4 });
+  function axisValue(value) {
+    const narrow = width > 0 && width < 480;
+    if (value !== 0 && Math.abs(value) < 0.001) {
+      return value.toExponential(narrow ? 1 : 3).replace("e+", "e");
+    }
+    return (narrow ? compactAxis : compactWideAxis).format(value);
+  }
   const DAY_MS = 86_400_000;
   let plot = $state(null);
   let width = $state(0);
@@ -196,8 +211,8 @@
           {/each}
         </Canvas>
         <Svg>
-          <Axis placement="left" grid rule ticks={4} format={formatPerpValue} />
-          {#if showXAxis}<g data-testid="perp-date-axis"><Axis placement="bottom" rule ticks={xTicks} format={utcDate} /></g>{/if}
+          <Axis placement="left" grid rule ticks={4} format={axisValue} tickLabelProps={axisText} />
+          {#if showXAxis}<g data-testid="perp-date-axis"><Axis placement="bottom" rule ticks={xTicks} format={utcDate} tickLabelProps={axisText} tickOcclusion /></g>{/if}
         </Svg>
       </Chart>
     </div>
@@ -215,8 +230,8 @@
           {/each}
         </Canvas>
         <Svg>
-          <Axis placement="right" rule ticks={4} format={formatPerpValue} />
-          {#if showXAxis && !yDomain}<g data-testid="perp-date-axis"><Axis placement="bottom" rule ticks={xTicks} format={utcDate} /></g>{/if}
+          <Axis placement="right" rule ticks={4} format={axisValue} tickLabelProps={axisText} />
+          {#if showXAxis && !yDomain}<g data-testid="perp-date-axis"><Axis placement="bottom" rule ticks={xTicks} format={utcDate} tickLabelProps={axisText} tickOcclusion /></g>{/if}
         </Svg>
       </Chart>
     </div>
@@ -224,7 +239,7 @@
   {#if xDomain && !yDomain && !overlayDomain && showXAxis}
     <div class="perp-pane-layer">
       <Chart x="date" xScale={scaleUtc()} {xDomain} {padding} xNice={false}>
-        <Svg><g data-testid="perp-date-axis"><Axis placement="bottom" rule ticks={xTicks} format={utcDate} /></g></Svg>
+        <Svg><g data-testid="perp-date-axis"><Axis placement="bottom" rule ticks={xTicks} format={utcDate} tickLabelProps={axisText} tickOcclusion /></g></Svg>
       </Chart>
     </div>
   {/if}
@@ -247,5 +262,5 @@
   .perp-pane-marker, .perp-pane-cursor { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--an-ink-2); }
   .perp-pane-marker { border-left-style: dashed; }
   .perp-pane-empty { display: grid; place-items: center; height: 100%; color: var(--an-ink-2); }
-  :global(.perp-pane-plot svg text) { fill: var(--an-ink-2); font-size: 10px; font-family: inherit; }
+  :global(.perp-pane-plot svg text) { fill: var(--an-ink-2); font-size: 12px; font-weight: 400; font-family: inherit; }
 </style>

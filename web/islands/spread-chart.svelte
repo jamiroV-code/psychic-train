@@ -6,8 +6,8 @@
   /**
    * The /pairs spread chart, as the LayerChart pilot.
    *
-   * Direction D: this renders on a LIGHT analytical panel inside the dark
-   * shell, so it takes the light ink/grid tokens and the light series slot.
+   * The analytical panel stays light in either shell palette, with the shared
+   * plot ink/grid tokens and first series slot.
    *
    * "One source of numerical truth" applies here literally: `spread` values are
    * plotted exactly as the API sent them. Only the date string is turned into a
@@ -16,6 +16,7 @@
   let { points = [], height = 260 } = $props();
 
   const data = $derived(toSpreadSeries(points));
+  const axisText = { fontSize: 12, fontWeight: 400 };
 </script>
 
 <div class="spread-chart" style="height: {height}px" data-points={points.length}>
@@ -27,11 +28,11 @@
       y="value"
       yScale={scaleLinear()}
       yNice
-      padding={{ left: 52, bottom: 26, top: 8, right: 12 }}
+      padding={{ left: 60, bottom: 26, top: 8, right: 44 }}
     >
       <Svg>
-        <Axis placement="left" grid rule />
-        <Axis placement="bottom" rule />
+        <Axis placement="left" grid rule tickLabelProps={axisText} />
+        <Axis placement="bottom" rule ticks={4} tickLabelProps={axisText} tickOcclusion />
         <!-- A spread oscillates around zero, so the zero line is the reference
              the eye needs; it is drawn under the series, never over it. -->
         <Rule y={0} class="spread-chart__zero" />

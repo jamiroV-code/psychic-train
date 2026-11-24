@@ -135,7 +135,7 @@ export function OnchainDashboard({ fetchData = fetchOnchainGrowth }: OnchainDash
   if (data === null) {
     if (error !== null) {
       return (
-        <div data-testid="onchain-error" role="alert">
+        <div data-testid="onchain-error" role="alert" style={{ color: "var(--sev-bad)" }}>
           Could not load on-chain growth data: {error}{" "}
           <button type="button" data-testid="onchain-retry" onClick={() => load(metric, startFor(range))}>
             Retry
@@ -157,19 +157,19 @@ export function OnchainDashboard({ fetchData = fetchOnchainGrowth }: OnchainDash
         </div>
       )}
       {error !== null && (
-        <div data-testid="onchain-error" role="alert" style={{ fontSize: 12 }}>
+        <div data-testid="onchain-error" role="alert" style={{ fontSize: 12, color: "var(--sev-bad)" }}>
           Could not refresh: {error} — showing the previous data.{" "}
           <button type="button" data-testid="onchain-retry" onClick={() => load(metric, startFor(range))}>
             Retry
           </button>
         </div>
       )}
-      <div style={{ opacity: loading ? 0.5 : 1, transition: "opacity 120ms" }}>
+      <div aria-busy={loading}>
         <p data-testid="onchain-method-note" style={{ fontSize: 12, color: INK.secondary, margin: "4px 0 8px" }}>
           {methodNote(data.params)}
         </p>
         {stale.length > 0 && (
-          <div data-testid="onchain-stale-banner" role="note" style={{ fontSize: 12, borderLeft: "3px solid #fab219", paddingLeft: 6 }}>
+          <div data-testid="onchain-stale-banner" role="note" style={{ fontSize: 12, color: "var(--sev-prov)", borderLeft: "3px solid var(--sev-prov)", paddingLeft: 6 }}>
             ⚠ Stale data:{" "}
             {stale
               .map((c) => {
@@ -201,7 +201,7 @@ export function OnchainDashboard({ fetchData = fetchOnchainGrowth }: OnchainDash
         <h2 style={{ fontSize: 16, margin: "16px 0 4px" }}>Per chain (raw values, own scale)</h2>
         <div
           data-testid="onchain-panels"
-          style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(360px, 1fr))", gap: 16 }}
+          style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 360px), 1fr))", gap: 16 }}
         >
           {live.map((c) => (
             <ChainPanel
@@ -220,7 +220,7 @@ export function OnchainDashboard({ fetchData = fetchOnchainGrowth }: OnchainDash
         {unavailable.length > 0 && (
           <div
             data-testid="onchain-unavailable-list"
-            style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 12, marginTop: 12 }}
+            style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 220px), 1fr))", gap: 12, marginTop: 12 }}
           >
             {unavailable.map((c) => (
               <UnavailableChainCard key={c.id} chain={c} />

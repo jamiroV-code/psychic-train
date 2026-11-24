@@ -102,6 +102,7 @@ export function createPanelSync({ gridDates, gridTimes, initialRange, onHover, o
     },
 
     setHover(index) {
+      if (state.hoverIndex === index) return;
       state.hoverIndex = index;
       onHover?.(index);
     },

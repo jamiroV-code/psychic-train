@@ -16,6 +16,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
+import { SERIES } from "../lib/chart-palette";
 
 // Fixture facts come from the seeder's own manifest, never retyped here —
 // two copies of a golden value drift, and the drifted one is always the
@@ -215,7 +216,7 @@ test("drill-down opens on demand and fetches the chart view", async ({ page }) =
 // Counts pixels close to ONE series colour. Axes, gridlines and the zero rule
 // are neutral greys, so a frame with no data on it scores 0 here — which is the
 // point: "any pixel painted" would pass on an empty plot.
-const FIRST_SERIES = "#2a78d6"; // --series-1: BTC's line, and the mini chart's price
+const FIRST_SERIES = SERIES.primary; // BTC reference and mini-chart price
 
 async function seriesPixels(canvas: import("@playwright/test").Locator, hex: string): Promise<number> {
   return canvas.evaluate((el, target) => {

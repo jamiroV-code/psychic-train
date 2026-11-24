@@ -1,0 +1,19 @@
+export type Palette = "paper" | "dusk";
+
+export const PALETTE_STORAGE_KEY = "justowling.palette";
+
+/** Runs in the document head, before the shell can paint. */
+export const PALETTE_BOOT_SCRIPT = `(()=>{let p="paper";try{const saved=localStorage.getItem(${JSON.stringify(PALETTE_STORAGE_KEY)});if(saved==="paper"||saved==="dusk")p=saved}catch{}document.documentElement.dataset.palette=p})()`;
+
+export function readPalette(): Palette {
+  return document.documentElement.dataset.palette === "dusk" ? "dusk" : "paper";
+}
+
+export function applyPalette(palette: Palette): void {
+  document.documentElement.dataset.palette = palette;
+  try {
+    localStorage.setItem(PALETTE_STORAGE_KEY, palette);
+  } catch {
+    // The current session still works when browser storage is unavailable.
+  }
+}

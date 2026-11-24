@@ -1,5 +1,5 @@
 <script>
-  import { Chart, Canvas, Spline, Points, Area, Axis } from "layerchart";
+  import { Chart, Canvas, Svg, Spline, Points, Area, Axis } from "layerchart";
   import { scaleTime, scaleLinear } from "d3-scale";
   import { clipSegmentToWindow, toLineSegments } from "../lib/chart-segments";
   import { formatCount } from "../lib/onchain-view-model";
@@ -8,7 +8,7 @@
    * One /onchain chain panel.
    *
    * Four marks on one y-axis: pre-launch context as a muted area, the daily
-   * value as a thin translucent line, the 28-day EMA heavy on top, and the
+   * value as a thin solid line, the 28-day EMA heavy on top, and the
    * API's floor/ramp markers. Range and hover come from the shared store, so
    * every chain panel shows the same window — the same arrangement as /regime.
    */
@@ -31,9 +31,14 @@
   } = $props();
 
   const bounds = $derived(store.visibleBounds());
+  const axisText = { fontSize: 12, fontWeight: 400 };
 
-  function cut(values) {
-    const segments = toLineSegments(gridDates, values, gapBefore);
+  // Full-history segmentation changes only with data, not a wheel/hover.
+  const rawSegments = $derived(toLineSegments(gridDates, value, gapBefore));
+  const preSegments = $derived(toLineSegments(gridDates, preLaunchValue, gapBefore));
+  const emaSegments = $derived(toLineSegments(gridDates, ema28, gapBefore));
+
+  function cut(segments) {
     return {
       drawn: segments
         .map((s) => clipSegmentToWindow(s, bounds.lo, bounds.hi))
@@ -45,9 +50,9 @@
     };
   }
 
-  const raw = $derived(cut(value));
-  const pre = $derived(cut(preLaunchValue));
-  const ema = $derived(cut(ema28));
+  const raw = $derived(cut(rawSegments));
+  const pre = $derived(cut(preSegments));
+  const ema = $derived(cut(emaSegments));
 
   const indexByDate = $derived(new Map(gridDates.map((d, i) => [d, i])));
   const markerPoints = $derived(
@@ -129,12 +134,13 @@
       y="value"
       yScale={scaleLinear()}
       {yDomain}
-      padding={{ left: 56, bottom: 18, top: 6, right: 10 }}
+      padding={{ left: 64, bottom: 26, top: 6, right: 44 }}
     >
+      <Svg>
+        <Axis placement="left" grid rule ticks={4} format={(v) => formatCount(v)} tickLabelProps={axisText} />
+        <Axis placement="bottom" rule ticks={4} tickLabelProps={axisText} tickOcclusion />
+      </Svg>
       <Canvas>
-        <Axis placement="left" grid rule ticks={4} format={(v) => formatCount(v)} />
-        <Axis placement="bottom" rule ticks={4} />
-
         <!-- Pre-launch first, so real values always sit on top of context. -->
         {#each pre.drawn as segment, s (s)}
           <Area data={segment} fill={preLaunchFill} line={{ stroke: preLaunchColor, strokeWidth: 1 }} />
@@ -152,9 +158,7 @@
         {/each}
 
         {#if markerPoints.length > 0}
-          <!-- Floor and ramp are told apart by colour, not by glyph: a canvas
-               Points mark is a circle. The panel legend uses the same two
-               colours so the key still matches what is drawn. -->
+          <!-- Floor is filled, ramp is hollow: both remain identifiable without hue. -->
           <Points
             data={markerPoints.filter((m) => m.kind === "floor")}
             r={3.5}
@@ -163,7 +167,9 @@
           <Points
             data={markerPoints.filter((m) => m.kind !== "floor")}
             r={3.5}
-            fill={rampColor}
+            fill="#fffdf8"
+            stroke={rampColor}
+            strokeWidth={2}
           />
         {/if}
       </Canvas>

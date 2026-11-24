@@ -179,7 +179,7 @@ export function ComparisonOverlay({
               {s.rebased_late && (
                 <span
                   data-testid={`onchain-rebased-late-${s.chain_id}`}
-                  style={{ marginLeft: 4, border: `1px solid ${INK.baseline}`, borderRadius: 3, padding: "0 4px" }}
+                  style={{ marginLeft: 4, border: "1px solid var(--an-axis)", borderRadius: 3, padding: "0 4px" }}
                 >
                   late start{s.rebase_date ? ` (${s.rebase_date})` : ""}
                 </span>

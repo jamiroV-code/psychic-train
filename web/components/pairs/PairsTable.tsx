@@ -43,7 +43,7 @@ function Row({ pair }: { pair: PairSummary }) {
       <td>
         <Link href={`/pairs/${pair.coin_a}/${pair.coin_b}`}>{pairLabel(pair)}</Link>
         {rawOnly && (
-          <span data-testid={`pairs-raw-only-${id}`} style={{ marginLeft: 6, fontSize: "0.8em", color: "#ff9800" }}>
+          <span data-testid={`pairs-raw-only-${id}`} style={{ marginLeft: 6, fontSize: 12, color: "var(--sev-prov)" }}>
             {RAW_ONLY_TAG}
           </span>
         )}
@@ -108,9 +108,10 @@ export function PairsTable({ fetchData = fetchPairs }: PairsTableProps) {
           <p data-testid="pairs-significance-banner" style={{ fontWeight: 600 }}>
             {significanceSummary(data.pairs)}
           </p>
-          <p data-testid="pairs-disclosure" style={{ fontSize: "0.9em", color: "#8a8f98" }}>
+          <p data-testid="pairs-disclosure" style={{ fontSize: "0.9em", color: "var(--ink-2)" }}>
             {data.diagnostic_disclosure}
           </p>
+          <div className="table-scroll" role="region" aria-label="Pair statistics" tabIndex={0}>
           <table data-testid="pairs-table">
             <thead>
               <tr>
@@ -131,6 +132,7 @@ export function PairsTable({ fetchData = fetchPairs }: PairsTableProps) {
               ))}
             </tbody>
           </table>
+          </div>
         </>
       )}
       {data.computation_status !== "results_unavailable" && rows.length === 0 && (

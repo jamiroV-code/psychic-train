@@ -1,5 +1,5 @@
 <script>
-  import { Chart, Canvas, Spline, Points, Axis, Rule } from "layerchart";
+  import { Chart, Canvas, Svg, Spline, Points, Axis, Rule } from "layerchart";
   import { scaleTime, scaleLinear } from "d3-scale";
   import { clipSegmentToWindow, toLineSegments } from "../lib/chart-segments";
   import { formatRegimeValue } from "../lib/format-regime-value";
@@ -12,10 +12,8 @@
    * It also keeps the end-to-end contract intact — the suite targets the plot
    * with `locator("canvas")` and drives real wheel/move events at it.
    *
-   * Canvas marks cannot be reached by CSS, but LayerChart's defaults resolve
-   * against `currentColor`, so the panel's colour is set on `.regime-plot` in
-   * globals.css and inherited here. The series colours are the only ones passed
-   * explicitly, because they carry meaning.
+   * SVG axes use the light analytical ink/grid tokens in globals.css.
+   * Canvas series colours are passed explicitly because they carry meaning.
    *
    * Range and hover come from the shared store, so every panel is looking at
    * the same window without any panel knowing another exists.
@@ -23,6 +21,7 @@
   let { store, gridDates, lines, unit = "", height = 120, label = "chart" } = $props();
 
   const bounds = $derived(store.visibleBounds());
+  const axisText = { fontSize: 12, fontWeight: 400 };
 
   // Segments are cut once per line from the full grid; slicing to the visible
   // window happens on the scale, so zooming never re-derives the geometry.
@@ -127,14 +126,15 @@
       y="value"
       yScale={scaleLinear()}
       {yDomain}
-      padding={{ left: 68, bottom: 18, top: 6, right: 12 }}
+      padding={{ left: 68, bottom: 26, top: 6, right: 44 }}
     >
-      <Canvas>
-        <!-- Same formatter the readout uses, so an axis label and a
-             readout cell never disagree about the same number. -->
-        <Axis placement="left" grid rule ticks={4} format={(v) => formatRegimeValue(v, unit)} />
-        <Axis placement="bottom" rule ticks={4} />
+      <Svg>
+        <!-- Axis and readout share the same unit formatter. -->
+        <Axis placement="left" grid rule ticks={4} format={(v) => formatRegimeValue(v, unit)} tickLabelProps={axisText} />
+        <Axis placement="bottom" rule ticks={4} tickLabelProps={axisText} tickOcclusion />
         <Rule y={0} />
+      </Svg>
+      <Canvas>
         {#each visible as line (line.color)}
           {#each line.drawn as segment, s (s)}
             <Spline data={segment} stroke={line.color} strokeWidth={1.5} />
