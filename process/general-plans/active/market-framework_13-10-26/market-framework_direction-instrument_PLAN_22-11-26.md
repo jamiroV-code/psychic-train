@@ -14,7 +14,7 @@ metadata:
 
 Date: 23-11-26
 Complexity: COMPLEX — one frontend design/cutover stream; direction-model/backend prerequisites are separate and do not block the brand-only refresh.
-Status: Brand B0–B3 COMPLETE and preserved. The owner subsequently authorized the complete configurable direction engine plus homepage instrument before publication (25-11-26). That working implementation is under final runtime/publication checks; see the execution contract at the end of this plan. No default market model or owner reading is installed.
+Status: COMPLETE — accepted Paper/Dusk brand preserved; owner-authorized configurable direction engine and homepage compass implemented, tested and published25-11-26. Source `72b155ff`, matching build `WcbrG-9FUd04I41qKdNOb`, clean normal guard and served-site proof. The owner's initial market settings/confirmations remain explicit first-use actions; no default model or reading is installed.
 
 **TL;DR:** Build a warm illustrated research workspace: tan brand surfaces, pale analytical plots, dark readable ink, an original perched owl and a considered justowling wordmark. Review the written plan before making new assets or changing application source. Preserve CYCLE → horizon group → PERP without inventing real model rules.
 
@@ -617,19 +617,19 @@ Changes to the confirmed three-layer structure, dependency direction, signal ran
 
 ## Validate Contract
 
-**BRAND COMPLETE; CONFIGURABLE DIRECTION EXECUTION AUTHORIZED.** The later owner form and D-34 supersede the prior paused direction implementation boundary. The cache-only backend/configuration/confirmation/history workflow and real homepage consumer are implemented. Thirteen deterministic backend cases pass; the integrated browser workflow, prior-reading preservation, concurrent edit refusal and Perp isolation are exercised. Publication acceptance is being finished; no fictional value or owner decision is installed.
+**COMPLETE / PUBLISHED / SCOPED MACHINE-VERIFIED.** D-34 and the owner's selected configurable-engine contract are implemented. Thirteen backend behavioral cases plus the separate archived-window regression pass; source/rendered guards and actual configuration/confirmation, pending/history, concurrency and Perp-isolation journeys pass. The real cache catalogue and served private homepage are verified without installing fictional values or making owner decisions. This is working configurable software, not a claim of validated market-model performance or populated owner settings.
 
 ## Resume and Execution Handoff
 
 1. **Selected plan:** `process/general-plans/active/market-framework_13-10-26/market-framework_direction-instrument_PLAN_22-11-26.md`.
-2. **Last completed step:** complete configurable direction engine and integrated compass, with accepted Paper/Dusk branding preserved; thirteen backend behavioral cases and actual configuration/confirmation/Perp consumer browser journeys pass.
-3. **Validate-contract status:** source implementation and scoped runtime checks pass; finish guarded publication and served-site proof before calling integration published.
+2. **Last completed step:** guarded source/build publication and actual served-site browser proof, with Paper/Dusk, live source library, honest initial configuration, finite owl motion and existing Perp preserved.
+3. **Validate-contract status:** complete for the selected configurable-engine delivery. No whole-repository, field-performance, full-accessibility or physical-phone certification claimed.
 4. **Supporting context:** `process/context/all-context.md`, `process/context/current-state.md`, `process/context/tests/all-tests.md`, paused framework draft, latest owner intent, instrument research and this plan's primary sources. Old independent-lane assumptions and Sol-only image-generation restriction are superseded as explicitly recorded.
-5. **Next step:** finish publication of this exact source/build, verify served real-source cold start without owner decisions, and retain the private history/build rollback paths.
+5. **Next step:** the owner chooses model inputs/rules through Configure model and explicitly confirms input readings. No further implementation is needed to make that workflow operational.
 
 ## Next Instruction
 
-Finish the selected configurable direction integration, publish through the existing matching-source guards, and verify the actual private homepage. The owner's first model setup and confirmations remain explicit UI actions, not invented deployment defaults.
+Use the live homepage direction instrument. Model setup and confirmations remain the owner's explicit UI choices; do not populate arbitrary settings or claim market-model validation. Preserve the private history/build/source rollback receipts.
 
 ## Owner-authorized configurable direction integration — 25-11-26
 
@@ -658,3 +658,12 @@ The owner now explicitly requests homepage integration, accepts the shipped UI, 
 4. Update operational docs, preserve the working deployment, build matching source through normal guards, restart only affected services and verify the served workflow without making real owner decisions.
 
 Completion means the configurable workflow actually saves/loads real choices and calculations end to end. An empty initial configuration is honest first use, not permission to claim installed real market rules or populated owner readings. Existing branding approval remains valid.
+
+### Configurable integration publication evidence — 25-11-26
+
+- Source `72b155ff196a9a178af4731f12965579cd8c6557`; web tree `1edd956d48a4063f59ba148e72ce80e30597e25a`; build `WcbrG-9FUd04I41qKdNOb`; marker clean. Normal Vite/Next builds and matching-source startup guards passed.
+- Thirteen backend cases passed; one additional canonical archived-window regression passed after fixing an empty boolean-mask issue. Real cache-only read completed in1.194s,22/25 current observations, no private history creation. Yearly SMA/RSI lack sufficient history; the weekly dominance definition has no observation in its required closed window.
+- Packaged browser: real configure/confirm calculations, immutable history, pending/rejection, prior preservation, concurrent-edit refusal, two eligible Perp imports and withdrawal without upper feedback.32 Paper/Dusk view/width scenarios,7,344 measured painted text nodes, no measured failure/uncertainty/page overflow; six final prior-contract checks also pass. Source exact-boundary and rendered planted-label gates pass.
+- Actual served private site: direction/handover/history200; honest unconfigured state; real source choices; saved palette reload/navigation; finite visible owl;375px fit; four existing Perp panes retained. Three served80-node text checks have no measured failures/uncertainty; console/page errors and HTTP write attempts0. No real model settings, readings, approvals or history file created.
+- API/web tasks Running, PIDs25644/26160, listeners only100.112.66.11:8000/3000. No push/merge, collector retargeting or data migration. Prior source/build/task/launcher and private verification/publication/browser evidence: `%LOCALAPPDATA%\my_site\perp-site\before-direction-2026-11-25T07-24-12-367Z\`.
+
