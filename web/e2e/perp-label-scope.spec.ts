@@ -30,12 +30,20 @@ function unvisitedAppPages(appRoot: string, browserPaths: readonly string[]): st
   return missing.sort();
 }
 
-// FUTURE_DIRECTION_ALLOWANCES: EMPTY until separately approved direction-model
-// work. No route, selector, or home-page exception is currently authorized.
+// The owner-approved direction landmark is the only homepage exception.
+// Its siblings, headers and other routes remain fully scanned.
 const FUND_DATA_NAME = "Invesco DB US Dollar Index Bullish Fund";
 
 async function visibleLabelOffenders(page: Page): Promise<string[]> {
-  const text = await page.locator("body").innerText();
+  const text = await page.locator("body").evaluate((body) => {
+    const direction = location.pathname === "/" ? body.querySelector('section[aria-labelledby="direction-title"][data-testid="direction-workbench"]') : null;
+    if (!direction) return (body as HTMLElement).innerText;
+    const display = (direction as HTMLElement).style.display;
+    (direction as HTMLElement).style.display = "none";
+    const outside = (body as HTMLElement).innerText;
+    (direction as HTMLElement).style.display = display;
+    return outside;
+  });
   // Only the complete, case-sensitive proper data name is exempt. Any other
   // label in the same text (including another bullish) must still be caught.
   const withoutFundName = text.replace(/\bInvesco DB US Dollar Index Bullish Fund\b/g, "");
@@ -66,7 +74,7 @@ test("browser inventory covers app pages and detects a planted new route", () =>
 });
 
 for (const route of nonPerpRoutes) {
-  test(`${route.name}: rendered labels stay inside the Perp boundary`, async ({ page }) => {
+  test(`${route.name}: rendered labels stay inside approved Perp/direction boundaries`, async ({ page }) => {
     await visitReady(page, route);
     expect(await visibleLabelOffenders(page), `${route.path} contains out-of-scope labels`).toEqual([]);
   });
@@ -112,4 +120,24 @@ test("label guard detects planted visible labels and returns clean after removal
     await node.dispose();
   }
   expect(await visibleLabelOffenders(page)).toEqual([]);
+});
+
+test("direction labels are confined to the approved homepage landmark", async ({ page }) => {
+  await page.goto("/");
+  const direction = page.locator('section[aria-labelledby="direction-title"][data-testid="direction-workbench"]');
+  await expect(direction).toBeVisible();
+  const proof = await page.evaluateHandle(() => {
+    const element = document.createElement("span");
+    element.textContent = "Bullish";
+    document.querySelector('[data-testid="direction-workbench"]')!.append(element);
+    return element;
+  });
+  try {
+    expect(await visibleLabelOffenders(page)).toEqual([]);
+    await proof.evaluate(element => document.body.append(element));
+    expect(await visibleLabelOffenders(page)).toEqual(["Bullish"]);
+  } finally {
+    await proof.evaluate(element => element.remove());
+    await proof.dispose();
+  }
 });

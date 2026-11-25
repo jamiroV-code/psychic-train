@@ -13,6 +13,29 @@ Read this file only when you need the history of a decision, a past finding, or 
 
 ---
 
+## 2026-11-25 — Configurable direction engine and homepage integration
+
+- Corrected the earlier readiness implication: Perp infrastructure was ready, but the deployed registry was empty and no Cycle/horizon engine existed. Owner selected the complete configurable engine plus compass before publication and accepted the existing Paper/Dusk UI.
+- Implemented the actual cache-only source catalogue, strict explicit model settings, weighted confirmed-input rules, Cycle propagation, pending/rejection/revocation, transactional immutable private history, revision/source-token conflicts and the illustrated homepage instrument with input/configuration/history inspection.
+- Thirteen backend cases and the actual disposable-browser configure/confirm workflow pass. Browser proof covers independent eligible Perp imports/withdrawal, no upper feedback or second confirmation, dated prior preservation after revocation, and concurrent edits without overwriting the draft or another saved version. Paper/Dusk32-scenario matrix measured7,344 painted text nodes with no measured contrast uncertainty/failure or page overflow; two actual rendered scope guards pass.
+- Fixed a write-lock design defect by taking expensive source reads outside the short SQLite write transaction. The canonical-source smoke additionally found an empty archived-window mask dropping columns; its dedicated regression passed and the corrected real read completed in1.194s without creating history. No retries, longer lock budget, model-return claims, real owner decisions or default fake model were introduced.
+
+
+## 2026-11-24 — justowling dual-palette brand published
+
+- Owner accepted both Paper/Dusk studies and requested a persistent toggle. Implemented the original compact/full owl with finite native motion, lowercase Fraunces wordmark, locally licensed Manrope/Fraunces fonts, pre-paint safe stored palette and coherent semantic shell/plot/control/status roles. Analytical grounds stay pale; category assignments and numerical/state contracts remain unchanged.
+- Source cutover fixed narrow Regime header overflow, mobile empty-page spacing, local keyboard-scroll tables, full-date axis spacing and12px/400 labels. Expanded Discovery's two previously accepted375px failures were traced to absolute accessible descriptions escaping a static scrollport; positioning the scroll container fixed both without hiding data or accessibility text.
+- Scoped evidence:72 route/theme/width scenarios,12,140 DOM/SVG text nodes and zero measured ordinary-text/page-overflow failures; final interaction gate42/45 plus the corrected three passing journeys; final affected narrative units82 and palette units4. Earlier board-read deadline observations remain explicit, not concealed by retries or a fabricated all-green full suite. Bounded interaction Event Timing24–64ms, no long tasks, chart nodes/ranges retained across theme switches with no data request.
+- Web source committed locally as `ac22490183dc1feeea3c6448ffee3746f484631f`. Built and served `vPjAiwMhmiZIzYFgsb0Hg`, clean marker/current normal guard. Actual private homepage/Perp proof covers palette reload/client navigation, finite owl, focus, real charts and375px fit; no console/page errors or write attempts. Only web restarted; API PID20692, private binding and canonical stores/collectors/security unchanged. Prior working build and private receipts retained outside the repo.
+- No real direction model/instrument, fictional lookup value, provider activation, real confirmation, Git push or merge. Registry remains empty; Cycle/horizon/Perp rules and backend/confirmation contract are genuine next prerequisites. Visual palette acceptance does not approve market math.
+
+
+## 2026-11-23 — Visible direction review and Sol-only animation revision
+
+- Owner review explicitly confirms image visibility, selects more illustrated styling and requests “cleaner visualisation of signal”; follow-up asks where animation is and requires Sol only. No final design/model/publication approval inferred.
+- Revised the standalone drawing and readout: one dominant Cycle pointer, separated named horizon markers, larger expressive owl and a prominent above-drawing playback row. Replaced repeated contribution prose with a compact grouped signal ledger and selected provenance inspector.
+- Created a real local Canvas recording and dedicated video player so motion can actually be watched instead of reviewed only through a screenshot. No video-generation provider, new model delegation, application deployment, market/history operation or security change.
+
 ## 2026-11-22 — Direction instrument research and temporal clarification
 
 - Owner requested deep compass/barometer research and drafts before implementation, favoring the engraved third reference, smooth restrained motion, contrast and an owl. Grok 4.7 supplied actual Canvas owl motion, not a claimed video-generation service.

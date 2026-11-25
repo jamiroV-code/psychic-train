@@ -2,10 +2,36 @@
 name: context:current-state
 description: "Observed, timestamped state of the repo: commit, workflows, tests, validator results, scheduled-job evidence, and what is unverified. Re-verify when stale."
 keywords: current state, status, branch, commit, working tree, validators, baseline, ground truth, stale, verified, unverified, snapshot, cron
-date: 22-11-26
+date: 25-11-26
 ---
 
 # Current State
+
+## Configurable direction engine integrated; publication acceptance in progress (25-11-26)
+
+- Owner requests real homepage integration, approves the existing UI and selects `complete_engine_then_publish`: explicit inputs/weights/Cycle influence, no invented installed model or automatic confirmation. D-34 records the narrow direction-label exception; Paper/Dusk branding is preserved.
+- Source now implements cache-only closed-period observations, optional threshold suggestions, version-bound input confirmations/rejection/revocation, weighted lane rules, symmetric bounded Cycle context, revision-checked private append-only SQLite history and the integrated engraved instrument/configuration/review/history workflow.
+- Thirteen deterministic backend cases pass after fixing a real write-lock issue by moving expensive source reads before the short SQLite transaction, not by increasing a deadline. The canonical-data smoke found an empty archived-window mask losing its columns; its dedicated regression now passes. The corrected real catalogue reads in1.194s without creating history:22/25 definitions have current observations; yearly SMA/RSI lack enough history and weekly BTC dominance is absent.
+- Actual packaged-browser journey saved explicit configuration and four readings through real disposable routes. Perp imported two eligible independent model readings; withdrawal removed one without altering upper readings or adding a confirmation. A concurrent model save preserved the unsaved draft and the other view's saved rules. Revocation suppressed the current hand and retained the dated prior under its real version through a missing-source snapshot.
+- Paper/Dusk matrix:32 scenarios across320/375/768/1440,7,344 painted text nodes, no measured text-contrast uncertainty/failure or page overflow. Six final prior-contract width/theme checks also pass. Two rendered boundary/planted-label cases pass; existing source boundary43 cases and the new exact direction allowance case passed. No all-repository suite, full accessibility, field performance or physical-phone certification claimed.
+- No real model settings, owner readings/approvals or synthetic samples are installed. Private history defaults outside the checkout at `%LOCALAPPDATA%\my_site\direction\history.sqlite3`; the durable API launcher pins it. Canonical cache/collectors/Perp history/security remain unchanged. Working build/API source/task actions are preserved under `%LOCALAPPDATA%\my_site\perp-site\before-direction-2026-11-25T07-24-12-367Z\`.
+
+
+## justowling Paper/Dusk cutover published (24-11-26)
+
+- Owner explicitly accepted both palettes and requested a persistent toggle and completion. Production source now implements the original owl, lowercase editorial wordmark, licensed local fonts, flash-safe Paper/Dusk selection, shared semantic roles and light analytical plots. Fictional direction readings remain outside the app; real model rules/confirmation contract are still separate prerequisites.
+- Independent production candidate: 72 route/theme/width scenarios at320/375/768/1440,12,140 measured painted-text nodes, no measured ordinary-text failures or page overflow,12px/400 axis floor. Font/storage/reduced-motion/native owl lifecycle and forced-color paths were exercised. This is not full WCAG/CVD/physical-device or field-INP certification.
+- Browser interaction gate passed42/45 initially, then all three affected journeys passed on the corrected packaged candidate. Both old Narrative375px overflow cases are resolved: absolute accessible descriptions now belong to their local table scrollport. Two isolated board reads reached the unchanged10s deadline in earlier runs; focused journeys passed, but no API retry/deadline change or attributed backend fix is claimed. Updated narrative units82, palette units4, and the earlier corrected motion/theme/history subset34 passed; no final all-repository suite rerun is claimed.
+- Published at `http://100.112.66.11:3000` from local web-source commit `ac22490183dc1feeea3c6448ffee3746f484631f`, web tree `73fd4dd9d85c5c9c2dc76da22ae7350abe4b71fe`, build `vPjAiwMhmiZIzYFgsb0Hg`, marker `dirty:false`. Normal build/startup guards passed. Only web restarted; API PID20692 stayed unchanged and both listeners remain on the Tailscale address. No push/merge, collector/security change, data migration or real decision write.
+- Actual served browser proof: lowercase brand/fonts, Paper/Dusk reload and client-navigation persistence, finite visible owl motion, keyboard focus, real four-pane Perp/3M interaction and375px fit. Served text checks30/252/248 had no measured failures; fonts/API responses200, no console/page errors or HTTP write attempts. Real registry count0; fictional instrument readings were not published.
+- Fully loaded fixture interactions measured24–64ms with no bounded long tasks. Theme switching kept chart nodes/ranges and made no data requests. This is discrete headless Event Timing, not field INP or presented-frame certification. Prior working build/islands and private browser/publication receipts remain under `%LOCALAPPDATA%/my_site/perp-site/before-justowling-2026-11-24T17-21-58-168Z/`.
+
+
+## Direction visual feedback and animation revision (23-11-26)
+
+- Owner explicitly confirms the design image is visible, selects more illustrated/expressive styling and asks for cleaner signal visualization. They then ask where the animation is and require Sol only. This is actionable prototype feedback, not final design, model or publication approval.
+- Revised local study uses a larger animated owl, deterministic drawn linework, a single broad Cycle pointer and separated labelled horizon markers. The compact signal ledger exposes exact values first; selected details retain reasons/dates. Play/Stop now sit above the drawing, rather than a replay button buried below the fold.
+- An actual Canvas motion recording is supplied through the loopback preview's dedicated video player. It is not a still image or claimed AI-generated video; no further Grok/model delegation, provider acquisition, live model, application source/deployment, real history or security change.
 
 ## Direction instrument research and confirmed temporal hierarchy (22-11-26)
 

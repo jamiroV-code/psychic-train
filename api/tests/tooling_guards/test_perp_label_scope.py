@@ -26,9 +26,11 @@ PERP_LABEL_ALLOWED = (
     "api/routers/perp.py", "api/models/perp.py",
     "api/analytics/perp/", "api/data/perp/",
 )
-# Separately approved direction-model implementation must name its files here.
-# This is intentionally not an allowance for the dashboard or home route.
-FUTURE_DIRECTION_LABEL_ALLOWED: tuple[str, ...] = ()
+# Owner-authorized configurable direction area, not the whole homepage.
+DIRECTION_LABEL_ALLOWED = (
+    "web/components/direction/DirectionWorkbench.tsx",
+    "web/components/direction/DirectionDial.tsx",
+)
 LABEL_PATTERN = re.compile(
     r"\b(?:aggressive|delta(?:[ \t\r\n]+|-)neutral|passive|bullish|bearish)\b",
     re.IGNORECASE,
@@ -190,7 +192,7 @@ def _script_exception_starts(text: str, matches: list[re.Match]) -> set[int]:
 def scan_source(path: str, text: str) -> list[LabelHit]:
     """Return forbidden tokens without hiding surrounding strings or comments."""
     if not _is_production_source(path) or _matches_scope(
-        path, PERP_LABEL_ALLOWED + FUTURE_DIRECTION_LABEL_ALLOWED
+        path, PERP_LABEL_ALLOWED + DIRECTION_LABEL_ALLOWED
     ):
         return []
     exceptions = []
@@ -410,3 +412,15 @@ def test_markup_cannot_borrow_script_option_exception(source_tree):
         "</pre>"
     ))
     assert [hit.label for hit in scan_tracked_sources(root)] == ["passive"]
+
+
+def test_direction_exception_is_exact_not_a_home_or_folder_allowance(source_tree):
+    root, plant = source_tree
+    plant("web/components/direction/DirectionWorkbench.tsx", '"Bullish"')
+    plant("web/components/direction/DirectionDial.tsx", '"Bearish"')
+    plant("web/components/direction/Unapproved.tsx", '"Bullish"')
+    plant("web/app/page.tsx", '"Bearish"')
+    assert {(hit.path, hit.label) for hit in scan_tracked_sources(root)} == {
+        ("web/components/direction/Unapproved.tsx", "Bullish"),
+        ("web/app/page.tsx", "Bearish"),
+    }

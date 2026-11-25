@@ -49,7 +49,11 @@ Shared `deploy.psd1` remains unchanged, pointing at canonical `my_site`, so inde
 
 ```powershell
 $source = 'C:\Users\jamir\Documents\my_site-perp-stance-s1'
+. "$source\deploy\_common.ps1"
+$config = Import-MySiteConfig -LogName 'build-web'
+$config.RepoRoot = $source
 Stop-ScheduledTask -TaskName mysite-web
+Stop-WebPortListener -Config $config
 Set-Location "$source\web"
 $env:NEXT_PUBLIC_API_BASE_URL = 'http://100.112.66.11:8000'
 $env:NEXT_TELEMETRY_DISABLED = '1'
@@ -57,9 +61,6 @@ $env:NEXT_TELEMETRY_DISABLED = '1'
 if ($LASTEXITCODE -ne 0) { throw 'Island build failed; do not start a stale build.' }
 & 'C:\Program Files\nodejs\node.exe' node_modules/next/dist/bin/next build
 if ($LASTEXITCODE -ne 0) { throw 'Production build failed; restore the prior deployment before serving.' }
-. "$source\deploy\_common.ps1"
-$config = Import-MySiteConfig -LogName 'build-web'
-$config.RepoRoot = $source
 Write-WebBuildMarker -Config $config
 Start-ScheduledTask -TaskName mysite-web
 ```
@@ -69,6 +70,31 @@ The address must match the actual current Tailscale address; changing it require
 **Rollback:** saved original actions and full task XML are at `%LOCALAPPDATA%\my_site\perp-site\before-20261122T124809Z\`. Stop only `mysite-web` and `mysite-api`, restore their `Execute`/`Arguments`/`WorkingDirectory` actions from `original-actions.json` with `New-ScheduledTaskAction` / `Set-ScheduledTask -Action`, then start API and web. Their old canonical source/build and all real stores were preserved. Do not re-register tasks, change principals/security, delete caches or restore historical data over current records.
 
 Actual-site proof and source/rollback receipts: selected Perp taskfolder `harness/site-activation/`. Four real BTC charts, ETH/full history and range controls passed on the published URL; no decision writes. Validated archive/marker reads allow 30 seconds; controls/decisions remain 10 seconds with explicit timeout errors and no retry. The owner subsequently reported the physical-phone Tailscale-on walkthrough, Tailscale-off refusal and same-Wi-Fi LAN refusal all good; machine checks corroborated listeners only on the Tailscale address and failed PC-side LAN/localhost probes. This is owner-reported phone evidence, not automated phone control or a new application-login guarantee; CORS is not authentication. No real model/trigger, public access or redistribution approval is implied.
+
+### justowling brand publication (24-11-26)
+
+The same private site now serves **justowling** with persistent Paper/Dusk selection, the original animated owl, local licensed fonts and warm semantic chart/shell styling. Operational repo/task/store names are intentionally unchanged.
+
+- Source commit `ac22490183dc1feeea3c6448ffee3746f484631f`, web tree `73fd4dd9d85c5c9c2dc76da22ae7350abe4b71fe`, build `vPjAiwMhmiZIzYFgsb0Hg`, marker `dirty:false`. The normal matching-source/startup guards passed.
+- Only web restarted. API PID20692 and both Tailscale-only listeners were preserved. No collector/config/store/security change, real model or confirmation; registry remains empty.
+- Actual served brand, stored palette across reload/navigation, finite animation, keyboard focus and real four-pane Perp/3M behavior at375px passed without console/page errors or write attempts. No fixture API is baked into this build.
+- Prior working `.next` and island assets, task actions, publication result and private full browser receipt are under `%LOCALAPPDATA%\my_site\perp-site\before-justowling-2026-11-24T17-21-58-168Z\`. Preserve source/build alignment when rolling back; do not restamp an old bundle under a different web tree.
+- Stop the known web listener before rebuilding: stopping its Scheduler wrapper alone can leave the child Node listener alive. The command above now uses the existing bounded `Stop-WebPortListener` helper after stopping `mysite-web`.
+
+### Configurable direction system (25-11-26)
+
+The homepage direction area now has an actual Python rule engine and private configuration/confirmation workflow, not the fictional design-study lookup. Paper/Dusk styling and the research routes are preserved.
+
+- **First use:** choose **Configure model** on `/`. Select real source observations for Cycle/HTF/MTF/LTF, set contribution switches, positive weights, decision boundaries and each horizon's Cycle influence. All mathematical settings are explicit; there is no installed default market model. Select and confirm each input reading in its inspector. Optional numeric-threshold suggestions remain pending until explicitly confirmed or overridden.
+- **Data:** the cache-only catalogue offers BTC closed daily/weekly/monthly/quarterly/yearly closes, period changes, SMA-12 distance and existing RSI-14; aligned closed weekly ETH/BTC; and archived monthly liquidity/dollar/stablecoin observations plus weekly BTC dominance. Each definition shows its actual availability, period, transform and observation date. Missing/incomplete periods and too-short indicator histories are unavailable, never zero or shortened lookbacks. This does not integrate missing Global M2/TOTAL or promise all definitions currently have data.
+- **Rules:** baseline is the weighted mean of every contributing confirmed input. A missing enabled input blocks the lane; it is not silently dropped. Horizons add their explicitly configured signed Cycle influence and clamp to [-1,1]. Boundary/middle-band semantics are explained in the editor. These are owner-configured rule balances, not validated market forecasts, confidence or returns.
+- **Decisions:** source and configuration revisions are checked before append. Another view or a changed observation returns409, preserving an unsaved draft rather than overwriting it. Changing input source/suggestion rules unbinds that input; changing weights/context creates a new version without rewriting old results. Revocation, pending/rejection, missing and stale states are visible. Dated prior results retain their original rule version and are never drawn as current.
+- **Perp:** only the existing confirmed-and-approved hand-over is imported. Every eligible source model remains separate with its actual data day, confirmation date and confirmed version. No second confirmation, invented expiry, combination, upper-reading feedback or automatic model approval. The deployed Perp module registry remains empty until real model definitions are separately installed/approved.
+- **Private store:** `SCREENER_DIRECTION_DB_PATH`, default `%LOCALAPPDATA%\my_site\direction\history.sqlite3`. The durable published API launcher pins this path; canonical market caches, collectors and existing Perp history are unchanged. GET does not create the store. SQLite transactions, append-only triggers and hash-linked records protect against lost updates/accidental edits; they are not authentication against a machine administrator. The app retains the existing Tailscale trust boundary, not a new login.
+- **Recovery/backup:** never delete, truncate or automatically repair unreadable history. Preserve the original database; stop the API before copying it to a separate dated backup (or use SQLite's online backup API). Keep owner records outside Git. Restoring a historical database over newer owner decisions requires an explicit owner recovery decision; a web/API rollback does not require restoring data.
+- **API:** `GET /api/direction`, `GET /api/direction/history?before=<sequence>&limit=<1..50>`; explicit JSON `POST /api/direction/config`, `/refresh` and `/inputs/{id}/reading`. All writes carry `expected_revision`; input decisions also carry the displayed `source_token`. Only the owner's UI actions write real model history.
+
+
 
 ## What Tailscale does and does not protect
 

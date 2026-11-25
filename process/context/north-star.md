@@ -11,6 +11,8 @@ date: 03-10-26
 
 Exception (D-33, 21-11-26): the PERP section shows perp data-model signals and the owner's confirmed perp reading, which feeds the direction model. Only owner-confirmed readings from owner-approved models count; nothing is auto-accepted. This is a scoped PERP exception, not permission for labels elsewhere or for confidence scores, probabilities, signal agreement, edge claims, shorts, leverage, position sizing or price levels. The direction model stays PAUSED and is not implemented by this exception; until separately resumed nothing on `/` consumes the hand-over. D-2 and previously recorded exceptions remain unchanged.
 
+Exception (D-34, 25-11-26): the owner resumed the homepage direction area and selected the complete configurable engine plus instrument before publication. Within that landmark only, owner-confirmed Cycle and horizon input readings feed the owner's explicit weighted rules and Cycle influence. Optional threshold suggestions never replace confirmations. The existing eligible Perp hand-over is consumed without recomputation, automatic approval or another confirmation. No default market model or owner reading is installed; no confidence, return, trade, sizing or leverage claim is authorized. This separately resumes the direction consumer; D-33's original pause boundary above remains historical.
+
 Decided 02-10-26 by the user. Sources: `process/general-plans/active/personal-tracker-realignment_02-10-26/` and `process/general-plans/active/narrative-baskets_02-10-26/` (the two SPECs). Decision log: decisions.md.
 
 ## What the app is
