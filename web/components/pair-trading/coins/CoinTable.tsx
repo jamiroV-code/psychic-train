@@ -11,6 +11,7 @@ import { btcVolLine, cmColumns, cmFootnotes } from "@/components/pair-trading/co
 import { useCoMove } from "@/components/pair-trading/co-movement/CoMoveProvider";
 import { brushFilter, cmCaption } from "@/lib/pair-trading/co-movement";
 import { sortByValue } from "@/lib/pair-trading/screen-lines";
+import { PT_INK, PT_ON_INK } from "@/lib/pair-trading/chart-ink";
 import { VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import type { UniverseCoin, UniverseResponse } from "@/lib/types/pair-trading/universe";
@@ -18,10 +19,10 @@ import type { UniverseCoin, UniverseResponse } from "@/lib/types/pair-trading/un
 const UNASSIGNED = "unassigned";
 /** Co-movement row states where the coin itself has no series (the value columns merge into one cell). */
 const NO_SERIES: ReadonlySet<string> = new Set(["no-market-data-source", "identity-unverified", "not-collected-yet"]);
-/** The chosen leg's button, filled in the leg colour the chart uses (blue long, orange short). */
+/** The chosen leg's button, filled in the leg identity the chart uses (palette tokens, lib/pair-trading/chart-ink.ts). */
 const LEG_ON = {
-  long: { background: "#3b82f6", borderColor: "#3b82f6", color: "#fff", fontWeight: 600 },
-  short: { background: "#f97316", borderColor: "#f97316", color: "#fff", fontWeight: 600 },
+  long: { background: PT_INK.long, borderColor: PT_INK.long, color: PT_ON_INK, fontWeight: 600 },
+  short: { background: PT_INK.short, borderColor: PT_INK.short, color: PT_ON_INK, fontWeight: 600 },
 } as const;
 
 function inFilter(coin: UniverseCoin, narr: string[]): boolean {
@@ -31,7 +32,7 @@ function inFilter(coin: UniverseCoin, narr: string[]): boolean {
 
 function Coverage({ data }: { data: UniverseResponse }) {
   return (
-    <p data-testid="pt-coverage">
+    <p data-testid="pt-coverage" className="pt-meta">
       Registry rows (before approval):{" "}
       {data.coverage_by_source
         .map((c) => `${c.label} ${c.verified} verified, ${c.unverified} unverified, ${c.absent} without a row`)
@@ -102,14 +103,15 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
     setSort((s) => (s?.key === key ? (s.dir === "desc" ? { key, dir: "asc" } : null) : { key, dir: "desc" }));
 
   return (
-    <section aria-label="Coin list" data-testid="pt-coin-list">
+    <section aria-label="Coin list" data-testid="pt-coin-list" className="pt-coin-list">
       {error && (
-        <p role="status" data-testid="pt-api-error">
+        <p role="status" data-testid="pt-api-error" className="pt-meta">
           Refresh failed at {formatWhen(failedAt)}: {error}. Showing the list loaded at {formatWhen(data.generated_at)}.
         </p>
       )}
-      <div role="group" aria-label="Narrative filter" data-testid="pt-narr-filter" style={{ margin: "8px 0" }}>
-        Narratives:{" "}
+      <div className="pt-narratives">
+        <span className="pt-narratives__label">Narratives:</span>
+        <div role="group" aria-label="Narrative filter" data-testid="pt-narr-filter" className="pt-chips">
         {data.narratives_as_of.state !== "ok" ? (
           <span data-testid="pt-narratives-unavailable">
             narratives unavailable ({VALUE_STATE_PHRASE[data.narratives_as_of.state]})
@@ -136,18 +138,19 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
               Unassigned ({unassignedCount})
             </button>
           </>
-        )}{" "}
+        )}
+        </div>
         <button type="button" onClick={reload}>
           Reload list
         </button>
       </div>
       {filter.notes.map((n) => (
-        <p key={n} role="note" data-testid="pt-narr-note">
+        <p key={n} role="note" data-testid="pt-narr-note" className="pt-meta">
           {n}
         </p>
       ))}
       {chart}
-      <p data-testid="pt-shown-counts">
+      <p data-testid="pt-shown-counts" className="pt-meta">
         Showing <span data-testid="pt-shown">{shown.length}</span>, hidden{" "}
         <span data-testid="pt-hidden">{data.count - shown.length}</span>, total{" "}
         <span data-testid="pt-total">{data.count}</span>
@@ -155,43 +158,28 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
       <Coverage data={data} />
       {detail && <CoinDetail symbol={detail} onClose={() => setDetail(null)} />}
       {screenState && (
-        <p data-testid="pt-list-order">
+        <p data-testid="pt-list-order" className="pt-meta">
           {sort ? `sorted by ${sort.key === "since" ? "Since anchor" : sortCol?.header ?? sort.key} (${sort.dir === "asc" ? "low to high" : "high to low"}); ${noValue} rows without a value last` : "universe order"} · click a header to sort
         </p>
       )}
       {cmData && (
-        <p data-testid="pt-cm-list-span">
+        <p data-testid="pt-cm-list-span" className="pt-meta">
           {cmData.reference.span.value
             ? `${cmData.tf} bars, ${cmData.window} = ${cmData.reference.span.value.bars_expected} returns ending ${formatWhen(cmData.reference.span.value.end)}`
             : "BTC series unavailable for co-movement"} · <span data-testid="pt-btc-vol">{btcVolLine(cmData)}</span>
         </p>
       )}
       {coMove?.error && (
-        <p role="status" data-testid="pt-cm-list-error">
+        <p role="status" data-testid="pt-cm-list-error" className="pt-meta">
           Co-movement could not be loaded at {formatWhen(coMove.failedAt)}: {coMove.error.replace(/^.*-> \d{3}: /, "")}
           {cmData ? ` Showing the values loaded at ${formatWhen(cmData.generated_at)}.` : ""}
         </p>
       )}
       {brushed && (
-        <p data-testid="pt-brush-note">
+        <p data-testid="pt-brush-note" className="pt-meta">
           Showing the {inBrush.length} coins inside the brushed rectangle.{" "}
           <button type="button" data-testid="pt-brush-clear" onClick={() => coMove?.setBrush(null)}>Clear</button>
         </p>
-      )}
-      {screenState && (
-        <style>{"[data-testid=pt-coin-table]{border-collapse:collapse;font-size:12px}"
-          + "[data-testid=pt-coin-table] td,[data-testid=pt-coin-table] th{padding:3px 6px;white-space:nowrap;"
-          + "text-align:left;border-bottom:1px solid rgba(156,163,175,.2)}"
-          + "[data-testid=pt-coin-table] th{white-space:normal;vertical-align:bottom;max-width:130px}"
-          + "[data-testid=pt-coin-table] td[data-testid^=pt-cm-]{white-space:nowrap}"
-          + "[data-testid=pt-coin-table] td:nth-child(4),[data-testid=pt-coin-table] td:first-child{white-space:normal;max-width:200px}"
-          + "[data-testid=pt-coin-table] th button{white-space:normal;text-align:left}"
-          + "[data-testid=pt-coin-table] button{padding:1px 6px}"
-          + "[data-markets=hidden] td[data-testid^=pt-cell-],[data-markets=hidden] .pt-src{display:none}"
-          + "[data-testid=pt-narr-filter]{display:flex;flex-wrap:wrap;gap:4px;align-items:center}"
-          + "[data-testid=pt-coin-list],[data-testid=pt-section]{min-width:0;max-width:100%}"
-          + "[data-testid=pt-coin-table] td[data-testid^=pt-cm-series-]{white-space:nowrap}"
-          + "[data-testid=pt-coin-table] td:first-child{max-width:90px}"}</style>
       )}
       {screenState && (
         <button type="button" data-testid="pt-toggle-markets" aria-pressed={showMarkets}
@@ -199,8 +187,8 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
           {showMarkets ? "Show fewer columns" : "Show more columns"}
         </button>
       )}
-      <div style={screenState ? { overflowX: "auto", maxWidth: "100%" } : undefined} data-testid="pt-coin-table-scroll">
-      <table data-testid="pt-coin-table" data-markets={screenState && !showMarkets ? "hidden" : undefined}>
+      <div className={screenState ? "pt-table-scroll" : undefined} data-testid="pt-coin-table-scroll">
+      <table data-testid="pt-coin-table" className="pt-table" data-markets={screenState && !showMarkets ? "hidden" : undefined}>
         <thead>
           <tr>
             <th>Symbol</th>
@@ -209,7 +197,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
             <th>Narratives</th>
             {screenState && (
               <th aria-sort={sort?.key === "since" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
-                <button type="button" data-testid="pt-sort-since" onClick={() => sortBy("since")}>
+                <button type="button" data-testid="pt-sort-since" className="pt-sort" onClick={() => sortBy("since")}>
                   Since anchor
                 </button>
               </th>
@@ -220,8 +208,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
             {cols.map((col) => (
               <th key={col.key} aria-sort={sort?.key === col.key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
                 {col.key === "series" ? col.header : (
-                  <button type="button" data-testid={`pt-sort-${col.key}`} onClick={() => sortBy(col.key)}
-                    style={screenState ? { whiteSpace: "normal", textAlign: "left" } : undefined}>
+                  <button type="button" data-testid={`pt-sort-${col.key}`} className="pt-sort" onClick={() => sortBy(col.key)}>
                     {col.header}
                   </button>
                 )}
@@ -236,11 +223,12 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
             <tr key={c.symbol} data-testid={`pt-coin-row-${c.symbol}`}>
               <td>
                 <button type="button" onClick={() => setDetail(c.symbol)} data-testid={`pt-detail-${c.symbol}`}
+                  className="pt-symbol"
                   title={c.name.value ?? undefined}>
                   {c.symbol}
                 </button>
                 {c.lineage.map((l) => (
-                  <span key={l.prior_symbol} data-testid={`pt-rename-${c.symbol}`} style={{ marginLeft: 6 }}>
+                  <span key={l.prior_symbol} data-testid={`pt-rename-${c.symbol}`} className="pt-muted" style={{ marginLeft: 6 }}>
                     {l.change === "rename" ? "renamed" : "redenominated"} from {l.prior_symbol}
                   </span>
                 ))}
@@ -273,7 +261,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
                 const valueCols = cols.filter((col) => col.key !== "series" && col.key !== "leg");
                 return [
                   <td key="none" colSpan={valueCols.length} data-testid={`pt-cm-none-${c.symbol}`} data-state={r.state}
-                    style={{ opacity: 0.8 }}>
+                    className="pt-muted">
                     {VALUE_STATE_PHRASE[r.state]} · counted in the unavailable coins
                   </td>,
                   ...cols.filter((col) => col.key === "series" || col.key === "leg").map(cell),
@@ -287,6 +275,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
                   type="button"
                   aria-pressed={selection.long === c.symbol}
                   data-testid={`pt-choose-long-${c.symbol}`}
+                  className="pt-leg-button"
                   style={screenState && selection.long === c.symbol ? LEG_ON.long : undefined}
                   onClick={() => update({ long: c.symbol, short: selection.short === c.symbol ? null : selection.short })}
                 >
@@ -296,6 +285,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
                   type="button"
                   aria-pressed={selection.short === c.symbol}
                   data-testid={`pt-choose-short-${c.symbol}`}
+                  className="pt-leg-button"
                   style={screenState && selection.short === c.symbol ? LEG_ON.short : undefined}
                   onClick={() => update({ short: c.symbol, long: selection.long === c.symbol ? null : selection.long })}
                 >
@@ -308,9 +298,9 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
       </table>
       </div>
       {cmData && cmFootnotes(cmData).length > 0 && (
-        <p data-testid="pt-cm-footnotes" style={{ fontSize: 12, margin: "4px 0" }}>{cmFootnotes(cmData).join(" · ")}</p>
+        <p data-testid="pt-cm-footnotes" className="pt-meta">{cmFootnotes(cmData).join(" · ")}</p>
       )}
-      {cmData && <p data-testid="pt-cm-list-caption">{cmCaption(cmData.tf)}</p>}
+      {cmData && <p data-testid="pt-cm-list-caption" className="pt-meta">{cmCaption(cmData.tf)}</p>}
     </section>
   );
 }

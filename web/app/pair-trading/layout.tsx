@@ -1,17 +1,20 @@
-import { Suspense, type ReactNode } from "react";
+import { Suspense, type CSSProperties, type ReactNode } from "react";
 import { CoinGeckoAttribution } from "@/components/pair-trading/CoinGeckoAttribution";
 import { SectionNav } from "@/components/pair-trading/SectionNav";
 import { SelectionBar } from "@/components/pair-trading/SelectionBar";
 import { UniverseProvider } from "@/components/pair-trading/coins/UniverseProvider";
 import { SectionStatus } from "@/components/pair-trading/status/SectionStatus";
+import { inkVars } from "@/lib/pair-trading/chart-ink";
+import "./pair-trading.css";
 
 export const metadata = { title: "Pair Trading" };
 
 // Section shell: title, list count and date with the source status panel, the leg selection bar, then the view.
 // Components that read the selection (useSearchParams) render inside <Suspense>; next build requires it.
+// The leg and chart identities are set here once as --pt-ink-* (lib/pair-trading/chart-ink.ts).
 export default function PairTradingLayout({ children }: { children: ReactNode }) {
   return (
-    <main data-testid="pt-section">
+    <main data-testid="pt-section" className="pt-section" style={inkVars() as CSSProperties}>
       <h1>Pair Trading</h1>
       <SectionStatus />
       <SectionNav />

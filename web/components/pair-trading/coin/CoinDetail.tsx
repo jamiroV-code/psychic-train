@@ -36,9 +36,9 @@ export function CoinDetail({ symbol, onClose, fetchData = fetchIdentity, fetchCo
       role="dialog"
       aria-label={`${symbol} identity`}
       data-testid="pt-coin-detail"
-      style={{ border: "1px solid currentColor", padding: 12, margin: "12px 0" }}
+      className="pt-drawer"
     >
-      <header style={{ display: "flex", justifyContent: "space-between" }}>
+      <header className="pt-drawer__head">
         <strong>{symbol} identity</strong>
         <button type="button" onClick={onClose}>
           Close
@@ -55,7 +55,8 @@ export function CoinDetail({ symbol, onClose, fetchData = fetchIdentity, fetchCo
           {data.markets.length === 0 ? (
             <p data-testid="pt-coin-detail-no-rows">No market rows recorded for this coin: no market data source.</p>
           ) : (
-            <table data-testid="pt-coin-detail-markets">
+            <div className="pt-table-scroll">
+            <table data-testid="pt-coin-detail-markets" className="pt-table">
               <thead>
                 <tr>
                   <th>Source</th>
@@ -95,6 +96,7 @@ export function CoinDetail({ symbol, onClose, fetchData = fetchIdentity, fetchCo
                 ))}
               </tbody>
             </table>
+            </div>
           )}
           {data.lineage.length > 0 && (
             <ul data-testid="pt-coin-detail-lineage">

@@ -6,10 +6,12 @@
    * Pair Trading Screen (Phase 03 Step D3): one line per coin, percent return since the anchor, on a UTC time axis.
    * Every number comes from the server; `lib/pair-trading/screen-lines.ts` sets the axis and the clipped lists.
    * A null value breaks the line (`defined`), nothing is filled. A line leaving the axis is drawn along the edge and
-   * named in the clipped-line notes under the plot (page background, never over the lines). Colour carries identity
-   * only: BTC dashed in the page text colour, the chosen legs in two leg colours, other coins thin light grey, late
-   * starts dotted with a marker at their own first point. BTC and the legs are drawn above the grey lines and named
-   * at their line ends in the column right of the plot. No up/down colour.
+   * named in the clipped-line notes under the plot (never over the lines). The host sits on the analytical ground
+   * (`.analytic-plot`, the same in Paper and Dusk); colours are the `--pt-ink-*` identities from
+   * `lib/pair-trading/chart-ink.ts`, never literals. Colour carries identity only: BTC dashed in the darkest plot
+   * ink, the chosen legs in two leg colours, other coins thin faint ink, late starts dotted with a marker at their
+   * own first point. BTC and the legs are drawn above the faint lines and named at their line ends in the column
+   * right of the plot. No up/down colour.
    */
   let {
     times = [],
@@ -27,7 +29,7 @@
     labels = {},
   } = $props();
 
-  const COLOR = { btc: "currentColor", long: "#3b82f6", short: "#f97316", other: "#9ca3af" };
+  const INK = { btc: "var(--pt-ink-btc)", long: "var(--pt-ink-long)", short: "var(--pt-ink-short)", other: "var(--pt-ink-other)" };
   const WIDTH = { btc: 2.5, long: 2.75, short: 2.75, other: 0.8 };
   const OPACITY = { btc: 1, long: 1, short: 1, other: 0.35 };
   const ORDER = { other: 0, btc: 1, short: 2, long: 3 };
@@ -80,14 +82,14 @@
         <Svg>
           <Axis placement="left" grid rule ticks={7} format={axisFormat} tickLabelProps={{ class: "pt-screen__tick" }} />
           <Axis placement="bottom" rule ticks={8} format={(d) => tick(+d, span)}
-            tickLabelProps={{ class: "pt-screen__tick" }} />
-          <Spline data={[{ date: t[0], value: 0 }, { date: t[t.length - 1], value: 0 }]} stroke="#6b7280"
-            stroke-width="1" />
+            tickLabelProps={{ class: "pt-screen__tick pt-screen__tick--x" }} />
+          <Spline data={[{ date: t[0], value: 0 }, { date: t[t.length - 1], value: 0 }]}
+            style="stroke: var(--an-axis)" stroke-width="1" />
           {#each lines as line (line.key)}
             <Spline
               data={line.points}
               defined={(d) => d.value !== null}
-              stroke={COLOR[line.kind]}
+              style="stroke: {INK[line.kind]}"
               strokeWidth={WIDTH[line.kind]}
               opacity={OPACITY[line.kind]}
               stroke-dasharray={line.kind === "btc" ? "7 4" : line.late ? "2 3" : undefined}
@@ -105,7 +107,7 @@
           </div>
         {/each}
         {#each placedLabels as { l, v, y } (l.key)}
-          <div class="pt-screen__label" style="top: {y}px; color: {COLOR[l.kind]}"
+          <div class="pt-screen__label" style="top: {y}px; color: {INK[l.kind]}"
             data-testid="pt-line-label-{l.symbol}" data-kind={l.kind}>
             {labels[l.kind] ? labels[l.kind](l.symbol) : l.symbol} {format(v)}
           </div>
@@ -135,6 +137,7 @@
   .pt-screen {
     width: 100%;
     font-size: 12px;
+    color: var(--an-ink-2);
   }
   .pt-screen__plot {
     position: relative;
@@ -142,9 +145,12 @@
   }
   .pt-screen :global(.pt-screen__tick) {
     font-size: 12px;
-    fill: currentColor;
+    fill: var(--an-ink-2);
     stroke: none;
-    opacity: 0.85;
+  }
+  /* The time labels sit a little lower so the first one never touches the bottom value label. */
+  .pt-screen :global(.pt-screen__tick--x) {
+    transform: translateY(6px);
   }
   .pt-screen__ylabel {
     position: absolute;
@@ -153,8 +159,8 @@
     writing-mode: vertical-rl;
     transform: rotate(180deg);
     text-align: center;
-    font-size: 11px;
-    opacity: 0.7;
+    font-size: 12px;
+    color: var(--an-ink-2);
   }
   .pt-screen__overlay {
     position: absolute;
@@ -163,22 +169,22 @@
   }
   .pt-screen__anchor {
     position: absolute;
-    border-left: 1px dashed #6b7280;
+    border-left: 1px dashed var(--an-axis);
   }
   .pt-screen__anchor span {
     position: absolute;
     top: 2px;
     left: 4px;
     white-space: nowrap;
-    font-size: 11px;
-    opacity: 0.85;
+    font-size: 12px;
+    color: var(--an-ink-2);
   }
   .pt-screen__start {
     position: absolute;
     width: 7px;
     height: 7px;
     margin: -3.5px 0 0 -3.5px;
-    border: 1.5px solid currentColor;
+    border: 1.5px solid var(--an-ink-2);
     border-radius: 50%;
   }
   .pt-screen__label {
@@ -192,5 +198,6 @@
   .pt-screen__clipped p {
     margin: 4px 0;
     line-height: 1.4;
+    color: var(--an-ink-2);
   }
 </style>

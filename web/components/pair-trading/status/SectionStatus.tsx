@@ -28,7 +28,7 @@ export function SectionStatus({ fetchData = fetchSection, fetchCollection = fetc
   if (!data) return <p>Loading section status…</p>;
   const asOf = data.universe_as_of;
   return (
-    <section aria-label="Section status" data-testid="pt-section-status">
+    <section aria-label="Section status" data-testid="pt-section-status" className="pt-status">
       <p>
         <span data-testid="pt-count" data-state={data.eligible_count.state}>
           {data.eligible_count.value ?? VALUE_STATE_PHRASE[data.eligible_count.state]}
@@ -41,7 +41,8 @@ export function SectionStatus({ fetchData = fetchSection, fetchCollection = fetc
       </p>
       <details>
         <summary>Sources ({data.sources.length})</summary>
-        <table data-testid="pt-status-table">
+        <div className="pt-table-scroll">
+        <table data-testid="pt-status-table" className="pt-table">
           <thead>
             <tr>
               <th>Source</th>
@@ -67,6 +68,7 @@ export function SectionStatus({ fetchData = fetchSection, fetchCollection = fetc
             ))}
           </tbody>
         </table>
+        </div>
       </details>
       <CollectionStatus fetchData={fetchCollection} />
     </section>

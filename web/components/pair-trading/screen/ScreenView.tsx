@@ -55,16 +55,16 @@ function Header({ data }: { data: ScreenResponse }) {
   const newest = data.times[data.times.length - 1];
   return (
     <>
-      <p data-testid="pt-screen-header">
+      <p data-testid="pt-screen-header" className="pt-screen-title">
         Screen · {data.coverage.total} coins · coin list of {data.universe_as_of ?? "an undated list"}
       </p>
-      <p data-testid="pt-screen-sources">
+      <p data-testid="pt-screen-sources" className="pt-meta">
         {sourceStates(data) || "No bar source drawn"}
       </p>
-      <p data-testid="pt-screen-coverage">
+      <p data-testid="pt-screen-coverage" className="pt-meta">
         {withBars} coins with collected bars · {noSource} no market data source · conversion {fx || "not used"}
       </p>
-      <p data-testid="pt-data-span">
+      <p data-testid="pt-data-span" className="pt-meta">
         {joinLabels(drawn.map((l) => l.source_id), labels) || "No source"} {data.tf} bars,{" "}
         {fmtUtc(data.anchor_resolved.instant).replace(" UTC", "")} → {fmtUtc(newest)}, in US dollars
         {fx ? ` via ${fx}` : ""}
@@ -80,9 +80,8 @@ function Controls() {
   const [custom, setCustom] = useState("");
   const tf = selection.tf ?? "1h";
   const anchor = selection.anchor ?? "month";
-  const input = { background: "transparent", color: "inherit", border: "1px solid #4b5563", padding: "2px 4px" };
   return (
-    <div data-testid="pt-screen-controls" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", margin: "8px 0" }}>
+    <div data-testid="pt-screen-controls" className="pt-controls">
       <Group label="Interval">
         {INTERVALS.map((t) => (
           <SegButton key={t} on={tf === t} testId={`pt-tf-${t}`} onClick={() => update({ tf: t })}>{t}</SegButton>
@@ -97,7 +96,7 @@ function Controls() {
       </Group>
       <Group label="Last">
         <input type="number" min={1} max={2000} value={bars} aria-label="Number of bars" data-testid="pt-anchor-bars-n"
-          onChange={(e) => setBars(e.target.value)} style={{ ...input, width: 64, marginRight: 4 }} />
+          onChange={(e) => setBars(e.target.value)} />
         <SegButton on={anchor.startsWith("bars:")} testId="pt-anchor-bars"
           onClick={() => { if (/^[1-9]\d{0,5}$/.test(bars)) update({ anchor: `bars:${bars}` }); }}>
           bars
@@ -105,7 +104,7 @@ function Controls() {
       </Group>
       <Group label="Custom date and time (UTC)">
         <input type="datetime-local" value={custom} aria-label="Custom date and time (UTC)"
-          data-testid="pt-anchor-custom-input" onChange={(e) => setCustom(e.target.value)} style={{ ...input, marginRight: 4 }} />
+          data-testid="pt-anchor-custom-input" onChange={(e) => setCustom(e.target.value)} />
         <SegButton on={/T/.test(anchor)} testId="pt-anchor-custom"
           onClick={() => { if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(custom)) update({ anchor: `${custom}Z` }); }}>
           Use
@@ -129,7 +128,7 @@ function Lists({ data }: { data: ScreenResponse }) {
   const drawn = data.lines.filter(isDrawn);
   return (
     <>
-      <p aria-label="Started after anchor" data-testid="pt-own-start-list" style={{ margin: "4px 0" }}>
+      <p aria-label="Started after anchor" data-testid="pt-own-start-list" className="pt-meta">
         <strong>Started after anchor{data.own_start_list.length ? ` ${data.own_start_list.length}` : ""}:</strong>{" "}
         {data.own_start_list.length === 0 ? "none" : data.own_start_list.map((r, k) => (
           <span key={r.symbol} data-testid={`pt-own-start-${r.symbol}`}>
@@ -138,7 +137,7 @@ function Lists({ data }: { data: ScreenResponse }) {
           </span>
         ))}
       </p>
-      <p aria-label="Unavailable" data-testid="pt-unavailable-list" style={{ margin: "4px 0" }}>
+      <p aria-label="Unavailable" data-testid="pt-unavailable-list" className="pt-meta">
         <strong>Unavailable {unavailable.length}{unavailable.length === 0 ? ": none" : ""}</strong>
         {[...new Set(unavailable.map((l) => l.state))].map((st, g) => {
           const group = unavailable.filter((l) => l.state === st);
@@ -154,10 +153,10 @@ function Lists({ data }: { data: ScreenResponse }) {
           );
         })}
       </p>
-      <details data-testid="pt-line-list">
+      <details data-testid="pt-line-list" className="pt-lines pt-meta">
         <summary>Lines ({drawn.length}): show or hide each coin</summary>
         {drawn.map((l) => (
-          <label key={lineKey(l)} style={{ marginRight: 10, whiteSpace: "nowrap" }}>
+          <label key={lineKey(l)}>
             <input type="checkbox" checked={!screen?.hidden.has(lineKey(l))} data-testid={`pt-line-toggle-${l.symbol}`}
               onChange={() => screen?.toggle(lineKey(l))} />
             {l.symbol}
@@ -179,7 +178,7 @@ export function ScreenView() {
   const { data, error, failedAt, loading, hidden } = screen;
   const legs = { long: selection.long, short: selection.short };
   const tabs = (
-    <div role="tablist" aria-label="Chart" data-testid="pt-chart-tabs" style={{ margin: "8px 0" }}>
+    <div role="tablist" aria-label="Chart" data-testid="pt-chart-tabs" className="pt-tabs">
       <SegButton role="tab" on={selection.chart === "returns"} testId="pt-tab-returns" onClick={() => update({ chart: "returns" })}>
         Returns since anchor
       </SegButton>
@@ -191,7 +190,7 @@ export function ScreenView() {
   );
   if (selection.chart === "co-movement") {
     return (
-      <section aria-label="Screen" data-testid="pt-screen">
+      <section aria-label="Screen" data-testid="pt-screen" className="pt-screen-view">
         {data && <Header data={data} />}
         {tabs}
         <CoMoveView />
@@ -199,33 +198,35 @@ export function ScreenView() {
     );
   }
   return (
-    <section aria-label="Screen" data-testid="pt-screen">
+    <section aria-label="Screen" data-testid="pt-screen" className="pt-screen-view">
       {data && <Header data={data} />}
       {tabs}
       <Controls />
       {data && (
-        <p data-testid="pt-anchor-resolved">
+        <p data-testid="pt-anchor-resolved" className="pt-meta">
           = {fmtUtc(data.anchor_resolved.instant)}
           {data.anchor_resolved.rounded && ` (${data.anchor_resolved.requested} rounded up to the next ${data.tf} bar)`}
         </p>
       )}
       {error && (
-        <p role="status" data-testid="pt-screen-error">
+        <p role="status" data-testid="pt-screen-error" className="pt-meta">
           {plainError(error)}
           {data ? ` Showing the chart loaded at ${formatWhen(data.generated_at)} (failed at ${formatWhen(failedAt)}).` : ""}
         </p>
       )}
-      {!data && !error && <p>{loading ? "Loading the chart…" : "No chart."}</p>}
+      {!data && !error && <p className="pt-meta">{loading ? "Loading the chart…" : "No chart."}</p>}
       {data && (
         <>
-          <p data-testid="pt-counts">{countsLine(data, hidden)}</p>
-          <ScreenChart data={data} series={toSeries(data, legs, hidden)} legs={legs} hidden={hidden} />
-          <p data-testid="pt-legend">
-            BTC (reference): dashed, page text colour · long leg and short leg: leg colours, named at the line end · Other coins:
-            light grey, one line each ({visibleLines(data, hidden).filter((l) => !l.is_btc_reference &&
-              l.symbol !== legs.long && l.symbol !== legs.short).length}) · started after anchor: dotted
-          </p>
-          <p data-testid="pt-caption">{captionFor(data.mode, data.tf)}</p>
+          <p data-testid="pt-counts" className="pt-meta">{countsLine(data, hidden)}</p>
+          <div className="analytic-plot pt-plot">
+            <ScreenChart data={data} series={toSeries(data, legs, hidden)} legs={legs} hidden={hidden} />
+            <p data-testid="pt-legend" className="pt-meta">
+              BTC (reference): dashed, dark ink · long leg and short leg: leg colours, named at the line end · Other coins:
+              light grey, one line each ({visibleLines(data, hidden).filter((l) => !l.is_btc_reference &&
+                l.symbol !== legs.long && l.symbol !== legs.short).length}) · started after anchor: dotted
+            </p>
+            <p data-testid="pt-caption" className="pt-meta">{captionFor(data.mode, data.tf)}</p>
+          </div>
           <Lists data={data} />
         </>
       )}

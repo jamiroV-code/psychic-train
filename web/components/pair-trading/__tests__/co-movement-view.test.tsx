@@ -117,12 +117,13 @@ describe("co-movement columns, tab and drawer", () => {
     expect(screen.getByTestId("pt-cm-leg-QZX")).toBeInTheDocument();
   });
 
-  it("the chosen legs' buttons are filled in the leg colours", async () => {
+  it("the chosen legs' buttons are filled in the leg colours (palette tokens)", async () => {
     nav.query = "long=SHIB&short=POL";
     renderPage(() => Promise.resolve(data()));
     await screen.findByTestId("pt-cm-corr-SHIB");
-    expect(screen.getByTestId("pt-choose-long-SHIB").style.background).toBe("rgb(59, 130, 246)");
-    expect(screen.getByTestId("pt-choose-short-POL").style.background).toBe("rgb(249, 115, 22)");
+    expect(screen.getByTestId("pt-choose-long-SHIB").style.background).toBe("var(--series-1)");
+    expect(screen.getByTestId("pt-choose-short-POL").style.background).toBe("var(--series-7)");
+    expect(screen.getByTestId("pt-choose-long-SHIB").style.color).toBe("var(--an-bg)");
     expect(screen.getByTestId("pt-choose-long-POL").style.background).toBe("");
     expect(screen.getByTestId("pt-choose-long-SHIB").getAttribute("aria-pressed")).toBe("true");
   });

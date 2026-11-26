@@ -9,7 +9,7 @@ export function MarketCell({ symbol, cell }: { symbol: string; cell: UniverseMar
       {cell.state === "ok" && cell.market ? (
         <>
           <span>{cell.market}</span>{" "}
-          <span style={{ opacity: 0.7 }}>
+          <span className="pt-muted">
             {cell.kind} · {cell.quote}
           </span>
           {cell.multiplier !== null && cell.multiplier !== 1 && (
@@ -20,7 +20,7 @@ export function MarketCell({ symbol, cell }: { symbol: string; cell: UniverseMar
           )}
         </>
       ) : (
-        <span style={{ opacity: 0.7 }}>{legacy ? "legacy market, identity unverified" : VALUE_STATE_PHRASE[cell.state]}</span>
+        <span className="pt-muted">{legacy ? "legacy market, identity unverified" : VALUE_STATE_PHRASE[cell.state]}</span>
       )}
     </td>
   );

@@ -4,9 +4,10 @@
   /**
    * Pair Trading co-movement scatter (Phase 03 Step CM7; REF 17.3). x = correlation of returns with BTC on the
    * fixed -0.2..1.0 domain (lower values sit at the left edge; the page lists them), y = ratio volatility vs BTC per
-   * day on a log scale. Neutral dots; only the chosen legs keep their leg colour and a label; the hovered coin is
-   * labelled; no threshold line. Dragging a rectangle reports it in data space (`onBrush`), which filters the coin
-   * list; the page's Clear button resets it.
+   * day on a log scale. Neutral dots in faint plot ink; only the chosen legs keep their leg colour and a label; the
+   * hovered coin is labelled; no threshold line. Colours are the `--pt-ink-*` identities and the analytical tokens
+   * (`lib/pair-trading/chart-ink.ts`; the host sits on `.analytic-plot`), never literals. Dragging a rectangle reports
+   * it in data space (`onBrush`), which filters the coin list; the page's Clear button resets it.
    */
   let {
     dots = [],
@@ -18,8 +19,8 @@
     formatVol = (v) => String(v),
   } = $props();
 
-  const PAD = { left: 56, right: 16, top: 12, bottom: 30 };
-  const COLOR = { long: "#3b82f6", short: "#f97316", other: "#9ca3af" };
+  const PAD = { left: 68, right: 16, top: 12, bottom: 38 };
+  const INK = { long: "var(--pt-ink-long)", short: "var(--pt-ink-short)", other: "var(--pt-ink-other)" };
   let width = $state(800);
   let hover = $state(null);
   let drag = $state(null);
@@ -85,10 +86,10 @@
     <text x={12} y={(PAD.top + height - PAD.bottom) / 2} transform="rotate(-90 12 {(PAD.top + height - PAD.bottom) / 2})"
       text-anchor="middle">ratio volatility vs BTC per day (log)</text>
     {#each placed as d (d.key)}
-      <circle cx={d.px} cy={d.py} r={d.kind === "other" ? 3.5 : 5} fill={COLOR[d.kind]} data-key={d.key}
+      <circle cx={d.px} cy={d.py} r={d.kind === "other" ? 3.5 : 5} style:fill={INK[d.kind]} data-key={d.key}
         fill-opacity={d.kind === "other" ? 0.6 : 1} />
       {#if d.kind !== "other" || hover === d.key}
-        <text x={d.px + 7} y={d.py - 6} class="label" fill={COLOR[d.kind]}>{d.symbol} {format(d.x)}</text>
+        <text x={d.px + 7} y={d.py - 6} class="label" style:fill={INK[d.kind]}>{d.symbol} {format(d.x)}</text>
       {/if}
     {/each}
     {#if rect}
@@ -100,22 +101,21 @@
 <style>
   .pt-cm {
     width: 100%;
-    font-size: 11px;
+    font-size: 12px;
     user-select: none;
   }
   .grid {
-    stroke: rgba(156, 163, 175, 0.25);
+    stroke: var(--an-grid);
   }
   text {
-    fill: currentColor;
-    opacity: 0.8;
+    fill: var(--an-ink-2);
   }
   .label {
     font-weight: 600;
   }
   .brush {
-    fill: rgba(107, 114, 128, 0.12);
-    stroke: #6b7280;
+    fill: color-mix(in srgb, var(--an-ink-3) 12%, transparent);
+    stroke: var(--an-axis);
     stroke-dasharray: 4 3;
   }
 </style>

@@ -3,24 +3,26 @@
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 
-/** The chosen long and short legs (URL state, shared by every view). Must render inside `<Suspense>`. */
+/** The chosen long and short legs (URL state, shared by every view). Must render inside `<Suspense>`.
+ *  A chosen leg shows the line identity the chart uses as a swatch beside its name; an empty leg a dashed rule. */
 export function SelectionBar() {
   const { symbols } = useUniverse();
   const { selection, update } = usePairSelection(symbols);
   return (
-    <section aria-label="Legs" data-testid="pt-selection-bar" style={{ display: "flex", gap: 16, margin: "8px 0" }}>
+    <section aria-label="Legs" data-testid="pt-selection-bar" className="pt-legs">
       {(["long", "short"] as const).map((leg) => (
-        <span key={leg} data-testid={`pt-${leg}-leg`}>
+        <span key={leg} data-testid={`pt-${leg}-leg`} className="pt-leg">
+          <span aria-hidden="true" className={`pt-leg__swatch pt-leg__swatch--${selection[leg] ? leg : "none"}`} />
           {leg === "long" ? "Long leg" : "Short leg"}: <strong>{selection[leg] ?? "none chosen"}</strong>
           {selection[leg] && (
-            <button type="button" onClick={() => update({ [leg]: null })} style={{ marginLeft: 6 }}>
+            <button type="button" onClick={() => update({ [leg]: null })}>
               Clear
             </button>
           )}
         </span>
       ))}
       {selection.notes.map((n) => (
-        <span key={n} role="note" data-testid="pt-selection-note">
+        <span key={n} role="note" data-testid="pt-selection-note" className="pt-meta">
           {n}
         </span>
       ))}
