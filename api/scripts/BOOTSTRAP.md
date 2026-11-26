@@ -250,3 +250,15 @@ Replace the example root, not the protected source/cache paths. `--backfill --st
 - Historical assessment is revised-history with modeled release lags and retrospectively selected weights, not certified as-published or out-of-sample performance. Check actual availability before interpreting any association/forward summary. The observed full-sixteen history is currently very short; do not infer validity from it or fill gaps to create a backtest.
 - No recurring task is registered by these commands. The planned daily target is 12:30 UTC, subject to separately approved provider/root/schedule/deployment settings. No owner thresholds, configuration or confirmation is seeded.
 
+### Owner-PC launcher
+
+`deploy/run-htf-refresh.ps1` performs one normal bounded refresh through the configured absolute `UvPath` and frozen API lock. Its source defaults to the checkout containing that script, **not** the shared config's canonical repo; pass `-RepoRoot` and `-HtfRoot` explicitly in Scheduler. `-DryRun` prints those exact settings without contacting providers. It does not register tasks, retry, pull, change existing collectors, or create owner decisions.
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy/run-htf-refresh.ps1 -RepoRoot C:/Users/jamir/Documents/my_site-perp-stance-s1 -HtfRoot C:/Users/jamir/AppData/Local/my_site/htf -DryRun
+```
+
+Private logs: `%LOCALAPPDATA%/my_site/logs/htf-refresh.log` (dated outcomes) plus `htf-refresh.last.stdout.log` / `.last.stderr.log` (latest pass). Nonzero collector status propagates to the task. Task-level `IgnoreNew` prevents overlapping scheduled launches; the provider budget and generation CAS still protect manual/other concurrent operations.
+
+The owner explicitly selected `deploy_and_daily` on 2026-11-26. **Registered and exercised:** `mysite-htf-refresh`, 12:30 UTC year-round and at logon with missed-run catch-up, interactive current user/Limited, no wake or automatic retries, `IgnoreNew`, 30-minute limit. The first manual Scheduler firing returned 0; future timed/logon firing has not yet been observed. Deployment/served-page proof, exact command/boundary and rollback are in `deploy/README.md` under Bitcoin Context private publication. No other collectors or owner decisions were changed.
+

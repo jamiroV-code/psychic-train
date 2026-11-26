@@ -60,6 +60,7 @@ invented overlays (north-star rule, unchanged from the rest of the app).
 ## Bitcoin Context — independent HTF evidence
 
 The owner-approved independent model lives on **`/bitcoin-context`**, not on the homepage and not under the page name Cycle. It retains sixteen concepts/relative weights with explicit independent transforms and source qualifications. One cache-only numeric source is optionally selectable in the direction instrument's HTF lane; nothing configures a model or confirms an owner reading automatically.
+The private page and daily refresh task were published/activated on 2026-11-26 after separate interactive owner approval; see `deploy/README.md` → Bitcoin Context private publication for exact settings, actual served proof and rollback. The first Scheduler-launched pass succeeded; future automatic firing and predictive performance are not certified by that result.
 
 - Calculation contract and build evidence: `active/bitcoin-bottom-htf_26-11-26/justowling-htf-cycle-score-independent_PLAN_26-11-26.md` and its linked SPEC/source REF.
 - Pure scorer: `api/analytics/htf_evidence.py`; cache-only view/direction binding: `api/analytics/htf_view.py`.

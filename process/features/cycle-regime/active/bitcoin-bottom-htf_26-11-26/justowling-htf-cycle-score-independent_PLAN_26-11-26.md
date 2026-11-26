@@ -10,8 +10,8 @@ metadata:
 
 # Justowling independent HTF score — build plan
 
-**Current mode:** S1–S3 IMPLEMENTED AND LOCALLY VERIFIED. S4 production deployment/recurring collection remains unactivated; no owner direction rules or confirmations were written.
-**Readiness:** PASS for the selected independent implementation and tested private-use surface. This is not faithful BitcoinBottom approval, predictive-performance validation, or production/deployment acceptance.
+**Current mode:** S1–S4 PRIVATE PUBLICATION COMPLETE after separate owner operational approval. Actual private page and first Scheduler-launched refresh verified; no owner direction rules or confirmations written.
+**Readiness:** PASS for the selected independent implementation and exercised private operational surface. Not faithful BitcoinBottom approval, predictive-performance validation, public/commercial permission, or a guarantee of future scheduled firing/provider uptime.
 **Owner decisions:** interactive `independent_free` and `reported_local_windows`, 2026-11-26. No BitcoinBottom owner contact; no paid feeds, signup, local full node or public/commercial deployment.
 
 ## Selected contracts
@@ -109,7 +109,7 @@ After S1–S3 evidence is green, review exact provider use/attribution, selected
 - ETF gate resolved: no-key 200, 709 unique reported sessions/721 expected, twelve retained historical holes, complete last 136 sessions. Source scalar BTC units reconcile with cumulative changes; paid fund-level route refused and not bypassed. Owner selected qualified reported/local-window proxies. Actual recent-window smoke and 11 additional transform-boundary assertions passed; no full aggregate or installed reading claimed.
 - At that planning checkpoint, no application code, provider configuration, scheduled task, existing cache, private decision/history store, production build or deployment had changed. The implementation record below supersedes that checkpoint for source-code status only.
 
-**Next after the completed build:** separately authorized S4 operational activation using the exact private root/provider budget/deployment settings. Do not restart faithful BitcoinBottom research, seek owner contact, buy feeds or invent a default direction model. Production deployment/recurring collection and owner configuration remain unperformed.
+**Next:** use the published Bitcoin Context page; optionally choose an HTF mapping and explicitly confirm a reading in the direction rulebook. No default mapping/confirmation is supplied by this implementation. Registered daily/logon collection uses the exact separately authorized settings below; monitor dated freshness and explicit failure states rather than assuming continuous PC/provider availability.
 
 ## Final build-readiness verdict
 
@@ -135,6 +135,8 @@ These limitations are understood in the selected independent method. Implementat
 - S2 interface: `score_dataset(dataset, *, data_day=None, cut=None, basis='first_seen') -> HtfEvidence`; `score_history(dataset, start_day, end_day, *, basis='modeled_lag') -> list[HtfEvidence]`. Pure calculations; no HTTP/store writes. Store interface: `load_dataset(root=None)`, `read_evidence(root=None)`, `read_history(root=None)` and atomic `publish_generation(dataset, evidence, history, raw_snapshots=(), root=None)`; no read creates files.
 - Gate commands after integration: focused new HTF pytest files plus `api/tests/test_direction.py`; affected rendered frontend tests; TypeScript; actual disposable read-only API/browser journey at desktop/375px Paper/Dusk and keyboard/reduced-motion. No provider network in tests, no production root/config/confirmations, no broad unrelated suite.
 - Source/mathematical planning verdicts and their fixed findings above are retained. Additional implementation reviews completed with scoped PASS as recorded below; neither a document fingerprint nor a code review alone establishes installed-model or predictive-performance readiness.
+
+The following implementation record describes the **pre-activation local build checkpoint**. Its “not activated” statements were correct then and are superseded only by the separately authorized S4 publication record at the end.
 
 ## Implementation and verification record — 2026-11-26
 
@@ -180,3 +182,19 @@ Private disposable proof is retained under `%TEMP%/justowling-bitcoin-context-bu
 **Not exercised/activated:** full fresh live collector acquisition, production deploy/build/restart, recurring task, physical phone/network acceptance, full-repository suites, comprehensive accessibility certification or predictive validation. No commit, push, merge, provider account/payment or permission change was performed. The original faithful track remains blocked/non-selected.
 
 **S4 only after separate operational authorization:** review provider terms/purpose and exact private root, run the bounded current acquisition, deploy through the existing home-PC workflow, then verify the actual private served page. Any recurring task needs its exact command/path/schedule authorized. Direction mapping/thresholds and dated reading confirmation remain the owner's explicit choices; this build intentionally leaves them empty.
+
+## S4 private operational acceptance — 2026-11-26
+
+**Owner authority:** after “go to next step”, an interactive form explicitly selected **`deploy_and_daily`** for the existing Tailscale URL, private `%LOCALAPPDATA%/my_site/htf` root, current-user daily 12:30 UTC + logon/missed-run catch-up, no elevation/wake/retries, and no direction rules/confirmation. No accounts, payment or public exposure.
+
+**PASS for the exercised private scope:** actual full four-provider acquisition returned `ok/full-16`, all sixteen current factors, crypto day 2026-11-25 and 5,975 retained historical cuts. The independently qualified method and eight-valid-day full-profile history limitation remain unchanged; no performance/calibration approval. All data/raw snapshots/budgets stay outside Git.
+
+Source committed locally as `3b8e44e89894f97d4c00f4baa3bd41bdbb2a9b07`; no push or merge. Production island + Next build passed after restoring missing generated dependency links with the existing frozen offline lock (the initial missing-Vite failure is not a pass). Web tree `552dcdca41e9c8f508f0d491a291238ab82de6f4`, build `UUqvrA0BVjAWx1RX3wpor`, clean marker; normal startup guards and served-build smoke passed.
+
+Actual API and `/bitcoin-context` passed on `http://100.112.66.11:8000` / `:3000`; both listeners verified Tailscale-only. Paper/Dusk ×1440/375 had zero measured contrast/size/overflow failures over 470 painted text nodes each. Actual optional source showed its rounded observation, selected only for HTF and was excluded from Cycle. No homepage ledger. Unsaved editor closed without writes: config/inputs and the exact private direction DB hash stayed unchanged. Existing Perp rendered four panes/eight canvases with old stale funding/OI honestly labelled; its stores/collectors/models were not changed. Zero browser HTTP writes/page errors/external requests. One incorrect automation button selector was corrected to the actual disclosure, not “fixed” by changing the product.
+
+`mysite-htf-refresh` was registered with the approved exact action/root/user, offset-aware 12:30 UTC daily boundary, logon trigger, StartWhenAvailable, `IgnoreNew`, 30-minute limit and no wake/retries. Its **actual manually initiated Scheduler firing returned 0**; a real bounded tail acquisition kept the same semantic identity and retained the already-budgeted ETF series. Windows reported next run 2026-11-27 12:30:30 UTC. Future timed/logon firing and physical phone/network drills were not observed/rerun; the PC must be on with the interactive user logged in. No other task actions/principals/security/listener policy were changed.
+
+**Receipt and rollback:** `deploy/README.md` → Bitcoin Context private publication documents exact command, UTC-equivalent exported boundary, logs, durable data/budget paths and safe source/build-aligned rollback. Private `%LOCALAPPDATA%/my_site/perp-site/before-bitcoin-context-2026-11-26T19-36-12-094Z/` retains prior build/islands, launchers/task actions/XML, matching previous source archive and actual publication/browser receipt/screenshots. Do not overwrite unrelated source edits or owner histories or reset the provider budget. Source/build archive alone is not a runnable Git/dependency installation.
+
+Runbook launcher/parse/dry-run checks, real full/tail collector runs, actual Scheduler result and published browser proof are the S4 evidence. The earlier narrow product suites were not rerun solely for deployment; no broad audit, new unrelated test suite, Perp market-model installation, owner confirmation, account/payment or data publication was performed. Original faithful BitcoinBottom gates remain blocked/non-selected.
