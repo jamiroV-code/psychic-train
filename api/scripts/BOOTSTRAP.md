@@ -208,3 +208,45 @@ E2E_CACHE_ROOT=/absolute/disposable/perp-s4-e2e E2E_API_PORT=8001 E2E_WEB_PORT=3
 ```
 
 This Bash-form invocation lets Playwright supply the explicit seed/API overrides above; do not invoke the seeder directly with inherited operational roots. Set `PLAYWRIGHT_CHROMIUM_PATH` only when using an installed browser. Repeat the identical command without manual deletion for repeat-safety evidence. For another port, also change the test process's `NEXT_PUBLIC_API_BASE_URL`. Unit/fixture commands and current passed-versus-pending evidence are in `process/context/tests/all-tests.md`; accepted S3 counts are not S4 totals. Known Narrative 375px accepted failures are not converted into green compatibility evidence.
+
+## 13. Bitcoin Context — private HTF evidence
+
+`/bitcoin-context` and `GET /api/bitcoin-context` read one retained generation. They do not fetch providers, initialize a store, install direction rules, or confirm readings. The homepage catalogue exposes one optional HTF-only source, `justowling_htf_bottom_evidence`; the detailed ledger/history are on the separate page, not a new Cycle page.
+
+This independent sixteen-factor method is not a faithful BitcoinBottom replica or a calibrated probability. Coin Metrics fixings, Bitview's **150d** LTH/oracle-valued metrics, official OFR FSI and qualified reported/revisable BGeometrics ETF proxies have distinct definitions. ETF fund completeness and actual investor cost basis are not asserted. Keep the source qualifications/attribution visible; public/commercial use or redistribution requires a fresh review.
+
+### Private roots and explicit commands
+
+`SCREENER_HTF_ROOT` defaults to `%LOCALAPPDATA%/my_site/htf` on Windows (the user-local share directory elsewhere). It must be outside the source checkout and market cache, without linked/junction traversal. API and manual collector must use the same selected root. Raw responses, dated source data, checkpoints, evidence/history and audit metadata stay outside Git.
+
+The following acquisition commands contact the approved providers. Run them only as an explicitly authorized owner-PC operation; this runbook does not activate production or register a task:
+
+```bash
+# Initial acquisition / full source-method reconciliation:
+uv run --project api --frozen python -m api.scripts.refresh_htf --root /absolute/private/htf --backfill
+
+# Normal bounded tail refresh (separate from page reads):
+uv run --project api --frozen python -m api.scripts.refresh_htf --root /absolute/private/htf
+
+# Resume a completed acquisition after scoring/interruption, with NO acquisition:
+uv run --project api --frozen python -m api.scripts.refresh_htf --root /absolute/private/htf --resume
+
+# Recompute the active retained dataset, with NO acquisition:
+uv run --project api --frozen python -m api.scripts.refresh_htf --root /absolute/private/htf --offline
+
+# Offline availability-first, revised-history descriptive research:
+uv run --project api --frozen python -m api.scripts.assess_htf --root /absolute/private/htf --start YYYY-MM-DD --end YYYY-MM-DD
+```
+
+Replace the example root, not the protected source/cache paths. `--backfill --start YYYY-MM-DD` bounds a compatible acquisition; it cannot silently combine incompatible method versions. Missing older history does not redefine ATH/reference origins. An incompatible method requires reconciliation from the fixed origin. Backfills are explicitly bounded; a truncated response is an error, not silently shortened history.
+
+### Budgets, failure and history
+
+- CM is sequential at no faster than one request/second; Bitview requests are sequential/modest; OFR is one published aggregate CSV. There is no FRED/Farside substitution or generic retry framework in this feature.
+- This model makes at most one attempted BGeometrics data query per rolling 24 hours, using the shared `%LOCALAPPDATA%/my_site/htf-budget/budget.sqlite3` ledger regardless of selected data root. Other consumers can still exhaust upstream quotas. Stop on 429; never delete/reset the ledger or rotate roots/hosts/IPs/keys to bypass a limit. A subsequent run may use retained ETF data with its original dates; it does not make it fresh.
+- Completed acquisition is staged before scoring. `--resume` uses the saved inputs without re-fetching and refuses if another run has moved the active generation. Publication uses compare-and-swap and one atomic pointer; failure does not redate or overwrite active evidence. Existing generations/raw objects remain for audit; do not edit them to repair a score.
+- Current reconstruction uses every applicable factor. The flow proxy independently needs 136 complete ETF sessions; the price proxy needs 126. Historical holes remain unavailable. Before 2024-01-11 the explicit historical profile has fourteen factors; after launch missingness never falls back to fourteen. OFR holes also propagate through required peak/reference windows.
+- Data day, collection/first-seen/evaluation times and component measurement dates are different. The technical factor shows both weekly and monthly ends. A read rechecks the cached freshness boundary but never acquires/recalculates source data.
+- Historical assessment is revised-history with modeled release lags and retrospectively selected weights, not certified as-published or out-of-sample performance. Check actual availability before interpreting any association/forward summary. The observed full-sixteen history is currently very short; do not infer validity from it or fill gaps to create a backtest.
+- No recurring task is registered by these commands. The planned daily target is 12:30 UTC, subject to separately approved provider/root/schedule/deployment settings. No owner thresholds, configuration or confirmation is seeded.
+

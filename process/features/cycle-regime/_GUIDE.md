@@ -57,7 +57,19 @@ e.g. BTC dominance), `unavailable` (a live fetch/adapter failure), `stale` (serv
 past its TTL). Nothing is drawn on the charts beyond the series themselves — no markers, bands, or
 invented overlays (north-star rule, unchanged from the rest of the app).
 
-## Current Status
+## Bitcoin Context — independent HTF evidence
+
+The owner-approved independent model lives on **`/bitcoin-context`**, not on the homepage and not under the page name Cycle. It retains sixteen concepts/relative weights with explicit independent transforms and source qualifications. One cache-only numeric source is optionally selectable in the direction instrument's HTF lane; nothing configures a model or confirms an owner reading automatically.
+
+- Calculation contract and build evidence: `active/bitcoin-bottom-htf_26-11-26/justowling-htf-cycle-score-independent_PLAN_26-11-26.md` and its linked SPEC/source REF.
+- Pure scorer: `api/analytics/htf_evidence.py`; cache-only view/direction binding: `api/analytics/htf_view.py`.
+- Private atomic generations/checkpoints: `api/data/htf_store.py`, `api/data/htf_checkpoint.py`; provider adapters are separate from existing regime/FRED/Farside collectors.
+- Manual refresh/offline resume/research: `api/scripts/refresh_htf.py`, `api/scripts/assess_htf.py`; commands and budget/activation boundaries: `api/scripts/BOOTSTRAP.md` §13.
+- Read-only API: `api/routers/bitcoin_context.py`; separate UI: `web/components/bitcoin-context/`, preserving Paper/Dusk.
+
+The original faithful BitcoinBottom program is separately blocked/non-selected; this independent implementation does not approve it. Actual historical gaps, the distinct pre-ETF profile and unvalidated predictive performance remain explicit. Implementation verification is not production activation.
+
+## Regime dashboard status
 
 Status: **✅ VERIFIED and archived (24-09-26).** All six RFCs (`RFC-001`..`RFC-006`) are implemented,
 committed to `main`, and every automated test gate is green (pytest, vitest, tsc, `next build`,
@@ -75,7 +87,7 @@ UTC, commits to `main`) — no manual scheduling step is needed.
 
 ```
 process/features/cycle-regime/
-  active/       -- in-progress plans for this feature (each task lives inside a {slug}_{date}/ task folder); currently empty
+  active/       -- in-progress task folders, including bitcoin-bottom-htf_26-11-26 (selected independent build; original faithful track non-selected)
   completed/    -- archived completed plans
     regime-dashboard_24-09-26/  -- the shipped dashboard's plan, RFC phase reports, feasibility doc
   backlog/      -- deferred/future plans (e.g. FRED ALFRED point-in-time vintages)

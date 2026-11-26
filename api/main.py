@@ -49,7 +49,7 @@ from api.routers import attention as attention_router
 from api.routers import discovery as discovery_router
 from api.routers import equities
 from api.routers import baskets, layout, narrative, onchain_activity, pairs, perp, refresh, regime, screener, symbols, watchlist
-from api.routers import direction
+from api.routers import bitcoin_context, direction
 
 
 @asynccontextmanager
@@ -133,6 +133,7 @@ app.include_router(equities.router)
 app.include_router(symbols.router)
 app.include_router(perp.router)
 app.include_router(direction.router)
+app.include_router(bitcoin_context.router)
 
 
 @app.get("/api/health")

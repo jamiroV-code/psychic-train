@@ -21,6 +21,7 @@ TODAY = pd.Timestamp('2026-11-25', tz='UTC')
 def world(tmp_path, monkeypatch):
     monkeypatch.setattr(cache, 'CACHE_ROOT', tmp_path / 'market')
     monkeypatch.setenv('SCREENER_DIRECTION_DB_PATH', str(tmp_path / 'private' / 'history.sqlite3'))
+    monkeypatch.setenv('SCREENER_HTF_ROOT', str(tmp_path / 'private-htf'))
     monkeypatch.setattr(direction_sources, 'utc_today', lambda: TODAY)
     class Clock(datetime):
         @classmethod
