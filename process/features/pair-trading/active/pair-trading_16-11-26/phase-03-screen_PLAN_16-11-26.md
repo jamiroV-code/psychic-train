@@ -943,3 +943,32 @@ The four E2E failures:
   - tsc, build:islands, next build: all rc 0.
   - `git diff --check 3b0855dc..HEAD`: clean.
   - E2E and pytest: left to the independent EVL.
+
+### UI adoption (owner 26-11-26; worker P03UiMerge, Opus)
+
+- **Merge.** `e7dd98ed` = `git merge --no-ff 63169177` (perps branch `claude/perp-rfc002-s2`, justowling Paper/Dusk UI; the perps branch was only read). Four conflicts, all whole-file because the perps side committed these files with CRLF; resolved by a three-way merge on the CR-stripped perps side, kept LF:
+  - `api/main.py`: both router sets (pair_trading import and include_router; perp and direction routers and the perp lifespan).
+  - `web/components/shell/AppNav.tsx`: the new rail (OwlMark, ThemeToggle, app-rail classes) with one `ROUTES` row "Pair Trading" after "Pairs".
+  - `web/islands/entry.js`: both mount sets (PerpPane; PairTradingScreen and PairTradingCoMovement with their live-props keys).
+  - `web/playwright.config.ts`: the perps version plus Pair Trading's env (`PAIR_TRADING_IDENTITY_PATH`, `PAIR_TRADING_SOURCES_PATH`, `PAIR_TRADING_COLLECTOR=0`) and its seeder in the webServer chain.
+  - Semantic fix in the merge commit: `web/e2e/route-inventory.ts` gets one `/pair-trading` row (ready `pt-chart`), so the perps route-coverage test and the contrast audit cover the page.
+- **Restyle.** `0eb4528c` (Pair Trading files only; red run 18:15:32Z on `e7dd98ed`: chart-ink test unresolved import, leg-button test 1 failed):
+  - `web/lib/pair-trading/chart-ink.ts` (new): identities as tokens: long `--series-1`, short `--series-7` (the two-leg pair of the perps simple-lines bands; neither the green nor the red slot), BTC `--an-ink-1` dashed, other coins `--an-ink-3` faint, text on a filled leg `--an-bg`; set once on the section as `--pt-ink-*`. Test `chart-ink.test.ts` reads `globals.css`: tokens only, same value in Paper and Dusk, legs and BTC at least 4.5:1 on the plot ground, mirrors `chart-palette.ts`.
+  - `web/app/pair-trading/pair-trading.css` (new, imported by the section layout): layout and type on the shell tokens; underlined chart tabs; segmented controls with the label outside the box and the selected segment raised (sh-3, ink-1, accent rule); narrative chips; leg bar with line-identity swatches; tables; drawer; attribution. The coin list's inline `<style>` block moved here with token colours.
+  - Both islands sit on `.analytic-plot` (light in both palettes); every stroke, fill and label comes from `--pt-ink-*` and `--an-*`. Time tick labels 6 px lower, scatter padding wider, drawer sparkline range labels separated: no text overlaps.
+  - Wording kept except the legend "BTC (reference): dashed, page text colour" -> "dashed, dark ink" (in Dusk the plot ink no longer equals the page text). The leg-button vitest now expects the tokens.
+- **Baseline (temp worktree at 63169177, LF, removed after) vs head `0eb4528c`:**
+
+| Gate | Baseline 63169177 | Head 0eb4528c |
+| --- | --- | --- |
+| pytest `api/` | 4367 passed, 15 skipped, 5 deselected (38:23) | 4817 passed, 15 skipped, 8 deselected (43:36) |
+| vitest | 662 passed, 70 files | 806 passed, 81 files |
+| tsc | rc 0 | rc 0 |
+| build:islands | rc 0 | rc 0 |
+| next build | rc 0 (12 pages) | rc 0 (13 pages) |
+| E2E (pairs, screener, narrative, contrast, perp, perp-label-scope; head also pair-trading-screen) | 58 passed, 12 failed | 79 passed, 13 failed: the same 12 plus PT "filter by narrative and list Unassigned coins" |
+
+- **Failure classification:** the 12 shared failures are pre-existing on 63169177 (narrative My baskets x8, contrast "narrative with baskets and rows", screener weekly bars, thin-history symbol, BTC leg chart x2); none touch Pair Trading. The 13th failed once while the full pytest ran in parallel (shown 4, expected 1: the third click read the narrative filter before the second click's URL update landed); `pair-trading-screen.spec.ts` rerun alone at 19:03Z: 19 passed. The contrast audit passed for `/pair-trading` in Paper and Dusk, and perp-label-scope passed for it. Both E2E stacks first timed out starting the web server (120 s) while two pytest runs loaded the PC; the reruns started normally.
+- **Preview checks (ports 8140/3140, mtime-preserving copy `%TEMP%/pt_uipreview/store` of `pt_p03preview/store`):** text-overlap audit (every visible text line box, 5 states x 2 palettes): 0 overlaps; contrast audit with the contrast-spec measurement: 0 offenders, minimum 5.50:1 in both palettes. Screenshots at 1400 px: `%TEMP%/pt_p03shots/ui-{paper,dusk}-{1-default,2-sol-long-eth-short,2b-screen-panel,3-co-movement,4-coin-list,5-drawer,5b-drawer-panel,6-status}.png`.
+- **Whitespace:** `git diff --check e7dd98ed..0eb4528c` and `git diff --check 63169177 e7dd98ed` clean. `339e6f1d..e7dd98ed` shows the perps side's CRLF in 75 files plus 3 perps findings (blank line at EOF in the direction-instrument plan, trailing spaces in two font OFL texts), all identical to 63169177.
+- **Registry:** new Pair Trading files `web/app/pair-trading/pair-trading.css`, `web/lib/pair-trading/chart-ink.ts` and its test, and the shared `web/e2e/route-inventory.ts` row need registry lines (Main).
