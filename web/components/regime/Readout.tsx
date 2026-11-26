@@ -66,15 +66,15 @@ export function Readout({ model, composite, hoverIndex }: ReadoutProps) {
     <div
       data-testid="regime-readout"
       data-hovering={hoverIndex !== null ? "true" : "false"}
-      style={{ display: "grid", gridTemplateColumns: "repeat(8, minmax(0, 1fr))", gap: 8, fontSize: 12 }}
+      style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 110px), 1fr))", gap: 8, fontSize: 12 }}
     >
       {cells.map((cell) => (
         <div key={cell.id} data-testid={`regime-readout-cell-${cell.id}`}>
-          <div style={{ color: "#8a8f98" }}>{cell.label}</div>
+          <div style={{ color: "var(--ink-2)" }}>{cell.label}</div>
           {cell.lines.map((line) => (
             <div key={line}>{line}</div>
           ))}
-          <div data-testid={`regime-readout-date-${cell.id}`} style={{ color: "#8a8f98" }}>
+          <div data-testid={`regime-readout-date-${cell.id}`} style={{ color: "var(--ink-2)" }}>
             as of {date}
           </div>
         </div>

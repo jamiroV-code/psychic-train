@@ -27,6 +27,7 @@ export function BasketTable({ baskets }: BasketTableProps) {
     });
 
   return (
+    <div className="table-scroll" role="region" aria-label="Basket statistics" tabIndex={0}>
     <table data-testid="attention-table" className="basket-table">
       <thead>
         <tr>
@@ -67,5 +68,6 @@ export function BasketTable({ baskets }: BasketTableProps) {
         })}
       </tbody>
     </table>
+    </div>
   );
 }

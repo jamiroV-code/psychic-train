@@ -39,6 +39,64 @@ Full plan (with the long version of every step): `process/general-plans/active/d
 tests check script text; `run-perp-collector.ps1` has a Windows PowerShell `-DryRun` behavior
 test. Run the parse check (B5) and dry runs (B6) before anything else.
 
+## Current Perp publication (22-11-26)
+
+The user subsequently authorized actual-site publication. The existing private URL now includes **`http://100.112.66.11:3000/perp`**, built from **`C:\Users\jamir\Documents\my_site-perp-stance-s1`**, not canonical `my_site`. Only the actions of `mysite-api` and `mysite-web` were retargeted to `%LOCALAPPDATA%\my_site\perp-site\start-api.ps1` / `start-web.ps1`; logon/retry settings and principals are unchanged. These durable launchers keep the Tailscale-only bind and normal startup/smoke guards.
+
+Shared `deploy.psd1` remains unchanged, pointing at canonical `my_site`, so independent collectors are not retargeted. The API explicitly retains canonical market cache, watchlist/layout, equities, narratives and private confirmation-history paths. No data was moved or seeded. The model module list is empty. Candidate auto-pull remains disabled; the source stays pinned to this task branch, with local commits now explicitly authorized by the owner. A local commit is not a push/merge or source migration. Do not use the generic canonical-root build command below and assume it rebuilt this published candidate.
+
+**Rebuild the currently published source** after a web change (normal PowerShell; do not start another web copy):
+
+```powershell
+$source = 'C:\Users\jamir\Documents\my_site-perp-stance-s1'
+. "$source\deploy\_common.ps1"
+$config = Import-MySiteConfig -LogName 'build-web'
+$config.RepoRoot = $source
+Stop-ScheduledTask -TaskName mysite-web
+Stop-WebPortListener -Config $config
+Set-Location "$source\web"
+$env:NEXT_PUBLIC_API_BASE_URL = 'http://100.112.66.11:8000'
+$env:NEXT_TELEMETRY_DISABLED = '1'
+& 'C:\Program Files\nodejs\node.exe' node_modules/vite/bin/vite.js build --config vite.islands.config.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Island build failed; do not start a stale build.' }
+& 'C:\Program Files\nodejs\node.exe' node_modules/next/dist/bin/next build
+if ($LASTEXITCODE -ne 0) { throw 'Production build failed; restore the prior deployment before serving.' }
+Write-WebBuildMarker -Config $config
+Start-ScheduledTask -TaskName mysite-web
+```
+
+The address must match the actual current Tailscale address; changing it requires a new baked build. If generated dependency links are missing, restore the candidate's existing lock with `pnpm install --offline --frozen-lockfile` **inside its `web/`**, not a parent project or a dependency upgrade.
+
+**Rollback:** saved original actions and full task XML are at `%LOCALAPPDATA%\my_site\perp-site\before-20261122T124809Z\`. Stop only `mysite-web` and `mysite-api`, restore their `Execute`/`Arguments`/`WorkingDirectory` actions from `original-actions.json` with `New-ScheduledTaskAction` / `Set-ScheduledTask -Action`, then start API and web. Their old canonical source/build and all real stores were preserved. Do not re-register tasks, change principals/security, delete caches or restore historical data over current records.
+
+Actual-site proof and source/rollback receipts: selected Perp taskfolder `harness/site-activation/`. Four real BTC charts, ETH/full history and range controls passed on the published URL; no decision writes. Validated archive/marker reads allow 30 seconds; controls/decisions remain 10 seconds with explicit timeout errors and no retry. The owner subsequently reported the physical-phone Tailscale-on walkthrough, Tailscale-off refusal and same-Wi-Fi LAN refusal all good; machine checks corroborated listeners only on the Tailscale address and failed PC-side LAN/localhost probes. This is owner-reported phone evidence, not automated phone control or a new application-login guarantee; CORS is not authentication. No real model/trigger, public access or redistribution approval is implied.
+
+### justowling brand publication (24-11-26)
+
+The same private site now serves **justowling** with persistent Paper/Dusk selection, the original animated owl, local licensed fonts and warm semantic chart/shell styling. Operational repo/task/store names are intentionally unchanged.
+
+- Source commit `ac22490183dc1feeea3c6448ffee3746f484631f`, web tree `73fd4dd9d85c5c9c2dc76da22ae7350abe4b71fe`, build `vPjAiwMhmiZIzYFgsb0Hg`, marker `dirty:false`. The normal matching-source/startup guards passed.
+- Only web restarted. API PID20692 and both Tailscale-only listeners were preserved. No collector/config/store/security change, real model or confirmation; registry remains empty.
+- Actual served brand, stored palette across reload/navigation, finite animation, keyboard focus and real four-pane Perp/3M behavior at375px passed without console/page errors or write attempts. No fixture API is baked into this build.
+- Prior working `.next` and island assets, task actions, publication result and private full browser receipt are under `%LOCALAPPDATA%\my_site\perp-site\before-justowling-2026-11-24T17-21-58-168Z\`. Preserve source/build alignment when rolling back; do not restamp an old bundle under a different web tree.
+- Stop the known web listener before rebuilding: stopping its Scheduler wrapper alone can leave the child Node listener alive. The command above now uses the existing bounded `Stop-WebPortListener` helper after stopping `mysite-web`.
+
+### Configurable direction system (25-11-26)
+
+The homepage direction area now has an actual Python rule engine and private configuration/confirmation workflow, not the fictional design-study lookup. Paper/Dusk styling and the research routes are preserved.
+
+- **First use:** choose **Configure model** on `/`. Select real source observations for Cycle/HTF/MTF/LTF, set contribution switches, positive weights, decision boundaries and each horizon's Cycle influence. All mathematical settings are explicit; there is no installed default market model. Select and confirm each input reading in its inspector. Optional numeric-threshold suggestions remain pending until explicitly confirmed or overridden.
+- **Data:** the cache-only catalogue offers BTC closed daily/weekly/monthly/quarterly/yearly closes, period changes, SMA-12 distance and existing RSI-14; aligned closed weekly ETH/BTC; and archived monthly liquidity/dollar/stablecoin observations plus weekly BTC dominance. Each definition shows its actual availability, period, transform and observation date. Missing/incomplete periods and too-short indicator histories are unavailable, never zero or shortened lookbacks. This does not integrate missing Global M2/TOTAL or promise all definitions currently have data.
+- **Rules:** baseline is the weighted mean of every contributing confirmed input. A missing enabled input blocks the lane; it is not silently dropped. Horizons add their explicitly configured signed Cycle influence and clamp to [-1,1]. Boundary/middle-band semantics are explained in the editor. These are owner-configured rule balances, not validated market forecasts, confidence or returns.
+- **Decisions:** source and configuration revisions are checked before append. Another view or a changed observation returns409, preserving an unsaved draft rather than overwriting it. Changing input source/suggestion rules unbinds that input; changing weights/context creates a new version without rewriting old results. Revocation, pending/rejection, missing and stale states are visible. Dated prior results retain their original rule version and are never drawn as current.
+- **Perp:** only the existing confirmed-and-approved hand-over is imported. Every eligible source model remains separate with its actual data day, confirmation date and confirmed version. No second confirmation, invented expiry, combination, upper-reading feedback or automatic model approval. The deployed Perp module registry remains empty until real model definitions are separately installed/approved.
+- **Private store:** `SCREENER_DIRECTION_DB_PATH`, default `%LOCALAPPDATA%\my_site\direction\history.sqlite3`. The durable published API launcher pins this path; canonical market caches, collectors and existing Perp history are unchanged. GET does not create the store. SQLite transactions, append-only triggers and hash-linked records protect against lost updates/accidental edits; they are not authentication against a machine administrator. The app retains the existing Tailscale trust boundary, not a new login.
+- **Recovery/backup:** never delete, truncate or automatically repair unreadable history. Preserve the original database; stop the API before copying it to a separate dated backup (or use SQLite's online backup API). Keep owner records outside Git. Restoring a historical database over newer owner decisions requires an explicit owner recovery decision; a web/API rollback does not require restoring data.
+- **API:** `GET /api/direction`, `GET /api/direction/history?before=<sequence>&limit=<1..50>`; explicit JSON `POST /api/direction/config`, `/refresh` and `/inputs/{id}/reading`. All writes carry `expected_revision`; input decisions also carry the displayed `source_token`. Only the owner's UI actions write real model history.
+- **Published receipt:** source `72b155ff196a9a178af4731f12965579cd8c6557`, web tree `1edd956d48a4063f59ba148e72ce80e30597e25a`, build `WcbrG-9FUd04I41qKdNOb`, clean marker. API and web restarted through the existing tasks; normal startup guards passed and both listeners remain Tailscale-only. Actual served homepage/data/history/editor/palettes/owl and existing four-pane Perp passed without owner-decision writes. Private receipts, prior `.next`/islands, old API source archive and launcher/task actions are under `%LOCALAPPDATA%\my_site\perp-site\before-direction-2026-11-25T07-24-12-367Z\`. Preserve source/build alignment on rollback; never restamp an old bundle under another web tree.
+
+
+
 ## What Tailscale does and does not protect
 
 | Protects | Does not protect |
@@ -77,8 +135,8 @@ address from B1. Condensed from the plan's Section B; report results back when d
 **TL;DR** — Clone the repo on the new Windows PC, install prerequisites, copy gitignored
 cache paths off the old PC, then **recreate `deploy.psd1` and re-run `deploy\build-web.ps1`**
 so the new machine's Tailscale address gets baked in. Never copy `web\.next`, `.venv` or
-`node_modules`. Most caches can be rebuilt; Hyperliquid perp snapshots are forward-only and
-irreplaceable, so copy `api\data\cache\perp\` rather than expecting a regeneration.
+`node_modules`. Most caches can be rebuilt; Hyperliquid perp snapshots and the local confirmation
+history are irreplaceable. Copy `api\data\cache\perp\` and, when present, `api\data\local\perp\confirmations.jsonl`.
 
 Use this section when the app moves to a **different** machine than the one that first held
 the caches. The ordinary first-time setup above assumes the repo and the caches already live
@@ -89,6 +147,7 @@ on the same PC; that assumption does not hold for a migration.
 | Path | What it is | Needed by |
 |---|---|---|
 | `api\data\cache\perp\` | **Irreplaceable, forward-only Hyperliquid BTC/ETH snapshots.** Copy intact; missed history cannot be regenerated. | `/perp` |
+| `api\data\local\perp\confirmations.jsonl` | **Private, irreplaceable owner confirmations/rejections/approvals.** Stop the API before copying; preserve the exact file, never combine histories. Absent is normal with no models or decisions. | `/api/perp/models`, `/api/perp/history`, `/api/perp/handover` |
 | `api\data\cache\ohlcv\` | Price bars, including the one-time deep history (~2,230 daily bars back to about 2020-08-19) | `/screener`, `/pairs` |
 | `api\data\cache\liquidity\` | FRED macro series | `/regime` |
 | `api\data\cache\pairs\` | Precomputed pair statistics + `provenance.json` | `/pairs` |
@@ -181,9 +240,10 @@ read, not just present.
 ### If a copy is missed, or the old PC dies
 
 The old PC may hold caches that cannot be rebuilt with equal history. In particular, the
-forward-only Hyperliquid perp snapshots are irreplaceable; copy `api\data\cache\perp\` before
-retiring the old machine. The other caches can be regenerated, though a fresh deep price-history
-fetch may not reach as far back. The scripts below rebuild the regenerable caches:
+forward-only Hyperliquid perp snapshots and local confirmation history are irreplaceable. Copy
+`api\data\cache\perp\` and, when present, `api\data\local\perp\confirmations.jsonl` before retiring
+the old machine. Other caches can be regenerated, though a fresh deep price-history fetch may
+not reach as far back. The scripts below rebuild only regenerable caches, not confirmations:
 
 1. `uv run --project api python -m api.scripts.refresh_cache` — shallow OHLCV (about 500 bars).
 2. `uv run --project api python -m api.scripts.backfill_pairs_universe` — the one-time deep OHLCV fetch. Never part of any automatic path.
@@ -465,15 +525,65 @@ restart anything, renew cookies, add proxies or enable a browser.
 
 ## Perp collector (UNRUN: not registered by any script)
 
-`deploy\run-perp-collector.ps1` runs one hourly pass of `api/scripts/collect_perp.py --job hl-snapshot` and exits. The host scheduler supplies the cadence; the script never registers a task. Exit codes: 0 written and clean, 1 nothing written, 2 written but flagged (read the sidecar `api/data/cache/perp/_last_run_hl-snapshot.json`).
+`deploy\run-perp-collector.ps1` runs one pass of `api/scripts/collect_perp.py` and exits. `-Job` accepts `hl-snapshot` (default, S1), `daily` or `backfill` (S2); the script never registers a task. The S1 hourly snapshot job retains its existing behavior and sidecar `_last_run_hl-snapshot.json`.
 
-- **Windows Task Scheduler:** hourly trigger at minute 55; action **Program/script** = `powershell.exe`; **Add arguments** = `-NoProfile -ExecutionPolicy Bypass -File "<absolute path to durable checkout>\deploy\run-perp-collector.ps1"`; **Start in** = `<absolute path to durable checkout>`; run whether or not a window is open; enable **Wake the computer to run this task**; restart on failure OFF (a failed hour is a gap, not a retry storm).
-- **Linux:** crontab line `55 * * * *` running `uv run --project api python api/scripts/collect_perp.py --job hl-snapshot`, plus an equivalent systemd timer; export `SCREENER_CACHE_ROOT` when a non-default root is used.
-- **Roots and dry run:** nonempty `-RepoRoot` overrides the configured root; otherwise the launcher uses the configured root or the repository containing the launcher. Nonempty `-CacheRoot` overrides the configured cache; otherwise it uses the configured cache or `<RepoRoot>\api\data\cache`. Empty and whitespace-only values fall through. `-DryRun` prints the effective roots and command without starting the collector; this does not prove the actual uv working directory or child-process `SCREENER_CACHE_ROOT`.
-- **Reading coverage:** `uv run --project api python api/scripts/collect_perp.py --coverage --days 2` prints one line per day, `ok` or `gap`.
-- **Clock:** the PC clock must be synced; snapshot time is stamped when the response arrives; HTTP `Date` is retained as `server_date` when present.
-- **Guards:** a left-behind guard blocks writes until manually cleared. The collector never removes a guard it did not create. Coverage and sidecar identify its exact `.lock.takeover` path and report `takeover-guard-left`; stop the task and confirm no run is active before manual removal.
+S2 `daily` is the catch-up job: run it daily at **13:00 UTC year-round** (14:00 in Belgium in winter, 15:00 in summer), and at user logon/startup after downtime. It resumes from each source's last stored row. `backfill` uses each registered source start and can be rerun; it may take a long time. S2 daily/backfill share `_locks\history` and write `_last_run_daily.json` / `_last_run_backfill.json`. Exit codes: S2 `0` clean, including an idempotent/no-new-rows pass; `1` nothing written because of a failure or lock; `2` rows written but flagged. Read the matching sidecar under `api\data\cache\perp\`.
+
+**Document-only schedule guidance:** the daily 13:00 UTC job should use a UTC trigger or a timezone-aware trigger. S2 does not register, enable, disable or change any Task Scheduler task. The logon/startup catch-up is also documentation only; the owner must configure it separately. Configure the S1 hourly Task Scheduler trigger to **wake the computer to run this task** so its minute-55 run can execute after sleep.
+
+- **Windows Task Scheduler:** the existing S1 hourly trigger at minute 55 remains unchanged; action **Program/script** = `powershell.exe`; **Add arguments** = `-NoProfile -ExecutionPolicy Bypass -File "<absolute path to durable checkout>\deploy\run-perp-collector.ps1"`; **Start in** = `<absolute path to durable checkout>`. Configure the S2 `daily` trigger separately at 13:00 UTC; do not replace the S1 task with it.
+- **Linux:** S1 may use `55 * * * *` for `--job hl-snapshot`. S2 daily may use `0 13 * * *` for `--job daily`; export `SCREENER_CACHE_ROOT` when a non-default root is used. Startup catch-up is a separate local service/cron decision.
+- **Roots and dry run:** nonempty `-RepoRoot` overrides configured `RepoRoot`; otherwise the launcher uses the configured root or the repository containing the launcher. Cache-root precedence is nonempty `-CacheRoot`, nonempty configured `CacheRoot`, nonempty inherited `SCREENER_CACHE_ROOT`, then `<effective RepoRoot>\api\data\cache`. Empty or whitespace-only CLI, configured or inherited cache roots fall through. `-DryRun` prints effective roots and the selected command without starting the collector.
+- **API root:** `deploy\start-api.ps1` has no `-CacheRoot` option. Its root precedence is nonblank configured `CacheRoot`, then nonblank inherited `SCREENER_CACHE_ROOT`, then `<RepoRoot>\api\data\cache`; whitespace-only roots fall through. `-DryRun` prints the effective `SCREENER_CACHE_ROOT`.
+- **Coverage:** `uv run --project api python api/scripts/collect_perp.py --coverage --days 2` prints S1 snapshot coverage; add `--all` for stored S2 series coverage.
+- **Clock and collection:** keep the PC clock synced. S1 stamps the snapshot at response receipt. S2 stores fetched funding event instants and daily close/as-of data; its `forward`/`backfill` origin is classified from the 48-hour product cutoff.
+- **Guards:** a left-behind guard blocks writes until manually cleared. The collector never removes a guard it did not create. Coverage/sidecar output reports S1 guard state only (`takeover-guard-left`; coverage also shows `run-lock lock=absent guard=present`), not its filesystem path; derive the S1 guard as `<effective Perp root>\_locks\hl-snapshot.lock.takeover`. Stop the S1 task, confirm no collector is active and the corresponding `hl-snapshot.lock` is absent, then remove only that derived guard manually. S2 guards follow the same owner-only procedure for the reported path.
 
 ### Moving the perp collector to another machine
 
-Perp data is irreplaceable and forward-only. On the old PC, disable the perp Task Scheduler task and confirm no run is active (`api\data\cache\perp\_locks\hl-snapshot.lock` absent). Copy `api\data\cache\perp\` intact to the new PC, then register and enable the task there. Never copy a `.lock` or `.lock.takeover` file. If a `api\data\cache\perp\_locks\hl-snapshot.lock.takeover` guard is present, confirm no run is active, then remove that exact file by hand. Coverage and the sidecar name it. Snapshots from two machines can be combined: the reader sorts by `collected_at_utc` and ignores exact duplicate lines.
+The S1 Hyperliquid snapshots are irreplaceable and forward-only; S2 source histories can be re-backfilled, but copying `api\data\cache\perp\` preserves completed progress and avoids a long repeat download. On the old PC, disable its Perp tasks and confirm no run is active (`api\data\cache\perp\_locks\hl-snapshot.lock` and `history.lock` absent). Copy the folder intact to the new PC, then configure the intended tasks there. Never copy a `.lock` or `.lock.takeover` file. If an S1 or history guard is present, confirm no run is active, then remove only that exact file by hand; for S1, derive the guard path from the effective Perp root as `<effective Perp root>\_locks\hl-snapshot.lock.takeover` (coverage/sidecar show only its logical state). Snapshots from two machines can be combined: the reader sorts by `collected_at_utc` and ignores exact duplicate lines.
+
+### Local model confirmations
+
+The production model registry is empty by default. S3 implements confirmation plumbing, not a
+real model or a reading for ETH. A suggestion alone never changes hand-over. A model must have
+an explicit owner confirmation and a separate approval before its last confirmed reading can
+appear at `GET /api/perp/handover`. Withdrawal removes it from hand-over without erasing the
+confirmation. Approval and confirmation survive a model-version change, visibly marked as
+older-version; the hand-over retains the version that was confirmed.
+
+`GET /api/perp/models` reports model inputs, suggestions, pending/confirmed/rejected state and
+history health; it accepts no symbol query. `GET /api/perp/history` returns newest decisions
+first. The hand-over is exactly `confirmed`, `no confirmed perp reading`, or `history unreadable`.
+The four POST actions under `/api/perp/models/<id>/` are `confirm`, `reject`, `approve`, `withdraw`.
+All require an explicit `application/json` body. Confirm/reject carry `reading`, `data_day` and
+`model_version`; approval/withdrawal carry `model_version`. Stale pages receive 409 rather than
+confirming an obsolete suggestion. CORS is not authentication: prove the owner-only network
+boundary before activating these write routes in the live service. Offline walkthroughs use
+temporary stores and loopback-only listeners; they do not prove phone/tailnet access.
+
+History defaults to `api\data\local\perp\confirmations.jsonl`, outside the cache, and is
+gitignored. The optional `SCREENER_PERP_LOG_PATH` selects its path at call time. Never commit,
+combine, regenerate or automatically repair that file. Every read/append holds the same
+two-second lock with no stale takeover. A left-behind lock causes 503; stop the API and confirm
+no writer is active before inspecting it. Do not remove an active writer's lock.
+
+Read-only history verification from the repository root:
+
+```text
+uv run --project api python -m api.data.perp.confirmation_log --verify
+```
+
+The command reports status, record count, first bad line, lock result and torn fragments.
+It may take/release the inspection lock but never rewrites history bytes. A torn final fragment
+is reported and skipped; the next append permanently marks it `!TORN`, never reviving it.
+A malformed final line can therefore remove the latest decision from the readable state.
+Broken hashes/links or non-increasing sequence numbers make history unreadable, distinct from
+an empty history; all decision writes then stop.
+
+**Manual damaged-history recovery (no automatic repair):** stop the API; preserve the original
+file by manually renaming it in the same directory to `confirmations.damaged-<UTC date>.jsonl`;
+restart with an empty history. Hand-over becomes `no confirmed perp reading`, models are
+watched-only, and confirmations and approvals must be repeated. Keep the damaged file intact.
+When moving PCs, stop the API, verify and copy the exact history file separately from market
+data, never copy an active `.lock`/`.lock.takeover`, and start writers on only one machine.

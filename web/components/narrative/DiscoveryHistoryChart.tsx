@@ -44,13 +44,13 @@ type Loaded =
   | { kind: "coin"; history: DiscoveryCoinHistory; price: DiscoveryPrice | null }
   | { kind: "category"; history: DiscoveryCategoryHistory };
 
-// Panels are drawn in real pixels (viewBox = measured width), so the 11px text never scales with the chart.
+// Panels are drawn in real pixels (viewBox = measured width), so the 12px text never scales with the chart.
 const DEFAULT_W = 640;
 const MIN_W = 240;
 const LEFT = 46;
 const RIGHT = 10;
 const PAD = 6;
-const FONT = 11;
+const FONT = 12;
 const AXIS_H = 20;
 const H_MAIN = 112;
 const H_SIDE = 84;
@@ -213,26 +213,33 @@ export function DiscoveryHistoryChart({
     const lastPanel = shape.kind === "coin" ? "coverage" : "share";
     const crosshair = (h: number, cy: number | null, color: string) => (
       <>
-        <line x1={x(idx)} x2={x(idx)} y1={PAD} y2={PAD + h} stroke="var(--ink-2)" strokeWidth="1" strokeDasharray="2 2" />
-        {cy !== null && <circle cx={x(idx)} cy={cy} r="3" fill={color} stroke="var(--sh-0)" strokeWidth="1" />}
+        <line x1={x(idx)} x2={x(idx)} y1={PAD} y2={PAD + h} stroke="var(--an-ink-2)" strokeWidth="1" strokeDasharray="2 2" />
+        {cy !== null && <circle cx={x(idx)} cy={cy} r="3" fill={color} stroke="var(--an-bg)" strokeWidth="1" />}
       </>
     );
-    const xAxis = (h: number) => (
-      <g data-testid="history-xaxis">
-        {xTickIndices(n).map((i, k, all) => (
-          <text
-            key={i}
-            x={x(i)}
-            y={PAD + h + 15}
-            fontSize={FONT}
-            fill="var(--ink-3)"
-            textAnchor={k === 0 ? "start" : k === all.length - 1 ? "end" : "middle"}
-          >
-            {shape.rows[i].date}
-          </text>
-        ))}
-      </g>
-    );
+    const xAxis = (h: number) => {
+      const ticks = xTickIndices(n);
+      // Keep full ISO dates at native size; omit the middle tick before overlap.
+      const visible = W - LEFT - RIGHT < 3 * FONT * 7 && ticks.length > 2
+        ? [ticks[0], ticks[ticks.length - 1]]
+        : ticks;
+      return (
+        <g data-testid="history-xaxis">
+          {visible.map((i, k, all) => (
+            <text
+              key={i}
+              x={x(i)}
+              y={PAD + h + 15}
+              fontSize={FONT}
+              fill="var(--an-ink-3)"
+              textAnchor={k === 0 ? "start" : k === all.length - 1 ? "end" : "middle"}
+            >
+              {shape.rows[i].date}
+            </text>
+          ))}
+        </g>
+      );
+    };
     /** One panel: own scale, its own y labels (max 3), gridlines, zero line; content drawn by the caller. */
     const panel = (
       id: string,
@@ -248,7 +255,7 @@ export function DiscoveryHistoryChart({
       const last = id === lastPanel;
       return (
         <div className="discovery-history__panel" data-testid={`history-panel-${id}`} key={id}>
-          <p className="discovery-history__title" data-testid={`history-panel-title-${id}`}>{title}</p>
+          <p className="discovery-history__title" data-testid={`history-panel-title-${id}`} style={{ color: "var(--an-ink-2)" }}>{title}</p>
           <svg
             data-testid={id === "score" ? "history-svg" : undefined}
             width={W}
@@ -259,11 +266,11 @@ export function DiscoveryHistoryChart({
           >
             {ticks.map((t) => (
               <g key={t.label}>
-                <line x1={LEFT} x2={W - RIGHT} y1={PAD + t.y} y2={PAD + t.y} stroke="var(--sh-rule)" strokeWidth="0.5" />
-                <text x={LEFT - 6} y={PAD + t.y + 4} textAnchor="end" fontSize={FONT} fill="var(--ink-3)">{t.label}</text>
+                <line x1={LEFT} x2={W - RIGHT} y1={PAD + t.y} y2={PAD + t.y} stroke="var(--an-grid)" strokeWidth="0.5" />
+                <text x={LEFT - 6} y={PAD + t.y + 4} textAnchor="end" fontSize={FONT} fill="var(--an-ink-3)">{t.label}</text>
               </g>
             ))}
-            {showZero && <line data-testid="history-zero-line" x1={LEFT} x2={W - RIGHT} y1={y(0)} y2={y(0)} stroke="var(--ink-3)" strokeDasharray="4 3" strokeWidth="1" />}
+            {showZero && <line data-testid="history-zero-line" x1={LEFT} x2={W - RIGHT} y1={y(0)} y2={y(0)} stroke="var(--an-axis)" strokeDasharray="4 3" strokeWidth="1" />}
             {content(y)}
             {last && xAxis(h)}
           </svg>
@@ -279,11 +286,11 @@ export function DiscoveryHistoryChart({
         panel(
           "score",
           <>
-            <span className="discovery-history__swatch" style={{ color: "var(--accent)" }} aria-hidden="true">―</span> Weighted score (%)
+            <span className="discovery-history__swatch" style={{ color: "var(--series-1)" }} aria-hidden="true">―</span> Weighted score (%)
             {triggers > 0 && (
               <>
                 {" "}
-                <span className="discovery-history__swatch" style={{ color: "var(--sev-mature)" }} aria-hidden="true">●</span> trigger day
+                <span className="discovery-history__swatch" style={{ color: "var(--series-3)" }} aria-hidden="true">●</span> trigger day
               </>
             )}
           </>,
@@ -293,10 +300,10 @@ export function DiscoveryHistoryChart({
           (y) => (
             <>
               {shape.rows.map((r, i) =>
-                r.trigger ? <circle key={r.date} data-testid="history-trigger-marker" cx={x(i)} cy={y(r.score)} r="3" fill="var(--sev-mature)" fillOpacity="0.55" stroke="var(--sev-mature)" strokeOpacity="0.9" strokeWidth="1" /> : null,
+                r.trigger ? <circle key={r.date} data-testid="history-trigger-marker" cx={x(i)} cy={y(r.score)} r="3" fill="var(--series-3)" stroke="var(--series-3)" strokeWidth="1" /> : null,
               )}
-              <path data-testid="history-score-line" d={linePath(scores, x, y)} fill="none" stroke="var(--accent)" strokeWidth="2" />
-              {crosshair(H_MAIN, y(scores[idx]), "var(--accent)")}
+              <path data-testid="history-score-line" d={linePath(scores, x, y)} fill="none" stroke="var(--series-1)" strokeWidth="2" />
+              {crosshair(H_MAIN, y(scores[idx]), "var(--series-1)")}
             </>
           ),
         ),
@@ -309,15 +316,15 @@ export function DiscoveryHistoryChart({
           panel(
             "price",
             <>
-              <span className="discovery-history__swatch" style={{ color: "var(--sev-prov)" }} aria-hidden="true">―</span> Price, % change since first common day
+              <span className="discovery-history__swatch" style={{ color: "var(--series-7)" }} aria-hidden="true">―</span> Price, % change since first common day
             </>,
             H_SIDE,
             pScale,
             { includeZero: true },
             (y) => (
               <>
-                <path data-testid="history-price-line" d={linePath(changes, x, y)} fill="none" stroke="var(--sev-prov)" strokeWidth="1.75" />
-                {crosshair(H_SIDE, pc === null || pc === undefined ? null : y(pc), "var(--sev-prov)")}
+                <path data-testid="history-price-line" d={linePath(changes, x, y)} fill="none" stroke="var(--series-7)" strokeWidth="1.75" />
+                {crosshair(H_SIDE, pc === null || pc === undefined ? null : y(pc), "var(--series-7)")}
               </>
             ),
           ),
@@ -345,13 +352,14 @@ export function DiscoveryHistoryChart({
                   y={y(b.value)}
                   width={barW}
                   height={Math.max(0, y(0) - y(b.value))}
-                  fill={b.muted ? "var(--ink-3)" : "var(--ink-2)"}
-                  opacity={b.muted ? 0.35 : 0.85}
+                  fill={b.muted ? "none" : "var(--an-ink-2)"}
+                  stroke={b.muted ? "var(--an-ink-3)" : "none"}
+                  strokeWidth="1"
                 />
               ))}
-              <line data-testid="history-band-floor" x1={LEFT} x2={W - RIGHT} y1={y(shape.floor)} y2={y(shape.floor)} stroke="var(--ink-1)" strokeDasharray="4 3" strokeWidth="1" />
-              <text x={W - RIGHT - 2} y={y(shape.floor) - 3} textAnchor="end" fontSize={FONT} fill="var(--ink-1)" stroke="var(--sh-0)" strokeWidth="3" paintOrder="stroke">{floorLabel}</text>
-              {crosshair(hc, null, "var(--ink-1)")}
+              <line data-testid="history-band-floor" x1={LEFT} x2={W - RIGHT} y1={y(shape.floor)} y2={y(shape.floor)} stroke="var(--an-ink-1)" strokeDasharray="4 3" strokeWidth="1" />
+              <text x={W - RIGHT - 2} y={y(shape.floor) - 3} textAnchor="end" fontSize={FONT} fill="var(--an-ink-1)" stroke="var(--an-bg)" strokeWidth="3" paintOrder="stroke">{floorLabel}</text>
+              {crosshair(hc, null, "var(--an-ink-1)")}
             </g>
           ),
         ),
@@ -364,30 +372,30 @@ export function DiscoveryHistoryChart({
         panel(
           "score",
           <>
-            <span className="discovery-history__swatch" style={{ color: "var(--accent)" }} aria-hidden="true">―</span> Average score (%)
+            <span className="discovery-history__swatch" style={{ color: "var(--series-1)" }} aria-hidden="true">―</span> Average score (%)
           </>,
           H_MAIN,
           sScale,
           { includeZero: true },
           (y) => (
             <>
-              <path data-testid="history-score-line" d={linePath(scores, x, y)} fill="none" stroke="var(--accent)" strokeWidth="2" />
-              {crosshair(H_MAIN, y(scores[idx]), "var(--accent)")}
+              <path data-testid="history-score-line" d={linePath(scores, x, y)} fill="none" stroke="var(--series-1)" strokeWidth="2" />
+              {crosshair(H_MAIN, y(scores[idx]), "var(--series-1)")}
             </>
           ),
         ),
         panel(
           "share",
           <>
-            <span className="discovery-history__swatch" style={{ color: "var(--sev-mature)" }} aria-hidden="true">―</span> Coins triggered (% of coins used)
+            <span className="discovery-history__swatch" style={{ color: "var(--series-3)" }} aria-hidden="true">―</span> Coins triggered (% of coins used)
           </>,
           H_SIDE,
           shScale,
           { includeZero: false, fmt: (v) => `${Math.round(v)}%` },
           (y) => (
             <>
-              <path data-testid="history-share-line" d={linePath(shares, x, y)} fill="none" stroke="var(--sev-mature)" strokeWidth="1.75" />
-              {crosshair(H_SIDE, y(shares[idx]), "var(--sev-mature)")}
+              <path data-testid="history-share-line" d={linePath(shares, x, y)} fill="none" stroke="var(--series-3)" strokeWidth="1.75" />
+              {crosshair(H_SIDE, y(shares[idx]), "var(--series-3)")}
             </>
           ),
         ),
@@ -398,7 +406,7 @@ export function DiscoveryHistoryChart({
       <>
         <div
           ref={setPlotEl}
-          className="discovery-history__plot"
+          className="discovery-history__plot analytic-plot"
           data-testid="history-plot"
           tabIndex={0}
           role="figure"

@@ -41,6 +41,9 @@ const apiEnv = {
   D18_API_PORT: String(API_PORT),
   SCREENER_LAYOUT_PATH: path.join(E2E_CACHE_ROOT, "layout.json"),
   SCREENER_CACHE_ROOT: E2E_CACHE_ROOT,
+  SCREENER_PERP_ROOT: path.join(E2E_CACHE_ROOT, "perp"),
+  SCREENER_PERP_LOG_PATH: path.join(E2E_CACHE_ROOT, "perp-local", "confirmations.jsonl"),
+  SCREENER_PERP_MODEL_MODULES: "api.tests.perp.fixture_models",
   SCREENER_WATCHLIST_PATH: E2E_WATCHLIST,
   PAIRS_UNIVERSE_PATH: E2E_PAIRS_UNIVERSE,
   NARRATIVES_PATH: E2E_NARRATIVES,
@@ -59,6 +62,11 @@ const apiEnv = {
 
 export default defineConfig({
   testDir: "./e2e",
+  // The daily-gap spec requires its dedicated offline fixture/server. The
+  // package runner executes it separately with D18_E2E=1; the standard seeded
+  // stack must not collect it against the unrelated cache setup.
+  testMatch: D18 ? "daily-data-gap.spec.ts" : undefined,
+  testIgnore: D18 ? undefined : ["daily-data-gap.spec.ts"],
   // These specs drive two real servers; a flaky-retry would hide a genuine
   // ordering bug rather than surface it.
   retries: 0,
@@ -125,7 +133,7 @@ export default defineConfig({
       // The Svelte/LayerChart island is built by Vite, not by Next, and
       // `next dev` does not build it. Without this the pair detail view
       // would 404 on /islands/spread-chart.js in a clean checkout.
-      command: `pnpm build:islands && pnpm dev --port ${WEB_PORT}`,
+      command: `pnpm build:islands && pnpm dev --hostname 127.0.0.1 --port ${WEB_PORT}`,
       cwd: __dirname,
       url: `http://localhost:${WEB_PORT}/screener`,
       env: { NEXT_PUBLIC_API_BASE_URL: API_BASE_URL },

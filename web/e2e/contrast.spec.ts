@@ -16,22 +16,13 @@
  * Scope, stated plainly:
  *  - TEXT must clear WCAG 4.5:1 (3:1 for large text). Asserted.
  *  - Legend GLYPHS (―, ▬, ▇, ●) are graphics, not text, and are NOT asserted.
- *    They wear the chart's series colours, and three of the validated palette's
- *    light slots (green, pink, amber) sit at 2.1-2.8:1 on the plot surface. The
- *    palette validator reports that as a WARN whose required relief is visible
- *    labels or a table view — which every chart using them has. That is a
- *    managed condition of the palette, not something this spec should re-litigate.
+ *    Their contrast on the analytical surface is measured separately from
+ *    text. Do not treat visible names as a waiver for faint data marks.
  *  - Canvas contents are out of scope; a canvas has no text nodes. Whether a
  *    plot paints at all is asserted by the per-route specs.
  */
 import { expect, test, type Page } from "@playwright/test";
-import fs from "node:fs";
-import path from "node:path";
-
-const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, ".fixture-manifest.json"), "utf-8")) as {
-  pairs: { significant_pair: [string, string] };
-};
-const [pairA, pairB] = manifest.pairs.significant_pair;
+import { createRouteInventory } from "./route-inventory";
 
 interface Offender {
   ratio: number;
@@ -82,6 +73,19 @@ async function textContrastOffenders(page: Page): Promise<Offender[]> {
       if (cs.visibility === "hidden" || cs.display === "none" || parseFloat(cs.opacity) === 0) continue;
       const box = el.getBoundingClientRect();
       if (box.width === 0 || box.height === 0) continue;
+      // Libraries measure labels in zero-sized clipped SVGs. Those glyphs are
+      // not painted; below-fold text in ordinary containers is still checked.
+      let clipped = false;
+      for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+        const style = getComputedStyle(parent);
+        const bounds = parent.getBoundingClientRect();
+        if ((bounds.width === 0 && /^(hidden|clip|auto|scroll)$/.test(style.overflowX)) ||
+            (bounds.height === 0 && /^(hidden|clip|auto|scroll)$/.test(style.overflowY))) {
+          clipped = true;
+          break;
+        }
+      }
+      if (clipped) continue;
       // SVG text is painted by `fill`; CSS `color` on it is just an inherited
       // value that nothing draws with. Measuring `color` there reads the shell's
       // near-white against the light plot and reports a phantom 1.15:1.
@@ -116,30 +120,23 @@ async function textContrastOffenders(page: Page): Promise<Offender[]> {
   });
 }
 
-const ROUTES: { name: string; path: string; ready: string | null }[] = [
-  { name: "home", path: "/", ready: null },
-  { name: "screener", path: "/screener", ready: '[data-testid="spaghetti-legend"]' },
-  { name: "equities", path: "/equities", ready: '[data-testid="spaghetti-legend"]' },
-  { name: "regime", path: "/regime", ready: '[data-testid="regime-chart-net_liquidity"] canvas' },
-  { name: "narrative", path: "/narrative", ready: '[data-testid="attention-chart"]' },
-  { name: "pairs table", path: "/pairs", ready: '[data-testid="pairs-table"]' },
-  { name: "pair detail", path: `/pairs/${pairA}/${pairB}`, ready: null },
-  { name: "onchain", path: "/onchain", ready: '[data-testid="onchain-chart-ethereum"] canvas' },
-];
 
-for (const route of ROUTES) {
-  test(`${route.name}: all text is legible against what it is painted on`, async ({ page }) => {
-    await page.goto(route.path);
-    if (route.ready) await page.waitForSelector(route.ready, { timeout: 30_000 });
-    // Charts and late-arriving panels settle after the first paint.
-    await page.waitForTimeout(1_500);
+for (const palette of ["paper", "dusk"] as const) {
+  for (const route of createRouteInventory()) {
+    test(`${route.name} (${palette}): all text is legible against what it is painted on`, async ({ page }) => {
+      await page.addInitScript((mode) => localStorage.setItem("justowling.palette", mode), palette);
+      await page.goto(route.path);
+      if (route.ready) await page.waitForSelector(route.ready, { timeout: 30_000 });
+      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 
-    const offenders = await textContrastOffenders(page);
-    expect(
-      offenders,
-      `${route.path} has text below its contrast requirement:\n${JSON.stringify(offenders, null, 2)}`
-    ).toEqual([]);
-  });
+      const offenders = await textContrastOffenders(page);
+      expect(
+        offenders,
+        `${route.path} (${palette}) has text below its contrast requirement:\n${JSON.stringify(offenders, null, 2)}`
+      ).toEqual([]);
+    });
+  }
 }
 
 test("narrative with baskets and rows: all text is legible against what it is painted on", async ({ page, request }) => {

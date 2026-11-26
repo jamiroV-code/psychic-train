@@ -19,6 +19,33 @@ export interface PanelSyncStore {
   zoomAt(fraction: number, deltaY: number): void;
   setHover(index: number | null): void;
   visibleBounds(): { lo: number; hi: number };
+  panBy?(fraction: number): void;
+  zoomBy?(fraction: number, factor: number): void;
+  setWindow?(fromIndex: number, toIndex: number): void;
+  reset?(): void;
+}
+
+export interface PerpPaneLine {
+  key: string;
+  label: string;
+  color: string;
+  unit: string;
+  values: readonly (number | null)[];
+  gapBefore: readonly boolean[];
+  missing: readonly boolean[];
+}
+
+export interface PerpPaneProps {
+  id: string;
+  store: PanelSyncStore;
+  gridDates: readonly string[];
+  lines: PerpPaneLine[];
+  overlay?: PerpPaneLine | null;
+  markerDates?: readonly string[];
+  height: number;
+  label: string;
+  unit: string;
+  showXAxis?: boolean;
 }
 
 export interface RegimePanelLine {
@@ -120,6 +147,7 @@ export interface IslandApi {
     gridTimes: number[];
     initialRange: { from: number; to: number } | null;
     onHover?: (index: number | null) => void;
+    onRangeChange?: (range: { from: number; to: number }) => void;
   }): PanelSyncStore;
   mountNarrativePanel(
     target: HTMLElement,
@@ -164,6 +192,7 @@ export interface IslandApi {
     },
   ): () => void;
   mountSimpleLines(target: HTMLElement, props: SimpleLinesProps): SimpleLinesHandle;
+  mountPerpPane(target: HTMLElement, props: PerpPaneProps): () => void;
   mountRegimePanel(
     target: HTMLElement,
     props: {

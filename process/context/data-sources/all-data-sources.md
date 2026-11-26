@@ -2,12 +2,14 @@
 name: context:data-sources
 description: "Market-data providers, free-tier limits, licensing, and analytics library choices"
 keywords: provider, data source, adapter, fred, liqtide, defillama, ccxt, farside, etf, coingecko, pytrends, reddit, api key, rate limit, licence, license, redistribution, REA, scrapling, scrape, approval
-date: 24-09-26
+date: 16-11-26
 ---
 
 # Data Sources Context
 
-Last updated: 2026-09-28 (pair screener v1 — deep-history ccxt/Hyperliquid fetch pattern, apparent
+Last updated: 2026-11-22 (PERP S5 offline approval, local/private-use and retained-data boundary).
+
+Historical provider update: 2026-09-28 (pair screener v1 — deep-history ccxt/Hyperliquid fetch pattern, apparent
 Hyperliquid history floor; supersedes the 2026-09-24 entry below, which is retained). LSE
 verification findings (2026-09-24, ADOPT-WITH-LIMITS, private use) salvaged into this file on
 2026-10-03 from `claude/exciting-meitner-hy50kn` (registry task R13).
@@ -77,6 +79,25 @@ Read this file when:
 
 **Recommendation:** ccxt against a major exchange for all OHLCV; CoinGecko for cross-sectional
 market data. Both are free and neither requires a key for what my_site needs.
+
+### Perpetual market history (RFC-002 S2; Stage 0 evidence 16-11-26)
+
+Tier 1 Perp history is fetched by bounded adapters and kept locally under the configured Perp root (default `<SCREENER_CACHE_ROOT>/perp`). The verified starts below are Stage 0 observations, not completeness guarantees; bounded scan limits and timestamp/source-shape findings were verified during the owner-accepted S2 history audit.
+
+| Series/source | BTC start | ETH start | S2 treatment |
+|---|---:|---:|---|
+| Existing ccxt/Hyperliquid daily OHLCV cache | 2020-08-19 | 2020-08-19 | Price input; cache-only reads for the Perp API |
+| Binance USD-M REST funding | 2020-01-01 | 2020-01-01 | Funding events; bounded time windows |
+| Bybit V5 funding | 2020-03-25 | 2020-10-21 | Funding events; bounded timestamp windows (no cursor) |
+| Hyperliquid `fundingHistory` | 2023-05-12 | 2023-05-12 | Funding events; preserve nullable raw `premium` as event `source_premium` only |
+| Binance bulk `premiumIndexKlines` | 2019-12-24 | 2019-12-24 | Daily kline close; positional headered/headerless CSV |
+| Binance bulk `metrics` (`sum_open_interest`, `count_long_short_ratio`) | 2020-09-01 | 2021-12-01 | Daily closing-row reductions; the two series remain venue-qualified |
+| Bybit V5 daily open interest | 2020-08-04 (raw first stamp 2020-08-05T00:00Z) | 2020-10-21 (raw first stamp 2020-10-22T00:00Z) | Exact-midnight raw timestamp maps to the preceding UTC date and remains `as_of_utc`; other timestamps are rejected |
+| S1 Hyperliquid `metaAndAssetCtxs` snapshots | First S1 day | First S1 day | Snapshot-only `hl_open_interest`, `hl_premium`, `hl_funding_snapshot`, and derived impact-price spread; event premium never supplies snapshot premium |
+
+**Terms and sharing status (not a terms approval):** Stage 0 did not read the redistribution terms for Binance REST, Binance bulk, Bybit, or Hyperliquid. Their terms remain unread/unverified; keep all collected Perp data local and do not redistribute it. No terms were accepted. `source_premium` is internal raw event provenance, not a separate series or API output. S1 snapshots are forward-only; S2 source histories can be re-backfilled.
+
+**S5 retained-data boundary (APPROVED_OFFLINE_WITH_CONCERNS, 22-11-26):** D33 narrow PERP governance (D32 separately assigned) authorizes neither provider collection nor data deletion. Actual independent source-only removal preserves generic protected-root/link and unmarked active/damaged-history refusal before the sole disposable wipe. All 46 original canonical Perp prefixes remain intact, no new data file or real confirmation log; 12 hourly appends per coin are consistent with independent S1. No global price-immutability claim. Parent model registry stays empty, framework PAUSED; no real producer/trigger, P&L/backtest/versioning or live operation. S1/S2 approved; S3–S5 owner-approved offline with concerns. Provider redistribution terms remain unread/unaccepted; data stays local. Phone/network positive/negative proof remains required pre-live; backup/server-OS risks remain open. Actual receipts/preservation: selected taskfolder `harness/rfc005-s5/`.
 
 ### Crypto OHLCV cache freshness (04-10-26, screener batch 1)
 

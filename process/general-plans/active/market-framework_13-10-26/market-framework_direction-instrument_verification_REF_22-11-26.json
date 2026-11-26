@@ -1,0 +1,2147 @@
+{
+  "date": "2026-11-22",
+  "scope": "Standalone, fictional instrument design only; no production model/API/history/homepage changes or owner visual approval.",
+  "artifact": "market-framework_direction-instrument_DRAFT_22-11-26.html",
+  "sourceSha256": "04c4088dc9e86b93499decba403bacd56f7396a7c1835545b5555ccf99658d23",
+  "method": "Actual Brave/Playwright rendering and native controls on file content initially, then actual loopback HTTP service after the eligibility correction. Arithmetic contrast uses observed source/computed CSS colors, not screenshot antialias pixels.",
+  "checks": {
+    "pendingRetainsConfirmed": true,
+    "pendingHasDistinctGhost": true,
+    "keepRetainsReadings": true,
+    "explicitAcceptChangesCycle": true,
+    "missingDoesNotBecomeNeutral": true,
+    "conflictSuppressesHand": true,
+    "missingCycleDoesNotBecomeNeutral": true,
+    "staleRetainsDatedReading": true,
+    "mobileHasNoHorizontalOverflow": true,
+    "visibleControlsAtLeast44px": true,
+    "initialMotionSettles": true,
+    "dynamicReducedMotionSettles": true,
+    "correctedIneligiblePerpNotImported": true,
+    "eligiblePerpHasNoUpstreamRewrite": true,
+    "keyboardInspection": true,
+    "noExternalRequests": true,
+    "noScriptErrors": true,
+    "contrastPairsMeetTargets": true
+  },
+  "contrastPairs": [
+    {
+      "role": "paper primary/needle",
+      "fg": "#17232e",
+      "bg": "#f5f1e7",
+      "minimum": 7,
+      "ratio": 14.144631798475956
+    },
+    {
+      "role": "paper secondary engraving",
+      "fg": "#37444d",
+      "bg": "#f5f1e7",
+      "minimum": 4.5,
+      "ratio": 8.880939340789505
+    },
+    {
+      "role": "shell primary",
+      "fg": "#f2f4f8",
+      "bg": "#0c0f14",
+      "minimum": 7,
+      "ratio": 17.43151659086927
+    },
+    {
+      "role": "shell secondary",
+      "fg": "#c2cbd8",
+      "bg": "#0c0f14",
+      "minimum": 4.5,
+      "ratio": 11.724927894784578
+    },
+    {
+      "role": "control outline",
+      "fg": "#7f90a8",
+      "bg": "#141922",
+      "minimum": 3,
+      "ratio": 5.417538528635982
+    },
+    {
+      "role": "control text",
+      "fg": "#f2f4f8",
+      "bg": "#141922",
+      "minimum": 4.5,
+      "ratio": 16.00071981068569
+    },
+    {
+      "role": "focus ring",
+      "fg": "#9bc4f5",
+      "bg": "#0c0f14",
+      "minimum": 3,
+      "ratio": 10.610169171443074
+    }
+  ],
+  "initialPreCorrectionExercise": {
+    "initial": {
+      "confirmed": {
+        "cycle": "Bull",
+        "baseline": {
+          "htf": "Bearish",
+          "mtf": "Neutral",
+          "ltf": "Bullish"
+        }
+      },
+      "pending": null,
+      "status": {
+        "htf": "confirmed",
+        "mtf": "confirmed",
+        "ltf": "confirmed"
+      },
+      "perp": {
+        "signal": null,
+        "sourceConfirmed": false,
+        "feedApproved": false
+      },
+      "dates": {
+        "cycle": "2026-11-18 12:00 UTC (fictional)",
+        "htf": "2026-11-18 12:00 UTC (fictional)",
+        "mtf": "2026-11-18 12:00 UTC (fictional)",
+        "ltf": "2026-11-18 12:00 UTC (fictional)",
+        "perp": null
+      },
+      "readings": {
+        "cycle": {
+          "value": "Bull",
+          "status": "confirmed",
+          "own": "Broad synthetic regime",
+          "cycle": "Upstream of HTF, MTF and LTF",
+          "perp": "No Perp influence",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "htf": {
+          "value": "Neutral",
+          "status": "confirmed",
+          "own": "Bearish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "mtf": {
+          "value": "Bullish",
+          "status": "confirmed",
+          "own": "Neutral",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "ltf": {
+          "value": "Bullish",
+          "status": "confirmed",
+          "own": "Bullish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "perp": {
+          "value": null,
+          "status": "absent",
+          "own": "No confirmed Perp reading",
+          "cycle": "No upstream Cycle mapping to Perp",
+          "perp": "Source confirmation absent; feed approval absent",
+          "date": null
+        }
+      },
+      "contributions": {
+        "htf": {
+          "own": "Bearish",
+          "cycle": "Bull",
+          "afterCycle": "Neutral",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Neutral"
+        },
+        "mtf": {
+          "own": "Neutral",
+          "cycle": "Bull",
+          "afterCycle": "Bullish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bullish"
+        },
+        "ltf": {
+          "own": "Bullish",
+          "cycle": "Bull",
+          "afterCycle": "Bullish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bullish"
+        }
+      },
+      "selected": "cycle",
+      "scenario": "mixed",
+      "provenance": {
+        "kind": "synthetic fixtures only",
+        "dates": {
+          "cycle": "2026-11-18 12:00 UTC (fictional)",
+          "htf": "2026-11-18 12:00 UTC (fictional)",
+          "mtf": "2026-11-18 12:00 UTC (fictional)",
+          "ltf": "2026-11-18 12:00 UTC (fictional)",
+          "perp": null
+        },
+        "approvedWeights": false,
+        "liveData": false
+      },
+      "drawnHands": {
+        "cycle": -0.79,
+        "htf": -1.57,
+        "mtf": -0.79,
+        "ltf": -0.79
+      },
+      "pendingGhost": null,
+      "reducedMotion": false,
+      "running": false,
+      "rafPending": false,
+      "frames": 37
+    },
+    "initialText": "CYCLE\nBull\n\nconfirmed · 2026-11-18 12:00 UTC (fictional). Context reaches all three horizons.\n\nHTF\nNeutral\n\nconfirmed · own Bearish → Cycle Bull → Neutral. No Perp feedback: distinct lowest trigger band. As of 2026-11-18 12:00 UTC (fictional).\n\nMTF\nBullish\n\nconfirmed · own Neutral → Cycle Bull → Bullish. No Perp feedback: distinct lowest trigger band. As of 2026-11-18 12:00 UTC (fictional).\n\nLTF\nBullish\n\nconfirmed · own Bullish → Cycle Bull → Bullish. No Perp feedback: distinct lowest trigger band. As of 2026-11-18 12:00 UTC (fictional).\n\nPERP\nNo confirmed Perp reading\n\nabsent. Source confirmation absent; feed approval absent. No provenance: no sample exists.",
+    "desktopOverflow": false,
+    "pending": {
+      "confirmed": {
+        "cycle": "Bull",
+        "baseline": {
+          "htf": "Bearish",
+          "mtf": "Neutral",
+          "ltf": "Bullish"
+        }
+      },
+      "pending": {
+        "cycle": "Bear"
+      },
+      "status": {
+        "htf": "confirmed",
+        "mtf": "confirmed",
+        "ltf": "confirmed"
+      },
+      "perp": {
+        "signal": null,
+        "sourceConfirmed": false,
+        "feedApproved": false
+      },
+      "dates": {
+        "cycle": "2026-11-18 12:00 UTC (fictional)",
+        "htf": "2026-11-18 12:00 UTC (fictional)",
+        "mtf": "2026-11-18 12:00 UTC (fictional)",
+        "ltf": "2026-11-18 12:00 UTC (fictional)",
+        "perp": null
+      },
+      "readings": {
+        "cycle": {
+          "value": "Bull",
+          "status": "confirmed",
+          "own": "Broad synthetic regime",
+          "cycle": "Upstream of HTF, MTF and LTF",
+          "perp": "No Perp influence",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "htf": {
+          "value": "Neutral",
+          "status": "confirmed",
+          "own": "Bearish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "mtf": {
+          "value": "Bullish",
+          "status": "confirmed",
+          "own": "Neutral",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "ltf": {
+          "value": "Bullish",
+          "status": "confirmed",
+          "own": "Bullish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "perp": {
+          "value": null,
+          "status": "absent",
+          "own": "No confirmed Perp reading",
+          "cycle": "No upstream Cycle mapping to Perp",
+          "perp": "Source confirmation absent; feed approval absent",
+          "date": null
+        }
+      },
+      "contributions": {
+        "htf": {
+          "own": "Bearish",
+          "cycle": "Bull",
+          "afterCycle": "Neutral",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Neutral"
+        },
+        "mtf": {
+          "own": "Neutral",
+          "cycle": "Bull",
+          "afterCycle": "Bullish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bullish"
+        },
+        "ltf": {
+          "own": "Bullish",
+          "cycle": "Bull",
+          "afterCycle": "Bullish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bullish"
+        }
+      },
+      "selected": "cycle",
+      "scenario": "pending",
+      "provenance": {
+        "kind": "synthetic fixtures only",
+        "dates": {
+          "cycle": "2026-11-18 12:00 UTC (fictional)",
+          "htf": "2026-11-18 12:00 UTC (fictional)",
+          "mtf": "2026-11-18 12:00 UTC (fictional)",
+          "ltf": "2026-11-18 12:00 UTC (fictional)",
+          "perp": null
+        },
+        "approvedWeights": false,
+        "liveData": false
+      },
+      "drawnHands": {
+        "cycle": -0.79,
+        "htf": -1.57,
+        "mtf": -0.79,
+        "ltf": -0.79
+      },
+      "pendingGhost": {
+        "class": "cycle",
+        "category": "Bear"
+      },
+      "reducedMotion": false,
+      "running": false,
+      "rafPending": false,
+      "frames": 61
+    },
+    "kept": {
+      "confirmed": {
+        "cycle": "Bull",
+        "baseline": {
+          "htf": "Bearish",
+          "mtf": "Neutral",
+          "ltf": "Bullish"
+        }
+      },
+      "pending": null,
+      "status": {
+        "htf": "confirmed",
+        "mtf": "confirmed",
+        "ltf": "confirmed"
+      },
+      "perp": {
+        "signal": null,
+        "sourceConfirmed": false,
+        "feedApproved": false
+      },
+      "dates": {
+        "cycle": "2026-11-18 12:00 UTC (fictional)",
+        "htf": "2026-11-18 12:00 UTC (fictional)",
+        "mtf": "2026-11-18 12:00 UTC (fictional)",
+        "ltf": "2026-11-18 12:00 UTC (fictional)",
+        "perp": null
+      },
+      "readings": {
+        "cycle": {
+          "value": "Bull",
+          "status": "confirmed",
+          "own": "Broad synthetic regime",
+          "cycle": "Upstream of HTF, MTF and LTF",
+          "perp": "No Perp influence",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "htf": {
+          "value": "Neutral",
+          "status": "confirmed",
+          "own": "Bearish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "mtf": {
+          "value": "Bullish",
+          "status": "confirmed",
+          "own": "Neutral",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "ltf": {
+          "value": "Bullish",
+          "status": "confirmed",
+          "own": "Bullish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "perp": {
+          "value": null,
+          "status": "absent",
+          "own": "No confirmed Perp reading",
+          "cycle": "No upstream Cycle mapping to Perp",
+          "perp": "Source confirmation absent; feed approval absent",
+          "date": null
+        }
+      },
+      "contributions": {
+        "htf": {
+          "own": "Bearish",
+          "cycle": "Bull",
+          "afterCycle": "Neutral",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Neutral"
+        },
+        "mtf": {
+          "own": "Neutral",
+          "cycle": "Bull",
+          "afterCycle": "Bullish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bullish"
+        },
+        "ltf": {
+          "own": "Bullish",
+          "cycle": "Bull",
+          "afterCycle": "Bullish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bullish"
+        }
+      },
+      "selected": "cycle",
+      "scenario": "pending",
+      "provenance": {
+        "kind": "synthetic fixtures only",
+        "dates": {
+          "cycle": "2026-11-18 12:00 UTC (fictional)",
+          "htf": "2026-11-18 12:00 UTC (fictional)",
+          "mtf": "2026-11-18 12:00 UTC (fictional)",
+          "ltf": "2026-11-18 12:00 UTC (fictional)",
+          "perp": null
+        },
+        "approvedWeights": false,
+        "liveData": false
+      },
+      "drawnHands": {
+        "cycle": -0.79,
+        "htf": -1.57,
+        "mtf": -0.79,
+        "ltf": -0.79
+      },
+      "pendingGhost": null,
+      "reducedMotion": false,
+      "running": false,
+      "rafPending": false,
+      "frames": 61
+    },
+    "accepted": {
+      "confirmed": {
+        "cycle": "Bear",
+        "baseline": {
+          "htf": "Bearish",
+          "mtf": "Neutral",
+          "ltf": "Bullish"
+        }
+      },
+      "pending": null,
+      "status": {
+        "htf": "confirmed",
+        "mtf": "confirmed",
+        "ltf": "confirmed"
+      },
+      "perp": {
+        "signal": null,
+        "sourceConfirmed": false,
+        "feedApproved": false
+      },
+      "dates": {
+        "cycle": "2026-11-18 12:00 UTC (fictional)",
+        "htf": "2026-11-18 12:00 UTC (fictional)",
+        "mtf": "2026-11-18 12:00 UTC (fictional)",
+        "ltf": "2026-11-18 12:00 UTC (fictional)",
+        "perp": null
+      },
+      "readings": {
+        "cycle": {
+          "value": "Bear",
+          "status": "confirmed",
+          "own": "Broad synthetic regime",
+          "cycle": "Upstream of HTF, MTF and LTF",
+          "perp": "No Perp influence",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "htf": {
+          "value": "Bearish",
+          "status": "confirmed",
+          "own": "Bearish",
+          "cycle": "Bear",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "mtf": {
+          "value": "Bearish",
+          "status": "confirmed",
+          "own": "Neutral",
+          "cycle": "Bear",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "ltf": {
+          "value": "Neutral",
+          "status": "confirmed",
+          "own": "Bullish",
+          "cycle": "Bear",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "perp": {
+          "value": null,
+          "status": "absent",
+          "own": "No confirmed Perp reading",
+          "cycle": "No upstream Cycle mapping to Perp",
+          "perp": "Source confirmation absent; feed approval absent",
+          "date": null
+        }
+      },
+      "contributions": {
+        "htf": {
+          "own": "Bearish",
+          "cycle": "Bear",
+          "afterCycle": "Bearish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bearish"
+        },
+        "mtf": {
+          "own": "Neutral",
+          "cycle": "Bear",
+          "afterCycle": "Bearish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bearish"
+        },
+        "ltf": {
+          "own": "Bullish",
+          "cycle": "Bear",
+          "afterCycle": "Neutral",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Neutral"
+        }
+      },
+      "selected": "cycle",
+      "scenario": "pending",
+      "provenance": {
+        "kind": "synthetic fixtures only",
+        "dates": {
+          "cycle": "2026-11-18 12:00 UTC (fictional)",
+          "htf": "2026-11-18 12:00 UTC (fictional)",
+          "mtf": "2026-11-18 12:00 UTC (fictional)",
+          "ltf": "2026-11-18 12:00 UTC (fictional)",
+          "perp": null
+        },
+        "approvedWeights": false,
+        "liveData": false
+      },
+      "drawnHands": {
+        "cycle": -2.35,
+        "htf": -2.35,
+        "mtf": -2.35,
+        "ltf": -1.57
+      },
+      "pendingGhost": null,
+      "reducedMotion": false,
+      "running": false,
+      "rafPending": false,
+      "frames": 60
+    },
+    "eligiblePerp": {
+      "confirmed": {
+        "cycle": "Bull",
+        "baseline": {
+          "htf": "Bearish",
+          "mtf": "Neutral",
+          "ltf": "Bullish"
+        }
+      },
+      "pending": null,
+      "status": {
+        "htf": "confirmed",
+        "mtf": "confirmed",
+        "ltf": "confirmed"
+      },
+      "perp": {
+        "signal": "Fictional signal A",
+        "sourceConfirmed": true,
+        "feedApproved": true
+      },
+      "dates": {
+        "cycle": "2026-11-18 12:00 UTC (fictional)",
+        "htf": "2026-11-18 12:00 UTC (fictional)",
+        "mtf": "2026-11-18 12:00 UTC (fictional)",
+        "ltf": "2026-11-18 12:00 UTC (fictional)",
+        "perp": "2026-11-18 12:00 UTC (fictional)"
+      },
+      "readings": {
+        "cycle": {
+          "value": "Bull",
+          "status": "confirmed",
+          "own": "Broad synthetic regime",
+          "cycle": "Upstream of HTF, MTF and LTF",
+          "perp": "No Perp influence",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "htf": {
+          "value": "Neutral",
+          "status": "confirmed",
+          "own": "Bearish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "mtf": {
+          "value": "Bullish",
+          "status": "confirmed",
+          "own": "Neutral",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "ltf": {
+          "value": "Bullish",
+          "status": "confirmed",
+          "own": "Bullish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "perp": {
+          "value": "Fictional signal A",
+          "status": "eligible fictional sample",
+          "own": "Fictional signal A; not a model rule",
+          "cycle": "No upstream Cycle mapping to Perp",
+          "perp": "Source confirmed: yes; separate feed approved: yes",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        }
+      },
+      "contributions": {
+        "htf": {
+          "own": "Bearish",
+          "cycle": "Bull",
+          "afterCycle": "Neutral",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Neutral"
+        },
+        "mtf": {
+          "own": "Neutral",
+          "cycle": "Bull",
+          "afterCycle": "Bullish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bullish"
+        },
+        "ltf": {
+          "own": "Bullish",
+          "cycle": "Bull",
+          "afterCycle": "Bullish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bullish"
+        }
+      },
+      "selected": "cycle",
+      "scenario": "eligible-perp",
+      "provenance": {
+        "kind": "synthetic fixtures only",
+        "dates": {
+          "cycle": "2026-11-18 12:00 UTC (fictional)",
+          "htf": "2026-11-18 12:00 UTC (fictional)",
+          "mtf": "2026-11-18 12:00 UTC (fictional)",
+          "ltf": "2026-11-18 12:00 UTC (fictional)",
+          "perp": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "approvedWeights": false,
+        "liveData": false
+      },
+      "drawnHands": {
+        "cycle": -0.79,
+        "htf": -1.57,
+        "mtf": -0.79,
+        "ltf": -0.79
+      },
+      "pendingGhost": null,
+      "reducedMotion": false,
+      "running": false,
+      "rafPending": false,
+      "frames": 61
+    },
+    "ineligiblePerp": {
+      "confirmed": {
+        "cycle": "Bull",
+        "baseline": {
+          "htf": "Bearish",
+          "mtf": "Neutral",
+          "ltf": "Bullish"
+        }
+      },
+      "pending": null,
+      "status": {
+        "htf": "confirmed",
+        "mtf": "confirmed",
+        "ltf": "confirmed"
+      },
+      "perp": {
+        "signal": "Fictional signal A",
+        "sourceConfirmed": true,
+        "feedApproved": false
+      },
+      "dates": {
+        "cycle": "2026-11-18 12:00 UTC (fictional)",
+        "htf": "2026-11-18 12:00 UTC (fictional)",
+        "mtf": "2026-11-18 12:00 UTC (fictional)",
+        "ltf": "2026-11-18 12:00 UTC (fictional)",
+        "perp": "2026-11-18 12:00 UTC (fictional)"
+      },
+      "readings": {
+        "cycle": {
+          "value": "Bull",
+          "status": "confirmed",
+          "own": "Broad synthetic regime",
+          "cycle": "Upstream of HTF, MTF and LTF",
+          "perp": "No Perp influence",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "htf": {
+          "value": "Neutral",
+          "status": "confirmed",
+          "own": "Bearish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "mtf": {
+          "value": "Bullish",
+          "status": "confirmed",
+          "own": "Neutral",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "ltf": {
+          "value": "Bullish",
+          "status": "confirmed",
+          "own": "Bullish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "perp": {
+          "value": "Fictional signal A",
+          "status": "ineligible: feed not approved",
+          "own": "Fictional signal A; not a model rule",
+          "cycle": "No upstream Cycle mapping to Perp",
+          "perp": "Source confirmed: yes; separate feed approved: no",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        }
+      },
+      "contributions": {
+        "htf": {
+          "own": "Bearish",
+          "cycle": "Bull",
+          "afterCycle": "Neutral",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Neutral"
+        },
+        "mtf": {
+          "own": "Neutral",
+          "cycle": "Bull",
+          "afterCycle": "Bullish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bullish"
+        },
+        "ltf": {
+          "own": "Bullish",
+          "cycle": "Bull",
+          "afterCycle": "Bullish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bullish"
+        }
+      },
+      "selected": "cycle",
+      "scenario": "ineligible-perp",
+      "provenance": {
+        "kind": "synthetic fixtures only",
+        "dates": {
+          "cycle": "2026-11-18 12:00 UTC (fictional)",
+          "htf": "2026-11-18 12:00 UTC (fictional)",
+          "mtf": "2026-11-18 12:00 UTC (fictional)",
+          "ltf": "2026-11-18 12:00 UTC (fictional)",
+          "perp": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "approvedWeights": false,
+        "liveData": false
+      },
+      "drawnHands": {
+        "cycle": -0.79,
+        "htf": -1.57,
+        "mtf": -0.79,
+        "ltf": -0.79
+      },
+      "pendingGhost": null,
+      "reducedMotion": false,
+      "running": false,
+      "rafPending": false,
+      "frames": 61
+    },
+    "ineligibleText": "PERP\nFictional signal A\n\nineligible: feed not approved. Source confirmed: yes; separate feed approved: no. 2026-11-18 12:00 UTC (fictional)",
+    "missing": {
+      "confirmed": {
+        "cycle": "Bull",
+        "baseline": {
+          "htf": "Bearish",
+          "mtf": "Neutral",
+          "ltf": "Bullish"
+        }
+      },
+      "pending": null,
+      "status": {
+        "htf": "missing",
+        "mtf": "confirmed",
+        "ltf": "confirmed"
+      },
+      "perp": {
+        "signal": null,
+        "sourceConfirmed": false,
+        "feedApproved": false
+      },
+      "dates": {
+        "cycle": "2026-11-18 12:00 UTC (fictional)",
+        "htf": "2026-11-18 12:00 UTC (fictional)",
+        "mtf": "2026-11-18 12:00 UTC (fictional)",
+        "ltf": "2026-11-18 12:00 UTC (fictional)",
+        "perp": null
+      },
+      "readings": {
+        "cycle": {
+          "value": "Bull",
+          "status": "confirmed",
+          "own": "Broad synthetic regime",
+          "cycle": "Upstream of HTF, MTF and LTF",
+          "perp": "No Perp influence",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "htf": {
+          "value": null,
+          "status": "missing",
+          "own": "Bearish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "mtf": {
+          "value": "Bullish",
+          "status": "confirmed",
+          "own": "Neutral",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "ltf": {
+          "value": "Bullish",
+          "status": "confirmed",
+          "own": "Bullish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "perp": {
+          "value": null,
+          "status": "absent",
+          "own": "No confirmed Perp reading",
+          "cycle": "No upstream Cycle mapping to Perp",
+          "perp": "Source confirmation absent; feed approval absent",
+          "date": null
+        }
+      },
+      "contributions": {
+        "htf": {
+          "own": "Bearish",
+          "cycle": "Bull",
+          "afterCycle": null,
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": null
+        },
+        "mtf": {
+          "own": "Neutral",
+          "cycle": "Bull",
+          "afterCycle": "Bullish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bullish"
+        },
+        "ltf": {
+          "own": "Bullish",
+          "cycle": "Bull",
+          "afterCycle": "Bullish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bullish"
+        }
+      },
+      "selected": "cycle",
+      "scenario": "missing",
+      "provenance": {
+        "kind": "synthetic fixtures only",
+        "dates": {
+          "cycle": "2026-11-18 12:00 UTC (fictional)",
+          "htf": "2026-11-18 12:00 UTC (fictional)",
+          "mtf": "2026-11-18 12:00 UTC (fictional)",
+          "ltf": "2026-11-18 12:00 UTC (fictional)",
+          "perp": null
+        },
+        "approvedWeights": false,
+        "liveData": false
+      },
+      "drawnHands": {
+        "cycle": -0.79,
+        "htf": null,
+        "mtf": -0.79,
+        "ltf": -0.79
+      },
+      "pendingGhost": null,
+      "reducedMotion": false,
+      "running": false,
+      "rafPending": false,
+      "frames": 62
+    },
+    "conflicted": {
+      "confirmed": {
+        "cycle": "Bull",
+        "baseline": {
+          "htf": "Bearish",
+          "mtf": "Neutral",
+          "ltf": "Bullish"
+        }
+      },
+      "pending": null,
+      "status": {
+        "htf": "confirmed",
+        "mtf": "conflicted",
+        "ltf": "confirmed"
+      },
+      "perp": {
+        "signal": null,
+        "sourceConfirmed": false,
+        "feedApproved": false
+      },
+      "dates": {
+        "cycle": "2026-11-18 12:00 UTC (fictional)",
+        "htf": "2026-11-18 12:00 UTC (fictional)",
+        "mtf": "2026-11-18 12:00 UTC (fictional)",
+        "ltf": "2026-11-18 12:00 UTC (fictional)",
+        "perp": null
+      },
+      "readings": {
+        "cycle": {
+          "value": "Bull",
+          "status": "confirmed",
+          "own": "Broad synthetic regime",
+          "cycle": "Upstream of HTF, MTF and LTF",
+          "perp": "No Perp influence",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "htf": {
+          "value": "Neutral",
+          "status": "confirmed",
+          "own": "Bearish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "mtf": {
+          "value": null,
+          "status": "conflicted",
+          "own": "Neutral",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "ltf": {
+          "value": "Bullish",
+          "status": "confirmed",
+          "own": "Bullish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "perp": {
+          "value": null,
+          "status": "absent",
+          "own": "No confirmed Perp reading",
+          "cycle": "No upstream Cycle mapping to Perp",
+          "perp": "Source confirmation absent; feed approval absent",
+          "date": null
+        }
+      },
+      "contributions": {
+        "htf": {
+          "own": "Bearish",
+          "cycle": "Bull",
+          "afterCycle": "Neutral",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Neutral"
+        },
+        "mtf": {
+          "own": "Neutral",
+          "cycle": "Bull",
+          "afterCycle": null,
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": null
+        },
+        "ltf": {
+          "own": "Bullish",
+          "cycle": "Bull",
+          "afterCycle": "Bullish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bullish"
+        }
+      },
+      "selected": "cycle",
+      "scenario": "conflicted",
+      "provenance": {
+        "kind": "synthetic fixtures only",
+        "dates": {
+          "cycle": "2026-11-18 12:00 UTC (fictional)",
+          "htf": "2026-11-18 12:00 UTC (fictional)",
+          "mtf": "2026-11-18 12:00 UTC (fictional)",
+          "ltf": "2026-11-18 12:00 UTC (fictional)",
+          "perp": null
+        },
+        "approvedWeights": false,
+        "liveData": false
+      },
+      "drawnHands": {
+        "cycle": -0.79,
+        "htf": -1.57,
+        "mtf": null,
+        "ltf": -0.79
+      },
+      "pendingGhost": null,
+      "reducedMotion": false,
+      "running": false,
+      "rafPending": false,
+      "frames": 61
+    },
+    "stale": {
+      "confirmed": {
+        "cycle": "Bull",
+        "baseline": {
+          "htf": "Bearish",
+          "mtf": "Neutral",
+          "ltf": "Bullish"
+        }
+      },
+      "pending": null,
+      "status": {
+        "htf": "confirmed",
+        "mtf": "confirmed",
+        "ltf": "stale"
+      },
+      "perp": {
+        "signal": null,
+        "sourceConfirmed": false,
+        "feedApproved": false
+      },
+      "dates": {
+        "cycle": "2026-11-18 12:00 UTC (fictional)",
+        "htf": "2026-11-18 12:00 UTC (fictional)",
+        "mtf": "2026-11-18 12:00 UTC (fictional)",
+        "ltf": "2026-11-12 09:00 UTC (fictional)",
+        "perp": null
+      },
+      "readings": {
+        "cycle": {
+          "value": "Bull",
+          "status": "confirmed",
+          "own": "Broad synthetic regime",
+          "cycle": "Upstream of HTF, MTF and LTF",
+          "perp": "No Perp influence",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "htf": {
+          "value": "Neutral",
+          "status": "confirmed",
+          "own": "Bearish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "mtf": {
+          "value": "Bullish",
+          "status": "confirmed",
+          "own": "Neutral",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "ltf": {
+          "value": "Bullish",
+          "status": "stale",
+          "own": "Bullish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-12 09:00 UTC (fictional)"
+        },
+        "perp": {
+          "value": null,
+          "status": "absent",
+          "own": "No confirmed Perp reading",
+          "cycle": "No upstream Cycle mapping to Perp",
+          "perp": "Source confirmation absent; feed approval absent",
+          "date": null
+        }
+      },
+      "contributions": {
+        "htf": {
+          "own": "Bearish",
+          "cycle": "Bull",
+          "afterCycle": "Neutral",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Neutral"
+        },
+        "mtf": {
+          "own": "Neutral",
+          "cycle": "Bull",
+          "afterCycle": "Bullish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bullish"
+        },
+        "ltf": {
+          "own": "Bullish",
+          "cycle": "Bull",
+          "afterCycle": "Bullish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bullish"
+        }
+      },
+      "selected": "cycle",
+      "scenario": "stale",
+      "provenance": {
+        "kind": "synthetic fixtures only",
+        "dates": {
+          "cycle": "2026-11-18 12:00 UTC (fictional)",
+          "htf": "2026-11-18 12:00 UTC (fictional)",
+          "mtf": "2026-11-18 12:00 UTC (fictional)",
+          "ltf": "2026-11-12 09:00 UTC (fictional)",
+          "perp": null
+        },
+        "approvedWeights": false,
+        "liveData": false
+      },
+      "drawnHands": {
+        "cycle": -0.79,
+        "htf": -1.57,
+        "mtf": -0.79,
+        "ltf": -0.79
+      },
+      "pendingGhost": null,
+      "reducedMotion": false,
+      "running": false,
+      "rafPending": false,
+      "frames": 61
+    },
+    "missing-cycle": {
+      "confirmed": {
+        "cycle": "Missing",
+        "baseline": {
+          "htf": "Bearish",
+          "mtf": "Neutral",
+          "ltf": "Bullish"
+        }
+      },
+      "pending": null,
+      "status": {
+        "htf": "confirmed",
+        "mtf": "confirmed",
+        "ltf": "confirmed"
+      },
+      "perp": {
+        "signal": null,
+        "sourceConfirmed": false,
+        "feedApproved": false
+      },
+      "dates": {
+        "cycle": "2026-11-18 12:00 UTC (fictional)",
+        "htf": "2026-11-18 12:00 UTC (fictional)",
+        "mtf": "2026-11-18 12:00 UTC (fictional)",
+        "ltf": "2026-11-18 12:00 UTC (fictional)",
+        "perp": null
+      },
+      "readings": {
+        "cycle": {
+          "value": null,
+          "status": "missing",
+          "own": "Broad synthetic regime",
+          "cycle": "Upstream of HTF, MTF and LTF",
+          "perp": "No Perp influence",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "htf": {
+          "value": null,
+          "status": "unresolved: Cycle missing",
+          "own": "Bearish",
+          "cycle": "Missing",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "mtf": {
+          "value": null,
+          "status": "unresolved: Cycle missing",
+          "own": "Neutral",
+          "cycle": "Missing",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "ltf": {
+          "value": null,
+          "status": "unresolved: Cycle missing",
+          "own": "Bullish",
+          "cycle": "Missing",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "perp": {
+          "value": null,
+          "status": "absent",
+          "own": "No confirmed Perp reading",
+          "cycle": "No upstream Cycle mapping to Perp",
+          "perp": "Source confirmation absent; feed approval absent",
+          "date": null
+        }
+      },
+      "contributions": {
+        "htf": {
+          "own": "Bearish",
+          "cycle": "Missing",
+          "afterCycle": null,
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": null
+        },
+        "mtf": {
+          "own": "Neutral",
+          "cycle": "Missing",
+          "afterCycle": null,
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": null
+        },
+        "ltf": {
+          "own": "Bullish",
+          "cycle": "Missing",
+          "afterCycle": null,
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": null
+        }
+      },
+      "selected": "cycle",
+      "scenario": "missing-cycle",
+      "provenance": {
+        "kind": "synthetic fixtures only",
+        "dates": {
+          "cycle": "2026-11-18 12:00 UTC (fictional)",
+          "htf": "2026-11-18 12:00 UTC (fictional)",
+          "mtf": "2026-11-18 12:00 UTC (fictional)",
+          "ltf": "2026-11-18 12:00 UTC (fictional)",
+          "perp": null
+        },
+        "approvedWeights": false,
+        "liveData": false
+      },
+      "drawnHands": {
+        "cycle": null,
+        "htf": null,
+        "mtf": null,
+        "ltf": null
+      },
+      "pendingGhost": null,
+      "reducedMotion": false,
+      "running": false,
+      "rafPending": false,
+      "frames": 61
+    },
+    "mobile": {
+      "overflow": false,
+      "controls": [
+        {
+          "id": "inspect-cycle",
+          "width": 63.28125,
+          "height": 44
+        },
+        {
+          "id": "inspect-htf",
+          "width": 61.921875,
+          "height": 44
+        },
+        {
+          "id": "inspect-mtf",
+          "width": 61.9375,
+          "height": 44
+        },
+        {
+          "id": "inspect-ltf",
+          "width": 61.921875,
+          "height": 44
+        },
+        {
+          "id": "inspect-perp",
+          "width": 61.9375,
+          "height": 44
+        },
+        {
+          "id": "scenario",
+          "width": 343,
+          "height": 44
+        },
+        {
+          "id": "cycle-input",
+          "width": 343,
+          "height": 44
+        },
+        {
+          "id": "horizon-input",
+          "width": 343,
+          "height": 44
+        },
+        {
+          "id": "accept-pending",
+          "width": 0,
+          "height": 0
+        },
+        {
+          "id": "keep-pending",
+          "width": 0,
+          "height": 0
+        },
+        {
+          "id": "reset-demo",
+          "width": 127.71875,
+          "height": 44
+        },
+        {
+          "id": "replay-motion",
+          "width": 165.375,
+          "height": 44
+        }
+      ],
+      "canvasWidth": 323
+    },
+    "dynamicReduced": {
+      "confirmed": {
+        "cycle": "Bull",
+        "baseline": {
+          "htf": "Bearish",
+          "mtf": "Neutral",
+          "ltf": "Bullish"
+        }
+      },
+      "pending": null,
+      "status": {
+        "htf": "confirmed",
+        "mtf": "confirmed",
+        "ltf": "confirmed"
+      },
+      "perp": {
+        "signal": null,
+        "sourceConfirmed": false,
+        "feedApproved": false
+      },
+      "dates": {
+        "cycle": "2026-11-18 12:00 UTC (fictional)",
+        "htf": "2026-11-18 12:00 UTC (fictional)",
+        "mtf": "2026-11-18 12:00 UTC (fictional)",
+        "ltf": "2026-11-18 12:00 UTC (fictional)",
+        "perp": null
+      },
+      "readings": {
+        "cycle": {
+          "value": "Bull",
+          "status": "confirmed",
+          "own": "Broad synthetic regime",
+          "cycle": "Upstream of HTF, MTF and LTF",
+          "perp": "No Perp influence",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "htf": {
+          "value": "Neutral",
+          "status": "confirmed",
+          "own": "Bearish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "mtf": {
+          "value": "Bullish",
+          "status": "confirmed",
+          "own": "Neutral",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "ltf": {
+          "value": "Bullish",
+          "status": "confirmed",
+          "own": "Bullish",
+          "cycle": "Bull",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "date": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "perp": {
+          "value": null,
+          "status": "absent",
+          "own": "No confirmed Perp reading",
+          "cycle": "No upstream Cycle mapping to Perp",
+          "perp": "Source confirmation absent; feed approval absent",
+          "date": null
+        }
+      },
+      "contributions": {
+        "htf": {
+          "own": "Bearish",
+          "cycle": "Bull",
+          "afterCycle": "Neutral",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Neutral"
+        },
+        "mtf": {
+          "own": "Neutral",
+          "cycle": "Bull",
+          "afterCycle": "Bullish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bullish"
+        },
+        "ltf": {
+          "own": "Bullish",
+          "cycle": "Bull",
+          "afterCycle": "Bullish",
+          "perp": "No Perp feedback: distinct lowest trigger band",
+          "result": "Bullish"
+        }
+      },
+      "selected": "cycle",
+      "scenario": "mixed",
+      "provenance": {
+        "kind": "synthetic fixtures only",
+        "dates": {
+          "cycle": "2026-11-18 12:00 UTC (fictional)",
+          "htf": "2026-11-18 12:00 UTC (fictional)",
+          "mtf": "2026-11-18 12:00 UTC (fictional)",
+          "ltf": "2026-11-18 12:00 UTC (fictional)",
+          "perp": null
+        },
+        "approvedWeights": false,
+        "liveData": false
+      },
+      "drawnHands": {
+        "cycle": -0.79,
+        "htf": -1.57,
+        "mtf": -0.79,
+        "ltf": -0.79
+      },
+      "pendingGhost": null,
+      "reducedMotion": true,
+      "running": false,
+      "rafPending": false,
+      "frames": 0
+    },
+    "requests": [],
+    "errors": []
+  },
+  "correction": {
+    "bug": "Ineligible Perp sample initially appeared as primary; the prior pre-correction record is intentionally retained, not a passing import result.",
+    "resolution": {
+      "url": "http://127.0.0.1:59110/",
+      "initial": {
+        "confirmed": {
+          "cycle": "Bull",
+          "baseline": {
+            "htf": "Bearish",
+            "mtf": "Neutral",
+            "ltf": "Bullish"
+          }
+        },
+        "pending": null,
+        "status": {
+          "htf": "confirmed",
+          "mtf": "confirmed",
+          "ltf": "confirmed"
+        },
+        "perp": {
+          "signal": null,
+          "sourceConfirmed": false,
+          "feedApproved": false
+        },
+        "dates": {
+          "cycle": "2026-11-18 12:00 UTC (fictional)",
+          "htf": "2026-11-18 12:00 UTC (fictional)",
+          "mtf": "2026-11-18 12:00 UTC (fictional)",
+          "ltf": "2026-11-18 12:00 UTC (fictional)",
+          "perp": null
+        },
+        "readings": {
+          "cycle": {
+            "value": "Bull",
+            "status": "confirmed",
+            "own": "Broad synthetic regime",
+            "cycle": "Upstream of HTF, MTF and LTF",
+            "perp": "No Perp influence",
+            "date": "2026-11-18 12:00 UTC (fictional)"
+          },
+          "htf": {
+            "value": "Neutral",
+            "status": "confirmed",
+            "own": "Bearish",
+            "cycle": "Bull",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "date": "2026-11-18 12:00 UTC (fictional)"
+          },
+          "mtf": {
+            "value": "Bullish",
+            "status": "confirmed",
+            "own": "Neutral",
+            "cycle": "Bull",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "date": "2026-11-18 12:00 UTC (fictional)"
+          },
+          "ltf": {
+            "value": "Bullish",
+            "status": "confirmed",
+            "own": "Bullish",
+            "cycle": "Bull",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "date": "2026-11-18 12:00 UTC (fictional)"
+          },
+          "perp": {
+            "value": null,
+            "status": "absent",
+            "own": "No confirmed Perp reading",
+            "cycle": "No upstream Cycle mapping to Perp",
+            "perp": "Source confirmation absent; feed approval absent",
+            "date": null
+          }
+        },
+        "contributions": {
+          "htf": {
+            "own": "Bearish",
+            "cycle": "Bull",
+            "afterCycle": "Neutral",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "result": "Neutral"
+          },
+          "mtf": {
+            "own": "Neutral",
+            "cycle": "Bull",
+            "afterCycle": "Bullish",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "result": "Bullish"
+          },
+          "ltf": {
+            "own": "Bullish",
+            "cycle": "Bull",
+            "afterCycle": "Bullish",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "result": "Bullish"
+          }
+        },
+        "selected": "cycle",
+        "scenario": "mixed",
+        "provenance": {
+          "kind": "synthetic fixtures only",
+          "dates": {
+            "cycle": "2026-11-18 12:00 UTC (fictional)",
+            "htf": "2026-11-18 12:00 UTC (fictional)",
+            "mtf": "2026-11-18 12:00 UTC (fictional)",
+            "ltf": "2026-11-18 12:00 UTC (fictional)",
+            "perp": null
+          },
+          "approvedWeights": false,
+          "liveData": false
+        },
+        "drawnHands": {
+          "cycle": -0.79,
+          "htf": -1.57,
+          "mtf": -0.79,
+          "ltf": -0.79
+        },
+        "pendingGhost": null,
+        "reducedMotion": true,
+        "running": false,
+        "rafPending": false,
+        "frames": 0
+      },
+      "refused": {
+        "confirmed": {
+          "cycle": "Bull",
+          "baseline": {
+            "htf": "Bearish",
+            "mtf": "Neutral",
+            "ltf": "Bullish"
+          }
+        },
+        "pending": null,
+        "status": {
+          "htf": "confirmed",
+          "mtf": "confirmed",
+          "ltf": "confirmed"
+        },
+        "perp": {
+          "signal": "Fictional signal A",
+          "sourceConfirmed": true,
+          "feedApproved": false
+        },
+        "dates": {
+          "cycle": "2026-11-18 12:00 UTC (fictional)",
+          "htf": "2026-11-18 12:00 UTC (fictional)",
+          "mtf": "2026-11-18 12:00 UTC (fictional)",
+          "ltf": "2026-11-18 12:00 UTC (fictional)",
+          "perp": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "readings": {
+          "cycle": {
+            "value": "Bull",
+            "status": "confirmed",
+            "own": "Broad synthetic regime",
+            "cycle": "Upstream of HTF, MTF and LTF",
+            "perp": "No Perp influence",
+            "date": "2026-11-18 12:00 UTC (fictional)"
+          },
+          "htf": {
+            "value": "Neutral",
+            "status": "confirmed",
+            "own": "Bearish",
+            "cycle": "Bull",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "date": "2026-11-18 12:00 UTC (fictional)"
+          },
+          "mtf": {
+            "value": "Bullish",
+            "status": "confirmed",
+            "own": "Neutral",
+            "cycle": "Bull",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "date": "2026-11-18 12:00 UTC (fictional)"
+          },
+          "ltf": {
+            "value": "Bullish",
+            "status": "confirmed",
+            "own": "Bullish",
+            "cycle": "Bull",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "date": "2026-11-18 12:00 UTC (fictional)"
+          },
+          "perp": {
+            "value": null,
+            "status": "ineligible: feed not approved",
+            "own": "Fictional signal A is watched only, not imported",
+            "cycle": "No upstream Cycle mapping to Perp",
+            "perp": "Source confirmed: yes; separate feed approved: no",
+            "date": null
+          }
+        },
+        "contributions": {
+          "htf": {
+            "own": "Bearish",
+            "cycle": "Bull",
+            "afterCycle": "Neutral",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "result": "Neutral"
+          },
+          "mtf": {
+            "own": "Neutral",
+            "cycle": "Bull",
+            "afterCycle": "Bullish",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "result": "Bullish"
+          },
+          "ltf": {
+            "own": "Bullish",
+            "cycle": "Bull",
+            "afterCycle": "Bullish",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "result": "Bullish"
+          }
+        },
+        "selected": "cycle",
+        "scenario": "ineligible-perp",
+        "provenance": {
+          "kind": "synthetic fixtures only",
+          "dates": {
+            "cycle": "2026-11-18 12:00 UTC (fictional)",
+            "htf": "2026-11-18 12:00 UTC (fictional)",
+            "mtf": "2026-11-18 12:00 UTC (fictional)",
+            "ltf": "2026-11-18 12:00 UTC (fictional)",
+            "perp": "2026-11-18 12:00 UTC (fictional)"
+          },
+          "approvedWeights": false,
+          "liveData": false
+        },
+        "drawnHands": {
+          "cycle": -0.79,
+          "htf": -1.57,
+          "mtf": -0.79,
+          "ltf": -0.79
+        },
+        "pendingGhost": null,
+        "reducedMotion": true,
+        "running": false,
+        "rafPending": false,
+        "frames": 0
+      },
+      "refusedText": "PERP\nNo confirmed Perp reading\n\nineligible: feed not approved. Source confirmed: yes; separate feed approved: no. No provenance: no sample exists.",
+      "eligible": {
+        "confirmed": {
+          "cycle": "Bull",
+          "baseline": {
+            "htf": "Bearish",
+            "mtf": "Neutral",
+            "ltf": "Bullish"
+          }
+        },
+        "pending": null,
+        "status": {
+          "htf": "confirmed",
+          "mtf": "confirmed",
+          "ltf": "confirmed"
+        },
+        "perp": {
+          "signal": "Fictional signal A",
+          "sourceConfirmed": true,
+          "feedApproved": true
+        },
+        "dates": {
+          "cycle": "2026-11-18 12:00 UTC (fictional)",
+          "htf": "2026-11-18 12:00 UTC (fictional)",
+          "mtf": "2026-11-18 12:00 UTC (fictional)",
+          "ltf": "2026-11-18 12:00 UTC (fictional)",
+          "perp": "2026-11-18 12:00 UTC (fictional)"
+        },
+        "readings": {
+          "cycle": {
+            "value": "Bull",
+            "status": "confirmed",
+            "own": "Broad synthetic regime",
+            "cycle": "Upstream of HTF, MTF and LTF",
+            "perp": "No Perp influence",
+            "date": "2026-11-18 12:00 UTC (fictional)"
+          },
+          "htf": {
+            "value": "Neutral",
+            "status": "confirmed",
+            "own": "Bearish",
+            "cycle": "Bull",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "date": "2026-11-18 12:00 UTC (fictional)"
+          },
+          "mtf": {
+            "value": "Bullish",
+            "status": "confirmed",
+            "own": "Neutral",
+            "cycle": "Bull",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "date": "2026-11-18 12:00 UTC (fictional)"
+          },
+          "ltf": {
+            "value": "Bullish",
+            "status": "confirmed",
+            "own": "Bullish",
+            "cycle": "Bull",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "date": "2026-11-18 12:00 UTC (fictional)"
+          },
+          "perp": {
+            "value": "Fictional signal A",
+            "status": "eligible fictional sample",
+            "own": "Fictional signal A; not a model rule",
+            "cycle": "No upstream Cycle mapping to Perp",
+            "perp": "Source confirmed: yes; separate feed approved: yes",
+            "date": "2026-11-18 12:00 UTC (fictional)"
+          }
+        },
+        "contributions": {
+          "htf": {
+            "own": "Bearish",
+            "cycle": "Bull",
+            "afterCycle": "Neutral",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "result": "Neutral"
+          },
+          "mtf": {
+            "own": "Neutral",
+            "cycle": "Bull",
+            "afterCycle": "Bullish",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "result": "Bullish"
+          },
+          "ltf": {
+            "own": "Bullish",
+            "cycle": "Bull",
+            "afterCycle": "Bullish",
+            "perp": "No Perp feedback: distinct lowest trigger band",
+            "result": "Bullish"
+          }
+        },
+        "selected": "cycle",
+        "scenario": "eligible-perp",
+        "provenance": {
+          "kind": "synthetic fixtures only",
+          "dates": {
+            "cycle": "2026-11-18 12:00 UTC (fictional)",
+            "htf": "2026-11-18 12:00 UTC (fictional)",
+            "mtf": "2026-11-18 12:00 UTC (fictional)",
+            "ltf": "2026-11-18 12:00 UTC (fictional)",
+            "perp": "2026-11-18 12:00 UTC (fictional)"
+          },
+          "approvedWeights": false,
+          "liveData": false
+        },
+        "drawnHands": {
+          "cycle": -0.79,
+          "htf": -1.57,
+          "mtf": -0.79,
+          "ltf": -0.79
+        },
+        "pendingGhost": null,
+        "reducedMotion": true,
+        "running": false,
+        "rafPending": false,
+        "frames": 0
+      },
+      "keyboardInspection": true,
+      "requests": [
+        "http://127.0.0.1:59110/"
+      ],
+      "errors": [],
+      "styles": [
+        {
+          "tag": "BODY",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgb(12, 15, 20)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(194, 203, 216)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "H1",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(194, 203, 216)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "STRONG",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(194, 203, 216)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "H2",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "STRONG",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "STRONG",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(194, 203, 216)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "STRONG",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "STRONG",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(194, 203, 216)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "STRONG",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "STRONG",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(194, 203, 216)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "STRONG",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "STRONG",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(194, 203, 216)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "STRONG",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "STRONG",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(194, 203, 216)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "H3",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "BUTTON",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgb(20, 25, 34)",
+          "opacity": "1"
+        },
+        {
+          "tag": "BUTTON",
+          "color": "rgb(23, 35, 46)",
+          "background": "rgb(245, 241, 231)",
+          "opacity": "1"
+        },
+        {
+          "tag": "BUTTON",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgb(20, 25, 34)",
+          "opacity": "1"
+        },
+        {
+          "tag": "BUTTON",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgb(20, 25, 34)",
+          "opacity": "1"
+        },
+        {
+          "tag": "BUTTON",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgb(20, 25, 34)",
+          "opacity": "1"
+        },
+        {
+          "tag": "H3",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "LABEL",
+          "color": "rgb(194, 203, 216)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "SELECT",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgb(20, 25, 34)",
+          "opacity": "1"
+        },
+        {
+          "tag": "LABEL",
+          "color": "rgb(194, 203, 216)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "SELECT",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgb(20, 25, 34)",
+          "opacity": "1"
+        },
+        {
+          "tag": "LABEL",
+          "color": "rgb(194, 203, 216)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "SELECT",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgb(20, 25, 34)",
+          "opacity": "1"
+        },
+        {
+          "tag": "STRONG",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "BUTTON",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgb(20, 25, 34)",
+          "opacity": "1"
+        },
+        {
+          "tag": "BUTTON",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgb(20, 25, 34)",
+          "opacity": "1"
+        },
+        {
+          "tag": "BUTTON",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgb(38, 51, 70)",
+          "opacity": "1"
+        },
+        {
+          "tag": "BUTTON",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgb(20, 25, 34)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(194, 203, 216)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(194, 203, 216)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "H2",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(242, 244, 248)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(194, 203, 216)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(194, 203, 216)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(194, 203, 216)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        },
+        {
+          "tag": "P",
+          "color": "rgb(194, 203, 216)",
+          "background": "rgba(0, 0, 0, 0)",
+          "opacity": "1"
+        }
+      ],
+      "ineligibleCorrection": "Primary reading stays absent unless both source confirmation and feed approval are true; watched sample kept only in explicit explanation."
+    }
+  },
+  "limits": [
+    "All readings and example Cycle mappings are explicitly fictional; exact model weights and gates remain unapproved.",
+    "375px overflow/control proof is browser-width evidence, not a physical phone test or complete accessibility certification.",
+    "Small inscriptions inside the scaled mobile dial require adaptive production treatment; exact HTML ledger remains readable.",
+    "Same-category hand identification and compact main-page composition require owner review and integrated production gates.",
+    "Prior stale result dependency/version binding is not a real persistence/reproducibility implementation.",
+    "Native browser navigation attempt did not prove the prototype visible and the window disappeared before pointer delivery; no automatic native-window/owner-approval claim. The live local URL is the review entrypoint.",
+    "Production data/backend, formal validation and homepage deployment were not executed."
+  ],
+  "planStructuralValidation": {
+    "command": "node .claude/skills/vc-generate-plan/scripts/validate-plan-artifact.mjs process/general-plans/active/market-framework_13-10-26/market-framework_direction-instrument_PLAN_22-11-26.md",
+    "exitCode": 0,
+    "checkedPlans": 1,
+    "lines": 310,
+    "failures": 0,
+    "warnings": 0,
+    "formalProductionValidate": "NOT RUN; owner visual/model/backend/label approval prerequisites remain open."
+  }
+}

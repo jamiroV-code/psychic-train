@@ -35,7 +35,7 @@ export function ComparisonReadout({ series, labels, gridDates, mode, hoverIndex 
           <span style={{ color: INK.primary }}>{gridDates[hoverIndex]}</span>
           {series.map((s) => (
             <span key={s.chain_id} style={{ marginLeft: 12 }}>
-              <span aria-hidden="true" style={{ color: chainColor(s.chain_id) }}>
+              <span aria-hidden="true" className="plot-legend legend-glyph" style={{ color: chainColor(s.chain_id) }}>
                 ―
               </span>{" "}
               <strong style={{ color: INK.primary }}>

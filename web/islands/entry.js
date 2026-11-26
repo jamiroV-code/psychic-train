@@ -7,6 +7,7 @@ import OnchainOverlay from "./onchain-overlay.svelte";
 import SimpleLines from "./simple-lines.svelte";
 import PairTradingScreen from "./pair-trading-screen.svelte";
 import PairTradingCoMovement from "./pair-trading-co-movement.svelte";
+import PerpPane from "./perp-pane.svelte";
 import { createPanelSync } from "./panel-sync.svelte.js";
 import { createLiveProps } from "./live-props.svelte.js";
 
@@ -30,12 +31,18 @@ export function mountSpreadChart(target, props) {
  * Panels interleaved with React chrome are each their own mount, so the state
  * they share cannot live in any one of them. One store, created here once by
  * React and handed to every mount, is what keeps the coupled range/hover state
- * undivided. Used by the seven /regime panels and the /onchain chain panels.
+ * undivided. Used by /regime, /onchain and /perp.
  */
 export { createPanelSync };
 
 export function mountRegimePanel(target, props) {
   const app = mount(RegimePanel, { target, props });
+  return () => unmount(app);
+}
+
+/** One closed-daily Perp pane; all workbench panes share a single store. */
+export function mountPerpPane(target, props) {
+  const app = mount(PerpPane, { target, props });
   return () => unmount(app);
 }
 

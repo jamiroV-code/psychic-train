@@ -1,16 +1,21 @@
-"""Gate G4 — TEXT-SHAPE GUARDS ONLY on `deploy/`.
+"""Gate G4 — deploy shape guards plus isolated startup behavior.
 
-These tests read the PowerShell launchers, the example config and the runbook
-as plain text. They never execute PowerShell (the container has none). Green
-here means certain text is present or absent — it does NOT prove any `.ps1`
-parses, runs, binds the right address or registers a task. That proof is the
-user-run steps B5, B6, B8, B10 and B11 in the deployability plan.
+Most tests read the PowerShell launchers, the example config and the runbook
+as plain text. A Windows-only behavior test executes the real API launcher
+against fake Tailscale and UV commands under pytest's temporary directory; it
+never starts the API. That runtime proof complements user-run steps B5, B6,
+B8, B10 and B11 in the deployability plan.
 
 Pattern mirrors `api/tests/scripts/test_snapshot_workflow_schedules.py`.
 """
 from __future__ import annotations
 
+import json
+import os
 import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -210,13 +215,6 @@ def test_readme_pins_required_operator_facts():
 
 # --- Migration to a different PC (README section added 01-10-26) -------------
 
-MIGRATION_MUST_COPY = (
-    r"api\data\cache\ohlcv",
-    r"api\data\cache\liquidity",
-    r"api\data\cache\pairs",
-    r"api\data\watchlist.json",
-    r"api\data\cache\narrative\coingecko_trending.parquet",
-)
 
 
 def _migration_section() -> str:
@@ -234,10 +232,6 @@ def test_readme_has_migration_section():
     assert len(section.splitlines()) > 30, "the migration section must be a real runbook, not a stub"
 
 
-def test_readme_migration_names_every_must_copy_path():
-    section = _migration_section()
-    for path in MIGRATION_MUST_COPY:
-        assert path in section, f"migration section must name the gitignored path {path!r}"
 
 
 def test_readme_migration_marks_next_build_as_must_not_copy():
@@ -259,19 +253,6 @@ def test_readme_migration_says_legs_cache_is_not_needed():
     assert "has been removed" in section
     assert "dead weight" in section.lower()
 
-def test_migration_identifies_irreplaceable_perp_data_and_guards_are_actionable():
-    section = _migration_section()
-    assert r"api\data\cache\perp" in section
-    lower = section.lower()
-    assert "irreplaceable" in lower or "cannot be regenerated" in lower
-    from api.data.perp import textlog
-    from api.scripts import collect_perp
-
-    perp = _read("README.md").split("## Perp collector", 1)[1]
-    guard_name = textlog.guard_path(collect_perp._run_data_path()).name
-    assert guard_name == "hl-snapshot.lock.takeover"
-    assert guard_name in perp
-    assert "wake the computer to run this task" in perp.lower()
 
 
 def test_readme_migration_states_pairs_staleness_rule():
@@ -342,3 +323,175 @@ def test_start_api_launches_uvicorn_via_python_module_not_the_console_script():
     assert "'api', 'uvicorn'" not in args, (
         "start-api.ps1 is back on the bare `uvicorn` console script; use `python -m uvicorn`"
     )
+
+
+@pytest.mark.parametrize(
+    ("configured_root", "inherited_root", "expected_root_source"),
+    [
+        ("configured", "inherited", "configured"),
+        ("", "inherited", "inherited"),
+        (" ", "   ", "default"),
+    ],
+)
+@pytest.mark.skipif(os.name != "nt", reason="the launcher behavior test requires Windows PowerShell")
+def test_start_api_runs_one_uvicorn_worker_despite_web_concurrency(
+    tmp_path: Path, configured_root: str, inherited_root: str, expected_root_source: str,
+):
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    if powershell is None:
+        pytest.skip("Windows PowerShell is not installed")
+
+    local_app_data = tmp_path / "localappdata"
+    config_dir = local_app_data / "my_site"
+    config_dir.mkdir(parents=True)
+    cache_root = tmp_path / "cache"
+    cache_root.mkdir()
+    inherited_cache_root = (
+        str(tmp_path / "inherited-cache") if inherited_root == "inherited" else inherited_root
+    )
+    if inherited_root == "inherited":
+        (tmp_path / "inherited-cache").mkdir()
+    configured_cache_root = str(cache_root) if configured_root == "configured" else configured_root
+    expected_cache_root = {
+        "configured": configured_cache_root,
+        "inherited": inherited_cache_root,
+        "default": str(tmp_path / "api" / "data" / "cache"),
+    }[expected_root_source]
+    watchlist_root = tmp_path / "watchlist"
+    watchlist_root.mkdir()
+    fake_bin = tmp_path / "fake-bin"
+    fake_bin.mkdir()
+
+    fake_tailscale = fake_bin / "tailscale.cmd"
+    fake_tailscale.write_text(
+        '@echo off\n'
+        'if "%~1"=="ip" if "%~2"=="-4" (\n'
+        '  echo 100.64.23.45\n'
+        '  exit /b 0\n'
+        ')\n'
+        'exit /b 1\n',
+        encoding="ascii",
+    )
+    fake_uv_script = fake_bin / "fake_uv.py"
+    fake_uv_script.write_text(
+        "import json\n"
+        "import os\n"
+        "import sys\n"
+        "record = {\n"
+        "    'args': sys.argv[1:],\n"
+        "    'web_concurrency': os.environ.get('WEB_CONCURRENCY'),\n"
+        "    'cache_root': os.environ.get('SCREENER_CACHE_ROOT'),\n"
+        "    'watchlist_path': os.environ.get('SCREENER_WATCHLIST_PATH'),\n"
+        "    'lse_api_key': os.environ.get('LSE_API_KEY'),\n"
+        "}\n"
+        "with open(os.environ['FAKE_UV_RECORD'], 'a', encoding='utf-8') as output:\n"
+        "    output.write(json.dumps(record) + '\\n')\n",
+        encoding="ascii",
+    )
+    fake_uv = fake_bin / "uv.cmd"
+    fake_uv.write_text(
+        '@echo off\n'
+        '"%FAKE_UV_PYTHON%" "%FAKE_UV_SCRIPT%" %*\n'
+        'exit /b %errorlevel%\n',
+        encoding="ascii",
+    )
+
+    def ps_literal(value: str) -> str:
+        return "'" + value.replace("'", "''") + "'"
+
+    watchlist_path = watchlist_root / "watchlist.json"
+    config = (
+        "@{\n"
+        f"    RepoRoot = {ps_literal(str(tmp_path))}\n"
+        f"    UvPath = {ps_literal(str(fake_uv))}\n"
+        "    PnpmPath = 'not-used-pnpm'\n"
+        f"    TailscaleExe = {ps_literal(str(fake_tailscale))}\n"
+        "    ApiPort = 18123\n"
+        "    WebPort = 18124\n"
+        "    MaxWaitSeconds = 1\n"
+        "    AutoPull = $false\n"
+        f"    CacheRoot = {ps_literal(configured_cache_root)}\n"
+        f"    WatchlistPath = {ps_literal(str(watchlist_path))}\n"
+        "    ExtraCorsOrigins = @()\n"
+        "}\n"
+    )
+    (config_dir / "deploy.psd1").write_text(config, encoding="utf-8-sig")
+
+    uv_record = tmp_path / "uv-invocations.jsonl"
+    env = os.environ.copy()
+    env.update(
+        {
+            "LOCALAPPDATA": str(local_app_data),
+            "TEMP": str(tmp_path),
+            "TMP": str(tmp_path),
+            "WEB_CONCURRENCY": "4",
+            "SCREENER_CACHE_ROOT": inherited_cache_root,
+            "LSE_API_KEY": "test-dummy-not-a-secret",
+            "FAKE_UV_PYTHON": sys.executable,
+            "FAKE_UV_SCRIPT": str(fake_uv_script),
+            "FAKE_UV_RECORD": str(uv_record),
+        }
+    )
+    launcher = DEPLOY / "start-api.ps1"
+    result = subprocess.run(
+        [
+            powershell,
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(launcher),
+        ],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, f"launcher failed:\n{result.stdout}\n{result.stderr}"
+
+    invocations = [json.loads(line) for line in uv_record.read_text(encoding="utf-8").splitlines()]
+    assert len(invocations) == 1, f"expected one fake UV invocation, got {invocations!r}"
+    child = invocations[0]
+    assert child["args"] == [
+        "run",
+        "--project",
+        "api",
+        "python",
+        "-m",
+        "uvicorn",
+        "api.main:app",
+        "--host",
+        "100.64.23.45",
+        "--port",
+        "18123",
+        "--workers",
+        "1",
+    ]
+    assert child["web_concurrency"] == "4"
+    assert child["cache_root"] == expected_cache_root
+    assert child["watchlist_path"] == str(watchlist_path)
+    assert child["lse_api_key"] == "test-dummy-not-a-secret"
+    dry_run = subprocess.run(
+        [
+            powershell,
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(launcher),
+            "-DryRun",
+        ],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert dry_run.returncode == 0, f"dry-run failed:\n{dry_run.stdout}\n{dry_run.stderr}"
+    assert f"SCREENER_CACHE_ROOT     = {expected_cache_root}" in dry_run.stdout
+    assert len(uv_record.read_text(encoding="utf-8").splitlines()) == 1

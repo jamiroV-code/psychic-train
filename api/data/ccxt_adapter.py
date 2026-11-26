@@ -263,16 +263,19 @@ def retry_markets_if_latched() -> bool:
 # expected to be non-blocking (the worker only enqueues).
 # --------------------------------------------------------------------------
 _cached_reads_only: ContextVar[bool] = ContextVar("screener_cached_reads_only", default=False)
+_enqueue_refresh: ContextVar[bool] = ContextVar("screener_enqueue_refresh", default=True)
 _refresh_hook: Callable[[str, str], object] | None = None
 
 
 @contextmanager
-def cached_reads_only() -> Iterator[None]:
-    """Serve `fetch_ohlcv` from the cache only, for the current context."""
+def cached_reads_only(*, enqueue_refresh: bool = True) -> Iterator[None]:
+    """Serve from cache only; refresh enqueue is on by default and may be disabled."""
     token = _cached_reads_only.set(True)
+    enqueue_token = _enqueue_refresh.set(enqueue_refresh)
     try:
         yield
     finally:
+        _enqueue_refresh.reset(enqueue_token)
         _cached_reads_only.reset(token)
 
 
@@ -302,7 +305,7 @@ def _mark_symbol(symbol: str | None, bad: bool) -> None:
 
 def _cached_only_result(symbol, timeframe, cached, fetched_at) -> OhlcvResult:
     note = None
-    hook = _refresh_hook
+    hook = _refresh_hook if _enqueue_refresh.get() else None
     if hook is not None and not _cache_is_fresh(cached, timeframe, fetched_at):
         try:
             hook(symbol, timeframe)

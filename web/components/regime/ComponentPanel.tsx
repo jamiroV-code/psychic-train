@@ -136,8 +136,7 @@ function ComponentPanelImpl({
           <span className="plot-legend">
             {lines.map((l) => (
               <span key={l.key} data-testid={`regime-legend-${l.key}`}>
-                {/* Colour rides the glyph; the label stays in readable ink. The
-                    series blue as TEXT on the dark card measured 3.7:1. */}
+                {/* Plot colours identify glyphs on the light legend; labels use readable ink. */}
                 <span className="legend-glyph" style={{ color: l.color }} aria-hidden="true">
                   ―
                 </span>{" "}

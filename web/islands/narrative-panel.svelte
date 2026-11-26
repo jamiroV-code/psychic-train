@@ -1,5 +1,5 @@
 <script>
-  import { Chart, Canvas, Spline, Points, Axis } from "layerchart";
+  import { Chart, Canvas, Svg, Spline, Points, Axis } from "layerchart";
   import { scaleTime, scaleLinear } from "d3-scale";
   import { toLineSegments } from "../lib/chart-segments";
 
@@ -10,13 +10,13 @@
    * no crosshair sync (narrative-v2 ADR-9) — so there is no store here. Each
    * panel shows its whole history, which is what `fitContent()` did before.
    *
-   * Canvas context, like /regime: the marks resolve against `currentColor`, so
-   * the axis colour comes from `.analytic-plot` in globals.css. Series colours
-   * are passed in, because they carry meaning.
+   * Series marks remain Canvas-rendered; SVG axes use light-plot chrome.
+   * Series colours are passed in because they carry meaning.
    */
   let { dates, lines = [], composite, mixedScale = null, height = 160 } = $props();
 
   const asDate = (d) => new Date(`${d}T00:00:00Z`);
+  const axisText = { fontSize: 12, fontWeight: 400 };
 
   // Cut once per line. `gap_before` breaks a line; a date with no reading is
   // whitespace and does not (see lib/chart-segments.ts).
@@ -83,19 +83,20 @@
       y="value"
       yScale={scaleLinear()}
       {yDomain}
-      padding={{ left: 44, bottom: 18, top: 6, right: 12 }}
+      padding={{ left: 64, bottom: 26, top: 6, right: 44 }}
     >
+      <Svg>
+        <Axis placement="left" grid rule ticks={4} format={(v) => v.toFixed(2)} tickLabelProps={axisText} />
+        <Axis placement="bottom" rule ticks={4} tickLabelProps={axisText} tickOcclusion />
+      </Svg>
       <Canvas>
-        <Axis placement="left" grid rule ticks={4} format={(v) => v.toFixed(2)} />
-        <Axis placement="bottom" rule ticks={4} />
-
         {#each drawn as line (line.key)}
           {#each line.segments as segment, s (s)}
             <Spline
               data={segment}
               stroke={line.color}
               strokeWidth={1}
-              strokeDasharray={line.dashed ? "4 3" : undefined}
+              style={line.dashed ? "stroke-dasharray: 4 3" : undefined}
             />
           {/each}
           {#if line.isolated.length > 0}

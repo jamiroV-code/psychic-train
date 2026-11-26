@@ -2,13 +2,12 @@
 name: context:all-tests
 description: "Test runners, commands, verification order, debugging reference, and known gaps"
 keywords: pytest, vitest, playwright, test, e2e, runner, coverage, fixture, debugging, isolated_cache, gate
-date: 24-09-26
+date: 21-11-26
 ---
 
 # my_site - All Tests
 
-Last updated: 2026-11-11 (timezone alias runtime dependency fix; suite evidence below retains
-its original recorded dates)
+Last updated: 2026-11-22 (S1/S2 approved; S3–S5 owner-approved offline with concerns; actual S5 final gates, retained failures and deviations below)
 
 Attach this file first when the task involves testing, verification, or test debugging.
 
@@ -42,6 +41,104 @@ Measured once per suite by the Gate 4 execute agent at commit `753db23` (api/ an
 | Playwright | `cd web && pnpm test:e2e` (set `PLAYWRIGHT_CHROMIUM_PATH` first) | not re-measured (6 specs exist; last local 35/35 on 4 specs, 28-09-26) | - |
 
 CI: run 37098862216 at `ee72237`, completed, success (jobs `api — pytest` and `web — vitest, tsc, island build`; pass or fail only, no counts). Files in git: 73 pytest files, 30 vitest files, 6 Playwright specs. Single source: one execute run; the independent tester confirms the SHA instead of re-running.
+
+## Perp RFC-002 S2 test inventory (16-11-26)
+
+The `api/tests/perp/` group now includes deterministic store/lock, reducer, volatility, transport, source-adapter, Binance bulk archive, collector, and API/marker coverage (`test_daily_store*.py`, `test_reduce.py`, `test_volatility.py`, `test_source_transport.py`, `test_source_adapters.py`, `test_binance_bulk.py`, `test_collect_history.py`, `test_series_api.py`). The Windows launcher matrix is in `api/tests/deploy/test_perp_launcher_shape.py`. CSV and ZIP fixtures are built in memory; provider HTTP is injected. `api/tests/perp/conftest.py` autouse-isolates both the cache and Perp roots to a temporary directory.
+
+**Execution evidence (20-11-26):** The final S2 API run recorded 4,169 passed, 11 skipped and 5 deselected; web vitest 648 passed; TypeScript and island build exit 0; Windows launcher matrix 29 passed; workflow schedule guards 41 passed; API process smoke 1 passed. Final E2E: 88 passed overall and exactly two pre-existing Narrative 375px failures explicitly accepted by the owner; do not describe that suite as green. Independent acceptance reviews found no blockers. Fresh read-only production-route checks against real BTC/ETH stores and deployed S1 snapshot/guard-recovery scenarios passed without provider calls or real-cache writes. These acceptance probes are not a new full-suite run. S1 and S2 were approved under the user's delegated acceptance decision; that earlier decision did not approve the later UI/S3/S4/S5 slices, whose subsequent outcomes are recorded below.
+
+## Perp physical-phone/network acceptance (22-11-26)
+
+Actual owner forms report physical-phone charts/controls with Tailscale ON passed, both web/API Tailscale addresses with it OFF blocked, then the dedicated same-Wi-Fi LAN follow-up “all tests show good results”. These are owner-reported manual outcomes, not simulated-width or automated phone proof. Machine checks corroborate listeners only on `100.112.66.11:3000/8000`; six PC-origin TCP probes connect only on those two Tailscale sockets and fail on LAN/localhost. No application-login guarantee or exhaustive unauthorized-tailnet ACL test is inferred; no security change or real confirmation occurred.
+
+## Perp RFC-003 S3 tests and limits (20-11-26)
+
+`test_registry.py`, `test_confirmation_log.py`, `test_plumbing_api.py` and `tooling_guards/test_perp_local_guards.py` cover closed-calendar input alignment/refusals, immutable registry loading, append-only chains, torn/invalid-UTF8 fragments, actual killed-writer refusal, twenty-request races, stale requests, approval/version/rejection transitions, exact hand-over and privacy guards. All market/history data is synthetic and temporary. The S3 evidence pack records initial failures and corrections rather than overwriting them.
+
+Final product-source API gate: **4,287 passed, 11 skipped, 5 deselected**, three warnings, 1691.69s. Perp setup-show gate: **458 passed, 5 skipped**, both `isolated_cache` and `_perp_isolation` set up **463** times. Three prefix-preservation matrix cases added after broad collection passed separately. Focused S3 gate114 and final no-claim range gate14 also passed. Web: **648 passed**, TypeScript and island build passed. The first E2E invocation omitted the test process's API-base environment override; the corrected broad run had86passed/3failed plus dedicated D18 one pass. Two failures are the accepted Narrative375px baseline. The third exposed the layout spec's hard-coded scratch root; it now imports the existing config exports and its actual-browser scenario passed separately. No UI assertion was weakened; failures and corrections remain in the evidence pack.
+
+Actual loopback API and temporary history-migration walkthroughs exercise the real writer/reader/router and verify CLI. Final preservation proof checked all46 original real-store prefixes, attributed the two allowed appends to the successful independent S1 scheduled run, and found all three real confirmation paths absent. The owner approved S3's hand-over responses and fields in the checkpoint form. No real model, real confirmation or live deployment is tested. Actual phone access was explicitly deferred until before live activation and must not be described as passed.
+
+## Perp RFC-004 S4 final offline evidence and isolation (21-11-26)
+
+**Disposition: APPROVED_OFFLINE_WITH_CONCERNS**, not live activation. Main supplied these final measured results; this docs worker did not rerun gates. Accepted S3 counts above remain historical S3 evidence.
+
+| Gate | Final S4 result |
+|---|---|
+| Full API | **4,307 passed / 15 skipped / 5 deselected, 1855.20s** |
+| Full web unit | **664 passed, 71 files, 68.63s** |
+| TypeScript | exit **0** |
+| Island build | **1,083 modules, 11.57s**, no new accessibility warnings |
+| S4 browser | **8 passed, 209.65s** |
+| Repeat on same marked root | **9 passed, 243.68s**: eight permanent cases plus one temporary real-cache case |
+| Broad `pnpm test:e2e` main suite | **96 passed / 2 failed, 9.6m**; exactly accepted Narrative 375px cases `narrative.spec.ts:267` and `:376`, no new failing cases |
+| Dedicated D18 | **1 passed, 1.1m**; overall broad command exit **1**, honestly not all green |
+| Existing chart/contrast compatibility | Regime **6**, onchain **16**, all contrast routes including Perp passed |
+
+Actual cached-data desktop and 375px-width walkthroughs passed with an empty real registry, scratch-copied prices and temporary absent log. Provider, refresh, price-write and HTTP-write attempt counts were each **0**. Visible **and plotted** 2026-11-19 values matched stored Binance premium **-0.00039842** and Bybit OI **70659.387**. Isolated Canvas-point proof found **16 pixels** on desktop/mobile widths; the throwaway same-values-array-reference proof passed once. Source/render/real-spec/reference-wiring proof scaffolds were removed and the owned read-only server stopped. These are not permanent tests or physical phone evidence.
+
+Owner form `s4_visual=approve_offline` accepted appearance, four default panes, one overlay, Ctrl/Cmd-wheel and bundle size conditional on no new compatibility regression; the final broad run matches baseline. Bundle bytes: loader **301 → 332**; emitted JS **1,037,545 → 1,052,536**; gzip **251,711 → 254,286**; CSS **12,757 → 13,406**.
+
+Explicit gate exception: literal package-JSON `git diff main` is **not empty** due to the pre-existing `test:e2e` command change from `playwright test` to `node test-e2e.mjs`, preserving dedicated D18. Dependency/dev/optional/peer objects equal main; lockfiles, `.github/`, and private tracked/staged named gates passed. Do not report the literal package diff as empty or infer current repo-wide cleanliness. Physical phone/network proof remains deferred until before live activation. Current S5 proof follows; S4 counts remain historical.
+
+### S5 APPROVED_OFFLINE_WITH_CONCERNS (22-11-26)
+
+Actual owner final form approved applied D33 and the completed removal/finish reports. Source guard has 43 passes after a reproduced multiline-token bypass correction; full browser has 10 label and 10 contrast passes, including filesystem/new-page coverage. Shared route factory, narrow token exceptions and exact scope are implemented, not a universal dynamic-string proof.
+
+| Final gate | Candidate | Independent removed copy |
+|---|---|---|
+| Full API, default not-integration | 4,352 passed / 15 skipped / 5 deselected; exit 0 | 3,817 passed / 9 skipped / 5 deselected; exit 0 |
+| Web unit | 664 passed / 71 files | 648 passed / 68 files |
+| TypeScript / island build | Exit 0 | Exit 0 |
+| Broad browser / separate D18 | 106 passed / two accepted Narrative failures; D18 1 passed | 87 passed / 3 failed including temporary removal smoke; D18 1 passed; corrected extra Screener case 1 passed separately |
+
+Both API outcomes and web evidence were independently confirmed. Copy safety 21 passed/two unavailable symlink skips, privacy six passed, launcher guards 57 passed; parent includes 480 Perp passes and retained-history/reset regressions. No corrected full-copy browser rerun is claimed. Historical startup/API-routing/Narrative-default/cache-input harness failures remain raw, not green; final harness preserves the original Narrative default read-only, redirects writable fixtures globally and uses only owned roots plus 626 versioned inputs.
+
+`isolated_cache` remains opt-in, not globally autouse. Every Python gate sets runtime roots before imports, disables workers/real models and blocks external Python connect/sendto/DNS plus source writes. Recorded clean API: seven blocked external attempts each, zero source-write attempts; not a native/OS sandbox. Seeder now refuses unmarked active or damaged contained history before the sole guarded wipe. All 46 original canonical Perp prefixes preserved; no new data file/real logs; independent-consistent hourly appends retained. Owned fixtures/scripts/listeners cleaned, parent HEAD/index unchanged.
+
+Final S5 evidence retains owner receipts and independent API/browser/removal outputs. Context audit actually ran eight checks: six passed, two existing metadata/indexing failures; four dependency-cycle warnings. Two Narrative failures, overall browser exit 1, package-driver exception and historical unattributed S4 price changes remain disclosed. Physical phone/network/authentication-boundary proof remains explicitly deferred, not established by later owner-authorized private-site publication. All five implementation slices are now closed following working-site confirmation; registry empty, framework PAUSED, no real model/confirmation authorized.
+
+### SPEC deviations carried into S5 (VA-16)
+
+| SPEC item | Implemented or deferred contract |
+|---|---|
+| L12 assumed next ID D-29 | Actual entries already include D-32; S5 rechecked the maximum and owner-approved D-33. Earlier free-ID assumptions are not authority. |
+| AC-11 liquidations display-only | No liquidation data stored or drawn; picker says source not yet approved; a model requiring it is refused. |
+| AC-9 closed-daily versus live | Closed UTC daily values only, labelled as such; no live values reach the workbench. Showing live values remains a later choice. |
+| AC-5 seeded model | Explicit environment-named synthetic modules only in tests; committed production registry empty. |
+| AC-18 direction fallback | No direction consumer exists. Rehearsal proves absent endpoints; future consumer must show "no confirmed perp reading", not a guessed state. |
+| INNOVATE shared-store reuse | S4 adds bounded grid controls after chart/touch spikes; existing consumers retain their zoom behavior. |
+| Workflow constraint | `.github/` unchanged; private market/history ignores remain. Literal package-runner diff is a disclosed pre-existing exception, not a dependency change. |
+| Home page | S4 corrected the surfaces comment and added PERP; the unrelated Equities home card stays missing. |
+| Write endpoints without login | No auth added. CORS is not authentication; actual positive/negative cross-device verification remains mandatory before live activation, explicitly deferred for offline approval. |
+
+No backup is established; disk failure can lose owner history. Eventual server OS remains undecided. These risks are not closed by guard tests or removability.
+
+Current layout:
+- `web/lib/__tests__/perp-chart.test.ts`: preset windows, formatting and missing-day/gap behavior.
+- `web/components/perp/__tests__/PerpWorkbench.test.tsx` and `PerpBehavior.test.tsx`: rendered readouts, model/action states, failure boundaries and no-claim behavior (only the exact `NO_CLAIM_DATA_LABELS` data-label exemption, not a component exemption).
+- Shared panel-sync tests cover the additive logical-grid controls; existing regime/onchain behavior remains a compatibility gate.
+- `api/tests/perp/test_seed_perp.py`: real-writer fixture/readback, repeat/stopped-bootstrap recovery and refusal behavior under the existing Perp autouse isolation.
+- `web/e2e/perp.spec.ts`: real seeded API/browser workbench, widths, shared range/hover, overlay/markers, readout values and serial synthetic confirm/approve/hand-over/reject flows. `contrast.spec.ts` includes `/perp`; existing chart/layout specs remain required.
+
+The Perp fixture is sparse across a 730-day logical grid, not 730 fully populated days: **1,010 durable daily/event rows across BTC and ETH**, two interior Binance premium holes, two isolated old Bybit OI points plus recent OI, stale Binance OI, unavailable account-ratio data and two initially pending/unapproved synthetic models. Existing core OHLCV values are preserved. Real builders self-check states and marker dates; manifest `perp` includes grid/closed-through, gap/marker/stale/unavailable references, model facts and stored readout samples. Browser assertions consume these facts instead of duplicating fixture constants.
+
+Run from the repo root unless a command explicitly enters `web/` (commands are reproduction instructions, not evidence of a new run):
+
+```bash
+uv run --project api pytest api/tests/perp/test_seed_perp.py -q
+pnpm --filter web test -- lib/__tests__/perp-chart.test.ts components/perp/__tests__
+pnpm --filter web exec tsc --noEmit --incremental false
+# Use an absolute NEW disposable directory outside every checkout; never a real cache.
+cd web
+E2E_CACHE_ROOT=/absolute/disposable/perp-s4-e2e E2E_API_PORT=8001 E2E_WEB_PORT=3100 NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8001 SCREENER_REFRESH_WORKER=0 pnpm exec playwright test e2e/perp.spec.ts
+# Repeat the same invocation without manual deletion to exercise repeat seeding.
+```
+
+Set `PLAYWRIGHT_CHROMIUM_PATH` only if using an installed Chromium instead of Playwright's downloaded browser. The test-process `NEXT_PUBLIC_API_BASE_URL` must match the chosen API port; config explicitly sets the same URL for Next. Full regression commands remain `uv run --project api pytest api/ -q`, `pnpm --filter web test`, the TypeScript command above, `cd web && pnpm build:islands`, and the existing seeded compatibility/D18 procedures. Only Main/the independent gate owner runs these gates for this assignment.
+
+Playwright webServers inherit ambient variables unless overridden: Stage 0 observed a parent Perp root inherited, then an explicit env root replacing it while an unrelated sentinel stayed inherited. Config therefore sets `SCREENER_CACHE_ROOT`, `SCREENER_PERP_ROOT=<E2E_CACHE_ROOT>/perp`, `SCREENER_PERP_LOG_PATH=<E2E_CACHE_ROOT>/perp-local/confirmations.jsonl` and the synthetic model-module list explicitly for seed/API. The web and API bind loopback, existing servers are not reused. Synthetic ambient outside-root values in isolation probes are **baits**, never intended destinations or real paths. See `api/scripts/BOOTSTRAP.md` for mandatory pre-wipe guards; do not run the seeder against owner data.
 
 ## Status: three runners, all green (backend + frontend + E2E) as of the narrative-mindshare EVL
 
