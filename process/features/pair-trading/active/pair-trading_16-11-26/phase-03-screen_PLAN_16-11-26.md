@@ -925,3 +925,21 @@ The four E2E failures:
 - **Layout at 1400 px:** the table is 1,196 px and the document 1,400 px wide. Rows take more than one line only where Narratives wrap.
 - **Screenshot:** `%TEMP%/pt_p03shots/v4-coin-list-1400.png` (SOL long / ETH short).
 - **Next:** the full Exit Gate is left to the independent EVL.
+
+### Fix cycle 5 (22-11-26 and 26-11-26, review re-check P03Review: M1, M2, L1-L6 and T-P03-2 closed; new N1, N2)
+
+- Commits 8b740fe2 (N1 and N2; red run 2026-11-22 13:33Z, 3 failing tests) and c6c3b875 (line endings).
+- **N1 (Medium): a dated "since" was shown nowhere.**
+  - The Screen header now gives, per drawn source, its state, "since <time>" when it is unavailable, and that source's own newest bar. Example: "Binance spot: unavailable since ... · newest bar ...; Bybit spot: ok · newest bar ...".
+  - A line keeps its own "since <time>" (line list and "Since anchor" cell) whenever that time differs from its source's (`sinceNote`), outside the stateNote guard.
+  - Tests: vitest in screen-lines and ScreenView.
+- **N2 (Low-Medium): the merged cell hid the leg column and Series.**
+  - The co-movement value columns merge into one cell only when the coin's own state draws nothing: no market data source, identity unverified, not collected yet.
+  - Series and "Co-movement with <LEG>" always keep their own cells, so a leg value computed while BTC is unusable (after M1) stays visible.
+  - Tests: vitest in co-movement-view.
+- **Line endings.** The 8b740fe2 edits were written with CRLF in seven web files, and `git diff --check` flagged them. c6c3b875 restores LF only; `git diff --ignore-cr-at-eol 8b740fe2 c6c3b875` is empty.
+- **Gates on c6c3b875 (2026-11-26 17:30-17:33Z)**:
+  - vitest: 779 passed in 77 files.
+  - tsc, build:islands, next build: all rc 0.
+  - `git diff --check 3b0855dc..HEAD`: clean.
+  - E2E and pytest: left to the independent EVL.
