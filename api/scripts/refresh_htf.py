@@ -17,6 +17,7 @@ import time
 import httpx
 
 from api.analytics.htf_evidence import ORIGIN, score_dataset, score_history
+from api.analytics.htf_comparison import build_comparison, comparison_definition
 from api.data import bitview_adapter, coinmetrics_adapter, htf_etf_adapter, htf_store, ofr_adapter
 from api.data.htf_transport import SourceError, iso_day
 from api.models.htf import HtfDataset
@@ -58,6 +59,7 @@ def refresh(root=None, *, backfill=False, start=None, offline=False, resume=Fals
     pointer = htf_store.read_generation(root)
     old = htf_store.load_dataset(root)
     previous = htf_store.read_history(root)
+    prior_comparison = htf_store._comparison(htf_store._artifact(root, 'comparison', pointer)) if pointer and 'comparison' in pointer else None
     now = datetime.now(timezone.utc)
     end = (now.date()-timedelta(days=1)).isoformat()
     full_rebuild = old is None or backfill
@@ -131,6 +133,9 @@ def refresh(root=None, *, backfill=False, start=None, offline=False, resume=Fals
         from api.data import htf_checkpoint
         htf_checkpoint.save(dataset, raw, {'changes': sorted(set(changes)), 'full': full_rebuild,
             'base_generation': pointer['generation'] if pointer else None}, root)
+    # Materialize new research fields without changing/refetching primary data.
+    if prior_comparison is None or prior_comparison['method_hash'] != comparison_definition(dataset)['method_hash']:
+        full_rebuild = True
     cut = datetime.now(timezone.utc)
     evidence = score_dataset(dataset, cut=cut, basis='first_seen')
     last = evidence['data_day']
@@ -142,8 +147,9 @@ def refresh(root=None, *, backfill=False, start=None, offline=False, resume=Fals
     first = min(first, last)
     revised = score_history(dataset, first, last)
     history = [r for r in previous if r['data_day'] < first] + revised
+    comparison = build_comparison(dataset, revised, previous=None if full_rebuild else prior_comparison)
     generation = htf_store.publish_generation(dataset, evidence, history, raw, root,
-                                               expected_generation=pointer['generation'] if pointer else None)
+                                               comparison=comparison, expected_generation=pointer['generation'] if pointer else None)
     return {'generation': generation, 'data_day': last, 'status': evidence['status'],
             'score': evidence['score'], 'profile': evidence['profile'], 'history_rows': len(history),
             'basis': 'first_seen current; explicitly modeled/revised historical replay'}

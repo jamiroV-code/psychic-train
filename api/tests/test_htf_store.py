@@ -30,6 +30,15 @@ def dataset():
         {'2026-11-25':'2026-11-26T01:00:00Z'})},'2026-11-25',audit={'collected_at':'2026-11-26T17:00:00Z'})
 
 
+def comparison_packet(source):
+    from api.analytics.htf_comparison import comparison_definition
+    result = comparison_definition(source)
+    result['rows'] = [dict(data_day='2026-11-25', score=None, status='unavailable', reason='No observations',
+        btc_price_usd=source.series['price'].values['2026-11-25'],
+        missing_factors=[factor['id'] for factor in result['included_factors']], primary_missing_factors=[])]
+    return result
+
+
 def test_absent_read_never_creates_private_data(tmp_path):
     root = tmp_path/'absent'
     assert store.read_evidence(root) is None and store.read_history(root) == []
@@ -93,7 +102,9 @@ def test_rejects_checkout_roots_and_corrupt_objects(tmp_path):
 
 def test_one_response_cannot_mix_generation_during_publication(monkeypatch):
     a,b = packet('old'),packet('new')
-    store.publish_generation(dataset(),a,[a])
+    old, new = dataset(), dataset()
+    new.series['price'].values['2026-11-25'] = 456.75
+    store.publish_generation(old,a,[a],comparison=comparison_packet(old))
     original = store._artifact
     advanced = False
     def crossing(root,key,generation=None):
@@ -101,12 +112,14 @@ def test_one_response_cannot_mix_generation_during_publication(monkeypatch):
         result = original(root,key,generation)
         if key == 'evidence' and not advanced:
             advanced = True
-            store.publish_generation(dataset(),b,[b])
+            store.publish_generation(new,b,[b],comparison=comparison_packet(new))
         return result
     monkeypatch.setattr(store,'_artifact',crossing)
     response = htf_view.snapshot(datetime(2026,11,26,18,tzinfo=timezone.utc))
     assert response['evidence']['reason'] == 'old'
     assert response['history'][0]['reason'] == 'old'
+    assert response['comparison']['rows'][0]['btc_price_usd'] == 123.25
+    assert htf_view.snapshot()['comparison']['rows'][0]['btc_price_usd'] == 456.75
     assert store.read_evidence()['reason'] == 'new'
 
 
@@ -141,3 +154,18 @@ def test_checkpoint_does_not_replace_an_unrecognized_private_file():
     with pytest.raises(store.StoreError):
         htf_checkpoint.save(dataset(),[],{'base_generation':None,'changes':['2026-11-25'],'full':True})
     assert pending.read_bytes() == b'unrelated preserved bytes'
+
+
+def test_comparison_date_mismatch_and_invalid_prices_preserve_active_generation():
+    source, a = dataset(), packet()
+    first = store.publish_generation(source,a,[a],comparison=comparison_packet(source))
+    bad = comparison_packet(source)
+    bad['rows'][0]['data_day'] = '2026-11-24'
+    with pytest.raises(store.StoreError, match='same dated generation'):
+        store.publish_generation(source,a,[a],comparison=bad,expected_generation=first)
+    bad = comparison_packet(source)
+    bad['rows'][0]['btc_price_usd'] = 0
+    with pytest.raises(store.StoreError, match='score or price'):
+        store.publish_generation(source,a,[a],comparison=bad,expected_generation=first)
+    assert store.read_generation()['generation'] == first
+    assert htf_view.snapshot()['comparison']['rows'][0]['btc_price_usd'] == 123.25

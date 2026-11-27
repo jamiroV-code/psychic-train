@@ -137,6 +137,50 @@ def read_history(root=None):
     return result
 
 
+def _comparison(value):
+    if value is None:
+        return None
+    if (not isinstance(value, dict) or value.get('schema') != 1 or value.get('profile') != 'core-13'
+            or value.get('availability_basis') != 'modeled_lag'
+            or not _HASH.fullmatch(str(value.get('method_hash', '')))):
+        raise StoreError('Malformed HTF comparison definition')
+    if value.get('expected_weight') != 7.71 or not isinstance(value.get('label'), str):
+        raise StoreError('Malformed HTF comparison membership')
+    for key, count in (('included_factors', 13), ('excluded_factors', 3)):
+        factors = value.get(key)
+        if (not isinstance(factors, list) or len(factors) != count
+                or any(not isinstance(factor, dict) or not isinstance(factor.get('id'), str)
+                       or not isinstance(factor.get('label'), str)
+                       or type(factor.get('weight')) not in (int, float)
+                       or not math.isfinite(factor['weight']) or factor['weight'] <= 0 for factor in factors)):
+            raise StoreError('Malformed HTF comparison factors')
+    price_source = value.get('price_source')
+    if (not isinstance(price_source, dict) or price_source.get('unit') != 'USD'
+            or not isinstance(price_source.get('provider'), str)
+            or not isinstance(price_source.get('description'), str)):
+        raise StoreError('Malformed HTF comparison price provenance')
+    rows = value.get('rows')
+    if not isinstance(rows, list) or len(rows) > 10000:
+        raise StoreError('Malformed HTF comparison history')
+    days = []
+    for row in rows:
+        if not isinstance(row, dict):
+            raise StoreError('Malformed HTF comparison point')
+        days.append(iso_day(row.get('data_day')))
+        score, price = row.get('score'), row.get('btc_price_usd')
+        if (row.get('status') not in ('ok', 'unavailable')
+                or (score is not None and (type(score) not in (int, float) or not math.isfinite(score) or not 0 <= score <= 100))
+                or (row['status'] == 'ok') != (score is not None)
+                or (price is not None and (type(price) not in (int, float) or not math.isfinite(price) or price <= 0))):
+            raise StoreError('Invalid HTF comparison score or price')
+        if any(not isinstance(row.get(key), list) or any(not isinstance(item, str) for item in row[key])
+               for key in ('missing_factors', 'primary_missing_factors')):
+            raise StoreError('Malformed HTF comparison missing-factor diagnostics')
+    if days != sorted(set(days)):
+        raise StoreError('Ambiguous HTF comparison dates')
+    return value
+
+
 def load_dataset(root=None, *, generation=None):
     raw = _artifact(root, 'dataset', generation)
     if raw is None:
@@ -180,11 +224,14 @@ def merge_series(old, incoming):
     return result
 
 
-def publish_generation(dataset, evidence, history, raw_snapshots=(), root=None, *, expected_generation=_UNSET):
+def publish_generation(dataset, evidence, history, raw_snapshots=(), root=None, *, comparison=None, expected_generation=_UNSET):
     root = private_root(root)
     _evidence(evidence)
     compact = [{k: row[k] for k in ('data_day', 'score', 'status', 'reason', 'profile', 'expected_weight', 'available_weight', 'availability_basis')} for row in history]
-    parts = {'dataset': asdict(dataset), 'evidence': evidence, 'history': compact}
+    _comparison(comparison)
+    if comparison is not None and [r['data_day'] for r in comparison['rows']] != [r['data_day'] for r in compact]:
+        raise StoreError('Primary and comparison histories must cover the same dated generation')
+    parts = {'dataset': asdict(dataset), 'evidence': evidence, 'history': compact, 'comparison': comparison}
     encoded = {k: canonical(v).encode('utf-8') for k, v in parts.items()}
     if any(len(value) > 64 * 1024 * 1024 for value in encoded.values()):
         raise StoreError('HTF artifact exceeds its bounded storage size')

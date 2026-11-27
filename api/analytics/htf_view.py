@@ -29,14 +29,15 @@ def snapshot(cut=None):
     generation = htf_store.read_generation(root)
     if generation is None:
         return dict(status='unavailable', reason='No retained Bitcoin Context generation. Run the explicit private refresh command; page reads never collect providers.',
-                    evidence=None, history=[], last_valid=None, collected_at=None)
+                    evidence=None, history=[], comparison=None, last_valid=None, collected_at=None)
     evidence = current_status(htf_store._evidence(htf_store._artifact(root,'evidence',generation)),cut)
     history = htf_store._artifact(root,'history',generation)
     if not isinstance(history,list):
         raise htf_store.StoreError('Unreadable Bitcoin Context history; preserve its original generation')
     last = next((r for r in reversed(history) if r.get('status') == 'ok' and r.get('score') is not None),None)
+    comparison = htf_store._comparison(htf_store._artifact(root, 'comparison', generation)) if 'comparison' in generation else None
     return dict(status=evidence['status'], reason=evidence['reason'], evidence=evidence,
-                history=history,last_valid=last,collected_at=generation.get('collected_at'))
+                history=history,comparison=comparison,last_valid=last,collected_at=generation.get('collected_at'))
 
 
 def direction_observation(cut=None):

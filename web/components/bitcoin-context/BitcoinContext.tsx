@@ -1,55 +1,166 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchBitcoinContext } from "@/lib/api/bitcoin-context";
-import type { BitcoinContextResponse, EvidenceHistoryPoint } from "@/lib/types/bitcoin-context";
+import type { BitcoinContextResponse, ComparisonHistory, ComparisonPoint, EvidenceHistoryPoint } from "@/lib/types/bitcoin-context";
 import styles from "./BitcoinContext.module.css";
 
 const number = (value: number | null, digits = 2) => value === null ? "Unavailable" : value.toLocaleString(undefined, { maximumFractionDigits: digits });
 const moment = (value: string | null | undefined) => value ? value.replace(/\.\d+(?=Z$)/, "").replace("T", " ").replace("Z", " UTC") : "Not recorded";
 const signed = (value: number | null) => value === null ? "Unavailable" : (value > 0 ? "+" : "") + value.toFixed(3);
 
-function History({ rows }: { rows: EvidenceHistoryPoint[] }) {
-  const [range, setRange] = useState("year");
-  const [selected, setSelected] = useState<number | null>(null);
-  const last = rows.at(-1)?.data_day;
-  const lower = last ? new Date(Date.parse(last) - 365 * 86400000).toISOString().slice(0, 10) : "";
-  const visible = range === "all" ? rows : rows.filter(p => p.data_day >= lower);
-  const index = Math.min(selected ?? visible.length - 1, visible.length - 1);
+const DAY_MS = 86400000;
+const PLOT_WIDTH = 900;
+const PLOT_TOP = 16;
+const PLOT_BOTTOM = 244;
+type HistoryDay = { data_day: string; time: number; primary?: EvidenceHistoryPoint; comparison?: ComparisonPoint };
+type HistorySegment = { path: string; dot: { x: number; y: number } | null; start: string };
+type PriceScale = "log" | "linear";
+const scoreY = (value: number) => PLOT_BOTTOM - value * (PLOT_BOTTOM - PLOT_TOP) / 100;
+const utcDay = (day: string) => Date.parse(day + "T00:00:00Z");
+const validScore = (point: { score: number | null; status: string } | undefined) =>
+  point?.status === "ok" && point.score !== null && Number.isFinite(point.score) ? point.score : null;
+
+function historySegments(days: HistoryDay[], value: (day: HistoryDay) => number | null, x: (time: number) => number, y: (value: number) => number): HistorySegment[] {
+  const segments: HistorySegment[] = [];
+  let path = "", start = "", previous = 0, count = 0, dot: HistorySegment["dot"] = null;
+  const flush = () => {
+    if (path) segments.push({ path, start, dot: count === 1 ? dot : null });
+    path = ""; count = 0; dot = null;
+  };
+  for (const day of days) {
+    const sample = value(day);
+    if (sample === null || !Number.isFinite(sample)) { flush(); continue; }
+    if (path && day.time - previous !== DAY_MS) flush();
+    const point = { x: x(day.time), y: y(sample) };
+    if (!path) { start = day.data_day; dot = point; }
+    path += (path ? "L" : "M") + point.x.toFixed(2) + "," + point.y.toFixed(2);
+    count++; previous = day.time;
+  }
+  flush();
+  return segments;
+}
+
+function priceDomain(days: HistoryDay[], scale: PriceScale): [number, number] | null {
+  let min = Infinity, max = -Infinity;
+  for (const day of days) {
+    const value = day.comparison?.btc_price_usd;
+    if (value === null || value === undefined || !Number.isFinite(value) || value <= 0) continue;
+    const transformed = scale === "log" ? Math.log(value) : value;
+    min = Math.min(min, transformed); max = Math.max(max, transformed);
+  }
+  if (!Number.isFinite(min)) return null;
+  const padding = max === min ? (scale === "log" ? .15 : Math.max(max * .05, 1)) : (max - min) * .05;
+  return [scale === "log" ? min - padding : Math.max(0, min - padding), max + padding];
+}
+
+function History({ rows, comparison }: { rows: EvidenceHistoryPoint[]; comparison: ComparisonHistory | null }) {
+  const [range, setRange] = useState("all");
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [priceScale, setPriceScale] = useState<PriceScale>("log");
+  const [shown, setShown] = useState({ "full-16": true, "pre-ETF-14": true, "core-13": true, price: true });
+  const days = useMemo(() => {
+    const joined = new Map<string, HistoryDay>();
+    for (const primary of rows) joined.set(primary.data_day, { data_day: primary.data_day, time: utcDay(primary.data_day), primary });
+    for (const point of comparison?.rows ?? []) {
+      const day: HistoryDay = joined.get(point.data_day) ?? { data_day: point.data_day, time: utcDay(point.data_day) };
+      day.comparison = point;
+      joined.set(point.data_day, day);
+    }
+    return [...joined.values()].sort((a, b) => a.time - b.time);
+  }, [rows, comparison]);
+  const visible = useMemo(() => {
+    const last = days.at(-1)?.time;
+    return range === "all" || last === undefined ? days : days.filter(day => day.time >= last - 365 * DAY_MS);
+  }, [days, range]);
+  const selectedIndex = selectedDay === null ? -1 : visible.findIndex(day => day.data_day === selectedDay);
+  const index = selectedIndex < 0 ? visible.length - 1 : selectedIndex;
   const active = visible[index];
-  const paths: { path: string; profile: string }[] = [];
-  let path = "", profile = "";
-  visible.forEach((p, i) => {
-    if (p.score === null || p.status !== "ok" || p.profile !== profile) {
-      if (path) paths.push({ path, profile });
-      path = "";
+  const plot = useMemo(() => {
+    const first = visible[0]?.time ?? 0, last = visible.at(-1)?.time ?? first;
+    const x = (time: number) => first === last ? PLOT_WIDTH / 2 : PLOT_WIDTH * (time - first) / (last - first);
+    const domain = priceDomain(visible, priceScale);
+    const priceY = (value: number) => {
+      if (!domain) return PLOT_BOTTOM;
+      const transformed = priceScale === "log" ? Math.log(value) : value;
+      return PLOT_BOTTOM - (transformed - domain[0]) / (domain[1] - domain[0]) * (PLOT_BOTTOM - PLOT_TOP);
+    };
+    const priceValue = (day: HistoryDay) => {
+      const value = day.comparison?.btc_price_usd ?? null;
+      return value !== null && (!Number.isFinite(value) || value <= 0) ? null : value;
+    };
+    return {
+      x, priceY, priceValue,
+      full: historySegments(visible, day => day.primary?.profile === "full-16" ? validScore(day.primary) : null, x, scoreY),
+      historical: historySegments(visible, day => day.primary?.profile === "pre-ETF-14" ? validScore(day.primary) : null, x, scoreY),
+      core: historySegments(visible, day => validScore(day.comparison), x, scoreY),
+      price: historySegments(visible, priceValue, x, priceY),
+      ticks: domain ? [domain[1], (domain[0] + domain[1]) / 2, domain[0]].map(value => priceScale === "log" ? Math.exp(value) : value) : [],
+    };
+  }, [visible, priceScale]);
+  const labels = new Map([...(comparison?.included_factors ?? []), ...(comparison?.excluded_factors ?? [])].map(factor => [factor.id, factor.label]));
+  const missingLabels = (ids: string[] | undefined) => ids?.map(id => labels.get(id) ?? id.replaceAll("_", " ")).join(", ");
+  const primaryScore = validScore(active?.primary), coreScore = validScore(active?.comparison);
+  const activePrice = active ? plot.priceValue(active) : null;
+  const nextDay = active ? new Date(active.time + DAY_MS).toISOString().slice(0, 10) : "";
+  const series = [
+    { id: "full-16" as const, label: "Primary · full 16", className: styles.primaryTrace, dash: undefined, segments: plot.full, value: active?.primary?.profile === "full-16" ? primaryScore : null, y: scoreY },
+    { id: "pre-ETF-14" as const, label: "Primary · pre-ETF 14", className: styles.historicalTrace, dash: "7 5", segments: plot.historical, value: active?.primary?.profile === "pre-ETF-14" ? primaryScore : null, y: scoreY },
+    { id: "core-13" as const, label: "Core13 · research", className: styles.coreTrace, dash: "3 4", segments: plot.core, value: coreScore, y: scoreY },
+    { id: "price" as const, label: "BTC · right USD axis", className: styles.priceTrace, dash: "12 4 2 4", segments: plot.price, value: active ? plot.priceValue(active) : null, y: plot.priceY },
+  ];
+  function inspectAt(clientX: number, element: SVGSVGElement) {
+    const bounds = element.getBoundingClientRect();
+    if (!bounds.width || !visible.length) return;
+    const ratio = Math.max(0, Math.min(1, (clientX - bounds.left) / bounds.width));
+    const target = visible[0].time + ratio * (visible[visible.length - 1].time - visible[0].time);
+    let left = 0, right = visible.length - 1;
+    while (left < right) {
+      const mid = Math.floor((left + right) / 2);
+      if (visible[mid].time < target) left = mid + 1; else right = mid;
     }
-    profile = p.profile;
-    if (p.score !== null && p.status === "ok") {
-      const x = visible.length > 1 ? 900 * i / (visible.length - 1) : 450;
-      const y = 194 - p.score * 1.78;
-      path += (path ? "L" : "M") + x.toFixed(2) + "," + y.toFixed(2);
-    }
-  });
-  if (path) paths.push({ path, profile });
+    const nearest = left > 0 && target - visible[left - 1].time < visible[left].time - target ? left - 1 : left;
+    setSelectedDay(visible[nearest].data_day);
+  }
   return <section className={styles.panel} aria-labelledby="context-history-title">
-    <div className={styles.sectionHead}><div><p className="eyebrow">Dated observations</p><h2 id="context-history-title">Evidence through time</h2></div><div className={styles.actions} aria-label="History range"><button aria-pressed={range === "year"} onClick={() => { setRange("year"); setSelected(null); }}>1 year</button><button aria-pressed={range === "all"} onClick={() => { setRange("all"); setSelected(null); }}>All retained</button></div></div>
-    <p className={styles.note}>Revised-history reconstruction at 12:30 UTC on the following day, using modeled publication lags. Not an as-published backtest. Gaps are unavailable, not zero.</p>
+    <div className={styles.sectionHead}><div><p className="eyebrow">Dated observations</p><h2 id="context-history-title">Evidence through time</h2></div><div className={styles.actions} role="group" aria-label="History range"><button aria-pressed={range === "year"} onClick={() => { setRange("year"); setSelectedDay(null); }}>1 year</button><button aria-pressed={range === "all"} onClick={() => { setRange("all"); setSelectedDay(null); }}>All retained</button></div></div>
+    <p className={styles.note}>Primary coverage is unchanged: solid full-16 and dashed historical pre-ETF-14 have different denominators. Core13 is a separate research-only profile across its entire valid history, never a primary fallback or a Direction input.</p>
+    {!comparison && <p className={styles.note}>Supplemental Core13 history and BTC price are not materialized. Reading this page does not acquire data or calculate a comparison.</p>}
     {visible.length ? <>
-      <div className={styles.chart}>
-        <div className={styles.axis} aria-hidden="true"><span>100</span><span>50</span><span>0</span></div>
-        <svg viewBox="0 0 900 210" preserveAspectRatio="none" role="img" aria-label="Retained evidence scores from zero to one hundred; missing dates and profile transitions are not joined">
-          {[16, 105, 194].map(y => <line key={y} x1="0" x2="900" y1={y} y2={y} className={styles.grid} />)}
-          {paths.map((p, i) => <path key={i} d={p.path} fill="none" className={styles.trace} strokeDasharray={p.profile === "pre-ETF-14" ? "7 5" : undefined} vectorEffect="non-scaling-stroke" />)}
-          {active?.score !== null && active?.score !== undefined && active.status === "ok" && <circle cx={visible.length > 1 ? 900 * index / (visible.length - 1) : 450} cy={194 - active.score * 1.78} r="4" className={styles.cursor} vectorEffect="non-scaling-stroke" />}
-        </svg>
+      <div className={styles.plotPanel}>
+        <fieldset className={styles.seriesControls}><legend>Visible history series</legend><div className={styles.seriesButtons}>{series.map(item => <button key={item.id} type="button" aria-pressed={shown[item.id]} onClick={() => setShown(current => ({ ...current, [item.id]: !current[item.id] }))}><svg viewBox="0 0 36 12" aria-hidden="true"><line x1="1" x2="35" y1="6" y2="6" className={`${styles.trace} ${item.className}`} strokeDasharray={item.dash} /></svg>{item.label}</button>)}</div></fieldset>
+        <fieldset className={styles.scaleControls}><legend>BTC price scale · right axis</legend><div className={styles.actions}><button type="button" aria-pressed={priceScale === "log"} onClick={() => setPriceScale("log")}>Log USD</button><button type="button" aria-pressed={priceScale === "linear"} onClick={() => setPriceScale("linear")}>Linear USD</button></div></fieldset>
+        <div className={styles.axisTitles}><span>Score · 0–100</span><span>BTC · USD ({priceScale})</span></div>
+        <div className={styles.chart}>
+          <div className={styles.axis} aria-hidden="true"><span>100</span><span>50</span><span>0</span></div>
+          <svg viewBox="0 0 900 260" preserveAspectRatio="none" role="img" aria-label="Primary and Core13 evidence scores, with BTC price on a separate right USD axis" aria-describedby="context-history-help" data-price-scale={priceScale} onPointerMove={event => inspectAt(event.clientX, event.currentTarget)} onClick={event => inspectAt(event.clientX, event.currentTarget)}>
+            {[PLOT_TOP, (PLOT_TOP + PLOT_BOTTOM) / 2, PLOT_BOTTOM].map(y => <line key={y} x1="0" x2={PLOT_WIDTH} y1={y} y2={y} className={styles.grid} />)}
+            {series.filter(item => shown[item.id]).map(item => <g key={item.id}>
+              {item.segments.map(segment => <g key={segment.start}><path data-series={item.id} d={segment.path} fill="none" className={`${styles.trace} ${item.className}`} strokeDasharray={item.dash} vectorEffect="non-scaling-stroke" />{segment.dot && <circle cx={segment.dot.x} cy={segment.dot.y} r="2.5" className={`${styles.point} ${item.className}`} vectorEffect="non-scaling-stroke" />}</g>)}
+            </g>)}
+            {active && <line x1={plot.x(active.time)} x2={plot.x(active.time)} y1={PLOT_TOP} y2={PLOT_BOTTOM} className={styles.crosshair} />}
+            {active && series.filter(item => shown[item.id] && item.value !== null && Number.isFinite(item.value)).map(item => <circle key={item.id} cx={plot.x(active.time)} cy={item.y(item.value!)} r="4" className={`${styles.cursor} ${item.className}`} vectorEffect="non-scaling-stroke" />)}
+          </svg>
+          <div className={`${styles.axis} ${styles.priceAxis}`} aria-label="BTC price axis in USD">{plot.ticks.length ? plot.ticks.map((value, tick) => <span key={tick}>{value.toLocaleString(undefined, { style: "currency", currency: "USD", notation: "compact", maximumSignificantDigits: 3 })}</span>) : <span>No price</span>}</div>
+        </div>
+        <div className={styles.dateAxis}><span>{visible[0].data_day}</span><span>{visible.at(-1)?.data_day}</span></div>
       </div>
-      <div className={styles.dateAxis}><span>{visible[0].data_day}</span><span>{visible.at(-1)?.data_day}</span></div>
-      <label className={styles.historyControl}>Inspect a data day<input type="range" min={0} max={Math.max(0, visible.length - 1)} value={Math.max(0, index)} onChange={e => setSelected(Number(e.target.value))} /></label>
-      <output className={styles.historyReadout} aria-live="polite">{active?.data_day} · {number(active?.score ?? null, 1)}{active?.score !== null && active?.score !== undefined ? " / 100" : ""} · {active?.profile} · {active?.status}{active?.reason ? " — " + active.reason : ""}</output>
-      <p className={styles.note}>Solid: 16 factors. Dashed: historical pre-ETF 14-factor profile; a different denominator, not equivalent coverage. No fallback to 14 factors after ETF launch.</p>
+      <p id="context-history-help" className={styles.note}>Point or click to inspect one UTC data day, or use the keyboard slider. Missing, null and nonconsecutive days are not joined. Primary profile changes also break the line.</p>
+      <label className={styles.historyControl}>Inspect a data day (UTC)<input type="range" min={0} max={Math.max(0, visible.length - 1)} value={Math.max(0, index)} aria-valuetext={active?.data_day} onChange={event => setSelectedDay(visible[Number(event.target.value)]?.data_day ?? null)} /></label>
+      {active && <div className={styles.historyReadout} role="status" aria-live="polite" aria-atomic="true">
+        <p className={styles.readoutDate}><time data-testid="history-date" dateTime={active.data_day}>{active.data_day}</time> · UTC data day</p>
+        <dl className={styles.readoutGrid}>
+          <div><dt>Primary evidence</dt><dd data-testid="history-primary"><strong>{number(primaryScore, 1)}{primaryScore !== null ? " / 100" : ""}</strong><span>{active.primary?.profile ?? "No retained primary observation"} · {active.primary?.status ?? "unavailable"}</span>{active.primary?.reason && <span>{active.primary.reason}</span>}{!!active.comparison?.primary_missing_factors.length && <span>Missing: {missingLabels(active.comparison.primary_missing_factors)}</span>}</dd></div>
+          <div><dt>Core13 · research only</dt><dd data-testid="history-core-13"><strong>{number(coreScore, 1)}{coreScore !== null ? " / 100" : ""}</strong><span>Fixed 13 · 7.71 total weight · {active.comparison?.status ?? "unavailable"}</span>{active.comparison?.reason && <span>{active.comparison.reason}</span>}{!!active.comparison?.missing_factors.length && <span>Missing: {missingLabels(active.comparison.missing_factors)}</span>}</dd></div>
+          <div><dt>BTC price · USD</dt><dd data-testid="history-btc-price"><strong>{activePrice === null ? "Unavailable" : <data value={activePrice}>{activePrice.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: activePrice < 1 ? 6 : 2 })}</data>}</strong><span>Coin Metrics PriceUSD · {nextDay} 00:00 UTC fixing for this data day</span></dd></div>
+        </dl>
+        <p className={styles.note}>Modeled reconstructed score availability: {nextDay} 12:30 UTC, after the BTC fixing above.</p>
+      </div>}
     </> : <p className={styles.empty}>No retained history yet. Historical gaps and warmups will remain visible after collection.</p>}
+    {comparison && <details className={styles.comparisonMethod}><summary>Fixed Core13 membership & price provenance</summary><p>{comparison.label}. All 13 factors are required, with the original weights and normalized components: score = 50 × (1 + weighted sum / 7.71). The denominator and membership do not change with the date.</p><p>Excluded from the entire comparison: {comparison.excluded_factors.map(factor => factor.label).join("; ")}.</p><ul>{comparison.included_factors.map(factor => <li key={factor.id}>{factor.label} · {factor.weight.toFixed(2)}</li>)}</ul><p>{comparison.price_source.provider} · USD · {comparison.price_source.description}</p><p>Comparison method: <code>{comparison.method_hash}</code></p></details>}
+    <p className={styles.note}>Core13 does not fill primary coverage. Early history remains unavailable until every included factor and its warmup is valid. The excluded factors are OFR financial stress and both ETF proxies.</p>
+    <p className={styles.note}>The BTC overlay is a visual comparison, not causal strategy performance. A day D score reconstructed at D+1 12:30 UTC cannot imply trading at the earlier D price fixing (D+1 00:00 UTC). Modeled publication lags, revised history and retrospectively selected weights are not an as-published or calibrated trading backtest.</p>
   </section>;
 }
 
@@ -79,7 +190,7 @@ export function BitcoinContext() {
     </section>
     {(data?.reason || evidence?.reason) && <p className={styles.warning} role="status">{data?.reason ?? evidence?.reason}</p>}
     {evidence?.status !== "ok" && data?.last_valid && <p className={styles.note}>Last valid reconstructed aggregate: {number(data.last_valid.score, 1)} / 100 on {data.last_valid.data_day}, {data.last_valid.profile}. Display only, not a current replacement.</p>}
-    <History rows={data?.history ?? []} />
+    <History rows={data?.history ?? []} comparison={data?.comparison ?? null} />
     <section className={styles.panel} aria-labelledby="context-factors-title">
       <div className={styles.sectionHead}><div><p className="eyebrow">Inside the score</p><h2 id="context-factors-title">The evidence ledger</h2></div><label className={styles.search}>Find a factor<input type="search" value={filter} onChange={e => setFilter(e.target.value)} placeholder="Name or definition" /></label></div>
       <p className={styles.note}>One aggregate HTF input, not sixteen independent confirmations. Each applicable factor is required; missing data never becomes a neutral value or a larger weight for the others.</p>
