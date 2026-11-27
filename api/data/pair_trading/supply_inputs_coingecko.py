@@ -5,15 +5,23 @@ so every number is kept as an exact decimal string. `supply_projection` is the s
 keeps (`coin_id`, `circulating_supply`, `max_supply`, `total_supply`, `observed_at`, `fetched_at`): keyed by
 CoinGecko id (accepting `alt_ids`), never by ticker; a `max_supply` of none stays `None`, never 0 and never the
 total supply. No HTTP code here: requests, key and ledger belong to `coingecko_client.py`.
+
+`collector_jobs()` is the hourly row-1 job for the Pair Trading collector: one `/coins/markets` call per 250
+eligible ids, the projection stored encrypted by `coingecko_store`, then snapshots older than 48 h pruned and the
+row's status recorded once per run.
 """
 from __future__ import annotations
 
 import json
+from datetime import date, timedelta
 from decimal import Decimal
+
+from api.data.pair_trading import coingecko_client, coingecko_store, collector
 
 SOURCE_ID = "coingecko-supply"
 ROW1_FIELDS = ("id", "current_price", "market_cap", "circulating_supply", "total_supply", "max_supply",
                "total_volume", "price_change_percentage_24h", "last_updated")
+PAGE = 250
 SUPPLY_FIELDS = ("coin_id", "circulating_supply", "max_supply", "total_supply", "observed_at", "fetched_at")
 
 
@@ -56,3 +64,41 @@ def supply_projection(snapshot: dict, *, wanted_ids=None, alt_ids: dict[str, lis
     return [{"coin_id": cid, "circulating_supply": r.get("circulating_supply"), "max_supply": r.get("max_supply"),
              "total_supply": r.get("total_supply"), "observed_at": r.get("last_updated"), "fetched_at": fetched_at}
             for cid, r in pairs]
+
+
+def _eligible_ids(today: date) -> list[str]:
+    from api.data.pair_trading import universe
+    out: list[str] = []
+    for c in universe.load(today).coins:
+        if c.coin_id and c.coin_id not in out:
+            out.append(c.coin_id)
+    return out
+
+
+def _run(ctx: collector.Context) -> collector.JobResult:
+    now = ctx.now()
+    at = coingecko_store.iso(now)
+    ids = _eligible_ids(now.date())
+    if not ids:
+        return collector.JobResult(ok=False, detail="no eligible coin ids", notice=True)
+    rows: list[dict] = []
+    requests = 0
+    for i in range(0, len(ids), PAGE):
+        res = coingecko_client.get(SOURCE_ID, "/coins/markets",
+                                   {"vs_currency": "usd", "ids": ",".join(ids[i:i + PAGE]), "per_page": PAGE,
+                                    "page": 1},
+                                   ctx=ctx, transport=ctx.fetchers.get(SOURCE_ID))
+        requests += res.requests
+        if not res.ok:
+            ctx.record_status(SOURCE_ID, ok=False, at=at, reason=res.reason)
+            return collector.JobResult(ok=False, detail=res.reason, requests=requests,
+                                       notice=res.reason == coingecko_client.KEY_MISSING)
+        rows += project_row1(res.body)
+    coingecko_store.write(SOURCE_ID, {"rows": rows}, fetched_at=now)
+    coingecko_store.prune(SOURCE_ID, max_age=timedelta(hours=48), now=now)
+    ctx.record_status(SOURCE_ID, ok=True, at=at)
+    return collector.JobResult(ok=True, detail=f"{len(rows)} coins stored", requests=requests)
+
+
+def collector_jobs() -> list[collector.Job]:
+    return [collector.Job("coingecko-markets-hourly", "api.coingecko.com", 3600, 7, _run)]

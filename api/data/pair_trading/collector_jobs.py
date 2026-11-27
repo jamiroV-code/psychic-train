@@ -8,6 +8,7 @@ recorder), so every job follows the same permit, acquire, request, report order.
 from __future__ import annotations
 
 from api.data.pair_trading import collector
+from api.data.pair_trading import coingecko_coin_profile, supply_inputs_coingecko
 
 JOB_FACTORIES = [
     collector.bar_sweep_jobs,           # Phase 02: forward bar sweeps 1m, 15m, 1h, 1d
@@ -15,6 +16,8 @@ JOB_FACTORIES = [
     collector.backfill_jobs,            # Phase 02: backfill to the retention start, lowest priority
     collector.prune_jobs,               # Phase 02: retention (D-PT-4), daily
     collector.identity_probe_jobs,      # Phase 02: weekly identity probe, proposal only (O-10)
+    supply_inputs_coingecko.collector_jobs,     # Phase 06 Stage 1: CoinGecko row 1, hourly (REF 16)
+    coingecko_coin_profile.collector_jobs,      # Phase 06 Stage 1: CoinGecko row 4, hourly check (REF 16)
 ]
 
 
