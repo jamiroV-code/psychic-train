@@ -1,0 +1,317 @@
+"""Cited-page watcher (Phase 06 Stage 1, S1-E2; decision 18). Fake transport (httpx.MockTransport), fake clock."""
+from __future__ import annotations
+
+import gzip
+import hashlib
+import json
+import logging
+
+import httpx
+import pytest
+
+from api.data import cache
+from api.data.pair_trading import unlock_page_watch as pw
+from api.data.pair_trading.unlock_schedules import CitedUrl
+from api.tests.pair_trading.cg_fakes import approve, client
+
+H = "docs.quartzine.test"
+MARKER = "PLANTED-BODY-MARKER-7f3a"
+
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, s):
+        self.t += s
+
+
+class Site:
+    """Routes by (method, path); records (time, method, url, user-agent)."""
+
+    def __init__(self, clock, routes, robots=(200, "")):
+        self.clock, self.routes, self.robots, self.seen = clock, routes, robots, []
+
+    def __call__(self, req: httpx.Request):
+        self.seen.append((self.clock(), req.method, str(req.url), req.headers.get("user-agent")))
+        if req.url.path == "/robots.txt":
+            status, text = self.robots
+            if status == "down":
+                raise httpx.ConnectError("unreachable")
+            return httpx.Response(status, text=text)
+        r = self.routes.get((req.method, req.url.host + req.url.path)) or self.routes.get(
+            ("*", req.url.host + req.url.path))
+        if r is None:
+            return httpx.Response(404, text="missing")
+        return r() if callable(r) else r
+
+
+def page(body=f"<html>{MARKER}</html>", etag='"v1"', status=200, **headers):
+    h = {"ETag": etag, **headers} if etag else dict(headers)
+    return httpx.Response(status, text=body, headers=h)
+
+
+def urls(*paths, host=H, coin="quartzine-fixture"):
+    return [CitedUrl(f"https://{host}{p}", host, coin, ("team-cliff",), True) for p in paths]
+
+
+@pytest.fixture(autouse=True)
+def _approved():
+    approve("unlock-page-watch")
+
+
+def check(site, us, clock, earlier=None, deadline=None):
+    return pw.check_host(H, us, transport=client(site), clock=clock, sleep=clock.sleep, earlier=earlier or {},
+                         approved_hosts={H}, deadline=deadline)
+
+
+def by_url(records):
+    return {r.url: r for r in records}
+
+
+# --- robots --------------------------------------------------------------------------------------------------------
+
+def test_robots_2xx_disallow_means_no_request():
+    c = Clock()
+    site = Site(c, {("GET", H + "/a"): page()}, robots=(200, "User-agent: *\nDisallow: /a\n"))
+    (r,) = check(site, urls("/a"), c)
+    assert r.outcome == "robots-disallowed" and [s[2] for s in site.seen] == [f"https://{H}/robots.txt"]
+
+
+@pytest.mark.parametrize("robots,outcome", [((404, ""), "fetched"), ((500, ""), "robots-disallowed"),
+                                            (("down", ""), "robots-disallowed")])
+def test_robots_status_classes(robots, outcome):
+    c = Clock()
+    site = Site(c, {("GET", H + "/a"): page()}, robots=robots)
+    (r,) = check(site, urls("/a"), c)
+    assert r.outcome == outcome
+
+
+@pytest.mark.parametrize("text,path,allowed", [
+    ("User-agent: *\nDisallow: /docs\nAllow: /docs/tokenomics\n", "/docs/tokenomics", True),
+    ("User-agent: *\nAllow: /docs/tokenomics\nDisallow: /docs\n", "/docs/other", False),
+    ("User-agent: *\nDisallow: /docs/\nAllow: /docs/\n", "/docs/x", True),                  # Allow wins a tie
+    ("User-agent: *\nDisallow: /\n\nUser-agent: JustOwling-Unlock-Watch\nAllow: /\n", "/x", True),
+    ("User-agent: *\nAllow: /\n\nuser-agent: justowling-unlock-watch\ndisallow: /x\n", "/x", False),
+    ("User-agent: *\nDisallow: /*.pdf$\n", "/a/b.pdf", False),
+    ("User-agent: *\nDisallow: /*.pdf$\n", "/a/b.pdf?x=1", True),
+    ("User-agent: other\nDisallow: /\n", "/x", True),
+    ("User-agent: *\nDisallow:\n", "/x", True),
+    ("# c\nUser-agent: *  # all\nDisallow: /p*q\n", "/pzzq/r", False),
+])
+def test_rfc9309_matching(text, path, allowed):
+    assert pw.Robots.parse(text).allowed(path) is allowed
+
+
+def test_robots_counts_toward_spacing_and_crawl_delay_is_honoured():
+    c = Clock()
+    site = Site(c, {("GET", H + "/a"): page(), ("GET", H + "/b"): page()})
+    check(site, urls("/a", "/b"), c)
+    times = [s[0] for s in site.seen]
+    assert len(times) == 3 and all(b - a >= 10 for a, b in zip(times, times[1:]))
+    c2 = Clock()
+    site2 = Site(c2, {("GET", H + "/a"): page()}, robots=(200, "User-agent: *\nCrawl-delay: 25\nAllow: /\n"))
+    check(site2, urls("/a"), c2)
+    assert site2.seen[1][0] - site2.seen[0][0] >= 25
+
+
+# --- request flow --------------------------------------------------------------------------------------------------
+
+def first(site_routes, *paths):
+    c = Clock()
+    site = Site(c, site_routes)
+    return check(site, urls(*paths), c), site, c
+
+
+def test_first_check_is_one_get_with_a_hash_and_the_body_is_never_kept(caplog):
+    caplog.set_level(logging.DEBUG)
+    (r,), site, _ = first({("GET", H + "/a"): page()}, "/a")
+    assert [s[1] for s in site.seen] == ["GET", "GET"]
+    body = f"<html>{MARKER}</html>".encode()
+    assert r.outcome == "fetched" and r.sha256 == hashlib.sha256(body).hexdigest() and r.bytes == len(body)
+    assert r.etag == '"v1"' and r.status == 200
+    assert set(pw.record_doc(r)) == {"url", "host", "outcome", "status", "etag", "last_modified", "sha256",
+                                     "bytes", "fetched_at"}
+    assert MARKER not in caplog.text and MARKER not in json.dumps(pw.record_doc(r))
+    for p in cache.CACHE_ROOT.rglob("*"):
+        if p.is_file():
+            assert MARKER.encode() not in p.read_bytes()
+
+
+def test_every_request_carries_the_fixed_user_agent():
+    _, site, _ = first({("GET", H + "/a"): page()}, "/a")
+    assert {s[3] for s in site.seen} == {"justowling-unlock-watch/1.0"}
+
+
+def test_gzip_and_plain_bodies_hash_equal():
+    body = b"<html>same page</html>"
+    (plain,), _, _ = first({("GET", H + "/a"): httpx.Response(200, content=body)}, "/a")
+    (zipped,), _, _ = first({("GET", H + "/a"): httpx.Response(200, content=gzip.compress(body),
+                                                               headers={"Content-Encoding": "gzip"})}, "/a")
+    assert plain.sha256 == zipped.sha256 == hashlib.sha256(body).hexdigest()
+
+
+def later(routes, prev):
+    c = Clock()
+    site = Site(c, routes)
+    (r,) = check(site, urls("/a"), c, earlier={f"https://{H}/a": [prev]})
+    return r, site
+
+
+def prev_record(etag='"v1"', body=f"<html>{MARKER}</html>"):
+    return pw.PageRecord(f"https://{H}/a", H, "fetched", 200, etag, None, hashlib.sha256(body.encode()).hexdigest(),
+                         len(body), "2026-11-26T12:00:00Z")
+
+
+def test_later_head_with_same_etag_makes_no_get():
+    r, site = later({("HEAD", H + "/a"): page(body=""), ("GET", H + "/a"): page()}, prev_record())
+    assert [s[1] for s in site.seen] == ["GET", "HEAD"] and r.outcome == "unchanged" and r.sha256 is None
+
+
+def test_new_etag_same_hash_is_metadata_changed_and_raises_nothing():
+    r, site = later({("HEAD", H + "/a"): page(body="", etag='"v2"'), ("GET", H + "/a"): page(etag='"v2"')},
+                    prev_record())
+    assert [s[1] for s in site.seen] == ["GET", "HEAD", "GET"] and r.outcome == "metadata-changed"
+    assert pw.changes({r.url: [prev_record()]}, [r]) == []
+
+
+def test_new_etag_new_hash_raises_a_review_item_naming_coins_and_events():
+    r, _ = later({("HEAD", H + "/a"): page(body="", etag='"v2"'), ("GET", H + "/a"): page(body="new", etag='"v2"')},
+                 prev_record())
+    assert r.outcome == "changed"
+    (item,) = pw.changes({r.url: [prev_record()]}, [r], citations={r.url: [("quartzine-fixture", ("team-cliff",))]})
+    assert item.kind == "content-changed" and item.earlier["sha256"] == prev_record().sha256
+    assert item.later["sha256"] == r.sha256 and item.citations == [("quartzine-fixture", ("team-cliff",))]
+
+
+@pytest.mark.parametrize("head", [httpx.Response(405), httpx.Response(501), httpx.Response(200)])
+def test_head_refused_or_without_validators_makes_one_get(head):
+    r, site = later({("HEAD", H + "/a"): head, ("GET", H + "/a"): page()}, prev_record())
+    assert [s[1] for s in site.seen] == ["GET", "HEAD", "GET"] and r.sha256 == prev_record().sha256
+
+
+def test_status_class_change_is_a_review_item():
+    r, _ = later({("HEAD", H + "/a"): httpx.Response(404), ("GET", H + "/a"): httpx.Response(404, text="gone")},
+                 prev_record())
+    (item,) = pw.changes({r.url: [prev_record()]}, [r])
+    assert item.kind == "status-changed" and r.status == 404
+
+
+# --- refusals, pacing, caps ----------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("resp", [httpx.Response(403, headers={"cf-mitigated": "challenge"}), httpx.Response(429),
+                                  httpx.Response(200, headers={"cf-mitigated": "challenge"})])
+def test_refusal_stops_the_host_without_retry(resp):
+    records, site, _ = first({("GET", H + "/a"): resp, ("GET", H + "/b"): page()}, "/a", "/b")
+    got = by_url(records)
+    assert got[f"https://{H}/a"].outcome == "refused"
+    assert got[f"https://{H}/b"].outcome == "skipped-host-refused"
+    assert [s[2] for s in site.seen].count(f"https://{H}/a") == 1 and f"https://{H}/b" not in [s[2] for s in site.seen]
+
+
+def test_the_31st_url_is_deferred_oldest_checked_first():
+    paths = [f"/p{i}" for i in range(31)]
+    routes = {("GET", H + p): page() for p in paths}
+    earlier = {f"https://{H}/p0": [prev_record()]}                           # p0 was checked before: goes last
+    c = Clock()
+    site = Site(c, {**routes, ("HEAD", H + "/p0"): page(body="")})
+    records = by_url(check(site, urls(*paths), c, earlier=earlier))
+    assert records[f"https://{H}/p0"].outcome == "deferred"
+    assert sum(r.outcome == "deferred" for r in records.values()) == 1
+
+
+def test_thirty_minute_stop_defers_the_rest():
+    c = Clock()
+    site = Site(c, {("GET", H + "/a"): page(), ("GET", H + "/b"): page()})
+    records = by_url(check(site, urls("/a", "/b"), c, deadline=15.0))
+    assert records[f"https://{H}/a"].outcome == "fetched" and records[f"https://{H}/b"].outcome == "deferred"
+
+
+# --- redirects and scope -------------------------------------------------------------------------------------------
+
+def redirect(to):
+    return httpx.Response(301, headers={"Location": to})
+
+
+def test_redirect_off_host_is_not_followed():
+    (r,), site, _ = first({("GET", H + "/a"): redirect("https://evil.test/x")}, "/a")
+    assert r.outcome == "redirected-off-host" and not any("evil.test" in s[2] for s in site.seen)
+
+
+def test_redirect_to_a_robots_disallowed_path_is_not_followed():
+    c = Clock()
+    site = Site(c, {("GET", H + "/a"): redirect(f"https://{H}/private/x"), ("GET", H + "/private/x"): page()},
+                robots=(200, "User-agent: *\nDisallow: /private\n"))
+    (r,) = check(site, urls("/a"), c)
+    assert r.outcome == "redirected-off-host" and f"https://{H}/private/x" not in [s[2] for s in site.seen]
+
+
+def test_redirect_inside_the_host_is_followed_and_a_sixth_stops():
+    (r,), _, _ = first({("GET", H + "/a"): redirect("/b"), ("GET", H + "/b"): page()}, "/a")
+    assert r.outcome == "fetched"
+    chain = {("GET", H + f"/r{i}"): redirect(f"/r{i + 1}") for i in range(7)}
+    (r,), site, _ = first(chain, "/r0")
+    assert r.outcome == "too-many-redirects" and sum("/r" in s[2] and "robots" not in s[2] for s in site.seen) == 6
+
+
+def test_too_large_body():
+    big = httpx.Response(200, content=b"x" * (pw.MAX_BYTES + 1))
+    (r,), _, _ = first({("GET", H + "/a"): big}, "/a")
+    assert r.outcome == "too-large" and r.sha256 is None
+
+
+def test_plan_skips_hosts_outside_the_row_and_non_effective_entries(tmp_path):
+    from api.data.pair_trading import unlock_schedules as us
+    cs = us.CuratedSet(root=tmp_path, folder_exists=True, coins={})
+    rows = [CitedUrl(f"https://{H}/a", H, "c1", ("e",), True), CitedUrl("https://other.test/b", "other.test", "c1",
+                                                                        ("e",), True),
+            CitedUrl(f"https://{H}/c", H, "c2", ("e",), False)]
+    planned, skipped = pw.plan_rows(rows, {H})
+    assert [u.url for u in planned] == [f"https://{H}/a"]
+    assert {r.url for r in skipped} == {"https://other.test/b", f"https://{H}/c"}
+    assert {r.outcome for r in skipped} == {"host-not-approved"}
+    assert pw.plan(cs, {H}) == []
+
+
+def test_a_non_approved_host_gets_no_request():
+    c = Clock()
+    site = Site(c, {})
+    records = pw.check_host("other.test", urls("/a", host="other.test"), transport=client(site), clock=c,
+                            sleep=c.sleep, earlier={}, approved_hosts={H})
+    assert site.seen == [] and {r.outcome for r in records} == {"host-not-approved"}
+
+
+def test_pending_source_gets_no_client(monkeypatch, tmp_path):
+    import os
+    p = os.environ["PAIR_TRADING_SOURCES_PATH"]
+    doc = json.loads(open(p).read())
+    for r in doc["sources"]:
+        if r["id"] == "unlock-page-watch":
+            r["approval"]["status"] = "pending"
+    open(p, "w").write(json.dumps(doc))
+    built = []
+    monkeypatch.setattr(pw, "_new_client", lambda: built.append(1))
+    records = pw.check_host(H, urls("/a"), clock=Clock(), earlier={}, approved_hosts={H})
+    assert built == [] and {r.outcome for r in records} == {"source-not-approved"}
+
+
+def test_content_varies_each_fetch_after_three_changed_checks():
+    hist = []
+    for i in range(3):
+        rec = pw.PageRecord(f"https://{H}/a", H, "fetched" if i == 0 else "changed", 200, None, None,
+                            hashlib.sha256(str(i).encode()).hexdigest(), 1, f"2026-11-2{i}T12:00:00Z")
+        hist.insert(0, rec)
+    c = Clock()
+    site = Site(c, {("HEAD", H + "/a"): httpx.Response(200), ("GET", H + "/a"): page(body="fresh", etag=None)})
+    (r,) = check(site, urls("/a"), c, earlier={f"https://{H}/a": hist})
+    assert r.outcome == "content-varies-each-fetch"
+    (item,) = pw.changes({r.url: hist}, [r])
+    assert item.kind == "content-varies-each-fetch"
+    c2 = Clock()                                                    # from then on: validators only, none here
+    site2 = Site(c2, {("HEAD", H + "/a"): httpx.Response(200)})
+    (r2,) = check(site2, urls("/a"), c2, earlier={f"https://{H}/a": [r, *hist]})
+    assert r2.outcome == "not-watchable" and [s[1] for s in site2.seen] == ["GET", "HEAD"]
+    assert pw.changes({r.url: [r, *hist]}, [r2]) == []

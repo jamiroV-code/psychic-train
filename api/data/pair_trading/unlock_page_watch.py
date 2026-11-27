@@ -1,0 +1,432 @@
+"""Cited-page watcher (Phase 06 Stage 1, S1-E1; decision 18; source `unlock-page-watch`).
+
+Records only whether each project page cited by an effective curated entry changed: per URL the outcome, HTTP
+status, `ETag`, `Last-Modified`, SHA-256 of the decoded body (GET only), byte count and fetch time. A body is
+streamed into the hash and discarded; it is never written or logged.
+
+Rules: robots.txt per host per run under RFC 9309 (product token `justowling-unlock-watch`, else `*`; longest
+match wins, `Allow` wins a tie, `*` and `$`; 2xx parsed, 4xx no restriction, 5xx or unreachable everything
+disallowed); the fixed User-Agent with no contact (owner item 5, 2026-11-18); one host at a time, one request at a
+time, at least 10 s apart (or the host's `Crawl-delay`), at most 30 URLs per host per run (oldest-checked first),
+a 30-minute stop; 401/403/429/503 or `cf-mitigated: challenge` = `refused`, no retry, the host's other URLs
+`skipped-host-refused`; redirects followed by hand, at most 5, only inside approved hosts and only where robots
+allow. A header change confirmed by an unchanged hash is `metadata-changed` and raises nothing.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+import time
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from urllib.parse import urljoin, urlsplit
+
+import httpx
+
+from api.data.pair_trading import sources
+from api.data.pair_trading.unlock_schedules import CitedUrl, CuratedSet, cited_urls, normalize_url
+
+SOURCE_ID = "unlock-page-watch"
+PRODUCT = "justowling-unlock-watch"
+USER_AGENT = "justowling-unlock-watch/1.0"
+MIN_GAP_S = 10.0
+MAX_URLS_PER_HOST = 30
+MAX_RUN_S = 30 * 60
+MAX_BYTES = 10 * 1024 * 1024
+ROBOTS_BYTES = 500 * 1024
+MAX_REDIRECTS = 5
+TIMEOUT_S = 20.0
+REFUSED = {401, 403, 429, 503}
+VARIES_AFTER = 3                                # changed checks with unchanged validators before `content-varies`
+
+
+@dataclass(frozen=True)
+class PageRecord:
+    url: str
+    host: str
+    outcome: str
+    status: int | None
+    etag: str | None
+    last_modified: str | None
+    sha256: str | None
+    bytes: int | None
+    fetched_at: str | None
+
+
+@dataclass(frozen=True)
+class ReviewItem:
+    url: str
+    kind: str                                   # content-changed | status-changed | validators-changed |
+    earlier: dict | None                        # content-varies-each-fetch
+    later: dict
+    citations: list = field(default_factory=list)
+
+
+def record_doc(r: PageRecord) -> dict:
+    return asdict(r)
+
+
+def record_from(doc: dict) -> PageRecord:
+    return PageRecord(**{k: doc.get(k) for k in PageRecord.__dataclass_fields__})
+
+
+# --- robots (RFC 9309) ---------------------------------------------------------------------------------------------
+
+def _pattern(rule: str) -> re.Pattern:
+    anchored = rule.endswith("$")
+    body = rule[:-1] if anchored else rule
+    return re.compile("".join(".*" if ch == "*" else re.escape(ch) for ch in body) + ("$" if anchored else ""))
+
+
+@dataclass
+class Robots:
+    rules: list[tuple[bool, str]]               # (allow, path pattern) of the selected group(s)
+    crawl_delay: float | None = None
+    disallow_all: bool = False
+
+    @classmethod
+    def parse(cls, text: str) -> "Robots":
+        groups: list[dict] = []
+        current: dict | None = None
+        last_was_agent = False
+        for line in text.splitlines():
+            line = line.split("#", 1)[0].strip()
+            if ":" not in line:
+                continue
+            key, value = (s.strip() for s in line.split(":", 1))
+            key = key.lower()
+            if key == "user-agent":
+                if current is None or not last_was_agent:
+                    current = {"agents": [], "rules": [], "delay": None}
+                    groups.append(current)
+                current["agents"].append(value.lower())
+                last_was_agent = True
+                continue
+            last_was_agent = False
+            if current is None:
+                continue
+            if key in ("allow", "disallow"):
+                if value:
+                    current["rules"].append((key == "allow", value))
+            elif key == "crawl-delay":
+                try:
+                    current["delay"] = float(value)
+                except ValueError:
+                    pass
+        own = [g for g in groups if PRODUCT in g["agents"]]
+        chosen = own or [g for g in groups if "*" in g["agents"]]
+        rules = [r for g in chosen for r in g["rules"]]
+        delays = [g["delay"] for g in chosen if g["delay"] is not None]
+        return cls(rules, max(delays) if delays else None)
+
+    def allowed(self, path: str) -> bool:
+        if self.disallow_all:
+            return False
+        if path == "/robots.txt":
+            return True
+        best: tuple[int, bool] | None = None
+        for allow, rule in self.rules:
+            if _pattern(rule).match(path):
+                cand = (len(rule), allow)
+                if best is None or cand[0] > best[0] or (cand[0] == best[0] and allow):
+                    best = cand
+        return True if best is None else best[1]
+
+
+def _path(url: str) -> str:
+    p = urlsplit(url)
+    return (p.path or "/") + (f"?{p.query}" if p.query else "")
+
+
+# --- planning ------------------------------------------------------------------------------------------------------
+
+def _skip(u: CitedUrl, outcome: str) -> PageRecord:
+    return PageRecord(u.url, u.host, outcome, None, None, None, None, None, None)
+
+
+def plan_rows(rows: list[CitedUrl], approved_hosts) -> tuple[list[CitedUrl], list[PageRecord]]:
+    """Watchable URLs (one row per URL; effective if any citing entry is) and the `host-not-approved` ones."""
+    hosts = set(approved_hosts)
+    effective: dict[str, CitedUrl] = {}
+    for u in rows:
+        if u.effective and u.host in hosts and u.url not in effective:
+            effective[u.url] = u
+    skipped, seen = [], set(effective)
+    for u in rows:
+        if u.url not in seen:
+            seen.add(u.url)
+            skipped.append(_skip(u, "host-not-approved"))
+    return list(effective.values()), skipped
+
+
+def plan(curated: CuratedSet, approved_hosts) -> list[CitedUrl]:
+    return plan_rows(cited_urls(curated), approved_hosts)[0]
+
+
+def citations(rows: list[CitedUrl]) -> dict[str, list]:
+    out: dict[str, list] = {}
+    for u in rows:
+        out.setdefault(u.url, []).append((u.coin_id, u.event_ids))
+    return out
+
+
+# --- checking ------------------------------------------------------------------------------------------------------
+
+def _new_client() -> httpx.Client:
+    return httpx.Client(timeout=TIMEOUT_S, follow_redirects=False)
+
+
+class _Stop(Exception):
+    def __init__(self, outcome: str):
+        self.outcome = outcome
+
+
+class _Host:
+    def __init__(self, client, clock, sleep, deadline, gap=MIN_GAP_S):
+        self.client, self.clock, self.sleep, self.deadline, self.gap = client, clock, sleep, deadline, gap
+        self.last: float | None = None
+
+    def wait(self) -> None:
+        now = self.clock()
+        at = now if self.last is None else max(now, self.last + self.gap)
+        if self.deadline is not None and at >= self.deadline:
+            raise _Stop("deferred")
+        if at > now:
+            self.sleep(at - now)
+
+    def send(self, method: str, url: str):
+        """One request: `(status, headers, sha256, bytes, too_large)`; the body is hashed and dropped."""
+        self.wait()
+        self.last = self.clock()
+        headers = {"User-Agent": USER_AGENT}
+        with self.client.stream(method, url, headers=headers, follow_redirects=False) as resp:
+            if method == "HEAD" or not (200 <= resp.status_code < 300):
+                return resp.status_code, resp.headers, None, None, False
+            h, n = hashlib.sha256(), 0
+            for chunk in resp.iter_bytes():
+                n += len(chunk)
+                if n > MAX_BYTES:
+                    return resp.status_code, resp.headers, None, n, True
+                h.update(chunk)
+            return resp.status_code, resp.headers, h.hexdigest(), n, False
+
+
+def _robots(host_io: _Host, host: str) -> Robots:
+    url = f"https://{host}/robots.txt"
+    try:
+        for _ in range(MAX_REDIRECTS + 1):
+            host_io.wait()
+            host_io.last = host_io.clock()
+            with host_io.client.stream("GET", url, headers={"User-Agent": USER_AGENT},
+                                       follow_redirects=False) as resp:
+                if resp.status_code in (301, 302, 303, 307, 308) and resp.headers.get("location"):
+                    nxt = urljoin(url, resp.headers["location"])
+                    if urlsplit(nxt).hostname != host:
+                        return Robots([], disallow_all=True)
+                    url = nxt
+                    continue
+                if 200 <= resp.status_code < 300:
+                    buf = b""
+                    for chunk in resp.iter_bytes():
+                        buf += chunk
+                        if len(buf) >= ROBOTS_BYTES:
+                            break
+                    return Robots.parse(buf[:ROBOTS_BYTES].decode("utf-8", "replace"))
+                if 400 <= resp.status_code < 500:
+                    return Robots([])
+                return Robots([], disallow_all=True)
+        return Robots([], disallow_all=True)
+    except _Stop:
+        raise
+    except Exception:  # noqa: BLE001 - unreachable or timed out: everything disallowed this run
+        return Robots([], disallow_all=True)
+
+
+def _refusal(status: int, headers) -> bool:
+    return status in REFUSED or (headers.get("cf-mitigated") or "").lower() == "challenge"
+
+
+def _hashed(history: list[PageRecord]) -> list[PageRecord]:
+    return [r for r in history if r.sha256]
+
+
+def _varies_mode(history: list[PageRecord]) -> bool:
+    return any(r.outcome == "content-varies-each-fetch" for r in history)
+
+
+def _becomes_varies(history: list[PageRecord], new: PageRecord) -> bool:
+    """Every hashed check so far changed the hash while `ETag`/`Last-Modified` stayed the same."""
+    seq = list(reversed(_hashed(history))) + [new]
+    if len(seq) != VARIES_AFTER + 1:
+        return False
+    for a, b in zip(seq, seq[1:]):
+        if a.sha256 == b.sha256 or (a.etag, a.last_modified) != (b.etag, b.last_modified):
+            return False
+    return True
+
+
+def _check_url(io: _Host, u: CitedUrl, robots_for, approved: set[str], history: list[PageRecord],
+               now_iso) -> PageRecord:
+    prev = history[0] if history else None
+    base = _hashed(history)[0] if _hashed(history) else None
+
+    def rec(outcome, status=None, headers=None, sha=None, n=None):
+        h = headers or {}
+        return PageRecord(u.url, u.host, outcome, status, h.get("etag"), h.get("last-modified"), sha, n, now_iso())
+
+    def follow(method: str):
+        url = u.url
+        for hop in range(MAX_REDIRECTS + 1):
+            status, headers, sha, n, big = io.send(method, url)
+            if _refusal(status, headers):
+                raise _Refused(rec("refused", status, headers))
+            if status in (301, 302, 303, 307, 308) and headers.get("location"):
+                if hop == MAX_REDIRECTS:
+                    return rec("too-many-redirects", status, headers)
+                target = normalize_url(urljoin(url, headers["location"]))
+                if target is None or target[1] not in approved or not robots_for(target[1]).allowed(
+                        _path(target[0])):
+                    return rec("redirected-off-host", status, headers)
+                url = target[0]
+                continue
+            if big:
+                return rec("too-large", status, headers, None, n)
+            return status, headers, sha, n
+        return rec("too-many-redirects")
+
+    if _varies_mode(history):
+        got = follow("HEAD")
+        if isinstance(got, PageRecord):
+            return got
+        status, headers, _, _ = got
+        if not headers.get("etag") and not headers.get("last-modified"):
+            return rec("not-watchable", status, headers)
+        same = prev is not None and (headers.get("etag"), headers.get("last-modified")) == (
+            prev.etag, prev.last_modified)
+        return rec("unchanged" if same else "validators-changed", status, headers)
+
+    if base is not None:
+        got = follow("HEAD")
+        if isinstance(got, PageRecord):
+            return got
+        status, headers, _, _ = got
+        et, lm = headers.get("etag"), headers.get("last-modified")
+        if 200 <= status < 300 and (et or lm) and (et, lm) == (base.etag, base.last_modified):
+            return rec("unchanged", status, headers)
+        if status not in (405, 501) and not (200 <= status < 300) and not (et or lm):
+            pass                                # an error status on HEAD is confirmed by the GET below
+    got = follow("GET")
+    if isinstance(got, PageRecord):
+        return got
+    status, headers, sha, n = got
+    if not (200 <= status < 300):
+        return rec("http-status", status, headers)
+    if base is None:
+        return rec("fetched", status, headers, sha, n)
+    new = rec("changed" if sha != base.sha256 else "unchanged", status, headers, sha, n)
+    if sha != base.sha256 and _becomes_varies(history, new):
+        return rec("content-varies-each-fetch", status, headers, sha, n)
+    if sha == base.sha256 and (new.etag, new.last_modified) != (base.etag, base.last_modified):
+        return rec("metadata-changed", status, headers, sha, n)
+    return new
+
+
+class _Refused(Exception):
+    def __init__(self, record: PageRecord):
+        self.record = record
+
+
+def _last_checked(history: list[PageRecord]) -> str:
+    done = [r.fetched_at for r in history if r.fetched_at]
+    return max(done) if done else ""
+
+
+def check_host(host: str, urls: list[CitedUrl], *, transport: httpx.Client | None = None, clock=None,
+               sleep=None, earlier: dict[str, list[PageRecord]] | None = None, approved_hosts=(),
+               deadline: float | None = None) -> list[PageRecord]:
+    """Check one host's cited URLs; one record per distinct URL. `earlier`: url -> records, newest first."""
+    clock = clock or time.time
+    sleep = sleep or time.sleep
+    earlier = earlier or {}
+    approved = set(approved_hosts)
+    distinct: dict[str, CitedUrl] = {}
+    for u in urls:
+        distinct.setdefault(u.url, u)
+    todo = list(distinct.values())
+    if host not in approved:
+        return [_skip(u, "host-not-approved") for u in todo]
+    client = sources.gated_client(SOURCE_ID, "collect", lambda: transport if transport is not None else _new_client())
+    if client is None:
+        return [_skip(u, "source-not-approved") for u in todo]
+
+    def now_iso() -> str:
+        return datetime.fromtimestamp(clock(), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    todo.sort(key=lambda u: (_last_checked(earlier.get(u.url, [])), u.url))
+    out: list[PageRecord] = [_skip(u, "deferred") for u in todo[MAX_URLS_PER_HOST:]]
+    todo = todo[:MAX_URLS_PER_HOST]
+    io = _Host(client, clock, sleep, deadline)
+    robots_cache: dict[str, Robots] = {}
+
+    def robots_for(h: str) -> Robots:
+        if h not in robots_cache:
+            robots_cache[h] = _robots(io, h)
+        return robots_cache[h]
+
+    try:
+        try:
+            rb = robots_for(host)
+        except _Stop:
+            return out + [_skip(u, "deferred") for u in todo]
+        if rb.crawl_delay and rb.crawl_delay > io.gap:
+            io.gap = rb.crawl_delay
+        for i, u in enumerate(todo):
+            if not rb.allowed(_path(u.url)):
+                out.append(_skip(u, "robots-disallowed"))
+                continue
+            try:
+                out.append(_check_url(io, u, robots_for, approved, earlier.get(u.url, []), now_iso))
+            except _Stop:
+                out.extend(_skip(x, "deferred") for x in todo[i:])
+                break
+            except _Refused as r:
+                out.append(r.record)
+                out.extend(_skip(x, "skipped-host-refused") for x in todo[i + 1:])
+                break
+            except Exception as exc:  # noqa: BLE001 - one URL failing never stops the others
+                out.append(PageRecord(u.url, u.host, "failed", None, None, None, None, None, now_iso()))
+                del exc
+    finally:
+        if transport is None:
+            client.close()
+    order = {u.url: i for i, u in enumerate(distinct.values())}
+    return sorted(out, key=lambda r: order.get(r.url, 0))
+
+
+def _class(status: int | None) -> int | None:
+    return None if status is None else status // 100
+
+
+def changes(earlier: dict[str, list[PageRecord]], later: list[PageRecord],
+            citations: dict[str, list] | None = None) -> list[ReviewItem]:
+    """Review items: status class changed, body hash changed, validators changed in validator-only mode, or a URL
+    newly marked `content-varies-each-fetch`. `metadata-changed` raises nothing."""
+    cites = citations or {}
+    items = []
+    for r in later:
+        hist = earlier.get(r.url, [])
+        last_status = next((h for h in hist if h.status is not None), None)
+        last_hash = next((h for h in hist if h.sha256), None)
+        kind, prev = None, None
+        if r.outcome == "content-varies-each-fetch":
+            kind, prev = "content-varies-each-fetch", last_hash
+        elif r.outcome == "validators-changed":
+            kind, prev = "validators-changed", hist[0] if hist else None
+        elif r.status is not None and last_status is not None and _class(r.status) != _class(last_status.status):
+            kind, prev = "status-changed", last_status
+        elif r.sha256 and last_hash is not None and r.sha256 != last_hash.sha256:
+            kind, prev = "content-changed", last_hash
+        if kind:
+            items.append(ReviewItem(r.url, kind, record_doc(prev) if prev else None, record_doc(r),
+                                    list(cites.get(r.url, []))))
+    return items
