@@ -3,19 +3,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { SERIES } from "@/lib/chart-palette";
 import { PT_INK, PT_ON_INK, inkVars } from "@/lib/pair-trading/chart-ink";
+import { paletteTokens } from "./css-tokens";
 
 // The tokens as the browser resolves them in each palette: `:root` first, then the `[data-palette="dusk"]` overrides.
-const css = readFileSync(path.resolve(__dirname, "../../../app/globals.css"), "utf-8");
-
-function block(selector: string): Record<string, string> {
-  const start = css.indexOf(`${selector} {`);
-  if (start < 0) throw new Error(`no ${selector} block in globals.css`);
-  const body = css.slice(start, css.indexOf("}", start));
-  return Object.fromEntries([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
-}
-
-const ROOT = block(":root");
-const PALETTES = { paper: ROOT, dusk: { ...ROOT, ...block(':root[data-palette="dusk"]') } };
+const PALETTES = paletteTokens(readFileSync(path.resolve(__dirname, "../../../app/globals.css"), "utf-8"));
+const ROOT = PALETTES.paper;
 
 function resolve(value: string, tokens: Record<string, string>): string {
   const m = /^var\((--[\w-]+)\)$/.exec(value);
