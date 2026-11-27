@@ -1,0 +1,293 @@
+"""Daily archive one-shot in process (Phase 06 Stage 1, S1-F2; decisions 10, 20). Fake transports, fake codec."""
+from __future__ import annotations
+
+import copy
+import hashlib
+import io
+import json
+import os
+import shutil
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import httpx
+import pytest
+
+from api.data.pair_trading import coingecko_client, coingecko_store, supply_archive as sa
+from api.data.pair_trading import unlock_schedules as us
+from api.scripts import pair_trading_archive_supply as oneshot
+from api.tests.pair_trading.cg_fakes import FakeCodec, approve, client
+from api.tests.pair_trading.conftest import FIXTURE_IDENTITY
+
+NOW = datetime(2026, 11, 27, 12, 0, 0, tzinfo=timezone.utc)
+FIX = Path(__file__).parent / "fixtures" / "supply" / "schedules" / "valid" / "quartzine-fixture.json"
+ALL = ("curated-unlock-schedules", "coingecko-supply", "xrpl-escrow", "unlock-page-watch")
+H = "docs.quartzine.test"
+ACCT = "rPEPPER7kfTD9w2To4CQk6UCfuHM9c6GDY"
+
+
+class Clock:
+    def __init__(self, t):
+        self.t = t.timestamp()
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, s):
+        self.t += s
+
+
+def set_rows(statuses: dict[str, str], hosts=(H, "www.quartzine.test")):
+    approve(*ALL)
+    p = os.environ["PAIR_TRADING_SOURCES_PATH"]
+    doc = json.loads(open(p, encoding="utf-8").read())
+    for r in doc["sources"]:
+        if r["id"] == "unlock-page-watch":
+            r["hosts"] = list(hosts)
+        if statuses.get(r["id"]) == "pending":
+            r["approval"] = {"status": "pending", "date": None, "record_ref": None,
+                             "scope": {"collect": False, "retain": False, "display": False, "retain_raw": False}}
+    open(p, "w", encoding="utf-8").write(json.dumps(doc))
+
+
+@pytest.fixture
+def world(seeded, tmp_path, monkeypatch):
+    ident = json.loads(FIXTURE_IDENTITY.read_text(encoding="utf-8"))
+    ident["coins"]["quartzine-fixture"] = {"symbol": "QZX"}
+    ident["coins"]["ripple"] = {"symbol": "XRP"}
+    ip = tmp_path / "identity-oneshot.json"
+    ip.write_text(json.dumps(ident), encoding="utf-8")
+    monkeypatch.setenv("PAIR_TRADING_IDENTITY_PATH", str(ip))
+    monkeypatch.setattr(coingecko_store, "DEFAULT_CODEC", FakeCodec())
+
+    def no_cg(*a, **k):
+        raise AssertionError("the one-shot called CoinGecko")
+    monkeypatch.setattr(coingecko_client, "get", no_cg)
+    root = tmp_path / "curated"
+    root.mkdir()
+    e = json.loads(FIX.read_text(encoding="utf-8"))
+    e["review"].update(status="approved", approved_on="2026-11-26", approved_by="owner", record_ref="t",
+                       content_sha256=us.content_sha256(e))
+    (root / "quartzine-fixture.json").write_bytes(us.dump_entry(e))
+    set_rows({})
+    return root
+
+
+def seed_supply(at=NOW - timedelta(hours=1)):
+    body = json.dumps([{"id": "quartzine-fixture", "current_price": 2.5, "market_cap": 9, "total_volume": 7,
+                        "price_change_percentage_24h": 1.5, "circulating_supply": 400000000.5,
+                        "total_supply": 900000000, "max_supply": None, "last_updated": "2026-11-27T10:58:00Z"}])
+    from api.data.pair_trading import supply_inputs_coingecko as si
+    coingecko_store.write("coingecko-supply", {"rows": si.project_row1(body)}, fetched_at=at)
+
+
+def site():
+    seen = []
+
+    def handler(req):
+        seen.append(str(req.url))
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(200, text="page", headers={"ETag": '"1"'})
+    return client(handler), seen
+
+
+def run(root, now=NOW, clock=None, **kw):
+    c = clock or Clock(now)
+    tp, seen = site()
+    code = oneshot.run(now=now, curated_root=root, transports={"unlock-page-watch": tp}, clock=c, sleep=c.sleep,
+                       **kw)
+    return code, seen
+
+
+def tree_hashes():
+    base = sa.archive_root()
+    return {str(p.relative_to(base)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in base.rglob("*") if p.is_file() and "runs" not in p.parts and ".staging" not in p.parts}
+
+
+def test_full_run_writes_every_member_once(world):
+    seed_supply()
+    code, seen = run(world)
+    assert code == 0
+    d = date(2026, 11, 27)
+    cur = sa.read_day("curated-unlock-schedules", d)
+    assert set(cur.members) == {"universe.json", "manifest.json", "schedules/quartzine-fixture.json"}
+    assert cur.members["schedules/quartzine-fixture.json"] == (world / "quartzine-fixture.json").read_bytes()
+    man = json.loads(cur.members["manifest.json"])
+    q = man["coins"]["quartzine-fixture"]
+    assert q["effective"] is True and q["review_status"] == "approved" and q["status"] == "has-schedule"
+    assert q["file_sha256"] == hashlib.sha256((world / "quartzine-fixture.json").read_bytes()).hexdigest()
+    uni = json.loads(cur.members["universe.json"])
+    assert uni["reason"] == "snapshot" and uni["as_of"] == "2026-11-16" and uni["coins"]
+    assert set(sa.read_day("coingecko-supply", d).members) == {"supply_inputs.json"}
+    assert set(sa.read_day("unlock-page-watch", d).members) == {"pages.json", "review_needed.json"}
+    assert set(sa.read_day("xrpl-escrow", d).members) == {"check.json"}
+    chk = json.loads(sa.read_day("xrpl-escrow", d).members["check.json"])
+    assert chk["status"] == "not-effective-yet"
+    assert f"https://{H}/tokenomics" in seen
+    for s in ALL:
+        assert sa.read_day(s, d).runs and sa.read_day(s, d).runs[0]["format"] == sa.FORMAT
+
+
+def test_supply_member_is_supply_only_encrypted_and_dated(world):
+    seed_supply()
+    run(world)
+    raw = sa.read_day("coingecko-supply", date(2026, 11, 27)).members["supply_inputs.json"]
+    with pytest.raises(ValueError):
+        json.loads(raw)
+    doc = coingecko_store.decode_doc(raw).value
+    (rec,) = doc["records"]
+    assert set(rec) == {"coin_id", "circulating_supply", "max_supply", "total_supply", "observed_at", "fetched_at",
+                        "date", "label"}
+    assert rec["circulating_supply"] == "400000000.5" and rec["max_supply"] is None
+    assert rec["label"] == "via CoinGecko" and rec["date"] == "2026-11-27" and doc["kind"] == "dated-history"
+    assert "2.5" not in json.dumps(doc)
+
+
+def test_rerun_same_day_fills_only_missing_members(world):
+    run(world)                                                    # no supply snapshot yet: supply member fails
+    before = tree_hashes()
+    seed_supply()
+    code, seen = run(world)
+    after = tree_hashes()
+    assert {k: v for k, v in after.items() if k in before} == before
+    assert set(after) - set(before) == {os.path.join("coingecko-supply", "2026-11-27", "supply_inputs.json")}
+    assert code == 0 and seen == []                               # the watcher's member exists: no request
+    runs = sa.read_day("curated-unlock-schedules", date(2026, 11, 27)).runs
+    assert any(set(r["members"].values()) == {"already-present"} for r in runs)
+
+
+def test_next_day_starts_new_folders_and_keeps_the_first(world):
+    seed_supply()
+    run(world)
+    first = tree_hashes()
+    seed_supply(NOW + timedelta(hours=23))
+    assert run(world, now=NOW + timedelta(days=1))[0] == 0
+    after = tree_hashes()
+    assert {k: after[k] for k in first} == first
+    assert sa.dates("curated-unlock-schedules") == [date(2026, 11, 27), date(2026, 11, 28)]
+    assert sa.gaps("curated-unlock-schedules", date(2026, 11, 28)) == []
+
+
+def test_a_run_crossing_midnight_keeps_its_start_date(world):
+    seed_supply()
+    late = datetime(2026, 11, 27, 23, 59, 59, tzinfo=timezone.utc)
+    c = Clock(late)
+    c.t += 3600
+    run(world, now=late, clock=c)
+    assert sa.dates("unlock-page-watch") == [date(2026, 11, 27)]
+
+
+def test_invalid_entry_is_archived_not_effective_exit_2(world):
+    seed_supply()
+    (world / "broken-fixture.json").write_bytes(b'{"format": 1, "format": 2}')
+    code, _ = run(world)
+    cur = sa.read_day("curated-unlock-schedules", date(2026, 11, 27))
+    assert cur.members["schedules/broken-fixture.json"] == b'{"format": 1, "format": 2}'
+    man = json.loads(cur.members["manifest.json"])["coins"]["broken-fixture"]
+    assert man["effective"] is False and man["problems"]
+    assert code == 2
+
+
+def test_supply_pending_gives_3_even_with_an_invalid_entry(world):
+    set_rows({"coingecko-supply": "pending"})
+    seed_supply()
+    (world / "broken-fixture.json").write_bytes(b"{}")
+    code, _ = run(world)
+    assert code == 3
+    assert sa.dates("curated-unlock-schedules") == [date(2026, 11, 27)]
+    assert sa.dates("coingecko-supply") == []
+
+
+def test_optional_sources_pending_make_no_request_and_keep_the_exit(world):
+    set_rows({"xrpl-escrow": "pending", "unlock-page-watch": "pending"})
+    seed_supply()
+    code, seen = run(world)
+    assert code == 0 and seen == []
+    assert sa.dates("xrpl-escrow") == [] and sa.dates("unlock-page-watch") == []
+    assert sa.read_day("unlock-page-watch", date(2026, 11, 27)).runs[0]["outcome"] == "skipped: source pending"
+
+
+def test_unreadable_curated_folder_and_nothing_else_gives_1(world, tmp_path):
+    set_rows({"xrpl-escrow": "pending", "unlock-page-watch": "pending"})
+    bad = tmp_path / "not-a-folder"
+    bad.write_text("x")
+    code, _ = run(bad)
+    assert code == 1
+
+
+@pytest.mark.parametrize("age", [None, timedelta(hours=24, seconds=1)])
+def test_no_recent_snapshot_gives_2_with_its_age(world, age):
+    if age is not None:
+        seed_supply(NOW - age)
+    code, _ = run(world)
+    assert code == 2 and sa.dates("coingecko-supply") == []
+    (r,) = sa.read_day("coingecko-supply", date(2026, 11, 27)).runs
+    assert "no row-1 snapshot within 24 h" in r["reason"]
+    if age is not None:
+        assert "24.0 h old" in r["reason"]
+    assert sa.dates("curated-unlock-schedules") == [date(2026, 11, 27)]   # the curated members are intact
+
+
+def test_unreadable_newest_snapshot_falls_back_to_the_next_readable(world):
+    seed_supply(NOW - timedelta(hours=2))
+    p = coingecko_store.write("coingecko-supply", {"rows": []}, fetched_at=NOW - timedelta(hours=1))
+    p.write_bytes(b"damaged")
+    assert run(world)[0] == 0
+    doc = coingecko_store.decode_doc(sa.read_day("coingecko-supply", date(2026, 11, 27)).members[
+        "supply_inputs.json"]).value
+    assert doc["snapshot_fetched_at"] == "2026-11-27T10:00:00Z"
+
+
+def test_xrpl_runs_against_an_effective_xrp_entry(world):
+    seed_supply()
+    e = json.loads(FIX.read_text(encoding="utf-8"))
+    e.update(coin_id="ripple", symbol="XRP")
+    e["onchain_checks"] = [{"kind": "xrpl-escrow", "accounts": [ACCT],
+                            "accounts_source_url": "https://docs.quartzine.test/accounts"}]
+    e["review"].update(status="approved", approved_on="2026-11-26", approved_by="owner", record_ref="t",
+                       content_sha256=us.content_sha256(e))
+    (world / "ripple.json").write_bytes(us.dump_entry(e))
+    xr = client(lambda req: httpx.Response(200, json={"result": {
+        "account_objects": [], "validated": True, "ledger_index": 5, "status": "success"}}))
+    c = Clock(NOW)
+    tp, _ = site()
+    code = oneshot.run(now=NOW, curated_root=world, transports={"unlock-page-watch": tp, "xrpl-escrow": xr},
+                       clock=c, sleep=c.sleep)
+    day = sa.read_day("xrpl-escrow", date(2026, 11, 27))
+    assert code == 0 and set(day.members) == {"escrows.json", "check.json"}
+    assert json.loads(day.members["check.json"])["status"] == "complete"
+
+
+def test_dry_run_writes_nothing_and_requests_nothing(world, capsys):
+    seed_supply()
+    before = tree_hashes()
+    tp, seen = site()
+    code = oneshot.main(["--dry-run"], curated_root=world, transports={"unlock-page-watch": tp}, now=NOW)
+    out = capsys.readouterr().out
+    assert code == 0 and seen == [] and tree_hashes() == before == {}
+    assert "universe: snapshot as_of 2026-11-16" in out and "row-1 snapshot: 1.0 h old" in out
+    assert f"{H}: 1 URL" in out and "www.quartzine.test: 1 URL" in out
+
+
+def test_review_lists_open_items_without_requests(world, capsys):
+    seed_supply()
+    run(world)
+    d = date(2026, 11, 28)
+    # a later day whose page changed: one review item
+    c = Clock(NOW + timedelta(days=1))
+
+    def changed(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(200, text="new page", headers={"ETag": '"2"'})
+    seed_supply(NOW + timedelta(hours=23))
+    oneshot.run(now=NOW + timedelta(days=1), curated_root=world, transports={"unlock-page-watch": client(changed)},
+                clock=c, sleep=c.sleep)
+    items = json.loads(sa.read_day("unlock-page-watch", d).members["review_needed.json"])["items"]
+    assert {i["kind"] for i in items} == {"content-changed"}
+    tp, seen = site()
+    code = oneshot.main(["--review"], transports={"unlock-page-watch": tp}, now=NOW + timedelta(days=1))
+    out = capsys.readouterr().out
+    assert code == 0 and seen == [] and "content-changed" in out and "quartzine-fixture" in out

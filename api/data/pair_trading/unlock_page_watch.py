@@ -313,8 +313,6 @@ def _check_url(io: _Host, u: CitedUrl, robots_for, approved: set[str], history: 
         et, lm = headers.get("etag"), headers.get("last-modified")
         if 200 <= status < 300 and (et or lm) and (et, lm) == (base.etag, base.last_modified):
             return rec("unchanged", status, headers)
-        if status not in (405, 501) and not (200 <= status < 300) and not (et or lm):
-            pass                                # an error status on HEAD is confirmed by the GET below
     got = follow("GET")
     if isinstance(got, PageRecord):
         return got
