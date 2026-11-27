@@ -142,7 +142,7 @@ function History({ rows, comparison }: { rows: EvidenceHistoryPoint[]; compariso
             {active && <line x1={plot.x(active.time)} x2={plot.x(active.time)} y1={PLOT_TOP} y2={PLOT_BOTTOM} className={styles.crosshair} />}
             {active && series.filter(item => shown[item.id] && item.value !== null && Number.isFinite(item.value)).map(item => <circle key={item.id} cx={plot.x(active.time)} cy={item.y(item.value!)} r="4" className={`${styles.cursor} ${item.className}`} vectorEffect="non-scaling-stroke" />)}
           </svg>
-          <div className={`${styles.axis} ${styles.priceAxis}`} aria-label="BTC price axis in USD">{plot.ticks.length ? plot.ticks.map((value, tick) => <span key={tick}>{value.toLocaleString(undefined, { style: "currency", currency: "USD", notation: "compact", maximumSignificantDigits: 3 })}</span>) : <span>No price</span>}</div>
+          <div className={`${styles.axis} ${styles.priceAxis}`} aria-label="BTC price axis in USD">{plot.ticks.length ? plot.ticks.map((value, tick) => <span key={tick}>{value.toLocaleString(undefined, { notation: "compact", maximumSignificantDigits: 3 })}</span>) : <span>No price</span>}</div>
         </div>
         <div className={styles.dateAxis}><span>{visible[0].data_day}</span><span>{visible.at(-1)?.data_day}</span></div>
       </div>

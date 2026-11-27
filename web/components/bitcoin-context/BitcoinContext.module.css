@@ -16,7 +16,7 @@
 .chart{display:grid;grid-template-columns:32px minmax(0,1fr) 72px;min-width:0}
 .chart>svg{display:block;width:100%;height:260px;overflow:hidden;cursor:crosshair;touch-action:pan-y}
 .axis{min-width:0;font-size:12px;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;padding:16px 6px 16px 0;color:var(--an-ink-2)}
-.priceAxis{align-items:flex-start;padding:16px 0 16px 6px;overflow-wrap:anywhere}
+.priceAxis{align-items:flex-start;padding:16px 0 16px 6px}.priceAxis span{white-space:nowrap}
 .grid{stroke:var(--an-grid);stroke-width:1;vector-effect:non-scaling-stroke}
 .trace{stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .primaryTrace{stroke:var(--an-ink-1)}.historicalTrace{stroke:var(--series-1)}.coreTrace{stroke:var(--series-4)}.priceTrace{stroke:var(--series-3)}
