@@ -114,6 +114,19 @@ To roll back, first stop/disable only the new `mysite-htf-refresh` task. Preserv
 
 
 
+### Historical comparison publication (27-11-26)
+
+The same `/bitcoin-context` page now overlays **Core13 research history** and retained **BTC PriceUSD**. Original full-16/pre-ETF-14 values, gaps and the Direction source identity are unchanged. Core13 consistently excludes OFR and both ETF factors; it is a distinct fixed-membership benchmark, not recovered full-model data or a new Direction input.
+
+- Release `008e8564ced3c8dc39248f89acf655ffd41e9528` added the comparison; final mobile tick correction `c0e26dd0eb46dee55d994a93c6e6b0bf67d49c69`. Served web tree `6da056fb53291e4bbd6916e2fd3a8c157bcb1b8a`, build `abFR56QwuaFrCiXU1v35F`, clean marker. Normal island/Next production builds passed. Both listeners remain Tailscale-only; no new API root/principal/collector/security setting.
+- One full **offline** replay materialized the additive comparison artifact from retained data; a compatible one-day tail replay also passed. Primary method/evidence identity, all 5,975 historical primary points and actual collection timestamp stayed unchanged. No provider query or budget reset. There are 4,211 valid Core13 days, 2015-05-17–2026-11-25; the earlier technical warmup is still unavailable. All plotted daily prices match retained Coin Metrics fixings.
+- Actual served Paper/Dusk at 1440/375px in Dutch-Belgian locale: all traces present; primary-unavailable/Core13-valid date inspection, exact paired price, keyboard next day, range reset, series controls and log/linear price-only scaling passed. Final four scenarios each checked 550 painted text nodes with no measured contrast, small-text or page-overflow failures. Mobile price ticks were observed wrapping; redundant currency prefixes were removed from ticks (USD remains explicitly labelled) and final one-line fit was measured in both palettes/widths.
+- The initial frontend run had seven passes and four US-format assertion failures. Those incidental currency-string assertions were removed; selected UTC-day/numeric-price pairing is checked through semantic `<data value>`, preserving the user's locale. The four affected cases then passed, as did TypeScript. Focused comparison/store/evidence/direction tests: **80 passed**, two existing dependency deprecation warnings. No broad suite or physical-phone drill.
+- Existing owner configuration/version/revision, source version/token and the exact private direction DB hash were preserved. Core13 is absent from its catalogue. Zero browser HTTP writes/page errors/external requests. Only the HTF refresh task was temporarily disabled for migration, then re-enabled **Ready**, unchanged Limited/no-wake/no-retry action and 12:30 UTC + logon settings. Its next readback was 2026-11-27 12:30:30 UTC; this update did not claim to observe that future firing.
+- Recovery research did not find authenticated missing observations in the checked official/archived resources. See the selected source REF; do not call recovery impossible or present the fixed13 line as recovered data. The overlay is visual revised-history comparison, not a causal strategy backtest.
+
+Private rollback/proof: `%LOCALAPPDATA%\my_site\perp-site\before-bitcoin-history-2026-11-27T05-35-46-907Z\` holds the prior matching source archive/build/islands, prior HTF pointer, comparison and actual browser receipts/screenshots. Use the source/build-aligned rollback procedure above, never overwrite newer owner records. Old API readers ignore the additive comparison artifact; no HTF/owner-history restoration is required. Raw datasets/receipts remain outside Git; only source/docs were committed locally, not pushed.
+
 ## What Tailscale does and does not protect
 
 | Protects | Does not protect |

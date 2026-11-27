@@ -262,3 +262,16 @@ Private logs: `%LOCALAPPDATA%/my_site/logs/htf-refresh.log` (dated outcomes) plu
 
 The owner explicitly selected `deploy_and_daily` on 2026-11-26. **Registered and exercised:** `mysite-htf-refresh`, 12:30 UTC year-round and at logon with missed-run catch-up, interactive current user/Limited, no wake or automatic retries, `IgnoreNew`, 30-minute limit. The first manual Scheduler firing returned 0; future timed/logon firing has not yet been observed. Deployment/served-page proof, exact command/boundary and rollback are in `deploy/README.md` under Bitcoin Context private publication. No other collectors or owner decisions were changed.
 
+
+### Core 13 and retained BTC price history (2026-11-27)
+
+The owner-selected `comparison` cache is a separate content-addressed artifact in the same atomic generation. It contains actual retained Coin Metrics daily fixings plus one **fixed thirteen-factor research profile**, excluding OFR and both ETF factors for every date. Denominator 7.71, every included factor required; no splicing, imputation or replacement of the primary full-16/pre-ETF-14 score. It is not a Direction catalogue source.
+
+For an existing retained dataset, run the explicit `refresh_htf --root <same-private-root> --offline` command once. A missing comparison or changed comparison method forces a full-origin replay from retained inputs **without provider requests**. Normal compatible refreshes replace only the affected dated tail; a comparison method change cannot retain an incompatible prefix. Existing archived generations are preserved. An absent artifact is honestly shown as “not materialized”; API reads never build it.
+
+The history UI has separate score 0–100 and BTC USD axes, log/linear price scaling, independent visibility controls, UTC date inspection and distinct primary/Core13 coverage. Price is D's CM fixing at 00:00 UTC D+1; the reconstructed score is available at D+1 12:30 UTC. This is visual revised-history research, not a causal strategy backtest with executable entries/fees or a calibrated forecast.
+
+The actual offline migration retained all **5,975** primary points unchanged and materialized **4,211** valid Core13 days, 2015-05-17–2026-11-25, with source-matching prices on all retained days. Genuine earlier warmup remains unavailable. The primary method/evidence identity and collection timestamp were unchanged; a subsequent compatible one-day offline tail pass also succeeded. No source data was fetched or budget reset during either operation.
+
+Missing-source recovery findings are in the selected source REF under “Missing-observation recovery investigation”. Checked official JSON/revision and archived CSV copies did not recover the OFR holes; the located ETF archive was the preceding date, not a missing observation. This does not establish impossibility. Never silently replace missing observations with a different provider, vintage, definition or zero.
+
