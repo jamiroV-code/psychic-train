@@ -85,10 +85,11 @@ function History({ rows, comparison }: { rows: EvidenceHistoryPoint[]; compariso
     const domain = priceDomain(visible, priceScale);
     const axisScale = domain ? (priceScale === "log" ? scaleLog() : scaleLinear()).domain(domain).range([PLOT_BOTTOM, PLOT_TOP]) : null;
     const priceY = (value: number) => axisScale ? axisScale(value) : PLOT_BOTTOM;
+    const formatTick = axisScale?.tickFormat(7);
     const ticks: { value: number; y: number }[] = [];
     for (const value of axisScale?.ticks(7).reverse() ?? []) {
       const y = priceY(value);
-      if (!ticks.length || y - ticks[ticks.length - 1].y >= 24) ticks.push({ value, y });
+      if (formatTick?.(value) && (!ticks.length || y - ticks[ticks.length - 1].y >= 24)) ticks.push({ value, y });
     }
     const priceValue = (day: HistoryDay) => {
       const value = day.comparison?.btc_price_usd ?? null;
