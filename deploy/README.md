@@ -127,6 +127,18 @@ The same `/bitcoin-context` page now overlays **Core13 research history** and re
 
 Private rollback/proof: `%LOCALAPPDATA%\my_site\perp-site\before-bitcoin-history-2026-11-27T05-35-46-907Z\` holds the prior matching source archive/build/islands, prior HTF pointer, comparison and actual browser receipts/screenshots. Use the source/build-aligned rollback procedure above, never overwrite newer owner records. Old API readers ignore the additive comparison artifact; no HTF/owner-history restoration is required. Raw datasets/receipts remain outside Git; only source/docs were committed locally, not pushed.
 
+### Bitcoin Context log-price correction (27-11-26)
+
+The published chart now uses one existing D3 USD scale for prices, cursors and ticks; labels on both axes occupy their actual plotted coordinates. Log padding is proportional to the raw prices, not the full logarithmic span. This corrects the inflated upper bound and misleading label placement without changing any retained price or score.
+
+- Final source `31efd21d679c474e406c5c6e203a0db5e706f25f`, web tree `b69632cd0c1b8af2da3cd789f0b5ef5208b5f48c`, build `8X4O96BZVvXZxSCoQX7Uu`, clean served marker and normal freshness guard verified. Only the web task/listener was restarted; API remained running and both listeners bind only `100.112.66.11`.
+- All 12 focused chart tests and TypeScript passed. Actual served Chromium checked 16 combinations of Paper/Dusk, 1440/375px, whole/year history and log/linear scale: USD label/cursor geometry agreed with independent source-price arithmetic, score paths stayed unchanged and no invalid coordinates/overflow occurred. Four contrast/size scenarios each checked 555 painted text nodes without measured failures. Initial browser acquisition timed out; actual reload and final scenarios passed, with no timeout/retry relaxation.
+- All 5,975 retained primary days and daily price fixings, the complete Context response and owner configuration/version/revision/inputs/source tokens/private Direction DB hash remained unchanged. Zero browser HTTP writes, page errors or external requests. HTF task remains enabled/Ready; no BGeometrics data API attempt, budget reset or collector action. A bounded official Coin Metrics reference query checked the price without changing the retained series.
+- Deeper OFR and ETF archive/mirror/provider-GitHub research recovered no compatible missing observations. The available ETF holdings levels are not reported net flows and were not imported. Full evidence, revision/permission boundaries and bounded-negative-result qualifications are in the selected source REF.
+
+Rollback/proof: `%LOCALAPPDATA%\my_site\perp-site\before-btc-log-axis-2026-11-27T06-24-21-449Z\` contains the prior matching source archive at `321d1847`, `.next`/islands and private before-state/final browser receipts/screenshots. Follow the source/build-aligned rollback procedure above; no HTF/owner-history restoration is needed for this display-only change. No raw dataset or private receipt was committed; no push or public exposure. Physical phone, predictive validation and strategy simulation were not exercised.
+
+
 ## What Tailscale does and does not protect
 
 | Protects | Does not protect |
