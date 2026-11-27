@@ -65,6 +65,18 @@ def approve(*ids: str) -> None:
         json.dump(doc, fh)
 
 
+def set_pending(*ids: str) -> None:
+    """Put rows back to `pending` in the test's tmp copy of the source registry."""
+    p = os.environ["PAIR_TRADING_SOURCES_PATH"]
+    doc = json.loads(open(p, encoding="utf-8").read())
+    for r in doc["sources"]:
+        if r["id"] in ids:
+            r["approval"] = {"status": "pending", "date": None, "record_ref": None,
+                             "scope": {"collect": False, "retain": False, "display": False, "retain_raw": False}}
+    with open(p, "w", encoding="utf-8") as fh:
+        json.dump(doc, fh)
+
+
 def client(handler) -> httpx.Client:
     return httpx.Client(transport=httpx.MockTransport(handler))
 

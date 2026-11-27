@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from api.data.pair_trading import onchain_xrpl_escrow as xe
-from api.tests.pair_trading.cg_fakes import approve, client
+from api.tests.pair_trading.cg_fakes import approve, client, set_pending
 
 A1, A2, A3 = "rPEPPER7kfTD9w2To4CQk6UCfuHM9c6GDY", "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh", "rDsbeomae4FXwgQTJp9Rs64Qg9vDiTCdBv"
 OTHER = "rf1BiGeXwwQoi8Z2ueFYTEXSwuJYfV2Jpn"
@@ -66,6 +66,7 @@ def fetch(pages, accounts=(A1,), status=200):
 
 
 def test_pending_source_gets_no_client(monkeypatch):
+    set_pending("xrpl-escrow")
     built = []
     monkeypatch.setattr(xe, "_new_client", lambda: built.append(1))
     res = xe.fetch_escrows([A1], clock=Clock())

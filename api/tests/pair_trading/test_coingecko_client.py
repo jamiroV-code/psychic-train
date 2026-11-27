@@ -11,7 +11,7 @@ import pytest
 
 from api.data import cache
 from api.data.pair_trading import budget, coingecko_client as cg
-from api.tests.pair_trading.cg_fakes import FAKE_KEY, Ledger, approve, client, ctx
+from api.tests.pair_trading.cg_fakes import FAKE_KEY, Ledger, approve, client, ctx, set_pending
 
 T0 = 1_795_000_000.0
 
@@ -34,6 +34,7 @@ def handler_ok(seen):
 
 
 def test_pending_row_makes_no_request_and_builds_no_client(monkeypatch):
+    set_pending("coingecko-supply")
     monkeypatch.setenv(cg.KEY_ENV, FAKE_KEY)
     built = []
     monkeypatch.setattr(cg, "_new_client", lambda: built.append(1))

@@ -352,40 +352,128 @@
       "key_required": false,
       "phase": "06",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "rejected",
+        "date": "2026-11-17",
         "scope": {
           "collect": false,
           "retain": false,
           "display": false,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1"
       },
       "stale_after_seconds": 172800
     },
     {
       "id": "coingecko-supply",
-      "label": "CoinGecko coin market data (supply inputs)",
+      "label": "CoinGecko markets",
       "family": "supply-inputs",
       "hosts": [
         "api.coingecko.com"
       ],
+      "docs_url": "https://docs.coingecko.com/demo/reference/coins-markets",
+      "key_required": true,
+      "phase": "06",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-19",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "pair-trading-contracts_REF_16-11-26.md section 16 (owner decision 2026-11-19)"
+      },
+      "stale_after_seconds": 172800
+    },
+    {
+      "id": "coingecko-coin-profile",
+      "label": "CoinGecko coin profile",
+      "family": "coin-profile",
+      "hosts": [
+        "api.coingecko.com"
+      ],
+      "docs_url": "https://docs.coingecko.com/demo/reference/coins-id",
+      "key_required": true,
+      "phase": "06",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-19",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "pair-trading-contracts_REF_16-11-26.md section 16 (owner decision 2026-11-19)"
+      },
+      "stale_after_seconds": 691200
+    },
+    {
+      "id": "curated-unlock-schedules",
+      "label": "Curated unlock schedules (project documents)",
+      "family": "unlocks",
+      "hosts": [],
       "docs_url": null,
       "key_required": false,
       "phase": "06",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "approved",
+        "date": "2026-11-18",
         "scope": {
-          "collect": false,
-          "retain": false,
+          "collect": true,
+          "retain": true,
           "display": false,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md#owner-decisions-2026-11-18-through-main"
       },
-      "stale_after_seconds": null
+      "stale_after_seconds": 172800
+    },
+    {
+      "id": "unlock-page-watch",
+      "label": "Cited unlock page check",
+      "family": "unlocks-watch",
+      "hosts": [],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "06",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-18",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md#owner-decisions-2026-11-18-through-main"
+      },
+      "stale_after_seconds": 172800
+    },
+    {
+      "id": "xrpl-escrow",
+      "label": "XRPL escrow check (Ripple accounts)",
+      "family": "unlocks-onchain",
+      "hosts": [
+        "xrplcluster.com"
+      ],
+      "docs_url": "https://xrpl.org/docs/references/http-websocket-apis/public-api-methods/account-methods/account_objects",
+      "key_required": false,
+      "phase": "06",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-18",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md#owner-decisions-2026-11-18-through-main"
+      },
+      "stale_after_seconds": 172800
     },
     {
       "id": "defillama-exchange-balances",

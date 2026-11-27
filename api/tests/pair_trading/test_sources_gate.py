@@ -10,6 +10,8 @@ from api.data.pair_trading import sources
 
 PROBE_IDS = {"coingecko-coin-detail", "binance-spot-instruments", "binance-usdm-instruments", "bybit-instruments",
              "hyperliquid-meta"}
+UNLOCK_STAGE1_IDS = {"coingecko-supply", "coingecko-coin-profile", "curated-unlock-schedules", "unlock-page-watch",
+                     "xrpl-escrow"}
 
 
 def _row(sid, status="pending", **scope):
@@ -31,6 +33,8 @@ def _write(tmp_path, monkeypatch, rows):
 def test_real_file_rows_pending_except_probe_and_internal():
     rows = sources.load()
     approved = {sid for sid, r in rows.items() if r.approval["status"] == "approved"}
+    assert UNLOCK_STAGE1_IDS <= approved
+    approved -= UNLOCK_STAGE1_IDS
     assert approved == PROBE_IDS | {"attention-universe", "attention-narratives"} | {
         "binance-spot", "bybit-spot", "bitstamp-spot",                    # Phase 02 D1 (owner 2026-11-17)
         "kraken-spot"}                                                     # Phase 02 D0 result, owner O-12 2026-11-20

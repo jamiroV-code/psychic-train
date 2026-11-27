@@ -12,7 +12,7 @@ import pytest
 from api.data import cache
 from api.data.pair_trading import unlock_page_watch as pw
 from api.data.pair_trading.unlock_schedules import CitedUrl
-from api.tests.pair_trading.cg_fakes import approve, client
+from api.tests.pair_trading.cg_fakes import approve, client, set_pending
 
 H = "docs.quartzine.test"
 MARKER = "PLANTED-BODY-MARKER-7f3a"
@@ -284,14 +284,8 @@ def test_a_non_approved_host_gets_no_request():
     assert site.seen == [] and {r.outcome for r in records} == {"host-not-approved"}
 
 
-def test_pending_source_gets_no_client(monkeypatch, tmp_path):
-    import os
-    p = os.environ["PAIR_TRADING_SOURCES_PATH"]
-    doc = json.loads(open(p).read())
-    for r in doc["sources"]:
-        if r["id"] == "unlock-page-watch":
-            r["approval"]["status"] = "pending"
-    open(p, "w").write(json.dumps(doc))
+def test_pending_source_gets_no_client(monkeypatch):
+    set_pending("unlock-page-watch")
     built = []
     monkeypatch.setattr(pw, "_new_client", lambda: built.append(1))
     records = pw.check_host(H, urls("/a"), clock=Clock(), earlier={}, approved_hosts={H})
