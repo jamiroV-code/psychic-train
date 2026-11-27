@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { scaleLinear, scaleLog } from "d3-scale";
 import { fetchBitcoinContext } from "@/lib/api/bitcoin-context";
 import type { BitcoinContextResponse, ComparisonHistory, ComparisonPoint, EvidenceHistoryPoint } from "@/lib/types/bitcoin-context";
 import styles from "./BitcoinContext.module.css";
@@ -12,6 +13,7 @@ const signed = (value: number | null) => value === null ? "Unavailable" : (value
 
 const DAY_MS = 86400000;
 const PLOT_WIDTH = 900;
+const PLOT_HEIGHT = 260;
 const PLOT_TOP = 16;
 const PLOT_BOTTOM = 244;
 type HistoryDay = { data_day: string; time: number; primary?: EvidenceHistoryPoint; comparison?: ComparisonPoint };
@@ -47,12 +49,12 @@ function priceDomain(days: HistoryDay[], scale: PriceScale): [number, number] | 
   for (const day of days) {
     const value = day.comparison?.btc_price_usd;
     if (value === null || value === undefined || !Number.isFinite(value) || value <= 0) continue;
-    const transformed = scale === "log" ? Math.log(value) : value;
-    min = Math.min(min, transformed); max = Math.max(max, transformed);
+    min = Math.min(min, value); max = Math.max(max, value);
   }
   if (!Number.isFinite(min)) return null;
-  const padding = max === min ? (scale === "log" ? .15 : Math.max(max * .05, 1)) : (max - min) * .05;
-  return [scale === "log" ? min - padding : Math.max(0, min - padding), max + padding];
+  if (scale === "log") return [min / 1.05, max * 1.05];
+  const padding = max === min ? Math.max(max * .05, 1) : (max - min) * .05;
+  return [Math.max(0, min - padding), max + padding];
 }
 
 function History({ rows, comparison }: { rows: EvidenceHistoryPoint[]; comparison: ComparisonHistory | null }) {
@@ -81,11 +83,13 @@ function History({ rows, comparison }: { rows: EvidenceHistoryPoint[]; compariso
     const first = visible[0]?.time ?? 0, last = visible.at(-1)?.time ?? first;
     const x = (time: number) => first === last ? PLOT_WIDTH / 2 : PLOT_WIDTH * (time - first) / (last - first);
     const domain = priceDomain(visible, priceScale);
-    const priceY = (value: number) => {
-      if (!domain) return PLOT_BOTTOM;
-      const transformed = priceScale === "log" ? Math.log(value) : value;
-      return PLOT_BOTTOM - (transformed - domain[0]) / (domain[1] - domain[0]) * (PLOT_BOTTOM - PLOT_TOP);
-    };
+    const axisScale = domain ? (priceScale === "log" ? scaleLog() : scaleLinear()).domain(domain).range([PLOT_BOTTOM, PLOT_TOP]) : null;
+    const priceY = (value: number) => axisScale ? axisScale(value) : PLOT_BOTTOM;
+    const ticks: { value: number; y: number }[] = [];
+    for (const value of axisScale?.ticks(7).reverse() ?? []) {
+      const y = priceY(value);
+      if (!ticks.length || y - ticks[ticks.length - 1].y >= 24) ticks.push({ value, y });
+    }
     const priceValue = (day: HistoryDay) => {
       const value = day.comparison?.btc_price_usd ?? null;
       return value !== null && (!Number.isFinite(value) || value <= 0) ? null : value;
@@ -96,7 +100,7 @@ function History({ rows, comparison }: { rows: EvidenceHistoryPoint[]; compariso
       historical: historySegments(visible, day => day.primary?.profile === "pre-ETF-14" ? validScore(day.primary) : null, x, scoreY),
       core: historySegments(visible, day => validScore(day.comparison), x, scoreY),
       price: historySegments(visible, priceValue, x, priceY),
-      ticks: domain ? [domain[1], (domain[0] + domain[1]) / 2, domain[0]].map(value => priceScale === "log" ? Math.exp(value) : value) : [],
+      ticks,
     };
   }, [visible, priceScale]);
   const labels = new Map([...(comparison?.included_factors ?? []), ...(comparison?.excluded_factors ?? [])].map(factor => [factor.id, factor.label]));
@@ -133,16 +137,16 @@ function History({ rows, comparison }: { rows: EvidenceHistoryPoint[]; compariso
         <fieldset className={styles.scaleControls}><legend>BTC price scale · right axis</legend><div className={styles.actions}><button type="button" aria-pressed={priceScale === "log"} onClick={() => setPriceScale("log")}>Log USD</button><button type="button" aria-pressed={priceScale === "linear"} onClick={() => setPriceScale("linear")}>Linear USD</button></div></fieldset>
         <div className={styles.axisTitles}><span>Score · 0–100</span><span>BTC · USD ({priceScale})</span></div>
         <div className={styles.chart}>
-          <div className={styles.axis} aria-hidden="true"><span>100</span><span>50</span><span>0</span></div>
+          <div className={styles.axis} aria-hidden="true">{[100, 50, 0].map(value => <span key={value} style={{ top: `${100 * scoreY(value) / PLOT_HEIGHT}%` }}>{value}</span>)}</div>
           <svg viewBox="0 0 900 260" preserveAspectRatio="none" role="img" aria-label="Primary and Core13 evidence scores, with BTC price on a separate right USD axis" aria-describedby="context-history-help" data-price-scale={priceScale} onPointerMove={event => inspectAt(event.clientX, event.currentTarget)} onClick={event => inspectAt(event.clientX, event.currentTarget)}>
             {[PLOT_TOP, (PLOT_TOP + PLOT_BOTTOM) / 2, PLOT_BOTTOM].map(y => <line key={y} x1="0" x2={PLOT_WIDTH} y1={y} y2={y} className={styles.grid} />)}
             {series.filter(item => shown[item.id]).map(item => <g key={item.id}>
               {item.segments.map(segment => <g key={segment.start}><path data-series={item.id} d={segment.path} fill="none" className={`${styles.trace} ${item.className}`} strokeDasharray={item.dash} vectorEffect="non-scaling-stroke" />{segment.dot && <circle cx={segment.dot.x} cy={segment.dot.y} r="2.5" className={`${styles.point} ${item.className}`} vectorEffect="non-scaling-stroke" />}</g>)}
             </g>)}
             {active && <line x1={plot.x(active.time)} x2={plot.x(active.time)} y1={PLOT_TOP} y2={PLOT_BOTTOM} className={styles.crosshair} />}
-            {active && series.filter(item => shown[item.id] && item.value !== null && Number.isFinite(item.value)).map(item => <circle key={item.id} cx={plot.x(active.time)} cy={item.y(item.value!)} r="4" className={`${styles.cursor} ${item.className}`} vectorEffect="non-scaling-stroke" />)}
+            {active && series.filter(item => shown[item.id] && item.value !== null && Number.isFinite(item.value)).map(item => <circle key={item.id} data-series={item.id} cx={plot.x(active.time)} cy={item.y(item.value!)} r="4" className={`${styles.cursor} ${item.className}`} vectorEffect="non-scaling-stroke" />)}
           </svg>
-          <div className={`${styles.axis} ${styles.priceAxis}`} aria-label="BTC price axis in USD">{plot.ticks.length ? plot.ticks.map((value, tick) => <span key={tick}>{value.toLocaleString(undefined, { notation: "compact", maximumSignificantDigits: 3 })}</span>) : <span>No price</span>}</div>
+          <div className={`${styles.axis} ${styles.priceAxis}`} aria-label="BTC price axis in USD">{plot.ticks.length ? plot.ticks.map(tick => <span key={tick.value} style={{ top: `${100 * tick.y / PLOT_HEIGHT}%` }}><data value={tick.value}>{tick.value.toLocaleString(undefined, { notation: "compact", maximumSignificantDigits: 3 })}</data></span>) : <span className={styles.noPrice}>No price</span>}</div>
         </div>
         <div className={styles.dateAxis}><span>{visible[0].data_day}</span><span>{visible.at(-1)?.data_day}</span></div>
       </div>

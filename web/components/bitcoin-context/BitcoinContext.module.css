@@ -13,10 +13,10 @@
 .seriesButtons svg{width:36px;height:12px;flex:none;background:var(--an-bg)}
 .axisTitles{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--an-ink-2);margin-bottom:4px}
 .axisTitles span:last-child{text-align:right}
-.chart{display:grid;grid-template-columns:32px minmax(0,1fr) 72px;min-width:0}
-.chart>svg{display:block;width:100%;height:260px;overflow:hidden;cursor:crosshair;touch-action:pan-y}
-.axis{min-width:0;font-size:12px;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;padding:16px 6px 16px 0;color:var(--an-ink-2)}
-.priceAxis{align-items:flex-start;padding:16px 0 16px 6px}.priceAxis span{white-space:nowrap}
+.chart{--plot-height:260px;display:grid;grid-template-columns:32px minmax(0,1fr) 72px;min-width:0}
+.chart>svg{display:block;width:100%;height:var(--plot-height);overflow:hidden;cursor:crosshair;touch-action:pan-y}
+.axis{position:relative;min-width:0;height:var(--plot-height);font-size:12px;font-variant-numeric:tabular-nums;color:var(--an-ink-2)}
+.axis>span{position:absolute;right:6px;transform:translateY(-50%);white-space:nowrap}.priceAxis>span{left:6px;right:auto}.priceAxis>span::before{content:"";position:absolute;right:calc(100% + 3px);top:50%;width:3px;border-top:1px solid var(--an-axis)}.priceAxis>.noPrice{top:50%}.priceAxis>.noPrice::before{display:none}
 .grid{stroke:var(--an-grid);stroke-width:1;vector-effect:non-scaling-stroke}
 .trace{stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .primaryTrace{stroke:var(--an-ink-1)}.historicalTrace{stroke:var(--series-1)}.coreTrace{stroke:var(--series-4)}.priceTrace{stroke:var(--series-3)}

@@ -209,3 +209,21 @@ it.each([
     }
   }
 });
+
+it("places USD labels at the same coordinates as their prices in both scale modes", async () => {
+  vi.mocked(api.fetchBitcoinContext).mockResolvedValue(retainedResponse(
+    [primaryPoint("2026-11-23", 20), primaryPoint("2026-11-24", 40), primaryPoint("2026-11-25", 60)],
+    [comparisonPoint("2026-11-23", 30, 100), comparisonPoint("2026-11-24", 50, 200), comparisonPoint("2026-11-25", 70, 400)],
+  ));
+  const { container } = render(<BitcoinContext />);
+  await screen.findByRole("slider");
+  fireEvent.change(screen.getByRole("slider"), { target: { value: "1" } });
+  for (const mode of ["Log USD", "Linear USD"]) {
+    fireEvent.click(screen.getByRole("button", { name: mode }));
+    const label = screen.getByLabelText("BTC price axis in USD").querySelector<HTMLDataElement>('data[value="200"]')!;
+    const labelY = parseFloat(label.parentElement!.style.top) * 260 / 100;
+    const priceY = Number(container.querySelector('circle[data-series="price"]')!.getAttribute("cy"));
+    expect(labelY).toBeCloseTo(priceY, 8);
+    expect(screen.getByTestId("history-btc-price").querySelector("data")).toHaveAttribute("value", "200");
+  }
+});
