@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "coin_id": "tron",
+  "symbol": "TRX",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "developers.tron.network",
+      "path_prefix": "/docs/",
+      "evidence_url": "https://tron.network/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://developers.tron.network/docs/super-representatives",
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute",
+      "outcome": "used"
+    },
+    {
+      "url": "https://developers.tron.network/docs/concensus",
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "block-rewards",
+      "kind": "continuous-emission",
+      "kind_text": null,
+      "date": "2026-11-27",
+      "date_precision": "day",
+      "end": null,
+      "tokens": null,
+      "tokens_derivation": null,
+      "derivation_inputs": null,
+      "tokens_per_year": "1429632000",
+      "rate_basis": "'Block production reward 8 TRX per block' + 'Voter reward (shared by top 127) 128 TRX per block' x 10,512,000 three-second slots per year (computed; changeable by on-chain proposal)",
+      "recipient_label": "Super Representatives and voters",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://developers.tron.network/docs/super-representatives",
+      "source_published_on": "2026-09-10",
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B01",
+    "approved_on": "2026-11-27",
+    "approved_by": "owner",
+    "content_sha256": "53107fbcbcc8fd30d51a61d3260ed3bb41de70217a4150eb6c76b8c65a08b630",
+    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b01 (owner 2026-11-27: \"Approve all four as proposed\")"
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "coin_id": "ripple",
+  "symbol": "XRP",
+  "status": "not-yet-researched",
+  "project_domains": [
+    {
+      "host": "ripple.com",
+      "path_prefix": "/",
+      "evidence_url": "https://ripple.com/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://ripple.com/insights/explanation-ripples-xrp-escrow/",
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [
+    {
+      "kind": "xrpl-escrow",
+      "accounts": [
+        "r9NpyVfLfUG8hatuCCHKzosyDtKnBdsEN3",
+        "r9UUEXn3cx2seufBkDa8F86usfjWM6HiYp",
+        "rB3WNZc45gxzW31zxfXdkx8HusAhoqscPn",
+        "rDdXiA3M4mYTQ4cFpWkVXfc2UaAXCFWeCK",
+        "rKDvgGUsNPZxsgmoemfrgXPS2Not4co2op",
+        "rKwJaGmB5Hz24Qs2iyCaTdUuL1WsEXUWy5",
+        "rN8pqRwLYuuvY7pUHurybPC8P6rLqVsu6o",
+        "rNASJdZjY9dToHnNURi3HAUku3duPwbtD1",
+        "rU9qmGM4Y6WWDhiNzkwVKBwwatcoE7YL1T",
+        "rfWPPQBYqYmoFMdVnjzXCagJbz5uajSBXL",
+        "rh2EsAe2xVE71ZBjx7oEL2zpD4zmSs3sY9",
+        "rhEwsCWDCVxDiKxGJAKM6VuXC8EFtJP5gQ",
+        "rncKvRcdDq9hVJpdLdTcKoxsS3NSkXsvfM",
+        "rp6aTJmW3nq1aKt3Jmuz4DPRxksT5PBjpH",
+        "rsjFB8mPWqiZgPUaVh8XYqdfa59PE2d5LG",
+        "rw2hzLZgiQ9q62KCuaTWuFHWfiX7JWg3wY",
+        "rDqGA2GfveHypDguQ1KXrJzYymFZmKxEsF",
+        "rGKHDyj4L6pc7DzRB6LWCR4YfZfzXj2Bdh",
+        "rHGfmgv54kpc3QCZGRXEQKUhLPndbasbQr",
+        "rMhkqz3DeU7GUUJKGZofusbrTwZe6bDyb1"
+      ],
+      "accounts_source_url": "https://ripple.com/.well-known/xrp-ledger.toml"
+    }
+  ],
+  "review": {
+    "status": "approved",
+    "batch": "B01",
+    "approved_on": "2026-11-27",
+    "approved_by": "owner",
+    "content_sha256": "8ad09a3308672cd62663be10f23d64097281b8b006252d3c534e713cfc4e7c3e",
+    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b01 (owner 2026-11-27: \"Approve all four as proposed\")"
+  }
+}

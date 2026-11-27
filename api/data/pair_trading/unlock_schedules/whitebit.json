@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "whitebit",
+  "symbol": "WBT",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "whitebit.com",
+      "path_prefix": "/",
+      "evidence_url": "https://whitebit.com/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://whitebit.com/wbt",
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B01",
+    "approved_on": "2026-11-27",
+    "approved_by": "owner",
+    "content_sha256": "40317d896c665efe3873c9841fd971819a445a98ae4b2b206c18874729d1c7a3",
+    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b01 (owner 2026-11-27: \"Approve all four as proposed\")"
+  }
+}

@@ -435,7 +435,12 @@
       "id": "unlock-page-watch",
       "label": "Cited unlock page check",
       "family": "unlocks-watch",
-      "hosts": [],
+      "hosts": [
+        "developers.tron.network",
+        "github.com",
+        "ripple.com",
+        "whitebit.com"
+      ],
       "docs_url": null,
       "key_required": false,
       "phase": "06",
