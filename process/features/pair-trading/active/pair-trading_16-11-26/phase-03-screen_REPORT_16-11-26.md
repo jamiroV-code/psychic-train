@@ -1,6 +1,6 @@
 ---
 name: report:pair-trading-phase-03-screen
-description: "Pair Trading Phase 03 EXECUTE report: Screen view, co-movement with BTC, gates, P4 timing, seed facts, owner-PC figures"
+description: "Pair Trading Phase 03 phase report (UPDATE PROCESS 27-11-26, VERIFIED): Screen view, co-movement with BTC, UI adoption, gates, EVL, P4 timing, owner confirmation"
 date: 16-11-26
 metadata:
   node_type: memory
@@ -9,10 +9,131 @@ metadata:
   phase: phase-03
 ---
 
-# Phase 03 - Screen: EXECUTE report (22-11-26)
+# Phase 03 - Screen: phase report (UPDATE PROCESS, 27-11-26)
 
-**Status:** 🔨 CODE DONE. EVL and the owner's confirmation are still to come.
-**Plan:** phase-03-screen_PLAN_16-11-26.md. **Branch:** claude/pair-trading-p03-screen. **Base:** 3b0855dc. **Head:** b841511f. Worker: P03Execute (Opus). Nothing was pushed, no PR was opened and nothing was merged.
+Plan: `process/features/pair-trading/active/pair-trading_16-11-26/phase-03-screen_PLAN_16-11-26.md`
+Umbrella: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
+Phase status: ✅ VERIFIED (all gates, owner-PC checks, independent review and EVL done; owner User Confirmation on the PC 2026-11-27, "works", after the preview in the new Paper/Dusk UI)
+
+## 1 Task ID
+
+pair-trading phase-03-screen (inner loop step 7, UPDATE PROCESS). Branch `claude/pair-trading-p03-screen`, worktree `C:/Users/jamir/Documents/my_site-pair-trading`, EXECUTE base `3b0855dc`. Code final `ffc3ee90` (API certified at `689dfc97`, unchanged since; `689dfc97..ffc3ee90` is test and process files only). UI adoption: merge `e7dd98ed` of perps commit `63169177`, restyle `0eb4528c`. EVL record `36031f86` (process head before this step). Nothing pushed, no PR, nothing merged to main.
+
+## 2 Outcome
+
+complete - every checklist step (P, A, B, C, W, D, CG, CM, E) done; review findings closed; UI adoption O-UI-26 merged and restyled; independent EVL **PASS_WITH_CONCERNS** at `689dfc97` / `ffc3ee90` (no failure beyond the baseline; concerns recorded in section 9); owner User Confirmation 2026-11-27 ("works") after the preview in the new UI. Phase 03 is ✅ VERIFIED.
+
+## 3 Summary
+
+- **Screen view** on `/pair-trading`: "Returns since anchor" chart (one line per coin, percent return since Today / This week / This month (default) / Last N bars / Custom date and time, in US dollars (default) or relative to BTC, intervals 1m 15m 1h (default) 4h 1d); late start drawn from its own first bar and listed apart; `anchor-not-covered` never shown as a late listing; gaps are breaks, never filled; outliers clipped at an axis scaled to the bulk and listed at the edge (O-MOCKUP-03); BTC dashed reference; long/short legs in leg colours; counts line drawn / hidden / unavailable = total.
+- **Controls and coin list:** segmented controls through `usePairSelection()` (defaults not written to the URL); "Since anchor" cell with per-coin show/hide; co-movement columns and "Co-movement with <LEG>"; "Show more columns" toggle (T-P03-2) default off; each state shown once (header announces source state, "since" and newest bar; N1).
+- **Co-movement with BTC** (CR-CM-1, REF 17): chart tab (scatter of correlation vs ratio volatility), list columns, drawer block with the 1h/4h/1d x 7d/30d/90d grid and a sparkline on the fixed -0.2..1.0 scale; 80% coverage rule; BTC's own 7d/90d volatility beside them; no verdict, no colour by value.
+- **Batched read and cache:** `bar_store.read_usd_bars_many` (one added function, R-P03-5) and the in-process result cache keyed by the store token (P3, single flight).
+- **Wording W:** budget cell "no monthly limit (per-minute limit only)" / "(only the per-<window> s limit)" (O-WORDING-03, Q-P03-5 = B).
+- **CoinGecko attribution:** "Powered by CoinGecko" once in the section layout (REF 16.4).
+- **Transfers:** T-P03-1 (`test_collection_router.py` asserts only its own route), T-P03-2 (more-columns toggle over Phase 01 columns).
+- **UI adoption O-UI-26:** perps branch `claude/perp-rfc002-s2` at `63169177` merged (`e7dd98ed`), Pair Trading restyled on the Paper/Dusk tokens (`0eb4528c`: `pair-trading.css`, `chart-ink.ts`), one `/pair-trading` row in `route-inventory.ts`; token guard test `pair-trading-css.test.ts` with helper `css-tokens.ts` (`ffc3ee90`).
+
+## 4 Files changed
+
+Phase 03 registry rows only (registry "Phase 03 - Screen") plus own lines in the shared entry files by transfer: router `__init__`, seeder runner, gate lists, `page.tsx`, `layout.tsx`, `views.ts` + `SectionNav.tsx`, `islands/entry.js`, `pair-trading-screen.spec.ts`, `CoinTable.tsx`, `CoinDetail.tsx`, `selection.ts` (`chart`, `cm`), `bar_store.py` (one added function), `CollectionStatus.tsx` and its test (one line each), O-UI-26 styling transfers (`SelectionBar.tsx`, `MarketCell.tsx`, `SectionStatus.tsx`, styling lines in `CoinDetail.tsx` and `layout.tsx`), and the perps-held files `api/main.py`, `AppNav.tsx`, `playwright.config.ts`, `route-inventory.ts` (Pair Trading lines only; EVL shared-lines check: +28 lines, nothing removed).
+
+## 5 Commits
+
+- EXECUTE (22-11-26): d9542f4f P · 75dd1d0d A · b7a5c49a B+P3 · 553467a5 C · f1473f5c W · 630c7ae6 D · 41f3816d CG · 72457d33 CM1 · fe754959 CM2-CM6 + T-P03-1 · c90cb1a5 CM7-CM8 · 4ece457f E1/CM9 · 8692ab0c P4 script · 33d31ca9 E2/CM10 · b841511f readability.
+- Fix cycles: 80a60189, af61b5b3, 28527443 (cycle 2); e500b925, cd646152 (cycle 3); 319c777f (cycle 4); 8b740fe2, c6c3b875 (cycle 5).
+- UI adoption: e7dd98ed merge · 0eb4528c restyle · 689dfc97 adoption record · db11c529 registry/umbrella O-UI-26 · 93e9d8b0 registry Lows · ffc3ee90 token guard test.
+- EVL: 36031f86. This UPDATE PROCESS step: committed by Main.
+
+## 6 Tests run
+
+EVL (independent tester P03EVL, 27-11-26; pinned worktree, `UV_FROZEN=1`; full table in the plan's "EVL" section and in "Fix cycle 5" / "UI adoption" below):
+
+| Gate | Head | Merged-world baseline `63169177` | Verdict |
+|---|---|---|---|
+| pytest `api/` (`689dfc97`) | 4817 passed / 15 skipped / 8 deselected | 4367 / 15 | PASS |
+| vitest (`ffc3ee90`) | 810 passed in 82 files | 662 in 70 | PASS |
+| tsc, build:islands, next build | rc 0 | rc 0 | PASS |
+| E2E `pair-trading-screen pairs screener narrative contrast perp perp-label-scope` | 91 passed, 1 failed (narrative.spec.ts:192, flake: also fails alone on `63169177`) | 58 passed / 12 failed | PASS |
+| Shared-lines check `--ignore-cr-at-eol 63169177..689dfc97` | Pair Trading lines only, nothing removed | - | PASS |
+| `bar_store.py` vs `3b0855dc` | 179 insertions, 0 deletions | - | PASS |
+| `git diff --check` (`e7dd98ed..689dfc97`, Pair Trading paths vs `3b0855dc`) | clean | - | PASS |
+| plan / umbrella validators | 0 failures, 0 warnings | - | PASS |
+
+P4 timings (Step P4, store copy with file times kept; section "P4 timings" below): every limit met, cold `/screen` 3.35-6.31 s, warm 0.29-0.84 s, largest payload 2.62 MB. Owner preview 27-11-26 (ports 8150/3150, copy of the pilot store, cold dev server): chart loaded in 8.9 s, `/screen` 5.1 s and `/screen/co-movement` 4.2 s cold, `/collection` 10.0 s cold (B-i, Phase 02's).
+
+Owner-PC checks E3/CM11 (real store copy): section "Owner-PC checks" below; owner User Confirmation 2026-11-27 on the new UI ("works").
+
+## 7 Tests NOT run
+
+- No re-run after this step: it edits process docs only.
+- `daily-data-gap` E2E not collected in the EVL run (outside the spec set).
+- No live-site check: Pair Trading is not deployed yet (B-h).
+
+## 8 Deviations
+
+The nine EXECUTE deviations (section "Deviations" below) stand, accepted at review. Later: the original forbidden-path list against `3b0855dc` no longer applies after the merge and was replaced by the shared-lines check against `63169177` (EVL); legend wording "dashed, page text colour" -> "dashed, dark ink" (UI adoption).
+
+Owner decisions behind this phase: O-NEXT-03 (21-11-26, Phase 03 next); O-MOCKUP-03 (21-11-26, mockup approved, outliers clipped at the edge); O-WORDING-03 (21-11-26, refined 22-11-26 by Q-P03-5 = B); Q-P03-1..4 = A (21-11-26); "ENTER EXECUTE MODE" for Phase 03 (2026-11-22); O-UI-26 (26-11-26, adopt the new UI by merging the perps branch); User Confirmation (2026-11-27, "works").
+
+PVL: Gate CONDITIONAL after F1 (22-11-26), fix cycle F2 closed C1-C3: Gate PASS `3b0855dc`.
+
+Fix cycles and review closure:
+- Cycle 1 (EXECUTE, `b841511f`): readability fix; T-P03-1.
+- Cycle 2 (Main's mockup review + P03Review: 0 Critical, 0 High, 2 Medium, 6 Low): visual points 1-8, T-P03-2, M1, M2, L1-L6 fixed.
+- Cycle 3 (coin list fits 1400 px, each state once), cycle 4 (Series cell, leg buttons).
+- Cycle 5 (review re-check): M1, M2, L1-L6 and T-P03-2 **closed**; new N1 (Medium, dated "since") and N2 (Low-Medium, merged cell) fixed in `8b740fe2`, line endings `c6c3b875`; **closed**.
+- UI cycle (O-UI-26): review Lows closed by `93e9d8b0` (registry styling transfer and perps-name dependency note) and `ffc3ee90` (every `var()` in `pair-trading.css` is a defined token; tolerant palette-block lookup).
+
+## 9 Blockers
+
+None for Phase 03. Known gaps and concerns carried forward:
+- **B-i:** cold `/collection` 8.2 s (P4) and 10.0 s on the owner's cold dev preview, at the 10 s web timeout. Phase 02's; fix is the B-h runbook (copy with file times kept or `rebuild_summaries()`).
+- **Drawer sparkline near-flat:** on the fixed -0.2..1.0 scale (L6, shared scale kept on purpose) a coin with steady high correlation draws an almost flat line. Accepted as drawn; any change is a new owner decision.
+- **EVL concern 1:** ~240 bot data-snapshot files (`api/data/cache/**`, `probe_records.json`, chore commits of 15-16 Nov) are in the diff against `63169177`; not Phase 03 work; the merge must expect them (backlog B-j).
+- **EVL concern 2:** four shared files CRLF at `63169177`, LF here (`api/main.py`, `AppNav.tsx`, `islands/entry.js`, `playwright.config.ts`; ~75 files on the perps side overall); whole-file churn at the next meeting of the branches (backlog B-j).
+- **Merge order:** this branch contains the unpushed perps branch `claude/perp-rfc002-s2`; Pair Trading reaches main only with or after it (B-j).
+- **Go-live:** the live site runs from the perps worktree; Pair Trading goes live when that deployed branch contains it, with the pilot data copy and collector registration (B-h, owner HARD STOP).
+
+## 10 Follow-up
+
+- Next phase: **Phase 06 Stage 1** on a branch from Phase 03's head (`ffc3ee90` code; branch head after this step), then Phase 04. Baseline for it: the Phase 03 EVL numbers (pytest 4817 / 15 skipped / 8 deselected; vitest 810 in 82 files; tsc, islands, next build rc 0; E2E spec set 91 passed with the narrative.spec.ts:192 flake).
+- Backlog: B-h (go-live), B-i (cold `/collection`), new B-j (merge order, CRLF and snapshot files with the perps branch).
+- Phase 04 reads `anchors.py`, `co_movement.py` and `read_usd_bars_many` (Public Contracts in the plan).
+
+## 11 Context cost
+
+Files loaded in this step: this report, the Phase 03 plan (status, loop progress, handoff, execution record, EVL), the umbrella (status, ordering, state, handoff), the registry (shared entries, Phase 02 and 03 sections), backlog B-h and B-i, the Phase 02 report format. Approximate tokens: unmeasured (about 60k).
+
+---
+
+## Closeout Packet (phase program shape)
+
+1. Selected phase plan path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-03-screen_PLAN_16-11-26.md`
+2. Phase status: ✅ VERIFIED (owner User Confirmation 2026-11-27). Exit Gate items hold: gates green on head, owner-PC checks recorded, independent tester re-ran the gates, report written, owner confirmation recorded.
+3. What green proves: golden values for every anchor type in both modes from US-dollar prices with a moving conversion; late start, gap, unavailable and anchor-not-covered seeded and shown; co-movement golden values and the 80% rule; no-verdict gates over the new models and copy; the Screen view on the PC on a real store copy. It does not prove the live-site deployment (B-h).
+4. Regression status:
+
+```
+Regression: /pairs, screener, narrative, contrast, perp, perp-label-scope E2E — PASS
+Command: cd web && pnpm test:e2e pair-trading-screen pairs screener narrative contrast perp perp-label-scope (689dfc97)
+Result: 91 passed, 1 known flake (narrative.spec.ts:192, also fails on 63169177); baseline 58 passed / 12 failed
+```
+```
+Regression: Phase 01 and 02 gates — PASS
+Command: UV_FROZEN=1 uv run --project api pytest api/ -q (4817 passed at 689dfc97); pnpm --filter web test (810 at ffc3ee90)
+Result: only T-P03-1, T-P03-2 and the wording line changed earlier-phase tests, each by transfer
+```
+
+5. What remains outside this phase: B-h (go-live), B-i (cold `/collection`), B-j (merge order, CRLF, snapshot files), B-c (CI build/Playwright), B-a (manifest `.gitignore`).
+
+---
+
+# Appendix: EXECUTE and fix-cycle record
+
+## EXECUTE (22-11-26)
+
+Original status line: code done at head `b841511f` on base `3b0855dc`. Worker: P03Execute (Opus).
 
 ## Steps done
 
@@ -284,4 +405,4 @@ The four E2E failures:
 - **Failure classification:** the 12 shared failures are pre-existing on 63169177 (narrative My baskets x8, contrast "narrative with baskets and rows", screener weekly bars, thin-history symbol, BTC leg chart x2); none touch Pair Trading. The 13th failed once while the full pytest ran in parallel (shown 4, expected 1: the third click read the narrative filter before the second click's URL update landed); `pair-trading-screen.spec.ts` rerun alone at 19:03Z: 19 passed. The contrast audit passed for `/pair-trading` in Paper and Dusk, and perp-label-scope passed for it. Both E2E stacks first timed out starting the web server (120 s) while two pytest runs loaded the PC; the reruns started normally.
 - **Preview checks (ports 8140/3140, mtime-preserving copy `%TEMP%/pt_uipreview/store` of `pt_p03preview/store`):** text-overlap audit (every visible text line box, 5 states x 2 palettes): 0 overlaps; contrast audit with the contrast-spec measurement: 0 offenders, minimum 5.50:1 in both palettes. Screenshots at 1400 px: `%TEMP%/pt_p03shots/ui-{paper,dusk}-{1-default,2-sol-long-eth-short,2b-screen-panel,3-co-movement,4-coin-list,5-drawer,5b-drawer-panel,6-status}.png`.
 - **Whitespace:** `git diff --check e7dd98ed..0eb4528c` and `git diff --check 63169177 e7dd98ed` clean. `339e6f1d..e7dd98ed` shows the perps side's CRLF in 75 files plus 3 perps findings (blank line at EOF in the direction-instrument plan, trailing spaces in two font OFL texts), all identical to 63169177.
-- **Registry:** new Pair Trading files `web/app/pair-trading/pair-trading.css`, `web/lib/pair-trading/chart-ink.ts` and its test, and the shared `web/e2e/route-inventory.ts` row need registry lines (Main).
+- **Registry:** new Pair Trading files `web/app/pair-trading/pair-trading.css`, `web/lib/pair-trading/chart-ink.ts` and its test, and the shared `web/e2e/route-inventory.ts` row need registry lines (Main). Done: `db11c529` and `93e9d8b0`.

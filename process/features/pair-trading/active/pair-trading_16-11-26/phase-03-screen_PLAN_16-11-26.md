@@ -15,8 +15,8 @@ metadata:
 **Umbrella plan:** process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
 **Date**: 16-11-26
 **Complexity**: COMPLEX (one phase of a 9-phase program)
-**Status**: 🔨 CODE DONE (EXECUTE 22-11-26 on base 3b0855dc, head b841511f; Exit Gate run; awaiting EVL and owner confirmation. PVL 22-11-26: Gate PASS after fix cycles F1, F2)
-**Phase status:** 🔨 CODE DONE
+**Status**: ✅ VERIFIED (owner User Confirmation 2026-11-27 "works" after the preview in the new Paper/Dusk UI; EVL PASS_WITH_CONCERNS 27-11-26 on `689dfc97`, final SHA `ffc3ee90`; EXECUTE 22-11-26 on base 3b0855dc; UI adoption O-UI-26 26-11-26; PVL 22-11-26: Gate PASS after fix cycles F1, F2)
+**Phase status:** ✅ VERIFIED
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-03-screen_REPORT_16-11-26.md (flat in the program task folder)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
 **Contracts:** pair-trading-contracts_REF_16-11-26.md (sections 7, 8.3, 8.4, 8.6, 10, 13, 14, 17). **Ownership:** phase-blast-radius-registry.md (Phase 03 rows)
@@ -172,10 +172,10 @@ Status meanings:
 - 🚧 BLOCKED - Has issues
 
 After each phase, document:
-- [ ] What was tested manually
-- [ ] Data verified in the store (show command + result)
-- [ ] Errors encountered and fixed
-- [ ] User confirmation received
+- [x] What was tested manually (owner preview on the PC 2026-11-27 in the new UI, ports 8150/3150 on a copy of the pilot store; earlier E3/CM11 on the store copy)
+- [x] Data verified in the store (E3/CM11 figures and P4 timings; see the phase report)
+- [x] Errors encountered and fixed (fix cycles 1-5, the UI cycle, review findings M1, M2, L1-L6, N1, N2 closed)
+- [x] User confirmation received (2026-11-27, "works")
 
 ---
 
@@ -529,8 +529,8 @@ Orchestrator reads this before deciding which subagent to spawn next. The canoni
 - [x] 3. PLAN-SUPPLEMENT — done 21-11-26: Inner Loop Refresh Note below; contract edits R-P03-1 to R-P03-7 listed for the contract owner (not applied); decisions Q-P03-1..4 = A recorded
 - [x] 4. PVL — done 22-11-26 (P03Validate, Opus): Gate CONDITIONAL after F1; fix cycle F2 closed C1-C3 and Q-P03-5 = B: Gate PASS (3b0855dc); owner ENTER EXECUTE MODE 22-11-26
 - [x] 5. EXECUTE — done 22-11-26 (P03Execute, Opus): all checklist items, per-step gates and the Exit Gate; see Execution Record and the phase report
-- [ ] 6. EVL — independent tester: all gates green; regression checked; EVL HANDOFF SUMMARY written
-- [ ] 7. UPDATE PROCESS — phase report written, umbrella state updated, commit done; then STOP for the owner
+- [x] 6. EVL — done 27-11-26 (P03EVL, Opus, independent): PASS_WITH_CONCERNS on `689dfc97`, final SHA `ffc3ee90`; see the EVL section below
+- [x] 7. UPDATE PROCESS — done 27-11-26: phase report written (`phase-03-screen_REPORT_16-11-26.md`), umbrella and registry updated, owner User Confirmation 2026-11-27 recorded; commit by Main; STOP for the owner
 
 **Validate-contract required before execute.** If step 4 (PVL) is unchecked or `## Validate Contract`
 reads "(placeholder — vc-validate-agent writes this section before EXECUTE)", the orchestrator must
@@ -592,13 +592,13 @@ Manual test for the owner after EVL: open `/pair-trading` with no query and chec
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-03-screen_PLAN_16-11-26.md`
-- Last completed step: EXECUTE (22-11-26, P03Execute, Opus; head b841511f on claude/pair-trading-p03-screen, base 3b0855dc)
+- Last completed step: UPDATE PROCESS (27-11-26); Phase 03 ✅ VERIFIED (owner User Confirmation 2026-11-27); code final `ffc3ee90` on `claude/pair-trading-p03-screen` (API certified `689dfc97`), base 3b0855dc
 - Validate-contract status: PASS (22-11-26, fix cycles F1 and F2)
 - Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md`; `phase-blast-radius-registry.md`; the Phase 01 plan; the frozen SPEC. To load at RESEARCH: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `tests/all-tests.md`, the Phase 01 and Phase 02 reports
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-03-screen_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-- Contract questions: CR-PT-03-1 answered and applied 16-11-26; CR-CM-1 applied 20-11-26 (Step CM, P03-14 to P03-19). Q-P03-1 to Q-P03-4 answered 21-11-26 (section "Decisions"); edits R-P03-1 to R-P03-7 applied by the contract owner 22-11-26. Open: C1 (registry and REF text) and Q-P03-5 (owner).
-- Next step: EVL by an independent tester (re-run the Exit Gate), then the owner's manual check and User Confirmation; then UPDATE PROCESS. Report: phase-03-screen_REPORT_16-11-26.md.
+- Contract questions: CR-PT-03-1 answered and applied 16-11-26; CR-CM-1 applied 20-11-26 (Step CM, P03-14 to P03-19). Q-P03-1 to Q-P03-4 answered 21-11-26 (section "Decisions"); edits R-P03-1 to R-P03-7 applied by the contract owner 22-11-26; C1 and Q-P03-5 (= B) closed 22-11-26. None open.
+- Next step: none in this phase. Program next: **Phase 06 Stage 1** (on a branch from Phase 03's head; baseline = the Phase 03 EVL numbers; its PVL refresh and owner items first), then Phase 04. Report: phase-03-screen_REPORT_16-11-26.md.
 
 ---
 
@@ -1008,3 +1008,7 @@ Code under test: `689dfc97` (Phase 03 on the merged UI base: merge `e7dd98ed` of
 - **Concerns:** (1) The diff against `63169177` also carries ~240 committed data snapshots under `api/data/cache/**` and `api/data/attention/probe_records.json`: the bot `chore:` snapshot commits of 2026-11-15/16 on the Pair Trading branch history. None of them changes in `3b0855dc..689dfc97`, so none is Phase 03 work. The merge order should expect them. (2) Four shared files (`api/main.py`, `AppNav.tsx`, `islands/entry.js`, `playwright.config.ts`) are CRLF at `63169177` and LF at head. A plain diff shows each as fully rewritten; with `--ignore-cr-at-eol` only the 28 added lines remain. A later merge into the perps branch or main will see the line-ending churn.
 - No tracked file changed in either temp worktree. Both were removed and pruned at the end.
 - Verdict: **PASS_WITH_CONCERNS** (no failure beyond the baseline; one proven flake outside Pair Trading; concerns: committed cache snapshots and CRLF→LF churn in four shared files against the perps commit; open: the owner's User Confirmation on the new UI).
+
+### Owner User Confirmation (2026-11-27)
+
+The owner previewed the Screen view in the new Paper/Dusk UI on the PC (preview API and web on ports 8150/3150 from this worktree, against a copy of the pilot store) and confirmed "works". Cold dev-server timings seen: chart loaded in 8.9 s, `/screen` 5.1 s, `/screen/co-movement` 4.2 s, `/collection` 10.0 s (B-i, Phase 02's; fix in the B-h runbook). Phase 03 ✅ VERIFIED; report `phase-03-screen_REPORT_16-11-26.md`.
