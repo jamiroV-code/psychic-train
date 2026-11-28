@@ -197,6 +197,13 @@ Stage 2 (after Phase 02 for US-dollar measures and exchange-host adapters):
 | `web/components/pair-trading/supply/**` (unlock table, revision list, supply evidence table, coverage list, dated research note), `web/lib/api/pair-trading/supply.ts`, `web/lib/types/pair-trading/supply.ts`, `web/e2e/pair-trading-supply.spec.ts`, vitest | components shown first in the coin drawer, reused by Phase 07 on Pair and Timeline (no page, no tab) |
 | by transfer | router `__init__`, seeder runner, `sources.json` rows (incl. `coingecko-treasury`), gate lists, `web/components/pair-trading/coin/CoinDetail.tsx`, `budget_shares.json` (borrow host rows), `collector_jobs.py` (row 8 line), its own line in the job-list pin `test_collector.py::test_the_committed_job_list_is_explicit_and_ordered` (R-4) |
 
+Pending transfers for Stage 2 (backlog B-l, owner Phase 06 Stage 2 by Main as contract coordinator 2026-11-28; NOT granted yet: granted at Stage 2 PVL, after the Stage 2 plan includes them):
+
+- Contract-owner change (not a phase edit): `reason: str = ""` on `SourceStatus` in REF 4 and in the frozen `api/models/pair_trading/common.py` and `web/lib/types/pair-trading/common.ts`, with a REF 15 entry.
+- `web/components/pair-trading/status/SectionStatus.tsx` (holder chain 01 -> 02, Phase 03 styling): the reason lines only, rendering a source's status reason as plain text next to its state.
+- `web/components/pair-trading/status/CollectionStatus.tsx` (holder chain 02 -> 03): the reason lines only, where it lists sources.
+- Their tests (`web/components/pair-trading/__tests__/SectionStatus*.test.tsx`, `CollectionStatus.test.tsx`) and the `/section` reason fill in Phase 01's `api/analytics/pair_trading/universe.py` / router as the Stage 2 plan names them, own lines only, with the no-verdict gate covering the reason text.
+
 ## Phase 07 - Timeline and leg evidence
 
 | Path | Purpose |
