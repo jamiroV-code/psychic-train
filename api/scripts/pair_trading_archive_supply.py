@@ -13,9 +13,9 @@ Every member is written once (`supply_archive.write_member`); a rerun the same d
 
 Exit codes (decision 20, first that applies in the order 1, 3, 2, 0): 1 nothing written (curated folder unreadable
 and no other member written); 3 a required source (`curated-unlock-schedules`, `coingecko-supply`) not approved;
-2 written with a flagged item (invalid entry, no row-1 snapshot within 24 h, refused or failed URL, failed or
-incomplete XRPL read); 0 every source done or classified. `--dry-run` writes nothing and requests no page;
-`--review` reads the archive only.
+2 written with a flagged item (invalid entry, no row-1 snapshot within 24 h, refused, failed or robots-disallowed
+URL, failed or incomplete XRPL read); 0 every source done or classified. `--dry-run` writes nothing and requests no
+page; `--review` reads the archive only.
 """
 from __future__ import annotations
 
@@ -43,6 +43,7 @@ REQUIRED = (CURATED, SUPPLY)
 SNAPSHOT_MAX_AGE = timedelta(hours=24)
 XRP_ID = "ripple"
 SKIPPED_CURATED = "skipped: curated step failed"
+BLOCKED_OUTCOMES = ("refused", "failed", "robots-disallowed")     # flagged and counted in the watcher's status
 
 
 def _iso(t: datetime) -> str:
@@ -288,14 +289,15 @@ def _watch(r: _Run, cs, transports, clock, sleep) -> None:
     counts: dict[str, int] = {}
     for x in records:
         counts[x.outcome] = counts.get(x.outcome, 0) + 1
-    if any(x.outcome in ("refused", "failed") for x in records):
-        r.flags.append(f"{WATCH}: refused or failed URLs")
+    blocked = ", ".join(f"{counts[k]} {k}" for k in BLOCKED_OUTCOMES if counts.get(k))
+    if blocked:                                  # a page that keeps blocking us stays visible every day
+        r.flags.append(f"{WATCH}: {blocked}")
     r.run_file(WATCH, {"fetched_at": r.run_at, "outcome": "done", "outcomes": counts, "members": outcomes,
                        "details": details})
-    reason = f"{len(items)} cited pages changed: review needed" if items else ""
+    reason = "; ".join(x for x in (f"{len(items)} cited pages changed: review needed" if items else "", blocked) if x)
     sources.record_status(WATCH, ok=True, at=r.run_at, reason=reason)
-    if items:
-        log.info("%s", reason)
+    if reason:
+        log.info("%s: %s", WATCH, reason)
 
 
 # --- modes ----------------------------------------------------------------------------------------------------------

@@ -39,4 +39,4 @@ Until the merge (owner O-18) the one-shot runs only by hand from the Stage 1 wor
 
 The deployed checkout is pinned and not pulled automatically: a change to a curated file reaches the archive on the first run after the code the task runs from contains it.
 
-Exit codes: 0 done; 1 nothing written; 2 written with flagged items (invalid entry, no recent CoinGecko snapshot, refused or failed page, incomplete XRPL read); 3 a required source not approved.
+Exit codes: 0 done; 1 nothing written; 2 written with flagged items (invalid entry, no recent CoinGecko snapshot, refused, failed or robots-disallowed page, incomplete XRPL read); 3 a required source not approved. Refused, failed and robots-disallowed pages are also counted in the page watcher's status reason (for example "2 refused, 1 robots-disallowed"), so a page that keeps blocking the watcher stays visible.

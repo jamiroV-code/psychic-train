@@ -19,6 +19,7 @@ from api.data.pair_trading import unlock_schedules as us
 from api.scripts import pair_trading_archive_supply as oneshot
 from api.tests.pair_trading.cg_fakes import FakeCodec, approve, client
 from api.tests.pair_trading.conftest import FIXTURE_IDENTITY
+from api.tests.pair_trading.no_verdict import VALUE_WORDS, hits
 
 NOW = datetime(2026, 11, 27, 12, 0, 0, tzinfo=timezone.utc)
 FIX = Path(__file__).parent / "fixtures" / "supply" / "schedules" / "valid" / "quartzine-fixture.json"
@@ -129,6 +130,32 @@ def test_full_run_writes_every_member_once(world):
     assert f"https://{H}/tokenomics" in seen
     for s in ALL:
         assert sa.read_day(s, d).runs and sa.read_day(s, d).runs[0]["format"] == sa.FORMAT
+
+
+def test_a_clean_run_leaves_the_watcher_status_reason_empty(world):
+    seed_supply()
+    assert run(world)[0] == 0
+    assert oneshot.sources._read_status("unlock-page-watch")["reason"] == ""
+
+
+def test_robots_disallowed_urls_are_flagged_and_counted_in_the_status_reason(world, caplog):
+    seed_supply()
+
+    def handler(req):
+        if req.url.path == "/robots.txt":                          # everything on H disallowed for us
+            return httpx.Response(200, text="User-agent: *\nDisallow: /\n") if req.url.host == H else \
+                httpx.Response(404)
+        return httpx.Response(200, text="page", headers={"ETag": '"1"'})
+    c = Clock(NOW)
+    with caplog.at_level(logging.INFO):
+        code = oneshot.run(now=NOW, curated_root=world, transports={"unlock-page-watch": client(handler)}, clock=c,
+                           sleep=c.sleep)
+    recs = json.loads(sa.read_day("unlock-page-watch", date(2026, 11, 27)).members["pages.json"])["records"]
+    n = sum(x["outcome"] == "robots-disallowed" for x in recs)
+    reason = oneshot.sources._read_status("unlock-page-watch")["reason"]
+    assert n >= 1 and code == 2 and reason == f"{n} robots-disallowed"
+    assert f"unlock-page-watch: {n} robots-disallowed" in caplog.text
+    assert hits(reason, VALUE_WORDS) == []
 
 
 def test_supply_member_is_supply_only_encrypted_and_dated(world):
