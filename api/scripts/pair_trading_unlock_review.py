@@ -65,7 +65,10 @@ def _show(root: Path, batch: str, out) -> int:
             print(f"   checked {ch.get('checked_at')} {ch.get('outcome')} {ch.get('url')} ({ch.get('reviewer')})",
                   file=out)
         for ev in e.get("events") or []:
-            print("   event " + " | ".join(f"{k}={ev.get(k)!r}" for k in us.EVENT_KEYS), file=out)
+            if isinstance(ev, dict) and ev.get("kind") == us.RATE_KIND:
+                print("   rate " + " | ".join(f"{k}={ev.get(k)!r}" for k in us.RATE_EVENT_KEYS), file=out)
+            else:
+                print("   event " + " | ".join(f"{k}={ev.get(k)!r}" for k in us.EVENT_KEYS), file=out)
         for oc in e.get("onchain_checks") or []:
             print(f"   onchain {oc.get('kind')} accounts={len(oc.get('accounts') or [])} "
                   f"source {oc.get('accounts_source_url')}", file=out)

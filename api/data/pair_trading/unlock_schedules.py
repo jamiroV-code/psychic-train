@@ -10,11 +10,12 @@ SHA-256 of its canonical bytes (the entry without its `review` block, `sort_keys
 """
 from __future__ import annotations
 
+import decimal
 import hashlib
 import json
 import re
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
@@ -51,6 +52,28 @@ QUARTER_RE = re.compile(r"^(\d{4})-Q([1-4])$")
 AMOUNT_RE = re.compile(r"^\d+(\.\d+)?$")
 BATCH_RE = re.compile(r"^B\d{2}$")
 XRPL_ACCOUNT_RE = re.compile(r"^r[1-9A-HJ-NP-Za-km-z]{24,34}$")
+
+# Rate rows (contracts REF 12.5, CR-P06-RATE, owner 2026-11-27): issuance stated as a percentage per year. A row with
+# this kind has its own key set; format 1 is kept, so entries without a rate row keep their bytes and hashes.
+RATE_KIND = "rate-based-issuance"
+ALL_KINDS = (*KINDS, RATE_KIND)
+RATE_BASES = ("total-supply", "staked-supply", "as-stated")
+RATE_EVENT_KEYS = ("event_id", "kind", "valid_from", "rate_percent", "rate_text", "rate_base", "rate_base_text",
+                   "rate_base_source_url", "stated_rule", "stated_base", "recipient_label",
+                   "recipient_label_source_url", "source_url", "source_published_on", "checked_at", "reviewer")
+RULE_KEYS = ("rule_text", "initial_rate_percent", "yearly_change_percent", "floor_rate_percent", "source_url")
+BASE_KEYS = ("amount", "amount_text", "source_url", "checked_at")
+SIGNED_RE = re.compile(r"^-?\d+(\.\d+)?$")
+SUPPLY_SOURCE = ("coingecko-supply", "CoinGecko markets")                          # (source_id, source_label)
+CURATED_SOURCE = ("curated-unlock-schedules", "Curated unlock schedules (project documents)")
+KIND_MESSAGE = "kind must be one of one-off, step-change, continuous-emission, rate-based-issuance or null"
+# REF 12.5 reasons of the calculated figure (exact text).
+RULE_ONLY = "no current rate stated; the page states a rule"
+NO_STAKED = "no staked-supply figure stored"
+UNMAPPED = "rate base not mapped to a stored supply figure"
+NO_SNAPSHOT = "no CoinGecko supply snapshot"
+NO_TOTAL = "CoinGecko states no total_supply"
+TOO_LONG = "calculated figure needs more than 100 digits"
 
 
 @dataclass(frozen=True)
@@ -285,6 +308,15 @@ def validate_entry(entry, *, coin_ids, today: date, expected_id: str | None = No
     good_events = []
     for i, ev in enumerate(events):
         w = f"events[{i}]"
+        kind = ev.get("kind") if isinstance(ev, dict) else None
+        if isinstance(ev, dict) and kind is not None and kind not in ALL_KINDS:
+            out.append(Problem(w, KIND_MESSAGE))            # the kind decides the key set: checked first
+            continue
+        if kind == RATE_KIND:
+            if _keys(ev, RATE_EVENT_KEYS, w, out):
+                good_events.append(ev)
+                _check_rate_row(ev, w, urls, today, seen, out)
+            continue
         if not _keys(ev, EVENT_KEYS, w, out):
             continue
         good_events.append(ev)
@@ -322,7 +354,7 @@ def _check_event(ev: dict, w: str, urls: _Urls, today: date, seen: set[str], out
         seen.add(eid)
     kind = ev["kind"]
     if kind is not None and kind not in KINDS:
-        out.append(Problem(w, f"kind must be one of {', '.join(KINDS)} or null"))
+        out.append(Problem(w, KIND_MESSAGE))
     if kind is None and not _text(ev["kind_text"]):
         out.append(Problem(w, "kind null requires kind_text quoting the document"))
     if ev["kind_text"] is not None and not isinstance(ev["kind_text"], str):
@@ -399,16 +431,17 @@ def _check_event(ev: dict, w: str, urls: _Urls, today: date, seen: set[str], out
 
 
 def _check_status(status, events: list[dict], checked: list, out: list[Problem]) -> None:
-    kinds = [e["kind"] for e in events]
-    if status == "has-schedule":
+    kinds = [e.get("kind") for e in events]
+    if status == "has-schedule":                       # rate rows are allowed and do not meet the rule on their own
         if not (any(k in ("one-off", "step-change") for k in kinds) or any(
-                e["kind"] == "continuous-emission" and e["end"] is not None for e in events)):
+                e.get("kind") == "continuous-emission" and e.get("end") is not None for e in events)):
             out.append(Problem("status", "has-schedule needs a one-off or step-change event or a "
                                          "continuous-emission row with an end"))
     elif status == "continuous-emission":
-        ok = all((e["kind"] == "continuous-emission" and e["end"] is None)
-                 or (e["kind"] == "step-change" and e["tokens"] is None) for e in events)
-        if not ok or "continuous-emission" not in kinds:
+        ok = all((e.get("kind") == "continuous-emission" and e.get("end") is None)
+                 or (e.get("kind") == "step-change" and e.get("tokens") is None)
+                 or e.get("kind") == RATE_KIND for e in events)
+        if not ok or not ("continuous-emission" in kinds or RATE_KIND in kinds):
             out.append(Problem("status", "continuous-emission allows only open-ended rate rows and their "
                                          "step-change rate steps"))
     elif status == "no-schedule-published":
@@ -419,6 +452,98 @@ def _check_status(status, events: list[dict], checked: list, out: list[Problem])
                                          "no-schedule-stated"))
     elif status == "not-yet-researched" and events:
         out.append(Problem("status", "not-yet-researched has no events"))
+
+
+def _rate_value(v) -> Decimal | None:
+    """A rate in percent: a positive decimal string, at most 100."""
+    d = _amount(v)
+    return d if d is not None and d <= 100 else None
+
+
+def _check_rate_row(ev: dict, w: str, urls: _Urls, today: date, seen: set[str], out: list[Problem]) -> None:
+    """REF 12.5. The source-text fields hold page words only; the owner checks that in `show`."""
+    eid = ev["event_id"]
+    if not isinstance(eid, str) or not SLUG_RE.fullmatch(eid):
+        out.append(Problem(w, "event_id must be a lower-case slug"))
+    elif eid in seen:
+        out.append(Problem(w, f"duplicate event_id {eid!r}"))
+    else:
+        seen.add(eid)
+    checked = _day(ev["checked_at"])
+    if checked is None or checked > today:
+        out.append(Problem(w, "checked_at must be YYYY-MM-DD, not after today"))
+    valid_from = _day(ev["valid_from"])
+    if valid_from is None or (checked is not None and valid_from > checked):
+        out.append(Problem(w, "valid_from must be YYYY-MM-DD, not after checked_at"))
+    rule = ev["stated_rule"]
+    pct = ev["rate_percent"]
+    rate = None
+    if pct is None:
+        if rule is None:
+            out.append(Problem(w, "rate_percent null needs a stated_rule (the page states a rule)"))
+        if ev["rate_text"] is not None:
+            out.append(Problem(w, "rate_text must be null when rate_percent is null"))
+    else:
+        rate = _rate_value(pct)
+        if rate is None:
+            out.append(Problem(w, "rate_percent must be a decimal string above 0 and at most 100"))
+        if not _text(ev["rate_text"]):
+            out.append(Problem(w, "rate_text must quote the page when rate_percent is set"))
+    if ev["rate_base"] not in RATE_BASES:
+        out.append(Problem(w, f"rate_base must be one of {', '.join(RATE_BASES)}"))
+    if not _text(ev["rate_base_text"]):
+        out.append(Problem(w, "rate_base_text must quote the page"))
+    if ev["rate_base_source_url"] is not None:
+        urls.check(ev["rate_base_source_url"], f"{w}.rate_base_source_url", out)
+    if rule is not None:
+        rw = f"{w}.stated_rule"
+        if _keys(rule, RULE_KEYS, rw, out):
+            if not _text(rule["rule_text"]):
+                out.append(Problem(rw, "rule_text must quote the page"))
+            initial, floor = rule["initial_rate_percent"], rule["floor_rate_percent"]
+            ini_v = _rate_value(initial) if initial is not None else None
+            flo_v = _rate_value(floor) if floor is not None else None
+            if initial is not None and ini_v is None:
+                out.append(Problem(rw, "initial_rate_percent must be a decimal string above 0 and at most 100"))
+            if floor is not None and flo_v is None:
+                out.append(Problem(rw, "floor_rate_percent must be a decimal string above 0 and at most 100"))
+            change = rule["yearly_change_percent"]
+            if change is not None:
+                ok = isinstance(change, str) and SIGNED_RE.fullmatch(change) is not None
+                if not ok or Decimal(change) == 0 or abs(Decimal(change)) > 100:
+                    out.append(Problem(rw, "yearly_change_percent must be a signed non-zero decimal string "
+                                           "from -100 to 100"))
+            if ini_v is not None and flo_v is not None and flo_v > ini_v:
+                out.append(Problem(rw, "floor_rate_percent must not be above initial_rate_percent"))
+            if rate is not None and flo_v is not None and rate < flo_v:
+                out.append(Problem(w, "rate_percent is below the stated floor"))
+            urls.check(rule["source_url"], f"{rw}.source_url", out)
+    base = ev["stated_base"]
+    if base is not None:
+        bw = f"{w}.stated_base"
+        if ev["rate_base"] == "total-supply":
+            out.append(Problem(w, "stated_base is not allowed with total-supply"))
+        if _keys(base, BASE_KEYS, bw, out):
+            if _amount(base["amount"]) is None:
+                out.append(Problem(bw, "amount must be a positive decimal string in whole tokens"))
+            if not _text(base["amount_text"]):
+                out.append(Problem(bw, "amount_text must quote the page"))
+            urls.check(base["source_url"], f"{bw}.source_url", out)
+            d = _day(base["checked_at"])
+            if d is None or d > today:
+                out.append(Problem(bw, "checked_at must be YYYY-MM-DD, not after today"))
+    label, label_url = ev["recipient_label"], ev["recipient_label_source_url"]
+    if label is not None and not _text(label):
+        out.append(Problem(w, "recipient_label must quote the page or be null"))
+    if label_url is not None:
+        if label is None:
+            out.append(Problem(w, "recipient_label_source_url must be null when recipient_label is null"))
+        urls.check(label_url, f"{w}.recipient_label_source_url", out)
+    urls.check(ev["source_url"], f"{w}.source_url", out)
+    if ev["source_published_on"] is not None and _day(ev["source_published_on"]) is None:
+        out.append(Problem(w, "source_published_on must be YYYY-MM-DD or null"))
+    if not _text(ev["reviewer"]):
+        out.append(Problem(w, "reviewer must be a non-empty string"))
 
 
 def _check_review(entry: dict, today: date, out: list[Problem]) -> None:
@@ -505,9 +630,14 @@ def _entry_urls(entry: dict) -> list[tuple[str, tuple[str, ...]]]:
         if not isinstance(ev, dict):
             continue
         eid = ev.get("event_id") if isinstance(ev.get("event_id"), str) else ""
-        for key in ("source_url", "flag_source_url"):
+        ids = (eid,) if eid else ()
+        for key in ("source_url", "flag_source_url", "rate_base_source_url", "recipient_label_source_url"):
             if ev.get(key):
-                found.append((ev[key], (eid,) if eid else ()))
+                found.append((ev[key], ids))
+        for key in ("stated_rule", "stated_base"):
+            sub = ev.get(key)
+            if isinstance(sub, dict) and sub.get("source_url"):
+                found.append((sub["source_url"], ids))
     for oc in entry.get("onchain_checks") or []:
         if isinstance(oc, dict) and oc.get("accounts_source_url"):
             found.append((oc["accounts_source_url"], ()))
@@ -556,14 +686,102 @@ def _order(obj: dict, keys: tuple[str, ...]) -> dict:
 
 def _ordered(entry: dict) -> dict:
     e = _order(entry, TOP_KEYS)
-    sub = {"project_domains": DOMAIN_KEYS, "checked_sources": CHECKED_KEYS, "events": EVENT_KEYS,
-           "onchain_checks": ONCHAIN_KEYS}
+    sub = {"project_domains": DOMAIN_KEYS, "checked_sources": CHECKED_KEYS, "onchain_checks": ONCHAIN_KEYS}
     for key, keys in sub.items():
         if isinstance(e.get(key), list):
             e[key] = [_order(x, keys) if isinstance(x, dict) else x for x in e[key]]
+    if isinstance(e.get("events"), list):
+        e["events"] = [_order(x, RATE_EVENT_KEYS if x.get("kind") == RATE_KIND else EVENT_KEYS)
+                       if isinstance(x, dict) else x for x in e["events"]]
     for ev in e.get("events") or []:
-        if isinstance(ev, dict) and isinstance(ev.get("derivation_inputs"), dict):
-            ev["derivation_inputs"] = _order(ev["derivation_inputs"], DERIVATION_KEYS)
+        if not isinstance(ev, dict):
+            continue
+        for key, keys in (("derivation_inputs", DERIVATION_KEYS), ("stated_rule", RULE_KEYS),
+                          ("stated_base", BASE_KEYS)):
+            if isinstance(ev.get(key), dict):
+                ev[key] = _order(ev[key], keys)
     if isinstance(e.get("review"), dict):
         e["review"] = _order(e["review"], REVIEW_KEYS)
     return e
+
+
+# --- calculated yearly figure of a rate row (REF 12.5; pure: no network, no store read, no environment) -------------
+
+@dataclass(frozen=True)
+class RateFigure:
+    value: str | None          # exact decimal string, tokens per year; None unless state is ok or stale
+    state: str                 # "ok" | "stale" | "unavailable-input"
+    reason: str                # exact REF 12.5 text; "" when ok
+    label: str | None          # one of the two REF 12.5 labels when value is set
+    source_id: str | None
+    source_label: str | None
+    base_field: str | None     # "total_supply" or "stated_base.amount" when used
+    observed_at: str | None
+    fetched_at: str | None
+
+
+def _none(reason: str) -> RateFigure:
+    return RateFigure(None, "unavailable-input", reason, None, None, None, None, None, None)
+
+
+def _product(rate: str, base: str) -> str | None:
+    """`rate x base / 100`, exact to 100 digits; None when it needs more (never rounded)."""
+    with decimal.localcontext() as ctx:
+        ctx.prec = 100
+        ctx.traps[decimal.Inexact] = True
+        try:
+            v = Decimal(rate) * Decimal(base) / 100
+            return format(v.normalize(), "f")
+        except decimal.Inexact:
+            return None
+
+
+def rate_tokens_per_year(coin_id: str, row: dict, supply: dict | None, *, now: datetime,
+                         missing_reason: str = "") -> RateFigure:
+    """REF 12.5 table, first match wins. `supply`: one `supply_projection` record of this coin, or None."""
+    from api.data.pair_trading.coingecko_store import STALE, STALE_AFTER, parse_time
+    if row.get("kind") != RATE_KIND:
+        raise ValueError("rate_tokens_per_year: not a rate-based-issuance row")
+    if now.tzinfo is None:
+        raise ValueError("rate_tokens_per_year: now must be timezone-aware")
+    if supply is not None and supply.get("coin_id") != coin_id:
+        raise ValueError(f"rate_tokens_per_year: supply record is for {supply.get('coin_id')!r}, not {coin_id!r}")
+    rate = row.get("rate_percent")
+    if rate is None:
+        return _none(RULE_ONLY)
+    base_kind, stated = row.get("rate_base"), row.get("stated_base")
+    if base_kind in ("staked-supply", "as-stated") and stated is not None:
+        value = _product(rate, stated["amount"])
+        if value is None:
+            return _none(TOO_LONG)
+        name = "staked supply" if base_kind == "staked-supply" else "stated base"
+        host = (normalize_url(stated["source_url"]) or ("", ""))[1]
+        label = (f"calculated from {rate}% x {name} {stated['amount']} as stated on {host} "
+                 f"(checked {stated['checked_at']})")
+        return RateFigure(value, "ok", "", label, CURATED_SOURCE[0], CURATED_SOURCE[1], "stated_base.amount",
+                          f"{stated['checked_at']}T00:00:00Z", None)
+    if base_kind == "staked-supply":
+        return _none(NO_STAKED)
+    if base_kind == "as-stated":
+        return _none(UNMAPPED)
+    if supply is None:
+        return _none(f"{NO_SNAPSHOT}: {missing_reason}" if missing_reason else NO_SNAPSHOT)
+    total = supply.get("total_supply")
+    try:
+        total_ok = isinstance(total, str) and Decimal(total).is_finite() and Decimal(total) > 0
+    except InvalidOperation:
+        total_ok = False
+    if not total_ok:
+        return _none(NO_TOTAL)
+    age_ts = supply.get("observed_at") or supply.get("fetched_at")
+    if not age_ts:
+        return _none(NO_SNAPSHOT)
+    value = _product(rate, total)
+    if value is None:
+        return _none(TOO_LONG)
+    at = parse_time(age_ts)
+    stale = now - at > STALE_AFTER
+    day = at.astimezone(timezone.utc).date().isoformat()
+    label = f"calculated from {rate}% x total_supply (via CoinGecko) on {day}"
+    return RateFigure(value, "stale" if stale else "ok", STALE if stale else "", label, SUPPLY_SOURCE[0],
+                      SUPPLY_SOURCE[1], "total_supply", age_ts, supply.get("fetched_at"))

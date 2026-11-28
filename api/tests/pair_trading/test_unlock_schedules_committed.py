@@ -73,3 +73,9 @@ def test_stage1_rows_are_pinned():
         ap = r["approval"]
         assert (ap["status"], ap["date"], ap["scope"], ap["record_ref"]) == (status, day, scope, ref), sid
         assert family not in ("bars", "conversion")
+
+
+def test_rate_helper_source_labels_match_the_registry_rows():
+    rows = _rows()
+    for sid, label in (us.SUPPLY_SOURCE, us.CURATED_SOURCE):
+        assert rows[sid]["label"] == label, sid

@@ -77,7 +77,7 @@ def iso(t: datetime) -> str:
     return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _parse_time(v: str) -> datetime:
+def parse_time(v: str) -> datetime:
     return datetime.fromisoformat(v.replace("Z", "+00:00")).astimezone(timezone.utc)
 
 
@@ -180,4 +180,4 @@ def age_state(prov: dict, now: datetime) -> tuple[str, str]:
     basis = prov.get("observed_at") or prov.get("fetched_at")
     if not basis:
         return "stale", STALE
-    return ("stale", STALE) if now - _parse_time(basis) > STALE_AFTER else ("ok", "")
+    return ("stale", STALE) if now - parse_time(basis) > STALE_AFTER else ("ok", "")

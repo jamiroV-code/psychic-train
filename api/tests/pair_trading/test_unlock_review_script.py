@@ -32,7 +32,7 @@ def _committed_folder_untouched():
 def root(tmp_path, monkeypatch):
     r = tmp_path / "schedules"
     shutil.copytree(FIX, r)
-    monkeypatch.setattr(review, "_coin_ids", lambda: {"quartzine-fixture"})
+    monkeypatch.setattr(review, "_coin_ids", lambda: {"quartzine-fixture", "ferrolite-fixture"})
     return r
 
 
@@ -107,3 +107,28 @@ def test_check_fails_on_a_planted_problem(root):
 def test_check_on_a_missing_folder_is_green(tmp_path, monkeypatch):
     monkeypatch.setattr(review, "_coin_ids", lambda: set())
     assert run("check", "--root", str(tmp_path / "none"))[0] == 0
+
+
+def test_show_prints_rate_rows_and_their_rule(root, monkeypatch):
+    def boom(*a, **k):
+        raise AssertionError("socket opened")
+    monkeypatch.setattr(socket, "socket", boom)
+    code, text = run("show", "--batch", "B01", "--root", str(root))
+    assert code == 0 and "   rate " in text
+    for key in us.RATE_EVENT_KEYS:
+        assert f"{key}=" in text
+    assert "Issuance began at 8% and falls by 15% each year until it reaches 1.5%." in text
+
+
+def test_approve_keeps_the_rate_row_and_check_catches_a_bad_rate(root):
+    before = json.loads((root / "ferrolite-fixture.json").read_text(encoding="utf-8"))
+    code, out = run("approve", "--batch", "B01", "--coins", "ferrolite-fixture", "--record-ref", "r", "--on",
+                    "2026-11-20", "--root", str(root))
+    assert code == 0, out
+    after = json.loads((root / "ferrolite-fixture.json").read_text(encoding="utf-8"))
+    assert after["review"]["content_sha256"] == us.content_sha256(after)
+    assert after["events"] == before["events"]
+    after["events"][0]["rate_percent"] = "0"
+    (root / "ferrolite-fixture.json").write_bytes(us.dump_entry(after))
+    code, out = run("check", "--root", str(root))
+    assert code == 1 and "rate_percent" in out
