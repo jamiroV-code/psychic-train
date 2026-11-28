@@ -1249,3 +1249,44 @@ Quote layout (rate texts), checked again in the page markup on 2026-11-28 08:33Z
 - near `rate_text` "2.5%: the maximum since the October 2025 halving" is verbatim and contiguous in one list item: `<p><strong>2.5%:</strong> the maximum since the <a href="…">October 2025 halving</a>, which validators adopted through a protocol upgrade. …</p>`. The quote is the sentence up to the comma (markup inside it is bold and a link only).
 
 Re-check of `f6442ae1`: M1, L1, L2 closed; one new Low, N1, from the M1 fix. N1: after `_curated` raised with the set already loaded, `cs` was `None`, so `_xrpl` wrote `check.json` `not-effective-yet` for an effective XRP entry and `_watch` wrote an empty `pages.json`; both are first-write-wins, so a same-day rerun could not write the real results. Fix (option b, commit `f95d8a54`): `_Run.curated_raised`; when set, `_xrpl` and `_watch` write only a run file `{"outcome": "skipped: curated step failed", "members": {}}` and no member (a pending source still records "skipped: source pending" first). Test: the curated run file raises `OSError` with an effective XRP entry: exit 2, no `xrpl-escrow` or `unlock-page-watch` member that day, both run files say skipped, no watcher request; a second run the same UTC day with the fault removed exits 0 and writes `check.json` (`complete`), `escrows.json`, `pages.json` and `review_needed.json`. The XRPL test now shares its fixture helpers with this test. Red run 08:37:45Z (1 failed), then green: targeted Stage 1 files 318 passed, 1 skipped, 3 deselected (08:38:20-08:38:45Z); `git diff --check` clean; files `i/lf`.
+
+### EVL (independent tester P06S1EVL, 28-11-26)
+
+Opus. Pinned temp worktree `$TEMP/p06evl` (detached, `core.autocrlf=false`, `UV_LINK_MODE=copy`, `pnpm install --frozen-lockfile`), removed and pruned at the end; no process left. No live network request (integration-marked tests deselected), no write to the pilot cache, no key printed, no commit.
+
+Run A at `b2bbf8f8` (code as at `d8a05351`):
+
+| Command | Result | UTC |
+|---|---|---|
+| Targeted Stage 1 pytest list (Exit Gate line 1) | 492 passed, 1 skipped, 4 deselected | 08:21:43-08:26:23 |
+| `pair_trading_unlock_review.py check` | 11 entries, 0 with problems, 11 effective | 08:26 |
+| `UV_FROZEN=1 uv run --project api pytest api/ -q` | 5087 passed, 16 skipped, 11 deselected, 0 failed (rc 0) | 08:22-08:58:35 |
+| vitest / `tsc --noEmit` / `build:islands` / `pnpm --filter web build` | 810 in 82 files / rc 0 / rc 0 / rc 0 | 08:24:04-08:27:35 |
+| `SCREENER_REFRESH_WORKER=0 pnpm test:e2e pair-trading-screen pairs screener narrative contrast perp perp-label-scope` (after pytest) | 92 passed, 0 failed (rc 0); baseline 91 + flake narrative.spec.ts:192, which passed this time | 08:58:39-09:05:51 |
+| Diff guards vs `2d8734ac`: forbidden-path `--stat`; `collector_jobs.py` / `test_collector.py` / `test_sources_gate.py` | empty; added lines only (import, row-1/row-4 factories) / import, `UNLOCK_STAGE1_JOB_FACTORIES`, the one Phase 02 closing line with ` + UNLOCK_STAGE1_JOB_FACTORIES` / `UNLOCK_STAGE1_IDS` (two lines), `assert <=`, `approved -=`, all added | 08:22 |
+| `git diff --check`; `git ls-files --eol` on 48 changed files; E13 scan of changed `api/**/*.py`; `*.approval.json`/`approvals/` | clean; 0 not `i/lf`; 0 hits; none | 08:22 |
+| `git check-ignore` archive probe; `git status --porcelain api/data/cache`; tracked cache diff; manifest | ignored; empty; empty; `web/e2e/.pair-trading-manifest.json` untracked, in no commit of `2d8734ac..b2bbf8f8`, nothing staged; no `process/MASTER-PLAN.md` or `process/context/**` change | 08:22 |
+| validate-plan-artifact, validate-phase-stub (phase 06 plan); validate-umbrella-state, validate-phase-reports (umbrella) | rc 0, 0 failures, 0 warnings each | 08:23 |
+
+Run B at `923c5172` (Main's addendum; review fixes `ebdaed6f`, `8e378a7a`, `f95d8a54`, records `f6442ae1`, `923c5172`):
+
+| Command | Result | UTC |
+|---|---|---|
+| `git diff --name-only b2bbf8f8..923c5172` | 5 files: `unlock_page_watch.py`, `pair_trading_archive_supply.py`, their two tests, the phase-06 plan; no `web/` file | 09:05 |
+| Targeted Stage 1 pytest list | 496 passed, 1 skipped, 4 deselected (+4 review tests) | 09:06:13-09:09:19 |
+| `pair_trading_unlock_review.py check` | 11 entries, 0 with problems, 11 effective | 09:09 |
+| Full `UV_FROZEN=1 uv run --project api pytest api/ -q` | 5091 passed, 16 skipped, 11 deselected, 0 failed (rc 0) | 09:06:13-09:39:28 |
+| Diff guards and `git diff --check 2d8734ac..923c5172` | forbidden-path diff empty; the three own-line files unchanged since `b2bbf8f8`; `--check` clean; every changed file `i/lf`; 0 E13 hits; archive path ignored; `api/data/cache` clean | 09:05 |
+| Four validators | rc 0, 0 failures, 0 warnings each | 09:07 |
+
+E2E, vitest and builds not re-run for Run B (no web change, per Main).
+
+Pilot archive, read only (`my_site-pair-trading-cache/pair_trading/supply/archive`): day folders 2026-11-27 and 2026-11-28 exist for all four sources; every member SHA-256 equals the S1-H4/S1-H5 tables and the run files' `details`; the four B01 schedule members are byte-identical across the days (`cmp`); all 15 day-1 files carry their 22:18-22:20Z write times and are read-only; `dates()` = both days and `gaps(..., 2026-11-28)` = [] for all four sources (in-process `cache.CACHE_ROOT` override, no write); both `supply_inputs.json` decrypt as the same Windows user to state `ok` with 74 records. Run files: curated and coingecko-supply `done`, xrpl-escrow `ok` (20 requests), watcher `done` (day 1 fetched 6; day 2 changed 5, unchanged 1), matching the record; the one-shot exit code 0 is recorded in S1-H4/S1-H5 only, not in the archive.
+
+Classification: no failure in either run; nothing to classify (no flake fired, no environmental issue).
+
+Acceptance (Stage 1): P06-1, P06-2, P06-12, P06-13, P06-14 each have their named tests in the targeted list plus the S1-H4/S1-H5 evidence verified above. P06-16: `test_coingecko_client.py` (header-only key, ledger refusals, three failure reasons), `test_supply_inputs_coingecko.py` / `test_coingecko_coin_profile.py` (allow-lists), `test_supply_archive_script.py` (reads the snapshot, encrypted member, 24 h + 1 s no-recent case), `test_coingecko_store.py` (unreadable reads `source-unavailable`, prune at 48 h boundary, one per key, `age_state` ok/stale; the stale boundary is tested at 24 h + 1 ms, stricter than + 1 s). P06-18: `test_unlock_schedules.py` (rate and stated-base validity, rejections, hashes unchanged, G1-G5, G6-G9 age, G10-G12 stated base, named `unavailable-input` states). P06-17 is Stage 2 (row 8) and not owed here; P06-3 to P06-11 and P06-15 are Stage 2.
+
+Concerns (non-blocking): (1) S1-G1 is still unticked although B01 and B01b are approved and `check` shows 11 effective; tick it in UPDATE PROCESS. (2) The six B01b entries and the B01 re-check rows (`d8a05351`) are in no archive day yet; they first appear from 2026-11-29, by Main's order, and do not hold the B01 two-day criterion.
+
+Verdict: PASS_WITH_CONCERNS (final SHA `923c5172`; open for Stage 1: owner's User Confirmation, report section, UPDATE PROCESS; S1-H7 post-merge).
