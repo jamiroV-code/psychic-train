@@ -1216,3 +1216,20 @@ Stage 1 acceptance still needs: B01b, S1-A7 (rate type), the Stage 1 Exit Gate o
 - HYPE held, not approved: the Hyper Foundation genesis post (`hyperfnd.medium.com/hype-genesis-1830a4dc2e3f`), recorded as `unreadable-bot-check` on 2026-11-27, answered 200 with the article text to this User-Agent on 2026-11-28 (shares and "locked for 1 year after genesis. Most vesting schedules will complete between 2027–2028"; no dated, sized release). The owner's answer named the page as blocked, so the corrected entry (outcome `no-schedule-stated`, still `no-schedule-published`) goes to the owner with the others.
 - B01 re-check of the five pages the watcher flagged on day 2 (decision 18): every quoted sentence and figure is unchanged; a `checked-schedule-unchanged` row (2026-11-28) is prepared for dogecoin, tron (two URLs), ripple and whitebit. These edits change the four approved files, so they go through `show` and per-coin approval.
 - Prepared outside the committed folder for `show` (`check --root`: 10 entries, 0 problems): bitcoin, chainlink, ethereum, hyperliquid, near, solana, dogecoin, ripple, tron, whitebit. STOP for the owner's per-coin answers.
+- Owner answers 2026-11-28 (via Main): bitcoin, chainlink, solana, near, ethereum "Approve all five as shown"; hyperliquid "Approve as proposed"; the B01 re-check rows for dogecoin, tron, ripple, whitebit re-approved. Commit `d8a05351` (10 curated files, `unlock-page-watch` hosts added for the new citations). `check`: 11 entries, 0 problems, 11 effective. The six B01b entries were written after S1-H5, so they appear only in archive days from 2026-11-29 on (Main's order: B01b after S1-H5); the four B01 entries changed bytes on that commit (the re-check rows), which the next daily snapshot records as a dated change.
+
+### Stage 1 Exit Gate (28-11-26, HEAD `d8a05351`)
+
+| Command | Result | UTC |
+|---|---|---|
+| Targeted pytest list (plan Exit Gate line 1) | 492 passed, 1 skipped, 4 deselected | 07:39:32-07:43:25 |
+| `pair_trading_unlock_review.py check` | exit 0; 11 entries, 0 problems, 11 effective | 07:43 |
+| `UV_FROZEN=1 uv run --project api pytest api/ -q` | 5087 passed, 16 skipped, 11 deselected, 0 failed (baseline 4817/15/8; +270 Stage 1 tests, +1 non-Windows skip, +3 integration pins) | 07:39:33-08:15:37 |
+| `git check-ignore` archive path; `git status --porcelain api/data/cache` | ignored; empty | 07:43 |
+| Forbidden-path `git diff --stat 2d8734ac..HEAD` | empty | 07:43 |
+| `collector_jobs.py` / `test_collector.py` diffs | added lines only (import, row-1 and row-4 factory lines) / import, `UNLOCK_STAGE1_JOB_FACTORIES` and Phase 02's closing line with ` + UNLOCK_STAGE1_JOB_FACTORIES` | 07:43 |
+| `git diff --check`; `git ls-files --eol` | clean; every changed file `i/lf`; no E13 word; `web/e2e/.pair-trading-manifest.json` never staged | 07:43 |
+| vitest; `tsc`; `build:islands`; `next build` | 810 in 82 files; rc 0; rc 0; rc 0 | 07:40:40-07:44:17 |
+| `SCREENER_REFRESH_WORKER=0 pnpm test:e2e pair-trading-screen pairs` | 28 passed | 08:15:47-08:19:02 |
+
+Open for Stage 1 acceptance (not this worker's): S1-H6 independent tester re-run and the owner's User Confirmation (archive folder, backup note); the Stage 1 section of the report; S1-H7 post-merge, owner only.
