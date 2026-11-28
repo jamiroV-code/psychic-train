@@ -194,12 +194,27 @@ def test_without_a_header_charset_utf8_and_boms_decode_to_visible_text(body):
     assert pw.fingerprint(body, "text/html") == (hashlib.sha256("naïve 5 €".encode()).hexdigest(), VIS)
 
 
-def test_without_a_header_charset_a_non_utf8_body_is_hashed_as_raw_bytes():
+def test_without_a_header_charset_a_non_utf8_body_falls_back_to_latin1_text():
     euro, pound = "<p>Price 5€</p>".encode("cp1252"), "<p>Price 5£</p>".encode("cp1252")
     he, ke = pw.fingerprint(euro, "text/html")
     hp, kp = pw.fingerprint(pound, "text/html")
-    assert ke == kp == "raw-bytes" and he == hashlib.sha256(euro).hexdigest() and he != hp
+    assert ke == kp == VIS and he != hp                            # distinct bytes stay distinct, kind unchanged
+    assert he == hashlib.sha256(euro[3:-4].decode("latin-1").encode("utf-8")).hexdigest()
     assert pw.fingerprint(euro, "text/html; charset=windows-1252")[1] == VIS      # a named charset still decodes
+
+
+def test_an_ascii_day_then_a_cp1252_day_is_a_content_change():
+    ascii_body = "<p>Price 5 EUR</p>"
+    hist = [pw.PageRecord(f"https://{H}/a", H, "fetched", 200, None, None,
+                          pw.fingerprint(ascii_body.encode(), "text/html")[0], len(ascii_body),
+                          "2026-11-27T12:00:00Z", VIS)]
+    c = Clock()
+    body = "<p>Price 5€</p>".encode("cp1252")
+    site = Site(c, {("GET", H + "/a"): httpx.Response(200, content=body, headers={"Content-Type": "text/html"})})
+    (r,) = check(site, urls("/a"), c, earlier={f"https://{H}/a": hist})
+    assert r.outcome == "changed" and r.hash_kind == VIS
+    (item,) = pw.changes({r.url: hist}, [r])
+    assert item.kind == "content-changed"
 
 
 def test_every_request_carries_the_fixed_user_agent():

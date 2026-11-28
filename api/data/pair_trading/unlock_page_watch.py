@@ -4,9 +4,11 @@ Records only whether each project page cited by an effective curated entry chang
 status, `ETag`, `Last-Modified`, a body fingerprint (GET only) with its `hash_kind`, byte count and fetch time. The
 fingerprint (REF 12.1, CR-P06-WATCH-TEXT) is SHA-256 of the visible text for HTML (`script`, `style`, `noscript`,
 `template` contents and comments dropped, whitespace collapsed), of the whitespace-collapsed text for other text
-types (`text/*`, JSON, XML, TOML), else of the raw bytes. A body is held in memory only for the hash and dropped;
-neither the body nor its text is ever written or logged. A check whose `hash_kind` differs from the newest earlier
-hashed record's (or follows one without `hash_kind`) is a baseline: no review item, check 1 of the varies rule.
+types (`text/*`, JSON, XML, TOML), else of the raw bytes. Text is decoded with the header's charset; without one,
+by a UTF-8/UTF-16 BOM, else strict UTF-8, else latin-1 (distinct bytes stay distinct; the kind never flips with the
+bytes). A body is held in memory only for the hash and dropped; neither the body nor its text is ever written or
+logged. A check whose `hash_kind` differs from the newest earlier hashed record's (or follows one without
+`hash_kind`) is a baseline: no review item, check 1 of the varies rule.
 
 Rules: robots.txt per host per run under RFC 9309 (product token `justowling-unlock-watch`, else `*`; longest
 match wins, `Allow` wins a tie, `*` and `$`; 2xx parsed, 4xx no restriction, 5xx or unreachable everything
@@ -107,10 +109,11 @@ class _VisibleText(HTMLParser):
             self.parts.append(data)
 
 
-def _decode(body: bytes, content_type: str) -> str | None:
+def _decode(body: bytes, content_type: str) -> str:
     """Text of a body: the header's charset (undecodable bytes replaced); without one (or an unknown one) a UTF-8 or
-    UTF-16 BOM, else strict UTF-8. `None` when no charset is named and the body is not UTF-8: the caller hashes the
-    raw bytes so a change in non-ASCII bytes is never lost to replacement characters."""
+    UTF-16 BOM, else strict UTF-8, else latin-1. latin-1 never fails and maps each byte to its own character, so a
+    non-UTF-8 page without a charset keeps `visible-text-v1` and a change in its non-ASCII bytes still changes the
+    hash (the kind must not flip with the bytes, or that day would be a silent baseline)."""
     m = re.search(r"charset\s*=\s*[\"']?([\w.:-]+)", content_type, re.I)
     if m:
         try:
@@ -126,7 +129,7 @@ def _decode(body: bytes, content_type: str) -> str | None:
     try:
         return body.decode(codec)
     except UnicodeDecodeError:
-        return None
+        return body.decode("latin-1")
 
 
 def fingerprint(body: bytes, content_type: str | None) -> tuple[str, str]:
@@ -137,8 +140,6 @@ def fingerprint(body: bytes, content_type: str | None) -> tuple[str, str]:
     if not (is_html or mime.startswith("text/") or mime in _TEXT_TYPES or mime.endswith(("+json", "+xml"))):
         return hashlib.sha256(body).hexdigest(), HASH_RAW
     text = _decode(body, ctype)
-    if text is None:
-        return hashlib.sha256(body).hexdigest(), HASH_RAW
     if is_html:
         p = _VisibleText()
         p.feed(text)
