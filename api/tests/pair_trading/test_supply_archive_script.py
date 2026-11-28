@@ -241,17 +241,50 @@ def test_curated_status_write_failing_keeps_the_run_and_its_members(world, monke
     assert "curated-unlock-schedules: status not recorded (PermissionError)" in caplog.text
 
 
-def test_curated_step_raising_still_runs_the_other_sources(world, monkeypatch, caplog):
-    seed_supply()
-    monkeypatch.setattr(sa, "write_run", _fail_for_curated(sa.write_run, OSError("disk full")))
-    with caplog.at_level(logging.INFO):
-        code, _ = run(world)
-    d = date(2026, 11, 27)
-    assert "supply_inputs.json" in sa.read_day("coingecko-supply", d).members
-    assert "pages.json" in sa.read_day("unlock-page-watch", d).members
-    assert code == 2
-    assert "step failed: OSError" in caplog.text
+def _effective_xrp(world):
+    e = json.loads(FIX.read_text(encoding="utf-8"))
+    e.update(coin_id="ripple", symbol="XRP")
+    e["onchain_checks"] = [{"kind": "xrpl-escrow", "accounts": [ACCT],
+                            "accounts_source_url": "https://docs.quartzine.test/accounts"}]
+    e["review"].update(status="approved", approved_on="2026-11-26", approved_by="owner", record_ref="t",
+                       content_sha256=us.content_sha256(e))
+    (world / "ripple.json").write_bytes(us.dump_entry(e))
 
+
+def _xrpl_transport():
+    return client(lambda req: httpx.Response(200, json={"result": {
+        "account_objects": [], "validated": True, "ledger_index": 5, "status": "success"}}))
+
+
+def _run_with_xrpl(world, now):
+    c = Clock(now)
+    tp, seen = site()
+    code = oneshot.run(now=now, curated_root=world, transports={"unlock-page-watch": tp,
+                                                                "xrpl-escrow": _xrpl_transport()},
+                       clock=c, sleep=c.sleep)
+    return code, seen
+
+
+def test_curated_step_raising_skips_xrpl_and_watch_so_a_rerun_fills_them(world, monkeypatch, caplog):
+    seed_supply()
+    _effective_xrp(world)
+    real = sa.write_run
+    monkeypatch.setattr(sa, "write_run", _fail_for_curated(real, OSError("disk full")))
+    with caplog.at_level(logging.INFO):
+        code, seen = _run_with_xrpl(world, NOW)
+    d = date(2026, 11, 27)
+    assert code == 2 and "step failed: OSError" in caplog.text
+    assert "supply_inputs.json" in sa.read_day("coingecko-supply", d).members
+    for s in ("xrpl-escrow", "unlock-page-watch"):
+        day = sa.read_day(s, d)
+        assert not day.members and [x["outcome"] for x in day.runs] == ["skipped: curated step failed"], s
+    assert seen == []
+    monkeypatch.setattr(sa, "write_run", real)                       # the fault is gone; same UTC day
+    code2, seen2 = _run_with_xrpl(world, NOW + timedelta(hours=1))
+    assert code2 == 0 and seen2
+    xr = sa.read_day("xrpl-escrow", d).members
+    assert json.loads(xr["check.json"])["status"] == "complete" and "escrows.json" in xr
+    assert {"pages.json", "review_needed.json"} <= set(sa.read_day("unlock-page-watch", d).members)
 
 
 @pytest.mark.parametrize("age", [None, timedelta(hours=24, seconds=1)])
@@ -279,19 +312,8 @@ def test_unreadable_newest_snapshot_falls_back_to_the_next_readable(world):
 
 def test_xrpl_runs_against_an_effective_xrp_entry(world):
     seed_supply()
-    e = json.loads(FIX.read_text(encoding="utf-8"))
-    e.update(coin_id="ripple", symbol="XRP")
-    e["onchain_checks"] = [{"kind": "xrpl-escrow", "accounts": [ACCT],
-                            "accounts_source_url": "https://docs.quartzine.test/accounts"}]
-    e["review"].update(status="approved", approved_on="2026-11-26", approved_by="owner", record_ref="t",
-                       content_sha256=us.content_sha256(e))
-    (world / "ripple.json").write_bytes(us.dump_entry(e))
-    xr = client(lambda req: httpx.Response(200, json={"result": {
-        "account_objects": [], "validated": True, "ledger_index": 5, "status": "success"}}))
-    c = Clock(NOW)
-    tp, _ = site()
-    code = oneshot.run(now=NOW, curated_root=world, transports={"unlock-page-watch": tp, "xrpl-escrow": xr},
-                       clock=c, sleep=c.sleep)
+    _effective_xrp(world)
+    code, _ = _run_with_xrpl(world, NOW)
     day = sa.read_day("xrpl-escrow", date(2026, 11, 27))
     assert code == 0 and set(day.members) == {"escrows.json", "check.json"}
     assert json.loads(day.members["check.json"])["status"] == "complete"

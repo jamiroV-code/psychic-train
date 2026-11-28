@@ -42,6 +42,7 @@ CURATED, SUPPLY, XRPL, WATCH = "curated-unlock-schedules", "coingecko-supply", "
 REQUIRED = (CURATED, SUPPLY)
 SNAPSHOT_MAX_AGE = timedelta(hours=24)
 XRP_ID = "ripple"
+SKIPPED_CURATED = "skipped: curated step failed"
 
 
 def _iso(t: datetime) -> str:
@@ -55,6 +56,7 @@ class _Run:
         self.flags: list[str] = []
         self.not_approved: list[str] = []
         self.curated_failed = False
+        self.curated_raised = False       # the curated step raised: its set is unknown, XRPL and watcher wait
 
     def member(self, source_id: str, name: str, payload: bytes, outcomes: dict, details: dict) -> str:
         r = supply_archive.write_member(source_id, self.run_date, name, payload, {}, run_date=self.run_date)
@@ -210,6 +212,9 @@ def _xrpl(r: _Run, cs, transports, clock, sleep) -> list[dict]:
     if not sources.permits(XRPL, "collect"):
         r.run_file(XRPL, {"outcome": "skipped: source pending", "members": {}})
         return []
+    if r.curated_raised:                  # no member, so a same-day rerun can still write the real results
+        r.run_file(XRPL, {"outcome": SKIPPED_CURATED, "members": {}})
+        return []
     existing = supply_archive.read_day(XRPL, r.run_date).members
     if "check.json" in existing:
         r.run_file(XRPL, {"outcome": "done", "members": {"check.json": "already-present"}})
@@ -253,6 +258,9 @@ def _history(before: date) -> dict[str, list[unlock_page_watch.PageRecord]]:
 def _watch(r: _Run, cs, transports, clock, sleep) -> None:
     if not sources.permits(WATCH, "collect"):
         r.run_file(WATCH, {"outcome": "skipped: source pending", "members": {}})
+        return
+    if r.curated_raised:
+        r.run_file(WATCH, {"outcome": SKIPPED_CURATED, "members": {}})
         return
     if "pages.json" in supply_archive.read_day(WATCH, r.run_date).members:
         r.run_file(WATCH, {"outcome": "done", "members": {"pages.json": "already-present"}})
@@ -305,7 +313,7 @@ def run(*, now: datetime, curated_root: Path | None = None, transports: dict | N
     except Exception as exc:  # noqa: BLE001 - like every step: the other sources still run today
         log.exception("archive step failed")
         cs = None
-        r.curated_failed = True
+        r.curated_failed = r.curated_raised = True
         r.flags.append(f"step failed: {type(exc).__name__}")
         _record_status(r, CURATED, ok=False, at=r.run_at, reason=f"step failed: {type(exc).__name__}")
     eligible: list[str] = []
