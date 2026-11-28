@@ -16,6 +16,8 @@ from api.tests.pair_trading.cg_fakes import approve, client, set_pending
 
 H = "docs.quartzine.test"
 MARKER = "PLANTED-BODY-MARKER-7f3a"
+VIS = "visible-text-v1"
+HTML = {"Content-Type": "text/html; charset=utf-8"}
 
 
 class Clock:
@@ -132,13 +134,55 @@ def test_first_check_is_one_get_with_a_hash_and_the_body_is_never_kept(caplog):
     assert [s[1] for s in site.seen] == ["GET", "GET"]
     body = f"<html>{MARKER}</html>".encode()
     assert r.outcome == "fetched" and r.sha256 == hashlib.sha256(body).hexdigest() and r.bytes == len(body)
+    assert r.hash_kind == VIS                                       # text/plain: whitespace-collapsed text
     assert r.etag == '"v1"' and r.status == 200
     assert set(pw.record_doc(r)) == {"url", "host", "outcome", "status", "etag", "last_modified", "sha256",
-                                     "bytes", "fetched_at"}
+                                     "bytes", "fetched_at", "hash_kind"}
     assert MARKER not in caplog.text and MARKER not in json.dumps(pw.record_doc(r))
     for p in cache.CACHE_ROOT.rglob("*"):
         if p.is_file():
             assert MARKER.encode() not in p.read_bytes()
+
+
+def test_html_body_is_hashed_as_visible_text_and_never_kept(caplog):
+    caplog.set_level(logging.DEBUG)
+    body = f"<html><head><script>var k='{MARKER}';</script></head><body><p>Visible {MARKER}</p></body></html>"
+    (r,), _, _ = first({("GET", H + "/a"): page(body=body, **HTML)}, "/a")
+    assert r.hash_kind == VIS and r.sha256 == hashlib.sha256(f"Visible {MARKER}".encode()).hexdigest()
+    assert r.bytes == len(body.encode())
+    assert MARKER not in caplog.text and MARKER not in json.dumps(pw.record_doc(r))
+    for p in cache.CACHE_ROOT.rglob("*"):
+        if p.is_file():
+            assert MARKER.encode() not in p.read_bytes()
+
+
+A = ('<html><head><style>p{color:red}</style><script nonce="abc">var t=1;</script></head><body><!-- build 1 -->'
+     '<p class="x">Block   reward\n is <b>8</b> TRX</p><noscript>enable js</noscript>'
+     '<template><p>hidden</p></template></body></html>')
+B = ('<html><head><style>p{color:blue}</style><script nonce="zzz">var t=2;</script></head><body><!-- build 2 -->'
+     '<p class="y" data-id="9">Block reward is <b>8</b>  TRX</p><noscript>other</noscript>'
+     '<template><p>gone</p></template></body></html>')
+
+
+def test_visible_text_ignores_code_comments_attributes_and_whitespace():
+    ha, ka = pw.fingerprint(A.encode(), "text/html; charset=utf-8")
+    hb, kb = pw.fingerprint(B.encode(), "text/html")
+    hc, _ = pw.fingerprint(A.replace("<b>8</b>", "<b>16</b>").encode(), "text/html")
+    assert ka == kb == VIS and ha == hb != hc
+    assert ha == hashlib.sha256(b"Block reward is 8 TRX").hexdigest()
+
+
+@pytest.mark.parametrize("body,ctype,want,kind", [
+    (b"a  b\n\tc ", "text/plain; charset=utf-8", b"a b c", VIS),
+    (b'{"a":  1}', "application/json", b'{"a": 1}', VIS),
+    (b"k =  1\n", "application/toml", b"k = 1", VIS),
+    (b"<a>  x </a>", "application/xml", b"<a> x </a>", VIS),
+    (b"\x00\x01  raw", "application/pdf", b"\x00\x01  raw", "raw-bytes"),
+    (b"<p>x  y</p>", None, b"<p>x  y</p>", "raw-bytes"),
+])
+def test_text_types_collapse_whitespace_other_types_keep_raw_bytes(body, ctype, want, kind):
+    assert pw.fingerprint(body, ctype) == (hashlib.sha256(want).hexdigest(), kind)
+
 
 
 def test_every_request_carries_the_fixed_user_agent():
@@ -161,9 +205,46 @@ def later(routes, prev):
     return r, site
 
 
-def prev_record(etag='"v1"', body=f"<html>{MARKER}</html>"):
+def prev_record(etag='"v1"', body=f"<html>{MARKER}</html>", hash_kind=VIS):
     return pw.PageRecord(f"https://{H}/a", H, "fetched", 200, etag, None, hashlib.sha256(body.encode()).hexdigest(),
-                         len(body), "2026-11-26T12:00:00Z")
+                         len(body), "2026-11-26T12:00:00Z", hash_kind)
+
+
+def test_a_record_without_hash_kind_makes_the_next_check_a_baseline():
+    old = prev_record(body="<html>other bytes</html>", hash_kind=None)
+    r, site = later({("HEAD", H + "/a"): page(body=""), ("GET", H + "/a"): page(body="<p>now</p>", **HTML)}, old)
+    assert [s[1] for s in site.seen] == ["GET", "GET"] and r.outcome == "fetched" and r.hash_kind == VIS
+    assert pw.changes({r.url: [old]}, [r]) == []
+
+
+def test_a_different_hash_kind_makes_the_new_check_a_baseline():
+    old = prev_record(body="<html>raw</html>", hash_kind="raw-bytes")
+    r, _ = later({("HEAD", H + "/a"): page(body="", etag='"v2"'),
+                  ("GET", H + "/a"): page(body="<p>new</p>", etag='"v2"', **HTML)}, old)
+    assert r.outcome == "fetched" and r.hash_kind == VIS
+    assert pw.changes({r.url: [old]}, [r]) == []
+
+
+def _rec(outcome, sha, kind, day):
+    return pw.PageRecord(f"https://{H}/a", H, outcome, 200, None, None, hashlib.sha256(sha.encode()).hexdigest(), 1,
+                         f"2026-11-{day}T12:00:00Z", kind)
+
+
+def test_the_baseline_after_a_hash_kind_switch_is_check_one_of_the_varies_rule():
+    hist = [_rec("changed", "v3", VIS, 25), _rec("changed", "v2", VIS, 24), _rec("fetched", "v1", VIS, 23),
+            _rec("changed", "old2", None, 22), _rec("fetched", "old1", None, 21)]
+    c = Clock()
+    site = Site(c, {("GET", H + "/a"): page(body="v4", etag=None)})
+    (r,) = check(site, urls("/a"), c, earlier={f"https://{H}/a": hist})
+    assert r.outcome == "content-varies-each-fetch"
+
+
+def test_a_varies_record_from_before_the_switch_does_not_keep_validator_mode():
+    hist = [_rec("content-varies-each-fetch", "old", None, 21)]
+    c = Clock()
+    site = Site(c, {("HEAD", H + "/a"): httpx.Response(200), ("GET", H + "/a"): page(body="v1", etag=None)})
+    (r,) = check(site, urls("/a"), c, earlier={f"https://{H}/a": hist})
+    assert r.outcome == "fetched" and r.hash_kind == VIS and [s[1] for s in site.seen] == ["GET", "GET"]
 
 
 def test_later_head_with_same_etag_makes_no_get():
@@ -296,7 +377,7 @@ def test_content_varies_each_fetch_after_three_changed_checks():
     hist = []
     for i in range(3):
         rec = pw.PageRecord(f"https://{H}/a", H, "fetched" if i == 0 else "changed", 200, None, None,
-                            hashlib.sha256(str(i).encode()).hexdigest(), 1, f"2026-11-2{i}T12:00:00Z")
+                            hashlib.sha256(str(i).encode()).hexdigest(), 1, f"2026-11-2{i}T12:00:00Z", VIS)
         hist.insert(0, rec)
     c = Clock()
     site = Site(c, {("HEAD", H + "/a"): httpx.Response(200), ("GET", H + "/a"): page(body="fresh", etag=None)})
@@ -313,7 +394,8 @@ def test_content_varies_each_fetch_after_three_changed_checks():
 
 def _varies_history(etag):
     url = f"https://{H}/a"
-    varies = pw.PageRecord(url, H, "content-varies-each-fetch", 200, etag, None, "f" * 64, 1, "2026-11-20T12:00:00Z")
+    varies = pw.PageRecord(url, H, "content-varies-each-fetch", 200, etag, None, "f" * 64, 1, "2026-11-20T12:00:00Z",
+                           VIS)
     unchanged = pw.PageRecord(url, H, "unchanged", 200, etag, None, None, None, "2026-11-21T12:00:00Z")
     deferred = pw.PageRecord(url, H, "deferred", None, None, None, None, None, None)
     return [deferred, unchanged, varies]                            # newest first: a skipped day on top

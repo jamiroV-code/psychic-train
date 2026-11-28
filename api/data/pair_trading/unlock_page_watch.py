@@ -1,8 +1,12 @@
 """Cited-page watcher (Phase 06 Stage 1, S1-E1; decision 18; source `unlock-page-watch`).
 
 Records only whether each project page cited by an effective curated entry changed: per URL the outcome, HTTP
-status, `ETag`, `Last-Modified`, SHA-256 of the decoded body (GET only), byte count and fetch time. A body is
-streamed into the hash and discarded; it is never written or logged.
+status, `ETag`, `Last-Modified`, a body fingerprint (GET only) with its `hash_kind`, byte count and fetch time. The
+fingerprint (REF 12.1, CR-P06-WATCH-TEXT) is SHA-256 of the visible text for HTML (`script`, `style`, `noscript`,
+`template` contents and comments dropped, whitespace collapsed), of the whitespace-collapsed text for other text
+types (`text/*`, JSON, XML, TOML), else of the raw bytes. A body is held in memory only for the hash and dropped;
+neither the body nor its text is ever written or logged. A check whose `hash_kind` differs from the newest earlier
+hashed record's (or follows one without `hash_kind`) is a baseline: no review item, check 1 of the varies rule.
 
 Rules: robots.txt per host per run under RFC 9309 (product token `justowling-unlock-watch`, else `*`; longest
 match wins, `Allow` wins a tie, `*` and `$`; 2xx parsed, 4xx no restriction, 5xx or unreachable everything
@@ -19,6 +23,8 @@ import re
 import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
+from html.parser import HTMLParser
+from itertools import takewhile
 from urllib.parse import urljoin, urlsplit
 
 import httpx
@@ -38,6 +44,13 @@ MAX_REDIRECTS = 5
 TIMEOUT_S = 20.0
 REFUSED = {401, 403, 429, 503}
 VARIES_AFTER = 3                                # changed checks with unchanged validators before `content-varies`
+HASH_VISIBLE = "visible-text-v1"
+HASH_RAW = "raw-bytes"
+HASH_KINDS = (HASH_VISIBLE, HASH_RAW)           # an earlier record outside these (none: before the fix) is no base
+_HIDDEN = {"script", "style", "noscript", "template"}
+_HTML_TYPES = {"text/html", "application/xhtml+xml"}
+_TEXT_TYPES = {"application/json", "application/xml", "application/toml"}
+_WS = re.compile(r"\s+")
 
 
 @dataclass(frozen=True)
@@ -51,6 +64,7 @@ class PageRecord:
     sha256: str | None
     bytes: int | None
     fetched_at: str | None
+    hash_kind: str | None = None                # "visible-text-v1" | "raw-bytes"; None without a body hash
 
 
 @dataclass(frozen=True)
@@ -68,6 +82,53 @@ def record_doc(r: PageRecord) -> dict:
 
 def record_from(doc: dict) -> PageRecord:
     return PageRecord(**{k: doc.get(k) for k in PageRecord.__dataclass_fields__})
+
+
+# --- body fingerprint ----------------------------------------------------------------------------------------------
+
+class _VisibleText(HTMLParser):
+    """Text nodes in document order outside `script`/`style`/`noscript`/`template`; comments are never reported."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.hidden = 0
+        self.parts: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _HIDDEN:
+            self.hidden += 1
+
+    def handle_endtag(self, tag):
+        if tag in _HIDDEN and self.hidden:
+            self.hidden -= 1
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.parts.append(data)
+
+
+def _decode(body: bytes, content_type: str) -> str:
+    m = re.search(r"charset\s*=\s*[\"']?([\w.:-]+)", content_type, re.I)
+    try:
+        return body.decode(m.group(1) if m else "utf-8", "replace")
+    except LookupError:
+        return body.decode("utf-8", "replace")
+
+
+def fingerprint(body: bytes, content_type: str | None) -> tuple[str, str]:
+    """`(sha256 hex, hash_kind)` of a decoded body; nothing of the body or its text is kept."""
+    ctype = content_type or ""
+    mime = ctype.split(";")[0].strip().lower()
+    if mime in _HTML_TYPES:
+        p = _VisibleText()
+        p.feed(_decode(body, ctype))
+        p.close()
+        text = "".join(p.parts)
+    elif mime.startswith("text/") or mime in _TEXT_TYPES or mime.endswith(("+json", "+xml")):
+        text = _decode(body, ctype)
+    else:
+        return hashlib.sha256(body).hexdigest(), HASH_RAW
+    return hashlib.sha256(_WS.sub(" ", text).strip().encode("utf-8")).hexdigest(), HASH_VISIBLE
 
 
 # --- robots (RFC 9309) ---------------------------------------------------------------------------------------------
@@ -206,19 +267,21 @@ class _Host:
         self.pacers.last[host] = self.clock()
 
     def send(self, method: str, url: str):
-        """One request: `(status, headers, sha256, bytes, too_large)`; the body is hashed and dropped."""
+        """One request: `(status, headers, sha256, hash_kind, bytes, too_large)`; the body is fingerprinted and
+        dropped."""
         self.wait(urlsplit(url).hostname or "")
         headers = {"User-Agent": USER_AGENT}
         with self.client.stream(method, url, headers=headers, follow_redirects=False) as resp:
             if method == "HEAD" or not (200 <= resp.status_code < 300):
-                return resp.status_code, resp.headers, None, None, False
-            h, n = hashlib.sha256(), 0
+                return resp.status_code, resp.headers, None, None, None, False
+            buf, n = bytearray(), 0
             for chunk in resp.iter_bytes():
                 n += len(chunk)
                 if n > MAX_BYTES:
-                    return resp.status_code, resp.headers, None, n, True
-                h.update(chunk)
-            return resp.status_code, resp.headers, h.hexdigest(), n, False
+                    return resp.status_code, resp.headers, None, None, n, True
+                buf += chunk
+            sha, kind = fingerprint(bytes(buf), resp.headers.get("content-type"))
+            return resp.status_code, resp.headers, sha, kind, n, False
 
 
 def _robots(host_io: _Host, host: str) -> Robots:
@@ -259,8 +322,15 @@ def _hashed(history: list[PageRecord]) -> list[PageRecord]:
     return [r for r in history if r.sha256]
 
 
+def _base(history: list[PageRecord]) -> PageRecord | None:
+    """The newest hashed record, if its `hash_kind` is a current one; else `None` (the next check is a baseline)."""
+    hashed = _hashed(history)
+    return hashed[0] if hashed and hashed[0].hash_kind in HASH_KINDS else None
+
+
 def _varies_mode(history: list[PageRecord]) -> bool:
-    return any(r.outcome == "content-varies-each-fetch" for r in history)
+    base = _base(history)
+    return base is not None and base.outcome == "content-varies-each-fetch"
 
 
 def _with_validators(history: list[PageRecord]) -> PageRecord | None:
@@ -270,7 +340,7 @@ def _with_validators(history: list[PageRecord]) -> PageRecord | None:
 
 def _becomes_varies(history: list[PageRecord], new: PageRecord) -> bool:
     """Every hashed check so far changed the hash while `ETag`/`Last-Modified` stayed the same."""
-    seq = list(reversed(_hashed(history))) + [new]
+    seq = list(reversed(list(takewhile(lambda r: r.hash_kind == new.hash_kind, _hashed(history))))) + [new]
     if len(seq) != VARIES_AFTER + 1:
         return False
     for a, b in zip(seq, seq[1:]):
@@ -282,16 +352,17 @@ def _becomes_varies(history: list[PageRecord], new: PageRecord) -> bool:
 def _check_url(io: _Host, u: CitedUrl, robots_for, approved: set[str], history: list[PageRecord],
                now_iso) -> PageRecord:
     prev = _with_validators(history)
-    base = _hashed(history)[0] if _hashed(history) else None
+    base = _base(history)
 
-    def rec(outcome, status=None, headers=None, sha=None, n=None):
+    def rec(outcome, status=None, headers=None, sha=None, n=None, kind=None):
         h = headers or {}
-        return PageRecord(u.url, u.host, outcome, status, h.get("etag"), h.get("last-modified"), sha, n, now_iso())
+        return PageRecord(u.url, u.host, outcome, status, h.get("etag"), h.get("last-modified"), sha, n, now_iso(),
+                          kind)
 
     def follow(method: str):
         url = u.url
         for hop in range(MAX_REDIRECTS + 1):
-            status, headers, sha, n, big = io.send(method, url)
+            status, headers, sha, kind, n, big = io.send(method, url)
             if _refusal(status, headers):
                 raise _Refused(rec("refused", status, headers))
             if status in (301, 302, 303, 307, 308) and headers.get("location"):
@@ -305,14 +376,14 @@ def _check_url(io: _Host, u: CitedUrl, robots_for, approved: set[str], history: 
                 continue
             if big:
                 return rec("too-large", status, headers, None, n)
-            return status, headers, sha, n
+            return status, headers, sha, kind, n
         return rec("too-many-redirects")
 
     if _varies_mode(history):
         got = follow("HEAD")
         if isinstance(got, PageRecord):
             return got
-        status, headers, _, _ = got
+        status, headers, _, _, _ = got
         if not headers.get("etag") and not headers.get("last-modified"):
             return rec("not-watchable", status, headers)
         same = prev is not None and (headers.get("etag"), headers.get("last-modified")) == (
@@ -323,23 +394,23 @@ def _check_url(io: _Host, u: CitedUrl, robots_for, approved: set[str], history: 
         got = follow("HEAD")
         if isinstance(got, PageRecord):
             return got
-        status, headers, _, _ = got
+        status, headers, _, _, _ = got
         et, lm = headers.get("etag"), headers.get("last-modified")
         if 200 <= status < 300 and (et or lm) and (et, lm) == (base.etag, base.last_modified):
             return rec("unchanged", status, headers)
     got = follow("GET")
     if isinstance(got, PageRecord):
         return got
-    status, headers, sha, n = got
+    status, headers, sha, kind, n = got
     if not (200 <= status < 300):
         return rec("http-status", status, headers)
-    if base is None:
-        return rec("fetched", status, headers, sha, n)
-    new = rec("changed" if sha != base.sha256 else "unchanged", status, headers, sha, n)
+    if base is None or base.hash_kind != kind:                       # first check, or a new kind: a baseline
+        return rec("fetched", status, headers, sha, n, kind)
+    new = rec("changed" if sha != base.sha256 else "unchanged", status, headers, sha, n, kind)
     if sha != base.sha256 and _becomes_varies(history, new):
-        return rec("content-varies-each-fetch", status, headers, sha, n)
+        return rec("content-varies-each-fetch", status, headers, sha, n, kind)
     if sha == base.sha256 and (new.etag, new.last_modified) != (base.etag, base.last_modified):
-        return rec("metadata-changed", status, headers, sha, n)
+        return rec("metadata-changed", status, headers, sha, n, kind)
     return new
 
 
@@ -423,8 +494,9 @@ def _class(status: int | None) -> int | None:
 
 def changes(earlier: dict[str, list[PageRecord]], later: list[PageRecord],
             citations: dict[str, list] | None = None) -> list[ReviewItem]:
-    """Review items: status class changed, body hash changed, validators changed in validator-only mode, or a URL
-    newly marked `content-varies-each-fetch`. `metadata-changed` raises nothing."""
+    """Review items: status class changed, body hash changed (same `hash_kind` only: a new kind is a baseline),
+    validators changed in validator-only mode, or a URL newly marked `content-varies-each-fetch`.
+    `metadata-changed` raises nothing."""
     cites = citations or {}
     items = []
     for r in later:
@@ -438,7 +510,8 @@ def changes(earlier: dict[str, list[PageRecord]], later: list[PageRecord],
             kind, prev = "validators-changed", _with_validators(hist)
         elif r.status is not None and last_status is not None and _class(r.status) != _class(last_status.status):
             kind, prev = "status-changed", last_status
-        elif r.sha256 and last_hash is not None and r.sha256 != last_hash.sha256:
+        elif (r.sha256 and last_hash is not None and r.hash_kind == last_hash.hash_kind
+              and r.sha256 != last_hash.sha256):
             kind, prev = "content-changed", last_hash
         if kind:
             items.append(ReviewItem(r.url, kind, record_doc(prev) if prev else None, record_doc(r),
