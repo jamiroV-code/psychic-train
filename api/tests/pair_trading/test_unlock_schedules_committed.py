@@ -62,6 +62,18 @@ def test_every_host_of_an_approved_entry_is_in_the_watch_row():
     assert set(us.project_hosts(approved)) <= hosts
 
 
+def test_the_committed_manual_recheck_list_is_whitebit_wbt_cited_by_an_approved_entry(monkeypatch):
+    from api.data.pair_trading import unlock_page_watch as pw
+    monkeypatch.setenv("PAIR_TRADING_SOURCES_PATH", str(REAL_SOURCES))
+    listed = pw.manual_recheck()
+    assert list(listed) == ["https://whitebit.com/wbt"]
+    e = listed["https://whitebit.com/wbt"]
+    assert e["decided_on"] == "2026-11-28"
+    assert e["record_ref"].endswith("#wbt-page-on-the-manual-re-check-list-28-11-26")
+    cited = {u.url for u in us.cited_urls(_real()) if u.coin_id == "whitebit"}
+    assert "https://whitebit.com/wbt" in cited                       # still cited: the curation batch sees it
+
+
 def test_stage1_rows_are_pinned():
     rows = _rows()
     for sid, (label, family, hosts, docs, key, stale, status, day, scope, ref) in PINS.items():

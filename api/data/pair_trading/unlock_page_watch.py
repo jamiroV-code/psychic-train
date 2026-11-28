@@ -16,15 +16,18 @@ disallowed); the fixed User-Agent with no contact (owner item 5, 2026-11-18); on
 time, at least 10 s apart (or the host's `Crawl-delay`), at most 30 URLs per host per run (oldest-checked first),
 a 30-minute stop; 401/403/429/503 or `cf-mitigated: challenge` = `refused`, no retry, the host's other URLs
 `skipped-host-refused`; redirects followed by hand, at most 5, only inside approved hosts and only where robots
-allow. A header change confirmed by an unchanged hash is `metadata-changed` and raises nothing.
+allow. A header change confirmed by an unchanged hash is `metadata-changed` and raises nothing. A URL on the owner's
+manual re-check list (`manual_recheck` in this source's registry row) gets no request and a `manual-recheck`
+record; once delisted, its next check is a baseline.
 """
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import time
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from html.parser import HTMLParser
 from itertools import takewhile
 from urllib.parse import urljoin, urlsplit
@@ -222,19 +225,51 @@ def _skip(u: CitedUrl, outcome: str) -> PageRecord:
     return PageRecord(u.url, u.host, outcome, None, None, None, None, None, None)
 
 
-def plan_rows(rows: list[CitedUrl], approved_hosts) -> tuple[list[CitedUrl], list[PageRecord]]:
-    """Watchable URLs (one row per URL; effective if any citing entry is) and the `host-not-approved` ones."""
+MANUAL = "manual-recheck"                       # owner-listed URL: no request, the curation batch re-checks it
+MANUAL_KEY = "manual_recheck"                   # list in the `unlock-page-watch` row of `sources.json`
+
+
+def manual_recheck() -> dict[str, dict]:
+    """Normalised URL -> entry of the owner's manual re-check list (`url`, `reason`, `decided_on` YYYY-MM-DD,
+    `record_ref`), read from this source's row in the registry file at call time. A malformed entry raises
+    `ValueError` naming the list; an absent list is empty."""
+    doc = json.loads(sources.path().read_text(encoding="utf-8"))
+    row = next((r for r in doc.get("sources", []) if isinstance(r, dict) and r.get("id") == SOURCE_ID), {})
+    entries = row.get(MANUAL_KEY, [])
+    if not isinstance(entries, list):
+        raise ValueError(f"{SOURCE_ID}.{MANUAL_KEY} must be a list")
+    out: dict[str, dict] = {}
+    for i, e in enumerate(entries):
+        where = f"{SOURCE_ID}.{MANUAL_KEY}[{i}]"
+        norm = normalize_url(e.get("url")) if isinstance(e, dict) and isinstance(e.get("url"), str) else None
+        if norm is None:
+            raise ValueError(f"{where}: url must be an https URL")
+        for key in ("reason", "record_ref"):
+            if not isinstance(e.get(key), str) or not e[key].strip():
+                raise ValueError(f"{where}: {key} must be a non-empty string")
+        try:
+            date.fromisoformat(e.get("decided_on"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{where}: decided_on must be YYYY-MM-DD") from exc
+        out[norm[0]] = e
+    return out
+
+
+def plan_rows(rows: list[CitedUrl], approved_hosts, manual=()) -> tuple[list[CitedUrl], list[PageRecord]]:
+    """Watchable URLs (one row per URL; effective if any citing entry is), the owner's manual re-check URLs among
+    them (`manual-recheck`, no request) and the `host-not-approved` ones."""
     hosts = set(approved_hosts)
     effective: dict[str, CitedUrl] = {}
     for u in rows:
         if u.effective and u.host in hosts and u.url not in effective:
             effective[u.url] = u
-    skipped, seen = [], set(effective)
+    skipped = [_skip(u, MANUAL) for url, u in effective.items() if url in manual]
+    seen = set(effective)
     for u in rows:
         if u.url not in seen:
             seen.add(u.url)
             skipped.append(_skip(u, "host-not-approved"))
-    return list(effective.values()), skipped
+    return [u for url, u in effective.items() if url not in manual], skipped
 
 
 def plan(curated: CuratedSet, approved_hosts) -> list[CitedUrl]:
@@ -335,6 +370,13 @@ def _refusal(status: int, headers) -> bool:
     return status in REFUSED or (headers.get("cf-mitigated") or "").lower() == "challenge"
 
 
+def _since_manual(history: list[PageRecord]) -> list[PageRecord]:
+    """Records newer than the newest `manual-recheck` one: after a listing is removed the next check is a baseline
+    (no stale hash, status or validators from before the listing is compared)."""
+    cut = next((i for i, r in enumerate(history) if r.outcome == MANUAL), None)
+    return history if cut is None else history[:cut]
+
+
 def _hashed(history: list[PageRecord]) -> list[PageRecord]:
     return [r for r in history if r.sha256]
 
@@ -368,6 +410,7 @@ def _becomes_varies(history: list[PageRecord], new: PageRecord) -> bool:
 
 def _check_url(io: _Host, u: CitedUrl, robots_for, approved: set[str], history: list[PageRecord],
                now_iso) -> PageRecord:
+    history = _since_manual(history)
     prev = _with_validators(history)
     base = _base(history)
 
@@ -510,7 +553,7 @@ def _class(status: int | None) -> int | None:
 
 
 NOT_A_CHECK = {"refused", "skipped-host-refused", "deferred", "failed", "robots-disallowed", "host-not-approved",
-               "source-not-approved"}                  # no page outcome: never compared for a status-class change
+               "source-not-approved", MANUAL}          # no page outcome: never compared for a status-class change
 
 
 def _completed(r: PageRecord) -> bool:
@@ -527,7 +570,7 @@ def changes(earlier: dict[str, list[PageRecord]], later: list[PageRecord],
     cites = citations or {}
     items = []
     for r in later:
-        hist = earlier.get(r.url, [])
+        hist = _since_manual(earlier.get(r.url, []))
         last_status = next((h for h in hist if _completed(h)), None)
         last_hash = next((h for h in hist if h.sha256), None)
         kind, prev = None, None

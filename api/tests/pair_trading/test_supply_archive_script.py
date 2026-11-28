@@ -132,6 +132,47 @@ def test_full_run_writes_every_member_once(world):
         assert sa.read_day(s, d).runs and sa.read_day(s, d).runs[0]["format"] == sa.FORMAT
 
 
+def _set_manual(entries):
+    p = os.environ["PAIR_TRADING_SOURCES_PATH"]
+    doc = json.loads(open(p, encoding="utf-8").read())
+    for r in doc["sources"]:
+        if r["id"] == "unlock-page-watch":
+            r["manual_recheck"] = entries
+    open(p, "w", encoding="utf-8").write(json.dumps(doc))
+
+
+def _day(world, now, body, url):
+    seed_supply(now - timedelta(hours=1))
+    seen = []
+
+    def handler(req):
+        seen.append(str(req.url))
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(200, text=body if str(req.url) == url else "same")    # no validators: a GET each day
+    c = Clock(now)
+    code = oneshot.run(now=now, curated_root=world, transports={"unlock-page-watch": client(handler)}, clock=c,
+                       sleep=c.sleep)
+    d = now.date()
+    recs = {x["url"]: x for x in json.loads(sa.read_day("unlock-page-watch", d).members["pages.json"])["records"]}
+    items = json.loads(sa.read_day("unlock-page-watch", d).members["review_needed.json"])["items"]
+    return code, seen, recs, items
+
+
+def test_a_manual_recheck_url_is_not_fetched_and_removing_it_gives_a_baseline(world):
+    url = f"https://{H}/tokenomics"
+    code, seen, recs, _ = _day(world, NOW - timedelta(days=1), "old page", url)         # watched: a hash on file
+    assert code == 0 and recs[url]["outcome"] == "fetched"
+    _set_manual([{"url": url, "reason": "owner: re-check by hand", "decided_on": "2026-11-28",
+                  "record_ref": "plan#owner"}])
+    code, seen, recs, items = _day(world, NOW, "changed page", url)
+    assert code == 0 and url not in seen and recs[url]["outcome"] == "manual-recheck" and items == []
+    assert oneshot.sources._read_status("unlock-page-watch")["reason"] == ""
+    _set_manual([])                                                   # listing removed: watched again, a baseline
+    code, seen, recs, items = _day(world, NOW + timedelta(days=1), "changed page", url)
+    assert code == 0 and url in seen and recs[url]["outcome"] == "fetched" and items == []
+
+
 def test_a_clean_run_leaves_the_watcher_status_reason_empty(world):
     seed_supply()
     assert run(world)[0] == 0

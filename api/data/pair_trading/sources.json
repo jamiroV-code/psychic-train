@@ -462,7 +462,15 @@
         },
         "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md#owner-decisions-2026-11-18-through-main"
       },
-      "stale_after_seconds": 172800
+      "stale_after_seconds": 172800,
+      "manual_recheck": [
+        {
+          "url": "https://whitebit.com/wbt",
+          "reason": "The page's visible text carries a live WBT price, 24 h volume and 24 h change, so its fingerprint changes on every fetch (live check 2026-11-28); owner: not watchable, the next curation batch re-checks it by hand",
+          "decided_on": "2026-11-28",
+          "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md#wbt-page-on-the-manual-re-check-list-28-11-26"
+        }
+      ]
     },
     {
       "id": "xrpl-escrow",

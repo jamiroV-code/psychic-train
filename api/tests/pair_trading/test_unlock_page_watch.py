@@ -242,6 +242,59 @@ def prev_record(etag='"v1"', body=f"<html>{MARKER}</html>", hash_kind=VIS):
                          len(body), "2026-11-26T12:00:00Z", hash_kind)
 
 
+def _set_manual(entries):
+    """Set (or, with `None`, remove) the watch row's `manual_recheck` list in the test's copy of the registry."""
+    import os
+    p = os.environ["PAIR_TRADING_SOURCES_PATH"]
+    doc = json.loads(open(p, encoding="utf-8").read())
+    for r in doc["sources"]:
+        if r["id"] == "unlock-page-watch":
+            r.pop("manual_recheck", None)
+            if entries is not None:
+                r["manual_recheck"] = entries
+    open(p, "w", encoding="utf-8").write(json.dumps(doc))
+
+
+MANUAL = {"url": f"https://{H}/a", "reason": "visible text carries a live price", "decided_on": "2026-11-28",
+          "record_ref": "plan#owner-2026-11-28"}
+
+
+def test_manual_recheck_list_is_read_from_the_watch_row_and_validated():
+    _set_manual(None)
+    assert pw.manual_recheck() == {}
+    _set_manual([])
+    assert pw.manual_recheck() == {}
+    _set_manual([MANUAL])
+    assert pw.manual_recheck() == {f"https://{H}/a": MANUAL}
+    for bad in ({**MANUAL, "reason": ""}, {**MANUAL, "decided_on": "28-11-2026"}, {**MANUAL, "url": "nope"},
+                {**MANUAL, "record_ref": None}):
+        _set_manual([bad])
+        with pytest.raises(ValueError, match="manual_recheck"):
+            pw.manual_recheck()
+
+
+def test_a_manual_recheck_url_gets_no_request_and_other_urls_of_its_host_are_watched():
+    rows = urls("/a", "/b")
+    planned, skipped = pw.plan_rows(rows, {H}, manual={f"https://{H}/a": MANUAL})
+    assert [u.url for u in planned] == [f"https://{H}/b"]
+    (rec,) = skipped
+    assert (rec.url, rec.outcome, rec.status, rec.sha256, rec.fetched_at) == (f"https://{H}/a", "manual-recheck",
+                                                                             None, None, None)
+    assert pw.changes({rec.url: [prev_record()]}, [rec]) == []
+
+
+def test_after_the_listing_is_removed_the_next_check_is_a_baseline():
+    url = f"https://{H}/a"
+    hist = [pw.PageRecord(url, H, "manual-recheck", None, None, None, None, None, None),
+            pw.PageRecord(url, H, "manual-recheck", None, None, None, None, None, None),
+            prev_record(body="<html>weeks old</html>")]
+    c = Clock()
+    site = Site(c, {("HEAD", H + "/a"): page(body=""), ("GET", H + "/a"): page(body="today", etag=None)})
+    (r,) = check(site, urls("/a"), c, earlier={url: hist})
+    assert r.outcome == "fetched" and [s[1] for s in site.seen] == ["GET", "GET"]
+    assert pw.changes({url: hist}, [r]) == []
+
+
 def test_a_record_without_hash_kind_makes_the_next_check_a_baseline():
     old = prev_record(body="<html>other bytes</html>", hash_kind=None)
     r, site = later({("HEAD", H + "/a"): page(body=""), ("GET", H + "/a"): page(body="<p>now</p>", **HTML)}, old)

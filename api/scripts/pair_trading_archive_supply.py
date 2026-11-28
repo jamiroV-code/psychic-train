@@ -268,7 +268,7 @@ def _watch(r: _Run, cs, transports, clock, sleep) -> None:
         return
     hosts = set(sources.get(WATCH).hosts)
     rows = unlock_schedules.cited_urls(cs) if cs is not None else []
-    planned, skipped = unlock_page_watch.plan_rows(rows, hosts)
+    planned, skipped = unlock_page_watch.plan_rows(rows, hosts, manual=unlock_page_watch.manual_recheck())
     earlier = _history(r.run_date)
     deadline = clock() + unlock_page_watch.MAX_RUN_S
     pacers = unlock_page_watch.Pacers()                    # one pacer per host for the whole run (redirects too)
@@ -385,13 +385,16 @@ def dry_run(*, now: datetime, curated_root: Path | None, transports: dict, out) 
         for p, (types, n) in sorted(_key_tree([pg["result"] for pg in res.pages]).items()):
             print(f"   {p}  {'/'.join(sorted(types))}  x{n}", file=out)
     planned, skipped = unlock_page_watch.plan_rows(unlock_schedules.cited_urls(cs),
-                                                   set(sources.get(WATCH).hosts) if WATCH in sources.load() else set())
+                                                   set(sources.get(WATCH).hosts) if WATCH in sources.load() else set(),
+                                                   manual=unlock_page_watch.manual_recheck())
     hosts: dict[str, int] = {}
     for x in planned:
         hosts[x.host] = hosts.get(x.host, 0) + 1
     for h, n in sorted(hosts.items()):
         print(f"watcher: {h}: {n} URL(s) planned", file=out)
-    print(f"watcher: {len(skipped)} URL(s) host-not-approved or not effective; no request made", file=out)
+    manual = sum(x.outcome == unlock_page_watch.MANUAL for x in skipped)
+    print(f"watcher: {manual} URL(s) on the owner's manual re-check list, "
+          f"{len(skipped) - manual} host-not-approved or not effective; no request made", file=out)
     return 0
 
 
