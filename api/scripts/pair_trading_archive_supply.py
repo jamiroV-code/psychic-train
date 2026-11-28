@@ -102,6 +102,15 @@ def _registry():
 
 # --- 1. curated -----------------------------------------------------------------------------------------------------
 
+def _record_status(r: _Run, source_id: str, **kw) -> None:
+    """`sources.record_status` that never ends the run: a failed status write (a locked file on Windows) is a flag."""
+    try:
+        sources.record_status(source_id, **kw)
+    except Exception as exc:  # noqa: BLE001 - the members are already written; the status panel shows the old state
+        log.exception("status write failed for %s", source_id)
+        r.flags.append(f"{source_id}: status not recorded ({type(exc).__name__})")
+
+
 def _curated(r: _Run, root: Path) -> unlock_schedules.CuratedSet | None:
     if not sources.permits(CURATED, "collect"):
         r.not_approved.append(CURATED)
@@ -120,7 +129,7 @@ def _curated(r: _Run, root: Path) -> unlock_schedules.CuratedSet | None:
         r.curated_failed = True
         r.flags.append(f"{CURATED}: {err}")
         r.run_file(CURATED, {"read_at": r.run_at, "outcome": "failed", "reason": err, "members": {}})
-        sources.record_status(CURATED, ok=False, at=r.run_at, reason=str(err))
+        _record_status(r, CURATED, ok=False, at=r.run_at, reason=str(err))
         return None
     r.member(CURATED, "universe.json", supply_archive.json_bytes(
         {"reason": u.reason, "as_of": u.as_of, "read_at": r.run_at, "coins": urows}), outcomes, details)
@@ -139,7 +148,7 @@ def _curated(r: _Run, root: Path) -> unlock_schedules.CuratedSet | None:
     r.member(CURATED, "manifest.json", supply_archive.json_bytes(
         {"read_at": r.run_at, "git_commit": _git_commit(root), "coins": manifest}), outcomes, details)
     r.run_file(CURATED, {"read_at": r.run_at, "outcome": "done", "members": outcomes, "details": details})
-    sources.record_status(CURATED, ok=True, at=r.run_at)
+    _record_status(r, CURATED, ok=True, at=r.run_at)
     return cs
 
 
@@ -253,6 +262,7 @@ def _watch(r: _Run, cs, transports, clock, sleep) -> None:
     planned, skipped = unlock_page_watch.plan_rows(rows, hosts)
     earlier = _history(r.run_date)
     deadline = clock() + unlock_page_watch.MAX_RUN_S
+    pacers = unlock_page_watch.Pacers()                    # one pacer per host for the whole run (redirects too)
     records = list(skipped)
     by_host: dict[str, list] = {}
     for u in planned:
@@ -260,7 +270,7 @@ def _watch(r: _Run, cs, transports, clock, sleep) -> None:
     for host in sorted(by_host):
         records += unlock_page_watch.check_host(host, by_host[host], transport=transports.get(WATCH), clock=clock,
                                                 sleep=sleep, earlier=earlier, approved_hosts=hosts,
-                                                deadline=deadline)
+                                                deadline=deadline, pacers=pacers)
     items = unlock_page_watch.changes(earlier, records, unlock_page_watch.citations(rows))
     outcomes, details = {}, {}
     r.member(WATCH, "pages.json", supply_archive.json_bytes(
@@ -290,7 +300,14 @@ def run(*, now: datetime, curated_root: Path | None = None, transports: dict | N
     sleep = sleep or time.sleep
     r = _Run(now)
     root = Path(curated_root) if curated_root is not None else unlock_schedules.DEFAULT_ROOT
-    cs = _curated(r, root)
+    try:
+        cs = _curated(r, root)
+    except Exception as exc:  # noqa: BLE001 - like every step: the other sources still run today
+        log.exception("archive step failed")
+        cs = None
+        r.curated_failed = True
+        r.flags.append(f"step failed: {type(exc).__name__}")
+        _record_status(r, CURATED, ok=False, at=r.run_at, reason=f"step failed: {type(exc).__name__}")
     eligible: list[str] = []
     try:
         _, urows = _universe(r.run_date)

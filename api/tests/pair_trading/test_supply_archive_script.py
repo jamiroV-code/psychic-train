@@ -5,6 +5,7 @@ import copy
 import hashlib
 import io
 import json
+import logging
 import os
 import shutil
 from datetime import date, datetime, timedelta, timezone
@@ -215,6 +216,42 @@ def test_unreadable_curated_folder_and_nothing_else_gives_1(world, tmp_path):
     bad.write_text("x")
     code, _ = run(bad)
     assert code == 1
+
+
+def _fail_for_curated(real, exc):
+    def wrapped(source_id, *a, **kw):
+        if source_id == "curated-unlock-schedules":
+            raise exc
+        return real(source_id, *a, **kw)
+    return wrapped
+
+
+def test_curated_status_write_failing_keeps_the_run_and_its_members(world, monkeypatch, caplog):
+    seed_supply()
+    monkeypatch.setattr(oneshot.sources, "record_status",
+                        _fail_for_curated(oneshot.sources.record_status, PermissionError(5, "Access is denied")))
+    with caplog.at_level(logging.INFO):
+        code, _ = run(world)
+    d = date(2026, 11, 27)
+    assert "schedules/quartzine-fixture.json" in sa.read_day("curated-unlock-schedules", d).members
+    assert "supply_inputs.json" in sa.read_day("coingecko-supply", d).members
+    assert "pages.json" in sa.read_day("unlock-page-watch", d).members
+    assert "check.json" in sa.read_day("xrpl-escrow", d).members
+    assert code == 2
+    assert "curated-unlock-schedules: status not recorded (PermissionError)" in caplog.text
+
+
+def test_curated_step_raising_still_runs_the_other_sources(world, monkeypatch, caplog):
+    seed_supply()
+    monkeypatch.setattr(sa, "write_run", _fail_for_curated(sa.write_run, OSError("disk full")))
+    with caplog.at_level(logging.INFO):
+        code, _ = run(world)
+    d = date(2026, 11, 27)
+    assert "supply_inputs.json" in sa.read_day("coingecko-supply", d).members
+    assert "pages.json" in sa.read_day("unlock-page-watch", d).members
+    assert code == 2
+    assert "step failed: OSError" in caplog.text
+
 
 
 @pytest.mark.parametrize("age", [None, timedelta(hours=24, seconds=1)])
