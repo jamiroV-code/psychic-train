@@ -305,6 +305,25 @@ def test_head_refused_or_without_validators_makes_one_get(head):
     assert [s[1] for s in site.seen] == ["GET", "HEAD", "GET"] and r.sha256 == prev_record().sha256
 
 
+def _st(outcome, status, day):
+    return pw.PageRecord(f"https://{H}/a", H, outcome, status, None, None, None, None, f"2026-11-{day}T12:00:00Z")
+
+
+@pytest.mark.parametrize("hist,new,kind", [
+    ([_st("refused", 429, 27), _st("fetched", 200, 26)], _st("unchanged", 200, 28), None),
+    ([_st("fetched", 200, 26)], _st("http-status", 404, 28), "status-changed"),
+    ([_st("refused", 429, 27), _st("http-status", 404, 26)], _st("fetched", 200, 28), "status-changed"),
+    ([_st("fetched", 200, 26)], _st("refused", 503, 28), None),             # a refused day is no status change
+    ([_st("skipped-host-refused", None, 27), _st("failed", None, 27), _st("deferred", None, 27),
+      _st("refused", 403, 27), _st("fetched", 200, 26)], _st("unchanged", 200, 28), None),
+])
+def test_status_class_compares_completed_checks_only(hist, new, kind):
+    items = pw.changes({new.url: hist}, [new])
+    assert [i.kind for i in items] == ([kind] if kind else [])
+    if kind:
+        assert items[0].earlier["outcome"] != "refused"
+
+
 def test_status_class_change_is_a_review_item():
     r, _ = later({("HEAD", H + "/a"): httpx.Response(404), ("GET", H + "/a"): httpx.Response(404, text="gone")},
                  prev_record())

@@ -508,23 +508,33 @@ def _class(status: int | None) -> int | None:
     return None if status is None else status // 100
 
 
+NOT_A_CHECK = {"refused", "skipped-host-refused", "deferred", "failed", "robots-disallowed", "host-not-approved",
+               "source-not-approved"}                  # no page outcome: never compared for a status-class change
+
+
+def _completed(r: PageRecord) -> bool:
+    """A record with a real HTTP outcome from a completed check (a refusal or a skipped day is not one)."""
+    return r.status is not None and r.outcome not in NOT_A_CHECK
+
+
 def changes(earlier: dict[str, list[PageRecord]], later: list[PageRecord],
             citations: dict[str, list] | None = None) -> list[ReviewItem]:
-    """Review items: status class changed, body hash changed (same `hash_kind` only: a new kind is a baseline),
-    validators changed in validator-only mode, or a URL newly marked `content-varies-each-fetch`.
+    """Review items: status class changed (between completed checks only: a refused, deferred, failed or skipped
+    record is neither compared nor compared with), body hash changed (same `hash_kind` only: a new kind is a
+    baseline), validators changed in validator-only mode, or a URL newly marked `content-varies-each-fetch`.
     `metadata-changed` raises nothing."""
     cites = citations or {}
     items = []
     for r in later:
         hist = earlier.get(r.url, [])
-        last_status = next((h for h in hist if h.status is not None), None)
+        last_status = next((h for h in hist if _completed(h)), None)
         last_hash = next((h for h in hist if h.sha256), None)
         kind, prev = None, None
         if r.outcome == "content-varies-each-fetch":
             kind, prev = "content-varies-each-fetch", last_hash
         elif r.outcome == "validators-changed":
             kind, prev = "validators-changed", _with_validators(hist)
-        elif r.status is not None and last_status is not None and _class(r.status) != _class(last_status.status):
+        elif _completed(r) and last_status is not None and _class(r.status) != _class(last_status.status):
             kind, prev = "status-changed", last_status
         elif (r.sha256 and last_hash is not None and r.hash_kind == last_hash.hash_kind
               and r.sha256 != last_hash.sha256):
