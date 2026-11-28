@@ -126,6 +126,23 @@ def test_recorded_failure_reads_unavailable_since_and_keeps_last_success(tmp_pat
     assert (row.state, row.unavailable_since) == ("ok", None)
 
 
+def test_a_success_keeps_the_callers_reason_and_a_failure_is_unchanged(tmp_path, monkeypatch):
+    _write(tmp_path, monkeypatch, [_row("venue-a", "approved", collect=True)])
+
+    def on_disk():
+        return json.loads(sources.status_path("venue-a").read_text())
+    sources.record_status("venue-a", ok=True, at="2026-11-17T11:00:00Z", reason="2 refused")       # T-P06-1
+    assert on_disk() == {"last_success_at": "2026-11-17T11:00:00Z", "unavailable_since": None,
+                         "last_attempt_at": "2026-11-17T11:00:00Z", "reason": "2 refused"}
+    sources.record_status("venue-a", ok=True, at="2026-11-17T11:10:00Z")
+    assert on_disk()["reason"] == ""
+    sources.record_status("venue-a", ok=False, at="2026-11-17T11:20:00Z", reason="HTTP 503")
+    assert on_disk() == {"last_success_at": "2026-11-17T11:10:00Z", "unavailable_since": "2026-11-17T11:20:00Z",
+                         "last_attempt_at": "2026-11-17T11:20:00Z", "reason": "HTTP 503"}
+    (row,) = sources.status_rows(total=1, covered={}, now=NOW)
+    assert row.state == "unavailable"
+
+
 def test_status_states_not_approved_not_collected_and_stale(tmp_path, monkeypatch):
     _write(tmp_path, monkeypatch, [_row("venue-p"), _row("venue-n", "approved", collect=True),
                                    _row("venue-s", "approved", collect=True)])

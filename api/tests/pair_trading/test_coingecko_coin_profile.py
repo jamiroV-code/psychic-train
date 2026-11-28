@@ -107,6 +107,23 @@ def test_missing_key_no_request(monkeypatch):
     assert not r.ok and r.detail == "Demo key missing" and seen == []
 
 
+def test_partial_success_reason_names_coins_and_reasons_only():
+    from api.data.pair_trading import sources
+
+    def h(req: httpx.Request):
+        cid = req.url.path.rsplit("/", 1)[-1]
+        if cid == "coin-1":
+            return httpx.Response(500, json={})
+        if cid == "coin-2":
+            raise httpx.ConnectError(f"boom {req.url} {req.headers.get(cg.KEY_HEADER)}")
+        return server([])(req)
+    c = ctx(clock, None, fetchers={"coingecko-coin-profile": client(h)})
+    r = cp.collector_jobs()[0].run(c)
+    reason = sources._read_status("coingecko-coin-profile")["reason"]
+    assert r.ok and reason == "coin-1: HTTP 500; coin-2: request failed: ConnectError"            # T-P06-1
+    assert FAKE_KEY not in reason and "http" not in reason.lower().replace("http 500", "")
+
+
 @pytest.mark.integration
 def test_live_shape_pin_owner_only():
     """Owner-run (S1-H3) with the Demo key set: one `/coins/{id}` call; the allow-listed paths exist."""

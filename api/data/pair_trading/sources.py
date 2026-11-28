@@ -147,11 +147,12 @@ def _read_status(source_id: str) -> dict | None:
 
 
 def record_status(source_id: str, *, ok: bool, at: str, reason: str = "") -> None:
-    """Record one run: a success clears the outage; a failure keeps the last success and the first failure time."""
+    """Record one run: a success clears the outage; a failure keeps the last success and the first failure time.
+    `reason` is stored either way (a success may carry a note, e.g. partial errors; T-P06-1, 2026-11-28)."""
     get(source_id)
     prev = _read_status(source_id) or {}
     if ok:
-        doc = {"last_success_at": at, "unavailable_since": None, "last_attempt_at": at, "reason": ""}
+        doc = {"last_success_at": at, "unavailable_since": None, "last_attempt_at": at, "reason": reason}
     else:
         doc = {"last_success_at": prev.get("last_success_at"),
                "unavailable_since": prev.get("unavailable_since") or at, "last_attempt_at": at, "reason": reason}
