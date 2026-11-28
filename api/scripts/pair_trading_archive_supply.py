@@ -268,7 +268,8 @@ def _watch(r: _Run, cs, transports, clock, sleep) -> None:
         return
     hosts = set(sources.get(WATCH).hosts)
     rows = unlock_schedules.cited_urls(cs) if cs is not None else []
-    planned, skipped = unlock_page_watch.plan_rows(rows, hosts, manual=unlock_page_watch.manual_recheck())
+    manual = unlock_page_watch.manual_recheck()
+    planned, skipped = unlock_page_watch.plan_rows(rows, hosts, manual=manual)
     earlier = _history(r.run_date)
     deadline = clock() + unlock_page_watch.MAX_RUN_S
     pacers = unlock_page_watch.Pacers()                    # one pacer per host for the whole run (redirects too)
@@ -279,7 +280,7 @@ def _watch(r: _Run, cs, transports, clock, sleep) -> None:
     for host in sorted(by_host):
         records += unlock_page_watch.check_host(host, by_host[host], transport=transports.get(WATCH), clock=clock,
                                                 sleep=sleep, earlier=earlier, approved_hosts=hosts,
-                                                deadline=deadline, pacers=pacers)
+                                                deadline=deadline, pacers=pacers, manual=manual)
     items = unlock_page_watch.changes(earlier, records, unlock_page_watch.citations(rows))
     outcomes, details = {}, {}
     r.member(WATCH, "pages.json", supply_archive.json_bytes(

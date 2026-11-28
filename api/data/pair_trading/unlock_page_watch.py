@@ -409,7 +409,7 @@ def _becomes_varies(history: list[PageRecord], new: PageRecord) -> bool:
 
 
 def _check_url(io: _Host, u: CitedUrl, robots_for, approved: set[str], history: list[PageRecord],
-               now_iso) -> PageRecord:
+               now_iso, manual=()) -> PageRecord:
     history = _since_manual(history)
     prev = _with_validators(history)
     base = _base(history)
@@ -429,6 +429,8 @@ def _check_url(io: _Host, u: CitedUrl, robots_for, approved: set[str], history: 
                 if hop == MAX_REDIRECTS:
                     return rec("too-many-redirects", status, headers)
                 target = normalize_url(urljoin(url, headers["location"]))
+                if target is not None and target[0] in manual:        # never request a listed URL, not even here
+                    return rec(MANUAL)
                 if target is None or target[1] not in approved or not robots_for(target[1]).allowed(
                         _path(target[0])):
                     return rec("redirected-off-host", status, headers)
@@ -486,9 +488,10 @@ def _last_checked(history: list[PageRecord]) -> str:
 
 def check_host(host: str, urls: list[CitedUrl], *, transport: httpx.Client | None = None, clock=None,
                sleep=None, earlier: dict[str, list[PageRecord]] | None = None, approved_hosts=(),
-               deadline: float | None = None, pacers: Pacers | None = None) -> list[PageRecord]:
+               deadline: float | None = None, pacers: Pacers | None = None, manual=()) -> list[PageRecord]:
     """Check one host's cited URLs; one record per distinct URL. `earlier`: url -> records, newest first. Pass one
-    `Pacers` to every call of a run so a host reached by a redirect keeps its spacing."""
+    `Pacers` to every call of a run so a host reached by a redirect keeps its spacing; `manual` (the owner's manual
+    re-check URLs) is never requested, also not as a redirect target."""
     clock = clock or time.time
     sleep = sleep or time.sleep
     earlier = earlier or {}
@@ -530,7 +533,7 @@ def check_host(host: str, urls: list[CitedUrl], *, transport: httpx.Client | Non
                 out.append(_skip(u, "robots-disallowed"))
                 continue
             try:
-                out.append(_check_url(io, u, robots_for, approved, earlier.get(u.url, []), now_iso))
+                out.append(_check_url(io, u, robots_for, approved, earlier.get(u.url, []), now_iso, manual))
             except _Stop:
                 out.extend(_skip(x, "deferred") for x in todo[i:])
                 break

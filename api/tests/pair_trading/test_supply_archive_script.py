@@ -171,6 +171,36 @@ def test_a_manual_recheck_url_is_not_fetched_and_removing_it_gives_a_baseline(wo
     _set_manual([])                                                   # listing removed: watched again, a baseline
     code, seen, recs, items = _day(world, NOW + timedelta(days=1), "changed page", url)
     assert code == 0 and url in seen and recs[url]["outcome"] == "fetched" and items == []
+    code, seen, recs, items = _day(world, NOW + timedelta(days=2), "newer page", url)   # watched again: a change
+    assert code == 0 and recs[url]["outcome"] == "changed"
+    assert [(i["url"], i["kind"]) for i in items] == [(url, "content-changed")]
+
+
+def test_a_redirect_into_a_listed_url_does_not_request_it(world, caplog):
+    seed_supply()
+    listed, entry = f"https://{H}/tokenomics", "https://www.quartzine.test/blog/treasury"   # both cited
+    _set_manual([{"url": listed, "reason": "owner: re-check by hand", "decided_on": "2026-11-28",
+                  "record_ref": "plan#owner"}])
+    seen = []
+
+    def handler(req):
+        seen.append(str(req.url))
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if str(req.url) == entry:                                    # a redirect to another approved host
+            return httpx.Response(302, headers={"Location": listed})
+        return httpx.Response(200, text="page")
+    c = Clock(NOW)
+    with caplog.at_level(logging.INFO):
+        code = oneshot.run(now=NOW, curated_root=world, transports={"unlock-page-watch": client(handler)}, clock=c,
+                           sleep=c.sleep)
+    d = date(2026, 11, 27)
+    recs = {x["url"]: x for x in json.loads(sa.read_day("unlock-page-watch", d).members["pages.json"])["records"]}
+    items = json.loads(sa.read_day("unlock-page-watch", d).members["review_needed.json"])["items"]
+    assert listed not in seen and entry in seen
+    assert recs[entry]["outcome"] == recs[listed]["outcome"] == "manual-recheck"
+    assert code == 0 and items == [] and oneshot.sources._read_status("unlock-page-watch")["reason"] == ""
+    assert "unlock-page-watch:" not in caplog.text
 
 
 def test_a_clean_run_leaves_the_watcher_status_reason_empty(world):
