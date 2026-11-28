@@ -1233,3 +1233,17 @@ Stage 1 acceptance still needs: B01b, S1-A7 (rate type), the Stage 1 Exit Gate o
 | `SCREENER_REFRESH_WORKER=0 pnpm test:e2e pair-trading-screen pairs` | 28 passed | 08:15:47-08:19:02 |
 
 Open for Stage 1 acceptance (not this worker's): S1-H6 independent tester re-run and the owner's User Confirmation (archive folder, backup note); the Stage 1 section of the report; S1-H7 post-merge, owner only.
+
+### Independent review fixes (28-11-26, review P06S1Review of `2d8734ac..d8a05351`: 0 Critical, 0 High, 1 Medium, 2 Low)
+
+| Finding | Fix | Commit |
+|---|---|---|
+| M1: `_curated` ran outside the per-step guard; a status, member or run-file write error ended the run, so supply, XRPL and watcher were lost that day | `run()` wraps the curated step like the others (`log.exception`, curated marked failed, flag `step failed: <ExcType>`, status `ok=False` recorded if possible, the other sources still run); both status writes inside `_curated` go through `_record_status`, which turns a failed write into the flag `<source>: status not recorded (<ExcType>)` | `8e378a7a` |
+| L1: in validator-only mode the base was `history[0]`, which can be a deferred, refused or failed record with no validators (false `validators-changed` after a skipped day) | `_with_validators(history)`: the newest record with `ETag` or `Last-Modified`, used by `_check_url` and by `changes()` for the item's earlier record | `ebdaed6f` |
+| L2: a redirect from host A to approved host B was paced by A's pacer, and `check_host(B)` then started a fresh one | `Pacers` (last request time and gap per host, crawl delay of any host whose robots file is read); `_watch` creates one per run and passes it to every `check_host`; `check_host` creates its own when none is passed | `ebdaed6f` (watcher), `8e378a7a` (wiring) |
+
+Tests first: red run 08:31:07Z (4 failed: two M1 tests, the L1 test and the L2 test), then green. Targeted Stage 1 files only (the EVL runs the full suite and E2E): 14 files, 318 passed, 1 skipped, 3 deselected (08:32:16-08:32:43Z); `git diff --check` clean; changed files `i/lf`.
+
+Quote layout (rate texts), checked again in the page markup on 2026-11-28 08:33Z (one GET per page, User-Agent `justowling-unlock-watch/1.0`; bodies deleted after reading):
+- ethereum `rate_text` "2.5% Current APR" is two labels joined: the staking page's stat card has the value `<div itemProp="value">2.5%</div>` and the label `<span itemProp="name">Current APR</span>` in separate elements; the rendered text reads "2.5%" above "CURRENT APR". The same holds for `stated_base.amount_text` "44,188,630 Total ETH staked" (value `44,188,630`, label `Total ETH staked`). Approved files not changed; the owner decides whether these quotes stay as value plus label.
+- near `rate_text` "2.5%: the maximum since the October 2025 halving" is verbatim and contiguous in one list item: `<p><strong>2.5%:</strong> the maximum since the <a href="…">October 2025 halving</a>, which validators adopted through a protocol upgrade. …</p>`. The quote is the sentence up to the comma (markup inside it is bold and a link only).
