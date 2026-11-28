@@ -22,6 +22,18 @@
       "checked_at": "2026-11-27",
       "reviewer": "P06S1Execute",
       "outcome": "used"
+    },
+    {
+      "url": "https://developers.tron.network/docs/super-representatives",
+      "checked_at": "2026-11-28",
+      "reviewer": "P06S1Execute",
+      "outcome": "checked-schedule-unchanged"
+    },
+    {
+      "url": "https://developers.tron.network/docs/concensus",
+      "checked_at": "2026-11-28",
+      "reviewer": "P06S1Execute",
+      "outcome": "checked-schedule-unchanged"
     }
   ],
   "events": [
@@ -52,9 +64,9 @@
   "review": {
     "status": "approved",
     "batch": "B01",
-    "approved_on": "2026-11-27",
+    "approved_on": "2026-11-28",
     "approved_by": "owner",
-    "content_sha256": "53107fbcbcc8fd30d51a61d3260ed3bb41de70217a4150eb6c76b8c65a08b630",
-    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b01 (owner 2026-11-27: \"Approve all four as proposed\")"
+    "content_sha256": "5622d2ee6cd3111146c69ad29fd5483366a3d457c0dd3572156aac00f54736f6",
+    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b01-recheck (owner 2026-11-28: \"Approve the four 'checked unchanged' notes\")"
   }
 }

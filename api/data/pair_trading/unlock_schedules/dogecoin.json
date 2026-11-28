@@ -16,6 +16,12 @@
       "checked_at": "2026-11-27",
       "reviewer": "P06S1Execute",
       "outcome": "used"
+    },
+    {
+      "url": "https://github.com/dogecoin/dogecoin/blob/master/doc/FAQ.md",
+      "checked_at": "2026-11-28",
+      "reviewer": "P06S1Execute",
+      "outcome": "checked-schedule-unchanged"
     }
   ],
   "events": [
@@ -46,9 +52,9 @@
   "review": {
     "status": "approved",
     "batch": "B01",
-    "approved_on": "2026-11-27",
+    "approved_on": "2026-11-28",
     "approved_by": "owner",
-    "content_sha256": "8f28b3787aab2c055963d9cac3760b2a2729c5187788de27fd18a8fef28d97ef",
-    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b01 (owner 2026-11-27: \"Approve all four as proposed\")"
+    "content_sha256": "c8021b5f10801904032609a94e95d5dd4b957cb57da2c8f3b36bf4d76beaa65a",
+    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b01-recheck (owner 2026-11-28: \"Approve the four 'checked unchanged' notes\")"
   }
 }

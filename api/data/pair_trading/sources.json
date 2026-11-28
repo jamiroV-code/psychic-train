@@ -436,11 +436,17 @@
       "label": "Cited unlock page check",
       "family": "unlocks-watch",
       "hosts": [
+        "bitcoin.org",
+        "chain.link",
         "developers.tron.network",
+        "ethereum.org",
         "github.com",
+        "hyperfnd.medium.com",
+        "hyperliquid.gitbook.io",
         "ripple.com",
         "whitebit.com",
-        "www.bnbchain.org"
+        "www.bnbchain.org",
+        "www.near.org"
       ],
       "docs_url": null,
       "key_required": false,

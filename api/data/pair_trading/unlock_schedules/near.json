@@ -1,0 +1,67 @@
+{
+  "format": 1,
+  "coin_id": "near",
+  "symbol": "NEAR",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "www.near.org",
+      "path_prefix": "/blog/",
+      "evidence_url": "https://www.near.org/"
+    },
+    {
+      "host": "github.com",
+      "path_prefix": "/near/nearcore/",
+      "evidence_url": "https://www.near.org/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://www.near.org/blog/near-inflation-rate-reducing-to-1-6-percent",
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute",
+      "outcome": "used"
+    },
+    {
+      "url": "https://github.com/near/nearcore/blob/master/chain/epoch-manager/src/reward_calculator.rs",
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "max-issuance",
+      "kind": "rate-based-issuance",
+      "valid_from": "2026-11-27",
+      "rate_percent": "2.5",
+      "rate_text": "2.5%: the maximum since the October 2025 halving",
+      "rate_base": "total-supply",
+      "rate_base_text": "U256::from(total_supply.as_yoctonear())",
+      "rate_base_source_url": "https://github.com/near/nearcore/blob/master/chain/epoch-manager/src/reward_calculator.rs",
+      "stated_rule": {
+        "rule_text": "cap(t) = 2.5% − 0.9% × min(t, 24) / 24, where t is months since the reduction begins.",
+        "initial_rate_percent": null,
+        "yearly_change_percent": null,
+        "floor_rate_percent": null,
+        "source_url": "https://www.near.org/blog/near-inflation-rate-reducing-to-1-6-percent"
+      },
+      "stated_base": null,
+      "recipient_label": "90% to staking participants and 10% to the protocol treasury",
+      "recipient_label_source_url": null,
+      "source_url": "https://www.near.org/blog/near-inflation-rate-reducing-to-1-6-percent",
+      "source_published_on": "2026-11-16",
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B01",
+    "approved_on": "2026-11-28",
+    "approved_by": "owner",
+    "content_sha256": "9d5031ac7be1851d0897ef42bcf2fc6fa2384c7268bb388ac428c565dd46fe6f",
+    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b01b (owner 2026-11-28: \"Approve all five as shown\")"
+  }
+}
