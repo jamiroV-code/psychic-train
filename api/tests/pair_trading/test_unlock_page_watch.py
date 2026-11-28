@@ -309,3 +309,42 @@ def test_content_varies_each_fetch_after_three_changed_checks():
     (r2,) = check(site2, urls("/a"), c2, earlier={f"https://{H}/a": [r, *hist]})
     assert r2.outcome == "not-watchable" and [s[1] for s in site2.seen] == ["GET", "HEAD"]
     assert pw.changes({r.url: [r, *hist]}, [r2]) == []
+
+
+def _varies_history(etag):
+    url = f"https://{H}/a"
+    varies = pw.PageRecord(url, H, "content-varies-each-fetch", 200, etag, None, "f" * 64, 1, "2026-11-20T12:00:00Z")
+    unchanged = pw.PageRecord(url, H, "unchanged", 200, etag, None, None, None, "2026-11-21T12:00:00Z")
+    deferred = pw.PageRecord(url, H, "deferred", None, None, None, None, None, None)
+    return [deferred, unchanged, varies]                            # newest first: a skipped day on top
+
+
+def test_validator_mode_compares_with_the_newest_record_that_has_validators():
+    hist = _varies_history('"X"')
+    c = Clock()
+    site = Site(c, {("HEAD", H + "/a"): httpx.Response(200, headers={"ETag": '"X"'})})
+    (r,) = check(site, urls("/a"), c, earlier={f"https://{H}/a": hist})
+    assert r.outcome == "unchanged"
+    assert pw.changes({r.url: hist}, [r]) == []
+    c2 = Clock()
+    site2 = Site(c2, {("HEAD", H + "/a"): httpx.Response(200, headers={"ETag": '"Y"'})})
+    (r2,) = check(site2, urls("/a"), c2, earlier={f"https://{H}/a": hist})
+    assert r2.outcome == "validators-changed"
+    (item,) = pw.changes({r2.url: hist}, [r2])
+    assert item.earlier["etag"] == '"X"' and item.later["etag"] == '"Y"'
+
+
+def test_one_pacer_per_host_for_the_whole_run():
+    b = "www.quartzine.test"
+    c = Clock()
+    site = Site(c, {("GET", H + "/a"): page(status=302, Location=f"https://{b}/x"),
+                    ("GET", b + "/x"): page(), ("GET", b + "/y"): page()})
+    pacers = pw.Pacers()
+    hosts = {H, b}
+    pw.check_host(H, urls("/a"), transport=client(site), clock=c, sleep=c.sleep, approved_hosts=hosts,
+                  pacers=pacers)
+    pw.check_host(b, urls("/y", host=b), transport=client(site), clock=c, sleep=c.sleep, approved_hosts=hosts,
+                  pacers=pacers)
+    for host in (H, b):
+        times = [s[0] for s in site.seen if f"//{host}/" in s[2]]
+        assert len(times) >= 2 and all(y - x >= pw.MIN_GAP_S for x, y in zip(times, times[1:])), (host, times)

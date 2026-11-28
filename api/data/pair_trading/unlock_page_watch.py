@@ -181,23 +181,33 @@ class _Stop(Exception):
         self.outcome = outcome
 
 
-class _Host:
-    def __init__(self, client, clock, sleep, deadline, gap=MIN_GAP_S):
-        self.client, self.clock, self.sleep, self.deadline, self.gap = client, clock, sleep, deadline, gap
-        self.last: float | None = None
+class Pacers:
+    """One pacer per host for a whole run (created by the caller, shared by every `check_host` call): the clock time
+    of the host's last request and its gap. A redirect to another approved host is paced as that host."""
 
-    def wait(self) -> None:
+    def __init__(self):
+        self.last: dict[str, float] = {}
+        self.gap: dict[str, float] = {}
+
+
+class _Host:
+    def __init__(self, client, clock, sleep, deadline, pacers: Pacers):
+        self.client, self.clock, self.sleep, self.deadline, self.pacers = client, clock, sleep, deadline, pacers
+
+    def wait(self, host: str) -> None:
+        """Wait for `host`'s pacer, then mark the request time."""
         now = self.clock()
-        at = now if self.last is None else max(now, self.last + self.gap)
+        last = self.pacers.last.get(host)
+        at = now if last is None else max(now, last + self.pacers.gap.get(host, MIN_GAP_S))
         if self.deadline is not None and at >= self.deadline:
             raise _Stop("deferred")
         if at > now:
             self.sleep(at - now)
+        self.pacers.last[host] = self.clock()
 
     def send(self, method: str, url: str):
         """One request: `(status, headers, sha256, bytes, too_large)`; the body is hashed and dropped."""
-        self.wait()
-        self.last = self.clock()
+        self.wait(urlsplit(url).hostname or "")
         headers = {"User-Agent": USER_AGENT}
         with self.client.stream(method, url, headers=headers, follow_redirects=False) as resp:
             if method == "HEAD" or not (200 <= resp.status_code < 300):
@@ -215,8 +225,7 @@ def _robots(host_io: _Host, host: str) -> Robots:
     url = f"https://{host}/robots.txt"
     try:
         for _ in range(MAX_REDIRECTS + 1):
-            host_io.wait()
-            host_io.last = host_io.clock()
+            host_io.wait(host)
             with host_io.client.stream("GET", url, headers={"User-Agent": USER_AGENT},
                                        follow_redirects=False) as resp:
                 if resp.status_code in (301, 302, 303, 307, 308) and resp.headers.get("location"):
@@ -254,6 +263,11 @@ def _varies_mode(history: list[PageRecord]) -> bool:
     return any(r.outcome == "content-varies-each-fetch" for r in history)
 
 
+def _with_validators(history: list[PageRecord]) -> PageRecord | None:
+    """The newest record that carries `ETag` or `Last-Modified` (a deferred, refused or failed day has neither)."""
+    return next((r for r in history if r.etag or r.last_modified), None)
+
+
 def _becomes_varies(history: list[PageRecord], new: PageRecord) -> bool:
     """Every hashed check so far changed the hash while `ETag`/`Last-Modified` stayed the same."""
     seq = list(reversed(_hashed(history))) + [new]
@@ -267,7 +281,7 @@ def _becomes_varies(history: list[PageRecord], new: PageRecord) -> bool:
 
 def _check_url(io: _Host, u: CitedUrl, robots_for, approved: set[str], history: list[PageRecord],
                now_iso) -> PageRecord:
-    prev = history[0] if history else None
+    prev = _with_validators(history)
     base = _hashed(history)[0] if _hashed(history) else None
 
     def rec(outcome, status=None, headers=None, sha=None, n=None):
@@ -341,8 +355,9 @@ def _last_checked(history: list[PageRecord]) -> str:
 
 def check_host(host: str, urls: list[CitedUrl], *, transport: httpx.Client | None = None, clock=None,
                sleep=None, earlier: dict[str, list[PageRecord]] | None = None, approved_hosts=(),
-               deadline: float | None = None) -> list[PageRecord]:
-    """Check one host's cited URLs; one record per distinct URL. `earlier`: url -> records, newest first."""
+               deadline: float | None = None, pacers: Pacers | None = None) -> list[PageRecord]:
+    """Check one host's cited URLs; one record per distinct URL. `earlier`: url -> records, newest first. Pass one
+    `Pacers` to every call of a run so a host reached by a redirect keeps its spacing."""
     clock = clock or time.time
     sleep = sleep or time.sleep
     earlier = earlier or {}
@@ -363,12 +378,15 @@ def check_host(host: str, urls: list[CitedUrl], *, transport: httpx.Client | Non
     todo.sort(key=lambda u: (_last_checked(earlier.get(u.url, [])), u.url))
     out: list[PageRecord] = [_skip(u, "deferred") for u in todo[MAX_URLS_PER_HOST:]]
     todo = todo[:MAX_URLS_PER_HOST]
-    io = _Host(client, clock, sleep, deadline)
+    io = _Host(client, clock, sleep, deadline, Pacers() if pacers is None else pacers)
     robots_cache: dict[str, Robots] = {}
 
     def robots_for(h: str) -> Robots:
         if h not in robots_cache:
             robots_cache[h] = _robots(io, h)
+            delay = robots_cache[h].crawl_delay
+            if delay and delay > io.pacers.gap.get(h, MIN_GAP_S):
+                io.pacers.gap[h] = delay
         return robots_cache[h]
 
     try:
@@ -376,8 +394,6 @@ def check_host(host: str, urls: list[CitedUrl], *, transport: httpx.Client | Non
             rb = robots_for(host)
         except _Stop:
             return out + [_skip(u, "deferred") for u in todo]
-        if rb.crawl_delay and rb.crawl_delay > io.gap:
-            io.gap = rb.crawl_delay
         for i, u in enumerate(todo):
             if not rb.allowed(_path(u.url)):
                 out.append(_skip(u, "robots-disallowed"))
@@ -419,7 +435,7 @@ def changes(earlier: dict[str, list[PageRecord]], later: list[PageRecord],
         if r.outcome == "content-varies-each-fetch":
             kind, prev = "content-varies-each-fetch", last_hash
         elif r.outcome == "validators-changed":
-            kind, prev = "validators-changed", hist[0] if hist else None
+            kind, prev = "validators-changed", _with_validators(hist)
         elif r.status is not None and last_status is not None and _class(r.status) != _class(last_status.status):
             kind, prev = "status-changed", last_status
         elif r.sha256 and last_hash is not None and r.sha256 != last_hash.sha256:
