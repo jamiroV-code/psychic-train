@@ -1298,6 +1298,25 @@ Concerns (non-blocking): (1) S1-G1 is still unticked although B01 and B01b are a
 
 Verdict: PASS_WITH_CONCERNS (final SHA `923c5172`; open for Stage 1: owner's User Confirmation, report section, UPDATE PROCESS; S1-H7 post-merge).
 
+Run 3 (`2477968a`, review fix cycles; pinned temp worktree `$TEMP/p06evl2`, same settings, removed and pruned; no network, no cache write, no commit):
+
+| Command | Result | UTC |
+|---|---|---|
+| `git diff --name-only 923c5172..2477968a` | 13 files: `sources.py` (T-P06-1), `unlock_page_watch.py`, `pair_trading_archive_supply.py`; tests `test_coingecko_coin_profile.py`, `test_sources_gate.py`, `test_supply_archive_script.py`, `test_unlock_page_watch.py`; `deploy/pair-trading/README-archive.md` (Stage 1's own file, exit-code line); plan, REF, umbrella, registry, one backlog note. No `web/` file | 13:07 |
+| Targeted Stage 1 pytest list | 525 passed, 1 skipped, 4 deselected (rc 0) | 13:07:15-13:11:25 |
+| `pair_trading_unlock_review.py check` | 11 entries, 0 with problems, 11 effective | 13:11 |
+| Full `UV_FROZEN=1 uv run --project api pytest api/ -q` | 5120 passed, 16 skipped, 11 deselected, 0 failed (rc 0) | 13:07:15-13:42:11 |
+| Forbidden-path `git diff --stat 2d8734ac..2477968a` | empty | 13:07 |
+| `sources.py` vs `2d8734ac` (T-P06-1) | the success branch line `"reason": ""` -> `"reason": reason`, plus the `record_status` docstring's one line replaced by two (note of the change); nothing else | 13:07 |
+| `collector_jobs.py` / `test_collector.py` / `test_sources_gate.py` | unchanged own lines as in Run A; `test_sources_gate.py` adds only `test_a_success_keeps_the_callers_reason_and_a_failure_is_unchanged` (T-P06-1) | 13:07 |
+| `git diff --check 2d8734ac..2477968a`; eol; E13; approvals | clean; 0 of 50 changed files not `i/lf`; 0 hits; none | 13:07 |
+| Archive probe; `api/data/cache`; manifest | ignored; clean, no tracked cache change; `web/e2e/.pair-trading-manifest.json` untracked, in no commit | 13:07 |
+| Four validators at branch HEAD `f00c3143` (process-only after `2477968a`: REF, umbrella, registry, backlog) | rc 0, 0 failures, 0 warnings each | 13:42 |
+
+E2E, vitest and builds not re-run (no web change). Classification: no failure. Concern (non-blocking): the registry grants `sources.py` "one line ... nothing else in the file changes"; the commit also edits the `record_status` docstring (comment only, no behaviour). Either record it in T-P06-1 or drop the docstring line. Earlier concerns: S1-G1 tick still for UPDATE PROCESS.
+
+Verdict (Run 3): PASS_WITH_CONCERNS; certified code SHA `2477968a`.
+
 ### Owner answers after the EVL and the visible-text fingerprint (28-11-26)
 
 Owner answers 2026-11-28 (via Main):
