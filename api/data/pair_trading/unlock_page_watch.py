@@ -107,27 +107,43 @@ class _VisibleText(HTMLParser):
             self.parts.append(data)
 
 
-def _decode(body: bytes, content_type: str) -> str:
+def _decode(body: bytes, content_type: str) -> str | None:
+    """Text of a body: the header's charset (undecodable bytes replaced); without one (or an unknown one) a UTF-8 or
+    UTF-16 BOM, else strict UTF-8. `None` when no charset is named and the body is not UTF-8: the caller hashes the
+    raw bytes so a change in non-ASCII bytes is never lost to replacement characters."""
     m = re.search(r"charset\s*=\s*[\"']?([\w.:-]+)", content_type, re.I)
+    if m:
+        try:
+            return body.decode(m.group(1), "replace")
+        except LookupError:
+            pass
+    if body.startswith(b"\xef\xbb\xbf"):
+        codec = "utf-8-sig"
+    elif body.startswith((b"\xff\xfe", b"\xfe\xff")):
+        codec = "utf-16"
+    else:
+        codec = "utf-8"
     try:
-        return body.decode(m.group(1) if m else "utf-8", "replace")
-    except LookupError:
-        return body.decode("utf-8", "replace")
+        return body.decode(codec)
+    except UnicodeDecodeError:
+        return None
 
 
 def fingerprint(body: bytes, content_type: str | None) -> tuple[str, str]:
     """`(sha256 hex, hash_kind)` of a decoded body; nothing of the body or its text is kept."""
     ctype = content_type or ""
     mime = ctype.split(";")[0].strip().lower()
-    if mime in _HTML_TYPES:
+    is_html = mime in _HTML_TYPES
+    if not (is_html or mime.startswith("text/") or mime in _TEXT_TYPES or mime.endswith(("+json", "+xml"))):
+        return hashlib.sha256(body).hexdigest(), HASH_RAW
+    text = _decode(body, ctype)
+    if text is None:
+        return hashlib.sha256(body).hexdigest(), HASH_RAW
+    if is_html:
         p = _VisibleText()
-        p.feed(_decode(body, ctype))
+        p.feed(text)
         p.close()
         text = "".join(p.parts)
-    elif mime.startswith("text/") or mime in _TEXT_TYPES or mime.endswith(("+json", "+xml")):
-        text = _decode(body, ctype)
-    else:
-        return hashlib.sha256(body).hexdigest(), HASH_RAW
     return hashlib.sha256(_WS.sub(" ", text).strip().encode("utf-8")).hexdigest(), HASH_VISIBLE
 
 

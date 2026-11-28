@@ -184,6 +184,23 @@ def test_text_types_collapse_whitespace_other_types_keep_raw_bytes(body, ctype, 
     assert pw.fingerprint(body, ctype) == (hashlib.sha256(want).hexdigest(), kind)
 
 
+@pytest.mark.parametrize("body", [
+    "<p>naïve 5 €</p>".encode("utf-8"),
+    "<p>naïve  5 €</p>".encode("utf-8-sig"),                       # UTF-8 BOM
+    "<p>naïve 5\n€</p>".encode("utf-16"),                          # UTF-16 BOM (platform byte order)
+    b"\xfe\xff" + "<p>naïve 5 €</p>".encode("utf-16-be"),
+])
+def test_without_a_header_charset_utf8_and_boms_decode_to_visible_text(body):
+    assert pw.fingerprint(body, "text/html") == (hashlib.sha256("naïve 5 €".encode()).hexdigest(), VIS)
+
+
+def test_without_a_header_charset_a_non_utf8_body_is_hashed_as_raw_bytes():
+    euro, pound = "<p>Price 5€</p>".encode("cp1252"), "<p>Price 5£</p>".encode("cp1252")
+    he, ke = pw.fingerprint(euro, "text/html")
+    hp, kp = pw.fingerprint(pound, "text/html")
+    assert ke == kp == "raw-bytes" and he == hashlib.sha256(euro).hexdigest() and he != hp
+    assert pw.fingerprint(euro, "text/html; charset=windows-1252")[1] == VIS      # a named charset still decodes
+
 
 def test_every_request_carries_the_fixed_user_agent():
     _, site, _ = first({("GET", H + "/a"): page()}, "/a")
@@ -215,6 +232,20 @@ def test_a_record_without_hash_kind_makes_the_next_check_a_baseline():
     r, site = later({("HEAD", H + "/a"): page(body=""), ("GET", H + "/a"): page(body="<p>now</p>", **HTML)}, old)
     assert [s[1] for s in site.seen] == ["GET", "GET"] and r.outcome == "fetched" and r.hash_kind == VIS
     assert pw.changes({r.url: [old]}, [r]) == []
+
+
+@pytest.mark.parametrize("hashed_kind,outcome", [(VIS, "metadata-changed"), (None, "fetched")])
+def test_status_only_records_are_skipped_when_choosing_the_comparison_record(hashed_kind, outcome):
+    url = f"https://{H}/a"
+    hashed = prev_record(hash_kind=hashed_kind)                     # same body as the GET below
+    status_only = [pw.PageRecord(url, H, "deferred", None, None, None, None, None, None),
+                   pw.PageRecord(url, H, "failed", None, None, None, None, None, "2026-11-27T12:00:00Z"),
+                   pw.PageRecord(url, H, "unchanged", 200, '"v1"', None, None, None, "2026-11-27T13:00:00Z")]
+    c = Clock()
+    site = Site(c, {("HEAD", H + "/a"): page(body="", etag='"v2"'), ("GET", H + "/a"): page(etag='"v2"')})
+    (r,) = check(site, urls("/a"), c, earlier={url: [*status_only, hashed]})
+    assert r.outcome == outcome and r.hash_kind == VIS            # pre-switch hashed record: baseline
+    assert pw.changes({url: [*status_only, hashed]}, [r]) == []
 
 
 def test_a_different_hash_kind_makes_the_new_check_a_baseline():
