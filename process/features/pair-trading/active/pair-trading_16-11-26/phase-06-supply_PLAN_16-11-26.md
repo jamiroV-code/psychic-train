@@ -1318,6 +1318,25 @@ E2E, vitest and builds not re-run (no web change). Classification: no failure. C
 
 Verdict (Run 3): PASS_WITH_CONCERNS; certified code SHA `2477968a`.
 
+Run 4 (`31fbc4aa`, manual re-check list; `f430a3d9` plus the `31fbc4aa` redirect fix; pinned temp worktree `$TEMP/p06evl4`, same settings, removed and pruned; no network, no cache write, no commit):
+
+| Command | Result | UTC |
+|---|---|---|
+| `git diff --name-only 2477968a..31fbc4aa` | code: `sources.json`, `unlock_page_watch.py`, `pair_trading_archive_supply.py`; tests `test_supply_archive_script.py`, `test_unlock_page_watch.py`, `test_unlock_schedules_committed.py`; the rest process files (plan, REF, umbrella, registry, backlog note). No `web/` file | 19:58 |
+| `sources.json` delta | `unlock-page-watch` row only: `manual_recheck` with one entry (`https://whitebit.com/wbt`, reason, `decided_on` 2026-11-28, `record_ref`); no change after `f430a3d9` | 19:58 |
+| Targeted Stage 1 pytest list | 531 passed, 1 skipped, 4 deselected (rc 0) | 19:58:53-20:02:33 |
+| `pair_trading_unlock_review.py check` | 11 entries, 0 with problems, 11 effective | 20:02 |
+| Full `UV_FROZEN=1 uv run --project api pytest api/ -q` | 5126 passed, 16 skipped, 11 deselected, 0 failed (rc 0) | 19:58:53-20:33:55 |
+| Forbidden-path `git diff --stat 2d8734ac..31fbc4aa` | empty | 19:58 |
+| `sources.py` (T-P06-1 incl. docstring lines); `collector_jobs.py` / `test_collector.py` / `test_sources_gate.py` | unchanged since `2477968a` (same 5 changed lines vs base as Run 3); own lines unchanged | 19:58 |
+| `git diff --check 2d8734ac..31fbc4aa`; eol; E13; approvals | clean; 0 of 51 changed files not `i/lf`; 0 hits; none | 19:58 |
+| Archive probe; `api/data/cache`; manifest | ignored; clean, no tracked cache change; `web/e2e/.pair-trading-manifest.json` untracked, in no commit | 19:58 |
+| Four validators at branch HEAD `bdf96531` (process-only after `31fbc4aa`: plan, REF) | rc 0, 0 failures, 0 warnings each | 20:34 |
+
+E2E, vitest and builds not re-run (no web change). Classification: no failure. No new concern. The Run 3 item (T-P06-1 wording vs the docstring lines) closes with the registry amendment of the UPDATE PROCESS step; it is not yet in a commit at `bdf96531`.
+
+Verdict (Run 4): PASS; certified code SHA `31fbc4aa`.
+
 ### Owner answers after the EVL and the visible-text fingerprint (28-11-26)
 
 Owner answers 2026-11-28 (via Main):
