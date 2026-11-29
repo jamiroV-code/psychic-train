@@ -337,9 +337,9 @@ A derived bar exists only when every constituent bar exists. This exceeds the no
 ```python
 # api/data/pair_trading/bar_store.py  (Phase 02)
 def read_bars(coin_id: str, interval: BarInterval, start: pd.Timestamp, end: pd.Timestamp,
-              *, source_id: str | None = None) -> BarSeries          # native quote
+              *, source_id: str | None = None, now: datetime | None = None) -> BarSeries          # native quote
 def read_usd_bars(coin_id: str, interval: BarInterval, start: pd.Timestamp, end: pd.Timestamp,
-                  *, source_id: str | None = None) -> UsdBarSeries   # section 8.6
+                  *, source_id: str | None = None, now: datetime | None = None) -> UsdBarSeries   # section 8.6
 def read_usd_bars_many(coin_ids: list[str], interval: BarInterval, start, end, *, now=None) -> dict[str, UsdBarSeries]   # same result per id as read_usd_bars; one registry load, one connection, one read per conversion series (Phase 03, CR-P03-5)
 def read_usd_markets_many(keys: list[tuple[str, str, str]], interval: BarInterval, start, end, *, now=None) -> dict[tuple[str, str, str], UsdBarSeries]   # (coin_id, source_id, market) keys; same result per key as read_usd_bars for that market; one registry load, one connection, one read per conversion series (Phase 04, CR-P04-3)
 # BarSeries: frame (rows above), state: ValueState, prov: Provenance, market: Market,
@@ -781,6 +781,7 @@ Changes from the owner decisions and Main's rulings of 2026-11-29 on the Phase 0
 - R-P04-1 to R-P04-6 (29-11-26; owner decisions Q-P04-1 = A, Q-P04-2 = A and the Phase 04 PLAN-SUPPLEMENT findings): section 10 `/pair` (anchor fields, `inset`, `legs`, one `prov` per value with the limiting leg named) and `/pair/activity` (row kinds `venue-bars`, `coingecko-ticker`, `coingecko-derivative`; "via CoinGecko" rows directly under each exchange's own row; depth ±2%; nothing merged); section 17.4 `/pair/context` (per-leg 7d/90d correlation and `span` through `co_movement.leg_rows`, `corr_legs`, `beta_long`, `beta_short`); section 16.1/16.2 rows 2 and 3 (row 2 page 1 only with `dex_pair_format=symbol`; row 3 filtered by `coin_ids`, `exchange_ids`, perpetuals, `exchange_id` in the allow-list and the identity rule); section 6 (venue activity sources pending, not built by Phase 04; candidate row "bars, activity"); section 3 (`collector_jobs.py`: Phase 04 adds CoinGecko row 2 and 3 lines only; `budget_shares.json`: Phase 04 adds no row).
 - CR-P04-3 (29-11-26, Main as contract coordinator, Q-P04-3 = A): section 8.3 adds read_usd_markets_many (Phase 04, by registry transfer of bar_store.py, add only; existing functions unchanged).
 - CR-P04-4 (29-11-26, Main as contract coordinator, Q-P04-4 = C): co_movement.py adds leg_rows (Phase 04, by registry transfer, add only; existing functions unchanged).
+- Phase 04 PVL wording follow-up (29-11-26, contract owner on Main's request): section 8.3 signatures name the `now=` keyword the code has (`read_bars`, `read_usd_bars`; `read_usd_bars_many` and `read_usd_markets_many` already did); section 16.4 row 2 (tickers) keeps only the newest copy per coin, written with `coingecko_store.replace_newest`, with no per-coin prune (rows 3, 6, 7 and 8 unchanged).
 
 ## 16. CoinGecko free plan (19-11-26)
 
@@ -850,8 +851,8 @@ Keyless rule (CR-CG-4, matching Phase 02 decision O-10): collector jobs never ca
 - Refresh and retention (O-CG-STORE, owner 2026-11-20, option "pragmatic"; terms 6.1.1):
   - Current values (rows 1, 2, 3, 4, 6, 7, 8 and row 5's latest daily aggregate price) refresh at least daily and read `stale` past 24 h (section 16.3).
   - Row 1 hourly snapshots: deleted 48 h after `fetched_at` (a snapshot exactly 48 h old is kept; 48 h + 1 s is deleted) by `coingecko_store.prune`, run by the row-1 job after each fetch; the newest snapshot is never deleted by age alone.
-  - Row 4 profiles: only the newest copy per coin is kept; a successful fetch replaces the previous copy atomically.
-  - Rows 2, 3, 6, 7, 8: newest copy per key kept, older copies deleted after 48 h, as row 1 (the owner named no history for these rows; dated history for them needs a new owner decision).
+  - Row 4 profiles and row 2 tickers: only the newest copy per coin is kept; a successful fetch replaces the previous copy atomically (`coingecko_store.replace_newest`; no per-coin prune for these rows).
+  - Rows 3, 6, 7, 8: newest copy per key kept, older copies deleted after 48 h, as row 1 (the owner named no history for these rows; dated history for them needs a new owner decision).
   - Dated history kept as history: the daily supply archive member (section 12.1) and row 5's 365-day daily history. Each record carries its UTC date and the label "via CoinGecko"; they are never shown as current values.
 - Row 5 is a separate series kind, `coingecko-aggregate-daily`: labelled "CoinGecko aggregate", never read by `read_bars` / `read_usd_bars`, never a bar source for a ratio, return or condition number and never mixed with venue bars, unless the owner later approves otherwise. Its only display is a daily aggregate US-dollar price for coins that read `no-market-data-source` (section 5 rule 1), in the coin list on Screen by Phase 08 (Phase 08 holds `web/app/pair-trading/page.tsx` after Phase 03 and is the first holder of that surface once row 5 exists).
 - Attribution: `web/components/pair-trading/CoinGeckoAttribution.tsx` ("Powered by CoinGecko", linked to coingecko.com), owned by Phase 03, mounted once in `web/app/pair-trading/layout.tsx` so every view and the drawer carry it.
