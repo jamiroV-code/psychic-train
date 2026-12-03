@@ -1,5 +1,6 @@
 import { memo, type ReactNode } from "react";
-import { ChartFreshness } from "@/components/chart/ChartFreshness";
+import { ChartStatus } from "@/components/chart/ChartStatus";
+import { AddTimeMarkerButton } from "@/components/chart/TimeMarkersControl";
 import { MiniChart } from "@/components/chart/MiniChart";
 import { DailyDataGapNotice } from "@/components/screener/DailyDataGapNotice";
 import { DeadDataNotice } from "@/components/screener/DeadDataNotice";
@@ -9,7 +10,7 @@ import { dateOnlyChipTitle } from "@/lib/equities-freshness";
 import type { ChartRange } from "@/lib/island-loader";
 import { formatUnavailableReason } from "@/lib/format-unavailable-reason";
 import { formatRsi, rsiTitle } from "@/lib/rsi-format";
-import { type CoinPanel as CoinPanelData, type GainChip, type Timeframe } from "@/lib/types/screener";
+import { type CashSessionCoverage, type CoinPanel as CoinPanelData, type GainChip, type Timeframe } from "@/lib/types/screener";
 
 export interface CoinPanelProps {
   panel: CoinPanelData;
@@ -19,6 +20,11 @@ export interface CoinPanelProps {
   // T44: the board's shared zoom; every small chart shows the same range.
   range?: ChartRange | null;
   onRangeChange?: (range: ChartRange | null) => void;
+  initialRange?: ChartRange | null;
+  sharedDataExtent?: ChartRange | null;
+  navigationExtent?: ChartRange | null;
+  cashSessions?: Record<string, CashSessionCoverage>;
+  onSelectTimeframe?: (timeframe: Timeframe) => void;
   // T41 / S5b: the coin's layout controls (memoised by the board), in the header.
   actions?: ReactNode;
 }
@@ -30,9 +36,9 @@ function formatPercent(value: number | null): string {
 }
 
 function chipTitle(tf: Timeframe, chip: GainChip | undefined, dateOnly: boolean): string | undefined {
-  if (!chip) return undefined;
-  if (chip.pct === null) return chip.reason ? formatUnavailableReason(chip.reason, "timeframe") : undefined;
-  // T47 / S9C: daily and weekly equity bars carry a date only.
+  if (!chip) return "Interval data has not been established";
+  if (chip.pct === null) return chip.reason ? formatUnavailableReason(chip.reason, "timeframe") : "Interval data is unavailable; support is not yet established";
+  // Only established cash/reference date bars omit clock time.
   if (dateOnly) return dateOnlyChipTitle(tf, chip);
   // Current candle, open to latest (T34 / S2); the open in Brussels time (T42 / S11a).
   const open = chip.open_ts ? formatDateTimeZone(new Date(chip.open_ts)) : "?";
@@ -47,6 +53,11 @@ export const CoinPanel = memo(function CoinPanel({
   timeframe,
   range,
   onRangeChange,
+  initialRange,
+  sharedDataExtent,
+  navigationExtent,
+  cashSessions,
+  onSelectTimeframe,
   actions,
 }: CoinPanelProps) {
   const variant = useVariant();
@@ -55,6 +66,8 @@ export const CoinPanel = memo(function CoinPanel({
     <div data-testid={`coin-panel-${panel.symbol}`} className="coin-panel">
       <div className="coin-panel__header">
         <span className="coin-panel__symbol">{panel.symbol}</span>
+        <ChartStatus chart={panel.chart} timeframe={timeframe} />
+        <AddTimeMarkerButton symbol={panel.symbol} />
         {onOpenDrillDown && (
           // AC-7: on-demand only — never its own tile in the overview grid,
           // just an entry point from an already-rendered panel.
@@ -79,8 +92,12 @@ export const CoinPanel = memo(function CoinPanel({
             timeframe={timeframe}
             range={range}
             onRangeChange={onRangeChange}
+            initialRange={initialRange}
+            sharedDataExtent={sharedDataExtent}
+            navigationExtent={navigationExtent}
+            cashSessions={cashSessions}
+            chart={panel.chart}
           />
-          <ChartFreshness chart={panel.chart} timeframe={timeframe} />
         </>
       ) : (
         <DeadDataNotice
@@ -89,6 +106,15 @@ export const CoinPanel = memo(function CoinPanel({
           context="timeframe"
           className="coin-panel__unavailable"
         />
+      )}
+      {panel.chart.reason === "unsupported-timeframe" && onSelectTimeframe && (
+        <div className="coin-panel__capabilities" aria-label="Available board intervals">
+          {(panel.chart.source_info?.supported_timeframes ?? []).filter((tf) => tf === "1d" || tf === "1w").map((tf) => (
+            <button type="button" key={tf} className="board-button" onClick={() => onSelectTimeframe(tf)}>
+              Switch board to {tf}
+            </button>
+          ))}
+        </div>
       )}
 
       {/* T41 / S5b: RSI 14 of the board timeframe. Always rendered, the same
@@ -109,15 +135,16 @@ export const CoinPanel = memo(function CoinPanel({
       {/* T34 / S2: each chip is the timeframe's current candle, open to
           latest price, read from `gain_by_timeframe`; N/A carries its reason. */}
       <div data-testid="gain-readout-row" className="coin-panel__gain-row">
-        {variant.timeframes.map((tf) => {
+        {variant.timeframes.filter((tf) => panel.chart.source_info?.supported_timeframes == null || panel.chart.source_info.supported_timeframes.includes(tf)).map((tf) => {
           const chip = panel.gain_by_timeframe?.[tf];
           return (
             <span
               key={tf}
               data-testid={`gain-chip-${tf}`}
               className="coin-panel__gain-chip"
+              aria-current={tf === timeframe ? "true" : undefined}
               data-reason={chip?.reason ?? undefined}
-              title={chipTitle(tf, chip, variant.dateOnlyBars)}
+              title={chipTitle(tf, chip, ["cash-session", "reference-daily"].includes(panel.chart.source_info?.clock ?? "") && (tf === "1d" || tf === "1w"))}
             >
               <span className="coin-panel__gain-chip-label">{tf}</span>
               <span className="coin-panel__gain-chip-value">{formatPercent(chip?.pct ?? null)}</span>

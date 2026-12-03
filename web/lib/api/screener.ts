@@ -19,7 +19,8 @@ async function getJson<T>(path: string): Promise<T> {
     }
     return (await res.json()) as T;
   } catch (err) {
-    if (err instanceof Error && err.name === "TimeoutError") {
+    const name = err && typeof err === "object" && "name" in err ? String(err.name) : "";
+    if (name === "TimeoutError") {
       throw new Error(`API request timed out after ${DEFAULT_TIMEOUT_MS}ms: ${path}`);
     }
     throw err;
@@ -29,14 +30,14 @@ async function getJson<T>(path: string): Promise<T> {
 // T47 / S9C: one client per API base (`/api/screener`, `/api/equities`);
 // same paths below the base, same errors and timeout.
 export interface ScreenerClient {
-  fetchBoard: (timeframe: Timeframe) => Promise<ScreenerBoardResponse>;
+  fetchBoard: (timeframe?: Timeframe) => Promise<ScreenerBoardResponse>;
   fetchChart: (symbol: string, timeframe: Timeframe) => Promise<ChartView>;
   fetchSpaghetti: (timeframe: Timeframe) => Promise<SpaghettiResponse>;
 }
 
 export function createScreenerClient(base: string): ScreenerClient {
   return {
-    fetchBoard: (timeframe) => getJson<ScreenerBoardResponse>(`${base}/board?timeframe=${timeframe}`),
+    fetchBoard: (timeframe) => getJson<ScreenerBoardResponse>(`${base}/board${timeframe ? `?timeframe=${timeframe}` : ""}`),
     fetchChart: (symbol, timeframe) =>
       getJson<ChartView>(`${base}/${encodeURIComponent(symbol)}/chart?timeframe=${timeframe}`),
     fetchSpaghetti: (timeframe) => getJson<SpaghettiResponse>(`${base}/spaghetti?timeframe=${timeframe}`),
@@ -45,7 +46,7 @@ export function createScreenerClient(base: string): ScreenerClient {
 
 const cryptoClient = createScreenerClient("/api/screener");
 
-export function fetchScreenerBoard(timeframe: Timeframe = "1d"): Promise<ScreenerBoardResponse> {
+export function fetchScreenerBoard(timeframe: Timeframe = "4h"): Promise<ScreenerBoardResponse> {
   return cryptoClient.fetchBoard(timeframe);
 }
 

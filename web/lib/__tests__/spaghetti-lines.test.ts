@@ -1,9 +1,9 @@
+import { LINE_FACTS, BOARD_FACTS } from "./comparison-facts";
 import { describe, expect, it } from "vitest";
 import {
   buildSpaghettiLines,
   COIN_PALETTE,
   COIN_WIDTH,
-  formatPercentChange,
   REFERENCE_WIDTH,
   spaghettiLegend,
   spaghettiSpanText,
@@ -24,51 +24,46 @@ function line(symbol: string, available = true, closes: number[] = [0, 1.5]): Sp
     bars: available ? closes.length : 0,
     last_bar_ts: available ? `2026-10-0${closes.length}T00:00:00Z` : null,
     stale: false,
+    ...LINE_FACTS,
   };
 }
 
 function response(series: SpaghettiLine[], references = [line("BTC"), line("HYPE")]): SpaghettiResponse {
-  return { timeframe: "1d", window_cap_bars: 200, server_time: null, series, references };
+  return { ...BOARD_FACTS, timeframe: "1d", window_cap_bars: 200, server_time: null, series, references };
 }
 
 describe("spaghetti-lines", () => {
   it("one line per available coin, on one plot, values passed through untouched", () => {
     const lines = buildSpaghettiLines(response([line("SOL", true, [0, 2.5, -1]), line("ETH")]));
-    expect(lines.map((l) => l.key)).toEqual(["SOL", "ETH", "BTC", "HYPE"]);
+    expect(lines.map((l) => l.key)).toEqual(["coin:SOL", "coin:ETH", "reference:BTC", "reference:HYPE"]);
     expect(lines[0].points.map((p) => p.value)).toEqual([0, 2.5, -1]);
-    // The axis says it is a percent, with a sign, and never "+0%".
-    expect(formatPercentChange(2)).toBe("+2%");
-    expect(formatPercentChange(-3.5)).toBe("-3.5%");
-    expect(formatPercentChange(0)).toBe("0%");
-    expect(formatPercentChange(0.04)).toBe("0%");
-    expect(formatPercentChange(-0.04)).toBe("0%");
   });
 
   it("references thicker and distinct, in the fixed first two palette slots, drawn on top", () => {
     const lines = buildSpaghettiLines(response([line("SOL"), line("ETH")]));
     const byKey = Object.fromEntries(lines.map((l) => [l.key, l]));
-    expect(byKey.BTC.color).toBe(SERIES.primary);
-    expect(byKey.HYPE.color).toBe(SERIES.secondary);
-    expect(byKey.BTC.width).toBe(REFERENCE_WIDTH);
-    expect(byKey.SOL.width).toBe(COIN_WIDTH);
+    expect(byKey["reference:BTC"].color).toBe(SERIES.primary);
+    expect(byKey["reference:HYPE"].color).toBe(SERIES.secondary);
+    expect(byKey["reference:BTC"].width).toBe(REFERENCE_WIDTH);
+    expect(byKey["coin:SOL"].width).toBe(COIN_WIDTH);
     expect(REFERENCE_WIDTH).toBeGreaterThan(COIN_WIDTH);
-    expect(byKey.SOL.color).not.toBe(byKey.ETH.color);
-    expect(lines.slice(-2).map((l) => l.key)).toEqual(["BTC", "HYPE"]);
+    expect(byKey["coin:SOL"].color).not.toBe(byKey["coin:ETH"].color);
+    expect(lines.slice(-2).map((l) => l.key)).toEqual(["reference:BTC", "reference:HYPE"]);
   });
 
   it("hidden coins leave the lines but stay in the legend, keeping their colour", () => {
     const data = response([line("SOL"), line("ETH"), line("ARB")]);
     const shown = buildSpaghettiLines(data);
     const lines = buildSpaghettiLines(data, new Set(["ETH", "HYPE"]));
-    expect(lines.map((l) => l.key)).toEqual(["SOL", "ARB", "BTC"]);
-    expect(lines.find((l) => l.key === "ARB")?.color).toBe(shown.find((l) => l.key === "ARB")?.color);
+    expect(lines.map((l) => l.key)).toEqual(["coin:SOL", "coin:ARB", "reference:BTC"]);
+    expect(lines.find((l) => l.key === "coin:ARB")?.color).toBe(shown.find((l) => l.key === "coin:ARB")?.color);
     expect(spaghettiLegend(data).map((e) => e.symbol)).toEqual(["BTC", "HYPE", "SOL", "ETH", "ARB"]);
   });
 
   it("unavailable coin has a note and no line, never a flat zero", () => {
     const data = response([line("SOL"), line("NEWCOIN", false)], [line("BTC"), line("HYPE", false)]);
     const lines = buildSpaghettiLines(data);
-    expect(lines.map((l) => l.key)).toEqual(["SOL", "BTC"]);
+    expect(lines.map((l) => l.key)).toEqual(["coin:SOL", "reference:BTC"]);
     const legend = spaghettiLegend(data);
     const newcoin = legend.find((e) => e.symbol === "NEWCOIN");
     expect(newcoin).toMatchObject({ available: false, reason: "insufficient-history" });

@@ -1,7 +1,7 @@
 """Seed synthetic equities for the Playwright E2E (T48 / S9D). Writes nothing live.
 
-Run by `web/playwright.config.ts` after `seed_e2e_cache.py` (which empties the
-cache root) and before uvicorn starts. It writes, all synthetic:
+Run by the guarded comparison launcher after `seed_e2e_cache.py`, once per
+unique fixture root and before uvicorn starts. It writes, all synthetic:
 
 * daily bars for `SYNA`, `SYNB`, `SYNC` (420 NYSE sessions each, so the
   weekly series is well clear of the 60-bar rule) and `SYNTHIN` (20 sessions,
@@ -10,8 +10,8 @@ cache root) and before uvicorn starts. It writes, all synthetic:
   `lse_adapter._write_cache` so every parquet carries the
   `mysite.redistributable=false` tag and a `fetched_at` sidecar;
 * `equities.json` at `SCREENER_EQUITIES_PATH`;
-* an `equities` key in `web/e2e/.fixture-manifest.json` (every other key is
-  kept as `seed_e2e_cache.py` wrote it).
+* an `equities` key at `E2E_FIXTURE_MANIFEST` inside that same root (every
+  other key is kept as `seed_e2e_cache.py` wrote it).
 
 The names are obviously synthetic and the prices are a deterministic wave,
 not any real price series. No network call is made and no key is read.
@@ -25,7 +25,6 @@ from __future__ import annotations
 import json
 import math
 import os
-import shutil
 import sys
 from datetime import timedelta
 from pathlib import Path
@@ -42,12 +41,16 @@ SESSION_COUNT = 420
 THIN_SESSION_COUNT = 20  # below the 60-bar rule on purpose
 BASES = {"SYNA": 50.0, "SYNB": 120.0, "SYNC": 300.0, "SYNTHIN": 10.0}
 
-MANIFEST_PATH = _REPO_ROOT / "web" / "e2e" / ".fixture-manifest.json"
 MANIFEST_KEY = "equities"
 
 
 def guard() -> tuple[Path, Path]:
     """The disposable cache root and equities file; exits on a real path."""
+    if os.environ.get("COMPARISON_E2E") == "1" or os.environ.get("D18_E2E") == "1":
+        from api.tests.comparison_fixture import configure
+        configure()
+        from api.tests.comparison_guard import install
+        install()
     from api.data import cache, equities_store
 
     raw_root = os.environ.get("SCREENER_CACHE_ROOT")
@@ -64,17 +67,29 @@ def guard() -> tuple[Path, Path]:
     path = Path(raw_path).resolve()
     if path == equities_store.DEFAULT_EQUITIES_PATH.resolve():
         sys.exit(f"REFUSING: SCREENER_EQUITIES_PATH points at the real equities list ({path}).")
+    import tempfile
+    temp = Path(tempfile.gettempdir()).resolve()
+    if root == temp or not root.is_relative_to(temp) or root.name == "screener-e2e-cache" or path == root or not path.is_relative_to(root):
+        raise RuntimeError("REFUSING: all writes must remain inside the fixture root")
+    for variable in ("E2E_FIXTURE_MANIFEST", "SCREENER_CHART_MARKERS_PATH", "SCREENER_LAYOUT_PATH"):
+        raw = os.environ.get(variable)
+        if variable == "E2E_FIXTURE_MANIFEST" and not raw:
+            raise RuntimeError("REFUSING: E2E_FIXTURE_MANIFEST must name a file inside the fixture root")
+        if raw:
+            destination = Path(raw).resolve()
+            if destination == root or not destination.is_relative_to(root):
+                raise RuntimeError(f"REFUSING: {variable} escapes fixture root")
     return root, path
 
 
 def sessions(now: pd.Timestamp, count: int) -> list:
     """The `count` newest NYSE sessions up to the newest one whose bar is due."""
-    from api.data import equities_calendar, lse_adapter
+    from api.data import equities_calendar
 
     d = equities_calendar.last_due_session(now)
     out = []
     while len(out) < count:
-        if lse_adapter.is_nyse_session(d):
+        if equities_calendar.is_nyse_session(d):
             out.append(d)
         d -= timedelta(days=1)
     return out[::-1]
@@ -115,23 +130,29 @@ def update_manifest(manifest_path: Path, entry: dict) -> None:
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
 
-def seed(now: pd.Timestamp | None = None, manifest_path: Path | None = None) -> dict:
+def seed(now: pd.Timestamp | None = None) -> dict:
     """Write the synthetic equities; returns the manifest entry."""
     root, equities_path = guard()
+    manifest_path = Path(os.environ["E2E_FIXTURE_MANIFEST"]).resolve()
+    if not manifest_path.resolve().is_relative_to(root):
+        raise RuntimeError("REFUSING: manifest escapes fixture root")
     from api.data import equities_calendar, lse_adapter
     from api.data.ccxt_adapter import _derive_weekly_from_daily
 
-    now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
+    now = pd.Timestamp(os.environ.get("E2E_EPOCH", pd.Timestamp.now(tz="UTC"))) if now is None else pd.Timestamp(now)
     now = now.tz_localize("UTC") if now.tzinfo is None else now.tz_convert("UTC")
 
-    shutil.rmtree(root / "equities", ignore_errors=True)
+    marker_path = Path(os.environ.get("SCREENER_CHART_MARKERS_PATH", str(root / "chart-markers.json")))
+    if marker_path.exists() or (root / "chart-markers.json").exists():
+        raise RuntimeError("REFUSING: do not reseed after marker creation")
     bars: dict[str, dict[str, int]] = {}
     for ticker in TICKERS:
         count = THIN_SESSION_COUNT if ticker == THIN_TICKER else SESSION_COUNT
         daily = daily_bars(ticker, now, count)
         weekly = _derive_weekly_from_daily(daily, lse_adapter.SOURCE)
-        lse_adapter._write_cache(ticker, "1d", daily, now)
-        lse_adapter._write_cache(ticker, "1w", weekly, now)
+        attrs = dict(lse_adapter.PARQUET_ATTRS, batch_identity=f"fixture-{ticker}-{now.isoformat()}")
+        lse_adapter._write_cache(ticker, "1d", daily, now, attrs=attrs)
+        lse_adapter._write_cache(ticker, "1w", weekly, now, attrs=attrs)
         bars[ticker] = {"1d": len(daily), "1w": len(weekly)}
 
     equities_path.parent.mkdir(parents=True, exist_ok=True)
@@ -146,7 +167,7 @@ def seed(now: pd.Timestamp | None = None, manifest_path: Path | None = None) -> 
         "redistributable": False,
         "seeded_at": now.isoformat(),
     }
-    update_manifest(MANIFEST_PATH if manifest_path is None else manifest_path, entry)
+    update_manifest(manifest_path, entry)
     return entry
 
 
@@ -159,4 +180,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    from api.tests.comparison_fixture import configure
+    configure()
+    from api.tests.comparison_guard import install
+    install()
     sys.exit(main())

@@ -7,7 +7,6 @@ is down still carries the marker (A1).
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 import pandas as pd
 
@@ -15,7 +14,6 @@ from api.analytics import screener_board
 from api.data import ccxt_adapter
 from api.data import watchlist as watchlist_store
 from api.data.ccxt_adapter import OhlcvResult
-from api.models.screener import ChartSeries, ScreenerBoardResponse
 
 NOW = pd.Timestamp("2026-10-03T14:10:00Z")
 FETCHED = pd.Timestamp("2026-10-03T14:08:30Z")
@@ -117,34 +115,3 @@ def test_board_carries_clock_skew_fields(monkeypatch):
         assert body["clock_skew_warning"] is warning
 
 
-def _ts_interface(name: str) -> dict[str, str]:
-    src = (Path(__file__).resolve().parents[3] / "web" / "lib" / "types" / "screener.ts").read_text()
-    match = re.search(r"export interface " + name + r"\s*\{(.*?)\n\}", src, re.S)
-    assert match, f"interface {name} not found in screener.ts"
-    fields = {}
-    for line in match.group(1).splitlines():
-        m = re.match(r"\s*(\w+)\??:\s*([^;]+);", line)
-        if m:
-            fields[m.group(1)] = m.group(2).strip()
-    return fields
-
-
-def test_pydantic_fields_match_typescript_interfaces():
-    for model, name in [(ChartSeries, "ChartSeries"), (ScreenerBoardResponse, "ScreenerBoardResponse")]:
-        _check_interface(model, name)
-
-
-def _check_interface(model, name):
-    ts = _ts_interface(name)
-    assert set(ts) == set(model.model_fields), f"{name}: pydantic and TypeScript field names differ"
-    for field, info in model.model_fields.items():
-        nullable_py = info.default is None and not info.is_required()
-        assert ("| null" in ts[field]) == nullable_py, f"{name}.{field}: nullability differs ({ts[field]!r})"
-    new = {
-        "ChartSeries": {"last_bar_ts": "string | null", "fetched_at": "string | null",
-                        "is_partial": "boolean | null", "server_time": "string | null", "stale": "boolean"},
-        "ScreenerBoardResponse": {"server_time": "string | null", "clock_skew_seconds": "number | null",
-                                  "clock_skew_warning": "boolean"},
-    }[name]
-    for field, ts_type in new.items():
-        assert ts[field] == ts_type

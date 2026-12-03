@@ -20,6 +20,7 @@ import math
 import pandas as pd
 
 from api.analytics.daily_data_gap import summarize_daily_data_gap
+from api.analytics.chart_health import chart_health
 from api.analytics.indicators import gain as gain_mod
 from api.analytics.indicators import rsi as rsi_mod
 from api.analytics.indicators import sma as sma_mod
@@ -37,9 +38,10 @@ from api.models.screener import (
     SpaghettiLine,
     SpaghettiResponse,
     Timeframe,
+    SourceInfo,
 )
 
-DEFAULT_BOARD_TIMEFRAME: Timeframe = "1d"
+DEFAULT_BOARD_TIMEFRAME: Timeframe = "4h"
 DEFAULT_CHART_TIMEFRAME: Timeframe = "4h"
 
 # T37 / S6 (C5): the spaghetti window is the last N bars of each coin's own
@@ -58,7 +60,7 @@ SPAGHETTI_REFERENCES: tuple[str, ...] = ("BTC", "HYPE")
 def _series_to_chart_bars(timestamps: pd.Series, values: pd.Series) -> list[ChartBar]:
     bars: list[ChartBar] = []
     for ts, val in zip(timestamps, values):
-        if pd.isna(val):
+        if not _finite(val):
             continue
         ts_str = ts.isoformat() if hasattr(ts, "isoformat") else str(ts)
         bars.append(ChartBar(timestamp=ts_str, close=float(val)))
@@ -104,11 +106,17 @@ def _chart_series(
     """`stale_ref_df` is the series whose last bar decides `stale` (the daily
     bars for `1w`, B5); it defaults to `df` itself. `stale` is computed from
     that bar's age, never from `status` (A1)."""
-    if not available or df is None or df.empty:
+    prices = [] if df is None or df.empty else _series_to_chart_bars(df["timestamp"], df["close"])
+    if not prices:
+        reason = _reason_for(status)
         return ChartSeries(
-            price=[], sma=[], available=False, reason=_reason_for(status)
+            price=[], sma=[], available=False, reason=reason, rsi_reason=reason,
+            source=source,
+            source_info=SourceInfo(kind="perpetual" if source == "hyperliquid" else "spot" if source else "unknown", asset_class="crypto", clock="continuous", supported_timeframes=list(TIMEFRAMES) if source else None),
+            health=chart_health(False, errors=[reason]),
+            fetched_at=freshness.iso_z(fetched_at), server_time=None,
         )
-    sma = sma_mod.compute_sma(df)
+    sma = sma_mod.compute_sma(df) if available else None
     freshness_fields = {}
     if timeframe is not None:
         now = ccxt_adapter._now() if now is None else now
@@ -123,10 +131,13 @@ def _chart_series(
             "stale": freshness.is_stale(stale_ref, timeframe, ref_now),
         }
     return ChartSeries(
-        price=_series_to_chart_bars(df["timestamp"], df["close"]),
-        sma=_series_to_chart_bars(df["timestamp"], sma),
+        price=prices,
+        sma=_series_to_chart_bars(df["timestamp"], sma) if sma is not None else [],
         available=True,
         source=source,
+        source_info=SourceInfo(kind="perpetual" if source == "hyperliquid" else "spot" if source else "unknown", asset_class="crypto", clock="continuous", supported_timeframes=list(TIMEFRAMES) if source else None),
+        health=chart_health(True, stale=freshness_fields.get("stale", False), fetched_at=fetched_at, errors=[_reason_for(status)] if status in _STATUS_TO_REASON else [], known_clock=source is not None),
+        rsi_reason=_rsi_reading(df, available, status).reason,
         **freshness_fields,
     )
 
@@ -215,6 +226,7 @@ def build_screener_board(timeframe: Timeframe = DEFAULT_BOARD_TIMEFRAME) -> Scre
     return ScreenerBoardResponse(
         timeframe=timeframe,
         coins=panels,
+        available_timeframes=list(TIMEFRAMES),
         server_time=freshness.iso_z(now),
         clock_skew_seconds=skew,
         clock_skew_warning=ccxt_adapter.clock_skew_warning(skew),
@@ -232,7 +244,7 @@ def build_chart_view(symbol: str, timeframe: Timeframe = DEFAULT_CHART_TIMEFRAME
         display.df, display_available, display.status,
         timeframe=timeframe, fetched_at=display.fetched_at, stale_ref_df=daily_ref, source=display.source,
     )
-    if chart.available:
+    if display_available:
         chart.rsi = _rsi_series(display.df)
 
     daily = display.df if timeframe == "1d" else daily_ref if timeframe == "1w" else cache.read_ohlcv(symbol, "1d")
@@ -244,39 +256,47 @@ def build_chart_view(symbol: str, timeframe: Timeframe = DEFAULT_CHART_TIMEFRAME
 
 def _spaghetti_line(symbol: str, timeframe: Timeframe, ref_now: pd.Timestamp) -> SpaghettiLine:
     """One coin over the last `SPAGHETTI_WINDOW_BARS[timeframe]` bars of its
-    own frame, as percent change from the window's first close. A coin with
-    fewer bars than the board chart needs (`sma.SMA_LENGTH`), or whose fetch
-    failed, is `available=False` with a reason and no points.
+    own frame, as percent change from the window's first close. Raw prices
+    can draw before indicator eligibility; missing or invalid prices cannot.
     """
     result = ccxt_adapter.fetch_ohlcv(symbol, timeframe)
     df = result.df
-    if df is None or df.empty or len(df) < sma_mod.SMA_LENGTH:
-        return SpaghettiLine(symbol=symbol, available=False, reason=_reason_for(result.status), points=[])
+    info = SourceInfo(kind="perpetual" if result.source == "hyperliquid" else "spot" if result.source else "unknown", asset_class="crypto", clock="continuous", supported_timeframes=list(TIMEFRAMES) if result.source else None)
+    if df is None or df.empty:
+        reason = _reason_for(result.status)
+        return SpaghettiLine(symbol=symbol, available=False, reason=reason, points=[], source=result.source, source_info=info, health=chart_health(False, errors=[reason]), fetched_at=freshness.iso_z(result.fetched_at), server_time=freshness.iso_z(ref_now))
 
     df = df.sort_values("timestamp")
     window = df.tail(SPAGHETTI_WINDOW_BARS[timeframe])
     start_close = window["close"].iloc[0]
-    if pd.isna(start_close) or start_close == 0:
-        return SpaghettiLine(symbol=symbol, available=False, reason="insufficient-history", points=[])
+    if not _finite(start_close) or start_close == 0:
+        return SpaghettiLine(symbol=symbol, available=False, reason="insufficient-history", points=[], source=result.source, source_info=info, health=chart_health(False, errors=["invalid-rebase-price"]), fetched_at=freshness.iso_z(result.fetched_at), server_time=freshness.iso_z(ref_now))
 
     pct = (window["close"] - start_close) / start_close * 100.0
     points = [
         ChartBar(timestamp=freshness.iso_z(ts), close=float(v))
         for ts, v in zip(window["timestamp"], pct)
-        if not pd.isna(v)
+        if _finite(v)
     ]
     last = _last_bar(df)
     # 1w staleness is judged on its daily bar (B5), as on the board.
     stale_ref = _last_bar(ccxt_adapter.fetch_ohlcv(symbol, "1d").df) if timeframe == "1w" else last
     return SpaghettiLine(
         symbol=symbol,
-        available=True,
+        available=bool(points),
+        reason=None if points else "insufficient-history",
         points=points,
         window_start=freshness.iso_z(window["timestamp"].iloc[0]),
         window_end=freshness.iso_z(window["timestamp"].iloc[-1]),
         bars=len(points),
         last_bar_ts=freshness.iso_z(last),
         stale=freshness.is_stale(stale_ref, timeframe, ref_now),
+        source=result.source,
+        source_info=info,
+        health=chart_health(bool(points), stale=freshness.is_stale(stale_ref, timeframe, ref_now), fetched_at=result.fetched_at, errors=[_reason_for(result.status)] if result.status in _STATUS_TO_REASON else [], known_clock=result.source is not None),
+        fetched_at=freshness.iso_z(result.fetched_at),
+        is_partial=freshness.is_partial(last, timeframe, ref_now),
+        server_time=freshness.iso_z(ref_now),
     )
 
 

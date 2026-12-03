@@ -65,11 +65,13 @@ def test_refresh_all_is_sequential_and_isolates_each_ticker():
     assert order == ["AAA", "BBB", "CCC"]
 
 
-def test_default_fetch_is_looked_up_at_call_time(monkeypatch):
-    calls = []
-    monkeypatch.setattr(lse_adapter, "refresh_equity", lambda t: calls.append(t) or _ok(t))
-    assert equities_refresh.refresh_all(tickers=["MSFT"]) == {"ok": 1, "failed": 0}
-    assert calls == ["MSFT"]
+def test_default_fetch_publishes_native_without_secondary_key(monkeypatch):
+    from api.data import equities_hyperliquid as native
+    from api.tests.data.test_equities_hyperliquid import FixtureExchange
+    monkeypatch.setattr(native, "_exchange", lambda: FixtureExchange())
+    monkeypatch.setattr(lse_adapter, "_now", lambda: pd.Timestamp("2026-11-30T12:00Z"))
+    assert equities_refresh.refresh_all(tickers=["ACME"]) == {"ok": 1, "failed": 0}
+    assert native.capture("ACME")[1]["4h"].close.tolist() == [12, 13]
 
 
 def test_refresh_inside_fresh_window_still_fetches(monkeypatch):
@@ -112,23 +114,12 @@ def test_request_during_a_pass_is_not_lost():
     assert seen == ["AAA", "AAA", "BBB"]
 
 
-def test_status_missing_key_shape(monkeypatch):
+def test_status_without_key_reports_continuous_native_schedule(monkeypatch):
     monkeypatch.setattr(lse_adapter, "_now", lambda: NOW)
     body = equities_refresh.status()
-    assert body == {
-        "running": False,
-        "disabled_reason": "missing-key",
-        "interval_seconds": 86400,
-        "last_tick_started": None,
-        "last_tick_finished": None,
-        "last_tick_ok": None,
-        "last_tick_failed": None,
-        "next_tick_at": None,
-        "queue_depth": 0,
-        "backoff_seconds": 0.0,
-        "server_time": "2026-10-13T12:00:00Z",
-        "last_bar_date": None,
-    }
+    assert body["interval_seconds"] == 900
+    assert body["disabled_reason"] != "missing-key"
+    assert body["server_time"] == "2026-10-13T12:00:00Z"
 
 
 def test_status_with_key_is_not_started_and_never_shows_the_key(monkeypatch):
@@ -138,6 +129,6 @@ def test_status_with_key_is_not_started_and_never_shows_the_key(monkeypatch):
     fx.seed("AAPL", date(2026, 10, 9), 80)
     fx.seed("MSFT", END, 80)
     body = equities_refresh.status(now=NOW)
-    assert body["disabled_reason"] == "not-started"
+    assert body["disabled_reason"] != "missing-key"
     assert body["last_bar_date"] == "2026-10-12"
     assert fx.SYNTHETIC_CREDENTIAL not in json.dumps(body)

@@ -1,5 +1,7 @@
 "use client";
 
+import { ChartMarkersProvider } from "@/components/chart/ChartMarkersProvider";
+import { TimeMarkersControl } from "@/components/chart/TimeMarkersControl";
 import { FreshnessStrip } from "@/components/screener/FreshnessStrip";
 import { LiveProvider } from "@/components/screener/LiveProvider";
 import { ScreenerBoard } from "@/components/screener/ScreenerBoard";
@@ -18,7 +20,7 @@ import { equitiesStripModel } from "@/lib/equities-strip";
 import { EQUITIES_VARIANT } from "@/lib/screener-variant";
 
 export const PRIVATE_USE_NOTE =
-  "Private use only. Prices come from London Strategic Edge under a personal licence and are not shared or redistributed. Prices are split-adjusted only; delisted tickers have no data.";
+  "Private use only. Charts identify the actual selected source: Hyperliquid perpetuals, London Strategic Edge cash prices under a personal licence, or reconstructed references. These sources have different clocks and are not interchangeable. LSE prices are split-adjusted only; delisted tickers have no data.";
 
 /**
  * T47 / S9C: the equities board, the crypto board's components with the
@@ -32,6 +34,8 @@ export function EquitiesScreener() {
   return (
     <VariantProvider variant={EQUITIES_VARIANT}>
       <LiveProvider fetchStatus={fetchEquitiesStatus}>
+        <ChartMarkersProvider>
+        <TimeMarkersControl />
         <FreshnessStrip model={equitiesStripModel} />
         <p data-testid="equities-note">{PRIVATE_USE_NOTE}</p>
         <ScreenerBoard
@@ -43,6 +47,7 @@ export function EquitiesScreener() {
           addCoin={addEquity}
           removeCoin={removeEquity}
         />
+        </ChartMarkersProvider>
       </LiveProvider>
     </VariantProvider>
   );

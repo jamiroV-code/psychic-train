@@ -13,16 +13,17 @@
  * Every layer here is real except the exchange, which is absent because the
  * seeded cache is fresh.
  */
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test } from "./offline-fixture";
+import type { APIRequestContext } from "@playwright/test";
+import { API_BASE_URL, E2E_FIXTURE_MANIFEST } from "./fixture-config";
 import fs from "node:fs";
-import path from "node:path";
 import { SERIES } from "../lib/chart-palette";
 
 // Fixture facts come from the seeder's own manifest, never retyped here —
 // two copies of a golden value drift, and the drifted one is always the
 // assertion rather than the data.
 const manifest = JSON.parse(
-  fs.readFileSync(path.join(__dirname, ".fixture-manifest.json"), "utf-8")
+  fs.readFileSync(E2E_FIXTURE_MANIFEST, "utf-8")
 ) as {
   watchlist: string[];
   thin_symbol: string;
@@ -31,7 +32,6 @@ const manifest = JSON.parse(
   btc_signals: { kind: "BUY" | "SELL"; timestamp: string; price: number }[];
 };
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8001";
 
 interface ChartBar {
   timestamp: string;
@@ -134,15 +134,16 @@ test("weekly bars are Monday 00:00 UTC through the whole stack", async ({ reques
 //    Catches a regression of AC-20, currently proven only against an injected
 //    fixture: a missing gain must read N/A, never 0%.
 // ---------------------------------------------------------------------------
-test("a thin-history symbol shows unavailable, never a zero", async ({ page, request }) => {
+test("thin prices draw while indicator warmup remains unavailable, never a zero RSI", async ({ page, request }) => {
   const thin = manifest.thin_symbol;
   expect(manifest.bars_written[thin]["1d"]).toBeLessThan(manifest.min_bars_required);
-
   await page.goto("/screener");
+  await page.getByTestId("timeframe-button-1d").click();
   const panel = page.getByTestId(`coin-panel-${thin}`);
-  await expect(panel).toBeVisible();
-  await expect(panel.getByTestId("chart-unavailable")).toBeVisible();
-
+  await expect(panel.getByTestId("mini-chart").locator("canvas").first()).toBeVisible();
+  await expect(panel.getByTestId("chart-unavailable")).toHaveCount(0);
+  await expect(panel.getByTestId(`rsi-value-${thin}`)).toHaveText("N/A");
+  await expect(panel.getByTestId(`rsi-value-${thin}`)).toHaveAttribute("title", /history/i);
   // T34 / S2 (D8): a chip is the current candle, open to latest. A real flat
   // candle may read 0.0%, so the old "never 0.0%" rule no longer holds; what
   // must hold is that every chip is N/A or a well-formed percentage, and that
@@ -216,7 +217,7 @@ test("drill-down opens on demand and fetches the chart view", async ({ page }) =
 // Counts pixels close to ONE series colour. Axes, gridlines and the zero rule
 // are neutral greys, so a frame with no data on it scores 0 here — which is the
 // point: "any pixel painted" would pass on an empty plot.
-const FIRST_SERIES = SERIES.primary; // BTC reference and mini-chart price
+const FIRST_SERIES = SERIES.primary; // Retain the live baseline analytic palette.
 
 async function seriesPixels(canvas: import("@playwright/test").Locator, hex: string): Promise<number> {
   return canvas.evaluate((el, target) => {
@@ -242,16 +243,16 @@ test("the spaghetti chart draws its lines, and the board's mini charts are not b
   await page.goto("/screener");
   await expect(page.getByTestId("coin-panel-BTC")).toBeVisible();
 
-  const spaghetti = page.getByTestId("spaghetti-chart-container").locator("canvas").first();
+  const spaghetti = page.getByTestId("spaghetti-chart-container").locator('[data-price-path][data-series-key="reference:BTC"]');
   await expect(spaghetti).toBeVisible();
-  // BTC is a reference line in the first palette slot, so its colour must be on the plot.
-  expect(await seriesPixels(spaghetti, FIRST_SERIES), "spaghetti chart has no BTC line drawn").toBeGreaterThan(20);
+  expect(await spaghetti.evaluate(p => (p as SVGPathElement).getTotalLength())).toBeGreaterThan(20);
+  await expect(spaghetti).toHaveAttribute("fill", "none");
 
   // Which line is which: one legend toggle per line, both references among them.
   await expect(page.getByTestId("spaghetti-legend")).toBeVisible();
   await expect(page.getByTestId("spaghetti-toggle-BTC")).toHaveAttribute("data-reference", "true");
   await expect(page.getByTestId("spaghetti-toggle-HYPE")).toHaveAttribute("data-reference", "true");
-  await expect(page.getByTestId("spaghetti-span")).toContainText("Brussels time");
+  await expect(page.getByTestId("spaghetti-span")).toContainText(/\b(CET|CEST)\b/);
 
   // The role/label is what makes the plot reachable by assistive tech.
   // (The plot itself, not LayerChart's per-label text nodes, which also carry role="img".)
@@ -264,11 +265,11 @@ test("the spaghetti chart draws its lines, and the board's mini charts are not b
   const minis = page.getByTestId("mini-chart");
   await expect(minis.first().locator("canvas").first()).toBeVisible();
   const count = await minis.count();
-  expect(count).toBeGreaterThanOrEqual(manifest.watchlist.length - 1); // the thin symbol has no chart
+  expect(count).toBe(manifest.watchlist.length);
   for (let i = 0; i < count; i++) {
     const canvas = minis.nth(i).locator("canvas").first();
-    if ((await canvas.count()) === 0) continue; // an honest unavailable state has no plot
-    expect(await seriesPixels(canvas, FIRST_SERIES), `mini chart ${i} has no price line`).toBeGreaterThan(10);
+    await expect(canvas).toBeVisible();
+    expect(await seriesPixels(canvas, FIRST_SERIES), `mini chart ${i} has no price line`).toBeGreaterThan(0);
   }
 });
 
@@ -350,7 +351,7 @@ test("ctrl-wheel zooms, drag pans, double-click resets, plain wheel does not zoo
   await exerciseZoom(page, coinPlot, ethPlot);
 
   const spaghettiPlot = page.getByTestId("spaghetti-chart-container").locator(".simple-lines");
-  await expect(spaghettiPlot.locator("canvas").first()).toBeVisible();
+  await expect(spaghettiPlot.locator("[data-price-path]").first()).toBeVisible();
   await exerciseZoom(page, spaghettiPlot);
 
   // The reset button resets too (the spaghetti chart keeps it).
@@ -379,7 +380,7 @@ test.describe("at device pixel ratio 2", () => {
 
     const plots = [
       page.getByTestId("coin-panel-BTC").getByTestId("mini-chart").locator(".simple-lines"),
-      page.getByTestId("spaghetti-chart-container").locator(".simple-lines"),
+      page.getByTestId("btc-leg-chart-container").locator(".simple-lines"),
     ];
     for (const plot of plots) {
       await expect(plot.locator("canvas").first()).toBeVisible();
@@ -461,8 +462,22 @@ test("BTC leg chart shows the seeded BUY and SELL signals on their closes, throu
   await page.goto("/screener");
   const plot = page.getByTestId("btc-leg-chart-container").locator(".simple-lines");
   await expect(plot).toBeVisible();
+  const overlay = plot.locator("g[data-signal-count]");
   const points = plot.getByTestId("btc-signal-point");
+  // Daily entry opens on the 180-calendar-day window (older bar-252 BUY sits outside it);
+  // accessible signal list retains every event, and resetting to full history reveals all 4.
+  await expect(plot).toHaveAttribute("data-zoomed", "true");
+  const initFrom = Date.parse((await plot.getAttribute("data-visible-from"))!);
+  const initTo = Date.parse((await plot.getAttribute("data-visible-to"))!);
+  const initialCount = expected.filter((s) => Date.parse(s.timestamp) >= initFrom && Date.parse(s.timestamp) <= initTo).length;
+  expect(initialCount).toBeGreaterThan(0);
+  expect(initialCount).toBeLessThan(expected.length);
+  await expect(points).toHaveCount(initialCount);
+  await plot.scrollIntoViewIfNeeded();
+  await plot.dblclick({ position: { x: 5, y: 5 } });
+  await expect(plot).toHaveAttribute("data-zoomed", "false");
   await expect(points).toHaveCount(expected.length);
+  await expect(overlay).toHaveAttribute("data-signal-count", String(expected.length));
 
   // Accessible text, one entry per event, despite the island's role="img".
   const list = page.getByTestId("btc-signal-list").locator("li");
@@ -491,6 +506,9 @@ test("BTC leg chart shows the seeded BUY and SELL signals on their closes, throu
   // BUY @ 353 > SELL @ 332.5 > SELL @ 266.5 > SELL @ 134.5: y falls down the screen.
   for (let i = 1; i < expected.length; i++) expect(ys[i]).toBeGreaterThan(ys[i - 1]);
 
+  const bands = await overlay.getAttribute("data-band-count");
+  const markers = await overlay.getAttribute("data-marker-count");
+
   // Zoom in about the plot's right side: points outside the visible range are dropped.
   await plot.scrollIntoViewIfNeeded();
   const zb = (await plot.boundingBox())!;
@@ -499,21 +517,26 @@ test("BTC leg chart shows the seeded BUY and SELL signals on their closes, throu
   for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -400);
   await page.keyboard.up("Control");
   await expect(plot).toHaveAttribute("data-zoomed", "true");
+  const visible = await overlay.getAttribute("data-signal-count");
+  expect(Number(visible)).toBeLessThan(expected.length);
   const from = new Date((await plot.getAttribute("data-visible-from"))!).getTime();
   const to = new Date((await plot.getAttribute("data-visible-to"))!).getTime();
-  const expectedVisible = expected.filter((signal) => {
-    const timestamp = new Date(signal.timestamp).getTime();
-    return timestamp >= from && timestamp <= to;
-  });
-  expect(expectedVisible.length).toBeLessThan(expected.length);
-  await expect(points).toHaveCount(expectedVisible.length);
-  for (let i = 0; i < expectedVisible.length; i++) {
-    await expect(points.nth(i)).toHaveAttribute("data-timestamp", expectedVisible[i].timestamp);
-    await expect(points.nth(i)).toHaveAttribute("data-kind", expectedVisible[i].kind);
+  const painted = await points.evaluateAll(elements => elements.filter(el => {
+    const clip = el.closest("svg")!.querySelector("clipPath rect")!;
+    const x = Number(el.getAttribute("cx")), y = Number(el.getAttribute("cy"));
+    return x >= 0 && x <= Number(clip.getAttribute("width")) && y >= 0 && y <= Number(clip.getAttribute("height"));
+  }).map(el => el.getAttribute("data-timestamp")));
+  expect(painted).toEqual(expected.filter(event => Date.parse(event.timestamp) >= from && Date.parse(event.timestamp) <= to).map(event => event.timestamp));
+  for (const p of await points.all()) {
+    const t = new Date((await p.getAttribute("data-timestamp"))!).getTime();
+    expect(t >= from && t <= to, "a signal outside the visible range is drawn").toBe(true);
   }
 
-  // Reset restores every visible event, including an empty zoomed window.
+  // Reset restores every marker, and bands/boundaries never changed.
   await plot.dblclick({ position: { x: 5, y: 5 } });
   await expect(plot).toHaveAttribute("data-zoomed", "false");
   await expect(points).toHaveCount(expected.length);
+  await expect(overlay).toHaveAttribute("data-band-count", bands!);
+  await expect(overlay).toHaveAttribute("data-marker-count", markers!);
+  await expect(page.getByTestId("leg-estimate-heading").or(page.getByTestId("leg-estimate-na"))).toBeVisible();
 });

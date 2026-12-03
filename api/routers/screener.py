@@ -28,7 +28,7 @@ router = APIRouter(prefix="/api/screener", tags=["screener"])
 
 
 @router.get("/board", response_model=ScreenerBoardResponse)
-def get_board(timeframe: Timeframe = Query(default="1d")) -> ScreenerBoardResponse:
+def get_board(timeframe: Timeframe = Query(default="4h")) -> ScreenerBoardResponse:
     """`timeframe` (Amendment 2) selects the displayed chart/SMA interval;
     the gain chips cover every timeframe regardless (AC-20).
     """
@@ -37,7 +37,7 @@ def get_board(timeframe: Timeframe = Query(default="1d")) -> ScreenerBoardRespon
 
 
 @router.get("/spaghetti", response_model=SpaghettiResponse)
-def get_spaghetti(timeframe: Timeframe = Query(default="1d")) -> SpaghettiResponse:
+def get_spaghetti(timeframe: Timeframe = Query(default="4h")) -> SpaghettiResponse:
     """T37 / S6: the spaghetti chart, following the board's timeframe."""
     with reads_cache_only_if_running():
         return screener_board.build_spaghetti(timeframe=timeframe)

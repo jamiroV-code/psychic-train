@@ -1,4 +1,6 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { SOURCE_FACTS, BOARD_FACTS } from "@/lib/__tests__/comparison-facts";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { render } from "./comparison-fixture";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveProvider } from "@/components/screener/LiveProvider";
 import { ScreenerBoard } from "@/components/screener/ScreenerBoard";
@@ -54,6 +56,7 @@ function coin(symbol: string, close: number) {
       is_partial: false,
       server_time: null,
       stale: false,
+      ...SOURCE_FACTS,
       rsi: [],
     },
     percent_change_by_timeframe: {},
@@ -62,10 +65,11 @@ function coin(symbol: string, close: number) {
   };
 }
 
-function board(timeframe: Timeframe, close = 100) {
+function board(timeframe: Timeframe = "4h", close = 100) {
   return {
     timeframe,
     coins: [coin("BTC", close), coin("ETH", close), coin("SOL", close)],
+    ...BOARD_FACTS,
     server_time: null,
     clock_skew_seconds: 0,
     clock_skew_warning: false,
@@ -78,6 +82,7 @@ const spaghetti = async (timeframe: Timeframe): Promise<SpaghettiResponse> => ({
   server_time: null,
   series: [],
   references: [],
+  ...BOARD_FACTS,
 });
 
 // T41 / S5b: the board also loads the layout; one group, no coins (the
@@ -128,7 +133,7 @@ afterEach(() => {
 describe("ScreenerBoard linked zoom (T44)", () => {
   it("zooming one small chart hands the same range to every other one", async () => {
     let close = 100;
-    const fetchBoard = vi.fn(async (tf: Timeframe) => board(tf, close));
+    const fetchBoard = vi.fn(async (tf: Timeframe = "4h") => board(tf, close));
     render(
       <LiveProvider fetchStatus={async () => status()} mono={() => monoNow}>
         <ScreenerBoard fetchLayout={fetchLayoutStub} fetchBoard={fetchBoard} fetchSpaghetti={spaghetti} />
@@ -162,7 +167,7 @@ describe("ScreenerBoard linked zoom (T44)", () => {
     await advance(0);
     zoomFrom("BTC", RANGE);
     expect(panelProps("SOL").linkedRange).toEqual(RANGE);
-    fireEvent.click(screen.getByTestId("timeframe-button-4h"));
+    fireEvent.click(screen.getByTestId("timeframe-button-1h"));
     await advance(0);
     for (const s of ["BTC", "ETH", "SOL"]) expect(panelProps(s).linkedRange).toBeNull();
   });

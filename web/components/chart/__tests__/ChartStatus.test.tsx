@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { ChartStatus } from "@/components/chart/ChartStatus";
+import type { ChartSeries } from "@/lib/types/screener";
+
+const chart: ChartSeries = {
+  available: true, reason: null, price: [], sma: [], rsi: [], rsi_reason: "insufficient-history",
+  last_bar_ts: "2026-11-27T17:00:00Z", fetched_at: "2026-11-27T17:25:00Z", server_time: "2026-11-27T17:30:00Z", is_partial: true, stale: false,
+  source: "hyperliquid", source_info: { kind: "perpetual", asset_class: "equity", clock: "continuous", market_id: "xyz:TEST", supported_timeframes: ["4h"], cash_calendar: null, cache_generation: "equities_hl_continuous_v2" },
+  health: { state: "current", reasons: [] },
+};
+describe("accessible source-independent chart health", () => {
+  it("discloses source meaning, actual interval and server-relative instants", () => {
+    render(<ChartStatus chart={chart} timeframe="4h" />);
+    const summary = screen.getByText("Data current").closest("summary")!;
+    expect(summary.getAttribute("aria-label")).toContain("Perpetual prices, not cash-stock trades");
+    expect(summary.getAttribute("aria-label")).toContain("Interval: 4h");
+    expect(summary.getAttribute("aria-label")).toContain("18:00 CET");
+    expect(summary.getAttribute("aria-label")).toContain("30 min ago, server clock");
+    fireEvent.click(summary);
+    expect(screen.getByRole("note").textContent).toContain("xyz:TEST");
+  });
+  it("changes quality without changing provider identity and exposes reasons", () => {
+    const { rerender } = render(<ChartStatus chart={chart} />);
+    expect(screen.getByTestId("chart-status").className).toContain("--current");
+    rerender(<ChartStatus chart={{ ...chart, health: { state: "warning", reasons: ["stale-cache"] } }} />);
+    expect(screen.getByTestId("chart-status").className).toContain("--warning");
+    expect(screen.getByText("Data warning").closest("summary")).toHaveAttribute("aria-label", expect.stringContaining("stale cache"));
+    rerender(<ChartStatus chart={{ ...chart, available: false, reason: "unsupported-timeframe", health: { state: "unavailable", reasons: [] } }} />);
+    expect(screen.getByTestId("chart-status").className).toContain("--unavailable");
+    expect(screen.getByText("Data unavailable").closest("summary")).toHaveAttribute("aria-label", expect.stringContaining("unsupported timeframe"));
+  });
+  it.each([
+    { source: "lse" as const, kind: "spot" as const, clock: "cash-session" as const },
+    { source: "reconstructed" as const, kind: "reconstructed" as const, clock: "reference-daily" as const },
+  ])("keeps fresh $source green while disclosing its non-native provenance", ({ source, kind, clock }) => {
+    render(<ChartStatus chart={{ ...chart, source, source_info: { ...chart.source_info, kind, clock }, is_partial: false }} timeframe="1d" />);
+    expect(screen.getByTestId("chart-status")).toHaveClass("chart-status--current");
+    const summary = screen.getByText("Data current").closest("summary")!;
+    expect(summary).toHaveAttribute("aria-label", expect.stringContaining(`Source: ${source}`));
+    expect(summary).toHaveAttribute("aria-label", expect.stringContaining(`Clock: ${clock}`));
+    expect(summary).toHaveAttribute("aria-label", expect.stringContaining("Interval: 1d"));
+  });
+});

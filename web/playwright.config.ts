@@ -1,59 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
-import path from "node:path";
-import os from "node:os";
+import { API_BASE_URL, API_PORT, D18, E2E_CACHE_ROOT, REPO_ROOT, WEB_PORT, fixtureEnv } from "./e2e/fixture-config";
 
-const REPO_ROOT = path.resolve(__dirname, "..");
-
-// A disposable cache tree, outside the repo, that the seeder fills and the
-// API serves from. `seed_e2e_cache.py` refuses to run if this is unset or
-// equal to the real cache root — the E2E must never be able to overwrite live
-// market data (three live-data incidents in two days made that explicit).
-const D18 = process.env.D18_E2E === "1";
-const E2E_CACHE_ROOT = process.env.E2E_CACHE_ROOT ?? path.join(os.tmpdir(), "screener-e2e-cache");
-const E2E_WATCHLIST = path.join(E2E_CACHE_ROOT, "watchlist.json");
-// Pair-screener fixture universe (RFC-005). The seeder writes it and refuses
-// to run if this resolves to the real api/data/pairs_universe.json.
-const E2E_PAIRS_UNIVERSE = path.join(E2E_CACHE_ROOT, "pairs_universe.json");
-// narrative-v2 fixture config (RFC-7). The seeder copies the real
-// api/data/narratives.json here and refuses to run if this resolves to the
-// real file, so the AC-4 config-edit spec only ever edits this disposable copy.
-const E2E_NARRATIVES = path.join(E2E_CACHE_ROOT, "narratives.json");
-// T48 / S9D: the synthetic equities list. `seed_e2e_equities.py` writes it
-// and refuses to run if this resolves to the real api/data/equities.json.
-const E2E_EQUITIES = path.join(E2E_CACHE_ROOT, "equities.json");
-
-const CHROMIUM_PATH = process.env["PLAYWRIGHT_CHROMIUM_PATH"] || undefined;
-
-const API_PORT = Number(process.env.E2E_API_PORT ?? 8001);
-const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3100);
-const API_BASE_URL = `http://127.0.0.1:${API_PORT}`;
-
+const CHROMIUM_PATH = process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined;
 const apiEnv = {
-  UV_FROZEN: "1",
-  OPENBLAS_NUM_THREADS: "1",
-  OMP_NUM_THREADS: "1",
-  MKL_NUM_THREADS: "1",
-  NUMEXPR_NUM_THREADS: "1",
+  ...fixtureEnv,
   SCREENER_REFRESH_WORKER: "0",
   SCREENER_ATTENTION_PC_WORKER: "0",
   SCREENER_ATTENTION_REDDIT_STREAM: "0",
   SPOT_VOLUME_REFRESH: "0",
   D18_API_PORT: String(API_PORT),
-  SCREENER_LAYOUT_PATH: path.join(E2E_CACHE_ROOT, "layout.json"),
-  SCREENER_CACHE_ROOT: E2E_CACHE_ROOT,
-  SCREENER_PERP_ROOT: path.join(E2E_CACHE_ROOT, "perp"),
-  SCREENER_PERP_LOG_PATH: path.join(E2E_CACHE_ROOT, "perp-local", "confirmations.jsonl"),
-  SCREENER_PERP_MODEL_MODULES: "api.tests.perp.fixture_models",
-  SCREENER_WATCHLIST_PATH: E2E_WATCHLIST,
-  PAIRS_UNIVERSE_PATH: E2E_PAIRS_UNIVERSE,
-  NARRATIVES_PATH: E2E_NARRATIVES,
-  SCREENER_EQUITIES_PATH: E2E_EQUITIES,
-  // Empty, so the equities refresh can never reach the data vendor: an add
-  // reports a missing key and the board serves the seeded cache only.
-  LSE_API_KEY: "",
-  // CORS in api/main.py is origin-exact and hardcoded to localhost:3000. The
-  // E2E runs the web server on another port, so the allowed origin has to be
-  // widened for this process only — never in main.py itself.
   SCREENER_CORS_ORIGINS: `http://localhost:${WEB_PORT}`,
 };
 
@@ -62,8 +17,10 @@ export default defineConfig({
   // The daily-gap spec requires its dedicated offline fixture/server. The
   // package runner executes it separately with D18_E2E=1; the standard seeded
   // stack must not collect it against the unrelated cache setup.
-  testMatch: D18 ? "daily-data-gap.spec.ts" : undefined,
-  testIgnore: D18 ? undefined : ["daily-data-gap.spec.ts"],
+  testMatch: D18 ? "daily-data-gap.spec.ts" : [
+    "chart-comparison.spec.ts", "screener.spec.ts", "equities.spec.ts",
+    "layout.spec.ts", "live-refresh.spec.ts", "equities-live.spec.ts", "brussels-time.spec.ts",
+  ],
   // These specs drive two real servers; a flaky-retry would hide a genuine
   // ordering bug rather than surface it.
   retries: 0,
@@ -111,12 +68,7 @@ export default defineConfig({
       // Seed, then serve. Chained rather than run from `globalSetup` because
       // Playwright's ordering of globalSetup vs. webServer has changed between
       // versions; chaining makes the dependency explicit and version-proof.
-      command:
-        D18
-          ? `uv run --project api python -m api.tests.daily_gap_e2e seed && uv run --project api python -m api.tests.daily_gap_e2e serve`
-          : `uv run --project api python api/scripts/seed_e2e_cache.py && ` +
-            `uv run --project api python api/scripts/seed_e2e_equities.py && ` +
-            `uv run --project api uvicorn api.main:app --host 127.0.0.1 --port ${API_PORT}`,
+      command: `uv run --project api python -m ${D18 ? "api.tests.daily_gap_e2e" : "api.tests.comparison_e2e"} seed && uv run --project api python -m ${D18 ? "api.tests.daily_gap_e2e" : "api.tests.comparison_e2e"} serve`,
       cwd: REPO_ROOT,
       url: `${API_BASE_URL}/api/health`,
       env: apiEnv,
@@ -132,7 +84,7 @@ export default defineConfig({
       command: `pnpm build:islands && pnpm dev --hostname 127.0.0.1 --port ${WEB_PORT}`,
       cwd: __dirname,
       url: `http://localhost:${WEB_PORT}/screener`,
-      env: { NEXT_PUBLIC_API_BASE_URL: API_BASE_URL },
+      env: { ...fixtureEnv, NEXT_PUBLIC_API_BASE_URL: API_BASE_URL },
       reuseExistingServer: false,
       timeout: 120_000,
     },

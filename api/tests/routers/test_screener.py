@@ -126,10 +126,7 @@ def test_board_timeframe_toggle_global_switch(two_coin_fixture):
 
 
 def test_board_timeframe_toggle_insufficient_history(monkeypatch):
-    """AC-19: a coin with too little cached history at the requested
-    timeframe returns an unavailable chart for itself only; other coins on
-    the same response are unaffected.
-    """
+    """Short prices remain drawable; indicator warmup is independent."""
     n = 90
     per_symbol = {
         "BTC": {tf: _df(_bullish_closes(n, 100.0)) for tf in ("15m", "1h", "4h", "1d", "1w")},
@@ -145,8 +142,10 @@ def test_board_timeframe_toggle_insufficient_history(monkeypatch):
     board = screener_board.build_screener_board(timeframe="15m")
     by_symbol = {p.symbol: p for p in board.coins}
 
-    assert by_symbol["THIN"].chart.available is False
-    assert by_symbol["THIN"].chart.price == []
+    assert by_symbol["THIN"].chart.available
+    assert [bar.close for bar in by_symbol["THIN"].chart.price] == per_symbol["THIN"]["15m"].close.tolist()
+    assert by_symbol["THIN"].chart.sma == []
+    assert by_symbol["THIN"].rsi.reason == "insufficient-history"
     assert by_symbol["BTC"].chart.available is True  # unaffected by THIN's thinness
 
 

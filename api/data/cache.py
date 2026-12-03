@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Literal
@@ -57,10 +58,18 @@ OHLCV_COLUMNS = ["timestamp", "open", "high", "low", "close", "volume", "source"
 # Parquet/DuckDB boundary where the conversion happens. See
 # `api/tests/data/test_cache_timezone.py`, which does cross it.
 # --------------------------------------------------------------------------
+# Reuse the in-memory connection per worker thread without sharing it across
+# concurrent threads; each query still resolves its Parquet path.
+_CONNECTIONS = threading.local()
+
+
 def _connect():
-    """A DuckDB connection pinned to UTC. Use for every read in this module."""
-    conn = duckdb.connect()
-    conn.execute("SET TimeZone='UTC'")
+    """Return the calling thread's in-memory DuckDB connection, pinned to UTC."""
+    conn = getattr(_CONNECTIONS, "connection", None)
+    if conn is None:
+        conn = duckdb.connect()
+        conn.execute("SET TimeZone='UTC'")
+        _CONNECTIONS.connection = conn
     return conn
 
 
@@ -74,6 +83,21 @@ def _as_utc(df: pd.DataFrame, column: str = "timestamp") -> pd.DataFrame:
     if column in df.columns and len(df):
         df[column] = pd.to_datetime(df[column], utc=True)
     return df
+
+
+def _replace_atomic(tmp: str, path: Path) -> None:
+    """Atomically replace `path` with `tmp`; on Windows retry briefly while a concurrent reader closes its handle."""
+    if os.name != "nt":
+        os.replace(tmp, path)
+        return
+    for attempt in range(12):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if attempt == 11:
+                raise
+            time.sleep(0.01 * (attempt + 1))
 
 
 def _atomic_to_parquet(df: pd.DataFrame, path: Path) -> None:
@@ -100,7 +124,7 @@ def _atomic_to_parquet(df: pd.DataFrame, path: Path) -> None:
         except FileNotFoundError:
             mode = 0o644
         os.chmod(tmp, mode)
-        os.replace(tmp, path)
+        _replace_atomic(tmp, path)
     except BaseException:
         try:
             os.unlink(tmp)
@@ -146,7 +170,7 @@ def _atomic_write_bytes(data: bytes, path: Path) -> None:
             fh.flush()
             os.fsync(fh.fileno())
         os.chmod(tmp, 0o644)
-        os.replace(tmp, path)
+        _replace_atomic(tmp, path)
     except BaseException:
         try:
             os.unlink(tmp)

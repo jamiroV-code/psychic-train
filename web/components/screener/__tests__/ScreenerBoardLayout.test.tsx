@@ -1,4 +1,6 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { SOURCE_FACTS, BOARD_FACTS, LINE_FACTS } from "@/lib/__tests__/comparison-facts";
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import { render } from "./comparison-fixture";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveProvider } from "@/components/screener/LiveProvider";
 import { ScreenerBoard, type ScreenerBoardProps } from "@/components/screener/ScreenerBoard";
@@ -58,6 +60,7 @@ function coin(symbol: string, available = true) {
       is_partial: false,
       server_time: null,
       stale: false,
+      ...SOURCE_FACTS,
       rsi: [],
     },
     percent_change_by_timeframe: {},
@@ -66,10 +69,11 @@ function coin(symbol: string, available = true) {
   };
 }
 
-function board(timeframe: Timeframe, symbols: string[], unavailable: string[] = []): ScreenerBoardResponse {
+function board(timeframe: Timeframe | undefined, symbols: string[], unavailable: string[] = []): ScreenerBoardResponse {
   return {
-    timeframe,
+    timeframe: timeframe ?? "4h",
     coins: symbols.map((s) => coin(s, !unavailable.includes(s))),
+    ...BOARD_FACTS,
     server_time: null,
     clock_skew_seconds: 0,
     clock_skew_warning: false,
@@ -130,9 +134,11 @@ const spaghettiResponse = (timeframe: Timeframe): SpaghettiResponse => ({
       bars: 2,
       last_bar_ts: "2026-10-03T00:00:00Z",
       stale: false,
+      ...LINE_FACTS,
     },
   ],
   references: [],
+  ...BOARD_FACTS,
 });
 
 let monoNow = 0;
@@ -170,7 +176,7 @@ interface Setup extends Partial<ScreenerBoardProps> {
 
 function setup(opts: Setup = {}) {
   const { provider, ...props } = opts;
-  const fetchSpaghetti = vi.fn(props.fetchSpaghetti ?? (async (tf: Timeframe) => spaghettiResponse(tf)));
+  const fetchSpaghetti = vi.fn(props.fetchSpaghetti ?? (async (tf: Timeframe = "4h") => spaghettiResponse(tf)));
   const fetchChart = vi.fn(
     props.fetchChart ??
       (async (s: string, tf: Timeframe) => ({ symbol: s, timeframe: tf, chart: coin(s).chart }) as unknown as ChartView),
@@ -185,6 +191,7 @@ function setup(opts: Setup = {}) {
       el
     ),
   );
+  fireEvent.click(screen.getByTestId("regroup-toggle"));
   return { fetchSpaghetti, fetchChart };
 }
 
@@ -255,7 +262,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
     zoomFrom("BTC", RANGE);
     expect(panelProps("ETH").linkedRange).toEqual(RANGE);
 
-    fireEvent.click(screen.getByTestId("timeframe-button-4h"));
+    fireEvent.click(screen.getByTestId("timeframe-button-1h"));
     await advance(0);
     expect(panelOrder()).toEqual(recorded);
     for (const s of recorded) expect(panelProps(s).linkedRange).toBeNull();
@@ -408,7 +415,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
   it("remove after Confirm and add both refetch the board, the layout and the spaghetti chart; remove closes that coin's drill-down", async () => {
     const server = layoutServer(layout([g("main", "Main", THREE)]));
     let symbols = THREE;
-    const fetchBoard = vi.fn(async (tf: Timeframe) => board(tf, symbols));
+    const fetchBoard = vi.fn(async (tf: Timeframe = "4h") => board(tf, symbols));
     const removeCoin = vi.fn(async (s: string) => {
       symbols = symbols.filter((x) => x !== s);
       return { coins: symbols };
@@ -455,7 +462,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
   it("while an added coin's chart is unavailable the board is refetched at 4 s and 12 s, then no timer is left", async () => {
     const server = layoutServer(layout([g("main", "Main", THREE)]));
     let symbols = THREE;
-    const fetchBoard = vi.fn(async (tf: Timeframe) => board(tf, symbols, ["NEW"]));
+    const fetchBoard = vi.fn(async (tf: Timeframe = "4h") => board(tf, symbols, ["NEW"]));
     const addCoin = vi.fn(async (s: string) => {
       symbols = [...symbols, s];
       return { coins: symbols };
@@ -483,7 +490,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
   it("sort by RSI saves the new order with unavailable RSI last and announces it", async () => {
     const server = layoutServer(layout([g("main", "Main", ["BTC", "ETH", "SOL", "ARB"])]));
     const rsi: Record<string, number | null> = { BTC: 40, ETH: null, SOL: 70, ARB: 40 };
-    const fetchBoard = async (tf: Timeframe) => {
+    const fetchBoard = async (tf: Timeframe = "4h") => {
       const b = board(tf, ["BTC", "ETH", "SOL", "ARB"]);
       for (const c of b.coins) {
         const v = rsi[c.symbol];
@@ -503,7 +510,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
   it("sort by name and by % change of the shown timeframe", async () => {
     const server = layoutServer(layout([g("main", "Main", ["SOL", "BTC", "ETH"])]));
     const pct: Record<string, number | null> = { SOL: null, BTC: -2, ETH: 0 };
-    const fetchBoard = async (tf: Timeframe) => {
+    const fetchBoard = async (tf: Timeframe = "4h") => {
       const b = board(tf, ["SOL", "BTC", "ETH"]);
       for (const c of b.coins) {
         const v = pct[c.symbol];
@@ -573,4 +580,31 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
     expect(region("Main")).toBeInTheDocument();
     expect(panelOrder()).toEqual(THREE);
   });
+});
+
+it("unmounts Regroup controls while an in-flight save queue completes and remains durable", async () => {
+  const initial = layout([g("main", "Main", THREE)]);
+  let finish: ((value: Layout) => void) | undefined;
+  let stored = initial;
+  const saveLayout = vi.fn((update: LayoutUpdate) => new Promise<Layout>(resolve => {
+    finish = value => { stored = value; resolve(value); };
+    stored = { ...stored, ...update, revision: stored.revision + 1 };
+  }));
+  setup({ fetchBoard: async tf => board(tf, THREE), fetchLayout: async () => stored, saveLayout });
+  await advance(0);
+  fireEvent.click(screen.getByTestId("move-later-BTC"));
+  await advance(0);
+  expect(finish).toBeDefined();
+  fireEvent.click(screen.getByTestId("regroup-toggle"));
+  expect(screen.queryByLabelText("Coin symbol")).toBeNull();
+  expect(screen.queryByTestId("move-later-BTC")).toBeNull();
+  expect(screen.queryByTestId("new-group-button")).toBeNull();
+  expect(screen.getByTestId("open-drilldown-BTC")).toBeInTheDocument();
+  await act(async () => finish!(stored));
+  await advance(0);
+  expect(stored.groups[0].coins).toEqual(["ETH", "BTC", "SOL"]);
+  expect(screen.getByTestId("layout-save-error")).toHaveTextContent("");
+  fireEvent.click(screen.getByTestId("regroup-toggle"));
+  expect(screen.getByTestId("move-later-BTC")).toBeInTheDocument();
+  expect(panelOrder()).toEqual(stored.groups[0].coins);
 });

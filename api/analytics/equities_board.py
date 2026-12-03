@@ -1,244 +1,146 @@
-"""Equities board, drill-down chart and spaghetti assembly (S9A).
-
-Cache-only (D-1): every read goes through `lse_adapter.read_cached_equity`,
-which never calls the network or reads the key. Fills come from the
-add-triggered refresh, `POST /api/equities/refresh` and the market-hours
-tick (`equities_refresh`).
-
-The responses reuse the crypto models (`ScreenerBoardResponse`, `CoinPanel`,
-`ChartSeries`, `ChartView`, `SpaghettiResponse`) with no model change:
-
-* Only 1d and 1w exist. Gain chips keep the crypto meaning (newest candle,
-  open to latest, D-3): 1d from the newest daily bar, 1w from the newest
-  week of daily bars, opened by the week's first session, so a Monday
-  holiday does not blank it.
-* `stale` and `is_partial` come from `equities_calendar` (D-4), judged on
-  the newest daily bar for both timeframes, so weekends and holidays are
-  never overdue.
-* Failure reasons map onto the closed `UnavailableReason`: bad_symbol ->
-  bad-symbol; no file, no key or any other failure -> source-unavailable;
-  under 60 bars -> insufficient-history.
-* No clock skew against an exchange exists here: skew fields are null/False.
-* Spaghetti has no reference lines (`references=[]`); order is store order.
-"""
+"""Cache-only equity assemblies consume exactly one selected ticker snapshot."""
 from __future__ import annotations
 
 import math
-
 import pandas as pd
 
-from api.analytics.indicators import rsi as rsi_mod
-from api.analytics.indicators import sma as sma_mod
-from api.data import equities_calendar, equities_fallback, equities_store, lse_adapter
+from api.analytics.chart_health import chart_health
+from api.analytics.indicators import rsi as rsi_mod, sma as sma_mod
+from api.data import equities_calendar, equities_prices, equities_store, lse_adapter
 from api.data.freshness import as_utc, iso_z
-from api.models.screener import (
-    ChartBar,
-    ChartSeries,
-    ChartView,
-    CoinPanel,
-    GainChip,
-    RsiPoint,
-    RsiReading,
-    ScreenerBoardResponse,
-    SpaghettiLine,
-    SpaghettiResponse,
-)
+from api.models.screener import TIMEFRAMES, ChartBar, ChartSeries, ChartView, CoinPanel, GainChip, RsiPoint, RsiReading, ScreenerBoardResponse, SpaghettiLine, SpaghettiResponse
 
-EQUITY_TIMEFRAMES = ("1d", "1w")
-SPAGHETTI_WINDOW_BARS = {"1d": 200, "1w": 28}
+EQUITY_TIMEFRAMES = TIMEFRAMES
+SPAGHETTI_WINDOW_BARS = {tf: 28 if tf == "1w" else 200 for tf in TIMEFRAMES}
 
 
-def _now(now=None) -> pd.Timestamp:
-    # Looked up at call time so tests inject the clock.
+def _now(now=None):
     return as_utc(lse_adapter._now() if now is None else now)
 
 
-def _failure_reason(status: str | None) -> str:
-    return "bad-symbol" if status == "bad_symbol" else "source-unavailable"
-
-
-def _reason(df: pd.DataFrame, status: str | None) -> str:
-    """Why a frame cannot be drawn: an empty frame carries the read's failure;
-    a frame with bars but under `SMA_LENGTH` is short history."""
-    if df is None or df.empty:
-        return _failure_reason(status)
-    return "insufficient-history"
-
-
-def _read(ticker: str, timeframe: str, now: pd.Timestamp):
-    result, fetched_at = equities_fallback.read_cached(ticker, timeframe, now=now)
-    df = result.df
-    if df is not None and not df.empty:
-        df = df.sort_values("timestamp").reset_index(drop=True)
-    return result, df, fetched_at
-
-
-def _last_ts(df: pd.DataFrame | None):
-    if df is None or df.empty:
-        return None
-    return df["timestamp"].iloc[-1]
-
-
-def _bars(timestamps, values) -> list[ChartBar]:
-    return [
-        ChartBar(timestamp=iso_z(ts), close=float(v))
-        for ts, v in zip(timestamps, values)
-        if v is not None and not pd.isna(v)
-    ]
-
-
-def _finite(value) -> bool:
+def _finite(value):
     return value is not None and not pd.isna(value) and math.isfinite(float(value))
 
 
-def _available(df: pd.DataFrame | None) -> bool:
-    return df is not None and len(df) >= sma_mod.SMA_LENGTH
+def _bars(timestamps, values):
+    return [ChartBar(timestamp=iso_z(ts), close=float(value)) for ts, value in zip(timestamps, values) if _finite(value)]
 
 
-def _chart_series(df, status, timeframe, fetched_at, daily_df, now, source=None) -> ChartSeries:
-    if not _available(df):
-        return ChartSeries(price=[], sma=[], available=False, reason=_reason(df, status))
-    daily_last = _last_ts(daily_df)
-    return ChartSeries(
-        price=_bars(df["timestamp"], df["close"]),
-        sma=_bars(df["timestamp"], sma_mod.compute_sma(df)),
-        available=True,
-        last_bar_ts=iso_z(_last_ts(df)),
-        fetched_at=iso_z(fetched_at),
-        is_partial=equities_calendar.bar_is_partial(daily_last, now, timeframe),
-        server_time=iso_z(now),
-        stale=equities_calendar.bar_is_stale(daily_last, now),
-        source=None if source == lse_adapter.SOURCE else source,
-    )
-
-
-def _rsi_reading(df, status) -> RsiReading:
-    if not _available(df):
-        return RsiReading(reason=_reason(df, status))
-    as_of = iso_z(_last_ts(df))
+def _rsi_reading(df, status=None, reason=None):
+    # Preserve the established 60-bar indicator eligibility, independently of prices.
+    if df is None or len(df) < sma_mod.SMA_LENGTH:
+        return RsiReading(reason=reason or ("insufficient-history" if df is not None and not df.empty else "source-unavailable"))
     series = rsi_mod.compute_rsi(df)
     last = None if series is None or series.empty else series.iloc[-1]
-    if not _finite(last):
-        return RsiReading(as_of=as_of, reason="flat-price")
-    return RsiReading(value=float(last), as_of=as_of)
+    return RsiReading(value=float(last), as_of=iso_z(df["timestamp"].iloc[-1])) if _finite(last) else RsiReading(as_of=iso_z(df["timestamp"].iloc[-1]), reason="flat-price")
 
 
-def _rsi_series(df) -> list[RsiPoint]:
-    series = rsi_mod.compute_rsi(df)
-    if series is None:
-        return []
-    return [
-        RsiPoint(timestamp=iso_z(ts), value=float(v))
-        for ts, v in zip(df["timestamp"], series)
-        if _finite(v)
-    ]
+def _chart(snapshot, timeframe, include_rsi=False):
+    result, fetched = snapshot.read(timeframe)
+    df = result.df
+    prices = _bars(df["timestamp"], df["close"]) if not df.empty else []
+    reason = "unsupported-timeframe" if result.reason == "unsupported-timeframe" else "bad-symbol" if result.status == "bad_symbol" else "source-unavailable" if not prices else None
+    reading = _rsi_reading(df, result.status, reason)
+    facts = snapshot.facts(timeframe)
+    health = chart_health(bool(prices), stale=facts["stale"], fetched_at=fetched, errors=facts["errors"], gaps=facts["gaps"], known_clock=snapshot.info.clock != "unknown")
+    rsi = []
+    if include_rsi and reading.reason is None:
+        values = rsi_mod.compute_rsi(df)
+        rsi = [RsiPoint(timestamp=iso_z(ts), value=float(value)) for ts, value in zip(df["timestamp"], values) if _finite(value)]
+    return ChartSeries(price=prices, sma=_bars(df["timestamp"], sma_mod.compute_sma(df)) if len(df) >= sma_mod.SMA_LENGTH else [], available=bool(prices), reason=reason,
+        last_bar_ts=iso_z(df["timestamp"].iloc[-1]) if not df.empty else None, fetched_at=iso_z(fetched), server_time=iso_z(snapshot.now),
+        stale=facts["stale"], is_partial=facts["is_partial"], source=snapshot.source, source_info=snapshot.info, health=health, rsi=rsi, rsi_reason=reading.reason)
 
 
-def _na(reason: str) -> GainChip:
-    return GainChip(pct=None, open_ts=None, is_partial=False, stale=False, reason=reason)
+def _chips(snapshot):
+    chips = {}
+    supported = snapshot.info.supported_timeframes
+    frames = [df for tf, df in snapshot.frames.items() if not df.empty and (supported is None or tf in supported)]
+    latest = max(frames, key=lambda df: df["timestamp"].iloc[-1])["close"].iloc[-1] if frames else None
+    intervals = list(supported) if supported is not None else list(TIMEFRAMES)
+    for tf in intervals:
+        result, _ = snapshot.read(tf)
+        df = result.df
+        if df.empty:
+            chips[tf] = GainChip(reason="unsupported-timeframe" if result.reason == "unsupported-timeframe" else "bad-symbol" if result.status == "bad_symbol" else "source-unavailable")
+            continue
+        newest = df.iloc[-1]
+        open_, close = newest["open"], latest
+        if not _finite(open_) or not _finite(close) or open_ <= 0:
+            chips[tf] = GainChip(reason="insufficient-history")
+            continue
+        pct = float((close - open_) / open_ * 100.0)
+        facts = snapshot.facts(tf)
+        chips[tf] = GainChip(pct=pct if math.isfinite(pct) else None, reason=None if math.isfinite(pct) else "insufficient-history", open_ts=iso_z(newest["timestamp"]), is_partial=bool(facts["is_partial"]), stale=facts["stale"])
+    return chips
 
 
-def _chip(open_, close, open_ts, timeframe, daily_last, now) -> GainChip:
-    if pd.isna(open_) or pd.isna(close) or open_ <= 0:
-        return _na("insufficient-history")
-    pct = float((close - open_) / open_ * 100.0)
-    if not math.isfinite(pct):
-        return _na("insufficient-history")
-    return GainChip(
-        pct=pct,
-        open_ts=iso_z(open_ts),
-        is_partial=bool(equities_calendar.bar_is_partial(daily_last, now, timeframe)),
-        stale=equities_calendar.bar_is_stale(daily_last, now),
-        reason=None,
-    )
+def build_panel(ticker, timeframe, now, snapshot=None):
+    snapshot = equities_prices.read_ticker(ticker, now) if snapshot is None else snapshot
+    chart = _chart(snapshot, timeframe)
+    result, _ = snapshot.read(timeframe)
+    chips = _chips(snapshot)
+    return CoinPanel(symbol=ticker, chart=chart, percent_change_by_timeframe={tf: chip.pct for tf, chip in chips.items()}, gain_by_timeframe=chips, rsi=_rsi_reading(result.df, reason=chart.reason))
 
 
-def gain_chips(daily_df: pd.DataFrame | None, status: str | None, now) -> dict[str, GainChip]:
-    """The 1d and 1w chips from the daily bars. 1w opens at the first session
-    of the newest daily bar's Monday-anchored week and is labelled with that
-    Monday (as the derived weekly bars are)."""
-    if daily_df is None or daily_df.empty:
-        reason = _failure_reason(status)
-        return {"1d": _na(reason), "1w": _na(reason)}
-    newest = daily_df.iloc[-1]
-    daily_last = newest["timestamp"]
-    chip_1d = _chip(newest["open"], newest["close"], daily_last, "1d", daily_last, now)
-
-    monday = as_utc(daily_last).normalize() - pd.Timedelta(days=as_utc(daily_last).weekday())
-    days = daily_df["timestamp"].map(lambda ts: as_utc(ts).normalize())
-    week = daily_df[days >= monday]
-    chip_1w = _chip(week["open"].iloc[0], week["close"].iloc[-1], monday, "1w", daily_last, now)
-    return {"1d": chip_1d, "1w": chip_1w}
+def _resolve(timeframe, snapshots):
+    if timeframe is not None:
+        return timeframe
+    supports = [snapshot.info.supported_timeframes for snapshot in snapshots]
+    if any(support is not None and "4h" in support for support in supports):
+        return "4h"
+    if supports and all(support is not None for support in supports) and any("1d" in support for support in supports):
+        return "1d"
+    return "4h"
 
 
-def build_panel(ticker: str, timeframe: str, now) -> CoinPanel:
+def _sessions(charts, timeframe, now):
+    if timeframe not in ("15m", "1h", "4h"):
+        return {}
+    applicable = [chart for chart in charts if chart.source_info.cash_calendar == "XNYS"]
+    if not applicable:
+        return {}
+    timestamps = [bar.timestamp for chart in applicable for bar in chart.price]
+    start = min(timestamps) if timestamps else now
+    end = max(timestamps) if timestamps else now
+    return {"XNYS": equities_calendar.cash_session_coverage(start, end)}
+
+
+def build_board(timeframe=None, now=None):
     now = _now(now)
-    daily_result, daily_df, daily_fetched = _read(ticker, "1d", now)
-    if timeframe == "1d":
-        result, df, fetched_at = daily_result, daily_df, daily_fetched
-    else:
-        result, df, fetched_at = _read(ticker, timeframe, now)
-    chips = gain_chips(daily_df, daily_result.status, now)
-    return CoinPanel(
-        symbol=result.symbol or ticker,
-        chart=_chart_series(df, result.status, timeframe, fetched_at, daily_df, now, result.source),
-        percent_change_by_timeframe={tf: chip.pct for tf, chip in chips.items()},
-        gain_by_timeframe=chips,
-        rsi=_rsi_reading(df, result.status),
-    )
+    tickers = equities_store.load_tickers()
+    snapshots = [equities_prices.read_ticker(ticker, now) for ticker in tickers]
+    timeframe = _resolve(timeframe, snapshots)
+    panels = [build_panel(ticker, timeframe, now, snapshot) for ticker, snapshot in zip(tickers, snapshots)]
+    support = {tf for snapshot in snapshots for tf in (snapshot.info.supported_timeframes or [])}
+    return ScreenerBoardResponse(timeframe=timeframe, coins=panels, server_time=iso_z(now), available_timeframes=[tf for tf in TIMEFRAMES if tf in support], cash_sessions=_sessions([panel.chart for panel in panels], timeframe, now))
 
 
-def build_board(timeframe: str = "1d", now=None) -> ScreenerBoardResponse:
+def build_chart_view(ticker, timeframe="4h", now=None):
+    ticker = ticker.strip().upper()
     now = _now(now)
-    panels = [build_panel(t, timeframe, now) for t in equities_store.load_tickers()]
-    return ScreenerBoardResponse(
-        timeframe=timeframe,
-        coins=panels,
-        server_time=iso_z(now),
-        clock_skew_seconds=None,
-        clock_skew_warning=False,
-    )
+    snapshot = equities_prices.read_ticker(ticker, now)
+    chart = _chart(snapshot, timeframe, True)
+    return ChartView(symbol=ticker, timeframe=timeframe, chart=chart, cash_sessions=_sessions([chart], timeframe, now))
 
 
-def build_chart_view(ticker: str, timeframe: str = "1d", now=None) -> ChartView:
+def _spaghetti_line(snapshot, timeframe):
+    chart = _chart(snapshot, timeframe)
+    window = chart.price[-SPAGHETTI_WINDOW_BARS[timeframe]:]
+    points = []
+    if window and window[0].close != 0:
+        start = window[0].close
+        points = [ChartBar(timestamp=bar.timestamp, close=value) for bar in window if _finite(value := (bar.close - start) / start * 100.0)]
+    return SpaghettiLine(symbol=snapshot.ticker, available=bool(points), reason=(chart.reason or "insufficient-history") if not points else None, points=points,
+        window_start=window[0].timestamp if points else None, window_end=window[-1].timestamp if points else None, bars=len(points),
+        last_bar_ts=chart.last_bar_ts, fetched_at=chart.fetched_at, server_time=chart.server_time, is_partial=chart.is_partial,
+        stale=chart.stale, source=chart.source, source_info=chart.source_info, health=chart.health if points else chart_health(False, errors=[chart.reason or "insufficient-history"]))
+
+
+def build_spaghetti(timeframe="4h", now=None):
     now = _now(now)
-    result, df, fetched_at = _read(ticker, timeframe, now)
-    daily_df = df if timeframe == "1d" else _read(ticker, "1d", now)[1]
-    chart = _chart_series(df, result.status, timeframe, fetched_at, daily_df, now, result.source)
-    if chart.available:
-        chart.rsi = _rsi_series(df)
-    return ChartView(symbol=result.symbol or ticker, timeframe=timeframe, chart=chart)
-
-
-def _spaghetti_line(ticker: str, timeframe: str, now) -> SpaghettiLine:
-    result, df, _fetched = _read(ticker, timeframe, now)
-    symbol = result.symbol or ticker
-    if not _available(df):
-        return SpaghettiLine(symbol=symbol, available=False, reason=_reason(df, result.status), points=[])
-    window = df.tail(SPAGHETTI_WINDOW_BARS[timeframe])
-    start = window["close"].iloc[0]
-    if pd.isna(start) or start == 0:
-        return SpaghettiLine(symbol=symbol, available=False, reason="insufficient-history", points=[])
-    points = _bars(window["timestamp"], (window["close"] - start) / start * 100.0)
-    daily_df = df if timeframe == "1d" else _read(ticker, "1d", now)[1]
-    return SpaghettiLine(
-        symbol=symbol,
-        available=True,
-        points=points,
-        window_start=iso_z(window["timestamp"].iloc[0]),
-        window_end=iso_z(window["timestamp"].iloc[-1]),
-        bars=len(points),
-        last_bar_ts=iso_z(_last_ts(df)),
-        stale=equities_calendar.bar_is_stale(_last_ts(daily_df), now),
-    )
-
-
-def build_spaghetti(timeframe: str = "1d", now=None) -> SpaghettiResponse:
-    now = _now(now)
-    return SpaghettiResponse(
-        timeframe=timeframe,
-        window_cap_bars=SPAGHETTI_WINDOW_BARS[timeframe],
-        server_time=iso_z(now),
-        series=[_spaghetti_line(t, timeframe, now) for t in equities_store.load_tickers()],
-        references=[],
-    )
+    snapshots = [equities_prices.read_ticker(ticker, now) for ticker in equities_store.load_tickers()]
+    lines = [_spaghetti_line(snapshot, timeframe) for snapshot in snapshots]
+    # Coverage shares the same captured snapshots, never a second provider selection.
+    charts = [_chart(snapshot, timeframe) for snapshot in snapshots]
+    return SpaghettiResponse(timeframe=timeframe, window_cap_bars=SPAGHETTI_WINDOW_BARS[timeframe], server_time=iso_z(now), series=lines, references=[], cash_sessions=_sessions(charts, timeframe, now))

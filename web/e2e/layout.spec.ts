@@ -8,12 +8,13 @@
  * watchlist in its order and no saved layout. A 60 s live tick may refetch
  * the board in the middle of a test; it must not change the order.
  */
-import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { expect, test } from "./offline-fixture";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import fs from "node:fs";
+import { API_BASE_URL, E2E_CACHE_ROOT, E2E_FIXTURE_MANIFEST } from "./fixture-config";
 import path from "node:path";
 
-import { API_BASE_URL, E2E_CACHE_ROOT } from "../playwright.config";
-const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, ".fixture-manifest.json"), "utf-8")) as {
+const manifest = JSON.parse(fs.readFileSync(E2E_FIXTURE_MANIFEST, "utf-8")) as {
   watchlist: string[];
   thin_symbol: string;
 };
@@ -65,6 +66,7 @@ async function open(page: Page) {
   for (const symbol of manifest.watchlist) {
     await expect(page.getByTestId(`coin-panel-${symbol}`)).toBeVisible();
   }
+  await page.getByTestId("regroup-toggle").click();
 }
 
 async function ctrlWheel(page: Page, plot: Locator) {
@@ -80,7 +82,7 @@ test("RSI on every box equals the API value; the thin coin is N/A with a reason;
   page,
   request,
 }) => {
-  const res = await request.get(`${API_BASE_URL}/api/screener/board?timeframe=1d`);
+  const res = await request.get(`${API_BASE_URL}/api/screener/board?timeframe=4h`);
   expect(res.ok()).toBe(true);
   const board = (await res.json()) as { coins: { symbol: string; rsi: { value: number | null; reason: string | null } }[] };
   await open(page);
@@ -88,7 +90,7 @@ test("RSI on every box equals the API value; the thin coin is N/A with a reason;
   for (const coin of board.coins) {
     const value = page.getByTestId(`rsi-value-${coin.symbol}`);
     await expect(value).toHaveText(coin.rsi.value === null ? "N/A" : coin.rsi.value.toFixed(1));
-    await expect(page.getByTestId(`rsi-readout-${coin.symbol}`)).toContainText("RSI 14 (1d)");
+    await expect(page.getByTestId(`rsi-readout-${coin.symbol}`)).toContainText("RSI 14 (4h)");
   }
   const thin = page.getByTestId(`rsi-value-${manifest.thin_symbol}`);
   await expect(thin).toHaveText("N/A");
@@ -112,7 +114,7 @@ test("RSI on every box equals the API value; the thin coin is N/A with a reason;
 test("reorder by buttons keeps every zoom, survives a reload, and Enter keeps focus on the button", async ({ page }) => {
   await open(page);
   const spaghetti = page.getByTestId("spaghetti-chart-container").locator(".simple-lines");
-  await expect(spaghetti.locator("canvas").first()).toBeVisible();
+  await expect(spaghetti.locator("[data-price-path]").first()).toBeVisible();
   await ctrlWheel(page, spaghetti);
   await expect(spaghetti).toHaveAttribute("data-zoomed", "true");
 
@@ -165,6 +167,7 @@ test("create, rename, move a coin by the menu, reload, delete the group: the coi
 
   await page.reload();
   await expect(group(page, "Later").getByTestId("coin-panel-ETH")).toBeVisible();
+  await page.getByTestId("regroup-toggle").click();
 
   saved = layoutSaved(page);
   await page.getByRole("button", { name: "Delete group Later" }).click();

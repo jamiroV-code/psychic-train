@@ -3,6 +3,7 @@
   import { Chart, Canvas, Svg, Spline, Points, Axis } from "layerchart";
   import { scaleTime, scaleUtc, scaleLinear } from "d3-scale";
   import { brusselsAxis } from "../lib/chart-time-format";
+  import ComparisonLines from "./comparison-lines.svelte";
   import {
     extentOf,
     fullRange,
@@ -57,8 +58,13 @@
     bands = [],
     markers = [],
     signalPoints = [],
-    linkedRange = null,
+    linkedRange = undefined,
     onRangeChange = null,
+    profile = "standard",
+    axisKind = "price",
+    initialRange = null,
+    sharedDataExtent = null,
+    navigationExtent = null,
   } = $props();
 
   const PAD_LEFT = 60;
@@ -69,7 +75,7 @@
   const CHAR_PX = 7;
 
   const lines = $derived(
-    series.map((s) => {
+    (profile === "standard" ? series : []).map((s) => {
       const points = s.points
         .map((p) => ({ date: new Date(p.timestamp), value: p.value }))
         .filter((p) => Number.isFinite(p.value) && !Number.isNaN(p.date.getTime()))
@@ -353,12 +359,16 @@
   }
 </script>
 
+{#if profile !== "standard"}
+  <ComparisonLines {series} {height} {format} {label} {timeframe} {highlight} {bands} {markers} {signalPoints} {linkedRange} {onRangeChange} {profile} {axisKind} {initialRange} {sharedDataExtent} {navigationExtent} />
+{:else}
 <div
   bind:this={el}
   class="analytic-plot simple-lines"
   style="height: {height}px; touch-action: {touchActionFor(zoomed)}"
   role="img"
   aria-label={label}
+  data-chart-profile="standard"
   data-zoomed={zoomed ? "true" : "false"}
   data-visible-from={view ? isoZ(view.from) : undefined}
   data-visible-to={view ? isoZ(view.to) : undefined}
@@ -386,8 +396,8 @@
           style="left: {plotLeft(band.f0)}; width: {plotWidthCss(band.f1 - band.f0)}"
         ></div>
       {/each}
-      {#each visibleMarkers as marker (marker.timestamp)}
-        <div class="simple-lines__marker" style="left: {plotLeft(marker.f)}" title={marker.label}></div>
+      {#each visibleMarkers as marker (marker.id)}
+        <div class="simple-lines__marker" data-marker-id={marker.id} data-marker-kind={marker.kind} data-timestamp={marker.timestamp} style="left: {plotLeft(marker.f)}" title={marker.label}></div>
       {/each}
       {#each visibleSignals as s (s.timestamp + s.kind)}
         <div
@@ -441,3 +451,4 @@
     </button>
   {/if}
 </div>
+{/if}

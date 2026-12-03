@@ -8,9 +8,9 @@
  * from the last Sunday of March 01:00Z to the last Sunday of October 01:00Z),
  * never from Intl, so the oracle cannot share a bug with the page.
  */
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./offline-fixture";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8001";
+import { API_BASE_URL, E2E_EPOCH } from "./fixture-config";
 
 const OLD_STATUS_KEYS = [
   "running",
@@ -50,32 +50,31 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-test("BTC caption equals the oracle's Brussels time under a Tokyo browser", async ({ page, request }) => {
-  const res = await request.get(`${API_BASE_URL}/api/screener/board?timeframe=1d`);
+test("BTC health detail equals the independent Brussels oracle under a Tokyo browser", async ({ page, request }) => {
+  const res = await request.get(`${API_BASE_URL}/api/screener/board?timeframe=4h`);
   expect(res.ok()).toBe(true);
   const body = (await res.json()) as { coins: { symbol: string; chart: { last_bar_ts: string | null } }[] };
   const lastBar = body.coins.find((c) => c.symbol === "BTC")?.chart.last_bar_ts;
-  expect(lastBar, "BTC 1d last_bar_ts missing from the seeded board").toBeTruthy();
+  expect(lastBar, "BTC 4h last_bar_ts missing from the seeded board").toBeTruthy();
 
   await page.goto("/screener");
-  const caption = page.getByTestId("coin-panel-BTC").getByTestId("chart-freshness-caption");
-  await expect(caption).toHaveText(new RegExp(`^Last bar ${escapeRegExp(brusselsOracle(lastBar!))}(,| \\(|$)`));
+  const details = page.getByTestId("coin-panel-BTC").getByTestId("chart-status").locator("summary");
+  await expect(details).toHaveAttribute("aria-label", new RegExp(escapeRegExp(brusselsOracle(lastBar!))));
 });
 
-test("/screener shows no UTC word, Brussels span lines and a zoned 1d chip title", async ({ page }) => {
+test("intraday span and daily view disclose Brussels clock semantics without leaking the browser zone", async ({ page }) => {
   await page.goto("/screener");
   await expect(page.getByTestId("coin-panel-BTC")).toBeVisible();
-  await expect(page.getByTestId("spaghetti-span")).toContainText("(Brussels time)");
+  await expect(page.getByTestId("spaghetti-span")).toContainText(/\b(CET|CEST)\b/);
   await expect(page.getByTestId("btc-leg-span")).toContainText("(Brussels time)");
 
-  const text = await page.locator("main").innerText();
-  expect(text).not.toMatch(/\bUTC\b/);
+  await expect(page.getByTestId("coin-panel-BTC").getByTestId("chart-status").locator("summary")).toHaveAttribute("aria-label", /Clock:/);
 
   const title = await page.getByTestId("coin-panel-BTC").getByTestId("gain-chip-1d").getAttribute("title");
   expect(title ?? "").toMatch(/candle from \d{4}-\d\d-\d\d \d\d:\d\d (CET|CEST)/);
 });
 
-test("refresh status carries a Z server_time near the host clock", async ({ request }) => {
+test("refresh status uses the shared fixture epoch rather than the host clock", async ({ request }) => {
   const res = await request.get(`${API_BASE_URL}/api/refresh/status`);
   expect(res.ok()).toBe(true);
   const body = (await res.json()) as Record<string, unknown>;
@@ -84,5 +83,5 @@ test("refresh status carries a Z server_time near the host clock", async ({ requ
   const serverTime = body["server_time"];
   expect(typeof serverTime).toBe("string");
   expect(serverTime as string).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
-  expect(Math.abs(Date.parse(serverTime as string) - Date.now())).toBeLessThan(120_000);
+  expect(Date.parse(serverTime as string)).toBe(Date.parse(E2E_EPOCH));
 });

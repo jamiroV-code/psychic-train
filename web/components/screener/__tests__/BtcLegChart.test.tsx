@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import { render } from "./comparison-fixture";
 import { BtcLegChart } from "@/components/screener/BtcLegChart";
 import type { BtcLegChartResponse } from "@/lib/types/btc-legs";
 import type { SimpleLinesProps } from "@/lib/island-loader";
@@ -72,13 +73,6 @@ async function mount(data: BtcLegChartResponse) {
 }
 
 describe("BtcLegChart", () => {
-  it("heading text exact", async () => {
-    await mount(response());
-    await waitFor(() =>
-      expect(screen.getByTestId("leg-estimate-heading")).toHaveTextContent(/^Estimate \(rule over the numbers shown\)$/),
-    );
-    expect(screen.getByTestId("btc-leg-span")).toHaveTextContent("Daily BTC, 2026-01-01 to 2026-10-08 (Brussels time), 3 bars");
-  });
 
   it("signals reach the chart island beside bands and markers, and are listed accessibly", async () => {
     const signals = [

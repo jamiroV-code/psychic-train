@@ -18,11 +18,40 @@ TIMEFRAMES: tuple[Timeframe, ...] = ("15m", "1h", "4h", "1d", "1w")
 # produced by three unrelated causes — a misconfigured symbol, a dead data
 # source, and genuinely short history — so a config bug reported itself to
 # the operator as a history problem.
-UnavailableReason = Literal["insufficient-history", "bad-symbol", "source-unavailable"]
+UnavailableReason = Literal["insufficient-history", "bad-symbol", "source-unavailable", "unsupported-timeframe"]
 
 # T40 / S5a (C6): why an RSI reading has no value. The chart's reasons, plus
 # `flat-price` for a frame long enough but with no price change at all.
-RsiReason = Literal["insufficient-history", "bad-symbol", "source-unavailable", "flat-price"]
+RsiReason = Literal["insufficient-history", "bad-symbol", "source-unavailable", "flat-price", "unsupported-timeframe"]
+
+
+class SourceInfo(BaseModel):
+    kind: Literal["spot", "perpetual", "reconstructed", "unknown"] = "unknown"
+    asset_class: Literal["crypto", "equity", "equity-index", "commodity", "fx-reference", "unknown"] = "unknown"
+    clock: Literal["continuous", "cash-session", "reference-daily", "unknown"] = "unknown"
+    market_id: str | None = None
+    supported_timeframes: list[Timeframe] | None = None
+    cash_calendar: str | None = None
+    cache_generation: str | None = None
+
+
+class ChartHealth(BaseModel):
+    state: Literal["current", "warning", "unavailable"] = "unavailable"
+    reasons: list[str] = Field(default_factory=list)
+
+
+class CashSession(BaseModel):
+    session_date: str
+    open: str
+    close: str
+
+
+class CashSessionCoverage(BaseModel):
+    status: Literal["ok", "unavailable"]
+    coverage_start: str
+    coverage_end: str
+    sessions: list[CashSession]
+    reason: str | None = None
 
 
 class RsiReading(BaseModel):
@@ -70,12 +99,14 @@ class ChartSeries(BaseModel):
     is_partial: bool | None = None
     server_time: str | None = None
     stale: bool = False
-    # Equities only (additive, defaulted): the provider when it is not the primary one, e.g. "hyperliquid" for a
-    # perp used while LSE cannot serve the ticker. None means the page's usual source.
+    # Actual provider, or null when unknown.
     source: str | None = None
     # T40 / S5a (additive, defaulted): the RSI series, filled only by the
     # drill-down chart view; board charts keep `[]`. Timestamps end in `Z`.
     rsi: list[RsiPoint] = []
+    source_info: SourceInfo = Field(default_factory=SourceInfo)
+    health: ChartHealth = Field(default_factory=ChartHealth)
+    rsi_reason: RsiReason | None = None
 
 
 class GainChip(BaseModel):
@@ -127,6 +158,8 @@ class ScreenerBoardResponse(BaseModel):
     server_time: str | None = None
     clock_skew_seconds: float | None = None
     clock_skew_warning: bool = False
+    available_timeframes: list[Timeframe] = Field(default_factory=list)
+    cash_sessions: dict[str, CashSessionCoverage] = Field(default_factory=dict)
 
 
 class ChartView(BaseModel):
@@ -136,6 +169,7 @@ class ChartView(BaseModel):
     timeframe: Timeframe
     chart: ChartSeries
     daily_data_gap: DailyDataGap | None = None
+    cash_sessions: dict[str, CashSessionCoverage] = Field(default_factory=dict)
 
 
 class SpaghettiLine(BaseModel):
@@ -154,6 +188,12 @@ class SpaghettiLine(BaseModel):
     bars: int = 0
     last_bar_ts: str | None = None
     stale: bool = False
+    source: str | None = None
+    source_info: SourceInfo = Field(default_factory=SourceInfo)
+    health: ChartHealth = Field(default_factory=ChartHealth)
+    fetched_at: str | None = None
+    is_partial: bool | None = None
+    server_time: str | None = None
 
 
 class SpaghettiResponse(BaseModel):
@@ -167,3 +207,5 @@ class SpaghettiResponse(BaseModel):
     server_time: str | None = None
     series: list[SpaghettiLine]
     references: list[SpaghettiLine]
+    cash_sessions: dict[str, CashSessionCoverage] = Field(default_factory=dict)
+

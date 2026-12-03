@@ -17,6 +17,7 @@ export interface SpaghettiPlotLine {
   key: string;
   color: string;
   width: number;
+  label: string;
   points: { timestamp: string; value: number }[];
 }
 
@@ -40,14 +41,6 @@ export const COIN_PALETTE: readonly string[] = CATEGORICAL.filter(
   (c) => c !== SERIES.primary && c !== SERIES.secondary,
 );
 
-/**
- * Axis label for a percent change from the window start. Formatting only: a
- * tick that lands on zero reads "0%", never "+0%".
- */
-export function formatPercentChange(v: number): string {
-  const rounded = Number(v.toFixed(1));
-  return `${rounded > 0 ? "+" : ""}${rounded}%`;
-}
 
 function referenceColor(symbol: string, idx: number): string {
   return REFERENCE_COLORS[symbol] ?? COIN_PALETTE[idx % COIN_PALETTE.length];
@@ -88,11 +81,11 @@ export function buildSpaghettiLines(
   const coins = data.series
     .map((s, idx) => ({ s, color: COIN_PALETTE[idx % COIN_PALETTE.length] }))
     .filter(({ s }) => s.available && !hidden.has(s.symbol))
-    .map(({ s, color }) => ({ key: s.symbol, color, width: COIN_WIDTH, points: toPoints(s) }));
+    .map(({ s, color }) => ({ key: `coin:${s.symbol}`, label: s.symbol, color, width: COIN_WIDTH, points: toPoints(s) }));
   const refs = data.references
     .map((r, idx) => ({ r, color: referenceColor(r.symbol, idx) }))
     .filter(({ r }) => r.available && !hidden.has(r.symbol))
-    .map(({ r, color }) => ({ key: r.symbol, color, width: REFERENCE_WIDTH, points: toPoints(r) }));
+    .map(({ r, color }) => ({ key: `reference:${r.symbol}`, label: `${r.symbol} reference`, color, width: REFERENCE_WIDTH, points: toPoints(r) }));
   return [...coins, ...refs];
 }
 

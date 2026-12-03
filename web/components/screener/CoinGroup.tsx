@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { CoinActions } from "@/components/screener/CoinActions";
-import { CoinPanel } from "@/components/screener/CoinPanel";
+import { CoinPanel, type CoinPanelProps } from "@/components/screener/CoinPanel";
 import { useVariant } from "@/components/screener/VariantProvider";
 import type { ChartRange } from "@/lib/island-loader";
 import { countText } from "@/lib/screener-variant";
@@ -15,7 +15,10 @@ export interface GroupOption {
   name: string;
 }
 
-export interface CoinGroupProps {
+type SharedChartProps = Pick<CoinPanelProps, "initialRange" | "sharedDataExtent" | "navigationExtent" | "cashSessions" | "onSelectTimeframe">;
+
+export interface CoinGroupProps extends SharedChartProps {
+  regroup: boolean;
   group: LayoutGroup;
   /** Place of this group among all of them, and how many there are. */
   position: number;
@@ -44,7 +47,8 @@ const SORTS: readonly { key: SortKey; label: string; aria: string }[] = [
   { key: "rsi", label: "RSI", aria: "RSI, high to low" },
 ];
 
-interface CoinCellProps {
+interface CoinCellProps extends SharedChartProps {
+  regroup: boolean;
   panel: CoinPanelData;
   index: number;
   size: number;
@@ -76,10 +80,12 @@ function CoinCell({
   onMoveCoin,
   onMoveCoinToGroup,
   onRemoveCoin,
+  regroup,
+  ...chartProps
 }: CoinCellProps) {
   const symbol = panel.symbol;
   const actions = useMemo(
-    () => (
+    () => regroup ? (
       <CoinActions
         symbol={symbol}
         groupId={group.id}
@@ -92,12 +98,13 @@ function CoinCell({
         onMoveToGroup={(id) => onMoveCoinToGroup(symbol, id)}
         onRemove={() => onRemoveCoin(symbol)}
       />
-    ),
-    [symbol, group.id, group.name, groupOptions, index, size, editable, onMoveCoin, onMoveCoinToGroup, onRemoveCoin],
+    ) : null,
+    [regroup, symbol, group.id, group.name, groupOptions, index, size, editable, onMoveCoin, onMoveCoinToGroup, onRemoveCoin],
   );
   return (
     <CoinPanel
       panel={panel}
+      {...chartProps}
       onOpenDrillDown={onOpenDrillDown}
       timeframe={timeframe}
       range={range}
@@ -130,6 +137,8 @@ export function CoinGroup({
   onMoveGroup,
   onDeleteGroup,
   onSortGroup,
+  regroup,
+  ...chartProps
 }: CoinGroupProps) {
   const variant = useVariant();
   const inputId = useId();
@@ -143,6 +152,13 @@ export function CoinGroup({
   const backToRename = useRef(false);
   // F4: deleting a group that holds coins moves them to a neighbour; ask first.
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  useEffect(() => {
+    if (!regroup) {
+      setRenaming(false);
+      setConfirmingDelete(false);
+      backToRename.current = false;
+    }
+  }, [regroup]);
 
   useEffect(() => {
     if (renaming) inputRef.current?.focus();
@@ -182,7 +198,7 @@ export function CoinGroup({
         <span className="coin-group__count" data-testid={`group-count-${group.id}`}>
           {countText(variant, count)}
         </span>
-        <div className="coin-group__controls">
+        {regroup && <div className="coin-group__controls">
           <button
             type="button"
             ref={renameRef}
@@ -277,10 +293,10 @@ export function CoinGroup({
               Delete
             </button>
           )}
-        </div>
+        </div>}
       </div>
 
-      {renaming && (
+      {regroup && renaming && (
         <div className="coin-group__rename">
           <label htmlFor={inputId} className="visually-hidden">
             {`New name for group ${group.name}`}
@@ -314,6 +330,8 @@ export function CoinGroup({
             return (
               <CoinCell
                 key={symbol}
+                {...chartProps}
+                regroup={regroup}
                 panel={panel}
                 index={index}
                 size={count}

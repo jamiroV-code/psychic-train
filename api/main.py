@@ -24,8 +24,9 @@ T35 / S8: the `lifespan` starts the in-process OHLCV refresh worker
 `with TestClient(app)`; the test conftest defaults the variable to `0`.
 
 T50 / S9E: the equities market-hours worker (`api/data/equities_refresh.py`)
-starts after the crypto one and stops after it; it stays off with
-`SCREENER_REFRESH_WORKER=0` or without `LSE_API_KEY`.
+starts after the crypto worker and stops after it. It stays off when
+`SCREENER_REFRESH_WORKER=0`; native Hyperliquid acquisition is keyless, and
+`LSE_API_KEY` optionally enables the secondary LSE source.
 
 W8e: the PC-side attention worker (`api/data/attention_pc_refresh.py`, X and
 Reddit collectors) starts after the equities one and stops last; it stays off
@@ -48,7 +49,7 @@ from api.analytics.perp import registry as perp_registry
 from api.routers import attention as attention_router
 from api.routers import discovery as discovery_router
 from api.routers import equities
-from api.routers import baskets, layout, narrative, onchain_activity, pairs, perp, refresh, regime, screener, symbols, watchlist
+from api.routers import baskets, chart_markers, layout, narrative, onchain_activity, pairs, perp, refresh, regime, screener, symbols, watchlist
 from api.routers import bitcoin_context, direction
 
 
@@ -131,6 +132,7 @@ app.include_router(pairs.router)
 app.include_router(refresh.router)
 app.include_router(equities.router)
 app.include_router(symbols.router)
+app.include_router(chart_markers.router)
 app.include_router(perp.router)
 app.include_router(direction.router)
 app.include_router(bitcoin_context.router)

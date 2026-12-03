@@ -1,16 +1,18 @@
-// Verified 2026-11-01: vitest green in CI (Linux, `pnpm --filter web test`) and locally.
+import { SOURCE_FACTS, BOARD_FACTS } from "@/lib/__tests__/comparison-facts";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render } from "./comparison-fixture";
 import { DrillDownView } from "@/components/screener/DrillDownView";
 import type { ChartView, Timeframe } from "@/lib/types/screener";
 
 // T32 / S1 freshness fields (ChartSeries); nulls = no freshness information.
-const NO_FRESHNESS = { last_bar_ts: null, fetched_at: null, is_partial: null, server_time: null, stale: false, rsi: [] };
+const NO_FRESHNESS = { ...SOURCE_FACTS, last_bar_ts: null, fetched_at: null, is_partial: null, server_time: null, stale: false, rsi: [] };
 
 function makeChartView(timeframe: Timeframe): ChartView {
   return {
     symbol: "BTC",
     timeframe,
+    cash_sessions: BOARD_FACTS.cash_sessions,
     chart: { price: [{ timestamp: "2024-01-01T00:00:00Z", close: 100 }], sma: [], available: true, reason: null, ...NO_FRESHNESS },
   };
 }
@@ -32,35 +34,17 @@ it("shows inclusive UTC daily ranges without a chart and removes a summary-only 
 });
 
 describe("DrillDownView", () => {
-  it("captions the drill-down chart's last bar in Brussels time with its age and a plain stale marker (T34 / S2)", async () => {
-    const fetchChart = vi.fn(async (_symbol: string, tf: Timeframe) => {
-      const view = makeChartView(tf);
-      view.chart = {
-        ...view.chart,
-        last_bar_ts: "2026-10-03T14:00:00Z",
-        is_partial: false,
-        server_time: "2026-10-03T14:22:00Z",
-        stale: true,
-      };
-      return view;
-    });
-    render(<DrillDownView symbol="BTC" fetchChart={fetchChart} />);
 
-    await waitFor(() => expect(screen.getByTestId("chart-freshness-caption")).toBeInTheDocument());
-    expect(screen.getByTestId("chart-freshness-caption").textContent).toBe("Last bar 2026-10-03 16:00 CEST, 22 min ago");
-    expect(screen.getByTestId("stale-marker").textContent).toBe("stale");
-  });
-
-  it("shows no caption or stale marker when the chart is unavailable (T34 / S2)", async () => {
+  it("retains health detail and exact RSI unavailability when prices are unavailable", async () => {
     const fetchChart = vi.fn(async (_symbol: string, tf: Timeframe) => ({
       ...makeChartView(tf),
-      chart: { price: [], sma: [], available: false, reason: null, ...NO_FRESHNESS },
+      chart: { price: [], sma: [], available: false, reason: "source-unavailable" as const, ...NO_FRESHNESS, rsi_reason: "source-unavailable" as const },
     }));
     render(<DrillDownView symbol="BTC" fetchChart={fetchChart} />);
 
     await waitFor(() => expect(screen.getByTestId("drilldown-chart-unavailable")).toBeInTheDocument());
-    expect(screen.queryByTestId("chart-freshness")).toBeNull();
-    expect(screen.queryByTestId("stale-marker")).toBeNull();
+    expect(screen.getByTestId("chart-status")).toBeInTheDocument();
+    expect(screen.getByTestId("drilldown-rsi-na")).toHaveTextContent("source-unavailable");
   });
 
   it("re-fetches and re-renders at a newly selected timeframe, independent of any board state (AC-18)", async () => {
@@ -77,6 +61,7 @@ describe("DrillDownView", () => {
     const fetchChart = vi.fn(async (_symbol: string, tf: Timeframe) => ({
       symbol: "BTC",
       timeframe: tf,
+      cash_sessions: BOARD_FACTS.cash_sessions,
       chart: { price: [], sma: [], available: false as const, reason: "source-unavailable" as const, ...NO_FRESHNESS },
     }));
     render(<DrillDownView symbol="BTC" fetchChart={fetchChart} />);
@@ -148,12 +133,11 @@ describe("DrillDownView", () => {
     expect(screen.getByTestId("drilldown-rsi-value")).toHaveTextContent("RSI 14 (4h): 52.1");
   });
 
-  it("an available chart with an empty RSI series says N/A and mounts no RSI chart", async () => {
+  it("preserves the empty RSI time layer without inventing a value", async () => {
     const fetchChart = vi.fn(async (_symbol: string, tf: Timeframe) => makeChartView(tf));
     render(<DrillDownView symbol="BTC" fetchChart={fetchChart} />);
     await waitFor(() => expect(screen.getByTestId("drilldown-rsi-na")).toBeInTheDocument());
-    expect(screen.getByTestId("drilldown-rsi-na")).toHaveTextContent("RSI 14: N/A, price did not change in this window");
-    expect(screen.queryByTestId("drilldown-rsi-chart")).toBeNull();
+    expect(screen.getByTestId("drilldown-rsi-chart")).toBeInTheDocument();
     expect(screen.queryByTestId("drilldown-rsi-value")).toBeNull();
   });
 
@@ -173,4 +157,34 @@ describe("DrillDownView", () => {
     await waitFor(() => expect(screen.getByTestId("drilldown-rsi-value")).toBeInTheDocument());
     expect(screen.getByTestId("drilldown-rsi-value").textContent).toMatch(/: 12\.3$/);
   });
+});
+
+it("discards superseded same-interval replies and ABA errors without showing another interval's plot", async () => {
+  const pending: { timeframe: Timeframe; resolve: (view: ChartView) => void; reject: (error: Error) => void }[] = [];
+  const fetchChart = (_symbol: string, timeframe: Timeframe) => new Promise<ChartView>((resolve, reject) => pending.push({ timeframe, resolve, reject }));
+  const response = (timeframe: Timeframe, value: number): ChartView => ({
+    ...makeChartView(timeframe),
+    chart: { ...makeChartView(timeframe).chart, rsi: [{ timestamp: "2026-11-27T12:00:00Z", value }] },
+  });
+  const { rerender } = render(<DrillDownView symbol="BTC" fetchChart={fetchChart} />);
+  await waitFor(() => expect(pending).toHaveLength(1));
+  await act(async () => pending[0].resolve(response("4h", 41)));
+  expect(await screen.findByTestId("drilldown-rsi-value")).toHaveTextContent("41.0");
+  // A consumer replaces its fetch dependency during a same-interval refresh.
+  rerender(<DrillDownView symbol="BTC" fetchChart={(symbol, tf) => fetchChart(symbol, tf)} />);
+  await waitFor(() => expect(pending).toHaveLength(2));
+  rerender(<DrillDownView symbol="BTC" fetchChart={fetchChart} />);
+  await waitFor(() => expect(pending).toHaveLength(3));
+  await act(async () => pending[2].resolve(response("4h", 63)));
+  await act(async () => pending[1].resolve(response("4h", 12)));
+  expect(screen.getByTestId("drilldown-rsi-value")).toHaveTextContent("63.0");
+  fireEvent.click(screen.getByTestId("drilldown-timeframe-button-1d"));
+  await waitFor(() => expect(pending).toHaveLength(4));
+  expect(screen.queryByTestId("drilldown-rsi-value")).toBeNull();
+  fireEvent.click(screen.getByTestId("drilldown-timeframe-button-4h"));
+  await waitFor(() => expect(pending).toHaveLength(5));
+  await act(async () => pending[4].resolve(response("4h", 74)));
+  await act(async () => pending[3].reject(new Error("obsolete daily request")));
+  expect(screen.queryByTestId("drilldown-error")).toBeNull();
+  expect(screen.getByTestId("drilldown-rsi-value")).toHaveTextContent("74.0");
 });

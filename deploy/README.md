@@ -460,8 +460,7 @@ Registering does not start it (it starts at your next logon, or now with
 
 ## LSE API key (equities prices)
 
-The equities prices need `LSE_API_KEY`. Store it once; `start-api.ps1` loads it at every start
-(an `LSE_API_KEY` already set in the window wins):
+Native Hyperliquid price acquisition is keyless. `LSE_API_KEY` is optional and enables the secondary LSE source; without it, the equities refresh worker still runs. Store a key only if you want LSE data; `start-api.ps1` loads it at every start (an `LSE_API_KEY` already set in the window wins):
 
 1. Copy the key, then run
    `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\set-lse-key.ps1 -FromClipboard`
@@ -472,6 +471,10 @@ The equities prices need `LSE_API_KEY`. Store it once; `start-api.ps1` loads it 
 
 The key is saved in `%LOCALAPPDATA%\my_site\lse-api-key.dat`, protected by Windows for this
 user on this PC only: set it again on a new PC. Never commit, paste or log the key.
+
+## Durable chart markers
+
+The global marker collection is stored in `chart_markers.json` beside the resolved watchlist by default; set `SCREENER_CHART_MARKERS_PATH` to choose another location. Back it up separately from market caches. When moving the deployment, copy the file and configure the new path before startup. A missing file starts an empty collection; corrupt or unsupported state fails closed, with no automatic reset or migration.
 
 ## After downtime: pull, then optionally recompute
 
@@ -487,8 +490,7 @@ The recovery sequence is: pull, then optionally recompute.
    run the one-time universe backfill as part of recovery. Until P1 merges, this half of the
    drill is not available.
 
-While caches are behind, screens show stale or unavailable states. (Known gap: the screener
-chart does not yet mark an aged price cache as stale — reported to the screener's owner.)
+While caches are behind, chart health reports source-specific current, warning, or unavailable quality; calendar age alone does not determine freshness.
 
 ### Stage B gate: do not automate recompute until ALL of these hold
 

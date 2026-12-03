@@ -1,115 +1,86 @@
-"""US equities market calendar for the equities board and refresh (S9A, D-2).
-
-Pure code, no clock of its own and no new dependency: every function takes
-`now` (a tz-aware timestamp, naive values are read as Z time) and answers in
-Z time. US Eastern is a hand-rolled rule, not `zoneinfo`: daylight time runs
-from the 2nd Sunday of March to the 1st Sunday of November, so the regular
-16:00 Eastern close is 20:00Z in daylight time and 21:00Z otherwise.
-
-* A session's bar is due `BAR_DUE_AFTER_MINUTES` after its close.
-* Stale: the newest daily bar is older than the newest due session, so
-  weekends and holidays are never overdue.
-* Partial: the bar's session is not yet due (`1w`: any session of its week).
-* Next refresh: the first session close + `REFRESH_DELAY_MINUTES` strictly
-  after now.
-
-Sessions come from `lse_adapter.is_nyse_session`. Early closes and special
-one-off closures are not modelled (residual AC-S9-r2).
-"""
+"""Bounded XNYS schedules; no minute grids or provider dependency."""
 from __future__ import annotations
 
 from datetime import date, timedelta
+from functools import lru_cache
 
+import exchange_calendars as calendars
 import pandas as pd
 
-from api.data.freshness import as_utc
-from api.data.lse_adapter import is_nyse_session
+from api.data.freshness import as_utc, iso_z
 
 BAR_DUE_AFTER_MINUTES = 60
 REFRESH_DELAY_MINUTES = 30
-# Longest search for a session; the longest real gap is a 4-day weekend.
-_MAX_SCAN_DAYS = 15
 
 
-def _nth_sunday(year: int, month: int, n: int) -> date:
-    first = date(year, month, 1)
-    return first + timedelta(days=(6 - first.weekday()) % 7 + 7 * (n - 1))
+@lru_cache(maxsize=16)
+def _schedule(year: int):
+    return calendars.get_calendar("XNYS", start=f"{year}-01-01", end=f"{year}-12-31").schedule
 
 
-def is_eastern_daylight(d: date) -> bool:
-    """True when the US Eastern close on day `d` falls in daylight time."""
-    return _nth_sunday(d.year, 3, 2) <= d < _nth_sunday(d.year, 11, 1)
+def is_nyse_session(d: date) -> bool:
+    return pd.Timestamp(d) in _schedule(d.year).index.tz_localize(None)
+
+
+def _session(d: date):
+    schedule = _schedule(d.year)
+    return schedule.loc[schedule.index.tz_localize(None) == pd.Timestamp(d)].iloc[0]
 
 
 def session_close_utc(d: date) -> pd.Timestamp:
-    """The regular 16:00 US Eastern close of day `d`, in Z time."""
-    hour = 20 if is_eastern_daylight(d) else 21
-    return as_utc(pd.Timestamp(d.year, d.month, d.day, hour))
-
-
-def _bar_due_at(d: date) -> pd.Timestamp:
-    return session_close_utc(d) + pd.Timedelta(minutes=BAR_DUE_AFTER_MINUTES)
+    return as_utc(_session(d)["close"])
 
 
 def bar_due_at(d) -> pd.Timestamp:
-    """Public: the instant session `d`'s final daily bar is due (UTC)."""
-    return _bar_due_at(d)
-
-
-def _as_date(value) -> date | None:
-    if value is None:
-        return None
-    if isinstance(value, date) and not isinstance(value, pd.Timestamp):
-        return value
-    ts = as_utc(value)
-    return None if ts is None else ts.date()
+    return session_close_utc(d) + pd.Timedelta(minutes=BAR_DUE_AFTER_MINUTES)
 
 
 def last_due_session(now) -> date:
-    """The newest session whose close + `BAR_DUE_AFTER_MINUTES` <= now."""
     now = as_utc(now)
-    d = now.date()
-    for _ in range(_MAX_SCAN_DAYS):
-        if is_nyse_session(d) and _bar_due_at(d) <= now:
+    for offset in range(16):
+        d = now.date() - timedelta(days=offset)
+        if is_nyse_session(d) and bar_due_at(d) <= now:
             return d
-        d -= timedelta(days=1)
-    return d
+    raise ValueError("calendar-coverage-unavailable")
 
 
 def bar_is_stale(last_bar_date, now) -> bool:
-    """True when the newest daily bar predates the newest due session. An
-    unknown bar (None) is not stale."""
-    bar_day = _as_date(last_bar_date)
-    if bar_day is None:
-        return False
-    return bar_day < last_due_session(now)
+    return last_bar_date is not None and as_utc(last_bar_date).date() < last_due_session(now)
 
 
-def bar_is_partial(last_bar_date, now, timeframe: str = "1d") -> bool | None:
-    """True while the bar is still forming. For `1d` that is its session not
-    yet due; for `1w` pass the newest DAILY bar's date: the weekly bar is
-    partial while any session of that Monday-to-Friday week is not yet due.
-    None for an unknown bar."""
-    bar_day = _as_date(last_bar_date)
-    if bar_day is None:
+def bar_is_partial(last_bar_date, now, timeframe="1d") -> bool | None:
+    if last_bar_date is None:
         return None
-    now = as_utc(now)
-    if timeframe == "1w":
-        monday = bar_day - timedelta(days=bar_day.weekday())
-        week = (monday + timedelta(days=i) for i in range(5))
-        return any(is_nyse_session(d) and _bar_due_at(d) > now for d in week)
-    return _bar_due_at(bar_day) > now
+    d = as_utc(last_bar_date).date()
+    days = [d] if timeframe != "1w" else [d - timedelta(days=d.weekday()) + timedelta(days=i) for i in range(7)]
+    return any(is_nyse_session(day) and bar_due_at(day) > as_utc(now) for day in days)
 
 
 def next_refresh_at(now) -> pd.Timestamp:
-    """The first session close + `REFRESH_DELAY_MINUTES` strictly after now,
-    skipping weekends and holidays."""
     now = as_utc(now)
-    d = now.date()
-    for _ in range(_MAX_SCAN_DAYS):
+    for offset in range(16):
+        d = now.date() + timedelta(days=offset)
         if is_nyse_session(d):
             at = session_close_utc(d) + pd.Timedelta(minutes=REFRESH_DELAY_MINUTES)
             if at > now:
                 return at
-        d += timedelta(days=1)
-    return session_close_utc(d) + pd.Timedelta(minutes=REFRESH_DELAY_MINUTES)
+    raise ValueError("calendar-coverage-unavailable")
+
+
+def cash_session_coverage(start, end) -> dict:
+    """Inclusive dates, bounded to ten years; errors never masquerade as closed days."""
+    start, end = as_utc(start).date(), as_utc(end).date()
+    result = dict(status="unavailable", coverage_start=start.isoformat(), coverage_end=end.isoformat(), sessions=[])
+    try:
+        if end < start or (end - start).days > 3660:
+            raise ValueError("calendar-range-out-of-bounds")
+        rows = []
+        for year in range(start.year, end.year + 1):
+            for label, row in _schedule(year).iterrows():
+                d = label.date()
+                if start <= d <= end:
+                    rows.append(dict(session_date=d.isoformat(), open=iso_z(as_utc(row["open"])), close=iso_z(as_utc(row["close"]))))
+        result.update(status="ok", sessions=rows)
+    except Exception:
+        result["reason"] = "calendar-coverage-unavailable"
+    return result

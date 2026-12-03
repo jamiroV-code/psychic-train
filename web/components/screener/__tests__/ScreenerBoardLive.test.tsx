@@ -1,4 +1,6 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { SOURCE_FACTS, BOARD_FACTS } from "@/lib/__tests__/comparison-facts";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { render } from "./comparison-fixture";
 import { StrictMode, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BtcLegChart } from "@/components/screener/BtcLegChart";
@@ -79,16 +81,17 @@ function coin(symbol: string, close = 100, serverTime: string | null = null) {
       is_partial: false,
       server_time: serverTime,
       stale: false,
+      ...SOURCE_FACTS,
       rsi: [],
     },
     percent_change_by_timeframe: { "15m": 1, "1h": 1, "4h": 1, "1d": 1, "1w": 1 },
-    gain_by_timeframe: {},
+    gain_by_timeframe: { "15m": { pct: null, open_ts: null, is_partial: false, stale: false, reason: null }, "1h": { pct: null, open_ts: null, is_partial: false, stale: false, reason: null }, "4h": { pct: null, open_ts: null, is_partial: false, stale: false, reason: null }, "1d": { pct: null, open_ts: null, is_partial: false, stale: false, reason: null }, "1w": { pct: null, open_ts: null, is_partial: false, stale: false, reason: null } },
     rsi: { value: null, length: 14, as_of: null, reason: null },
   };
 }
 
-function board(timeframe: Timeframe, coins = [coin("BTC"), coin("ETH"), coin("SOL")], serverTime = SERVER) {
-  return { timeframe, coins, server_time: serverTime, clock_skew_seconds: 0.1, clock_skew_warning: false } as unknown as ScreenerBoardResponse;
+function board(timeframe: Timeframe = "4h", coins = [coin("BTC"), coin("ETH"), coin("SOL")], serverTime = SERVER) {
+  return { ...BOARD_FACTS, timeframe, coins, server_time: serverTime, clock_skew_seconds: 0.1, clock_skew_warning: false } as ScreenerBoardResponse;
 }
 
 function chartView(symbol: string, timeframe: Timeframe): ChartView {
@@ -96,7 +99,7 @@ function chartView(symbol: string, timeframe: Timeframe): ChartView {
 }
 
 function spaghetti(timeframe: Timeframe): SpaghettiResponse {
-  return { timeframe, window_cap_bars: 200, server_time: null, series: [], references: [] };
+  return { ...BOARD_FACTS, timeframe, window_cap_bars: 200, server_time: null, series: [], references: [] };
 }
 
 const BTC_UNAVAILABLE = { available: false, reason: "no BTC 1d bars in the cache" } as unknown as BtcLegChartResponse;
@@ -118,7 +121,7 @@ function mountsIn(testId: string) {
 
 interface Setup {
   fetchStatus?: (signal: AbortSignal) => Promise<RefreshStatus>;
-  fetchBoard?: (tf: Timeframe) => Promise<ScreenerBoardResponse>;
+  fetchBoard?: (tf?: Timeframe) => Promise<ScreenerBoardResponse>;
   fetchChart?: (symbol: string, tf: Timeframe) => Promise<ChartView>;
   fetchSpaghetti?: (tf: Timeframe) => Promise<SpaghettiResponse>;
   fetchBtc?: () => Promise<BtcLegChartResponse>;
@@ -128,9 +131,9 @@ interface Setup {
 
 function setup(opts: Setup = {}) {
   const fetchStatus = vi.fn(opts.fetchStatus ?? (async () => status()));
-  const fetchBoard = vi.fn(opts.fetchBoard ?? (async (tf: Timeframe) => board(tf)));
+  const fetchBoard = vi.fn(opts.fetchBoard ?? (async (tf: Timeframe = "4h") => board(tf)));
   const fetchChart = vi.fn(opts.fetchChart ?? (async (s: string, tf: Timeframe) => chartView(s, tf)));
-  const fetchSpaghetti = vi.fn(opts.fetchSpaghetti ?? (async (tf: Timeframe) => spaghetti(tf)));
+  const fetchSpaghetti = vi.fn(opts.fetchSpaghetti ?? (async (tf: Timeframe = "4h") => spaghetti(tf)));
   const fetchBtc = vi.fn(opts.fetchBtc ?? (async () => BTC_UNAVAILABLE));
   const page = (
     <>
@@ -299,24 +302,24 @@ describe("ScreenerBoard live", () => {
     expect(view.querySelector('[data-testid="mini-chart"]')).not.toBeNull();
 
     fail = false;
-    const before = mountsIn("drilldown-view").length;
     fireEvent.click(screen.getByTestId("open-drilldown-ETH"));
     await advance(0);
-    expect(screen.getByTestId("drilldown-view").getAttribute("aria-label")).toBe("ETH drill-down");
+    const ethView = screen.getByTestId("drilldown-view");
+    expect(ethView.getAttribute("aria-label")).toBe("ETH drill-down");
     expect(fetchChart).toHaveBeenLastCalledWith("ETH", "4h");
-    expect(mountsIn("drilldown-view").length).toBe(before + 1);
-    expect(mountsIn("drilldown-view").at(-1)?.target.isConnected).toBe(true);
+    expect(ethView.querySelector('[data-testid="mini-chart"]')).not.toBeNull();
+    expect(ethView.querySelector('[data-testid="drilldown-rsi-chart"]')).not.toBeNull();
   });
 
   it("a slow answer for the old timeframe is ignored", async () => {
     let hold: ((b: ScreenerBoardResponse) => void) | null = null;
-    let n1d = 0;
+    let n4h = 0;
     setup({
       fetchBoard: (tf) => {
-        if (tf !== "1d") return Promise.resolve(board(tf, [coin("NEW")]));
-        n1d += 1;
-        if (n1d === 1) return Promise.resolve(board(tf));
-        // The tick's 1d refetch hangs until after the switch to 4h.
+        if (tf !== "4h") return Promise.resolve(board(tf, [coin("NEW")]));
+        n4h += 1;
+        if (n4h === 1) return Promise.resolve(board(tf));
+        // The tick's 4h refetch hangs until after the switch to 1h.
         return new Promise<ScreenerBoardResponse>((resolve) => {
           hold = resolve;
         });
@@ -325,13 +328,12 @@ describe("ScreenerBoard live", () => {
     await advance(0);
     await advance(60_000);
     expect(hold).not.toBeNull();
-    // The old data stays while the new timeframe loads.
-    fireEvent.click(screen.getByTestId("timeframe-button-4h"));
-    expect(screen.getByTestId("coin-panel-BTC")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("timeframe-button-1h"));
+    expect(screen.queryByTestId("coin-panel-BTC")).toBeNull();
     await advance(0);
     expect(screen.getByTestId("coin-panel-NEW")).toBeInTheDocument();
     await act(async () => {
-      hold!(board("1d", [coin("OLD")]));
+      hold!(board("4h", [coin("OLD")]));
     });
     await advance(0);
     expect(screen.queryByTestId("coin-panel-OLD")).toBeNull();
@@ -405,20 +407,20 @@ describe("ScreenerBoard live", () => {
     expect(fetchBoard).toHaveBeenCalledTimes(2);
   });
 
-  it("a caption age follows the live clock", async () => {
+  it("source health detail ages against the live server clock, never the browser clock", async () => {
     const answers = [status(), status({ server_time: "2026-10-03T14:25:00Z" })];
     setup({ fetchStatus: async () => answers.shift() ?? status({ server_time: "2026-10-03T14:26:00Z" }) });
-    const caption = () => screen.getByTestId("coin-panel-BTC").querySelector('[data-testid="chart-freshness-caption"]');
+    const caption = () => screen.getByTestId("coin-panel-BTC").querySelector('[data-testid="chart-status"] summary')?.getAttribute("aria-label");
     await advance(0);
     // Bar 14:00Z and the board payload has no clock: the age is the live
     // server clock's (14:22Z, then 14:25Z), never the browser's.
-    expect(caption()?.textContent).toBe("Last bar 2026-10-03 16:00 CEST, 22 min ago");
+    expect(caption()).toContain("22 min ago, server clock");
     await advance(30_000);
-    expect(caption()?.textContent).toBe("Last bar 2026-10-03 16:00 CEST, 22 min ago");
+    expect(caption()).toContain("22 min ago, server clock");
     await advance(30_000);
-    expect(caption()?.textContent).toBe("Last bar 2026-10-03 16:00 CEST, 25 min ago");
+    expect(caption()).toContain("25 min ago, server clock");
     await advance(60_000);
-    expect(caption()?.textContent).toBe("Last bar 2026-10-03 16:00 CEST, 26 min ago");
+    expect(caption()).toContain("26 min ago, server clock");
   });
 
   it("inside StrictMode the first check triggers no second board fetch and no failure line", async () => {

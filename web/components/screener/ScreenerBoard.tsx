@@ -8,6 +8,7 @@ import { useLiveData } from "@/components/screener/LiveProvider";
 import { SpaghettiChart } from "@/components/screener/SpaghettiChart";
 import { useVariant } from "@/components/screener/VariantProvider";
 import type { ChartRange } from "@/lib/island-loader";
+import { enclosingChartRange, initialDailyRange } from "@/lib/chart-initial-range";
 import { fetchLayout as fetchLayoutDefault, saveLayout as saveLayoutDefault } from "@/lib/api/layout";
 import { fetchChartView, fetchScreenerBoard, fetchSpaghetti as fetchSpaghettiDefault } from "@/lib/api/screener";
 import { addCoin as addCoinDefault, removalMessage, removeCoin as removeCoinDefault } from "@/lib/api/watchlist";
@@ -37,7 +38,7 @@ import {
 export interface ScreenerBoardProps {
   // Injectable for tests (avoids requiring a real fetch/network layer);
   // defaults to the real API client in the app.
-  fetchBoard?: (timeframe: Timeframe) => Promise<ScreenerBoardResponse>;
+  fetchBoard?: (timeframe?: Timeframe) => Promise<ScreenerBoardResponse>;
   fetchChart?: (symbol: string, timeframe: Timeframe) => Promise<ChartView>;
   // T37 / S6: the spaghetti chart below the grid follows the board timeframe.
   fetchSpaghetti?: (timeframe: Timeframe) => Promise<SpaghettiResponse>;
@@ -77,44 +78,78 @@ export function ScreenerBoard({
   // Amendment 2 (AC-16): ONE global timeframe control lifted here, passed
   // down to every CoinPanel/MiniChart — not an independent per-panel toggle.
   const [timeframe, setTimeframe] = useState<Timeframe>(initialTimeframe ?? variant.initialTimeframe);
+  const unresolvedEntry = useRef(variant.id === "equities" && initialTimeframe === undefined);
+  const requestId = useRef(0);
+  const [regroup, setRegroup] = useState(false);
+  const [initialRange, setInitialRange] = useState<ChartRange | null>(null);
+  const entryClock = useRef<string | null>(null);
+  const explicitRange = useRef(false);
+  const selectTimeframe = useCallback((tf: Timeframe) => {
+    ++requestId.current;
+    unresolvedEntry.current = false;
+    resolvedEntryEffect.current = null;
+    entryClock.current = null;
+    explicitRange.current = false;
+    setInitialRange(null);
+    setSharedRange(null);
+    setError(null);
+    setBoard(null);
+    setBoardSettled(false);
+    setTimeframe(tf);
+  }, []);
   const [board, setBoard] = useState<ScreenerBoardResponse | null>(null);
   const [boardSettled, setBoardSettled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [drillDownSymbol, setDrillDownSymbol] = useState<string | null>(null);
-  // T44: one zoom for all the small charts. Zooming or panning any of them
-  // sets it, every other one shows it (clamped into its own data). A new
-  // timeframe starts at the full range; live data keeps it.
+  // One absolute domain for every mini chart; null explicitly selects full history.
   const [sharedRange, setSharedRange] = useState<ChartRange | null>(null);
-  const [rangeTimeframe, setRangeTimeframe] = useState(timeframe);
-  if (rangeTimeframe !== timeframe) {
-    setRangeTimeframe(timeframe);
-    setSharedRange(null);
-  }
+  const changeSharedRange = useCallback((range: ChartRange | null) => {
+    explicitRange.current = true;
+    setSharedRange(range);
+  }, []);
 
   // T43 / S11b: every live check (`tick`) refetches the CURRENT timeframe.
   // A coin whose data is the same keeps the same object (structural sharing),
-  // so its panel and chart are not touched; a failure keeps the panels and
-  // shows the error, the next success clears it. The cancelled flag drops an
-  // answer for a timeframe no longer selected.
+  // so unchanged panels retain identity. Request IDs reject every superseded reply.
   const { tick } = useLiveData();
+  // Resolving an omitted equity interval adopts the response; it is not a
+  // second request. A new poll/client or deliberate selection still fetches.
+  const resolvedEntryEffect = useRef<{ timeframe: Timeframe; tick: typeof tick; fetcher: typeof fetchBoard } | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    fetchBoard(timeframe)
+    const resolution = resolvedEntryEffect.current;
+    resolvedEntryEffect.current = null;
+    if (resolution?.timeframe === timeframe && resolution.tick === tick && resolution.fetcher === fetchBoard) return;
+    const id = ++requestId.current;
+    const unresolved = unresolvedEntry.current;
+    fetchBoard(unresolved ? undefined : timeframe)
       .then((data) => {
-        if (cancelled) return;
+        if (id !== requestId.current) return;
+        if (unresolved) {
+          unresolvedEntry.current = false;
+          if (data.timeframe !== timeframe) resolvedEntryEffect.current = { timeframe: data.timeframe, tick, fetcher: fetchBoard };
+          setTimeframe(data.timeframe);
+        } else if (data.timeframe !== timeframe) {
+          throw new Error("Server returned a different board interval");
+        }
+        if (!entryClock.current && data.server_time && Number.isFinite(Date.parse(data.server_time))) {
+          entryClock.current = data.server_time;
+          if (data.timeframe === "1d") {
+            const range = initialDailyRange(data.server_time);
+            setInitialRange(range);
+            if (!explicitRange.current) setSharedRange(range);
+          }
+        }
         setBoard((prev) => shareStructure(prev, data, VOLATILE));
         setError(null);
         setBoardSettled(true);
       })
-      .catch((err: Error) => {
-        if (cancelled) return;
-        setError(err.message);
+      .catch((err: unknown) => {
+        if (id !== requestId.current) return;
+        setError(errorText(err));
         setBoardSettled(true);
       });
-    return () => {
-      cancelled = true;
-    };
+    return () => { if (id === requestId.current) ++requestId.current; };
   }, [timeframe, fetchBoard, tick]);
 
   // T41 / S5b: the layout (groups, order, hidden lines). Order is derived
@@ -128,7 +163,32 @@ export function ScreenerBoard({
   const [reloadToken, setReloadToken] = useState(0);
   const [actionError, setActionError] = useState("");
 
-  const symbolsKey = board ? board.coins.map((c) => c.symbol).join(",") : "";
+  const visibleBoard = board?.timeframe === timeframe && !unresolvedEntry.current ? board : null;
+  const computedExtent = useMemo(() => {
+    let from = Infinity;
+    let to = -Infinity;
+    for (const coin of visibleBoard?.coins ?? []) {
+      for (const points of [coin.chart.price, coin.chart.rsi]) {
+        for (const point of points) {
+          const t = Date.parse(point.timestamp);
+          if (Number.isFinite(t)) { from = Math.min(from, t); to = Math.max(to, t); }
+        }
+      }
+    }
+    return Number.isFinite(from) ? { from, to } : null;
+  }, [visibleBoard]);
+  const extentRef = useRef(computedExtent);
+  if (!(computedExtent === extentRef.current || (computedExtent && extentRef.current && computedExtent.from === extentRef.current.from && computedExtent.to === extentRef.current.to))) extentRef.current = computedExtent;
+  const sharedDataExtent = extentRef.current;
+  const computedNavigation = useMemo(() => enclosingChartRange(initialRange, sharedDataExtent), [initialRange, sharedDataExtent]);
+  const navigationRef = useRef(computedNavigation);
+  if (!(computedNavigation === navigationRef.current || (computedNavigation && navigationRef.current && computedNavigation.from === navigationRef.current.from && computedNavigation.to === navigationRef.current.to))) navigationRef.current = computedNavigation;
+  const navigationExtent = navigationRef.current;
+  const knownCapabilities = board?.available_timeframes;
+  const hasUnknownCapabilities = board?.coins.some((coin) => coin.chart.source_info?.supported_timeframes == null);
+  const boardTimeframes = variant.timeframes.filter((tf) =>
+    !knownCapabilities?.length || hasUnknownCapabilities || knownCapabilities.includes(tf) || tf === timeframe);
+  const symbolsKey = visibleBoard ? visibleBoard.coins.map((c) => c.symbol).join(",") : "";
   const layoutGroups = layout?.groups;
   const groups = useMemo(
     () => arrange(layoutGroups ?? [], symbolsKey ? symbolsKey.split(",") : []),
@@ -139,13 +199,17 @@ export function ScreenerBoard({
     () => (JSON.parse(optionsKey) as [string, string][]).map(([id, name]) => ({ id, name })),
     [optionsKey],
   );
-  const panels = useMemo(() => new Map((board?.coins ?? []).map((c) => [c.symbol, c])), [board]);
+  const panels = useMemo(() => new Map((visibleBoard?.coins ?? []).map((c) => [c.symbol, c])), [visibleBoard]);
   const hiddenLines = editable ? layout?.hidden_lines : undefined;
 
   // Callbacks below read the latest values from refs, so they stay stable
   // and the memo panels are not re-rendered by a new function.
-  const latest = useRef({ groups, panels, hidden: layout?.hidden_lines ?? [], timeframe, fetchBoard, addCoin, removeCoin });
-  latest.current = { groups, panels, hidden: layout?.hidden_lines ?? [], timeframe, fetchBoard, addCoin, removeCoin };
+  const latest = useRef({ groups, panels, hidden: layout?.hidden_lines ?? [], timeframe, tick, fetchBoard, addCoin, removeCoin });
+  latest.current = { groups, panels, hidden: layout?.hidden_lines ?? [], timeframe, tick, fetchBoard, addCoin, removeCoin };
+  const addBoardCoin = useCallback((symbol: string, groupId?: string) => {
+    ++requestId.current;
+    return latest.current.addCoin(symbol, groupId);
+  }, []);
   const alive = useRef(true);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The data-testid to focus after the next render (a moved control, a heading).
@@ -169,14 +233,30 @@ export function ScreenerBoard({
 
   const refreshBoard = useCallback(async (): Promise<ScreenerBoardResponse | null> => {
     const { timeframe: tf, fetchBoard: fetcher } = latest.current;
+    const id = ++requestId.current;
     try {
-      const data = await fetcher(tf);
-      if (!alive.current || latest.current.timeframe !== tf) return null;
+      const unresolved = unresolvedEntry.current;
+      const data = await fetcher(unresolved ? undefined : tf);
+      if (!alive.current || id !== requestId.current || latest.current.timeframe !== tf) return null;
+      if (unresolved) {
+        unresolvedEntry.current = false;
+        if (data.timeframe !== tf) resolvedEntryEffect.current = { timeframe: data.timeframe, tick: latest.current.tick, fetcher };
+        setTimeframe(data.timeframe);
+      } else if (data.timeframe !== tf) throw new Error("Server returned a different board interval");
+      if (!entryClock.current && data.server_time && Number.isFinite(Date.parse(data.server_time))) {
+        entryClock.current = data.server_time;
+        if (data.timeframe === "1d") {
+          const range = initialDailyRange(data.server_time);
+          setInitialRange(range);
+          if (!explicitRange.current) setSharedRange(range);
+        }
+      }
       setBoard((prev) => shareStructure(prev, data, VOLATILE));
       setError(null);
+      setBoardSettled(true);
       return data;
     } catch (err) {
-      if (alive.current && latest.current.timeframe === tf) setError(errorText(err));
+      if (alive.current && id === requestId.current && latest.current.timeframe === tf) setError(errorText(err));
       return null;
     }
   }, []);
@@ -234,17 +314,18 @@ export function ScreenerBoard({
       const at = findCoin(current, symbol);
       const holder = at ? current[at.group] : null;
       setActionError("");
+      const id = ++requestId.current;
       let removed: unknown;
       try {
         removed = await remove(symbol);
       } catch (err) {
-        if (alive.current) setActionError(`Could not remove ${symbol}: ${errorText(err)}`);
+        if (alive.current && id === requestId.current) setActionError(`Could not remove ${symbol}: ${errorText(err)}`);
         return;
       }
       if (!alive.current) return;
       setDrillDownSymbol((open) => (open === symbol ? null : open));
       announce(removalMessage(symbol, holder ? holder.name : null, (removed as { affected_baskets?: string[] } | undefined)?.affected_baskets));
-      if (holder) focusNext.current = `group-heading-${holder.id}`;
+      if (holder && id === requestId.current) focusNext.current = `group-heading-${holder.id}`;
       setReloadToken((t) => t + 1);
       reload();
       await refreshBoard();
@@ -375,7 +456,7 @@ export function ScreenerBoard({
 
   const editBar = (
     <div className="board-edit">
-      <AddCoinForm count={board?.coins.length ?? 0} groups={groupOptions} addCoin={addCoin} onAdded={onAdded} />
+      <AddCoinForm count={board?.coins.length ?? 0} groups={groupOptions} addCoin={addBoardCoin} onAdded={onAdded} />
       <div className="board-edit__groups">
         {creating ? (
           <>
@@ -417,18 +498,25 @@ export function ScreenerBoard({
     <section data-testid="screener-board" aria-label="Screener board">
       <div className="screener-board__toolbar">
         <div role="group" aria-label="Board timeframe" data-testid="timeframe-toggle">
-          {variant.timeframes.map((tf) => (
+          {boardTimeframes.map((tf) => (
             <button
               key={tf}
               type="button"
               data-testid={`timeframe-button-${tf}`}
-              aria-pressed={tf === timeframe}
-              onClick={() => setTimeframe(tf)}
+              aria-pressed={!unresolvedEntry.current && tf === timeframe}
+              onClick={() => (unresolvedEntry.current || tf !== timeframe) && selectTimeframe(tf)}
             >
               {tf}
             </button>
           ))}
         </div>
+        <button type="button" className="board-button" data-testid="regroup-toggle" aria-pressed={regroup}
+          onClick={() => { setRegroup((value) => !value); setCreating(false); setNewError(""); focusNext.current = "regroup-toggle"; }}>
+          {regroup ? "Done regrouping" : "Regroup"}
+        </button>
+        <button type="button" className="board-button" onClick={() => void refreshBoard()}>Refresh board</button>
+        {timeframe === "1d" && initialRange && <button type="button" className="board-button" onClick={() => changeSharedRange(initialRange)}>Recent 180 days</button>}
+        <button type="button" className="board-button" onClick={() => changeSharedRange(null)}>Full history</button>
       </div>
 
       {/* T41 / S5b: status lines exist from the first render, so nothing shifts. */}
@@ -462,10 +550,11 @@ export function ScreenerBoard({
         <>
           {board && board.coins.length === 0 && (
             <p className="board-empty" data-testid="board-empty">
-              No {variant.nounPlural} on {variant.listName} yet. Add one below.
+              No {variant.nounPlural} on {variant.listName} yet. Choose Regroup to add your first {variant.noun}.
             </p>
           )}
-          {board && editBar}
+          {visibleBoard && regroup && editBar}
+          <p role="alert" className="board-alert">{!regroup ? actionError : ""}</p>
           {board && board.coins.length > 0 && (
             <div className="screener-board__grid" data-testid="screener-board-grid">
               {groups.map((group, position) => (
@@ -477,9 +566,15 @@ export function ScreenerBoard({
                   panels={panels}
                   groupOptions={groupOptions}
                   editable={editable}
+                  regroup={regroup}
+                  initialRange={initialRange}
+                  sharedDataExtent={sharedDataExtent}
+                  navigationExtent={navigationExtent}
+                  cashSessions={visibleBoard?.cash_sessions}
+                  onSelectTimeframe={selectTimeframe}
                   timeframe={board.timeframe}
                   range={sharedRange}
-                  onRangeChange={setSharedRange}
+                  onRangeChange={changeSharedRange}
                   onOpenDrillDown={setDrillDownSymbol}
                   onMoveCoin={onMoveCoin}
                   onMoveCoinToGroup={onMoveCoinToGroup}

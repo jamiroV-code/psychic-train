@@ -3,25 +3,18 @@ import type { LiveStatus } from "@/lib/live-poll";
 import { offReason, stripModel, stripTime, type StripModel } from "@/lib/refresh-strip";
 import type { EquitiesStatus } from "@/lib/types/equities";
 
-/**
- * T50 / S9E: the equities freshness strip. It reuses the crypto strip model
- * (`stripModel`, its overdue rule and times) and swaps the words: the latest
- * daily bar date, the next expected market-close refresh in Brussels time
- * and plain wording for a worker that is off. The server only ever schedules
- * a refresh on a US market day, so a weekend or a holiday is never overdue.
- * Times come from the server's clock; nothing here reads the browser clock.
- */
+/** Source-aware worker cadence; all times come from the authoritative server. */
 
 export const EQUITIES_STRIP_HELP =
-  "The server refreshes equities once per US market day, about 30 min after the 16:00 New York close; " +
-  "weekends and US market holidays have no refresh. Page checked is the last time this page got an answer " +
-  "from the server, by the server's clock; it re-checks every minute while this tab is visible. " +
-  "Overdue means more than 5 min past the expected refresh time.";
+  "The keyless primary perpetual source refreshes every 15 minutes, including weekends. " +
+  "Cash-market secondary data and reconstructed reference rates refresh only when their own source is due; " +
+  "a cash closure is not a perpetual-market closure. Page checked uses the server clock; " +
+  "this page re-checks every minute while visible. Overdue means more than 5 minutes past the expected refresh.";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const EQUITIES_REASONS: Record<string, string> = {
-  "missing-key": "no market data key is set on the server",
+  "missing-key": "the keyed secondary source is not configured; the primary does not require a key",
 };
 
 export interface EquitiesStripModel extends StripModel {
@@ -56,10 +49,10 @@ export function equitiesStripModel(status: LiveStatus, nowMs: number | null): Eq
   const s = last.status as EquitiesStatus;
   const next = instant(s.next_tick_at);
   const ref = nowMs ?? last.serverMs;
-  model.lastBar = s.last_bar_date ? `Latest daily bar ${s.last_bar_date}` : "No daily bars cached yet";
+  model.lastBar = s.last_bar_date ? `Cached daily date ${s.last_bar_date}; chart intervals and source health are shown per ticker` : null;
   if (base.off) {
     model.off =
-      `Automatic market-close refresh is off (${equitiesOffReason(s.disabled_reason)}). ` +
+      `Automatic source refresh is off (${equitiesOffReason(s.disabled_reason)}). ` +
       "This page still re-checks every minute.";
   }
   if (base.first) model.first = `Server has not finished its first refresh. Next expected refresh ${refreshTime(next)}`;

@@ -7,13 +7,17 @@ import { shareStructure, VOLATILE } from "@/lib/same-data";
 import { useSimpleLines } from "@/lib/use-simple-lines";
 import {
   buildSpaghettiLines,
-  formatPercentChange,
   spaghettiLegend,
   spaghettiSpanText,
 } from "@/lib/spaghetti-lines";
 import { DeadDataNotice } from "@/components/screener/DeadDataNotice";
 import { fetchSpaghetti as fetchSpaghettiDefault } from "@/lib/api/screener";
 import type { SpaghettiResponse, Timeframe } from "@/lib/types/screener";
+import { useUserTimeMarkers } from "@/components/chart/ChartMarkersProvider";
+import { AddTimeMarkerButton } from "@/components/chart/TimeMarkersControl";
+import { initialDailyRange, enclosingChartRange } from "@/lib/chart-initial-range";
+import { cashSessionMarkers, chartDataExtent } from "@/lib/chart-session-markers";
+import type { ChartRange } from "@/lib/island-loader";
 
 export interface SpaghettiChartProps {
   /** The board's timeframe; the chart follows it and has no control of its own. */
@@ -28,17 +32,7 @@ export interface SpaghettiChartProps {
   reloadToken?: number;
 }
 
-/**
- * T37 / S6: one plot with every watchlist coin as percent change from the
- * start of its own window, so every line starts at 0, plus BTC and HYPE as
- * thicker reference lines. Each legend entry toggles its line (in memory
- * only, unless the parent controls them: T41 / S5b). Line building and colours live in
- * lib/spaghetti-lines.ts, where they are unit-tested.
- *
- * T43 / S11b: refetches when the server's data changes (`dataVersion`),
- * keeps the last data and shows the error on a failure, and hands new lines
- * to the mounted chart in place (re-mounted only for a new timeframe).
- */
+/** Comparison identity belongs to the core rail; legend buttons only change visibility. */
 export function SpaghettiChart({
   timeframe,
   fetchSpaghetti = fetchSpaghettiDefault,
@@ -58,42 +52,56 @@ export function SpaghettiChart({
   );
   const hidden = controlledSet ?? localHidden;
   const containerRef = useRef<HTMLDivElement>(null);
+  const manual = useUserTimeMarkers();
+  const initial = useRef<ChartRange | null>(null);
+  const request = useRef(0);
 
   const { dataVersion } = useLiveData();
 
   useEffect(() => {
     let cancelled = false;
+    const id = ++request.current;
     fetchSpaghetti(timeframe)
       .then((res) => {
-        if (cancelled) return;
+        if (cancelled || id !== request.current) return;
+        if (res.timeframe === "1d" && !initial.current && res.server_time) initial.current = initialDailyRange(res.server_time);
         setData((prev) => shareStructure(prev, res, VOLATILE));
         setError(null);
       })
       .catch((err: Error) => {
-        if (!cancelled) setError(err.message);
+        if (!cancelled && id === request.current) setError(err.message);
       });
     return () => {
       cancelled = true;
     };
   }, [timeframe, fetchSpaghetti, dataVersion, reloadToken]);
 
-  const lines = useMemo(() => (data ? buildSpaghettiLines(data, hidden) : []), [data, hidden]);
-  const legend = useMemo(() => (data ? spaghettiLegend(data) : []), [data]);
-  const span = data ? spaghettiSpanText(data) : null;
-  const chartTimeframe = data?.timeframe ?? timeframe;
+  const current = data?.timeframe === timeframe ? data : null;
+  const allLines = useMemo(() => current ? buildSpaghettiLines(current) : [], [current]);
+  const lines = useMemo(() => allLines.filter((line) => !hidden.has(line.key.slice(line.key.indexOf(":") + 1))), [allLines, hidden]);
+  const extent = useMemo(() => chartDataExtent(allLines), [allLines]);
+  const navigation = useMemo(() => enclosingChartRange(timeframe === "1d" ? initial.current : null, extent), [extent, timeframe]);
+  const markers = useMemo(() => [...manual, ...cashSessionMarkers(timeframe, current ? [...current.series, ...current.references].map((line) => line.source_info) : [], current?.cash_sessions)], [manual, timeframe, current]);
+  const legend = useMemo(() => current ? spaghettiLegend(current) : [], [current]);
+  const span = current ? spaghettiSpanText(current) : null;
+  const chartTimeframe = current?.timeframe ?? timeframe;
 
   const islandProps = useMemo<SimpleLinesProps>(
     () => ({
       series: lines,
       height: 320,
-      format: formatPercentChange,
+      profile: "comparison",
+      axisKind: "percent",
+      initialRange: chartTimeframe === "1d" ? initial.current : null,
+      sharedDataExtent: extent,
+      navigationExtent: navigation,
+      markers,
       label: span ? `Percent change from the window start. ${span}` : "Percent change from the window start",
       timeframe: chartTimeframe,
-      highlight: true,
     }),
-    [lines, span, chartTimeframe],
+    [lines, span, chartTimeframe, extent, navigation, markers],
   );
-  useSimpleLines(containerRef, islandProps, chartTimeframe);
+  useSimpleLines(containerRef, islandProps, "spaghetti");
 
   const toggle = (symbol: string) => {
     onToggle?.(symbol);
@@ -111,6 +119,7 @@ export function SpaghettiChart({
 
   return (
     <section data-testid="spaghetti-chart" aria-label="Percent change from the window start" className="spaghetti-chart">
+      <AddTimeMarkerButton title="Comparison" />
       {span && (
         <p data-testid="spaghetti-span" className="spaghetti-chart__span">
           {span}
@@ -125,7 +134,7 @@ export function SpaghettiChart({
         <div className="plot-legend" data-testid="spaghetti-legend" role="group" aria-label="Lines shown">
           {available.map((e) => (
             <button
-              key={e.symbol}
+              key={`${e.reference ? "reference" : "coin"}:${e.symbol}`}
               type="button"
               className="spaghetti-chart__toggle"
               data-testid={`spaghetti-toggle-${e.symbol}`}
@@ -136,7 +145,7 @@ export function SpaghettiChart({
               <span className="legend-glyph" style={{ color: e.color }} aria-hidden="true">
                 {e.reference ? "▬" : "―"}
               </span>{" "}
-              <span className="plot-legend__label">{e.symbol}</span>
+              <span className="plot-legend__label">{e.symbol}{e.reference ? " reference" : ""}</span>
             </button>
           ))}
         </div>

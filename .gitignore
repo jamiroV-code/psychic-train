@@ -56,6 +56,9 @@ web/public/islands/
 api/data/layout.json
 api/data/layout.json.bad
 api/data/.layout.json.*.tmp
+# Irreplaceable global time markers and operation-owned atomic temporaries.
+api/data/chart_markers.json
+api/data/.chart_markers.json.*.tmp
 
 # Data-integration tooling (tools/data-integration/): approvals and machine-local state
 *.approval.json

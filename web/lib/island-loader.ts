@@ -78,7 +78,8 @@ export interface SimpleLineSeries {
   key: string;
   color: string;
   width?: number;
-  points: { timestamp: string; value: number }[];
+  label?: string;
+  points: { timestamp: string; value: number; breakBefore?: boolean; gap_before?: boolean }[];
 }
 
 // T38 / S7: shaded time spans (the BTC legs) and dated markers (their
@@ -91,8 +92,10 @@ export interface SimpleLineBand {
 }
 
 export interface SimpleLineMarker {
+  id: string;
+  kind: "manual" | "session-open" | "session-close" | "existing-BTC-boundary";
   timestamp: string;
-  label: string;
+  label: string | null;
 }
 
 // A price-anchored point (BTC momentum signal): the close `value` on the
@@ -106,6 +109,11 @@ export interface SimpleLineSignalPoint {
 export interface SimpleLinesProps {
   series: SimpleLineSeries[];
   height: number;
+  profile?: "standard" | "compact" | "comparison";
+  axisKind?: "price" | "percent" | "rsi";
+  initialRange?: ChartRange | null;
+  sharedDataExtent?: ChartRange | null;
+  navigationExtent?: ChartRange | null;
   format?: (v: number) => string;
   label: string;
   // T34 / S2: when set, the time axis is Brussels time with labels from
@@ -117,9 +125,7 @@ export interface SimpleLinesProps {
   bands?: SimpleLineBand[];
   markers?: SimpleLineMarker[];
   signalPoints?: SimpleLineSignalPoint[];
-  // T44: linked zoom. With `onRangeChange` the chart reports every zoom, pan
-  // or reset (null = full range) and applies `linkedRange`, clamped into its
-  // own data. Absent means the chart zooms on its own, as before.
+  // undefined = independent; null = full common history; concrete = absolute shared range.
   linkedRange?: ChartRange | null;
   onRangeChange?: (range: ChartRange | null) => void;
 }

@@ -5,18 +5,11 @@ import { SERIES } from "@/lib/chart-palette";
 import type { ChartRange, SimpleLinesProps } from "@/lib/island-loader";
 import { useSimpleLines } from "@/lib/use-simple-lines";
 import type { ChartBar, Timeframe } from "@/lib/types/screener";
+import { useUserTimeMarkers } from "@/components/chart/ChartMarkersProvider";
+import { cashSessionMarkers } from "@/lib/chart-session-markers";
+import type { CashSessionCoverage, ChartSeries } from "@/lib/types/screener";
 
-/**
- * The drill-down sparkline: close price with its SMA over the top.
- *
- * A Svelte/LayerChart island (ADR-1), like every other chart in the app. It
- * syncs with nothing and has no crosshair, so it takes no store — it is the
- * simplest use of the shared simple-lines island.
- *
- * T43 / S11b: mounted once per timeframe and height; new bars go to the
- * mounted chart in place, so its zoom survives a refresh. Unchanged bars
- * (the same arrays, kept by the board's structural sharing) touch nothing.
- */
+/** Compact close/SMA surface. Board domains are forwarded without per-series clamping. */
 
 export interface MiniChartProps {
   price: ChartBar[];
@@ -27,30 +20,41 @@ export interface MiniChartProps {
   // T44: linked zoom (the board's small charts). Both or neither.
   range?: ChartRange | null;
   onRangeChange?: (range: ChartRange | null) => void;
+  initialRange?: ChartRange | null;
+  sharedDataExtent?: ChartRange | null;
+  navigationExtent?: ChartRange | null;
+  chart?: ChartSeries;
+  cashSessions?: Record<string, CashSessionCoverage>;
 }
 
 function points(bars: ChartBar[]) {
   return bars.map((bar) => ({ timestamp: bar.timestamp, value: bar.close }));
 }
 
-export function MiniChart({ price, sma, height = 120, timeframe, range, onRangeChange }: MiniChartProps) {
+export function MiniChart({ price, sma, height = 120, timeframe, range, onRangeChange, initialRange, sharedDataExtent, navigationExtent, chart, cashSessions }: MiniChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const manual = useUserTimeMarkers();
+  const markers = useMemo(() => [...manual, ...cashSessionMarkers(timeframe, [chart?.source_info], cashSessions)], [manual, timeframe, chart?.source_info, cashSessions]);
+  const series = useMemo(() => [
+    { key: "price", color: SERIES.primary, width: 2, points: points(price) },
+    { key: "sma", color: SERIES.secondary, width: 1, points: points(sma) },
+  ], [price, sma]);
 
   const props = useMemo<SimpleLinesProps>(
     () => ({
-      series: [
-        { key: "price", color: SERIES.primary, width: 2, points: points(price) },
-        { key: "sma", color: SERIES.secondary, width: 1, points: points(sma) },
-      ],
+      profile: "compact",
+      axisKind: "price",
+      initialRange, sharedDataExtent, navigationExtent, markers,
+      series,
       height,
       label: "Close price with its moving average",
       ...(timeframe ? { timeframe } : {}),
       ...(onRangeChange ? { linkedRange: range ?? null, onRangeChange } : {}),
     }),
-    [price, sma, height, timeframe, range, onRangeChange],
+    [series, height, timeframe, range, onRangeChange, initialRange, sharedDataExtent, navigationExtent, markers],
   );
 
-  useSimpleLines(containerRef, props, `${timeframe ?? ""}|${height}`);
+  useSimpleLines(containerRef, props, "mini");
 
   return <div ref={containerRef} data-testid="mini-chart" />;
 }

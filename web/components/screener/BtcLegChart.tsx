@@ -10,15 +10,17 @@ import { DeadDataNotice } from "@/components/screener/DeadDataNotice";
 import { LegEstimate } from "@/components/screener/LegEstimate";
 import { fetchBtcLegs } from "@/lib/api/regime";
 import type { BtcLegChartResponse } from "@/lib/types/btc-legs";
+import { useUserTimeMarkers } from "@/components/chart/ChartMarkersProvider";
+import { AddTimeMarkerButton } from "@/components/chart/TimeMarkersControl";
+import { initialDailyRange, enclosingChartRange } from "@/lib/chart-initial-range";
+import { chartDataExtent } from "@/lib/chart-session-markers";
+import type { ChartRange } from "@/lib/island-loader";
 
 export interface BtcLegChartProps {
   // Injectable for tests; defaults to the real API client.
   fetchData?: () => Promise<BtcLegChartResponse>;
 }
 
-function formatPrice(v: number): string {
-  return Math.round(v).toLocaleString("en-US");
-}
 
 /**
  * T38 / S7: BTC daily history above the board, every cached bar, with the
@@ -34,6 +36,8 @@ export function BtcLegChart({ fetchData = fetchBtcLegs }: BtcLegChartProps) {
   const [data, setData] = useState<BtcLegChartResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const manual = useUserTimeMarkers();
+  const initial = useRef<ChartRange | null>(null);
 
   const { dataVersion } = useLiveData();
 
@@ -42,6 +46,7 @@ export function BtcLegChart({ fetchData = fetchBtcLegs }: BtcLegChartProps) {
     fetchData()
       .then((res) => {
         if (cancelled) return;
+        if (!initial.current && res.server_time) initial.current = initialDailyRange(res.server_time);
         setData((prev) => shareStructure(prev, res, VOLATILE));
         setError(null);
       })
@@ -56,32 +61,37 @@ export function BtcLegChart({ fetchData = fetchBtcLegs }: BtcLegChartProps) {
   const available = data?.available === true;
   const series = useMemo(() => (data && available ? btcSeries(data) : []), [data, available]);
   const bands = useMemo(() => (data && available ? legBands(data) : []), [data, available]);
-  const markers = useMemo(() => (data && available ? boundaryMarkers(data) : []), [data, available]);
+  const boundaries = useMemo(() => (data && available ? boundaryMarkers(data) : []), [data, available]);
+  const markers = useMemo(() => [...manual, ...boundaries], [manual, boundaries]);
+  const extent = useMemo(() => chartDataExtent([{ points: data?.btc ?? [] }]), [data?.btc]);
+  const navigation = useMemo(() => enclosingChartRange(initial.current, extent), [extent, data?.server_time]);
   const signals = useMemo(() => (data && available ? signalPoints(data) : []), [data, available]);
   const span = data ? btcLegSpanText(data) : null;
   const readouts = data ? currentLegReadouts(data) : [];
 
-  const islandProps = useMemo<SimpleLinesProps | null>(
-    () =>
-      series.length === 0
-        ? null
-        : {
+  const islandProps = useMemo<SimpleLinesProps | null>(() => {
+    if (!data) return null;
+    return {
             series,
             bands,
             markers,
             signalPoints: signals,
             height: 280,
-            format: formatPrice,
+            profile: "compact",
+            axisKind: "price",
+            initialRange: initial.current,
+            sharedDataExtent: extent,
+            navigationExtent: navigation,
             label: span ? `BTC daily close with confirmed legs shaded. ${span}` : "BTC daily close with confirmed legs shaded",
             timeframe: "1d",
-          },
-    [series, bands, markers, signals, span],
-  );
+          };
+  }, [data, series, bands, markers, signals, span, extent, navigation]);
   useSimpleLines(containerRef, islandProps, "btc");
 
   return (
     <section data-testid="btc-leg-chart" aria-label="BTC legs" className="btc-leg-chart">
       <h2 className="btc-leg-chart__title">BTC legs</h2>
+      <AddTimeMarkerButton title="BTC legs" />
       {span && (
         <p data-testid="btc-leg-span" className="btc-leg-chart__span">
           {span}

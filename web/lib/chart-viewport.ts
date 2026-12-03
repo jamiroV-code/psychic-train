@@ -26,8 +26,8 @@ export const DOUBLE_TAP_PX = 24;
 
 /** The extent of a sorted or unsorted list of point times. */
 export function extentOf(times: number[]): Extent | null {
-  if (times.length === 0) return null;
-  const sorted = [...times].sort((a, b) => a - b);
+  const sorted = times.filter(Number.isFinite).sort((a, b) => a - b);
+  if (sorted.length === 0) return null;
   const from = sorted[0];
   const to = sorted[sorted.length - 1];
   const steps: number[] = [];
