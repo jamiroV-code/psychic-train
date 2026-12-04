@@ -411,6 +411,52 @@
       "stale_after_seconds": 691200
     },
     {
+      "id": "coingecko-tickers",
+      "label": "CoinGecko tickers",
+      "family": "activity",
+      "hosts": [
+        "api.coingecko.com"
+      ],
+      "docs_url": "https://docs.coingecko.com/demo/reference/coins-id-tickers",
+      "key_required": true,
+      "phase": "04",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-19",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "pair-trading-contracts_REF_16-11-26.md section 16 (owner decision 2026-11-19)"
+      },
+      "stale_after_seconds": 172800
+    },
+    {
+      "id": "coingecko-derivatives",
+      "label": "CoinGecko derivatives",
+      "family": "activity",
+      "hosts": [
+        "api.coingecko.com"
+      ],
+      "docs_url": "https://docs.coingecko.com/demo/reference/derivatives-tickers",
+      "key_required": true,
+      "phase": "04",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-19",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "pair-trading-contracts_REF_16-11-26.md section 16 (owner decision 2026-11-19)"
+      },
+      "stale_after_seconds": 172800
+    },
+    {
       "id": "curated-unlock-schedules",
       "label": "Curated unlock schedules (project documents)",
       "family": "unlocks",

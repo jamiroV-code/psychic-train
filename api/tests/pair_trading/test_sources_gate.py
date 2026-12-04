@@ -12,6 +12,7 @@ PROBE_IDS = {"coingecko-coin-detail", "binance-spot-instruments", "binance-usdm-
              "hyperliquid-meta"}
 UNLOCK_STAGE1_IDS = {"coingecko-supply", "coingecko-coin-profile", "curated-unlock-schedules", "unlock-page-watch",
                      "xrpl-escrow"}
+PHASE04_APPROVED_IDS = {"coingecko-tickers", "coingecko-derivatives"}        # Phase 04 CG1 (shared entry R-1)
 
 
 def _row(sid, status="pending", **scope):
@@ -35,6 +36,8 @@ def test_real_file_rows_pending_except_probe_and_internal():
     approved = {sid for sid, r in rows.items() if r.approval["status"] == "approved"}
     assert UNLOCK_STAGE1_IDS <= approved
     approved -= UNLOCK_STAGE1_IDS
+    assert PHASE04_APPROVED_IDS <= approved                                 # Phase 04 CG1 (R-1)
+    approved -= PHASE04_APPROVED_IDS                                        # Phase 04 CG1 (R-1)
     assert approved == PROBE_IDS | {"attention-universe", "attention-narratives"} | {
         "binance-spot", "bybit-spot", "bitstamp-spot",                    # Phase 02 D1 (owner 2026-11-17)
         "kraken-spot"}                                                     # Phase 02 D0 result, owner O-12 2026-11-20
