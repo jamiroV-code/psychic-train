@@ -7,6 +7,7 @@ import OnchainOverlay from "./onchain-overlay.svelte";
 import SimpleLines from "./simple-lines.svelte";
 import PairTradingScreen from "./pair-trading-screen.svelte";
 import PairTradingCoMovement from "./pair-trading-co-movement.svelte";
+import PairTradingRatio from "./pair-trading-ratio.svelte";
 import PerpPane from "./perp-pane.svelte";
 import { createPanelSync } from "./panel-sync.svelte.js";
 import { createLiveProps } from "./live-props.svelte.js";
@@ -102,5 +103,14 @@ const PAIR_TRADING_CO_MOVEMENT_KEYS = ["dots", "height", "summary", "onBrush", "
 export function mountPairTradingCoMovement(target, props) {
   const live = createLiveProps(props, PAIR_TRADING_CO_MOVEMENT_KEYS);
   const app = mount(PairTradingCoMovement, { target, props: live.props });
+  return Object.assign(() => unmount(app), { update: (next) => live.set(next) });
+}
+
+/** Pair Trading ratio (Phase 04): the ratio with gap bands at real width; main chart and 48-hour inset. Updated in place. */
+const PAIR_TRADING_RATIO_KEYS = ["points", "lo", "hi", "left", "right", "bands", "anchor", "height", "summary", "geometry", "ylabel", "tick", "testid"];
+
+export function mountPairTradingRatio(target, props) {
+  const live = createLiveProps(props, PAIR_TRADING_RATIO_KEYS);
+  const app = mount(PairTradingRatio, { target, props: live.props });
   return Object.assign(() => unmount(app), { update: (next) => live.set(next) });
 }

@@ -42,7 +42,7 @@ describe("state wording", () => {
     expect(formatWhen(null)).toBe("never");
   });
 
-  it("lists exactly one built view in this phase", () => {
-    expect(VIEWS).toHaveLength(1);
+  it("lists the two built views, Screen and Pair", () => {
+    expect(VIEWS.map((v) => v.label)).toEqual(["Screen", "Pair"]);
   });
 });

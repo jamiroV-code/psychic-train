@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 
@@ -8,6 +10,8 @@ import { usePairSelection } from "@/lib/pair-trading/selection";
 export function SelectionBar() {
   const { symbols } = useUniverse();
   const { selection, update } = usePairSelection(symbols);
+  const pathname = usePathname();
+  const query = useSearchParams().toString();
   return (
     <section aria-label="Legs" data-testid="pt-selection-bar" className="pt-legs">
       {(["long", "short"] as const).map((leg) => (
@@ -21,6 +25,9 @@ export function SelectionBar() {
           )}
         </span>
       ))}
+      {pathname === "/pair-trading" && selection.long && selection.short && (
+        <Link href={`/pair-trading/pair?${query}`} data-testid="pt-open-pair">Open in Pair view</Link>
+      )}
       {selection.notes.map((n) => (
         <span key={n} role="note" data-testid="pt-selection-note" className="pt-meta">
           {n}

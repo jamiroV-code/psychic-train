@@ -6,7 +6,7 @@ import { SectionStatus } from "@/components/pair-trading/status/SectionStatus";
 import { ValueCell } from "@/components/pair-trading/ValueCell";
 import { forbiddenIn, identityResponse, sectionResponse } from "@/components/pair-trading/__tests__/fixtures";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/pair-trading" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/pair-trading", useSearchParams: () => new URLSearchParams("") }));
 
 describe("SectionStatus", () => {
   it("shows count, list date and one row per source with state and dates", async () => {
@@ -39,9 +39,11 @@ describe("SectionStatus", () => {
 });
 
 describe("SectionNav", () => {
-  it("renders nothing while one view exists", () => {
-    const { container } = render(<SectionNav />);
-    expect(container.innerHTML).toBe("");
+  it("renders the built views (Screen and Pair)", () => {
+    render(<SectionNav />);
+    const links = screen.getByTestId("pt-section-nav").querySelectorAll("a");
+    expect([...links].map((a) => a.textContent)).toEqual(["Screen", "Pair"]);
+    expect(links[0].getAttribute("aria-current")).toBe("page");
   });
 
   it("renders links once a second view is built", () => {
