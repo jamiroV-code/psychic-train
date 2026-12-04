@@ -8,6 +8,7 @@ by position; coins are found by `universe[i].name`, never by a fixed index.
 """
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import json
 import logging
@@ -29,6 +30,8 @@ MAX_RETRIES = 3
 BACKOFF_BASE_SECONDS = 1.0
 TIMEOUT_SECONDS = 10.0
 RUN_DEADLINE_SECONDS = 180.0
+MAX_RESPONSE_BYTES = 1024 * 1024
+MAX_PHYSICAL_ROW_BYTES = 131_072
 EXPECTED_KEYS = (
     "funding", "openInterest", "prevDayPx", "dayNtlVlm", "premium",
     "oraclePx", "markPx", "midPx", "impactPxs", "dayBaseVlm",
@@ -83,64 +86,102 @@ def _parse_body(body: object) -> tuple[dict[str, dict], list[str]] | None:
     return coins, problems
 
 
-def _post_with_retry(client: httpx.Client, started: float) -> tuple[httpx.Response | None, list[str]]:
-    """Retry 429/5xx/transport errors until MAX_RETRIES or the run deadline.
-
-    Attempt problems are returned only when every attempt failed; a recovered
-    fetch is clean.
-    """
+async def _post_with_retry_async(
+    client: httpx.AsyncClient, started: float
+) -> tuple[bytes | None, int | None, str | None, list[str]]:
+    """Async stream path so the whole request/stream can be canceled at the run deadline."""
     problems: list[str] = []
     for attempt in range(MAX_RETRIES):
+        retry = False
         try:
-            resp = client.post(INFO_URL, json={"type": "metaAndAssetCtxs"}, timeout=TIMEOUT_SECONDS)
+            async with client.stream(
+                "POST", INFO_URL, json={"type": "metaAndAssetCtxs"}, timeout=TIMEOUT_SECONDS,
+            ) as resp:
+                status = resp.status_code
+                server_date = resp.headers.get("Date")
+                if status == 429 or 500 <= status <= 599:
+                    problems.append(f"http-{status}")
+                    retry = True
+                elif status != 200:
+                    return None, status, server_date, [f"http-{status}"]
+                else:
+                    body = bytearray()
+                    async for chunk in resp.aiter_bytes():
+                        if time.monotonic() - started >= RUN_DEADLINE_SECONDS:
+                            return None, status, server_date, ["run-deadline-exceeded"]
+                        if len(body) + len(chunk) > MAX_RESPONSE_BYTES:
+                            return None, status, server_date, ["body-too-large"]
+                        body.extend(chunk)
+                    if time.monotonic() - started >= RUN_DEADLINE_SECONDS:
+                        return None, status, server_date, ["run-deadline-exceeded"]
+                    return bytes(body), status, server_date, []
         except httpx.TransportError:
             problems.append("transport-error")
+            retry = True
         except httpx.HTTPError:
             problems.append("http-client-error")
-        else:
-            if resp.status_code == 429 or 500 <= resp.status_code <= 599:
-                problems.append(f"http-{resp.status_code}")
-            else:
-                return resp, []
+            retry = True
+        if not retry:
+            return None, None, None, problems or ["no-response"]
         if attempt == MAX_RETRIES - 1 or time.monotonic() - started >= RUN_DEADLINE_SECONDS:
-            return None, problems
-        time.sleep(min(BACKOFF_BASE_SECONDS * (2**attempt),
-                       max(0.0, RUN_DEADLINE_SECONDS - (time.monotonic() - started))))
-    return None, problems
+            return None, None, None, problems
+        await asyncio.sleep(min(
+            BACKOFF_BASE_SECONDS * (2**attempt),
+            max(0.0, RUN_DEADLINE_SECONDS - (time.monotonic() - started)),
+        ))
+    return None, None, None, problems or ["no-response"]
 
 
-def fetch_snapshot(client: httpx.Client | None = None, now: dt.datetime | None = None) -> SnapshotResult:
-    """One fetch. Never raises. Nothing is invented: failures return `unavailable`."""
-    started = time.monotonic()
-    own = client is None
-    if client is None:
-        client = httpx.Client()
+async def _fetch_with_deadline_async(
+    started: float, client: httpx.AsyncClient | None, transport: httpx.AsyncBaseTransport | None,
+) -> tuple[bytes | None, int | None, str | None, list[str]]:
+    remaining = RUN_DEADLINE_SECONDS - (time.monotonic() - started)
+    if remaining <= 0:
+        return None, None, None, ["run-deadline-exceeded"]
+    loop_deadline = asyncio.get_running_loop().time() + remaining
     try:
-        resp, problems = _post_with_retry(client, started)
-        # Stamp at response receipt, not job start; `now` is a test seam only.
-        stamp = _as_utc(now).strftime(_STAMP) if now is not None else dt.datetime.now(_UTC).strftime(_STAMP)
-        if resp is None:
-            return SnapshotResult("unavailable", stamp, problems=problems or ["no-response"])
-        server_date = resp.headers.get("Date")
-        if resp.status_code != 200:
-            problems.append(f"http-{resp.status_code}")
-            return SnapshotResult("unavailable", stamp, problems=problems, server_date=server_date)
-        try:
-            body = resp.json()
-        except ValueError:
-            problems.append("bad-json")
-            return SnapshotResult("unavailable", stamp, problems=problems, server_date=server_date)
-        parsed = _parse_body(body)
-        if parsed is None:
-            problems.append("shape-drift")
-            return SnapshotResult("unavailable", stamp, problems=problems, server_date=server_date)
-        coins, shape_problems = parsed
-        problems.extend(shape_problems)
-        status = "ok" if coins else "unavailable"
-        return SnapshotResult(status, stamp, coins=coins, problems=problems, server_date=server_date)
-    finally:
-        if own:
-            client.close()
+        async with asyncio.timeout_at(loop_deadline):
+            if client is None:
+                async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS, transport=transport) as owned_client:
+                    return await _post_with_retry_async(owned_client, started)
+            return await _post_with_retry_async(client, started)
+    except TimeoutError:
+        return None, None, None, ["run-deadline-exceeded"]
+
+
+def fetch_snapshot(
+    client: httpx.AsyncClient | None = None, now: dt.datetime | None = None, *,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> SnapshotResult:
+    """Synchronously return a snapshot; client and transport reads share one absolute async deadline."""
+    if client is not None and transport is not None:
+        raise ValueError("pass either client or transport, not both")
+    started = time.monotonic()
+    body_bytes, status_code, server_date, problems = asyncio.run(
+        _fetch_with_deadline_async(started, client, transport)
+    )
+    # Stamp at response receipt, not job start; `now` is a test seam only.
+    stamp = _as_utc(now).strftime(_STAMP) if now is not None else dt.datetime.now(_UTC).strftime(_STAMP)
+    if body_bytes is None:
+        return SnapshotResult("unavailable", stamp, problems=problems or ["no-response"])
+    if status_code != 200:
+        return SnapshotResult(
+            "unavailable", stamp, problems=problems or [f"http-{status_code}"],
+            server_date=server_date,
+        )
+    try:
+        body = json.loads(body_bytes)
+    except ValueError:
+        problems.append("bad-json")
+        return SnapshotResult("unavailable", stamp, problems=problems, server_date=server_date)
+    parsed = _parse_body(body)
+    if parsed is None:
+        problems.append("shape-drift")
+        return SnapshotResult("unavailable", stamp, problems=problems, server_date=server_date)
+    coins, shape_problems = parsed
+    problems.extend(shape_problems)
+    status = "ok" if coins else "unavailable"
+    return SnapshotResult(status, stamp, coins=coins, problems=problems, server_date=server_date)
 
 
 def write_snapshot(result: SnapshotResult, handle: textlog.Handle,
@@ -149,7 +190,7 @@ def write_snapshot(result: SnapshotResult, handle: textlog.Handle,
 
     Appends never wait (VA-30). A coin whose directory cannot be created is recorded
     as `not-written:<COIN>` and the other coins still write. Nothing is written for
-    an unavailable result.
+    an unavailable result; a physical row over the cap is refused without truncation.
     """
     writes: dict[str, textlog.AppendResult] = {}
     if result.status != "ok":
@@ -161,15 +202,18 @@ def write_snapshot(result: SnapshotResult, handle: textlog.Handle,
             problems.append("run-lock-token-lost")
             break
         path = hl_snapshot_path(coin, month)
+        line = json.dumps({"v": 1, "collected_at_utc": result.collected_at_utc, "coin": coin,
+                           "source": "hyperliquid:metaAndAssetCtxs", "ctx": context,
+                           **({"server_date": result.server_date} if result.server_date is not None else {})},
+                          separators=(",", ":"))
+        if len(line.encode("utf-8")) + 1 > MAX_PHYSICAL_ROW_BYTES:
+            problems.append(f"row-too-large:{coin}")
+            continue
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
         except OSError:
             problems.append(f"not-written:{coin}")
             continue
-        line = json.dumps({"v": 1, "collected_at_utc": result.collected_at_utc, "coin": coin,
-                           "source": "hyperliquid:metaAndAssetCtxs", "ctx": context,
-                           **({"server_date": result.server_date} if result.server_date is not None else {})},
-                          separators=(",", ":"))
         result_write = textlog.append_line(path, line, wait_seconds=0.0)
         writes[coin] = result_write
         if result_write.written:

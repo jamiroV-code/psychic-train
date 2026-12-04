@@ -106,10 +106,34 @@ def _write_uv_marker(tmp_path: Path) -> tuple[Path, Path]:
     return executable, marker
 
 
-def _run_powershell(script: Path, local_app_data: Path, args: list[str] | None = None) -> subprocess.CompletedProcess[str]:
+def _write_uv_probe(tmp_path: Path) -> tuple[Path, Path]:
+    executable = tmp_path / "uv-probe.cmd"
+    probe = tmp_path / "uv-probe.txt"
+    executable.write_text(
+        "@echo off\r\n"
+        f'> "{probe}" echo CWD=%CD%\r\n'
+        f'>> "{probe}" echo SCREENER_CACHE_ROOT=%SCREENER_CACHE_ROOT%\r\n'
+        "exit /b 0\r\n",
+        encoding="utf-8",
+    )
+    return executable, probe
+
+
+
+def _run_powershell(
+    script: Path,
+    local_app_data: Path,
+    args: list[str] | None = None,
+    env_overrides: dict[str, str | None] | None = None,
+) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
     env["LOCALAPPDATA"] = str(local_app_data)
     env.pop("SCREENER_CACHE_ROOT", None)
+    for key, value in (env_overrides or {}).items():
+        if value is None:
+            env.pop(key, None)
+        else:
+            env[key] = value
     return subprocess.run(
         [
             "powershell.exe",
@@ -187,6 +211,97 @@ def _output_lines(output: str) -> dict[str, str]:
         if separator:
             parsed[key.strip()] = value.strip()
     return parsed
+
+@pytest.mark.parametrize(
+    "config_cache,cli_cache,expected_cache",
+    [
+        pytest.param(None, None, "inherited-cache", id="inherited-cache-fallback"),
+        pytest.param("", None, "inherited-cache", id="empty-configured-cache-falls-through-to-inherited"),
+        pytest.param("configured-cache", None, "configured-cache", id="configured-cache-wins"),
+        pytest.param(None, "cli-cache", "cli-cache", id="cli-cache-wins"),
+    ],
+)
+def test_dry_run_honors_inherited_cache_root_precedence_without_writes(
+    tmp_path: Path,
+    config_cache: str | None,
+    cli_cache: str | None,
+    expected_cache: str,
+) -> None:
+    local_app_data = tmp_path / "local-app-data"
+    repo_root = tmp_path / "repo"
+    inherited_cache = tmp_path / "inherited-cache"
+    uv_path, marker = _write_uv_marker(tmp_path)
+    configured_cache = (
+        None if config_cache is None
+        else "" if not config_cache.strip()
+        else str(tmp_path / config_cache)
+    )
+    _write_config(
+        local_app_data,
+        uv_path,
+        str(repo_root),
+        configured_cache if configured_cache is not None else MISSING,
+    )
+
+    args = ["-RepoRoot", str(repo_root)]
+    if cli_cache is not None:
+        args.extend(["-CacheRoot", str(tmp_path / cli_cache)])
+    args.append("-DryRun")
+
+    snapshot_paths = [
+        local_app_data / "my_site",
+        repo_root,
+        inherited_cache,
+        uv_path,
+        marker,
+    ]
+    if configured_cache:
+        snapshot_paths.append(Path(configured_cache))
+    if cli_cache is not None:
+        snapshot_paths.append(tmp_path / cli_cache)
+    before = _snapshot(snapshot_paths)
+
+    completed = _run_powershell(
+        LAUNCHER,
+        local_app_data,
+        args,
+        env_overrides={"SCREENER_CACHE_ROOT": str(inherited_cache)},
+    )
+    output = completed.stdout + completed.stderr
+
+    assert completed.returncode == 0, output
+    assert "DRY RUN (nothing started)" in output
+    assert _output_lines(output).get("SCREENER_CACHE_ROOT") == str(tmp_path / expected_cache), output
+    assert not marker.exists(), "DryRun invoked the marker-only UvPath executable"
+    assert _snapshot(snapshot_paths) == before, "DryRun changed a named temporary path"
+
+
+def test_child_uv_receives_actual_working_directory_and_cache_root(tmp_path: Path) -> None:
+    local_app_data = tmp_path / "local-app-data"
+    repo_root = tmp_path / "repo"
+    repo_root.mkdir()
+    inherited_cache = tmp_path / "inherited-cache"
+    uv_path, probe = _write_uv_probe(tmp_path)
+    _write_config(local_app_data, uv_path, str(repo_root), "")
+
+    snapshot_paths = [local_app_data / "my_site", repo_root, inherited_cache, uv_path]
+    before = _snapshot(snapshot_paths)
+    completed = _run_powershell(
+        LAUNCHER,
+        local_app_data,
+        ["-RepoRoot", str(repo_root)],
+        env_overrides={"SCREENER_CACHE_ROOT": str(inherited_cache)},
+    )
+    output = completed.stdout + completed.stderr
+
+    assert completed.returncode == 0, output
+    assert _output_lines(probe.read_text(encoding="utf-8")) == {
+        "CWD": str(repo_root),
+        "SCREENER_CACHE_ROOT": str(inherited_cache),
+    }
+    assert _snapshot(snapshot_paths) == before, "Collector or launcher wrote into a test root"
+
+
 
 
 @pytest.mark.parametrize(
