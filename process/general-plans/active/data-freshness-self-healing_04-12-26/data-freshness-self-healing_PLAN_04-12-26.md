@@ -435,10 +435,10 @@ CREATE TABLE supervisor_heartbeat (
 
 | Phase | RFC | Scope | Status | Depends On |
 |---|---|---|---|---|
-| Phase 0 | RFC-000 | Pre-Execution Worktree & Branch Reconciliation across 5 checkouts | ⏳ PLANNED | None |
-| Phase 1 | RFC-001 | Telemetry Store, Registry, Checkpoints, Breakers, Calendars, Quarantine & Containment Fixes (`api/`) | ⏳ PLANNED | RFC-000 |
-| Phase 2 | RFC-002 | Unified `FreshnessSupervisor`, Adapter Migration, Gap Healing, DAG, `SCREENER_DATA_ROOT` & Telegram (`api/`) | ⏳ PLANNED | RFC-001 |
-| Phase 3 | RFC-003 | Unified Freshness & System Endpoints + Additive `chart_health` Across All 9 Routers + `X-Freshness-*` Headers (`api/` + TS types) | ⏳ PLANNED | RFC-002 |
+| Phase 0 | RFC-000 | Pre-Execution Worktree & Branch Reconciliation across 5 checkouts | ✅ DONE (`faaed590`) | None |
+| Phase 1 | RFC-001 | Telemetry Store, Registry, Checkpoints, Breakers, Calendars, Quarantine & Containment Fixes (`api/`) | ✅ CODE DONE (`5dfc9bde`) | RFC-000 |
+| Phase 2 | RFC-002 | Unified `FreshnessSupervisor`, Adapter Migration, Gap Healing, DAG, `SCREENER_DATA_ROOT` & Telegram (`api/`) | ✅ CODE DONE (`d30ab70d`) | RFC-001 |
+| Phase 3 | RFC-003 | Unified Freshness & System Endpoints + Additive `chart_health` Across All 9 Routers + `X-Freshness-*` Headers (`api/` + TS types) | ✅ CODE DONE (`cd80ac66`) | RFC-002 |
 | Phase 4 | RFC-004 | Root `FreshnessProvider` (`60s` `tick` / decoupled `1.5s` `in_flight`), `<FreshnessStrip />` on All 9 Pages, `<ChartStatus />`, `/system` (`web/`) | ⏳ PLANNED | RFC-003 |
 | Phase 5 | RFC-005 | Architectural Fitness Guards, Dead-API Probe, DPAPI/EnvironmentFile Secrets & Single-Checkout 24/7 Consolidation (`deploy/`) | ⏳ PLANNED | RFC-004 |
 
@@ -861,7 +861,7 @@ test("should fail guard check on omitted page/chart/dataset/raw os.replace, and 
 ## Resume and Execution Handoff
 
 1. **Selected plan file path:** `process/general-plans/active/data-freshness-self-healing_04-12-26/data-freshness-self-healing_PLAN_04-12-26.md`
-2. **Last completed phase or step:** VALIDATE PVL Pass 3 completed (**7/7 PASS**, `0 FAILs / 0 CONCERNs → Net Gate: PASS`); plan updated with `P1`–`P12`, execute instructions `E1`–`E4`, and final locked `## Validate Contract`.
+2. **Last completed phase or step:** **Phase 3 (`RFC-003`) CODE DONE** on branch `claude/freshness-unified` (`cd80ac66`; prior phases: `RFC-000` `faaed590`, `RFC-001` `5dfc9bde`, `RFC-002` `d30ab70d`). Targeted `RFC-003` pytest (`413 passed`), `tsc --noEmit` (exit 0), and `vitest` (`79 files / 727 passed`) all passed; full `api/` pytest sweep deferred to `RFC-005` / EVL.
 3. **Validate-contract status:** written (Gate: PASS — PVL Pass 3, 2026-12-04)
 4. **Supporting context files loaded:**
    - `process/general-plans/active/data-freshness-self-healing_04-12-26/data-freshness-self-healing_SPEC_04-12-26.md`
@@ -869,7 +869,7 @@ test("should fail guard check on omitted page/chart/dataset/raw os.replace, and 
    - `process/context/architecture.md`
    - `process/context/operating-instructions.md`
    - `process/context/tests/all-tests.md`
-5. **Next step for a fresh agent picking up mid-execution:** Enter `EXECUTE` starting with **RFC-000 (Phase 0)** — reconcile all 5 checkouts into `claude/freshness-unified` and confirm baseline suites before touching **RFC-001**.
+5. **Next step for a fresh agent picking up mid-execution:** On branch `claude/freshness-unified` in `C:\Users\jamir\documents\my_site`, enter `EXECUTE` at **Phase 4 (`RFC-004`: Root `FreshnessProvider`, `<FreshnessStrip />` on All 9 Pages, `<ChartStatus />` & `/system`)**, then **Phase 5 (`RFC-005`: CI Guards, Dead-API Probe, Secrets, Single-Checkout Consolidation & RT4 EVL + `vc-risk-evidence-pack`)**. Keep live services running out of `comparison-live-20261128` untouched until `RFC-005` cutover, and keep `my_site-pair-trading` untouched.
 
 ### Execute-Agent Instructions (`E1`–`E4`)
 
