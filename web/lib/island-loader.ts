@@ -1,5 +1,6 @@
 import type { SpreadPoint } from "@/lib/types/pairs";
 import type { Timeframe } from "@/lib/types/screener";
+import type { TimeMarkerGuideStore } from "@/lib/time-marker-guide";
 
 /**
  * Loads the Svelte/LayerChart island bundle, once.
@@ -128,6 +129,9 @@ export interface SimpleLinesProps {
   // undefined = independent; null = full common history; concrete = absolute shared range.
   linkedRange?: ChartRange | null;
   onRangeChange?: (range: ChartRange | null) => void;
+  resetSignal?: number;
+  onLocalZoomChange?: (zoomed: boolean) => void;
+  guideStore?: TimeMarkerGuideStore;
 }
 
 /** A visible time range in epoch milliseconds. */

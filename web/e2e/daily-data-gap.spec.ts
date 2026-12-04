@@ -19,12 +19,12 @@ test("stored daily gaps persist across cache/reload, all widths, and disappear o
     return route.continue();
   });
   const getBoard = async () => {
-    const response = await request.get(`${API_BASE_URL}/api/screener/board?timeframe=4h`);
+    const response = await request.get(`${API_BASE_URL}/api/screener/board?timeframe=4h`, { headers: { Connection: "close" } });
     expect(response.ok()).toBeTruthy();
     return await response.json() as ScreenerBoardResponse;
   };
   const getChart = async () => {
-    const response = await request.get(`${API_BASE_URL}/api/screener/BTC/chart?timeframe=4h`);
+    const response = await request.get(`${API_BASE_URL}/api/screener/BTC/chart?timeframe=4h`, { headers: { Connection: "close" } });
     expect(response.ok()).toBeTruthy();
     return await response.json() as ChartView;
   };

@@ -5,6 +5,7 @@ import { useLiveData } from "@/components/screener/LiveProvider";
 import { ChartMarkerApiError, createChartMarker, getChartMarkers, removeChartMarker } from "@/lib/api/chart-markers";
 import type { ChartMarkerCollection, ChartMarkerCreate } from "@/lib/types/chart-markers";
 import type { SimpleLineMarker } from "@/lib/island-loader";
+import { createTimeMarkerGuideStore, type TimeMarkerGuideStore } from "@/lib/time-marker-guide";
 
 export interface ChartMarkersState {
   collection: ChartMarkerCollection | null;
@@ -14,8 +15,10 @@ export interface ChartMarkersState {
   mutationError: Error | null;
   open: boolean;
   contextTitle: string | undefined;
+  guideStore: TimeMarkerGuideStore;
   openDialog: (title?: string) => void;
   closeDialog: () => void;
+  clearMutationError: () => void;
   retry: () => Promise<void>;
   create: (input: Omit<ChartMarkerCreate, "revision">) => Promise<boolean>;
   remove: (id: string) => Promise<boolean>;
@@ -36,6 +39,7 @@ export function ChartMarkersProvider({ children }: { children: ReactNode }) {
   const [mutationError, setMutationError] = useState<Error | null>(null);
   const [open, setOpen] = useState(false);
   const [contextTitle, setContextTitle] = useState<string>();
+  const guideStore = useMemo(() => createTimeMarkerGuideStore(), []);
   const publish = useCallback((next: ChartMarkerCollection) => {
     if (!mounted.current || (authority.current && next.revision <= authority.current.revision)) return;
     authority.current = next;
@@ -89,9 +93,15 @@ export function ChartMarkersProvider({ children }: { children: ReactNode }) {
   }, [publish]);
   const create = useCallback((input: Omit<ChartMarkerCreate, "revision">) => mutate((revision) => createChartMarker({ ...input, revision })), [mutate]);
   const remove = useCallback((id: string) => mutate((revision) => removeChartMarker(id, revision)), [mutate]);
-  const openDialog = useCallback((title?: string) => { setContextTitle(title); setOpen(true); }, []);
+  const clearMutationError = useCallback(() => setMutationError(null), []);
+  const openDialog = useCallback((title?: string) => {
+    guideStore.setArmed(false);
+    setMutationError(null);
+    setContextTitle(title);
+    setOpen(true);
+  }, [guideStore]);
   const closeDialog = useCallback(() => setOpen(false), []);
-  return <Context.Provider value={{ collection, loading, pending, loadError, mutationError, open, contextTitle, openDialog, closeDialog, retry, create, remove }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ collection, loading, pending, loadError, mutationError, open, contextTitle, guideStore, openDialog, closeDialog, clearMutationError, retry, create, remove }}>{children}</Context.Provider>;
 }
 
 export function useChartMarkers(): ChartMarkersState {
@@ -104,11 +114,17 @@ export function useOptionalChartMarkers(): ChartMarkersState | null {
   return useContext(Context);
 }
 
+const EMPTY_USER_MARKERS: SimpleLineMarker[] = [];
+
 /** Optional chart reads are empty outside a marker-enabled page, never fake mutations. */
 export function useUserTimeMarkers(): SimpleLineMarker[] {
   const state = useContext(Context);
-  return useMemo(() => (state?.collection?.markers ?? []).map((marker) => ({
-    id: marker.id, kind: "manual" as const, timestamp: marker.timestamp, label: marker.label ?? "Time marker",
-  })), [state?.collection]);
+  const markers = state?.collection?.markers;
+  return useMemo(() => {
+    if (!markers || markers.length === 0) return EMPTY_USER_MARKERS;
+    return markers.map((marker) => ({
+      id: marker.id, kind: "manual" as const, timestamp: marker.timestamp, label: marker.label ?? "Time marker",
+    }));
+  }, [markers]);
 }
 

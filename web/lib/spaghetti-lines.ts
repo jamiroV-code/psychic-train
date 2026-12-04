@@ -1,5 +1,5 @@
 import { formatDate, formatDateTime, zoneAbbr } from "@/lib/brussels-time";
-import { CATEGORICAL, SERIES } from "@/lib/chart-palette";
+import { SVG_CATEGORICAL, SVG_SERIES } from "@/lib/chart-palette";
 import type { SpaghettiLine, SpaghettiResponse, Timeframe, UnavailableReason } from "@/lib/types/screener";
 
 /**
@@ -30,15 +30,15 @@ export interface SpaghettiLegendEntry {
 }
 
 export const REFERENCE_COLORS: Record<string, string> = {
-  BTC: SERIES.primary,
-  HYPE: SERIES.secondary,
+  BTC: SVG_SERIES.primary,
+  HYPE: SVG_SERIES.secondary,
 };
 export const REFERENCE_WIDTH = 3;
 export const COIN_WIDTH = 1.5;
 
 /** The categorical set without the two slots the references own. */
-export const COIN_PALETTE: readonly string[] = CATEGORICAL.filter(
-  (c) => c !== SERIES.primary && c !== SERIES.secondary,
+export const COIN_PALETTE: readonly string[] = SVG_CATEGORICAL.filter(
+  (c) => c !== SVG_SERIES.primary && c !== SVG_SERIES.secondary,
 );
 
 
@@ -85,7 +85,7 @@ export function buildSpaghettiLines(
   const refs = data.references
     .map((r, idx) => ({ r, color: referenceColor(r.symbol, idx) }))
     .filter(({ r }) => r.available && !hidden.has(r.symbol))
-    .map(({ r, color }) => ({ key: `reference:${r.symbol}`, label: `${r.symbol} reference`, color, width: REFERENCE_WIDTH, points: toPoints(r) }));
+    .map(({ r, color }) => ({ key: `reference:${r.symbol}`, label: r.symbol, color, width: REFERENCE_WIDTH, points: toPoints(r) }));
   return [...coins, ...refs];
 }
 

@@ -11,7 +11,6 @@ import { LegEstimate } from "@/components/screener/LegEstimate";
 import { fetchBtcLegs } from "@/lib/api/regime";
 import type { BtcLegChartResponse } from "@/lib/types/btc-legs";
 import { useUserTimeMarkers } from "@/components/chart/ChartMarkersProvider";
-import { AddTimeMarkerButton } from "@/components/chart/TimeMarkersControl";
 import { initialDailyRange, enclosingChartRange } from "@/lib/chart-initial-range";
 import { chartDataExtent } from "@/lib/chart-session-markers";
 import type { ChartRange } from "@/lib/island-loader";
@@ -91,7 +90,6 @@ export function BtcLegChart({ fetchData = fetchBtcLegs }: BtcLegChartProps) {
   return (
     <section data-testid="btc-leg-chart" aria-label="BTC legs" className="btc-leg-chart">
       <h2 className="btc-leg-chart__title">BTC legs</h2>
-      <AddTimeMarkerButton title="BTC legs" />
       {span && (
         <p data-testid="btc-leg-span" className="btc-leg-chart__span">
           {span}

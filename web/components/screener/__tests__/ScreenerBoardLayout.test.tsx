@@ -174,7 +174,7 @@ interface Setup extends Partial<ScreenerBoardProps> {
   provider?: boolean;
 }
 
-function setup(opts: Setup = {}) {
+function openBoard(opts: Setup = {}) {
   const { provider, ...props } = opts;
   const fetchSpaghetti = vi.fn(props.fetchSpaghetti ?? (async (tf: Timeframe = "4h") => spaghettiResponse(tf)));
   const fetchChart = vi.fn(
@@ -191,8 +191,13 @@ function setup(opts: Setup = {}) {
       el
     ),
   );
-  fireEvent.click(screen.getByTestId("regroup-toggle"));
   return { fetchSpaghetti, fetchChart };
+}
+
+function openRegroup(opts: Setup = {}) {
+  const handles = openBoard(opts);
+  fireEvent.click(screen.getByTestId("regroup-toggle"));
+  return handles;
 }
 
 function region(name: string) {
@@ -215,7 +220,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
   it("shows no panel and no spaghetti chart until both the board and the layout have answered", async () => {
     let answer: ((l: Layout) => void) | null = null;
     const fetchLayout = vi.fn(() => new Promise<Layout>((resolve) => (answer = resolve)));
-    setup({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout });
+    openBoard({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout });
     expect(screen.getByTestId("board-announcer")).toBeInTheDocument();
     expect(screen.getByTestId("layout-notice")).toBeInTheDocument();
     expect(screen.getByTestId("layout-save-error")).toBeInTheDocument();
@@ -232,7 +237,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
 
   it("renders the groups in layout order with headings, coin counts and an empty-group message", async () => {
     const server = layoutServer(layout([g("alts", "Alts", ["ETH"]), g("main", "Main", ["SOL", "BTC"]), g("later", "Later", [])]));
-    setup({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
+    openBoard({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
     await advance(0);
     const headings = within(screen.getByTestId("screener-board-grid")).getAllByRole("heading", { level: 2 });
     expect(headings.map((h) => h.textContent)).toEqual(["Alts", "Main", "Later"]);
@@ -249,7 +254,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
       symbols = [...THREE, s];
       return { coins: symbols };
     });
-    setup({
+    openBoard({
       provider: true,
       fetchBoard: async (tf) => board(tf, symbols, ["NEW"]),
       fetchLayout: server.fetchLayout,
@@ -270,6 +275,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
     await advance(60_000);
     expect(panelOrder()).toEqual(recorded);
 
+    fireEvent.click(screen.getByTestId("regroup-toggle"));
     fireEvent.change(screen.getByLabelText("Coin symbol"), { target: { value: "new" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Add coin" }));
@@ -287,7 +293,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
       if (fail) throw new Error("API request failed: /api/layout/crypto -> 500");
       return server.fetchLayout();
     });
-    setup({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout, saveLayout: server.saveLayout });
+    openRegroup({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout, saveLayout: server.saveLayout });
     await advance(0);
     expect(region("Main")).toBeInTheDocument();
     expect(panelOrder()).toEqual(THREE);
@@ -306,7 +312,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
 
   it("a recovered layout file shows its own notice", async () => {
     const server = layoutServer(layout([g("main", "Main", [])], { source: "recovered", revision: 0 }));
-    setup({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
+    openBoard({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
     await advance(0);
     expect(screen.getByTestId("layout-notice")).toHaveTextContent("The saved layout file was unreadable");
     expect(panelOrder()).toEqual(THREE);
@@ -314,7 +320,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
 
   it("move earlier saves with the current revision, reorders, announces, refocuses and keeps the shared zoom", async () => {
     const server = layoutServer(layout([g("main", "Main", THREE)]));
-    setup({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
+    openRegroup({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
     await advance(0);
     zoomFrom("BTC", RANGE);
     const button = screen.getByTestId("move-earlier-ETH");
@@ -336,7 +342,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
   it("a failed save rolls the order back and shows layout-save-error", async () => {
     const server = layoutServer(layout([g("main", "Main", THREE)]));
     const saveLayout = vi.fn(async () => Promise.reject(new Error("API request failed: /api/layout/crypto -> 500")));
-    setup({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout: server.fetchLayout, saveLayout });
+    openRegroup({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout: server.fetchLayout, saveLayout });
     await advance(0);
     fireEvent.click(screen.getByTestId("move-later-BTC"));
     await advance(0);
@@ -347,7 +353,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
 
   it("a 409 reloads the layout and says it changed elsewhere", async () => {
     const server = layoutServer(layout([g("main", "Main", THREE)]));
-    setup({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
+    openRegroup({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
     await advance(0);
     server.set(layout([g("main", "Main", ["SOL", "ETH", "BTC"])], { revision: 7 }));
     fireEvent.click(screen.getByTestId("move-later-BTC"));
@@ -359,7 +365,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
 
   it("creates, renames (with a validation message) and deletes a group", async () => {
     const server = layoutServer(layout([g("main", "Main", THREE)]));
-    setup({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
+    openRegroup({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
     await advance(0);
 
     fireEvent.click(screen.getByRole("button", { name: "New group" }));
@@ -375,7 +381,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
     const rename = screen.getByLabelText("New name for group Watch");
     fireEvent.change(rename, { target: { value: "main" } });
     fireEvent.keyDown(rename, { key: "Enter" });
-    expect(within(region("Watch")).getByRole("alert")).toHaveTextContent("A group with that name already exists.");
+    expect(screen.getByTestId(`rename-error-${created.id}`)).toHaveTextContent("A group with that name already exists.");
     fireEvent.change(rename, { target: { value: "Later" } });
     fireEvent.keyDown(rename, { key: "Enter" });
     await advance(0);
@@ -393,12 +399,12 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
     await advance(0);
     expect(screen.queryByRole("region", { name: "Later" })).toBeNull();
     expect(server.get().groups).toEqual([g("main", "Main", THREE)]);
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Main" }));
+    expect(document.activeElement).toBe(screen.getByTestId("regroup-group-heading-main"));
   });
 
   it("the group menu moves a coin, saves, refocuses the menu and the moved chart starts at the shared zoom", async () => {
     const server = layoutServer(layout([g("main", "Main", ["BTC", "ETH"]), g("alts", "Alts", ["SOL"])]));
-    setup({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
+    openRegroup({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
     await advance(0);
     zoomFrom("SOL", RANGE);
     const mountsBefore = island.mounts.length;
@@ -424,12 +430,17 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
       symbols = [...symbols, s];
       return { coins: symbols };
     });
-    const { fetchSpaghetti } = setup({ fetchBoard, fetchLayout: server.fetchLayout, saveLayout: server.saveLayout, removeCoin, addCoin });
+    const { fetchSpaghetti } = openBoard({ fetchBoard, fetchLayout: server.fetchLayout, saveLayout: server.saveLayout, removeCoin, addCoin });
     await advance(0);
     zoomFrom("BTC", RANGE);
     fireEvent.click(screen.getByTestId("open-drilldown-ETH"));
     await advance(0);
     expect(screen.getByTestId("drilldown-view")).toBeInTheDocument();
+
+    // Opening Regroup closes drill-down cleanly (mutual exclusion).
+    fireEvent.click(screen.getByTestId("regroup-toggle"));
+    expect(screen.queryByTestId("drilldown-view")).toBeNull();
+    expect(screen.getByTestId("regroup-dialog")).toBeInTheDocument();
 
     const boards = fetchBoard.mock.calls.length;
     fireEvent.click(screen.getByTestId("remove-ETH"));
@@ -441,7 +452,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
     expect(fetchSpaghetti).toHaveBeenCalledTimes(2);
     expect(panelOrder()).toEqual(["BTC", "SOL"]);
     expect(screen.queryByTestId("drilldown-view")).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Main" }));
+    expect(document.activeElement).toBe(screen.getByTestId("regroup-group-heading-main"));
     expect(screen.getByTestId("coin-count")).toHaveTextContent("2 / 30 coins");
     for (const s of ["BTC", "SOL"]) expect(panelProps(s).linkedRange).toEqual(RANGE);
 
@@ -467,7 +478,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
       symbols = [...symbols, s];
       return { coins: symbols };
     });
-    setup({ fetchBoard, fetchLayout: server.fetchLayout, saveLayout: server.saveLayout, addCoin });
+    openRegroup({ fetchBoard, fetchLayout: server.fetchLayout, saveLayout: server.saveLayout, addCoin });
     await advance(0);
     expect(vi.getTimerCount()).toBe(0);
     fireEvent.change(screen.getByLabelText("Coin symbol"), { target: { value: "NEW" } });
@@ -498,8 +509,11 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
       }
       return b;
     };
-    setup({ fetchBoard, fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
+    openBoard({ fetchBoard, fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
     await advance(0);
+    // Always-visible sort works outside Regroup with zero inline card buttons.
+    expect(screen.queryByTestId("regroup-dialog")).toBeNull();
+    expect(screen.queryByTestId("move-later-BTC")).toBeNull();
     fireEvent.click(screen.getByTestId("sort-group-rsi-main"));
     await advance(0);
     expect(server.saveLayout).toHaveBeenCalledWith({ revision: 3, groups: [g("main", "Main", ["SOL", "ARB", "BTC", "ETH"])], hidden_lines: [] });
@@ -518,7 +532,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
       }
       return b;
     };
-    setup({ fetchBoard, fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
+    openBoard({ fetchBoard, fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
     await advance(0);
     fireEvent.click(screen.getByTestId("sort-group-change-main"));
     await advance(0);
@@ -532,9 +546,8 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
 
   it("the initial hidden lines come from the layout and a toggle saves hidden_lines", async () => {
     const server = layoutServer(layout([g("main", "Main", THREE)], { hidden_lines: ["ETH"] }));
-    setup({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
+    openBoard({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
     await advance(0);
-    expect(screen.getByTestId("coin-count")).toHaveTextContent("3 / 30 coins");
     const toggle = screen.getByTestId("spaghetti-toggle-ETH");
     expect(toggle).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(toggle);
@@ -545,7 +558,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
 
   it("an empty watchlist shows board-empty and the add form", async () => {
     const server = layoutServer(layout([g("main", "Main", [])]));
-    setup({ fetchBoard: async (tf) => board(tf, []), fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
+    openRegroup({ fetchBoard: async (tf) => board(tf, []), fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
     await advance(0);
     expect(screen.getByTestId("board-empty")).toBeInTheDocument();
     expect(screen.getByLabelText("Coin symbol")).toBeInTheDocument();
@@ -555,7 +568,7 @@ describe("ScreenerBoard layout (T41 / S5b)", () => {
   it("a first board failure shows board-error and no groups; a later failure keeps the groups until the next success", async () => {
     const server = layoutServer(layout([g("main", "Main", THREE)]));
     let fail = true;
-    setup({
+    openBoard({
       provider: true,
       fetchBoard: async (tf) => {
         if (fail) throw new Error("API request failed: board -> 503");
@@ -590,15 +603,17 @@ it("unmounts Regroup controls while an in-flight save queue completes and remain
     finish = value => { stored = value; resolve(value); };
     stored = { ...stored, ...update, revision: stored.revision + 1 };
   }));
-  setup({ fetchBoard: async tf => board(tf, THREE), fetchLayout: async () => stored, saveLayout });
+  openRegroup({ fetchBoard: async tf => board(tf, THREE), fetchLayout: async () => stored, saveLayout });
   await advance(0);
   fireEvent.click(screen.getByTestId("move-later-BTC"));
   await advance(0);
   expect(finish).toBeDefined();
-  fireEvent.click(screen.getByTestId("regroup-toggle"));
+  fireEvent.click(screen.getByTestId("regroup-close"));
+  expect(screen.queryByTestId("regroup-dialog")).toBeNull();
   expect(screen.queryByLabelText("Coin symbol")).toBeNull();
   expect(screen.queryByTestId("move-later-BTC")).toBeNull();
   expect(screen.queryByTestId("new-group-button")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByTestId("regroup-toggle"));
   expect(screen.getByTestId("open-drilldown-BTC")).toBeInTheDocument();
   await act(async () => finish!(stored));
   await advance(0);
@@ -607,4 +622,30 @@ it("unmounts Regroup controls while an in-flight save queue completes and remain
   fireEvent.click(screen.getByTestId("regroup-toggle"));
   expect(screen.getByTestId("move-later-BTC")).toBeInTheDocument();
   expect(panelOrder()).toEqual(stored.groups[0].coins);
+});
+
+it("RegroupDialog Escape cancels inline create-group first before closing the dialog", async () => {
+  const server = layoutServer(layout([g("main", "Main", THREE)]));
+  openRegroup({ fetchBoard: async (tf) => board(tf, THREE), fetchLayout: server.fetchLayout, saveLayout: server.saveLayout });
+  await advance(0);
+  const dialog = screen.getByTestId("regroup-dialog") as HTMLDialogElement;
+  expect(dialog.tagName).toBe("DIALOG");
+  expect(dialog.open).toBe(true);
+
+  fireEvent.click(screen.getByTestId("new-group-button"));
+  expect(screen.getByTestId("new-group-input")).toBeInTheDocument();
+
+  // First cancel closes the inline create input, NOT the whole dialog.
+  act(() => {
+    dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+  });
+  expect(screen.queryByTestId("new-group-input")).toBeNull();
+  expect(screen.getByTestId("regroup-dialog")).toBeInTheDocument();
+
+  // Second cancel closes the dialog and restores focus to regroup-toggle.
+  act(() => {
+    dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+  });
+  expect(screen.queryByTestId("regroup-dialog")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByTestId("regroup-toggle"));
 });

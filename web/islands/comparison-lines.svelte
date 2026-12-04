@@ -4,7 +4,7 @@
 <script>
   import { untrack } from 'svelte';
   import { scaleLinear, scaleTime, scaleUtc } from 'd3-scale';
-  import { Chart, Canvas, Svg, Spline, Points, Axis } from 'layerchart';
+  import { Chart, Svg, Axis } from 'layerchart';
   import { layoutEndLabels } from '../lib/chart-end-labels';
   import { geometryPath } from '../lib/chart-geometry';
   import { brusselsAxis } from '../lib/chart-time-format';
@@ -12,11 +12,22 @@
   import { chartTickFormatter } from '../lib/chart-number-format';
   import { enclosingChartRange } from '../lib/chart-initial-range';
   import { extentOf, fullRange, zoomAt, pan, pinchFactor, wheelFactor, isDoubleTap, shouldHandleWheel, touchActionFor, isoZ } from '../lib/chart-viewport';
-  let { series = [], height = 120, label = 'chart', timeframe = null, bands = [], markers = [], signalPoints = [], linkedRange = undefined, onRangeChange = null, profile = 'compact', axisKind = 'price', initialRange = null, sharedDataExtent = null, navigationExtent = null } = $props();
+  let { series = [], height = 120, label = 'chart', timeframe = null, bands = [], markers = [], signalPoints = [], linkedRange = undefined, onRangeChange = null, profile = 'compact', axisKind = 'price', initialRange = null, sharedDataExtent = null, navigationExtent = null, resetSignal = 0, onLocalZoomChange = null, guideStore = null } = $props();
   const PAD_TOP = 6, PAD_BOTTOM = 26, axisText = { fontSize: 12, fontWeight: 400 };
   let el = $state(null), context = $state(null), width = $state(0), font = $state('400 12px sans-serif'), fontRevision = $state(0), hoverKey = $state(null), requiredHeight = $state(0);
   let range = $state(undefined);
+  let guideState = $state({ armed: false, cursorMs: null });
+  $effect(() => {
+    const store = guideStore;
+    if (!store) {
+      guideState = { armed: false, cursorMs: null };
+      return;
+    }
+    guideState = store.getState();
+    return store.subscribe((next) => { guideState = next; });
+  });
   let resetKey = null;
+  let lastResetSignal = untrack(() => resetSignal);
   const lines = $derived(series.map(s => ({ ...s, points: normalizeChartPoints(s.points) })));
   const dataExtent = $derived(extentOf(lines.flatMap(l => l.points.map(p => p.time))));
   const full = $derived(sharedDataExtent ?? (dataExtent ? fullRange(dataExtent) : null));
@@ -26,10 +37,38 @@
     const key = `${timeframe}`;
     untrack(() => { if (resetKey !== null && resetKey !== key) range = undefined; resetKey = key; });
   });
+  $effect(() => {
+    const sig = resetSignal;
+    untrack(() => {
+      if (sig !== lastResetSignal) {
+        lastResetSignal = sig;
+        range = null;
+      }
+    });
+  });
   const requested = $derived(linkedRange !== undefined ? linkedRange : range === undefined ? initialRange : range);
   const view = $derived(requested ?? full);
   const displayView = $derived(view ? view.from === view.to ? { from: view.from - 43200000, to: view.to + 43200000 } : view : null);
   const zoomed = $derived(!!view && !!full && (view.from !== full.from || view.to !== full.to));
+  let lastReportedZoom = false;
+  $effect(() => {
+    const isZoomedNow = zoomed;
+    const cb = onLocalZoomChange;
+    untrack(() => {
+      if (isZoomedNow !== lastReportedZoom) {
+        lastReportedZoom = isZoomedNow;
+        cb?.(isZoomedNow);
+      }
+    });
+  });
+  $effect(() => {
+    return () => {
+      if (lastReportedZoom) {
+        lastReportedZoom = false;
+        onLocalZoomChange?.(false);
+      }
+    };
+  });
   const geometries = $derived(lines.map(l => ({ ...l, geometry: displayView ? clipChartGeometry(l.points, displayView) : { segments: [], endpoint: null } })));
   const yDomain = $derived(paddedYDomain(geometries.map(l => l.geometry)));
   const yTicks = $derived(yDomain ? scaleLinear().domain(yDomain).ticks(4) : []);
@@ -67,12 +106,24 @@
   function distance() { const [a,b] = [...pointers.values()]; return Math.hypot(a.x-b.x,a.y-b.y); }
   function onPointerDown(e) {
     if (excluded(e)) return;
+    if (guideState.armed) {
+      if (displayView) {
+        guideStore?.setCursor(displayView.from + fractionAt(e.clientX) * (displayView.to - displayView.from));
+      }
+      return;
+    }
     pointers.set(e.pointerId, { x:e.clientX, y:e.clientY });
     if (pointers.size === 2) pinchStart = { dist: distance(), range: view };
     if (e.pointerType !== 'mouse' && pointers.size === 1) { if (lastTap && isDoubleTap(lastTap.ts,e.timeStamp,Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y))) { reset(); lastTap=null; } else lastTap={ts:e.timeStamp,x:e.clientX,y:e.clientY}; }
     try { el.setPointerCapture?.(e.pointerId); } catch { /* Synthetic pointers have no capture. */ }
   }
   function onPointerMove(e) {
+    if (guideState.armed) {
+      if (!excluded(e) && displayView) {
+        guideStore?.setCursor(displayView.from + fractionAt(e.clientX) * (displayView.to - displayView.from));
+      }
+      return;
+    }
     const prev=pointers.get(e.pointerId); if (!prev) return; pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if (pointers.size===2 && pinchStart?.range && extent) { const [a,b]=[...pointers.values()]; setRange(zoomAt(pinchStart.range,fractionAt((a.x+b.x)/2),pinchFactor(pinchStart.dist,distance()),extent)); }
     else if (pointers.size===1 && zoomed && extent && view) setRange(pan(view,(e.clientX-prev.x)/plotWidth,extent));
@@ -84,11 +135,41 @@
     if (e.type === 'pointercancel' || (e.type === 'lostpointercapture' && tracked)) clearIdentity(e);
   }
 
+  function formatEndPercent(value) {
+    if (!Number.isFinite(value)) return null;
+    const rounded = Math.round(value * 10) / 10;
+    const normalized = Object.is(rounded, -0) ? 0 : rounded;
+    const sign = normalized > 0 ? '+' : '';
+    return `${sign}${normalized.toFixed(1)}%`;
+  }
+
   function identify(key) { hoverKey = key; }
   const clipId = `comparison-${++nextClipId}`;
-  const rail = $derived(layoutEndLabels(geometries.filter(l => l.geometry.endpoint).map(l => ({ key:l.key, text:l.label ?? l.key, y:y(l.geometry.endpoint.value) })), railWidth, Math.max(1,height-PAD_TOP-PAD_BOTTOM), measureRail));
+  const rail = $derived(
+    profile === 'comparison'
+      ? layoutEndLabels(
+          geometries
+            .filter(l => l.geometry.endpoint)
+            .map(l => {
+              const base = l.label ?? l.key;
+              const pct = axisKind === 'percent' ? formatEndPercent(l.geometry.endpoint.value) : null;
+              return { key: l.key, text: pct ? `${base} ${pct}` : base, y: y(l.geometry.endpoint.value) };
+            }),
+          railWidth,
+          Math.max(1, height - PAD_TOP - PAD_BOTTOM),
+          measureRail,
+        )
+      : { labels: [], height: Math.max(1, height - PAD_TOP - PAD_BOTTOM) }
+  );
   $effect(() => { requiredHeight = rail.height; });
-  const rendered = $derived(geometries.map(line => ({ ...line, path:geometryPath(line.geometry,x,y), points:line.geometry.segments.filter(s => s.length === 1).map(s => ({x:x(s[0].time),y:y(s[0].value)})) })));
+  const rendered = $derived(geometries.map(line => ({
+    ...line,
+    path: geometryPath(line.geometry, x, y),
+    points: line.geometry.segments
+      .filter(s => s.length === 1)
+      .map(s => ({ x: x(s[0].time), y: y(s[0].value) }))
+      .filter(p => Number.isFinite(p.x) && Number.isFinite(p.y)),
+  })));
   const tags = $derived(rail.labels.map(tag => { const line=geometries.find(l=>l.key===tag.key); const point=line.geometry.endpoint; return {...tag,color:line.color,connector:`M${x(point.time)},${y(point.value)} L${plotWidth+5},${tag.center}`}; }));
   let owners = $state({ focus: null, pointer: null, touch: null });
   let inputOrder = 0;
@@ -102,7 +183,7 @@
       : { focus: null, pointer: null, touch: null };
     restoreIdentity();
   }
-  function pointerIdentify(event, key) { if (event.pointerType !== 'touch') choose(key, 'pointer'); }
+  function pointerIdentify(event, key) { if (guideState.armed) return; if (event.pointerType !== 'touch') choose(key, 'pointer'); }
   function exit(event, key, input) {
     if (input === 'pointer' && event.relatedTarget?.closest?.('[data-series-key]')?.dataset.seriesKey === key) return;
     if (owners[input]?.key === key) { owners = { ...owners, [input]: null }; restoreIdentity(); }
@@ -125,7 +206,7 @@
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
   });
 </script>
-<div bind:this={el} class="analytic-plot simple-lines" style={`height:${actualHeight}px;touch-action:${touchActionFor(zoomed)}`} role={profile === 'comparison' ? 'group' : 'img'} aria-label={label} data-chart-profile={profile} data-zoomed={zoomed ? 'true' : 'false'} data-visible-from={view ? isoZ(view.from) : undefined} data-visible-to={view ? isoZ(view.to) : undefined} data-highlight={hoverKey ?? undefined} ondblclick={reset} onpointerdown={onPointerDown} onpointermove={onPointerMove} onpointerup={onPointerUp} onpointercancel={onPointerUp} onlostpointercapture={onPointerUp}>
+<div bind:this={el} class="analytic-plot simple-lines" style={`height:${actualHeight}px;touch-action:${guideState.armed ? 'none' : touchActionFor(zoomed)}`} role={profile === 'comparison' ? 'group' : 'img'} aria-label={label} data-chart-profile={profile} data-zoomed={zoomed ? 'true' : 'false'} data-visible-from={view ? isoZ(view.from) : undefined} data-visible-to={view ? isoZ(view.to) : undefined} data-highlight={hoverKey ?? undefined} ondblclick={e => { if (!guideState.armed) reset(e); }} onpointerdown={onPointerDown} onpointermove={onPointerMove} onpointerup={onPointerUp} onpointercancel={onPointerUp} onlostpointercapture={onPointerUp}>
 {#if displayView}
 <Chart bind:context x="time" y="value" xScale={timeframe ? scaleUtc() : scaleTime()} xDomain={[new Date(displayView.from),new Date(displayView.to)]} yScale={scaleLinear()} yDomain={yDomain ?? [0,1]} yNice={false} padding={{left, right:right+railWidth,top:PAD_TOP,bottom:PAD_BOTTOM}}>
 <Svg>
@@ -136,6 +217,7 @@
 {#if b>a}<rect class="simple-lines__band simple-lines__band--{band.tint}" data-current={band.current ? 'true' : undefined} x={a} y="0" width={b-a} height={plotHeight}/>{/if}
 {/each}
 {#each visibleMarkers as marker (marker.id)}{@const px=x(Date.parse(marker.timestamp))}{#if Number.isFinite(px)}<line class="simple-lines__time-marker" data-marker-id={marker.id} data-marker-kind={marker.kind} data-timestamp={marker.timestamp} x1={px} x2={px + 0.01} y1="0" y2={plotHeight}><title>{marker.label ?? marker.timestamp}</title></line>{/if}{/each}
+{#if guideState.armed && guideState.cursorMs !== null && Number.isFinite(guideState.cursorMs) && displayView && guideState.cursorMs >= displayView.from && guideState.cursorMs <= displayView.to}{@const gpx=x(guideState.cursorMs)}{#if Number.isFinite(gpx)}<line class="simple-lines__guide-line" data-testid="time-marker-guide" data-guide-timestamp={new Date(Math.round(guideState.cursorMs)).toISOString()} x1={gpx} x2={gpx + 0.01} y1="0" y2={plotHeight} pointer-events="none"/>{/if}{/if}
 {#each visibleSignals as signal (signal.timestamp + signal.kind)}
 <circle data-testid="btc-signal-point" data-kind={signal.kind} data-timestamp={signal.timestamp} cx={x(signal.time)} cy={y(signal.value)} r="3" fill={signal.kind === 'BUY' ? '#167d47' : '#b63838'}><title>{signal.kind} {signal.timestamp.slice(0, 10)}</title></circle>
 {/each}
@@ -162,13 +244,19 @@
     </foreignObject>
   {/each}
 
+{:else if yDomain}
+  <g clip-path={`url(#${clipId})`}>
+    {#each rendered as line (line.key)}
+      {#if line.path}
+        <path data-price-path data-series-key={line.key} d={line.path} fill="none" stroke={line.color} stroke-width={line.width ?? 2} stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+      {/if}
+      {#each line.points as point}
+        <circle cx={point.x} cy={point.y} r="2.5" fill={line.color} pointer-events="none"/>
+      {/each}
+    {/each}
+  </g>
 {/if}
 </Svg>
-{#if profile !== 'comparison' && yDomain}<Canvas pointerEvents={false}>
-{#each geometries as line (line.key)}{#each line.geometry.segments as segment}
-{#if segment.length>1}<Spline data={segment} stroke={line.color} strokeWidth={line.width ?? 2}/>{:else}<Points data={segment} r={2} fill={line.color}/>{/if}
-{/each}{/each}
-</Canvas>{/if}
 </Chart>
 {/if}
 {#if zoomed && !onRangeChange}<button data-chart-control type="button" class="simple-lines__reset" data-testid="chart-reset" onclick={() => reset()}>Reset zoom</button>{/if}

@@ -3,19 +3,13 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ChartMarkerApiError } from "@/lib/api/chart-markers";
 import type { ChartMarkerCreate } from "@/lib/types/chart-markers";
-import { useChartMarkers, useOptionalChartMarkers } from "./ChartMarkersProvider";
+import { useChartMarkers } from "./ChartMarkersProvider";
 
-export function AddTimeMarkerButton({ symbol, title }: { symbol?: string; title?: string }) {
-  const state = useOptionalChartMarkers();
-  if (!state) return null;
-  const { openDialog } = state;
-  return <button type="button" className="time-markers__add" onClick={() => openDialog(title ?? symbol)} aria-label={`Add time marker${title ?? symbol ? ` for ${title ?? symbol}` : ""}`}>+ Time marker</button>;
-}
-
-/** Mount exactly once per provider, outside chart/data/editing gates. */
+/** Mount exactly once per provider, outside chart/data/editing gates. Renders only the modal dialog. */
 export function TimeMarkersControl() {
   const state = useChartMarkers();
   const dialog = useRef<HTMLDialogElement>(null);
+  const wasOpenRef = useRef(false);
   const id = useId();
   const [wallTime, setWallTime] = useState("");
   const [zone, setZone] = useState<ChartMarkerCreate["zone"]>("Europe/Brussels");
@@ -28,9 +22,22 @@ export function TimeMarkersControl() {
   useEffect(() => {
     const node = dialog.current;
     if (!node) return;
-    if (state.open && !node.open) node.showModal();
-    else if (!state.open && node.open) node.close();
+    if (state.open && !node.open) {
+      node.showModal();
+    } else if (!state.open && node.open) {
+      node.close();
+    }
+    if (wasOpenRef.current && !state.open) {
+      document.querySelector<HTMLElement>('[data-testid="time-markers-open"]')?.focus({ preventScroll: true });
+    }
+    wasOpenRef.current = state.open;
   }, [state.open]);
+  useEffect(() => {
+    const node = dialog.current;
+    return () => {
+      if (node?.open) node.close();
+    };
+  }, []);
   async function submit(event: FormEvent) {
     event.preventDefault();
     setLocalError(null);
@@ -42,10 +49,7 @@ export function TimeMarkersControl() {
     const saved = await state.create({ wall_time: wallTime, zone, ...(fold === undefined ? {} : { fold }), ...(label ? { label } : {}) });
     if (saved) { setWallTime(""); setLabel(""); setFold(undefined); setChoiceInput(null); }
   }
-  return <section className="time-markers" aria-label="Global time markers">
-    <button type="button" onClick={() => state.openDialog()}>Time markers ({state.collection?.markers.length ?? "…"})</button>
-    {state.loading && <span role="status">Loading markers…</span>}
-    {state.loadError && <span role="alert">{state.loadError.message} <button type="button" disabled={state.pending} onClick={() => void state.retry()}>Retry markers</button></span>}
+  return (
     <dialog ref={dialog} className="time-markers__dialog" aria-labelledby={`${id}-title`} aria-describedby={`${id}-help`} onCancel={(event) => { event.preventDefault(); state.closeDialog(); }} onClose={state.closeDialog}>
       <header><h2 id={`${id}-title`}>Time markers</h2><button type="button" aria-label="Close time markers" onClick={state.closeDialog}>Close</button></header>
       <p id={`${id}-help`}>Saved globally across both boards. Exact instants remain saved outside the visible chart range. Maximum 128 markers; none are automatically removed.</p>
@@ -69,6 +73,6 @@ export function TimeMarkersControl() {
       {state.collection?.markers.length === 0 && <p>No saved markers.</p>}
       <ul className="time-markers__list">{state.collection?.markers.map((marker) => <li key={marker.id}><div><time dateTime={marker.timestamp}>{marker.timestamp}</time><span>{marker.label ?? "Unlabelled marker"}</span></div><button type="button" disabled={state.pending} aria-label={`Delete marker ${marker.label ?? marker.timestamp}`} onClick={() => void state.remove(marker.id)}>Delete</button></li>)}</ul>
     </dialog>
-  </section>;
+  );
 }
 

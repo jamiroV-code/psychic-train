@@ -1,13 +1,11 @@
 "use client";
 
 import { useMemo, useRef } from "react";
-import { SERIES } from "@/lib/chart-palette";
+import { SVG_SERIES } from "@/lib/chart-palette";
 import type { ChartRange, SimpleLinesProps } from "@/lib/island-loader";
 import { useSimpleLines } from "@/lib/use-simple-lines";
 import type { ChartBar, Timeframe } from "@/lib/types/screener";
-import { useUserTimeMarkers } from "@/components/chart/ChartMarkersProvider";
-import { cashSessionMarkers } from "@/lib/chart-session-markers";
-import type { CashSessionCoverage, ChartSeries } from "@/lib/types/screener";
+import { useOptionalChartMarkers, useUserTimeMarkers } from "@/components/chart/ChartMarkersProvider";
 
 /** Compact close/SMA surface. Board domains are forwarded without per-series clamping. */
 
@@ -23,35 +21,38 @@ export interface MiniChartProps {
   initialRange?: ChartRange | null;
   sharedDataExtent?: ChartRange | null;
   navigationExtent?: ChartRange | null;
-  chart?: ChartSeries;
-  cashSessions?: Record<string, CashSessionCoverage>;
+  resetSignal?: number;
+  onLocalZoomChange?: (zoomed: boolean) => void;
 }
 
 function points(bars: ChartBar[]) {
   return bars.map((bar) => ({ timestamp: bar.timestamp, value: bar.close }));
 }
 
-export function MiniChart({ price, sma, height = 120, timeframe, range, onRangeChange, initialRange, sharedDataExtent, navigationExtent, chart, cashSessions }: MiniChartProps) {
+export function MiniChart({ price, sma, height = 120, timeframe, range, onRangeChange, initialRange, sharedDataExtent, navigationExtent, resetSignal, onLocalZoomChange }: MiniChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const manual = useUserTimeMarkers();
-  const markers = useMemo(() => [...manual, ...cashSessionMarkers(timeframe, [chart?.source_info], cashSessions)], [manual, timeframe, chart?.source_info, cashSessions]);
+  const guideStore = useOptionalChartMarkers()?.guideStore;
   const series = useMemo(() => [
-    { key: "price", color: SERIES.primary, width: 2, points: points(price) },
-    { key: "sma", color: SERIES.secondary, width: 1, points: points(sma) },
+    { key: "sma", color: SVG_SERIES.secondary, width: 1.25, points: points(sma) },
+    { key: "price", color: SVG_SERIES.primary, width: 1.9, points: points(price) },
   ], [price, sma]);
 
   const props = useMemo<SimpleLinesProps>(
     () => ({
       profile: "compact",
       axisKind: "price",
-      initialRange, sharedDataExtent, navigationExtent, markers,
+      initialRange, sharedDataExtent, navigationExtent, markers: manual,
       series,
       height,
       label: "Close price with its moving average",
       ...(timeframe ? { timeframe } : {}),
       ...(onRangeChange ? { linkedRange: range ?? null, onRangeChange } : {}),
+      ...(resetSignal !== undefined ? { resetSignal } : {}),
+      ...(onLocalZoomChange ? { onLocalZoomChange } : {}),
+      ...(guideStore ? { guideStore } : {}),
     }),
-    [series, height, timeframe, range, onRangeChange, initialRange, sharedDataExtent, navigationExtent, markers],
+    [series, height, timeframe, range, onRangeChange, initialRange, sharedDataExtent, navigationExtent, manual, resetSignal, onLocalZoomChange, guideStore],
   );
 
   useSimpleLines(containerRef, props, "mini");

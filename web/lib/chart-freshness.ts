@@ -19,7 +19,11 @@ export function chartStatusDetails(chart: ChartSeries, timeframe?: Timeframe, no
     `Clock: ${info?.clock ?? "unknown"}`,
     timeframe ? `Interval: ${timeframe}` : null,
     info?.market_id ? `Market: ${info.market_id}` : null,
-    info?.kind === "perpetual" ? "Perpetual prices, not cash-stock trades; trades continuously" : null,
+    info?.kind === "perpetual"
+      ? info.asset_class === "equity"
+        ? "Perpetual prices, not cash-stock trades; trades continuously"
+        : "Perpetual prices; trades continuously"
+      : null,
     info?.kind === "reconstructed" ? "Reconstructed reference prices, not exchange trades" : null,
     chart.is_partial ? "Current candle is forming" : null,
     ...((chart.health?.reasons ?? []).map((reason) => reason.replaceAll("-", " "))),

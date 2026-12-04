@@ -66,7 +66,8 @@ test("intraday span and daily view disclose Brussels clock semantics without lea
   await page.goto("/screener");
   await expect(page.getByTestId("coin-panel-BTC")).toBeVisible();
   await expect(page.getByTestId("spaghetti-span")).toContainText(/\b(CET|CEST)\b/);
-  await expect(page.getByTestId("btc-leg-span")).toContainText("(Brussels time)");
+  await expect(page.getByTestId("btc-leg-chart")).toHaveCount(0);
+  await expect(page.getByTestId("btc-leg-span")).toHaveCount(0);
 
   await expect(page.getByTestId("coin-panel-BTC").getByTestId("chart-status").locator("summary")).toHaveAttribute("aria-label", /Clock:/);
 

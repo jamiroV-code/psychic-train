@@ -65,6 +65,9 @@
     initialRange = null,
     sharedDataExtent = null,
     navigationExtent = null,
+    resetSignal = 0,
+    onLocalZoomChange = null,
+    guideStore = null,
   } = $props();
 
   const PAD_LEFT = 60;
@@ -360,7 +363,7 @@
 </script>
 
 {#if profile !== "standard"}
-  <ComparisonLines {series} {height} {format} {label} {timeframe} {highlight} {bands} {markers} {signalPoints} {linkedRange} {onRangeChange} {profile} {axisKind} {initialRange} {sharedDataExtent} {navigationExtent} />
+  <ComparisonLines {series} {height} {format} {label} {timeframe} {highlight} {bands} {markers} {signalPoints} {linkedRange} {onRangeChange} {profile} {axisKind} {initialRange} {sharedDataExtent} {navigationExtent} {resetSignal} {onLocalZoomChange} {guideStore} />
 {:else}
 <div
   bind:this={el}

@@ -77,7 +77,11 @@ export function AddCoinForm({ count, groups, addCoin, onAdded, suggest = fetchSu
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Escape") {
-      setOpen(false);
+      if (open) {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+      }
       return;
     }
     if (!open || options.length === 0) return;

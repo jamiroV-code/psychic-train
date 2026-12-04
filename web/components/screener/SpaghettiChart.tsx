@@ -13,10 +13,9 @@ import {
 import { DeadDataNotice } from "@/components/screener/DeadDataNotice";
 import { fetchSpaghetti as fetchSpaghettiDefault } from "@/lib/api/screener";
 import type { SpaghettiResponse, Timeframe } from "@/lib/types/screener";
-import { useUserTimeMarkers } from "@/components/chart/ChartMarkersProvider";
-import { AddTimeMarkerButton } from "@/components/chart/TimeMarkersControl";
+import { useOptionalChartMarkers, useUserTimeMarkers } from "@/components/chart/ChartMarkersProvider";
 import { initialDailyRange, enclosingChartRange } from "@/lib/chart-initial-range";
-import { cashSessionMarkers, chartDataExtent } from "@/lib/chart-session-markers";
+import { chartDataExtent } from "@/lib/chart-session-markers";
 import type { ChartRange } from "@/lib/island-loader";
 
 export interface SpaghettiChartProps {
@@ -53,6 +52,7 @@ export function SpaghettiChart({
   const hidden = controlledSet ?? localHidden;
   const containerRef = useRef<HTMLDivElement>(null);
   const manual = useUserTimeMarkers();
+  const guideStore = useOptionalChartMarkers()?.guideStore;
   const initial = useRef<ChartRange | null>(null);
   const request = useRef(0);
 
@@ -81,7 +81,6 @@ export function SpaghettiChart({
   const lines = useMemo(() => allLines.filter((line) => !hidden.has(line.key.slice(line.key.indexOf(":") + 1))), [allLines, hidden]);
   const extent = useMemo(() => chartDataExtent(allLines), [allLines]);
   const navigation = useMemo(() => enclosingChartRange(timeframe === "1d" ? initial.current : null, extent), [extent, timeframe]);
-  const markers = useMemo(() => [...manual, ...cashSessionMarkers(timeframe, current ? [...current.series, ...current.references].map((line) => line.source_info) : [], current?.cash_sessions)], [manual, timeframe, current]);
   const legend = useMemo(() => current ? spaghettiLegend(current) : [], [current]);
   const span = current ? spaghettiSpanText(current) : null;
   const chartTimeframe = current?.timeframe ?? timeframe;
@@ -95,11 +94,12 @@ export function SpaghettiChart({
       initialRange: chartTimeframe === "1d" ? initial.current : null,
       sharedDataExtent: extent,
       navigationExtent: navigation,
-      markers,
+      markers: manual,
       label: span ? `Percent change from the window start. ${span}` : "Percent change from the window start",
       timeframe: chartTimeframe,
+      ...(guideStore ? { guideStore } : {}),
     }),
-    [lines, span, chartTimeframe, extent, navigation, markers],
+    [lines, span, chartTimeframe, extent, navigation, manual, guideStore],
   );
   useSimpleLines(containerRef, islandProps, "spaghetti");
 
@@ -119,7 +119,6 @@ export function SpaghettiChart({
 
   return (
     <section data-testid="spaghetti-chart" aria-label="Percent change from the window start" className="spaghetti-chart">
-      <AddTimeMarkerButton title="Comparison" />
       {span && (
         <p data-testid="spaghetti-span" className="spaghetti-chart__span">
           {span}
@@ -145,7 +144,7 @@ export function SpaghettiChart({
               <span className="legend-glyph" style={{ color: e.color }} aria-hidden="true">
                 {e.reference ? "▬" : "―"}
               </span>{" "}
-              <span className="plot-legend__label">{e.symbol}{e.reference ? " reference" : ""}</span>
+              <span className="plot-legend__label">{e.symbol}</span>
             </button>
           ))}
         </div>

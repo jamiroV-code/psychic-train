@@ -21,4 +21,16 @@ describe("measured uncapped endpoint rail", () => {
     expect(layoutEndLabels([...inputs].reverse(), 70, 200, measure)).toEqual(result);
     expect(layoutEndLabels(inputs, 140, 200, measure).height).toBeLessThan(result.height);
   });
+  it("keeps signed % tokens atomic on narrow 375px-equivalent rails and handles non-finite measure/width", () => {
+    // 73.5px rail -> 53.5px text budget (~8 chars at 6px/char): "NVDA +12.4%" wraps between ticker and %, never mid-number.
+    expect(wrapChartLabel("NVDA +12.4%", 53.5, measure)).toEqual(["NVDA", "+12.4%"]);
+    expect(wrapChartLabel("BTC -0.5%", 53.5, measure)).toEqual(["BTC", "-0.5%"]);
+    expect(wrapChartLabel("HYPE +142.8%", 53.5, measure)).toEqual(["HYPE", "+142.8%"]);
+    // Non-finite measure must still terminate with >= 1 glyph progress.
+    expect(wrapChartLabel("SOL +4.2%", 10, () => Number.NaN)).toEqual(["SOL +4.2%"]);
+    expect(wrapChartLabel("SOL +4.2%", 10, () => Number.POSITIVE_INFINITY)).toEqual(["SOL +4.2%"]);
+    // Width <= 20 or non-finite returns empty labels cleanly.
+    expect(layoutEndLabels([{ key: "a", text: "BTC +1.0%", y: 10 }], 20, 120, measure)).toEqual({ labels: [], height: 120 });
+    expect(layoutEndLabels([{ key: "a", text: "BTC +1.0%", y: 10 }], Number.NaN, 120, measure)).toEqual({ labels: [], height: 120 });
+  });
 });

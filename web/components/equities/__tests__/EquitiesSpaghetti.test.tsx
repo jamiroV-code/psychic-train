@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EquitiesScreener } from "@/components/equities/EquitiesScreener";
+import { SVG_CATEGORICAL } from "@/lib/chart-palette";
 import type { SimpleLinesProps } from "@/lib/island-loader";
 
 // T48 / S9D: the equities page with its real clients; a global fetch spy
@@ -46,6 +47,17 @@ async function settle(ms = 0) {
   });
 }
 
+const EQUITY_SOURCE_INFO = {
+  kind: "perpetual" as const,
+  asset_class: "equity" as const,
+  clock: "continuous" as const,
+  market_id: null,
+  supported_timeframes: ["15m", "1h", "4h", "1d", "1w"],
+  cash_calendar: null,
+  cache_generation: null,
+};
+const HEALTH_CURRENT = { state: "current" as const, reasons: [] };
+
 function ticker(symbol: string) {
   return {
     symbol,
@@ -55,13 +67,17 @@ function ticker(symbol: string) {
       available: true,
       reason: null,
       last_bar_ts: "2026-10-09T00:00:00Z",
-      fetched_at: null,
+      fetched_at: "2026-10-12T07:55:00Z",
       is_partial: false,
       server_time: "2026-10-12T08:00:00Z",
       stale: false,
+      source: "hyperliquid",
+      source_info: EQUITY_SOURCE_INFO,
+      health: HEALTH_CURRENT,
+      rsi_reason: "insufficient-history",
       rsi: [],
     },
-    percent_change_by_timeframe: { "1d": null, "1w": null },
+    percent_change_by_timeframe: { "15m": null, "1h": null, "4h": null, "1d": null, "1w": null },
     gain_by_timeframe: {},
     rsi: { value: null, length: 14, as_of: null, reason: "insufficient-history" },
   };
@@ -85,6 +101,12 @@ function line(symbol: string, timeframe: string, available = true) {
     bars: available ? (timeframe === "1w" ? 28 : 200) : 0,
     last_bar_ts: available ? end : null,
     stale: false,
+    source: "hyperliquid",
+    source_info: EQUITY_SOURCE_INFO,
+    health: available ? HEALTH_CURRENT : { state: "unavailable" as const, reasons: ["insufficient-history"] },
+    fetched_at: "2026-10-12T07:55:00Z",
+    is_partial: false,
+    server_time: "2026-10-12T08:00:00Z",
   };
 }
 
@@ -96,11 +118,14 @@ function answer(url: string, init?: RequestInit): Response {
   const path = parsed.pathname;
   const tf = parsed.searchParams.get("timeframe") ?? "1d";
   if (path === "/api/equities/status") return json(STATUS);
+  if (path === "/api/chart-markers") {
+    return json({ version: 1, revision: 0, saved_at: null, markers: [] });
+  }
   if (path === "/api/equities/board") {
-    return json({ timeframe: tf, coins: ["SYNA", "SYNB", "SYNTHIN"].map(ticker), server_time: null, clock_skew_seconds: null, clock_skew_warning: false });
+    return json({ timeframe: tf, available_timeframes: ["15m", "1h", "4h", "1d", "1w"], cash_sessions: {}, coins: ["SYNA", "SYNB", "SYNTHIN"].map(ticker), server_time: null, clock_skew_seconds: null, clock_skew_warning: false });
   }
   if (path === "/api/equities/spaghetti") {
-    return json({ timeframe: tf, window_cap_bars: tf === "1w" ? 28 : 200, server_time: null, series: series(tf), references: [] });
+    return json({ timeframe: tf, window_cap_bars: tf === "1w" ? 28 : 200, server_time: null, cash_sessions: {}, series: series(tf), references: [] });
   }
   if (path === "/api/layout/equities") {
     const saved = init?.method === "POST" ? (JSON.parse(String(init.body)) as { groups: unknown; hidden_lines: string[] }) : null;
@@ -153,7 +178,8 @@ describe("Equities spaghetti (T48 / S9D)", () => {
     expect(screen.queryByTestId("spaghetti-toggle-BTC")).toBeNull();
     expect(screen.queryByTestId("spaghetti-toggle-HYPE")).toBeNull();
     expect(legend.querySelector('[data-reference="true"]')).toBeNull();
-    expect(spaghettiProps().series.map((l) => l.key)).toEqual(["SYNA", "SYNB"]);
+    expect(spaghettiProps().series.map((l) => l.key)).toEqual(["coin:SYNA", "coin:SYNB"]);
+    for (const l of spaghettiProps().series) expect(SVG_CATEGORICAL).toContain(l.color);
   });
 
   it("draws every ticker line at width 1.5", async () => {
@@ -173,7 +199,7 @@ describe("Equities spaghetti (T48 / S9D)", () => {
     expect(post?.url).toMatch(/\/api\/layout\/equities$/);
     expect((JSON.parse(String(post?.init?.body)) as { hidden_lines: string[] }).hidden_lines).toEqual(["SYNB"]);
     expect(screen.getByTestId("spaghetti-toggle-SYNB")).toHaveAttribute("aria-pressed", "false");
-    expect(spaghettiProps().series.map((l) => l.key)).toEqual(["SYNA"]);
+    expect(spaghettiProps().series.map((l) => l.key)).toEqual(["coin:SYNA"]);
     for (const c of calls) expect(c.url).not.toMatch(/\/api\/layout\/crypto/);
   });
 
@@ -196,7 +222,7 @@ describe("Equities spaghetti (T48 / S9D)", () => {
     await settle();
     expect(screen.getByTestId("spaghetti-note-SYNTHIN")).toHaveTextContent("SYNTHIN: Not enough history for this window");
     expect(screen.queryByTestId("spaghetti-toggle-SYNTHIN")).toBeNull();
-    expect(spaghettiProps().series.map((l) => l.key)).not.toContain("SYNTHIN");
+    expect(spaghettiProps().series.map((l) => l.key)).not.toContain("coin:SYNTHIN");
   });
 
   it("an empty series shows no legend, no span and no line", async () => {

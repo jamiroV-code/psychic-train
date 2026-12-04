@@ -8,7 +8,7 @@ import {
   spaghettiLegend,
   spaghettiSpanText,
 } from "@/lib/spaghetti-lines";
-import { SERIES } from "@/lib/chart-palette";
+import { SVG_SERIES } from "@/lib/chart-palette";
 import type { SpaghettiLine, SpaghettiResponse } from "@/lib/types/screener";
 
 function line(symbol: string, available = true, closes: number[] = [0, 1.5]): SpaghettiLine {
@@ -42,8 +42,10 @@ describe("spaghetti-lines", () => {
   it("references thicker and distinct, in the fixed first two palette slots, drawn on top", () => {
     const lines = buildSpaghettiLines(response([line("SOL"), line("ETH")]));
     const byKey = Object.fromEntries(lines.map((l) => [l.key, l]));
-    expect(byKey["reference:BTC"].color).toBe(SERIES.primary);
-    expect(byKey["reference:HYPE"].color).toBe(SERIES.secondary);
+    expect(byKey["reference:BTC"].color).toBe(SVG_SERIES.primary);
+    expect(byKey["reference:HYPE"].color).toBe(SVG_SERIES.secondary);
+    expect(byKey["reference:BTC"].label).toBe("BTC");
+    expect(byKey["reference:HYPE"].label).toBe("HYPE");
     expect(byKey["reference:BTC"].width).toBe(REFERENCE_WIDTH);
     expect(byKey["coin:SOL"].width).toBe(COIN_WIDTH);
     expect(REFERENCE_WIDTH).toBeGreaterThan(COIN_WIDTH);
@@ -77,8 +79,8 @@ describe("spaghetti-lines", () => {
     expect(colors).toHaveLength(10);
     expect(colors[6]).toBe(colors[0]);
     expect(new Set(colors).size).toBe(6);
-    expect(colors).not.toContain(SERIES.primary);
-    expect(colors).not.toContain(SERIES.secondary);
+    expect(colors).not.toContain(SVG_SERIES.primary);
+    expect(colors).not.toContain(SVG_SERIES.secondary);
   });
 
   it("day-level span reads Brussels dates", () => {

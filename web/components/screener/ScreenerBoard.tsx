@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { AddCoinForm } from "@/components/screener/AddCoinForm";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useOptionalChartMarkers } from "@/components/chart/ChartMarkersProvider";
+import { TimeMarkerArmedBar } from "@/components/chart/TimeMarkerArmedBar";
 import { CoinGroup, type GroupOption } from "@/components/screener/CoinGroup";
 import { DrillDownView } from "@/components/screener/DrillDownView";
 import { useLiveData } from "@/components/screener/LiveProvider";
+import { RegroupDialog } from "@/components/screener/RegroupDialog";
 import { SpaghettiChart } from "@/components/screener/SpaghettiChart";
 import { useVariant } from "@/components/screener/VariantProvider";
 import type { ChartRange } from "@/lib/island-loader";
@@ -75,6 +77,21 @@ export function ScreenerBoard({
 }: ScreenerBoardProps) {
   // T47 / S9C: timeframes and text follow the variant (crypto without a provider).
   const variant = useVariant();
+  const markers = useOptionalChartMarkers();
+  const guideStore = markers?.guideStore ?? null;
+  const [guideArmed, setGuideArmed] = useState(false);
+
+  useEffect(() => {
+    if (!guideStore) {
+      setGuideArmed(false);
+      return;
+    }
+    setGuideArmed(guideStore.getState().armed);
+    return guideStore.subscribe((next) => {
+      setGuideArmed((prev) => (prev === next.armed ? prev : next.armed));
+    });
+  }, [guideStore]);
+
   // Amendment 2 (AC-16): ONE global timeframe control lifted here, passed
   // down to every CoinPanel/MiniChart — not an independent per-panel toggle.
   const [timeframe, setTimeframe] = useState<Timeframe>(initialTimeframe ?? variant.initialTimeframe);
@@ -84,19 +101,36 @@ export function ScreenerBoard({
   const [initialRange, setInitialRange] = useState<ChartRange | null>(null);
   const entryClock = useRef<string | null>(null);
   const explicitRange = useRef(false);
+  const [resetSignal, setResetSignal] = useState(0);
+  const [zoomedUnlinked, setZoomedUnlinked] = useState<ReadonlySet<string>>(() => new Set());
+
   const selectTimeframe = useCallback((tf: Timeframe) => {
     ++requestId.current;
     unresolvedEntry.current = false;
     resolvedEntryEffect.current = null;
     entryClock.current = null;
     explicitRange.current = false;
+    guideStore?.setArmed(false);
     setInitialRange(null);
     setSharedRange(null);
+    setZoomedUnlinked((prev) => (prev.size === 0 ? prev : new Set()));
     setError(null);
     setBoard(null);
     setBoardSettled(false);
     setTimeframe(tf);
+  }, [guideStore]);
+
+  const handleLocalZoomChange = useCallback((symbol: string, zoomed: boolean) => {
+    setZoomedUnlinked((prev) => {
+      const has = prev.has(symbol);
+      if (has === zoomed) return prev;
+      const next = new Set(prev);
+      if (zoomed) next.add(symbol);
+      else next.delete(symbol);
+      return next;
+    });
   }, []);
+
   const [board, setBoard] = useState<ScreenerBoardResponse | null>(null);
   const [boardSettled, setBoardSettled] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -204,8 +238,8 @@ export function ScreenerBoard({
 
   // Callbacks below read the latest values from refs, so they stay stable
   // and the memo panels are not re-rendered by a new function.
-  const latest = useRef({ groups, panels, hidden: layout?.hidden_lines ?? [], timeframe, tick, fetchBoard, addCoin, removeCoin });
-  latest.current = { groups, panels, hidden: layout?.hidden_lines ?? [], timeframe, tick, fetchBoard, addCoin, removeCoin };
+  const latest = useRef({ groups, panels, hidden: layout?.hidden_lines ?? [], timeframe, tick, fetchBoard, addCoin, removeCoin, regroup });
+  latest.current = { groups, panels, hidden: layout?.hidden_lines ?? [], timeframe, tick, fetchBoard, addCoin, removeCoin, regroup };
   const addBoardCoin = useCallback((symbol: string, groupId?: string) => {
     ++requestId.current;
     return latest.current.addCoin(symbol, groupId);
@@ -228,7 +262,10 @@ export function ScreenerBoard({
     const target = focusNext.current;
     if (!target) return;
     focusNext.current = null;
-    document.querySelector<HTMLElement>(`[data-testid="${target}"]`)?.focus();
+    const escaped = typeof CSS !== "undefined" && typeof CSS.escape === "function"
+      ? CSS.escape(target)
+      : target.replace(/["\\]/g, "\\$&");
+    document.querySelector<HTMLElement>(`[data-testid="${escaped}"]`)?.focus({ preventScroll: true });
   });
 
   const refreshBoard = useCallback(async (): Promise<ScreenerBoardResponse | null> => {
@@ -324,8 +361,16 @@ export function ScreenerBoard({
       }
       if (!alive.current) return;
       setDrillDownSymbol((open) => (open === symbol ? null : open));
+      setZoomedUnlinked((prev) => {
+        if (!prev.has(symbol)) return prev;
+        const next = new Set(prev);
+        next.delete(symbol);
+        return next;
+      });
       announce(removalMessage(symbol, holder ? holder.name : null, (removed as { affected_baskets?: string[] } | undefined)?.affected_baskets));
-      if (holder && id === requestId.current) focusNext.current = `group-heading-${holder.id}`;
+      if (holder && id === requestId.current) {
+        focusNext.current = latest.current.regroup ? `regroup-group-heading-${holder.id}` : `group-heading-${holder.id}`;
+      }
       setReloadToken((t) => t + 1);
       reload();
       await refreshBoard();
@@ -343,6 +388,19 @@ export function ScreenerBoard({
       if (alive.current && data && chartMissing(data, symbol)) retryUntilCharted(symbol);
     },
     [announce, reload, refreshBoard, retryUntilCharted],
+  );
+
+  const onCreateGroup = useCallback(
+    (name: string): { ok: true; id: string } | { ok: false; error: string } => {
+      const { groups: current, hidden } = latest.current;
+      const result = addGroup(current, name);
+      if (!result.ok) return { ok: false, error: result.error };
+      commit(result.groups, hidden);
+      announce(`Group ${name.trim()} created.`);
+      focusNext.current = latest.current.regroup ? `regroup-group-heading-${result.id}` : `group-heading-${result.id}`;
+      return { ok: true, id: result.id };
+    },
+    [commit, announce],
   );
 
   const onRenameGroup = useCallback(
@@ -379,7 +437,7 @@ export function ScreenerBoard({
       commit(next, hidden);
       const receiver = next.find((g) => g.id === receiverId)?.name ?? receiverId;
       announce(`Group ${name} deleted; its ${variant.nounPlural} moved to ${receiver}.`);
-      focusNext.current = `group-heading-${receiverId}`;
+      focusNext.current = latest.current.regroup ? `regroup-group-heading-${receiverId}` : `group-heading-${receiverId}`;
     },
     [commit, announce, variant.nounPlural],
   );
@@ -421,81 +479,63 @@ export function ScreenerBoard({
     [commit],
   );
 
-  // New group: an inline input; Enter saves, Escape cancels.
-  const newGroupId = useId();
-  const [creating, setCreating] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [newError, setNewError] = useState("");
-
-  const closeCreate = (focus: string) => {
-    setCreating(false);
-    setNewName("");
-    setNewError("");
-    focusNext.current = focus;
-  };
-
-  const onNewGroupKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      closeCreate("new-group-button");
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      const { groups: current, hidden } = latest.current;
-      const result = addGroup(current, newName);
-      if (!result.ok) {
-        setNewError(result.error);
-        return;
-      }
-      commit(result.groups, hidden);
-      announce(`Group ${newName.trim()} created.`);
-      closeCreate(`group-heading-${result.id}`);
-    }
-  };
-
   const settled = boardSettled && status !== "loading";
+  const isWeekly = (visibleBoard?.timeframe ?? timeframe) === "1w";
+  const activeZoomedUnlinkedCount = useMemo(() => {
+    if (!isWeekly || zoomedUnlinked.size === 0 || !visibleBoard) return 0;
+    let count = 0;
+    for (const coin of visibleBoard.coins) {
+      if (coin.chart.available && zoomedUnlinked.has(coin.symbol)) count += 1;
+    }
+    return count;
+  }, [isWeekly, zoomedUnlinked, visibleBoard]);
+  const isNarrowed = isWeekly
+    ? activeZoomedUnlinkedCount > 0
+    : sharedRange !== null &&
+      sharedDataExtent !== null &&
+      (sharedRange.from !== sharedDataExtent.from || sharedRange.to !== sharedDataExtent.to);
+  const isRecent180Active = Boolean(
+    initialRange &&
+      sharedRange &&
+      sharedRange.from === initialRange.from &&
+      sharedRange.to === initialRange.to,
+  );
+  const onFullHistory = useCallback(() => {
+    changeSharedRange(null);
+    setResetSignal((n) => n + 1);
+    setZoomedUnlinked((prev) => (prev.size === 0 ? prev : new Set()));
+  }, [changeSharedRange]);
 
-  const editBar = (
-    <div className="board-edit">
-      <AddCoinForm count={board?.coins.length ?? 0} groups={groupOptions} addCoin={addBoardCoin} onAdded={onAdded} />
-      <div className="board-edit__groups">
-        {creating ? (
-          <>
-            <label htmlFor={newGroupId}>New group name</label>
-            <input
-              id={newGroupId}
-              className="board-input"
-              data-testid="new-group-input"
-              value={newName}
-              maxLength={60}
-              autoFocus
-              onChange={(e) => setNewName(e.target.value)}
-              onKeyDown={onNewGroupKey}
-            />
-            <span className="coin-group__hint">Enter saves, Escape cancels</span>
-            <p role="alert" className="board-alert" data-testid="new-group-error">
-              {newError}
-            </p>
-          </>
-        ) : (
-          <button
-            type="button"
-            className="board-button"
-            data-testid="new-group-button"
-            aria-disabled={editable ? undefined : "true"}
-            onClick={() => editable && setCreating(true)}
-          >
-            New group
-          </button>
-        )}
-      </div>
-      <p role="alert" className="board-alert" data-testid="board-action-error">
-        {actionError}
-      </p>
-    </div>
+  const openDrillDown = useCallback((symbol: string) => {
+    guideStore?.setArmed(false);
+    setRegroup(false);
+    setDrillDownSymbol(symbol);
+  }, [guideStore]);
+
+  const closeDrillDown = useCallback(() => {
+    setDrillDownSymbol((closing) => {
+      if (closing) focusNext.current = `open-drilldown-${closing}`;
+      return null;
+    });
+  }, []);
+
+  const openRegroup = useCallback(() => {
+    guideStore?.setArmed(false);
+    setDrillDownSymbol(null);
+    setRegroup(true);
+  }, [guideStore]);
+
+  const closeRegroup = useCallback(() => {
+    setRegroup(false);
+    focusNext.current = "regroup-toggle";
+  }, []);
+
+  const placeDisabled = Boolean(
+    !markers || markers.loadError || !markers.collection || markers.collection.markers.length >= 128,
   );
 
   return (
-    <section data-testid="screener-board" aria-label="Screener board">
+    <section data-testid="screener-board" data-board-surface="comparison" aria-label="Screener board">
       <div className="screener-board__toolbar">
         <div role="group" aria-label="Board timeframe" data-testid="timeframe-toggle">
           {boardTimeframes.map((tf) => (
@@ -510,28 +550,107 @@ export function ScreenerBoard({
             </button>
           ))}
         </div>
-        <button type="button" className="board-button" data-testid="regroup-toggle" aria-pressed={regroup}
-          onClick={() => { setRegroup((value) => !value); setCreating(false); setNewError(""); focusNext.current = "regroup-toggle"; }}>
+        <button
+          type="button"
+          className="board-button"
+          data-testid="regroup-toggle"
+          aria-pressed={regroup}
+          onClick={() => (regroup ? closeRegroup() : openRegroup())}
+        >
           {regroup ? "Done regrouping" : "Regroup"}
         </button>
         <button type="button" className="board-button" onClick={() => void refreshBoard()}>Refresh board</button>
-        {timeframe === "1d" && initialRange && <button type="button" className="board-button" onClick={() => changeSharedRange(initialRange)}>Recent 180 days</button>}
-        <button type="button" className="board-button" onClick={() => changeSharedRange(null)}>Full history</button>
+        {timeframe === "1d" && initialRange && (
+          <button
+            type="button"
+            className="board-button"
+            aria-pressed={isRecent180Active}
+            onClick={() => changeSharedRange(initialRange)}
+          >
+            Recent 180 days
+          </button>
+        )}
+        <button
+          type="button"
+          className="board-button"
+          data-testid="full-history-button"
+          disabled={!isNarrowed}
+          aria-pressed={!isNarrowed}
+          onClick={onFullHistory}
+        >
+          Full history
+        </button>
+        {markers && (
+          <div className="time-markers-split" role="group" aria-label="Time markers" data-testid="time-markers-control">
+            <button
+              type="button"
+              className="board-button"
+              data-testid="time-marker-place-toggle"
+              aria-pressed={guideArmed}
+              disabled={placeDisabled}
+              onClick={(event) => {
+                const next = !guideArmed;
+                if (next) {
+                  markers.clearMutationError();
+                  setDrillDownSymbol(null);
+                  setRegroup(false);
+                  event.currentTarget.blur();
+                }
+                markers.guideStore.setArmed(next);
+              }}
+            >
+              Place line
+            </button>
+            <button
+              type="button"
+              className="board-button"
+              data-testid="time-markers-open"
+              onClick={() => markers.openDialog()}
+            >
+              Time markers ({markers.collection?.markers.length ?? "…"})
+            </button>
+          </div>
+        )}
       </div>
+
+      <TimeMarkerArmedBar onPlaced={(ts) => announce(`Time marker placed at ${ts}.`)} />
 
       {/* T41 / S5b: status lines exist from the first render, so nothing shifts. */}
       <div className="board-status">
-        <p className="board-notice" data-testid="layout-notice" role="status">
-          {notice}
-        </p>
-        {status === "failed" && (
-          <button type="button" className="board-button" data-testid="layout-retry" onClick={retry}>
-            Retry loading the layout
-          </button>
+        {!regroup && (
+          <>
+            <p className="board-notice" data-testid="layout-notice" role="status">
+              {notice}
+            </p>
+            {status === "failed" && (
+              <button type="button" className="board-button" data-testid="layout-retry" onClick={retry}>
+                Retry loading the layout
+              </button>
+            )}
+            <p className="board-alert" data-testid="layout-save-error" role="alert">
+              {saveError}
+            </p>
+          </>
         )}
-        <p className="board-alert" data-testid="layout-save-error" role="alert">
-          {saveError}
-        </p>
+        {markers?.loadError && (
+          <span className="board-alert" data-testid="markers-load-error" role="alert">
+            {markers.loadError.message}{" "}
+            <button
+              type="button"
+              className="board-button"
+              data-testid="markers-retry"
+              disabled={markers.pending}
+              onClick={() => void markers.retry()}
+            >
+              Retry markers
+            </button>
+          </span>
+        )}
+        {markers && !markers.open && markers.mutationError && (
+          <p className="board-alert" data-testid="markers-mutation-error" role="alert">
+            {markers.mutationError.message}
+          </p>
+        )}
         <p className="board-notice" data-testid="board-announcement-visible" role="status">
           {announcement}
         </p>
@@ -553,35 +672,25 @@ export function ScreenerBoard({
               No {variant.nounPlural} on {variant.listName} yet. Choose Regroup to add your first {variant.noun}.
             </p>
           )}
-          {visibleBoard && regroup && editBar}
           <p role="alert" className="board-alert">{!regroup ? actionError : ""}</p>
           {board && board.coins.length > 0 && (
             <div className="screener-board__grid" data-testid="screener-board-grid">
-              {groups.map((group, position) => (
+              {groups.map((group) => (
                 <CoinGroup
                   key={group.id}
                   group={group}
-                  position={position}
-                  total={groups.length}
                   panels={panels}
-                  groupOptions={groupOptions}
                   editable={editable}
-                  regroup={regroup}
-                  initialRange={initialRange}
-                  sharedDataExtent={sharedDataExtent}
-                  navigationExtent={navigationExtent}
-                  cashSessions={visibleBoard?.cash_sessions}
+                  initialRange={isWeekly ? null : initialRange}
+                  sharedDataExtent={isWeekly ? null : sharedDataExtent}
+                  navigationExtent={isWeekly ? null : navigationExtent}
                   onSelectTimeframe={selectTimeframe}
                   timeframe={board.timeframe}
-                  range={sharedRange}
-                  onRangeChange={changeSharedRange}
-                  onOpenDrillDown={setDrillDownSymbol}
-                  onMoveCoin={onMoveCoin}
-                  onMoveCoinToGroup={onMoveCoinToGroup}
-                  onRemoveCoin={onRemoveCoin}
-                  onRenameGroup={onRenameGroup}
-                  onMoveGroup={onMoveGroup}
-                  onDeleteGroup={onDeleteGroup}
+                  range={isWeekly ? undefined : sharedRange}
+                  onRangeChange={isWeekly ? undefined : changeSharedRange}
+                  resetSignal={isWeekly ? resetSignal : undefined}
+                  onLocalZoomChange={isWeekly ? handleLocalZoomChange : undefined}
+                  onOpenDrillDown={openDrillDown}
                   onSortGroup={onSortGroup}
                 />
               ))}
@@ -597,12 +706,36 @@ export function ScreenerBoard({
         </>
       )}
 
+      {settled && visibleBoard && regroup && (
+        <RegroupDialog
+          groups={groups}
+          groupOptions={groupOptions}
+          coinCount={board?.coins.length ?? 0}
+          editable={editable}
+          status={status}
+          notice={notice}
+          saveError={saveError}
+          actionError={actionError}
+          onRetryLayout={retry}
+          addCoin={addBoardCoin}
+          onAdded={onAdded}
+          onCreateGroup={onCreateGroup}
+          onRenameGroup={onRenameGroup}
+          onMoveGroup={onMoveGroup}
+          onDeleteGroup={onDeleteGroup}
+          onMoveCoin={onMoveCoin}
+          onMoveCoinToGroup={onMoveCoinToGroup}
+          onRemoveCoin={onRemoveCoin}
+          onClose={closeRegroup}
+        />
+      )}
+
       {/* On-demand only (AC-7) — never rendered as part of the grid above. */}
       {drillDownSymbol && (
         <DrillDownView
           key={drillDownSymbol}
           symbol={drillDownSymbol}
-          onClose={() => setDrillDownSymbol(null)}
+          onClose={closeDrillDown}
           fetchChart={fetchChart}
         />
       )}

@@ -100,9 +100,12 @@ for (const route of ["/screener", "/equities"]) for (const theme of ["paper", "d
       }
       await info.attach(`${theme}-${width}-${tf}`, { body: await comparison.screenshot(), contentType: "image/png" });
       const compact = page.getByTestId(`coin-panel-${route === "/screener" ? manifest.scenarios.crowded30.coins[0] : manifest.scenarios.crowded30.equities[0]}`).locator('[data-chart-profile="compact"]');
-      const canvas = compact.locator("canvas").first();
-      await expect(canvas).toBeVisible();
-      expect(await canvas.evaluate(c => { if (!(c instanceof HTMLCanvasElement)) throw new Error("expected canvas"); const b = c.getBoundingClientRect(); return Math.abs(c.width / b.width - devicePixelRatio); })).toBeLessThan(.1);
+      await expect(compact.locator("canvas")).toHaveCount(0);
+      await expect(compact.locator('[data-price-path][data-series-key="price"]').first()).toBeVisible();
+      const seriesOrder = await compact.locator("[data-price-path]").evaluateAll((els) => els.map((e) => e.getAttribute("data-series-key")));
+      if (seriesOrder.includes("sma") && seriesOrder.includes("price")) {
+        expect(seriesOrder.indexOf("sma")).toBeLessThan(seriesOrder.indexOf("price"));
+      }
       const plot = await compact.locator("clipPath rect").first().evaluate(r => ({ width: Number(r.getAttribute("width")), height: Number(r.getAttribute("height")) }));
       const box = (await compact.boundingBox())!;
       expect(plot.width / box.width).toBeGreaterThan(.6);
@@ -250,7 +253,6 @@ test("real global marker CRUD persists across pages, browsers and a fresh guarde
   expect(x.actual).toBeCloseTo(x.expected, 3);
   await page.getByTestId("open-drilldown-BTC").click();
   for (const chart of [
-    page.getByTestId("btc-leg-chart-container"),
     page.getByTestId("coin-panel-BTC").getByTestId("mini-chart"),
     page.getByTestId("spaghetti-chart"),
     page.getByTestId("drilldown-view").getByTestId("mini-chart"),
@@ -402,57 +404,49 @@ test("touch identity exits on outside touch/cancel and rail never captures a pan
   } finally { await context.close(); }
 });
 
-test("manual/session/BTC kinds retain separate identities at exact collocated instants, including empty y", async ({ page, request }) => {
+test("equities emits zero cash-session vertical lines across all 5 intervals while keeping manual markers, tooltips and disclosures", async ({ page, request }) => {
   fixtureAction("primary");
   const board = await (await request.get(`${API_BASE_URL}/api/equities/board?timeframe=4h`)).json();
   expect(board.cash_sessions.XNYS.status).toBe("ok");
+  expect(board.cash_sessions.XNYS.sessions.length).toBeGreaterThan(0);
   const session = board.cash_sessions.XNYS.sessions.at(-1);
   expect(session.open).toBeTruthy();
   const initial = await (await request.get(`${API_BASE_URL}/api/chart-markers`)).json();
-  const create = await request.post(`${API_BASE_URL}/api/chart-markers`, { data: { revision: initial.revision, wall_time: session.open.replace(/Z$/, ""), zone: "UTC", label: "session-collocation" } });
+  const create = await request.post(`${API_BASE_URL}/api/chart-markers`, { data: { revision: initial.revision, wall_time: session.open.replace(/Z$/, ""), zone: "UTC", label: "manual-only-proof" } });
   expect(create.ok()).toBe(true);
   const authority = await create.json();
-  const marker = authority.markers.find((m: { label: string }) => m.label === "session-collocation");
+  const marker = authority.markers.find((m: { label: string }) => m.label === "manual-only-proof");
   try {
     await page.goto("/equities");
     const comparison = page.getByTestId("spaghetti-chart").locator('[data-chart-profile="comparison"]');
     const manual = comparison.locator(`[data-marker-id="${marker.id}"]`);
-    const cash = comparison.locator(`[data-marker-kind="session-open"][data-timestamp="${session.open}"]`);
     await expect(manual).toBeVisible();
-    await expect(cash).toBeVisible();
-    expect(await manual.getAttribute("x1")).toBe(await cash.getAttribute("x1"));
-    expect(await manual.getAttribute("data-marker-id")).not.toBe(await cash.getAttribute("data-marker-id"));
-    const styles = await comparison.locator("[data-marker-kind]").evaluateAll(lines => lines.map(line => {
-      const css = getComputedStyle(line);
-      return { kind: line.getAttribute("data-marker-kind"), dash: css.strokeDasharray, opacity: Number(css.opacity), color: css.stroke };
-    }));
-    const manualStyle = styles.find(s => s.kind === "manual")!;
-    const openStyle = styles.find(s => s.kind === "session-open")!;
-    const closeStyle = styles.find(s => s.kind === "session-close")!;
-    expect(manualStyle.dash).toBe("none");
-    expect(openStyle.dash).not.toBe(closeStyle.dash);
-    expect(openStyle.opacity).toBeLessThan(manualStyle.opacity);
-    expect(closeStyle.opacity).toBeLessThan(manualStyle.opacity);
-    expect(openStyle.color).not.toBe(manualStyle.color);
+    for (const tf of timeframes) {
+      await page.getByTestId(`timeframe-button-${tf}`).click();
+      await expect(page.getByTestId(`timeframe-button-${tf}`)).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator('[data-marker-kind^="session-"]')).toHaveCount(0);
+    }
+    await page.getByTestId("timeframe-button-4h").click();
     const toggle = page.getByTestId("spaghetti-toggle-NVDA");
     await toggle.click();
     await expect(comparison.locator("[data-price-path]")).toHaveCount(0);
     await expect(manual).toBeVisible();
-    await expect(cash).toBeVisible();
     await toggle.click();
-    await page.getByTestId("timeframe-button-1d").click();
-    await expect(comparison.locator('[data-marker-kind^="session-"]')).toHaveCount(0);
-    const btc = await (await request.get(`${API_BASE_URL}/api/regime/btc-legs`)).json();
-    expect(btc.boundaries.length).toBeGreaterThan(0);
-    await page.goto("/screener");
-    const btcPlot = page.getByTestId("btc-leg-chart-container").locator(".simple-lines");
-    await expect(btcPlot.locator('[data-marker-kind="existing-BTC-boundary"]').first()).toBeVisible();
-    const boundaries = await btcPlot.locator('[data-marker-kind="existing-BTC-boundary"]').evaluateAll(lines => lines.map(line => ({ id: line.getAttribute("data-marker-id"), time: line.getAttribute("data-timestamp") })));
-    expect(new Set(boundaries.map(b => b.id)).size).toBe(boundaries.length);
-    expect(boundaries.every(b => b.id?.startsWith("btc-boundary:") && btc.boundaries.some((source: { date: string }) => b.time?.startsWith(source.date)))).toBe(true);
+
+    // Secondary cash-session fixture still preserves date-only gain chip tooltips and source-health disclosure.
+    fixtureAction("secondary");
+    await page.reload();
+    await expect(page.getByTestId("timeframe-button-1d")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('[data-marker-kind^="session-"]')).toHaveCount(0);
+    const chipTitle1d = await page.getByTestId("coin-panel-NVDA").getByTestId("gain-chip-1d").getAttribute("title");
+    expect(chipTitle1d ?? "").toMatch(/2026-\d\d-\d\d/);
+    expect(chipTitle1d ?? "").not.toMatch(/\d\d:\d\d/);
+    await expect(page.getByTestId("coin-panel-NVDA").getByTestId("chart-status").locator("summary")).toHaveAttribute("aria-label", /Source:/);
   } finally {
     const current = await (await request.get(`${API_BASE_URL}/api/chart-markers`)).json();
-    expect((await request.delete(`${API_BASE_URL}/api/chart-markers/${marker.id}?revision=${current.revision}`)).ok()).toBe(true);
+    if (current.markers.some((m: { id: string }) => m.id === marker.id)) {
+      expect((await request.delete(`${API_BASE_URL}/api/chart-markers/${marker.id}?revision=${current.revision}`)).ok()).toBe(true);
+    }
     fixtureAction("primary");
   }
 });
@@ -517,6 +511,8 @@ test("actual SVG crossing, early endpoint, singleton hit and empty-y annotation 
 
 test("late real GET cannot roll back create/delete; conflict keeps a draft until explicit resubmission", async ({ page, request }) => {
   await page.goto("/screener");
+  // Wait for LiveProvider's initial /api/refresh/status check to settle so its 60s timer is armed before clock.runFor(60000).
+  await expect(page.getByTestId("strip-checked")).toBeVisible();
   await page.getByRole("button", { name: /^Time markers \(/ }).click();
   const dialog = page.getByRole("dialog", { name: "Time markers", exact: true });
   await expect(dialog.getByRole("heading", { name: /^Saved markers/ })).toBeVisible();
@@ -637,25 +633,175 @@ test("all 128 retained exact markers remain usable; capacity rejects without evi
   }
 });
 
-test("retained BTC bands keep alternate palette tints and native markers remain visually distinguishable", async ({ page }) => {
-  await page.goto("/screener");
-  const plot = page.getByTestId("btc-leg-chart-container").locator(".simple-lines");
-  await expect(plot.locator("canvas").first()).toBeVisible();
-  for (const [tint, variable, amount] of [[0, "--series-1", 12], [1, "--series-7", 14]] as const) {
-    const band = plot.locator(`rect.simple-lines__band--${tint}`).first();
-    await expect(band).toBeVisible();
-    const paint = await band.evaluate((el, { variable, amount }) => {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-      svg.style.fill = `color-mix(in srgb, var(${variable}) ${amount}%, transparent)`;
-      el.parentElement!.append(svg);
-      const expected = getComputedStyle(svg).fill;
-      svg.remove();
-      const actual = getComputedStyle(el);
-      return { actual: actual.fill, expected, opacity: actual.opacity };
-    }, { variable, amount });
-    expect(paint.actual).toBe(paint.expected);
-    expect(paint.opacity).toBe("1");
+test("card headers align single-row with icon-only drill-down, centered modal preserves scroll/focus, and crypto freshness is green without equity copy", async ({ page }) => {
+  for (const route of ["/screener", "/equities"]) {
+    for (const width of [375, 768, 1568]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(route);
+      const firstCard = page.locator('[data-testid^="coin-panel-"]').first();
+      await expect(firstCard).toBeVisible();
+      const drill = firstCard.locator('[data-testid^="open-drilldown-"]');
+      await expect(drill).toHaveAttribute("aria-label", /^Drill down /);
+      expect((await drill.textContent())?.trim()).toBe("");
+      await expect(page.getByRole("button", { name: /\+ Time marker/i })).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "Global time markers" })).toHaveCount(0);
+      await expect(page.getByTestId("time-markers-control")).toHaveCount(1);
+
+      const headerMetrics = await firstCard.locator(".coin-panel__header").evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const children = Array.from(el.children).map((c) => c.getBoundingClientRect());
+        const sameRow = children.every((c) => Math.abs((c.top + c.bottom) / 2 - (box.top + box.bottom) / 2) <= 12);
+        const inside = children.every((c) => c.left >= box.left - 1 && c.right <= box.right + 1);
+        return { sameRow, inside };
+      });
+      expect(headerMetrics.sameRow, `${route} @ ${width}px header wrapped`).toBe(true);
+      expect(headerMetrics.inside, `${route} @ ${width}px header clipped`).toBe(true);
+    }
   }
+
+  // AC14: fresh crypto card reports green current status without equities-only copy.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/screener");
+  const btcStatus = page.getByTestId("coin-panel-BTC").getByTestId("chart-status");
+  await expect(btcStatus).toHaveClass(/chart-status--current/);
+  const summaryLabel = (await btcStatus.locator("summary").getAttribute("aria-label")) ?? "";
+  expect(summaryLabel).toContain("Source: hyperliquid");
+  expect(summaryLabel).toContain("Perpetual prices; trades continuously");
+  expect(summaryLabel).not.toContain("not cash-stock trades");
+
+  // AC8: centered modal drill-down over scrolled viewport preserves scroll and restores focus.
+  await page.evaluate(() => window.scrollTo(0, 240));
+  const scrollBefore = await page.evaluate(() => window.scrollY);
+  const trigger = page.getByTestId("open-drilldown-BTC");
+  await trigger.click();
+  const dialog = page.getByTestId("drilldown-view");
+  await expect(dialog).toBeVisible();
+  const modalBox = (await dialog.boundingBox())!;
+  expect(modalBox.y).toBeGreaterThanOrEqual(0);
+  expect(modalBox.y + modalBox.height).toBeLessThanOrEqual(900);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+});
+
+test("interactive Place line sweeps synced guide with Brussels readout, saves on Enter without modal on both pages, cancels on Escape, isolates unarmed Enter, and supports 375px touch", async ({ page, browser, request }) => {
+  const before = await (await request.get(`${API_BASE_URL}/api/chart-markers`)).json();
+  const createdIds: string[] = [];
+  try {
+    for (const route of ["/screener", "/equities"]) {
+      await page.goto(route);
+      const firstPlot = page.getByTestId("mini-chart").first().locator(".simple-lines");
+      await expect(firstPlot.locator("[data-price-path]").first()).toBeVisible();
+
+      // AC6: unarmed Enter never creates a marker.
+      await page.keyboard.press("Enter");
+      const stillCount = (await (await request.get(`${API_BASE_URL}/api/chart-markers`)).json()).markers.length;
+      expect(stillCount).toBe(before.markers.length + createdIds.length);
+
+      // AC5: arm, sweep, Escape cancels without saving.
+      await page.getByTestId("time-marker-place-toggle").click();
+      await expect(page.getByTestId("time-marker-armed-bar")).toBeVisible();
+      const box = (await firstPlot.boundingBox())!;
+      await page.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.5);
+      await expect(firstPlot.getByTestId("time-marker-guide")).toBeVisible();
+      await expect(page.getByTestId("time-marker-guide-readout")).toContainText(/\b(CET|CEST)\b/);
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("time-marker-armed-bar")).toHaveCount(0);
+      await expect(firstPlot.getByTestId("time-marker-guide")).toHaveCount(0);
+
+      // AC5: arm, sweep, Enter saves immediately with NO Time markers modal opened.
+      await page.getByTestId("time-marker-place-toggle").click();
+      await expect(page.getByTestId("time-marker-armed-bar")).toBeVisible();
+      await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+      await expect(firstPlot.getByTestId("time-marker-guide")).toBeVisible();
+      const savedRes = page.waitForResponse((r) => r.url().endsWith("/api/chart-markers") && r.request().method() === "POST");
+      await page.keyboard.press("Enter");
+      expect((await savedRes).ok()).toBe(true);
+      await expect(page.getByRole("dialog", { name: "Time markers" })).toHaveCount(0);
+      await expect(page.getByTestId("time-marker-armed-bar")).toHaveCount(0);
+      const after = await (await request.get(`${API_BASE_URL}/api/chart-markers`)).json();
+      const newest = after.markers.find((m: { id: string }) => !before.markers.some((b: { id: string }) => b.id === m.id) && !createdIds.includes(m.id));
+      expect(newest).toBeTruthy();
+      createdIds.push(newest.id);
+      await expect(firstPlot.locator(`[data-marker-id="${newest.id}"][data-marker-kind="manual"]`)).toBeVisible();
+    }
+
+    // AC5 mobile touch at 375px: tap-aim + Place / Cancel buttons.
+    const touchCtx = await browser.newContext({ hasTouch: true, viewport: { width: 375, height: 812 } });
+    try {
+      const tp = await touchCtx.newPage();
+      await tp.clock.install({ time: new Date(E2E_EPOCH) });
+      await tp.goto("/screener");
+      const plot = tp.getByTestId("mini-chart").first().locator(".simple-lines");
+      await expect(plot.locator("[data-price-path]").first()).toBeVisible();
+      await tp.getByTestId("time-marker-place-toggle").tap();
+      await expect(tp.getByTestId("time-marker-armed-bar")).toBeVisible();
+      await plot.tap({ position: { x: 140, y: 50 } });
+      await expect(plot.getByTestId("time-marker-guide")).toBeVisible();
+      await expect(tp.getByTestId("time-marker-commit")).toBeEnabled();
+      await tp.getByTestId("time-marker-cancel").tap();
+      await expect(tp.getByTestId("time-marker-armed-bar")).toHaveCount(0);
+    } finally {
+      await touchCtx.close();
+    }
+  } finally {
+    let current = await (await request.get(`${API_BASE_URL}/api/chart-markers`)).json();
+    for (const id of createdIds) {
+      if (!current.markers.some((m: { id: string }) => m.id === id)) continue;
+      const del = await request.delete(`${API_BASE_URL}/api/chart-markers/${id}?revision=${current.revision}`);
+      expect(del.ok()).toBe(true);
+      current = await del.json();
+    }
+  }
+});
+
+test("1W unlinks to own-history extent, Full history resets 1W local zoom, and spaghetti rail shows non-wrapping % tags", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await page.goto("/screener");
+  const comparison = page.getByTestId("spaghetti-chart").locator('[data-chart-profile="comparison"]');
+  const tags = comparison.locator("button[data-series-key]");
+  await expect(tags.first()).toBeVisible();
+  const tagTexts = await tags.allTextContents();
+  expect(tagTexts.length).toBeGreaterThan(0);
+  for (const text of tagTexts) {
+    expect(text).toMatch(/[+-]?\d+\.\d%/);
+    expect(text).not.toMatch(/reference/i);
+  }
+  // Ensure no % token is split across two lines inside a tag button at 375px.
+  const splitPercentRows = await tags.evaluateAll((buttons) =>
+    buttons.flatMap((btn) =>
+      Array.from(btn.querySelectorAll("span"))
+        .map((s) => s.textContent ?? "")
+        .filter((row) => /^[+-]?\d+\.?$/.test(row.trim()) || /^\.\d%$/.test(row.trim())),
+    ),
+  );
+  expect(splitPercentRows).toEqual([]);
+
+  // Switch to 1w: Full history is disabled at full own-history extent, enables on local zoom, resets on click.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByTestId("timeframe-button-1w").click();
+  const fullBtn = page.getByTestId("full-history-button");
+  await expect(fullBtn).toBeDisabled();
+  await expect(fullBtn).toHaveAttribute("aria-pressed", "true");
+
+  const btcPlot = page.getByTestId("coin-panel-BTC").getByTestId("mini-chart").locator(".simple-lines");
+  const ethPlot = page.getByTestId("coin-panel-ETH").getByTestId("mini-chart").locator(".simple-lines");
+  await expect(btcPlot.locator("[data-price-path]").first()).toBeVisible();
+  const box = (await btcPlot.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -350);
+  await page.keyboard.up("Control");
+  await expect(btcPlot).toHaveAttribute("data-zoomed", "true");
+  await expect(ethPlot).toHaveAttribute("data-zoomed", "false");
+  await expect(fullBtn).toBeEnabled();
+  await expect(fullBtn).toHaveAttribute("aria-pressed", "false");
+
+  await fullBtn.click();
+  await expect(btcPlot).toHaveAttribute("data-zoomed", "false");
+  await expect(fullBtn).toBeDisabled();
+  await expect(fullBtn).toHaveAttribute("aria-pressed", "true");
 });
 
 test("thirty long equal-endpoint labels and references reflow without overlap across narrow-wide-narrow and font readiness", async ({ page }, info) => {
@@ -690,7 +836,7 @@ test("real compact axes retain tiny nonzero prices and distinct signed percentag
   const end = Date.parse(E2E_EPOCH), start = end - 86400000;
   for (const [axisKind, values] of [["price", [1e-12, 1.02e-12]], ["percent", [-.000000002, .000000002]]] as const) {
     const root = await mountCore(page, { profile: "compact", axisKind, timeframe: "4h", height: 120, label: "Real tiny axis", series: [{ key: "micro", color: "#2a78d6", points: [{ timestamp: new Date(start).toISOString(), value: values[0] }, { timestamp: new Date(end).toISOString(), value: values[1] }] }] });
-    await expect(root.locator("canvas").first()).toBeVisible();
+    await expect(root.locator("[data-price-path]").first()).toBeVisible();
     const axis = await root.evaluate(r => {
       const box = r.getBoundingClientRect();
       const clip = r.querySelector<SVGRectElement>("clipPath rect")!;

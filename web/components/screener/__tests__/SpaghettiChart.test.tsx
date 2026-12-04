@@ -44,6 +44,7 @@ describe("SpaghettiChart", () => {
     await waitFor(() => expect(screen.getByTestId("spaghetti-legend")).toBeInTheDocument());
     for (const sym of ["BTC", "HYPE", "SOL", "ETH"]) {
       expect(screen.getByTestId(`spaghetti-toggle-${sym}`)).toHaveTextContent(sym);
+      expect(screen.getByTestId(`spaghetti-toggle-${sym}`)).not.toHaveTextContent(/reference/i);
     }
     expect(screen.getByTestId("spaghetti-toggle-BTC")).toHaveAttribute("data-reference", "true");
     expect(screen.getByTestId("spaghetti-toggle-SOL")).not.toHaveAttribute("data-reference");

@@ -75,7 +75,6 @@ def _series_to_chart_bars(timestamps: pd.Series, values: pd.Series) -> list[Char
 _STATUS_TO_REASON = {
     "bad_symbol": "bad-symbol",
     "unavailable": "source-unavailable",
-    "stale": "source-unavailable",
 }
 
 
@@ -84,6 +83,33 @@ def _reason_for(status: str | None) -> str:
     failure; otherwise the cause really is short history.
     """
     return _STATUS_TO_REASON.get(status or "", "insufficient-history")
+
+
+def _crypto_source_meta(source: str | None, *, has_bars: bool) -> tuple[str | None, SourceInfo, bool]:
+    """Resolve crypto provider identity and clock metadata.
+
+    When usable non-empty bars exist, `ccxt_adapter.OhlcvResult.source` is None
+    for the primary Hyperliquid adapter and a provider string for fallback spot
+    exchanges. Never read raw `df["source"]` (fixtures stamp `"e2e-fixture"`).
+    """
+    effective_source = (source or "hyperliquid") if has_bars else source
+    if effective_source == "hyperliquid":
+        kind = "perpetual"
+    elif effective_source:
+        kind = "spot"
+    else:
+        kind = "unknown"
+    info = SourceInfo(
+        kind=kind,
+        asset_class="crypto",
+        clock="continuous",
+        supported_timeframes=list(TIMEFRAMES) if effective_source else None,
+    )
+    return effective_source, info, effective_source is not None
+
+
+def _health_errors(status: str | None) -> list[str]:
+    return [_reason_for(status)] if status in ("unavailable", "bad_symbol") else []
 
 
 def _last_bar(df: pd.DataFrame | None):
@@ -109,10 +135,11 @@ def _chart_series(
     prices = [] if df is None or df.empty else _series_to_chart_bars(df["timestamp"], df["close"])
     if not prices:
         reason = _reason_for(status)
+        effective_source, info, _ = _crypto_source_meta(source, has_bars=False)
         return ChartSeries(
             price=[], sma=[], available=False, reason=reason, rsi_reason=reason,
-            source=source,
-            source_info=SourceInfo(kind="perpetual" if source == "hyperliquid" else "spot" if source else "unknown", asset_class="crypto", clock="continuous", supported_timeframes=list(TIMEFRAMES) if source else None),
+            source=effective_source,
+            source_info=info,
             health=chart_health(False, errors=[reason]),
             fetched_at=freshness.iso_z(fetched_at), server_time=None,
         )
@@ -130,13 +157,20 @@ def _chart_series(
             "server_time": freshness.iso_z(now),
             "stale": freshness.is_stale(stale_ref, timeframe, ref_now),
         }
+    effective_source, info, known_clock = _crypto_source_meta(source, has_bars=True)
     return ChartSeries(
         price=prices,
         sma=_series_to_chart_bars(df["timestamp"], sma) if sma is not None else [],
         available=True,
-        source=source,
-        source_info=SourceInfo(kind="perpetual" if source == "hyperliquid" else "spot" if source else "unknown", asset_class="crypto", clock="continuous", supported_timeframes=list(TIMEFRAMES) if source else None),
-        health=chart_health(True, stale=freshness_fields.get("stale", False), fetched_at=fetched_at, errors=[_reason_for(status)] if status in _STATUS_TO_REASON else [], known_clock=source is not None),
+        source=effective_source,
+        source_info=info,
+        health=chart_health(
+            True,
+            stale=freshness_fields.get("stale", False),
+            fetched_at=fetched_at,
+            errors=_health_errors(status),
+            known_clock=known_clock,
+        ),
         rsi_reason=_rsi_reading(df, available, status).reason,
         **freshness_fields,
     )
@@ -261,16 +295,17 @@ def _spaghetti_line(symbol: str, timeframe: Timeframe, ref_now: pd.Timestamp) ->
     """
     result = ccxt_adapter.fetch_ohlcv(symbol, timeframe)
     df = result.df
-    info = SourceInfo(kind="perpetual" if result.source == "hyperliquid" else "spot" if result.source else "unknown", asset_class="crypto", clock="continuous", supported_timeframes=list(TIMEFRAMES) if result.source else None)
     if df is None or df.empty:
         reason = _reason_for(result.status)
-        return SpaghettiLine(symbol=symbol, available=False, reason=reason, points=[], source=result.source, source_info=info, health=chart_health(False, errors=[reason]), fetched_at=freshness.iso_z(result.fetched_at), server_time=freshness.iso_z(ref_now))
+        effective_source, info, _ = _crypto_source_meta(result.source, has_bars=False)
+        return SpaghettiLine(symbol=symbol, available=False, reason=reason, points=[], source=effective_source, source_info=info, health=chart_health(False, errors=[reason]), fetched_at=freshness.iso_z(result.fetched_at), server_time=freshness.iso_z(ref_now))
 
     df = df.sort_values("timestamp")
     window = df.tail(SPAGHETTI_WINDOW_BARS[timeframe])
     start_close = window["close"].iloc[0]
     if not _finite(start_close) or start_close == 0:
-        return SpaghettiLine(symbol=symbol, available=False, reason="insufficient-history", points=[], source=result.source, source_info=info, health=chart_health(False, errors=["invalid-rebase-price"]), fetched_at=freshness.iso_z(result.fetched_at), server_time=freshness.iso_z(ref_now))
+        effective_source, info, _ = _crypto_source_meta(result.source, has_bars=False)
+        return SpaghettiLine(symbol=symbol, available=False, reason="insufficient-history", points=[], source=effective_source, source_info=info, health=chart_health(False, errors=["invalid-rebase-price"]), fetched_at=freshness.iso_z(result.fetched_at), server_time=freshness.iso_z(ref_now))
 
     pct = (window["close"] - start_close) / start_close * 100.0
     points = [
@@ -281,19 +316,28 @@ def _spaghetti_line(symbol: str, timeframe: Timeframe, ref_now: pd.Timestamp) ->
     last = _last_bar(df)
     # 1w staleness is judged on its daily bar (B5), as on the board.
     stale_ref = _last_bar(ccxt_adapter.fetch_ohlcv(symbol, "1d").df) if timeframe == "1w" else last
+    has_points = bool(points)
+    is_stale = freshness.is_stale(stale_ref, timeframe, ref_now)
+    effective_source, info, known_clock = _crypto_source_meta(result.source, has_bars=has_points)
     return SpaghettiLine(
         symbol=symbol,
-        available=bool(points),
-        reason=None if points else "insufficient-history",
+        available=has_points,
+        reason=None if has_points else "insufficient-history",
         points=points,
         window_start=freshness.iso_z(window["timestamp"].iloc[0]),
         window_end=freshness.iso_z(window["timestamp"].iloc[-1]),
         bars=len(points),
         last_bar_ts=freshness.iso_z(last),
-        stale=freshness.is_stale(stale_ref, timeframe, ref_now),
-        source=result.source,
+        stale=is_stale,
+        source=effective_source,
         source_info=info,
-        health=chart_health(bool(points), stale=freshness.is_stale(stale_ref, timeframe, ref_now), fetched_at=result.fetched_at, errors=[_reason_for(result.status)] if result.status in _STATUS_TO_REASON else [], known_clock=result.source is not None),
+        health=chart_health(
+            has_points,
+            stale=is_stale,
+            fetched_at=result.fetched_at,
+            errors=_health_errors(result.status) if has_points else ["insufficient-history"],
+            known_clock=known_clock,
+        ),
         fetched_at=freshness.iso_z(result.fetched_at),
         is_partial=freshness.is_partial(last, timeframe, ref_now),
         server_time=freshness.iso_z(ref_now),

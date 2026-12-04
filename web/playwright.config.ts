@@ -18,7 +18,7 @@ export default defineConfig({
   // package runner executes it separately with D18_E2E=1; the standard seeded
   // stack must not collect it against the unrelated cache setup.
   testMatch: D18 ? "daily-data-gap.spec.ts" : [
-    "chart-comparison.spec.ts", "screener.spec.ts", "equities.spec.ts",
+    "contrast.spec.ts", "chart-comparison.spec.ts", "screener.spec.ts", "equities.spec.ts",
     "layout.spec.ts", "live-refresh.spec.ts", "equities-live.spec.ts", "brussels-time.spec.ts",
   ],
   // These specs drive two real servers; a flaky-retry would hide a genuine

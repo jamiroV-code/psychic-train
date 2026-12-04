@@ -63,7 +63,7 @@ test("a model prop replaces the words", async () => {
 
 test("the equities model shows the latest bar line", async () => {
   await renderStrip(equitiesStripModel);
-  expect(text("strip-last-bar")).toBe("Latest daily bar 2026-10-09");
+  expect(text("strip-last-bar")).toBe("Cached daily date 2026-10-09; chart intervals and source health are shown per ticker");
 });
 
 test("the crypto strip has no latest bar line", async () => {

@@ -41,4 +41,18 @@ describe("accessible source-independent chart health", () => {
     expect(summary).toHaveAttribute("aria-label", expect.stringContaining(`Clock: ${clock}`));
     expect(summary).toHaveAttribute("aria-label", expect.stringContaining("Interval: 1d"));
   });
+  it("omits equities-only copy on crypto perpetuals", () => {
+    render(
+      <ChartStatus
+        chart={{
+          ...chart,
+          source_info: { ...chart.source_info, asset_class: "crypto", market_id: null },
+        }}
+        timeframe="4h"
+      />,
+    );
+    const summary = screen.getByText("Data current").closest("summary")!;
+    expect(summary.getAttribute("aria-label")).toContain("Perpetual prices; trades continuously");
+    expect(summary.getAttribute("aria-label")).not.toContain("not cash-stock trades");
+  });
 });

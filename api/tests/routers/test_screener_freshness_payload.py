@@ -30,11 +30,22 @@ def _df(end: pd.Timestamp, tf: str, n: int = 90) -> pd.DataFrame:
     })
 
 
-def _install(monkeypatch, frames: dict[str, pd.DataFrame], status: str = "ok", skew=None):
+_DEFAULT_FETCHED = object()
+
+
+def _install(monkeypatch, frames: dict[str, pd.DataFrame], status: str = "ok", skew=None, *, source: str | None = None, fetched_at=_DEFAULT_FETCHED):
     def fake_fetch(symbol, timeframe, since=None, limit=None, exchange=None):
         df = frames.get(timeframe, pd.DataFrame())
-        return OhlcvResult(symbol, timeframe, df, len(df) < 60, status if not df.empty else "unavailable",
-                           fetched_at=FETCHED if not df.empty else None)
+        resolved_fetched = (FETCHED if not df.empty else None) if fetched_at is _DEFAULT_FETCHED else fetched_at
+        return OhlcvResult(
+            symbol,
+            timeframe,
+            df,
+            len(df) < 60,
+            status if not df.empty else "unavailable",
+            fetched_at=resolved_fetched,
+            source=source,
+        )
 
     monkeypatch.setattr(screener_board.ccxt_adapter, "fetch_ohlcv", fake_fetch)
     monkeypatch.setattr(ccxt_adapter, "_now", lambda: NOW, raising=False)
@@ -52,7 +63,7 @@ def _fresh_frames():
     }
 
 
-def test_chart_series_carries_freshness_fields(monkeypatch):
+def test_chart_series_carries_freshness_fields(monkeypatch, isolated_cache):
     frames = _fresh_frames()
     _install(monkeypatch, frames)
 
@@ -113,5 +124,65 @@ def test_board_carries_clock_skew_fields(monkeypatch):
         assert body["server_time"] == "2026-10-03T14:10:00Z"
         assert body["clock_skew_seconds"] == skew
         assert body["clock_skew_warning"] is warning
+
+
+def test_crypto_source_identity_and_health_states(monkeypatch, isolated_cache):
+    frames = _fresh_frames()
+
+    # Fresh primary Hyperliquid (OhlcvResult.source=None) resolves to hyperliquid/perpetual/current.
+    _install(monkeypatch, frames, status="ok", source=None, fetched_at=FETCHED)
+    hl = screener_board.build_coin_panel("BTC", "4h").chart
+    assert hl.source == "hyperliquid"
+    assert hl.source_info.kind == "perpetual"
+    assert hl.source_info.asset_class == "crypto"
+    assert hl.source_info.clock == "continuous"
+    assert hl.source_info.supported_timeframes == ["15m", "1h", "4h", "1d", "1w"]
+    assert hl.health.state == "current"
+    assert hl.health.reasons == []
+    hl_view = screener_board.build_chart_view("BTC", "4h").chart
+    assert hl_view.source == "hyperliquid"
+    assert hl_view.source_info.kind == "perpetual"
+    assert hl_view.health.state == "current"
+    assert hl_view.health.reasons == []
+
+    # Fresh fallback spot (e.g. PEARL on bigone) resolves to bigone/spot/current.
+    _install(monkeypatch, frames, status="ok", source="bigone", fetched_at=FETCHED)
+    spot = screener_board.build_coin_panel("PEARL", "4h").chart
+    assert spot.source == "bigone"
+    assert spot.source_info.kind == "spot"
+    assert spot.source_info.asset_class == "crypto"
+    assert spot.source_info.clock == "continuous"
+    assert spot.health.state == "current"
+    assert spot.health.reasons == []
+
+    # Aged stale cache with fetched_at reports stale-data cleanly without source-unavailable.
+    aged_end = pd.Timestamp("2026-09-03T00:00:00Z")
+    aged = {
+        tf: _df(aged_end.floor(_FREQ[tf]) if tf != "1w" else pd.Timestamp("2026-08-31T00:00:00Z"), tf)
+        for tf in frames
+    }
+    _install(monkeypatch, aged, status="stale", source=None, fetched_at=FETCHED)
+    stale_chart = screener_board.build_coin_panel("BTC", "1d").chart
+    assert stale_chart.available is True
+    assert stale_chart.source == "hyperliquid"
+    assert stale_chart.health.state == "warning"
+    assert stale_chart.health.reasons == ["stale-data"]
+    assert "source-unavailable" not in stale_chart.health.reasons
+
+    # Aged stale cache with fetched_at=None retains ["stale-data", "quality-unknown"].
+    _install(monkeypatch, aged, status="stale", source=None, fetched_at=None)
+    stale_unknown = screener_board.build_coin_panel("BTC", "1d").chart
+    assert stale_unknown.health.state == "warning"
+    assert stale_unknown.health.reasons == ["stale-data", "quality-unknown"]
+
+    # Empty unavailable retains source=None, kind="unknown", supported_timeframes=None, health unavailable.
+    _install(monkeypatch, {}, status="unavailable", source=None, fetched_at=None)
+    missing = screener_board.build_coin_panel("BTC", "4h").chart
+    assert missing.available is False
+    assert missing.source is None
+    assert missing.source_info.kind == "unknown"
+    assert missing.source_info.supported_timeframes is None
+    assert missing.health.state == "unavailable"
+    assert missing.health.reasons == ["source-unavailable"]
 
 

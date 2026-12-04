@@ -6,9 +6,7 @@ test("interval-sized native update preserves mounted zoom, scroll and drilldown"
   await page.goto("/screener");
   const panel = page.getByTestId("coin-panel-BTC");
   const plot = panel.getByTestId("mini-chart").locator(".simple-lines");
-  await expect(plot.locator("canvas").first()).toBeVisible();
-  await page.getByTestId("open-drilldown-BTC").click();
-  await expect(page.getByTestId("drilldown-view")).toBeVisible();
+  await expect(plot.locator("[data-price-path]").first()).toBeVisible();
   await plot.scrollIntoViewIfNeeded();
   const box = (await plot.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -16,6 +14,8 @@ test("interval-sized native update preserves mounted zoom, scroll and drilldown"
   await page.mouse.wheel(0, -250);
   await page.keyboard.up("Control");
   await expect(plot).toHaveAttribute("data-zoomed", "true");
+  await page.getByTestId("open-drilldown-BTC").click();
+  await expect(page.getByTestId("drilldown-view")).toBeVisible();
   const before = await plot.evaluate(el => ({ from: el.getAttribute("data-visible-from"), to: el.getAttribute("data-visible-to") }));
   const mounted = await plot.elementHandle();
   const scroll = await page.evaluate(() => ({ x: scrollX, y: scrollY }));

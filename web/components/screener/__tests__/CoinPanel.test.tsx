@@ -57,9 +57,14 @@ describe("CoinPanel RSI row and actions", () => {
     expect(screen.getByTestId("rsi-readout-BTC")).toHaveTextContent("RSI 14 (4h)");
   });
 
-  it("renders the actions slot in the header", () => {
-    render(<CoinPanel panel={panel("BTC", VALUE)} actions={<button type="button">Do it</button>} />);
-    expect(screen.getByRole("button", { name: "Do it" })).toBeInTheDocument();
+  it("renders an icon-only drill-down button with accessible label and no + Time marker button", () => {
+    render(<CoinPanel panel={panel("BTC", VALUE)} onOpenDrillDown={() => undefined} />);
+    const btn = screen.getByTestId("open-drilldown-BTC");
+    expect(btn).toHaveAttribute("aria-label", "Drill down BTC");
+    expect(btn).toHaveAttribute("title", "Drill down BTC");
+    expect(btn.textContent?.trim()).toBe("");
+    expect(btn.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /add time marker/i })).toBeNull();
   });
 });
 

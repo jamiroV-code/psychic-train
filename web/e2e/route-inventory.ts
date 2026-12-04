@@ -5,6 +5,7 @@ export interface AuditRoute {
   name: string;
   path: string;
   ready: string | null;
+  resolvePath?: () => string;
 }
 
 
@@ -19,13 +20,18 @@ function isSignificantPair(value: unknown): value is [string, string] {
     value.every((symbol: unknown) => typeof symbol === "string" && symbol.length > 0);
 }
 
-/** Read the generated fixture, never a second hard-coded significant pair. */
-export function createRouteInventory(): AuditRoute[] {
-  const manifest: unknown = JSON.parse(fs.readFileSync(path.join(__dirname, ".fixture-manifest.json"), "utf-8"));
+function resolveSignificantPairPath(): string {
+  const manifestPath = process.env.E2E_FIXTURE_MANIFEST || path.join(__dirname, ".fixture-manifest.json");
+  const manifest: unknown = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
   if (!isFixtureManifest(manifest)) {
     throw new Error("Fixture manifest must contain pairs.significant_pair: [nonempty string, nonempty string]");
   }
   const [pairA, pairB] = manifest.pairs.significant_pair;
+  return `/pairs/${pairA}/${pairB}`;
+}
+
+/** Lazy manifest resolution so importing route inventory never fails before seed runs. */
+export function createRouteInventory(): AuditRoute[] {
   return [
     { name: "home", path: "/", ready: '[data-testid="home-link-screener"]' },
     { name: "screener", path: "/screener", ready: '[data-testid="spaghetti-legend"]' },
@@ -33,7 +39,12 @@ export function createRouteInventory(): AuditRoute[] {
     { name: "regime", path: "/regime", ready: '[data-testid="regime-chart-net_liquidity"] canvas' },
     { name: "narrative", path: "/narrative", ready: '[data-testid="attention-chart"]' },
     { name: "pairs table", path: "/pairs", ready: '[data-testid="pairs-table"]' },
-    { name: "pair detail", path: `/pairs/${pairA}/${pairB}`, ready: '[data-testid="pairs-spread-chart"] .spread-chart__line[d^="M"]' },
+    {
+      name: "pair detail",
+      path: "/pairs/BTC/ETH",
+      resolvePath: resolveSignificantPairPath,
+      ready: '[data-testid="pairs-spread-chart"] .spread-chart__line[d^="M"]',
+    },
     { name: "onchain", path: "/onchain", ready: '[data-testid="onchain-chart-ethereum"] canvas' },
     { name: "perp", path: "/perp", ready: '[data-testid="perp-pane-price"] canvas' },
   ];

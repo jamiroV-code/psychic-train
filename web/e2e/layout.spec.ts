@@ -61,12 +61,17 @@ function layoutSaved(page: Page) {
   return page.waitForResponse((r) => r.url().endsWith("/api/layout/crypto") && r.request().method() === "POST" && r.ok());
 }
 
-async function open(page: Page) {
+async function openBoard(page: Page) {
   await page.goto("/screener");
   for (const symbol of manifest.watchlist) {
     await expect(page.getByTestId(`coin-panel-${symbol}`)).toBeVisible();
   }
+}
+
+async function openRegroup(page: Page) {
+  await openBoard(page);
   await page.getByTestId("regroup-toggle").click();
+  await expect(page.getByTestId("regroup-dialog")).toBeVisible();
 }
 
 async function ctrlWheel(page: Page, plot: Locator) {
@@ -85,7 +90,7 @@ test("RSI on every box equals the API value; the thin coin is N/A with a reason;
   const res = await request.get(`${API_BASE_URL}/api/screener/board?timeframe=4h`);
   expect(res.ok()).toBe(true);
   const board = (await res.json()) as { coins: { symbol: string; rsi: { value: number | null; reason: string | null } }[] };
-  await open(page);
+  await openBoard(page);
 
   for (const coin of board.coins) {
     const value = page.getByTestId(`rsi-value-${coin.symbol}`);
@@ -105,14 +110,16 @@ test("RSI on every box equals the API value; the thin coin is N/A with a reason;
   expect(chart.chart.rsi.length).toBeGreaterThan(0);
   await page.getByTestId("open-drilldown-BTC").click();
   const view = page.getByTestId("drilldown-view");
-  await expect(view.getByTestId("drilldown-rsi-chart").locator("canvas").first()).toBeVisible();
+  const rsiPath = view.getByTestId("drilldown-rsi-chart").locator("[data-price-path]").first();
+  await expect(rsiPath).toBeAttached();
+  expect(await rsiPath.evaluate((p) => (p as SVGPathElement).getTotalLength())).toBeGreaterThan(20);
   await expect(view.getByTestId("drilldown-rsi-value")).toHaveText(
     `RSI 14 (4h): ${chart.chart.rsi[chart.chart.rsi.length - 1].value.toFixed(1)}`,
   );
 });
 
 test("reorder by buttons keeps every zoom, survives a reload, and Enter keeps focus on the button", async ({ page }) => {
-  await open(page);
+  await openBoard(page);
   const spaghetti = page.getByTestId("spaghetti-chart-container").locator(".simple-lines");
   await expect(spaghetti.locator("[data-price-path]").first()).toBeVisible();
   await ctrlWheel(page, spaghetti);
@@ -120,12 +127,14 @@ test("reorder by buttons keeps every zoom, survives a reload, and Enter keeps fo
 
   const btcPlot = page.getByTestId("coin-panel-BTC").getByTestId("mini-chart").locator(".simple-lines");
   const ethPlot = page.getByTestId("coin-panel-ETH").getByTestId("mini-chart").locator(".simple-lines");
-  await expect(btcPlot.locator("canvas").first()).toBeVisible();
+  await expect(btcPlot.locator("[data-price-path]").first()).toBeVisible();
   await ctrlWheel(page, btcPlot);
   await expect(btcPlot).toHaveAttribute("data-zoomed", "true");
   await expect(ethPlot).toHaveAttribute("data-zoomed", "true");
 
   expect(await order(page)).toEqual(manifest.watchlist);
+  await page.getByTestId("regroup-toggle").click();
+  await expect(page.getByTestId("regroup-dialog")).toBeVisible();
   const later = page.getByTestId("move-later-BTC");
   await later.focus();
   const saved = layoutSaved(page);
@@ -135,6 +144,8 @@ test("reorder by buttons keeps every zoom, survives a reload, and Enter keeps fo
   await expect.poll(() => order(page)).toEqual(expected);
   await expect(page.getByTestId("move-later-BTC")).toBeFocused();
   await expect(page.getByTestId("board-announcer")).toHaveText(/BTC moved later in Main/);
+  await page.getByTestId("regroup-close").click();
+  await expect(page.getByTestId("regroup-toggle")).toBeFocused();
   await expect(btcPlot).toHaveAttribute("data-zoomed", "true");
   await expect(ethPlot).toHaveAttribute("data-zoomed", "true");
   await expect(spaghetti).toHaveAttribute("data-zoomed", "true");
@@ -145,64 +156,69 @@ test("reorder by buttons keeps every zoom, survives a reload, and Enter keeps fo
 });
 
 test("create, rename, move a coin by the menu, reload, delete the group: the coin goes back", async ({ page }) => {
-  await open(page);
-  await page.getByRole("button", { name: "New group" }).click();
-  await page.getByLabel("New group name").fill("Watch");
+  await openRegroup(page);
+  const dialog = page.getByTestId("regroup-dialog");
+  await dialog.getByRole("button", { name: "New group" }).click();
+  await dialog.getByLabel("New group name").fill("Watch");
   let saved = layoutSaved(page);
-  await page.getByLabel("New group name").press("Enter");
+  await dialog.getByLabel("New group name").press("Enter");
   await saved;
-  await expect(group(page, "Watch")).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Watch", exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Rename group Watch" }).click();
-  await page.getByLabel("New name for group Watch").fill("Later");
+  await dialog.getByRole("button", { name: "Rename group Watch" }).click();
+  await dialog.getByLabel("New name for group Watch").fill("Later");
   saved = layoutSaved(page);
-  await page.getByLabel("New name for group Watch").press("Enter");
+  await dialog.getByLabel("New name for group Watch").press("Enter");
   await saved;
-  await expect(group(page, "Later")).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Later", exact: true })).toBeVisible();
 
   saved = layoutSaved(page);
-  await page.getByTestId("move-to-group-ETH").selectOption({ label: "Later" });
+  await dialog.getByTestId("move-to-group-ETH").selectOption({ label: "Later" });
   await saved;
+  await page.getByTestId("regroup-close").click();
   await expect(group(page, "Later").getByTestId("coin-panel-ETH")).toBeVisible();
 
   await page.reload();
   await expect(group(page, "Later").getByTestId("coin-panel-ETH")).toBeVisible();
   await page.getByTestId("regroup-toggle").click();
+  await expect(dialog).toBeVisible();
 
   saved = layoutSaved(page);
-  await page.getByRole("button", { name: "Delete group Later" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "will move to Main" })).toBeVisible();
-  await page.getByRole("button", { name: "Confirm deleting group Later" }).click();
+  await dialog.getByRole("button", { name: "Delete group Later" }).click();
+  await expect(dialog.getByRole("alert").filter({ hasText: "will move to Main" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Confirm deleting group Later" }).click();
   await saved;
+  await expect(dialog.getByTestId("regroup-group-heading-main")).toBeFocused();
+  await page.getByTestId("regroup-close").click();
   await expect(group(page, "Later")).toHaveCount(0);
   await expect(group(page, "Main").getByTestId("coin-panel-ETH")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Main", exact: true })).toBeFocused();
 });
 
 test("remove ETH with Confirm and add it back: the count, its panel and its spaghetti line go and return without a reload", async ({
   page,
 }) => {
-  await open(page);
+  await openRegroup(page);
+  const dialog = page.getByTestId("regroup-dialog");
   const n = manifest.watchlist.length;
-  await expect(page.getByTestId("coin-count")).toHaveText(`${n} / 30 coins`);
-  await expect(page.getByTestId("spaghetti-toggle-ETH")).toBeVisible();
+  await expect(dialog.getByTestId("coin-count")).toHaveText(`${n} / 30 coins`);
 
-  await page.getByTestId("remove-ETH").click();
-  await page.getByTestId("confirm-remove-ETH").click();
+  await dialog.getByTestId("remove-ETH").click();
+  await dialog.getByTestId("confirm-remove-ETH").click();
   await expect(page.getByTestId("coin-panel-ETH")).toHaveCount(0);
-  await expect(page.getByTestId("spaghetti-toggle-ETH")).toHaveCount(0);
-  await expect(page.getByTestId("coin-count")).toHaveText(`${n - 1} / 30 coins`);
+  await expect(dialog.getByTestId("coin-count")).toHaveText(`${n - 1} / 30 coins`);
 
-  await page.getByLabel("Coin symbol").fill("eth");
-  await page.getByRole("button", { name: "Add coin" }).click();
+  await dialog.getByLabel("Coin symbol").fill("eth");
+  await dialog.getByRole("button", { name: "Add coin" }).click();
+  await expect(dialog.getByTestId("coin-count")).toHaveText(`${n} / 30 coins`);
+  await expect(dialog.getByLabel("Coin symbol")).toHaveValue("");
+  await page.getByTestId("regroup-close").click();
   await expect(page.getByTestId("coin-panel-ETH")).toBeVisible();
   await expect(page.getByTestId("spaghetti-toggle-ETH")).toBeVisible();
-  await expect(page.getByTestId("coin-count")).toHaveText(`${n} / 30 coins`);
-  await expect(page.getByLabel("Coin symbol")).toHaveValue("");
 });
 
 test("a 31st coin is refused with the cap message and nothing changes on the board", async ({ page, request }) => {
-  await open(page);
+  await openRegroup(page);
+  const dialog = page.getByTestId("regroup-dialog");
   const fillers = Array.from({ length: 30 - manifest.watchlist.length }, (_, i) => `FILL${i + 1}`);
   try {
     for (const symbol of fillers) {
@@ -210,9 +226,9 @@ test("a 31st coin is refused with the cap message and nothing changes on the boa
       expect(res.ok(), `filler ${symbol}`).toBe(true);
     }
     expect(await watchlist(request)).toHaveLength(30);
-    await page.getByLabel("Coin symbol").fill("SOL");
-    await page.getByRole("button", { name: "Add coin" }).click();
-    await expect(page.getByTestId("add-coin-error")).toHaveText(CAP_TEXT);
+    await dialog.getByLabel("Coin symbol").fill("SOL");
+    await dialog.getByRole("button", { name: "Add coin" }).click();
+    await expect(dialog.getByTestId("add-coin-error")).toHaveText(CAP_TEXT);
     await expect(grid(page).locator('[data-testid^="coin-panel-"]')).toHaveCount(manifest.watchlist.length);
     const coins = await watchlist(request);
     expect(coins).toHaveLength(30);
@@ -224,8 +240,31 @@ test("a 31st coin is refused with the cap message and nothing changes on the boa
   }
 });
 
+test("always-visible per-group sort reorders cards outside Regroup and persists across reload", async ({ page, request }) => {
+  // Seed reversed order so A-to-Z name sort performs a real persisted reorder.
+  const reversed = [...manifest.watchlist].reverse();
+  const current = await (await request.get(`${API_BASE_URL}/api/layout/crypto`)).json();
+  const seed = await request.post(`${API_BASE_URL}/api/layout/crypto`, {
+    data: { revision: current.revision, groups: [{ id: "main", name: "Main", coins: reversed }], hidden_lines: [] },
+  });
+  expect(seed.ok()).toBe(true);
+
+  await openBoard(page);
+  expect(await order(page)).toEqual(reversed);
+  await expect(page.getByTestId("regroup-dialog")).toHaveCount(0);
+  await expect(page.getByTestId("move-later-BTC")).toHaveCount(0);
+  const saved = layoutSaved(page);
+  await page.getByTestId("sort-group-name-main").click();
+  await saved;
+  const sorted = [...manifest.watchlist].sort((a, b) => a.localeCompare(b));
+  await expect.poll(() => order(page)).toEqual(sorted);
+  await page.reload();
+  await expect(page.getByTestId("coin-panel-BTC")).toBeVisible();
+  expect(await order(page)).toEqual(sorted);
+});
+
 test("a hidden spaghetti line stays hidden after a reload", async ({ page }) => {
-  await open(page);
+  await openBoard(page);
   const toggle = page.getByTestId("spaghetti-toggle-ETH");
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   const saved = layoutSaved(page);

@@ -41,10 +41,15 @@ def _df(tf: str, closes: list[float]) -> pd.DataFrame:
     })
 
 
-def _install(monkeypatch, frames: dict[str, list[float]], watchlist: list[str], status=None):
+FETCHED = pd.Timestamp("2026-10-03T14:08:30Z")
+_DEFAULT_FETCHED = object()
+
+
+def _install(monkeypatch, frames: dict[str, list[float]], watchlist: list[str], status=None, *, sources=None, fetched_at=_DEFAULT_FETCHED):
     """`frames` maps symbol -> closes (same closes on every timeframe);
     `status` maps symbol -> adapter status for an empty frame."""
     status = status or {}
+    sources = sources or {}
     calls: list[tuple[str, str]] = []
 
     def fake_fetch(symbol, timeframe, since=None, limit=None, exchange=None):
@@ -52,7 +57,8 @@ def _install(monkeypatch, frames: dict[str, list[float]], watchlist: list[str], 
         closes = frames.get(symbol)
         df = _df(timeframe, closes) if closes else pd.DataFrame()
         st = status.get(symbol, "ok" if closes else "unavailable")
-        return OhlcvResult(symbol, timeframe, df, len(df) < 60, st)
+        resolved_fetched = (FETCHED if not df.empty else None) if fetched_at is _DEFAULT_FETCHED else fetched_at
+        return OhlcvResult(symbol, timeframe, df, len(df) < 60, st, fetched_at=resolved_fetched, source=sources.get(symbol))
 
     monkeypatch.setattr(screener_board.ccxt_adapter, "fetch_ohlcv", fake_fetch)
     monkeypatch.setattr(ccxt_adapter, "_now", lambda: NOW, raising=False)
@@ -125,19 +131,24 @@ def test_btc_and_hype_are_references_not_coin_lines(monkeypatch):
 def test_thin_and_failed_coins_are_explicit_no_data_never_flat_zero(monkeypatch):
     _install(
         monkeypatch,
-        {"SOL": _ramp(90), "THIN": _ramp(59), "BTC": _ramp(90)},
-        ["SOL", "THIN", "TYPO", "DEAD"],
+        {"SOL": _ramp(90), "THIN": _ramp(59), "ZERO": [0.0, 100.0], "BTC": _ramp(90)},
+        ["SOL", "THIN", "ZERO", "TYPO", "DEAD"],
         status={"TYPO": "bad_symbol", "DEAD": "unavailable", "HYPE": "unavailable"},
     )
     lines = _by_symbol(screener_board.build_spaghetti("1d"))
     assert lines["SOL"].available is True
-    for symbol, reason in (("THIN", "insufficient-history"), ("TYPO", "bad-symbol"),
+    # Raw prices draw before indicator warmup; invalid start_close cannot rebase.
+    assert lines["THIN"].available is True
+    assert lines["THIN"].bars == 59
+    for symbol, reason in (("ZERO", "insufficient-history"), ("TYPO", "bad-symbol"),
                            ("DEAD", "source-unavailable"), ("HYPE", "source-unavailable")):
         line = lines[symbol]
         assert line.available is False, symbol
         assert line.reason == reason, symbol
         assert line.points == [], symbol
         assert line.bars == 0 and line.window_start is None and line.last_bar_ts is None
+    assert lines["ZERO"].health.state == "unavailable"
+    assert lines["ZERO"].health.reasons == ["invalid-rebase-price"]
 
 
 def test_payload_timestamps_are_utc_z(monkeypatch):
@@ -169,10 +180,13 @@ def test_pydantic_fields_match_typescript_interfaces():
             "symbol": "string", "available": "boolean", "reason": "UnavailableReason | null",
             "points": "ChartBar[]", "window_start": "string | null", "window_end": "string | null",
             "bars": "number", "last_bar_ts": "string | null", "stale": "boolean",
+            "source": "string | null", "source_info": "SourceInfo", "health": "ChartHealth",
+            "fetched_at": "string | null", "is_partial": "boolean | null", "server_time": "string | null",
         },
         "SpaghettiResponse": {
             "timeframe": "Timeframe", "window_cap_bars": "number", "server_time": "string | null",
             "series": "SpaghettiLine[]", "references": "SpaghettiLine[]",
+            "cash_sessions": "Record<string, CashSessionCoverage>",
         },
     }
     for model, name in ((SpaghettiLine, "SpaghettiLine"), (SpaghettiResponse, "SpaghettiResponse")):
@@ -182,6 +196,45 @@ def test_pydantic_fields_match_typescript_interfaces():
         for field, info in model.model_fields.items():
             nullable_py = info.default is None and not info.is_required()
             assert ("| null" in ts[field]) == nullable_py, f"{name}.{field}: nullability differs"
+
+
+def test_spaghetti_source_identity_and_health_for_series_and_references(monkeypatch):
+    _install(
+        monkeypatch,
+        {"SOL": _ramp(90), "PEARL": _ramp(90), "BTC": _ramp(90), "HYPE": _ramp(90)},
+        ["SOL", "PEARL"],
+        sources={"PEARL": "bigone"},
+    )
+    body = screener_board.build_spaghetti("4h")
+    lines = _by_symbol(body)
+    for sym in ("SOL", "BTC", "HYPE"):
+        assert lines[sym].source == "hyperliquid"
+        assert lines[sym].source_info.kind == "perpetual"
+        assert lines[sym].source_info.asset_class == "crypto"
+        assert lines[sym].source_info.clock == "continuous"
+        assert lines[sym].health.state == "current"
+        assert lines[sym].health.reasons == []
+    assert lines["PEARL"].source == "bigone"
+    assert lines["PEARL"].source_info.kind == "spot"
+    assert lines["PEARL"].health.state == "current"
+    assert lines["PEARL"].health.reasons == []
+
+    # Stale cache with fetched_at reports stale-data cleanly without source-unavailable.
+    old_now = pd.Timestamp("2026-11-10T14:10:00Z")
+    monkeypatch.setattr(ccxt_adapter, "_now", lambda: old_now, raising=False)
+    _install(
+        monkeypatch,
+        {"SOL": _ramp(90), "BTC": _ramp(90), "HYPE": _ramp(90)},
+        ["SOL"],
+        status={"SOL": "stale", "BTC": "stale", "HYPE": "stale"},
+        fetched_at=FETCHED,
+    )
+    monkeypatch.setattr(ccxt_adapter, "_now", lambda: old_now, raising=False)
+    stale_lines = _by_symbol(screener_board.build_spaghetti("1d"))
+    assert stale_lines["SOL"].health.state == "warning"
+    assert stale_lines["SOL"].health.reasons == ["stale-data"]
+    assert stale_lines["BTC"].health.state == "warning"
+    assert stale_lines["BTC"].health.reasons == ["stale-data"]
 
 
 def test_spaghetti_read_is_cache_only_while_worker_runs(monkeypatch):

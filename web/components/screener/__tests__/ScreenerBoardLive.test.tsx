@@ -252,7 +252,8 @@ describe("ScreenerBoard live", () => {
     const [btc] = mountsIn("coin-panel-BTC");
     expect(btc.update).toHaveBeenCalledTimes(1);
     const sent = btc.update.mock.calls[0][0] as SimpleLinesProps;
-    expect(sent.series[0].points.at(-1)?.value).toBe(105);
+    expect(sent.series.map((l) => l.key)).toEqual(["sma", "price"]);
+    expect(sent.series.find((l) => l.key === "price")?.points.at(-1)?.value).toBe(105);
     expect(mountsIn("coin-panel-ETH")[0].update).not.toHaveBeenCalled();
     expect(mountsIn("coin-panel-SOL")[0].update).not.toHaveBeenCalled();
     expect(mountsIn("coin-panel-BTC")).toHaveLength(1);

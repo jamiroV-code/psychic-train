@@ -153,7 +153,8 @@ describe("ScreenerBoard linked zoom (T44)", () => {
     await advance(60_000);
     expect(fetchBoard.mock.calls.length).toBeGreaterThan(1);
     for (const s of ["BTC", "ETH", "SOL"]) {
-      expect(panelProps(s).series[0].points.at(-1)?.value).toBe(120);
+      expect(panelProps(s).series.map((l) => l.key)).toEqual(["sma", "price"]);
+      expect(panelProps(s).series.find((l) => l.key === "price")?.points.at(-1)?.value).toBe(120);
       expect(panelProps(s).linkedRange).toEqual(RANGE);
     }
 
@@ -178,5 +179,36 @@ describe("ScreenerBoard linked zoom (T44)", () => {
     const spag = island.mounts.filter((m) => m.target.closest('[data-testid="spaghetti-chart-container"]'));
     expect(spag.length).toBeGreaterThan(0);
     for (const m of spag) expect((m.props as SimpleLinesProps).onRangeChange).toBeUndefined();
+  });
+
+  it("unlinks 1w mini-charts to own-history extent and wires Full history via onLocalZoomChange and resetSignal", async () => {
+    render(<ScreenerBoard fetchLayout={fetchLayoutStub} fetchBoard={async (tf) => board(tf)} fetchSpaghetti={spaghetti} />);
+    await advance(0);
+    fireEvent.click(screen.getByTestId("timeframe-button-1w"));
+    await advance(0);
+
+    const fullBtn = screen.getByTestId("full-history-button");
+    expect(fullBtn).toBeDisabled();
+    expect(fullBtn).toHaveAttribute("aria-pressed", "true");
+
+    for (const s of ["BTC", "ETH", "SOL"]) {
+      const p = panelProps(s);
+      expect(p.linkedRange).toBeUndefined();
+      expect(p.onRangeChange).toBeUndefined();
+      expect(p.sharedDataExtent).toBeNull();
+      expect(typeof p.onLocalZoomChange).toBe("function");
+    }
+
+    const beforeSignal = panelProps("BTC").resetSignal ?? 0;
+    act(() => {
+      panelProps("BTC").onLocalZoomChange?.(true);
+    });
+    expect(fullBtn).toBeEnabled();
+    expect(fullBtn).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(fullBtn);
+    expect(panelProps("BTC").resetSignal).toBe(beforeSignal + 1);
+    expect(fullBtn).toBeDisabled();
+    expect(fullBtn).toHaveAttribute("aria-pressed", "true");
   });
 });

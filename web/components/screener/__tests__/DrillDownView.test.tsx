@@ -157,6 +157,42 @@ describe("DrillDownView", () => {
     await waitFor(() => expect(screen.getByTestId("drilldown-rsi-value")).toBeInTheDocument());
     expect(screen.getByTestId("drilldown-rsi-value").textContent).toMatch(/: 12\.3$/);
   });
+
+  it("mounts as a native modal <dialog> with drag-safe backdrop close, Escape cancel, and no + Time marker button", async () => {
+    const onClose = vi.fn();
+    const fetchChart = vi.fn(async (_symbol: string, tf: Timeframe) => makeChartView(tf));
+    const { unmount } = render(<DrillDownView symbol="BTC" onClose={onClose} fetchChart={fetchChart} />);
+    const dialog = screen.getByTestId("drilldown-view") as HTMLDialogElement;
+    expect(dialog.tagName).toBe("DIALOG");
+    expect(dialog.open).toBe(true);
+    expect(dialog).toHaveAttribute("data-board-surface", "comparison");
+    expect(screen.queryByRole("button", { name: /add time marker/i })).toBeNull();
+
+    // Drag starting inside the surface and releasing on backdrop must NOT close.
+    const surface = dialog.querySelector(".drilldown-dialog__surface") as HTMLElement;
+    fireEvent.pointerDown(surface);
+    fireEvent.click(dialog);
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Clicking interior surface does NOT close.
+    fireEvent.pointerDown(surface);
+    fireEvent.click(surface);
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Clicking backdrop directly (pointerdown on dialog + click on dialog) closes.
+    fireEvent.pointerDown(dialog);
+    fireEvent.click(dialog);
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // Native Escape cancel closes.
+    const cancelEvent = new Event("cancel", { cancelable: true });
+    dialog.dispatchEvent(cancelEvent);
+    expect(cancelEvent.defaultPrevented).toBe(true);
+    expect(onClose).toHaveBeenCalledTimes(2);
+
+    unmount();
+    expect(dialog.open).toBe(false);
+  });
 });
 
 it("discards superseded same-interval replies and ABA errors without showing another interval's plot", async () => {

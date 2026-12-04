@@ -1,6 +1,5 @@
-import { memo, type ReactNode } from "react";
+import { memo } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
-import { AddTimeMarkerButton } from "@/components/chart/TimeMarkersControl";
 import { MiniChart } from "@/components/chart/MiniChart";
 import { DailyDataGapNotice } from "@/components/screener/DailyDataGapNotice";
 import { DeadDataNotice } from "@/components/screener/DeadDataNotice";
@@ -10,7 +9,7 @@ import { dateOnlyChipTitle } from "@/lib/equities-freshness";
 import type { ChartRange } from "@/lib/island-loader";
 import { formatUnavailableReason } from "@/lib/format-unavailable-reason";
 import { formatRsi, rsiTitle } from "@/lib/rsi-format";
-import { type CashSessionCoverage, type CoinPanel as CoinPanelData, type GainChip, type Timeframe } from "@/lib/types/screener";
+import { type CoinPanel as CoinPanelData, type GainChip, type Timeframe } from "@/lib/types/screener";
 
 export interface CoinPanelProps {
   panel: CoinPanelData;
@@ -23,10 +22,9 @@ export interface CoinPanelProps {
   initialRange?: ChartRange | null;
   sharedDataExtent?: ChartRange | null;
   navigationExtent?: ChartRange | null;
-  cashSessions?: Record<string, CashSessionCoverage>;
+  resetSignal?: number;
+  onLocalZoomChange?: (zoomed: boolean) => void;
   onSelectTimeframe?: (timeframe: Timeframe) => void;
-  // T41 / S5b: the coin's layout controls (memoised by the board), in the header.
-  actions?: ReactNode;
 }
 
 function formatPercent(value: number | null): string {
@@ -56,9 +54,9 @@ export const CoinPanel = memo(function CoinPanel({
   initialRange,
   sharedDataExtent,
   navigationExtent,
-  cashSessions,
+  resetSignal,
+  onLocalZoomChange,
   onSelectTimeframe,
-  actions,
 }: CoinPanelProps) {
   const variant = useVariant();
   const rsi = panel.rsi;
@@ -67,19 +65,25 @@ export const CoinPanel = memo(function CoinPanel({
       <div className="coin-panel__header">
         <span className="coin-panel__symbol">{panel.symbol}</span>
         <ChartStatus chart={panel.chart} timeframe={timeframe} />
-        <AddTimeMarkerButton symbol={panel.symbol} />
         {onOpenDrillDown && (
           // AC-7: on-demand only — never its own tile in the overview grid,
           // just an entry point from an already-rendered panel.
           <button
             type="button"
+            className="coin-panel__drilldown"
             data-testid={`open-drilldown-${panel.symbol}`}
+            aria-label={`Drill down ${panel.symbol}`}
+            title={`Drill down ${panel.symbol}`}
             onClick={() => onOpenDrillDown(panel.symbol)}
           >
-            Drill down
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9.5 2.5h4v4" />
+              <path d="M13.5 2.5L8.75 7.25" />
+              <path d="M6.5 13.5h-4v-4" />
+              <path d="M2.5 13.5l4.75-4.75" />
+            </svg>
           </button>
         )}
-        {actions}
       </div>
 
       <DailyDataGapNotice gap={panel.daily_data_gap} />
@@ -95,8 +99,8 @@ export const CoinPanel = memo(function CoinPanel({
             initialRange={initialRange}
             sharedDataExtent={sharedDataExtent}
             navigationExtent={navigationExtent}
-            cashSessions={cashSessions}
-            chart={panel.chart}
+            resetSignal={resetSignal}
+            onLocalZoomChange={onLocalZoomChange}
           />
         </>
       ) : (
