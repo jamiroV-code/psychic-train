@@ -13,7 +13,10 @@ PHASE_01_PATHS = {"/api/pair-trading/section", "/api/pair-trading/universe", "/a
                   "/api/pair-trading/collection",                     # Phase 02 G2 (shared entry R-1)
                   "/api/pair-trading/screen",                         # Phase 03 C2 (shared entry R-1)
                   "/api/pair-trading/screen/co-movement",             # Phase 03 CM6 (shared entry R-1)
-                  "/api/pair-trading/screen/co-movement/grid"}        # Phase 03 CM6 (shared entry R-1)
+                  "/api/pair-trading/screen/co-movement/grid",        # Phase 03 CM6 (shared entry R-1)
+                  "/api/pair-trading/pair",                           # Phase 04 D2 (shared entry R-1)
+                  "/api/pair-trading/pair/activity",                  # Phase 04 D2 (shared entry R-1)
+                  "/api/pair-trading/pair/context"}                   # Phase 04 D2 (shared entry R-1)
 
 
 def _coins():

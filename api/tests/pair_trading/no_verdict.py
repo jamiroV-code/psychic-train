@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from pydantic.json_schema import models_json_schema
 
 from api.models.pair_trading.collection import CollectionResponse
+from api.models.pair_trading.pair import PairActivityResponse, PairContextResponse, PairResponse
 from api.models.pair_trading.screen import CoMoveGridResponse, CoMoveResponse, CoMoveRow, ScreenResponse
 from api.models.pair_trading.universe import IdentityResponse, SectionResponse, UniverseResponse
 
@@ -36,7 +37,9 @@ SECTION_PREFIX = "/api/pair-trading/"
 SECTION_MODELS: tuple[type[BaseModel], ...] = (SectionResponse, UniverseResponse, IdentityResponse,
                                                 CollectionResponse,            # Phase 02
                                                 ScreenResponse, CoMoveResponse,    # Phase 03
-                                                CoMoveGridResponse)                # Phase 03
+                                                CoMoveGridResponse,                # Phase 03
+                                                PairResponse, PairActivityResponse,    # Phase 04
+                                                PairContextResponse)               # Phase 04
 SEEDED_REQUESTS: tuple[tuple[str, dict], ...] = (
     ("/api/pair-trading/section", {}),
     ("/api/pair-trading/universe", {}),
@@ -51,13 +54,18 @@ SEEDED_REQUESTS: tuple[tuple[str, dict], ...] = (
     ("/api/pair-trading/screen/co-movement", {}),                                   # Phase 03
     ("/api/pair-trading/screen/co-movement", {"tf": "4h", "window": "90d", "with": "SHIB"}),   # Phase 03
     ("/api/pair-trading/screen/co-movement/grid", {"symbol": "SHIB"}),              # Phase 03
+    ("/api/pair-trading/pair", {"long": "SHIB", "short": "PEPE"}),                  # Phase 04
+    ("/api/pair-trading/pair/activity", {"long": "SHIB", "short": "PEPE"}),         # Phase 04
+    ("/api/pair-trading/pair/context", {"long": "SHIB", "short": "PEPE"}),          # Phase 04
 )
 
 # Co-movement word list (REF 13, CR-CM-1): on top of the lists above, for the co-movement models and endpoints.
 # "Past data only; not a forecast." is rendered copy, never a payload value, so "forecast" is not listed here.
 COMOVE_WORDS = ("decoupl", "decorrelat", "alpha", "opportunit", "strong", "weak", "will move", "likely")
-COMOVE_MODELS: tuple[type[BaseModel], ...] = (CoMoveResponse, CoMoveRow, CoMoveGridResponse)
-COMOVE_PATHS = ("/api/pair-trading/screen/co-movement", "/api/pair-trading/screen/co-movement/grid")
+COMOVE_MODELS: tuple[type[BaseModel], ...] = (CoMoveResponse, CoMoveRow, CoMoveGridResponse,
+                                               PairContextResponse)                # Phase 04
+COMOVE_PATHS = ("/api/pair-trading/screen/co-movement", "/api/pair-trading/screen/co-movement/grid",
+                "/api/pair-trading/pair/context")                                   # Phase 04
 
 
 def comove_schema_problems(schemas: dict[str, dict]) -> list[str]:
