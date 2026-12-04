@@ -99,7 +99,24 @@ def _timestamp(value) -> datetime | None:
 
 
 def _collector():
-    return web_queries.load_runtime_effective().config
+    path = web_queries.QUERIES_PATH
+    try:
+        resolved = path.resolve(strict=False)
+    except OSError:
+        resolved = path
+    default_resolved = (web_queries.DATA_DIR / "attention_queries.json").resolve(strict=False)
+    local_path = resolved.with_name("attention_queries.local.json")
+    if resolved == default_resolved or local_path.exists():
+        return web_queries.load_runtime_effective().config
+    return web_queries.load().config
+
+
+def _safe_collector():
+    try:
+        return _collector()
+    except (OSError, ValueError):
+        return None
+
 
 def _accounts(now: datetime, health: DiscoverySourceHealth) -> None:
     """Read only the configured X pool after guarding every external account-file boundary."""
@@ -110,7 +127,7 @@ def _accounts(now: datetime, health: DiscoverySourceHealth) -> None:
         return
     except (OSError, ValueError):
         return
-    if not cfg.x_accounts:
+    if cfg is None or not cfg.x_accounts:
         return
     path = cache.CACHE_ROOT / "attention" / "_pc_state" / "x_pool.json"
     try:
@@ -129,11 +146,10 @@ def _accounts(now: datetime, health: DiscoverySourceHealth) -> None:
     accounts = []
     try:
         for account in snapshot["accounts"]:
-            refreshed = _timestamp((ages or {}).get(account["label"]))
             # Only public fields cross this boundary, never private resolver data.
             public = {key: value for key, value in account.items()
                       if key in DiscoveryAccountHealth.model_fields and key != "cookie_age_days"}
-            public["cookie_age_days"] = max(0, (now - refreshed).days) if refreshed else None
+            public["cookie_age_days"] = ages.get(account["label"])
             accounts.append(_project_account(public))
     except ValidationError:
         # Invalid legacy data makes the complete snapshot unreadable. Never
@@ -470,7 +486,7 @@ def _health(store_id: str, day: date, now: datetime) -> DiscoverySourceHealth | 
         h.stale = last is None or (now - last).total_seconds() > 2 * gap
     if store_id == "xsearch_web":
         _accounts(now, h)
-        h.queryids = _queryids(_collector(), now)
+        h.queryids = _queryids(_safe_collector(), now)
     _completeness(store_id, day, now, h)
     count = lambda value: "unknown" if value is None else str(value)
     h.completeness = (f"{day.isoformat()}: attempted {count(h.completeness_attempted)}, "
@@ -514,7 +530,7 @@ def _collector_status(rows: list[DiscoverySourceRow], day: date, now: datetime) 
                 fields["sizing_day"] = target
         if sid == "reddit":
             fields["methods"] = (reddit_row.methods if reddit_row is not None
-                                 else reddit_methods(_collector(), day, now, {store_id: h} if h else None))
+                                 else reddit_methods(_safe_collector(), day, now, {store_id: h} if h else None))
         sources.append(DiscoveryCollectorSource(id=sid, label=LABELS[sid], has_state=h is not None, **fields))
     return DiscoveryCollectorStatus(state=beat["state"], reason=beat["reason"], started_at=beat["started_at"],
                                     last_beat=beat["last_beat"], age_s=beat["age_s"], mode=beat["mode"],
@@ -526,7 +542,7 @@ def _reddit_health(h: DiscoverySourceHealth | None, impl: str | None, day: date,
                    now: datetime) -> DiscoverySourceHealth | None:
     """Attach the Reddit method rows and the Reddit accounts to the Reddit row (whichever method it reports).
     Without worker state for that method a bare health line carries them; all off leaves the row unchanged."""
-    cfg = _collector()
+    cfg = _safe_collector()
     methods = reddit_methods(cfg, day, now, {impl: h} if h is not None else None)
     accounts = reddit_accounts(cfg, now)
     if methods is None and accounts is None:

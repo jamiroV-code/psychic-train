@@ -1709,7 +1709,7 @@ def _child_work(req: dict, env: Mapping[str, str]) -> dict:
                    and req["backend"] == "curl", "proxy_config")
         fallback_request(label, path, req["query"], {k: v for k, v in req["kv"].items() if k != "cursor"},
                          cursor=req["kv"].get("cursor"), query_id=req["query_id"])
-        db = web_queries.guard_account_directory(config.x_accounts_db_path, config.x_accounts) / f"{label}.db"
+        db = Path(config.x_accounts_db_path) / f"{label}.db"
     xp.require(label in config.x_accounts and config.x_connection_style == "plain", "proxy_config")
     xp.require(not accounts_problems(config, repo_root=REPO_ROOT), "proxy_private")
     identities = config.x_account_identities if config.x_identity_enabled else {}

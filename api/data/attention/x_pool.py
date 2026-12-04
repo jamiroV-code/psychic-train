@@ -192,11 +192,17 @@ def write_ready(directory: str | Path, label: str, now: datetime, *, labels, ser
 
 
 def from_config(config: CollectorConfig, *, clock: Callable[[], datetime]) -> XPool:
-    from api.data.attention.web_queries import guard_account_directory
-    d = guard_account_directory(config.x_accounts_db_path, config.x_accounts)
+    if config.x_accounts_db_path:
+        from api.data.attention.web_queries import guard_account_directory
+        d = guard_account_directory(config.x_accounts_db_path, config.x_accounts)
+        ready = read_ready(d)
+        ready_dir: str | Path = d
+    else:
+        ready = {}
+        ready_dir = ""
     pool = XPool(list(config.x_accounts), clock=clock, cap=config.x_account_daily_cap,
-                 rest_days=config.x_account_rest_days, ready=read_ready(d))
-    pool.ready_directory = d
+                 rest_days=config.x_account_rest_days, ready=ready)
+    pool.ready_directory = ready_dir
     paths = (config.x_proxy_list_path, config.x_proxy_assignments_path, config.x_proxy_policy_path)
     pool.proxy_direct = not config.x_proxy_required and all(path is None for path in paths)
     pool.proxy_required = not pool.proxy_direct
