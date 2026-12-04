@@ -1,0 +1,60 @@
+"""Pair result cache (Phase 04 Step P5; P04-19): one compute per bar boundary and store token; the split and the
+amount stay outside the key (the shared 16-entry cache is the Screen's too), so moving them never recomputes."""
+from __future__ import annotations
+
+import pytest
+
+from api.analytics.pair_trading import pair, screen
+from api.tests.pair_trading.fixtures.bars.helpers import install
+from api.tests.pair_trading.test_pair_golden import NOW, build, path, registry, write, write_fx
+
+
+@pytest.fixture(autouse=True)
+def _setup(tmp_path, monkeypatch, isolated_cache):
+    screen.clear_cache()
+    install(tmp_path, monkeypatch, registry=registry())
+    write("long-usdt", path(100, 120))
+    write("short-usdt", path(50, 45))
+    write_fx("usdt-usd")
+    yield
+    screen.clear_cache()
+
+
+@pytest.fixture
+def computes(monkeypatch):
+    seen = []
+    real = pair._compute
+
+    def counting(*a, **k):
+        seen.append(1)
+        return real(*a, **k)
+
+    monkeypatch.setattr(pair, "_compute", counting)
+    return seen
+
+
+def test_pair_cache_reuse_without_wl_n(computes):
+    a = build("LGT", "SHT")
+    b = build("LGT", "SHT")
+    assert len(computes) == 1 and a == b
+    c = build("LGT", "SHT", wl=0.7, n=2500.0)
+    assert len(computes) == 1
+    assert c.fixed_amount_result_fraction.value == pytest.approx(0.17)
+    assert c.fixed_amount_result_usd.value == pytest.approx(425.0)            # 2500 * 0.17
+    assert a.fixed_amount_result_fraction.value == pytest.approx(0.15)
+    assert c.ratio == a.ratio and c.long_change == a.long_change
+
+
+def test_a_bar_written_after_the_first_call_shows_in_the_second(computes):
+    first = build("LGT", "SHT")
+    write("long-usdt", {11: (118.0, 130.0)})                    # a re-fetched newest bar replaces the stored one
+    second = build("LGT", "SHT")
+    assert len(computes) == 2
+    assert second.long_change.value == pytest.approx(0.3)       # 130/100 - 1
+    assert first.long_change.value == pytest.approx(0.2)
+
+
+def test_new_bar_boundary_is_a_new_entry(computes):
+    build("LGT", "SHT")
+    build("LGT", "SHT", now=NOW.replace(hour=13))
+    assert len(computes) == 2
