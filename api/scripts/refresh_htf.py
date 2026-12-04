@@ -54,6 +54,20 @@ def _changes(old, new):
             if old.values.get(d) != new.values.get(d) or old.issues.get(d) != new.issues.get(d)]
 
 
+def _fetch_primary(client, begin, end):
+    incoming, raw = {}, []
+    incoming['price'], receipt = coinmetrics_adapter.fetch(client, begin, end)
+    raw.append(receipt)
+    time.sleep(1)  # Coin Metrics: never faster than one query/second.
+    boundary_end = (datetime.fromisoformat(end).date()+timedelta(days=1)).isoformat()
+    bv, finalized, halvings, receipts, proof = bitview_adapter.fetch(client, begin, boundary_end)
+    incoming.update(bv)
+    raw.extend(receipts)
+    incoming['ofr'], receipt = ofr_adapter.fetch(client)
+    raw.append(receipt)
+    return incoming, raw, finalized, halvings, proof
+
+
 def refresh(root=None, *, backfill=False, start=None, offline=False, resume=False, client=None):
     root = htf_store.private_root(root)
     pointer = htf_store.read_generation(root)
@@ -84,19 +98,23 @@ def refresh(root=None, *, backfill=False, start=None, offline=False, resume=Fals
             begin = max(ORIGIN.date().isoformat(), (datetime.fromisoformat(old.finalized_through or end).date()-timedelta(days=7)).isoformat())
         if begin > end or (datetime.fromisoformat(end)-datetime.fromisoformat(begin)).days > 9998:
             raise SourceError('Backfill range is reversed or exceeds the bounded query limit')
-        incoming, raw = {}, []
         owns_client = client is None
         client = client or httpx.Client(timeout=30, follow_redirects=False)
         try:
-            incoming['price'], receipt = coinmetrics_adapter.fetch(client, begin, end)
-            raw.append(receipt)
-            time.sleep(1)  # Coin Metrics: never faster than one query/second.
-            boundary_end = (datetime.fromisoformat(end).date()+timedelta(days=1)).isoformat()
-            bv, finalized, halvings, receipts, proof = bitview_adapter.fetch(client, begin, boundary_end)
-            incoming.update(bv)
-            raw.extend(receipts)
-            incoming['ofr'], receipt = ofr_adapter.fetch(client)
-            raw.append(receipt)
+            incoming, raw, finalized, halvings, proof = _fetch_primary(client, begin, end)
+            if old is not None and not backfill:
+                for key, fresh in incoming.items():
+                    original = old.series.get(key)
+                    if original is not None and (original.provider, original.unit, original.metadata) != (fresh.provider, fresh.unit, fresh.metadata):
+                        raise htf_store.StoreError('Provider method changed; explicit full backfill/reconciliation is required')
+                if any(
+                    (original := old.series.get(key)) is not None and original.version != fresh.version
+                    for key, fresh in incoming.items()
+                ):
+                    backfill = True
+                    full_rebuild = True
+                    begin = ORIGIN.date().isoformat()
+                    incoming, raw, finalized, halvings, proof = _fetch_primary(client, begin, end)
             if reserve_etf_request(datetime.now(timezone.utc)):
                 incoming['etf_flow_btc'], receipt = htf_etf_adapter.fetch(client, '2024-01-11' if old is None or backfill else max('2024-01-11', begin), end)
                 raw.append(receipt)

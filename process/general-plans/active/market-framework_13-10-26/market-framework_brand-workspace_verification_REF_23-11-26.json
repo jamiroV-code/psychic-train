@@ -1,0 +1,652 @@
+{
+  "status": "B1 local visual comparisons built and browser-probed; owner visual acceptance pending",
+  "preview": {
+    "paper": "http://127.0.0.1:59112/",
+    "dusk": "http://127.0.0.1:59112/?theme=dusk",
+    "service": "justowling-workspace-study",
+    "bind": "127.0.0.1",
+    "productionChanged": false
+  },
+  "artifacts": [
+    "market-framework_brand-workspace_DRAFT_23-11-26.html",
+    "justowling-study-owl.js",
+    "justowling-study-chart.js"
+  ],
+  "fontAssets": [
+    "justowling-fraunces-500.ttf",
+    "justowling-manrope-400.ttf",
+    "justowling-manrope-600.ttf",
+    "justowling-fraunces-OFL.txt",
+    "justowling-manrope-OFL.txt"
+  ],
+  "browser": "153.0.8010.12",
+  "scenarios": [
+    {
+      "width": 1440,
+      "theme": "paper",
+      "scenario": "mixed",
+      "nodes": 147,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "paper",
+      "scenario": "pending",
+      "nodes": 151,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "paper",
+      "scenario": "missing",
+      "nodes": 148,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "paper",
+      "scenario": "conflict",
+      "nodes": 147,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "paper",
+      "scenario": "stale",
+      "nodes": 148,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "paper",
+      "scenario": "perp",
+      "nodes": 147,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "paper",
+      "scenario": "error",
+      "nodes": 143,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "dusk",
+      "scenario": "mixed",
+      "nodes": 147,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "dusk",
+      "scenario": "pending",
+      "nodes": 151,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "dusk",
+      "scenario": "missing",
+      "nodes": 148,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "dusk",
+      "scenario": "conflict",
+      "nodes": 147,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "dusk",
+      "scenario": "stale",
+      "nodes": 148,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "dusk",
+      "scenario": "perp",
+      "nodes": 147,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 1440,
+      "theme": "dusk",
+      "scenario": "error",
+      "nodes": 143,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 375,
+      "theme": "paper",
+      "scenario": "mixed",
+      "nodes": 135,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 375,
+      "theme": "paper",
+      "scenario": "pending",
+      "nodes": 139,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 375,
+      "theme": "paper",
+      "scenario": "missing",
+      "nodes": 136,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 375,
+      "theme": "paper",
+      "scenario": "conflict",
+      "nodes": 135,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 375,
+      "theme": "paper",
+      "scenario": "stale",
+      "nodes": 136,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 375,
+      "theme": "paper",
+      "scenario": "perp",
+      "nodes": 135,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 375,
+      "theme": "paper",
+      "scenario": "error",
+      "nodes": 133,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 375,
+      "theme": "dusk",
+      "scenario": "mixed",
+      "nodes": 135,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 375,
+      "theme": "dusk",
+      "scenario": "pending",
+      "nodes": 139,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 375,
+      "theme": "dusk",
+      "scenario": "missing",
+      "nodes": 136,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 375,
+      "theme": "dusk",
+      "scenario": "conflict",
+      "nodes": 135,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 375,
+      "theme": "dusk",
+      "scenario": "stale",
+      "nodes": 136,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 375,
+      "theme": "dusk",
+      "scenario": "perp",
+      "nodes": 135,
+      "failures": 0,
+      "overflow": 0
+    },
+    {
+      "width": 375,
+      "theme": "dusk",
+      "scenario": "error",
+      "nodes": 133,
+      "failures": 0,
+      "overflow": 0
+    }
+  ],
+  "behaviorChecks": [
+    {
+      "name": "Horizon inspector selects HTF",
+      "pass": true
+    },
+    {
+      "name": "Keep retains all confirmed sample readings",
+      "pass": true
+    },
+    {
+      "name": "Accept selects predefined Bear illustration without Perp import",
+      "pass": true
+    },
+    {
+      "name": "Missing suppresses marker and breaks chart lines with isolated points",
+      "pass": true,
+      "detail": {
+        "s": {
+          "theme": "paper",
+          "wordmark": "editorial",
+          "scenario": "missing",
+          "snapshot": {
+            "cycle": "Bull",
+            "htf": null,
+            "mtf": "Bullish",
+            "ltf": "Bearish",
+            "perp": null
+          },
+          "selected": "htf",
+          "owl": {
+            "running": false,
+            "playCount": 0,
+            "activeAnimationCount": 0
+          },
+          "chart": {
+            "range": "3m",
+            "mode": "gap",
+            "selectedSeries": "all",
+            "date": "2026-11-22",
+            "values": {
+              "binance": 0.00171,
+              "bybit": 0.00233,
+              "hyperliquid": -0.00429
+            },
+            "unit": "percent",
+            "fictional": true,
+            "visibleStart": "2026-08-25",
+            "visibleEnd": "2026-11-22",
+            "visibleSampleCount": 90,
+            "totalSampleCount": 180,
+            "selectedIndex": 89,
+            "tablePage": 1,
+            "tablePageCount": 8,
+            "destroyed": false
+          },
+          "decisionUnreadable": false
+        },
+        "hidden": "hidden",
+        "paths": 6,
+        "isolated": 3
+      }
+    },
+    {
+      "name": "Stale reading retains dated provenance",
+      "pass": true
+    },
+    {
+      "name": "Perp sample leaves upper readings intact",
+      "pass": true
+    },
+    {
+      "name": "Unavailable chart exposes no fake zero values",
+      "pass": true
+    },
+    {
+      "name": "Chart keyboard advances one exact day inside 1M",
+      "pass": true
+    },
+    {
+      "name": "Chart legend and series select remain synchronized",
+      "pass": true
+    },
+    {
+      "name": "Complete sample table paginates",
+      "pass": true
+    },
+    {
+      "name": "Table search filters exact sample rows",
+      "pass": true
+    },
+    {
+      "name": "Numeric sort retains missing row at end",
+      "pass": true
+    },
+    {
+      "name": "Unreadable decision state explicit",
+      "pass": true
+    },
+    {
+      "name": "Visible owl starts two finite animations",
+      "pass": true,
+      "detail": {
+        "running": true,
+        "playCount": 1,
+        "activeAnimationCount": 2
+      }
+    },
+    {
+      "name": "Owl visibly changes head pose",
+      "pass": true,
+      "detail": "matrix(0.996917, -0.0784591, 0.0784591, 0.996917, 0, 0)"
+    },
+    {
+      "name": "Finite playback returns to identical resting transform",
+      "pass": true,
+      "detail": {
+        "s": {
+          "running": false,
+          "playCount": 1,
+          "activeAnimationCount": 0
+        },
+        "pose": "matrix(1, 0, 0, 1, 0, 0)"
+      }
+    },
+    {
+      "name": "Reduced motion cancels active playback",
+      "pass": true
+    },
+    {
+      "name": "Removing reduced motion does not replay",
+      "pass": true
+    },
+    {
+      "name": "Ten replay-stop cycles leave no animations",
+      "pass": true
+    },
+    {
+      "name": "Offscreen playback cancels",
+      "pass": true
+    },
+    {
+      "name": "320px blocked-font fallback remains readable without page overflow",
+      "pass": true,
+      "detail": {
+        "overflow": 0,
+        "brand": {
+          "x": 16,
+          "y": 36,
+          "width": 155,
+          "height": 38,
+          "top": 36,
+          "right": 171,
+          "bottom": 74,
+          "left": 16
+        },
+        "fonts": {
+          "sans": false,
+          "display": false
+        },
+        "plot": {
+          "x": 28,
+          "y": 1909.671875,
+          "width": 264,
+          "height": 258,
+          "top": 1909.671875,
+          "right": 292,
+          "bottom": 2167.671875,
+          "left": 28
+        },
+        "perp": {
+          "x": 68.2734375,
+          "y": 767.9163208007812,
+          "width": 183.453125,
+          "height": 16,
+          "top": 767.9163208007812,
+          "right": 251.7265625,
+          "bottom": 783.9163208007812,
+          "left": 68.2734375
+        },
+        "media": true
+      }
+    },
+    {
+      "name": "Delayed successful fonts retain brand position and height",
+      "pass": true,
+      "detail": {
+        "overflow": 0,
+        "fonts": {
+          "sans": true,
+          "display": true
+        },
+        "brand": {
+          "x": 16,
+          "y": 14,
+          "width": 155,
+          "height": 38,
+          "top": 14,
+          "right": 171,
+          "bottom": 52,
+          "left": 16
+        },
+        "perf": {
+          "shifts": [
+            {
+              "start": 231.29999995231628,
+              "duration": 0,
+              "value": 0.0027942520646784277,
+              "recent": false,
+              "name": ""
+            },
+            {
+              "start": 1087,
+              "duration": 0,
+              "value": 0.00014979889101895217,
+              "recent": false,
+              "name": ""
+            }
+          ],
+          "long": [
+            {
+              "start": 164.5,
+              "duration": 66,
+              "name": "self"
+            }
+          ],
+          "events": []
+        }
+      }
+    },
+    {
+      "name": "Disposal removes owned owl/chart and their animation targets",
+      "pass": true
+    }
+  ],
+  "fontFallback": {
+    "viewport": 320,
+    "proof": {
+      "overflow": 0,
+      "brand": {
+        "x": 16,
+        "y": 36,
+        "width": 155,
+        "height": 38,
+        "top": 36,
+        "right": 171,
+        "bottom": 74,
+        "left": 16
+      },
+      "fonts": {
+        "sans": false,
+        "display": false
+      },
+      "plot": {
+        "x": 28,
+        "y": 1909.671875,
+        "width": 264,
+        "height": 258,
+        "top": 1909.671875,
+        "right": 292,
+        "bottom": 2167.671875,
+        "left": 28
+      },
+      "perp": {
+        "x": 68.2734375,
+        "y": 767.9163208007812,
+        "width": 183.453125,
+        "height": 16,
+        "top": 767.9163208007812,
+        "right": 251.7265625,
+        "bottom": 783.9163208007812,
+        "left": 68.2734375
+      },
+      "media": true
+    },
+    "contrastFailures": 0
+  },
+  "delayedFont": {
+    "delayMs": 900,
+    "proof": {
+      "overflow": 0,
+      "fonts": {
+        "sans": true,
+        "display": true
+      },
+      "brand": {
+        "x": 16,
+        "y": 14,
+        "width": 155,
+        "height": 38,
+        "top": 14,
+        "right": 171,
+        "bottom": 52,
+        "left": 16
+      },
+      "perf": {
+        "shifts": [
+          {
+            "start": 231.29999995231628,
+            "duration": 0,
+            "value": 0.0027942520646784277,
+            "recent": false,
+            "name": ""
+          },
+          {
+            "start": 1087,
+            "duration": 0,
+            "value": 0.00014979889101895217,
+            "recent": false,
+            "name": ""
+          }
+        ],
+        "long": [
+          {
+            "start": 164.5,
+            "duration": 66,
+            "name": "self"
+          }
+        ],
+        "events": []
+      }
+    },
+    "beforeBrand": {
+      "x": 16,
+      "y": 14,
+      "width": 155,
+      "height": 38
+    }
+  },
+  "spacing": {
+    "overflow": 0,
+    "controls": []
+  },
+  "extraWidths": [
+    {
+      "width": 320,
+      "overflow": 0,
+      "failures": []
+    },
+    {
+      "width": 768,
+      "overflow": 0,
+      "failures": []
+    }
+  ],
+  "forcedColors": [
+    {
+      "selected": "cycle",
+      "failures": []
+    },
+    {
+      "selected": "htf",
+      "failures": []
+    },
+    {
+      "selected": "mtf",
+      "failures": []
+    },
+    {
+      "selected": "ltf",
+      "failures": []
+    }
+  ],
+  "performance": {
+    "scope": "bounded headless standalone fixture, not production app or field INP",
+    "eventDurationsMs": [
+      48,
+      32,
+      32,
+      32
+    ],
+    "longTasks": [],
+    "traceEvents": 6969,
+    "largestRecordedCompleteTraceEventMs": 2.609,
+    "presentedFrameCertification": "UNVERIFIED",
+    "physicalPhone": "NOT RUN",
+    "comparisonAgainstProduction": "Not comparable: different renderer and fixture complexity"
+  },
+  "fixedDuringStudy": [
+    "Owl overlapped Perp caption; positioned owl relative to the SVG stage",
+    "Mobile rail retained desktop column flex direction",
+    "Independent button color/background interpolation caused transient theme-switch contrast failures; removed theme color interpolation",
+    "Forced-color selected button secondary label retained CanvasText; switched descendants to HighlightText"
+  ],
+  "network": {
+    "requests": 30,
+    "external": [],
+    "nonRead": [],
+    "pageErrors": []
+  },
+  "limits": [
+    "All sample data and signal snapshots are fictional; no production model or mathematical contribution rule implemented",
+    "Computed text contrast is scoped; no full accessibility or every-rendering-path certification",
+    "Font delay test checked375px brand bounds, not every OS/font environment",
+    "CVD/physical phone and production-route integration still require acceptance work before cutover",
+    "No Grok image/video provider called; original SVG and native browser motion used"
+  ],
+  "screenshots": {
+    "paper": "C:/Users/jamir/AppData/Local/Temp/justowling-paper-desktop-final.png",
+    "dusk": "C:/Users/jamir/AppData/Local/Temp/justowling-dusk-desktop-final.png",
+    "mobile": "C:/Users/jamir/AppData/Local/Temp/justowling-paper-mobile-final.png",
+    "paperDirection": "C:/Users/jamir/AppData/Local/Temp/justowling-paper-direction-final.png",
+    "duskDirection": "C:/Users/jamir/AppData/Local/Temp/justowling-dusk-direction-final.png"
+  }
+}
