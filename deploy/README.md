@@ -334,27 +334,23 @@ Two optional keys in the `collector` block of `api\data\attention_queries.json` 
 on); to keep it for the scheduled task, set it as a user variable:
 `[Environment]::SetEnvironmentVariable('SCREENER_ATTENTION_REDDIT_STREAM', '1', 'User')` (UNRUN).
 
-### Scheduled task `mysite-collector` (UNRUN: not registered by any script)
+### Scheduled collector tasks (UNRUN)
 
-`register-tasks.ps1` does not create it. To start the collector at your logon, run this once in a
-normal (not admin) PowerShell in the repo root; it mirrors `register-tasks.ps1` (your user, no
-elevation, restarts up to 3 times, no time limit) and is idempotent (`-Force` replaces it):
+`register-tasks.ps1` still registers only the API and web app. Use the separate
+`register-collector-tasks.ps1` for the collector and daily doctor. It uses
+`Register-ScheduledTask -Force`, so repeating registration replaces the definitions.
+The actual token SID must match the private policy; never elevate or loosen ACLs
+to bypass a refusal. See the owner runbook below before registering.
 
 ```powershell
-$user = "$env:USERDOMAIN\$env:USERNAME"
-$powershellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$script = Join-Path (Get-Location).Path 'deploy\start-collector.ps1'
-$action = New-ScheduledTaskAction -Execute $powershellExe -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`"" -WorkingDirectory (Get-Location).Path
-$trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
-$principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-$settings = New-ScheduledTaskSettingsSet -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
-Register-ScheduledTask -TaskName mysite-collector -Trigger $trigger -Principal $principal -Settings $settings -Action $action -Force | Out-Null
-Get-ScheduledTask mysite-collector | Select TaskName,State
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\register-collector-tasks.ps1
+Get-ScheduledTask mysite-collector,mysite-collector-doctor | Select TaskName,State
 ```
 
-Registering does not start it (it starts at your next logon, or now with
-`Start-ScheduledTask mysite-collector`). Remove it with
-`Unregister-ScheduledTask -TaskName mysite-collector -Confirm:$false` (UNRUN).
+UNRUN: registration does not start collection. After reviewing the doctor, run
+`Start-ScheduledTask mysite-collector`. To remove both definitions, run
+`powershell -NoProfile -ExecutionPolicy Bypass -File deploy\register-collector-tasks.ps1 -Remove`.
+Stop collection first; removing a definition is not a substitute for stopping its process.
 
 ## LSE API key (equities prices)
 
@@ -477,3 +473,528 @@ restart anything, renew cookies, add proxies or enable a browser.
 ### Moving the perp collector to another machine
 
 Perp data is irreplaceable and forward-only. On the old PC, disable the perp Task Scheduler task and confirm no run is active (`api\data\cache\perp\_locks\hl-snapshot.lock` absent). Copy `api\data\cache\perp\` intact to the new PC, then register and enable the task there. Never copy a `.lock` or `.lock.takeover` file. If a `api\data\cache\perp\_locks\hl-snapshot.lock.takeover` guard is present, confirm no run is active, then remove that exact file by hand. Coverage and the sidecar name it. Snapshots from two machines can be combined: the reader sorts by `collected_at_utc` and ignores exact duplicate lines.
+
+## B2 private account routes (04-11-26 local cutover; release BLOCKED)
+
+B2 is default off. This section is a configuration/rollback contract, NOT permission
+to start/restart the collector or use live routes/providers. Synthetic local smoke
+does not establish deployment ancestor ACLs, route quality, provider terms/privacy,
+live region accuracy or anti-ban effectiveness. Owner acceptance and the RT4
+evidence pack remain mandatory before live operation.
+
+`CollectorQueriesPath` in the private deployment config, or the launcher's
+`-QueriesPath`, selects an explicit absolute owner query file. Keep configured-route
+queries, policy, assignments, route list and account DBs outside the repository.
+The launcher passes that selection explicitly with frozen `xreader`, bounds query
+input to 1 MiB, clears ambient proxy/CA variables and freezes the validated backend.
+It does not print the private path. Python reloads/validates the strict schema
+before constructing clients. Explicit direct/off requires `x_proxy_required=false`
+AND `x_proxy_list_path`, `x_proxy_assignments_path`, `x_proxy_policy_path` all null;
+partial/invalid/unavailable configured routing never falls back to direct.
+
+Private policy/list/assignment schemas and authoritative resource limits are in
+the selected identity-pool PLAN B2 and VALIDATE. Routes are HTTP without credentials
+or verified HTTPS with separately supplied authentication; SOCKS is unsupported.
+The owner publishes list/assignment replacements atomically and retains opaque
+IDs when reordering. Admission verifies the expected unique exit, fresh bounded
+Spamhaus/FireHOL raw-body caches and pinned baseline digest before use. Ipapi is
+optional/off; without it region is owner-declared for the verified exit, not measured
+geolocation. No provider/key/credential belongs in public configuration or state.
+
+Windows requires the actual collector token/service SID as private-root owner,
+protected root/file DACLs with exactly service Modify and SYSTEM directory
+ReadAndExecute/file Read, and no inherited/unknown ACEs. Ancestors reject untrusted
+owners and nonprivileged write/control rights; SYSTEM/elevated Administrators are
+outside this threat boundary. Existing ACLs are never automatically repaired.
+Ordinary home/TEMP ancestors are not conforming deployment proof. Synthetic tests
+compose ancestor policy separately from native protected temporary files.
+
+Configured cookie DBs use the same application-owned hook in collector, fallback
+child and `--refresh-cookies LABEL --queries <selected-private-config>`. Both DB
+and rollback journal are securely created/verified before SQLite opens. The FIRST
+database pragma is verified `main.locking_mode=EXCLUSIVE`, before any recovery-
+triggering read; verified `journal_mode=PERSIST` and `temp_store=MEMORY` follow
+before migrations/writes. This preserves the verified journal during hot-crash
+recovery; no replacement exception exists. WAL, shm, unknown/missing/replaced
+sidecars refuse. Transaction/close checks retain identity and ACL. Live-DB
+inspection permits its own SQLite writer but denies deletion/replacement; immutable
+query/list/policy snapshot handles also deny writing. Exclusive SQLite contention
+is bounded by the connection timeout and does not change direct/off DB behavior.
+
+Every pool-state mutation reloads under the one adjacent lock
+`<x_pool.json>.proxy-provider-budget.lock`: Windows `msvcrt.locking` or POSIX
+`flock`, non-reentrant, bounded acquisition and `finally` release. Nested helpers
+carry internal lock ownership. Optional ipapi reserves and atomically persists
+one of 899 UTC-day request starts before sending and holds this SAME lock through
+the one-shot completion/timeout. No refund/retry/overlap; final 11 seconds defer;
+day change between reservation and send refuses without refund. Process death
+releases the OS lock but retains the durable charge. A stale collector save cannot
+overwrite reservations. Health work has its independent bounded cadence/cap and
+does not consume X reads or bypass global/per-account caps.
+
+Before each unit, changed account revisions evict their readers/bootstrap cache,
+invalidate admission and queue canaries even with identity disabled. More than
+three changes retain pending canaries across bounded batches and preserve
+same-day/current-revision successful labels. Mid-unit typed route failures discard
+partial samples while spent reads remain charged. Plain style keeps the existing
+once/day pool-wide curl fallback; normal curl never falls back to curl or direct.
+Child work/HMAC verifier material stays in bounded private stdin only, never
+argv/environment/output/persistent storage; replies bind nonce/revision and are
+rechecked before adoption.
+
+**Stopped rollback to pre-B2 code (owner action only, UNRUN):** stop all writers,
+back up pool state and private files, and remove exactly these seven per-account
+keys: `proxy_id`, `identity_revision`, `proxy_health`, `proxy_checked_at`,
+`proxy_quarantine_until`, `proxy_reason`, `proxy_changed_at`. Remove the top-level
+`proxy_provider_budget`. Preserve all Part A counters/rest/ready marks and parse
+strike fields. Do not strip other keys. Restore explicit direct/off config before
+starting old code; never point old code at configured private routing. Private
+admission/feed caches are not legacy pool state and must not be reused as proof.
+Restore the backed-up B2 state/config together when returning to B2; removing the
+keys deliberately loses admission/provider accounting and is not an online reset.
+
+Local evidence (not full acceptance): first bounded smoke reported 12 passed /
+8 failed / 0 skipped. Corrected failed mechanism cases subsequently reported
+8 passed / 0 skipped (12.49 s), including real Windows protected DB/journal
+sharing+ACL extraction/reopen with synthetic ancestor composition, real hot-crash
+rollback with retained journal identity, actual spawned HMAC current-revision
+bootstrap+GraphQL clients, both proxy-scheme curl cancellation, and admission/
+provider/cache cases. Full locked backend, web and browser acceptance is owned by
+the integration tester and must be recorded separately; these are not live probes.
+
+Additional bounded regression evidence: a later 13-case smoke reported 11 passed /
+2 failed (the two direct-child fixtures expected `fail` where existing strict
+schema rejection correctly returned `refused`; assertions were corrected to the
+exact safe contract). Partial-cleanup smoke also exposed callback socket-set
+bookkeeping warnings; native socket membership now remains available until
+multi cleanup, and any final callback-installed timer is cancelled. The corrected
+9-case smoke reported 9 passed / 0 skipped (18.84 s), covering easy/watcher/timer
+cleanup faults through both proxy schemes, exact required/partial direct refusal
+and exclusive SQLite contention/release. Native refresh also exercised the
+protected DB hook in that preceding smoke. Typed normal/canary/fallback dispatch
+smoke separately reported 3 passed (1.43 s). These separate development runs are
+not a consolidated acceptance total.
+
+E8 proof-boundary correction: the earlier spawned direct/off predicate unit cases
+use an injected search response and do not by themselves prove composed wire/
+cursor/accounting behavior. A separate regression now composes parent pool/unit,
+the real bounded child runner and spawned entrypoint, real `API.search_raw`,
+QueueClient/cookie DB, cursor encoding and both direct TLS client factories. Its
+test dependencies select only synthetic endpoint/DNS/trust and a deterministic
+transaction-ID parser whose bootstrap still makes a real fixture TLS request.
+It asserts continuation, adopted next cursor, retained global/account charges,
+pool-wide daily fallback cap and no second child/wire attempt. Four additional
+spawned configured/partial/required cases prove an available direct fixture route
+is never used. Parent-authorized bounded implementer execution subsequently
+reported **5 passed / 0 skipped (30.07 s)** for the composed test plus four negative
+modes. A final strengthened child-diagnostic/protocol credential-marker assertion
+reported **1 passed (7.22 s)** for the changed composed case; unchanged negatives
+were not repeated. Fixture root causes were an incomplete runtime stub, omission
+of Windows OS environment variables, a missing private temporary directory, and a
+transaction-ID parser mock whose signature violated the pinned compatibility
+guard. The corrected test uses real `ProxyRuntime`, the normal OS environment
+through the production child allowlist, an existing isolated private temp directory
+and the exact bootstrap signature. No production guard was bypassed or relaxed.
+Independent consolidated acceptance and live release gates remain separate.
+
+## Route source feeder (free public proxies, EXPERIMENT tier; D-33)
+
+**Feeder UNRUN live; fixture-proven only.** Owner decision 02-11-26: free public proxies
+are allowed, with automatic switching when one is down, and no money is spent. Use it
+ONLY for disposable accounts: public exits are datacenter or burned addresses, so ban
+risk is high. Measured 09-11-26 (home PC, a throwaway script using the feeder's own
+prescreen, not the feeder itself): 3 lists gave 5946 candidates; a random 400 passed
+0.75% (3), dead hosts dominated the wall time, and 2 of the 3 passers were gone minutes
+later. Expect a few dozen live exits per full scan with lives of minutes to hours; the
+v2 bank, whole-list scan and pre-emptive replacement below exist for that. Nothing here
+changes B2: the collector still admits every route itself.
+
+What it does, per pass (v2, 09-11-26): fetch each `route_source_list_urls` entry (https,
+host must be in `route_source_allowed_hosts`, same-host https redirects only, 2 MiB /
+50000 lines); keep numeric, public, credential-free HTTP proxies (SOCKS,
+HTTPS-with-credentials, hostnames, private addresses and mail/admin ports are dropped)
+and merge them into a persistent private candidate **bank** (`<cache_dir>/route_source/
+state.json`: per candidate first seen, last ok, ok/fail streaks, exit, country, latency
+EWMA, dead-until; at most 20000 entries, unlisted-and-not-live entries forgotten after 3
+days). Then ONE scan of the whole bank under `route_source_scan_budget_seconds` (default
+240, 10..3600) with `route_source_scan_concurrency` probes in flight (default 96, 1..256)
+and a 3 s connect timeout, in this order: assigned routes, never-probed candidates, then
+known ones by score. A failure sets dead-until (never-ok: 6 h, once-ok: 30 min; doubling
+per failure, at most 24 h) and the scan skips the candidate until then; candidates the
+budget did not reach are counted `scan_budget` and come first next pass. Each probe: raw
+CONNECT to the policy echo origin with real TLS verification (an intercepting proxy
+fails), two echoes that must agree (rotating exits fail), 5 s latency cap, policy
+baseline digest (known candidates: one echo of the same exit). The exit country comes
+from ipapi.co's keyless JSON through the SAME verified tunnel (at most 60 lookups per
+pass, cached 7 days). Then, for exits in an identity country, the **site check**
+(`route_source_site_checks`, default `{"x": true, "reddit": true}`): through the same
+proxy, verified TLS to `x.com:443` (X labels) or `www.reddit.com:443` (Reddit labels),
+`GET /` of the public landing page with no cookies; anything but 200, or a known block
+or interstitial marker in the first 256 KiB, makes the candidate unusable for that site
+(`reach_x` / `reach_reddit`; rechecked hourly). No paid API and no local GeoIP file are
+used.
+
+Assignment: candidates are scored (ok streak, age in the bank, latency, recent
+failures); a usable one is verified THIS pass, in the label's B1 identity country (and
+timezone when the policy's `metadata_provider` is `ipapi`), site check passed, distinct
+exit, not quarantined. Healthy routes are sticky. A managed route is replaced
+PRE-EMPTIVELY when the X pool marks it quarantined, its probe failed once
+(`probe_failed`), its site check failed (`site_blocked`) or its latency EWMA passed 3 s
+(`degraded`), and only by a better-scored usable candidate. All replacements of a pass
+are ONE publication (B2 re-revisions accounts on any list change, so changes are
+batched); the old exit is quarantined for `x_proxy_quarantine_seconds`, an alert
+(`route_replaced`) goes to the status file and an opaque change record (label, old ID,
+new ID, reason, time) to the private state. After replacements, the best
+`route_source_spares_per_country` usable candidates per identity country are kept as
+spares and refilled every pass. A country with no usable candidate (for a needed
+replacement, or for its spares) is recorded as `no_spare:<country>`; the failing route
+stays and B2 refuses that account: never a home-IP fallback. Lines and IDs of every
+other label are carried over unchanged; the list is published before the assignments
+and a slot the old file references is never rewritten.
+
+Owner keys (collector block; all default off/empty):
+
+```json
+"route_source_enabled": true,
+"route_source_list_urls": ["https://raw.githubusercontent.com/<owner>/<repo>/<ref>/http.txt"],
+"route_source_allowed_hosts": ["raw.githubusercontent.com"],
+"route_source_spares_per_country": 2,
+"route_source_scan_concurrency": 96,
+"route_source_scan_budget_seconds": 240,
+"route_source_site_checks": {"x": true, "reddit": true},
+"x_proxy_experiment_labels": ["<disposable x label>"],
+"reddit_proxy_experiment_identities": {"<reddit label>": {"region": "US", "timezone": "America/New_York", "accept_language": "en-US"}}
+```
+
+Requirements: the three B2 proxy paths are set; X experiment labels need
+`x_identity_enabled` (their identity fixes the country); the policy's
+`allowed_origins` includes `https://ipapi.co`. Every X label must already have an
+assignment unless it is an experiment label, or nothing is published
+(`x_labels_unassigned`). Reddit labels are replaced on the feeder's own probe failures
+(the Reddit pool's quarantine is not read).
+
+Run (owner; the feeder is the single writer of the two route files while enabled, under
+its own lock `<cache_dir>/route_source/state.json.proxy-provider-budget.lock`):
+
+```powershell
+uv run --project api --frozen python -m api.scripts.route_feeder --queries C:\private\collector\queries.json --once --dry-run
+uv run --project api --frozen python -m api.scripts.route_feeder --queries C:\private\collector\queries.json --once
+uv run --project api --frozen python -m api.scripts.route_feeder --queries C:\private\collector\queries.json --coverage
+uv run --project api --frozen python -m api.scripts.route_feeder --queries C:\private\collector\queries.json --loop --interval 600
+```
+
+`--coverage` is read-only (no network, no lock, no write): verified exits per country
+from the bank (last 2 h). Use it to pick identity countries the pool actually has before
+naming experiment labels; a `no_spare:<country>` alert means that country is not covered.
+
+Autonomous schedule (UNRUN; owner): `deploy\register-route-feeder-task.ps1` registers
+`mysite-route-feeder` at your logon (Interactive, Limited, never elevated; the token SID
+must equal the policy `service_sid`, otherwise exit 4 and nothing changes) running
+`route_feeder --loop` via uv with the private query path; restart 3 times 1 minute apart,
+one instance, no time limit. While `route_source_enabled` is false the loop exits after
+writing its status.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\register-route-feeder-task.ps1 -QueriesPath C:\private\collector\queries.json -IntervalSeconds 600
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\register-route-feeder-task.ps1 -Remove
+```
+
+Run it as the collector's service identity so files are created with the existing
+owner/SYSTEM ACL helpers. Output and `<cache>/attention/_reports/route_source.json` carry
+counts and codes only; the status `bank` block holds `size`, `verified_live`,
+`spares_per_country`, `no_spare`, `last_scan_seconds`, `scanned`,
+`oldest_assigned_age_hours`. `collector_doctor` shows `route_source`: PASS
+`route_source_off` or `experiment_assigned_N_of_M_spares_K_bank_B_live_L`; UNKNOWN
+`route_source_not_run`; WARN when stale (over 26 h) or degraded (`no_spare:<country>`,
+`x_labels_unassigned`); FAIL on an error reason.
+Rollback: set `route_source_enabled` false (the files stay as last published), run
+`register-route-feeder-task.ps1 -Remove` and, if wanted, restore the owner's own
+list/assignment files.
+
+## Collector identity pool runbook (owner steps)
+
+**UNRUN on the owner machine.** These are manual owner steps, not authorization
+for an agent to log in, create accounts, apply firewall rules, or contact providers.
+Keep optional features off until their step below. Fixture success means
+CODE-COMPLETE, not LIVE-READY. A failed live gate leaves data missing-not-zero.
+The per-account, per-session, in-process CONNECT relay binds only 127.0.0.1,
+uses an explicit host allowlist and is NOT a gateway.
+
+### 1. Prepare the private layout and accounts
+
+Use `deploy/examples/private-layout.example.txt` as the layout guide and
+`deploy/examples/collector-queries.example.json` as collector-block overrides,
+not as a complete query document. Copy the complete committed query file outside
+the repository, retain its coin/subreddit definitions, and edit its collector block.
+Do not paste the example's `_how_to_use` key into the actual query document.
+Use an installed Edge/Chrome executable, not a copied single executable: browser
+installations need their companion files. Profiles must be dedicated to collection.
+
+| Owner input | Exact form |
+|---|---|
+| Private queries | Absolute external JSON path; version 1 query document, strict collector keys |
+| Deployment config | `%LOCALAPPDATA%\my_site\deploy.psd1`; `CollectorQueriesPath` points to that JSON |
+| X labels | `x_accounts`: array of distinct lowercase `[a-z0-9_]{1,24}` labels, not credentials |
+| X database folder | `x_accounts_db_path`: absolute external folder; one `<label>.db` per account |
+| Reddit labels/profiles | `reddit_browser_accounts`: `[{"label":"r_acct1","profile":"r_acct1"},{"label":"r_acct2","profile":"r_acct2"}]` |
+| Browser | `browser_path`: installed executable absolute path; `browser_profiles_dir`: private external folder |
+| X profiles | `x_account_profiles`: object mapping each X label to a unique profile name |
+| Routes | All three absolute `x_proxy_list_path`, `x_proxy_assignments_path`, `x_proxy_policy_path`; `x_proxy_required:true` |
+| Surface | `reddit_surface_path`: absolute private published JSON; optional separate `x_surface_path` |
+
+Labels and normalized profile names must be unique across both sites. Set
+`x_account_rest_days:7`, `reddit_browser_account_rest_days:7` and an appropriate
+per-account cap. About four X accounts, six worst case, is the sizing estimate
+for this universe, not a coverage promise. The two Reddit accounts created
+07-11-26 reach one week on 14-11-26; collector rest and next-day ready gates
+still apply. Only the owner creates or logs into accounts.
+
+Run from the repository root in a normal PowerShell:
+
+```powershell
+$q = 'C:\MySitePrivate\config\attention_queries.private.json'
+$surface = 'C:\MySitePrivate\surface\reddit_surface.json'
+$browser = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+$cache = 'C:\MySitePrivate\cache'
+$env:SCREENER_CACHE_ROOT = $cache
+$env:TWS_TELEMETRY = '0'
+$env:DO_NOT_TRACK = '1'
+$env:TWS_LOG_LEVEL = 'WARNING'
+$env:TWS_RAISE_WHEN_NO_ACCOUNT = '1'
+uv sync --project api --frozen --group xreader
+```
+
+Set the same CacheRoot in deploy.psd1. Never store real values in examples.
+Private-root ACLs must satisfy the existing B2 owner/SYSTEM policy, including
+ancestors; the doctor refuses unsuitable roots rather than repairing them.
+
+### 2. Load X cookies, ready marks and routes
+
+Use the owner's browser to obtain the cookie string. Read it without echoing or
+putting its literal value in shell history; the refresh command's existing
+environment boundary is transient. Never put cookies in arguments or logs.
+
+```powershell
+$secure = Read-Host 'X cookie string for x_acct1' -AsSecureString
+$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+try {
+    $env:X_REFRESH_COOKIES = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
+    uv run --project api --frozen --group xreader python -m api.data.attention.twscrape_reader --refresh-cookies x_acct1 --queries $q
+} finally {
+    Remove-Item Env:X_REFRESH_COOKIES -ErrorAction SilentlyContinue
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+    $secure.Dispose()
+}
+uv run --project api --frozen --group xreader python -m api.data.attention.twscrape_reader --mark-ready x_acct1 --queries $q
+uv run --project api --frozen --group xreader python -m api.data.attention.reddit_accounts --mark-ready r_acct1 --queries $q
+```
+
+Repeat for each configured label. Ready means eligible from the next UTC day,
+after rest, not immediate activation. Supply the existing B2 policy/list/assignment
+files privately; preserve opaque route IDs, distinct exits across X and Reddit,
+the policy's actual user SID, baseline hash and bounded feed caches. Do not
+disable `x_proxy_required` to bypass unadmitted or quarantined routes.
+Direct/off is only `false` plus **all three route paths null**.
+
+### 3. Establish the daily report baseline
+
+Reports are automatic at pass end; there is no enable switch to invent.
+
+```powershell
+uv run --project api --frozen --group xreader python -m api.scripts.attention_daily_report --print
+```
+
+Read `<cache>\attention\_reports\daily_report_<UTC-day>.json`.
+Eligible must equal stored plus missing; exact and estimated describe stored
+data. No evidence means unknown or missing, never an invented zero.
+
+### 4. Review firewall text and admit the browser
+
+The owner chose firewall containment and accepted CE-1/CE-2 profile exceptions.
+This is not yet proof of installed-browser containment. Keep the sandbox enabled.
+Generate text without changing any firewall state:
+
+```powershell
+uv run --project api --frozen --group xreader python -m api.scripts.browser_firewall_rule --program $browser
+# For a dedicated Windows user, add --user 'MACHINE\collector'.
+```
+
+Review the output. The rule affects EVERY use of that executable unless scoped
+to a dedicated Windows user. Only the owner applies the chosen command in an
+administrator PowerShell. The netsh alternative is not user-scoped; do not use
+it as a substitute for the scoped PowerShell rule.
+
+```powershell
+New-NetFirewallRule -DisplayName "mysite-collector-browser-block" -Direction Outbound -Action Block -Program $browser -Profile Any
+Get-NetFirewallRule -DisplayName "mysite-collector-browser-block" | Get-NetFirewallApplicationFilter
+# Removal, if needed:
+Remove-NetFirewallRule -DisplayName "mysite-collector-browser-block"
+```
+
+After applying, return to the normal collector user's shell:
+
+```powershell
+uv run --project api --frozen --group xreader python -m api.data.attention.browser_selftest --binary $browser --cache-root $cache
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\doctor.ps1 -QueriesPath $q
+```
+
+`contained` requires attested rule, zero Established non-loopback endpoints and
+working loopback relay. Rule presence alone is insufficient. Record BP1b and
+BP3c results; reject unexpected ACLs rather than broadening exceptions.
+Version/path/flag changes invalidate admission. TCP polling cannot prove absence
+of short-lived connections, all UDP, or activity of unrelated processes.
+
+### 5. Initialize profiles and log in manually
+
+UNRUN: only after browser gates are admitted:
+
+```powershell
+uv run --project api --frozen --group xreader python -m api.data.attention.browser_session --site reddit --label r_acct1 --init-profile --queries $q
+uv run --project api --frozen --group xreader python -m api.data.attention.browser_session --site reddit --label r_acct1 --interactive --queries $q
+uv run --project api --frozen --group xreader python -m api.data.attention.browser_session --site reddit --label r_acct2 --init-profile --queries $q
+uv run --project api --frozen --group xreader python -m api.data.attention.browser_session --site reddit --label r_acct2 --interactive --queries $q
+```
+
+The owner types credentials in the browser, never in the terminal. Stop at
+login/challenge; do not automate challenge solving. Reddit cookie values are
+never harvested. For X, initialize each configured X profile similarly with
+`--site x`, then explicitly request owner-interactive harvesting:
+
+```powershell
+uv run --project api --frozen --group xreader python -m api.data.attention.twscrape_reader --harvest-cookies x_acct1 --interactive --queries $q
+```
+
+### 6. Run bounded owner probes in this order
+
+Each command below is initially a **dry run**. Read its purpose, limits and
+`approval_digest`. Re-run that exact command adding `--approve <that digest>`
+only when the owner approves its provider requests/browser launches.
+Do not reuse another probe's digest. Add `--commit (git rev-parse HEAD)` to
+record the running revision.
+
+```powershell
+uv run --project api --frozen --group xreader python -m api.scripts.probe_owner PX1 --queries $q
+uv run --project api --frozen --group xreader python -m api.scripts.probe_owner PX2 --queries $q
+uv run --project api --frozen --group xreader python -m api.scripts.probe_owner PX3 --queries $q
+uv run --project api --frozen --group xreader python -m api.scripts.probe_owner PX4 --queries $q
+uv run --project api --frozen --group xreader python -m api.scripts.probe_owner PX5 --queries $q
+uv run --project api --frozen --group xreader python -m api.scripts.probe_owner PX6 --queries $q
+```
+
+PX1 checks query IDs; PX2 compares candidates; PX3 checks each account; PX4
+observes cookie rotation; PX5 compares transports; PX6 checks harvesting.
+Enable `x_queryid_mode:"sentinel"` first, inspect evidence, then `"auto"`.
+Enable `x_cookie_harvest_enabled:true` only after PX6; optional
+`x_cookie_refresh_age_days` controls the age trigger. Suspensions are terminal,
+not a reason to repeatedly harvest.
+
+Then capture, review and explicitly publish Reddit grammar:
+
+```powershell
+uv run --project api --frozen --group xreader python -m api.scripts.probe_owner PR2 --mode bootstrap --queries $q
+uv run --project api --frozen --group xreader python -m api.scripts.surface_tool surface-propose --section browser
+uv run --project api --frozen --group xreader python -m api.scripts.surface_tool --approve-surface browser --surface-path $surface
+uv run --project api --frozen --group xreader python -m api.scripts.probe_owner PR2 --mode verify --surface-path $surface --queries $q
+uv run --project api --frozen --group xreader python -m api.scripts.probe_owner PR1 --mode bootstrap --surface-path $surface --queries $q
+uv run --project api --frozen --group xreader python -m api.scripts.surface_tool surface-propose --section gql_anon
+uv run --project api --frozen --group xreader python -m api.scripts.surface_tool --approve-surface gql_anon --surface-path $surface
+uv run --project api --frozen --group xreader python -m api.scripts.probe_owner PR1 --mode verify --surface-path $surface --queries $q
+uv run --project api --frozen --group xreader python -m api.scripts.probe_owner PR5 --queries $q
+uv run --project api --frozen --group xreader python -m api.scripts.probe_owner PR6 --queries $q
+```
+
+The probe commands still need their own `--approve` digest; publication is a
+separate owner decision. PR1 needs a valid gql_anon draft surface; absence must
+refuse, not guess request grammar. PR5 compares admitted route classes; PR6
+needs seven completed UTC days of local facts. Archive and cookie-HTTP routes
+are not fallback options. If PR1/PR2 fail or captures do not fit, retain
+missing-not-zero and use the owner-authorized parser-extension workflow on
+real captures; do not pretend unsupported responses are empty results.
+
+### 7. Enable measured optional behavior
+
+Change the private JSON and restart after each change. Enable one B3 switch
+at a time: `x_quiet_hours_enabled` (with per-account timezone/start/end),
+`x_mixed_traffic_enabled` (with bounded `x_mixed_targets`), `x_variation_enabled`,
+`x_adaptive_cooldown_enabled`, then `x_warmup_enabled`.
+
+```powershell
+uv run --project api --frozen --group xreader python -m api.data.attention.x_behaviour_report --from 2026-11-07 --to 2026-11-14
+```
+
+Use actual completed dates. Compare costs and outcomes; no anti-ban benefit is
+claimed. Finally enable `reddit_live_methods:["browser"]`, adding `"gql_anon"`
+only after its independent verify gate passes. It remains partial for comments.
+Enable `reddit_session_check_enabled:true` only for the separate daily session
+check; every browser launch still checks login regardless of that switch.
+
+### 8. Daily checks and status meanings
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\doctor.ps1 -QueriesPath $q -Json
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\doctor.ps1 -QueriesPath $q -Live
+uv run --project api --frozen --group xreader python -m api.scripts.attention_daily_report --print
+```
+
+Check heartbeat freshness, account capacity/rest, missing reasons, probe age,
+quarantine and disk space. Doctor PASS means that check passed; WARN needs
+attention; FAIL is a failed prerequisite; UNKNOWN means not measured/readable,
+never healthy. Exit codes are 0 all PASS, 1 WARN/UNKNOWN, 2 any FAIL.
+
+| State | Owner response |
+|---|---|
+| resting / not ready | Wait for rest and previous-UTC-day ready mark; do not reset counters |
+| budget_spent | Wait for UTC rollover; do not reset charged reads |
+| x_login_required | Refresh/harvest once after manual login; preserve accounting |
+| x_account_suspended / locked | Stop using that account; no automatic recovery |
+| quarantined / proxy_not_admitted | Diagnose route/exit/feed freshness; never bypass to direct |
+| needs_probe / probe_stale | Run the specific approved live verify probe |
+| surface_changed / surface_unpublished | Review/publish the section and re-verify |
+| containment_residual_unaccepted | Browser blocked; complete firewall/admission steps |
+| accepted_residual | Residual was accepted, NOT OS containment; owner's selected route is firewall |
+| contained | A19 evidence passed for the exact admitted version; not absolute network proof |
+| browser_unadmitted / cdp_pipe_unavailable / profile_policy_unsatisfied | Stop browser use; fix the named gate, never disable sandbox |
+| missing / unknown / partial | Preserve that evidence classification; never relabel as zero or complete |
+
+Reddit calendar: old feeds stop 13-11-26; API removal begins 12-01-27; public API
+ends March 2027. Gaps between feed cutoff and first live settle cannot be
+backfilled by this implementation. Respect provider terms and deletion requests;
+do not preserve deleted content as a workaround for unavailable sources.
+
+### 9. Register, restart and rollback
+
+UNRUN: run as the same normal Windows user whose actual SID owns the private
+policy. Tasks use Interactive/Limited, never elevated or stored credentials.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\start-collector.ps1 -Doctor -DryRun -QueriesPath $q
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\register-collector-tasks.ps1 -QueriesPath $q -DoctorTime 07:00
+Get-ScheduledTask mysite-collector,mysite-collector-doctor | Select TaskName,State
+Start-ScheduledTask mysite-collector
+```
+
+Collector starts at logon, restarts three times one minute apart and ignores
+duplicate starts. Doctor runs daily at local 07:00. Logged-out collection is
+not provided. Locked/disconnected rendering still requires owner probe BP12.
+Record the first native run; text-shape tests do not prove Task Scheduler.
+The launcher `-Doctor` runs offline: FAIL refuses start with exit 5; WARN/UNKNOWN
+are logged without treating pending live evidence as a hard collection blocker.
+
+Before a code update stop the collector, back up private state securely, pull
+the approved revision, sync frozen dependencies, run doctor and restart.
+Browser updates require fresh admission and profile checks before live use.
+
+**Rollback:** stop writers first (`Stop-ScheduledTask mysite-collector`).
+For optional-feature rollback set query IDs to `"off"`, harvest and all five
+B3 booleans false, session check false, and `reddit_live_methods:[]`; restart.
+For transport rollback follow the B1/B2 sections above and preserve charged
+reads/rest/ready marks. Never point pre-B2 code at routed private databases.
+For task rollback remove both definitions:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\register-collector-tasks.ps1 -Remove
+```
+
+For firewall rollback the owner runs the removal command from step 4, then
+keeps browser-dependent features disabled until fresh containment evidence
+exists. Do not remove private account data or reset quarantine as a rollback.

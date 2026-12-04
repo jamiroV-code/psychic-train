@@ -368,6 +368,72 @@ def test_x_and_reddit_streams_have_separate_locks():
     assert reader.coin_units()
 
 
+def test_universe_snapshot_once_per_source_per_utc_day():
+    from api.data.attention import daily_facts
+
+    clock = Clock()
+    q = queries()
+    w, _reader, _reddit = make(clock, q=q)
+    for _ in range(2):
+        clock.t = T0
+        w.streams[R].run_pass(stop_at=T0 + timedelta(minutes=5))
+        clock.t = T0
+        w.streams[X].run_pass(stop_at=T0 + timedelta(minutes=5))
+    events = [e for e in daily_facts.read_events(T0.date()) if e["kind"] == "universe_snapshot"]
+    assert sorted(e["source"] for e in events) == ["reddit", "xsearch"]
+    reddit = daily_facts.read_universe_snapshot(T0.date(), "reddit")
+    assert reddit["method_order"] == list(q.config.reddit_impl_order)
+    assert set(reddit["eligible_symbols"]) == set(COINS) - q.ambiguous[R]
+    assert daily_facts.read_universe_snapshot(T0.date(), "xsearch")["method_order"] == [X]
+    clock.t = MIDNIGHT + timedelta(hours=1)
+    w.streams[R].run_pass(stop_at=clock.t + timedelta(minutes=5))
+    assert daily_facts.read_universe_snapshot(MIDNIGHT.date(), "reddit") is not None
+
+
+def test_universe_snapshot_failure_never_stops_a_pass(monkeypatch):
+    from api.data.attention import daily_facts
+
+    monkeypatch.setattr(daily_facts, "write_universe_snapshot", lambda *a, **k: (_ for _ in ()).throw(OSError()))
+    clock = Clock()
+    w, _reader, reddit = make(clock)
+    assert w.streams[R].run_pass(stop_at=T0 + timedelta(minutes=10)) == "host_stopped"
+    assert reddit.searches
+
+
+def _one_pass_loop(monkeypatch, w, stream, clock):
+    def one_pass(stop_at=None):
+        w._stopping.set()
+        return "done"
+
+    monkeypatch.setattr(stream, "run_pass", one_pass)
+    monkeypatch.setattr(stream, "schedule", lambda outcome=None: clock())
+    w._loop(stream)
+
+
+def test_pass_end_rebuilds_the_recent_daily_reports(monkeypatch):
+    from api.analytics.attention import daily_report
+
+    calls = []
+    monkeypatch.setattr(daily_report, "rebuild_recent", lambda now, **k: calls.append(now) or [])
+    clock = Clock()
+    w, _reader, _reddit = make(clock)
+    _one_pass_loop(monkeypatch, w, w.streams[R], clock)
+    assert calls == [T0]
+
+
+def test_daily_report_failure_never_stops_the_loop(monkeypatch, caplog):
+    from api.analytics.attention import daily_report
+
+    caplog.set_level(logging.WARNING)
+    monkeypatch.setattr(daily_report, "rebuild_recent",
+                        lambda now, **k: (_ for _ in ()).throw(OSError("PLANTED-report-text")))
+    clock = Clock()
+    w, _reader, _reddit = make(clock)
+    _one_pass_loop(monkeypatch, w, w.streams[X], clock)
+    msgs = [r.getMessage() for r in caplog.records if "daily report" in r.getMessage()]
+    assert msgs and all("OSError" in m and "PLANTED" not in m for m in msgs)
+
+
 def test_no_unit_before_min_delay_after_restart():
     clock = Clock()
     w, reader, _ = make(clock)
@@ -1042,3 +1108,55 @@ def test_stage0_new_registration_rest_and_ready_next_day_canary(tmp_path):
                                  rng=random.Random(1), sleep=clock.sleep)
     assert result.passed and pool.canary_labels() == ["acct_a", "acct_b"]
     print("STAGE0 SMOKE: rest gate, ready survives running save, next-day canary includes new account")
+
+
+# --- S-XDrift: the query-ID boundary runs at every unit boundary before any X request -----------------------------
+
+def test_query_boundary_runs_before_each_request_and_a_hook_refusal_pauses_the_pass():
+    from api.data.attention import x_proxy as xpx
+    clock = Clock()
+    kwargs, reader, _ = fakes(clock, q=queries(x_backfill_days=0))
+    calls, binds = [], []
+
+    def boundary(config, pool, cache_root, now):
+        calls.append((len(reader.calls), cache_root, now))
+
+    start = SimpleNamespace(readers={"acct_a": reader}, fallback=None, close=lambda: None,
+                            query_boundary=boundary, bind_query=binds.append)
+    kwargs["x_start"] = lambda _cfg: start
+    w = apr.AttentionPcWorker(**kwargs)
+    w.streams[X].run_pass()
+    assert calls[0][:2] == (0, cache.CACHE_ROOT) and calls[0][2].tzinfo is not None  # before the first request
+    assert len(calls) >= 2  # every unit boundary, the canary's included
+
+    def refuse(*args):
+        raise xpx.ProxyFailure("proxy_config")
+
+    start2 = SimpleNamespace(readers={"acct_a": reader}, fallback=None, close=lambda: None, query_boundary=refuse)
+    kwargs2, _, _ = fakes(Clock(clock() + timedelta(days=1)), q=queries(x_backfill_days=0))
+    kwargs2["x_start"] = lambda _cfg: start2
+    assert apr.AttentionPcWorker(**kwargs2).streams[X].run_pass() == "proxy_config"
+
+
+def test_harvest_runs_only_at_unit_boundaries_when_enabled_and_never_stops_a_pass():
+    """S-Cookie-X CX-1: the start's harvest hook runs between units (never while one is in flight), only with
+    `x_cookie_harvest_enabled`; a failing harvest is logged by class and collection continues."""
+    clock = Clock()
+    kwargs, reader, _ = fakes(clock, q=queries(x_backfill_days=0, x_cookie_harvest_enabled=True))
+    calls = []
+
+    def harvest(config, pool, now):
+        calls.append((len(reader.sent), now, pool.labels))
+        raise RuntimeError("boom")
+
+    start = SimpleNamespace(readers={"acct_a": reader}, fallback=None, close=lambda: None, harvest=harvest)
+    kwargs["x_start"] = lambda _cfg: start
+    assert apr.AttentionPcWorker(**kwargs).streams[X].run_pass() == "done"
+    assert calls[0][0] == 0 and calls[0][1].tzinfo is not None and calls[0][2] == ["acct_a"]
+    assert len(calls) >= 2 and reader.coin_units()  # every boundary; the failure never stopped collection
+    off, reader_off, _ = fakes(Clock(clock() + timedelta(days=1)), q=queries(x_backfill_days=0))
+    off["x_start"] = lambda _cfg: SimpleNamespace(readers={"acct_a": reader_off}, fallback=None,
+                                                  close=lambda: None, harvest=harvest)
+    n = len(calls)
+    apr.AttentionPcWorker(**off).streams[X].run_pass()
+    assert len(calls) == n and reader_off.coin_units()  # default off: never called

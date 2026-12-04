@@ -67,6 +67,7 @@ from pathlib import Path
 from api.data import cache
 from api.data.attention import (
     collector_heartbeat,
+    daily_facts,
     pc_adapter,
     pc_pace,
     reddit_items,
@@ -257,6 +258,23 @@ class Stream:
         return None
 
     rotation = False
+    _snapshot_day: date | None = None
+
+    def _snapshot(self, q: web_queries.Queries, syms: list[str]) -> None:
+        """Contract D: the day's universe for this stream's Discovery source, once per UTC day (never stops a pass)."""
+        now = _utc(self.worker.clock())
+        if self._snapshot_day == now.date():
+            return
+        x = self.source == X_SOURCE
+        amb = q.ambiguous[X_SOURCE if x else REDDIT_SOURCE]
+        try:
+            daily_facts.write_universe_snapshot(
+                now.date(), "xsearch" if x else "reddit", eligible_symbols=[s for s in syms if s not in amb],
+                ambiguous_symbols=sorted(amb & set(q.coins)), now=now, switches=x_pool.facts_switches(q.config),
+                method_order=[X_SOURCE] if x else list(q.config.reddit_impl_order))
+            self._snapshot_day = now.date()
+        except Exception as exc:  # noqa: BLE001 - facts never stop collection
+            log.warning("attention pc %s universe snapshot skipped: %s", self.source, type(exc).__name__)
 
     def _health_schedule(self, q, src, syms) -> None:
         """Persist the actual scheduling mode and upper interval, never a consumer-side guess."""
@@ -340,6 +358,10 @@ class Stream:
         """When the second wake source is next due (default: None, there is none)."""
         return None
 
+    def _control(self, q, src) -> str | None:
+        """Sources without separate control-plane work have nothing to run here."""
+        return None
+
     def _behind(self, now: datetime) -> datetime:
         q = self.worker.queries()
         try:
@@ -382,6 +404,10 @@ class Stream:
                 log.warning("attention pc %s state unreadable: source paused, file kept", self.source)
                 return "state_error"
             syms = self._symbols(q)
+            self._snapshot(q, syms)
+            control_reason = self._control(q, src)
+            if control_reason is not None:
+                return control_reason
             self._health_schedule(q, src, syms)
             today = _utc(self.worker.clock()).date()
             hold = src.pause_reason() or ("budget_spent" if src.budget_spent() else "not_reached")
@@ -412,6 +438,8 @@ class XStream(Stream):
     def __init__(self, worker, source, rng):
         super().__init__(worker, source, rng)
         self._start = None
+        self._mixed_units = 0
+        self._ordinary_stale: set[str] = set()
 
     @property
     def rotation(self) -> bool:  # owner Q10: X runs in rotation mode
@@ -433,6 +461,37 @@ class XStream(Stream):
 
     def _pool(self, config) -> x_pool.XPool:
         return x_pool.from_config(config, clock=self.worker.clock)
+
+    def schedule(self, outcome: str | None = None) -> datetime:
+        due = super().schedule(outcome)
+        q = self.worker.queries()
+        if q.config.x_proxy_policy_path is None:
+            return due
+        try:
+            wake = self._pool(q.config).proxy_health_wake(q.config.x_proxy_health_interval_seconds)
+        except x_pool.XPoolStateError:
+            return min(due, _utc(self.worker.clock()) + timedelta(seconds=RECHECK_SECONDS))
+        if wake is None:
+            return due
+        now = _utc(self.worker.clock())
+        return min(due, max(wake, now + timedelta(seconds=RECHECK_SECONDS)))
+
+    def _control(self, q, src) -> str | None:
+        if q.config.x_proxy_policy_path is None and not q.config.x_proxy_required:
+            return None
+        if not q.config.x_accounts:
+            return "not_configured"
+        start = self._reader(q.config)
+        if start is None:
+            return "start_refused"
+        try:
+            start.reconcile(q.config, self._pool(q.config))
+        except Exception as failure:
+            from api.data.attention.x_proxy import ProxyFailure
+            if isinstance(failure, ProxyFailure):
+                return failure.reason
+            raise
+        return None
 
     def _sizing(self, q, src, syms) -> dict:
         from api.data.attention import x_capacity
@@ -491,7 +550,7 @@ class XStream(Stream):
         finally:
             self.worker.x_cleanup()
 
-    def _next_due(self, trickle: pc_pace.Trickle, src: pc_pace.PcSource, config) -> datetime:
+    def _next_due(self, trickle: pc_pace.Trickle, src: pc_pace.PcSource, config, *, label=None, pool=None) -> datetime:
         """The configured delay from the end of the last unit; spread over the day in BASELINE."""
         w = self.worker
         now = _utc(w.clock())
@@ -499,7 +558,24 @@ class XStream(Stream):
         if w.x_spread_over_day and w.mode(now) == "baseline":
             units = max(1, src.effective_budget() // config.x_sample_n)
             due = max(due, now + timedelta(seconds=DAY_S / units))
+        if config.x_variation_enabled and label:
+            from api.data.attention import x_behaviour
+            variation = x_behaviour.variation(label, now.date(), page_cap=xr.PAGE_ENTRIES, enabled=True)
+            due = now + (due - now) * variation.pause_multiplier
+        if pool is not None and not pool.usable():
+            ends = [hold[1] for x in pool.labels if (hold := pool.b3_hold(x)) and hold[1]]
+            if ends:
+                due = max(due, min(ends))
         return due
+
+    @staticmethod
+    def vary_order(items, config, label, today):
+        from itertools import groupby
+        from api.data.attention import x_behaviour
+        variation = x_behaviour.variation(label or "", today, page_cap=xr.PAGE_ENTRIES,
+                                          enabled=config.x_variation_enabled)
+        return [item for group in variation.order_groups(
+            [list(group) for _, group in groupby(items, key=lambda item: item[1])]) for item in group]
 
     def _pass(self, q, src, syms, stop_at):
         w, c = self.worker, q.config
@@ -521,6 +597,7 @@ class XStream(Stream):
         tried: set[tuple[str, date]] = set()  # this pass only: a missing coin-day waits for a later pass
         while True:
             items = [item for item in self.queue(q, syms) if item not in tried]
+            items = self.vary_order(items, c, pool.peek(), _utc(w.clock()).date())
             if not items:
                 return "done"
             if src.is_paused() or (pool.is_paused() and pool.resume_at() is None):
@@ -533,6 +610,27 @@ class XStream(Stream):
             if stop_at is not None and due >= stop_at:
                 return "host_stopped"
             w._wait_until(due)
+            # Reconcile private/config snapshots at EVERY unit boundary, including
+            # a pending canary. A route revision never shares a partial sample.
+            q = w.queries()
+            c = q.config
+            boundary = getattr(start, "query_boundary", None)  # S-XDrift: static check, then bind the active ID
+            try:
+                if hasattr(start, "reconcile"):
+                    start.reconcile(c, pool)
+                if boundary is not None:
+                    boundary(c, pool, cache.CACHE_ROOT, _utc(w.clock()))
+            except Exception as exc:
+                from api.data.attention.x_proxy import ProxyFailure
+                if isinstance(exc, ProxyFailure):
+                    return exc.reason
+                raise
+            harvest = getattr(start, "harvest", None)  # S-Cookie-X CX-1: between units, never inside one
+            if harvest is not None and c.x_cookie_harvest_enabled:
+                try:
+                    harvest(c, pool, _utc(w.clock()))
+                except Exception as exc:  # noqa: BLE001 - a harvest never stops collection; the class only
+                    log.warning("attention pc %s harvest failed: %s", X_SOURCE, type(exc).__name__)
             if not pool.canary_passed_today():
                 canary = x_pool.run_daily_canary(pool, start.readers, src, c, rng=self.rng, sleep=w._sleep,
                                                  fallback=start.fallback)
@@ -558,7 +656,8 @@ class XStream(Stream):
             try:
                 out = x_pool.run_unit(pool, start.readers, src, c, symbol=symbol, day=day, query=query,
                                       coin=x_filters.Coin(symbol, entry["name"]), policy=policy, rng=self.rng,
-                                      sleep=w._sleep, fallback=start.fallback)
+                                      sleep=w._sleep, fallback=start.fallback,
+                                      bind=getattr(start, "bind_query", None))
                 for message in pool.log[log_start:]:
                     if " parse drop " in message:
                         log.warning("attention pc %s", message)
@@ -576,7 +675,12 @@ class XStream(Stream):
                                reason="fetched" if stored else "zero_unconfirmed" if out.result else out.reason,
                                attempted=out.attempts > 0, result=out.result if stored else None)
             self._health_schedule(q, src, syms)
-            due = self._next_due(trickle, src, c)
+            if out.result is not None:
+                self._mixed_units += 1
+            if x_pool.run_mixed(pool, start.readers, src, c, units_since_last=self._mixed_units,
+                                stale=self._ordinary_stale):
+                self._mixed_units = 0
+            due = self._next_due(trickle, src, c, label=out.label, pool=pool)
             if out.reason in ("budget_spent", "too_early"):
                 return out.reason
             if pool.resume_at() is not None:
@@ -864,16 +968,26 @@ class AttentionPcWorker:
                  reddit_ledger: Callable[[], reddit_items.Ledger | None] | None = None,
                  seed: int | None = None, discovery_path: Path | None = None,
                  ledger_retention_days: int = LEDGER_RETENTION_DAYS_DEFAULT, x_spread_over_day: bool = True,
-                 x_rotation: bool = True, reddit_stream: bool | None = None):
+                 x_rotation: bool = True, reddit_stream: bool | None = None,
+                 queries_path: Path | None = None, live_methods: Callable | None = None):
         self.clock = clock or _default_clock
         self.started_at = _utc(self.clock())  # refuses a naive clock
         if not isinstance(ledger_retention_days, int) or isinstance(ledger_retention_days, bool) \
                 or ledger_retention_days < 1:
             raise ValueError("ledger retention must be at least one day")
         self._wait = wait or _default_wait
-        self.queries = queries or web_queries.load_merged
+        if queries_path is not None and not Path(queries_path).is_absolute():
+            raise ValueError("trusted query path must be absolute")
+        self.queries_path = Path(queries_path) if queries_path is not None else None
+        self.queries = queries or (lambda: web_queries.load_merged(self.queries_path))
         self.symbols = symbols or _default_symbols
-        self.x_start = x_start or _default_x_start
+        if x_start is None and self.queries_path is not None:
+            def trusted_start(config):
+                from api.data.attention import twscrape_reader
+                return twscrape_reader.start(config, config_path=self.queries_path)
+            self.x_start = trusted_start
+        else:
+            self.x_start = x_start or _default_x_start
         self.x_cleanup = x_cleanup or _default_x_cleanup
         self.reddit_client = reddit_client or reddit_web.make_client
         self.reddit_ledger = reddit_ledger or _default_ledger
@@ -886,6 +1000,11 @@ class AttentionPcWorker:
         self.threads: dict[str, threading.Thread] = {}
         kinds = {X_SOURCE: XStream, REDDIT_SOURCE: RedditStream}
         self.streams: dict[str, Stream] = {s: kinds[s](self, s, random.Random(seed)) for s in pc_sources(discovery_path)}
+        if REDDIT_SOURCE in self.streams:  # S-RCore-B: one stream per enabled live method; none named: unchanged
+            from api.data import attention_pc_live  # lazy: it subclasses `Stream`
+            from api.data.attention import reddit_core
+            self.streams.update(attention_pc_live.build(self, live_methods or reddit_core.resolve_methods,
+                                                        random.Random(seed)))
 
     def mode(self, now: datetime) -> str:
         """`baseline` when up since before 00:00 UTC of `now`'s day, else `degraded` (host uptime, never an hour)."""
@@ -945,11 +1064,20 @@ class AttentionPcWorker:
                 self._wait_until(due - lead)
                 outcome = stream.run_pass()
                 log.info("attention pc %s pass: %s", stream.source, outcome)
+                self._daily_report()
             except _Stopped:
                 break
             except Exception as exc:  # noqa: BLE001 - the loop must never die; never the message
                 log.warning("attention pc %s pass failed: %s", stream.source, type(exc).__name__)
                 outcome = "failed"
+
+    def _daily_report(self) -> None:
+        """S-Report RP-3: at each pass end rebuild the recent days whose evidence changed (a settle revises D)."""
+        try:
+            from api.analytics.attention import daily_report  # analytics layer: imported at use
+            daily_report.rebuild_recent(_utc(self.clock()))
+        except Exception as exc:  # noqa: BLE001 - the report never stops collection; never the message
+            log.warning("attention pc daily report skipped: %s", type(exc).__name__)
 
 
 # --- log rotation -----------------------------------------------------------------------------------------------------
