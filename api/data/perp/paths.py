@@ -25,7 +25,12 @@ DAILY_SERIES = frozenset({
 def perp_root() -> Path:
     """Resolve the configured root, refusing noncanonical roots inside checkout."""
     raw = os.environ.get("SCREENER_PERP_ROOT")
-    root = Path(raw) if raw else cache.CACHE_ROOT / "perp"
+    if raw:
+        root = Path(raw)
+    elif os.environ.get("SCREENER_DATA_ROOT") and cache._same_path(cache.CACHE_ROOT, cache.DEFAULT_CACHE_ROOT):
+        root = cache.data_root() / "perp"
+    else:
+        root = cache.cache_root() / "perp"
     checkout = Path(__file__).resolve().parents[3]
     resolved = root.resolve()
     canonical_default = (cache.DEFAULT_CACHE_ROOT / "perp").resolve()

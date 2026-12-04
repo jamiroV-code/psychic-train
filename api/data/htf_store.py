@@ -27,12 +27,13 @@ _HASH = re.compile(r'^[0-9a-f]{64}$')
 
 
 def private_root(root=None):
-    base = Path(os.environ.get('LOCALAPPDATA', Path.home() / '.local' / 'share')) / 'my_site' / 'htf'
+    if os.environ.get('SCREENER_DATA_ROOT') or not cache._same_path(cache.CACHE_ROOT, cache.DEFAULT_CACHE_ROOT):
+        base = cache.data_root() / 'htf'
+    else:
+        base = Path(os.environ.get('LOCALAPPDATA', Path.home() / '.local' / 'share')) / 'my_site' / 'htf'
     original = Path(root if root is not None else os.environ.get('SCREENER_HTF_ROOT', base)).absolute()
     path = Path(os.path.abspath(original))
-    protected = [Path(__file__).resolve().parents[2], Path(os.path.abspath(cache.CACHE_ROOT))]
-    if cache.CACHE_ROOT.name == 'cache' and cache.CACHE_ROOT.parent.name == 'data':
-        protected.append(Path(os.path.abspath(cache.CACHE_ROOT)).parents[2])
+    protected = [Path(__file__).resolve().parents[2], Path(os.path.abspath(cache.cache_root()))]
     if any(path.is_relative_to(p) or p.is_relative_to(path) for p in protected):
         raise StoreError('Private HTF storage must be outside source and market-cache roots')
     # Inspect the original traversal too: normalizing link/../ must not erase

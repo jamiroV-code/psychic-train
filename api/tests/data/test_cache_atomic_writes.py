@@ -165,7 +165,7 @@ def test_no_bypass(isolated_cache):
 
 
 def test_isolation_canary(isolated_cache, tmp_path):
-    assert cache.CACHE_ROOT == tmp_path
+    assert cache.CACHE_ROOT == tmp_path / "cache"
     assert watchlist_store.DEFAULT_WATCHLIST_PATH == tmp_path / "watchlist.json"
 
 

@@ -32,6 +32,8 @@ def test_perp_root_defaults_under_cache_root(tmp_path, monkeypatch):
 
 def test_perp_root_accepts_canonical_checkout_cache_default(monkeypatch):
     monkeypatch.delenv("SCREENER_PERP_ROOT", raising=False)
+    monkeypatch.delenv("SCREENER_DATA_ROOT", raising=False)
+    monkeypatch.delenv("SCREENER_CACHE_ROOT", raising=False)
     monkeypatch.setattr(cache, "CACHE_ROOT", cache.DEFAULT_CACHE_ROOT)
     assert paths.perp_root() == cache.DEFAULT_CACHE_ROOT / "perp"
 

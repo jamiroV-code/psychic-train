@@ -25,7 +25,7 @@ def _isolate(isolated_cache, tmp_path, monkeypatch):
 
 def test_isolated_cache_redirects_cache_root(tmp_path):
     """Canary: the autouse isolation is really in effect inside a test."""
-    assert cache.CACHE_ROOT == tmp_path
+    assert cache.CACHE_ROOT == tmp_path / "cache"
     assert watchlist_store.DEFAULT_WATCHLIST_PATH == tmp_path / "watchlist.json"
 
 

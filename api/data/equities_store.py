@@ -24,7 +24,8 @@ import threading
 from pathlib import Path
 
 _EQUITIES_ENV = "SCREENER_EQUITIES_PATH"
-DEFAULT_EQUITIES_PATH = Path(__file__).resolve().parent / "equities.json"
+_CANONICAL_EQUITIES_PATH = Path(__file__).resolve().parent / "equities.json"
+DEFAULT_EQUITIES_PATH = _CANONICAL_EQUITIES_PATH
 
 TICKER_RE = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
 
@@ -54,8 +55,15 @@ class TickerNotFoundError(Exception):
 
 
 def equities_path() -> Path:
+    if os.path.normcase(os.path.abspath(DEFAULT_EQUITIES_PATH)) != os.path.normcase(os.path.abspath(_CANONICAL_EQUITIES_PATH)):
+        return DEFAULT_EQUITIES_PATH
     override = os.environ.get(_EQUITIES_ENV)
-    return Path(override) if override else DEFAULT_EQUITIES_PATH
+    if override:
+        return Path(override)
+    if os.environ.get("SCREENER_DATA_ROOT"):
+        from api.data import cache
+        return cache.data_root() / "equities.json"
+    return DEFAULT_EQUITIES_PATH
 
 
 def normalize_ticker(ticker: str) -> str:

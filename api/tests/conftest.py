@@ -26,13 +26,23 @@ import pytest
 from api.data import cache
 
 
+@pytest.fixture(autouse=True)
+def _clear_telegram_env(monkeypatch):
+    """Ensure ambient Telegram credentials never leak into automated tests."""
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
+
+
 @pytest.fixture
 def isolated_cache(tmp_path, monkeypatch):
-    """Redirect the Parquet cache root at a throwaway directory for one test.
+    """Redirect the Parquet cache root and SCREENER_DATA_ROOT at a throwaway directory.
 
-    `cache.ohlcv_path` reads `CACHE_ROOT` at call time, so patching the module
-    attribute is sufficient — no path is bound at import.
+    Sets `cache.CACHE_ROOT = tmp_path / "cache"` and `SCREENER_DATA_ROOT = str(tmp_path)`
+    so sibling `{cache,htf,direction,perp,state,quarantine,logs}` directories stay
+    strictly isolated inside `tmp_path`.
     """
-    monkeypatch.setattr(cache, "CACHE_ROOT", tmp_path)
+    cache_dir = tmp_path / "cache"
+    monkeypatch.setattr(cache, "CACHE_ROOT", cache_dir)
+    monkeypatch.setenv("SCREENER_DATA_ROOT", str(tmp_path))
     cache.bootstrap_cache_dirs()
-    return tmp_path
+    return cache_dir
