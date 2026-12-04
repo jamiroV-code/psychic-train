@@ -86,14 +86,21 @@ def report_error(label: str, exc: BaseException, status: object = None) -> None:
 def _reader_status_config():
     from api.data.attention import web_queries
 
-    return web_queries.load().config
-
+    return web_queries.load_runtime_effective().config
 
 def reader_status() -> int:
     """The X reader's health from local state only; the library is never imported here."""
-    from api.data.attention import twscrape_reader as tr
+    from api.data.attention import twscrape_reader as tr, web_queries
 
-    h = tr.reader_status(_reader_status_config(), env=os.environ, now=datetime.now(UTC),
+    try:
+        config = _reader_status_config()
+    except web_queries.QueriesError:
+        print("reader_status pause_reason=local_config_invalid")
+        return 2
+    if not config.x_accounts:
+        print("reader_status reason=not_configured")
+        return 0
+    h = tr.reader_status(config, env=os.environ, now=datetime.now(UTC),
                          dist_lookup=tr.find_dist, platform=tr.platform_key(), curl_record=tr.read_install_record())
     for line in tr.status_lines(h):
         print(line)

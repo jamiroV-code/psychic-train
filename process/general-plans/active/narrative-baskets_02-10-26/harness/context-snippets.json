@@ -1,0 +1,26 @@
+{
+  "task": "W8d3",
+  "sources": [
+    {
+      "file": "process/general-plans/active/narrative-baskets_02-10-26/narrative-baskets-xreddit-collector_PLAN_21-10-26.md",
+      "section": "W8d3 local-only X account config override",
+      "contract": "Runtime X account settings come only from the ignored local sibling; owner-only loaders remain unchanged; invalid local config fails closed for X while Reddit remains independent."
+    },
+    {
+      "file": "process/general-plans/active/narrative-baskets_02-10-26/narrative-baskets-xreddit-collector-w8d3_REF_11-11-26.md",
+      "section": "Goal and contract / Safety and delivery",
+      "contract": "Use synthetic fixtures only; do not inspect local account material or make provider calls; independent review and plan gates remain mandatory."
+    },
+    {
+      "file": "api/data/attention/web_queries.py",
+      "symbols": ["load", "load_merged", "load_runtime_effective", "load_runtime_merged", "guard_account_directory"],
+      "contract": "Owner loader calls remain owner-only; runtime loaders apply the local X-only override and sanitize invalid local config."
+    },
+    {
+      "file": "api/data/attention/x_pool.py",
+      "symbols": ["read_ready", "write_ready", "from_config"],
+      "contract": "Readiness operations validate the external account directory and expected child paths before file access."
+    }
+  ],
+  "privacy": "All examples and fixtures are synthetic. No real local config, database, cookie, or account settings were inspected or included."
+}

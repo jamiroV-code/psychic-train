@@ -90,32 +90,38 @@ def _day(value) -> bool:
 
 
 def read_ready(directory: str | Path) -> dict:
-    """Read only label/timestamp marks, never account databases or secrets. Bad evidence is not ready."""
+    """Read only label/timestamp marks after validating the external account directory."""
     if not directory:
         return {}
+    from api.data.attention.web_queries import guard_account_directory
+    d = guard_account_directory(directory)
     try:
-        marks = json.loads((Path(directory) / READY_FILE).read_text(encoding="utf-8"))
+        marks = json.loads((d / READY_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     if not isinstance(marks, dict):
         return {}
     return {label: at for label, at in marks.items()
-            if LABEL_RE.fullmatch(label) and at is not None and _iso(at)}
+            if isinstance(label, str) and LABEL_RE.fullmatch(label) and at is not None and _iso(at)}
 
 
 def write_ready(directory: str | Path, label: str, now: datetime, *, labels) -> None:
     """Separate atomic owner file: a collector pool save cannot overwrite these marks."""
     if label not in labels or not LABEL_RE.fullmatch(label) or not directory:
         raise ValueError("configured label and accounts directory required")
-    marks = read_ready(directory)
+    from api.data.attention.web_queries import guard_account_directory
+    d = guard_account_directory(directory, labels)
+    marks = read_ready(d)
     marks[label] = _utc(now).isoformat()
-    cache._atomic_write_json(marks, Path(directory) / READY_FILE)
+    cache._atomic_write_json(marks, d / READY_FILE)
 
 
 def from_config(config: CollectorConfig, *, clock: Callable[[], datetime]) -> XPool:
+    from api.data.attention.web_queries import guard_account_directory
+    d = guard_account_directory(config.x_accounts_db_path, config.x_accounts)
     pool = XPool(list(config.x_accounts), clock=clock, cap=config.x_account_daily_cap,
-                 rest_days=config.x_account_rest_days, ready=read_ready(config.x_accounts_db_path))
-    pool.ready_directory = config.x_accounts_db_path
+                 rest_days=config.x_account_rest_days, ready=read_ready(d))
+    pool.ready_directory = d
     return pool
 
 

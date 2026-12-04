@@ -1,0 +1,6 @@
+{
+  "riskClass": "permission, secret, or trust-boundary logic",
+  "workDescription": "W8d3: load X account settings only from an ignored local sibling, fail closed for X on invalid configuration, and reject unsafe account-directory paths before I/O.",
+  "approver": "Owner — explicit ENTER EXECUTE MODE and workflow confirmation",
+  "mustStopBeforeFinalize": true
+}

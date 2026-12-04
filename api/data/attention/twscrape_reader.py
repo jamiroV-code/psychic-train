@@ -373,10 +373,14 @@ def accounts_problems(config: CollectorConfig, *, repo_root: Path = REPO_ROOT, p
     d = Path(raw)
     if not d.is_absolute():
         return ["accounts_path_not_absolute"]
-    if _inside(d, repo_root):
-        return ["accounts_path_in_repo"]
-    if not d.is_dir():
-        return ["accounts_path_missing"]
+    try:
+        if _inside(d, repo_root):
+            return ["accounts_path_in_repo"]
+        if not d.is_dir():
+            return ["accounts_path_missing"]
+        d = web_queries.guard_account_directory(raw, config.x_accounts, repo_root=repo_root)
+    except ValueError:
+        return ["accounts_path_invalid"]
     labels = list(config.x_accounts)
     if not 1 <= len(labels) <= config.x_pool_max:
         return ["pool_size"]
@@ -393,9 +397,8 @@ def accounts_problems(config: CollectorConfig, *, repo_root: Path = REPO_ROOT, p
                 return ["permissions"]
     return []
 
-
 def _ages_path(config: CollectorConfig) -> Path:
-    return Path(config.x_accounts_db_path) / COOKIE_AGES
+    return web_queries.guard_account_directory(config.x_accounts_db_path, config.x_accounts) / COOKIE_AGES
 
 
 def cookie_ages(config: CollectorConfig, *, now: datetime) -> dict[str, int | None]:
@@ -1019,9 +1022,10 @@ def _child(stdin: str, env: Mapping[str, str]) -> dict:
     try:
         req = json.loads(stdin)
         label, db, query, kv = req["label"], Path(req["db"]), req["query"], dict(req["kv"])
-        config = web_queries.validate_config(web_queries.load().config.as_dict())
+        config = web_queries.load_runtime_effective().config
+        db = web_queries.guard_account_directory(config.x_accounts_db_path, config.x_accounts) / f"{label}.db"
         if (label not in config.x_accounts or config.x_connection_style != "plain"
-                or db.resolve() != (Path(config.x_accounts_db_path) / f"{label}.db").resolve()
+                or Path(req["db"]).resolve() != db.resolve()
                 or not isinstance(query, str) or set(kv) - {"product", "cursor"}):
             return {"status": "refused", "reason": "request"}
         identities = config.x_account_identities if config.x_identity_enabled else {}
@@ -1078,9 +1082,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.mark_ready:
         try:
-            config = web_queries.load().config
-            x_pool.write_ready(config.x_accounts_db_path, args.mark_ready, datetime.now(UTC),
-                               labels=config.x_accounts)
+            config = web_queries.load_runtime_effective().config
+            directory = web_queries.guard_account_directory(config.x_accounts_db_path, config.x_accounts)
+            x_pool.write_ready(directory, args.mark_ready, datetime.now(UTC), labels=config.x_accounts)
         except (OSError, ValueError):
             print("ready status=refused")
             return 2
@@ -1092,7 +1096,7 @@ def main(argv: list[str] | None = None) -> int:
         print("refresh status=no_cookies_in_env")
         return 2
     try:
-        refresh_cookies(args.refresh_cookies, cookies, config=web_queries.load().config,
+        refresh_cookies(args.refresh_cookies, cookies, config=web_queries.load_runtime_effective().config,
                         now=datetime.now(UTC))
     except (XStartRefused, RefreshFailed, ValueError) as e:
         reasons = getattr(e, "reasons", None)

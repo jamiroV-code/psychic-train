@@ -405,3 +405,142 @@ def test_account_cap_and_rest_rejected_when_invalid(doc, key, bad):
     doc["collector"][key] = bad
     with pytest.raises(wq.QueriesError, match=key):
         wq.validate(doc)
+
+
+# W8d3: all account material below is synthetic and confined to temporary files.
+@pytest.fixture
+def local_x_config(doc, tmp_path, monkeypatch, attention_cache):
+    base = tmp_path / "owner" / "attention_queries.json"
+    base.parent.mkdir()
+    doc["collector"].update(x_accounts=["alpha"], x_accounts_db_path="",
+                            x_identity_enabled=False, x_account_identities={})
+    base.write_text(json.dumps(doc), encoding="utf-8")
+    monkeypatch.setattr(wq, "QUERIES_PATH", base)
+    monkeypatch.setattr(wq, "placed_symbols", lambda: [])
+    return base, base.with_name("attention_queries.local.json"), doc
+
+
+def _runtime_loader(name):
+    loader = getattr(wq, name, None)
+    assert callable(loader), f"W8d3 requires {name}"
+    return loader
+
+
+@pytest.mark.parametrize("name", ["load_runtime_effective", "load_runtime_merged"])
+@pytest.mark.parametrize("empty", [False, True])
+@pytest.mark.parametrize("identity", [False, True])
+def test_runtime_absent_or_empty_clears_tracked_x(local_x_config, name, empty, identity):
+    base, local, owner = local_x_config
+    if identity:
+        _coherent_identity(owner, "plain")
+        base.write_text(json.dumps(owner), encoding="utf-8")
+    if empty:
+        local.write_text("{}", encoding="utf-8")
+    result = _runtime_loader(name)()
+    assert not result.config.x_accounts
+    assert not result.config.x_accounts_db_path
+    assert not result.config.x_identity_enabled
+    assert not result.config.x_account_identities
+    assert wq.load().config.x_accounts == ("alpha",)
+    assert wq.load().config.x_identity_enabled is identity
+
+
+@pytest.mark.parametrize("name", ["load_runtime_effective", "load_runtime_merged"])
+def test_runtime_pair_preserves_owner_identity_and_reddit(local_x_config, tmp_path, monkeypatch, name):
+    base, local, owner = local_x_config
+    identity = _coherent_identity(owner, "plain")
+    base.write_text(json.dumps(owner), encoding="utf-8")
+    db = tmp_path / "synthetic-account-directory"
+    db.mkdir()
+    local.write_text(json.dumps({"x_accounts": ["alpha"], "x_accounts_db_path": str(db)}), encoding="utf-8")
+    cwd = tmp_path / "different-working-directory"
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    effective = _runtime_loader(name)()
+    tracked = wq.load_merged()
+    assert effective.config.x_accounts == ("alpha",)
+    assert effective.config.x_accounts_db_path == str(db)
+    assert effective.config.x_account_identities == {"alpha": identity}
+    assert tracked.config.x_accounts_db_path == ""
+    assert tracked.config.x_identity_enabled
+    assert effective.subreddits == tracked.subreddits
+    assert wq.stream_subreddits(effective) == wq.stream_subreddits(tracked)
+    assert effective.config.reddit_daily_request_budget == tracked.config.reddit_daily_request_budget
+
+
+def test_owner_loaders_never_consult_local_sibling(local_x_config, monkeypatch):
+    from pathlib import Path
+    base, local, _ = local_x_config
+    local.write_text("invalid synthetic sentinel", encoding="utf-8")
+    original = Path.open
+    def guarded(path, *args, **kwargs):
+        assert path != local, "owner-only loader opened local sibling"
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "open", guarded)
+    assert wq.load().config.x_accounts == ("alpha",)
+    assert wq.load(path=base).config.x_accounts == ("alpha",)
+    assert wq.load_merged().config.x_accounts == ("alpha",)
+
+
+def _assert_safe_local_error(loader, local):
+    import traceback
+    with pytest.raises(wq.QueriesError) as caught:
+        loader()
+    assert str(caught.value) == "local_config_invalid"
+    rendered = "".join(traceback.format_exception(caught.type, caught.value, caught.tb))
+    # The traceback's source code is not private; neither exception message nor
+    # rendered exception chain may include the planted payload or filesystem detail.
+    assert caught.value.__suppress_context__
+    for sentinel in ("W8D3_PRIVATE_SENTINEL", str(local), local.name, "Permission denied",
+                     "During handling of the above exception", "direct cause"):
+        assert sentinel not in rendered
+
+
+@pytest.mark.parametrize("name", ["load_runtime_effective", "load_runtime_merged"])
+@pytest.mark.parametrize("payload", [
+    b"", b"{", b"\xff", b"\xef\xbb\xbf{}", b"[]", b"null",
+    b'{"W8D3_PRIVATE_SENTINEL":true}',
+    b'{"x_accounts":[]}', b'{"x_accounts_db_path":"W8D3_PRIVATE_SENTINEL"}',
+    b'{"x_accounts":[],"x_accounts":[],"x_accounts_db_path":""}',
+    b'{"collector":{"W8D3_PRIVATE_SENTINEL":true}}',
+    b'{"x_accounts":"W8D3_PRIVATE_SENTINEL","x_accounts_db_path":""}',
+    b'{"x_accounts":["../W8D3_PRIVATE_SENTINEL"],"x_accounts_db_path":""}',
+    b'{"x_accounts":["alpha","alpha"],"x_accounts_db_path":""}',
+    b'{"x_accounts":["a","b","c","d","e","f","g","h","i"],"x_accounts_db_path":""}',
+    b'{"x_accounts":[],"x_accounts_db_path":false}',
+    b'{"x_accounts":[],"x_accounts_db_path":"","x_identity_enabled":false}',
+])
+def test_invalid_local_config_is_fixed_safe_failure(local_x_config, name, payload):
+    _, local, _ = local_x_config
+    local.write_bytes(payload)
+    _assert_safe_local_error(_runtime_loader(name), local)
+
+
+@pytest.mark.parametrize("name", ["load_runtime_effective", "load_runtime_merged"])
+@pytest.mark.parametrize("error", [PermissionError, OSError, FileNotFoundError])
+def test_local_io_errors_only_missing_means_absence(local_x_config, monkeypatch, name, error):
+    from pathlib import Path
+    _, local, _ = local_x_config
+    local.write_text("{}", encoding="utf-8")
+    original = Path.open
+    def fail_local(path, *args, **kwargs):
+        if path == local:
+            raise error(13, "W8D3_PRIVATE_SENTINEL Permission denied", str(local))
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "open", fail_local)
+    loader = _runtime_loader(name)
+    if error is FileNotFoundError:
+        config = loader().config
+        assert not config.x_accounts and not config.x_accounts_db_path
+    else:
+        _assert_safe_local_error(loader, local)
+
+
+@pytest.mark.parametrize("name", ["load_runtime_effective", "load_runtime_merged"])
+def test_local_labels_cannot_replace_tracked_identity(local_x_config, tmp_path, name):
+    base, local, owner = local_x_config
+    _coherent_identity(owner, "plain")
+    base.write_text(json.dumps(owner), encoding="utf-8")
+    local.write_text(json.dumps({"x_accounts": ["beta"], "x_accounts_db_path": str(tmp_path)}),
+                     encoding="utf-8")
+    _assert_safe_local_error(_runtime_loader(name), local)

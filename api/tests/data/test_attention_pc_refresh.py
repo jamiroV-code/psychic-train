@@ -168,7 +168,10 @@ class RedditFake:
 
 def queries(**over) -> wq.Queries:
     q = wq.load()
-    return dataclasses.replace(q, config=dataclasses.replace(q.config, x_accounts=("acct_a",), **over))
+    account_dir = cache.CACHE_ROOT / "synthetic-x-accounts"
+    account_dir.mkdir(parents=True, exist_ok=True)
+    config = {"x_accounts": ("acct_a",), "x_accounts_db_path": str(account_dir), **over}
+    return dataclasses.replace(q, config=dataclasses.replace(q.config, **config))
 
 
 def fakes(clock: Clock, *, q=None, coins=COINS, reader=None, reddit=None, **kw):
@@ -447,6 +450,31 @@ def test_corrupt_state_pauses_source_and_keeps_file():
     assert w.streams[X].schedule("state_error") == T0 + timedelta(seconds=apr.RECHECK_SECONDS)
     assert reader.sent == [] and path.read_text(encoding="utf-8") == "{not json"
 
+
+def test_production_queries_are_resolved_by_stream(monkeypatch):
+    q = queries()
+    calls = []
+    monkeypatch.setattr(wq, "load_runtime_merged", lambda: calls.append("x") or q)
+    monkeypatch.setattr(wq, "load_merged", lambda: calls.append("reddit") or q)
+    worker = apr.AttentionPcWorker(clock=Clock(), symbols=lambda _q, _s: [])
+    assert worker.queries_for(X) is q
+    assert worker.queries_for(R) is q
+    assert calls == ["x", "reddit"]
+
+
+def test_invalid_runtime_x_config_fails_closed_at_initial_schedule(monkeypatch):
+    q = queries()
+    starts = []
+    def invalid():
+        raise wq.QueriesError("local_config_invalid")
+    monkeypatch.setattr(wq, "load_runtime_merged", invalid)
+    monkeypatch.setattr(wq, "load_merged", lambda: q)
+    worker = apr.AttentionPcWorker(clock=Clock(), symbols=lambda _q, _s: [],
+                                  x_start=lambda _c: starts.append(True))
+    assert worker.streams[X]._behind(T0) == T0 + timedelta(seconds=apr.RECHECK_SECONDS)
+    assert worker.streams[X].run_pass() == "start_refused"
+    assert worker.streams[R].source_state(worker.queries_for(R)).effective_budget() == 150
+    assert starts == []
 
 def test_naive_clock_refused():
     with pytest.raises(ValueError):

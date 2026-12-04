@@ -381,7 +381,7 @@ def test_fallback_child_refuses_enabled_identity_without_target_before_library_l
     identity = {"accept_language": "en-US", "region": "US", "timezone": "America/New_York",
                 "user_agent": "Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36"}
     config = cfg(d, labels=("acct1",), x_identity_enabled=True, x_account_identities={"acct1": identity})
-    monkeypatch.setattr(wq, "load", lambda: types.SimpleNamespace(config=config))
+    monkeypatch.setattr(wq, "load_runtime_effective", lambda: types.SimpleNamespace(config=config))
     monkeypatch.setattr(tr, "find_dist", lookup(curl=curl_dist()))
     monkeypatch.setattr(tr, "curl_status", lambda *args: "ok")
     monkeypatch.setattr(tr, "read_install_record", lambda: record())
@@ -962,7 +962,7 @@ def test_mark_ready_cli_never_loads_library_or_cookie_secrets(tmp_path, monkeypa
     from types import SimpleNamespace
 
     config = cfg(accounts(tmp_path))
-    monkeypatch.setattr(web_queries, "load", lambda: SimpleNamespace(config=config))
+    monkeypatch.setattr(web_queries, "load_runtime_effective", lambda: SimpleNamespace(config=config))
     monkeypatch.setattr(tr, "load_library", lambda: pytest.fail("ready command loaded X library"))
     monkeypatch.delenv("X_REFRESH_COOKIES", raising=False)
     assert tr.main(["--mark-ready", "acct1"]) == 0

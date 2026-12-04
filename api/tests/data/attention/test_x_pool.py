@@ -451,3 +451,78 @@ def test_clock_rollback_cannot_clear_cap():
     clock.advance(days=-1)
     assert pool.reads_today("acct_a") == 20
     assert pool.account_state("acct_a") == ("locked", "account_cap")
+
+
+# W8d3 path-only boundary: no real account files are used.
+@pytest.mark.parametrize("operation", ["read", "write", "from_config"])
+@pytest.mark.parametrize("unsafe", ["relative", "repository"])
+def test_account_directory_guard_precedes_ready_io(tmp_path, monkeypatch, operation, unsafe):
+    from pathlib import Path
+    repository = Path(__file__).resolve().parents[4]
+    directory = Path("W8D3_PRIVATE_SENTINEL") if unsafe == "relative" else repository / "W8D3_PRIVATE_SENTINEL"
+    config = cfg(x_accounts=("acct_a",), x_accounts_db_path=str(directory))
+    accesses = []
+    original_open, original_mkdir = Path.open, Path.mkdir
+    def guarded_open(path, *args, **kwargs):
+        if path == directory or directory in path.parents:
+            accesses.append(("open", path))
+            raise AssertionError("unsafe directory opened before guard")
+        return original_open(path, *args, **kwargs)
+    def guarded_mkdir(path, *args, **kwargs):
+        if path == directory or directory in path.parents:
+            accesses.append(("mkdir", path))
+            raise AssertionError("unsafe directory created before guard")
+        return original_mkdir(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "open", guarded_open)
+    monkeypatch.setattr(Path, "mkdir", guarded_mkdir)
+    with pytest.raises(ValueError) as caught:
+        if operation == "read":
+            xp.read_ready(directory)
+        elif operation == "write":
+            xp.write_ready(directory, "acct_a", T0, labels=LABELS)
+        else:
+            xp.from_config(config, clock=Clock())
+    assert not accesses
+    assert "W8D3_PRIVATE_SENTINEL" not in str(caught.value)
+    assert str(directory) not in str(caught.value)
+
+
+@pytest.mark.parametrize("operation", ["read", "write", "from_config"])
+@pytest.mark.parametrize("child", ["acct_a.db", xp.READY_FILE, "cookie_ages.json", None])
+def test_account_symlinks_refused_without_target_io(tmp_path, monkeypatch, operation, child):
+    from pathlib import Path
+    target = tmp_path / "target"
+    target.mkdir()
+    sentinel = target / "W8D3_PRIVATE_SENTINEL"
+    sentinel.write_bytes(b"unchanged synthetic target")
+    directory = tmp_path / "accounts"
+    directory.mkdir()
+    link = directory / child if child else tmp_path / "linked-accounts"
+    try:
+        link.symlink_to(target if child is None else sentinel, target_is_directory=child is None)
+    except (OSError, NotImplementedError):
+        pytest.skip("host cannot create symlinks; W8d3 hybrid capable-host evidence required")
+    if child is None:
+        directory = link
+    config = cfg(x_accounts=("acct_a",), x_accounts_db_path=str(directory))
+    original = Path.open
+    accesses = []
+    def no_account_io(path, *args, **kwargs):
+        if path == directory or directory in path.parents or path == sentinel:
+            accesses.append(path)
+            raise AssertionError("account child opened before link guard")
+        return original(path, *args, **kwargs)
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "open", no_account_io)
+        with pytest.raises(ValueError) as caught:
+            if operation == "read":
+                xp.read_ready(directory)
+            elif operation == "write":
+                xp.write_ready(directory, "acct_a", T0, labels=LABELS)
+            else:
+                xp.from_config(config, clock=Clock())
+    assert not accesses
+    assert sentinel.read_bytes() == b"unchanged synthetic target"
+    assert not (target / xp.READY_FILE).exists()
+    assert "W8D3_PRIVATE_SENTINEL" not in str(caught.value)
+    assert str(directory) not in str(caught.value)

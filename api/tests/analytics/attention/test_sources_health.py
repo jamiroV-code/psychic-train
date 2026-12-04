@@ -33,6 +33,23 @@ def live(isolated_cache, tmp_path, monkeypatch):
     return tmp_path
 
 
+def test_x_health_marks_invalid_local_config_with_fixed_code(isolated_cache, monkeypatch):
+    monkeypatch.setattr(src, "_collector",
+                        lambda: (_ for _ in ()).throw(web_queries.QueriesError("private sentinel")))
+    health = src._health("xsearch_web", TODAY, NOW)
+    assert health is not None and health.paused is True
+    assert health.pause_reason == "local_config_invalid"
+    assert "private sentinel" not in str(health.model_dump())
+
+
+def test_x_health_keeps_missing_config_unconfigured(isolated_cache, monkeypatch):
+    put_state("xsearch_web")
+    monkeypatch.setattr(src, "_collector", lambda: web_queries.validate_config(dict(web_queries.DEFAULTS)))
+    health = src._health("xsearch_web", TODAY, NOW)
+    assert health is not None
+    assert (health.paused, health.pause_reason) == (False, None)
+    assert health.accounts == []
+
 def put_state(source, **over):
     s = {"budget_day": TODAY.isoformat(), "used": 120, "spent_day": None, "effective": 400, "clean_days": 2,
          "activity": {"day": TODAY.isoformat(), "units": 3, "warned": False}, "pause_until": None,
