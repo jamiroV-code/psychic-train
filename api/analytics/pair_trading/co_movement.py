@@ -427,3 +427,61 @@ def _grid(coin, pu, now) -> CoMoveGridResponse:
         fx_source_id=s.prov.fx_source_id if s is not None and s.prov else None,
         is_btc_reference=bkey is not None and s is not None and s.market is not None
         and (s.source_id, s.market.market) == bkey)
+
+
+# --- legs only (Phase 04 Step B1a, CR-P04-4; the functions above are unchanged) ----------------------------------
+
+def leg_rows(coin_ids: list[str], with_id: str, tf: str, window: str, now: datetime, *,
+             universe: universe_data.PairUniverse | None = None) -> list[CoMoveRow]:
+    """The `build_co_movement(tf, window, [], with_symbol=<with_id's symbol>)` rows of `coin_ids` only, in the
+    order given, from one read of those coins, `with_id` and `btc-reference`. The row code repeats `_compute`'s
+    loop (the add-only grant forbids a shared helper); `test_co_movement_legs.py` holds the two equal."""
+    _validate(tf, window)
+    pu = universe if universe is not None else universe_data.load(pd.Timestamp(now).date())
+    by_id = {c.coin_id: c for c in pu.coins if c.coin_id}
+    for cid in [*coin_ids, with_id]:
+        if cid not in by_id:
+            raise LegNotFound(f"{cid} is not in the Pair Trading list")
+    leg = by_id[with_id]
+    read = _read(list(dict.fromkeys([*coin_ids, with_id, BTC_SERIES])), tf, now)
+    rows = sources.load()
+    btc = read[BTC_SERIES]
+    bkey = _btc_key(btc)
+    ref = _Ctx(btc if btc.market is not None else None, btc, tf, now, rows,
+               missing_reason=f"BTC series ({BTC_SERIES}): {btc.state}")
+    leg_returns = log_returns(read[with_id]) if read[with_id].state in CARRIES_VALUE else None
+    hist_times = _history_times(ref.end)
+    out: list[CoMoveRow] = []
+    for cid in coin_ids:
+        c, s = by_id[cid], read[cid]
+        ctx = _Ctx(s, btc, tf, now, rows)
+        corr, st, span = ctx.corr(window)
+        c7, _, _ = ctx.corr("7d") if (tf, "7d") != ("1d", "7d") else (
+            Sourced(value=None, state="not-covered", reason="not shown: daily returns over 7 days"), None, None)
+        c90, _, _ = ctx.corr("90d")
+        since = s.unavailable_since
+        change = (_value(corr.state, "", corr.value.r - c90.value.r, s, ctx.end, rows, "difference in correlation",
+                         since) if corr.value is not None and c90.value is not None else
+                  Sourced(value=None, state=corr.state if corr.value is None else c90.state,
+                          reason=corr.reason or c90.reason))
+        ok = st is not None and st.state == "ok"
+
+        def num(v, unit, corr=corr, s=s, ctx=ctx, since=since):
+            return _value(corr.state, corr.reason, v, s, ctx.end, rows, unit, since)
+
+        if leg_returns is None:
+            with_leg = Sourced(value=None, state="unavailable-input", reason=f"leg {leg.symbol}: no returns")
+        else:
+            with_leg, _, _ = ctx.corr(window, leg_returns)
+        is_ref = bkey is not None and s.market is not None and (s.source_id, s.market.market) == bkey
+        out.append(CoMoveRow(
+            coin_id=c.coin_id, symbol=c.symbol, state=corr.state, reason=corr.reason, corr_btc=corr,
+            corr_btc_7d=c7, corr_btc_90d=c90, corr_btc_change_vs_90d=change,
+            beta_btc=num(st.beta if ok else None, "beta to BTC"),
+            residual_vol_per_day=num(st.residual_vol_per_day if ok else None, "per day"),
+            ratio_vol_per_day=num(st.ratio_vol_per_day if ok else None, "per day"),
+            corr_btc_history=ctx.history(hist_times), corr_with_leg=with_leg, span=span,
+            quote=s.market.quote if s.market else None, source_id=s.source_id,
+            market=s.market.market if s.market else None,
+            fx_source_id=s.prov.fx_source_id if s.prov else None, is_btc_reference=is_ref))
+    return out
