@@ -288,7 +288,7 @@ def _derivative_row(t: dict, cg: _Cg, sid: str | None, verified: bool, now) -> A
     return _row("coingecko-derivative", venue, symbol, label, DERIVATIVES, None, **common,
                 volume=v(t.get("volume_24h"), "US dollars, 24 h, as CoinGecko states it"),
                 open_interest=v(t.get("open_interest"), "US dollars, as CoinGecko states it"),
-                funding_rate=v(t.get("funding_rate"), "funding rate, as CoinGecko states it"),
+                funding_rate=v(t.get("funding_rate"), "percent per funding interval, as CoinGecko states it"),
                 perp_spot_gap=v(t.get("basis"), "basis: perp price vs its index, as CoinGecko states it"))
 
 
@@ -341,7 +341,8 @@ def _leg(row, coin, read: dict, rows, derivs: _Cg, now) -> ActivityLeg:
         matched, unmatched = [], []
         for t in (x for x in derivs.doc.get("tickers", []) if isinstance(x, dict)):
             sid = DERIVATIVE_SOURCE.get(t.get("exchange_id"))
-            if sid is not None and (sid, t.get("symbol")) in perps:
+            if sid is not None and (sid, activity_coingecko_derivatives.identity_symbol(
+                    t.get("exchange_id"), t.get("symbol"))) in perps:
                 matched.append(_derivative_row(t, derivs, sid, True, now))
             elif t.get("index_id") == row.symbol:
                 unmatched.append(_derivative_row(t, derivs, sid, False, now))

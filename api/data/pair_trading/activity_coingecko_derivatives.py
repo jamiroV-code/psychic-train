@@ -17,11 +17,23 @@ from api.data.pair_trading import coingecko_client, coingecko_store, collector, 
 SOURCE_ID = "coingecko-derivatives"
 FIELDS = ("market", "exchange_id", "symbol", "index_id", "contract_type", "price", "index", "basis", "funding_rate",
           "open_interest", "volume_24h", "last_traded_at")
-# CoinGecko derivatives `exchange_id` -> perp source (pinned at CG6).
+# CoinGecko derivatives `exchange_id` -> perp source, and the symbol suffix CoinGecko adds to the identity market
+# (pinned at CG6, 2026-12-04: Binance and Bybit symbols equal the identity market, Hyperliquid "<market>-USD").
 EXCHANGE_SOURCE = {"binance_futures": "binance-usdm", "bybit": "bybit-linear", "hyperliquid": "hyperliquid-perp"}
+SYMBOL_SUFFIX = {"hyperliquid": "-USD"}
 PER_PAGE = 250
 MAX_PAGES = 8                                    # a safety cap; each extra page per run costs 186 calls a month
 BASE_PARAMS = {"exchange_ids": ",".join(EXCHANGE_SOURCE), "contract_type": "perpetual", "per_page": str(PER_PAGE)}
+
+
+def identity_symbol(exchange_id, symbol) -> str | None:
+    """The identity `market` a CoinGecko derivatives symbol names on that exchange; None when the form differs."""
+    if not isinstance(symbol, str) or exchange_id not in EXCHANGE_SOURCE:
+        return None
+    suffix = SYMBOL_SUFFIX.get(exchange_id, "")
+    if not suffix:
+        return symbol
+    return symbol[:-len(suffix)] if symbol.endswith(suffix) and len(symbol) > len(suffix) else None
 
 
 def perp_coin_ids() -> list[str]:
@@ -61,9 +73,11 @@ def _run(ctx: collector.Context) -> collector.JobResult:
         rows += coingecko_client.project([r for r in body if isinstance(r, dict)], FIELDS)
         if len(body) < PER_PAGE:
             break
+    capped = page == MAX_PAGES and len(body) >= PER_PAGE
     coingecko_store.write(SOURCE_ID, {"tickers": rows, "pages": page}, fetched_at=now)
     coingecko_store.prune(SOURCE_ID, now=now)
-    ctx.record_status(SOURCE_ID, ok=True, at=at)
+    ctx.record_status(SOURCE_ID, ok=True, at=at,
+                      reason=f"page cap {MAX_PAGES} reached; rows beyond it not fetched" if capped else "")
     return collector.JobResult(ok=True, detail=f"{len(rows)} derivative rows on {page} page(s)", requests=requests)
 
 

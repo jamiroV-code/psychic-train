@@ -166,7 +166,7 @@ def cg6(ctx: collector.Context, coin_id: str, *, show_unit_sample: bool = False)
             forms.setdefault(str(r.get("exchange_id")), [])
             if len(forms[str(r.get("exchange_id"))]) < 5:
                 forms[str(r.get("exchange_id"))].append(str(r.get("symbol")))
-            if (sid, r.get("symbol")) in perps:
+            if (sid, row3.identity_symbol(r.get("exchange_id"), r.get("symbol"))) in perps:
                 matched.append(r)
     names = _field_names(rows)
     out["row3"] = {"coin_ids_requested": len(ids), "rows_on_page_1": len(rows), "more_pages": len(rows) >= row3.PER_PAGE,

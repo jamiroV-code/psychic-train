@@ -90,6 +90,21 @@ def test_a_full_page_asks_for_the_next(sizes, pages):
     assert len(got.value["tickers"]) == sum(sizes) and got.value["pages"] == pages
 
 
+def test_a_full_last_page_at_the_cap_is_named_never_trimmed_silently():
+    from api.data.pair_trading import sources
+    seen = []
+    r = run([250] * row3.MAX_PAGES, seen)
+    assert len(seen) == row3.MAX_PAGES == 8                      # 7 extra pages x 186 = 1,302 <= 1,350 headroom
+    assert r.ok and "page cap" in sources._read_status(SID)["reason"]
+
+
+def test_identity_symbol_forms():
+    assert row3.identity_symbol("hyperliquid", "SOL-USD") == "SOL"
+    assert row3.identity_symbol("hyperliquid", "SOL") is None
+    assert row3.identity_symbol("binance_futures", "SOLUSDT") == "SOLUSDT"
+    assert row3.identity_symbol("bybit", "SOLUSDT") == "SOLUSDT"
+
+
 def test_prune_keeps_48h_and_never_the_newest():
     st.write(SID, {"tickers": []}, fetched_at=NOW - timedelta(hours=48))
     st.write(SID, {"tickers": []}, fetched_at=NOW - timedelta(hours=48, seconds=1))

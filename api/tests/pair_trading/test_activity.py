@@ -26,7 +26,8 @@ CG_ROWS = {TICKERS: "CoinGecko tickers", DERIVS: "CoinGecko derivatives"}
 COIN = {"symbol": "ALP", "alt_ids": [], "lineage": [], "markets": [
     _m("binance-spot", "ALPUSDT", "USDT"), _m("binance-spot", "ALPUSDC", "USDC"), _m("bybit-spot", "ALPUSDT", "USDT"),
     _m("binance-spot", "ALPUSD", "USD", status="unverified"),
-    _m("binance-usdm", "ALPUSDT", "USDT", kind="perp"), _m("bybit-linear", "ALPUSDT", "USDT", kind="perp")]}
+    _m("binance-usdm", "ALPUSDT", "USDT", kind="perp"), _m("bybit-linear", "ALPUSDT", "USDT", kind="perp"),
+    _m("hyperliquid-perp", "ALP", "USDC", kind="perp")]}
 OTHER = {"symbol": "BTA", "alt_ids": [], "lineage": [], "markets": [_m("bybit-spot", "BTAUSDT", "USDT")]}
 NONE = {"symbol": "GMA", "alt_ids": [], "lineage": [], "markets": []}
 
@@ -214,13 +215,17 @@ def test_one_failed_coingecko_source_marks_only_its_rows():
 
 
 def test_derivative_attaches_only_to_a_verified_perp_row():
+    # CG6 symbol forms (04-12-26): Binance and Bybit = the identity market; Hyperliquid "<market>-USD".
     store_cg(derivs=[deriv("binance_futures", "ALPUSDT"), deriv("bybit", "ALPUSDT", funding_rate=None),
+                     deriv("hyperliquid", "ALP-USD"), deriv("hyperliquid", "ALP"),
                      deriv("binance_futures", "ALPUSD_PERP"), deriv("binance_futures", "ZZZUSDT", index_id="ZZZ")])
     r = build()
     d = [x for x in rows(r) if x.row_kind == "coingecko-derivative"]
     assert [(x.venue, x.market) for x in d] == [("Binance USD-M perp", "ALPUSDT"), ("Bybit perp", "ALPUSDT"),
+                                               ("Hyperliquid perp", "ALP-USD"), ("Hyperliquid perp", "ALP"),
                                                ("Binance USD-M perp", "ALPUSD_PERP")]
-    a, b, u = d
+    a, b, h, hu, u = d
+    assert h.funding_rate.state == "ok" and hu.funding_rate.state == "identity-unverified"
     assert a.label == "Binance USD-M perp via CoinGecko" and a.funding_rate.value == 0.01
     assert a.open_interest.value == 5.5e7 and a.volume.value == 3.1e8 and a.perp_spot_gap.value == 0.05
     assert "as CoinGecko states it" in a.perp_spot_gap.prov.unit
