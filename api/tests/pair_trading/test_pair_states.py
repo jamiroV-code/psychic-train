@@ -115,4 +115,3 @@ def test_gap_at_the_newest_bar_uses_the_last_joined_bar():
     assert r.ratio_change.prov.source_id == "binance-spot" and "LGDUSD" in r.ratio_change.prov.source_label \
         and "SHDUSD" in r.ratio_change.prov.source_label
     assert r.long_change.prov.observed_at == "2026-11-19T10:00:00Z"
-

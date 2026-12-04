@@ -511,16 +511,39 @@ Manual test for the owner after EVL: on Screen pick a long and a short leg, open
 
 ---
 
+## Execution Record
+
+EXECUTE by P04Execute (Opus), worktree `C:/Users/jamir/Documents/my_site-pair-trading`, branch `claude/pair-trading-p04-pair`, base `1785e033` (code equal to `31fbc4aa`). Owner "ENTER EXECUTE MODE" 2026-11-29 (relayed by Main). The first run hit a provider 429; resumed 04-12-26 after the cooldown. Owner request 04-12-26 (via Main): keep usage low, step-targeted tests only; full pytest, vitest, builds and E2E once at the Exit Gate. Nothing live was called (no CoinGecko, no venue host); every test blocks non-loopback connects.
+
+| Step | Commit | Red run (UTC, 04-12-26) | Green run (UTC, 04-12-26) |
+|---|---|---|---|
+| C2a `read_usd_markets_many` (add-only, 80 lines) | `27752218` | 13:20:43 `test_bar_store_markets.py`: AttributeError (no function) | 13:22 `test_bar_store_markets.py` + `test_bar_store_many.py` 41 passed |
+| B1a `co_movement.leg_rows` (add-only, 58 lines) | `b8a340c8` | 13:23:43 `test_co_movement_legs.py` 15 failed | 13:24:57 15 passed |
+| A + P1 `pair.py`, `models/pair.py` | `3076a863` | 13:28:27 golden, gaps, states, cache: collection errors (no module) | 13:29 34 passed |
+| B + P3 `pair_context.py` | `5fa57365` | 13:30:57 `test_pair_context.py` collection error | 13:31 8 passed; cache 4 passed |
+| C1-C2, C5-C6 + P2 `activity.py` | `43521d87` | 13:34:24 `test_activity.py` collection error | 13:35 activity + cache 13 passed |
+| D router, `__init__` include, gate lists, R-1 paths | `bbd8d64b` | 13:38:36 router tests 404 (no route) | 13:39:40 router, no-verdict contract, universe router, co-movement router, perp-label-scope, no-verdict-symbols 138 passed; screener and narrative guards 17 passed |
+| CG1 two `sources.json` rows, R-1 `PHASE04_APPROVED_IDS` | `ca46cfc7` | 13:40:22 `test_sources_gate.py` 1 failed | 13:40:45 sources gate, universe router, collection router, activity 46 passed |
+| CG2, CG3, CG5 row-2 and row-3 modules (no job line yet: CG4) | `6144ce7f` | 13:42:06 both CG test files: collection errors | 13:44:34 CG tests, activity, collector, sources gate 61 passed, 2 deselected (integration pins) |
+| C7 probe `pair_trading_probe_activity.py` | `92803eaa` | none: the script was written before `test_activity_probe.py` (TDD order missed for this step; recorded) | 13:45:33 6 passed |
+| Step gate: all Phase 04 API test files + the two repo guards | `92803eaa` | - | 13:49:24 273 passed, 2 deselected |
+
+Notes: worktree files were checked out with CRLF (`w/crlf`, index `i/lf`); every touched file was normalised to LF before staging (`git ls-files --eol` `i/lf w/lf`). `bar_store.py` and `co_movement.py` diffs against the base are additions only. The CoinGecko maps (`market.identifier`, `exchange_id`) and symbol forms are provisional until CG6. The `collector_jobs.py` docstring fix (PVL issue c) comes with the CG4 job lines. Main confirmed 04-12-26: the web (Step E) keeps the E1 order, after CG6 and CG4.
+
+Next (owner HARD STOP): CG0 needs the owner's go.
+
+---
+
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-04-pair_PLAN_16-11-26.md`
-- Last completed step: PVL (29-11-26, P04Validate, Opus; Gate PASS after fix cycle F1, plan text only, uncommitted in worktree `C:/Users/jamir/Documents/my_site-pair-trading`, branch `claude/pair-trading-p04-pair` at `2299fa01`); before it RESEARCH and PLAN-SUPPLEMENT (28-11-26, P04Plan, Opus; committed `d436f1de`)
+- Last completed step: EXECUTE up to C7 (04-12-26, P04Execute, Opus; head `92803eaa`; see Execution Record); before it PVL (29-11-26, P04Validate; Gate PASS after fix cycle F1, committed `1785e033`)
 - Validate-contract status: PASS (29-11-26, fix cycle F1; see `## Validate Contract`)
 - Supporting context files loaded: the umbrella plan (Current Execution State 28-11-26); `pair-trading-contracts_REF_16-11-26.md`; `phase-blast-radius-registry.md`; the Phase 01, 02, 03, 06 reports; the Phase 03 plan; the frozen SPEC; the Pair mockup. To load before EXECUTE: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-04-pair_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/references/pair-view-mockup_21-11-26.png`
 - Contract changes: CR-PT-04-1 answered 16-11-26 (notional `n`); CR-05-1 resolved 17-11-26; CR-CM-1 applied 20-11-26; R-P04-1 to R-P04-12 (below), including CR-P04-3 and CR-P04-4 (Main as contract coordinator), applied by the contract owner 29-11-26 (`2299fa01`); Issues for Main from the PVL (non-blocking) in the Validate Contract
-- Next step: Main commits this PVL (EXECUTE base = that commit) and passes the Issues for Main to the contract owner (non-blocking); then the owner's "ENTER EXECUTE MODE" for Phase 04 (RIPER-5). Do not call CoinGecko or any venue host before the owner's go for CG0, CG6 and F4.
+- Next step: owner HARD STOP CG0 (`--cg0 --dry-run`, then `--cg0` on the pilot root with the owner's go; record the numbers, apply S1); then STOP for CG6; then CG4, E, F1, F2, P4, F5, F4 (owner go), EVL. Do not call CoinGecko or any venue host before the owner's go for CG0, CG6 and F4.
 
 ---
 
