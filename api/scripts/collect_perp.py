@@ -37,6 +37,16 @@ EXIT_OK, EXIT_NOTHING, EXIT_FLAGGED = 0, 1, 2
 _UTC = dt.timezone.utc
 RUN_LOCK_STALE_SECONDS = 600
 PROBLEM_GUARD_LEFT = "takeover-guard-left"
+MAX_DIAGNOSTIC_PROBLEMS = 16
+_SAFE_PROBLEM_CODES = frozenset({
+    "body-too-large", "bad-json", "shape-drift", "no-response", "transport-error",
+    "http-client-error", "http-error", "source-problem", "more-problems",
+    "run-lock-token-lost", "run-lock-failed", "run-deadline-exceeded",
+    "takeover-guard-left", "lock-release-denied",
+    "data-read-denied", "data-write-denied", "torn-line", "lock-present",
+    "lock-read-denied", "lock-create-denied", "lock-empty-or-unparseable",
+    "lock-token-mismatch", "guard-present", "guard-held", "token-lost-after-create",
+})
 
 
 def _utc(now: dt.datetime | None) -> dt.datetime:
@@ -85,26 +95,60 @@ def _parse(argv: list[str]) -> argparse.Namespace:
 def coverage_report(days: int, now: dt.datetime | None = None) -> int:
     end = _utc(now).date()
     start = end - dt.timedelta(days=days - 1)
+    months = hs._months(start, end)
     for coin in hs.COINS:
-        for day, present in hs.coverage(coin, start, end):
-            print(f"{day.isoformat()} {coin} {'ok' if present else 'gap'}")
-    for month in hs._months(start, end):
-        for coin in hs.COINS:
-            state = _guard_state(coin, month)
-            print(f"{coin} {month} lock={_word(state['lock'])} guard={_word(state['guard'])}")
+        daily = hs.coverage(coin, start, end)
+        present = sum(1 for _, has_snapshot in daily if has_snapshot)
+        print(f"{coin} ok={present} gap={len(daily) - present}")
+        states = [_guard_state(coin, month) for month in months]
+        print(
+            f"{coin} lock={_word(any(state['lock'] for state in states))} "
+            f"guard={_word(any(state['guard'] for state in states))}"
+        )
     run_guard = textlog.guard_path(_run_data_path())
-    print(f"run-lock {run_target()} guard={_word(run_guard.exists())} guard-path={run_guard}")
+    print(f"run-lock lock={_word(run_target().exists())} guard={_word(run_guard.exists())}")
     return EXIT_OK
 
 
 def _word(flag: bool) -> str:
     return "present" if flag else "absent"
 
+def _safe_problem_code(problem: str) -> str:
+    if problem in _SAFE_PROBLEM_CODES:
+        return problem
+    if problem.startswith("http-"):
+        status = problem[5:]
+        if len(status) == 3 and status.isascii() and status.isdigit():
+            return problem
+    parts = problem.split(":", 2)
+    if len(parts) == 2 and parts[0] in ("coin-missing", "not-written", "row-too-large"):
+        return f"{parts[0]}:{parts[1]}" if parts[1] in hs.COINS else "source-problem"
+    if len(parts) == 3 and parts[1] in hs.COINS and parts[0] in ("key-absent", "null-value"):
+        if parts[2] in hs.EXPECTED_KEYS:
+            return f"{parts[0]}:{parts[1]}:{parts[2]}"
+    return "source-problem"
+
+
+def _safe_problem_codes(problems: list[str]) -> list[str]:
+    codes: list[str] = []
+    seen: set[str] = set()
+    for problem in problems:
+        code = _safe_problem_code(problem)
+        if code in seen:
+            continue
+        if len(codes) == MAX_DIAGNOSTIC_PROBLEMS - 1:
+            codes.append("more-problems")
+            break
+        codes.append(code)
+        seen.add(code)
+    return codes
+
 
 def _fetch_and_write(
-    client: httpx.Client | None, now: dt.datetime | None, handle: textlog.Handle
+    snapshot_client: httpx.AsyncClient | None, snapshot_transport: httpx.AsyncBaseTransport | None,
+    now: dt.datetime | None, handle: textlog.Handle,
 ) -> tuple[int, list[str], int, str | None]:
-    result = hs.fetch_snapshot(client=client, now=now)
+    result = hs.fetch_snapshot(client=snapshot_client, now=now, transport=snapshot_transport)
     problems = list(result.problems)
     if result.status != "ok":
         return EXIT_NOTHING, problems, 0, None
@@ -117,7 +161,10 @@ def _fetch_and_write(
     return EXIT_OK, problems, written, response_month
 
 
-def _collect(job: str, client: httpx.Client | None, now: dt.datetime | None) -> int:
+def _collect(
+    job: str, snapshot_client: httpx.AsyncClient | None,
+    snapshot_transport: httpx.AsyncBaseTransport | None, now: dt.datetime | None,
+) -> int:
     started = _utc(now)
     run_problems: list[str] = []
     code, problems = EXIT_NOTHING, []
@@ -127,7 +174,9 @@ def _collect(job: str, client: httpx.Client | None, now: dt.datetime | None) -> 
         with textlog.locked(_run_data_path(), wait_seconds=0.0, takeover=True,
                             stale_seconds=RUN_LOCK_STALE_SECONDS) as handle:
             run_problems = handle.problems
-            code, problems, _, response_month = _fetch_and_write(client, now, handle)
+            code, problems, _, response_month = _fetch_and_write(
+                snapshot_client, snapshot_transport, now, handle,
+            )
     except textlog.LockHeld as held:
         code, problems = EXIT_NOTHING, [held.reason, *held.problems]
     except OSError:
@@ -140,11 +189,10 @@ def _collect(job: str, client: httpx.Client | None, now: dt.datetime | None) -> 
         code = EXIT_FLAGGED
     finished = _utc(now) if now is not None else dt.datetime.now(_UTC)
     month = response_month or _stamp(started)[:7]
-    guard_paths = {str(textlog.guard_path(hl_snapshot_path(coin, month))): _guard_state(coin, month)
-                   for coin in hs.COINS}
-    guard_paths[str(run_guard)] = {"guard": run_guard.exists(), "lock": run_target().exists()}
+    lock_guard = {coin: _guard_state(coin, month) for coin in hs.COINS}
+    lock_guard["run-lock"] = {"guard": run_guard.exists(), "lock": run_target().exists()}
     payload = {"job": job, "started_utc": _stamp(started), "finished_utc": _stamp(finished),
-               "exit_code": code, "problems": problems, "lock_guard": guard_paths}
+               "exit_code": code, "problems": _safe_problem_codes(problems), "lock_guard": lock_guard}
     try:
         path = _sidecar_path(job)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -155,24 +203,34 @@ def _collect(job: str, client: httpx.Client | None, now: dt.datetime | None) -> 
     return code
 
 
-def _dry_run(client: httpx.Client | None, now: dt.datetime | None) -> int:
-    result = hs.fetch_snapshot(client=client, now=now)
+def _dry_run(
+    snapshot_client: httpx.AsyncClient | None, snapshot_transport: httpx.AsyncBaseTransport | None,
+    now: dt.datetime | None,
+) -> int:
+    result = hs.fetch_snapshot(client=snapshot_client, now=now, transport=snapshot_transport)
     print(json.dumps({
         "status": result.status,
-        "collected_at_utc": result.collected_at_utc,
-        "coins": result.coins,
-        "problems": result.problems,
-    }, indent=2, sort_keys=True))
+        "coins": {coin: int(coin in result.coins) for coin in hs.COINS},
+        "problems": _safe_problem_codes(result.problems),
+    }, sort_keys=True, separators=(",", ":")))
     return EXIT_OK if result.status == "ok" else EXIT_NOTHING
 
 
-def run(argv: list[str], client: httpx.Client | None = None, now: dt.datetime | None = None) -> int:
+def run(
+    argv: list[str], client: httpx.Client | None = None, now: dt.datetime | None = None,
+    snapshot_client: httpx.AsyncClient | None = None,
+    snapshot_transport: httpx.AsyncBaseTransport | None = None,
+) -> int:
     args = _parse(argv)
     if args.coverage:
         return coverage_report(args.days, now)
+    if client is not None:
+        raise TypeError("snapshot jobs accept snapshot_client or snapshot_transport, not a synchronous client")
     if args.dry_run:
-        return _dry_run(client, now)
-    return _collect(args.job, client, now)
+        return _dry_run(snapshot_client, snapshot_transport, now)
+    return _collect(args.job, snapshot_client, snapshot_transport, now)
+
+
 
 
 def main(argv: list[str] | None = None) -> int:

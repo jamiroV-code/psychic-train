@@ -29,10 +29,13 @@ if (-not [string]::IsNullOrWhiteSpace($RepoRoot)) {
 }
 
 $configuredCacheRoot = if ($config.ContainsKey('CacheRoot')) { [string]$config['CacheRoot'] } else { $null }
+$inheritedCacheRoot = $env:SCREENER_CACHE_ROOT
 if (-not [string]::IsNullOrWhiteSpace($CacheRoot)) {
     $effectiveCacheRoot = $CacheRoot
 } elseif (-not [string]::IsNullOrWhiteSpace($configuredCacheRoot)) {
     $effectiveCacheRoot = $configuredCacheRoot
+} elseif (-not [string]::IsNullOrWhiteSpace($inheritedCacheRoot)) {
+    $effectiveCacheRoot = $inheritedCacheRoot
 } else {
     $effectiveCacheRoot = Join-Path $effectiveRepoRoot 'api\data\cache'
 }
