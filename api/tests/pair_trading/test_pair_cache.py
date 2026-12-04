@@ -74,3 +74,26 @@ def test_context_split_moves_only_the_exposure_and_reuses_rows(tmp_path, monkeyp
     assert len(seen) == 1
     assert a.btc_exposure_at_split.value != b.btc_exposure_at_split.value
     assert a.model_copy(update={"wl": 0.7, "btc_exposure_at_split": b.btc_exposure_at_split}) == b
+
+
+def test_a_new_row2_file_shows_in_the_next_activity_call(tmp_path, monkeypatch):
+    from datetime import timedelta
+
+    from api.analytics.pair_trading import activity
+    from api.data.pair_trading import coingecko_store
+    from api.tests.pair_trading import test_activity as ta
+    from api.tests.pair_trading.cg_fakes import FakeCodec
+
+    monkeypatch.setattr(coingecko_store, "DEFAULT_CODEC", FakeCodec())
+    install(tmp_path, monkeypatch, registry=ta.registry())
+    ta.approve_cg()
+    ta.write_fx("usdt-usd")
+    ta.write_spot("alpha-coin", "binance-spot", "ALPUSDT", "USDT")
+    seen = []
+    real = activity._compute
+    monkeypatch.setattr(activity, "_compute", lambda *a, **k: seen.append(1) or real(*a, **k))
+    first = ta.build()
+    assert ta.build() == first and len(seen) == 1
+    ta.store_cg(tickers=[ta.ticker("binance", "USDT", spread=0.07)], fetched=ta.NOW - timedelta(minutes=5))
+    second = ta.build()
+    assert len(seen) == 2 and second.legs.long.rows[1].spread.value == 0.07
