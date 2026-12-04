@@ -678,6 +678,86 @@ def read_usd_bars_many(coin_ids: list[str], interval: str, start, end, *,
     return out
 
 
+# --- per-market batched read (Phase 04 Step C2a, CR-P04-3; the functions above are unchanged) --------------------
+
+def _plan_market(coin_id: str, source_id: str, market: str, interval: str, reg: identity.Registry,
+                 rows: dict) -> _Plan:
+    """`read_bars(coin_id, ..., source_id=source_id)` resolution for one named market of that source."""
+    if not sources.permits(source_id, "display", rows):
+        return _Plan(early=_empty("source-not-approved", interval, source_id=source_id))
+    coin = identity.entry(coin_id, reg)
+    if coin is None:
+        return _Plan(early=_empty("no-market-data-source", interval))
+    mkt = next((m for m in _verified(coin, source_id) if m.market == market), None)
+    if mkt is None:
+        unverified = any(m.source_id == source_id and m.market == market and m.status in ("unverified", "legacy")
+                         for m in coin.markets)
+        return _Plan(early=_empty("identity-unverified" if unverified else "no-market-data-source", interval,
+                                  source_id=source_id))
+    files = sorted(series_dir(series_owner(coin_id, source_id, market, reg), source_id, market,
+                              _base(interval)).glob("*.parquet"))
+    if not files:
+        return _Plan(early=_empty("not-collected-yet", interval, source_id=source_id, market=mkt))
+    return _Plan(sid=source_id, mkt=mkt, files=files)
+
+
+def _usd_from(s: BarSeries, read: dict, interval: str) -> UsdBarSeries:
+    """The `read_usd_bars` tail on a series whose conversion series sit in `read` under `"\\0<reference id>"`."""
+    base = {k: getattr(s, k) for k in ("state", "interval", "source_id", "market", "prov", "gaps", "first_bar",
+                                       "unavailable_since", "reason")}
+    if s.market is None:
+        frame = s.frame.copy()
+        for c in usd_conversion.USD_COLUMNS:
+            frame[c] = pd.Series(dtype="float64" if c != "usd_state" else "object")
+        return UsdBarSeries(frame=frame, **base)
+    quote, fx, fx_prov, reason = s.market.quote, None, None, ""
+    if quote != "USD":
+        ref = usd_conversion.REFERENCE_FOR_QUOTE.get(quote)
+        conv = read.get(f"\0{ref}") if ref else None
+        if conv is None:
+            reason = f"no conversion series for quote {quote}"
+        elif conv.market is None or conv.frame.empty:
+            reason = f"conversion {ref} for quote {quote}: {conv.state}"
+        else:
+            fx, fx_prov = conv.frame, conv.prov
+    frame = usd_conversion.convert(s.frame, quote, fx)
+    step = pd.Timedelta(seconds=STEP_S[interval])
+    cgaps: list[tuple[pd.Timestamp, pd.Timestamp]] = []
+    run: list[pd.Timestamp] = []
+    for t, st in zip(frame["ts_open"], frame["usd_state"]):
+        if st == "conversion-unavailable":
+            run.append(t)
+            continue
+        if run:
+            cgaps.append((run[0], run[-1] + step))
+            run = []
+    if run:
+        cgaps.append((run[0], run[-1] + step))
+    prov = s.prov.model_copy(update={"fx_source_id": fx_prov.source_id if fx_prov else None,
+                                     "fx_observed_at": fx_prov.observed_at if fx_prov else None}) if s.prov else None
+    base.update(prov=prov, reason=reason or s.reason)
+    return UsdBarSeries(frame=frame, conversion_gaps=cgaps, **base)
+
+
+def read_usd_markets_many(keys: list[tuple[str, str, str]], interval: str, start, end, *,
+                          now: datetime | None = None) -> dict[tuple[str, str, str], UsdBarSeries]:
+    """`read_usd_bars(coin_id, ..., source_id=source_id)` for named `(coin_id, source_id, market)` keys at once:
+    the same result per key as that reader gives for that market, with one registry load, one source-registry
+    load, one connection for every file and each conversion series read once. Keys in the order given."""
+    now = now or datetime.now(timezone.utc)
+    rows = sources.load()
+    reg = identity.load_registry(rows)
+    start, end = pd.Timestamp(start), pd.Timestamp(end)
+    plans: dict = {k: _plan_market(k[0], k[1], k[2], interval, reg, rows) for k in dict.fromkeys(keys)}
+    quotes = {p.mkt.quote for p in plans.values() if p.mkt is not None and p.mkt.quote != "USD"}
+    for q in quotes:
+        ref = usd_conversion.REFERENCE_FOR_QUOTE.get(q)
+        if ref:
+            plans.setdefault(f"\0{ref}", _plan(ref, interval, reg, rows))
+    read = _read_planned(plans, interval, start, end, now, rows, {})
+    return {k: _usd_from(read[k], read, interval) for k in dict.fromkeys(keys)}
+
+
 def series_stats(coin_id: str, source_id: str, market: str, interval: str
                  ) -> tuple[pd.Timestamp, pd.Timestamp, int] | None:
     """(first bar, newest bar, gap count) of a fetched-interval series; None when nothing is stored. Read from the
