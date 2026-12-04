@@ -31,6 +31,7 @@ api/data/cache/**/*.tmp
 # Perp data is the owner's record, never regenerable cache: no negation may ever be added here.
 api/data/cache/perp/
 api/data/watchlist.json
+/api/data/attention_queries.local.json*
 api/data/equities.json
 
 # Node (web/)

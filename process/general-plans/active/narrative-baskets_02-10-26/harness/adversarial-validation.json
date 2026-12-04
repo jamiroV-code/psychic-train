@@ -1,0 +1,53 @@
+{
+  "task": "W8d3",
+  "host_gate_amendment": {
+    "date": "2026-11-13",
+    "status": "BLOCKED",
+    "scenario": "Create required harmless file-symlink fixture before host path-escape probes.",
+    "ruled_out": false,
+    "rationale": "Host Path.symlink_to raised OSError winerror=1314, errno=22; probe exit 2. Synthetic target unchanged; fixtures removed. Remaining boundary/junction probes and staged gates not run under mandatory stop. No PASS inferred; capable host or explicit reviewer/owner bounded-gap acceptance required.",
+    "retained_evidence": "Corrected D18 passed; exact normal E2E layout.spec.ts:238:5 owner-accepted gap, not a proven baseline. Independent run 4 and final security review pending."
+  },
+  "status": "blocked_host_file_symlink_privilege",
+  "scope": "Synthetic temporary fixtures only; no real local config, account database, cookies, or provider calls.",
+  "recovery": {
+    "authorization": "Owner-approved bounded recovery cycle (2026-11-11), as recorded in the W8d3 REF.",
+    "isolated_checkout": "Detached temporary checkout; no ignored caches or local account configuration copied.",
+    "cache_safety": "The first D18 command used the wrong cache variable and failed before reading its manifest. The first normal invocation lacked NEXT_PUBLIC_API_BASE_URL in the test-runner environment and requested default API port 8001 while the isolated server listened on 18001. The aligned normal suite then failed the unreadable-layout notice assertion. No live-provider or actual account data access occurred.",
+    "focused_gate": "Post-recovery focused eight-file gate passed: 461 passed, 13 skipped, 2 warnings.",
+    "full_api_run_2": "Failed: 2 failed, 3849 passed, 18 skipped, 5 deselected, 2 warnings. The keyword guard test found zero eligible discovery symbols; a companion test could not read attention/universe.json under the fresh cache root. No retry or downstream gates performed."
+  },
+  "scenarios": [
+    {
+      "id": "local-config-cwd-confusion",
+      "attack": "Change working directory and place a decoy local config there.",
+      "expected_ruling": "Runtime lookup derives the sibling from the resolved tracked queries path, not the process working directory.",
+      "evidence": "Focused runtime loader tests passed; host fixture probe was not run after the aligned E2E assertion failure."
+    },
+    {
+      "id": "private-config-error-disclosure",
+      "attack": "Place synthetic sentinel text in malformed JSON, duplicate keys, or an unreadable local-file error.",
+      "expected_ruling": "Fixed local_config_invalid code only; no value, key, filename, path, OS text, or chained traceback disclosure.",
+      "evidence": "Focused safe-error and status/health tests passed in post-recovery gate."
+    },
+    {
+      "id": "account-path-escape",
+      "attack": "Use relative and in-repo paths, then symlink/reparse the account directory or expected account/readiness/cookie-age child to an external target.",
+      "expected_ruling": "Reject before account-file read/write; target remains unchanged; errors contain fixed safe codes only.",
+      "evidence": "Focused path-guard tests passed; host link/reparse probe was not run after the aligned E2E assertion failure."
+    },
+    {
+      "id": "x-failure-isolation",
+      "attack": "Make local X configuration invalid while Reddit owner configuration remains available.",
+      "expected_ruling": "X returns start_refused and hourly recheck without pool/provider access; Reddit continues using owner-only configuration.",
+      "evidence": "Focused worker stream tests passed; independent review pending."
+    },
+    {
+      "id": "e2e-daily-data-gap",
+      "attack": "Run the authorized E2E gate with only harmless tracked fixtures and isolated disposable caches.",
+      "expected_ruling": "E2E runs complete successfully without accessing live or actual account data.",
+      "evidence": "Initial D18 attempt was invalid setup (wrong cache variable; missing D18_E2E=1). Initial normal attempt was also invalid setup: the test runner requested port 8001 while isolated API listened on 18001 because NEXT_PUBLIC_API_BASE_URL was omitted. Main authorized aligned runs. The aligned normal suite reported 89 tests and failed at e2e/layout.spec.ts:238:5: expected unreadable-layout notice text, but data-testid=layout-notice remained empty after 15 seconds; the owner accepted this exact failure as a documented gap. A later D18 attempt (relayed by Main) timed out after 180s waiting for /screener with a webpack cache allocation error and an erroneous CI=1. The owner authorized one corrected D18 rerun; a first pre-check on 2026-11-13 found under 1 GB free physical memory and commit headroom, so it was withheld. After the owner freed memory (2.9 GB free physical, 4.1 GB commit headroom), the corrected rerun was executed exactly once on 2026-11-13 with D18_E2E=1, a fresh d18-e2e-* cache root, isolated ports 18001/13100, no CI=1 and no reused servers: 1 passed (58.8s), exit code 0. Expected ruling demonstrated for the dedicated D18 spec only; the normal suite is not green (accepted gap)."
+    }
+  ],
+  "executor_blocker": "None for D18: the one authorized corrected rerun passed (2026-11-13). Normal-suite failure at e2e/layout.spec.ts:238:5 is an owner-accepted gap; E2E is not fully green. Host path-boundary probes, staged gates, and commit are deferred to a separate task; no source edits, staging, or commit; review-decision.json not created."
+}

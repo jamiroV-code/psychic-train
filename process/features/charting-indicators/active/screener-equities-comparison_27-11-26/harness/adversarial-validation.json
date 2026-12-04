@@ -1,0 +1,41 @@
+{
+  "task": "screener-equities-comparison",
+  "targetWorkspace": "C:/Users/jamir/.omp/wt/comparison-live-20261128",
+  "scenarios": [
+    {
+      "scenario": "A stale revision replays or overwrites a concurrent chart-marker mutation.",
+      "ruled_out": true,
+      "rationale": "Ruled out for the single-process authority contract by Gate M (42 passed: test_chart_markers.py + routers/test_chart_markers.py CAS and stale-DELETE-409-before-404 tests) and Gate B1 (61 passed: chart-comparison.spec.ts marker CRUD/CAS/delayed-GET/conflict-draft-retention tests across two browser contexts and a fresh guarded marker-authority process)."
+    },
+    {
+      "scenario": "Corrupt, unreadable, unsupported-version, or failed-replacement marker storage is misread as empty and destroys retained user state.",
+      "ruled_out": true,
+      "rationale": "Ruled out by Gate M (42 passed: fail-closed corrupt JSON, dangling symlink, unknown version, fsync/replace failure tests preserving authoritative bytes/revision and unrelated temp sentinels) and Gate B1 (storage error and retry UI without wiping authority)."
+    },
+    {
+      "scenario": "Oversized or malformed marker input bypasses API limits or consumes unbounded retained slots.",
+      "ruled_out": true,
+      "rationale": "Ruled out by Gate M (42 passed: 4096-byte UTF-8 body cap 413, extra-forbid/strict 422, 128-codepoint label, 128-marker capacity 409 with final-slot race and delete-frees-slot) and Gate B1 (128-marker browser usability and targeted deletion)."
+    },
+    {
+      "scenario": "Inconsistent acquisition metadata or cache-generation identity falsely marks unsupported or stale price data as current.",
+      "ruled_out": true,
+      "rationale": "Ruled out by Gate A (143 passed: test_equities_hyperliquid.py, test_equities_prices.py, test_equities_board.py, test_equities_router.py, test_equities_status_router.py, test_screener_freshness_payload.py proving v2 generation isolation, batch_identity checks, weekly no-heartbeat freshness, and secondary failure propagation) and Gate B1 (primary-to-secondary-to-primary transition tests)."
+    },
+    {
+      "scenario": "An offline browser E2E reaches a real external provider when the synthetic fixture lacks a response.",
+      "ruled_out": true,
+      "rationale": "Ruled out across the offline suite by Gate A (test_daily_gap_e2e.py subprocess/CLI guard tests) and Gate B1/B2 (61/61 B1 + 1/1 B2 passed with offline-fixture.ts asserting zero non-loopback requests and empty attempts.jsonl after every single test)."
+    },
+    {
+      "scenario": "A fixture path, corruption action, or restoration step writes outside its unique temporary root and mutates owner state.",
+      "ruled_out": true,
+      "rationale": "Ruled out by Gate A (test_daily_gap_e2e.py containment/sentinel checks), Gate B1 (61/61 passed with scenario_files preflight restricting baseline restore to declared price files and preserving marker/layout authority), and Gate B2 (1/1 passed preserving complete.parquet and non-target 4h/layout/marker files)."
+    },
+    {
+      "scenario": "Two independent API processes concurrently write the marker authority and lose one mutation.",
+      "ruled_out": false,
+      "rationale": "The store uses a process-local lock and the approved plan explicitly makes no distributed-lock claim; multi-process writers remain outside the verified contract."
+    }
+  ]
+}

@@ -97,27 +97,34 @@ def _timestamp(value) -> datetime | None:
         return None
 
 
-def _collector():
-    try:
-        return web_queries.load().config
-    except (OSError, ValueError):
-        return None
 
+def _collector():
+    return web_queries.load_runtime_effective().config
 
 def _accounts(now: datetime, health: DiscoverySourceHealth) -> None:
-    """Reuse the pool's read-only loader and lock semantics, never its mutating methods or account DBs."""
-    cfg = _collector()
-    path = cache.CACHE_ROOT / "attention" / "_pc_state" / "x_pool.json"
-    if cfg is None or not cfg.x_accounts:
-        return
-    ages = _json_file(Path(cfg.x_accounts_db_path) / "cookie_ages.json") if cfg.x_accounts_db_path else None
-    if not path.exists():
-        return
+    """Read only the configured X pool after guarding every external account-file boundary."""
     try:
+        cfg = _collector()
+    except web_queries.QueriesError:
+        health.paused, health.pause_reason, health.pause_until = True, "local_config_invalid", None
+        return
+    except (OSError, ValueError):
+        return
+    if not cfg.x_accounts:
+        return
+    path = cache.CACHE_ROOT / "attention" / "_pc_state" / "x_pool.json"
+    try:
+        from api.data.attention import twscrape_reader
+        ages = twscrape_reader.cookie_ages(cfg, now=now)
         pool = x_pool.from_config(cfg, clock=lambda: now)
         snapshot = pool.health()
     except x_pool.XPoolStateError:
         health.paused, health.pause_reason, health.pause_until = True, "state_error", None
+        return
+    except ValueError:
+        health.paused, health.pause_reason, health.pause_until = True, "accounts_path_invalid", None
+        return
+    if not path.exists():
         return
     accounts = []
     try:
@@ -136,9 +143,9 @@ def _accounts(now: datetime, health: DiscoverySourceHealth) -> None:
     health.accounts_active, health.accounts_total = snapshot["active"], snapshot["total"]
     health.accounts = accounts
     if snapshot["pause_reason"]:
-        # One loaded snapshot: do not re-read a file that the producer may replace concurrently.
         health.paused, health.pause_reason = True, snapshot["pause_reason"]
-        health.pause_until = None if pool._s["stopped"] else pool._s["pause_until"]
+        health.pause_until = None if pool._s["stopped"] else snapshot["pause_until"]
+
 
 
 def _project_account(public: dict) -> DiscoveryAccountHealth:
@@ -427,6 +434,17 @@ def _idle_until(state: dict) -> datetime | None:
 def _health(store_id: str, day: date, now: datetime) -> DiscoverySourceHealth | None:
     path = pc_pace.state_path(store_id)
     if not path.exists():
+        if store_id != "xsearch_web":
+            return None
+        try:
+            config = _collector()
+        except web_queries.QueriesError:
+            h = DiscoverySourceHealth(collection_day=now.date().isoformat(), completeness_day=day.isoformat(),
+                                      completeness="")
+            h.paused, h.pause_reason = True, "local_config_invalid"
+            return h
+        except (OSError, ValueError):
+            return None
         return None
     h = DiscoverySourceHealth(collection_day=now.date().isoformat(), completeness_day=day.isoformat(),
                               completeness="")

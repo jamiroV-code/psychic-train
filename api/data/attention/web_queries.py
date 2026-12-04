@@ -7,6 +7,7 @@ list (AC20); widening it is a narratives or query-file change, never code. The f
 """
 from __future__ import annotations
 
+import stat
 import json
 import os
 import re
@@ -769,6 +770,109 @@ def load(path: Path | None = None, placed_symbols=None) -> Queries:
     text = raw.decode("utf-8")
     return validate(json.loads(text, object_pairs_hook=_no_duplicate_keys), placed_symbols)
 
+
+LOCAL_X_KEYS = {"x_accounts", "x_accounts_db_path"}
+LOCAL_CONFIG_ERROR = "local_config_invalid"
+REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+
+
+def guard_account_directory(directory, labels=(), *, repo_root=REPOSITORY_ROOT) -> Path:
+    """Validate the external account directory and expected direct children before any account-file I/O."""
+    raw = Path(directory) if directory else Path()
+    if not directory or not raw.is_absolute():
+        raise ValueError("accounts_path_invalid")
+    try:
+        root = Path(repo_root).resolve()
+        resolved = raw.resolve(strict=False)
+        if resolved == root or root in resolved.parents or not raw.is_dir():
+            raise ValueError("accounts_path_invalid")
+
+        def reparse(path):
+            try:
+                st = path.lstat()
+            except FileNotFoundError:
+                return False
+            if stat.S_ISLNK(st.st_mode) or getattr(path, "is_junction", lambda: False)():
+                return True
+            attrs = getattr(st, "st_file_attributes", 0)
+            return bool(attrs & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+
+        if any(reparse(part) for part in (raw, *raw.parents)):
+            raise ValueError("accounts_path_invalid")
+        children = [*(resolved / f"{label}.db" for label in labels),
+                    resolved / "account_ready.json", resolved / "cookie_ages.json"]
+        for child in children:
+            if reparse(child):
+                raise ValueError("accounts_path_invalid")
+            child_resolved = child.resolve(strict=False)
+            if child_resolved.parent != resolved:
+                raise ValueError("accounts_path_invalid")
+        return resolved
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise ValueError("accounts_path_invalid") from None
+
+
+def _runtime_config():
+    base = load()
+    local_path = QUERIES_PATH.resolve().with_name("attention_queries.local.json")
+    try:
+        raw = local_path.read_bytes()
+    except FileNotFoundError:
+        doc = {}
+    except OSError:
+        raise QueriesError(LOCAL_CONFIG_ERROR) from None
+    else:
+        try:
+            doc = json.loads(raw.decode("utf-8"), object_pairs_hook=_no_duplicate_keys)
+            if not isinstance(doc, dict) or set(doc) - LOCAL_X_KEYS:
+                raise ValueError
+            if doc and set(doc) != LOCAL_X_KEYS:
+                raise ValueError
+            if not doc:
+                doc = {}
+            else:
+                accounts, db_path = doc["x_accounts"], doc["x_accounts_db_path"]
+                if (not isinstance(accounts, list) or not accounts or len(accounts) > base.config.x_pool_max
+                        or not isinstance(db_path, str) or not db_path or not Path(db_path).is_absolute()):
+                    raise ValueError
+                if any(not isinstance(label, str) or not X_LABEL_RE.fullmatch(label) for label in accounts):
+                    raise ValueError
+                if len(set(accounts)) != len(accounts):
+                    raise ValueError
+                if base.config.x_identity_enabled and set(accounts) != set(base.config.x_account_identities):
+                    raise ValueError
+        except (UnicodeError, json.JSONDecodeError, QueriesError, OSError, ValueError, TypeError):
+            raise QueriesError(LOCAL_CONFIG_ERROR) from None
+    owner = json.loads(QUERIES_PATH.read_text(encoding="utf-8"))
+    block = owner["collector"]
+    if doc:
+        block["x_accounts"] = doc["x_accounts"]
+        block["x_accounts_db_path"] = doc["x_accounts_db_path"]
+    else:
+        block["x_accounts"] = []
+        block["x_accounts_db_path"] = ""
+        block["x_identity_enabled"] = False
+        block["x_account_identities"] = {}
+    try:
+        return validate(owner, placed_symbols() if getattr(base, "coins", None) else None)
+    except (QueriesError, OSError, ValueError, TypeError):
+        raise QueriesError(LOCAL_CONFIG_ERROR) from None
+
+
+def load_runtime_effective() -> Queries:
+    return _runtime_config()
+
+
+def load_runtime_merged(placed_symbols=None) -> Queries:
+    q = _runtime_config()
+    from api.data.attention import onboarding_store
+    overlay = onboarding_store.read_json(OVERLAY_NAME)
+    q, _ = merge_overlay(q, overlay, placed_symbols if placed_symbols is not None else _current_placed())
+    if placed_symbols is not None:
+        missing = sorted(set(placed_symbols) - set(q.coins))
+        if missing:
+            raise QueriesError(f"coins: {len(missing)} placed coin(s) have no entry: {', '.join(missing[:5])}")
+    return q
 
 # --- T223 O4: the resolver's overlay (bot-written, under the cache root). The owner file always wins. ---
 OVERLAY_NAME = "attention_queries_auto.json"

@@ -86,7 +86,7 @@ def _scan_files():
     for root in roots:
         for dirpath, dirnames, filenames in os.walk(root):
             dirnames[:] = [d for d in dirnames if not d.startswith(".") and d not in _SKIP_DIRS]
-            if os.path.abspath(dirpath) == THIS_DIR:
+            if os.path.normcase(os.path.abspath(dirpath)) == os.path.normcase(THIS_DIR):
                 dirnames[:] = []
                 continue
             for f in filenames:

@@ -1,0 +1,28 @@
+{
+  "task": "screener-equities-comparison",
+  "planPath": "process/features/charting-indicators/active/screener-equities-comparison_27-11-26/screener-equities-comparison_PLAN_27-11-26.md",
+  "riskLevel": "high",
+  "riskClasses": [
+    "public API or external contract changes",
+    "deploy/runtime behavior: in-process refresh worker cadence and startup",
+    "persistent user-data mutation: revisioned chart markers"
+  ],
+  "mustStopBeforeFinalize": true,
+  "humanApprovalRequired": true,
+  "why": [
+    "Source/capability contracts and shared chart state change across API and web.",
+    "Continuous native equity caches must remain distinct from cash-filtered or derived legacy data.",
+    "Exact user markers require atomic, conflict-safe, non-evicting durable authority.",
+    "Actual rendering, data transitions and error paths need isolated tests plus independent review."
+  ],
+  "classificationReviewedBy": "Parent VALIDATE synthesis of four dimension and six section reviews, followed by two independent closure reviews",
+  "executionAuthorization": {
+    "author": "user",
+    "quote": "enter execute mode",
+    "scope": "Implement the selected validated plan; preserve unrelated owner work",
+    "liveProviderRequests": "not authorized by this command; separate explicit approval required",
+    "deploymentOrRealServiceRestart": "not authorized",
+    "publicationOrRemoteGitMutation": "not authorized"
+  },
+  "finalization": "Blocked until actual contract verification, independent review decision and remaining evidence artifacts are recorded truthfully"
+}

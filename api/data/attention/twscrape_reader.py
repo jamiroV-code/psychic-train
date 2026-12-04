@@ -377,10 +377,14 @@ def accounts_problems(config: CollectorConfig, *, repo_root: Path = REPO_ROOT, p
     d = Path(raw)
     if not d.is_absolute():
         return ["accounts_path_not_absolute"]
-    if _inside(d, repo_root):
-        return ["accounts_path_in_repo"]
-    if not d.is_dir():
-        return ["accounts_path_missing"]
+    try:
+        if _inside(d, repo_root):
+            return ["accounts_path_in_repo"]
+        if not d.is_dir():
+            return ["accounts_path_missing"]
+        d = web_queries.guard_account_directory(raw, config.x_accounts, repo_root=repo_root)
+    except ValueError:
+        return ["accounts_path_invalid"]
     labels = list(config.x_accounts)
     if not 1 <= len(labels) <= config.x_pool_max:
         return ["pool_size"]
@@ -397,9 +401,8 @@ def accounts_problems(config: CollectorConfig, *, repo_root: Path = REPO_ROOT, p
                 return ["permissions"]
     return []
 
-
 def _ages_path(config: CollectorConfig) -> Path:
-    return Path(config.x_accounts_db_path) / COOKIE_AGES
+    return web_queries.guard_account_directory(config.x_accounts_db_path, config.x_accounts) / COOKIE_AGES
 
 
 def cookie_ages(config: CollectorConfig, *, now: datetime) -> dict[str, int | None]:
@@ -1706,7 +1709,7 @@ def _child_work(req: dict, env: Mapping[str, str]) -> dict:
                    and req["backend"] == "curl", "proxy_config")
         fallback_request(label, path, req["query"], {k: v for k, v in req["kv"].items() if k != "cursor"},
                          cursor=req["kv"].get("cursor"), query_id=req["query_id"])
-        db = Path(config.x_accounts_db_path) / f"{label}.db"
+        db = web_queries.guard_account_directory(config.x_accounts_db_path, config.x_accounts) / f"{label}.db"
     xp.require(label in config.x_accounts and config.x_connection_style == "plain", "proxy_config")
     xp.require(not accounts_problems(config, repo_root=REPO_ROOT), "proxy_private")
     identities = config.x_account_identities if config.x_identity_enabled else {}
@@ -1807,7 +1810,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.mark_ready:
         try:
-            config = web_queries.load(args.queries).config if args.queries else web_queries.load().config
+            config = web_queries.load(args.queries).config if args.queries else web_queries.load_runtime_effective().config
             service_sid = None
             if config.x_proxy_required or any(value is not None for value in
                     (config.x_proxy_list_path, config.x_proxy_assignments_path, config.x_proxy_policy_path)):
@@ -1815,7 +1818,8 @@ def main(argv: list[str] | None = None) -> int:
                 if args.queries is None:
                     raise ValueError("explicit configuration required")
                 service_sid = load_snapshot(args.queries, repo_root=REPO_ROOT).policy.service_sid
-            x_pool.write_ready(config.x_accounts_db_path, args.mark_ready, datetime.now(UTC),
+            directory = web_queries.guard_account_directory(config.x_accounts_db_path, config.x_accounts)
+            x_pool.write_ready(directory, args.mark_ready, datetime.now(UTC),
                                labels=config.x_accounts, service_sid=service_sid)
         except (OSError, ValueError, ProxyFailure):
             print("ready status=refused")
@@ -1839,7 +1843,7 @@ def main(argv: list[str] | None = None) -> int:
         print("refresh status=no_cookies_in_env")
         return 2
     try:
-        config = web_queries.load(args.queries).config if args.queries else web_queries.load().config
+        config = web_queries.load(args.queries).config if args.queries else web_queries.load_runtime_effective().config
         refresh_cookies(args.refresh_cookies, cookies, config=config,
                         now=datetime.now(UTC), config_path=args.queries)
     except (XStartRefused, RefreshFailed, ValueError) as e:

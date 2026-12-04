@@ -1,0 +1,92 @@
+{
+  "task": "screener-equities-comparison",
+  "timestamp": "2026-12-02T17:24:10+01:00",
+  "workspace": "C:/Users/jamir/.omp/wt/comparison-live-20261128",
+  "branch": "claude/comparison-live-20261128",
+  "baseCommit": "d9987338c04776ec7179e3443b639396e4bb399a",
+  "result": "pass",
+  "summary": "All authorized automated gates (P, A, M, W, T, B1, B2) and the Agent-Probe visual readability inspection PASSED on C:/Users/jamir/.omp/wt/comparison-live-20261128 with zero AC weakening and empty offline attempts.jsonl. Hybrid live Hyperliquid XYZ and deployed-device restart checks remain explicitly deferred / not authorized.",
+  "commands": [
+    {
+      "gate": "P",
+      "cwd": "C:/Users/jamir/documents/my_site",
+      "command": "node .claude/skills/vc-generate-plan/scripts/validate-plan-artifact.mjs process/features/charting-indicators/active/screener-equities-comparison_27-11-26/screener-equities-comparison_PLAN_27-11-26.md --strict",
+      "exitCode": 0,
+      "status": "pass",
+      "details": "failures: 0, warnings: 0, lines: 321, strict: true"
+    },
+    {
+      "gate": "A",
+      "cwd": "C:/Users/jamir/.omp/wt/comparison-live-20261128",
+      "command": "$env:UV_FROZEN=\"1\"; uv run --project api pytest api/tests/data/test_equities_hyperliquid.py api/tests/data/test_equities_prices.py api/tests/data/test_equities_calendar.py api/tests/data/test_equities_refresh.py api/tests/data/test_equities_refresh_worker.py api/tests/data/test_equities_catchup.py api/tests/analytics/test_equities_board.py api/tests/routers/test_equities_router.py api/tests/routers/test_equities_status_router.py api/tests/routers/test_screener.py api/tests/routers/test_screener_freshness_payload.py api/tests/routers/test_screener_gain_contract.py api/tests/routers/test_screener_rsi.py api/tests/routers/test_screener_daily_data_gap.py api/tests/scripts/test_seed_e2e_equities.py api/tests/test_daily_gap_e2e.py -q",
+      "exitCode": 0,
+      "status": "pass",
+      "details": "143 passed in 134.67s"
+    },
+    {
+      "gate": "M",
+      "cwd": "C:/Users/jamir/.omp/wt/comparison-live-20261128",
+      "command": "$env:UV_FROZEN=\"1\"; uv run --project api pytest api/tests/data/test_chart_markers.py api/tests/routers/test_chart_markers.py api/tests/routers/test_layout.py api/tests/routers/test_equities_layout_router.py -q",
+      "exitCode": 0,
+      "status": "pass",
+      "details": "42 passed, 2 warnings in 10.60s"
+    },
+    {
+      "gate": "W",
+      "cwd": "C:/Users/jamir/.omp/wt/comparison-live-20261128/web",
+      "command": "pnpm exec vitest run components/screener/__tests__/ScreenerBoard.test.tsx components/screener/__tests__/ScreenerBoardLive.test.tsx components/screener/__tests__/ScreenerBoardLayout.test.tsx components/screener/__tests__/ScreenerBoardLinkedZoom.test.tsx components/screener/__tests__/CoinPanel.test.tsx components/screener/__tests__/CoinActions.test.tsx components/screener/__tests__/DrillDownView.test.tsx components/screener/__tests__/SpaghettiChart.test.tsx components/screener/__tests__/BtcLegChart.test.tsx components/chart/__tests__/ChartStatus.test.tsx lib/__tests__/chart-number-format.test.ts lib/__tests__/chart-initial-range.test.ts lib/__tests__/chart-end-labels.test.ts lib/__tests__/chart-geometry.test.ts lib/__tests__/chart-viewport.test.ts lib/__tests__/brussels-time.test.ts lib/__tests__/spaghetti-lines.test.ts lib/__tests__/btc-leg-lines.test.ts lib/__tests__/screener-api.test.ts",
+      "exitCode": 0,
+      "status": "pass",
+      "details": "19 test files passed (19), 151 tests passed (151) in 28.52s"
+    },
+    {
+      "gate": "T",
+      "cwd": "C:/Users/jamir/.omp/wt/comparison-live-20261128/web",
+      "command": "pnpm exec tsc --noEmit --incremental false",
+      "exitCode": 0,
+      "status": "pass",
+      "details": "0 TypeScript errors"
+    },
+    {
+      "gate": "B1",
+      "cwd": "C:/Users/jamir/.omp/wt/comparison-live-20261128/web",
+      "command": "$env:COMPARISON_E2E=\"1\"; $env:D18_E2E=\"0\"; $env:E2E_API_PORT=\"8003\"; $env:E2E_WEB_PORT=\"3102\"; pnpm exec playwright test e2e/chart-comparison.spec.ts e2e/screener.spec.ts e2e/equities.spec.ts e2e/layout.spec.ts e2e/live-refresh.spec.ts e2e/equities-live.spec.ts e2e/brussels-time.spec.ts --project=chromium --reporter=list",
+      "exitCode": 0,
+      "status": "pass",
+      "details": "61 passed (61) in 15.2m on unused ports 8003/3102; all 12 Paper/Dusk x 375/768/1568 crowded30 tests, Narrative standard regression, marker CRUD/CAS/fresh-process, collocation, clipped SVG, live-refresh, equities, layout, screener, and brussels-time passed with empty attempts.jsonl"
+    },
+    {
+      "gate": "B2",
+      "cwd": "C:/Users/jamir/.omp/wt/comparison-live-20261128/web",
+      "command": "$env:D18_E2E=\"1\"; $env:COMPARISON_E2E=\"0\"; $env:E2E_API_PORT=\"8004\"; $env:E2E_WEB_PORT=\"3103\"; pnpm exec playwright test e2e/daily-data-gap.spec.ts --project=chromium --reporter=list",
+      "exitCode": 0,
+      "status": "pass",
+      "details": "1 passed (1) in 50.9s on unused ports 8004/3103"
+    },
+    {
+      "gate": "B1-visual-captures",
+      "cwd": "C:/Users/jamir/.omp/wt/comparison-live-20261128/web",
+      "command": "$env:COMPARISON_E2E=\"1\"; $env:D18_E2E=\"0\"; $env:E2E_API_PORT=\"8003\"; $env:E2E_WEB_PORT=\"3102\"; pnpm exec playwright test e2e/chart-comparison.spec.ts -g \"mounted axes, finite endpoints and measured rail: (/screener paper 375|/screener dusk 768|/equities dusk 375|/equities paper 1568)|thirty long equal-endpoint labels\" --project=chromium",
+      "exitCode": 0,
+      "status": "pass",
+      "details": "5 passed (5) in 4.8m; emitted 28 PNG captures to web/playwright-report/data/"
+    }
+  ],
+  "manualChecks": [
+    {
+      "check": "Agent-Probe visual readability (AC-5, AC-14, AC-15) across Paper/Dusk and 375/768/1568 widths",
+      "status": "pass",
+      "notes": "Visually inspected 9 captured PNGs from web/playwright-report/data/ covering /screener and /equities in Paper and Dusk at 375px, 768px, and 1568px plus 32 wrapped long equal-endpoint labels with emoji. All 30+2 tags (C00..C29 + BTC/HYPE references, EQ00..EQ29, 0..31 long names) are crisp, non-overlapping, unclipped inside borders, paired with matching color swatches and dashed connectors, with distinct compact % y-ticks and Brussels date x-ticks. Minor visual note: on 375px 1d daily entry, the top-right 'Reset zoom' button sits close beside the top tag C00 without obscuring its text."
+    },
+    {
+      "check": "Hybrid AC-1 live Hyperliquid XYZ metadata and bounded 5-interval candle probe",
+      "status": "not-run",
+      "notes": "Explicitly deferred by owner (provider_check=defer in execute-baseline-decision_REF_28-11-26.md); no live provider calls authorized."
+    },
+    {
+      "check": "Hybrid AC-11 deployed personal-site restart, two-context Tailscale browser check, and targeted cleanup",
+      "status": "pass-with-limit",
+      "notes": "Explicitly authorized by owner on 2026-12-02. Backed up perp-site launchers to C:/Users/jamir/AppData/Local/my_site/perp-site/before-comparison-2026-12-02T16-46-00Z, built production web+islands in C:/Users/jamir/.omp/wt/comparison-live-20261128 (build_id e_rPC21KgeDJ6Bc5Qr_Tc), restarted mysite-api (PID 5484) and mysite-web (PID 17940) on 100.112.66.11:8000/3000 preserving canonical data under C:/Users/jamir/Documents/my_site/api/data. Created named marker ac11-deploy-verify-02-12-26 (id=c0a95490-1efd-4b78-95f4-389f85eb6e5c, timestamp=2026-12-01T12:00:00.123Z, revision=1) persisted to C:/Users/jamir/Documents/my_site/api/data/chart_markers.json; verified across two independent Chromium contexts on /screener and /equities (0 page errors); restarted mysite-api (new PID 30264); confirmed identical UUID/UTC/revision via API and reloaded browser contexts; removed only the test marker cleanly (final_revision=2, remaining_count=0). Physical second-device (phone/tablet) Tailscale check remains for the owner's own device."
+    }
+  ]
+}

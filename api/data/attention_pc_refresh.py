@@ -327,7 +327,7 @@ class Stream:
     # --- shared ---
     def queue(self, q: web_queries.Queries | None = None, syms: list[str] | None = None) -> list[tuple[str, date]]:
         """(symbol, completed day) work, yesterday first, rebuilt from the store."""
-        q = q or self.worker.queries()
+        q = q or self.worker.queries_for(self.source)
         syms = self._symbols(q) if syms is None else syms
         return pc_pace.build_queue(syms, now=_utc(self.worker.clock()), stored=_stored(self.source, syms),
                                    backfill_days=self._backfill_days(q.config), rotation=self.rotation)
@@ -363,7 +363,10 @@ class Stream:
         return None
 
     def _behind(self, now: datetime) -> datetime:
-        q = self.worker.queries()
+        try:
+            q = self.worker.queries_for(self.source)
+        except web_queries.QueriesError:
+            return now + timedelta(seconds=RECHECK_SECONDS)
         try:
             src = self.source_state(q)
         except pc_pace.PcStateError:
@@ -389,15 +392,16 @@ class Stream:
         return due if extra is None else min(due, extra)
 
     def run_pass(self, stop_at: datetime | None = None) -> str:
-        """Work the queue at the source's pace until done, paused, out of budget or `stop_at` (the host stops).
-
-        Returns the outcome code; a collector exception propagates (the stream loop logs and retries it).
-        """
         stop_at = None if stop_at is None else _utc(stop_at)
         if not self.lock.acquire(blocking=False):
             return "locked"
         try:
-            q = self.worker.queries()
+            try:
+                q = self.worker.queries_for(self.source)
+            except web_queries.QueriesError:
+                if self.source == X_SOURCE:
+                    return "start_refused"
+                raise
             try:
                 src = self.source_state(q)
             except pc_pace.PcStateError:
@@ -425,7 +429,7 @@ class Stream:
                 self._health_schedule(q, src, syms)
             try:
                 self._prune(q)
-            except Exception as exc:  # noqa: BLE001 - housekeeping never stops the collector
+            except Exception as exc:
                 log.warning("attention pc %s prune skipped: %s", self.source, type(exc).__name__)
             return outcome
         finally:
@@ -446,7 +450,7 @@ class XStream(Stream):
         return self.worker.x_rotation
 
     def source_state(self, q=None) -> pc_pace.PcSource:
-        c = (q or self.worker.queries()).config
+        c = (q or self.worker.queries_for(self.source)).config
         return pc_pace.PcSource(X_SOURCE, configured_budget=c.x_daily_post_budget, floor=c.x_sample_n,
                                 adaptive=True, clock=self.worker.clock)
 
@@ -500,7 +504,7 @@ class XStream(Stream):
             return {}
         try:
             pool = self._pool(q.config)
-        except x_pool.XPoolStateError:
+        except (x_pool.XPoolStateError, ValueError):
             return {}
         target = _utc(self.worker.clock()).date() - timedelta(days=1)
         queued = self.queue(q, syms)
@@ -519,13 +523,13 @@ class XStream(Stream):
         try:
             pool = self._pool(q.config)
             return "paused" if pool.is_paused() and pool.resume_at() is None else None
-        except x_pool.XPoolStateError:
+        except (x_pool.XPoolStateError, ValueError):
             return "state_error"
 
     def _resume_at(self, q):
         try:
             return self._pool(q.config).resume_at() if q.config.x_accounts else None
-        except x_pool.XPoolStateError:
+        except (x_pool.XPoolStateError, ValueError):
             return None
 
     def _reader(self, config):
@@ -587,6 +591,8 @@ class XStream(Stream):
         except x_pool.XPoolStateError:
             log.warning("attention pc %s pool state unreadable: source paused, file kept", X_SOURCE)
             return "state_error"
+        except ValueError:
+            return "start_refused"
         if pool.is_paused() and pool.resume_at() is None:
             return "paused"
         start = self._reader(c)
@@ -811,7 +817,7 @@ class RedditStream(Stream):
         return self.worker.mode(_utc(self.worker.clock())) == "degraded"
 
     def source_state(self, q=None) -> pc_pace.PcSource:
-        c = (q or self.worker.queries()).config
+        c = (q or self.worker.queries_for(self.source)).config
         return reddit_web.reddit_source(c, degraded=self._degraded(), clock=self.worker.clock)
 
     def _symbols(self, q):
@@ -979,6 +985,7 @@ class AttentionPcWorker:
         if queries_path is not None and not Path(queries_path).is_absolute():
             raise ValueError("trusted query path must be absolute")
         self.queries_path = Path(queries_path) if queries_path is not None else None
+        self._queries_injected = queries is not None
         self.queries = queries or (lambda: web_queries.load_merged(self.queries_path))
         self.symbols = symbols or _default_symbols
         if x_start is None and self.queries_path is not None:
@@ -1005,6 +1012,18 @@ class AttentionPcWorker:
             from api.data.attention import reddit_core
             self.streams.update(attention_pc_live.build(self, live_methods or reddit_core.resolve_methods,
                                                         random.Random(seed)))
+
+    def queries_for(self, source: str) -> web_queries.Queries:
+        """Resolve one owner/runtime snapshot per stream operation."""
+        if self._queries_injected:
+            return self.queries()
+        if self.queries_path is not None:
+            return web_queries.load_merged(self.queries_path)
+        if source == X_SOURCE:
+            return web_queries.load_runtime_merged()
+        if source == REDDIT_SOURCE:
+            return web_queries.load_merged()
+        raise ValueError("unknown collector source")
 
     def mode(self, now: datetime) -> str:
         """`baseline` when up since before 00:00 UTC of `now`'s day, else `degraded` (host uptime, never an hour)."""

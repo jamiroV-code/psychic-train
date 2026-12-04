@@ -4,6 +4,7 @@ Static checks only: no module under test is run against a provider, nothing is i
 """
 from __future__ import annotations
 
+import subprocess
 import ast
 import re
 import tomllib
@@ -197,6 +198,16 @@ def test_no_machine_state_committed():
     assert "api/data/cache/*" in ignore
     assert not [ln for ln in ignore if ln.startswith("!api/data/cache/attention")]
 
+
+def test_local_x_config_and_backup_names_are_ignored_only():
+    for path in ("api/data/attention_queries.local.json",
+                 "api/data/attention_queries.local.json.bak",
+                 "api/data/attention_queries.local.json.tmp"):
+        result = subprocess.run(["git", "check-ignore", "-q", "--", path], cwd=REPO_ROOT)
+        assert result.returncode == 0, path
+    result = subprocess.run(["git", "check-ignore", "-q", "--", "api/data/attention_queries.json"],
+                            cwd=REPO_ROOT)
+    assert result.returncode != 0
 
 # --- W8d1: the X pure core for the X library (SPEC rules 17-20, AC41, AC53, AC55) --------------------------------
 

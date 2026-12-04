@@ -1030,7 +1030,7 @@ def test_mark_ready_cli_never_loads_library_or_cookie_secrets(tmp_path, monkeypa
     from types import SimpleNamespace
 
     config = cfg(accounts(tmp_path))
-    monkeypatch.setattr(web_queries, "load", lambda: SimpleNamespace(config=config))
+    monkeypatch.setattr(web_queries, "load_runtime_effective", lambda: SimpleNamespace(config=config))
     monkeypatch.setattr(tr, "load_library", lambda: pytest.fail("ready command loaded X library"))
     monkeypatch.delenv("X_REFRESH_COOKIES", raising=False)
     assert tr.main(["--mark-ready", "acct1"]) == 0
