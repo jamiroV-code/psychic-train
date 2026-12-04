@@ -35,6 +35,7 @@ def _setup(tmp_path, monkeypatch, isolated_cache):
     monkeypatch.setenv(cg.KEY_ENV, FAKE_KEY)
     monkeypatch.setattr(st, "DEFAULT_CODEC", FakeCodec())
     install(tmp_path, monkeypatch, registry=registry())
+    monkeypatch.setattr(probe.row3, "_universe_ids", lambda today: {"solana", "bitcoin"})
     yield
     screen.clear_cache()
 

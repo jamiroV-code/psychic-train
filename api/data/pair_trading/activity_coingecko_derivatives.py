@@ -4,13 +4,15 @@ Every 4 h one filtered request per page: `GET /derivatives?coin_ids=<CoinGecko i
 row>&exchange_ids=<the CoinGecko derivatives exchanges mapped to binance-usdm, bybit-linear,
 hyperliquid-perp>&contract_type=perpetual&per_page=250&page=<n>`, a next page only while a page holds 250 rows.
 Rows are projected to the row 3 allow-list (with `exchange_id`, without CoinGecko's `coin_id`) and stored encrypted
-(`coingecko_store.write`, then `prune`: older than 48 h, never the newest). A row attaches to a leg only when
+(`coingecko_store.write`, then `prune`: older than 48 h, never the newest). At most `MAX_PAGES` pages per run; a
+full last page marks the copy `capped`, and a verified perp market without a row then reads a named state. A row attaches to a leg only when
 (`exchange_id` mapped to a source, `symbol`) equals a verified perp row of that coin (read side, `activity.py`).
 `open_interest` and `volume_24h` are US dollars (docs); `funding_rate` and `basis` are shown as CoinGecko states them.
 """
 from __future__ import annotations
 
 import json
+from datetime import date, datetime, timezone
 
 from api.data.pair_trading import coingecko_client, coingecko_store, collector, identity
 
@@ -22,7 +24,7 @@ FIELDS = ("market", "exchange_id", "symbol", "index_id", "contract_type", "price
 EXCHANGE_SOURCE = {"binance_futures": "binance-usdm", "bybit": "bybit-linear", "hyperliquid": "hyperliquid-perp"}
 SYMBOL_SUFFIX = {"hyperliquid": "-USD"}
 PER_PAGE = 250
-MAX_PAGES = 8                                    # a safety cap; each extra page per run costs 186 calls a month
+MAX_PAGES = 5                    # Main 04-12-26 after CG6: at most 4 extra pages x 186 = 744 calls a month
 BASE_PARAMS = {"exchange_ids": ",".join(EXCHANGE_SOURCE), "contract_type": "perpetual", "per_page": str(PER_PAGE)}
 
 
@@ -36,19 +38,25 @@ def identity_symbol(exchange_id, symbol) -> str | None:
     return symbol[:-len(suffix)] if symbol.endswith(suffix) and len(symbol) > len(suffix) else None
 
 
-def perp_coin_ids() -> list[str]:
-    """CoinGecko ids (identity keys) of coins with a verified current perp market on a mapped source."""
+def _universe_ids(today: date) -> set[str]:
+    from api.data.pair_trading import universe
+    return {c.coin_id for c in universe.load(today).coins if c.coin_id}
+
+
+def perp_coin_ids(today: date | None = None) -> list[str]:
+    """CoinGecko ids of universe coins with a verified current perp market on a mapped source."""
     reg = identity.load_registry()
     wanted = set(EXCHANGE_SOURCE.values())
-    return sorted(cid for cid, c in reg.coins.items()
-                  if any(m.kind == "perp" and m.status == "verified" and m.valid_to is None and m.source_id in wanted
-                         for m in c.markets))
+    listed = _universe_ids(today or datetime.now(timezone.utc).date())
+    return sorted(cid for cid, c in reg.coins.items() if cid in listed
+                  and any(m.kind == "perp" and m.status == "verified" and m.valid_to is None and m.source_id in wanted
+                          for m in c.markets))
 
 
 def _run(ctx: collector.Context) -> collector.JobResult:
     now = ctx.now()
     at = coingecko_store.iso(now)
-    ids = perp_coin_ids()[:250]
+    ids = perp_coin_ids(now.date())[:250]
     if not ids:
         return collector.JobResult(ok=True, detail="no coin with a verified perp market")
     rows: list[dict] = []
@@ -74,7 +82,7 @@ def _run(ctx: collector.Context) -> collector.JobResult:
         if len(body) < PER_PAGE:
             break
     capped = page == MAX_PAGES and len(body) >= PER_PAGE
-    coingecko_store.write(SOURCE_ID, {"tickers": rows, "pages": page}, fetched_at=now)
+    coingecko_store.write(SOURCE_ID, {"tickers": rows, "pages": page, "capped": capped}, fetched_at=now)
     coingecko_store.prune(SOURCE_ID, now=now)
     ctx.record_status(SOURCE_ID, ok=True, at=at,
                       reason=f"page cap {MAX_PAGES} reached; rows beyond it not fetched" if capped else "")

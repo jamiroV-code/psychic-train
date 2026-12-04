@@ -292,6 +292,18 @@ def _derivative_row(t: dict, cg: _Cg, sid: str | None, verified: bool, now) -> A
                 perp_spot_gap=v(t.get("basis"), "basis: perp price vs its index, as CoinGecko states it"))
 
 
+def _absent_derivative(m, cg: _Cg, why: str) -> ActivityRow:
+    venue = DERIVATIVE_VENUE[m.source_id]
+    return _row("coingecko-derivative", venue, m.market, f"{venue} {coingecko_store.LABEL}", DERIVATIVES, m.quote,
+                **_same_state("missing", why, volume=1, open_interest=1, funding_rate=1, perp_spot_gap=1),
+                last_close_usd=_none("not-covered", "CoinGecko perp price is in the contract's quote"),
+                buyer_initiated_volume=_none("not-covered", "not given by CoinGecko"),
+                seller_initiated_volume=_none("not-covered", "not given by CoinGecko"),
+                spread=_none("not-covered", "not given for perps"),
+                depth_up_usd=_none("not-covered", "not given for perps"),
+                depth_down_usd=_none("not-covered", "not given for perps"))
+
+
 # --- assembly -------------------------------------------------------------------------------------------------------
 
 def _leg(row, coin, read: dict, rows, derivs: _Cg, now) -> ActivityLeg:
@@ -346,7 +358,15 @@ def _leg(row, coin, read: dict, rows, derivs: _Cg, now) -> ActivityLeg:
                 matched.append(_derivative_row(t, derivs, sid, True, now))
             elif t.get("index_id") == row.symbol:
                 unmatched.append(_derivative_row(t, derivs, sid, False, now))
-        out += matched + unmatched
+        found = {(sid, activity_coingecko_derivatives.identity_symbol(t.get("exchange_id"), t.get("symbol")))
+                 for t in derivs.doc.get("tickers", []) if isinstance(t, dict)
+                 for sid in [DERIVATIVE_SOURCE.get(t.get("exchange_id"))] if sid is not None}
+        why = (f"not fetched: CoinGecko derivatives page cap ({derivs.doc.get('pages')} pages) reached"
+               if derivs.doc.get("capped") else "not listed by CoinGecko")
+        absent = [_absent_derivative(m, derivs, why) for m in coin.markets
+                  if m.kind == "perp" and m.status == "verified" and m.valid_to is None
+                  and m.source_id in DERIVATIVE_VENUE and (m.source_id, m.market) not in found]
+        out += matched + absent + unmatched
     state, reason = ("ok", "") if ok else ("no-market-data-source", "no verified spot market on an approved source")
     return ActivityLeg(symbol=row.symbol, coin_id=row.coin_id, state=state, reason=reason, rows=out,
                        other_coingecko_tickers=others)

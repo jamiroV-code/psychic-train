@@ -235,6 +235,19 @@ def test_derivative_attaches_only_to_a_verified_perp_row():
     assert all(x.market != "ZZZUSDT" for x in rows(r))
 
 
+def test_a_verified_perp_market_without_a_ticker_is_named_never_0():
+    store_cg(derivs=[deriv("binance_futures", "ALPUSDT")])
+    d = [x for x in rows(build()) if x.row_kind == "coingecko-derivative"]
+    assert [(x.venue, x.market) for x in d] == [("Binance USD-M perp", "ALPUSDT"), ("Bybit perp", "ALPUSDT"),
+                                               ("Hyperliquid perp", "ALP")]
+    assert d[1].funding_rate.state == "missing" and d[1].funding_rate.reason == "not listed by CoinGecko"
+    screen.clear_cache()
+    coingecko_store.write(DERIVS, {"tickers": [deriv("binance_futures", "ALPUSDT")], "pages": 5, "capped": True},
+                          fetched_at=NOW - timedelta(minutes=1))
+    d = [x for x in rows(build()) if x.row_kind == "coingecko-derivative"]
+    assert d[2].open_interest.value is None and "page cap" in d[2].open_interest.reason
+
+
 def test_leg_without_a_market_and_spot_perp_gap_on_spot_rows():
     r = build("ALP", "GMA")
     assert r.legs.short.state == "no-market-data-source" and r.legs.short.rows == []

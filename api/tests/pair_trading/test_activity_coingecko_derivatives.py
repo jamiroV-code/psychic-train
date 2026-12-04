@@ -43,6 +43,7 @@ def clock():
 @pytest.fixture(autouse=True)
 def _setup(tmp_path, monkeypatch, isolated_cache):
     screen.clear_cache()
+    monkeypatch.setattr(row3, "_universe_ids", lambda today: {"solana", "ethereum", "bitcoin"})
     monkeypatch.setenv(cg.KEY_ENV, FAKE_KEY)
     monkeypatch.setattr(st, "DEFAULT_CODEC", FakeCodec())
     install(tmp_path, monkeypatch, registry=registry())
@@ -94,8 +95,10 @@ def test_a_full_last_page_at_the_cap_is_named_never_trimmed_silently():
     from api.data.pair_trading import sources
     seen = []
     r = run([250] * row3.MAX_PAGES, seen)
-    assert len(seen) == row3.MAX_PAGES == 8                      # 7 extra pages x 186 = 1,302 <= 1,350 headroom
+    assert len(seen) == row3.MAX_PAGES == 5          # Main 04-12-26: 4 extra pages x 186 = 744 a month at most
     assert r.ok and "page cap" in sources._read_status(SID)["reason"]
+    _, got = st.newest(SID)
+    assert got.value["capped"] is True and got.value["pages"] == 5
 
 
 def test_identity_symbol_forms():
@@ -115,6 +118,13 @@ def test_prune_keeps_48h_and_never_the_newest():
         p.unlink()
     st.write(SID, {"tickers": []}, fetched_at=NOW - timedelta(days=5))
     assert st.prune(SID, now=NOW) == 0                                      # the newest is never pruned
+
+
+def test_coin_ids_are_universe_coins_with_a_verified_perp_row(monkeypatch):
+    monkeypatch.setattr(row3, "_universe_ids", lambda today: {"bitcoin"})
+    seen = []
+    r = run([1], seen)
+    assert seen == [] and r.detail == "no coin with a verified perp market"
 
 
 def test_no_coin_with_a_verified_perp_row_sends_nothing(tmp_path, monkeypatch):
