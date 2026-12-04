@@ -40,6 +40,7 @@ from api.analytics.attention.discovery import (EXCHANGE_SERIES, FALLBACK_SERIES,
                                                load_config, source_impls, weights_for_day, x_setting)
 from api.analytics.attention import narratives
 from api.analytics.attention.universe import load_universe_rows
+from api.analytics.chart_health import chart_health_for_status
 from api.data import cache
 from api.data.attention import (collector_heartbeat, pc_pace, registry, store, trends_keywords, trends_runs,
                                 universe_store, web_queries, x_pool)
@@ -611,10 +612,16 @@ def _iso(d: date | None) -> str | None:
 def _helper(sid: str, snap: dict | None, key: str, what: str) -> DiscoverySourceRow:
     rows = (snap or {}).get(key, [])
     ok = bool(snap) and bool(rows)
+    newest = str(snap["date"]) if snap and snap.get("date") else None
+    reason = "" if ok else "no_stored_data"
     return DiscoverySourceRow(id=sid, label=LABELS[sid], kind="helper", weight=None,
-                              state="ok" if ok else "unavailable", newest=str(snap["date"]) if snap and snap.get("date") else None,
+                              state="ok" if ok else "unavailable", newest=newest,
                               history_days=0, coins_with_data=len(rows), eligible_size=0,
-                              note="" if ok else f"{what} not downloaded yet", reason="" if ok else "no_stored_data")
+                              note="" if ok else f"{what} not downloaded yet", reason=reason,
+                              chart_health=chart_health_for_status(
+                                  "ok" if ok else "unavailable", source=sid, as_of=newest,
+                                  reason=reason or None, dataset_id="attention_discovery",
+                              ))
 
 
 def _narratives_row() -> DiscoverySourceRow:
@@ -624,11 +631,18 @@ def _narratives_row() -> DiscoverySourceRow:
     except (OSError, ValueError) as exc:
         return DiscoverySourceRow(id="narratives", label=LABELS["narratives"], kind="helper", weight=None,
                                   state="unavailable", newest=None, history_days=0, coins_with_data=0,
-                                  eligible_size=0, note=f"narratives file invalid: {exc}", reason="invalid_file")
+                                  eligible_size=0, note=f"narratives file invalid: {exc}", reason="invalid_file",
+                                  chart_health=chart_health_for_status(
+                                      "unavailable", source="narratives", reason="invalid_file",
+                                      dataset_id="attention_discovery",
+                                  ))
     coins = {c["symbol"] for n in doc["narratives"] for c in n["coins"]}
     return DiscoverySourceRow(id="narratives", label=LABELS["narratives"], kind="helper", weight=None, state="ok",
                               newest=doc["as_of"], history_days=0, coins_with_data=len(coins), eligible_size=0,
-                              note="status proposed" if doc["status"] == "proposed" else "")
+                              note="status proposed" if doc["status"] == "proposed" else "",
+                              chart_health=chart_health_for_status(
+                                  "ok", source="narratives", as_of=doc["as_of"], dataset_id="attention_discovery",
+                              ))
 
 
 def _trends_keyword(eligible: list[str]) -> DiscoveryTrendsKeyword:
@@ -672,10 +686,15 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
         health = _health(impl, end, now) if impl in PC_STORES else None
         if sid == "reddit":
             health = _reddit_health(health, impl, end, now)
+        newest_str = _iso(s.newest)
         return DiscoverySourceRow(id=sid, label=LABELS[sid], kind=kind, weight=weight, state=state,
-                                  newest=_iso(s.newest), history_days=s.history_days,
+                                  newest=newest_str, history_days=s.history_days,
                                   coins_with_data=len(s.usable), eligible_size=n, note=note, reason=reason,
-                                  impl=impl, health=health)
+                                  impl=impl, health=health,
+                                  chart_health=chart_health_for_status(
+                                      state, source=impl or sid, as_of=newest_str,
+                                      reason=reason or None, dataset_id="attention_discovery",
+                                  ))
 
     impls = source_impls(cfg)
 
@@ -686,7 +705,10 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
         if w <= 0:   # parked (T130): not fetched, not failing, not counted
             out.append(DiscoverySourceRow(id=sid, label=LABELS[sid], kind="weighted", weight=w, state="off",
                                           newest=None, history_days=0, coins_with_data=0, eligible_size=n,
-                                          note="parked: weight 0, not fetched", reason="parked"))
+                                          note="parked: weight 0, not fetched", reason="parked",
+                                          chart_health=chart_health_for_status(
+                                              "off", source=sid, reason="parked", dataset_id="attention_discovery",
+                                          )))
             continue
         if sid != SLOT:
             found, impl = weighted_series(sid)
@@ -717,10 +739,17 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
 
     weighted = [r for r in out if r.kind == "weighted" and (r.weight or 0) > 0]
     live = [r for r in weighted if r.state == "ok"]
+    agg_status = "ok" if weighted and len(live) == len(weighted) else ("warning" if live else "unavailable")
     return DiscoverySourcesResponse(
         as_of=end.isoformat(), universe_size=len(rows), eligible_size=n, live_sources=len(live),
         total_sources=len(weighted), live_weight=sum(r.weight or 0 for r in live),
         newest=max((r.newest for r in live if r.newest), default=None), sources=out,
         trends_keyword=_trends_keyword(eligible),
         trends_watch=[DiscoveryTrendsWatch(**w) for w in trends_runs.watch_list(today)],
-        collector=_collector_status(out, end, now))
+        collector=_collector_status(out, end, now),
+        chart_health=chart_health_for_status(
+            agg_status,
+            source="attention_discovery",
+            as_of=end.isoformat(),
+            dataset_id="attention_discovery",
+        ))

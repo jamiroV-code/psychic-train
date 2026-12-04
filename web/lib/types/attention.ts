@@ -1,3 +1,5 @@
+import type { ChartHealth } from "@/lib/types/screener";
+
 // Mirrors api/models/attention.py (GET /api/narrative/baskets/attention).
 export type AttentionWindow = 7 | 30 | 90;
 export type SourceState = "ok" | "unavailable" | "insufficient-history" | "no-article" | "capped" | "not-probed";
@@ -37,6 +39,7 @@ export interface BasketAttention {
   status: BasketStatus;
   reason: string;
   universe_size: number;
+  chart_health?: ChartHealth | null;
 }
 
 export interface AttentionResponse {
@@ -44,4 +47,5 @@ export interface AttentionResponse {
   as_of: string;
   membership_as_of: string;
   baskets: BasketAttention[];
+  chart_health?: ChartHealth | null;
 }

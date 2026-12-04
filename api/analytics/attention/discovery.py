@@ -33,6 +33,7 @@ from statistics import mean, median
 from api.analytics.attention import narratives, universe_classes
 from api.analytics.attention import universe as universe_mod
 from api.analytics.attention.universe import load_universe_rows
+from api.analytics.chart_health import chart_health_for_status
 from api.data.attention import onboarding_settings, onboarding_store, universe_store
 from api.data.attention import registry
 from api.models.discovery import (DiscoveryCategory, DiscoveryCoin, DiscoveryExcluded, DiscoveryExcludedCoin,
@@ -384,7 +385,15 @@ def _coin(symbol, cfg, data, end, recent, window, max_lag, frozen=None
 
 def _empty(window, as_of, cats_asof, status, reason, usize=0, esize=0, cats=None, **extra) -> DiscoveryResponse:
     return DiscoveryResponse(window=window, as_of=as_of, categories_as_of=cats_asof, status=status,
-                             reason=reason, universe_size=usize, eligible_size=esize, categories=cats or [], **extra)
+                             reason=reason, universe_size=usize, eligible_size=esize, categories=cats or [],
+                             chart_health=chart_health_for_status(
+                                 status,
+                                 source="attention_discovery",
+                                 as_of=as_of,
+                                 reason=reason or None,
+                                 dataset_id="attention_discovery",
+                             ),
+                             **extra)
 
 
 def series_names(cfg: dict) -> set[str]:

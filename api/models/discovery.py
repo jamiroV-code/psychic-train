@@ -8,6 +8,8 @@ import re
 
 from pydantic import BaseModel, Field, field_validator, model_serializer
 
+from api.models.screener import ChartHealth
+
 DiscoveryStatus = Literal["ok", "no-data"]
 
 
@@ -97,6 +99,7 @@ class DiscoveryResponse(BaseModel):
     unassigned: list[str] = []           # universe coins in no narrative
     hidden_narratives: list[DiscoveryHiddenNarrative] = []
     weights_version: int = 1             # weights version scoring `as_of` (T130); additive
+    chart_health: ChartHealth | None = None
 
 
 SourceState = Literal["ok", "insufficient-history", "unavailable", "not-probed", "off"]
@@ -418,6 +421,7 @@ class DiscoverySourceRow(BaseModel):
     reason: SourceReason = ""
     impl: str | None = None   # weighted sources: the store (method) the row reports, from `source_impl`
     health: DiscoverySourceHealth | None = None   # W8e2: PC worker sources only, None without worker state
+    chart_health: ChartHealth | None = None
 
     @model_serializer(mode="wrap")
     def serialize_row(self, handler):
@@ -512,6 +516,7 @@ class DiscoverySourcesResponse(BaseModel):
     trends_keyword: DiscoveryTrendsKeyword | None = None   # additive (T180)
     trends_watch: list[DiscoveryTrendsWatch] | None = None  # additive (stage 2): waking-up watch list, not scored
     collector: DiscoveryCollectorStatus | None = None       # additive (standalone-collector): collector heartbeat
+    chart_health: ChartHealth | None = None
 
 
 class DiscoveryHistoryDay(BaseModel):
@@ -543,6 +548,7 @@ class DiscoveryHistoryBase(BaseModel):
     reason: str
     min_history_days: int
     min_covered_weight: float   # trigger floor, so a chart can draw covered_weight against it
+    chart_health: ChartHealth | None = None
 
 
 class DiscoveryCoinHistory(DiscoveryHistoryBase):

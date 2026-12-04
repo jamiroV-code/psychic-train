@@ -1,3 +1,5 @@
+import type { ChartHealth } from "@/lib/types/screener";
+
 export interface EvidenceFactor {
   id: string; label: string; weight: number; value: number | null; raw_value: number | null;
   unit: string; status: string; reason: string | null; data_day: string | null;
@@ -32,4 +34,5 @@ export interface BitcoinContextResponse {
   status: string; reason: string | null; evidence: BitcoinEvidence | null;
   history: EvidenceHistoryPoint[]; last_valid: EvidenceHistoryPoint | null;
   collected_at: string | null; comparison: ComparisonHistory | null;
+  chart_health?: ChartHealth | null;
 }

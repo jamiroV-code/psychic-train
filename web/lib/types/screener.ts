@@ -31,6 +31,12 @@ export interface SourceInfo {
 export interface ChartHealth {
   state: "current" | "warning" | "unavailable";
   reasons: string[];
+  source?: string | null;
+  as_of?: string | null;
+  fetched_at?: string | null;
+  reason?: string | null;
+  upstream_dataset?: string | null;
+  next_attempt_utc?: string | null;
 }
 
 export interface CashSessionCoverage {

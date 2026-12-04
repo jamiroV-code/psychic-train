@@ -1,3 +1,5 @@
+import type { ChartHealth } from "@/lib/types/screener";
+
 // Mirrors api/models/regime.py (RFC-004, plan §11). Points never carry
 // null/0 stand-ins — a date with no value is simply absent.
 //
@@ -33,6 +35,7 @@ export interface RegimeComponent {
   last_fetched_utc: string | null;
   max_gap_days: number;
   points: ComponentPoint[];
+  chart_health?: ChartHealth | null;
 }
 
 export interface ReproducedPoint {
@@ -83,4 +86,5 @@ export interface RegimeComponentsResponse {
   grid_dates: string[];
   components: RegimeComponent[];
   composite: RegimeComposite;
+  chart_health?: ChartHealth | null;
 }

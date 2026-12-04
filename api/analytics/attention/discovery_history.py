@@ -33,6 +33,7 @@ from api.analytics.attention import narratives, signal_snapshots
 from api.analytics.attention.discovery import (_coin, _percentile, eligibility, load_config, pick_source_impl,
                                                series_names, weights_for_day)
 from api.analytics.attention.universe import load_universe_rows
+from api.analytics.chart_health import chart_health_for_status
 from api.data.attention import reddit_core, registry, store, web_evidence
 from api.data.attention.types import SourceSeries
 from api.models.discovery import (DiscoveryCategoryDay, DiscoveryCategoryHistory, DiscoveryCoinHistory,
@@ -234,7 +235,11 @@ def coin_history(symbol: str, window: int, *, today: date, probe_path: Path | No
     base = _base(cfg, sym, window, end)
     rows, reason = load_universe_rows(universe_path)
     if not rows:
-        return DiscoveryCoinHistory(**base, status="no-data", reason=reason, history_days={}, days=[])
+        return DiscoveryCoinHistory(**base, status="no-data", reason=reason, history_days={}, days=[],
+                                    chart_health=chart_health_for_status(
+                                        "no-data", source="attention_discovery", as_of=end.isoformat(),
+                                        reason=reason or None, dataset_id="attention_discovery",
+                                    ))
     if sym not in eligibility(cfg, rows, use_ledger=False).eligible:   # T223: history keeps today's meaning
         raise UnknownSubject(f"unknown symbol {symbol!r}")
 
@@ -250,8 +255,14 @@ def coin_history(symbol: str, window: int, *, today: date, probe_path: Path | No
                                                 rising_weight=c[2], trigger=c[3], thin=c[1] < floor,
                                                 weights_version=c[5]))
         counts = {src: s.count(end) for (src, _), s in sorted(stored.items())}
-        return DiscoveryCoinHistory(**base, status="ok" if days else "no-data",
-                                    reason="" if days else NO_DATA, history_days=counts, days=days)
+        hist_status = "ok" if days else "no-data"
+        hist_reason = "" if days else NO_DATA
+        return DiscoveryCoinHistory(**base, status=hist_status,
+                                    reason=hist_reason, history_days=counts, days=days,
+                                    chart_health=chart_health_for_status(
+                                        hist_status, source="attention_discovery", as_of=end.isoformat(),
+                                        reason=hist_reason or None, dataset_id="attention_discovery",
+                                    ))
 
     return _cached(("coin", sym, window, end, _signature(cfg, [sym], probe_path, window, end)), compute)
 
@@ -289,7 +300,11 @@ def category_history(category_id: str, window: int, *, today: date, probe_path: 
     base = {**_base(cfg, nid, window, end), "membership_as_of": doc["as_of"]}
     rows, reason = load_universe_rows(universe_path)
     if not rows:
-        return DiscoveryCategoryHistory(**base, status="no-data", reason=reason, days=[])
+        return DiscoveryCategoryHistory(**base, status="no-data", reason=reason, days=[],
+                                        chart_health=chart_health_for_status(
+                                            "no-data", source="attention_discovery", as_of=end.isoformat(),
+                                            reason=reason or None, dataset_id="attention_discovery",
+                                        ))
     eligible = eligibility(cfg, rows, use_ledger=False).eligible
     in_narrative = {c["symbol"] for n in doc["narratives"] if n["id"] == nid for c in n["coins"]}
     coins = [s for s in eligible if s in in_narrative]
@@ -311,7 +326,13 @@ def category_history(category_id: str, window: int, *, today: date, probe_path: 
                                              coins_used=len(scored), triggered_count=triggered,
                                              triggered_share=triggered / len(scored),
                                              weights_version=weights_for_day(cfg, day)["weights_version"]))
-        return DiscoveryCategoryHistory(**base, status="ok" if days else "no-data",
-                                        reason="" if days else NO_DATA, days=days)
+        hist_status = "ok" if days else "no-data"
+        hist_reason = "" if days else NO_DATA
+        return DiscoveryCategoryHistory(**base, status=hist_status,
+                                        reason=hist_reason, days=days,
+                                        chart_health=chart_health_for_status(
+                                            hist_status, source="attention_discovery", as_of=end.isoformat(),
+                                            reason=hist_reason or None, dataset_id="attention_discovery",
+                                        ))
 
     return _cached(("category", nid, doc["as_of"], window, end, _signature(cfg, coins, probe_path, window, end)), compute)

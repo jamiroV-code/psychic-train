@@ -8,9 +8,10 @@ With the worker off it answers 503 `worker-not-running` rather than a false
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 
-from api.data import refresh_worker
+from api.data import freshness_supervisor, refresh_worker
+from api.routers.freshness import attach_freshness_headers, enforce_legacy_retry_guards
 
 router = APIRouter(prefix="/api/refresh", tags=["refresh"])
 
@@ -21,9 +22,14 @@ def get_status() -> dict:
 
 
 @router.post("/now", status_code=202)
-def post_refresh_now() -> dict:
+def post_refresh_now(response: Response) -> dict:
+    sup = freshness_supervisor.current_supervisor()
+    enforce_legacy_retry_guards("screener_ohlcv", consume_cooldown=(sup is not None and sup.running))
     worker = refresh_worker.current_worker()
     if worker is None or not worker.running:
         raise HTTPException(status_code=503, detail="worker-not-running")
     queued = worker.request_now()
+    attach_freshness_headers(response, enqueue=False)
+    if sup is not None and sup.running:
+        response.headers["X-Freshness-In-Flight"] = "true"
     return {"accepted": True, "already_pending": not queued}

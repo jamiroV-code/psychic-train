@@ -17,7 +17,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from api.models.screener import ChartBar
+from api.models.screener import ChartBar, ChartHealth
 
 LiquidityCompositeVariant = Literal["reduced", "full"]
 
@@ -93,6 +93,7 @@ class RegimeComponent(BaseModel):
     # Longest normal step between points (release cadence + holiday slack).
     max_gap_days: int
     points: list[ComponentPoint]
+    chart_health: ChartHealth | None = None
 
 
 class ReproducedPoint(BaseModel):
@@ -143,6 +144,7 @@ class RegimeComponentsResponse(BaseModel):
     grid_dates: list[str]
     components: list[RegimeComponent]
     composite: RegimeComposite
+    chart_health: ChartHealth | None = None
 
 
 # --- T38 / S7: GET /api/regime/btc-legs (C7, C8, C9) ------------------------
@@ -251,3 +253,4 @@ class BtcLegChartResponse(BaseModel):
     current_leg: CurrentLeg | None = None
     estimate: LegEstimate | None = None
     signals: list[BtcMomentumSignal] = Field(default_factory=list)
+    chart_health: ChartHealth | None = None

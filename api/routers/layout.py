@@ -1,10 +1,11 @@
 """GET/POST/DELETE /api/layout/{section} (T40 / S5a, C4)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 
 from api.data import layout as layout_store
 from api.models.layout import Layout, LayoutUpdate
+from api.routers.freshness import attach_freshness_headers
 
 router = APIRouter(prefix="/api/layout", tags=["layout"])
 
@@ -22,20 +23,26 @@ def get_layout(section: str) -> Layout:
 
 
 @router.post("/{section}", response_model=Layout)
-def save_layout(section: str, body: LayoutUpdate) -> Layout:
+def save_layout(section: str, body: LayoutUpdate, response: Response) -> Layout:
     try:
-        return layout_store.save_layout(section, body)
+        saved = layout_store.save_layout(section, body)
     except layout_store.UnknownSectionError:
         raise _not_found(section)
     except layout_store.StaleRevisionError:
         raise HTTPException(status_code=409, detail="layout changed elsewhere")
     except layout_store.InvalidLayoutError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+    target_ds = "screener_ohlcv" if section == "crypto" else "equities_bars"
+    attach_freshness_headers(response, dataset_id=target_ds, reason="layout_saved")
+    return saved
 
 
 @router.delete("/{section}", response_model=Layout)
-def reset_layout(section: str) -> Layout:
+def reset_layout(section: str, response: Response) -> Layout:
     try:
-        return layout_store.reset_layout(section)
+        reset = layout_store.reset_layout(section)
     except layout_store.UnknownSectionError:
         raise _not_found(section)
+    target_ds = "screener_ohlcv" if section == "crypto" else "equities_bars"
+    attach_freshness_headers(response, dataset_id=target_ds, reason="layout_reset")
+    return reset

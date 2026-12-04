@@ -1,3 +1,5 @@
+import type { ChartHealth } from "@/lib/types/screener";
+
 /**
  * Hand-mirrored from `api/models/onchain_activity.py` (chain-growth RFC-4).
  * Field names are the implemented contract; do not rename here.
@@ -58,6 +60,7 @@ export interface ChainGrowth {
   series: OnchainGrowthSeries | null;
   floor_ramp: FloorRamp | null;
   cross_check: CrossCheck | null;
+  chart_health?: ChartHealth | null;
 }
 
 /** Normalised only: there is no raw-value field, by design (AC-13). */
@@ -99,6 +102,7 @@ export interface OnchainGrowthResponse {
   params: GrowthParams;
   chains: ChainGrowth[];
   comparison: Comparison;
+  chart_health?: ChartHealth | null;
 }
 
 export interface ChainMetricInfo {

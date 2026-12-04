@@ -21,9 +21,9 @@ NOW = dt.datetime(2026, 1, 10, 12, tzinfo=UTC)
 SERIES_KEYS = {
     "id", "venue", "label", "unit", "derived", "display_only", "status", "reason",
     "source", "as_of_utc", "last_closed_date", "staleness_limit_days",
-    "backfill_from", "forward_from", "points",
+    "backfill_from", "forward_from", "points", "chart_health",
 }
-RESPONSE_KEYS = {"server_time", "symbol", "display_only", "closed_through", "history_from", "grid_dates", "series"}
+RESPONSE_KEYS = {"server_time", "symbol", "display_only", "closed_through", "history_from", "grid_dates", "series", "chart_health"}
 POINT_KEYS = {
     "date", "value", "missing", "reason", "gap_before", "as_of_utc", "origin",
     "source", "derived",

@@ -216,7 +216,7 @@ def test_sources_model_key_set_without_testclient():
                                       DiscoveryTrendsWatch)
     assert set(DiscoverySourcesResponse.model_fields) == {
         "as_of", "universe_size", "eligible_size", "live_sources", "total_sources", "live_weight", "newest",
-        "sources", "trends_keyword", "trends_watch", "collector"}
+        "sources", "trends_keyword", "trends_watch", "collector", "chart_health"}
     assert set(DiscoveryTrendsWatch.model_fields) == {"symbol", "days_held"}
     assert DiscoverySourcesResponse.model_fields["trends_watch"].default is None
     assert DiscoverySourcesResponse.model_fields["collector"].default is None

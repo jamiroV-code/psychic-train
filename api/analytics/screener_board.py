@@ -140,7 +140,7 @@ def _chart_series(
             price=[], sma=[], available=False, reason=reason, rsi_reason=reason,
             source=effective_source,
             source_info=info,
-            health=chart_health(False, errors=[reason]),
+            health=chart_health(False, errors=[reason], source=effective_source),
             fetched_at=freshness.iso_z(fetched_at), server_time=None,
         )
     sma = sma_mod.compute_sma(df) if available else None
@@ -170,6 +170,8 @@ def _chart_series(
             fetched_at=fetched_at,
             errors=_health_errors(status),
             known_clock=known_clock,
+            source=effective_source,
+            as_of=freshness_fields.get("last_bar_ts"),
         ),
         rsi_reason=_rsi_reading(df, available, status).reason,
         **freshness_fields,

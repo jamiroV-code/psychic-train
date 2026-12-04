@@ -49,7 +49,7 @@ from api.analytics.perp import registry as perp_registry
 from api.routers import attention as attention_router
 from api.routers import discovery as discovery_router
 from api.routers import equities
-from api.routers import baskets, chart_markers, layout, narrative, onchain_activity, pairs, perp, refresh, regime, screener, symbols, watchlist
+from api.routers import baskets, chart_markers, freshness, layout, narrative, onchain_activity, pairs, perp, refresh, regime, screener, symbols, system, watchlist
 from api.routers import bitcoin_context, direction
 
 
@@ -118,6 +118,7 @@ def _cors_options(origins: list[str]) -> dict:
         "allow_credentials": False,
         "allow_methods": ["GET", "POST", "DELETE"],
         "allow_headers": ["Content-Type"],
+        "expose_headers": ["X-Freshness-Revision", "X-Freshness-In-Flight"],
     }
 
 
@@ -146,6 +147,8 @@ app.include_router(chart_markers.router)
 app.include_router(perp.router)
 app.include_router(direction.router)
 app.include_router(bitcoin_context.router)
+app.include_router(freshness.router)
+app.include_router(system.router)
 
 
 @app.get("/api/health")

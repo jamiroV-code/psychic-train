@@ -38,6 +38,12 @@ class SourceInfo(BaseModel):
 class ChartHealth(BaseModel):
     state: Literal["current", "warning", "unavailable"] = "unavailable"
     reasons: list[str] = Field(default_factory=list)
+    source: str | None = None
+    as_of: str | None = None
+    fetched_at: str | None = None
+    reason: str | None = None
+    upstream_dataset: str | None = None
+    next_attempt_utc: str | None = None
 
 
 class CashSession(BaseModel):

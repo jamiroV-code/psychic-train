@@ -1,3 +1,5 @@
+import type { ChartHealth } from "@/lib/types/screener";
+
 export type DiscoveryWindow = 7 | 30 | 90;
 
 export type DiscoveryReason = "" | "reference-missing" | "no-attention-data";
@@ -121,6 +123,7 @@ export interface DiscoveryResponse {
   /** Universe coins in no narrative. */
   unassigned?: string[];
   hidden_narratives?: DiscoveryHiddenNarrative[];
+  chart_health?: ChartHealth | null;
 }
 
 export type DiscoverySourceState = "ok" | "insufficient-history" | "unavailable" | "not-probed" | "off";
@@ -143,6 +146,7 @@ export interface DiscoverySourceRow {
   impl?: string | null;
   /** W8e2: PC worker sources only; absent without worker state. */
   health?: DiscoverySourceHealth;
+  chart_health?: ChartHealth | null;
 }
 
 export type DiscoverySourceReason =
@@ -386,6 +390,7 @@ export interface DiscoverySourcesResponse {
   trends_watch?: DiscoveryTrendsWatch[] | null;
   /** standalone collector: absent from an older API, then shown as unknown */
   collector?: DiscoveryCollectorStatus | null;
+  chart_health?: ChartHealth | null;
 }
 
 /** GET /api/narrative/discovery/history: shared by the coin and category payloads. */
@@ -399,6 +404,7 @@ interface DiscoveryHistoryBase {
   /** Trigger floor: covered_weight below it is a thin day. */
   min_covered_weight: number;
   history_days: Record<string, number>;
+  chart_health?: ChartHealth | null;
 }
 
 export interface DiscoveryHistoryDay {

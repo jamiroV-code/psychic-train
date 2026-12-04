@@ -32,6 +32,7 @@ from typing import Any
 import pandas as pd
 import statsmodels
 
+from api.analytics.chart_health import chart_health_for_status
 from api.analytics.cointegration import stats
 from api.data import cache, pairs_universe
 from api.models.pairs import (
@@ -408,6 +409,14 @@ def read_table() -> PairsResponse:
         computation_status=loaded.status, stale_reason=loaded.reason,
         universe_size=len(coins), pair_count=len(pairs),
         min_overlap_days=stats.MIN_OVERLAP_DAYS, pairs=pairs,
+        chart_health=chart_health_for_status(
+            loaded.status,
+            source="pairs_cointegration",
+            as_of=loaded.computed_at,
+            fetched_at=loaded.computed_at,
+            reason=loaded.reason,
+            dataset_id="pairs_cointegration",
+        ),
     )
 
 
@@ -427,14 +436,22 @@ def read_detail(a: str, b: str) -> PairDetailResponse:
     coins = pairs_universe.load_universe()
     loaded = _load(coins)
     envelope = dict(generated_utc=_utc_now_iso(), computed_at=loaded.computed_at)
+    base_health = chart_health_for_status(
+        loaded.status,
+        source="pairs_cointegration",
+        as_of=loaded.computed_at,
+        fetched_at=loaded.computed_at,
+        reason=loaded.reason,
+        dataset_id="pairs_cointegration",
+    )
     if loaded.table is None:
         return PairDetailResponse(**envelope, computation_status=loaded.status,
-                                  stale_reason=loaded.reason, pair=None)
+                                  stale_reason=loaded.reason, pair=None, chart_health=base_health)
     t = loaded.table
     hit = t[((t["coin_a"] == a) & (t["coin_b"] == b)) | ((t["coin_a"] == b) & (t["coin_b"] == a))]
     if hit.empty:  # pair involves a coin added since the last compute -> stale names it
         return PairDetailResponse(**envelope, computation_status=loaded.status,
-                                  stale_reason=loaded.reason, pair=None)
+                                  stale_reason=loaded.reason, pair=None, chart_health=base_health)
     row = hit.iloc[0].to_dict()
     spread: list[SpreadPoint] = []
     if row["status"] == "ok":
@@ -442,11 +459,22 @@ def read_detail(a: str, b: str) -> PairDetailResponse:
         try:
             sdf = pd.read_parquet(path)
         except Exception as exc:
+            err_reason = (
+                f"spread file for {row['coin_a']}/{row['coin_b']} unreadable "
+                f"({type(exc).__name__}) — {REFRESH_HINT}"
+            )
             return PairDetailResponse(
                 **envelope, computation_status="results_unavailable",
-                stale_reason=f"spread file for {row['coin_a']}/{row['coin_b']} unreadable "
-                             f"({type(exc).__name__}) — {REFRESH_HINT}",
+                stale_reason=err_reason,
                 pair=None,
+                chart_health=chart_health_for_status(
+                    "results_unavailable",
+                    source="pairs_cointegration",
+                    as_of=loaded.computed_at,
+                    fetched_at=loaded.computed_at,
+                    reason=err_reason,
+                    dataset_id="pairs_cointegration",
+                ),
             )
         spread = [
             SpreadPoint(date=pd.Timestamp(d).date().isoformat(), spread=float(s), z_score=float(z))
@@ -460,5 +488,15 @@ def read_detail(a: str, b: str) -> PairDetailResponse:
         half_life_ar1_beta=_opt(row.get("half_life_ar1_beta")) if row["status"] == "ok" else None,
         spread=spread,
     )
+    detail_health = base_health
+    if loaded.status == "fresh" and row["status"] != "ok":
+        detail_health = chart_health_for_status(
+            "warning",
+            source="pairs_cointegration",
+            as_of=loaded.computed_at,
+            fetched_at=loaded.computed_at,
+            reason=_opt(row.get("reason")) or str(row["status"]),
+            dataset_id="pairs_cointegration",
+        )
     return PairDetailResponse(**envelope, computation_status=loaded.status,
-                              stale_reason=loaded.reason, pair=detail)
+                              stale_reason=loaded.reason, pair=detail, chart_health=detail_health)

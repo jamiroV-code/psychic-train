@@ -42,7 +42,18 @@ def _chart(snapshot, timeframe, include_rsi=False):
     reason = "unsupported-timeframe" if result.reason == "unsupported-timeframe" else "bad-symbol" if result.status == "bad_symbol" else "source-unavailable" if not prices else None
     reading = _rsi_reading(df, result.status, reason)
     facts = snapshot.facts(timeframe)
-    health = chart_health(bool(prices), stale=facts["stale"], fetched_at=fetched, errors=facts["errors"], gaps=facts["gaps"], known_clock=snapshot.info.clock != "unknown")
+    last_bar_ts = iso_z(df["timestamp"].iloc[-1]) if not df.empty else None
+    health = chart_health(
+        bool(prices),
+        stale=facts["stale"],
+        fetched_at=fetched,
+        errors=facts["errors"],
+        gaps=facts["gaps"],
+        known_clock=snapshot.info.clock != "unknown",
+        source=snapshot.source,
+        as_of=last_bar_ts,
+        reason=reason,
+    )
     rsi = []
     if include_rsi and reading.reason is None:
         values = rsi_mod.compute_rsi(df)

@@ -1,6 +1,7 @@
 """Cache-only presentation and one HTF catalogue binding; no acquisitions."""
 from datetime import datetime, timedelta, timezone
 
+from api.analytics.chart_health import chart_health_for_status
 from api.data import htf_store
 from api.data.direction_store import digest
 
@@ -28,16 +29,27 @@ def snapshot(cut=None):
     root = htf_store.private_root()
     generation = htf_store.read_generation(root)
     if generation is None:
-        return dict(status='unavailable', reason='No retained Bitcoin Context generation. Run the explicit private refresh command; page reads never collect providers.',
-                    evidence=None, history=[], comparison=None, last_valid=None, collected_at=None)
+        reason = 'No retained Bitcoin Context generation. Run the explicit private refresh command; page reads never collect providers.'
+        return dict(status='unavailable', reason=reason,
+                    evidence=None, history=[], comparison=None, last_valid=None, collected_at=None,
+                    chart_health=chart_health_for_status('unavailable', source='htf_evidence', reason=reason, dataset_id='htf_evidence').model_dump())
     evidence = current_status(htf_store._evidence(htf_store._artifact(root,'evidence',generation)),cut)
     history = htf_store._artifact(root,'history',generation)
     if not isinstance(history,list):
         raise htf_store.StoreError('Unreadable Bitcoin Context history; preserve its original generation')
     last = next((r for r in reversed(history) if r.get('status') == 'ok' and r.get('score') is not None),None)
     comparison = htf_store._comparison(htf_store._artifact(root, 'comparison', generation)) if 'comparison' in generation else None
+    collected_at = generation.get('collected_at')
     return dict(status=evidence['status'], reason=evidence['reason'], evidence=evidence,
-                history=history,comparison=comparison,last_valid=last,collected_at=generation.get('collected_at'))
+                history=history,comparison=comparison,last_valid=last,collected_at=collected_at,
+                chart_health=chart_health_for_status(
+                    evidence['status'],
+                    source=evidence.get('source_id') or 'htf_evidence',
+                    as_of=evidence.get('data_day'),
+                    fetched_at=collected_at,
+                    reason=evidence.get('reason'),
+                    dataset_id='htf_evidence',
+                ).model_dump())
 
 
 def direction_observation(cut=None):

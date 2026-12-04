@@ -84,7 +84,7 @@ class TestShape:
         resp = client.get(URL)
         assert resp.status_code == 200
         body = resp.json()
-        assert set(body) == {"generated_utc", "grid_dates", "components", "composite"}
+        assert set(body) == {"generated_utc", "grid_dates", "components", "composite", "chart_health"}
         assert [c["id"] for c in body["components"]] == [s.id for s in comp.COMPONENTS]
         for c in body["components"]:
             assert {"id", "label", "weight", "source", "transform", "frequency", "status", "reason",

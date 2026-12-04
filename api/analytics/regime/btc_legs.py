@@ -24,6 +24,7 @@ import math
 
 import pandas as pd
 
+from api.analytics.chart_health import chart_health_for_status
 from api.analytics.regime import leg_boundary
 from api.data import freshness
 from api.models.regime import (
@@ -290,6 +291,12 @@ def assemble_btc_leg_chart(inputs: leg_boundary.LegInputs, now: pd.Timestamp) ->
             boundaries=[],
             legs=[],
             signals=[],
+            chart_health=chart_health_for_status(
+                "unavailable",
+                source="hyperliquid",
+                reason="no BTC 1d bars in the cache",
+                dataset_id="btc_1d",
+            ),
         )
 
     bars = inputs.btc.df.copy()
@@ -349,13 +356,18 @@ def assemble_btc_leg_chart(inputs: leg_boundary.LegInputs, now: pd.Timestamp) ->
             composite=comp,
         )
 
+    btc_status = getattr(inputs.btc, "status", "ok")
+    btc_source = getattr(inputs.btc, "source", None) or "hyperliquid"
+    btc_fetched = getattr(inputs.btc, "fetched_at", None)
+    last_bar_iso = freshness.iso_z(last_bar)
+    health_status = "warning" if (not composite_ok or btc_status == "stale") else "ok"
     return BtcLegChartResponse(
         available=True,
         reason=reason,
         server_time=server_time,
         composite_variant=variant,
         first_bar_ts=freshness.iso_z(first_bar),
-        last_bar_ts=freshness.iso_z(last_bar),
+        last_bar_ts=last_bar_iso,
         bar_count=len(btc),
         btc=btc,
         boundaries=boundaries,
@@ -363,6 +375,14 @@ def assemble_btc_leg_chart(inputs: leg_boundary.LegInputs, now: pd.Timestamp) ->
         current_leg=current_leg,
         estimate=estimate,
         signals=signals,
+        chart_health=chart_health_for_status(
+            health_status,
+            source=btc_source,
+            as_of=last_bar_iso,
+            fetched_at=btc_fetched,
+            reason=reason or ("stale-data" if btc_status == "stale" else None),
+            dataset_id="btc_1d",
+        ),
     )
 
 
