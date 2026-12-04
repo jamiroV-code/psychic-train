@@ -35,6 +35,8 @@ export function createRouteInventory(): AuditRoute[] {
     { name: "pairs table", path: "/pairs", ready: '[data-testid="pairs-table"]' },
     { name: "pair detail", path: `/pairs/${pairA}/${pairB}`, ready: '[data-testid="pairs-spread-chart"] .spread-chart__line[d^="M"]' },
     { name: "pair trading", path: "/pair-trading", ready: '[data-testid="pt-chart"]' },
+    { name: "pair trading pair (no legs)", path: "/pair-trading/pair", ready: '[data-testid="pt-pair-empty"]' },
+    { name: "pair trading pair", path: "/pair-trading/pair?long=AVAX&short=HBAR", ready: '[data-testid="pt-ratio-chart"] path' },
     { name: "onchain", path: "/onchain", ready: '[data-testid="onchain-chart-ethereum"] canvas' },
     { name: "perp", path: "/perp", ready: '[data-testid="perp-pane-price"] canvas' },
   ];

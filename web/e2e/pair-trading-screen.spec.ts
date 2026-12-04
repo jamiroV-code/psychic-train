@@ -122,12 +122,12 @@ test.describe("/pair-trading", () => {
   });
 
   test("nothing unbuilt is shown and the visible text carries no verdict word", async ({ page }) => {
-    // Narrowed by Phase 03 (F8): the Screen chart, its headings and svg are built now. Still unbuilt: ratio,
-    // headline, supply and conditions elements, the sub-navigation and the "Open in Pair view" link.
+    // Narrowed by Phase 03 (F8) and Phase 04: the sub-navigation lists Screen and Pair. Still unbuilt here: ratio,
+    // headline, supply and conditions elements; "Open in Pair view" needs both legs, and none is chosen.
     await page.goto("/pair-trading");
     await expect(page.getByTestId("pt-coin-table")).toBeVisible();
     await page.getByText(/^Sources \(/).click();
-    await expect(page.getByTestId("pt-section-nav")).toHaveCount(0);
+    await expect(page.getByTestId("pt-section-nav").locator("a")).toHaveText(["Screen", "Pair"]); await expect(page.getByTestId("pt-section-nav").locator('a[aria-current="page"]')).toHaveText("Screen");
     await expect(page.locator('main [data-testid^="pt-ratio"], main [data-testid^="pt-headline"]')).toHaveCount(0);
     await expect(page.locator('main [data-testid^="pt-supply"], main [data-testid^="pt-conditions"]')).toHaveCount(0);
     await expect(page.locator("main").getByText(/open in pair view/i)).toHaveCount(0);
