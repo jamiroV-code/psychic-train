@@ -1,0 +1,20 @@
+[
+  {
+    "market": "Binance (Futures)",
+    "symbol": "SOLUSDT",
+    "index_id": "SOL",
+    "price": "68.12",
+    "price_percentage_change_24h": -1.2,
+    "contract_type": "perpetual",
+    "index": 68.1,
+    "basis": -0.0123,
+    "spread": 0.01,
+    "funding_rate": 0.005,
+    "open_interest": 550000000.0,
+    "volume_24h": 3100000000.0,
+    "last_traded_at": 1764417480,
+    "expired_at": null,
+    "exchange_id": "binance_futures",
+    "coin_id": "solana"
+  }
+]

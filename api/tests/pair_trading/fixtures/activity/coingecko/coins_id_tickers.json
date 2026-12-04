@@ -1,0 +1,41 @@
+{
+  "name": "Solana",
+  "tickers": [
+    {
+      "base": "SOL",
+      "target": "USDT",
+      "market": {
+        "name": "Binance",
+        "identifier": "binance",
+        "has_trading_incentive": false,
+        "logo": "https://x.test/l.png"
+      },
+      "last": 68.1,
+      "volume": 3810000.0,
+      "cost_to_move_up_usd": 1500000.0,
+      "cost_to_move_down_usd": 1400000.0,
+      "converted_last": {
+        "btc": 0.0007,
+        "eth": 0.04,
+        "usd": 68.1
+      },
+      "converted_volume": {
+        "btc": 2700.0,
+        "eth": 150000.0,
+        "usd": 260000000.0
+      },
+      "trust_score": "green",
+      "bid_ask_spread_percentage": 0.0147,
+      "timestamp": "2026-11-29T11:58:00+00:00",
+      "last_traded_at": "2026-11-29T11:58:00+00:00",
+      "last_fetch_at": "2026-11-29T11:59:00+00:00",
+      "is_anomaly": false,
+      "is_stale": false,
+      "trade_url": "https://www.binance.com/x",
+      "token_info_url": null,
+      "coin_id": "solana",
+      "target_coin_id": "tether",
+      "coin_mcap_usd": 37000000000.0
+    }
+  ]
+}

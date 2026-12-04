@@ -28,20 +28,19 @@ import pandas as pd
 from api.analytics.pair_trading import anchors, pair
 from api.analytics.pair_trading.screen import cached
 from api.data import cache
-from api.data.pair_trading import bar_store, coingecko_store, identity, sources
+from api.data.pair_trading import (activity_coingecko_derivatives, activity_coingecko_tickers, bar_store,
+                                   coingecko_store, identity, sources)
 from api.data.pair_trading import universe as universe_data
 from api.models.pair_trading.common import CARRIES_VALUE, Provenance, Sourced
 from api.models.pair_trading.pair import ActivityLeg, ActivityRow, PairActivityLegs, PairActivityResponse
 
-TICKERS = "coingecko-tickers"
-DERIVATIVES = "coingecko-derivatives"
+TICKERS = activity_coingecko_tickers.SOURCE_ID
+DERIVATIVES = activity_coingecko_derivatives.SOURCE_ID
 WINDOW_BARS = 24
 READ_BARS = 25
 VENUE = {"binance-spot": "Binance", "bybit-spot": "Bybit"}
-# CoinGecko `market.identifier` of a ticker -> bar source (pinned at CG6).
-TICKER_VENUE = {"binance": "binance-spot", "bybit_spot": "bybit-spot"}
-# CoinGecko derivatives `exchange_id` -> perp source, and the row's venue name (pinned at CG6).
-DERIVATIVE_SOURCE = {"binance_futures": "binance-usdm", "bybit": "bybit-linear", "hyperliquid": "hyperliquid-perp"}
+TICKER_VENUE = activity_coingecko_tickers.MARKET_SOURCE            # CoinGecko market -> bar source (CG6)
+DERIVATIVE_SOURCE = activity_coingecko_derivatives.EXCHANGE_SOURCE  # CoinGecko exchange -> perp source (CG6)
 DERIVATIVE_VENUE = {"binance-usdm": "Binance USD-M perp", "bybit-linear": "Bybit perp",
                     "hyperliquid-perp": "Hyperliquid perp"}
 MEASURES = ("last_close_usd", "volume", "buyer_initiated_volume", "seller_initiated_volume", "open_interest",
