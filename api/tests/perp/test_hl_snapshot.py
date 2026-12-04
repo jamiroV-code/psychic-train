@@ -59,7 +59,6 @@ def _wire_transport(body: bytes, *, compressed: bool) -> tuple[httpx.AsyncBaseTr
 
     return _async_transport(handler), responses
 
-
 NOW = dt.datetime(2026, 11, 14, 10, 0, 0, tzinfo=dt.timezone.utc)
 
 
@@ -145,7 +144,7 @@ def test_naive_now_does_not_raise():
     naive = dt.datetime(2026, 11, 14, 10, 0, 0)
     result = hs.fetch_snapshot(transport=_transport(_response_body()), now=naive)
     assert result.status == "ok"
-    assert result.collected_at_utc == "2026-11-14T10:00:00Z"
+    assert result.collected_at_utc == "2026-11-14T10:00:00.000000Z"
 
 
 def test_optional_server_date_is_recorded_when_present():
@@ -162,7 +161,7 @@ def test_collected_time_is_response_receipt_time(monkeypatch):
         "now": staticmethod(lambda tz: received),
     }))
     result = hs.fetch_snapshot(transport=_transport(_response_body()), now=None)
-    assert result.collected_at_utc == "2026-11-15T00:00:01Z"
+    assert result.collected_at_utc == "2026-11-15T00:00:01.000000Z"
 
 
 def test_http_5xx_retries_then_succeeds(monkeypatch):
@@ -275,7 +274,7 @@ def test_write_and_read_back_in_time_order(isolated_cache):
     _write(_snap("2026-11-14T23:10:00Z", "a"))
     rows = hs.read_snapshots("BTC", dt.date(2026, 11, 14), dt.date(2026, 11, 15))
     assert [r["collected_at_utc"] for r in rows] == [
-        "2026-11-14T23:10:00Z", "2026-11-14T23:55:04Z"]
+        "2026-11-14T23:10:00.000000Z", "2026-11-14T23:55:04.000000Z"]
 
 
 def test_write_returns_per_coin_append_results(isolated_cache):
@@ -299,6 +298,51 @@ def test_close_value_picks_latest_snapshot_in_utc_window(isolated_cache):
     day = dt.date(2026, 11, 14)
     assert hs.close_value("BTC", day, "markPx") == "close"
 
+def test_same_instant_legacy_and_fixed_six_tie_uses_later_physical_line(isolated_cache):
+    day = dt.date(2026, 11, 14)
+    path = hl_snapshot_path("BTC", "2026-11")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    base = {
+        "v": 1,
+        "coin": "BTC",
+        "source": "hyperliquid:metaAndAssetCtxs",
+    }
+    first = {
+        **base,
+        "collected_at_utc": "2026-11-14T23:55:00Z",
+        "server_date": "Sat, 14 Nov 2026 23:55:00 GMT",
+        "ctx": {"markPx": "legacy"},
+    }
+    later = {
+        **base,
+        "collected_at_utc": "2026-11-14T23:55:00.000000Z",
+        "server_date": "Sun, 15 Nov 2026 00:00:00 GMT",
+        "ctx": {"markPx": "fixed-six"},
+    }
+    path.write_text(
+        json.dumps(first, separators=(",", ":")) + "\n"
+        + json.dumps(later, separators=(",", ":")) + "\n",
+        encoding="utf-8",
+    )
+
+    assert hs.close_value("BTC", day, "markPx") == "fixed-six"
+    assert hs.close_rows("BTC", day, day)[day]["server_date"] == later["server_date"]
+
+
+@pytest.mark.parametrize("stamp", [
+    "2026-11-14T23:55:00.1Z",
+    "2026-11-14T23:55:00.123Z",
+    "2026-11-14T23:55:00+00:00",
+    "2026-11-14t23:55:00Z",
+    "٢٠٢٦-11-14T23:55:00Z",
+])
+def test_s1_reader_skips_noncanonical_snapshot_timestamps(isolated_cache, stamp):
+    path = hl_snapshot_path("BTC", "2026-11")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    row = {"v": 1, "collected_at_utc": stamp, "coin": "BTC",
+           "source": "hyperliquid:metaAndAssetCtxs", "ctx": {"markPx": "bad"}}
+    path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    assert hs.read_snapshots("BTC", dt.date(2026, 11, 14), dt.date(2026, 11, 15)) == []
 
 def test_only_a_snapshot_at_22_40_leaves_day_a_gap(isolated_cache):
     _write(_snap("2026-11-14T22:40:00Z", "too-early"))
@@ -334,7 +378,7 @@ def test_month_roll_lands_in_correct_files(isolated_cache):
     assert hl_snapshot_path("BTC", "2026-12").exists()
     rows = hs.read_snapshots("BTC", dt.date(2026, 11, 30), dt.date(2026, 12, 2))
     assert [r["collected_at_utc"] for r in rows] == [
-        "2026-11-30T23:55:00Z", "2026-12-01T00:55:00Z"]
+        "2026-11-30T23:55:00.000000Z", "2026-12-01T00:55:00.000000Z"]
 
 
 @pytest.mark.parametrize("tz", ["Europe/Brussels", "America/New_York"])
@@ -368,6 +412,7 @@ def test_decoding_error_is_recorded_not_raised(monkeypatch):
     assert result.coins == {}
     assert "http-client-error" in result.problems
 
+
 @pytest.mark.parametrize("compressed", [False, True])
 def test_decoded_response_exact_limit_is_accepted_and_closed(compressed):
     limit = 1024 * 1024
@@ -395,7 +440,7 @@ def test_decoded_response_over_limit_is_rejected_before_parse(compressed, monkey
 
 
 def _result_with_physical_row_size(size: int) -> hs.SnapshotResult:
-    stamp = "2026-11-14T10:00:00Z"
+    stamp = "2026-11-14T10:00:00.000000Z"
     base = json.dumps({
         "v": 1, "collected_at_utc": stamp, "coin": "BTC",
         "source": "hyperliquid:metaAndAssetCtxs", "ctx": {"markPx": ""},

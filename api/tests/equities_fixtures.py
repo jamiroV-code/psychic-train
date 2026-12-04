@@ -13,7 +13,7 @@ from datetime import date, timedelta
 import httpx
 import pandas as pd
 
-from api.data import lse_adapter
+from api.data import equities_calendar, lse_adapter
 
 SYNTHETIC_CREDENTIAL = "synthetic-placeholder-0000"
 
@@ -23,7 +23,7 @@ def session_days(end: date, n: int) -> list[date]:
     days: list[date] = []
     d = end
     while len(days) < n:
-        if lse_adapter.is_nyse_session(d):
+        if equities_calendar.is_nyse_session(d):
             days.append(d)
         d -= timedelta(days=1)
     return sorted(days)
@@ -52,9 +52,10 @@ def seed(ticker: str, end: date, n: int = 300, fetched_at=None, base: float = 10
     daily = daily_frame(end, n, base)
     fetched = pd.Timestamp(fetched_at) if fetched_at is not None else pd.Timestamp(end.isoformat()) + pd.Timedelta(hours=22)
     fetched = fetched.tz_localize("UTC") if fetched.tzinfo is None else fetched
-    lse_adapter._write_cache(ticker, "1d", daily, fetched)
     weekly = lse_adapter._derive_weekly_from_daily(daily, lse_adapter.SOURCE)
-    lse_adapter._write_cache(ticker, "1w", weekly, fetched)
+    attrs = dict(lse_adapter.PARQUET_ATTRS, batch_identity=f"fixture-{ticker}-{fetched.isoformat()}")
+    lse_adapter._write_cache(ticker, "1d", daily, fetched, attrs=attrs)
+    lse_adapter._write_cache(ticker, "1w", weekly, fetched, attrs=attrs)
     return daily
 
 

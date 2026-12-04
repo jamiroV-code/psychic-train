@@ -217,6 +217,7 @@ export function DiscoveryTable({
 
   return (
     <>
+    <div className="table-scroll" role="region" aria-label="Category statistics" tabIndex={0}>
     <table data-testid="discovery-table" className="basket-table">
       <thead>
         <tr>
@@ -251,7 +252,7 @@ export function DiscoveryTable({
             rows.push(
               <tr key={`${c.id}-coins`} className="basket-table__coins" data-testid={`discovery-coins-${c.id}`}>
                 <td colSpan={4}>
-                  <div className="discovery-scroll">
+                  <div className="table-scroll" role="region" aria-label={`${c.name} coin statistics`} tabIndex={0}>
                     <table className="discovery-coins">
                       <thead>
                         <tr>
@@ -285,6 +286,7 @@ export function DiscoveryTable({
         })}
       </tbody>
     </table>
+    </div>
     {unrankedGroup}
     {emptyLine}
     {hiddenLine}

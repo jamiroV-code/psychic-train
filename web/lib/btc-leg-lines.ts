@@ -35,6 +35,8 @@ export interface LegBand {
 }
 
 export interface LegMarker {
+  id: string;
+  kind: "existing-BTC-boundary";
   timestamp: string;
   label: string;
 }
@@ -88,7 +90,7 @@ export function legBands(data: Pick<BtcLegChartResponse, "legs" | "last_bar_ts">
 
 /** One marker per confirmed boundary date. */
 export function boundaryMarkers(data: Pick<BtcLegChartResponse, "boundaries">): LegMarker[] {
-  return data.boundaries.map((b) => ({ timestamp: dayStart(b.date), label: b.date }));
+  return data.boundaries.map((b) => ({ id: `btc-boundary:${b.date}`, kind: "existing-BTC-boundary", timestamp: dayStart(b.date), label: b.date }));
 }
 
 /** One price-anchored point per signal, at the signal bar's close. */

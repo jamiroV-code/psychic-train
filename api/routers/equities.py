@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/equities", tags=["equities"])
 
 _SECTION = "equities"
-EquityTimeframe = Literal["1d", "1w"]
+EquityTimeframe = Literal["15m", "1h", "4h", "1d", "1w"]
 
 
 class EquitiesResponse(BaseModel):
@@ -57,7 +57,7 @@ def add_equity(body: AddTickerRequest) -> EquitiesResponse:
         raise HTTPException(status_code=409, detail=equities_store.CAP_MESSAGE)
     if ticker not in before:
         try:
-            equities_refresh.request_refresh_now()
+            equities_refresh.request_now()
         except Exception as exc:
             logger.warning("equities refresh not started after adding %s: %s", ticker, type(exc).__name__)
         if body.group_id is not None:
@@ -82,12 +82,12 @@ def remove_equity(ticker: str) -> EquitiesResponse:
 
 
 @router.get("/board", response_model=ScreenerBoardResponse)
-def get_board(timeframe: EquityTimeframe = Query(default="1d")) -> ScreenerBoardResponse:
+def get_board(timeframe: EquityTimeframe | None = Query(default=None)) -> ScreenerBoardResponse:
     return equities_board.build_board(timeframe=timeframe)
 
 
 @router.get("/spaghetti", response_model=SpaghettiResponse)
-def get_spaghetti(timeframe: EquityTimeframe = Query(default="1d")) -> SpaghettiResponse:
+def get_spaghetti(timeframe: EquityTimeframe = Query(default="4h")) -> SpaghettiResponse:
     return equities_board.build_spaghetti(timeframe=timeframe)
 
 
@@ -98,10 +98,10 @@ def get_status() -> dict:
 
 @router.post("/refresh", status_code=202)
 def post_refresh() -> dict:
-    # S9E: wakes the market-hours worker when it runs, else a background pass.
+    # Wake the continuous worker, or run an explicitly requested background pass.
     return equities_refresh.request_now()
 
 
 @router.get("/{ticker}/chart", response_model=ChartView)
-def get_chart_view(ticker: str, timeframe: EquityTimeframe = Query(default="1d")) -> ChartView:
+def get_chart_view(ticker: str, timeframe: EquityTimeframe = Query(default="4h")) -> ChartView:
     return equities_board.build_chart_view(ticker, timeframe=timeframe)

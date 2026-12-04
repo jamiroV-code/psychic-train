@@ -1,4 +1,5 @@
-import { BtcLegChart } from "@/components/screener/BtcLegChart";
+import { ChartMarkersProvider } from "@/components/chart/ChartMarkersProvider";
+import { TimeMarkersControl } from "@/components/chart/TimeMarkersControl";
 import { FreshnessStrip } from "@/components/screener/FreshnessStrip";
 import { LiveProvider } from "@/components/screener/LiveProvider";
 import { ScreenerBoard } from "@/components/screener/ScreenerBoard";
@@ -11,11 +12,12 @@ export default function ScreenerPage() {
       <h1>Screener</h1>
       {/* T43 / S11b: one live poller for the page; the strip says how fresh it is. */}
       <LiveProvider>
+        <ChartMarkersProvider>
+        <TimeMarkersControl />
         <FreshnessStrip />
-        {/* T38 / S7: BTC daily history with confirmed legs, above the board. */}
-        <BtcLegChart />
         {/* T37 / S6: the board hosts the spaghetti chart, which follows its timeframe. */}
         <ScreenerBoard />
+        </ChartMarkersProvider>
       </LiveProvider>
     </main>
   );

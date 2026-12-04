@@ -21,7 +21,14 @@ if ($config.AutoPull -and -not $DryRun) {
 # The API reads these at import, so they must be in the process environment first.
 $origins = @("http://${ip}:$($config.WebPort)") + @($config.ExtraCorsOrigins | Where-Object { $_ })
 $env:SCREENER_CORS_ORIGINS = ($origins -join ',')
-if ($config.CacheRoot) { $env:SCREENER_CACHE_ROOT = [string]$config.CacheRoot }
+if (-not [string]::IsNullOrWhiteSpace([string]$config.CacheRoot)) {
+    $effectiveCacheRoot = [string]$config.CacheRoot
+} elseif (-not [string]::IsNullOrWhiteSpace([string]$env:SCREENER_CACHE_ROOT)) {
+    $effectiveCacheRoot = [string]$env:SCREENER_CACHE_ROOT
+} else {
+    $effectiveCacheRoot = Join-Path $config.RepoRoot 'api\data\cache'
+}
+$env:SCREENER_CACHE_ROOT = $effectiveCacheRoot
 if ($config.WatchlistPath) { $env:SCREENER_WATCHLIST_PATH = [string]$config.WatchlistPath }
 
 # `python -m uvicorn`, NOT `uvicorn` -- verified on the user's Windows PC 01-10-26.
@@ -30,14 +37,14 @@ if ($config.WatchlistPath) { $env:SCREENER_WATCHLIST_PATH = [string]$config.Watc
 # shim through `uv run` could not resolve its own path. Going through the module entry point skips
 # the shim entirely and works. Same process, same binding -- this is a launcher-only change.
 # Pinned by api/tests/deploy/test_deploy_config_shape.py so it cannot regress.
-$apiArgs = @('run', '--project', 'api', 'python', '-m', 'uvicorn', 'api.main:app', '--host', $ip, '--port', [string]$config.ApiPort)
+$apiArgs = @('run', '--project', 'api', 'python', '-m', 'uvicorn', 'api.main:app', '--host', $ip, '--port', [string]$config.ApiPort, '--workers', '1')
 
 if ($DryRun) {
     Write-Host "DRY RUN (nothing started)"
     Write-Host "host                    = $ip"
     Write-Host "port                    = $($config.ApiPort)"
     Write-Host "SCREENER_CORS_ORIGINS   = $env:SCREENER_CORS_ORIGINS"
-    Write-Host "SCREENER_CACHE_ROOT     = $(if ($config.CacheRoot) { $config.CacheRoot } else { '(default: api\data\cache)' })"
+    Write-Host "SCREENER_CACHE_ROOT     = $effectiveCacheRoot"
     Write-Host "SCREENER_WATCHLIST_PATH = $(if ($config.WatchlistPath) { $config.WatchlistPath } else { '(default: api\data\watchlist.json)' })"
     Write-Host "AutoPull                = $($config.AutoPull) (skipped in dry run)"
     Write-Host "LSE key source          = $(Get-LseKeySource) (not read in dry run)"

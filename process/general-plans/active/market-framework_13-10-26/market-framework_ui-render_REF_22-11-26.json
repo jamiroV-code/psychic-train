@@ -1,0 +1,169 @@
+{
+  "scope": "Offline design studies only, no production UI changes",
+  "renderer": "Installed Brave via Playwright, all network requests blocked",
+  "initialStudies": [
+    {
+      "name": "briefing",
+      "width": 940,
+      "height": 500,
+      "overflow": []
+    },
+    {
+      "name": "matrix",
+      "width": 960,
+      "height": 536,
+      "overflow": []
+    },
+    {
+      "name": "review-desk",
+      "width": 960,
+      "height": 536,
+      "overflow": []
+    },
+    {
+      "name": "mobile",
+      "width": 375,
+      "height": 1096,
+      "overflow": []
+    }
+  ],
+  "refinedStudies": [
+    {
+      "name": "refined",
+      "width": 960,
+      "height": 656,
+      "overflow": [],
+      "textStyles": [
+        "{\"fill\":\"rgb(194, 203, 216)\",\"opacity\":\"1\",\"fontSize\":\"14px\"}",
+        "{\"fill\":\"rgb(242, 244, 248)\",\"opacity\":\"1\",\"fontSize\":\"26px\"}",
+        "{\"fill\":\"rgb(242, 244, 248)\",\"opacity\":\"1\",\"fontSize\":\"14px\"}",
+        "{\"fill\":\"rgb(155, 196, 245)\",\"opacity\":\"1\",\"fontSize\":\"14px\"}",
+        "{\"fill\":\"rgb(242, 244, 248)\",\"opacity\":\"1\",\"fontSize\":\"22px\"}",
+        "{\"fill\":\"rgb(241, 196, 95)\",\"opacity\":\"1\",\"fontSize\":\"14px\"}",
+        "{\"fill\":\"rgb(242, 244, 248)\",\"opacity\":\"1\",\"fontSize\":\"20px\"}",
+        "{\"fill\":\"rgb(155, 196, 245)\",\"opacity\":\"1\",\"fontSize\":\"22px\"}"
+      ],
+      "controls": [
+        {
+          "width": "158",
+          "height": "44",
+          "stroke": "rgb(155, 196, 245)"
+        },
+        {
+          "width": "160",
+          "height": "44",
+          "stroke": "rgb(194, 203, 216)"
+        },
+        {
+          "width": "208",
+          "height": "44",
+          "stroke": "rgb(155, 196, 245)"
+        },
+        {
+          "width": "228",
+          "height": "44",
+          "stroke": "rgb(194, 203, 216)"
+        },
+        {
+          "width": "140",
+          "height": "44",
+          "stroke": "rgb(194, 203, 216)"
+        },
+        {
+          "width": "120",
+          "height": "44",
+          "stroke": "rgb(194, 203, 216)"
+        },
+        {
+          "width": "144",
+          "height": "44",
+          "stroke": "rgb(194, 203, 216)"
+        },
+        {
+          "width": "168",
+          "height": "44",
+          "stroke": "rgb(194, 203, 216)"
+        },
+        {
+          "width": "184",
+          "height": "44",
+          "stroke": "rgb(194, 203, 216)"
+        },
+        {
+          "width": "96",
+          "height": "44",
+          "stroke": "rgb(194, 203, 216)"
+        }
+      ]
+    },
+    {
+      "name": "refined-mobile",
+      "width": 375,
+      "height": 1620,
+      "overflow": [],
+      "textStyles": [
+        "{\"fill\":\"rgb(194, 203, 216)\",\"opacity\":\"1\",\"fontSize\":\"14px\"}",
+        "{\"fill\":\"rgb(242, 244, 248)\",\"opacity\":\"1\",\"fontSize\":\"22px\"}",
+        "{\"fill\":\"rgb(155, 196, 245)\",\"opacity\":\"1\",\"fontSize\":\"14px\"}",
+        "{\"fill\":\"rgb(241, 196, 95)\",\"opacity\":\"1\",\"fontSize\":\"14px\"}",
+        "{\"fill\":\"rgb(155, 196, 245)\",\"opacity\":\"1\",\"fontSize\":\"22px\"}",
+        "{\"fill\":\"rgb(242, 244, 248)\",\"opacity\":\"1\",\"fontSize\":\"14px\"}"
+      ],
+      "controls": [
+        {
+          "width": "239",
+          "height": "44",
+          "stroke": "rgb(155, 196, 245)"
+        },
+        {
+          "width": "239",
+          "height": "44",
+          "stroke": "rgb(194, 203, 216)"
+        },
+        {
+          "width": "311",
+          "height": "44",
+          "stroke": "rgb(155, 196, 245)"
+        },
+        {
+          "width": "311",
+          "height": "44",
+          "stroke": "rgb(194, 203, 216)"
+        },
+        {
+          "width": "165",
+          "height": "44",
+          "stroke": "rgb(194, 203, 216)"
+        },
+        {
+          "width": "165",
+          "height": "44",
+          "stroke": "rgb(194, 203, 216)"
+        },
+        {
+          "width": "165",
+          "height": "44",
+          "stroke": "rgb(194, 203, 216)"
+        },
+        {
+          "width": "165",
+          "height": "44",
+          "stroke": "rgb(194, 203, 216)"
+        },
+        {
+          "width": "165",
+          "height": "44",
+          "stroke": "rgb(194, 203, 216)"
+        },
+        {
+          "width": "165",
+          "height": "44",
+          "stroke": "rgb(194, 203, 216)"
+        }
+      ]
+    }
+  ],
+  "visuallyInspected": true,
+  "prototypeControls": "SVGs are explicitly static concept art; only the separate owl motion study is interactive",
+  "productionCodeBuilt": false
+}

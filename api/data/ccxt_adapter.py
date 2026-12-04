@@ -198,8 +198,16 @@ def refresh_clock_skew(exchange) -> None:
 # construction and the ccxt call itself, never across that recursion.
 # --------------------------------------------------------------------------
 _exchange_lock = threading.RLock()
+# Weekly writes for the same key serialize; fixed stripes bound the registry
+# when callers use arbitrary ticker names. Hash collisions only add contention.
+_WEEKLY_CACHE_LOCKS = tuple(threading.Lock() for _ in range(64))
 _exchange_instance = None
 _markets_unavailable = False
+
+
+def _weekly_cache_lock_for(key: str):
+    """Return a bounded striped lock; hash collisions only add serialization."""
+    return _WEEKLY_CACHE_LOCKS[hash(key) % len(_WEEKLY_CACHE_LOCKS)]
 
 
 def _exchange():
@@ -263,16 +271,19 @@ def retry_markets_if_latched() -> bool:
 # expected to be non-blocking (the worker only enqueues).
 # --------------------------------------------------------------------------
 _cached_reads_only: ContextVar[bool] = ContextVar("screener_cached_reads_only", default=False)
+_enqueue_refresh: ContextVar[bool] = ContextVar("screener_enqueue_refresh", default=True)
 _refresh_hook: Callable[[str, str], object] | None = None
 
 
 @contextmanager
-def cached_reads_only() -> Iterator[None]:
-    """Serve `fetch_ohlcv` from the cache only, for the current context."""
+def cached_reads_only(*, enqueue_refresh: bool = True) -> Iterator[None]:
+    """Serve from cache only; refresh enqueue is on by default and may be disabled."""
     token = _cached_reads_only.set(True)
+    enqueue_token = _enqueue_refresh.set(enqueue_refresh)
     try:
         yield
     finally:
+        _enqueue_refresh.reset(enqueue_token)
         _cached_reads_only.reset(token)
 
 
@@ -302,7 +313,7 @@ def _mark_symbol(symbol: str | None, bad: bool) -> None:
 
 def _cached_only_result(symbol, timeframe, cached, fetched_at) -> OhlcvResult:
     note = None
-    hook = _refresh_hook
+    hook = _refresh_hook if _enqueue_refresh.get() else None
     if hook is not None and not _cache_is_fresh(cached, timeframe, fetched_at):
         try:
             hook(symbol, timeframe)
@@ -536,27 +547,37 @@ def _fetch_one(
     cache.bootstrap_cache_dirs()
     key = cache_key or symbol
 
-    # `1w` is derived from daily, never fetched. Recurse BEFORE taking any
-    # lock (gap G2) — the inner call does its own locking — and before any
-    # exchange work, since the derivation itself needs no market list.
+    # `1w` is derived from daily, never fetched. Recurse before taking the
+    # weekly-cache lock so the inner daily fetch completes independently.
     if timeframe == "1w":
         daily = _fetch_one(
             symbol, "1d", since=since, limit=limit, exchange=exchange, cache_key=cache_key, resolver=resolver
         )
         if daily.status == "bad_symbol":
             return _result(symbol, "1w", cache.read_ohlcv(key, "1w"), "bad_symbol", daily.fetched_at)
-        weekly_df = _derive_weekly_from_daily(daily.df, source=_source_label(exchange, daily.df))
-        if _cached_reads_only.get():
-            # S8: a read never writes; the worker derives and stores `1w`.
-            if weekly_df.empty:
-                weekly_df = cache.read_ohlcv(key, "1w")
-            return _result(symbol, "1w", weekly_df, daily.status, daily.fetched_at, daily.note)
-        if not weekly_df.empty:
-            # `1w` stores its daily leg's fetch time (B1).
-            cache.write_ohlcv(key, "1w", weekly_df, fetched_at=daily.fetched_at)
-        return _result(
-            symbol, "1w", cache.read_ohlcv(key, "1w"), daily.status, daily.fetched_at, daily.note
-        )
+        with _weekly_cache_lock_for(key):
+            weekly_df = _derive_weekly_from_daily(daily.df, source=_source_label(exchange, daily.df))
+            if _cached_reads_only.get():
+                # S8: a read never writes; the worker derives and stores `1w`.
+                if weekly_df.empty:
+                    weekly_df = cache.read_ohlcv(key, "1w")
+                return _result(symbol, "1w", weekly_df, daily.status, daily.fetched_at, daily.note)
+            weekly_cached = cache.read_ohlcv(key, "1w")
+            weekly_fetched_at = (
+                cache.read_fetched_at(key, "1w") if not weekly_cached.empty else None
+            )
+            if (
+                not weekly_df.empty
+                and daily.fetched_at is not None
+                and weekly_fetched_at == daily.fetched_at
+                and weekly_cached.equals(weekly_df)
+            ):
+                return _result(symbol, "1w", weekly_cached, daily.status, daily.fetched_at, daily.note)
+            if not weekly_df.empty:
+                # `1w` stores its daily leg's fetch time (B1).
+                cache.write_ohlcv(key, "1w", weekly_df, fetched_at=daily.fetched_at)
+                weekly_cached = cache.read_ohlcv(key, "1w")
+            return _result(symbol, "1w", weekly_cached, daily.status, daily.fetched_at, daily.note)
 
     cached = cache.read_ohlcv(key, timeframe)
     fetched_at = cache.read_fetched_at(key, timeframe) if not cached.empty else None

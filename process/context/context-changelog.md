@@ -13,6 +13,74 @@ Read this file only when you need the history of a decision, a past finding, or 
 
 ---
 
+## 2026-11-25 — Configurable direction engine and homepage integration
+
+- Corrected the earlier readiness implication: Perp infrastructure was ready, but the deployed registry was empty and no Cycle/horizon engine existed. Owner selected the complete configurable engine plus compass before publication and accepted the existing Paper/Dusk UI.
+- Implemented the actual cache-only source catalogue, strict explicit model settings, weighted confirmed-input rules, Cycle propagation, pending/rejection/revocation, transactional immutable private history, revision/source-token conflicts and the illustrated homepage instrument with input/configuration/history inspection.
+- Thirteen backend cases and the actual disposable-browser configure/confirm workflow pass. Browser proof covers independent eligible Perp imports/withdrawal, no upper feedback or second confirmation, dated prior preservation after revocation, and concurrent edits without overwriting the draft or another saved version. Paper/Dusk32-scenario matrix measured7,344 painted text nodes with no measured contrast uncertainty/failure or page overflow; two actual rendered scope guards pass.
+- Fixed a write-lock design defect by taking expensive source reads outside the short SQLite write transaction. The canonical-source smoke additionally found an empty archived-window mask dropping columns; its dedicated regression passed and the corrected real read completed in1.194s without creating history. No retries, longer lock budget, model-return claims, real owner decisions or default fake model were introduced.
+- Published from local source `72b155ff`, matching web tree `1edd956d48a4063f59ba148e72ce80e30597e25a` and build `WcbrG-9FUd04I41qKdNOb`, clean normal guard. Both affected tasks restarted; API/web PIDs25644/26160 stay Tailscale-only. The actual site passed cold-start data/history/editor, palette persistence, visible owl motion and375px checks; the existing four-pane Perp surface still works. No console/page errors, HTTP write attempts, new private direction history, real model settings or confirmations. No push/merge, collector retargeting or data migration.
+
+
+## 2026-11-24 — justowling dual-palette brand published
+
+- Owner accepted both Paper/Dusk studies and requested a persistent toggle. Implemented the original compact/full owl with finite native motion, lowercase Fraunces wordmark, locally licensed Manrope/Fraunces fonts, pre-paint safe stored palette and coherent semantic shell/plot/control/status roles. Analytical grounds stay pale; category assignments and numerical/state contracts remain unchanged.
+- Source cutover fixed narrow Regime header overflow, mobile empty-page spacing, local keyboard-scroll tables, full-date axis spacing and12px/400 labels. Expanded Discovery's two previously accepted375px failures were traced to absolute accessible descriptions escaping a static scrollport; positioning the scroll container fixed both without hiding data or accessibility text.
+- Scoped evidence:72 route/theme/width scenarios,12,140 DOM/SVG text nodes and zero measured ordinary-text/page-overflow failures; final interaction gate42/45 plus the corrected three passing journeys; final affected narrative units82 and palette units4. Earlier board-read deadline observations remain explicit, not concealed by retries or a fabricated all-green full suite. Bounded interaction Event Timing24–64ms, no long tasks, chart nodes/ranges retained across theme switches with no data request.
+- Web source committed locally as `ac22490183dc1feeea3c6448ffee3746f484631f`. Built and served `vPjAiwMhmiZIzYFgsb0Hg`, clean marker/current normal guard. Actual private homepage/Perp proof covers palette reload/client navigation, finite owl, focus, real charts and375px fit; no console/page errors or write attempts. Only web restarted; API PID20692, private binding and canonical stores/collectors/security unchanged. Prior working build and private receipts retained outside the repo.
+- No real direction model/instrument, fictional lookup value, provider activation, real confirmation, Git push or merge. Registry remains empty; Cycle/horizon/Perp rules and backend/confirmation contract are genuine next prerequisites. Visual palette acceptance does not approve market math.
+
+
+## 2026-11-23 — Visible direction review and Sol-only animation revision
+
+- Owner review explicitly confirms image visibility, selects more illustrated styling and requests “cleaner visualisation of signal”; follow-up asks where animation is and requires Sol only. No final design/model/publication approval inferred.
+- Revised the standalone drawing and readout: one dominant Cycle pointer, separated named horizon markers, larger expressive owl and a prominent above-drawing playback row. Replaced repeated contribution prose with a compact grouped signal ledger and selected provenance inspector.
+- Created a real local Canvas recording and dedicated video player so motion can actually be watched instead of reviewed only through a screenshot. No video-generation provider, new model delegation, application deployment, market/history operation or security change.
+
+## 2026-11-22 — Direction instrument research and temporal clarification
+
+- Owner requested deep compass/barometer research and drafts before implementation, favoring the engraved third reference, smooth restrained motion, contrast and an owl. Grok 4.7 supplied actual Canvas owl motion, not a claimed video-generation service.
+- Owner explicitly selected three bands: broad CYCLE, grouped HTF/MTF/LTF, then distinct shortest-term PERP. Bullish Cycle context reaches all three horizons; strength and downstream gates are undefined. This supersedes the equal independent-lane design assumption without silently rewriting the paused historical framework draft.
+- Delivered a standalone loopback interactive study, cited research, measured contrast, browser/state/motion evidence and a gated implementation plan. Corrected the draft's ineligible-Perp primary-reading leakage and rechecked the actually served page. Synthetic examples are not production rules; unseen prior form images/default choices are not visual approval.
+- No homepage/model/backend/store/deployment/security change, private-data operation or new real confirmation. Owner visual review and real model/contract approval precede formal validation and any explicit source execution.
+
+## 2026-11-22 — Perp physical-phone acceptance and local source commit
+
+- Owner revoked the earlier prepare-only hold and explicitly authorized source commits. Exact prepared 89-file source scope committed as `8fde2ba3b9c06a62b6139baeddc40b8078f4d52e`; 87 source hashes matched the earlier prepared checkpoint, with deployed history-read deadline/runbook changes separately observed. Native CRLF was recognized by a one-command whitespace policy without changing verified source bytes or disabling actual trailing-space checks. No push/PR/merge; private task evidence/data and unrelated root package/catalog excluded.
+- Actual phone forms: charts/controls with Tailscale on passed; both addresses with it off blocked; dedicated same-Wi-Fi LAN follow-up “all tests show good results”. PC-side socket/probe evidence corroborates Tailscale-only binding. No application login, pairing/permission grant, security or collector change.
+- New owner intent: real models may be pursued, then the direction model; latest priority is UI inspiration and visual drafts before building. Research remains separate from implementation/production labels; model rules and framework input/aggregation decisions remain unresolved. Original frozen SPEC and historical closeout evidence are not rewritten.
+- Source commit invalidated the old dirty-build web-tree fingerprint, as the actual dry-run guard reported. Rebuilt the same published source, retained the prior build outside the repo and restarted only web: `hOPelSsGQv5ECm5-7Ga-P`, clean marker for `8fde2ba3`, startup guard current, served Perp 200/web task Running. API and collectors/security unchanged; no direction-model implementation.
+
+## 2026-11-22 — Perp full-plan completion and archive
+
+- After actual private-site publication, the owner confirmed “ok seems to work” and requested full-plan completion. Reconciled stale completion/S5 checkboxes against existing evidence, preserving historical scoped VALIDATE results and accepted exceptions rather than inventing a whole-plan PASS.
+- Whole taskfolder archived with byte-preservation provenance and local privacy exclusions retained; no staging/commit/push, branch/worktree deletion, real-data operation or runtime/deployment change. Durable context keeps facts rather than concrete links into movable taskfolders.
+- Phone/network boundary remains deferred by owner, not passed or waived for broader/real operations. Backup/recovery, provider terms, future-server/CI and held Git publication remain explicit operational follow-ups. Registry empty/framework PAUSED; real model creation is outside the completed five-slice plan.
+
+## 2026-11-22 — Perp published on the actual private site
+
+- Later explicit user request authorized publication on the existing site, not a separate preview. Candidate production build/type checks passed; final served build `OmZAoVO6XWxHNFaRQBxLW`, URL `http://100.112.66.11:3000/perp`.
+- Only `mysite-api` / `mysite-web` task actions retargeted to source-specific local launchers. Both run; triggers/principals/settings, global deployment config, collectors and private bind remain unchanged. Canonical real stores preserved; no Git commit/push, firewall/Funnel, synthetic data, real model or confirmation.
+- First actual BTC→ETH workflow exposed the 10-second archive-read deadline. Series/marker reads now have a bounded 30-second budget; controls/decisions stay 10 seconds with explicit errors and no retries. Same actual-site workflow then passed: four BTC panes, range switch, ETH display-only, complete 2,525-day history/All; seven API responses 200, no page errors/failed requests/write attempts.
+- Original task action/XML backup and canonical build retained for rollback; current source/rebuild procedure documented. Physical phone/authentication boundary remains unverified, not silently waived or claimed passed. Evidence: selected taskfolder `harness/site-activation/`; earlier S5 offline evidence remains historical.
+
+## 2026-11-22 — Perp S5 approved offline with concerns
+
+- Actual owner final form approved exact applied D33 governance plus removal/finish reports. D32 and independent exceptions remain unchanged; framework PAUSED, real registry empty. Scoped source/rendered guards, multiline controls and filesystem/planted-new-route proof pass.
+- Independent source-only copy removal is exercised, not a fake fallback: absent imports/API/UI/activation, real 404/nav/island proof; generic protected-root/link/unmarked active or damaged-history safety and privacy guards retained. Parent feature intact, no operational retirement.
+- Final parent API 4,352 passed / 15 skipped / 5 deselected; copy 3,817 / 9 / 5; web unit 664/648; type/build passed. Parent browser 106 passed / two accepted Narrative375px failures; copy broad 87/3 plus corrected affected Screener case passed; D18 separately passed each. No corrected full-copy rerun or all-green browser claim.
+- All 46 original canonical Perp prefixes preserved, only 12 independent-consistent hourly appends per coin, three real logs absent; parent HEAD/index unchanged. Owned fixture/listener/scaffold cleanup complete, logs/provenance and authorized reviewable source copy retained. Python audit is not an OS/native sandbox.
+- Context audit six pass/two existing metadata/indexing failures; pre-existing package-driver diff and historical unattributed S4 source-price changes preserved. Phone/network remains mandatory pre-live, not an offline blocker. S1/S2 approved; S3–S5 approved offline with concerns. No live/provider/model/history/security/Scheduler/parent-commit/publication authority. Evidence: taskfolder `harness/rfc005-s5/` and 22-11-26 finish/removal reports.
+
+## 2026-11-21 — Perp S4 approved offline with concerns
+
+- Product: `/perp` workbench, four default panes/max six, shared logical-date range and cursor, one independent-axis overlay, markers, raw-unit provenance/no-data readouts and explicit BTC local decisions; ETH remains display-only. No real model or direction consumer.
+- Verification: full API 4,307 passed / 15 skipped / 5 deselected; web 664 passed, TypeScript and island build passed. Workbench browser cases passed repeatedly; broad compatibility recorded 96 passed and exactly the two already accepted Narrative mobile failures, plus dedicated D18 passing. The browser command is not all-green.
+- Actual cached-data desktop/375px proof matched two visible/plotted values to stored rows with an empty registry and zero private-probe provider/refresh/price-write/HTTP-write attempts. Owner accepted the look, defaults, overlay, wheel and measured bundle increase in the final form.
+- Preservation: all 46 original Perp prefixes intact, only independent hourly snapshot appends, all three real confirmation paths absent; owned scratch sources/stores/listeners removed. Concurrent real source price hash changes remain unattributed and were not reverted; no global price-immutability claim.
+- Limits at this historical S4 checkpoint: physical phone/network proof deferred before live activation; S5 not started; no publication/deployment or operational mutation. The pre-existing E2E runner script diff is preserved, dependencies/locks unchanged. Detailed store/browser/owner evidence and the source-removal inventory were retained; that inventory alone was not a removal rehearsal.
+
+
 ## Former all-context.md header (to 2026-10-01, moved 03-10-26)
 
 Last updated: 2026-09-28, 2nd session (narrative-v2 EVL confirmation + RFC-3 scale-drift fix on

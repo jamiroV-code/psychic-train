@@ -20,10 +20,13 @@ NOW = pd.Timestamp("2026-10-12T08:00:00Z")  # a Monday morning: newest due sessi
 @pytest.fixture(autouse=True)
 def _isolated(isolated_cache, tmp_path, monkeypatch):
     monkeypatch.delenv("LSE_API_KEY", raising=False)
+    monkeypatch.setenv("COMPARISON_E2E", "0")
+    monkeypatch.setenv("D18_E2E", "0")
+    monkeypatch.setenv("SCREENER_CHART_MARKERS_PATH", str(tmp_path / "chart-markers.json"))
     monkeypatch.setenv("SCREENER_CACHE_ROOT", str(isolated_cache))
     monkeypatch.setenv("SCREENER_EQUITIES_PATH", str(tmp_path / "equities.json"))
     monkeypatch.setenv("SCREENER_LAYOUT_PATH", str(tmp_path / "layout.json"))
-    monkeypatch.setattr(seeder, "MANIFEST_PATH", tmp_path / "manifest.json")
+    monkeypatch.setenv("E2E_FIXTURE_MANIFEST", str(tmp_path / "manifest.json"))
     return isolated_cache
 
 
@@ -75,7 +78,7 @@ def test_last_bar_is_newest_due_session_and_bars_are_sessions():
         assert len(daily) == expected
         dates = [ts.date() for ts in daily["timestamp"]]
         assert dates[-1] == due
-        assert all(lse_adapter.is_nyse_session(d) for d in dates)
+        assert all(equities_calendar.is_nyse_session(d) for d in dates)
         assert dates == sorted(set(dates))
     weekly = lse_adapter._read_cache("SYNA", "1w")
     assert len(weekly) >= 60
@@ -99,3 +102,27 @@ def test_names_and_manifest(tmp_path):
     assert entry["redistributable"] is False
     assert entry["last_session"] == "2026-10-09"
     assert entry["bars_written"]["SYNTHIN"]["1d"] == 20
+
+
+@pytest.mark.parametrize("variable", ["SCREENER_EQUITIES_PATH", "E2E_FIXTURE_MANIFEST", "SCREENER_CHART_MARKERS_PATH"])
+def test_refuses_escaped_paths_before_writing_any_bars(monkeypatch, tmp_path, variable):
+    outside = tmp_path.parent / (tmp_path.name + "-outside.json")
+    monkeypatch.setenv(variable, str(outside))
+    with pytest.raises(RuntimeError, match="fixture root"):
+        seeder.seed(now=NOW)
+    assert not outside.exists()
+    assert not (tmp_path / "equities").exists()
+    assert not (tmp_path / "manifest.json").exists()
+
+
+def test_reseed_refuses_custom_marker_authority_without_changing_layout(monkeypatch, tmp_path):
+    marker = tmp_path / "manual-markers.json"
+    marker.write_bytes(b"marker authority")
+    layout = tmp_path / "layout.json"
+    layout.write_bytes(b"layout authority")
+    monkeypatch.setenv("SCREENER_CHART_MARKERS_PATH", str(marker))
+    with pytest.raises(RuntimeError, match="marker creation"):
+        seeder.seed(now=NOW)
+    assert marker.read_bytes() == b"marker authority"
+    assert layout.read_bytes() == b"layout authority"
+    assert not (tmp_path / "equities").exists()

@@ -119,7 +119,6 @@ def _write_uv_probe(tmp_path: Path) -> tuple[Path, Path]:
     return executable, probe
 
 
-
 def _run_powershell(
     script: Path,
     local_app_data: Path,
@@ -212,6 +211,7 @@ def _output_lines(output: str) -> dict[str, str]:
             parsed[key.strip()] = value.strip()
     return parsed
 
+
 @pytest.mark.parametrize(
     "config_cache,cli_cache,expected_cache",
     [
@@ -302,8 +302,6 @@ def test_child_uv_receives_actual_working_directory_and_cache_root(tmp_path: Pat
     assert _snapshot(snapshot_paths) == before, "Collector or launcher wrote into a test root"
 
 
-
-
 @pytest.mark.parametrize(
     "config_repo,config_cache,cli_repo,cli_cache,expected_repo,expected_cache",
     ROOT_MATRIX,
@@ -371,6 +369,33 @@ def test_dry_run_uses_expected_root_precedence_without_writes(
     assert not marker.exists(), "DryRun invoked the marker-only UvPath executable"
     assert _snapshot(snapshot_paths) == before, "DryRun changed a named temporary path"
 
+
+
+@pytest.mark.parametrize("job", ["hl-snapshot", "daily", "backfill"])
+def test_dry_run_matrix_for_all_jobs_uses_temp_roots_without_invocation(tmp_path: Path, job: str) -> None:
+    local_app_data = tmp_path / "local-app-data"
+    repo_root = tmp_path / "repo"
+    cache_root = tmp_path / "cache"
+    uv_path, marker = _write_uv_marker(tmp_path)
+    _write_config(local_app_data, uv_path, str(repo_root), str(cache_root))
+    snapshot_paths = [local_app_data / "my_site", repo_root, cache_root, uv_path, marker]
+    before = _snapshot(snapshot_paths)
+    completed = _run_powershell(
+        LAUNCHER, local_app_data, ["-RepoRoot", str(repo_root), "-CacheRoot", str(cache_root),
+                                  "-Job", job, "-DryRun"],
+    )
+    output = completed.stdout + completed.stderr
+    assert completed.returncode == 0, output
+    assert "DRY RUN (nothing started)" in output
+    lines = _output_lines(output)
+    assert lines.get("RepoRoot") == str(repo_root)
+    assert lines.get("SCREENER_CACHE_ROOT") == str(cache_root)
+    assert re.search(
+        rf"^{re.escape(str(uv_path))} run --project api python api/scripts/collect_perp\.py --job {job}\s+\(in {re.escape(str(repo_root))}\)$",
+        lines.get("command", ""),
+    ), output
+    assert not marker.exists(), "DryRun invoked the marker-only UvPath executable"
+    assert _snapshot(snapshot_paths) == before, "DryRun changed a named temporary path"
 
 @pytest.mark.parametrize("repo_value", [None, ""], ids=["repo-key-absent", "repo-key-empty"])
 def test_non_perp_caller_still_requires_repo_root(

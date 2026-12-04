@@ -1,22 +1,34 @@
-/* ---------------------------------------------------------------------------
-   my_site — Direction D: Dark Research Surface
-
-   The shell is dark and recedes; analytical panels stay light so the plot is
-   never dark-on-dark. Brand colours are sampled from owl.png. See
-   process/general-plans/active/ui-shell_28-09-26/ui-shell_DIRECTION-D_28-09-26.md
-
-   Type is a system stack, deliberately: a remote webfont makes every page load
-   depend on an external host, and `regime.spec.ts` rightly asserts the console
-   stays clean — a blocked font request is a real console error, not noise. The
-   faces below ship with the OS and carry tabular figures. To move to IBM Plex,
-   vendor the woff2 files into public/ and change --font-sans/--font-mono only.
---------------------------------------------------------------------------- */
+/* justowling — Paper / Dusk research workspace.
+   Shell roles adapt; analytical plots and category identities remain stable.
+   Fonts are self-hosted under public/fonts with their OFL notices. */
 @import "tailwindcss";
 @import "@skeletonlabs/skeleton";
 @import "@skeletonlabs/skeleton/themes/terminus";
 
 /* Let Tailwind see the class names Skeleton's React components emit. */
 @source "../node_modules/@skeletonlabs/skeleton-react/dist";
+
+@font-face {
+  font-family: "JustowlingSans";
+  src: url("/fonts/manrope-400.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JustowlingSans";
+  src: url("/fonts/manrope-600.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JustowlingDisplay";
+  src: url("/fonts/fraunces-500.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
 
 /* ---------------------------------------------------------------------------
    Skeleton theme mapping.
@@ -55,76 +67,66 @@
    1. Tokens
    =========================================================================== */
 :root {
-  /* --- brand, sampled from owl.png ------------------------------------- */
-  --brand-navy: #32425a;
-  --brand-sage: #657b5b;
-  /* the same two hues lifted until they clear the dark ground */
-  --brand-navy-lift: #6b9bd4;
-  --brand-sage-lift: #8aa37d;
+  --brand-tan: #ddc0a2;
+  --brand-ink: #27211c;
+  --brand-paper: #fffdf8;
+  --scheme: light;
 
-  /* --- shell surfaces: neutral, carrying a trace of the navy hue -------- */
-  --sh-0: #0c0f14;
-  --sh-1: #141922;
-  --sh-2: #1b2029;
-  --sh-3: #232935;
-  --sh-rule: #2b3340;
-  --sh-rule-soft: #1f2530;
+  --sh-0: #f3eee5;
+  --sh-1: #f9f5ed;
+  --sh-2: #e9dfd1;
+  --sh-3: #e1d3c2;
+  --sh-rule: #c9bbab;
+  --sh-rule-soft: #ded4c7;
+  --control-rule: #7a6c5e;
+  --ink-1: #27211c;
+  --ink-2: #55483d;
+  --ink-3: #65594d;
+  --accent: #27211c;
+  --focus: #27211c;
 
-  /* --- shell ink -------------------------------------------------------- */
-  --ink-1: #e9ecf1;
-  --ink-2: #a4adbb;
-  --ink-3: #8590a3;
+  /* Plot grounds never invert. Canvas marks and SVG labels share this ground. */
+  --an-bg: #fffdf8;
+  --an-panel: #fffdf8;
+  --an-ink-1: #27211c;
+  --an-ink-2: #55483d;
+  --an-ink-3: #65594d;
+  --an-grid: #ded5c8;
+  --an-axis: #857361;
 
-  --accent: var(--brand-navy-lift);
+  /* Status is labelled as well as coloured; licensing stays neutral. */
+  --sev-mature: #1d6048;
+  --sev-prov: #704600;
+  --sev-insuf: #44515a;
+  --sev-bad: #8e352f;
+  --sev-mature-l: #1d6048;
+  --sev-prov-l: #704600;
+  --sev-insuf-l: #44515a;
+  --sev-bad-l: #8e352f;
 
-  /* --- analytical (light) surfaces, for chart panels -------------------- */
-  --an-bg: #fcfcfb;
-  --an-panel: #ffffff;
-  --an-ink-1: #0b0b0b;
-  --an-ink-2: #52514e;
-  --an-ink-3: #898781;
-  --an-grid: #e1e0d9;
-  --an-axis: #c3c2b7;
+  /* Stable category slots on the pale plot, mirrored by chart-palette.ts. */
+  --series-1: #2463a0;
+  --series-2: #a34221;
+  --series-3: #247452;
+  --series-4: #514391;
+  --series-5: #a34971;
+  --series-6: #355b2b;
+  --series-7: #8a6000;
+  --series-8: #a33438;
 
-  /* --- severity grammar --------------------------------------------------
-     One scale, two surfaces. Amber means exactly one thing: degraded.
-     Licensing is NOT amber; it gets a neutral outlined badge.              */
-  --sev-mature: #3fa96b;
-  --sev-prov: #d9a441;
-  --sev-insuf: #8590a3;
-  --sev-bad: #e66767;
-  /* light-surface counterparts */
-  --sev-mature-l: #008300;
-  --sev-prov-l: #b07400;
-  --sev-insuf-l: #898781;
-  --sev-bad-l: #c23934;
-
-  /* --- validated categorical slots, light plot surface -------------------
-     Charts render on a light panel, so they use the LIGHT slots. Slot 4 is
-     violet, not yellow: yellow against orange measures dE 13.7 where the
-     all-pairs floor is 15.                                                 */
-  --series-1: #2a78d6;
-  --series-2: #eb6834;
-  --series-3: #1baf7a;
-  --series-4: #4a3aa7;
-  --series-5: #e87ba4;
-  --series-6: #008300;
-  --series-7: #eda100;
-  --series-8: #e34948;
-
-  /* --- type ------------------------------------------------------------- */
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+  --font-sans: "JustowlingSans", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     Arial, sans-serif;
+  --font-display: "JustowlingDisplay", Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono",
     monospace;
 
-  --fs-2xs: 10.5px;
-  --fs-xs: 11.5px;
-  --fs-sm: 12.5px;
-  --fs-md: 13.5px;
+  --fs-2xs: 12px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
   --fs-base: 15px;
-  --fs-lg: 19px;
-  --fs-xl: 26px;
+  --fs-lg: 20px;
+  --fs-xl: 28px;
 
   /* --- spacing: a real 4px scale --------------------------------------- */
   --sp-1: 4px;
@@ -142,7 +144,65 @@
   --t-base: 180ms;
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
 
-  --rail-w: 172px;
+  --rail-w: 214px;
+}
+
+:root[data-palette="dusk"] {
+  --scheme: dark;
+  --sh-0: #24221f;
+  --sh-1: #2d2a26;
+  --sh-2: #3b352f;
+  --sh-3: #474038;
+  --sh-rule: #5d554c;
+  --sh-rule-soft: #454039;
+  --control-rule: #b0a08e;
+  --ink-1: #f6eee3;
+  --ink-2: #d0c4b6;
+  --ink-3: #c1b3a2;
+  --accent: #ddc0a2;
+  --focus: #f6eee3;
+  --sev-mature: #9ad3b3;
+  --sev-prov: #f1ca83;
+  --sev-insuf: #c1b3a2;
+  --sev-bad: #ffc2af;
+}
+
+/* Scoped Dusk dark plots strictly for Screener and Equities comparison boards.
+   Unrelated routes lack data-board-surface="comparison" and keep light plots. */
+:root[data-palette="dusk"] [data-board-surface="comparison"] {
+  --an-bg: #1d1b18;
+  --an-panel: #1d1b18;
+  --an-grid: #332e29;
+  --an-axis: #9d9284;
+  --an-ink-1: #f6eee3;
+  --an-ink-2: #d7ccbe;
+  --an-ink-3: #b8aa98;
+  --series-1: #6db3f2;
+  --series-2: #f29368;
+  --series-3: #59cc96;
+  --series-4: #a598f2;
+  --series-5: #f08db8;
+  --series-6: #84cc74;
+  --series-7: #eab849;
+  --series-8: #f27c80;
+  --sev-mature-l: #9ad3b3;
+  --sev-prov-l: #f1ca83;
+  --sev-insuf-l: #c1b3a2;
+  --sev-bad-l: #ffc2af;
+}
+:root[data-palette="dusk"] [data-board-surface="comparison"] :is(.analytic-panel, .analytic-plot, .plot-legend) {
+  --sh-2: #2d2924;
+  --sh-3: #3b352f;
+  --sh-rule: #5d554c;
+  color-scheme: dark;
+}
+
+/* A palette is an atomic change, never a low-contrast colour cross-fade.
+   Native finite owl motion is independent of CSS transitions. */
+:root[data-palette] *,
+:root[data-palette] *::before,
+:root[data-palette] *::after {
+  transition-property: transform, opacity;
 }
 
 /* ===========================================================================
@@ -150,7 +210,7 @@
    =========================================================================== */
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: var(--scheme);
     background: var(--sh-0);
   }
 
@@ -195,7 +255,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 }
@@ -220,51 +280,121 @@
 }
 
 .app-rail {
-  background: var(--sh-1);
-  border-right: 1px solid var(--sh-rule);
+  --owl-cut: var(--brand-tan);
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  align-self: start;
+  overflow-y: auto;
+  background: var(--brand-tan);
+  color: var(--brand-ink);
+  border-right: 1px solid var(--control-rule);
   padding: var(--sp-4) 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--sp-3);
 }
 
 .app-rail__brand {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 2px var(--sp-4) var(--sp-4);
-  color: var(--ink-1);
+  padding: var(--sp-2) var(--sp-4) var(--sp-4);
+  color: var(--brand-ink);
   text-decoration: none;
+  white-space: nowrap;
+}
+.brand-wordmark {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.035em;
 }
 .app-rail__wordmark {
-  font-size: var(--fs-base);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: 26px;
+  line-height: 1;
 }
-
+.app-rail__routes {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
 .app-rail__link {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 9px;
-  padding: 7px var(--sp-4);
-  color: var(--ink-2);
+  min-height: 44px;
+  padding: 10px var(--sp-4);
+  color: var(--brand-ink);
   text-decoration: none;
   font-size: var(--fs-md);
-  border-left: 2px solid transparent;
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
+  border-left: 3px solid transparent;
 }
 .app-rail__link:hover {
-  background: var(--sh-2);
-  color: var(--ink-1);
+  background: color-mix(in srgb, var(--brand-ink) 8%, var(--brand-tan));
 }
 .app-rail__link[aria-current="page"] {
-  background: var(--sh-2);
+  background: var(--brand-ink);
+  color: var(--brand-paper);
+  border-left-color: var(--brand-paper);
+  font-weight: 600;
+}
+.app-rail :focus-visible {
+  outline: 2px solid var(--brand-ink);
+  outline-offset: -3px;
+}
+.palette-toggle {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: calc(100% - 32px);
+  margin: var(--sp-3) var(--sp-4);
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid var(--brand-ink);
+  border-radius: var(--radius-sm);
+}
+.palette-toggle button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--brand-ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+:root[data-palette="paper"] .palette-toggle button[value="paper"],
+:root[data-palette="dusk"] .palette-toggle button[value="dusk"] {
+  background: var(--brand-ink);
+  color: var(--brand-paper);
+  font-weight: 600;
+}
+.palette-toggle button:focus-visible {
+  outline-color: var(--brand-ink);
+  outline-offset: -4px;
+  border-color: var(--brand-ink);
+}
+:root[data-palette="paper"] .palette-toggle button[value="paper"]:focus-visible,
+:root[data-palette="dusk"] .palette-toggle button[value="dusk"]:focus-visible,
+.app-rail__link[aria-current="page"]:focus-visible {
+  outline-color: var(--brand-paper);
+  outline-offset: -4px;
+}
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 12px 16px;
+  background: var(--sh-1);
   color: var(--ink-1);
-  border-left-color: var(--accent);
-  font-weight: 500;
+  border: 2px solid var(--focus);
+  transform: translateY(-160%);
+}
+.skip-link:focus {
+  transform: translateY(0);
 }
 
 /* The regime view packs ~1100 daily bars into each panel, and its default
@@ -279,25 +409,57 @@
 @media (max-width: 760px) {
   .app-shell {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
   }
   .app-rail {
-    flex-direction: row;
-    overflow-x: auto;
+    position: static;
+    height: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 8px;
+    overflow: visible;
     border-right: none;
-    border-bottom: 1px solid var(--sh-rule);
-    padding: 0;
+    border-bottom: 1px solid var(--control-rule);
+    padding: 8px 12px 0;
   }
   .app-rail__brand {
-    display: none;
+    display: flex;
+    min-width: 0;
+    padding: 6px 0;
+    gap: 7px;
+  }
+  .app-rail__wordmark {
+    font-size: 22px;
+  }
+  .app-rail__routes {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-direction: row;
+    overflow-x: auto;
+    margin: 8px -12px 0;
+    padding-inline: 4px;
   }
   .app-rail__link {
+    flex: none;
+    padding: 10px 12px;
     border-left: none;
-    border-bottom: 2px solid transparent;
+    border-bottom: 3px solid transparent;
     white-space: nowrap;
   }
   .app-rail__link[aria-current="page"] {
-    border-left: none;
-    border-bottom-color: var(--accent);
+    border-bottom-color: var(--brand-ink);
+  }
+  .palette-toggle {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    width: 120px;
+    margin: 0;
+    padding: 2px;
+  }
+  .palette-toggle button {
+    font-size: 12px;
+    padding-inline: 5px;
   }
   .app-main {
     padding: var(--sp-4);
@@ -401,12 +563,11 @@
   background: var(--sh-1);
   border: 1px solid var(--sh-rule);
   border-radius: var(--radius-md);
-  padding: var(--sp-3);
+  padding: var(--sp-2);
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
   min-width: 0;
-  transition: border-color var(--t-fast) var(--ease);
 }
 .coin-panel:hover {
   border-color: var(--sh-3);
@@ -415,13 +576,37 @@
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 .coin-panel__symbol {
   font-size: var(--fs-base);
   font-weight: 600;
   letter-spacing: -0.01em;
-  margin-right: auto;
+  margin-right: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-main .coin-panel .coin-panel__header button.coin-panel__drilldown[type="button"] {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  background: transparent;
+  color: var(--ink-2);
+  border: 1px solid var(--sh-rule);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.app-main .coin-panel .coin-panel__header button.coin-panel__drilldown[type="button"]:hover {
+  background: var(--sh-2);
+  color: var(--ink-1);
 }
 .coin-panel__unavailable {
   font-size: var(--fs-sm);
@@ -434,7 +619,7 @@
 /* The "compact 5-chip row" its own comment describes, finally rendered. */
 .coin-panel__gain-row {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(42px, 1fr));
   gap: var(--sp-1);
 }
 .coin-panel__gain-chip {
@@ -461,6 +646,27 @@
   color: var(--ink-1);
 }
 
+/* Compact source-independent chart health; native disclosure remains touch accessible. */
+.chart-status { position: relative; flex: 0 0 auto; margin-right: auto; }
+.chart-status > summary { list-style: none; cursor: pointer; padding: 7px; line-height: 1; }
+.chart-status > summary::-webkit-details-marker { display: none; }
+.chart-status__dot { display: block; width: 9px; height: 9px; border-radius: 50%; background: #b47b12; border: 1px solid currentColor; }
+.chart-status--current .chart-status__dot { background: #2b9b63; }
+.chart-status--unavailable .chart-status__dot { background: #d54c45; }
+.chart-status__detail { display: none; position: absolute; z-index: 15; top: 100%; left: -4rem; width: min(290px, 75vw); padding: 10px; background: var(--sh-1); color: var(--ink-1); border: 1px solid var(--sh-rule); border-radius: var(--radius-sm); font-size: var(--fs-sm); line-height: 1.5; overflow-wrap: anywhere; box-shadow: 0 4px 16px #0003; }
+.chart-status[open] .chart-status__detail,
+.chart-status:hover .chart-status__detail,
+.chart-status:focus-within .chart-status__detail { display: block; }
+.chart-status > summary:focus-visible { outline: 2px solid var(--ink-1); outline-offset: 2px; }
+.screener-board__toolbar { flex-wrap: wrap; gap: var(--sp-2); }
+.screener-board__toolbar [aria-pressed="true"] { background: var(--ink-1) !important; color: var(--sh-1) !important; font-weight: 700; box-shadow: inset 0 -3px 0 currentColor; }
+.coin-panel__capabilities { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.coin-panel__gain-chip[aria-current="true"] { outline: 1px solid var(--ink-2); outline-offset: -1px; background: var(--sh-3); }
+@media (max-width: 420px) {
+  .coin-group__grid { grid-template-columns: minmax(0, 1fr); }
+  .coin-panel__header { gap: var(--sp-1); }
+}
+
 /* T41 / S5b: layout groups, coin actions, add form, notices, RSI row. */
 .coin-group__header {
   display: flex;
@@ -476,7 +682,7 @@
   color: var(--ink-1);
 }
 .coin-group__name:focus-visible {
-  outline: 2px solid var(--brand-navy-lift);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .coin-group__count,
@@ -596,17 +802,18 @@
 .board-input,
 .board-select {
   font: inherit;
-  font-size: var(--fs-sm);
-  padding: 4px 8px;
+  font-size: 16px;
+  min-height: 44px;
+  padding: 8px 10px;
   background: var(--sh-2);
   color: var(--ink-1);
-  border: 1px solid var(--sh-rule);
+  border: 1px solid var(--control-rule);
   border-radius: var(--radius-sm);
 }
 .board-input:focus-visible,
 .board-select:focus-visible,
 .app-main .board-button:focus-visible {
-  outline: 2px solid var(--brand-navy-lift);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .board-select option {
@@ -676,14 +883,178 @@
   color: var(--ink-2);
 }
 
+.drilldown-dialog {
+  margin: auto;
+  width: min(58rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 0;
+  background: var(--sh-1);
+  color: var(--ink-1);
+  border: 1px solid var(--sh-rule);
+  border-radius: var(--radius-md);
+}
+.drilldown-dialog__surface {
+  padding: var(--sp-4);
+}
+.drilldown-dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+.drilldown-dialog .chart-status__detail {
+  left: 0;
+}
 .drilldown-view__header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--sp-2);
   padding-bottom: var(--sp-2);
   margin-bottom: var(--sp-2);
   border-bottom: 1px solid var(--sh-rule);
   font-weight: 600;
+}
+
+.coin-group__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+.coin-group__sort-btn {
+  padding: 2px 8px;
+  min-height: 28px;
+  font-size: var(--fs-xs);
+}
+
+.time-markers-split {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.time-marker-armed-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  margin-bottom: var(--sp-2);
+  background: var(--sh-2);
+  color: var(--ink-1);
+  border: 1px solid var(--control-rule);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+}
+.time-marker-armed-bar:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.time-marker-armed-bar__readout {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.time-marker-armed-bar__hint {
+  color: var(--ink-2);
+  margin-right: auto;
+}
+.time-marker-armed-bar__actions {
+  display: inline-flex;
+  gap: var(--sp-1);
+}
+
+.simple-lines__guide-line {
+  stroke: var(--an-ink-1);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.regroup-dialog {
+  margin: auto;
+  width: min(56rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 0;
+  background: var(--sh-1);
+  color: var(--ink-1);
+  border: 1px solid var(--sh-rule);
+  border-radius: var(--radius-md);
+}
+.regroup-dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+.regroup-dialog__surface {
+  padding: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.regroup-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--sh-rule);
+}
+.regroup-dialog__header h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+.regroup-dialog__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.regroup-dialog__groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.regroup-dialog__group {
+  border: 1px solid var(--sh-rule);
+  border-radius: var(--radius-sm);
+  padding: var(--sp-3);
+  background: var(--sh-0);
+}
+.regroup-dialog__group-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+.regroup-dialog__group-name {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.regroup-dialog__coins {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.regroup-dialog__coin-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  background: var(--sh-1);
+  border: 1px solid var(--sh-rule-soft);
+  border-radius: var(--radius-sm);
+}
+.regroup-dialog__coin-symbol {
+  font-weight: 600;
+  font-family: var(--font-mono);
 }
 
 .spaghetti-chart__note {
@@ -714,11 +1085,69 @@
 /* ===========================================================================
    6. Home index
    =========================================================================== */
-.home-head {
+.home-brand {
   display: flex;
-  align-items: flex-start;
-  gap: var(--sp-3);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-6);
+  min-height: 284px;
+  padding: var(--sp-5) 0 var(--sp-6);
   margin-bottom: var(--sp-5);
+  border-bottom: 1px solid var(--sh-rule);
+}
+.home-head {
+  min-width: 0;
+}
+.home-head > div {
+  min-width: 0;
+}
+.home-head h1 {
+  font-size: clamp(40px, 5vw, 64px);
+  line-height: 1.1;
+  margin-bottom: var(--sp-3);
+}
+.home-owl {
+  --owl-cut: var(--sh-0);
+  flex: 0 0 240px;
+  margin: 0;
+  text-align: center;
+}
+.home-owl__art {
+  display: block;
+  width: 200px;
+  height: 200px;
+  margin: 0 auto;
+  color: var(--ink-1);
+}
+.home-owl__controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.home-owl__status {
+  flex-basis: 100%;
+  min-height: 2.8em;
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+}
+@media (max-width: 640px) {
+  .home-brand {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sp-4);
+    padding-block: var(--sp-3) var(--sp-5);
+  }
+  .home-owl {
+    flex: none;
+    align-self: center;
+    width: 240px;
+  }
+  .home-owl__art {
+    width: 176px;
+    height: 176px;
+  }
 }
 .home-sub {
   margin: 0;
@@ -729,8 +1158,8 @@
 
 .home-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--sp-4);
 }
 .home-card {
   display: flex;
@@ -740,12 +1169,9 @@
   border: 1px solid var(--sh-rule);
   border-left: 2px solid var(--sh-rule);
   border-radius: var(--radius-md);
-  padding: var(--sp-3) var(--sp-4);
+  padding: var(--sp-4);
   text-decoration: none;
   color: inherit;
-  transition:
-    background var(--t-fast) var(--ease),
-    border-color var(--t-fast) var(--ease);
 }
 .home-card:hover {
   background: var(--sh-2);
@@ -763,6 +1189,30 @@
   line-height: 1.5;
 }
 
+
+.app-main button,
+.app-main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.app-main select,
+.app-main textarea {
+  min-height: 44px;
+}
+.app-main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.app-main select,
+.app-main textarea {
+  max-width: 100%;
+  color: var(--ink-1);
+  background: var(--sh-1);
+  border: 1px solid var(--control-rule);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  padding: 8px 10px;
+}
+.app-main button:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+  border-style: dashed;
+}
 /* ===========================================================================
    7. Controls
    The timeframe/range pickers already sit in `role="group"` / `role="radiogroup"`
@@ -772,10 +1222,12 @@
 .app-main [role="group"],
 .app-main [role="radiogroup"] {
   display: inline-flex;
-  border: 1px solid var(--sh-rule);
+  border: 1px solid var(--control-rule);
   border-radius: var(--radius-sm);
   overflow: hidden;
   flex: none;
+  max-width: 100%;
+  flex-wrap: wrap;
 }
 
 .app-main [role="group"] > button,
@@ -789,12 +1241,9 @@
   background: transparent;
   color: var(--ink-2);
   border: none;
-  border-right: 1px solid var(--sh-rule);
+  border-right: 1px solid var(--control-rule);
   cursor: pointer;
   white-space: nowrap;
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
 }
 .app-main [role="group"] > *:last-child,
 .app-main [role="radiogroup"] > *:last-child {
@@ -815,21 +1264,18 @@
 }
 
 /* Standalone actions (Drill down, Close) — not part of a group. */
-.app-main button:not([role="group"] *):not([role="radiogroup"] *) {
+.app-main button:not([role="group"] *):not([role="radiogroup"] *):not(.regime-panel__header) {
   font: inherit;
   font-size: var(--fs-sm);
   padding: 4px 10px;
   background: var(--sh-2);
   color: var(--ink-2);
-  border: 1px solid var(--sh-rule);
+  border: 1px solid var(--control-rule);
   border-radius: var(--radius-sm);
   cursor: pointer;
-  white-space: nowrap;
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
+  white-space: normal;
 }
-.app-main button:not([role="group"] *):not([role="radiogroup"] *):hover {
+.app-main button:not([role="group"] *):not([role="radiogroup"] *):not(.regime-panel__header):hover {
   background: var(--sh-3);
   color: var(--ink-1);
 }
@@ -872,17 +1318,35 @@
 
 /* ===========================================================================
    9. Analytical panels (LayerChart)
-   Direction D's signature inversion: the shell is dark, the plot is not. A
-   chart panel is a light surface so the data carries the contrast, and the
-   series use the LIGHT validated slots because that is the surface they sit on.
+   Both palettes keep pale plots so the data, not a theme inversion, carries
+   the analytical contrast. Category identities do not change with palette.
    =========================================================================== */
+.analytic-panel,
+.analytic-plot,
+.plot-legend {
+  --ink-1: var(--an-ink-1);
+  --ink-2: var(--an-ink-2);
+  --ink-3: var(--an-ink-3);
+  --sh-0: var(--an-bg);
+  --sh-1: var(--an-bg);
+  --sh-2: #eee6d9;
+  --sh-3: #e3d7c5;
+  --sh-rule: #c9bbab;
+  --sh-rule-soft: var(--an-grid);
+  --control-rule: var(--an-axis);
+  --accent: var(--an-ink-1);
+  --focus: var(--an-ink-1);
+  --sev-mature: var(--sev-mature-l);
+  --sev-prov: var(--sev-prov-l);
+  --sev-insuf: var(--sev-insuf-l);
+  --sev-bad: var(--sev-bad-l);
+  color-scheme: light;
+}
 .analytic-panel {
   background: var(--an-bg);
   border-radius: var(--radius-md);
-  padding: var(--sp-3) var(--sp-4) var(--sp-2);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.5),
-    0 8px 26px -12px rgb(0 0 0 / 0.7);
+  padding: var(--sp-3) var(--sp-2);
+  border: 1px solid var(--sh-rule);
 }
 .analytic-panel__title {
   color: var(--an-ink-1);
@@ -922,13 +1386,12 @@
 .spread-chart .tick-mark {
   stroke: var(--an-grid);
 }
-/* Axis labels are 10px TEXT, so they need 4.5:1. --an-ink-3 is 3.5:1 on the plot
-   surface (measured), --an-ink-2 is 7.7:1. Gridlines and rules keep their own
-   lighter tokens; only the words darken. */
+/* Native-size axis text shares the plot's readable ink, not decorative grids. */
 .spread-chart .tick text,
 .spread-chart text {
   fill: var(--an-ink-2);
-  font-size: 10px;
+  font-size: 12px;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 .spread-chart .rule,
@@ -937,12 +1400,8 @@
 }
 
 /* ---------------------------------------------------------------------------
-   Regime panels. Seven stacked panels are too much surface to flip entirely to
-   light, so Direction D's inversion is applied where it earns its keep: the
-   PLOT is the light analytical surface, and the header/meta stay on the dark
-   shell. The canvas cannot be reached by CSS, but LayerChart's marks resolve
-   against `currentColor`, so `color` here is what makes the axes and gridlines
-   read correctly on the light ground.
+   Regime headers retain shell roles; only the plot uses analytical roles.
+   All SVG axes share the same ground and readable 12px label floor.
    --------------------------------------------------------------------------- */
 .regime-panel {
   border-top: 1px solid var(--sh-3);
@@ -951,12 +1410,16 @@
 .regime-panel__header {
   all: unset;
   cursor: pointer;
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-2);
+  overflow-wrap: anywhere;
   width: 100%;
   margin-bottom: var(--sp-1);
 }
 .regime-panel__header:focus-visible {
-  outline: 2px solid var(--brand-navy-lift);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .regime-panel__title {
@@ -966,7 +1429,7 @@
 .regime-panel__meta {
   color: var(--ink-3);
   font-size: var(--fs-xs);
-  margin-left: var(--sp-2);
+  margin-left: 0;
 }
 .regime-panel__legend {
   display: block;
@@ -986,24 +1449,17 @@
   font-size: var(--fs-xs);
   color: var(--ink-3);
 }
-/* The light analytical surface every canvas chart sits on. Canvas marks cannot
-   be reached by CSS, but LayerChart resolves them against `currentColor`, so
-   `color` here is what makes the axes and gridlines read on the light ground.
-   It is also the colour of the axis LABELS, which are 10px text and so need
-   4.5:1: --an-ink-3 measured 3.5:1 here, --an-ink-2 is 7.7:1. */
+/* All plot islands share a stable light ground and dark analytical chrome. */
 .analytic-plot {
+  --focus: var(--an-ink-1);
   width: 100%;
   background: var(--an-panel);
   color: var(--an-ink-2);
   border-radius: var(--radius-sm);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.45),
-    0 6px 20px -12px rgb(0 0 0 / 0.6);
+  border: 1px solid var(--sh-rule);
 }
 
-/* T37 / S6: the simple-lines island (coin boxes, drill-down, spaghetti). Its
-   axes are an SVG layer over the light plot, so the words are themed here and
-   pass 4.5:1 like every other 10px label (--an-ink-2 is 7.7:1). */
+/* Shared SVG labels, grid and references above Canvas data marks. */
 .simple-lines {
   position: relative;
   user-select: none;
@@ -1011,17 +1467,34 @@
 .simple-lines svg {
   overflow: visible;
 }
+.analytic-plot svg text,
 .simple-lines text {
   fill: var(--an-ink-2);
-  font-size: 10px;
+  font-size: 12px;
+  font-weight: 400;
+  stroke: none;
   font-variant-numeric: tabular-nums;
 }
+.analytic-plot svg .tick line,
+.analytic-plot svg .tick-mark,
+.analytic-plot svg .grid line,
 .simple-lines .tick line,
 .simple-lines .tick-mark,
 .simple-lines .grid line {
   stroke: var(--an-grid);
 }
+.analytic-plot svg .rule,
 .simple-lines .rule {
+  stroke: var(--an-axis);
+}
+.analytic-plot .lc-axis-grid,
+.spread-chart .lc-axis-grid {
+  stroke: var(--an-grid);
+}
+.analytic-plot .lc-axis-rule,
+.analytic-plot .lc-axis-tick,
+.spread-chart .lc-axis-rule,
+.spread-chart .lc-axis-tick {
   stroke: var(--an-axis);
 }
 .simple-lines__reset {
@@ -1037,8 +1510,11 @@
   cursor: pointer;
 }
 .simple-lines__reset:focus-visible {
-  outline: 2px solid var(--brand-navy-lift);
+  outline: 2px solid var(--an-ink-1);
   outline-offset: 2px;
+}
+.app-main .simple-lines button[data-chart-control] {
+  min-height: 0;
 }
 
 /* T38 / S7: leg bands and boundary markers under the simple-lines plot. */
@@ -1052,18 +1528,40 @@
   position: absolute;
   top: 0;
   bottom: 0;
+  fill: color-mix(in srgb, var(--an-axis) 5%, transparent);
 }
 .simple-lines__band--0 {
   background: color-mix(in srgb, var(--series-1) 12%, transparent);
+  fill: color-mix(in srgb, var(--series-1) 12%, transparent);
 }
 .simple-lines__band--1 {
   background: color-mix(in srgb, var(--series-7) 14%, transparent);
+  fill: color-mix(in srgb, var(--series-7) 14%, transparent);
 }
 .simple-lines__marker {
   position: absolute;
   top: 0;
   bottom: 0;
   border-left: 1px dashed var(--an-axis);
+}
+.simple-lines__time-marker {
+  stroke: var(--an-axis);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: .55;
+}
+.simple-lines__time-marker[data-marker-kind="manual"] {
+  stroke: var(--series-1);
+  stroke-dasharray: none;
+  opacity: .75;
+}
+.simple-lines__time-marker[data-marker-kind="session-open"] {
+  stroke-dasharray: 1 4;
+  opacity: .2;
+}
+.simple-lines__time-marker[data-marker-kind="session-close"] {
+  stroke-dasharray: 5 4;
+  opacity: .25;
 }
 .simple-lines__signal {
   position: absolute;
@@ -1074,10 +1572,10 @@
   transform: translate(-50%, -50%);
 }
 .simple-lines__signal--buy {
-  border-bottom: 10px solid #1a9850;
+  border-bottom: 10px solid var(--sev-mature-l);
 }
 .simple-lines__signal--sell {
-  border-top: 10px solid #d73027;
+  border-top: 10px solid var(--sev-bad-l);
 }
 
 .btc-leg-chart {
@@ -1137,12 +1635,20 @@
   cursor: pointer;
   margin-right: var(--sp-3);
 }
+.app-main .plot-legend button.spaghetti-chart__toggle {
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--an-ink-1);
+  background: var(--an-bg);
+}
 .spaghetti-chart__toggle[aria-pressed="false"] {
-  opacity: 0.45;
+  opacity: 1;
   text-decoration: line-through;
 }
 .spaghetti-chart__toggle:focus-visible {
-  outline: 2px solid var(--brand-navy-lift);
+  outline: 2px solid var(--an-ink-1);
   outline-offset: 2px;
 }
 
@@ -1164,12 +1670,7 @@
   font-size: var(--fs-xs);
   color: var(--ink-3);
 }
-/* The legend carries the plot's colours, so it lives on the plot's surface.
-   Measured: --series-4 indigo is 2.24:1 on the dark shell (a graphic needs 3:1)
-   but 8.56:1 on the light panel, while the only free alternative, amber, is the
-   reverse — 8.86:1 dark, 2.17:1 light. No single hue serves both surfaces, so
-   the legend moves to the light one rather than the palette being bent to fit
-   a surface it was not validated for. */
+/* Series keys always share the plot's ground; names remain dark readable text. */
 .plot-legend {
   display: inline-block;
   background: var(--an-bg);
@@ -1189,8 +1690,7 @@
   flex-wrap: wrap;
   gap: var(--sp-1) var(--sp-3);
 }
-/* A qualifier inside the light legend strip. The shell's grey (#8a8f98) measured
-   3.2:1 on it; this is the plot surface's own secondary ink. */
+/* Qualifiers use analytical ink on the legend strip in either palette. */
 .plot-legend__note {
   color: var(--an-ink-2);
 }
@@ -1221,6 +1721,7 @@
   border: 0;
   border-radius: 0;
   cursor: pointer;
+  min-height: 44px;
   padding: var(--sp-2) 0;
   color: var(--ink-2);
   border-bottom: 2px solid transparent;
@@ -1261,19 +1762,20 @@
 }
 .basket-seg {
   display: inline-flex;
-  border: 1px solid var(--sh-rule);
+  border: 1px solid var(--control-rule);
   border-radius: var(--radius-sm);
   overflow: hidden;
 }
 .app-main .basket-seg .basket-seg__btn {
   all: unset;
   cursor: pointer;
+  min-height: 44px;
   padding: var(--sp-1) var(--sp-3);
   font-size: var(--fs-sm);
   color: var(--ink-2);
 }
 .app-main .basket-seg .basket-seg__btn + .basket-seg__btn {
-  border-left: 1px solid var(--sh-rule);
+  border-left: 1px solid var(--control-rule);
 }
 .app-main .basket-seg .basket-seg__btn[aria-pressed="true"] {
   background: var(--sh-3);
@@ -1285,23 +1787,20 @@
   gap: var(--sp-1) var(--sp-3);
   margin: 0 0 var(--sp-3);
 }
-/* T85: the chart and its legend sit on the page's own dark surface. The shared
-   light plot is a documented contrast decision for the other charts; here the
-   series use the dark-validated slots in lib/attention-lines.ts (>= 3:1 on
-   --sh-1) and every word is shell ink (--ink-2 / --ink-1 clear 4.5:1 on it). */
+/* Attention shares the analytical surface; no dark-only palette exception. */
 .app-main .basket-legend,
 .app-main .basket-legend.plot-legend {
   display: flex;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   overflow: visible;
-  background: none;
-  padding: 0;
+  background: var(--an-bg);
+  padding: var(--sp-2);
   margin: 0 0 var(--sp-3);
-  color: var(--ink-2);
+  color: var(--an-ink-2);
 }
 .app-main .basket-legend .plot-legend__label {
-  color: var(--ink-1);
+  color: var(--an-ink-1);
   font-weight: 500;
 }
 .app-main .basket-legend .spaghetti-chart__toggle {
@@ -1309,33 +1808,9 @@
   border: 0;
   padding: var(--sp-1) 0;
   background: none;
-  color: var(--ink-1);
+  color: var(--an-ink-1);
   font-size: var(--fs-sm);
   font-weight: 400;
-}
-.basket-chart .analytic-plot {
-  background: var(--sh-1);
-  color: var(--ink-2);
-  border: 1px solid var(--sh-rule);
-  box-shadow: none;
-}
-.basket-chart .simple-lines text {
-  fill: var(--ink-2);
-  stroke: none;
-  font-weight: 400;
-}
-.basket-chart .simple-lines .tick line,
-.basket-chart .simple-lines .tick-mark,
-.basket-chart .simple-lines .grid line {
-  stroke: var(--sh-rule-soft);
-}
-.basket-chart .simple-lines .rule {
-  stroke: var(--sh-rule);
-}
-.basket-chart .simple-lines__reset {
-  color: var(--ink-1);
-  background: var(--sh-2);
-  border-color: var(--sh-rule);
 }
 .basket-chart__axis {
   margin: 0 0 var(--sp-1);
@@ -1376,6 +1851,7 @@
   all: unset;
   appearance: none;
   background: none;
+  min-height: 44px;
   border: 0;
   cursor: pointer;
   color: var(--ink-1);
@@ -1571,7 +2047,7 @@
   padding: 0;
   list-style: none;
   font-size: var(--fs-xs);
-  color: var(--ink-2);
+  color: var(--an-ink-2);
 }
 .basket-table .basket-table__row.is-selected > td,
 .basket-coins__coin.is-selected {
@@ -1580,6 +2056,7 @@
 .app-main .basket-coins button.basket-coins__pick {
   all: unset;
   appearance: none;
+  min-height: 44px;
   cursor: pointer;
   font-weight: 600;
   color: var(--accent);
@@ -1598,8 +2075,13 @@
 /* ---------------------------------------------------------------------------
    T106: Discovery coin rows, the sources panel and the unranked-category group.
    --------------------------------------------------------------------------- */
-.discovery-scroll {
+.table-scroll {
+  /* Keep absolute screen-reader descriptions inside their own scrollport. */
+  position: relative;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  overscroll-behavior-inline: contain;
 }
 /* A wide coin table scrolls inside its own box instead of widening the category table. */
 .basket-table__coins > td {
@@ -1786,4 +2268,254 @@
 }
 .discovery-exclusions__toggle[aria-expanded="true"] .basket-table__chev {
   transform: rotate(45deg);
+}
+
+/* Persistent global time markers: one native modal per board page. */
+.time-markers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 0.75rem;
+  color: var(--ink-2);
+}
+.time-markers button, .time-markers__add {
+  border: 1px solid var(--sh-rule);
+  border-radius: 0.25rem;
+  padding: 0.3rem 0.6rem;
+  color: var(--ink-1);
+  background: var(--sh-2);
+  cursor: pointer;
+}
+.time-markers button:disabled { opacity: 0.55; cursor: not-allowed; }
+.time-markers button:focus-visible, .time-markers__add:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.time-markers__dialog {
+  margin: auto;
+  width: min(38rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--sh-rule);
+  border-radius: 0.4rem;
+  background: var(--sh-1);
+  color: var(--ink-1);
+}
+.time-markers__dialog::backdrop { background: rgb(0 0 0 / 65%); }
+.time-markers__dialog header, .time-markers__list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 1rem;
+}
+.time-markers__dialog p { margin-block: 0.75rem; }
+.time-markers__dialog form { display: grid; gap: 0.5rem; margin-block: 1rem; }
+.time-markers__dialog input:not([type="radio"]), .time-markers__dialog select {
+  min-width: 0;
+  width: 100%;
+  font-size: 1rem;
+  padding: 0.4rem;
+  color: var(--ink-1);
+  background: var(--sh-2);
+  border: 1px solid var(--sh-rule);
+  border-radius: 0.25rem;
+}
+.time-markers__dialog small { color: var(--ink-2); }
+.time-markers__dialog fieldset { border: 1px solid var(--sh-rule); padding: 0.75rem; }
+.time-markers__dialog fieldset label { display: block; }
+.time-markers__dialog [role="alert"] { color: var(--sev-bad); }
+.time-markers__list { list-style: none; padding: 0; }
+.time-markers__list li { border-top: 1px solid var(--sh-rule); padding-block: 0.75rem; }
+.time-markers__list li div { min-width: 0; overflow-wrap: anywhere; }
+.time-markers__list time, .time-markers__list span { display: block; }
+.time-markers__list time { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+
+/* Perp workbench: the shell owns typography; plots retain analytic surfaces. */
+.perp-workbench { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.perp-workbench button, .perp-workbench select { min-height: 44px; font-size: 16px; max-width: 100%; }
+.perp-workbench button { cursor: pointer; padding: 8px 14px; }
+.perp-workbench button:disabled { cursor: not-allowed; opacity: 1; border-style: dashed; }
+.perp-workbench button:focus-visible, .perp-workbench select:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.perp-toolbar, .perp-actions, .perp-pane-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.perp-toolbar { justify-content: space-between; margin-block: 24px; }
+.perp-toolbar [role="group"] { display: flex; flex-wrap: wrap; }
+.perp-toolbar button[aria-pressed="true"] { border-bottom: 3px solid var(--accent); font-weight: 700; }
+.perp-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-block: 24px; }
+.perp-controls label { display: grid; gap: 8px; min-width: 0; }
+.perp-controls select { width: 100%; min-width: 0; }
+.perp-notes { border-left: 2px solid var(--accent); padding-left: 16px; }
+.perp-notes p { margin-block: 8px; }
+.perp-pane { margin-block: 24px; min-width: 0; }
+.perp-pane-head { justify-content: space-between; padding: 12px 16px; }
+.perp-pane-head h2 { margin: 0; font-size: 18px; }
+.perp-plot { width: 100%; min-width: 0; overflow: hidden; }
+.perp-chart-slot { position: relative; min-height: 180px; }
+.perp-chart-slot--error { min-height: 0; }
+.perp-chart-loading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px; color: var(--ink-2); }
+.perp-series-status { min-height: 1.55em; }
+.perp-loading-placeholder {
+  min-height: 12px;
+  border-radius: 3px;
+  background: var(--an-grid);
+}
+.perp-loading-legend { min-height: 68px; padding: 12px 16px; }
+.perp-loading-readouts .perp-loading-placeholder { width: 72%; }
+.perp-loading-readouts .perp-loading-placeholder:nth-child(even) { width: 48%; }
+.perp-readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; padding: 16px; }
+.perp-pane--paired .perp-readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.perp-readout { display: grid; align-content: start; gap: 6px; min-height: 150px; min-width: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.perp-readout strong { font-size: 14px; }
+.perp-models { display: grid; gap: 20px; }
+.perp-model { padding: 20px; min-width: 0; }
+.perp-history { display: grid; gap: 12px; padding-left: 24px; }
+.perp-workbench .plot-legend { display: flex; flex-wrap: wrap; gap: 12px; padding: 12px 16px; }
+@media (max-width: 760px) {
+  .perp-controls { grid-template-columns: minmax(0, 1fr); }
+  .perp-pane--paired .perp-readouts { grid-template-columns: minmax(0, 1fr); }
+  .perp-toolbar { align-items: stretch; flex-direction: column; }
+  .perp-model { padding: 16px; }
+}
+
+@media (forced-colors: active) {
+  .home-owl__art {
+    --owl-cut: Canvas;
+    color: CanvasText;
+  }
+  .app-rail {
+    --owl-cut: Canvas;
+  }
+  .app-rail,
+  .palette-toggle,
+  .palette-toggle button,
+  .app-rail__brand,
+  .app-rail__link {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+  :root[data-palette="paper"] .palette-toggle button[value="paper"],
+  :root[data-palette="dusk"] .palette-toggle button[value="dusk"],
+  .app-rail__link[aria-current="page"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+  .app-rail :focus-visible,
+  .palette-toggle button:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  :root[data-palette="paper"] .palette-toggle button[value="paper"]:focus-visible,
+  :root[data-palette="dusk"] .palette-toggle button[value="dusk"]:focus-visible,
+  .app-rail__link[aria-current="page"]:focus-visible {
+    outline-color: HighlightText;
+    outline-offset: -4px;
+  }
+}
+
+/* Owner-configured direction observatory. The engraved plate stays pale in both
+   palettes; its exact readings and evidence are ordinary responsive HTML. */
+.direction-workbench { margin-block: 0 var(--sp-6); min-width: 0; }
+.direction-section-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--sp-4); }
+.direction-section-head > div { min-width: 0; }
+.direction-section-head h2 { font: 500 clamp(28px, 3vw, 38px)/1.15 var(--font-display); margin-bottom: var(--sp-2); }
+.direction-section-head p { margin: 0; max-width: 64ch; color: var(--ink-2); }
+.direction-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: end; }
+.direction-actions label { display: grid; gap: var(--sp-1); }
+.direction-load-state { font-size: var(--fs-sm); min-height: 2.8em; color: var(--ink-2); margin-block: var(--sp-3); }
+.direction-overview { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: var(--sp-5); align-items: center; }
+.direction-dial { position: relative; min-width: 0; max-width: 600px; width: 100%; margin-inline: auto; padding: var(--sp-3); color: var(--an-ink-1); background: var(--an-bg); border: 1px solid var(--sh-rule); border-radius: var(--radius-md); }
+.direction-dial__drawing { display: block; width: 100%; height: auto; }
+.direction-dial__etching { stroke: var(--an-ink-3); }
+.direction-dial__marker { fill: var(--an-bg); stroke: currentColor; }
+.direction-dial__hand { transition: transform 420ms var(--ease); }
+.direction-dial__seal { position: absolute; inset: 58% 12% auto; display: grid; text-align: center; pointer-events: none; }
+.direction-dial__seal > span { font: 500 clamp(19px, 2.7vw, 30px)/1.1 var(--font-display); }
+.direction-dial__seal small { font-size: var(--fs-2xs); line-height: 1.4; margin-top: var(--sp-1); color: var(--an-ink-2); }
+.direction-dial__key { display: flex; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-sm); font-weight: 600; padding-inline: var(--sp-2); }
+.direction-dial__caption { font-size: var(--fs-xs); color: var(--an-ink-2); text-align: center; margin: var(--sp-2) 0 0; }
+.direction-ledger { min-width: 0; }
+.direction-order { display: flex; justify-content: space-between; gap: var(--sp-2); color: var(--ink-2); font-size: var(--fs-xs); border-bottom: 1px solid var(--sh-rule); padding-bottom: var(--sp-3); margin: 0; }
+.direction-lane { display: flex; justify-content: space-between; align-items: center; text-align: left; gap: var(--sp-3); width: 100%; border: 0; border-bottom: 1px solid var(--sh-rule); border-radius: 0; padding: var(--sp-4) var(--sp-3); background: transparent; color: var(--ink-1); }
+.direction-lane:hover { background: var(--sh-2); }
+.direction-lane[aria-pressed="true"] { background: var(--sh-1); box-shadow: inset 3px 0 var(--accent); }
+.direction-lane > span { display: grid; gap: var(--sp-1); min-width: 0; }
+.direction-lane > span:last-child { text-align: right; }
+.direction-lane small { font-size: var(--fs-xs); color: var(--ink-2); }
+.direction-lane > span > span { font-size: var(--fs-xs); color: var(--ink-2); }
+.direction-lane strong { font-size: var(--fs-md); font-weight: 600; overflow-wrap: anywhere; }
+.direction-lane--cycle { padding-block: var(--sp-5); }
+.direction-lane--cycle strong { font: 500 clamp(22px, 2.6vw, 32px)/1.15 var(--font-display); }
+.direction-lane--perp { border-top: 2px solid var(--control-rule); margin-top: var(--sp-3); }
+.direction-ledger-note { color: var(--ink-2); font-size: var(--fs-xs); margin: var(--sp-3) var(--sp-3) 0; }
+.direction-inspector, .direction-editor { border: 1px solid var(--sh-rule); border-radius: var(--radius-md); background: var(--sh-1); padding: var(--sp-5); margin-top: var(--sp-5); min-width: 0; overflow-wrap: anywhere; }
+.direction-inspector > p, .direction-inspector > ul { font-size: var(--fs-sm); color: var(--ink-2); }
+.direction-inspector li { margin-block: var(--sp-2); }
+.direction-version { color: var(--ink-2); font: 400 var(--fs-xs)/1.5 var(--font-mono); overflow-wrap: anywhere; }
+.direction-warning { border-left: 3px solid var(--sev-prov); padding: var(--sp-2) var(--sp-3); color: var(--ink-1); }
+.direction-input-card { border-top: 1px solid var(--sh-rule); padding-top: var(--sp-4); margin-top: var(--sp-4); min-width: 0; }
+.direction-input-card header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: var(--sp-2); }
+.direction-input-card h4, .direction-editor h4 { font-size: var(--fs-base); margin: 0 0 var(--sp-2); }
+.direction-input-card .eyebrow { margin: 0 0 var(--sp-1); }
+.direction-input-card > p { color: var(--ink-2); font-size: var(--fs-sm); }
+.direction-state { font-size: var(--fs-xs); color: var(--ink-2); }
+.direction-observation strong { font-size: var(--fs-lg); color: var(--ink-1); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.direction-observation > span { display: block; font-size: var(--fs-xs); }
+.direction-reading-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); padding-block: var(--sp-3); }
+.direction-reading-comparison > div { display: grid; align-content: start; gap: var(--sp-1); min-width: 0; }
+.direction-reading-comparison span, .direction-reading-comparison small { font-size: var(--fs-xs); color: var(--ink-2); }
+.direction-reading-comparison strong { font-size: var(--fs-base); }
+.direction-input-card form { margin-top: var(--sp-3); }
+.direction-input-card select { min-width: 150px; }
+.direction-action-notice { min-height: 1.55em; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.direction-editor > p, .direction-editor fieldset > p { font-size: var(--fs-sm); color: var(--ink-2); }
+.direction-editor > fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
+.direction-editor label:not(.direction-check) { display: grid; align-content: start; gap: var(--sp-1); font-size: var(--fs-sm); min-width: 0; }
+.direction-editor input, .direction-editor select { width: 100%; padding: var(--sp-2); border-radius: var(--radius-sm); }
+.direction-editor .direction-check { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); min-height: 44px; }
+.direction-check input { width: 18px; height: 18px; flex: none; }
+.direction-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--sp-3); margin-block: var(--sp-3); }
+.direction-form-grid p { font-size: var(--fs-xs); color: var(--ink-2); margin: 0; }
+.direction-input-rule { border: 1px solid var(--sh-rule); padding: var(--sp-3); margin: var(--sp-4) 0; min-width: 0; border-radius: var(--radius-sm); }
+.direction-input-rule legend { padding-inline: var(--sp-2); font-size: var(--fs-sm); font-weight: 600; }
+.direction-editor h4 { margin-top: var(--sp-5); }
+.direction-perp-entries { list-style: none; padding: 0; }
+.direction-perp-entries li { display: grid; gap: var(--sp-2); border-top: 1px solid var(--sh-rule); padding-top: var(--sp-3); overflow-wrap: anywhere; }
+.direction-perp-entries span, .direction-perp-entries small { font-size: var(--fs-sm); color: var(--ink-2); }
+.direction-library, .direction-history { border-top: 1px solid var(--sh-rule); margin-top: var(--sp-4); }
+.direction-library summary, .direction-history summary { min-height: 44px; padding-block: var(--sp-3); cursor: pointer; font-size: var(--fs-sm); font-weight: 600; }
+.direction-library p, .direction-history p { color: var(--ink-2); font-size: var(--fs-sm); }
+.direction-library table { min-width: 680px; width: 100%; }
+.direction-library th, .direction-library td { white-space: normal; max-width: 240px; overflow-wrap: anywhere; vertical-align: top; }
+.direction-library table small { display: block; font-size: var(--fs-xs); color: var(--ink-2); font-weight: 400; margin-top: var(--sp-1); }
+.direction-history-entry { border-top: 1px solid var(--sh-rule); padding-block: var(--sp-3); }
+.direction-history-entry h4 { font-size: var(--fs-sm); margin: 0; }
+.direction-history-entry dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--sp-3); margin-block: var(--sp-2); font-size: var(--fs-xs); }
+.direction-history-entry dt { color: var(--ink-2); }
+.direction-history-entry dd { margin: var(--sp-1) 0 0; }
+.direction-history-entry pre { max-height: 420px; max-width: 100%; overflow: auto; background: var(--sh-1); border: 1px solid var(--sh-rule); border-radius: var(--radius-sm); font-size: var(--fs-sm); line-height: 1.5; padding: var(--sp-3); }
+.direction-footnote { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-3); color: var(--ink-2); font-size: var(--fs-xs); margin-top: var(--sp-4); }
+@media (max-width: 1050px) {
+  .direction-overview { grid-template-columns: 1fr; }
+  .direction-dial { max-width: 520px; }
+}
+@media (max-width: 480px) {
+  .direction-inspector, .direction-editor { padding: var(--sp-3); }
+  .direction-reading-comparison { grid-template-columns: 1fr; }
+  .direction-lane { padding-inline: var(--sp-2); }
+  .direction-lane > span:first-child { flex: 0 1 44%; }
+  .direction-dial__seal { inset-inline: 6%; }
+  .direction-dial__seal small { max-width: 18ch; margin-inline: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .direction-dial__hand { transition: none; }
+}
+@media (forced-colors: active) {
+  .direction-dial { color: CanvasText; background: Canvas; }
+  .direction-dial__marker { fill: Canvas; }
+  .direction-dial__etching { stroke: CanvasText; }
+  .direction-dial__seal small, .direction-dial__caption { color: CanvasText; }
+  .direction-lane[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
 }

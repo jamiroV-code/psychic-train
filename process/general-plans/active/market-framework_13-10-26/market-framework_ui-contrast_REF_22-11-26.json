@@ -1,0 +1,57 @@
+{
+  "date": "2026-11-22",
+  "scope": "Proposed direction UI preview palette only; not a deployed-site contrast certification",
+  "palette": {
+    "background": "#0c0f14",
+    "surface": "#141922",
+    "fg": "#f2f4f8",
+    "muted": "#c2cbd8",
+    "border": "#3d4858",
+    "control": "#7f90a8",
+    "accent": "#9bc4f5",
+    "warning": "#f1c45f",
+    "success": "#acc79f",
+    "error": "#f29b9b"
+  },
+  "measured_ratios": {
+    "fg": {
+      "background": 17.43,
+      "surface": 16.0
+    },
+    "muted": {
+      "background": 11.72,
+      "surface": 10.76
+    },
+    "control": {
+      "background": 5.9,
+      "surface": 5.42
+    },
+    "accent": {
+      "background": 10.61,
+      "surface": 9.74
+    },
+    "warning": {
+      "background": 11.7,
+      "surface": 10.74
+    },
+    "success": {
+      "background": 10.44,
+      "surface": 9.58
+    },
+    "error": {
+      "background": 9.08,
+      "surface": 8.34
+    }
+  },
+  "targets": {
+    "primary_text": 7,
+    "secondary_text": 4.5,
+    "essential_controls": 3
+  },
+  "SVG_browser_measurements": "Both refined desktop and 375px mobile rendered with every text style opacity1, text size>=14px, zero text outside viewBox; all proposed action rectangles44px high, with accent/secondary stroke, not decorative border.",
+  "actual_text_minimum_ratio_to_panel": 9.74,
+  "actual_action_stroke_minimum_ratio_to_panel": 9.74,
+  "colors_are_not_only_state_channel": true,
+  "production_CSS_changed": false,
+  "primary_reference": "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html"
+}

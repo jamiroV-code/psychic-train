@@ -1,4 +1,6 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { SOURCE_FACTS, BOARD_FACTS } from "@/lib/__tests__/comparison-facts";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { render } from "./comparison-fixture";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveProvider } from "@/components/screener/LiveProvider";
 import { ScreenerBoard } from "@/components/screener/ScreenerBoard";
@@ -54,6 +56,7 @@ function coin(symbol: string, close: number) {
       is_partial: false,
       server_time: null,
       stale: false,
+      ...SOURCE_FACTS,
       rsi: [],
     },
     percent_change_by_timeframe: {},
@@ -62,10 +65,11 @@ function coin(symbol: string, close: number) {
   };
 }
 
-function board(timeframe: Timeframe, close = 100) {
+function board(timeframe: Timeframe = "4h", close = 100) {
   return {
     timeframe,
     coins: [coin("BTC", close), coin("ETH", close), coin("SOL", close)],
+    ...BOARD_FACTS,
     server_time: null,
     clock_skew_seconds: 0,
     clock_skew_warning: false,
@@ -78,6 +82,7 @@ const spaghetti = async (timeframe: Timeframe): Promise<SpaghettiResponse> => ({
   server_time: null,
   series: [],
   references: [],
+  ...BOARD_FACTS,
 });
 
 // T41 / S5b: the board also loads the layout; one group, no coins (the
@@ -128,7 +133,7 @@ afterEach(() => {
 describe("ScreenerBoard linked zoom (T44)", () => {
   it("zooming one small chart hands the same range to every other one", async () => {
     let close = 100;
-    const fetchBoard = vi.fn(async (tf: Timeframe) => board(tf, close));
+    const fetchBoard = vi.fn(async (tf: Timeframe = "4h") => board(tf, close));
     render(
       <LiveProvider fetchStatus={async () => status()} mono={() => monoNow}>
         <ScreenerBoard fetchLayout={fetchLayoutStub} fetchBoard={fetchBoard} fetchSpaghetti={spaghetti} />
@@ -148,7 +153,8 @@ describe("ScreenerBoard linked zoom (T44)", () => {
     await advance(60_000);
     expect(fetchBoard.mock.calls.length).toBeGreaterThan(1);
     for (const s of ["BTC", "ETH", "SOL"]) {
-      expect(panelProps(s).series[0].points.at(-1)?.value).toBe(120);
+      expect(panelProps(s).series.map((l) => l.key)).toEqual(["sma", "price"]);
+      expect(panelProps(s).series.find((l) => l.key === "price")?.points.at(-1)?.value).toBe(120);
       expect(panelProps(s).linkedRange).toEqual(RANGE);
     }
 
@@ -162,7 +168,7 @@ describe("ScreenerBoard linked zoom (T44)", () => {
     await advance(0);
     zoomFrom("BTC", RANGE);
     expect(panelProps("SOL").linkedRange).toEqual(RANGE);
-    fireEvent.click(screen.getByTestId("timeframe-button-4h"));
+    fireEvent.click(screen.getByTestId("timeframe-button-1h"));
     await advance(0);
     for (const s of ["BTC", "ETH", "SOL"]) expect(panelProps(s).linkedRange).toBeNull();
   });
@@ -173,5 +179,36 @@ describe("ScreenerBoard linked zoom (T44)", () => {
     const spag = island.mounts.filter((m) => m.target.closest('[data-testid="spaghetti-chart-container"]'));
     expect(spag.length).toBeGreaterThan(0);
     for (const m of spag) expect((m.props as SimpleLinesProps).onRangeChange).toBeUndefined();
+  });
+
+  it("unlinks 1w mini-charts to own-history extent and wires Full history via onLocalZoomChange and resetSignal", async () => {
+    render(<ScreenerBoard fetchLayout={fetchLayoutStub} fetchBoard={async (tf) => board(tf)} fetchSpaghetti={spaghetti} />);
+    await advance(0);
+    fireEvent.click(screen.getByTestId("timeframe-button-1w"));
+    await advance(0);
+
+    const fullBtn = screen.getByTestId("full-history-button");
+    expect(fullBtn).toBeDisabled();
+    expect(fullBtn).toHaveAttribute("aria-pressed", "true");
+
+    for (const s of ["BTC", "ETH", "SOL"]) {
+      const p = panelProps(s);
+      expect(p.linkedRange).toBeUndefined();
+      expect(p.onRangeChange).toBeUndefined();
+      expect(p.sharedDataExtent).toBeNull();
+      expect(typeof p.onLocalZoomChange).toBe("function");
+    }
+
+    const beforeSignal = panelProps("BTC").resetSignal ?? 0;
+    act(() => {
+      panelProps("BTC").onLocalZoomChange?.(true);
+    });
+    expect(fullBtn).toBeEnabled();
+    expect(fullBtn).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(fullBtn);
+    expect(panelProps("BTC").resetSignal).toBe(beforeSignal + 1);
+    expect(fullBtn).toBeDisabled();
+    expect(fullBtn).toHaveAttribute("aria-pressed", "true");
   });
 });

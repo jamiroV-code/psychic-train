@@ -17,20 +17,17 @@ export interface ScreenerVariant {
   /** Where the symbols live, as said in the empty-board line. */
   listName: string;
   capMessage: string;
-  /** Daily and weekly bars carry a date, not a clock time. */
-  dateOnlyBars: boolean;
 }
 
 export const CRYPTO_VARIANT: ScreenerVariant = {
   id: "crypto",
   timeframes: TIMEFRAMES,
-  initialTimeframe: "1d",
+  initialTimeframe: "4h",
   drillDownTimeframe: "4h",
   noun: "coin",
   nounPlural: "coins",
   listName: "the watchlist",
   capMessage: CAP_MESSAGE,
-  dateOnlyBars: false,
 };
 
 // The server's own 409 text (api/data/equities_store.py::CAP_MESSAGE).
@@ -38,14 +35,13 @@ export const EQUITIES_CAP_MESSAGE = "Equities list is full: 30 tickers maximum. 
 
 export const EQUITIES_VARIANT: ScreenerVariant = {
   id: "equities",
-  timeframes: ["1d", "1w"],
-  initialTimeframe: "1d",
-  drillDownTimeframe: "1d",
+  timeframes: TIMEFRAMES,
+  initialTimeframe: "4h",
+  drillDownTimeframe: "4h",
   noun: "ticker",
   nounPlural: "tickers",
   listName: "the equities list",
   capMessage: EQUITIES_CAP_MESSAGE,
-  dateOnlyBars: true,
 };
 
 /** `1 coin`, `3 coins` (or tickers). */

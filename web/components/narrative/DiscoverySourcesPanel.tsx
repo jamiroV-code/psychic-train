@@ -94,7 +94,7 @@ export function DiscoverySourcesPanel({ fetchSources = fetchDefault }: Discovery
         <span className={`discovery-dot discovery-dot--${tone}`} data-testid="sources-dot" data-tone={tone} aria-hidden="true" />
         {text}
       </summary>
-      <div className="discovery-scroll">
+      <div className="table-scroll" role="region" aria-label="Source coverage" tabIndex={0}>
         <table className="discovery-coins" data-testid="sources-table">
           <thead>
             <tr>

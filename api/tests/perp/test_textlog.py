@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from api.data.perp import textlog
+from api.data.perp import securefs, textlog
 from api.data.perp.textlog import AppendResult, LockHeld, append_line, locked
 
 STALE = "2000-01-01T00:00:00+00:00"
@@ -84,6 +84,109 @@ def test_handle_refuses_write_after_lock_taken_away(tmp_path):
         assert "lock-token-mismatch" in handle.problems
     assert not data.exists()
     assert "other" in lock.read_text(encoding="utf-8")
+
+
+def test_touch_replacement_failure_preserves_lock(tmp_path, monkeypatch):
+    data = tmp_path / "log.jsonl"
+    with locked(data) as handle:
+        lock = textlog.lock_path(data)
+        before = lock.read_bytes()
+        original = json.loads(before)
+
+        def fail_replace(source, destination):
+            assert Path(destination) == lock
+            raise OSError("injected replacement failure")
+
+        monkeypatch.setattr(textlog.os, "replace", fail_replace)
+
+        assert handle.touch() is False
+        assert lock.read_bytes() == before
+        assert json.loads(lock.read_bytes()) == original
+        assert handle.owns()
+        assert list(tmp_path.glob(f".{lock.name}.*.tmp")) == []
+
+def test_safe_root_touch_returns_false_for_replace_permission_denial(tmp_path, monkeypatch):
+    data = tmp_path / "log.jsonl"
+    with locked(data, safe_root=tmp_path) as handle:
+        lock = textlog.lock_path(data)
+        before = lock.read_bytes()
+
+        def deny_replace(*_args):
+            raise PermissionError("sharing violation")
+
+        monkeypatch.setattr(securefs.os, "replace", deny_replace)
+        assert handle.touch() is False
+        assert lock.read_bytes() == before
+        assert handle.owns()
+        assert not textlog.guard_path(data).exists()
+        assert list(tmp_path.glob(f".{lock.name}.*.tmp")) == []
+
+
+@pytest.mark.parametrize("delete_target", ["release", "guard"])
+def test_safe_root_delete_retries_transient_permission_denial(
+    tmp_path, monkeypatch, delete_target,
+):
+    data = tmp_path / "log.jsonl"
+    lock = textlog.lock_path(data)
+    guard = textlog.guard_path(data)
+    if delete_target == "guard":
+        _plant(data)
+    denied_path = lock if delete_target == "release" else guard
+    real_unlink = securefs.unlink
+    attempts = 0
+
+    def deny_once(path, *, root, missing_ok=True):
+        nonlocal attempts
+        if Path(path) == denied_path:
+            attempts += 1
+            if attempts == 1:
+                raise PermissionError("sharing violation")
+        return real_unlink(path, root=root, missing_ok=missing_ok)
+
+    monkeypatch.setattr(securefs, "unlink", deny_once)
+    with locked(data, safe_root=tmp_path, takeover=True) as handle:
+        pass
+
+    assert attempts == 2
+    assert not lock.exists()
+    assert not guard.exists()
+    assert handle.problems == []
+
+
+
+
+def test_touch_excludes_stale_takeover_until_refresh_finishes(tmp_path, monkeypatch):
+    data = tmp_path / "history"
+    with locked(data) as handle:
+        lock = textlog.lock_path(data)
+        owner_token = json.loads(lock.read_text(encoding="utf-8"))["token"]
+        lock.write_text(
+            json.dumps({"pid": 1, "started_utc": STALE, "token": owner_token}) + "\n",
+            encoding="utf-8",
+        )
+        original_rewrite = textlog._rewrite
+        takeover_reasons: list[str] = []
+
+        def interleave_takeover(path: Path, body: bytes) -> None:
+            assert path == lock
+            try:
+                with locked(data, takeover=True):
+                    pytest.fail("stale takeover entered while touch held the guard")
+            except LockHeld as exc:
+                takeover_reasons.append(exc.reason)
+            original_rewrite(path, body)
+
+        monkeypatch.setattr(textlog, "_rewrite", interleave_takeover)
+        assert handle.touch()
+        assert takeover_reasons == ["guard-present"]
+        state = json.loads(lock.read_text(encoding="utf-8"))
+        assert state["token"] == owner_token
+        assert handle.owns()
+        assert handle.append("old-owner")
+        assert data.read_text(encoding="utf-8") == "old-owner\n"
+        assert not textlog.guard_path(data).exists()
+
+
 
 
 def test_two_takers_one_winner_over_50_rounds(tmp_path):
@@ -394,3 +497,54 @@ def test_refused_takeover_keeps_the_guard_left_problem(tmp_path, monkeypatch):
     assert "takeover-guard-left" in result.problems
     assert "guard-held" in result.problems
     assert not data.exists() or data.read_text(encoding="utf-8") == ""
+
+def test_lock_refresh_interruption_preserves_live_lock_and_cleans_temp(tmp_path, monkeypatch):
+    data = tmp_path / "history"
+    with locked(data, safe_root=tmp_path) as handle:
+        lock = textlog.lock_path(data)
+        before = lock.read_bytes()
+
+        def interrupt(_fd):
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(textlog.os, "fsync", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            textlog._rewrite(lock, b"replacement\n")
+        assert lock.read_bytes() == before
+        assert handle.owns()
+        assert list(tmp_path.glob(f".{lock.name}.*.tmp")) == []
+
+
+def test_bounded_line_reader_consumes_only_one_byte_past_source_cap(tmp_path, monkeypatch):
+    data = tmp_path / "bounded.csv"
+    data.write_bytes(b"x" * 100)
+    consumed = 0
+    with locked(data, safe_root=tmp_path) as handle:
+        original_open = textlog._open
+
+        class CountingFile:
+            def __init__(self, path, mode):
+                self.context = original_open(path, mode)
+                self.stream = None
+
+            def __enter__(self):
+                self.stream = self.context.__enter__()
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return self.context.__exit__(exc_type, exc, tb)
+
+            def readline(self, limit):
+                nonlocal consumed
+                raw = self.stream.readline(limit)
+                consumed += len(raw)
+                return raw
+
+        with monkeypatch.context() as patch:
+            patch.setattr(textlog, "_open", lambda path, mode="rb": CountingFile(path, mode))
+            with pytest.raises(textlog.LineLimitError):
+                handle.read_lines(
+                    max_record_bytes=16_384, max_source_bytes=3,
+                    max_source_rows=10, max_field_bytes=4_096,
+                )
+    assert consumed == 4

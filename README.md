@@ -14,6 +14,10 @@ A personal-use data tracker for one trader: a web app backed by a Python API tha
 
 Build, test and run commands live in [operating-instructions.md](process/context/operating-instructions.md). First-time setup: [BOOTSTRAP.md](api/scripts/BOOTSTRAP.md). Deploy runbook: [deploy/README.md](deploy/README.md).
 
+## Chart markers
+
+Chart markers are a durable, global collection shared by the screener and equities charts. They are user state, not cache data; see the [deploy runbook](deploy/README.md) for storage and backup guidance.
+
 ## How work is organised
 
 Work follows the RIPER-5 phases described in [CLAUDE.md](CLAUDE.md). The task board is [MASTER-PLAN.md](process/MASTER-PLAN.md) and the worker protocol is [master-planner.md](process/development-protocols/master-planner.md).

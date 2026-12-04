@@ -1,0 +1,56 @@
+{
+  "model": "xai-oauth/grok-4.7",
+  "scope": "Standalone design motion, not Grok Imagine video and not production UI",
+  "initial": {
+    "running": false,
+    "frames": 0,
+    "reducedMotion": false,
+    "progress": 0,
+    "blink": 0,
+    "tiltDeg": 0,
+    "durationMs": 1000,
+    "peakTiltDeg": 2
+  },
+  "deterministicBlinkPose": {
+    "progress": 0.28,
+    "blink": 1,
+    "tiltDeg": 2
+  },
+  "visiblePoseChanged": true,
+  "exactRestRestored": true,
+  "completedPlay": {
+    "running": false,
+    "frames": 61,
+    "reducedMotion": false,
+    "progress": 1,
+    "blink": 0,
+    "tiltDeg": 0,
+    "durationMs": 1000,
+    "peakTiltDeg": 2,
+    "pendingFrames": 0
+  },
+  "dynamicReducedMotion": {
+    "running": false,
+    "frames": 1,
+    "reducedMotion": true,
+    "progress": 0,
+    "blink": 0,
+    "tiltDeg": 0,
+    "durationMs": 1000,
+    "peakTiltDeg": 2,
+    "pendingFrames": 0
+  },
+  "initialReducedMotion": {
+    "running": false,
+    "frames": 0,
+    "reducedMotion": true,
+    "progress": 0,
+    "blink": 0,
+    "tiltDeg": 0,
+    "durationMs": 1000,
+    "peakTiltDeg": 2,
+    "overflow": false
+  },
+  "networkRequests": [],
+  "result": "PASS"
+}

@@ -1,43 +1,29 @@
 /**
  * Series colours for charts drawn to a canvas.
  *
- * SVG charts are themed from globals.css (see `.spread-chart`), which is where
- * the palette belongs. A canvas mark cannot read a CSS custom property, so a
- * canvas chart has to be handed a literal colour — these constants.
- *
- * They mirror the `--series-N` slots in app/globals.css, and
- * __tests__/chart-palette.test.ts parses that file to prove they still match,
- * so the two cannot drift apart silently.
+ * SVG charts use the matching `--series-N` slots in globals.css. Canvas marks
+ * need literal colours; the plot remains light under both shell palettes.
  */
 export const SERIES = {
   /** --series-1 */
-  primary: "#2a78d6",
+  primary: "#2463a0",
   /** --series-2 */
-  secondary: "#eb6834",
+  secondary: "#a34221",
   /** --series-3 */
-  green: "#1baf7a",
+  green: "#247452",
   /** --series-4 */
-  indigo: "#4a3aa7",
+  indigo: "#514391",
   /** --series-5 */
-  pink: "#e87ba4",
+  pink: "#a34971",
   /** --series-6 */
-  darkGreen: "#008300",
+  darkGreen: "#355b2b",
   /** --series-7 */
-  amber: "#eda100",
+  amber: "#8a6000",
   /** --series-8 */
-  red: "#e34948",
+  red: "#a33438",
 } as const;
 
-/**
- * The eight categorical slots, in assignment order.
- *
- * For charts that colour by position rather than by a named entity — the
- * spaghetti chart's coin lines, the mindshare bars. Both previously carried
- * their own hand-picked eight, and the UI audit measured one of them
- * (MindshareView) at a worst adjacent pair of ΔE 5.1: for a protanopic reader
- * two of its series were the same colour, on the view whose whole job is
- * comparing by colour.
- */
+/** Shared categorical slots, in stable assignment order. */
 export const CATEGORICAL = [
   SERIES.primary,
   SERIES.secondary,
@@ -50,17 +36,35 @@ export const CATEGORICAL = [
 ] as const;
 
 /**
- * The /narrative panel's series colours.
- *
- * Replaces seven hand-picked hexes that the UI audit measured as failing
- * colour-blindness and legibility gates. Every colour here comes from the
- * validated `--series-N` set instead.
- *
- * The two pytrends variants deliberately SHARE a hue and are separated by the
- * dash pattern rather than by colour. They are the same source read over two
- * different windows, so one hue is the honest encoding — and the old palette's
- * teal/light-teal pair was exactly the kind of low-separation adjacency the
- * audit flagged.
+ * CSS-variable series colours for SVG-rendered comparison/compact charts.
+ * Automatically adapt to Paper and scoped Dusk `--series-N` tokens without JS listeners.
+ */
+export const SVG_SERIES = {
+  primary: "var(--series-1)",
+  secondary: "var(--series-2)",
+  green: "var(--series-3)",
+  indigo: "var(--series-4)",
+  pink: "var(--series-5)",
+  darkGreen: "var(--series-6)",
+  amber: "var(--series-7)",
+  red: "var(--series-8)",
+} as const;
+
+export const SVG_CATEGORICAL = [
+  SVG_SERIES.primary,
+  SVG_SERIES.secondary,
+  SVG_SERIES.green,
+  SVG_SERIES.indigo,
+  SVG_SERIES.pink,
+  SVG_SERIES.darkGreen,
+  SVG_SERIES.amber,
+  SVG_SERIES.red,
+] as const;
+
+/**
+ * Narrative source identities use the same slots on every shell palette.
+ * The two Google Trends windows share a hue and are distinguished by dash:
+ * they are the same source over different windows.
  */
 export const NARRATIVE_SERIES: Record<string, string> = {
   "pytrends-nightly-7d": SERIES.green,
@@ -73,7 +77,7 @@ export const NARRATIVE_SERIES: Record<string, string> = {
 export const NARRATIVE_COMPOSITE_COLOR = SERIES.primary;
 /** Backfilled points sit on a different Google Trends scale — a warning, hence the warning hue. */
 export const NARRATIVE_MIXED_SCALE_COLOR = SERIES.secondary;
-export const NARRATIVE_FALLBACK_COLOR = "#8a8f98";
+export const NARRATIVE_FALLBACK_COLOR = "#65594d";
 
 /**
  * Floor/ramp markers on /onchain.
@@ -85,7 +89,7 @@ export const NARRATIVE_FALLBACK_COLOR = "#8a8f98";
  */
 export const MARKER = {
   /** --an-ink-1 */
-  floor: "#0b0b0b",
+  floor: "#27211c",
   /** --an-ink-3 */
-  ramp: "#898781",
+  ramp: "#65594d",
 } as const;

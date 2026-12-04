@@ -18,8 +18,8 @@ from pathlib import Path
 
 import httpx
 
-from api.data.perp import textlog
-from api.data.perp.paths import hl_snapshot_path
+from api.data.perp import securefs, textlog
+from api.data.perp.paths import hl_snapshot_path, perp_root
 _LOG = logging.getLogger(__name__)
 
 
@@ -36,8 +36,9 @@ EXPECTED_KEYS = (
     "funding", "openInterest", "prevDayPx", "dayNtlVlm", "premium",
     "oraclePx", "markPx", "midPx", "impactPxs", "dayBaseVlm",
 )
+_STAMP = "%Y-%m-%dT%H:%M:%S.%fZ"
+_LEGACY_STAMP = "%Y-%m-%dT%H:%M:%SZ"
 _UTC = dt.timezone.utc
-_STAMP = "%Y-%m-%dT%H:%M:%SZ"
 
 
 @dataclass
@@ -84,6 +85,7 @@ def _parse_body(body: object) -> tuple[dict[str, dict], list[str]] | None:
                 problems.append(f"null-value:{coin}:{key}")  # preserved as null and flagged (exit 2 via the run)
         coins[coin] = dict(ctx)  # verbatim: strings stay strings, null stays null
     return coins, problems
+
 
 
 async def _post_with_retry_async(
@@ -183,7 +185,6 @@ def fetch_snapshot(
     status = "ok" if coins else "unavailable"
     return SnapshotResult(status, stamp, coins=coins, problems=problems, server_date=server_date)
 
-
 def write_snapshot(result: SnapshotResult, handle: textlog.Handle,
                    problems: list[str]) -> tuple[int, dict[str, textlog.AppendResult]]:
     """Write each coin only while the run lock still carries our token.
@@ -195,26 +196,36 @@ def write_snapshot(result: SnapshotResult, handle: textlog.Handle,
     writes: dict[str, textlog.AppendResult] = {}
     if result.status != "ok":
         return 0, writes
-    month = result.collected_at_utc[:7]
+    try:
+        stamp = _parse_stamp(result.collected_at_utc).strftime(_STAMP)
+    except (TypeError, ValueError):
+        problems.append("invalid-collected-at")
+        return 0, writes
+    month = stamp[:7]
     written = 0
     for coin, context in result.coins.items():
         if not handle.owns():
             problems.append("run-lock-token-lost")
             break
         path = hl_snapshot_path(coin, month)
-        line = json.dumps({"v": 1, "collected_at_utc": result.collected_at_utc, "coin": coin,
+        line = json.dumps({"v": 1, "collected_at_utc": stamp, "coin": coin,
                            "source": "hyperliquid:metaAndAssetCtxs", "ctx": context,
                            **({"server_date": result.server_date} if result.server_date is not None else {})},
                           separators=(",", ":"))
         if len(line.encode("utf-8")) + 1 > MAX_PHYSICAL_ROW_BYTES:
             problems.append(f"row-too-large:{coin}")
             continue
+        root = perp_root()
         try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-        except OSError:
+            securefs.mkdirs(path.parent, root=root)
+            for target in (path, textlog.lock_path(path), textlog.guard_path(path)):
+                securefs.ensure_path(target, root)
+            result_write = textlog.append_line(path, line, wait_seconds=0.0, safe_root=root)
+            for target in (path, textlog.lock_path(path), textlog.guard_path(path)):
+                securefs.ensure_path(target, root)
+        except (OSError, securefs.PathIntegrityError):
             problems.append(f"not-written:{coin}")
             continue
-        result_write = textlog.append_line(path, line, wait_seconds=0.0)
         writes[coin] = result_write
         if result_write.written:
             written += 1
@@ -224,8 +235,16 @@ def write_snapshot(result: SnapshotResult, handle: textlog.Handle,
     return written, writes
 
 
-def _parse_stamp(s: str) -> dt.datetime:
-    return dt.datetime.strptime(s, _STAMP).replace(tzinfo=_UTC)
+def _parse_stamp(s: object) -> dt.datetime:
+    if not isinstance(s, str):
+        raise ValueError("invalid snapshot timestamp")
+    fmt = _LEGACY_STAMP if len(s) == 20 else _STAMP if len(s) == 27 else None
+    if fmt is None:
+        raise ValueError("invalid snapshot timestamp")
+    parsed = dt.datetime.strptime(s, fmt)
+    if parsed.strftime(fmt) != s:
+        raise ValueError("noncanonical snapshot timestamp")
+    return parsed.replace(tzinfo=_UTC)
 
 
 def _months(start: dt.date, end: dt.date) -> list[str]:
@@ -247,10 +266,11 @@ def read_snapshots(coin: str, start: dt.date, end: dt.date) -> list[dict]:
     seen_lines: set[str] = set()
     for month in _months(start, end):
         path = hl_snapshot_path(coin, month)
-        if not path.exists():
+        try:
+            with securefs.open_file(path, "rb", root=perp_root()) as source:
+                content = source.read().decode("utf-8", errors="replace")
+        except FileNotFoundError:
             continue
-        with path.open("r", encoding="utf-8", errors="replace", newline="") as source:
-            content = source.read()
         raw_lines = content.split("\n")
         if raw_lines[-1]:
             _LOG.warning("skipping unterminated final snapshot line")
@@ -261,21 +281,24 @@ def read_snapshots(coin: str, start: dt.date, end: dt.date) -> list[dict]:
             try:
                 row = json.loads(raw)
                 when = _parse_stamp(row["collected_at_utc"])
-                if raw in seen_lines:
-                    continue
-                seen_lines.add(raw)
             except (ValueError, KeyError, TypeError):
-                continue  # torn or foreign line: skipped, the reader never raises
+                continue  # the tolerant S1 reader never raises on row content
+            if raw in seen_lines:
+                continue
+            seen_lines.add(raw)
             if lo <= when < hi:
                 rows.append(row)
-    rows.sort(key=lambda r: r["collected_at_utc"])
+    rows.sort(key=lambda row: _parse_stamp(row["collected_at_utc"]))
     return rows
+
+
+CLOSE_WINDOW_MINUTES = 60  # AD-2; shown in the series provenance
 
 
 def _close_window(day: dt.date) -> tuple[dt.datetime, dt.datetime]:
     """AD-2 close window: open on the left at 23:00 UTC, closed on the right at next 00:00."""
     hi = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(0), tzinfo=_UTC)
-    return hi - dt.timedelta(hours=1), hi
+    return hi - dt.timedelta(minutes=CLOSE_WINDOW_MINUTES), hi
 
 
 def close_value(coin: str, day: dt.date, field_name: str) -> object | None:
@@ -286,6 +309,24 @@ def close_value(coin: str, day: dt.date, field_name: str) -> object | None:
     if not inside:
         return None
     return inside[-1]["ctx"].get(field_name)
+
+
+def close_rows(coin: str, start: dt.date, end: dt.date) -> dict[dt.date, dict]:
+    """Per UTC day in [start, end] that has one: the latest close-window snapshot row.
+
+    Same AD-2 rule as `close_value`, read once for a whole range (RFC-002 series reader).
+    """
+    out: dict[dt.date, dict] = {}
+    day_span = dt.timedelta(days=1)
+    for row in read_snapshots(coin, start, end + 2 * day_span):
+        stamp = _parse_stamp(row["collected_at_utc"])
+        midnight = stamp.replace(hour=0, minute=0, second=0, microsecond=0)
+        hi = midnight if stamp == midnight else midnight + day_span
+        day = hi.date() - day_span
+        lo, _ = _close_window(day)
+        if lo < stamp <= hi and start <= day <= end and isinstance(row.get("ctx"), dict):
+            out[day] = row  # rows are in time order, so the latest one wins
+    return out
 
 
 def coverage(coin: str, start: dt.date, end: dt.date) -> list[tuple[dt.date, bool]]:

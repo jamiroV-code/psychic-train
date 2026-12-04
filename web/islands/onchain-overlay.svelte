@@ -1,5 +1,5 @@
 <script>
-  import { Chart, Canvas, Spline, Points, Axis } from "layerchart";
+  import { Chart, Canvas, Svg, Spline, Points, Axis } from "layerchart";
   import { scaleTime, scaleLinear, scaleLog } from "d3-scale";
   import { clipSegmentToWindow, toLineSegments } from "../lib/chart-segments";
 
@@ -14,22 +14,27 @@
   let { store, gridDates, lines = [], logScale = false, format, height = 320, label = "chart" } = $props();
 
   const bounds = $derived(store.visibleBounds());
+  const axisText = { fontSize: 12, fontWeight: 400 };
 
+  const prepared = $derived(
+    lines.map((line) => ({
+      key: line.key,
+      color: line.color,
+      segments: toLineSegments(gridDates, line.values, line.gapBefore),
+    })),
+  );
   const drawn = $derived(
-    lines.map((line) => {
-      const segments = toLineSegments(gridDates, line.values, line.gapBefore);
-      return {
-        key: line.key,
-        color: line.color,
-        segments: segments
-          .map((s) => clipSegmentToWindow(s, bounds.lo, bounds.hi))
-          .filter((s) => s.length > 1),
-        isolated: segments
-          .filter((s) => s.length === 1)
-          .map((s) => s[0])
-          .filter((p) => p.i >= bounds.lo && p.i <= bounds.hi),
-      };
-    }),
+    prepared.map((line) => ({
+      key: line.key,
+      color: line.color,
+      segments: line.segments
+        .map((s) => clipSegmentToWindow(s, bounds.lo, bounds.hi))
+        .filter((s) => s.length > 1),
+      isolated: line.segments
+        .filter((s) => s.length === 1)
+        .map((s) => s[0])
+        .filter((p) => p.i >= bounds.lo && p.i <= bounds.hi),
+    })),
   );
 
   const xDomain = $derived([
@@ -103,11 +108,13 @@
       y="value"
       yScale={logScale ? scaleLog() : scaleLinear()}
       {yDomain}
-      padding={{ left: 56, bottom: 18, top: 6, right: 10 }}
+      padding={{ left: 64, bottom: 26, top: 6, right: 44 }}
     >
+      <Svg>
+        <Axis placement="left" grid rule ticks={4} format={(v) => format(v)} tickLabelProps={axisText} />
+        <Axis placement="bottom" rule ticks={4} tickLabelProps={axisText} tickOcclusion />
+      </Svg>
       <Canvas>
-        <Axis placement="left" grid rule ticks={4} format={(v) => format(v)} />
-        <Axis placement="bottom" rule ticks={4} />
         {#each drawn as line (line.key)}
           {#each line.segments as segment, s (s)}
             <Spline data={segment} stroke={line.color} strokeWidth={2} />

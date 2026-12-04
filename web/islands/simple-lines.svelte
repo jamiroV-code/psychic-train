@@ -3,6 +3,7 @@
   import { Chart, Canvas, Svg, Spline, Points, Axis } from "layerchart";
   import { scaleTime, scaleUtc, scaleLinear } from "d3-scale";
   import { brusselsAxis } from "../lib/chart-time-format";
+  import ComparisonLines from "./comparison-lines.svelte";
   import {
     extentOf,
     fullRange,
@@ -57,18 +58,27 @@
     bands = [],
     markers = [],
     signalPoints = [],
-    linkedRange = null,
+    linkedRange = undefined,
     onRangeChange = null,
+    profile = "standard",
+    axisKind = "price",
+    initialRange = null,
+    sharedDataExtent = null,
+    navigationExtent = null,
+    resetSignal = 0,
+    onLocalZoomChange = null,
+    guideStore = null,
   } = $props();
 
-  const PAD_LEFT = 52;
+  const PAD_LEFT = 60;
   const PAD_TOP = 6;
-  const PAD_BOTTOM = 18;
-  // Average width of a 10px tabular label character, for the right padding.
-  const CHAR_PX = 6;
+  const PAD_BOTTOM = 26;
+  const axisText = { fontSize: 12, fontWeight: 400 };
+  // Half the widest 12px date label remains inside the plot host.
+  const CHAR_PX = 7;
 
   const lines = $derived(
-    series.map((s) => {
+    (profile === "standard" ? series : []).map((s) => {
       const points = s.points
         .map((p) => ({ date: new Date(p.timestamp), value: p.value }))
         .filter((p) => Number.isFinite(p.value) && !Number.isNaN(p.date.getTime()))
@@ -329,9 +339,18 @@
     let bestDist = Infinity;
     for (const l of visibleLines) {
       if (l.points.length === 0) continue;
-      let nearest = l.points[0];
-      for (const p of l.points) {
-        if (Math.abs(p.date.getTime() - t) < Math.abs(nearest.date.getTime() - t)) nearest = p;
+      // Points are time-sorted when props change; hover only needs the two
+      // neighbours of its timestamp, not a scan of the entire history.
+      let lo = 0;
+      let hi = l.points.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (l.points[mid].date.getTime() < t) lo = mid + 1;
+        else hi = mid;
+      }
+      let nearest = l.points[Math.min(lo, l.points.length - 1)];
+      if (lo > 0 && Math.abs(l.points[lo - 1].date.getTime() - t) <= Math.abs(nearest.date.getTime() - t)) {
+        nearest = l.points[lo - 1];
       }
       const d = Math.abs(nearest.value - valueAt);
       if (d < bestDist) {
@@ -343,12 +362,16 @@
   }
 </script>
 
+{#if profile !== "standard"}
+  <ComparisonLines {series} {height} {format} {label} {timeframe} {highlight} {bands} {markers} {signalPoints} {linkedRange} {onRangeChange} {profile} {axisKind} {initialRange} {sharedDataExtent} {navigationExtent} {resetSignal} {onLocalZoomChange} {guideStore} />
+{:else}
 <div
   bind:this={el}
   class="analytic-plot simple-lines"
   style="height: {height}px; touch-action: {touchActionFor(zoomed)}"
   role="img"
   aria-label={label}
+  data-chart-profile="standard"
   data-zoomed={zoomed ? "true" : "false"}
   data-visible-from={view ? isoZ(view.from) : undefined}
   data-visible-to={view ? isoZ(view.to) : undefined}
@@ -376,8 +399,8 @@
           style="left: {plotLeft(band.f0)}; width: {plotWidthCss(band.f1 - band.f0)}"
         ></div>
       {/each}
-      {#each visibleMarkers as marker (marker.timestamp)}
-        <div class="simple-lines__marker" style="left: {plotLeft(marker.f)}" title={marker.label}></div>
+      {#each visibleMarkers as marker (marker.id)}
+        <div class="simple-lines__marker" data-marker-id={marker.id} data-marker-kind={marker.kind} data-timestamp={marker.timestamp} style="left: {plotLeft(marker.f)}" title={marker.label}></div>
       {/each}
       {#each visibleSignals as s (s.timestamp + s.kind)}
         <div
@@ -402,11 +425,11 @@
       padding={{ left: PAD_LEFT, bottom: PAD_BOTTOM, top: PAD_TOP, right: padRight }}
     >
       <Svg>
-        <Axis placement="left" grid rule ticks={4} format={format ?? undefined} />
+        <Axis placement="left" grid rule ticks={4} format={format ?? undefined} tickLabelProps={axisText} />
         {#if xAxis}
-          <Axis placement="bottom" rule ticks={xAxis.ticks} format={xAxis.format} />
+          <Axis placement="bottom" rule ticks={xAxis.ticks} format={xAxis.format} tickLabelProps={axisText} tickOcclusion />
         {:else}
-          <Axis placement="bottom" rule ticks={4} />
+          <Axis placement="bottom" rule ticks={4} tickLabelProps={axisText} tickOcclusion />
         {/if}
       </Svg>
       <Canvas>
@@ -431,3 +454,4 @@
     </button>
   {/if}
 </div>
+{/if}

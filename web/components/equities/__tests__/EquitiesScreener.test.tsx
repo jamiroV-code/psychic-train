@@ -26,6 +26,16 @@ const STATUS = {
   server_time: "2026-10-10T08:00:00Z",
 };
 
+const EQUITY_SOURCE_INFO = {
+  kind: "perpetual" as const,
+  asset_class: "equity" as const,
+  clock: "continuous" as const,
+  market_id: null,
+  supported_timeframes: ["15m", "1h", "4h", "1d", "1w"],
+  cash_calendar: null,
+  cache_generation: null,
+};
+
 function ticker(symbol: string) {
   return {
     symbol,
@@ -35,13 +45,17 @@ function ticker(symbol: string) {
       available: true,
       reason: null,
       last_bar_ts: "2026-10-09T00:00:00Z",
-      fetched_at: null,
+      fetched_at: "2026-10-10T07:55:00Z",
       is_partial: false,
       server_time: "2026-10-10T08:00:00Z",
       stale: false,
+      source: "hyperliquid",
+      source_info: EQUITY_SOURCE_INFO,
+      health: { state: "current" as const, reasons: [] },
+      rsi_reason: "insufficient-history",
       rsi: [],
     },
-    percent_change_by_timeframe: { "1d": null, "1w": null },
+    percent_change_by_timeframe: { "15m": null, "1h": null, "4h": null, "1d": null, "1w": null },
     gain_by_timeframe: {},
     rsi: { value: null, length: 14, as_of: null, reason: "insufficient-history" },
   };
@@ -56,12 +70,16 @@ function json(body: unknown, status = 200) {
 }
 
 function answer(url: string, init?: RequestInit): Response {
-  const path = new URL(url).pathname;
+  const parsed = new URL(url);
+  const path = parsed.pathname;
+  const tf = parsed.searchParams.get("timeframe") ?? "1d";
   if (path === "/api/equities/status") return json(STATUS);
+  if (path === "/api/chart-markers") return json({ version: 1, revision: 0, saved_at: null, markers: [] });
   if (path === "/api/equities/board") {
-    return json({ timeframe: "1d", coins: tickers.map(ticker), server_time: null, clock_skew_seconds: null, clock_skew_warning: false });
+    return json({ timeframe: tf, available_timeframes: ["15m", "1h", "4h", "1d", "1w"], cash_sessions: {}, coins: tickers.map(ticker), server_time: null, clock_skew_seconds: null, clock_skew_warning: false });
   }
-  if (path === "/api/equities/spaghetti") return json({ timeframe: "1d", window_cap_bars: 200, server_time: null, series: [], references: [] });
+  if (path === "/api/equities/spaghetti") return json({ timeframe: tf, window_cap_bars: 200, server_time: null, cash_sessions: {}, series: [], references: [] });
+  if (path === "/api/equities/AAPL/chart") return json({ symbol: "AAPL", timeframe: tf, cash_sessions: {}, chart: ticker("AAPL").chart });
   if (path === "/api/layout/equities") {
     return json({ version: 1, section: "equities", revision: 0, saved_at: null, source: "default", groups: [{ id: "main", name: "Main", coins: [] }], hidden_lines: [] });
   }
@@ -107,7 +125,7 @@ describe("EquitiesScreener (T47 / S9C)", () => {
     render(<EquitiesScreener />);
     await settle();
     expect(screen.getByTestId("equities-note")).toHaveTextContent(PRIVATE_USE_NOTE);
-    expect(PRIVATE_USE_NOTE).toContain("Prices are split-adjusted only; delisted tickers have no data.");
+    expect(PRIVATE_USE_NOTE).toContain("LSE prices are split-adjusted only; delisted tickers have no data.");
   });
 
   it("the strip re-reads the equities status every 60 000 ms", async () => {
@@ -125,6 +143,7 @@ describe("EquitiesScreener (T47 / S9C)", () => {
     render(<EquitiesScreener />);
     await settle();
     expect(screen.getByTestId("coin-panel-AAPL")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("regroup-toggle"));
     fireEvent.change(screen.getByTestId("add-coin-input"), { target: { value: "msft" } });
     fireEvent.click(screen.getByTestId("add-coin-button"));
     await settle();
@@ -139,6 +158,7 @@ describe("EquitiesScreener (T47 / S9C)", () => {
     tickers = ["AAPL", "MSFT"];
     render(<EquitiesScreener />);
     await settle();
+    fireEvent.click(screen.getByTestId("regroup-toggle"));
     fireEvent.click(screen.getByTestId("remove-MSFT"));
     fireEvent.click(screen.getByTestId("confirm-remove-MSFT"));
     await settle();
@@ -146,12 +166,12 @@ describe("EquitiesScreener (T47 / S9C)", () => {
     expect(screen.queryByTestId("coin-panel-MSFT")).toBeNull();
   });
 
-  it("every request goes to /api/equities or the equities layout", async () => {
+  it("every request goes to /api/equities, /api/layout/equities, or /api/chart-markers", async () => {
     render(<EquitiesScreener />);
     await settle();
     await settle(60_000);
     expect(urls.length).toBeGreaterThan(0);
-    for (const url of urls) expect(new URL(url).pathname).toMatch(/^\/api\/(equities(\/|$)|layout\/equities$)/);
+    for (const url of urls) expect(new URL(url).pathname).toMatch(/^\/api\/(equities(\/|$)|layout\/equities$|chart-markers$)/);
   });
 
   it("never calls the crypto screener, watchlist, layout or refresh endpoints", async () => {

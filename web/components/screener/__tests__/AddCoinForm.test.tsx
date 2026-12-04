@@ -234,4 +234,26 @@ describe("AddCoinForm suggestions", () => {
     });
     expect(screen.queryByTestId("add-coin-suggestions")).toBeNull();
   });
+
+  it("Escape while suggestions are open prevents default and stops propagation so parent dialog stays open", async () => {
+    const parentKeyDown = vi.fn();
+    const suggest = vi.fn(async () => ({
+      ready: true,
+      suggestions: [{ symbol: "SOL", name: "Solana", kind: "coin" as const, id: "solana", venues: ["hyperliquid"] }],
+    }));
+    render(
+      <div onKeyDown={parentKeyDown}>
+        <AddCoinForm count={3} groups={GROUPS} addCoin={vi.fn(async () => ({ coins: [] }))} onAdded={vi.fn()} suggest={suggest} />
+      </div>,
+    );
+    const input = screen.getByLabelText("Coin symbol");
+    await act(async () => {
+      fireEvent.change(input, { target: { value: "so" } });
+    });
+    await screen.findAllByTestId("add-coin-suggestion");
+    const esc = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    input.dispatchEvent(esc);
+    expect(esc.defaultPrevented).toBe(true);
+    expect(parentKeyDown).not.toHaveBeenCalled();
+  });
 });

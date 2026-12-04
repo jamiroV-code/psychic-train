@@ -1,43 +1,44 @@
 "use client";
 
 import { useMemo, useRef } from "react";
-import { SERIES } from "@/lib/chart-palette";
-import type { SimpleLinesProps } from "@/lib/island-loader";
+import { SVG_SERIES } from "@/lib/chart-palette";
+import type { ChartRange, SimpleLinesProps } from "@/lib/island-loader";
 import { useSimpleLines } from "@/lib/use-simple-lines";
 import type { RsiPoint, Timeframe } from "@/lib/types/screener";
+import { useOptionalChartMarkers, useUserTimeMarkers } from "@/components/chart/ChartMarkersProvider";
 
 export interface RsiChartProps {
   points: RsiPoint[];
   timeframe: Timeframe;
   height?: number;
+  initialRange?: ChartRange | null;
+  sharedDataExtent?: ChartRange | null;
+  navigationExtent?: ChartRange | null;
 }
 
-function formatValue(v: number): string {
-  return v.toFixed(1);
-}
 
-/**
- * T41 / S5b: the drill-down's RSI 14 line, one series on the shared
- * simple-lines island. Mounted once per timeframe; new points (a live
- * refresh) go to the mounted chart in place, so it keeps its own zoom. It
- * zooms on its own, not with the price chart above it. The parent mounts it
- * only for a non-empty series.
- */
-export function RsiChart({ points, timeframe, height = 120 }: RsiChartProps) {
+/** Independent compact RSI viewport, including its empty-y annotation layer. */
+export function RsiChart({ points, timeframe, height = 120, initialRange, sharedDataExtent, navigationExtent }: RsiChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const manual = useUserTimeMarkers();
+  const guideStore = useOptionalChartMarkers()?.guideStore;
+  const series = useMemo(() => [{ key: "rsi", color: SVG_SERIES.indigo, width: 1.75, points }], [points]);
 
   const props = useMemo<SimpleLinesProps>(
     () => ({
-      series: [{ key: "rsi", color: SERIES.indigo, width: 1.5, points }],
+      series,
       height,
-      format: formatValue,
+      profile: "compact",
+      axisKind: "rsi",
+      initialRange, sharedDataExtent, navigationExtent, markers: manual,
       label: `RSI 14 (${timeframe})`,
       timeframe,
+      ...(guideStore ? { guideStore } : {}),
     }),
-    [points, height, timeframe],
+    [series, height, timeframe, initialRange, sharedDataExtent, navigationExtent, manual, guideStore],
   );
 
-  useSimpleLines(containerRef, props, `${timeframe}|${height}`);
+  useSimpleLines(containerRef, props, "rsi");
 
   return <div ref={containerRef} data-testid="drilldown-rsi-chart" className="drilldown-view__rsi-chart" />;
 }

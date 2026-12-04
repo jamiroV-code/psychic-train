@@ -1,10 +1,8 @@
-"""S9E: `/api/equities/status` and `/refresh` through the `TestClient(app)`
-lifespan, with the equities worker on (fake fetch), off and missing its
-key. The crypto worker's fetch is stubbed; nothing reaches the network."""
+"""Actual application lifespan: keyless native acquisition, schedule disable,
+manual refresh and joined shutdown. All acquisitions use synthetic native bars."""
 from __future__ import annotations
 
-import threading
-from datetime import date
+import time
 
 import pandas as pd
 import pytest
@@ -28,7 +26,7 @@ def _isolate(isolated_cache, tmp_path, monkeypatch):
     monkeypatch.setenv("SCREENER_LAYOUT_PATH", str(tmp_path / "layout.json"))
     monkeypatch.setattr(watchlist_store, "DEFAULT_WATCHLIST_PATH", tmp_path / "watchlist.json")
     monkeypatch.delenv("LSE_API_KEY", raising=False)
-    monkeypatch.delenv("SCREENER_REFRESH_WORKER", raising=False)
+    monkeypatch.setenv("SCREENER_REFRESH_WORKER", "0")
     monkeypatch.setattr(lse_adapter, "_now", lambda: NOW)
     monkeypatch.setattr(refresh_worker, "_default_fetch", _no_crypto_fetch)
     yield
@@ -36,35 +34,26 @@ def _isolate(isolated_cache, tmp_path, monkeypatch):
     assert equities_refresh.wait_until_idle(5.0)
 
 
-def test_lifespan_running_with_fake_fetch(monkeypatch):
-    monkeypatch.setenv("LSE_API_KEY", fx.SYNTHETIC_CREDENTIAL)
-    equities_store.add_ticker("AAPL")
-    fx.seed("AAPL", date(2026, 10, 12), 80)
-    fetched = threading.Event()
-    seen = []
-
-    def fake(ticker):
-        seen.append(ticker)
-        fetched.set()
-
-    monkeypatch.setattr(equities_refresh, "_default_fetch", fake)
+def test_lifespan_keyless_manual_pass_publishes_native_prices(monkeypatch):
+    from api.data import equities_hyperliquid as native
+    from api.tests.data.test_equities_hyperliquid import FixtureExchange
+    monkeypatch.setenv("SCREENER_REFRESH_WORKER", "1")
+    monkeypatch.setattr(native, "_exchange", lambda: FixtureExchange())
+    monkeypatch.setattr(lse_adapter, "_now", lambda: pd.Timestamp("2026-11-30T12:00Z"))
+    equities_store.add_ticker("ACME")
     with TestClient(app) as client:
         worker = equities_refresh.current_worker()
         assert worker is not None and worker.running
-        for _ in range(100):
-            if worker.next_tick_at is not None:
-                break
-            fetched.wait(0.01)
-        body = client.get("/api/equities/status").json()
-        assert body["running"] is True and body["disabled_reason"] is None
-        assert body["next_tick_at"] == "2026-10-13T20:30:00Z"
-        assert body["last_bar_date"] == "2026-10-12"
-        resp = client.post("/api/equities/refresh")
-        assert resp.status_code == 202 and resp.json()["accepted"] is True
-        assert fetched.wait(5.0)
-        assert fx.SYNTHETIC_CREDENTIAL not in client.get("/api/equities/status").text
-    assert seen == ["AAPL"]
-    assert not worker.running and equities_refresh.current_worker() is None
+        response = client.post("/api/equities/refresh")
+        assert response.status_code == 202 and response.json()["accepted"]
+        deadline = time.monotonic() + 5.0
+        while worker.last_tick_finished is None and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert worker.last_tick_finished is not None
+        assert native.capture("ACME")[1]["4h"].close.tolist() == [12, 13]
+        body = client.get("/api/equities/board?timeframe=4h").json()
+        assert [bar["close"] for bar in body["coins"][0]["chart"]["price"]] == [12, 13]
+    assert not worker.running
 
 
 def test_lifespan_off_with_env_zero(monkeypatch):
@@ -78,10 +67,10 @@ def test_lifespan_off_with_env_zero(monkeypatch):
         assert body["next_tick_at"] is None
 
 
-def test_lifespan_missing_key():
+def test_lifespan_without_key_still_starts_continuous_worker(monkeypatch):
+    monkeypatch.setenv("SCREENER_REFRESH_WORKER", "1")
     with TestClient(app) as client:
-        assert equities_refresh.current_worker() is None
+        assert equities_refresh.current_worker().running
         body = client.get("/api/equities/status").json()
-        assert body["running"] is False and body["disabled_reason"] == "missing-key"
-        # The crypto worker is unaffected.
-        assert client.get("/api/refresh/status").json()["running"] is True
+        assert body["running"] and body["disabled_reason"] is None
+        assert body["interval_seconds"] == 900

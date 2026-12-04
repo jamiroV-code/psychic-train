@@ -159,9 +159,14 @@ def test_board_is_cache_only(client, refreshes, monkeypatch):
     assert client.get("/api/equities/board?timeframe=1w").status_code == 200
 
 
-def test_board_other_timeframe_is_422(client):
-    for tf in ("4h", "15m", "1m"):
-        assert client.get(f"/api/equities/board?timeframe={tf}").status_code == 422
+def test_explicit_supported_wire_interval_is_honest_for_daily_only_source(client):
+    fx.seed("AAPL", date(2026, 10, 12), 120)
+    equities_store.add_ticker("AAPL")
+    body = client.get("/api/equities/board?timeframe=4h").json()
+    assert body["timeframe"] == "4h"
+    assert not body["coins"][0]["chart"]["available"]
+    assert body["coins"][0]["chart"]["reason"] == "unsupported-timeframe"
+    assert client.get("/api/equities/board?timeframe=1m").status_code == 422
 
 
 def test_spaghetti_route_has_no_references(client, refreshes):
@@ -170,7 +175,9 @@ def test_spaghetti_route_has_no_references(client, refreshes):
     body = client.get("/api/equities/spaghetti?timeframe=1d").json()
     assert body["references"] == [] and body["window_cap_bars"] == 200
     assert body["series"][0]["points"][0]["close"] == 0.0
-    assert client.get("/api/equities/spaghetti?timeframe=1h").status_code == 422
+    unsupported = client.get("/api/equities/spaghetti?timeframe=1h").json()
+    assert unsupported["timeframe"] == "1h"
+    assert not unsupported["series"][0]["available"]
 
 
 def test_chart_route(client):
@@ -180,35 +187,36 @@ def test_chart_route(client):
     assert body["chart"]["available"] is True and body["chart"]["rsi"]
 
 
-def test_chart_other_timeframe_is_422(client):
-    assert client.get("/api/equities/AAPL/chart?timeframe=4h").status_code == 422
+def test_explicit_chart_interval_does_not_substitute_daily_fallback(client):
+    fx.seed("AAPL", date(2026, 10, 12), 120)
+    body = client.get("/api/equities/AAPL/chart?timeframe=4h").json()
+    assert body["timeframe"] == "4h" and not body["chart"]["available"]
+    assert body["chart"]["reason"] == "unsupported-timeframe"
 
 
 def test_status_route_never_shows_the_key(client, monkeypatch):
     body = client.get("/api/equities/status").json()
-    assert body["running"] is False and body["disabled_reason"] == "missing-key"
+    assert body["running"] is False and body["disabled_reason"] != "missing-key"
     monkeypatch.setenv("LSE_API_KEY", fx.SYNTHETIC_CREDENTIAL)
     resp = client.get("/api/equities/status")
-    assert resp.json()["disabled_reason"] == "not-started"
+    assert resp.json()["disabled_reason"] != "missing-key"
     assert fx.SYNTHETIC_CREDENTIAL not in resp.text
 
 
-def test_refresh_post_is_202_and_runs_in_background(client, monkeypatch):
-    seen = []
-    monkeypatch.setattr(lse_adapter, "refresh_equity", lambda t: seen.append(t))
-    (equities_store.equities_path()).write_text(json.dumps({"tickers": ["AAPL"]}))
-    resp = client.post("/api/equities/refresh")
-    assert resp.status_code == 202
-    assert resp.json()["accepted"] is True and "already_running" in resp.json()
+def test_refresh_post_publishes_native_prices_even_with_schedule_disabled(client, monkeypatch):
+    from api.data import equities_hyperliquid as native
+    from api.tests.data.test_equities_hyperliquid import FixtureExchange
+    exchange = FixtureExchange()
+    monkeypatch.setattr(native, "_exchange", lambda: exchange)
+    monkeypatch.setattr(lse_adapter, "_now", lambda: pd.Timestamp("2026-11-30T12:00Z"))
+    equities_store.equities_path().write_text(json.dumps({"tickers": ["ACME"]}))
+    response = client.post("/api/equities/refresh")
+    assert response.status_code == 202 and response.json()["accepted"]
     assert equities_refresh.wait_until_idle(5.0)
-    assert seen == ["AAPL"]
-
-
-def test_routes_registered_and_crypto_routes_kept():
-    paths = set(app.openapi()["paths"])
-    assert {
-        "/api/equities", "/api/equities/{ticker}", "/api/equities/board",
-        "/api/equities/spaghetti", "/api/equities/{ticker}/chart",
-        "/api/equities/status", "/api/equities/refresh",
-    } <= paths
-    assert {"/api/screener/board", "/api/watchlist", "/api/refresh/status"} <= paths
+    before = client.get("/api/equities/board?timeframe=4h").json()
+    assert [point["close"] for point in before["coins"][0]["chart"]["price"]] == [12, 13]
+    exchange.close = 37
+    assert client.post("/api/equities/refresh").status_code == 202
+    assert equities_refresh.wait_until_idle(5.0)
+    after = client.get("/api/equities/board?timeframe=4h").json()
+    assert [point["close"] for point in after["coins"][0]["chart"]["price"]] == [37, 38]

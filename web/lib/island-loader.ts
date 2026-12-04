@@ -1,5 +1,6 @@
 import type { SpreadPoint } from "@/lib/types/pairs";
 import type { Timeframe } from "@/lib/types/screener";
+import type { TimeMarkerGuideStore } from "@/lib/time-marker-guide";
 
 /**
  * Loads the Svelte/LayerChart island bundle, once.
@@ -19,6 +20,33 @@ export interface PanelSyncStore {
   zoomAt(fraction: number, deltaY: number): void;
   setHover(index: number | null): void;
   visibleBounds(): { lo: number; hi: number };
+  panBy?(fraction: number): void;
+  zoomBy?(fraction: number, factor: number): void;
+  setWindow?(fromIndex: number, toIndex: number): void;
+  reset?(): void;
+}
+
+export interface PerpPaneLine {
+  key: string;
+  label: string;
+  color: string;
+  unit: string;
+  values: readonly (number | null)[];
+  gapBefore: readonly boolean[];
+  missing: readonly boolean[];
+}
+
+export interface PerpPaneProps {
+  id: string;
+  store: PanelSyncStore;
+  gridDates: readonly string[];
+  lines: PerpPaneLine[];
+  overlay?: PerpPaneLine | null;
+  markerDates?: readonly string[];
+  height: number;
+  label: string;
+  unit: string;
+  showXAxis?: boolean;
 }
 
 export interface RegimePanelLine {
@@ -51,7 +79,8 @@ export interface SimpleLineSeries {
   key: string;
   color: string;
   width?: number;
-  points: { timestamp: string; value: number }[];
+  label?: string;
+  points: { timestamp: string; value: number; breakBefore?: boolean; gap_before?: boolean }[];
 }
 
 // T38 / S7: shaded time spans (the BTC legs) and dated markers (their
@@ -64,8 +93,10 @@ export interface SimpleLineBand {
 }
 
 export interface SimpleLineMarker {
+  id: string;
+  kind: "manual" | "session-open" | "session-close" | "existing-BTC-boundary";
   timestamp: string;
-  label: string;
+  label: string | null;
 }
 
 // A price-anchored point (BTC momentum signal): the close `value` on the
@@ -79,6 +110,11 @@ export interface SimpleLineSignalPoint {
 export interface SimpleLinesProps {
   series: SimpleLineSeries[];
   height: number;
+  profile?: "standard" | "compact" | "comparison";
+  axisKind?: "price" | "percent" | "rsi";
+  initialRange?: ChartRange | null;
+  sharedDataExtent?: ChartRange | null;
+  navigationExtent?: ChartRange | null;
   format?: (v: number) => string;
   label: string;
   // T34 / S2: when set, the time axis is Brussels time with labels from
@@ -90,11 +126,12 @@ export interface SimpleLinesProps {
   bands?: SimpleLineBand[];
   markers?: SimpleLineMarker[];
   signalPoints?: SimpleLineSignalPoint[];
-  // T44: linked zoom. With `onRangeChange` the chart reports every zoom, pan
-  // or reset (null = full range) and applies `linkedRange`, clamped into its
-  // own data. Absent means the chart zooms on its own, as before.
+  // undefined = independent; null = full common history; concrete = absolute shared range.
   linkedRange?: ChartRange | null;
   onRangeChange?: (range: ChartRange | null) => void;
+  resetSignal?: number;
+  onLocalZoomChange?: (zoomed: boolean) => void;
+  guideStore?: TimeMarkerGuideStore;
 }
 
 /** A visible time range in epoch milliseconds. */
@@ -120,6 +157,7 @@ export interface IslandApi {
     gridTimes: number[];
     initialRange: { from: number; to: number } | null;
     onHover?: (index: number | null) => void;
+    onRangeChange?: (range: { from: number; to: number }) => void;
   }): PanelSyncStore;
   mountNarrativePanel(
     target: HTMLElement,
@@ -164,6 +202,7 @@ export interface IslandApi {
     },
   ): () => void;
   mountSimpleLines(target: HTMLElement, props: SimpleLinesProps): SimpleLinesHandle;
+  mountPerpPane(target: HTMLElement, props: PerpPaneProps): () => void;
   mountRegimePanel(
     target: HTMLElement,
     props: {

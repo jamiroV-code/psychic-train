@@ -18,9 +18,11 @@ from pathlib import Path
 import httpx
 import pytest
 
+from api.data.perp import daily_store
 from api.data.perp import hl_snapshot as hs
 from api.data.perp import textlog
 from api.data.perp.paths import hl_snapshot_path, perp_root
+from api.data.perp.sources import transport
 from api.scripts import collect_perp
 
 FIXTURE = Path(__file__).parent / "fixtures" / "hl_snapshot.json"
@@ -372,11 +374,12 @@ def test_collected_at_is_stamped_at_response_receipt_not_job_start(isolated_cach
         "timezone": dt.timezone,
         "datetime": dt.datetime,
         "now": staticmethod(fake_now),
+        "strptime": staticmethod(dt.datetime.strptime),
     }))
     assert collect_perp.run(["--job", "hl-snapshot"], snapshot_transport=_snapshot_transport(_body())) == 0
     assert _sidecar()["started_utc"] == "2026-11-14T23:30:00Z"
     row = json.loads(_month_file("BTC").read_text(encoding="utf-8").splitlines()[0])
-    assert row["collected_at_utc"] == "2026-11-14T23:30:05Z"
+    assert row["collected_at_utc"] == "2026-11-14T23:30:05.000000Z"
 
 
 def test_response_month_is_used_for_coin_files_not_diagnostics(isolated_cache, monkeypatch):
@@ -390,6 +393,7 @@ def test_response_month_is_used_for_coin_files_not_diagnostics(isolated_cache, m
         "timezone": dt.timezone,
         "datetime": dt.datetime,
         "now": staticmethod(fake_now),
+        "strptime": staticmethod(dt.datetime.strptime),
     }))
     assert collect_perp.run(["--job", "hl-snapshot"], snapshot_transport=_snapshot_transport(_body())) == 0
 
@@ -569,7 +573,6 @@ def test_sidecar_has_pinned_keys_and_logical_lock_ids(isolated_cache):
     assert side["job"] == "hl-snapshot"
     assert set(side["lock_guard"]) == {"BTC", "ETH", "run-lock"}
 
-
 def test_coin_refusal_by_one_writer_is_flagged_not_raised(isolated_cache):
     _plant_fresh_lock("ETH")
     assert _run(["--job", "hl-snapshot"], _snapshot_transport(_body())) == 2
@@ -659,3 +662,107 @@ def test_sidecar_diagnostics_redact_untrusted_context_details(isolated_cache, ca
     assert {key for key in side if key.endswith("_utc")} == {"started_utc", "finished_utc"}
     output = capsys.readouterr().out
     assert "2026-11-14T23:30:00Z" not in output
+def test_diagnostic_codes_are_bounded_and_redact_path_value_exception_and_timestamp(tmp_path):
+    sentinels = [
+        str(tmp_path / "PRIVATE_PATH_SENTINEL"),
+        "RAW_NUMERIC_SENTINEL",
+        "RuntimeError: EXCEPTION_SENTINEL",
+        "2026-11-14T10:11:12.123456+05:00",
+    ]
+    assert collect_perp._safe_problem_codes(sentinels) == ["source-problem"]
+    codes = collect_perp._safe_problem_codes(list(collect_perp._SAFE_PROBLEM_CODES) + sentinels)
+    assert len(codes) <= collect_perp.MAX_DIAGNOSTIC_PROBLEMS
+    serialized = json.dumps(codes)
+    assert all(value not in serialized for value in sentinels)
+
+
+@pytest.mark.parametrize("failure_read", ["resume", "precommit"])
+def test_store_integrity_failure_isolated_from_other_sources(
+    failure_read, isolated_cache, monkeypatch,
+):
+    failing_read = 1 if failure_read == "resume" else 2
+    observed_reads = 0
+    real_read_events = daily_store.read_events
+
+    def read_events(venue, symbol, *args, **kwargs):
+        nonlocal observed_reads
+        if (venue, symbol) == ("Binance", "BTC"):
+            observed_reads += 1
+            if observed_reads == failing_read:
+                raise daily_store.StoreIntegrityError("private store detail")
+        return real_read_events(venue, symbol, *args, **kwargs)
+
+    monkeypatch.setattr(daily_store, "read_events", read_events)
+    receipt = NOW + dt.timedelta(minutes=5)
+    stamp = dt.datetime(2026, 11, 13, 12, tzinfo=dt.timezone.utc)
+
+    async def fetch_event(venue, symbol, start, end, client, handle, receipt_clock):
+        rows = [(stamp, "0.002", None)] if venue == "Bybit" and symbol == "BTC" else []
+        row_receipts = [receipt] if rows else []
+        return transport.SourceResult("ok", rows, [], 1, [receipt], row_receipts)
+
+    async def empty_source(*args, **kwargs):
+        return transport.SourceResult("ok", [], [], 1, [receipt])
+
+    monkeypatch.setattr(collect_perp, "_fetch_event_source", fetch_event)
+    monkeypatch.setattr(collect_perp.binance_bulk, "fetch_premium", empty_source)
+    monkeypatch.setattr(collect_perp.binance_bulk, "fetch_metrics", empty_source)
+    monkeypatch.setattr(collect_perp.bybit, "fetch_open_interest", empty_source)
+
+    code = collect_perp.run(["--job", "daily"], client=object(), now=NOW)
+    sidecar = json.loads((perp_root() / "_last_run_daily.json").read_text(encoding="utf-8"))
+    assert code == collect_perp.EXIT_FLAGGED
+    assert sidecar["exit_code"] == collect_perp.EXIT_FLAGGED
+    assert sidecar["written"] == 1
+    assert sidecar["problems"] == ["store-integrity-error"]
+    assert sidecar["progress"]["Binance:funding:BTC"]["status"] == "failed"
+    assert sidecar["progress"]["Bybit:funding:BTC"]["status"] == "ok"
+    assert sidecar["progress"]["Bybit:funding:BTC"]["written"] == 1
+    assert len(daily_store.read_events("Bybit", "BTC").events) == 1
+
+
+def test_binance_premium_daily_preserves_candle_close_time(
+    isolated_cache, monkeypatch,
+):
+    day = dt.date(2026, 11, 13)
+    source_close = dt.datetime(2026, 11, 13, 23, 59, 59, 999000, tzinfo=dt.timezone.utc)
+    receipt = NOW + dt.timedelta(minutes=5)
+    record = collect_perp.binance_bulk.PremiumRecord(
+        dt.datetime.combine(day, dt.time(0), tzinfo=dt.timezone.utc),
+        "1.234500",
+        source_close,
+    )
+    result = transport.SourceResult("ok", [record], [], 1, [receipt])
+
+    async def fetch_premium(*args, **kwargs):
+        return result
+
+    monkeypatch.setattr(collect_perp.binance_bulk, "fetch_premium", fetch_premium)
+    receipts = []
+    real_append = daily_store.append_daily
+
+    def capture_append(venue, symbol, series_id, rows, collected_at, guard=None):
+        receipts.append(collected_at)
+        return real_append(venue, symbol, series_id, rows, collected_at, guard=guard)
+
+    monkeypatch.setattr(daily_store, "append_daily", capture_append)
+    assert collect_perp.run(
+        ["--job", "daily", "--only", "Binance:premium"],
+        client=object(),
+        now=NOW,
+    ) == collect_perp.EXIT_OK
+
+    assert receipts == [receipt, receipt]
+    assert all(value >= daily_store.day_close(day) for value in receipts)
+
+    for symbol in ("BTC", "ETH"):
+        stored = daily_store.read_daily("Binance", symbol, "premium", NOW).rows[day]
+        path = daily_store.daily_path("Binance", symbol, "premium")
+        raw_as_of = path.read_text(encoding="utf-8").splitlines()[0].split(",")[2]
+        assert stored.as_of == source_close
+        assert stored.value == "1.234500"
+        assert stored.n_obs == 1
+        assert raw_as_of == daily_store.format_utc(source_close)
+    sidecar = json.loads((perp_root() / "_last_run_daily.json").read_text(encoding="utf-8"))
+    assert sidecar["exit_code"] == collect_perp.EXIT_OK
+    assert sidecar["written"] == 2

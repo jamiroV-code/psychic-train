@@ -476,7 +476,7 @@ function Get-LseKeySource {
 function Import-LseApiKey {
     # Fill $env:LSE_API_KEY for THIS process only. An existing environment value wins. Any
     # failure reading the key file is logged in one line without detail and is not fatal: the
-    # API starts without a key and the equities worker reports missing-key as designed.
+    # API starts without a key; native prices still refresh and the LSE secondary source stays off.
     $source = Get-LseKeySource
     if ($source -eq 'environment') {
         Write-MySiteLog 'LSE key: from environment'

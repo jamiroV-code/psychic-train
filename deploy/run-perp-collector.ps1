@@ -1,6 +1,6 @@
-# Run one perp collector pass (RFC-001 S1) and exit. Scheduling is the owner's choice (see deploy\README.md "Perp collector").
+# Run one Perp collector pass (RFC-001 S1 or RFC-002 S2); see deploy\README.md "Perp collector".
 #
-#   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\run-perp-collector.ps1 [-RepoRoot <path>] [-CacheRoot <path>] [-Job hl-snapshot] [-DryRun]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\run-perp-collector.ps1 [-RepoRoot <path>] [-CacheRoot <path>] [-Job <hl-snapshot|daily|backfill>] [-DryRun]
 #
 # Order: load the config -> set SCREENER_CACHE_ROOT the way the API does -> run
 # `collect_perp.py --job <job>` once -> exit with its exit code (0 ok, 1 nothing written, 2 written but flagged).
@@ -10,7 +10,7 @@
 param(
     [string]$RepoRoot,
     [string]$CacheRoot,
-    [ValidateSet('hl-snapshot')][string]$Job = 'hl-snapshot',
+    [ValidateSet('hl-snapshot', 'daily', 'backfill')][string]$Job = 'hl-snapshot',
     [switch]$DryRun
 )
 

@@ -72,7 +72,7 @@ def test_next_refresh_skips_labor_day():
 
 
 def test_next_refresh_skips_thanksgiving_and_good_friday():
-    assert cal.next_refresh_at(T("2026-11-25 22:00")) == T("2026-11-27 21:30")
+    assert cal.next_refresh_at(T("2026-11-25 22:00")) == T("2026-11-27 18:30")
     assert cal.next_refresh_at(T("2026-04-02 21:00")) == T("2026-04-06 20:30")
     # Strictly after: exactly at a refresh time moves to the next session.
     assert cal.next_refresh_at(T("2026-10-12 20:30")) == T("2026-10-13 20:30")
@@ -92,3 +92,15 @@ def test_weekly_partial_until_last_session_of_week_due():
     assert cal.bar_is_partial(date(2026, 10, 16), T("2026-10-16 21:00"), "1w") is False
     # Good Friday week: Thursday 04-02 is the last session.
     assert cal.bar_is_partial(date(2026, 4, 2), T("2026-04-02 21:00"), "1w") is False
+
+
+def test_bounded_exact_sessions_early_close_holiday_and_exception():
+    coverage = cal.cash_session_coverage(T("2026-11-25"), T("2026-11-27"))
+    assert coverage["status"] == "ok"
+    assert coverage["sessions"] == [
+        {"session_date": "2026-11-25", "open": "2026-11-25T14:30:00Z", "close": "2026-11-25T21:00:00Z"},
+        {"session_date": "2026-11-27", "open": "2026-11-27T14:30:00Z", "close": "2026-11-27T18:00:00Z"},
+    ]
+    carter = cal.cash_session_coverage(T("2025-01-09"), T("2025-01-09"))
+    assert carter["status"] == "ok" and carter["sessions"] == []
+    assert cal.cash_session_coverage(T("2000-01-01"), T("2026-11-27"))["status"] == "unavailable"

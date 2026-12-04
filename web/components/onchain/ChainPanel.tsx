@@ -24,11 +24,6 @@ export interface ChainPanelProps {
   height?: number;
 }
 
-function withAlpha(hex: string, alpha: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
-}
-
 function lastIndexWithValue(model: PanelModel): number | null {
   for (let i = model.value.length - 1; i >= 0; i--) {
     if (model.value[i] !== null || model.preLaunchValue[i] !== null) return i;
@@ -74,7 +69,7 @@ function ChainPanelImpl({ chain, model, gridDates, gridTimes, generatedUtc, sync
           gapBefore: model.gapBefore,
           markers: model.markers.map((m) => ({ date: m.date, kind: m.kind })),
           color: model.color,
-          rawColor: withAlpha(model.color, 0.45),
+          rawColor: model.color,
           preLaunchColor: INK.preLaunch,
           preLaunchFill: INK.preLaunchFill,
           floorColor: MARKER.floor,
@@ -114,7 +109,7 @@ function ChainPanelImpl({ chain, model, gridDates, gridTimes, generatedUtc, sync
         {chain.status === "stale" && (
           <span
             data-testid={`onchain-panel-${chain.id}-stale`}
-            style={{ fontSize: 11, color: INK.primary, border: "1px solid #fab219", borderRadius: 3, padding: "0 4px", marginLeft: 6 }}
+            style={{ fontSize: 12, color: "var(--sev-prov)", border: "1px solid var(--sev-prov)", borderRadius: 3, padding: "0 4px", marginLeft: 6 }}
           >
             ⚠ Stale — last updated {days === null ? "an unknown number of" : days} day{days === 1 ? "" : "s"} ago
           </span>
@@ -133,7 +128,7 @@ function ChainPanelImpl({ chain, model, gridDates, gridTimes, generatedUtc, sync
           <span className="legend-glyph" style={{ color: model.color }}>―</span> 28-day EMA
         </span>
         <span>
-          <span className="legend-glyph" style={{ color: withAlpha(model.color, 0.45) }}>―</span> daily value
+          <span className="legend-glyph" style={{ color: model.color }}>―</span> daily value (thin)
         </span>
         {model.hasPreLaunch && chain.launch_date && (
           <span data-testid={`onchain-panel-${chain.id}-prelaunch`}>
@@ -143,10 +138,9 @@ function ChainPanelImpl({ chain, model, gridDates, gridTimes, generatedUtc, sync
         )}
         {model.markers.length > 0 && (
           <span>
-            {/* Canvas point marks are circles, so floor and ramp are told
-                apart by colour; the key shows exactly what is drawn. */}
+            {/* Floor is filled; ramp is hollow, matching the Canvas markers. */}
             <span className="legend-glyph" style={{ color: MARKER.floor }}>●</span> floor{" "}
-            <span className="legend-glyph" style={{ color: MARKER.ramp }}>●</span> ramp
+            <span className="legend-glyph" style={{ color: MARKER.ramp }}>○</span> ramp
           </span>
         )}
       </div>
