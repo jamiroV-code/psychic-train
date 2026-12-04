@@ -15,10 +15,12 @@ from api.data.pair_trading import bar_store, budget, collector, collector_heartb
 from api.data.pair_trading.bars_binance_spot import FetchResult
 from api.tests.pair_trading.fixtures.bars.helpers import install
 from api.data.pair_trading import coingecko_coin_profile, supply_inputs_coingecko
+from api.data.pair_trading import activity_coingecko_derivatives, activity_coingecko_tickers
 
 DAY0 = datetime(2026, 11, 21, tzinfo=timezone.utc)
 WEIGHT = {"api.binance.com": 2, "api.bybit.com": 1, "api.kraken.com": 1}
 UNLOCK_STAGE1_JOB_FACTORIES = [supply_inputs_coingecko.collector_jobs, coingecko_coin_profile.collector_jobs]
+PHASE04_JOB_FACTORIES = [activity_coingecko_tickers.collector_jobs, activity_coingecko_derivatives.collector_jobs]
 
 
 class Clock:
@@ -292,7 +294,7 @@ def test_extra_job_runs_without_collector_edit(tmp_path, monkeypatch, isolated_c
 def test_the_committed_job_list_is_explicit_and_ordered():
     assert collector_jobs.JOB_FACTORIES == [collector.bar_sweep_jobs, collector.conversion_jobs,
                                             collector.backfill_jobs, collector.prune_jobs,
-                                            collector.identity_probe_jobs] + UNLOCK_STAGE1_JOB_FACTORIES
+                                            collector.identity_probe_jobs] + UNLOCK_STAGE1_JOB_FACTORIES + PHASE04_JOB_FACTORIES
 
 
 def test_daily_job_runs_once_after_00_05_utc():
