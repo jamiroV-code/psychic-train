@@ -154,7 +154,7 @@ def _as_utc(df: pd.DataFrame, column: str = "timestamp") -> pd.DataFrame:
     return df
 
 
-def _replace_atomic(tmp: str, path: Path) -> None:
+def _replace_atomic(tmp: str | Path, path: Path) -> None:
     """Atomically replace `path` with `tmp`; on Windows retry briefly while a concurrent reader closes its handle."""
     if os.name != "nt":
         os.replace(tmp, path)

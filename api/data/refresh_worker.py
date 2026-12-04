@@ -41,7 +41,7 @@ from typing import Callable, Iterator
 
 import pandas as pd
 
-from api.data import cache, ccxt_adapter, freshness, pairs_universe
+from api.data import cache, ccxt_adapter, defillama_adapter, fred_adapter, freshness, pairs_universe
 from api.data import watchlist as watchlist_store
 
 logger = logging.getLogger(__name__)
@@ -439,15 +439,101 @@ def disabled_reason() -> str | None:
     return _disabled_reason or "not-running"
 
 
+class SupervisorRefreshBridge:
+    """Compatibility bridge exposing `RefreshWorker` interface backed by `FreshnessSupervisor`."""
+
+    def __init__(self, supervisor, *, interval_seconds: float | None = None) -> None:
+        self._supervisor = supervisor
+        self._last_thread = supervisor._thread
+        self.interval_seconds = float(interval_seconds or interval_from_env())
+        self.last_tick_started: pd.Timestamp | None = None
+        self.last_tick_finished: pd.Timestamp | None = None
+        self.last_tick_ok = 0
+        self.last_tick_failed = 0
+        self.backoff_seconds = 0.0
+
+    @property
+    def _thread(self):
+        return self._supervisor._thread or self._last_thread
+
+    @property
+    def running(self) -> bool:
+        return self._supervisor.running
+
+    @property
+    def _clock(self):
+        return lambda: pd.Timestamp(self._supervisor._utc_clock())
+
+    @property
+    def next_tick_at(self) -> pd.Timestamp | None:
+        state = self._supervisor.store.get_dataset_state("screener_ohlcv")
+        if state and state.get("next_refresh_utc"):
+            return freshness.as_utc(state["next_refresh_utc"])
+        return None
+
+    @property
+    def queue_depth(self) -> int:
+        with self._supervisor._lock:
+            return len(self._supervisor._queued_symbols.get("screener_ohlcv", ()))
+
+    def request_refresh(self, symbol: str, timeframe: str) -> bool:
+        if not self.running:
+            return False
+        self._supervisor.enqueue_symbol("screener", symbol, timeframe=timeframe, force=False)
+        return True
+
+    def request_now(self) -> bool:
+        if not self.running:
+            return False
+        return self._supervisor.enqueue_dataset("screener_ohlcv", force=True, reason="manual", priority_override=1)
+
+    def _record_supervisor_tick(self, now_utc, *, ok: int, failed: int) -> None:
+        ts = freshness.as_utc(now_utc)
+        if self.last_tick_started is None:
+            self.last_tick_started = ts
+        self.last_tick_finished = ts
+        self.last_tick_ok = ok
+        self.last_tick_failed = failed
+
+    def stop(self, timeout: float = STOP_JOIN_TIMEOUT_SECONDS) -> None:
+        # Lifecycle is owned by `FreshnessSupervisor` in `api/main.py`.
+        return None
+
+
+def install_supervisor_bridge(supervisor, *, interval_seconds: float | None = None) -> SupervisorRefreshBridge:
+    global _worker, _disabled_reason
+    bridge = SupervisorRefreshBridge(supervisor, interval_seconds=interval_seconds)
+    with _registry_lock:
+        _worker = bridge  # type: ignore[assignment]
+        _disabled_reason = None
+    ccxt_adapter.set_refresh_hook(bridge.request_refresh)
+    return bridge
+
+
+def mark_disabled_from_env(env=None) -> str | None:
+    global _disabled_reason
+    enabled, reason = enabled_from_env(env)
+    with _registry_lock:
+        _disabled_reason = None if enabled else reason
+    return _disabled_reason
+
+
 def is_running() -> bool:
     worker = _worker
-    return worker is not None and worker.running
+    if worker is not None and worker.running:
+        return True
+    from api.data import freshness_supervisor
+    sup = freshness_supervisor.current_supervisor()
+    return sup is not None and sup.running
 
 
 @contextmanager
 def reads_cache_only_if_running() -> Iterator[None]:
-    """Cache-only reads while the worker runs; S1 fetch-through otherwise."""
-    with (ccxt_adapter.cached_reads_only() if is_running() else nullcontext()):
+    """Cache-only reads while the worker or supervisor runs; S1 fetch-through otherwise."""
+    if is_running():
+        with ccxt_adapter.cached_reads_only(), fred_adapter.cached_reads_only(), defillama_adapter.cached_reads_only():
+            yield
+    else:
         yield
 
 

@@ -44,7 +44,7 @@ def _isolate(isolated_cache, tmp_path, monkeypatch):
 
 def test_isolated_cache_redirects_cache_root(tmp_path):
     """Canary: the autouse isolation is really in effect inside a test."""
-    assert cache.CACHE_ROOT == tmp_path
+    assert cache.CACHE_ROOT == tmp_path / "cache"
     assert watchlist_store.DEFAULT_WATCHLIST_PATH == tmp_path / "watchlist.json"
 
 
@@ -110,12 +110,13 @@ def test_compute_path_never_touches_network(seeded, monkeypatch):
 def test_writes_land_under_isolated_root(seeded, tmp_path):
     """E6: every write resolves under the redirected CACHE_ROOT."""
     pairs_response.compute_and_persist()
-    assert (tmp_path / "pairs" / "results.parquet").exists()
-    assert (tmp_path / "pairs" / "provenance.json").exists()
-    assert (tmp_path / "pairs" / "spreads" / "AAA_BBB.parquet").exists()
-    assert not (tmp_path / "pairs" / "spreads.tmp").exists()
-    assert not list((tmp_path / "pairs").glob("*.tmp"))
-    assert not list((tmp_path / "pairs").glob("spreads.tmp*"))
+    cache_dir = tmp_path / "cache"
+    assert (cache_dir / "pairs" / "results.parquet").exists()
+    assert (cache_dir / "pairs" / "provenance.json").exists()
+    assert (cache_dir / "pairs" / "spreads" / "AAA_BBB.parquet").exists()
+    assert not (cache_dir / "pairs" / "spreads.tmp").exists()
+    assert not list((cache_dir / "pairs").glob("*.tmp"))
+    assert not list((cache_dir / "pairs").glob("spreads.tmp*"))
 
 
 def test_persisted_files_are_fsynced_with_unique_temps(seeded, monkeypatch):
@@ -396,7 +397,7 @@ def test_empty_cache_real_compute_returns_two(tmp_path, monkeypatch, capsys):
     expected = len(list(combinations(coins, 2)))
     assert len(table) == expected
     assert set(table.status) == {"coin_unavailable"}
-    assert (tmp_path / "pairs" / "results.parquet").exists()
+    assert (tmp_path / "cache" / "pairs" / "results.parquet").exists()
 
 
 def test_recompute_if_needed_computes_missing_then_skips_fresh_then_follows_new_bars(seeded):

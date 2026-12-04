@@ -123,7 +123,8 @@ def _save_raw(path: Path, data: dict) -> None:
             f.flush()
             os.fsync(f.fileno())
         os.chmod(tmp, 0o644)
-        os.replace(tmp, path)
+        from api.data import cache
+        cache._replace_atomic(tmp, path)
     except BaseException:
         try:
             os.unlink(tmp)

@@ -260,6 +260,68 @@ def stop_worker():
         thread.join()
 
 
+class SupervisorEquitiesBridge:
+    """Compatibility bridge exposing `EquitiesRefreshWorker` status/control via `FreshnessSupervisor`."""
+
+    def __init__(self, supervisor) -> None:
+        self._supervisor = supervisor
+        self.interval_seconds = INTERVAL_SECONDS
+        self.last_tick_started = None
+        self.last_tick_finished = None
+        self.last_tick_ok = None
+        self.last_tick_failed = None
+        self.backoff_seconds = 0.0
+        self._now_requested = False
+
+    @property
+    def running(self) -> bool:
+        return self._supervisor.running
+
+    @property
+    def _clock(self):
+        return lambda: as_utc(self._supervisor._utc_clock())
+
+    @property
+    def next_tick_at(self):
+        state = self._supervisor.store.get_dataset_state("equities_bars")
+        if state and state.get("next_refresh_utc"):
+            return as_utc(state["next_refresh_utc"])
+        return None
+
+    def request_now(self) -> bool:
+        if not self.running:
+            return False
+        self._now_requested = True
+        return self._supervisor.enqueue_dataset("equities_bars", force=True, reason="manual", priority_override=1)
+
+    def _record_supervisor_tick(self, started, finished, *, ok: int, failed: int) -> None:
+        self.last_tick_started = as_utc(started)
+        self.last_tick_finished = as_utc(finished)
+        self.last_tick_ok = ok
+        self.last_tick_failed = failed
+        self._now_requested = False
+
+    def stop(self, timeout=None) -> None:
+        return None
+
+
+def install_supervisor_bridge(supervisor) -> SupervisorEquitiesBridge:
+    global _worker, _disabled_reason
+    bridge = SupervisorEquitiesBridge(supervisor)
+    with _registry_lock:
+        _worker = bridge
+        _disabled_reason = None
+    return bridge
+
+
+def mark_disabled_from_env(env=None) -> str | None:
+    global _disabled_reason
+    enabled, reason = refresh_worker.enabled_from_env(os.environ if env is None else env)
+    with _registry_lock:
+        _disabled_reason = None if enabled else reason
+    return _disabled_reason
+
+
 def current_worker():
     return _worker
 

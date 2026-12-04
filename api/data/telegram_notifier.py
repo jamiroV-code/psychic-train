@@ -1,0 +1,430 @@
+"""Hardened Telegram escalation and daily Brussels digest (`httpx`, redacted).
+
+Never logs or persists bot tokens, chat IDs, Telegram URLs, or raw exception
+strings. All HTTP requests use `httpx.Client(follow_redirects=False)` with
+`httpx`/`httpcore` INFO logging suppressed. Cleanly no-ops when
+`TELEGRAM_BOT_TOKEN` or `TELEGRAM_CHAT_ID` is unset.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+from datetime import datetime, time as dtime
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import httpx
+
+from api.data.circuit_breaker import CLOSED_ERROR_CODES
+from api.data.supervisor_store import SupervisorStore, iso_z, utc_now
+
+logger = logging.getLogger(__name__)
+
+BRUSSELS_TZ = ZoneInfo("Europe/Brussels")
+QUIET_START_HOUR = 23
+QUIET_END_HOUR = 7
+DEFAULT_DIGEST_TIME = dtime(8, 0)
+TELEGRAM_API_BASE = "https://api.telegram.org"
+
+_BOT_URL_RE = re.compile(r"https?://api\.telegram\.org\S*", re.IGNORECASE)
+_BOT_TOKEN_PATH_RE = re.compile(r"bot[0-9]{4,}:[A-Za-z0-9_-]{8,}")
+
+_NOTIFIER_ERROR_CODES = CLOSED_ERROR_CODES | {"redirect_refused", "not_configured"}
+
+
+def suppress_httpx_info_logs() -> None:
+    """Prevent `httpx`/`httpcore` from emitting full request URLs at INFO level."""
+    for name in ("httpx", "httpcore"):
+        log = logging.getLogger(name)
+        if log.level == logging.NOTSET or log.level < logging.WARNING:
+            log.setLevel(logging.WARNING)
+
+
+def redact_secrets(
+    text: str,
+    *,
+    bot_token: str | None = None,
+    chat_id: str | None = None,
+) -> str:
+    """Strip Telegram bot tokens, API URLs, and chat IDs from arbitrary text."""
+    out = str(text)
+    if bot_token:
+        out = out.replace(bot_token, "[REDACTED]")
+    if chat_id:
+        out = out.replace(chat_id, "[REDACTED]")
+    out = _BOT_URL_RE.sub("[REDACTED_URL]", out)
+    out = _BOT_TOKEN_PATH_RE.sub("bot[REDACTED]", out)
+    return out
+
+
+def is_quiet_hours_brussels(now_utc: datetime | None = None) -> bool:
+    """True between 23:00 and 07:00 Europe/Brussels (DST-safe)."""
+    local = utc_now(now_utc).astimezone(BRUSSELS_TZ)
+    return local.hour >= QUIET_START_HOUR or local.hour < QUIET_END_HOUR
+
+
+def brussels_date_str(now_utc: datetime | None = None) -> str:
+    return utc_now(now_utc).astimezone(BRUSSELS_TZ).date().isoformat()
+
+
+def _safe_reason_code(value: str | None) -> str:
+    if not value:
+        return "unknown_error"
+    cleaned = re.sub(r"[^a-z0-9_:-]+", "_", str(value).strip().lower()).strip("_")
+    return cleaned[:64] or "unknown_error"
+
+
+class TelegramNotifier:
+    """State-backed Telegram escalation + daily Europe/Brussels health digest."""
+
+    def __init__(
+        self,
+        store: SupervisorStore,
+        *,
+        bot_token: str | None = None,
+        chat_id: str | None = None,
+        transport: httpx.BaseTransport | None = None,
+        hysteresis_threshold: int = 2,
+        timeout_seconds: float = 10.0,
+    ) -> None:
+        self.store = store
+        self._explicit_token = bot_token
+        self._explicit_chat_id = chat_id
+        self._transport = transport
+        self.hysteresis_threshold = max(1, int(hysteresis_threshold))
+        self.timeout_seconds = float(timeout_seconds)
+        suppress_httpx_info_logs()
+
+    def _credentials(self) -> tuple[str | None, str | None]:
+        token = self._explicit_token if self._explicit_token is not None else os.environ.get("TELEGRAM_BOT_TOKEN")
+        chat_id = self._explicit_chat_id if self._explicit_chat_id is not None else os.environ.get("TELEGRAM_CHAT_ID")
+        token_clean = token.strip() if isinstance(token, str) and token.strip() else None
+        chat_clean = chat_id.strip() if isinstance(chat_id, str) and chat_id.strip() else None
+        return token_clean, chat_clean
+
+    @property
+    def configured(self) -> bool:
+        token, chat_id = self._credentials()
+        return bool(token and chat_id)
+
+    def send_text(self, message: str) -> dict[str, Any]:
+        """Send one message via Telegram Bot API without redirects or secret leaks."""
+        suppress_httpx_info_logs()
+        token, chat_id = self._credentials()
+        if not token or not chat_id:
+            return {"sent": False, "error_code": "not_configured"}
+
+        safe_msg = redact_secrets(message, bot_token=token, chat_id=chat_id)
+        url = f"{TELEGRAM_API_BASE}/bot{token}/sendMessage"
+        client_kwargs: dict[str, Any] = {
+            "follow_redirects": False,
+            "timeout": self.timeout_seconds,
+        }
+        if self._transport is not None:
+            client_kwargs["transport"] = self._transport
+
+        try:
+            with httpx.Client(**client_kwargs) as client:
+                resp = client.post(url, json={"chat_id": chat_id, "text": safe_msg})
+        except httpx.TimeoutException:
+            logger.warning("telegram send failed: timeout")
+            return {"sent": False, "error_code": "timeout"}
+        except httpx.HTTPError:
+            logger.warning("telegram send failed: network_error")
+            return {"sent": False, "error_code": "network_error"}
+        except Exception as exc:
+            logger.warning("telegram send failed: %s", type(exc).__name__)
+            return {"sent": False, "error_code": "unknown_error"}
+
+        if 300 <= resp.status_code < 400:
+            logger.warning("telegram send refused redirect: status=%s", resp.status_code)
+            return {"sent": False, "error_code": "redirect_refused"}
+        if resp.status_code == 429:
+            logger.warning("telegram send failed: rate_limited")
+            return {"sent": False, "error_code": "rate_limited"}
+        if 400 <= resp.status_code < 500:
+            logger.warning("telegram send failed: http_4xx")
+            return {"sent": False, "error_code": "http_4xx"}
+        if resp.status_code >= 500:
+            logger.warning("telegram send failed: http_5xx")
+            return {"sent": False, "error_code": "http_5xx"}
+        if resp.status_code != 200:
+            return {"sent": False, "error_code": "unknown_error"}
+        return {"sent": True, "error_code": None}
+
+    def _get_alert_row(self, alert_key: str) -> dict[str, Any] | None:
+        with self.store.read_conn() as conn:
+            row = conn.execute("SELECT * FROM alert_state WHERE alert_key = ?", (alert_key,)).fetchone()
+            return dict(row) if row is not None else None
+
+    def _upsert_alert_row(
+        self,
+        *,
+        alert_key: str,
+        severity: str,
+        state: str,
+        first_seen_utc: str,
+        last_sent_utc: str | None,
+        occurrence_count: int,
+        resolved_utc: str | None,
+        payload: dict[str, Any],
+    ) -> None:
+        token, chat_id = self._credentials()
+        payload_json = redact_secrets(
+            json.dumps(payload, sort_keys=True, separators=(",", ":")),
+            bot_token=token,
+            chat_id=chat_id,
+        )
+        with self.store.write_tx() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO alert_state (
+                  alert_key, severity, state, first_seen_utc, last_sent_utc,
+                  occurrence_count, resolved_utc, last_payload_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    alert_key,
+                    severity,
+                    state,
+                    first_seen_utc,
+                    last_sent_utc,
+                    int(occurrence_count),
+                    resolved_utc,
+                    payload_json,
+                ),
+            )
+
+    def record_fault(
+        self,
+        alert_key: str,
+        *,
+        severity: str = "warning",
+        reason: str = "unknown_error",
+        dataset_id: str | None = None,
+        action_required: str | None = None,
+        immediate: bool = False,
+        now_utc: datetime | None = None,
+    ) -> dict[str, Any]:
+        """Track a fault with hysteresis, dedup, quiet hours, and redacted persistence."""
+        if severity not in ("urgent", "warning"):
+            raise ValueError(f"Invalid alert severity: {severity!r}")
+        now = utc_now(now_utc)
+        now_str = iso_z(now)
+        safe_reason = _safe_reason_code(reason)
+        existing = self._get_alert_row(alert_key)
+
+        if existing is None or existing["state"] == "inactive":
+            first_seen = now_str
+            count = 1
+            prev_state = "inactive"
+            prev_last_sent = None
+        else:
+            first_seen = existing["first_seen_utc"]
+            count = int(existing["occurrence_count"]) + 1
+            prev_state = existing["state"]
+            prev_last_sent = existing["last_sent_utc"]
+
+        payload: dict[str, Any] = {
+            "alert_key": alert_key,
+            "severity": severity,
+            "reason": safe_reason,
+            "dataset_id": dataset_id,
+            "action_required": action_required,
+        }
+
+        if prev_state == "active":
+            self._upsert_alert_row(
+                alert_key=alert_key,
+                severity=severity,
+                state="active",
+                first_seen_utc=first_seen,
+                last_sent_utc=prev_last_sent,
+                occurrence_count=count,
+                resolved_utc=None,
+                payload=payload,
+            )
+            return {"action": "deduped", "sent": False}
+
+        if not immediate and count < self.hysteresis_threshold:
+            self._upsert_alert_row(
+                alert_key=alert_key,
+                severity=severity,
+                state="pending_hysteresis",
+                first_seen_utc=first_seen,
+                last_sent_utc=None,
+                occurrence_count=count,
+                resolved_utc=None,
+                payload=payload,
+            )
+            return {"action": "pending_hysteresis", "sent": False}
+
+        if severity == "warning" and is_quiet_hours_brussels(now):
+            self._upsert_alert_row(
+                alert_key=alert_key,
+                severity=severity,
+                state="suppressed_quiet_hours",
+                first_seen_utc=first_seen,
+                last_sent_utc=prev_last_sent,
+                occurrence_count=count,
+                resolved_utc=None,
+                payload=payload,
+            )
+            return {"action": "suppressed_quiet_hours", "sent": False}
+
+        lines = [f"[{severity.upper()}] {alert_key}", f"reason={safe_reason}"]
+        if dataset_id:
+            lines.append(f"dataset={dataset_id}")
+        if action_required:
+            lines.append(f"action_required={action_required}")
+        send_res = self.send_text(" | ".join(lines))
+        if not send_res["sent"]:
+            payload["send_error_code"] = (
+                send_res["error_code"]
+                if send_res.get("error_code") in _NOTIFIER_ERROR_CODES
+                else "unknown_error"
+            )
+        last_sent = now_str if send_res["sent"] else prev_last_sent
+        self._upsert_alert_row(
+            alert_key=alert_key,
+            severity=severity,
+            state="active",
+            first_seen_utc=first_seen,
+            last_sent_utc=last_sent,
+            occurrence_count=count,
+            resolved_utc=None,
+            payload=payload,
+        )
+        return {"action": "sent" if send_res["sent"] else "active_unsent", **send_res}
+
+    def resolve_alert(
+        self,
+        alert_key: str,
+        *,
+        now_utc: datetime | None = None,
+    ) -> dict[str, Any]:
+        """Clear an alert and emit at most one recovery notice if an alert was sent."""
+        existing = self._get_alert_row(alert_key)
+        if existing is None or existing["state"] == "inactive":
+            return {"action": "noop", "sent": False}
+
+        now = utc_now(now_utc)
+        now_str = iso_z(now)
+        was_sent = existing["state"] == "active" and existing["last_sent_utc"] is not None
+        payload = json.loads(existing["last_payload_json"])
+
+        send_res: dict[str, Any] = {"sent": False, "error_code": None}
+        if was_sent:
+            send_res = self.send_text(f"[RECOVERED] {alert_key} resolved at {now_str}")
+            if not send_res["sent"]:
+                payload["recovery_error_code"] = (
+                    send_res["error_code"]
+                    if send_res.get("error_code") in _NOTIFIER_ERROR_CODES
+                    else "unknown_error"
+                )
+
+        self._upsert_alert_row(
+            alert_key=alert_key,
+            severity=existing["severity"],
+            state="inactive",
+            first_seen_utc=existing["first_seen_utc"],
+            last_sent_utc=existing["last_sent_utc"],
+            occurrence_count=int(existing["occurrence_count"]),
+            resolved_utc=now_str,
+            payload=payload,
+        )
+        return {
+            "action": "recovered" if was_sent else "cleared_silently",
+            **send_res,
+        }
+
+    def build_digest_message(self, *, now_utc: datetime | None = None) -> str:
+        """Build a plain-text Brussels morning health summary (zero secrets)."""
+        now = utc_now(now_utc)
+        local_date = brussels_date_str(now)
+        datasets = self.store.list_dataset_states()
+        breakers = self.store.list_circuit_breakers() if hasattr(self.store, "list_circuit_breakers") else self._list_breakers()
+        budgets = self.store.list_budgets()
+
+        counts = {"current": 0, "warning": 0, "unavailable": 0, "bootstrapping": 0}
+        healed_24h = 0
+        actions: list[str] = []
+        for ds in datasets:
+            st = ds["status"]
+            counts[st] = counts.get(st, 0) + 1
+            healed_24h += int(ds.get("auto_healed_count_24h") or 0)
+            if ds.get("action_required"):
+                actions.append(f"{ds['dataset_id']}:{ds['action_required']}")
+
+        open_breakers = [
+            f"{b['provider']}({b['state']})"
+            for b in breakers
+            if b["state"] != "closed"
+        ]
+        budget_parts = [
+            f"{b['budget_key']}:{b['used_units']}/{b['max_units']}@{b['unlock_at_utc']}"
+            for b in budgets
+        ]
+
+        lines = [
+            f"Daily Freshness Digest ({local_date} Europe/Brussels)",
+            f"Datasets: current={counts['current']} warning={counts['warning']} unavailable={counts['unavailable']} bootstrapping={counts['bootstrapping']}",
+            f"Auto-healed 24h: {healed_24h}",
+            f"Open breakers: {', '.join(open_breakers) if open_breakers else 'none'}",
+            f"Budgets: {', '.join(budget_parts) if budget_parts else 'none'}",
+            f"Action required: {', '.join(actions) if actions else 'none'}",
+        ]
+        return "\n".join(lines)
+
+    def _list_breakers(self) -> list[dict[str, Any]]:
+        with self.store.read_conn() as conn:
+            return [dict(r) for r in conn.execute("SELECT * FROM circuit_breakers ORDER BY provider").fetchall()]
+
+    def maybe_send_daily_digest(
+        self,
+        *,
+        now_utc: datetime | None = None,
+        digest_time_brussels: dtime = DEFAULT_DIGEST_TIME,
+        worker_name: str = "freshness-supervisor",
+    ) -> dict[str, Any]:
+        """Send once per Europe/Brussels calendar day at/after `digest_time_brussels`."""
+        now = utc_now(now_utc)
+        local_dt = now.astimezone(BRUSSELS_TZ)
+        today_brussels = local_dt.date().isoformat()
+        if local_dt.time() < digest_time_brussels:
+            return {"sent": False, "reason": "before_digest_window"}
+
+        hb = self.store.get_heartbeat(worker_name)
+        if hb is not None and hb.get("last_digest_date_brussels") == today_brussels:
+            return {"sent": False, "reason": "already_sent_today"}
+
+        if not self.configured:
+            return {"sent": False, "reason": "not_configured"}
+
+        msg = self.build_digest_message(now_utc=now)
+        res = self.send_text(msg)
+        if not res["sent"]:
+            return res
+
+        with self.store.write_tx() as conn:
+            row = conn.execute(
+                "SELECT worker_name FROM supervisor_heartbeat WHERE worker_name = ?",
+                (worker_name,),
+            ).fetchone()
+            if row is None:
+                now_str = iso_z(now)
+                conn.execute(
+                    "INSERT INTO supervisor_heartbeat "
+                    "(worker_name, pid, started_at_utc, last_tick_utc, last_tick_mono, "
+                    "bootstrapping, active_jobs_json, revision, last_digest_date_brussels) "
+                    "VALUES (?, ?, ?, ?, ?, 0, '[]', 1, ?)",
+                    (worker_name, os.getpid(), now_str, now_str, 0.0, today_brussels),
+                )
+            else:
+                conn.execute(
+                    "UPDATE supervisor_heartbeat SET last_digest_date_brussels = ? WHERE worker_name = ?",
+                    (today_brussels, worker_name),
+                )
+        return {"sent": True, "digest_date_brussels": today_brussels}

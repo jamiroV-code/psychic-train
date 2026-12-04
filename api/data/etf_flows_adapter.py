@@ -128,7 +128,7 @@ def _record_attempt(outcome: str) -> None:
     try:
         marker = _attempt_marker_path()
         marker.parent.mkdir(parents=True, exist_ok=True)
-        marker.write_text(f"{_utc_today()}|{outcome}", encoding="utf-8")
+        cache._atomic_write_bytes(f"{_utc_today()}|{outcome}".encode("utf-8"), marker)
     except OSError:
         pass
 

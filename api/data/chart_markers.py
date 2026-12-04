@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 
-from api.data import watchlist
+from api.data import cache, watchlist
 from api.models.chart_markers import ChartMarker, ChartMarkerCollection, ChartMarkerCreate, ChartMarkerFile
 
 _LOCK = threading.Lock()
@@ -113,7 +113,7 @@ def _replace(path: Path, authority: ChartMarkerCollection) -> None:
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temporary, path)
+        cache._replace_atomic(temporary, path)
         temporary = None
     except (OSError, UnicodeError) as exc:
         raise _storage_error() from exc

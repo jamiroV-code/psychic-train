@@ -21,6 +21,7 @@ import json
 import math
 import os
 import shutil
+import threading
 import time
 import uuid
 from dataclasses import dataclass
@@ -147,6 +148,8 @@ def _coin_snapshot(coins: list[str]) -> tuple[dict, dict]:
 _STAGING_PREFIX = "spreads.tmp"
 _STALE_STAGING_AGE_S = 3600.0
 _SWAP_ATTEMPTS = 5
+_SWAP_LOCK = threading.Lock()
+_RECOMPUTE_LOCK = threading.Lock()
 
 
 def _sweep_stale_staging(parent: Path) -> None:
@@ -178,7 +181,7 @@ def _swap_into_place(staging: Path, spreads_dir: Path) -> None:
         if backups and not spreads_dir.exists():
             for backup in reversed(backups):
                 try:
-                    os.replace(backup, spreads_dir)
+                    cache._replace_atomic(backup, spreads_dir)
                 except OSError:
                     continue
                 backups.remove(backup)
@@ -188,15 +191,15 @@ def _swap_into_place(staging: Path, spreads_dir: Path) -> None:
         moved_old = False
         try:
             try:
-                os.replace(spreads_dir, old)
+                cache._replace_atomic(spreads_dir, old)
                 moved_old = True
             except FileNotFoundError:
                 pass
-            os.replace(staging, spreads_dir)
+            cache._replace_atomic(staging, spreads_dir)
         except OSError:
             if moved_old:
                 try:
-                    os.replace(old, spreads_dir)
+                    cache._replace_atomic(old, spreads_dir)
                 except OSError:
                     # Another writer or transient filesystem failure blocked restoration.
                     # Retry from this preserved backup on the next attempt.
@@ -205,7 +208,7 @@ def _swap_into_place(staging: Path, spreads_dir: Path) -> None:
                 if not spreads_dir.exists():
                     for backup in reversed(backups):
                         try:
-                            os.replace(backup, spreads_dir)
+                            cache._replace_atomic(backup, spreads_dir)
                         except OSError:
                             continue
                         backups.remove(backup)
@@ -233,10 +236,8 @@ def compute_and_persist() -> ComputeSummary:
     results = [stats.compute_pair_stats(frames[a], frames[b], a, b) for a, b in pairs]
     p_bh = stats.bh_adjust(results)
 
-    # Invalidate first: from here until provenance is rewritten, readers see results_unavailable.
     prov_path = cache.pairs_provenance_path()
     prov_path.parent.mkdir(parents=True, exist_ok=True)  # E9
-    prov_path.unlink(missing_ok=True)
 
     spreads_dir = cache.pairs_spreads_dir()
     spreads_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -249,22 +250,23 @@ def compute_and_persist() -> ComputeSummary:
                 cache._atomic_to_parquet(
                     _spread_frame(r.spread), staging / cache.pairs_spread_path(r.symbol_a, r.symbol_b).name
                 )
-        _swap_into_place(staging, spreads_dir)
+        table = pd.DataFrame([_row(r, p) for r, p in zip(results, p_bh)])
+        provenance = {
+            "computed_at": _utc_now_iso(),
+            "universe": coins,
+            "per_coin_last_bar_date": last_bar,
+            "per_coin_bar_count": bar_count,
+            "statsmodels_version": statsmodels.__version__,
+            "eg_autolag": stats.EG_AUTOLAG,
+        }
+        with _SWAP_LOCK:
+            # Invalidate first: from here until provenance is rewritten, readers see results_unavailable.
+            prov_path.unlink(missing_ok=True)
+            _swap_into_place(staging, spreads_dir)
+            cache._atomic_to_parquet(table, cache.pairs_results_path())
+            cache._atomic_write_bytes(json.dumps(provenance, indent=2).encode("utf-8"), prov_path)
     finally:
         shutil.rmtree(staging, ignore_errors=True)  # a failed run's partial staging; gone after a swap
-
-    table = pd.DataFrame([_row(r, p) for r, p in zip(results, p_bh)])
-    cache._atomic_to_parquet(table, cache.pairs_results_path())
-
-    provenance = {
-        "computed_at": _utc_now_iso(),
-        "universe": coins,
-        "per_coin_last_bar_date": last_bar,
-        "per_coin_bar_count": bar_count,
-        "statsmodels_version": statsmodels.__version__,
-        "eg_autolag": stats.EG_AUTOLAG,
-    }
-    cache._atomic_write_bytes(json.dumps(provenance, indent=2).encode("utf-8"), prov_path)
 
     counts = {s: 0 for s in ("ok", "insufficient_overlap", "coin_unavailable")}
     for r in results:
@@ -357,9 +359,10 @@ def recompute_if_needed() -> ComputeSummary | None:
     The refresh worker calls this after each tick so the pair screener follows
     the OHLCV cache without a manual `compute_pairs` run. Cache reads only.
     """
-    if _load(pairs_universe.load_universe()).status == "fresh":
-        return None
-    return compute_and_persist()
+    with _RECOMPUTE_LOCK:
+        if _load(pairs_universe.load_universe()).status == "fresh":
+            return None
+        return compute_and_persist()
 
 
 def _summary_fields(row: dict) -> dict:

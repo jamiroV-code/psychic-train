@@ -100,9 +100,7 @@ def _rate_numbers(headers: Mapping) -> dict:
 
 def _atomic_bytes(data: bytes, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_bytes(data)
-    os.replace(tmp, path)
+    cache._atomic_write_bytes(data, path)
 
 
 def run_id(collected_at: datetime) -> int:

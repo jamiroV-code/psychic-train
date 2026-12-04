@@ -93,7 +93,8 @@ def _write(tickers: list[str]) -> None:
             fh.write("\n")
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, path)
+        from api.data import cache
+        cache._replace_atomic(tmp, path)
     except BaseException:
         try:
             os.unlink(tmp)

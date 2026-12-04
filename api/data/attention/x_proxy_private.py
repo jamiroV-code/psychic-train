@@ -303,7 +303,8 @@ def atomic_bytes(path: Path, data: bytes, *, service_sid: str | None = None):
             stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temporary, path)
+        from api.data import cache
+        cache._replace_atomic(temporary, path)
         if os.name == "posix":
             fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
             try:

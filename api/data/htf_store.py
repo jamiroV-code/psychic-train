@@ -225,7 +225,30 @@ def merge_series(old, incoming):
     return result
 
 
-def publish_generation(dataset, evidence, history, raw_snapshots=(), root=None, *, comparison=None, expected_generation=_UNSET):
+def record_first_seen_audit(store, dataset: HtfDataset, *, observed_at_utc: datetime | str | None = None) -> dict[str, int]:
+    """Record or update `first_seen_audit` rows for every series in `dataset`."""
+    from api.data import staging_quarantine
+    from api.data.supervisor_store import iso_z
+
+    totals = {"inserted": 0, "revised": 0, "unchanged": 0}
+    default_ts = iso_z(observed_at_utc) if observed_at_utc is not None else dataset.audit.get("collected_at") or iso_z()
+    for key, series in sorted(dataset.series.items()):
+        ds_id = f"htf_{re.sub(r'[^a-z0-9_]+', '_', key.lower()).strip('_')}"
+        if not ds_id:
+            continue
+        by_ts: dict[str, dict[str, object]] = {}
+        for day, val in series.values.items():
+            seen_ts = series.first_seen.get(day) or default_ts
+            by_ts.setdefault(seen_ts, {})[day] = val
+        for seen_ts, obs in sorted(by_ts.items()):
+            counts = staging_quarantine.record_first_seen_revisions(store, ds_id, obs, seen_ts)
+            totals["inserted"] += counts["inserted"]
+            totals["revised"] += counts["revised"]
+            totals["unchanged"] += counts["unchanged"]
+    return totals
+
+
+def publish_generation(dataset, evidence, history, raw_snapshots=(), root=None, *, comparison=None, expected_generation=_UNSET, audit_store=None):
     root = private_root(root)
     _evidence(evidence)
     compact = [{k: row[k] for k in ('data_day', 'score', 'status', 'reason', 'profile', 'expected_weight', 'available_weight', 'availability_basis')} for row in history]
@@ -274,6 +297,8 @@ def publish_generation(dataset, evidence, history, raw_snapshots=(), root=None, 
         if not archive.exists():
             cache._atomic_write_bytes(canonical(pointer).encode('utf-8'), archive)
         cache._atomic_write_bytes(canonical(pointer).encode('utf-8'), _file(root, 'current.json'))
+        if audit_store is not None:
+            record_first_seen_audit(audit_store, dataset)
         return generation
     except sqlite3.Error as exc:
         raise StoreError('HTF writer is busy or unavailable; active evidence is preserved') from exc

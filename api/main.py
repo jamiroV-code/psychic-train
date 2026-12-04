@@ -44,7 +44,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 
 # NOTE (RFC-002/RFC-003 scope): routers/regime.py (item 42) and
 # routers/narrative.py (item 56) are now both wired in.
-from api.data import attention_pc_refresh, equities_refresh, refresh_worker, spot_volume_refresh
+from api.data import attention_pc_refresh, equities_refresh, freshness_supervisor, refresh_worker, spot_volume_refresh
 from api.analytics.perp import registry as perp_registry
 from api.routers import attention as attention_router
 from api.routers import discovery as discovery_router
@@ -59,23 +59,33 @@ async def lifespan(_app: FastAPI):
     logging.getLogger(__name__).info(
         "Perp model modules loaded: %s", sorted({model.module for model in models}),
     )
-    refresh_worker.start_from_env()
-    equities_refresh.start_from_env()
+    sup = freshness_supervisor.start_from_env(
+        initial_delay_seconds=refresh_worker.FIRST_TICK_DELAY_SECONDS,
+    )
+    if sup is not None:
+        refresh_worker.install_supervisor_bridge(sup)
+        equities_refresh.install_supervisor_bridge(sup)
+        spot_volume_refresh.install_supervisor_bridge(sup)
+    else:
+        refresh_worker.mark_disabled_from_env()
+        equities_refresh.mark_disabled_from_env()
     attention_pc_refresh.start_from_env()
-    spot_volume_refresh.start_from_env()
     try:
         yield
     finally:
         try:
-            refresh_worker.stop_worker()
+            freshness_supervisor.stop_supervisor()
         finally:
             try:
-                equities_refresh.stop_worker()
+                refresh_worker.stop_worker()
             finally:
                 try:
-                    attention_pc_refresh.stop_worker()
+                    equities_refresh.stop_worker()
                 finally:
-                    spot_volume_refresh.stop_worker()
+                    try:
+                        attention_pc_refresh.stop_worker()
+                    finally:
+                        spot_volume_refresh.stop_worker()
 
 
 app = FastAPI(title="Momentum Screener API", lifespan=lifespan)

@@ -125,7 +125,7 @@ def _publish(ticker, meta):
             json.dump(meta, stream)
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(tmp, root / "ticker.json")
+        cache._replace_atomic(tmp, root / "ticker.json")
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)

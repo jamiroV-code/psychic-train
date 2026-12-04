@@ -141,7 +141,8 @@ def _rewrite(p: Path, data: bytes) -> None:
             if mode is not None:
                 os.chmod(tmp, mode)
             os.fsync(f.fileno())
-        os.replace(tmp, p)
+        from api.data import cache
+        cache._replace_atomic(tmp, p)
     except BaseException:
         try:
             os.unlink(tmp)

@@ -34,14 +34,18 @@ identity and is therefore never converted or combined here.
 from __future__ import annotations
 
 import io
+import os
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Literal
+from datetime import datetime, timezone
+from typing import Iterator, Literal
 
 import httpx
 import pandas as pd
 
-from api.data import cache
+from api.data import cache, staging_quarantine
 
 FRED_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 MAX_RETRIES = 3
@@ -82,6 +86,39 @@ class FredSeriesResult:
     status: Status
 
 
+_cached_reads_only: ContextVar[bool] = ContextVar("fred_cached_reads_only", default=False)
+
+
+@contextmanager
+def cached_reads_only() -> Iterator[None]:
+    """Serve from cache only without issuing external FRED HTTP requests."""
+    token = _cached_reads_only.set(True)
+    try:
+        yield
+    finally:
+        _cached_reads_only.reset(token)
+
+
+def record_first_seen(
+    store,
+    series_id: str,
+    df: pd.DataFrame,
+    *,
+    observed_at_utc: datetime | str | None = None,
+) -> dict[str, int]:
+    """Persist observation hashes in `first_seen_audit` for a FRED series."""
+    if df is None or df.empty:
+        return {"inserted": 0, "revised": 0, "unchanged": 0}
+    observations: dict[str, float] = {}
+    for row_date, row_val in zip(df["date"], df["value"]):
+        ts = pd.Timestamp(row_date)
+        obs_key = ts.date().isoformat()
+        observations[obs_key] = float(row_val)
+    when = observed_at_utc if observed_at_utc is not None else datetime.now(timezone.utc)
+    ds_id = f"fred_{series_id.lower()}"
+    return staging_quarantine.record_first_seen_revisions(store, ds_id, observations, when)
+
+
 def _fetch_csv_with_backoff(client: httpx.Client, series_id: str) -> str | None:
     for attempt in range(MAX_RETRIES):
         try:
@@ -115,7 +152,13 @@ def _parse_csv(text: str, series_id: str) -> pd.DataFrame:
     return df.dropna(subset=["date", "value"])[["date", "value"]]
 
 
-def fetch_series(series_id: str, client: httpx.Client | None = None) -> FredSeriesResult:
+def fetch_series(
+    series_id: str,
+    client: httpx.Client | None = None,
+    *,
+    store=None,
+    now_utc: datetime | None = None,
+) -> FredSeriesResult:
     """Fetch (or serve cached) one FRED series' full history, cache-first.
 
     A live-fetch failure or malformed/empty response falls back to the
@@ -125,6 +168,13 @@ def fetch_series(series_id: str, client: httpx.Client | None = None) -> FredSeri
     cache.bootstrap_cache_dirs()
 
     age = cache.liquidity_series_age_seconds(series_id)
+    if _cached_reads_only.get():
+        cached = cache.read_liquidity_series(series_id)
+        if cached is None or cached.empty:
+            return FredSeriesResult(series_id=series_id, df=pd.DataFrame(columns=["date", "value"]), status="unavailable")
+        status: Status = "ok" if (age is not None and age < FRESH_TTL_SECONDS) else "stale"
+        return FredSeriesResult(series_id=series_id, df=cached, status=status)
+
     if age is not None and age < FRESH_TTL_SECONDS:
         fresh_cached = cache.read_liquidity_series(series_id)
         if not fresh_cached.empty:
@@ -143,10 +193,26 @@ def fetch_series(series_id: str, client: httpx.Client | None = None) -> FredSeri
     if text is not None:
         try:
             fetched = _parse_csv(text, series_id)
+            staging_quarantine.validate_staging_frame(fetched, numeric_columns=("value",))
+        except staging_quarantine.StagingValidationError:
+            fetched = pd.DataFrame(columns=["date", "value"])
         except Exception:
             fetched = pd.DataFrame(columns=["date", "value"])
         if not fetched.empty:
             cache.write_liquidity_series(series_id, fetched)
+            try:
+                target_store = store
+                if target_store is None and (
+                    os.environ.get("SCREENER_DATA_ROOT")
+                    or not cache._same_path(cache.CACHE_ROOT, cache.DEFAULT_CACHE_ROOT)
+                ):
+                    from api.data.supervisor_store import SupervisorStore
+
+                    target_store = SupervisorStore()
+                if target_store is not None:
+                    record_first_seen(target_store, series_id, fetched, observed_at_utc=now_utc)
+            except Exception:
+                pass
             return FredSeriesResult(series_id=series_id, df=fetched, status="ok")
 
     if cached is None or cached.empty:

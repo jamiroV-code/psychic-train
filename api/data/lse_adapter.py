@@ -186,7 +186,7 @@ def _write_cache(symbol: str, timeframe: str, df: pd.DataFrame, fetched_at: pd.T
             json.dump({"fetched_at": fetched_at.isoformat(), "schema": SIDECAR_SCHEMA, "frame_identity": identity}, fh)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, sidecar)
+        cache._replace_atomic(tmp, sidecar)
     except BaseException:
         try:
             os.unlink(tmp)
