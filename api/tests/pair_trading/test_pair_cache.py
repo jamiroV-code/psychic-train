@@ -58,3 +58,19 @@ def test_new_bar_boundary_is_a_new_entry(computes):
     build("LGT", "SHT")
     build("LGT", "SHT", now=NOW.replace(hour=13))
     assert len(computes) == 2
+
+
+def test_context_split_moves_only_the_exposure_and_reuses_rows(tmp_path, monkeypatch):
+    from api.analytics.pair_trading import pair_context
+    from api.tests.pair_trading import test_co_movement_coverage as cov
+
+    install(tmp_path, monkeypatch, registry=cov.registry())
+    cov.write_store()
+    seen = []
+    real = pair_context._compute
+    monkeypatch.setattr(pair_context, "_compute", lambda *a, **k: seen.append(1) or real(*a, **k))
+    a = pair_context.build_context("FUL", "UCX", "1h", "30d", 0.5, cov.NOW, universe=cov.universe())
+    b = pair_context.build_context("FUL", "UCX", "1h", "30d", 0.7, cov.NOW, universe=cov.universe())
+    assert len(seen) == 1
+    assert a.btc_exposure_at_split.value != b.btc_exposure_at_split.value
+    assert a.model_copy(update={"wl": 0.7, "btc_exposure_at_split": b.btc_exposure_at_split}) == b
