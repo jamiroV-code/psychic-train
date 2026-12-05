@@ -574,6 +574,30 @@ REF-facing numbers from F4 (for Main's REF 16.2 update): row 3 needs 2 pages of 
 
 Next: the independent EVL.
 
+### EVL + review (P04EVLReview, 05-12-26)
+
+Independent EVL and code review, Opus. Code `8f88b043` (F4 record `a1705528`, review fixes `8f88b043`; `6b206ec0` is process only, `git diff --stat 8f88b043..6b206ec0 -- api web` empty). Pinned temp worktree `$TEMP/p04evl2` at `8f88b043` (`core.autocrlf=false`, `UV_LINK_MODE=copy`), removed after; read-only on source, no live request, no cache touched, Main's preview (8150/3150) untouched, manifest not staged, no commit.
+
+| Gate | Result |
+|---|---|
+| `UV_FROZEN=1 uv run --project api pytest api/ -q` | 5285 passed, 16 skipped, 13 deselected, 0 failed (35 min; baseline 5126 / 16 / 11 plus this phase's tests, two opt-in integration pins deselected; F5 had 5282, +3 review-fix tests) |
+| `pnpm --filter web test` | 833 passed in 84 files (baseline 810 / 82) |
+| `tsc --noEmit --incremental false` | exit 0 |
+| `pnpm build:islands`; `pnpm --filter web build` | exit 0; `/pair-trading/pair` built |
+| E2E `pair-trading-pair pair-trading-screen pairs screener narrative contrast perp perp-label-scope` (default ports, run alone) | 105 passed, 1 failed: `narrative.spec.ts:192` at 375px, the known baseline flake; re-run alone 3 of 3 passed. So 106 of 106 (92 baseline + 8 Pair + 4 contrast + 2 perp-label-scope). Two earlier attempts are void: a stale `E2E_API_PORT` override in the EVL shell left the specs that call `127.0.0.1:8001` directly refused (12 failures, harness error, not code) |
+| Four forbidden-path diffs vs `1785e033` | all empty |
+| Own-lines diffs | `bar_store.py` and `co_movement.py` 0 removed lines vs base (the `leg_rows(..., read=)` change edits Phase 04's own added function); other shared files as F5; Screen spec now 4 granted lines (the one-line split) |
+| `git diff --check`, `ls-files --eol`, manifest | clean; every changed file `i/lf`; manifest untracked, 0 commits name it |
+| `validate-plan-artifact.mjs`, `validate-phase-stub.mjs` | 0 failures, 0 warnings (after this section) |
+
+Review (diff `1785e033..8f88b043 -- api web`): ratio, `R_0` from the anchor opens, leg changes, the fixed-amount fraction and dollars equal REF 8.5 and both worked checks (`test_pair_golden.py`, exact fractions); gap runs with real start and end at the leading, inner and trailing edges; one `prov` per value with the limiting leg named; "via CoinGecko" rows never joined to a bar row and never summed; rows 2 and 3 through `coingecko_client.get` (ledger, key only in `x-cg-demo-api-key`), row 2 at most 4 coins per hourly tick, row 3 capped at 5 pages with a named `capped` state; cache keys as P1-P3 (and `store_token` covers `_status/*.json`); missing values read their state, never 0 (API and `Figure`); REF 13 wording held (no verdict word; buyer-/seller-initiated only).
+
+Earlier findings closed by `8f88b043`: (Medium) BTC exposure `prov` was the long leg's only: now the older leg, both named (`test_exposure_provenance_is_the_older_leg_and_names_both`); (Medium) `/pair/context` read the bars twice: now one read passed to `leg_rows` (`test_one_store_read_per_context`; same window as `co_movement._read`); (Low) activity cache missing a CoinGecko status change: withdrawn, `store_token` already covers it (`test_a_coingecko_failure_shows_in_the_next_activity_call`); (Low) Screen spec two statements on one line: split. Private calls kept and recorded: `co_movement._validate`, `_Ctx` in `pair_context.py`; `sources._read_status` in `activity.py`.
+
+Open findings: none Critical, High or Medium. Low: (1) `activity.py` `_cg` sets `unavailable_since` to the request time for an unreadable stored copy with no failed run (a time not observed; fix: leave it `None` or use the file's `fetched_at`); (2) seller-initiated volume sums `volume_base` with pandas' NaN skip, so one bar with taker-buy but no base volume would undercount instead of reading `missing` (fix: `missing` when any `volume_base` is NaN); (3) the three recorded private calls (fix later only by a public name in their owning phase).
+
+Verdict: **PASS**. Phase 04 at `8f88b043` meets the Exit Gate and P04-1 to P04-21 on the evidence above (F4 and P04-20 from the Execution Record).
+
 ---
 
 ## Resume and Execution Handoff
