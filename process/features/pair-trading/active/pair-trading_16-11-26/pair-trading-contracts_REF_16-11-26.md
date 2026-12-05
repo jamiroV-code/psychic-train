@@ -815,16 +815,16 @@ Counting basis: 76 coins (the reviewed `identity.json`, 20-11-26), 14 of them wi
 |---|---|---|---|
 | 1 | hourly | 744 | 1 call (≤ 250 ids) x 24 x 31 |
 | 2 | daily | 2,459 | 76 x 32.35, page 1 only (O-CG-STORE); a second page or a per-exchange request (`exchange_ids` takes one exchange) is a new owner decision under the headroom rule |
-| 3 | every 4 h | 186 | 6 x 31, one page of 250 per run (59 coins, 218 verified perp rows on 28-11-26); each extra page per run adds 186 |
+| 3 | every 4 h | 372 | 6 x 31 x 2 pages: measured at Phase 04 F4 (04-12-26 to 05-12-26: every run needed 2 pages, 271 rows; 210 of 218 verified perp rows matched); capped at 5 pages per run (Main 04-12-26), worst case 930 |
 | 4 | daily | 2,459 | 76 x 32.35 (P06Validate2: ~328 at weekly) |
 | 5 | monthly history + daily latest | 529 | 76 monthly + 14 x 32.35 = 453 (the one-time 365-day backfill, 76 calls, falls in its own month and fits that month's headroom) |
 | 6 | hourly | 744 | 24 x 31 |
 | 7 | daily | 32 | 1 x 32.35 |
 | 8 | daily | 324 | ~10 calls a run (holdings for the coins CoinGecko lists plus entity transactions; ~40 a month at weekly) x 32.35 |
 | 9 | weekly | ≥ 673 | 76 x 2 exchanges x ≥ 1 page x 31 / 7 (P06Validate2: ≥ 655 at 74 coins) |
-| Total | | 8,150 | |
+| Total | | 8,336 | row 3 measured (F4); was 8,150 |
 | Owner cap (ledger) | | 9,500 per UTC month; 50 per 60 s | |
-| Left under the cap | | ~1,350 (14% of the cap) | paging of rows 2 and 9, calls after a 429 back-off, owner-PC shape probes, the row-5 backfill month |
+| Left under the cap | | ~1,164 (12% of the cap); worst case with row 3 at the 5-page cap: 8,894 total, ~606 left | paging of rows 2 and 9, calls after a 429 back-off, owner-PC shape probes, the row-5 backfill month |
 | Plan allowance | | 10,000; 500 kept outside the cap | |
 
 Fit: 8,150 is under 9,500 with ~1,350 left, before row-2 paging. Row 2 is the one row that may not fit: `/coins/{id}/tickers` without `exchange_ids` lists every venue, so large coins need more than one page, and the pages per coin are not measured yet. About 41 extra coin-pages per daily cycle fit in the headroom (1,350 / 32.35); more than that does not fit at a daily cadence. Phase 04 records pages per coin at RESEARCH on the owner's PC; if the measured total passes 9,500, Phase 04 stops and the owner chooses (for example a page limit per coin, an `exchange_ids` filter, or fewer coins), since a cadence slower than daily is no longer allowed (O-CG-STORE). No row is trimmed silently.
