@@ -97,3 +97,20 @@ def test_a_new_row2_file_shows_in_the_next_activity_call(tmp_path, monkeypatch):
     ta.store_cg(tickers=[ta.ticker("binance", "USDT", spread=0.07)], fetched=ta.NOW - timedelta(minutes=5))
     second = ta.build()
     assert len(seen) == 2 and second.legs.long.rows[1].spread.value == 0.07
+
+
+def test_a_coingecko_failure_shows_in_the_next_activity_call(tmp_path, monkeypatch):
+    from api.analytics.pair_trading import activity
+    from api.data.pair_trading import coingecko_store, sources
+    from api.tests.pair_trading import test_activity as ta
+    from api.tests.pair_trading.cg_fakes import FakeCodec
+
+    monkeypatch.setattr(coingecko_store, "DEFAULT_CODEC", FakeCodec())
+    install(tmp_path, monkeypatch, registry=ta.registry())
+    ta.approve_cg()
+    ta.write_fx("usdt-usd")
+    ta.write_spot("alpha-coin", "binance-spot", "ALPUSDT", "USDT")
+    ta.store_cg(tickers=[ta.ticker("binance", "USDT")])
+    assert ta.build().legs.long.rows[1].spread.state == "ok"
+    sources.record_status(activity.TICKERS, ok=False, at="2026-11-19T12:20:00Z", reason="Demo key rejected")
+    assert ta.build().legs.long.rows[1].spread.state == "source-unavailable"

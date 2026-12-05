@@ -127,7 +127,8 @@ test.describe("/pair-trading", () => {
     await page.goto("/pair-trading");
     await expect(page.getByTestId("pt-coin-table")).toBeVisible();
     await page.getByText(/^Sources \(/).click();
-    await expect(page.getByTestId("pt-section-nav").locator("a")).toHaveText(["Screen", "Pair"]); await expect(page.getByTestId("pt-section-nav").locator('a[aria-current="page"]')).toHaveText("Screen");
+    await expect(page.getByTestId("pt-section-nav").locator("a")).toHaveText(["Screen", "Pair"]);
+    await expect(page.getByTestId("pt-section-nav").locator('a[aria-current="page"]')).toHaveText("Screen");
     await expect(page.locator('main [data-testid^="pt-ratio"], main [data-testid^="pt-headline"]')).toHaveCount(0);
     await expect(page.locator('main [data-testid^="pt-supply"], main [data-testid^="pt-conditions"]')).toHaveCount(0);
     await expect(page.locator("main").getByText(/open in pair view/i)).toHaveCount(0);

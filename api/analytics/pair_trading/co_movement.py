@@ -432,10 +432,12 @@ def _grid(coin, pu, now) -> CoMoveGridResponse:
 # --- legs only (Phase 04 Step B1a, CR-P04-4; the functions above are unchanged) ----------------------------------
 
 def leg_rows(coin_ids: list[str], with_id: str, tf: str, window: str, now: datetime, *,
-             universe: universe_data.PairUniverse | None = None) -> list[CoMoveRow]:
+             universe: universe_data.PairUniverse | None = None,
+             read: dict[str, bar_store.UsdBarSeries] | None = None) -> list[CoMoveRow]:
     """The `build_co_movement(tf, window, [], with_symbol=<with_id's symbol>)` rows of `coin_ids` only, in the
     order given, from one read of those coins, `with_id` and `btc-reference`. The row code repeats `_compute`'s
-    loop (the add-only grant forbids a shared helper); `test_co_movement_legs.py` holds the two equal."""
+    loop (the add-only grant forbids a shared helper); `test_co_movement_legs.py` holds the two equal. `read` lets a
+    caller pass the same batched read (`read_window`) it uses itself, so the bars are read once."""
     _validate(tf, window)
     pu = universe if universe is not None else universe_data.load(pd.Timestamp(now).date())
     by_id = {c.coin_id: c for c in pu.coins if c.coin_id}
@@ -443,7 +445,7 @@ def leg_rows(coin_ids: list[str], with_id: str, tf: str, window: str, now: datet
         if cid not in by_id:
             raise LegNotFound(f"{cid} is not in the Pair Trading list")
     leg = by_id[with_id]
-    read = _read(list(dict.fromkeys([*coin_ids, with_id, BTC_SERIES])), tf, now)
+    read = read if read is not None else _read(list(dict.fromkeys([*coin_ids, with_id, BTC_SERIES])), tf, now)
     rows = sources.load()
     btc = read[BTC_SERIES]
     bkey = _btc_key(btc)

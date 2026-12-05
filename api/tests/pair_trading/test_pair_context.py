@@ -114,3 +114,25 @@ def test_no_neutral_split_or_hedge_field():
     names = " ".join(pc.PairContextResponse.model_fields).lower()
     for w in ("neutral", "hedge", "score", "verdict", "optimal"):
         assert w not in names
+
+
+def test_one_store_read_per_context(monkeypatch):
+    write_store()
+    seen = []
+    real = bar_store.read_usd_bars_many
+    monkeypatch.setattr(bar_store, "read_usd_bars_many", lambda ids, *a, **k: seen.append(list(ids)) or real(ids, *a, **k))
+    ctx("FUL", "UCX")
+    assert seen == [["full-fixture", "usdc-fixture", "btc-reference"]]
+
+
+def test_exposure_provenance_is_the_older_leg_and_names_both():
+    write_store()
+    r = ctx("FUL", "UCX")
+    core = pc._Core(fields={}, rows=(
+        r.legs.long.model_copy(update={"beta_btc": r.legs.long.beta_btc.model_copy(update={"prov": r.legs.long.beta_btc.prov.model_copy(update={"observed_at": "2026-11-18T12:00:00Z"})})}),
+        r.legs.short.model_copy(update={"beta_btc": r.legs.short.beta_btc.model_copy(update={"prov": r.legs.short.beta_btc.prov.model_copy(update={"observed_at": "2026-11-18T10:00:00Z"})})})),
+        symbols=("FUL", "UCX"))
+    e = pc._exposure(0.5, core)
+    assert e.prov.observed_at == "2026-11-18T10:00:00Z"                 # the older of the two betas
+    assert e.prov.source_id == r.legs.short.beta_btc.prov.source_id
+    assert "FUL" in e.prov.source_label and "UCX" in e.prov.source_label
