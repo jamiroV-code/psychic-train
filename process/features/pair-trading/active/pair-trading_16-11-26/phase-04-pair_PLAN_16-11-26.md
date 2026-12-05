@@ -572,6 +572,8 @@ Review fixes (P04EVLReview partial findings via Main, 05-12-26): `/pair/context`
 
 REF-facing numbers from F4 (for Main's REF 16.2 update): row 3 needs 2 pages of 250 per run (271 rows, 59 coins, three exchanges), so row 3 is 6 x 31 x 2 = 372 calls a month (plan 186); all rows 8,150 - 186 + 372 = 8,336 of 9,500 (headroom 1,164); the 5-page cap keeps the worst case at 6 x 31 x 5 = 930 (total 8,894).
 
+Final EVL Lows (via Main, 05-12-26): `activity._cg` no longer dates an unreadable stored CoinGecko copy by the request time; without a failed run `unavailable_since` is None (only a failed run dates it); a 24 h venue window with a bar lacking base volume makes the seller-initiated volume `missing` ("base volume absent in k of 24 bars"), never a sum that skips the bar. Tests `test_unreadable_copy_without_a_failed_run_has_no_unavailable_since` and `test_a_bar_without_base_volume_makes_seller_initiated_missing`: red 20:31:17 (2 failed), green 20:32:11 (`test_activity.py` + `test_pair_router.py` 44 passed).
+
 Next: the independent EVL.
 
 ### EVL + review (P04EVLReview, 05-12-26)

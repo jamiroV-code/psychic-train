@@ -252,3 +252,26 @@ def test_leg_without_a_market_and_spot_perp_gap_on_spot_rows():
     r = build("ALP", "GMA")
     assert r.legs.short.state == "no-market-data-source" and r.legs.short.rows == []
     assert rows(r)[0].perp_spot_gap.reason == "spot market"
+
+
+def test_unreadable_copy_without_a_failed_run_has_no_unavailable_since(monkeypatch):
+    store_cg(tickers=[ticker("binance", "USDT")])
+    monkeypatch.setattr(coingecko_store, "DEFAULT_CODEC", RaisingCodec())
+    s = rows(build())[1].spread
+    assert s.state == "source-unavailable" and s.reason == coingecko_store.UNREADABLE
+    assert s.value is None and s.unavailable_since is None
+    from api.data.pair_trading import sources as src
+    cg = activity._cg(TICKERS, "alpha-coin", src.load(), NOW)
+    assert cg.state == "source-unavailable" and cg.since is None          # no failed run: not the request time
+
+
+def test_a_bar_without_base_volume_makes_seller_initiated_missing():
+    screen.clear_cache()
+    rows_ = bars(END - timedelta(hours=24), 24, "1h", source_id="bybit-spot", market="BTAUSDT", quote="USDT",
+                 price=10.0, volume_quote=1000.0, volume_base=1000.0, taker_buy_base=600.0)
+    rows_[7]["volume_base"] = None
+    bar_store.write_bars("beta-coin", "bybit-spot", "BTAUSDT", "1h", rows_, now=NOW)
+    y = rows(build(), "short")[0]
+    assert y.buyer_initiated_volume.value == pytest.approx(14400.0)
+    assert y.seller_initiated_volume.state == "missing" and y.seller_initiated_volume.value is None
+    assert "base volume" in y.seller_initiated_volume.reason

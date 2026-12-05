@@ -152,8 +152,10 @@ def _venue_row(s: bar_store.UsdBarSeries, m, rows) -> ActivityRow:
     else:
         buy = float(taker.sum())
         measures["buyer_initiated_volume"] = val(buy, "coins, 24 h")
-        measures["seller_initiated_volume"] = val(float(w["volume_base"].sum()) - buy,
-                                                  "coins, 24 h (derived: base volume minus buyer-initiated)")
+        no_base = int(w["volume_base"].isna().sum())
+        measures["seller_initiated_volume"] = (
+            val(float(w["volume_base"].sum()) - buy, "coins, 24 h (derived: base volume minus buyer-initiated)")
+            if not no_base else _none("missing", f"base volume absent in {no_base} of {WINDOW_BARS} bars"))
     return _row(**base, **measures, **gaps)
 
 
@@ -184,7 +186,7 @@ def _cg(source_id: str, key: str | None, rows, now) -> _Cg:
     at, sourced = got
     if sourced.state != "ok" or not isinstance(sourced.value, dict):
         return _Cg(None, "source-unavailable", coingecko_store.UNREADABLE, coingecko_store.iso(at), status_reason,
-                   since or coingecko_store.iso(now))
+                   since)                          # dated only by a failed run, never by the request time
     return _Cg(sourced.value, "ok", "", coingecko_store.iso(at), status_reason, since)
 
 
