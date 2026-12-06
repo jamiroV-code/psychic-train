@@ -2,8 +2,8 @@
 
 **Date**: 04-12-26
 **Complexity**: COMPLEX (Multi-phase — 7 sequential phases: `RFC-000` reconciliation + `RFC-001`–`RFC-003`, `RFC-003b` Pair Trading convergence, `RFC-004`, `RFC-005`)
-**Status**: ⏳ PLANNED
-**SPEC**: `process/general-plans/active/data-freshness-self-healing_04-12-26/data-freshness-self-healing_SPEC_04-12-26.md`
+**Status**: ✅ VERIFIED (Archived 06-12-26)
+**SPEC**: `process/general-plans/completed/data-freshness-self-healing_04-12-26/data-freshness-self-healing_SPEC_04-12-26.md`
 **Context Anchors**: `process/context/all-context.md`, `process/context/architecture.md`, `process/context/operating-instructions.md`, `process/context/tests/all-tests.md`
 
 > **TL;DR**: First reconcile all 5 live checkouts/worktrees into one canonical branch (`RFC-000`), build one declarative `FreshnessSupervisor` (`threading` + `Event` + priority `heapq`) backed by `<SCREENER_DATA_ROOT>/state/supervisor.sqlite3` (WAL), additive `chart_health` across all 9 routers + `X-Freshness-*` mutation headers (`RFC-001`–`RFC-003`), then merge **Pair Trading** (`claude/pair-trading-golive`) via `RFC-003b` with `cache.cache_root()` convergence and `observe_only` telemetry (`bar_store._connect()`, `no_verdict` safe), followed by root `FreshnessProvider` (`60s` idle `tick` / `1.5s` `in_flight` fast-poll decoupled from `tick`) + `<FreshnessStrip />` + `<ChartStatus />` across all 11 app pages + `/system` (`RFC-004`), DPAPI/`0600`-secured `httpx` Telegram escalation & daily Brussels digest, architectural fitness guards, and single-checkout 2-core-process (+ optional collector & Pair Trading archive/collector) deployment (`RFC-005`).
@@ -65,10 +65,10 @@ Status meanings:
 - 🚧 BLOCKED - Has issues
 
 After each phase, document:
-- [ ] What was tested manually
-- [ ] Data verified in DB (show query + result)
-- [ ] Errors encountered and fixed
-- [ ] User confirmation received
+- [x] What was tested manually
+- [x] Data verified in DB (show query + result)
+- [x] Errors encountered and fixed
+- [x] User confirmation received
 
 ---
 
@@ -488,10 +488,10 @@ CREATE TABLE supervisor_heartbeat (
 - **Done Criteria:** All baseline suites pass on the single reconciled branch and user confirms Phase 0.
 
 #### Implementation Checklist (RFC-000)
-- [ ] Step 0: Audit dirty files across all 5 checkouts & pause for user sign-off
-- [ ] Preserve/commit dirty state per worktree and merge onto canonical `claude/freshness-unified`
-- [ ] Verify `test_cli_guard.py:89` `os.path.normcase` and `CLAUDE.md`/`AGENTS.md` `ENTRY-SET` parity
-- [ ] Run baseline pytest, vitest, `tsc`, and `build:islands` -> confirm green
+- [x] Step 0: Audit dirty files across all 5 checkouts & pause for user sign-off
+- [x] Preserve/commit dirty state per worktree and merge onto canonical `claude/freshness-unified`
+- [x] Verify `test_cli_guard.py:89` `os.path.normcase` and `CLAUDE.md`/`AGENTS.md` `ENTRY-SET` parity
+- [x] Run baseline pytest, vitest, `tsc`, and `build:islands` -> confirm green
 
 ---
 
@@ -543,10 +543,10 @@ CREATE TABLE supervisor_heartbeat (
 - **Done Criteria:** All Phase 1 tests pass (including `budget.sqlite3` edge cases & sibling `htf`/`direction` roots), DB schema verified, and user confirms Phase 1.
 
 #### Implementation Checklist (RFC-001)
-- [ ] Step 0: Read target storage/calendar/conftest files and pause for user sign-off
-- [ ] Fix `data_root()` precedence, `htf_store`/`direction_store` sibling containment, and `conftest.py` (`isolated_cache` + Telegram env clear)
-- [ ] Write failing unit tests -> implement `supervisor_store.py`, `dataset_registry.py`, `circuit_breaker.py`, `freshness_calendars.py`, `staging_quarantine.py` -> verify green
-- [ ] Run Phase 1 pytest suite + DB schema/path verification -> present summary
+- [x] Step 0: Read target storage/calendar/conftest files and pause for user sign-off
+- [x] Fix `data_root()` precedence, `htf_store`/`direction_store` sibling containment, and `conftest.py` (`isolated_cache` + Telegram env clear)
+- [x] Write failing unit tests -> implement `supervisor_store.py`, `dataset_registry.py`, `circuit_breaker.py`, `freshness_calendars.py`, `staging_quarantine.py` -> verify green
+- [x] Run Phase 1 pytest suite + DB schema/path verification -> present summary
 
 ---
 
@@ -587,10 +587,10 @@ CREATE TABLE supervisor_heartbeat (
 - **Done Criteria:** Full `api/` pytest suite passes (`exit 0`), DB state verified, and user confirms Phase 2.
 
 #### Implementation Checklist (RFC-002)
-- [ ] Step 0: Audit adapters, `os.replace` callers, and DAG map; pause for user sign-off
-- [ ] Write failing tests -> implement `freshness_supervisor.py`, `supervisor_adapters.py`, `dag_propagation`, and `telegram_notifier.py` (with URL/error redaction) -> verify green
-- [ ] Add `cached_reads_only()` to `fred_adapter`/`defillama_adapter`, lock `pairs_response`, checkpoint `refresh_htf.py`, wrap `collect_perp.py` on worker thread, harden `os.replace` callers -> verify `test_cache_atomic_writes.py` & `test_layout_store.py`
-- [ ] Wire `api/main.py` lifespan -> run full `uv run --project api python -m pytest api/ -q`
+- [x] Step 0: Audit adapters, `os.replace` callers, and DAG map; pause for user sign-off
+- [x] Write failing tests -> implement `freshness_supervisor.py`, `supervisor_adapters.py`, `dag_propagation`, and `telegram_notifier.py` (with URL/error redaction) -> verify green
+- [x] Add `cached_reads_only()` to `fred_adapter`/`defillama_adapter`, lock `pairs_response`, checkpoint `refresh_htf.py`, wrap `collect_perp.py` on worker thread, harden `os.replace` callers -> verify `test_cache_atomic_writes.py` & `test_layout_store.py`
+- [x] Wire `api/main.py` lifespan -> run full `uv run --project api python -m pytest api/ -q`
 
 ---
 
@@ -781,7 +781,8 @@ CREATE TABLE supervisor_heartbeat (
 - [x] Stage 2: Write failing negative-case guards -> implement `test_freshness_coverage_guards.py` & `freshness-coverage-guard.test.ts` -> verify green
 - [x] Stage 3: Implement `set-telegram-key.ps1`, `Import-TelegramConfig`, `Stop-ApiPortListener`, `probe_api_health.py`, `watch-api.ps1`, `migrate-data-root.ps1` -> verify tests green
 - [x] Stage 3b: Update `deploy/` scripts, `deploy/pair-trading/*.ps1` (`DataRoot` + LF-only), `deploy/systemd/` units, `BOOTSTRAP.md`, `freshness-integration-HANDOVER_06-12-26.md`, and `test_deploy_*.py` -> verify green
-- [x] Stage 4 (pre-cutover): Run RT4 gate + generate & validate 5-artifact `vc-risk-evidence-pack` (`harness/`) + execute Windows `-DryRun` & read-only `Get-ScheduledTask` probe (**live cutover held awaiting independent `vc-tester` EVL & owner sign-off**)
+- [x] Stage 4 (pre-cutover): Run RT4 gate + generate & validate 5-artifact `vc-risk-evidence-pack` (`harness/`) + execute Windows `-DryRun` & read-only `Get-ScheduledTask` probe
+- [x] Stage 5 (live cutover, DPAPI Telegram & post-cutover EVL): Execute `migrate-data-root.ps1` -> `C:\Users\jamir\AppData\Local\my_site\data`, retire `perp-site`, register consolidated tasks + Pair Trading canonical roots, verify `Agent-Probe` & `12/12` web HTTP `200`, activate DPAPI `telegram.dat` (`PID 2196`), and pass clean post-cutover Gate 1 (`167 passed, 0 failed, 0 errors`)
 
 ---
 
@@ -933,17 +934,16 @@ test("should fail guard check on omitted page/chart/dataset/raw os.replace, and 
 
 ## Resume and Execution Handoff
 
-1. **Selected plan file path:** `process/general-plans/active/data-freshness-self-healing_04-12-26/data-freshness-self-healing_PLAN_04-12-26.md`
-2. **Last completed phase or step:** **Phase 5 (`RFC-005`) CODE DONE + `-DryRun` / `vc-risk-evidence-pack` VERIFIED** on branch `claude/freshness-unified` (base sync of `origin/main` `357e5e70` at `afb0cba0`; prior phases: `RFC-000` `faaed590`, `RFC-001` `5dfc9bde`, `RFC-002` `d30ab70d`, `RFC-003` `cd80ac66`, `RFC-003b` `5e9b7eeb`, `RFC-004` `741624f6`). Verified gates: targeted RFC-005 backend + deploy + Pair Trading suite (`164 passed`, only 3 live-host `mysite-pair-collector` snapshot teardown errors), `vitest` (`96 files / 909 passed`), `tsc --noEmit --incremental false` (exit 0), `build:islands` (1096 modules, exit 0), `next build` (16 static routes, exit 0), Playwright `test:e2e` (`123 passed + 1 daily-data-gap passed = 124 passed`, exit 0), PowerShell AST parse (`PS_PARSE_ERRORS=0`), `validate-risk-artifacts.mjs` (`warnings: [], failures: []`), and read-only `-DryRun` probes (`start-api.ps1`, `watch-api.ps1`, `migrate-data-root.ps1`). Full `pytest api/ -q` recorded `6998 passed, 30 skipped, 13 deselected, 15 failed, 47 errors` with zero RFC-005 failures (47 teardown errors + 5 snapshot failures due to live unstopped host collectors; 1 Windows `bash` PATH missing; 9 pre-existing unrelated failures).
-3. **Validate-contract status:** written (`Gate: PASS` — PVL Pass 3 baseline + PVL Pass 5 Pair Trading Option 1 delta; 5-artifact `vc-risk-evidence-pack` validated in `harness/`)
-4. **Supporting context files loaded:**
-   - `process/general-plans/active/data-freshness-self-healing_04-12-26/data-freshness-self-healing_SPEC_04-12-26.md`
-   - `process/general-plans/active/data-freshness-self-healing_04-12-26/data-freshness-self-healing_REPORT_06-12-26.md`
+1. **Selected plan file path:** `process/general-plans/completed/data-freshness-self-healing_04-12-26/data-freshness-self-healing_PLAN_04-12-26.md` (archived from `process/general-plans/active/data-freshness-self-healing_04-12-26/`)
+2. **Last completed phase or step:** **ALL PHASES (`RFC-000`–`RFC-005`) + EVL + Live Cutover + DPAPI `telegram.dat` + `UPDATE PROCESS` ARCHIVED** on branch `claude/freshness-unified` (`dd4be554` + UPDATE PROCESS archival commit; `origin/main` `357e5e70` synced at `afb0cba0`; `RFC-000` `faaed590`, `RFC-001` `5dfc9bde`, `RFC-002` `d30ab70d`, `RFC-003` `cd80ac66`, `RFC-003b` `91a2537a`/`5e9b7eeb`, `RFC-004` `741624f6`, `RFC-005` `a3da3d87`/`dd4be554`). Verified gates: post-cutover Gate 1 (`167 passed, 0 failed, 0 errors`), `test_dag_propagation` + `test_atomic_concurrency` (`5 passed`), `vitest` (`96 files / 909 passed`), `tsc --noEmit --incremental false` (exit 0), `deploy\build-web.ps1` (`1096` island modules, `16` static routes + `/pairs/[a]/[b]`, exit 0), Playwright `test:e2e` (`123 passed, 1 failed` broad + `1/1` isolated rerun + `1/1` `daily-data-gap`), PowerShell AST (`PS_PARSE_ERRORS=0`), `validate-risk-artifacts.mjs` (`warnings: [], failures: []`), live `migrate-data-root.ps1` + Task Scheduler consolidation + `Agent-Probe` + `12/12` web routes HTTP `200`, and DPAPI `telegram.dat` active (`PID 2196`, `Telegram config: from key file`, `probe_api_health` exit `0`).
+3. **Validate-contract status:** `Gate: PASS` (PVL Pass 3 + PVL Pass 5; 5-artifact `vc-risk-evidence-pack` validated in `harness/`; `vc-generate-closeout` packet written in `data-freshness-self-healing_CLOSEOUT_06-12-26.md`).
+4. **Supporting context files loaded & updated:**
+   - `process/general-plans/completed/data-freshness-self-healing_04-12-26/data-freshness-self-healing_SPEC_04-12-26.md`
+   - `process/general-plans/completed/data-freshness-self-healing_04-12-26/data-freshness-self-healing_REPORT_06-12-26.md`
+   - `process/general-plans/completed/data-freshness-self-healing_04-12-26/data-freshness-self-healing_CLOSEOUT_06-12-26.md`
    - `process/features/pair-trading/freshness-integration-HANDOVER_06-12-26.md`
-   - `process/context/all-context.md`
-   - `process/context/operating-instructions.md`
-   - `process/context/tests/all-tests.md`
-5. **Next step for EVL & cutover:** Run **independent `vc-tester` EVL** against `Validate Contract`, then obtain **owner sign-off & run the single-checkout live cutover runbook** (stop all `mysite-*` tasks + clear orphan port-8000 `uvicorn`, run live `migrate-data-root.ps1`, run `set-telegram-key.ps1`, set `DataRoot` in `deploy/deploy.psd1`, run `build-web.ps1`, run `register-tasks.ps1`, and re-point `mysite-pair-collector` & `mysite-pair-archive` to `C:\Users\jamir\documents\my_site` + `<DataRoot>\cache`), then run `ENTER UPDATE PROCESS MODE` to archive cleanly. Keep `C:\Users\jamir\Documents\my_site-pair-trading` and live `mysite-*` tasks untouched until owner cutover.
+   - `process/context/{all-context,current-state,architecture,operating-instructions}.md`, `process/context/tests/all-tests.md`, `process/MASTER-PLAN.md`
+5. **Next step:** Push `claude/freshness-unified`, open/verify PR to `main` (green CI on exact head SHA), and observe post-cutover soak (multi-week sleep/wake + first 08:00 `Europe/Brussels` Telegram digest + owner physical-phone Tailscale check). Keep `C:\Users\jamir\Documents\my_site-pair-trading` untouched.
 
 ### Execute-Agent Instructions (`E1`–`E5`)
 
@@ -1055,4 +1055,4 @@ outer-pvl (PVL Pass 3, 2026-12-04: `7/7 PASS`, `0 FAILs`, `0 CONCERNs`, `P1`–`
 
 ---
 
-**Next Instruction (RIPER-5 / Cursor Plan):** **`RFC-000`** (`faaed590`) → **`RFC-001`** (`5dfc9bde`) → **`RFC-002`** (`d30ab70d`) → **`RFC-003`** (`cd80ac66`) → **`RFC-003b`** (`5e9b7eeb`) → **`RFC-004`** (CODE DONE) are complete on `claude/freshness-unified`. Next phase: **`RFC-005` (Architectural Fitness Guards, Secrets Plumbing & Single-Checkout Consolidation)** + independent `vc-tester` RT4 EVL + `vc-risk-evidence-pack`.
+**Next Instruction (RIPER-5 / Cursor Plan):** **ALL PHASES (`RFC-000`–`RFC-005`), EVL, Live Cutover, DPAPI `telegram.dat`, and `UPDATE PROCESS` archival COMPLETE** on `claude/freshness-unified`. Archived under `process/general-plans/completed/data-freshness-self-healing_04-12-26/`. Next: push `claude/freshness-unified`, open/verify PR to `main`.

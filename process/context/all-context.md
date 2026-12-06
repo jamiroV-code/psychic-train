@@ -1,6 +1,6 @@
 # my_site - All Context
 
-Last updated: 2026-11-22 (Perp complete/archived and privately published, physical phone/network gate owner-passed; source committed locally as `8fde2ba3`, no push/merge. Direction research now has an exercised engraved interactive study and gated plan. Owner confirmed CYCLE → grouped HTF/MTF/LTF → shortest PERP; actual weights/gates and visual/production approval remain unresolved. Registry empty; no live direction implementation).
+Last updated: 2026-12-06 (Data Freshness, Self-Healing & Single-Checkout Cutover `RFC-000`–`RFC-005` + Pair Trading Option 1 merge `RFC-003b` complete and live-verified on `claude/freshness-unified` `dd4be554`: unified `FreshnessSupervisor` + `supervisor.sqlite3` WAL store, external `SCREENER_DATA_ROOT = C:\Users\jamir\AppData\Local\my_site\data`, creator-pause cascade + grouped plain-English Telegram digest with DPAPI `telegram.dat` active, `<FreshnessStrip />` + `<ChartStatus />` across all 11 pages + `/system`, and CI architectural fitness guards).
 
 This file is the root context router. Read it first, pick the smallest relevant doc from the tables
 below, then load only that. It is not the full knowledge: follow its routes.
@@ -74,6 +74,7 @@ context-changelog.md (history).
 | what to work on next, task status, lanes | `all-context.md` | `process/MASTER-PLAN.md` |
 | why something was decided | `all-context.md` | decisions.md |
 | architecture, layout, stack, runtimes or data flow | `all-context.md` | architecture.md |
+| adding a new page, router, chart, dataset, database, or collector (CI fitness contract) | `all-context.md`, architecture.md | operating-instructions.md, `api/tests/tooling_guards/test_freshness_coverage_guards.py` |
 | commands, test tiers, worktree/branch/merge rules | `all-context.md` | operating-instructions.md |
 | sourcing a new dataset: REA findings, scrapling, scrape approval | `all-context.md`, `data-sources/all-data-sources.md` | the section 'New dataset workflow' there |
 | picking or changing a market-data provider | `all-context.md`, `data-sources/all-data-sources.md` | the provider's own docs |
@@ -85,7 +86,7 @@ context-changelog.md (history).
 | creating a new plan | `all-context.md`, `planning/all-planning.md` | the example PRD that matches the plan size |
 | testing or verification | `all-context.md`, operating-instructions.md | `tests/all-tests.md` |
 | fresh checkout to populated cache / manual refresh runbook | `all-context.md` | `api/scripts/BOOTSTRAP.md` |
-| deploying to the home PC | `all-context.md`, operating-instructions.md | `deploy/README.md` |
+| deploying to the home PC, `SCREENER_DATA_ROOT`, DPAPI Telegram & watchdog | `all-context.md`, operating-instructions.md | `deploy/README.md` |
 | omp (PC planner agent) setup, git flow on the PC, PC sync scripts | `all-context.md` | omp-setup.md, then `scripts/pc-sync/README.md` |
 | Master Planner posture, worker envelope, report template | `all-context.md` | `process/development-protocols/master-planner.md` |
 | history of a change or a past finding | `all-context.md` | context-changelog.md |
@@ -119,9 +120,9 @@ When durable project knowledge changes:
 
 ## Repository Structure
 
-Top level: `web/` (Next.js app, Svelte chart islands, Playwright e2e), `api/` (FastAPI: routers, analytics, provider adapters, Parquet cache and local Perp snapshot/history store, models, scripts, tests), `deploy/` (home-PC PowerShell launchers), `.github/workflows/` (`ci.yml` plus six nightly snapshot/refresh jobs), `process/` (agent harness: context, protocols, plans, `MASTER-PLAN.md`, archive index), `.claude/`, `.codex/`, `.agents/` (agent and skill surfaces).
+Top level: `web/` (Next.js app, Svelte chart islands, Playwright e2e), `api/` (FastAPI: routers, analytics, provider adapters, `FreshnessSupervisor`, Parquet/DuckDB cache and SQLite WAL stores, models, scripts, tests), `deploy/` (single-checkout home-PC PowerShell launchers, `migrate-data-root.ps1`, `set-telegram-key.ps1`, `watch-api.ps1`, `pair-trading/`, `systemd/`), `.github/workflows/` (`ci.yml` plus nightly snapshot/refresh jobs), `process/` (agent harness: context, protocols, plans, `MASTER-PLAN.md`, archive index), `.claude/`, `.codex/`, `.agents/` (agent and skill surfaces).
 
-Routes include `/screener`, `/equities`, `/regime`, `/narrative`, `/pairs`, `/onchain` and the now-published `/perp`. The existing private site at `http://100.112.66.11:3000` serves the approved Perp candidate through source-specific API/web scheduled-task launchers; shared deployment config and real canonical stores remain unchanged for collectors. Perp has four default panes (maximum six), shared range/hover, one independent-axis overlay, markers and raw-unit provenance readouts. BTC confirmation and feed approval are separate; ETH is display-only, production model registration remains empty, framework PAUSED. Offline S3–S5 approvals remain recorded; the later direct user request authorized actual-site publication, and actual BTC/ETH/full-history browser proof passed. Series/marker requests allow 30 seconds for validated archives; control/decision requests, including local confirmation-history reads, retain 10 seconds, no retries. Accepted Narrative/package-driver/context-audit concerns remain disclosed; no phone/auth-boundary or public-internet readiness claim. Route to current-state.md for publication evidence, architecture.md for data boundaries, tests/all-tests.md for prior gates/deviations, and `deploy/README.md` for current source/rebuild/rollback.
+Routes span all 11 app pages (`/`, `/screener`, `/equities`, `/regime`, `/bitcoin-context`, `/narrative`, `/pairs`, `/pairs/[a]/[b]`, `/onchain`, `/perp`, `/pair-trading`, `/pair-trading/pair`) plus `/system`, all sharing root `<FreshnessProvider>`, `<FreshnessStrip />`, and per-chart `<ChartStatus />`. The private site at `http://100.112.66.11:3000` (API `:8000`) runs in a single canonical checkout (`C:\Users\jamir\Documents\my_site`) with external runtime storage under `SCREENER_DATA_ROOT` (`C:\Users\jamir\AppData\Local\my_site\data`) and DPAPI-protected Telegram credentials (`telegram.dat`) loaded only by `mysite-api` and `mysite-watch-api`. Route to current-state.md for live cutover evidence, architecture.md for runtime boundaries and the Platform Integration Contract, operating-instructions.md for run/deploy commands, tests/all-tests.md for current gates, and `deploy/README.md` for Windows/Linux operations.
 
 Detailed layout per folder: architecture.md (Repo layout).
 

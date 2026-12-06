@@ -2,10 +2,29 @@
 name: context:current-state
 description: "Observed, timestamped state of the repo: commit, workflows, tests, validator results, scheduled-job evidence, and what is unverified. Re-verify when stale."
 keywords: current state, status, branch, commit, working tree, validators, baseline, ground truth, stale, verified, unverified, snapshot, cron
-date: 25-11-26
+date: 06-12-26
 ---
 
 # Current State
+
+## Unified Data Freshness, Self-Healing & Single-Checkout Live Cutover (06-12-26)
+
+- **Branch & provenance:** `claude/freshness-unified` (`dd4be554` + UPDATE PROCESS archival commit), synced with `origin/main` (`357e5e70`, Pair Trading go-live PR `#253` + upstream fixes) at `afb0cba0`. Sequential delivery complete across `RFC-000` (`faaed590`), `RFC-001` (`5dfc9bde`), `RFC-002` (`d30ab70d`), `RFC-003` (`cd80ac66`), `RFC-003b` (`91a2537a` / `5e9b7eeb`), `RFC-004` (`741624f6`), and `RFC-005` (`a3da3d87`, `dd4be554`). `C:\Users\jamir\Documents\my_site-pair-trading` untouched.
+- **Single-checkout topology & external `SCREENER_DATA_ROOT`:** Live Windows host cutover completed (`2026-12-06T20:09:02Z`) into external `SCREENER_DATA_ROOT = C:\Users\jamir\AppData\Local\my_site\data` (with `CacheRoot = C:\Users\jamir\AppData\Local\my_site\data\cache` in `%LOCALAPPDATA%\my_site\deploy.psd1`). Non-destructive `robocopy /E /COPY:DAT /DCOPY:T /XJ` migration (`deploy\migrate-data-root.ps1`) preserved all original files, UTC timestamps, and `pair_trading/supply/archive` history. Legacy `%LOCALAPPDATA%\my_site\perp-site` retired to `perp-site.retired-20261206T210722`; legacy standalone tasks `mysite-htf-refresh`, `mysite-perp-collector`, and `mysite-route-feeder` unregistered.
+- **Windows Task Scheduler state (post-cutover):**
+  - `Running`: `mysite-api` (FastAPI + integrated `FreshnessSupervisor`), `mysite-web` (`next start`, `build_id=Sj4zHjgGK262LY10SGGLu`), `mysite-pair-collector` (pointed at `C:\Users\jamir\Documents\my_site` and `<DataRoot>\cache`, heartbeat at `data\cache\pair_trading\_collector\heartbeat.json`).
+  - `Ready`: `mysite-watch-api` (every 2 minutes, `LastTaskResult=0`), `mysite-pair-archive` (manual/daily `12:00`, pointed at `C:\Users\jamir\Documents\my_site` and `<DataRoot>\cache`), `mysite-collector` (defaults to paused `turned_off_manual` with `"due for fixing - choice by creator"`, cascading `mysite_route_feeder` to `turned_off_cascade`).
+- **DPAPI Telegram & live `Agent-Probe`:** Owner configured `%LOCALAPPDATA%\my_site\telegram.dat` at `21:12:04`; `mysite-api` restarted at `21:14:14` (PID `2196`, `Telegram config: from key file`) and `probe_api_health` exited `0`. Both stopped-API (`api_health failed: reason=network_error`, exit `1`) and live-API (`api_health ok`, exit `0`) `Agent-Probe` checks passed. All `12/12` web routes plus `/api/health`, `/api/freshness/summary` (`supervisor_alive=true`, `pair_trading.retry_allowed=false`), `/api/system/status` (`zero leaked secrets/paths`), and `/api/pair-trading/collection` returned HTTP `200` on `100.112.66.11:3000` / `:8000`.
+- **Verification numbers (directly observed in `harness/verification.json`):**
+  - Post-cutover Gate 1 (18 targeted freshness, guard, deploy, watchdog & Pair Trading modules): **167 passed, 0 failed, 0 errors** (`62.49s`, exit `0` — eliminated all 3 pre-cutover live-cache teardown errors).
+  - Gate 1b (`test_dag_propagation.py`, `test_atomic_concurrency.py`): **5 passed** (`2.95s`, exit `0`).
+  - Frontend Vitest (`pnpm --filter web test`): **96 files / 909 tests passed** (`133.77s`, exit `0`, incl. `freshness-coverage-guard.test.ts` `4/4`).
+  - TypeScript (`pnpm --filter web exec tsc --noEmit --incremental false`), islands (`1096` modules), and Next.js production build (`deploy\build-web.ps1`, `16` static pages + `/pairs/[a]/[b]`): **exit 0**.
+  - Playwright E2E (`SCREENER_REFRESH_WORKER=0 COMPARISON_E2E=1 pnpm test:e2e`): **123 passed, 1 failed** broad (`e2e/chart-comparison.spec.ts:51:7` 15s timeout -> **1/1 passed** on isolated rerun) + **1 passed** (`daily-data-gap.spec.ts`), i.e., **124/124 passing**.
+  - PowerShell AST across 19 `deploy/**/*.ps1` scripts: **`PS_PARSE_ERRORS=0`**; `validate-risk-artifacts.mjs`: **`warnings: [], failures: []`**; `CLAUDE.md`/`AGENTS.md` `ENTRY-SET`: **`ENTRY_SET_MATCH=True`**.
+- **Known baseline residuals & pending post-cutover observations:**
+  - Pre-cutover full backend `pytest api/ -q` (`6997 passed, 30 skipped, 13 deselected, 16 failed, 44 errors`) had **0 RFC-001..005 failures**: 44 teardown errors + 5 snapshot failures came from concurrent unstopped host collectors (eliminated post-cutover); 1 transient `test_route_source.py` ordering flake passed `1/1` isolated (`11.78s`); remaining outside-scope items are **9 pre-existing baseline failures** (`test_sources_finish_status`, `test_seed_perp` x2, `test_seed_e2e_equities` x4, `test_perp_label_scope`, `test_perp_local_guards`) plus **1 Windows `bash` PATH test** (`test_trends_step_propagates_the_fetcher_exit_code`).
+  - Multi-week unattended sleep/wake soak, first scheduled live `08:00 Europe/Brussels` Telegram digest delivery, owner physical-phone Tailscale check, and GitHub PR push/CI/merge to `main` remain post-cutover follow-ups.
 
 ## Configurable direction system published and served-site verified (25-11-26)
 
@@ -93,9 +112,9 @@ date: 25-11-26
 - S2 corrected backfill and daily sidecars show exit 0, no problems and released locks. Existing evidence records 4,169 API tests, 648 web tests, TypeScript/island build, Windows launcher and schedule guards passing. E2E retains exactly two explicitly owner-accepted Narrative 375px baseline failures. The owner already accepted S2 real-store coverage/date rules. Fresh guarded BTC/ETH production-route reads returned all 17 series, valid markers and invalid-query rejection without external calls, refreshes or cache writes.
 - S1/S2 approval rests on the user-delegated acceptance decision and independent runtime/store verification, not schema validation alone. Source work remains uncommitted on `claude/perp-rfc002-s2`; later private-site publication and owner confirmation are recorded above. Redistribution terms remain unread/unaccepted; data stays local. No backup is established and the eventual server OS remains undecided; future Scheduler reliability is not guaranteed.
 
-**Stamp: commit `3cd39e2` (`origin/main`, PR #196 merge, a docs-only SPEC wording fix; last code merge is PR #197 at `3f45921`), observed 2026-10-30 (UTC) from branch `claude/docs-catchup-2` (`origin/main` plus this docs catch-up).** Nightly data-snapshot bot commits sit below it. Previous state (stamp `4b3f70a`, 29-10-26) verbatim in `process/archive/current-state-archived_30-10-26.md`; older ones in `process/archive/current-state-archived_29-10-26.md` and `_21-10-26.md`.
+**Stamp: commit `dd4be554` (`claude/freshness-unified`, synced with `origin/main` PR `#253` `357e5e70` at `afb0cba0`), observed 2026-12-06 (UTC).** Nightly data-snapshot bot commits sit below it. Previous state (`3cd39e2`, 30-10-26; `4b3f70a`, 29-10-26) in `process/archive/current-state-archived_*.md`.
 
-Staleness rule (master-planner.md): stale when the stamp is not an ancestor of HEAD or when more than 10 non-cache commits landed since it (`git log 3cd39e2..HEAD --oneline -- . ':(exclude)api/data/cache' | wc -l`). Nightly bot commits do not make it stale.
+Staleness rule (master-planner.md): stale when the stamp is not an ancestor of HEAD or when more than 10 non-cache commits landed since it (`git log dd4be554..HEAD --oneline -- . ':(exclude)api/data/cache' | wc -l`). Nightly bot commits do not make it stale.
 
 ## Observed (30-10-26)
 
