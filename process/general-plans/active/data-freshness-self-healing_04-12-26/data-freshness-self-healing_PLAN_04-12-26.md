@@ -680,17 +680,17 @@ CREATE TABLE supervisor_heartbeat (
 - **Done Criteria:** `my_site-pair-trading` checkout untouched; `no_verdict`, deploy shape, `cache.cache_root()`, `bar_store._connect()`, `observe_only` summary/`409` retry/`/api/system/status`/Telegram tests, Vitest, `tsc`, and `build:islands` all exit `0`, and user confirms Phase 3b.
 
 #### Implementation Checklist (RFC-003b)
-- [ ] Step 0: Inspect `my_site-pair-trading` status, `dataset_registry.py`, and 7 `CACHE_ROOT` helpers; pause for user sign-off
-- [ ] Snapshot uncommitted Pair Trading files via isolated temp `GIT_INDEX_FILE` and merge into `claude/freshness-unified` resolving the 4 shared files
-- [ ] Migrate all 7 `api/data/pair_trading/*.py` helpers to `cache.cache_root()` (preserving `bar_store._connect()`) & align atomic writes
-- [ ] Write failing tests -> add `observe_only` / `pair_trading` into `dataset_registry`, `supervisor_store`, `FreshnessSupervisor`, `/api/freshness/*`, `/api/system/status`, and Telegram -> verify all backend, Vitest, `tsc`, and `build:islands` gates pass
+- [x] Step 0: Inspect `my_site-pair-trading` status, `dataset_registry.py`, and 7 `CACHE_ROOT` helpers; pause for user sign-off
+- [x] Snapshot uncommitted Pair Trading files via isolated temp `GIT_INDEX_FILE` and merge into `claude/freshness-unified` resolving the 4 shared files
+- [x] Migrate all 7 `api/data/pair_trading/*.py` helpers to `cache.cache_root()` (preserving `bar_store._connect()`) & align atomic writes
+- [x] Write failing tests -> add `observe_only` / `pair_trading` into `dataset_registry`, `supervisor_store`, `FreshnessSupervisor`, `/api/freshness/*`, `/api/system/status`, and Telegram -> verify all backend, Vitest, `tsc`, and `build:islands` gates pass
 
 ---
 
 ### RFC-004 (Phase 4): Root `FreshnessProvider`, `<FreshnessStrip />` on All 11 App Pages, `<ChartStatus />` & `/system`
 
 - **Summary:** Mount root `FreshnessProvider` in `web/app/layout.tsx` (with `tick` at `60_000 ms` decoupled from `1_500 ms` `in_flight` fast-polling), deploy shared `<FreshnessStrip />` + expandable `<ChartStatus />` across all 11 app pages (the original 9 pages plus `/pair-trading` & `/pair-trading/pair`) + `/system`, preserve all existing E2E contracts (`BtcLegChart` unmounted on `/screener`, `--ink-1` WCAG contrast, `<CoinGeckoAttribution />` `toHaveCount(1)` and zero `FORBIDDEN_WORDS` on `/pair-trading*`, zero banned words on `/system`), and run Playwright E2E.
-- **Dependencies:** RFC-003b ⏳ PLANNED (`RFC-003` ✅ CODE DONE `cd80ac66`).
+- **Dependencies:** RFC-003b (`✅ CODE DONE 5e9b7eeb`; merge `91a2537a`, `RFC-003` `cd80ac66`).
 
 #### Stage 0: Pre-Phase Research (STOP & Confirm Before Step 3)
 - Read `web/app/layout.tsx`, `web/components/shell/AppNav.tsx`, `web/lib/live-poll.ts`, `web/lib/same-data.ts`, `web/components/screener/LiveProvider.tsx`, `web/components/screener/FreshnessStrip.tsx`, `web/components/chart/ChartStatus.tsx`, `web/app/pair-trading/layout.tsx`, `web/components/pair-trading/status/{CollectionStatus,SectionStatus}.tsx`, `web/e2e/route-inventory.ts`, `web/playwright.config.ts`, `web/e2e/screener.spec.ts`, `web/e2e/perp-label-scope.spec.ts`, `web/e2e/pair-trading-{screen,pair}.spec.ts`, and `api/tests/comparison_e2e.py`.
@@ -933,15 +933,16 @@ test("should fail guard check on omitted page/chart/dataset/raw os.replace, and 
 ## Resume and Execution Handoff
 
 1. **Selected plan file path:** `process/general-plans/active/data-freshness-self-healing_04-12-26/data-freshness-self-healing_PLAN_04-12-26.md`
-2. **Last completed phase or step:** **Phase 3 (`RFC-003`) CODE DONE** on branch `claude/freshness-unified` (`cd80ac66`; prior phases: `RFC-000` `faaed590`, `RFC-001` `5dfc9bde`, `RFC-002` `d30ab70d`). Targeted `RFC-003` pytest (`413 passed`), `tsc --noEmit` (exit 0), and `vitest` (`79 files / 727 passed`) all passed; full `api/` pytest sweep deferred to `RFC-005` / EVL.
+2. **Last completed phase or step:** **Phase 3b (`RFC-003b`) CODE DONE** on branch `claude/freshness-unified` (`5e9b7eeb`; snapshot `04bcc9ec`, merge `91a2537a`; prior phases: `RFC-000` `faaed590`, `RFC-001` `5dfc9bde`, `RFC-002` `d30ab70d`, `RFC-003` `cd80ac66`). Verified gates: `vitest` (`93 files / 898 passed`), `tsc --noEmit` (exit 0), `build:islands` (exit 0, `1096 modules`), `deploy/` (`157 passed, 1 skipped`), and `pair_trading/ + routers/ + data/` (`4,339 passed, 16 skipped, 13 deselected`, 1 intermittent flake in `test_route_source.py:449` which passed `60 passed` on isolated re-run).
 3. **Validate-contract status:** written (Gate: PASS — PVL Pass 3 baseline 2026-12-04 + PVL Pass 5 Pair Trading Option 1 delta 2026-12-06; `P1`–`P19` applied, `0 FAILs / 0 CONCERNs`)
 4. **Supporting context files loaded:**
    - `process/general-plans/active/data-freshness-self-healing_04-12-26/data-freshness-self-healing_SPEC_04-12-26.md`
+   - `process/features/pair-trading/freshness-integration-HANDOVER_06-12-26.md`
    - `process/context/all-context.md`
    - `process/context/architecture.md`
    - `process/context/operating-instructions.md`
    - `process/context/tests/all-tests.md`
-5. **Next step for a fresh agent picking up mid-execution:** On branch `claude/freshness-unified` in `C:\Users\jamir\documents\my_site`, await user `"ENTER EXECUTE MODE"` / `"proceed with RFC-003b"`, then execute sequentially (**`RFC-003b` Pair Trading Snapshot Merge + Storage Migration + Supervisor Observe-Only Adapter** → **`RFC-004` Root `FreshnessProvider`, `<FreshnessStrip />` on All 11 App Pages, `<ChartStatus />` & `/system`** → **`RFC-005` CI Guards, Dead-API Probe, Secrets, Single-Checkout Consolidation & `vc-risk-evidence-pack`** + independent `vc-tester` RT4 EVL). Keep `C:\Users\jamir\Documents\my_site-pair-trading` untouched via an isolated temporary `GIT_INDEX_FILE` snapshot, and keep live services running out of `comparison-live-20261128` untouched until `RFC-005` cutover.
+5. **Next step for a fresh agent picking up mid-execution:** On branch `claude/freshness-unified` in `C:\Users\jamir\documents\my_site`, await user `"ENTER EXECUTE MODE"` / `"proceed with RFC-004"`, then execute sequentially (**`RFC-004` Root `FreshnessProvider`, `<FreshnessStrip />` on All 11 App Pages, `<ChartStatus />` & `/system`** → **`RFC-005` CI Guards, Dead-API Probe, Secrets, Single-Checkout Consolidation & `vc-risk-evidence-pack`** + independent `vc-tester` RT4 EVL). Keep `C:\Users\jamir\Documents\my_site-pair-trading` untouched, and keep live services running out of `comparison-live-20261128` untouched until `RFC-005` cutover.
 
 ### Execute-Agent Instructions (`E1`–`E5`)
 
