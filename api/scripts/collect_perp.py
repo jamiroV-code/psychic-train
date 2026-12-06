@@ -95,8 +95,17 @@ def _sidecar_path(job: str) -> Path:
 
 def _guard_state(coin: str, month: str) -> dict[str, bool]:
     path = hl_snapshot_path(coin, month)
-    for target in (path, textlog.lock_path(path), textlog.guard_path(path)):
-        securefs.ensure_path(target, perp_root())
+    try:
+        for target in (path, textlog.lock_path(path), textlog.guard_path(path)):
+            securefs.ensure_path(target, perp_root())
+    except securefs.PathIntegrityError as exc:
+        # A regular file where this coin's folder belongs: Linux reports NotADirectoryError for the path under it,
+        # Windows FileNotFoundError (skipped by ensure_path). Either way nothing can exist below it, so the coin has
+        # no lock and no guard; its write already failed as `not-written:<coin>`. Escapes and reparse points still
+        # refuse the run.
+        if not isinstance(exc.__cause__, NotADirectoryError):
+            raise
+        return {"lock": False, "guard": False}
     return {"lock": textlog.lock_path(path).exists(), "guard": textlog.guard_path(path).exists()}
 
 
