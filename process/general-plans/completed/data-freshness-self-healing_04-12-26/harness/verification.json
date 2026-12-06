@@ -3,8 +3,8 @@
   "branch": "claude/freshness-unified",
   "headSha": "a3da3d87bf890cc03bda34996199d29d79b7a04d",
   "verifiedBy": "vc-tester (EVL Step 3) + vc-execute-agent (authorized live cutover & Agent-Probe)",
-  "verifiedAtUtc": "2026-12-06T20:10:21Z",
-  "result": "evl-and-live-cutover-verified-pending-interactive-telegram-dpapi",
+  "verifiedAtUtc": "2026-12-06T20:48:30Z",
+  "result": "evl-cutover-and-live-instant-telegram-watchdog-verified",
   "commands": [
     "$env:UV_FROZEN=\"1\"; uv run --project api python -m pytest api/tests/tooling_guards/test_freshness_coverage_guards.py api/tests/scripts/test_probe_api_health.py api/tests/deploy/test_deploy_config_shape.py api/tests/deploy/test_deploy_collector_shape.py api/tests/deploy/test_deploy_r12_guards_shape.py api/tests/pair_trading/test_bar_store_connection.py api/tests/pair_trading/test_no_verdict_contract.py api/tests/pair_trading/test_collector_deploy.py api/tests/pair_trading/test_supply_archive_launcher.py api/tests/routers/test_pair_trading_freshness.py api/tests/routers/test_freshness_router.py api/tests/routers/test_system_router.py api/tests/data/test_supervisor_store.py api/tests/data/test_freshness_calendars.py api/tests/data/test_circuit_breaker.py api/tests/data/test_quarantine_staging.py api/tests/data/test_freshness_supervisor.py api/tests/data/test_telegram_notifier.py -q",
     "$env:UV_FROZEN=\"1\"; uv run --project api python -m pytest api/tests/data/test_dag_propagation.py api/tests/data/test_atomic_concurrency.py -q",
@@ -125,6 +125,14 @@
       "exitCode": 0,
       "result": "warnings=[], failures=[] (exit 0)",
       "notes": "All 5 required JSON artifacts valid after post-cutover verification update."
+    },
+    {
+      "step": "Gate 9: Hidden-console Task Scheduler wrapper & live multi-service instant Telegram watchdog verification",
+      "command": "$env:UV_FROZEN=\"1\"; uv run --project api python -m pytest api/tests/scripts/test_probe_api_health.py api/tests/deploy/ api/tests/pair_trading/test_collector_deploy.py api/tests/pair_trading/test_supply_archive_launcher.py api/tests/tooling_guards/test_freshness_coverage_guards.py -q",
+      "timestampUtc": "2026-12-06T20:48:30Z",
+      "exitCode": 0,
+      "result": "189 passed, 1 skipped (non-nt skip or platform skip); PS_PARSE_ERRORS=0; live silent wscript.exe exit 0; live stopped-mysite-web instant [URGENT] + auto-restart + [RECOVERED] verified",
+      "notes": "Added deploy/run-hidden.vbs (wscript.exe //B //Nologo GUI-subsystem wrapper) across register-tasks.ps1, register-collector-task.ps1, and register-archive-task.ps1 so WindowsTerminal.exe crashes cannot kill or flash service consoles; changed DEFAULT_HYSTERESIS=1 (immediate=True) and added --web-url + --pair-cache-root/--pair-task-state monitoring in probe_api_health.py and selective restart + reprobe in watch-api.ps1. Live alert_state row confirmed first_seen_utc=last_sent_utc=2026-12-06T20:47:53Z (occurrence_count=1) and resolved_utc=2026-12-06T20:48:17Z with HTTP 200 recovery."
     }
   ]
 }

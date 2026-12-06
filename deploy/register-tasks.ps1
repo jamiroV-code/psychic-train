@@ -39,7 +39,8 @@ if ($Remove) {
 }
 
 $user = "$env:USERDOMAIN\$env:USERNAME"
-$powershellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$wscriptExe = Join-Path $env:SystemRoot 'System32\wscript.exe'
+$hiddenWrapper = Join-Path $PSScriptRoot 'run-hidden.vbs'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 
 $scripts = [ordered]@{
@@ -93,8 +94,8 @@ $settings = New-ScheduledTaskSettingsSet `
     -DontStopIfGoingOnBatteries
 
 foreach ($name in $scripts.Keys) {
-    $arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$($scripts[$name])`"$($extraArgs[$name])"
-    $action = New-ScheduledTaskAction -Execute $powershellExe -Argument $arguments -WorkingDirectory $repoRoot
+    $arguments = "//B //Nologo `"$hiddenWrapper`" `"$($scripts[$name])`"$($extraArgs[$name])"
+    $action = New-ScheduledTaskAction -Execute $wscriptExe -Argument $arguments -WorkingDirectory $repoRoot
     if ($name -eq 'mysite-watch-api') {
         $watchTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 2)
         $watchSettings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew

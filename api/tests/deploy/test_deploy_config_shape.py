@@ -536,9 +536,16 @@ def test_api_and_web_launchers_clear_coingecko_demo_key():
 def test_watch_api_and_migrate_data_root_shape():
     watch = _read("watch-api.ps1")
     assert "api.scripts.probe_api_health" in watch
+    assert "--web-url" in watch
+    assert "--pair-cache-root" in watch and "--pair-task-state" in watch
+    assert "DOWN: api" in watch and "DOWN: web" in watch and "DOWN: pair_collector" in watch
     assert "Stop-ScheduledTask -TaskName 'mysite-api'" in watch
     assert "Stop-ApiPortListener -Config $config" in watch
     assert "Start-ScheduledTask -TaskName 'mysite-api'" in watch
+    assert "Get-WebPortListenerIds" in watch
+    assert "Start-ScheduledTask -TaskName 'mysite-web'" in watch
+    assert "mysite-pair-collector" in watch
+    assert "Start-ScheduledTask -TaskName 'mysite-pair-collector'" in watch
     assert "-DryRun" in watch
 
     mig = _read("migrate-data-root.ps1")
@@ -550,10 +557,17 @@ def test_watch_api_and_migrate_data_root_shape():
     assert mig.isascii()
 
     reg = _read("register-tasks.ps1")
+    assert "wscript.exe" in reg and "run-hidden.vbs" in reg
     assert "perp-site" in reg
     assert "mysite-htf-refresh" in reg and "mysite-perp-collector" in reg and "mysite-route-feeder" in reg
     assert "-IncludeCollector" in reg and "-IncludeWatchdog" in reg
     assert "mysite-watch-api" in reg
+
+    vbs = _read("run-hidden.vbs")
+    assert vbs.isascii()
+    assert "-WindowStyle Hidden" in vbs
+    assert "shell.Run(cmd, 0, True)" in vbs
+    assert "WScript.Quit" in vbs
 
 
 def test_systemd_units_syntax_and_environment_file_isolation():
