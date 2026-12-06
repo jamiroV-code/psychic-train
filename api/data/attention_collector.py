@@ -93,13 +93,25 @@ def _install_signal_handlers(stop: threading.Event, done: threading.Event) -> Ca
 
 
 def run(env=None, *, stop: threading.Event | None = None, install_signals: bool = True,
-        poll_seconds: float = POLL_SECONDS, **worker_kwargs) -> int:
+        poll_seconds: float = POLL_SECONDS, respect_system_toggle: bool = False, **worker_kwargs) -> int:
     """Start the worker in this process and block until `stop` is set (by a signal or the caller); the exit code."""
     env = os.environ if env is None else env
     if not apr.enabled(env):
         log.error("attention collector not started: %s must be exactly 1 in this process's environment",
                   apr.FLAG_ENV)
         return EXIT_FLAG_OFF
+    if respect_system_toggle:
+        from api.data.dataset_registry import get_system_state
+
+        sys_state = get_system_state("mysite_collector")
+        if sys_state is not None and not sys_state.enabled:
+            log.info(
+                "attention collector status=paused system=%s state=%s reason=%s",
+                sys_state.system_id,
+                sys_state.state,
+                sys_state.reason,
+            )
+            return EXIT_OK
     stop = stop or threading.Event()
     done = threading.Event()
     restore = _install_signal_handlers(stop, done) if install_signals else (lambda: None)
@@ -131,7 +143,10 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)sZ %(levelname)s %(name)s %(message)s",
                         datefmt="%Y-%m-%dT%H:%M:%S")
     logging.Formatter.converter = _time.gmtime
-    return run(**({"queries_path": args.queries} if args.queries is not None else {}))
+    return run(
+        respect_system_toggle=True,
+        **({"queries_path": args.queries} if args.queries is not None else {}),
+    )
 
 
 if __name__ == "__main__":

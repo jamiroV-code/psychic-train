@@ -500,3 +500,85 @@ function Import-LseApiKey {
         if ($bstr -ne [IntPtr]::Zero) { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
     }
 }
+
+# Telegram bot token and chat ID (API and dead-API watchdog only). Stored once by deploy\set-telegram-key.ps1
+# as a Windows DPAPI blob outside the repo. Never read by start-web, start-collector, or pair-trading scripts.
+$script:TelegramKeyPath = Join-Path $script:MySiteHome 'telegram.dat'
+
+function Get-TelegramConfigSource {
+    # Where Telegram settings would come from without decrypting anything: environment | key file | none.
+    if (-not [string]::IsNullOrEmpty($env:TELEGRAM_BOT_TOKEN) -and -not [string]::IsNullOrEmpty($env:TELEGRAM_CHAT_ID)) {
+        return 'environment'
+    }
+    if (Test-Path -LiteralPath $script:TelegramKeyPath) { return 'key file' }
+    return 'none'
+}
+
+function Import-TelegramConfig {
+    # Populate $env:TELEGRAM_BOT_TOKEN and $env:TELEGRAM_CHAT_ID for THIS process only.
+    # An existing environment value wins. Never prints or logs values.
+    $source = Get-TelegramConfigSource
+    if ($source -eq 'environment') {
+        Write-MySiteLog 'Telegram config: from environment'
+        return
+    }
+    if ($source -eq 'none') {
+        Write-MySiteLog 'Telegram config: not set'
+        return
+    }
+    $bstr = [IntPtr]::Zero
+    try {
+        $blob = ([System.IO.File]::ReadAllText($script:TelegramKeyPath)).Trim()
+        $secure = ConvertTo-SecureString -String $blob
+        $bstr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+        $json = [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+        $parsed = $json | ConvertFrom-Json
+        $json = $null
+        if (-not [string]::IsNullOrWhiteSpace([string]$parsed.bot_token) -and -not [string]::IsNullOrWhiteSpace([string]$parsed.chat_id)) {
+            $env:TELEGRAM_BOT_TOKEN = ([string]$parsed.bot_token).Trim()
+            $env:TELEGRAM_CHAT_ID = ([string]$parsed.chat_id).Trim()
+            Write-MySiteLog 'Telegram config: from key file'
+        } else {
+            Write-MySiteLog 'Telegram config: key file missing required fields'
+        }
+    } catch {
+        $env:TELEGRAM_BOT_TOKEN = $null
+        $env:TELEGRAM_CHAT_ID = $null
+        Write-MySiteLog 'Telegram config: could not read telegram.dat (re-run deploy\set-telegram-key.ps1)'
+    } finally {
+        if ($bstr -ne [IntPtr]::Zero) { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+    }
+}
+
+function Stop-ApiPortListener {
+    # Port-scoped cleanup for orphan uvicorn/python listeners on ApiPort after Stop-ScheduledTask.
+    # Refuses System/Idle (PID <= 4) and this process ($PID). Never selects by process name.
+    param([Parameter(Mandatory)][hashtable]$Config)
+    $port = 0
+    $valid = [int]::TryParse([string]$Config.ApiPort, [ref]$port)
+    if (-not $valid -or $port -lt 1 -or $port -gt 65535) {
+        Write-MySiteLog "ApiPort $($Config.ApiPort) is invalid; skipping port cleanup."
+        return
+    }
+    try {
+        $ids = @(Get-WebPortListenerIds -Port $port)
+    } catch {
+        Write-MySiteLog "ApiPort ${port}: cannot list listeners: $($_.Exception.Message)"
+        return
+    }
+    foreach ($listenerId in $ids) {
+        if ($listenerId -le 4 -or $listenerId -eq $PID) {
+            Write-MySiteLog "ApiPort ${port}: PID $listenerId is protected; refusing to stop it."
+            continue
+        }
+        $name = '(unknown)'
+        $proc = Get-Process -Id $listenerId -ErrorAction SilentlyContinue
+        if ($null -ne $proc) { $name = [string]$proc.ProcessName }
+        Write-MySiteLog "ApiPort ${port}: stopping orphan listener PID $listenerId ($name)."
+        try {
+            Stop-Process -Id $listenerId -ErrorAction Stop
+        } catch {
+            Write-MySiteLog "ApiPort ${port}: could not stop PID ${listenerId}: $($_.Exception.Message)"
+        }
+    }
+}

@@ -275,3 +275,14 @@ The actual offline migration retained all **5,975** primary points unchanged and
 
 Missing-source recovery findings are in the selected source REF under “Missing-observation recovery investigation”. Checked official JSON/revision and archived CSV copies did not recover the OFR holes; the located ETF archive was the preceding date, not a missing observation. This does not establish impossibility. Never silently replace missing observations with a different provider, vintage, definition or zero.
 
+## 14. External `SCREENER_DATA_ROOT` & Unified `FreshnessSupervisor`
+
+When `SCREENER_DATA_ROOT` is set (e.g., `%LOCALAPPDATA%\my_site\data` on Windows via `DataRoot` in `deploy.psd1`, or `/var/lib/my_site` on Linux `systemd`), all runtime stores resolve under it cleanly without colliding with git-tracked files:
+
+- `<SCREENER_DATA_ROOT>/cache/` — OHLCV, liquidity, pairs, attention, equities, and `pair_trading/` (`cache.cache_root()`)
+- `<SCREENER_DATA_ROOT>/state/supervisor.sqlite3` — SQLite WAL telemetry DB (8 tables, checkpoints, circuit breakers, rolling budgets, alert state, heartbeats) and optional `system_toggles.json`
+- `<SCREENER_DATA_ROOT>/{htf,htf-budget,direction,perp,quarantine,logs}/` — private HTF generations, Direction history, Perp snapshots, relative-path quarantine payloads, and logs
+
+To migrate an existing repo-local cache non-destructively while preserving originals and `pair_trading/supply/archive` timestamps, stop all `mysite-*` tasks and run `deploy\migrate-data-root.ps1` (`-DryRun` first).
+
+

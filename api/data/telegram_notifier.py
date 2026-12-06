@@ -12,7 +12,7 @@ import logging
 import os
 import re
 from datetime import datetime, time as dtime
-from typing import Any
+from typing import Any, Iterable
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -30,6 +30,9 @@ TELEGRAM_API_BASE = "https://api.telegram.org"
 
 _BOT_URL_RE = re.compile(r"https?://api\.telegram\.org\S*", re.IGNORECASE)
 _BOT_TOKEN_PATH_RE = re.compile(r"bot[0-9]{4,}:[A-Za-z0-9_-]{8,}")
+_WIN_PATH_RE = re.compile(r"[A-Za-z]:\\[^\s|\]\)]+")
+_POSIX_PATH_RE = re.compile(r"(?:^|(?<=[\s=(]))/(?:Users|home|var|tmp|opt|etc|mnt|srv|root)/[^\s|\]\)]+")
+TELEGRAM_MAX_MESSAGE_LEN = 4096
 
 _NOTIFIER_ERROR_CODES = CLOSED_ERROR_CODES | {"redirect_refused", "not_configured"}
 
@@ -48,7 +51,7 @@ def redact_secrets(
     bot_token: str | None = None,
     chat_id: str | None = None,
 ) -> str:
-    """Strip Telegram bot tokens, API URLs, and chat IDs from arbitrary text."""
+    """Strip Telegram bot tokens, API URLs, chat IDs, and local OS paths from arbitrary text."""
     out = str(text)
     if bot_token:
         out = out.replace(bot_token, "[REDACTED]")
@@ -56,6 +59,8 @@ def redact_secrets(
         out = out.replace(chat_id, "[REDACTED]")
     out = _BOT_URL_RE.sub("[REDACTED_URL]", out)
     out = _BOT_TOKEN_PATH_RE.sub("bot[REDACTED]", out)
+    out = _WIN_PATH_RE.sub("[PATH]", out)
+    out = _POSIX_PATH_RE.sub("[PATH]", out)
     return out
 
 
@@ -340,23 +345,152 @@ class TelegramNotifier:
             **send_res,
         }
 
+    def record_toggle_notice(
+        self,
+        system_id: str,
+        *,
+        enabled: bool,
+        reason: str | None = None,
+        affected_cascades: Iterable[str] = (),
+        now_utc: datetime | None = None,
+    ) -> dict[str, Any]:
+        """Emit a deduped `[PAUSED]` or `[RESUMED]` audit notice for creator toggles."""
+        from api.data.dataset_registry import get_system_state, resolve_system_states
+
+        now = utc_now(now_utc)
+        now_str = iso_z(now)
+        states = resolve_system_states()
+        sys_st = get_system_state(system_id, states)
+        canon_id = sys_st.system_id if sys_st is not None else system_id
+        display_name = sys_st.display_name if sys_st is not None else system_id
+        token, chat_id = self._credentials()
+        safe_reason = redact_secrets(
+            str(reason or (sys_st.reason if sys_st is not None else "") or ("resumed by creator" if enabled else "turned off by creator")),
+            bot_token=token,
+            chat_id=chat_id,
+        )
+        cascade_ids = sorted(
+            {
+                s.display_name
+                for s in states.values()
+                if s.state == "turned_off_cascade" and s.root_system_id == canon_id
+            }
+            | {str(c) for c in affected_cascades if c}
+        )
+
+        alert_key = f"toggle:{canon_id}"
+        existing = self._get_alert_row(alert_key)
+        payload = {
+            "system_id": canon_id,
+            "enabled": bool(enabled),
+            "reason": safe_reason,
+            "affected_cascades": cascade_ids,
+        }
+        if existing is not None:
+            try:
+                prev_payload = json.loads(existing["last_payload_json"])
+            except Exception:
+                prev_payload = {}
+            if (
+                prev_payload.get("enabled") == payload["enabled"]
+                and prev_payload.get("reason") == payload["reason"]
+                and prev_payload.get("affected_cascades") == payload["affected_cascades"]
+            ):
+                return {"action": "deduped", "sent": False}
+
+        tag = "[RESUMED]" if enabled else "[PAUSED]"
+        parts = [f"{tag} {display_name} ({canon_id})", f"reason={safe_reason}"]
+        if cascade_ids:
+            parts.append(f"cascades={', '.join(cascade_ids)}")
+        msg = redact_secrets(" | ".join(parts), bot_token=token, chat_id=chat_id)
+        send_res = self.send_text(msg)
+        if not send_res["sent"]:
+            payload["send_error_code"] = (
+                send_res["error_code"]
+                if send_res.get("error_code") in _NOTIFIER_ERROR_CODES
+                else "unknown_error"
+            )
+        first_seen = existing["first_seen_utc"] if existing is not None else now_str
+        count = (int(existing["occurrence_count"]) + 1) if existing is not None else 1
+        last_sent = now_str if send_res["sent"] else (existing["last_sent_utc"] if existing else None)
+        self._upsert_alert_row(
+            alert_key=alert_key,
+            severity="warning",
+            state="inactive" if enabled else "active",
+            first_seen_utc=first_seen,
+            last_sent_utc=last_sent,
+            occurrence_count=count,
+            resolved_utc=now_str if enabled else None,
+            payload=payload,
+        )
+        return {"action": "sent" if send_res["sent"] else "unsent", **send_res}
+
     def build_digest_message(self, *, now_utc: datetime | None = None) -> str:
-        """Build a plain-text Brussels morning health summary (zero secrets)."""
+        """Build a plain-English grouped Brussels morning health digest (< 4096 chars, redacted)."""
+        from api.data.dataset_registry import resolve_system_states
+
         now = utc_now(now_utc)
         local_date = brussels_date_str(now)
         datasets = self.store.list_dataset_states()
+        ds_by_id = {str(d["dataset_id"]): d for d in datasets}
         breakers = self.store.list_circuit_breakers() if hasattr(self.store, "list_circuit_breakers") else self._list_breakers()
         budgets = self.store.list_budgets()
+        sys_states = resolve_system_states()
+        token, chat_id = self._credentials()
 
-        counts = {"current": 0, "warning": 0, "unavailable": 0, "bootstrapping": 0}
+        counts = {
+            "current": 0,
+            "warning": 0,
+            "unavailable": 0,
+            "bootstrapping": 0,
+            "turned_off": 0,
+        }
         healed_24h = 0
         actions: list[str] = []
-        for ds in datasets:
-            st = ds["status"]
+        degraded_lines: list[str] = []
+
+        # Group active systems by report_group; expand turned-off systems separately.
+        running_groups: dict[str, tuple[list[str], set[str]]] = {}
+        turned_off_lines: list[str] = []
+
+        for sys_id, sys_st in sys_states.items():
+            row = ds_by_id.get(sys_id)
+            if not sys_st.enabled:
+                counts["turned_off"] += 1
+                sections = ", ".join(sys_st.serves_sections) if sys_st.serves_sections else "background"
+                reason_txt = redact_secrets(sys_st.reason or "turned off by creator", bot_token=token, chat_id=chat_id)
+                turned_off_lines.append(f"• {sys_st.display_name} — {reason_txt} [{sections}]")
+                continue
+
+            names, secs = running_groups.setdefault(sys_st.report_group, ([], set()))
+            names.append(sys_st.display_name)
+            secs.update(sys_st.serves_sections)
+
+            if sys_st.kind == "dataset" and row is not None:
+                st = str(row.get("status") or "bootstrapping")
+                if st in ("turned_off_manual", "turned_off_cascade"):
+                    continue
+                counts[st] = counts.get(st, 0) + 1
+                healed_24h += int(row.get("auto_healed_count_24h") or 0)
+                if row.get("action_required"):
+                    actions.append(f"{sys_id}:{row['action_required']}")
+                if st in ("warning", "unavailable"):
+                    rsn = redact_secrets(str(row.get("reason") or st), bot_token=token, chat_id=chat_id)
+                    secs_str = ", ".join(sys_st.serves_sections) if sys_st.serves_sections else "background"
+                    degraded_lines.append(f"• {sys_st.display_name} ({st}): {rsn} [{secs_str}]")
+
+        # Include any non-registry dataset rows stored in tests.
+        for ds_id, row in ds_by_id.items():
+            if ds_id in sys_states:
+                continue
+            st = str(row.get("status") or "bootstrapping")
             counts[st] = counts.get(st, 0) + 1
-            healed_24h += int(ds.get("auto_healed_count_24h") or 0)
-            if ds.get("action_required"):
-                actions.append(f"{ds['dataset_id']}:{ds['action_required']}")
+            healed_24h += int(row.get("auto_healed_count_24h") or 0)
+            if row.get("action_required"):
+                actions.append(f"{ds_id}:{row['action_required']}")
+            if st in ("warning", "unavailable"):
+                rsn = redact_secrets(str(row.get("reason") or st), bot_token=token, chat_id=chat_id)
+                degraded_lines.append(f"• {ds_id} ({st}): {rsn}")
 
         open_breakers = [
             f"{b['provider']}({b['state']})"
@@ -366,17 +500,43 @@ class TelegramNotifier:
         budget_parts = [
             f"{b['budget_key']}:{b['used_units']}/{b['max_units']}@{b['unlock_at_utc']}"
             for b in budgets
+            if not str(b["budget_key"]).startswith("retry:")
         ]
 
         lines = [
             f"Daily Freshness Digest ({local_date} Europe/Brussels)",
-            f"Datasets: current={counts['current']} warning={counts['warning']} unavailable={counts['unavailable']} bootstrapping={counts['bootstrapping']}",
-            f"Auto-healed 24h: {healed_24h}",
-            f"Open breakers: {', '.join(open_breakers) if open_breakers else 'none'}",
-            f"Budgets: {', '.join(budget_parts) if budget_parts else 'none'}",
-            f"Action required: {', '.join(actions) if actions else 'none'}",
+            f"Datasets: current={counts['current']} warning={counts['warning']} unavailable={counts['unavailable']} bootstrapping={counts['bootstrapping']} paused={counts['turned_off']}",
+            "",
+            "RUNNING:",
         ]
-        return "\n".join(lines)
+        for group, (names, secs) in running_groups.items():
+            sec_str = ", ".join(sorted(secs)) if secs else "background"
+            lines.append(f"• {group}: {', '.join(names)} [{sec_str}]")
+
+        lines.append("")
+        lines.append("TURNED OFF BY CREATOR:")
+        if turned_off_lines:
+            lines.extend(turned_off_lines)
+        else:
+            lines.append("• none")
+
+        if degraded_lines:
+            lines.append("")
+            lines.append("DEGRADED / UNAVAILABLE:")
+            lines.extend(degraded_lines)
+
+        lines.extend([
+            "",
+            f"Auto-healed 24h: {healed_24h}",
+            f"Breakers: {', '.join(open_breakers) if open_breakers else 'none'}",
+            f"Quotas: {', '.join(budget_parts) if budget_parts else 'none'}",
+            f"Action required: {', '.join(actions) if actions else 'none'}",
+        ])
+        text = redact_secrets("\n".join(lines), bot_token=token, chat_id=chat_id)
+        if len(text) >= TELEGRAM_MAX_MESSAGE_LEN:
+            suffix = "\n... (truncated)"
+            text = text[: TELEGRAM_MAX_MESSAGE_LEN - len(suffix) - 1] + suffix
+        return text
 
     def _list_breakers(self) -> list[dict[str, Any]]:
         with self.store.read_conn() as conn:

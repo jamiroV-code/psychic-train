@@ -1,11 +1,17 @@
-"""Declarative dataset registry and cycle-checked DAG topology."""
+"""Declarative dataset registry, companion worker specs, and cycle-checked DAG topology."""
 from __future__ import annotations
 
 import heapq
+import json
+import logging
+import os
 import re
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Iterable, Literal
+from pathlib import Path
+from typing import Iterable, Literal, Mapping
+
+logger = logging.getLogger(__name__)
 
 DATASET_ID_RE = re.compile(r"^[a-z0-9_]+$")
 
@@ -25,10 +31,11 @@ VALID_DOMAINS: frozenset[str] = frozenset({
 
 RecoveryMode = Literal["backfillable", "forward_only", "derived", "observe_only"]
 CalendarProfile = Literal["crypto_24x7", "xnys_cash", "macro_lag_2bd", "daily_utc_window"]
+SystemEnableState = Literal["active", "turned_off_manual", "turned_off_cascade"]
 
 
 class CycleError(ValueError):
-    """Raised when dataset upstream dependencies form a cycle."""
+    """Raised when dataset or system dependencies form a cycle."""
 
 
 @dataclass(frozen=True)
@@ -51,6 +58,11 @@ class DatasetSpec:
     retryable_manually: bool = True
     retry_cooldown_seconds: int = 60
     handler_id: str = ""
+    display_name: str = ""
+    report_group: str = ""
+    serves_sections: tuple[str, ...] = ()
+    enabled: bool = True
+    disabled_reason: str | None = None
 
     def __post_init__(self) -> None:
         if not DATASET_ID_RE.fullmatch(self.dataset_id):
@@ -73,6 +85,45 @@ class DatasetSpec:
                 raise ValueError(f"{field_name} must be non-negative")
         if self.dataset_id in self.upstream_ids:
             raise CycleError(f"Dataset {self.dataset_id!r} cannot depend on itself")
+
+
+@dataclass(frozen=True)
+class WorkerSpec:
+    """Declarative specification for an external/companion collector or feeder."""
+
+    worker_id: str
+    display_name: str
+    report_group: str
+    serves_sections: tuple[str, ...] = ()
+    depends_on_systems: tuple[str, ...] = ()
+    enabled: bool = True
+    disabled_reason: str | None = None
+    aliases: tuple[str, ...] = ()
+    heartbeat_worker_name: str | None = None
+
+    def __post_init__(self) -> None:
+        if not DATASET_ID_RE.fullmatch(self.worker_id):
+            raise ValueError(f"Invalid worker_id {self.worker_id!r}; must match ^[a-z0-9_]+$")
+        if self.worker_id in self.depends_on_systems:
+            raise CycleError(f"Worker {self.worker_id!r} cannot depend on itself")
+
+
+@dataclass(frozen=True)
+class SystemState:
+    """Resolved operational state for a dataset or companion worker."""
+
+    system_id: str
+    kind: Literal["dataset", "worker"]
+    display_name: str
+    report_group: str
+    serves_sections: tuple[str, ...]
+    state: SystemEnableState
+    enabled: bool
+    reason: str | None = None
+    root_system_id: str | None = None
+    root_display_name: str | None = None
+    root_reason: str | None = None
+    depends_on: tuple[str, ...] = ()
 
 
 class DatasetRegistry:
@@ -169,6 +220,9 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         priority=1,
         min_history_bars=200,
         handler_id="screener_ohlcv",
+        display_name="Crypto Price & Volume Bars",
+        report_group="Crypto Screener",
+        serves_sections=("/screener", "/pairs"),
     ),
     DatasetSpec(
         dataset_id="btc_1d",
@@ -182,6 +236,9 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         priority=1,
         min_history_bars=200,
         handler_id="btc_1d",
+        display_name="Bitcoin Daily Benchmark Bars",
+        report_group="Crypto Screener",
+        serves_sections=("/screener", "/bitcoin-context", "/pairs", "/"),
     ),
     DatasetSpec(
         dataset_id="eth_1d",
@@ -195,6 +252,9 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         priority=1,
         min_history_bars=200,
         handler_id="eth_1d",
+        display_name="Ethereum Daily Benchmark Bars",
+        report_group="Crypto Screener",
+        serves_sections=("/screener", "/"),
     ),
     DatasetSpec(
         dataset_id="equities_bars",
@@ -208,6 +268,9 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         priority=1,
         is_credential_gated=True,
         handler_id="equities_bars",
+        display_name="US & Global Equity Prices",
+        report_group="Equities Screener",
+        serves_sections=("/equities",),
     ),
     DatasetSpec(
         dataset_id="fred_liquidity",
@@ -221,6 +284,9 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         priority=2,
         required_factors=("WALCL", "WTREGEN", "RRPONTSYD", "DTWEXBGS"),
         handler_id="fred_liquidity",
+        display_name="US Macro Liquidity Series (FRED)",
+        report_group="Macro & Liquidity Regime",
+        serves_sections=("/regime",),
     ),
     DatasetSpec(
         dataset_id="defillama_stablecoins",
@@ -233,6 +299,9 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         proactive_lead_seconds=600,
         priority=2,
         handler_id="defillama_stablecoins",
+        display_name="Stablecoin Supply Series (DefiLlama)",
+        report_group="Macro & Liquidity Regime",
+        serves_sections=("/regime", "/"),
     ),
     DatasetSpec(
         dataset_id="liqtide",
@@ -245,6 +314,9 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         proactive_lead_seconds=600,
         priority=2,
         handler_id="liqtide",
+        display_name="Liquidity Tide Daily Archive",
+        report_group="Macro & Liquidity Regime",
+        serves_sections=("/regime", "/"),
     ),
     DatasetSpec(
         dataset_id="regime_composite",
@@ -259,6 +331,9 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         upstream_ids=("fred_liquidity", "defillama_stablecoins", "liqtide"),
         min_overlap_days=30,
         handler_id="regime_composite",
+        display_name="Macro Regime Composite",
+        report_group="Macro & Liquidity Regime",
+        serves_sections=("/regime",),
     ),
     DatasetSpec(
         dataset_id="htf_evidence",
@@ -273,6 +348,9 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         upstream_ids=("btc_1d",),
         budget_key="bg-etf",
         handler_id="htf_evidence",
+        display_name="Bitcoin Context Multi-Factor History",
+        report_group="Bitcoin Context",
+        serves_sections=("/bitcoin-context", "/"),
     ),
     DatasetSpec(
         dataset_id="pairs_cointegration",
@@ -287,6 +365,9 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         upstream_ids=("screener_ohlcv", "btc_1d"),
         min_overlap_days=60,
         handler_id="pairs_cointegration",
+        display_name="Crypto Pairs Statistical Spreads",
+        report_group="Crypto Pairs",
+        serves_sections=("/pairs",),
     ),
     DatasetSpec(
         dataset_id="narrative_proxies",
@@ -299,6 +380,9 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         proactive_lead_seconds=600,
         priority=3,
         handler_id="narrative_proxies",
+        display_name="Narrative Category Trends (Google Trends / CoinGecko / Exchange)",
+        report_group="Narrative & Attention",
+        serves_sections=("/narrative",),
     ),
     DatasetSpec(
         dataset_id="attention_discovery",
@@ -311,6 +395,9 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         proactive_lead_seconds=300,
         priority=3,
         handler_id="attention_discovery",
+        display_name="Coin Spot Volume & Discovery",
+        report_group="Narrative & Attention",
+        serves_sections=("/narrative",),
     ),
     DatasetSpec(
         dataset_id="onchain_growth",
@@ -323,6 +410,9 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         proactive_lead_seconds=600,
         priority=3,
         handler_id="onchain_growth",
+        display_name="Layer-2 & Chain Activity Metrics",
+        report_group="On-Chain Activity",
+        serves_sections=("/onchain",),
     ),
     DatasetSpec(
         dataset_id="perp_positioning",
@@ -335,6 +425,9 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         proactive_lead_seconds=300,
         priority=2,
         handler_id="perp_positioning",
+        display_name="Perpetuals Funding & Open Interest",
+        report_group="Perpetuals Positioning",
+        serves_sections=("/perp", "/"),
     ),
     DatasetSpec(
         dataset_id="direction_workbench",
@@ -348,6 +441,9 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         priority=4,
         upstream_ids=("btc_1d", "eth_1d", "liqtide", "htf_evidence"),
         handler_id="direction_workbench",
+        display_name="Direction Horizon Summary",
+        report_group="Direction Home",
+        serves_sections=("/",),
     ),
     DatasetSpec(
         dataset_id="pair_trading_collector",
@@ -361,6 +457,9 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         priority=2,
         retryable_manually=False,
         handler_id="",
+        display_name="Pair Trading Price & Conversion Collector",
+        report_group="Pair Trading",
+        serves_sections=("/pair-trading", "/pair-trading/pair"),
     ),
     DatasetSpec(
         dataset_id="pair_trading_supply_archive",
@@ -374,10 +473,290 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         priority=3,
         retryable_manually=False,
         handler_id="",
+        display_name="Pair Trading Daily Supply & Unlock Archive",
+        report_group="Pair Trading",
+        serves_sections=("/pair-trading", "/pair-trading/pair"),
+    ),
+)
+
+DEFAULT_WORKERS: tuple[WorkerSpec, ...] = (
+    WorkerSpec(
+        worker_id="mysite_collector",
+        display_name="X & Reddit Social Collector",
+        report_group="Social & Proxy Collectors",
+        serves_sections=("/narrative",),
+        depends_on_systems=(),
+        enabled=False,
+        disabled_reason="due for fixing - choice by creator",
+        aliases=("attention_collector",),
+        heartbeat_worker_name="attention-collector",
+    ),
+    WorkerSpec(
+        worker_id="mysite_route_feeder",
+        display_name="Free-Proxy Route Feeder",
+        report_group="Social & Proxy Collectors",
+        serves_sections=("/narrative",),
+        depends_on_systems=("mysite_collector",),
+        enabled=True,
+        disabled_reason=None,
+        aliases=("route_feeder",),
+        heartbeat_worker_name="route-feeder",
+    ),
+    WorkerSpec(
+        worker_id="mysite_pair_collector",
+        display_name="Pair Trading External Collector",
+        report_group="Pair Trading",
+        serves_sections=("/pair-trading", "/pair-trading/pair"),
+        depends_on_systems=(),
+        enabled=True,
+        disabled_reason=None,
+        aliases=("pair_collector",),
+        heartbeat_worker_name="pair-collector",
+    ),
+    WorkerSpec(
+        worker_id="mysite_pair_archive",
+        display_name="Pair Trading Daily Supply & Unlock Archive Worker",
+        report_group="Pair Trading",
+        serves_sections=("/pair-trading", "/pair-trading/pair"),
+        depends_on_systems=(),
+        enabled=True,
+        disabled_reason=None,
+        aliases=("pair_archive",),
+        heartbeat_worker_name=None,
     ),
 )
 
 REGISTRY = DatasetRegistry(DEFAULT_SPECS)
+
+
+def default_toggles_path() -> Path:
+    from api.data import cache
+
+    return cache.data_root() / "state" / "system_toggles.json"
+
+
+def _parse_disabled_env(raw: str | None) -> dict[str, tuple[bool, str | None]]:
+    out: dict[str, tuple[bool, str | None]] = {}
+    if not raw or not raw.strip():
+        return out
+    for token in raw.split(","):
+        item = token.strip()
+        if not item:
+            continue
+        if "=" in item:
+            sys_id, reason = item.split("=", 1)
+            sys_id = sys_id.strip()
+            reason_clean = reason.strip() or None
+        else:
+            sys_id = item
+            reason_clean = "disabled via SCREENER_DISABLED_SYSTEMS"
+        if sys_id:
+            out[sys_id] = (False, reason_clean)
+    return out
+
+
+def _read_toggles_file(path: Path) -> dict[str, tuple[bool, str | None]]:
+    if not path.is_file():
+        return {}
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        logger.warning("ignoring unreadable system_toggles.json: %s", type(exc).__name__)
+        return {}
+    if not isinstance(doc, Mapping):
+        logger.warning("ignoring non-mapping system_toggles.json")
+        return {}
+
+    out: dict[str, tuple[bool, str | None]] = {}
+    for key, val in doc.items():
+        if not isinstance(key, str) or not key.strip():
+            continue
+        if isinstance(val, bool):
+            out[key.strip()] = (val, None)
+        elif isinstance(val, Mapping):
+            enabled = bool(val.get("enabled", True))
+            reason_raw = val.get("reason")
+            reason = str(reason_raw).strip() if reason_raw is not None and str(reason_raw).strip() else None
+            out[key.strip()] = (enabled, reason)
+    return out
+
+
+def resolve_system_states(
+    *,
+    registry: DatasetRegistry = REGISTRY,
+    workers: Iterable[WorkerSpec] = DEFAULT_WORKERS,
+    toggles_path: Path | None = None,
+    disabled_env: str | None = None,
+) -> dict[str, SystemState]:
+    """Resolve manual creator pauses and transitive dependency cascades across all systems."""
+    nodes: dict[str, dict[str, object]] = {}
+    alias_to_id: dict[str, str] = {}
+
+    for spec in registry.all():
+        nodes[spec.dataset_id] = {
+            "kind": "dataset",
+            "display_name": spec.display_name or spec.dataset_id,
+            "report_group": spec.report_group or spec.domain,
+            "serves_sections": tuple(spec.serves_sections),
+            "depends_on": tuple(spec.upstream_ids),
+            "enabled": bool(spec.enabled),
+            "reason": spec.disabled_reason,
+        }
+        alias_to_id[spec.dataset_id] = spec.dataset_id
+
+    for worker in workers:
+        if worker.worker_id in nodes:
+            raise ValueError(f"System id collision: {worker.worker_id!r}")
+        nodes[worker.worker_id] = {
+            "kind": "worker",
+            "display_name": worker.display_name,
+            "report_group": worker.report_group,
+            "serves_sections": tuple(worker.serves_sections),
+            "depends_on": tuple(worker.depends_on_systems),
+            "enabled": bool(worker.enabled),
+            "reason": worker.disabled_reason,
+        }
+        alias_to_id[worker.worker_id] = worker.worker_id
+        for alias in worker.aliases:
+            alias_to_id[alias] = worker.worker_id
+
+    # Normalize dependency references through alias table and validate graph edges
+    deps_by_id: dict[str, tuple[str, ...]] = {}
+    children: dict[str, list[str]] = defaultdict(list)
+    in_degree: dict[str, int] = {}
+    for sys_id, meta in nodes.items():
+        raw_deps = meta["depends_on"]  # type: ignore[assignment]
+        norm_deps: list[str] = []
+        for dep in raw_deps:  # type: ignore[attr-defined]
+            target = alias_to_id.get(dep, dep)
+            if target not in nodes:
+                raise ValueError(f"System {sys_id!r} references unknown dependency {dep!r}")
+            if target == sys_id:
+                raise CycleError(f"System {sys_id!r} cannot depend on itself")
+            norm_deps.append(target)
+            children[target].append(sys_id)
+        deps_by_id[sys_id] = tuple(norm_deps)
+        in_degree[sys_id] = len(norm_deps)
+
+    # Topological sort + cycle check
+    queue = sorted(sid for sid, deg in in_degree.items() if deg == 0)
+    topo: list[str] = []
+    while queue:
+        cur = queue.pop(0)
+        topo.append(cur)
+        for ch in children.get(cur, ()):
+            in_degree[ch] -= 1
+            if in_degree[ch] == 0:
+                queue.append(ch)
+                queue.sort()
+
+    if len(topo) != len(nodes):
+        cyclic = sorted(sid for sid, deg in in_degree.items() if deg > 0)
+        raise CycleError(f"Cycle detected in system dependency graph: {cyclic}")
+
+    # Merge runtime overrides: system_toggles.json -> SCREENER_DISABLED_SYSTEMS
+    resolved_toggles_path = toggles_path if toggles_path is not None else default_toggles_path()
+    overrides = _read_toggles_file(resolved_toggles_path)
+    env_raw = disabled_env if disabled_env is not None else os.environ.get("SCREENER_DISABLED_SYSTEMS")
+    overrides.update(_parse_disabled_env(env_raw))
+
+    effective_enabled: dict[str, tuple[bool, str | None]] = {}
+    for sys_id, meta in nodes.items():
+        effective_enabled[sys_id] = (bool(meta["enabled"]), meta["reason"])  # type: ignore[arg-type]
+
+    for key, (en, rsn) in overrides.items():
+        canon = alias_to_id.get(key)
+        if canon is None or canon not in nodes:
+            continue
+        prev_en, prev_rsn = effective_enabled[canon]
+        effective_enabled[canon] = (en, rsn if rsn is not None else (None if en else prev_rsn))
+
+    resolved: dict[str, SystemState] = {}
+    for sys_id in topo:
+        meta = nodes[sys_id]
+        display_name = str(meta["display_name"])
+        report_group = str(meta["report_group"])
+        serves_sections = meta["serves_sections"]  # type: ignore[assignment]
+        kind = meta["kind"]  # type: ignore[assignment]
+        deps = deps_by_id[sys_id]
+        self_enabled, self_reason = effective_enabled[sys_id]
+
+        if not self_enabled:
+            reason_text = self_reason or "turned off by creator"
+            resolved[sys_id] = SystemState(
+                system_id=sys_id,
+                kind=kind,
+                display_name=display_name,
+                report_group=report_group,
+                serves_sections=serves_sections,  # type: ignore[arg-type]
+                state="turned_off_manual",
+                enabled=False,
+                reason=reason_text,
+                root_system_id=sys_id,
+                root_display_name=display_name,
+                root_reason=reason_text,
+                depends_on=deps,
+            )
+            continue
+
+        blocked_dep: SystemState | None = None
+        for dep_id in deps:
+            dep_state = resolved[dep_id]
+            if not dep_state.enabled:
+                blocked_dep = dep_state
+                break
+
+        if blocked_dep is not None:
+            root_id = blocked_dep.root_system_id or blocked_dep.system_id
+            root_name = blocked_dep.root_display_name or blocked_dep.display_name
+            root_reason = blocked_dep.root_reason or blocked_dep.reason or "turned off by creator"
+            resolved[sys_id] = SystemState(
+                system_id=sys_id,
+                kind=kind,
+                display_name=display_name,
+                report_group=report_group,
+                serves_sections=serves_sections,  # type: ignore[arg-type]
+                state="turned_off_cascade",
+                enabled=False,
+                reason=f"auto-paused: {root_name} is turned off ({root_reason})",
+                root_system_id=root_id,
+                root_display_name=root_name,
+                root_reason=root_reason,
+                depends_on=deps,
+            )
+            continue
+
+        resolved[sys_id] = SystemState(
+            system_id=sys_id,
+            kind=kind,
+            display_name=display_name,
+            report_group=report_group,
+            serves_sections=serves_sections,  # type: ignore[arg-type]
+            state="active",
+            enabled=True,
+            reason=None,
+            root_system_id=None,
+            root_display_name=None,
+            root_reason=None,
+            depends_on=deps,
+        )
+
+    return resolved
+
+
+def get_system_state(
+    system_id: str,
+    states: Mapping[str, SystemState] | None = None,
+    *,
+    workers: Iterable[WorkerSpec] = DEFAULT_WORKERS,
+) -> SystemState | None:
+    resolved = states if states is not None else resolve_system_states(workers=workers)
+    if system_id in resolved:
+        return resolved[system_id]
+    for worker in workers:
+        if system_id in worker.aliases:
+            return resolved.get(worker.worker_id)
+    return None
 
 
 def topological_order(specs: Iterable[DatasetSpec] | None = None) -> tuple[DatasetSpec, ...]:

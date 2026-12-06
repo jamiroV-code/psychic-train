@@ -26,11 +26,22 @@ function fmtBytes(bytes: number): string {
 
 function datasetBadgeClass(status: SystemDatasetStatus["status"]): string {
   if (status === "unavailable") return "system-status__badge system-status__badge--alert";
-  if (status === "warning" || status === "bootstrapping") return "system-status__badge system-status__badge--warn";
+  if (status === "warning" || status === "bootstrapping" || status === "turned_off_manual" || status === "turned_off_cascade") {
+    return "system-status__badge system-status__badge--warn";
+  }
   return "system-status__badge system-status__badge--ok";
 }
 
+function statusLabel(status: string): string {
+  if (status === "turned_off_manual") return "turned off (creator)";
+  if (status === "turned_off_cascade") return "auto-paused (cascade)";
+  return status;
+}
+
 function isRetryBlocked(ds: SystemDatasetStatus, supervisorRunning: boolean): string | null {
+  if (ds.status === "turned_off_manual" || ds.status === "turned_off_cascade") {
+    return ds.reason ?? "Turned off by creator";
+  }
   if (ds.recovery_mode === "observe_only" || ds.domain === "pair_trading") {
     return "Observe-only dataset";
   }
@@ -272,7 +283,10 @@ export function SystemStatusView({
                     return (
                       <tr key={ds.dataset_id} data-testid={`system-dataset-${ds.dataset_id}`}>
                         <td>
-                          <strong>{ds.dataset_id}</strong>
+                          <strong>{ds.display_name ? `${ds.display_name} (${ds.dataset_id})` : ds.dataset_id}</strong>
+                          {ds.serves_sections && ds.serves_sections.length > 0 && (
+                            <div className="system-status__sub">Sections: {ds.serves_sections.join(", ")}</div>
+                          )}
                           {ds.reason && <div className="system-status__sub">{ds.reason}</div>}
                           {ds.upstream_dataset_id && (
                             <div className="system-status__sub">Upstream: {ds.upstream_dataset_id}</div>
@@ -284,7 +298,7 @@ export function SystemStatusView({
                         <td>{ds.domain}</td>
                         <td>{ds.provider}</td>
                         <td>
-                          <span className={datasetBadgeClass(ds.status)}>{ds.status}</span>
+                          <span className={datasetBadgeClass(ds.status)}>{statusLabel(ds.status)}</span>
                         </td>
                         <td>{ds.data_day ?? "n/a"}</td>
                         <td>{ds.recovery_mode}</td>
@@ -311,6 +325,52 @@ export function SystemStatusView({
                 </tbody>
               </table>
             </div>
+          </section>
+
+          <section className="system-status__section" aria-labelledby="system-workers-heading" data-testid="system-workers">
+            <h2 id="system-workers-heading">Companion collectors &amp; feeders ({(data.workers ?? []).length})</h2>
+            {(data.workers ?? []).length === 0 ? (
+              <p className="system-status__empty">No companion workers registered.</p>
+            ) : (
+              <div className="table-scroll" tabIndex={0} role="region" aria-label="Companion workers">
+                <table className="system-status__table">
+                  <thead>
+                    <tr>
+                      <th>Worker</th>
+                      <th>Group</th>
+                      <th>Sections</th>
+                      <th>State</th>
+                      <th>Depends on</th>
+                      <th>Reason</th>
+                      <th>Last tick</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(data.workers ?? []).map((w) => (
+                      <tr key={w.worker_id} data-testid={`system-worker-${w.worker_id}`}>
+                        <td><strong>{w.display_name}</strong> ({w.worker_id})</td>
+                        <td>{w.report_group}</td>
+                        <td>{w.serves_sections.length ? w.serves_sections.join(", ") : "background"}</td>
+                        <td>
+                          <span
+                            className={
+                              w.enabled
+                                ? "system-status__badge system-status__badge--ok"
+                                : "system-status__badge system-status__badge--warn"
+                            }
+                          >
+                            {w.enabled ? (w.running ? "running" : "active") : statusLabel(w.state)}
+                          </span>
+                        </td>
+                        <td>{w.depends_on.length ? w.depends_on.join(", ") : "none"}</td>
+                        <td>{w.reason ?? "none"}</td>
+                        <td>{fmtMoment(w.last_tick_utc)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
 
           <section className="system-status__section" aria-labelledby="system-breakers-heading" data-testid="system-breakers">

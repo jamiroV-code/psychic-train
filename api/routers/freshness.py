@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from api.data import cache, freshness_supervisor, supervisor_adapters
 from api.data.circuit_breaker import CircuitBreaker
-from api.data.dataset_registry import REGISTRY, VALID_DOMAINS, DatasetSpec
+from api.data.dataset_registry import REGISTRY, VALID_DOMAINS, DatasetSpec, get_system_state, resolve_system_states
 from api.data.supervisor_store import SupervisorStore, default_store_path, iso_z, parse_utc, utc_now
 from api.models.freshness import (
     DomainFreshnessSummary,
@@ -143,8 +143,22 @@ def evaluate_spec_retry_block(
     now: datetime,
     *,
     dataset_state: dict[str, Any] | None = None,
+    system_states: dict[str, Any] | None = None,
 ) -> tuple[int, dict[str, Any]] | None:
     """Return `(status_code, detail)` if `spec` is hard-blocked (`409`) or breaker-blocked (`429`)."""
+    sys_st = get_system_state(spec.dataset_id, system_states) if system_states is not None else get_system_state(spec.dataset_id)
+    if sys_st is not None and not sys_st.enabled:
+        return (
+            409,
+            {
+                "reason": sys_st.reason or sys_st.state,
+                "state": sys_st.state,
+                "dataset_id": spec.dataset_id,
+                "root_system_id": sys_st.root_system_id,
+                "action_required": None,
+                "budget_unlock_utc": None,
+            },
+        )
     if spec.recovery_mode == "observe_only":
         return (
             409,
@@ -348,11 +362,14 @@ def attach_freshness_headers(
 def _worst_status(statuses: list[str]) -> str:
     if not statuses:
         return "bootstrapping"
-    if "unavailable" in statuses:
+    active_statuses = [s for s in statuses if s not in ("turned_off_manual", "turned_off_cascade")]
+    if not active_statuses:
+        return "turned_off_manual" if "turned_off_manual" in statuses else "turned_off_cascade"
+    if "unavailable" in active_statuses:
         return "unavailable"
-    if "warning" in statuses:
+    if "warning" in active_statuses:
         return "warning"
-    if "bootstrapping" in statuses:
+    if "bootstrapping" in active_statuses:
         return "bootstrapping"
     return "current"
 
@@ -373,6 +390,7 @@ def get_summary() -> FreshnessSummaryResponse:
         row["dataset_id"]: row
         for row in (store.list_dataset_states() if store is not None else ())
     }
+    sys_states = resolve_system_states()
     breaker = CircuitBreaker(store) if store is not None else None
 
     sup_summary, alive, rev, bootstrapping, in_flight_datasets = build_supervisor_summary(
@@ -382,8 +400,13 @@ def get_summary() -> FreshnessSummaryResponse:
     domains: dict[str, DomainFreshnessSummary] = {}
     degraded_count = 0
     unavailable_count = 0
+    turned_off_count = 0
 
     for spec in REGISTRY.all():
+        sys_st = sys_states.get(spec.dataset_id)
+        if sys_st is not None and not sys_st.enabled:
+            turned_off_count += 1
+            continue
         st = (states_by_id.get(spec.dataset_id) or {}).get("status", "bootstrapping")
         if st == "warning":
             degraded_count += 1
@@ -394,7 +417,24 @@ def get_summary() -> FreshnessSummaryResponse:
         specs = REGISTRY.by_domain(domain)
         ds_ids = [s.dataset_id for s in specs]
         ds_rows = [states_by_id.get(s.dataset_id) for s in specs]
-        statuses = [str(r["status"]) if r else "bootstrapping" for r in ds_rows]
+        statuses: list[str] = []
+        domain_turned_off = 0
+        domain_turned_off_reasons: list[str] = []
+        domain_sections: list[str] = []
+        seen_sections: set[str] = set()
+        for s, r in zip(specs, ds_rows):
+            for sec in s.serves_sections:
+                if sec not in seen_sections:
+                    seen_sections.add(sec)
+                    domain_sections.append(sec)
+            sys_st = sys_states.get(s.dataset_id)
+            if sys_st is not None and not sys_st.enabled:
+                statuses.append(sys_st.state)
+                domain_turned_off += 1
+                if sys_st.reason:
+                    domain_turned_off_reasons.append(sys_st.reason)
+            else:
+                statuses.append(str(r["status"]) if r else "bootstrapping")
         domain_status = _worst_status(statuses)
 
         last_candidates = [str(r["last_success_utc"]) for r in ds_rows if r and r.get("last_success_utc")]
@@ -408,17 +448,18 @@ def get_summary() -> FreshnessSummaryResponse:
 
         hard_blocks = []
         for s in specs:
+            sys_st = sys_states.get(s.dataset_id)
             row = states_by_id.get(s.dataset_id)
-            if row and row.get("reason") and row.get("status") in ("warning", "unavailable"):
+            if (sys_st is None or sys_st.enabled) and row and row.get("reason") and row.get("status") in ("warning", "unavailable"):
                 reason_val = (
                     supervisor_adapters.sanitize_pair_trading_reason(str(row["reason"]))
                     if s.domain == "pair_trading"
                     else str(row["reason"])
                 )
                 alerts.append(f"{s.dataset_id}:{reason_val}")
-            if row and row.get("action_required") and action_required is None:
+            if (sys_st is None or sys_st.enabled) and row and row.get("action_required") and action_required is None:
                 action_required = str(row["action_required"])
-            blk = evaluate_spec_retry_block(store, s, now, dataset_state=row)
+            blk = evaluate_spec_retry_block(store, s, now, dataset_state=row, system_states=sys_states)
             if blk is not None:
                 hard_blocks.append(blk[1])
 
@@ -459,6 +500,11 @@ def get_summary() -> FreshnessSummaryResponse:
             action_required=action_required,
             alerts=alerts,
             datasets=ds_ids,
+            display_name=specs[0].report_group if specs else domain,
+            report_group=specs[0].report_group if specs else domain,
+            serves_sections=domain_sections,
+            turned_off_count=domain_turned_off,
+            turned_off_reason=domain_turned_off_reasons[0] if domain_turned_off_reasons else None,
         )
 
     in_flight = bool(in_flight_datasets)
@@ -493,6 +539,7 @@ def get_summary() -> FreshnessSummaryResponse:
         global_banner=global_banner,  # type: ignore[arg-type]
         degraded_count=degraded_count,
         unavailable_count=unavailable_count,
+        turned_off_count=turned_off_count,
         domains=domains,
     )
 

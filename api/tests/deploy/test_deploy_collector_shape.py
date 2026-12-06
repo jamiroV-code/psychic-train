@@ -61,8 +61,11 @@ def test_start_collector_never_pulls_reads_keys_or_holds_secrets():
     assert text.isascii()
 
 
-def test_register_tasks_does_not_register_the_collector():
-    assert "mysite-collector" not in _read("register-tasks.ps1")
+def test_register_tasks_only_registers_collector_when_requested():
+    text = _read("register-tasks.ps1")
+    assert "$coreTaskNames = @('mysite-api', 'mysite-web')" in text
+    assert "if ($IncludeCollector)" in text
+    assert "'mysite-collector'" in text
 
 
 def test_readme_collector_section_has_task_switchover_and_unrun_marks():
@@ -141,8 +144,10 @@ def test_register_collector_tasks_shape():
         assert word not in lower, word
 
 
-def test_register_tasks_and_collector_tasks_stay_separate():
-    assert "mysite-collector" not in _read("register-tasks.ps1")
+def test_register_tasks_and_collector_tasks_stay_separate_by_default():
+    text = _read("register-tasks.ps1")
+    assert "$coreTaskNames = @('mysite-api', 'mysite-web')" in text
+    assert "if ($IncludeCollector)" in text
     assert "mysite-api" not in _read("register-collector-tasks.ps1")
 
 
@@ -247,7 +252,9 @@ def test_register_route_feeder_task_shape():
     lower = text.lower()
     for word in ("password", "cookie", "token =", "apikey"):
         assert word not in lower, word
-    assert "mysite-route-feeder" not in _read("register-tasks.ps1")
+    reg_tasks = _read("register-tasks.ps1")
+    assert "$legacyTaskNames = @('mysite-htf-refresh', 'mysite-perp-collector', 'mysite-route-feeder')" in reg_tasks
+    assert "Unregister-ScheduledTask" in reg_tasks
     assert "mysite-route-feeder" not in _read("register-collector-tasks.ps1")
 
 

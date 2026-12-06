@@ -495,3 +495,90 @@ def test_start_api_runs_one_uvicorn_worker_despite_web_concurrency(
     assert dry_run.returncode == 0, f"dry-run failed:\n{dry_run.stdout}\n{dry_run.stderr}"
     assert f"SCREENER_CACHE_ROOT     = {expected_cache_root}" in dry_run.stdout
     assert len(uv_record.read_text(encoding="utf-8").splitlines()) == 1
+
+
+# --- RFC-005: Secrets isolation, watchdog, robocopy migration & systemd -----
+
+def test_telegram_secrets_isolated_to_api_and_watchdog_only():
+    assert (DEPLOY / "set-telegram-key.ps1").is_file()
+    common = _read("_common.ps1")
+    assert "Import-TelegramConfig" in common and "Get-TelegramConfigSource" in common
+    assert "telegram.dat" in common
+
+    assert "Import-TelegramConfig" in _read("start-api.ps1")
+    assert "Import-TelegramConfig" in _read("watch-api.ps1")
+    for forbidden_script in (
+        "start-web.ps1",
+        "build-web.ps1",
+        "start-collector.ps1",
+        "migrate-data-root.ps1",
+        "register-tasks.ps1",
+    ):
+        txt = _read(forbidden_script)
+        assert "Import-TelegramConfig" not in txt, forbidden_script
+        assert "TELEGRAM_BOT_TOKEN" not in txt, forbidden_script
+        assert "telegram.dat" not in txt, forbidden_script
+
+    for pt_script in (DEPLOY / "pair-trading").glob("*.ps1"):
+        txt = pt_script.read_text(encoding="utf-8")
+        assert "Import-TelegramConfig" not in txt and "TELEGRAM_BOT_TOKEN" not in txt, pt_script.name
+
+    assert "telegram" not in _read("config.example.psd1").lower()
+    for path in _ps1_files():
+        assert "api.telegram.org" not in path.read_text(encoding="utf-8"), path.name
+
+
+def test_api_and_web_launchers_clear_coingecko_demo_key():
+    for name in ("start-api.ps1", "start-web.ps1", "watch-api.ps1"):
+        assert "Remove-Item Env:PAIR_TRADING_COINGECKO_DEMO_KEY" in _read(name), name
+
+
+def test_watch_api_and_migrate_data_root_shape():
+    watch = _read("watch-api.ps1")
+    assert "api.scripts.probe_api_health" in watch
+    assert "Stop-ScheduledTask -TaskName 'mysite-api'" in watch
+    assert "Stop-ApiPortListener -Config $config" in watch
+    assert "Start-ScheduledTask -TaskName 'mysite-api'" in watch
+    assert "-DryRun" in watch
+
+    mig = _read("migrate-data-root.ps1")
+    assert "Get-ScheduledTask -TaskName 'mysite-*'" in mig
+    assert "ReparsePoint" in mig
+    assert "'/E', '/COPY:DAT', '/DCOPY:T', '/XJ', '/XF', '*.lock', '*.tmp', '/XD', '.staging', '_collector', '/R:2', '/W:1'" in mig
+    assert "$rc -ge 8" in mig
+    assert "-DryRun" in mig
+    assert mig.isascii()
+
+    reg = _read("register-tasks.ps1")
+    assert "perp-site" in reg
+    assert "mysite-htf-refresh" in reg and "mysite-perp-collector" in reg and "mysite-route-feeder" in reg
+    assert "-IncludeCollector" in reg and "-IncludeWatchdog" in reg
+    assert "mysite-watch-api" in reg
+
+
+def test_systemd_units_syntax_and_environment_file_isolation():
+    systemd_dir = DEPLOY / "systemd"
+    expected_units = ("mysite-api.service", "mysite-web.service", "mysite-collector.service")
+    for unit_name in expected_units:
+        path = systemd_dir / unit_name
+        assert path.is_file(), unit_name
+        raw = path.read_bytes()
+        assert b"\r\n" not in raw, f"{unit_name} must be LF-only"
+        text = raw.decode("ascii")
+        for section in ("[Unit]", "[Service]", "[Install]"):
+            assert section in text, (unit_name, section)
+        assert "Environment=SCREENER_DATA_ROOT=/var/lib/my_site" in text, unit_name
+        assert "EnvironmentFile=-/etc/my_site/" in text, unit_name
+        assert "0.0.0.0" not in text, unit_name
+        assert "TELEGRAM_BOT_TOKEN=" not in text, unit_name
+
+    api_unit = (systemd_dir / "mysite-api.service").read_text(encoding="ascii")
+    web_unit = (systemd_dir / "mysite-web.service").read_text(encoding="ascii")
+    col_unit = (systemd_dir / "mysite-collector.service").read_text(encoding="ascii")
+    assert "EnvironmentFile=-/etc/my_site/api.env" in api_unit
+    assert "api.env" not in web_unit
+    assert "api.env" not in col_unit
+    assert "api.main:app" in api_unit
+    assert "next start" in web_unit
+    assert "api.data.attention_collector" in col_unit
+

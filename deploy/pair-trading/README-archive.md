@@ -37,7 +37,7 @@ The archive task, the collector and the API must run as the same Windows user.
 
 Until the merge (owner O-18) the one-shot runs only by hand from the Stage 1 worktree on the pilot cache root. After the merge (step S1-H7, owner only): `start-pair-archive.ps1 -DryRun` (prints the code root, the cache root, whether the key variable is set, and the command), then `register-archive-task.ps1` registers `mysite-pair-archive` daily at 12:00 local time with "run as soon as possible after a missed start", as the current user, without elevation.
 
-Both scripts take optional `-RepoRoot <code checkout>` and `-CacheRoot <cache root>` (go-live B-h), resolved like the collector's (README-collector.md): the parameter, else the config, else (cache only) an inherited `SCREENER_CACHE_ROOT`, else `api\data\cache` under the config's `RepoRoot`. Register the archive task with the same `-RepoRoot` and `-CacheRoot` as the collector task.
+Both scripts take optional `-RepoRoot <code checkout>` and `-CacheRoot <cache root>` (go-live B-h), resolved like the collector's (README-collector.md): the parameter, else `CacheRoot` / `<DataRoot>\cache` in the config, else (cache only) an inherited `SCREENER_CACHE_ROOT` / `SCREENER_DATA_ROOT\cache`, else `api\data\cache` under the config's `RepoRoot`. Register the archive task with the same `-RepoRoot` and `-CacheRoot` as the collector task (and keep `mysite-pair-archive` managed via `deploy\pair-trading\register-archive-task.ps1`, separate from `deploy\register-tasks.ps1`).
 
 The deployed checkout is pinned and not pulled automatically: a change to a curated file reaches the archive on the first run after the code the task runs from contains it.
 

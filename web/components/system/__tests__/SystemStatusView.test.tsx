@@ -165,4 +165,62 @@ describe("SystemStatusView", () => {
 
     expect(container.textContent ?? "").not.toMatch(BANNED_STANCE);
   });
+
+  it("renders companion workers and turned-off / cascade pause states with retry blocked", async () => {
+    const fetchStatus = vi.fn(async () =>
+      makeStatus({
+        datasets: [
+          {
+            ...makeStatus().datasets[0],
+            dataset_id: "narrative_proxies",
+            domain: "narrative",
+            display_name: "Narrative Category Trends (Google Trends / CoinGecko / Exchange)",
+            serves_sections: ["/narrative"],
+            status: "turned_off_manual",
+            reason: "due for fixing - choice by creator",
+          },
+        ],
+        workers: [
+          {
+            worker_id: "mysite_collector",
+            display_name: "X & Reddit Social Collector",
+            report_group: "Social & Proxy Collectors",
+            serves_sections: ["/narrative"],
+            depends_on: [],
+            state: "turned_off_manual",
+            enabled: false,
+            reason: "due for fixing - choice by creator",
+            root_system_id: "mysite_collector",
+            root_display_name: "X & Reddit Social Collector",
+            root_reason: "due for fixing - choice by creator",
+            heartbeat_worker_name: "attention-collector",
+            last_tick_utc: null,
+            running: false,
+          },
+          {
+            worker_id: "mysite_route_feeder",
+            display_name: "Free-Proxy Route Feeder",
+            report_group: "Social & Proxy Collectors",
+            serves_sections: ["/narrative"],
+            depends_on: ["mysite_collector"],
+            state: "turned_off_cascade",
+            enabled: false,
+            reason: "auto-paused: X & Reddit Social Collector is turned off (due for fixing - choice by creator)",
+            root_system_id: "mysite_collector",
+            root_display_name: "X & Reddit Social Collector",
+            root_reason: "due for fixing - choice by creator",
+            heartbeat_worker_name: "route-feeder",
+            last_tick_utc: null,
+            running: false,
+          },
+        ],
+      }),
+    );
+
+    const { container } = render(<SystemStatusView fetchStatus={fetchStatus} />);
+    await waitFor(() => expect(screen.getByTestId("system-worker-mysite_collector")).toBeInTheDocument());
+    expect(screen.getByTestId("system-worker-mysite_route_feeder")).toHaveTextContent("auto-paused (cascade)");
+    expect(screen.getByTestId("system-retry-narrative_proxies")).toBeDisabled();
+    expect(container.textContent ?? "").not.toMatch(BANNED_STANCE);
+  });
 });

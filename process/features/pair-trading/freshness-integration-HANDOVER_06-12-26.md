@@ -11,6 +11,7 @@ Audience: the Pair Trading Claude/Codex session (Phases 05–09) and reviewers r
 
 ## 1. Snapshot & Merge Provenance
 
+- **Companion final handover (`main` = `357e5e70` / PR #253):** See `pair-trading-FINAL-HANDOVER_06-12-26.md` (go-live state 06-12-26: `main` merged `357e5e70`, live `pair_trading` cache in `C:\Users\jamir\Documents\my_site\api\data\cache\pair_trading\`, `mysite-pair-collector` and `mysite-pair-archive` registered under `DESKTOP-3QG46B4\jamir`, and orphan port-`8000` `uvicorn` warning on `Stop-ScheduledTask mysite-api`). `origin/main` (`357e5e70`) is synced into `claude/freshness-unified` (`afb0cba0`).
 - **Source worktree:** `C:\Users\jamir\Documents\my_site-pair-trading` on branch `claude/pair-trading-golive` at `71607517d43d9bfbf2d7759af6989551b46d9f6c` (`fix(pair-trading): bar store opens and closes its own DuckDB connection`).
 - **Untouched source guarantee:** `C:\Users\jamir\Documents\my_site-pair-trading` (`HEAD`, index, working tree) was **never modified** (verified identical before and after via `git status --short` and `git rev-parse HEAD`).
 - **Non-destructive snapshot:** Captured via an isolated temporary `GIT_INDEX_FILE` (`read-tree 71607517` + the two uncommitted doc updates `process/features/pair-trading/backlog/perps-branch-merge-coordination_NOTE_27-11-26.md` and `process/features/pair-trading/pair-trading-HANDOVER_06-12-26.md`, excluding generated `web/e2e/.pair-trading-manifest.json`):

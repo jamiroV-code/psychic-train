@@ -47,7 +47,15 @@ def _coverage(queries: Path, deps: route_source.Deps, out) -> int:
     return 0
 
 
-def main(argv=None, *, out=sys.stdout, deps: route_source.Deps | None = None, sleep=time.sleep, max_runs=None) -> int:
+def main(
+    argv=None,
+    *,
+    out=sys.stdout,
+    deps: route_source.Deps | None = None,
+    sleep=time.sleep,
+    max_runs=None,
+    respect_system_toggle: bool | None = None,
+) -> int:
     parser = argparse.ArgumentParser(prog="python -m api.scripts.route_feeder")
     parser.add_argument("--queries", type=Path, required=True, help="absolute private owner query file")
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -61,9 +69,21 @@ def main(argv=None, *, out=sys.stdout, deps: route_source.Deps | None = None, sl
         parser.error("--queries must be absolute")
     if not MIN_INTERVAL <= args.interval <= MAX_INTERVAL:
         parser.error(f"--interval must be {MIN_INTERVAL}..{MAX_INTERVAL}")
+    check_toggle = (deps is None) if respect_system_toggle is None else respect_system_toggle
     deps = deps or route_source.Deps(log=lambda message: print(message, file=sys.stderr))
     if args.coverage:
         return _coverage(args.queries, deps, out)
+    if check_toggle:
+        from api.data.dataset_registry import get_system_state
+
+        sys_state = get_system_state("mysite_route_feeder")
+        if sys_state is not None and not sys_state.enabled:
+            print(
+                f"route_source[{route_source.TIER}] status=paused state={sys_state.state} reason={sys_state.reason}",
+                file=out,
+                flush=True,
+            )
+            return 0
     runs = 0
     while True:
         result = route_source.run_once(args.queries, deps, dry_run=args.dry_run)

@@ -33,8 +33,11 @@
     # e.g. @('http://my-pc.tail1234.ts.net:3000'). No trailing slash.
     ExtraCorsOrigins = @()
 
-    # Optional overrides. Leave empty on the PC that already holds the caches:
-    # the defaults (api\data\cache and api\data\watchlist.json in RepoRoot) are correct.
+    # Optional external runtime root (caches, state DB, quarantine, logs, HTF, direction).
+    # Leave empty on an existing repo-cache checkout, or set to e.g. "$env:LOCALAPPDATA\my_site\data".
+    DataRoot         = ''
+
+    # Optional overrides. Leave empty when using DataRoot or the repo defaults.
     CacheRoot        = ''
     WatchlistPath    = ''
     # Optional absolute PRIVATE owner query config, outside RepoRoot. Required

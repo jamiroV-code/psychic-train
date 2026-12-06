@@ -1,0 +1,60 @@
+{
+  "task": "RFC-005 (Phase 5) Architectural Fitness Guards, Creator-Pause Cascade & Deploy Consolidation",
+  "result": "passed-with-documented-live-cache-and-preexisting-notes",
+  "commands": [
+    "uv run --project api python -m pytest api/tests/data/test_creator_pause_cascade.py api/tests/data/test_telegram_notifier.py api/tests/data/test_supervisor_store.py api/tests/data/test_freshness_supervisor.py api/tests/data/test_attention_pc_refresh_collector.py api/tests/routers/test_freshness_router.py api/tests/routers/test_system_router.py api/tests/routers/test_pair_trading_freshness.py api/tests/tooling_guards/test_freshness_coverage_guards.py api/tests/scripts/test_probe_api_health.py api/tests/deploy/test_deploy_config_shape.py api/tests/deploy/test_deploy_collector_shape.py api/tests/deploy/test_deploy_r12_guards_shape.py api/tests/pair_trading/test_bar_store_connection.py api/tests/pair_trading/test_no_verdict_contract.py -q",
+    "uv run --project api python -m pytest api/ -q",
+    "pnpm --filter web test",
+    "pnpm --filter web exec tsc --noEmit --incremental false",
+    "Push-Location web; pnpm build:islands; Pop-Location",
+    "pnpm --filter web build",
+    "Push-Location web; $env:SCREENER_REFRESH_WORKER='0'; $env:COMPARISON_E2E='1'; pnpm test:e2e; Pop-Location",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/start-api.ps1 -DryRun",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/watch-api.ps1 -DryRun",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/migrate-data-root.ps1 -DryRun -TargetDataRoot $env:TEMP/mysite-dryrun-data",
+    "Get-ScheduledTask -TaskName 'mysite-*'"
+  ],
+  "manualChecks": [
+    "PowerShell Language.Parser AST parse across all 19 deploy/**/*.ps1 scripts (0 errors)",
+    "Read-only Scheduled Task inspection (mysite-api, mysite-web, mysite-collector, mysite-route-feeder, mysite-pair-collector, mysite-pair-archive, mysite-htf-refresh, mysite-perp-collector)",
+    "CLAUDE.md vs AGENTS.md ENTRY-SET parity verified after origin/main merge (afb0cba0)"
+  ],
+  "steps": [
+    {
+      "step": "RFC-005 targeted backend suite + negative-case guards + deploy shapes",
+      "command": "$env:UV_FROZEN='1'; uv run --project api python -m pytest api/tests/data/test_creator_pause_cascade.py ... api/tests/pair_trading/test_no_verdict_contract.py -q",
+      "result": "164 passed, 3 teardown errors (live host mysite-pair-collector mutated real pair_trading cache)",
+      "notes": "All 164 test assertions in RFC-005 modules, fitness guards, deploy shapes, and pair_trading connection/verdict contracts passed; the 3 teardown errors are exclusively _real_data_snapshot/_real_files_untouched detecting concurrent writes from live mysite-pair-collector on the owner PC."
+    },
+    {
+      "step": "Full backend pytest suite",
+      "command": "$env:UV_FROZEN='1'; uv run --project api python -m pytest api/ -q",
+      "result": "6998 passed, 30 skipped, 13 deselected, 15 failed, 47 errors in 3659.98s",
+      "notes": "Zero RFC-005 regressions. 47 errors + 5 snapshot failures came from concurrent live mysite-collector / mysite-pair-collector writes on the unstopped host; 1 Windows PATH missing bash failure in test_attention_workflow_guard.py; 9 pre-existing failures outside RFC-005 scope (test_sources_finish_status, test_seed_perp x2, test_seed_e2e_equities x4, test_perp_label_scope, test_perp_local_guards)."
+    },
+    {
+      "step": "Frontend Vitest unit + architectural guard suite",
+      "command": "pnpm --filter web test",
+      "result": "96 files passed, 909 tests passed",
+      "notes": "Includes web/lib/__tests__/freshness-coverage-guard.test.ts (4/4) and web/components/system/__tests__/SystemStatusView.test.tsx (2/2)."
+    },
+    {
+      "step": "Frontend TypeScript check & production builds",
+      "command": "tsc --noEmit --incremental false; pnpm build:islands; pnpm --filter web build",
+      "result": "exit 0 (1096 island modules; 16 static pages + /pairs/[a]/[b])",
+      "notes": "Clean build after all RFC-005 edits."
+    },
+    {
+      "step": "Playwright full E2E comparison + daily gap suites",
+      "command": "SCREENER_REFRESH_WORKER=0 COMPARISON_E2E=1 pnpm test:e2e",
+      "result": "123 passed + 1 passed (daily-data-gap) = 124 passed, 0 failed, exit 0",
+      "notes": "All routes verified end-to-end including /system live operations view."
+    },
+    {
+      "step": "Windows PowerShell AST parse + -DryRun & task inspection",
+      "command": "Parser::ParseFile + start-api.ps1 -DryRun + watch-api.ps1 -DryRun + migrate-data-root.ps1 -DryRun + Get-ScheduledTask mysite-*",
+      "result": "PS_PARSE_ERRORS=0; all -DryRun scripts exited 0",
+      "notes": "Live scheduled tasks and host data roots left strictly unmutated awaiting owner sign-off."
+    }
+  ]
+}

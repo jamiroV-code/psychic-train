@@ -178,6 +178,14 @@ function buildRetryControl(
   if (retrying) {
     return { visible: true, disabled: true, label: "Refreshing…", note: null };
   }
+  if (dom.status === "turned_off_manual" || dom.status === "turned_off_cascade") {
+    return {
+      visible: true,
+      disabled: true,
+      label: "Turned off",
+      note: dom.turned_off_reason ?? dom.retry_blocked_reason ?? "Turned off by creator",
+    };
+  }
   if (dom.retry_blocked_reason === "observe-only") {
     return {
       visible: true,

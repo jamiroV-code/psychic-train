@@ -41,13 +41,20 @@ if (-not [string]::IsNullOrWhiteSpace($RepoRoot)) {
 
 # The same cache as the API, so /api/pair-trading/collection reads this collector's heartbeat and ledger.
 $configuredCacheRoot = if ($config.ContainsKey('CacheRoot')) { [string]$config['CacheRoot'] } else { $null }
+$configuredDataRoot = if ($config.ContainsKey('DataRoot')) { [string]$config['DataRoot'] } else { $null }
 $inheritedCacheRoot = $env:SCREENER_CACHE_ROOT
+$inheritedDataRoot = $env:SCREENER_DATA_ROOT
 if (-not [string]::IsNullOrWhiteSpace($CacheRoot)) {
     $effectiveCacheRoot = $CacheRoot
 } elseif (-not [string]::IsNullOrWhiteSpace($configuredCacheRoot)) {
     $effectiveCacheRoot = $configuredCacheRoot
+} elseif (-not [string]::IsNullOrWhiteSpace($configuredDataRoot)) {
+    $env:SCREENER_DATA_ROOT = $configuredDataRoot
+    $effectiveCacheRoot = Join-Path $configuredDataRoot 'cache'
 } elseif (-not [string]::IsNullOrWhiteSpace($inheritedCacheRoot)) {
     $effectiveCacheRoot = $inheritedCacheRoot
+} elseif (-not [string]::IsNullOrWhiteSpace($inheritedDataRoot)) {
+    $effectiveCacheRoot = Join-Path $inheritedDataRoot 'cache'
 } elseif (-not [string]::IsNullOrWhiteSpace($configuredRepoRoot)) {
     $effectiveCacheRoot = Join-Path $configuredRepoRoot 'api\data\cache'
 } else {

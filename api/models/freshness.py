@@ -6,7 +6,14 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 FreshnessHealthStatus = Literal["pass", "warn", "fail"]
-DatasetStatus = Literal["current", "warning", "unavailable", "bootstrapping"]
+DatasetStatus = Literal[
+    "current",
+    "warning",
+    "unavailable",
+    "bootstrapping",
+    "turned_off_manual",
+    "turned_off_cascade",
+]
 GlobalBanner = Literal[
     "ok",
     "refreshing",
@@ -41,6 +48,11 @@ class DomainFreshnessSummary(BaseModel):
     action_required: str | None = None
     alerts: list[str] = Field(default_factory=list)
     datasets: list[str] = Field(default_factory=list)
+    display_name: str | None = None
+    report_group: str | None = None
+    serves_sections: list[str] = Field(default_factory=list)
+    turned_off_count: int = 0
+    turned_off_reason: str | None = None
 
 
 class FreshnessSummaryResponse(BaseModel):
@@ -56,6 +68,7 @@ class FreshnessSummaryResponse(BaseModel):
     global_banner: GlobalBanner
     degraded_count: int = 0
     unavailable_count: int = 0
+    turned_off_count: int = 0
     domains: dict[str, DomainFreshnessSummary] = Field(default_factory=dict)
 
 
@@ -88,6 +101,12 @@ class SystemDatasetStatus(BaseModel):
     dataset_id: str
     domain: str
     provider: str
+    display_name: str = ""
+    report_group: str = ""
+    serves_sections: list[str] = Field(default_factory=list)
+    turned_off_state: str = "active"
+    turned_off_root_id: str | None = None
+    turned_off_root_name: str | None = None
     data_day: str | None = None
     status: DatasetStatus
     reason: str | None = None
@@ -107,6 +126,23 @@ class SystemDatasetStatus(BaseModel):
     internal_gaps: list[str] = Field(default_factory=list)
     permanent_gaps: list[str] = Field(default_factory=list)
     schema_version: str | None = None
+
+
+class SystemWorkerStatus(BaseModel):
+    worker_id: str
+    display_name: str
+    report_group: str
+    serves_sections: list[str] = Field(default_factory=list)
+    depends_on: list[str] = Field(default_factory=list)
+    state: str
+    enabled: bool
+    reason: str | None = None
+    root_system_id: str | None = None
+    root_display_name: str | None = None
+    root_reason: str | None = None
+    heartbeat_worker_name: str | None = None
+    last_tick_utc: str | None = None
+    running: bool = False
 
 
 class CircuitBreakerStatus(BaseModel):
@@ -158,6 +194,7 @@ class SystemStatusResponse(BaseModel):
     supervisor: SupervisorSummary
     heartbeats: list[SystemHeartbeatEntry] = Field(default_factory=list)
     datasets: list[SystemDatasetStatus] = Field(default_factory=list)
+    workers: list[SystemWorkerStatus] = Field(default_factory=list)
     circuit_breakers: list[CircuitBreakerStatus] = Field(default_factory=list)
     rolling_budgets: list[RollingBudgetStatus] = Field(default_factory=list)
     quarantine_log: list[QuarantineLogEntry] = Field(default_factory=list)

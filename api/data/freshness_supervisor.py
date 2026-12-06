@@ -19,7 +19,7 @@ from datetime import datetime, time as dtime, timedelta, timezone
 from typing import Any, Callable, Iterable, Literal, Mapping
 
 from api.data.circuit_breaker import CircuitBreaker, normalize_error_code
-from api.data.dataset_registry import DatasetRegistry, DatasetSpec, REGISTRY
+from api.data.dataset_registry import DatasetRegistry, DatasetSpec, REGISTRY, SystemState, resolve_system_states
 from api.data.freshness_calendars import detect_series_gaps
 from api.data.staging_quarantine import prune_bounded_artifacts
 from api.data.supervisor_store import SupervisorStore, iso_z, parse_utc, utc_now
@@ -234,6 +234,33 @@ class FreshnessSupervisor:
 
     # ---------------------------------------------------------------- lifecycle
 
+    def _system_states(self) -> dict[str, SystemState]:
+        return resolve_system_states(registry=self.registry)
+
+    def _record_turned_off_locked(self, spec: DatasetSpec, sys_state: SystemState, now: datetime) -> None:
+        existing = self.store.get_dataset_state(spec.dataset_id)
+        self.store.upsert_dataset_state(
+            dataset_id=spec.dataset_id,
+            domain=spec.domain,
+            recovery_mode=spec.recovery_mode,
+            status=sys_state.state,
+            reason=sys_state.reason,
+            upstream_dataset_id=sys_state.root_system_id if sys_state.state == "turned_off_cascade" else None,
+            last_success_utc=existing.get("last_success_utc") if existing else None,
+            last_attempt_utc=existing.get("last_attempt_utc") if existing else None,
+            last_bar_utc=existing.get("last_bar_utc") if existing else None,
+            next_refresh_utc=None,
+            next_attempt_utc=None,
+            budget_unlock_utc=existing.get("budget_unlock_utc") if existing else None,
+            action_required=None,
+            auto_healed_count_24h=int(existing.get("auto_healed_count_24h") or 0) if existing else 0,
+            consecutive_failures=0,
+            internal_gaps=existing.get("internal_gaps") if existing else [],
+            permanent_gaps=existing.get("permanent_gaps") if existing else [],
+            schema_version=existing.get("schema_version") if existing else None,
+            now_utc=now,
+        )
+
     def initialize(self) -> None:
         """Initialize SQLite dataset rows, cold-boot schedule, and initial heartbeat."""
         with self._lock:
@@ -244,17 +271,25 @@ class FreshnessSupervisor:
             now_str = iso_z(now)
             self._started_at_utc = now_str
             self.breaker.release_orphaned_probes(now_utc=now)
+            sys_states = self._system_states()
 
             p1_ids = [
                 s.dataset_id
                 for s in self.registry.all()
-                if s.priority == 1 and s.recovery_mode != "observe_only"
+                if s.priority == 1
+                and s.recovery_mode != "observe_only"
+                and (sys_states.get(s.dataset_id) is None or sys_states[s.dataset_id].enabled)
             ]
             self._p1_passed.clear()
 
             for spec in self.registry.topological_order():
+                sys_st = sys_states.get(spec.dataset_id)
+                if sys_st is not None and not sys_st.enabled:
+                    self._record_turned_off_locked(spec, sys_st, now)
+                    continue
+
                 existing = self.store.get_dataset_state(spec.dataset_id)
-                if existing is None:
+                if existing is None or existing.get("status") in ("turned_off_manual", "turned_off_cascade"):
                     self.store.upsert_dataset_state(
                         dataset_id=spec.dataset_id,
                         domain=spec.domain,
@@ -325,6 +360,9 @@ class FreshnessSupervisor:
             spec = self.registry.get(dataset_id)
             if spec.recovery_mode == "observe_only":
                 return False
+            sys_st = self._system_states().get(dataset_id)
+            if sys_st is not None and not sys_st.enabled:
+                return False
             now_mono = float(self._mono_clock())
             if force:
                 self._forced.add(dataset_id)
@@ -343,8 +381,8 @@ class FreshnessSupervisor:
         for spec in specs:
             if spec.recovery_mode == "observe_only":
                 continue
-            self.enqueue_dataset(spec.dataset_id, force=force, reason=reason)
-            enqueued.append(spec.dataset_id)
+            if self.enqueue_dataset(spec.dataset_id, force=force, reason=reason):
+                enqueued.append(spec.dataset_id)
         return enqueued
 
     def enqueue_symbol(
@@ -364,8 +402,12 @@ class FreshnessSupervisor:
         with self._lock:
             if not self._initialized:
                 self.initialize()
+            sys_states = self._system_states()
             for spec in specs:
                 if spec.recovery_mode in ("derived", "observe_only"):
+                    continue
+                sys_st = sys_states.get(spec.dataset_id)
+                if sys_st is not None and not sys_st.enabled:
                     continue
                 if spec.dataset_id == "btc_1d" and norm != "BTC":
                     continue
@@ -403,10 +445,13 @@ class FreshnessSupervisor:
         )
 
     def _refresh_bootstrapping_locked(self) -> None:
+        sys_states = self._system_states()
         p1_ids = {
             s.dataset_id
             for s in self.registry.all()
-            if s.priority == 1 and s.recovery_mode != "observe_only"
+            if s.priority == 1
+            and s.recovery_mode != "observe_only"
+            and (sys_states.get(s.dataset_id) is None or sys_states[s.dataset_id].enabled)
         }
         if not p1_ids:
             self._bootstrapping = False
@@ -554,6 +599,7 @@ class FreshnessSupervisor:
                 due_candidates.append((prio, due_mono, ds_id))
 
             due_candidates.sort()
+            sys_states = self._system_states()
             for idx, (prio, due_mono, ds_id) in enumerate(due_candidates):
                 if len(batch) >= capacity:
                     for rem_prio, rem_due, rem_id in due_candidates[idx:]:
@@ -566,6 +612,10 @@ class FreshnessSupervisor:
                 self._scheduled.pop(ds_id, None)
                 spec = self.registry.get(ds_id)
                 if spec.recovery_mode == "observe_only":
+                    continue
+                sys_st = sys_states.get(ds_id)
+                if sys_st is not None and not sys_st.enabled:
+                    self._record_turned_off_locked(spec, sys_st, now)
                     continue
 
                 # Check upstream availability for derived datasets before running.

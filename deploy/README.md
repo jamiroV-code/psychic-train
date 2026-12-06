@@ -1152,3 +1152,40 @@ restart with an empty history. Hand-over becomes `no confirmed perp reading`, mo
 watched-only, and confirmations and approvals must be repeated. Keep the damaged file intact.
 When moving PCs, stop the API, verify and copy the exact history file separately from market
 data, never copy an active `.lock`/`.lock.takeover`, and start writers on only one machine.
+
+## Single-checkout consolidation, Telegram DPAPI & DataRoot migration (RFC-005)
+
+Run all serving and background refresh from **one canonical checkout** (`DataRoot` externalized
+outside the git checkout, e.g. `%LOCALAPPDATA%\my_site\data` on Windows or `/var/lib/my_site` on
+Linux), with **2 core processes** (`mysite-api` with integrated `FreshnessSupervisor`, and
+`mysite-web`) + optional `mysite-collector` + optional Pair Trading `mysite-pair-collector` and
+manual `mysite-pair-archive`:
+
+1. **Telegram credentials (DPAPI, API & watchdog only):**
+   Run `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\set-telegram-key.ps1 -Prompt`
+   to encrypt `<bot_token>` and `<chat_id>` into `%LOCALAPPDATA%\my_site\telegram.dat`.
+   Only `start-api.ps1` and `watch-api.ps1` call `Import-TelegramConfig`. `start-web.ps1`,
+   `start-collector.ps1`, `deploy.psd1`, and `deploy/pair-trading/*.ps1` never receive Telegram secrets.
+   `start-api.ps1` and `start-web.ps1` also clear `PAIR_TRADING_COINGECKO_DEMO_KEY` at startup.
+2. **Non-destructive `robocopy` migration (`migrate-data-root.ps1`):**
+   Stop all `mysite-*` tasks first (including `mysite-pair-collector`), verify port `8000` has no
+   orphan `uvicorn` listener left behind after `Stop-ScheduledTask mysite-api` (`Get-NetTCPConnection -State Listen -LocalPort 8000`),
+   preview with `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\migrate-data-root.ps1 -DryRun`,
+   then run without `-DryRun`. It rejects `ReparsePoint` symlinks/junctions and preserves all
+   originals and timestamps (`/COPY:DAT /DCOPY:T`, critical for `pair_trading/supply/archive`).
+   After migration, re-point both `mysite-pair-collector` (`register-collector-task.ps1 -RepoRoot <canonical> -CacheRoot <DataRoot>\cache`)
+   and `mysite-pair-archive` (`register-archive-task.ps1 -RepoRoot <canonical> -CacheRoot <DataRoot>\cache`).
+3. **Consolidated Task Scheduler registration:**
+   Run `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\register-tasks.ps1 [-IncludeCollector] [-IncludeWatchdog]`.
+   This registers `mysite-api` and `mysite-web` (plus optional `mysite-collector` and `mysite-watch-api`),
+   unregisters retired standalone tasks (`mysite-htf-refresh`, `mysite-perp-collector`, `mysite-route-feeder`),
+   and retires `%LOCALAPPDATA%\my_site\perp-site\`. `mysite-pair-archive` stays manual via
+   `deploy\pair-trading\register-archive-task.ps1`.
+4. **Dead-API OS watchdog (`watch-api.ps1`):**
+   Runs `api/scripts/probe_api_health.py`, escalates `api_unreachable` inside Python via
+   `TelegramNotifier`, and restarts `mysite-api` if unhealthy past hysteresis.
+5. **24/7 Linux `systemd` templates (`deploy/systemd/`):**
+   Copy `deploy/systemd/mysite-{api,web,collector}.service` to `/etc/systemd/system/`, set
+   `SCREENER_DATA_ROOT=/var/lib/my_site`, and place `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` /
+   `LSE_API_KEY` only in a `0600` `/etc/my_site/api.env` file outside the repo.
+

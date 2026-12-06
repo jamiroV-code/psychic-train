@@ -1,7 +1,13 @@
 // Mirrors api/models/freshness.py (GET /api/freshness/summary, POST /api/freshness/retry, GET /api/system/status).
 
 export type FreshnessHealthStatus = "pass" | "warn" | "fail";
-export type DatasetStatus = "current" | "warning" | "unavailable" | "bootstrapping";
+export type DatasetStatus =
+  | "current"
+  | "warning"
+  | "unavailable"
+  | "bootstrapping"
+  | "turned_off_manual"
+  | "turned_off_cascade";
 export type GlobalBanner =
   | "ok"
   | "refreshing"
@@ -34,6 +40,11 @@ export interface DomainFreshnessSummary {
   action_required: string | null;
   alerts: string[];
   datasets: string[];
+  display_name?: string | null;
+  report_group?: string | null;
+  serves_sections?: string[];
+  turned_off_count?: number;
+  turned_off_reason?: string | null;
 }
 
 export interface FreshnessSummaryResponse {
@@ -49,6 +60,7 @@ export interface FreshnessSummaryResponse {
   global_banner: GlobalBanner;
   degraded_count: number;
   unavailable_count: number;
+  turned_off_count?: number;
   domains: Record<string, DomainFreshnessSummary>;
 }
 
@@ -79,6 +91,12 @@ export interface SystemDatasetStatus {
   dataset_id: string;
   domain: string;
   provider: string;
+  display_name?: string;
+  report_group?: string;
+  serves_sections?: string[];
+  turned_off_state?: string;
+  turned_off_root_id?: string | null;
+  turned_off_root_name?: string | null;
   data_day: string | null;
   status: DatasetStatus;
   reason: string | null;
@@ -98,6 +116,23 @@ export interface SystemDatasetStatus {
   internal_gaps: string[];
   permanent_gaps: string[];
   schema_version: string | null;
+}
+
+export interface SystemWorkerStatus {
+  worker_id: string;
+  display_name: string;
+  report_group: string;
+  serves_sections: string[];
+  depends_on: string[];
+  state: "active" | "turned_off_manual" | "turned_off_cascade" | string;
+  enabled: boolean;
+  reason: string | null;
+  root_system_id: string | null;
+  root_display_name: string | null;
+  root_reason: string | null;
+  heartbeat_worker_name: string | null;
+  last_tick_utc: string | null;
+  running: boolean;
 }
 
 export interface CircuitBreakerStatus {
@@ -149,6 +184,7 @@ export interface SystemStatusResponse {
   supervisor: SupervisorSummary;
   heartbeats: SystemHeartbeatEntry[];
   datasets: SystemDatasetStatus[];
+  workers?: SystemWorkerStatus[];
   circuit_breakers: CircuitBreakerStatus[];
   rolling_budgets: RollingBudgetStatus[];
   quarantine_log: QuarantineLogEntry[];

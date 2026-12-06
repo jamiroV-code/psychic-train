@@ -1,0 +1,18 @@
+[Unit]
+Description=my_site FastAPI + Integrated FreshnessSupervisor (Tailscale-only)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/my_site
+Environment=SCREENER_DATA_ROOT=/var/lib/my_site
+Environment=SCREENER_CORS_ORIGINS=http://100.x.y.z:3000
+# Outside-repo 0600 file holding optional TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, LSE_API_KEY (never in git)
+EnvironmentFile=-/etc/my_site/api.env
+ExecStart=/usr/local/bin/uv run --project api --frozen python -m uvicorn api.main:app --host 100.x.y.z --port 8000 --workers 1
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

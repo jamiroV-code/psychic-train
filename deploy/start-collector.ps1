@@ -20,8 +20,16 @@ param([switch]$DryRun, [string]$QueriesPath = '', [switch]$Doctor)
 
 $config = Import-MySiteConfig -LogName 'collector'
 
-# The same cache as the API, so the status box on /narrative reads this collector's heartbeat.
-if ($config.CacheRoot) { $env:SCREENER_CACHE_ROOT = [string]$config.CacheRoot }
+# The same cache/data root as the API, so /narrative and supervisor.sqlite3 share state.
+$configuredDataRoot = if ($config.ContainsKey('DataRoot')) { [string]$config['DataRoot'] } else { '' }
+if (-not [string]::IsNullOrWhiteSpace($configuredDataRoot)) {
+    $env:SCREENER_DATA_ROOT = $configuredDataRoot
+}
+if ($config.CacheRoot) {
+    $env:SCREENER_CACHE_ROOT = [string]$config.CacheRoot
+} elseif (-not [string]::IsNullOrWhiteSpace($configuredDataRoot)) {
+    $env:SCREENER_CACHE_ROOT = Join-Path $configuredDataRoot 'cache'
+}
 
 # The collector's own switch, for this process only (the API no longer needs it).
 $env:SCREENER_ATTENTION_PC_WORKER = '1'
@@ -73,7 +81,8 @@ $collectorArgs = @('run', '--project', 'api', '--frozen', '--group', 'xreader', 
 
 if ($DryRun) {
     Write-Host "DRY RUN (nothing started)"
-    Write-Host "SCREENER_CACHE_ROOT              = $(if ($config.CacheRoot) { $config.CacheRoot } else { '(default: api\data\cache)' })"
+    Write-Host "SCREENER_DATA_ROOT               = $(if ($env:SCREENER_DATA_ROOT) { $env:SCREENER_DATA_ROOT } else { '(default)' })"
+    Write-Host "SCREENER_CACHE_ROOT              = $(if ($env:SCREENER_CACHE_ROOT) { $env:SCREENER_CACHE_ROOT } else { '(default: api\data\cache)' })"
     Write-Host "SCREENER_ATTENTION_PC_WORKER     = $env:SCREENER_ATTENTION_PC_WORKER"
     Write-Host "SCREENER_ATTENTION_REDDIT_STREAM = $stream"
     Write-Host "TWS_TELEMETRY / DO_NOT_TRACK     = $env:TWS_TELEMETRY / $env:DO_NOT_TRACK"

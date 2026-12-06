@@ -453,9 +453,9 @@ CREATE TABLE supervisor_heartbeat (
 | Phase 1 | RFC-001 | Telemetry Store, Registry, Checkpoints, Breakers, Calendars, Quarantine & Containment Fixes (`api/`) | ✅ CODE DONE (`5dfc9bde`) | RFC-000 |
 | Phase 2 | RFC-002 | Unified `FreshnessSupervisor`, Adapter Migration, Gap Healing, DAG, `SCREENER_DATA_ROOT` & Telegram (`api/`) | ✅ CODE DONE (`d30ab70d`) | RFC-001 |
 | Phase 3 | RFC-003 | Unified Freshness & System Endpoints + Additive `chart_health` Across All 9 Routers + `X-Freshness-*` Headers (`api/` + TS types) | ✅ CODE DONE (`cd80ac66`) | RFC-002 |
-| Phase 3b | RFC-003b | Merge Pair Trading (`claude/pair-trading-golive`), Path Compatibility (`cache.cache_root()`) & Observe-Only Freshness Integration | ⏳ PLANNED | RFC-003 |
-| Phase 4 | RFC-004 | Root `FreshnessProvider` (`60s` `tick` / decoupled `1.5s` `in_flight`), `<FreshnessStrip />` on All 11 App Pages, `<ChartStatus />`, `/system` (`web/`) | ⏳ PLANNED | RFC-003b |
-| Phase 5 | RFC-005 | Architectural Fitness Guards, Dead-API Probe, DPAPI/EnvironmentFile Secrets & Single-Checkout 24/7 Consolidation (`deploy/`) | ⏳ PLANNED | RFC-004 |
+| Phase 3b | RFC-003b | Merge Pair Trading (`claude/pair-trading-golive`), Path Compatibility (`cache.cache_root()`) & Observe-Only Freshness Integration | ✅ CODE DONE (`5e9b7eeb`) | RFC-003 |
+| Phase 4 | RFC-004 | Root `FreshnessProvider` (`60s` `tick` / decoupled `1.5s` `in_flight`), `<FreshnessStrip />` on All 11 App Pages, `<ChartStatus />`, `/system` (`web/`) | ✅ CODE DONE (`741624f6`) | RFC-003b |
+| Phase 5 | RFC-005 | Architectural Fitness Guards, Creator-Pause Cascade, Grouped Digest, Dead-API Probe, DPAPI/EnvironmentFile Secrets & Single-Checkout Consolidation (`deploy/`) | 🟡 CODE DONE (pending `vc-tester` EVL + owner cutover) | RFC-004 |
 
 ---
 
@@ -776,11 +776,12 @@ CREATE TABLE supervisor_heartbeat (
 - **Done Criteria:** All RT4 suites pass, negative-case guards proven red-on-omission, RT4 evidence pack committed, live host topology verified via `Agent-Probe`, and user confirms Phase 5.
 
 #### Implementation Checklist (RFC-005)
-- [ ] Step 0: Audit guards, deploy tests, `CollectorQueriesPath`, and legacy tasks; pause for user sign-off
-- [ ] Write failing negative-case guards -> implement `test_freshness_coverage_guards.py` & `freshness-coverage-guard.test.ts` -> verify green
-- [ ] Implement `set-telegram-key.ps1`, `Import-TelegramConfig`, `probe_api_health.py`, `watch-api.ps1`, `migrate-data-root.ps1` -> verify tests green
-- [ ] Update `deploy/` scripts, `systemd/` units, `BOOTSTRAP.md`, and `test_deploy_*.py` -> verify green
-- [ ] Run full RT4 gate + generate `vc-risk-evidence-pack` + execute Windows `-DryRun` & live cutover `Agent-Probe`
+- [x] Step 0: Sync `origin/main` (`357e5e70`, PR #253) cleanly (`afb0cba0`) & audit guards, deploy tests, `CollectorQueriesPath`, and legacy scheduled tasks without mutating live services
+- [x] Stage 1: Implement creator-pause cascade (`DatasetSpec` / `WorkerSpec` / `resolve_system_states()`), plain-English grouped Telegram digest + deduped `[PAUSED]`/`[RESUMED]` notices, collector pause exits (`attention_collector.py`, `route_feeder.py`), supervisor/retry `409` handling, and `/system` UI
+- [x] Stage 2: Write failing negative-case guards -> implement `test_freshness_coverage_guards.py` & `freshness-coverage-guard.test.ts` -> verify green
+- [x] Stage 3: Implement `set-telegram-key.ps1`, `Import-TelegramConfig`, `Stop-ApiPortListener`, `probe_api_health.py`, `watch-api.ps1`, `migrate-data-root.ps1` -> verify tests green
+- [x] Stage 3b: Update `deploy/` scripts, `deploy/pair-trading/*.ps1` (`DataRoot` + LF-only), `deploy/systemd/` units, `BOOTSTRAP.md`, `freshness-integration-HANDOVER_06-12-26.md`, and `test_deploy_*.py` -> verify green
+- [x] Stage 4 (pre-cutover): Run RT4 gate + generate & validate 5-artifact `vc-risk-evidence-pack` (`harness/`) + execute Windows `-DryRun` & read-only `Get-ScheduledTask` probe (**live cutover held awaiting independent `vc-tester` EVL & owner sign-off**)
 
 ---
 
@@ -933,16 +934,16 @@ test("should fail guard check on omitted page/chart/dataset/raw os.replace, and 
 ## Resume and Execution Handoff
 
 1. **Selected plan file path:** `process/general-plans/active/data-freshness-self-healing_04-12-26/data-freshness-self-healing_PLAN_04-12-26.md`
-2. **Last completed phase or step:** **Phase 3b (`RFC-003b`) CODE DONE** on branch `claude/freshness-unified` (`5e9b7eeb`; snapshot `04bcc9ec`, merge `91a2537a`; prior phases: `RFC-000` `faaed590`, `RFC-001` `5dfc9bde`, `RFC-002` `d30ab70d`, `RFC-003` `cd80ac66`). Verified gates: `vitest` (`93 files / 898 passed`), `tsc --noEmit` (exit 0), `build:islands` (exit 0, `1096 modules`), `deploy/` (`157 passed, 1 skipped`), and `pair_trading/ + routers/ + data/` (`4,339 passed, 16 skipped, 13 deselected`, 1 intermittent flake in `test_route_source.py:449` which passed `60 passed` on isolated re-run).
-3. **Validate-contract status:** written (Gate: PASS — PVL Pass 3 baseline 2026-12-04 + PVL Pass 5 Pair Trading Option 1 delta 2026-12-06; `P1`–`P19` applied, `0 FAILs / 0 CONCERNs`)
+2. **Last completed phase or step:** **Phase 5 (`RFC-005`) CODE DONE + `-DryRun` / `vc-risk-evidence-pack` VERIFIED** on branch `claude/freshness-unified` (base sync of `origin/main` `357e5e70` at `afb0cba0`; prior phases: `RFC-000` `faaed590`, `RFC-001` `5dfc9bde`, `RFC-002` `d30ab70d`, `RFC-003` `cd80ac66`, `RFC-003b` `5e9b7eeb`, `RFC-004` `741624f6`). Verified gates: targeted RFC-005 backend + deploy + Pair Trading suite (`164 passed`, only 3 live-host `mysite-pair-collector` snapshot teardown errors), `vitest` (`96 files / 909 passed`), `tsc --noEmit --incremental false` (exit 0), `build:islands` (1096 modules, exit 0), `next build` (16 static routes, exit 0), Playwright `test:e2e` (`123 passed + 1 daily-data-gap passed = 124 passed`, exit 0), PowerShell AST parse (`PS_PARSE_ERRORS=0`), `validate-risk-artifacts.mjs` (`warnings: [], failures: []`), and read-only `-DryRun` probes (`start-api.ps1`, `watch-api.ps1`, `migrate-data-root.ps1`). Full `pytest api/ -q` recorded `6998 passed, 30 skipped, 13 deselected, 15 failed, 47 errors` with zero RFC-005 failures (47 teardown errors + 5 snapshot failures due to live unstopped host collectors; 1 Windows `bash` PATH missing; 9 pre-existing unrelated failures).
+3. **Validate-contract status:** written (`Gate: PASS` — PVL Pass 3 baseline + PVL Pass 5 Pair Trading Option 1 delta; 5-artifact `vc-risk-evidence-pack` validated in `harness/`)
 4. **Supporting context files loaded:**
    - `process/general-plans/active/data-freshness-self-healing_04-12-26/data-freshness-self-healing_SPEC_04-12-26.md`
+   - `process/general-plans/active/data-freshness-self-healing_04-12-26/data-freshness-self-healing_REPORT_06-12-26.md`
    - `process/features/pair-trading/freshness-integration-HANDOVER_06-12-26.md`
    - `process/context/all-context.md`
-   - `process/context/architecture.md`
    - `process/context/operating-instructions.md`
    - `process/context/tests/all-tests.md`
-5. **Next step for a fresh agent picking up mid-execution:** On branch `claude/freshness-unified` in `C:\Users\jamir\documents\my_site`, await user `"ENTER EXECUTE MODE"` / `"proceed with RFC-004"`, then execute sequentially (**`RFC-004` Root `FreshnessProvider`, `<FreshnessStrip />` on All 11 App Pages, `<ChartStatus />` & `/system`** → **`RFC-005` CI Guards, Dead-API Probe, Secrets, Single-Checkout Consolidation & `vc-risk-evidence-pack`** + independent `vc-tester` RT4 EVL). Keep `C:\Users\jamir\Documents\my_site-pair-trading` untouched, and keep live services running out of `comparison-live-20261128` untouched until `RFC-005` cutover.
+5. **Next step for EVL & cutover:** Run **independent `vc-tester` EVL** against `Validate Contract`, then obtain **owner sign-off & run the single-checkout live cutover runbook** (stop all `mysite-*` tasks + clear orphan port-8000 `uvicorn`, run live `migrate-data-root.ps1`, run `set-telegram-key.ps1`, set `DataRoot` in `deploy/deploy.psd1`, run `build-web.ps1`, run `register-tasks.ps1`, and re-point `mysite-pair-collector` & `mysite-pair-archive` to `C:\Users\jamir\documents\my_site` + `<DataRoot>\cache`), then run `ENTER UPDATE PROCESS MODE` to archive cleanly. Keep `C:\Users\jamir\Documents\my_site-pair-trading` and live `mysite-*` tasks untouched until owner cutover.
 
 ### Execute-Agent Instructions (`E1`–`E5`)
 

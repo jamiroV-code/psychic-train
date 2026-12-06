@@ -1,0 +1,17 @@
+{
+  "task": "RFC-005 (Phase 5): Architectural Fitness Guards, Creator-Pause Cascade & Grouped Telegram Digest, Secrets Plumbing & Single-Checkout Consolidation Prep",
+  "planPath": "process/general-plans/active/data-freshness-self-healing_04-12-26/data-freshness-self-healing_PLAN_04-12-26.md",
+  "riskLevel": "high",
+  "riskClass": "deployment_credentials_and_data_root_migration",
+  "riskClasses": [
+    "credentials_secrets_dpapi",
+    "filesystem_data_migration",
+    "windows_scheduled_tasks_and_systemd",
+    "architectural_fitness_ci_guards"
+  ],
+  "mustStopBeforeFinalize": true,
+  "humanApprovalRequired": true,
+  "approver": "owner (jamir)",
+  "workDescription": "Implements RFC-005 code, CI fitness guards, creator-pause cascade across registry/collectors/supervisor/Telegram/System UI, DPAPI Telegram secret plumbing, dead-API watchdog with port-scoped orphan uvicorn cleanup, non-destructive robocopy data-root migration script, and consolidated single-checkout deploy units while halting live system cutover at -DryRun verification pending owner approval.",
+  "why": "RFC-005 touches Windows DPAPI credential handling (telegram.dat, PAIR_TRADING_COINGECKO_DEMO_KEY scrub), Scheduled Task registration & legacy task retirement, non-destructive robocopy cutover of live pair_trading/htf/attention/direction data into external DataRoot, and orphan port-8000 uvicorn process cleanup. Live scheduled tasks and %LOCALAPPDATA% caches must remain untouched until independent vc-tester EVL and explicit owner cutover execution."
+}

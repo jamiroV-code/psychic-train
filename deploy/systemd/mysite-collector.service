@@ -1,0 +1,21 @@
+[Unit]
+Description=my_site Optional Social/Proxy Attention Collector
+After=network-online.target mysite-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/my_site
+Environment=SCREENER_DATA_ROOT=/var/lib/my_site
+Environment=SCREENER_ATTENTION_PC_WORKER=1
+Environment=TWS_TELEMETRY=0
+Environment=DO_NOT_TRACK=1
+Environment=TWS_LOG_LEVEL=WARNING
+Environment=TWS_RAISE_WHEN_NO_ACCOUNT=1
+EnvironmentFile=-/etc/my_site/collector.env
+ExecStart=/usr/local/bin/uv run --project api --frozen --group xreader python -m api.data.attention_collector
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

@@ -16,7 +16,7 @@ from fastapi import APIRouter
 
 from api.data import cache, freshness_supervisor, supervisor_adapters
 from api.data.circuit_breaker import CircuitBreaker
-from api.data.dataset_registry import REGISTRY
+from api.data.dataset_registry import DEFAULT_WORKERS, REGISTRY, resolve_system_states
 from api.data.supervisor_store import SupervisorStore, default_store_path, parse_utc
 from api.data.telegram_notifier import redact_secrets
 from api.models.freshness import (
@@ -27,8 +27,9 @@ from api.models.freshness import (
     SystemDatasetStatus,
     SystemHeartbeatEntry,
     SystemStatusResponse,
+    SystemWorkerStatus,
 )
-from api.routers.freshness import _now_utc, build_supervisor_summary
+from api.routers.freshness import HEARTBEAT_THRESHOLD_SECONDS, _heartbeat_age, _now_utc, build_supervisor_summary
 
 router = APIRouter(prefix="/api/system", tags=["system"])
 
@@ -125,28 +126,47 @@ def get_system_status() -> SystemStatusResponse:
     ]
 
     datasets: list[SystemDatasetStatus] = []
+    sys_states = resolve_system_states()
     total_auto_healed = 0
     for spec in REGISTRY.topological_order():
         row = states_by_id.get(spec.dataset_id)
+        sys_st = sys_states.get(spec.dataset_id)
         br = breakers_by_provider.get(spec.provider)
         breaker_state = str(br["state"]) if br is not None else "closed"
         healed = int(row.get("auto_healed_count_24h") or 0) if row else 0
         total_auto_healed += healed
         last_bar_utc = row.get("last_bar_utc") if row else None
-        raw_reason = row.get("reason") if row else None
-        if raw_reason and spec.domain == "pair_trading":
-            clean_reason: str | None = supervisor_adapters.sanitize_pair_trading_reason(str(raw_reason))
-        elif raw_reason:
-            clean_reason = redact_secrets(str(raw_reason))
+        if sys_st is not None and not sys_st.enabled:
+            effective_status = sys_st.state
+            clean_reason = redact_secrets(sys_st.reason or sys_st.state)
+            turned_off_state = sys_st.state
+            turned_off_root_id = sys_st.root_system_id
+            turned_off_root_name = sys_st.root_display_name
         else:
-            clean_reason = None
+            effective_status = row["status"] if row else "bootstrapping"
+            raw_reason = row.get("reason") if row else None
+            if raw_reason and spec.domain == "pair_trading":
+                clean_reason = supervisor_adapters.sanitize_pair_trading_reason(str(raw_reason))
+            elif raw_reason:
+                clean_reason = redact_secrets(str(raw_reason))
+            else:
+                clean_reason = None
+            turned_off_state = "active"
+            turned_off_root_id = None
+            turned_off_root_name = None
         datasets.append(
             SystemDatasetStatus(
                 dataset_id=spec.dataset_id,
                 domain=spec.domain,
                 provider=spec.provider,
+                display_name=spec.display_name or spec.dataset_id,
+                report_group=spec.report_group or spec.domain,
+                serves_sections=list(spec.serves_sections),
+                turned_off_state=turned_off_state,
+                turned_off_root_id=turned_off_root_id,
+                turned_off_root_name=turned_off_root_name,
                 data_day=_extract_data_day(last_bar_utc),
-                status=row["status"] if row else "bootstrapping",
+                status=effective_status,
                 reason=clean_reason,
                 recovery_mode=spec.recovery_mode,
                 calendar_profile=spec.calendar_profile,
@@ -158,12 +178,42 @@ def get_system_status() -> SystemStatusResponse:
                 next_refresh_utc=row.get("next_refresh_utc") if row else None,
                 next_attempt_utc=row.get("next_attempt_utc") if row else None,
                 budget_unlock_utc=row.get("budget_unlock_utc") if row else None,
-                action_required=row.get("action_required") if row else None,
+                action_required=None if (sys_st is not None and not sys_st.enabled) else (row.get("action_required") if row else None),
                 consecutive_failures=int(row.get("consecutive_failures") or 0) if row else 0,
                 auto_healed_count_24h=healed,
                 internal_gaps=[str(g) for g in (row.get("internal_gaps") or [])] if row else [],
                 permanent_gaps=[str(g) for g in (row.get("permanent_gaps") or [])] if row else [],
                 schema_version=row.get("schema_version") if row else None,
+            )
+        )
+
+    hb_by_name = {hb.worker_name: hb for hb in heartbeats}
+    workers: list[SystemWorkerStatus] = []
+    for worker in DEFAULT_WORKERS:
+        wst = sys_states.get(worker.worker_id)
+        hb_entry = hb_by_name.get(worker.heartbeat_worker_name) if worker.heartbeat_worker_name else None
+        hb_age = _heartbeat_age({"last_tick_utc": hb_entry.last_tick_utc} if hb_entry else None, now)
+        is_running = bool(
+            (wst is None or wst.enabled)
+            and hb_age is not None
+            and hb_age <= HEARTBEAT_THRESHOLD_SECONDS
+        )
+        workers.append(
+            SystemWorkerStatus(
+                worker_id=worker.worker_id,
+                display_name=worker.display_name,
+                report_group=worker.report_group,
+                serves_sections=list(worker.serves_sections),
+                depends_on=list(wst.depends_on if wst is not None else worker.depends_on_systems),
+                state=wst.state if wst is not None else "active",
+                enabled=wst.enabled if wst is not None else worker.enabled,
+                reason=redact_secrets(wst.reason) if (wst is not None and wst.reason) else None,
+                root_system_id=wst.root_system_id if wst is not None else None,
+                root_display_name=wst.root_display_name if wst is not None else None,
+                root_reason=redact_secrets(wst.root_reason) if (wst is not None and wst.root_reason) else None,
+                heartbeat_worker_name=worker.heartbeat_worker_name,
+                last_tick_utc=hb_entry.last_tick_utc if hb_entry else None,
+                running=is_running,
             )
         )
 
@@ -222,6 +272,7 @@ def get_system_status() -> SystemStatusResponse:
         supervisor=sup_summary,
         heartbeats=heartbeats,
         datasets=datasets,
+        workers=workers,
         circuit_breakers=circuit_breakers,
         rolling_budgets=rolling_budgets,
         quarantine_log=quarantine_log,
