@@ -15,8 +15,8 @@ metadata:
 **Umbrella plan:** process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
 **Date**: 16-11-26 (RESEARCH and PLAN-SUPPLEMENT 28-11-26)
 **Complexity**: COMPLEX (one phase of a 9-phase program)
-**Status**: 🔨 EXECUTE done (owner "ENTER EXECUTE MODE" 2026-11-29; P04Execute, Opus, 04/05-12-26: every step incl. the CG0, CG6 and F4 owner live steps done; Exit Gate F5 green); next the independent EVL
-**Phase status:** 🔨 CODE DONE (EVL next)
+**Status**: ✅ VERIFIED (owner User Confirmation 2026-12-06, "It works: close Phase 04"; EVL + review PASS at `8f88b043`, EVL Lows closed in `4161679e`; report `phase-04-pair_REPORT_16-11-26.md`); next go-live prep (owner 2026-12-06)
+**Phase status:** ✅ VERIFIED
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-04-pair_REPORT_16-11-26.md (flat in the program task folder)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
 **Contracts:** pair-trading-contracts_REF_16-11-26.md (sections 2, 3, 4, 6, 7, 8.3-8.6, 9, 10, 13, 14, 16, 17). **Ownership:** phase-blast-radius-registry.md (Phase 04 rows)
@@ -454,8 +454,8 @@ Orchestrator reads this before deciding which subagent to spawn next. The canoni
 - [x] 3. PLAN-SUPPLEMENT — plan-agent (P04Plan, Opus, 28-11-26; decisions applied 29-11-26): this plan updated for the code, the mockup (Step M), the Paper/Dusk UI, speed (Step P), CoinGecko rows 2 and 3, the registry transfers and the four decisions; Inner Loop Refresh Note below
 - [x] 4. PVL — vc-validate-agent (P04Validate, Opus, 29-11-26): full V1-V7; validate-contract written (Gate PASS after fix cycle F1: 3 FAILs and 19 CONCERNs fixed in plan text, marked "PVL F1-n"); then STOP for the owner
 - [x] 5. EXECUTE — done 05-12-26 (P04Execute, Opus): every checklist step incl. CG0, CG6 and F4 (owner go), green step gates and Exit Gate (Execution Record)
-- [ ] 6. EVL — independent tester: all gates green; regression checked; EVL HANDOFF SUMMARY written
-- [ ] 7. UPDATE PROCESS — phase report written, umbrella state updated, commit done; then STOP for the owner
+- [x] 6. EVL — independent tester (P04EVLReview, Opus, 05-12-26): all gates green at `8f88b043`, no regression; review PASS; EVL Lows 1-2 fixed in `4161679e` (see "EVL + review")
+- [x] 7. UPDATE PROCESS — (P04UpdateProcess, Opus, 06-12-26): phase report `phase-04-pair_REPORT_16-11-26.md` written, umbrella and registry updated after the owner's confirmation 2026-12-06; commit by Main; STOP for the owner
 
 **Validate-contract required before execute.** If step 4 (PVL) is unchecked or `## Validate Contract`
 reads "(placeholder — vc-validate-agent writes this section before EXECUTE)", the orchestrator must
@@ -600,18 +600,22 @@ Open findings: none Critical, High or Medium. Low: (1) `activity.py` `_cg` sets 
 
 Verdict: **PASS**. Phase 04 at `8f88b043` meets the Exit Gate and P04-1 to P04-21 on the evidence above (F4 and P04-20 from the Execution Record).
 
+### Owner confirmation and UPDATE PROCESS (06-12-26)
+
+Owner User Confirmation 2026-12-06: "It works: close Phase 04"; next go-live prep (owner 2026-12-06). Final code `4161679e`. Report `phase-04-pair_REPORT_16-11-26.md`.
+
 ---
 
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-04-pair_PLAN_16-11-26.md`
-- Last completed step: EXECUTE to F5 (04-12-26, P04Execute, Opus; head after the record commit; Exit Gate green; see Execution Record); before it PVL (29-11-26, P04Validate; Gate PASS after fix cycle F1, committed `1785e033`)
-- Validate-contract status: PASS (29-11-26, fix cycle F1; see `## Validate Contract`)
+- Last completed step: UPDATE PROCESS (06-12-26, P04UpdateProcess) after the owner's User Confirmation 2026-12-06; before it EVL + review PASS at `8f88b043` (05-12-26) and EVL Lows `4161679e`; EXECUTE to F4 (04/05-12-26); PVL (29-11-26, Gate PASS, `1785e033`)
+- Validate-contract status: PASS (29-11-26, fix cycle F1), used up; Phase 04 ✅ VERIFIED
 - Supporting context files loaded: the umbrella plan (Current Execution State 28-11-26); `pair-trading-contracts_REF_16-11-26.md`; `phase-blast-radius-registry.md`; the Phase 01, 02, 03, 06 reports; the Phase 03 plan; the frozen SPEC; the Pair mockup. To load before EXECUTE: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-04-pair_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/references/pair-view-mockup_21-11-26.png`
 - Contract changes: CR-PT-04-1 answered 16-11-26 (notional `n`); CR-05-1 resolved 17-11-26; CR-CM-1 applied 20-11-26; R-P04-1 to R-P04-12 (below), including CR-P04-3 and CR-P04-4 (Main as contract coordinator), applied by the contract owner 29-11-26 (`2299fa01`); Issues for Main from the PVL (non-blocking) in the Validate Contract
-- Next step: the independent EVL (all gates re-run), then UPDATE PROCESS (phase report).
+- Next step: go-live prep (owner 2026-12-06): re-merge the perps head `d9987338` (B-j), B-h launchers, pilot data copy with file times kept, owner task registration (owner HARD STOP). No Phase 04 work remains.
 
 ---
 
