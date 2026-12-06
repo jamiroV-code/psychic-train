@@ -190,6 +190,19 @@ def test_real_catalogue_htf_only_and_dated_correction_unbinds_without_new_decisi
     monkeypatch.setattr(cache,'CACHE_ROOT',tmp_path/'market')
     monkeypatch.setenv('SCREENER_HTF_ROOT',str(tmp_path/'htf'))
     monkeypatch.setenv('SCREENER_DIRECTION_DB_PATH',str(tmp_path/'decisions'/'history.sqlite3'))
+    # Pin "now" to the fixture's day (CUT 2026-11-26 17:00 UTC; audit at 18:00). The HTF observation turns `stale`
+    # two days after its data day (htf_view, staleness_limit_days=2), so a wall clock past 2026-11-27 made this
+    # test fail on dates alone (seen 2026-12-06: 422 on confirm).
+    from api.analytics import direction_sources
+    frozen = datetime(2026, 11, 26, 18, 30, tzinfo=timezone.utc)
+
+    class _Frozen(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return frozen if tz is not None else frozen.replace(tzinfo=None)
+
+    for module in (htf_view, direction, direction_sources):
+        monkeypatch.setattr(module, 'datetime', _Frozen)
     app = FastAPI()
     app.include_router(direction_router)
     app.include_router(context_router)

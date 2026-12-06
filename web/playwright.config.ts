@@ -44,6 +44,8 @@ const apiEnv = {
   SCREENER_PERP_ROOT: path.join(E2E_CACHE_ROOT, "perp"),
   SCREENER_PERP_LOG_PATH: path.join(E2E_CACHE_ROOT, "perp-local", "confirmations.jsonl"),
   SCREENER_PERP_MODEL_MODULES: "api.tests.perp.fixture_models",
+  // /bitcoin-context is now in the route inventory: keep its HTF store in the disposable root, never the owner's.
+  SCREENER_HTF_ROOT: path.join(E2E_CACHE_ROOT, "htf"),
   SCREENER_WATCHLIST_PATH: E2E_WATCHLIST,
   PAIRS_UNIVERSE_PATH: E2E_PAIRS_UNIVERSE,
   NARRATIVES_PATH: E2E_NARRATIVES,
