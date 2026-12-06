@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { LiveStatus } from "@/lib/live-poll";
-import { announcement, isOverdue, STRIP_CHECKING, STRIP_HELP, stripModel, type StripModel } from "@/lib/refresh-strip";
+import type { FreshnessState, LiveStatus } from "@/lib/live-poll";
+import { announcement, isOverdue, STRIP_CHECKING, STRIP_HELP, stripModel, summaryBannerModel, type StripModel } from "@/lib/refresh-strip";
+import type { FreshnessSummaryResponse } from "@/lib/types/freshness";
 import type { RefreshStatus } from "@/lib/types/refresh";
 
 // Expected strings come from clock arithmetic: 2026-10-03 is summer time
@@ -155,5 +156,126 @@ describe("refresh-strip", () => {
       expect(text).not.toMatch(verdict);
       expect(text).not.toMatch(/\bUTC\b/);
     }
+  });
+
+  it("summaryBannerModel formats global banners, quarantine alerts, and observe-only / budget retry guards", () => {
+    const baseSummary: FreshnessSummaryResponse = {
+      status: "pass",
+      server_time: "2026-10-03T12:17:00Z",
+      supervisor_alive: true,
+      supervisor_heartbeat_at: "2026-10-03T12:16:50Z",
+      freshness_revision: 1,
+      in_flight: false,
+      in_flight_datasets: [],
+      bootstrapping: false,
+      supervisor: {
+        running: true,
+        state: "running",
+        disabled_reason: null,
+        last_heartbeat_utc: "2026-10-03T12:16:50Z",
+        heartbeat_age_seconds: 10,
+        heartbeat_threshold_seconds: 120,
+        last_refresh_utc: "2026-10-03T12:15:00Z",
+        next_refresh_utc: "2026-10-03T12:30:00Z",
+        collector_running: true,
+        collector_last_heartbeat_utc: "2026-10-03T12:16:40Z",
+        route_feeder_last_heartbeat_utc: "2026-10-03T12:16:40Z",
+      },
+      global_banner: "ok",
+      degraded_count: 0,
+      unavailable_count: 0,
+      domains: {
+        screener: {
+          status: "current",
+          last_refresh_utc: "2026-10-03T12:15:00Z",
+          next_refresh_utc: "2026-10-03T12:30:00Z",
+          budget_unlock_utc: null,
+          retry_allowed: true,
+          retry_cooldown_seconds: 0,
+          retry_blocked_reason: null,
+          action_required: null,
+          alerts: ["schema_drift"],
+          datasets: ["screener_ohlcv"],
+        },
+        pair_trading: {
+          status: "warning",
+          last_refresh_utc: "2026-10-03T12:15:00Z",
+          next_refresh_utc: null,
+          budget_unlock_utc: null,
+          retry_allowed: false,
+          retry_cooldown_seconds: 0,
+          retry_blocked_reason: "observe-only",
+          action_required: null,
+          alerts: [],
+          datasets: ["pt:venue:binance"],
+        },
+      },
+    };
+    const mkState = (overrides: Partial<FreshnessState> = {}): FreshnessState => ({
+      phase: "ok",
+      failures: 0,
+      serverMs: T("2026-10-03T12:17:00Z"),
+      summary: baseSummary,
+      ...overrides,
+    });
+
+    expect(summaryBannerModel(mkState({ phase: "failed" }), "screener", T("2026-10-03T12:17:00Z"), false)?.text).toBe(
+      "API server unreachable (retrying…)",
+    );
+    expect(
+      summaryBannerModel(
+        mkState({ summary: { ...baseSummary, global_banner: "supervisor_stopped" } }),
+        "screener",
+        T("2026-10-03T12:17:00Z"),
+        false,
+      )?.text,
+    ).toBe("Supervisor stopped");
+    expect(
+      summaryBannerModel(
+        mkState({
+          summary: {
+            ...baseSummary,
+            global_banner: "supervisor_stopped",
+            supervisor: { ...baseSummary.supervisor, running: false, disabled_reason: "SCREENER_REFRESH_WORKER=0" },
+          },
+        }),
+        "equities",
+        T("2026-10-03T12:17:00Z"),
+        false,
+      )?.text,
+    ).toBeNull();
+    expect(
+      summaryBannerModel(
+        mkState({ summary: { ...baseSummary, global_banner: "bootstrapping" } }),
+        "screener",
+        T("2026-10-03T12:17:00Z"),
+        false,
+      )?.text,
+    ).toBe("Bootstrapping…");
+    expect(
+      summaryBannerModel(
+        mkState({ summary: { ...baseSummary, global_banner: "refreshing" } }),
+        "screener",
+        T("2026-10-03T12:17:00Z"),
+        false,
+      )?.text,
+    ).toBe("Refreshing…");
+    expect(
+      summaryBannerModel(
+        mkState({ summary: { ...baseSummary, global_banner: "upstream_degraded" } }),
+        "screener",
+        T("2026-10-03T12:17:00Z"),
+        false,
+      )?.text,
+    ).toBe("Upstream provider degraded");
+
+    const screenerBanner = summaryBannerModel(mkState(), "screener", T("2026-10-03T12:17:00Z"), false)!;
+    expect(screenerBanner.schemaDriftAlert).toContain("Schema drift quarantined");
+    expect(screenerBanner.retry.disabled).toBe(false);
+
+    const ptBanner = summaryBannerModel(mkState(), "pair_trading", T("2026-10-03T12:17:00Z"), false)!;
+    expect(ptBanner.retry.disabled).toBe(true);
+    expect(ptBanner.retry.label).toBe("Observe-only");
+    expect(ptBanner.retry.note).toContain("Observe-only");
   });
 });

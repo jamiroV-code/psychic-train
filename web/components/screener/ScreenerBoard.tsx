@@ -142,18 +142,17 @@ export function ScreenerBoard({
     setSharedRange(range);
   }, []);
 
-  // T43 / S11b: every live check (`tick`) refetches the CURRENT timeframe.
-  // A coin whose data is the same keeps the same object (structural sharing),
-  // so unchanged panels retain identity. Request IDs reject every superseded reply.
-  const { tick } = useLiveData();
+  // T43 / S11b + RFC-004: every live check (`tick`) and completion (`dataVersion`)
+  // refetches the CURRENT timeframe with structural sharing.
+  const { tick, dataVersion } = useLiveData();
   // Resolving an omitted equity interval adopts the response; it is not a
   // second request. A new poll/client or deliberate selection still fetches.
-  const resolvedEntryEffect = useRef<{ timeframe: Timeframe; tick: typeof tick; fetcher: typeof fetchBoard } | null>(null);
+  const resolvedEntryEffect = useRef<{ timeframe: Timeframe; tick: typeof tick; dataVersion: typeof dataVersion; fetcher: typeof fetchBoard } | null>(null);
 
   useEffect(() => {
     const resolution = resolvedEntryEffect.current;
     resolvedEntryEffect.current = null;
-    if (resolution?.timeframe === timeframe && resolution.tick === tick && resolution.fetcher === fetchBoard) return;
+    if (resolution?.timeframe === timeframe && resolution.tick === tick && resolution.dataVersion === dataVersion && resolution.fetcher === fetchBoard) return;
     const id = ++requestId.current;
     const unresolved = unresolvedEntry.current;
     fetchBoard(unresolved ? undefined : timeframe)
@@ -161,7 +160,7 @@ export function ScreenerBoard({
         if (id !== requestId.current) return;
         if (unresolved) {
           unresolvedEntry.current = false;
-          if (data.timeframe !== timeframe) resolvedEntryEffect.current = { timeframe: data.timeframe, tick, fetcher: fetchBoard };
+          if (data.timeframe !== timeframe) resolvedEntryEffect.current = { timeframe: data.timeframe, tick, dataVersion, fetcher: fetchBoard };
           setTimeframe(data.timeframe);
         } else if (data.timeframe !== timeframe) {
           throw new Error("Server returned a different board interval");
@@ -184,7 +183,7 @@ export function ScreenerBoard({
         setBoardSettled(true);
       });
     return () => { if (id === requestId.current) ++requestId.current; };
-  }, [timeframe, fetchBoard, tick]);
+  }, [timeframe, fetchBoard, tick, dataVersion]);
 
   // T41 / S5b: the layout (groups, order, hidden lines). Order is derived
   // here from the board's coins and the layout, never stored, so a tick
@@ -238,8 +237,8 @@ export function ScreenerBoard({
 
   // Callbacks below read the latest values from refs, so they stay stable
   // and the memo panels are not re-rendered by a new function.
-  const latest = useRef({ groups, panels, hidden: layout?.hidden_lines ?? [], timeframe, tick, fetchBoard, addCoin, removeCoin, regroup });
-  latest.current = { groups, panels, hidden: layout?.hidden_lines ?? [], timeframe, tick, fetchBoard, addCoin, removeCoin, regroup };
+  const latest = useRef({ groups, panels, hidden: layout?.hidden_lines ?? [], timeframe, tick, dataVersion, fetchBoard, addCoin, removeCoin, regroup });
+  latest.current = { groups, panels, hidden: layout?.hidden_lines ?? [], timeframe, tick, dataVersion, fetchBoard, addCoin, removeCoin, regroup };
   const addBoardCoin = useCallback((symbol: string, groupId?: string) => {
     ++requestId.current;
     return latest.current.addCoin(symbol, groupId);
@@ -277,7 +276,7 @@ export function ScreenerBoard({
       if (!alive.current || id !== requestId.current || latest.current.timeframe !== tf) return null;
       if (unresolved) {
         unresolvedEntry.current = false;
-        if (data.timeframe !== tf) resolvedEntryEffect.current = { timeframe: data.timeframe, tick: latest.current.tick, fetcher };
+        if (data.timeframe !== tf) resolvedEntryEffect.current = { timeframe: data.timeframe, tick: latest.current.tick, dataVersion: latest.current.dataVersion, fetcher };
         setTimeframe(data.timeframe);
       } else if (data.timeframe !== tf) throw new Error("Server returned a different board interval");
       if (!entryClock.current && data.server_time && Number.isFinite(Date.parse(data.server_time))) {

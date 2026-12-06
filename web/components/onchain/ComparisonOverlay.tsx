@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ChartStatus } from "@/components/chart/ChartStatus";
 import { loadIslands, type IslandApi, type PanelSyncStore } from "@/lib/island-loader";
 import { ComparisonReadout } from "@/components/onchain/ComparisonReadout";
 import { overlayLines } from "@/lib/onchain-overlay-lines";
@@ -15,6 +16,7 @@ import {
 } from "@/lib/onchain-view-model";
 import { visibleRangeAttribute } from "@/lib/regime-chart-sync";
 import type { ComparisonSeries } from "@/lib/types/onchain";
+import type { ChartHealth } from "@/lib/types/screener";
 
 /**
  * AC-13, frontend half: the overlay only accepts normalised series. Any raw
@@ -40,6 +42,8 @@ export interface ComparisonOverlayProps {
   alternativeMethod: string;
   windowDays: number;
   height?: number;
+  chartHealth?: ChartHealth | null;
+  generatedUtc?: string | null;
 }
 
 const METHOD_COPY: Record<string, string> = {
@@ -64,6 +68,8 @@ export function ComparisonOverlay({
   alternativeMethod,
   windowDays,
   height = 320,
+  chartHealth,
+  generatedUtc,
 }: ComparisonOverlayProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<ComparisonMode>("index");
@@ -127,7 +133,21 @@ export function ComparisonOverlay({
 
   return (
     <section data-testid="onchain-comparison" data-mode={mode} data-log-scale={effectiveLog ? "true" : "false"}>
-      <h2 style={{ fontSize: 16, color: INK.primary, margin: "8px 0 4px" }}>Normalised comparison</h2>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+        <h2 style={{ fontSize: 16, color: INK.primary, margin: "8px 0 4px" }}>Normalised comparison</h2>
+        <ChartStatus
+          health={
+            chartHealth ?? {
+              state: series.length > 0 ? "current" : "unavailable",
+              reasons: [],
+            }
+          }
+          source="onchain-comparison"
+          asOf={gridDates.at(-1) ?? null}
+          serverTime={generatedUtc}
+          testId="onchain-comparison-chart-status"
+        />
+      </div>
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
         <div role="radiogroup" aria-label="Comparison mode" style={{ display: "inline-flex", gap: 4 }}>
           <button

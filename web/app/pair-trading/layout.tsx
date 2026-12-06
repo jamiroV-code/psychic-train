@@ -4,6 +4,7 @@ import { SectionNav } from "@/components/pair-trading/SectionNav";
 import { SelectionBar } from "@/components/pair-trading/SelectionBar";
 import { UniverseProvider } from "@/components/pair-trading/coins/UniverseProvider";
 import { SectionStatus } from "@/components/pair-trading/status/SectionStatus";
+import { FreshnessStrip } from "@/components/screener/FreshnessStrip";
 import { inkVars } from "@/lib/pair-trading/chart-ink";
 import "./pair-trading.css";
 
@@ -16,6 +17,7 @@ export default function PairTradingLayout({ children }: { children: ReactNode })
   return (
     <main data-testid="pt-section" className="pt-section" style={inkVars() as CSSProperties}>
       <h1>Pair Trading</h1>
+      <FreshnessStrip domain="pair_trading" />
       <SectionStatus />
       <SectionNav />
       <UniverseProvider>

@@ -1,3 +1,4 @@
+import { notifyMutation } from "@/lib/api/freshness";
 import { createLayoutClient } from "@/lib/api/layout";
 import { createStatusFetcher } from "@/lib/api/refresh";
 import { createScreenerClient } from "@/lib/api/screener";
@@ -29,3 +30,4 @@ export const removeEquity = list.removeCoin;
 export const fetchEquitiesLayout = layout.fetchLayout;
 export const saveEquitiesLayout = layout.saveLayout;
 export const fetchEquitiesStatus = createStatusFetcher(EQUITIES_STATUS_PATH);
+export { notifyMutation };

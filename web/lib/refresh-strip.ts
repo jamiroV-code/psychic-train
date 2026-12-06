@@ -1,11 +1,12 @@
 import { dayKey, formatDay, formatTimeZone, offsetLabel, zoneAbbr } from "@/lib/brussels-time";
 import { formatAge } from "@/lib/chart-freshness";
-import type { LiveStatus } from "@/lib/live-poll";
+import type { FreshnessState, LiveStatus } from "@/lib/live-poll";
+import type { DomainFreshnessSummary } from "@/lib/types/freshness";
 
 /**
- * T43 / S11b: the words of the freshness strip, kept pure so every state is
- * tested here. All times are Brussels time from the server's own clock;
- * nothing here reads the browser clock.
+ * T43 / S11b + RFC-004: the words of the freshness strip, kept pure so every
+ * state is tested here. All times are Brussels time from the server's own
+ * clock; nothing here reads the browser clock.
  */
 
 /** Overdue means more than this past the scheduled refresh (covers a running tick). */
@@ -33,11 +34,44 @@ export interface StripModel {
   help: string;
 }
 
+export type BannerKind =
+  | "waiting"
+  | "ok"
+  | "refreshing"
+  | "bootstrapping"
+  | "supervisor_stopped"
+  | "degraded"
+  | "unreachable";
+
+export interface RetryControlModel {
+  visible: boolean;
+  disabled: boolean;
+  label: string;
+  note: string | null;
+}
+
+export interface SummaryBannerModel {
+  kind: BannerKind;
+  text: string | null;
+  clock: string | null;
+  alerts: string[];
+  schemaDriftAlert: string | null;
+  retry: RetryControlModel;
+}
+
 const REASONS: Record<string, string> = {
   "SCREENER_REFRESH_WORKER=0": "switched off by SCREENER_REFRESH_WORKER=0",
   "not-started": "not running",
   "not-running": "not running",
   "start-failed": "failed to start",
+};
+
+const ACTION_LABELS: Record<string, string> = {
+  "set-api-key": "Action required: set API key",
+  "refresh-credentials": "Action required: refresh credentials",
+  "inspect-schema-drift": "Action required: inspect schema drift",
+  "check-proxy": "Action required: check proxy route",
+  "takeover-guard-left": "Action required: clear takeover guard",
 };
 
 export function offReason(reason: string | null): string {
@@ -128,6 +162,194 @@ export function stripModel(status: LiveStatus, nowMs: number | null): StripModel
   model.state =
     status.phase === "failed" ? "failed" : model.overdue ? "overdue" : status.phase === "waiting" ? "waiting" : "normal";
   return model;
+}
+
+function buildRetryControl(
+  domain: string | undefined,
+  dom: DomainFreshnessSummary | undefined,
+  supervisorAlive: boolean,
+  disabledReason: string | null,
+  refMs: number | null,
+  retrying: boolean,
+): RetryControlModel {
+  if (!domain || !dom) {
+    return { visible: false, disabled: true, label: "Retry refresh", note: null };
+  }
+  if (retrying) {
+    return { visible: true, disabled: true, label: "Refreshing…", note: null };
+  }
+  if (dom.retry_blocked_reason === "observe-only") {
+    return {
+      visible: true,
+      disabled: true,
+      label: "Observe-only",
+      note: "Observe-only (managed by external collector)",
+    };
+  }
+  const unlockText = dom.budget_unlock_utc
+    ? `Unlock ${stripTime(instant(dom.budget_unlock_utc), refMs)}`
+    : null;
+  if (dom.action_required) {
+    const actionText =
+      ACTION_LABELS[dom.action_required] ?? `Action required: ${dom.action_required.replaceAll("-", " ")}`;
+    return {
+      visible: true,
+      disabled: true,
+      label: "Retry unavailable",
+      note: unlockText ? `${actionText} (${unlockText})` : actionText,
+    };
+  }
+  if (dom.retry_blocked_reason === "budget_locked" || unlockText) {
+    return {
+      visible: true,
+      disabled: true,
+      label: "Budget locked",
+      note: unlockText ? `Rate-limit window locked until ${stripTime(instant(dom.budget_unlock_utc), refMs)}` : "Rate-limit window locked",
+    };
+  }
+  if (!supervisorAlive || dom.retry_blocked_reason === "supervisor_stopped") {
+    return {
+      visible: true,
+      disabled: true,
+      label: "Retry unavailable",
+      note:
+        disabledReason === "SCREENER_REFRESH_WORKER=0"
+          ? "Manual retry unavailable while worker is switched off"
+          : "Manual retry unavailable while supervisor is stopped",
+    };
+  }
+  if (!dom.retry_allowed) {
+    const note =
+      dom.retry_cooldown_seconds > 0
+        ? `Cooldown active (${dom.retry_cooldown_seconds}s)`
+        : dom.retry_blocked_reason
+          ? `Retry blocked (${dom.retry_blocked_reason.replaceAll("_", " ").replaceAll("-", " ")})`
+          : "Retry unavailable";
+    return {
+      visible: true,
+      disabled: true,
+      label: dom.retry_cooldown_seconds > 0 ? `Retry (${dom.retry_cooldown_seconds}s)` : "Retry unavailable",
+      note,
+    };
+  }
+  return { visible: true, disabled: false, label: "Retry refresh", note: null };
+}
+
+/**
+ * Pure banner/retry model derived from `GET /api/freshness/summary` for `<FreshnessStrip />`.
+ */
+export function summaryBannerModel(
+  state: FreshnessState,
+  domain: string | undefined,
+  nowMs: number | null,
+  retrying = false,
+): SummaryBannerModel {
+  const ref = nowMs ?? state.serverMs;
+  const clock = ref !== null ? `Brussels ${stripTime(ref, ref)}` : null;
+  const summary = state.summary;
+  const dom = domain && summary ? summary.domains[domain] : undefined;
+  const alerts = dom?.alerts ? [...dom.alerts] : [];
+  const hasSchemaDrift =
+    dom?.action_required === "inspect-schema-drift" ||
+    alerts.some((a) => a.includes("schema_drift") || a.includes("unit_mismatch"));
+  const schemaDriftAlert = hasSchemaDrift
+    ? "Schema drift quarantined — prior valid data preserved"
+    : null;
+
+  const retry = buildRetryControl(
+    domain,
+    dom,
+    summary?.supervisor_alive ?? false,
+    summary?.supervisor.disabled_reason ?? null,
+    ref,
+    retrying,
+  );
+
+  if (state.phase === "failed") {
+    return {
+      kind: "unreachable",
+      text: "API server unreachable (retrying…)",
+      clock,
+      alerts,
+      schemaDriftAlert,
+      retry,
+    };
+  }
+
+  if (!summary) {
+    return {
+      kind: "waiting",
+      text: null,
+      clock,
+      alerts,
+      schemaDriftAlert,
+      retry,
+    };
+  }
+
+  const domainInFlight =
+    Boolean(dom?.datasets.some((id) => summary.in_flight_datasets.includes(id))) ||
+    (domain === undefined && summary.in_flight);
+
+  if (retrying || summary.global_banner === "refreshing" || summary.in_flight || domainInFlight) {
+    return {
+      kind: "refreshing",
+      text: "Refreshing…",
+      clock,
+      alerts,
+      schemaDriftAlert,
+      retry,
+    };
+  }
+
+  if (
+    summary.global_banner === "supervisor_stopped" &&
+    summary.supervisor.disabled_reason !== "SCREENER_REFRESH_WORKER=0"
+  ) {
+    return {
+      kind: "supervisor_stopped",
+      text: "Supervisor stopped",
+      clock,
+      alerts,
+      schemaDriftAlert,
+      retry,
+    };
+  }
+
+  if (summary.global_banner === "bootstrapping" || dom?.status === "bootstrapping") {
+    return {
+      kind: "bootstrapping",
+      text: "Bootstrapping…",
+      clock,
+      alerts,
+      schemaDriftAlert,
+      retry,
+    };
+  }
+
+  if (
+    summary.global_banner === "upstream_degraded" ||
+    dom?.status === "warning" ||
+    dom?.status === "unavailable"
+  ) {
+    return {
+      kind: "degraded",
+      text: "Upstream provider degraded",
+      clock,
+      alerts,
+      schemaDriftAlert,
+      retry,
+    };
+  }
+
+  return {
+    kind: "ok",
+    text: null,
+    clock,
+    alerts,
+    schemaDriftAlert,
+    retry,
+  };
 }
 
 /**

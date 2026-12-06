@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ComponentPanel, type PanelLine, type PanelNotice } from "@/components/regime/ComponentPanel";
 import { DrillDown } from "@/components/regime/DrillDown";
 import { Readout } from "@/components/regime/Readout";
 import { DeadDataNotice } from "@/components/screener/DeadDataNotice";
+import { useLiveData } from "@/components/screener/LiveProvider";
 import { fetchRegimeComponents } from "@/lib/api/regime";
 import { SERIES } from "@/lib/chart-palette";
 import { defaultVisibleRange } from "@/lib/regime-chart-sync";
@@ -39,12 +40,18 @@ export function RegimeDashboard({ fetchData = () => fetchRegimeComponents() }: R
   const [data, setData] = useState<RegimeComponentsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const { dataVersion } = useLiveData();
+  const fetchRef = useRef(fetchData);
+  fetchRef.current = fetchData;
 
   useEffect(() => {
     let cancelled = false;
-    fetchData()
+    fetchRef.current()
       .then((d) => {
-        if (!cancelled) setData(d);
+        if (!cancelled) {
+          setData(d);
+          setError(null);
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
@@ -52,8 +59,8 @@ export function RegimeDashboard({ fetchData = () => fetchRegimeComponents() }: R
     return () => {
       cancelled = true;
     };
-    // Fetch once on mount (ADR-6: one endpoint, full history).
-  }, []);
+    // Refetch on mount and when the shared freshness revision advances (ADR-6 / AC2).
+  }, [dataVersion]);
 
   const model = useMemo(() => (data ? buildRegimeGridModel(data) : null), [data]);
 
@@ -105,6 +112,15 @@ export function RegimeDashboard({ fetchData = () => fetchRegimeComponents() }: R
       attribution: undefined as string | undefined,
       unit: component.unit,
       lines: [{ key: component.id, label: component.label, color: COMPONENT_COLOR, values, gapBefore }] as PanelLine[],
+      chartHealth: component.chart_health ?? {
+        state: component.status === "ok" ? "current" : component.status === "stale" ? "warning" : "unavailable",
+        reasons: component.reason ? [component.reason] : [],
+      },
+      chartSource: component.source,
+      chartAsOf: component.last_date,
+      chartFetchedAt: component.last_fetched_utc,
+      chartReason: component.reason,
+      chartServerTime: data.generated_utc,
       renderDrillDown: (close: () => void) => <DrillDown kind="component" component={component} onClose={close} />,
     }));
 
@@ -144,6 +160,15 @@ export function RegimeDashboard({ fetchData = () => fetchRegimeComponents() }: R
           { key: "reproduced", label: reproduced.label, color: REPRODUCED_COLOR, values: model.reproduced.values, gapBefore: model.reproduced.gapBefore },
           { key: "published", label: published.label, color: PUBLISHED_COLOR, values: model.published.values, gapBefore: model.published.gapBefore },
         ] as PanelLine[],
+        chartHealth: data.chart_health ?? {
+          state: reproduced.points.length > 0 && published.status === "ok" ? "current" : reproduced.points.length > 0 ? "warning" : "unavailable",
+          reasons: published.status !== "ok" ? ["published-unavailable"] : [],
+        },
+        chartSource: "regime-composite",
+        chartAsOf: lastReproduced !== "no data" ? lastReproduced : null,
+        chartFetchedAt: data.generated_utc,
+        chartReason: published.status !== "ok" ? "published-unavailable" : null,
+        chartServerTime: data.generated_utc,
         renderDrillDown: (close: () => void) => <DrillDown kind="composite" composite={data.composite} onClose={close} />,
       },
     ];

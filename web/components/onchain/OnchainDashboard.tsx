@@ -7,6 +7,7 @@ import { MetricSelector } from "@/components/onchain/MetricSelector";
 import { RangePicker } from "@/components/onchain/RangePicker";
 import { SourceAttributionFooter } from "@/components/onchain/SourceAttributionFooter";
 import { UnavailableChainCard } from "@/components/onchain/UnavailableChainCard";
+import { useLiveData } from "@/components/screener/LiveProvider";
 import { fetchOnchainGrowth } from "@/lib/api/onchain";
 import { isoDateToUtcSeconds } from "@/lib/regime-chart-sync";
 import { loadIslands, type IslandApi, type PanelSyncStore } from "@/lib/island-loader";
@@ -43,6 +44,13 @@ export function OnchainDashboard({ fetchData = fetchOnchainGrowth }: OnchainDash
   const [loading, setLoading] = useState(true);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const requestSeq = useRef(0);
+  const { dataVersion } = useLiveData();
+  const metricRef = useRef(metric);
+  metricRef.current = metric;
+  const rangeRef = useRef(range);
+  rangeRef.current = range;
+  const dataRef = useRef(data);
+  dataRef.current = data;
 
   const load = useCallback(
     (m: OnchainMetric, start?: string) => {
@@ -68,6 +76,14 @@ export function OnchainDashboard({ fetchData = fetchOnchainGrowth }: OnchainDash
   useEffect(() => {
     load("active_addresses");
   }, [load]);
+
+  // Background freshness refresh: reload current metric/range in place.
+  useEffect(() => {
+    if (dataVersion === 0) return;
+    const currentData = dataRef.current;
+    const start = currentData ? rangeStart(rangeRef.current, currentData.grid_dates) : undefined;
+    load(metricRef.current, start);
+  }, [dataVersion, load]);
 
   // Calendar offset from the last grid date; undefined until the first response lands.
   const startFor = (r: RangeKey) => (data ? rangeStart(r, data.grid_dates) : undefined);
@@ -195,6 +211,8 @@ export function OnchainDashboard({ fetchData = fetchOnchainGrowth }: OnchainDash
             normalizationMethod={data.comparison.normalization_method}
             alternativeMethod={data.comparison.alternative_method}
             windowDays={data.params.window_days}
+            chartHealth={data.chart_health}
+            generatedUtc={data.generated_utc}
           />
         )}
 

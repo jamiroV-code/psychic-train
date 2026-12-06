@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef } from "react";
+import { ChartStatus } from "@/components/chart/ChartStatus";
 import { loadIslands, type PanelSyncStore } from "@/lib/island-loader";
 import { MARKER } from "@/lib/chart-palette";
 import { RedistributionBadge } from "@/components/narrative/RedistributionBadge";
@@ -117,6 +118,19 @@ function ChainPanelImpl({ chain, model, gridDates, gridTimes, generatedUtc, sync
         {series && (
           <RedistributionBadge redistributable={series.redistributable} testId={`onchain-panel-${chain.id}-redistribution`} />
         )}
+        <ChartStatus
+          health={
+            chain.chart_health ?? {
+              state: chain.status === "ok" ? "current" : chain.status === "stale" ? "warning" : "unavailable",
+              reasons: chain.unavailable_reason ? [chain.unavailable_reason] : [],
+            }
+          }
+          source={series?.source ?? null}
+          asOf={series?.last_as_of_utc ?? null}
+          reason={chain.unavailable_reason}
+          serverTime={generatedUtc}
+          testId={`onchain-panel-${chain.id}-chart-status`}
+        />
       </div>
       {series && <SourceMethodBadge chainId={chain.id} source={series.source} method={series.method} />}
       <LimitedHistoryFlag chain={chain} />

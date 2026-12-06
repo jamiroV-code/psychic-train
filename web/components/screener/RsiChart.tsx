@@ -4,7 +4,8 @@ import { useMemo, useRef } from "react";
 import { SVG_SERIES } from "@/lib/chart-palette";
 import type { ChartRange, SimpleLinesProps } from "@/lib/island-loader";
 import { useSimpleLines } from "@/lib/use-simple-lines";
-import type { RsiPoint, Timeframe } from "@/lib/types/screener";
+import type { ChartHealth, ChartSeries, RsiPoint, Timeframe } from "@/lib/types/screener";
+import { ChartStatus } from "@/components/chart/ChartStatus";
 import { useOptionalChartMarkers, useUserTimeMarkers } from "@/components/chart/ChartMarkersProvider";
 
 export interface RsiChartProps {
@@ -14,11 +15,24 @@ export interface RsiChartProps {
   initialRange?: ChartRange | null;
   sharedDataExtent?: ChartRange | null;
   navigationExtent?: ChartRange | null;
+  chart?: ChartSeries;
+  health?: ChartHealth | null;
+  statusTestId?: string;
 }
 
 
 /** Independent compact RSI viewport, including its empty-y annotation layer. */
-export function RsiChart({ points, timeframe, height = 120, initialRange, sharedDataExtent, navigationExtent }: RsiChartProps) {
+export function RsiChart({
+  points,
+  timeframe,
+  height = 120,
+  initialRange,
+  sharedDataExtent,
+  navigationExtent,
+  chart,
+  health,
+  statusTestId = "rsi-chart-status",
+}: RsiChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const manual = useUserTimeMarkers();
   const guideStore = useOptionalChartMarkers()?.guideStore;
@@ -40,5 +54,22 @@ export function RsiChart({ points, timeframe, height = 120, initialRange, shared
 
   useSimpleLines(containerRef, props, "rsi");
 
-  return <div ref={containerRef} data-testid="drilldown-rsi-chart" className="drilldown-view__rsi-chart" />;
+  return (
+    <div className="drilldown-view__rsi-wrap">
+      {(chart || health !== undefined) && (
+        <ChartStatus
+          chart={chart}
+          timeframe={chart ? timeframe : undefined}
+          health={chart ? undefined : health}
+          source={chart?.source}
+          asOf={chart?.last_bar_ts}
+          fetchedAt={chart?.fetched_at}
+          reason={chart?.rsi_reason ?? chart?.reason}
+          serverTime={chart?.server_time}
+          testId={statusTestId}
+        />
+      )}
+      <div ref={containerRef} data-testid="drilldown-rsi-chart" className="drilldown-view__rsi-chart" />
+    </div>
+  );
 }

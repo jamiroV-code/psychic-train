@@ -1,9 +1,11 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ChartStatus } from "@/components/chart/ChartStatus";
 import { DeadDataNotice } from "@/components/screener/DeadDataNotice";
 import { loadIslands, type PanelSyncStore } from "@/lib/island-loader";
 import { lineBreakIndices } from "@/lib/regime-line-segments";
+import type { ChartHealth } from "@/lib/types/screener";
 
 export interface PanelLine {
   key: string;
@@ -39,6 +41,12 @@ export interface ComponentPanelProps {
   /** Inline drill-down; receives a close callback. */
   renderDrillDown: (close: () => void) => ReactNode;
   height?: number;
+  chartHealth?: ChartHealth | null;
+  chartSource?: string | null;
+  chartAsOf?: string | null;
+  chartFetchedAt?: string | null;
+  chartReason?: string | null;
+  chartServerTime?: string | null;
 }
 
 /**
@@ -62,6 +70,12 @@ function ComponentPanelImpl({
   sync,
   renderDrillDown,
   height = 140,
+  chartHealth,
+  chartSource,
+  chartAsOf,
+  chartFetchedAt,
+  chartReason,
+  chartServerTime,
 }: ComponentPanelProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -119,33 +133,44 @@ function ComponentPanelImpl({
 
   return (
     <section data-testid={`regime-panel-${panelId}`} className="regime-panel">
-      <button
-        type="button"
-        data-testid={`regime-panel-header-${panelId}`}
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="regime-panel__header"
-      >
-        <strong className="regime-panel__title">{title}</strong>{" "}
-        {meta.map((m) => (
-          <span key={m.label} className="regime-panel__meta">
-            {m.label}: {m.value}
-          </span>
-        ))}
-        {lines.length > 1 && (
-          <span className="plot-legend">
-            {lines.map((l) => (
-              <span key={l.key} data-testid={`regime-legend-${l.key}`}>
-                {/* Plot colours identify glyphs on the light legend; labels use readable ink. */}
-                <span className="legend-glyph" style={{ color: l.color }} aria-hidden="true">
-                  ―
-                </span>{" "}
-                {l.label}
-              </span>
-            ))}
-          </span>
-        )}
-      </button>
+      <div className="regime-panel__head-row">
+        <button
+          type="button"
+          data-testid={`regime-panel-header-${panelId}`}
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className="regime-panel__header"
+        >
+          <strong className="regime-panel__title">{title}</strong>{" "}
+          {meta.map((m) => (
+            <span key={m.label} className="regime-panel__meta">
+              {m.label}: {m.value}
+            </span>
+          ))}
+          {lines.length > 1 && (
+            <span className="plot-legend">
+              {lines.map((l) => (
+                <span key={l.key} data-testid={`regime-legend-${l.key}`}>
+                  {/* Plot colours identify glyphs on the light legend; labels use readable ink. */}
+                  <span className="legend-glyph" style={{ color: l.color }} aria-hidden="true">
+                    ―
+                  </span>{" "}
+                  {l.label}
+                </span>
+              ))}
+            </span>
+          )}
+        </button>
+        <ChartStatus
+          health={chartHealth}
+          source={chartSource}
+          asOf={chartAsOf}
+          fetchedAt={chartFetchedAt}
+          reason={chartReason}
+          serverTime={chartServerTime}
+          testId={`regime-status-${panelId}`}
+        />
+      </div>
 
       {notices.map((n) => (
         <DeadDataNotice

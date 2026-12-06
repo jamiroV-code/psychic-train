@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { ChartStatus } from "@/components/chart/ChartStatus";
+import { useLiveData } from "@/components/screener/LiveProvider";
 import {
   fetchCategoryHistory as fetchCategoryHistoryDefault,
   fetchCoinHistory as fetchCoinHistoryDefault,
@@ -86,12 +88,18 @@ export function DiscoveryHistoryChart({
   const [plotEl, setPlotEl] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(DEFAULT_W);
   const subject = selection.kind === "coin" ? selection.symbol : selection.id;
+  const { dataVersion } = useLiveData();
+  const prevKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setLoaded(null);
+    const key = `${selection.kind}:${subject}:${window}:${attempt}`;
+    if (prevKeyRef.current !== key) {
+      prevKeyRef.current = key;
+      setLoaded(null);
+      setActive(null);
+    }
     setError(null);
-    setActive(null);
     const request: Promise<Loaded> =
       selection.kind === "coin"
         ? Promise.all([
@@ -111,7 +119,7 @@ export function DiscoveryHistoryChart({
       cancelled = true;
     };
     // fetchers are stable defaults or injected test doubles.
-  }, [selection.kind, subject, window, attempt]);
+  }, [selection.kind, subject, window, attempt, dataVersion]);
 
   useEffect(() => {
     if (!plotEl) return;
@@ -139,6 +147,18 @@ export function DiscoveryHistoryChart({
   const head = (
     <header className="basket-chart__head">
       <h3 className="basket-chart__title" data-testid="history-title">{`${title} history, ${window}d`}</h3>
+      <ChartStatus
+        health={
+          loaded?.history.chart_health ?? {
+            state: error ? "unavailable" : loaded?.history.status === "ok" ? "current" : "unavailable",
+            reasons: error ? ["request-failed"] : loaded?.history.reason ? [loaded.history.reason] : [],
+          }
+        }
+        source="discovery-history"
+        asOf={loaded?.history.as_of ?? null}
+        reason={error ? "request-failed" : loaded?.history.reason || null}
+        testId="discovery-history-chart-status"
+      />
       <button type="button" className="board-button" data-testid="history-close" onClick={onClose}>
         Close chart
       </button>

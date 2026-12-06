@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { ChartStatus } from "@/components/chart/ChartStatus";
 import { loadIslands } from "@/lib/island-loader";
 import {
   axisGeometry,
@@ -82,5 +83,37 @@ export function ScreenChart({ data, series, legs, hidden }: {
     handle.current?.update?.(props);
   }, [props]);
 
-  return <div ref={ref} data-testid="pt-chart-host" style={{ width: "100%", minHeight: 380 }} />;
+  const statusMeta = useMemo(() => {
+    const sources = data.sources ?? [];
+    const bad = sources.filter((s) => s.state !== "ok");
+    const state =
+      sources.length === 0 || sources.some((s) => s.state === "ok")
+        ? bad.length > 0
+          ? ("warning" as const)
+          : ("current" as const)
+        : ("unavailable" as const);
+    return {
+      health: { state, reasons: bad.map((s) => `${s.source_id}:${s.state}`) },
+      source: sources.map((s) => s.label).filter(Boolean).join(", ") || null,
+      asOf: data.times.at(-1) ?? data.anchor_resolved.instant,
+      reason: bad[0] ? `${bad[0].source_id}: ${bad[0].state}` : null,
+    };
+  }, [data]);
+
+  return (
+    <div style={{ width: "100%" }}>
+      <div style={{ display: "flex", justifyContent: "flex-end", paddingBottom: 4 }}>
+        <ChartStatus
+          health={statusMeta.health}
+          source={statusMeta.source}
+          asOf={statusMeta.asOf}
+          fetchedAt={data.generated_at}
+          reason={statusMeta.reason}
+          serverTime={data.generated_at}
+          testId="pt-screen-chart-status"
+        />
+      </div>
+      <div ref={ref} data-testid="pt-chart-host" style={{ width: "100%", minHeight: 380 }} />
+    </div>
+  );
 }

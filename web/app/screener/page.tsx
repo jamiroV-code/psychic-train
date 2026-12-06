@@ -1,7 +1,6 @@
 import { ChartMarkersProvider } from "@/components/chart/ChartMarkersProvider";
 import { TimeMarkersControl } from "@/components/chart/TimeMarkersControl";
 import { FreshnessStrip } from "@/components/screener/FreshnessStrip";
-import { LiveProvider } from "@/components/screener/LiveProvider";
 import { ScreenerBoard } from "@/components/screener/ScreenerBoard";
 
 export const metadata = { title: "Screener" };
@@ -10,15 +9,12 @@ export default function ScreenerPage() {
   return (
     <main>
       <h1>Screener</h1>
-      {/* T43 / S11b: one live poller for the page; the strip says how fresh it is. */}
-      <LiveProvider>
-        <ChartMarkersProvider>
+      <ChartMarkersProvider>
         <TimeMarkersControl />
-        <FreshnessStrip />
+        <FreshnessStrip domain="screener" />
         {/* T37 / S6: the board hosts the spaghetti chart, which follows its timeframe. */}
         <ScreenerBoard />
-        </ChartMarkersProvider>
-      </LiveProvider>
+      </ChartMarkersProvider>
     </main>
   );
 }

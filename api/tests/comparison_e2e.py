@@ -29,6 +29,51 @@ def seed():
     from api.tests.comparison_scenarios import seed as seed_scenarios
     seed_scenarios()
 
+    from datetime import datetime, timezone
+    from api.data import supervisor_adapters
+    from api.data.dataset_registry import REGISTRY
+    from api.data.supervisor_store import SupervisorStore
+
+    store = SupervisorStore()
+    epoch_dt = datetime.fromisoformat(EPOCH.replace("Z", "+00:00")).astimezone(timezone.utc)
+    store.upsert_heartbeat(
+        worker_name="freshness-supervisor",
+        pid=os.getpid(),
+        started_at_utc=EPOCH,
+        last_tick_utc=EPOCH,
+        last_tick_mono=1.0,
+        bootstrapping=False,
+        active_jobs=[],
+        revision=1,
+    )
+    for spec in REGISTRY.all():
+        store.upsert_dataset_state(
+            dataset_id=spec.dataset_id,
+            domain=spec.domain,
+            recovery_mode=spec.recovery_mode,
+            status="current",
+            reason=None,
+            upstream_dataset_id=spec.upstream_ids[0] if spec.upstream_ids else None,
+            last_success_utc=EPOCH,
+            last_attempt_utc=EPOCH,
+            last_bar_utc=EPOCH,
+            next_refresh_utc="2026-11-27T17:45:00Z",
+            auto_healed_count_24h=2 if spec.dataset_id == "screener_ohlcv" else 0,
+            consecutive_failures=0,
+            schema_version="1",
+            now_utc=epoch_dt,
+        )
+    store.upsert_budget_snapshot(
+        budget_key="bg-etf",
+        window_seconds=86400,
+        max_units=1,
+        used_units=0,
+        window_started_utc=EPOCH,
+        unlock_at_utc="2026-11-28T17:30:00Z",
+        last_attempt_utc=EPOCH,
+    )
+    supervisor_adapters.sync_pair_trading_telemetry(store, now_utc=epoch_dt)
+
 
 def serve():
     if os.environ.get("COMPARISON_E2E") != "1" or os.environ.get("D18_E2E") == "1":
@@ -54,7 +99,7 @@ def serve():
 if __name__ == "__main__":
     action = sys.argv[1]
     if action == "config":
-        print(json.dumps({**configure(), "SCREENER_CACHE_ROOT": str(root()), "E2E_EPOCH": EPOCH, "SCREENER_REFRESH_WORKER": "0", "SCREENER_FALLBACK_PROVIDERS": "", "LSE_API_KEY": "", "PAIR_TRADING_COLLECTOR": "0", **{key: os.environ[key] for key in ("E2E_API_PORT", "E2E_WEB_PORT") if key in os.environ}}))
+        print(json.dumps({**configure(), "SCREENER_CACHE_ROOT": str(root()), "SCREENER_DATA_ROOT": os.environ["SCREENER_DATA_ROOT"], "E2E_EPOCH": EPOCH, "SCREENER_REFRESH_WORKER": "0", "SCREENER_FALLBACK_PROVIDERS": "", "LSE_API_KEY": "", "PAIR_TRADING_COLLECTOR": "0", **{key: os.environ[key] for key in ("E2E_API_PORT", "E2E_WEB_PORT") if key in os.environ}}))
     elif action == "seed":
         seed()
     elif action == "serve":

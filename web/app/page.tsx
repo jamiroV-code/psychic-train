@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { OwlIllustration } from "@/components/brand/OwlIllustration";
 import { DirectionWorkbench } from "@/components/direction/DirectionWorkbench";
+import { FreshnessStrip } from "@/components/screener/FreshnessStrip";
 
 // Research surfaces, in the same order as the shell navigation.
 // `data-testid` values are unchanged — two E2E specs click through them.
@@ -64,6 +65,8 @@ export default function HomePage() {
         </header>
         <OwlIllustration />
       </div>
+
+      <FreshnessStrip domain="direction" />
 
       <DirectionWorkbench />
 

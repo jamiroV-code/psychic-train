@@ -8,6 +8,7 @@ import { useSimpleLines } from "@/lib/use-simple-lines";
 import { boundaryMarkers, btcLegSpanText, btcSeries, currentLegReadouts, legBands, signalPoints, signalText } from "@/lib/btc-leg-lines";
 import { DeadDataNotice } from "@/components/screener/DeadDataNotice";
 import { LegEstimate } from "@/components/screener/LegEstimate";
+import { ChartStatus } from "@/components/chart/ChartStatus";
 import { fetchBtcLegs } from "@/lib/api/regime";
 import type { BtcLegChartResponse } from "@/lib/types/btc-legs";
 import { useUserTimeMarkers } from "@/components/chart/ChartMarkersProvider";
@@ -89,7 +90,22 @@ export function BtcLegChart({ fetchData = fetchBtcLegs }: BtcLegChartProps) {
 
   return (
     <section data-testid="btc-leg-chart" aria-label="BTC legs" className="btc-leg-chart">
-      <h2 className="btc-leg-chart__title">BTC legs</h2>
+      <div className="btc-leg-chart__head">
+        <h2 className="btc-leg-chart__title">BTC legs</h2>
+        <ChartStatus
+          health={
+            data?.chart_health ?? {
+              state: data?.available ? "current" : "unavailable",
+              reasons: data?.reason ? [data.reason] : error ? ["request-failed"] : [],
+            }
+          }
+          source="btc-legs"
+          asOf={data?.last_bar_ts}
+          reason={data?.reason ?? (error ? "request-failed" : null)}
+          serverTime={data?.server_time}
+          testId="btc-leg-chart-status"
+        />
+      </div>
       {span && (
         <p data-testid="btc-leg-span" className="btc-leg-chart__span">
           {span}

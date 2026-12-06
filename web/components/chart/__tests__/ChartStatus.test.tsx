@@ -55,4 +55,28 @@ describe("accessible source-independent chart health", () => {
     expect(summary.getAttribute("aria-label")).toContain("Perpetual prices; trades continuously");
     expect(summary.getAttribute("aria-label")).not.toContain("not cash-stock trades");
   });
+  it("renders uniform Source, As of, Fetched, Reason, Upstream, and Next attempt details for ChartHealth", () => {
+    render(
+      <ChartStatus
+        health={{
+          state: "warning",
+          reasons: ["upstream-degraded"],
+          upstream_dataset: "macro_fred",
+          fetched_at: "2026-10-03T12:00:00Z",
+          next_attempt_utc: "2026-10-03T12:30:00Z",
+        }}
+        source="regime-composite"
+        asOf="2026-10-02"
+        testId="generic-chart-status"
+      />,
+    );
+    const details = screen.getByTestId("generic-chart-status");
+    const note = details.querySelector(".chart-status__detail")!;
+    expect(note.textContent).toContain("Source: regime-composite");
+    expect(note.textContent).toContain("As of: 2026-10-02");
+    expect(note.textContent).toContain("Fetched: 2026-10-03 14:00 CEST");
+    expect(note.textContent).toContain("Reason: upstream degraded");
+    expect(note.textContent).toContain("Upstream: macro_fred");
+    expect(note.textContent).toContain("Next attempt: 2026-10-03 14:30 CEST");
+  });
 });

@@ -12,7 +12,8 @@ import {
 } from "@/lib/spaghetti-lines";
 import { DeadDataNotice } from "@/components/screener/DeadDataNotice";
 import { fetchSpaghetti as fetchSpaghettiDefault } from "@/lib/api/screener";
-import type { SpaghettiResponse, Timeframe } from "@/lib/types/screener";
+import type { ChartHealth, SpaghettiLine, SpaghettiResponse, Timeframe } from "@/lib/types/screener";
+import { ChartStatus } from "@/components/chart/ChartStatus";
 import { useOptionalChartMarkers, useUserTimeMarkers } from "@/components/chart/ChartMarkersProvider";
 import { initialDailyRange, enclosingChartRange } from "@/lib/chart-initial-range";
 import { chartDataExtent } from "@/lib/chart-session-markers";
@@ -84,6 +85,43 @@ export function SpaghettiChart({
   const legend = useMemo(() => current ? spaghettiLegend(current) : [], [current]);
   const span = current ? spaghettiSpanText(current) : null;
   const chartTimeframe = current?.timeframe ?? timeframe;
+  const spaghettiMeta = useMemo<{
+    health: ChartHealth | null;
+    source: string | null;
+    asOf: string | null;
+    fetchedAt: string | null;
+    reason: string | null;
+  }>(() => {
+    if (!current) {
+      return {
+        health: error ? { state: "unavailable", reasons: ["request-failed"] } : null,
+        source: null,
+        asOf: null,
+        fetchedAt: null,
+        reason: error ? "request-failed" : null,
+      };
+    }
+    const all: SpaghettiLine[] = [...current.series, ...current.references];
+    const reasons = Array.from(new Set(all.flatMap((line) => line.health?.reasons ?? (line.reason ? [line.reason] : []))));
+    const anyUnavailable = all.some((line) => line.health?.state === "unavailable" || !line.available);
+    const anyWarning = all.some((line) => line.health?.state === "warning" || line.stale);
+    const allAvailable = all.some((line) => line.available);
+    const state: ChartHealth["state"] = !allAvailable || (anyUnavailable && !all.some((l) => l.health?.state === "current"))
+      ? "unavailable"
+      : anyUnavailable || anyWarning || reasons.length > 0
+        ? "warning"
+        : "current";
+    const sources = Array.from(new Set(all.map((line) => line.source).filter((s): s is string => Boolean(s))));
+    const asOfList = all.map((line) => line.last_bar_ts).filter((t): t is string => Boolean(t)).sort();
+    const fetchedList = all.map((line) => line.fetched_at).filter((t): t is string => Boolean(t)).sort();
+    return {
+      health: { state, reasons },
+      source: sources.join(", ") || null,
+      asOf: asOfList.at(-1) ?? null,
+      fetchedAt: fetchedList.at(-1) ?? null,
+      reason: reasons[0] ?? null,
+    };
+  }, [current, error]);
 
   const islandProps = useMemo<SimpleLinesProps>(
     () => ({
@@ -119,11 +157,22 @@ export function SpaghettiChart({
 
   return (
     <section data-testid="spaghetti-chart" aria-label="Percent change from the window start" className="spaghetti-chart">
-      {span && (
-        <p data-testid="spaghetti-span" className="spaghetti-chart__span">
-          {span}
-        </p>
-      )}
+      <div className="spaghetti-chart__head">
+        {span && (
+          <p data-testid="spaghetti-span" className="spaghetti-chart__span">
+            {span}
+          </p>
+        )}
+        <ChartStatus
+          health={spaghettiMeta.health}
+          source={spaghettiMeta.source}
+          asOf={spaghettiMeta.asOf}
+          fetchedAt={spaghettiMeta.fetchedAt}
+          reason={spaghettiMeta.reason}
+          serverTime={current?.server_time}
+          testId="spaghetti-chart-status"
+        />
+      </div>
 
       {error && <DeadDataNotice testId="spaghetti-error" message={error} />}
 

@@ -1,3 +1,4 @@
+import { notifyMutation } from "@/lib/api/freshness";
 import type {
   PerpDecisionRequest, PerpHandoverResponse, PerpHistoryEntry, PerpMarkerRule,
   PerpMarkersResponse, PerpModelsResponse, PerpMutationResponse,
@@ -16,6 +17,9 @@ async function requestJson<T>(path: string, init?: RequestInit, timeoutMs = DEFA
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) throw new Error(`API request failed: ${path} -> ${response.status}`);
+    if (init?.method && init.method.toUpperCase() !== "GET") {
+      notifyMutation(response.headers);
+    }
     return (await response.json()) as T;
   } catch (error) {
     if (error instanceof Error && error.name === "TimeoutError") {

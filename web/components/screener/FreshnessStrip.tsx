@@ -1,28 +1,58 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useFreshnessState, useOptionalFreshnessPoller } from "@/components/freshness/FreshnessProvider";
 import { useLiveClock, useLiveStatus } from "@/components/screener/LiveProvider";
-import type { LiveStatus } from "@/lib/live-poll";
-import { announcement, stripModel, type StripModel, type StripState } from "@/lib/refresh-strip";
+import { FreshnessRetryError, retryFreshness } from "@/lib/api/freshness";
+import { summaryToRefreshStatus, type LiveStatus } from "@/lib/live-poll";
+import {
+  announcement,
+  stripModel,
+  summaryBannerModel,
+  type StripModel,
+  type StripState,
+} from "@/lib/refresh-strip";
 
 /** A strip model may add the latest bar line (T50 / S9E, equities). */
 export type FreshnessModel = (status: LiveStatus, nowMs: number | null) => StripModel & { lastBar?: string | null };
 
 /**
- * T43 / S11b: when the server last refreshed, when it refreshes next and when
- * this page last heard from it, in Brussels time by the server's clock. The
- * container has no heading and no `aria-live`; a visually hidden polite
- * status speaks only when the state changes (overdue, a failed check, and
- * the way back), never on a routine poll. Height is reserved from the first
- * render so the page below does not jump.
+ * T43 / S11b + RFC-004: unified top freshness strip across all 11 app pages + `/system`.
  *
- * T50 / S9E: `model` swaps the words (default `stripModel`, the crypto
- * strip); the equities page passes its own, which adds the latest bar line.
+ * When mounted under root `<FreshnessProvider>`, reflects both the global supervisor
+ * banner (`"API server unreachable (retrying…)"`, `"Supervisor stopped"`,
+ * `"Bootstrapping…"`, `"Refreshing…"`, `"Upstream provider degraded"`), live Brussels
+ * clock, schema-drift alerts, and rate-limited domain retry controls.
+ *
+ * When mounted under an isolated unit-test `<LiveProvider fetchStatus={...}>`,
+ * preserves pure `LiveStatus` rendering (`stripModel` / `equitiesStripModel`).
  */
-export function FreshnessStrip({ model: buildModel = stripModel }: { model?: FreshnessModel } = {}) {
-  const status = useLiveStatus();
+export function FreshnessStrip({
+  model: buildModel = stripModel,
+  domain,
+}: { model?: FreshnessModel; domain?: string } = {}) {
+  const liveStatus = useLiveStatus();
   const nowMs = useLiveClock();
-  const model = buildModel(status, nowMs);
+  const freshnessState = useFreshnessState();
+  const freshnessPoller = useOptionalFreshnessPoller();
+
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
+
+  const effectiveStatus: LiveStatus =
+    freshnessState !== null && freshnessState.summary !== null
+      ? {
+          phase: freshnessState.phase,
+          failures: freshnessState.failures,
+          lastGood: {
+            status: summaryToRefreshStatus(freshnessState.summary, domain ?? "screener"),
+            serverMs: freshnessState.serverMs,
+          },
+        }
+      : liveStatus;
+
+  const model = buildModel(effectiveStatus, nowMs);
+  const banner = freshnessState !== null ? summaryBannerModel(freshnessState, domain, nowMs, retrying) : null;
 
   const [announced, setAnnounced] = useState("");
   const prevState = useRef<StripState | null>(null);
@@ -32,8 +62,104 @@ export function FreshnessStrip({ model: buildModel = stripModel }: { model?: Fre
     if (message !== null) setAnnounced(message);
   }, [model.state]);
 
+  async function onRetry() {
+    if (!domain || retrying) return;
+    setRetrying(true);
+    setRetryError(null);
+    try {
+      await retryFreshness({ domain });
+    } catch (err) {
+      if (err instanceof FreshnessRetryError) {
+        setRetryError(err.message);
+      } else {
+        setRetryError(err instanceof Error ? err.message : "Retry failed");
+      }
+      freshnessPoller?.checkNow();
+    } finally {
+      setRetrying(false);
+    }
+  }
+
+  const stripClass = [
+    "freshness-strip",
+    banner?.kind === "unreachable" || banner?.kind === "supervisor_stopped"
+      ? "freshness-strip--alert"
+      : banner?.kind === "degraded" || banner?.kind === "bootstrapping"
+        ? "freshness-strip--warn"
+        : banner?.kind === "refreshing"
+          ? "freshness-strip--refreshing"
+          : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <section aria-label="Data freshness" data-testid="freshness-strip" className="freshness-strip">
+    <section
+      aria-label="Data freshness"
+      data-testid="freshness-strip"
+      data-domain={domain}
+      data-banner-kind={banner?.kind}
+      className={stripClass}
+    >
+      {banner && (banner.text || banner.clock || banner.retry.visible) && (
+        <div className="freshness-strip__bar">
+          {banner.text && (
+            <span
+              data-testid={`strip-banner-${banner.kind}`}
+              className={`freshness-strip__badge ${
+                banner.kind === "unreachable" || banner.kind === "supervisor_stopped"
+                  ? "freshness-strip__badge--alert"
+                  : banner.kind === "degraded" || banner.kind === "bootstrapping"
+                    ? "freshness-strip__badge--warn"
+                    : "freshness-strip__badge--ok"
+              }`}
+              role={banner.kind === "unreachable" || banner.kind === "supervisor_stopped" ? "alert" : "status"}
+            >
+              {banner.text}
+            </span>
+          )}
+          {banner.clock && (
+            <span className="freshness-strip__item" data-testid="strip-clock">
+              {banner.clock}
+            </span>
+          )}
+          {banner.retry.visible && (
+            <button
+              type="button"
+              className="freshness-strip__retry"
+              data-testid="strip-retry"
+              disabled={banner.retry.disabled}
+              onClick={() => void onRetry()}
+            >
+              {banner.retry.label}
+            </button>
+          )}
+          {banner.retry.note && (
+            <span className="freshness-strip__item" data-testid="strip-retry-note">
+              {banner.retry.note}
+            </span>
+          )}
+        </div>
+      )}
+      {banner?.schemaDriftAlert && (
+        <p className="freshness-strip__failed" data-testid="strip-schema-drift" role="alert">
+          {banner.schemaDriftAlert}
+        </p>
+      )}
+      {retryError && (
+        <p className="freshness-strip__failed" data-testid="strip-retry-error" role="status">
+          {retryError}
+        </p>
+      )}
+      {banner && banner.alerts.length > 0 && (
+        <div className="freshness-strip__items" data-testid="strip-alerts">
+          {banner.alerts.map((a) => (
+            <span key={a} className="freshness-strip__item">
+              {a.replaceAll("_", " ").replaceAll("-", " ")}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="freshness-strip__items">
         {model.checking && <span className="freshness-strip__item">{model.checking}</span>}
         {model.off && <span className="freshness-strip__item">{model.off}</span>}

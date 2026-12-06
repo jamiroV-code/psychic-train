@@ -30,7 +30,7 @@ export function DrillDownView({ symbol, onClose, fetchChart = fetchChartView }: 
   const [error, setError] = useState<string | null>(null);
   const request = useRef(0);
   const initial = useRef<{ symbol: string; range: ChartRange } | null>(null);
-  const { tick } = useLiveData();
+  const { tick, dataVersion } = useLiveData();
   useEffect(() => {
     const id = ++request.current;
     let cancelled = false;
@@ -46,7 +46,7 @@ export function DrillDownView({ symbol, onClose, fetchChart = fetchChartView }: 
       if (!cancelled && id === request.current) setError(err.message);
     });
     return () => { cancelled = true; };
-  }, [symbol, timeframe, fetchChart, tick]);
+  }, [symbol, timeframe, fetchChart, tick, dataVersion]);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const backdropDownRef = useRef(false);
   useEffect(() => {
@@ -98,7 +98,7 @@ export function DrillDownView({ symbol, onClose, fetchChart = fetchChartView }: 
           <MiniChart price={chart.price} sma={chart.sma} height={240} timeframe={actual} initialRange={initialRange} sharedDataExtent={extent} navigationExtent={navigation} />
           <ChartStatus chart={chart} timeframe={actual} />
           {!chart.available && <DeadDataNotice testId="drilldown-chart-unavailable" reason={chart.reason} context="timeframe" />}
-          <RsiChart points={chart.rsi} timeframe={actual} initialRange={initialRange} sharedDataExtent={extent} navigationExtent={navigation} />
+          <RsiChart points={chart.rsi} timeframe={actual} initialRange={initialRange} sharedDataExtent={extent} navigationExtent={navigation} chart={chart} />
           {chart.rsi.length > 0 ? <p data-testid="drilldown-rsi-value" className="drilldown-view__rsi-value">RSI 14 ({actual}): {formatRsi(chart.rsi[chart.rsi.length - 1].value)}</p> : <p data-testid="drilldown-rsi-na" className="drilldown-view__rsi-value">RSI 14: N/A ({chart.rsi_reason ?? "reason unavailable"})</p>}
         </>}
       </div>

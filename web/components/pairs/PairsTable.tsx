@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChartStatus } from "@/components/chart/ChartStatus";
 import { ApiUnavailableNotice, ComputationStatusBanner } from "@/components/pairs/ComputationStatusBanner";
 import { DeadDataNotice } from "@/components/screener/DeadDataNotice";
+import { useLiveData } from "@/components/screener/LiveProvider";
 import { fetchPairs } from "@/lib/api/pairs";
 import {
   RAW_ONLY_TAG,
@@ -79,12 +81,18 @@ function Row({ pair }: { pair: PairSummary }) {
 export function PairsTable({ fetchData = fetchPairs }: PairsTableProps) {
   const [data, setData] = useState<PairsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { dataVersion } = useLiveData();
+  const fetchRef = useRef(fetchData);
+  fetchRef.current = fetchData;
 
   useEffect(() => {
     let cancelled = false;
-    fetchData()
+    fetchRef.current()
       .then((d) => {
-        if (!cancelled) setData(d);
+        if (!cancelled) {
+          setData(d);
+          setError(null);
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
@@ -92,8 +100,7 @@ export function PairsTable({ fetchData = fetchPairs }: PairsTableProps) {
     return () => {
       cancelled = true;
     };
-    // Fetch once on mount.
-  }, []);
+  }, [dataVersion]);
 
   const rows = useMemo(() => (data ? sortPairs(data.pairs) : []), [data]);
 
@@ -102,7 +109,28 @@ export function PairsTable({ fetchData = fetchPairs }: PairsTableProps) {
 
   return (
     <div>
-      <ComputationStatusBanner envelope={data} />
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+        <ComputationStatusBanner envelope={data} />
+        <ChartStatus
+          health={
+            data.chart_health ?? {
+              state:
+                data.computation_status === "fresh"
+                  ? "current"
+                  : data.computation_status === "stale"
+                    ? "warning"
+                    : "unavailable",
+              reasons: data.stale_reason ? [data.stale_reason] : [],
+            }
+          }
+          source="pairs-cointegration"
+          asOf={data.computed_at}
+          fetchedAt={data.computed_at}
+          reason={data.stale_reason}
+          serverTime={data.generated_utc}
+          testId="pairs-chart-status"
+        />
+      </div>
       {data.computation_status !== "results_unavailable" && rows.length > 0 && (
         <>
           <p data-testid="pairs-significance-banner" style={{ fontWeight: 600 }}>

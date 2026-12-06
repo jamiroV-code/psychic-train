@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EquitiesScreener } from "@/components/equities/EquitiesScreener";
+import { LiveProvider } from "@/components/screener/LiveProvider";
+import { fetchEquitiesStatus } from "@/lib/api/equities";
 
 // T48 / S9D: the equities page with its real clients; a global fetch spy
 // answers by path and records every request. The island is a stub that keeps
@@ -144,7 +146,11 @@ function chartCalls(tf: string): number {
 }
 
 async function openDrillDown() {
-  render(<EquitiesScreener />);
+  render(
+    <LiveProvider fetchStatus={fetchEquitiesStatus}>
+      <EquitiesScreener />
+    </LiveProvider>,
+  );
   await settle();
   fireEvent.click(screen.getByTestId("open-drilldown-SYNA"));
   await settle();

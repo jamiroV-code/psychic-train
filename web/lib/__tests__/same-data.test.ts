@@ -67,4 +67,28 @@ describe("same-data", () => {
     expect(shareStructure(prev, { v: null, s: "x" })).toBe(prev);
     expect(shareStructure<unknown>({ a: 1 }, null)).toBeNull();
   });
+
+  it("preserves chart_health.fetched_at and next_attempt_utc while ignoring top-level volatile fields", () => {
+    const prev = {
+      server_time: "2026-10-03T14:00:00Z",
+      chart_health: {
+        state: "warning",
+        reasons: ["stale-cache"],
+        fetched_at: "2026-10-03T13:50:00Z",
+        next_attempt_utc: "2026-10-03T14:05:00Z",
+      },
+    };
+    const next = {
+      server_time: "2026-10-03T14:01:00Z",
+      chart_health: {
+        state: "warning",
+        reasons: ["stale-cache"],
+        fetched_at: "2026-10-03T14:01:00Z",
+        next_attempt_utc: "2026-10-03T14:15:00Z",
+      },
+    };
+    const merged = shareStructure(prev, next, VOLATILE);
+    expect(merged.chart_health.fetched_at).toBe("2026-10-03T14:01:00Z");
+    expect(merged.chart_health.next_attempt_utc).toBe("2026-10-03T14:15:00Z");
+  });
 });

@@ -21,6 +21,7 @@ export default defineConfig({
     "contrast.spec.ts", "chart-comparison.spec.ts", "screener.spec.ts", "equities.spec.ts",
     "layout.spec.ts", "live-refresh.spec.ts", "equities-live.spec.ts", "brussels-time.spec.ts",
     "pair-trading-screen.spec.ts", "pair-trading-pair.spec.ts",
+    "freshness-all-pages.spec.ts", "system-status.spec.ts",
   ],
   // These specs drive two real servers; a flaky-retry would hide a genuine
   // ordering bug rather than surface it.
@@ -74,7 +75,7 @@ export default defineConfig({
       url: `${API_BASE_URL}/api/health`,
       env: apiEnv,
       reuseExistingServer: false,
-      timeout: 120_000,
+      timeout: 240_000,
       stdout: "pipe",
       stderr: "pipe",
     },

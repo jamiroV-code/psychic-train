@@ -1,3 +1,4 @@
+import { notifyMutation } from "@/lib/api/freshness";
 import type {
   ChartMarkerCollection,
   ChartMarkerCreate,
@@ -73,7 +74,11 @@ async function request(path: string, init?: RequestInit): Promise<ChartMarkerCol
     );
   }
   try {
-    return await response.json() as ChartMarkerCollection;
+    const data = await response.json() as ChartMarkerCollection;
+    if (init?.method && init.method.toUpperCase() !== "GET") {
+      notifyMutation(response.headers);
+    }
+    return data;
   } catch {
     throw new ChartMarkerApiError("Marker service returned invalid JSON.", response.status, "invalid-response");
   }

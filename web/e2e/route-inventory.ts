@@ -37,6 +37,7 @@ export function createRouteInventory(): AuditRoute[] {
     { name: "screener", path: "/screener", ready: '[data-testid="spaghetti-legend"]' },
     { name: "equities", path: "/equities", ready: '[data-testid="spaghetti-legend"]' },
     { name: "regime", path: "/regime", ready: '[data-testid="regime-chart-net_liquidity"] canvas' },
+    { name: "bitcoin context", path: "/bitcoin-context", ready: '[data-testid="bitcoin-context"]' },
     { name: "narrative", path: "/narrative", ready: '[data-testid="attention-chart"]' },
     { name: "pairs table", path: "/pairs", ready: '[data-testid="pairs-table"]' },
     {
@@ -50,5 +51,6 @@ export function createRouteInventory(): AuditRoute[] {
     { name: "pair trading pair", path: "/pair-trading/pair?long=AVAX&short=HBAR", ready: '[data-testid="pt-ratio-chart"] path' },
     { name: "onchain", path: "/onchain", ready: '[data-testid="onchain-chart-ethereum"] canvas' },
     { name: "perp", path: "/perp", ready: '[data-testid="perp-pane-price"] canvas' },
+    { name: "system", path: "/system", ready: '[data-testid="system-status-view"]' },
   ];
 }

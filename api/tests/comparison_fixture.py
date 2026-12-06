@@ -48,6 +48,10 @@ def configure() -> dict[str, str]:
         if key in os.environ and Path(os.environ[key]).resolve() != Path(value):
             raise RuntimeError(f"inconsistent isolated path: {key}")
     os.environ.update(result)
+    data_root = str(contained(target / "data-root"))
+    if "SCREENER_DATA_ROOT" in os.environ and Path(os.environ["SCREENER_DATA_ROOT"]).resolve() != Path(data_root):
+        raise RuntimeError("inconsistent isolated path: SCREENER_DATA_ROOT")
+    os.environ["SCREENER_DATA_ROOT"] = data_root
     os.environ["SCREENER_REFRESH_WORKER"] = "0"
     os.environ["SCREENER_FALLBACK_PROVIDERS"] = ""
     os.environ["LSE_API_KEY"] = ""

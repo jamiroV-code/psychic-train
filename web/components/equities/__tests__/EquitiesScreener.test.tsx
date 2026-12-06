@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import EquitiesPage, { metadata } from "@/app/equities/page";
 import { EquitiesScreener, PRIVATE_USE_NOTE } from "@/components/equities/EquitiesScreener";
+import { LiveProvider } from "@/components/screener/LiveProvider";
+import { fetchEquitiesStatus } from "@/lib/api/equities";
 
 // T47 / S9C: the equities page with its real clients; a global fetch spy
 // answers by path and records every URL the page asks for.
@@ -129,7 +131,11 @@ describe("EquitiesScreener (T47 / S9C)", () => {
   });
 
   it("the strip re-reads the equities status every 60 000 ms", async () => {
-    render(<EquitiesScreener />);
+    render(
+      <LiveProvider fetchStatus={fetchEquitiesStatus}>
+        <EquitiesScreener />
+      </LiveProvider>,
+    );
     await settle();
     expect(screen.getByTestId("freshness-strip")).toBeInTheDocument();
     expect(statusCalls()).toBe(1);
@@ -167,7 +173,11 @@ describe("EquitiesScreener (T47 / S9C)", () => {
   });
 
   it("every request goes to /api/equities, /api/layout/equities, or /api/chart-markers", async () => {
-    render(<EquitiesScreener />);
+    render(
+      <LiveProvider fetchStatus={fetchEquitiesStatus}>
+        <EquitiesScreener />
+      </LiveProvider>,
+    );
     await settle();
     await settle(60_000);
     expect(urls.length).toBeGreaterThan(0);
@@ -175,7 +185,11 @@ describe("EquitiesScreener (T47 / S9C)", () => {
   });
 
   it("never calls the crypto screener, watchlist, layout or refresh endpoints", async () => {
-    render(<EquitiesScreener />);
+    render(
+      <LiveProvider fetchStatus={fetchEquitiesStatus}>
+        <EquitiesScreener />
+      </LiveProvider>,
+    );
     await settle();
     fireEvent.click(screen.getByTestId("open-drilldown-AAPL"));
     fireEvent.click(screen.getByTestId("timeframe-button-1w"));
