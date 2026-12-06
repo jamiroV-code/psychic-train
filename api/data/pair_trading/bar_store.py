@@ -3,7 +3,7 @@
 One series per `(coin_or_reference_id, source_id, market)` under `<cache root>/pair_trading/bars/` (never under
 `cache/ohlcv/`), one folder per fetched interval, one Parquet file per UTC day (1m), month (15m), year (1h) and one
 file for 1d. A write touches only the files its bars fall in and is atomic (`cache._atomic_to_parquet`); reads go
-through the UTC-pinned `cache._connect()`.
+through this module's own UTC-pinned `_connect()`, never `cache._connect()` (see `_connect`).
 
 Rows are REF 8.1 exactly: prices in the native quote per one coin (the adapter already divided by the identity
 `multiplier`), only completed bars on the fixed UTC grid. A series is never completed from another source; a source
@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import duckdb
 import pandas as pd
 
 from api.data import cache
@@ -58,6 +59,16 @@ _SAFE = re.compile(r"^[A-Za-z0-9._-]+$")
 SUMMARY = "_summary.json"
 LOCK = ".write.lock"                                # per series folder: one read-merge-replace at a time
 log = logging.getLogger(__name__)
+
+
+def _connect() -> duckdb.DuckDBPyConnection:
+    """A new in-memory DuckDB connection pinned to UTC (the settings `cache._connect()` applies), owned by the caller.
+
+    Every caller closes it with `with`. It is never `cache._connect()`, which the API-server branch turns into one
+    cached connection per thread: closing that one would break every later read on the thread (go-live 06-12-26)."""
+    conn = duckdb.connect()
+    conn.execute("SET TimeZone='UTC'")
+    return conn
 
 
 class StoreError(ValueError):
@@ -161,7 +172,7 @@ def _normalize(rows) -> pd.DataFrame:
 def _read_files(files: list[Path], where: str = "", params: list | None = None) -> pd.DataFrame:
     if not files:
         return pd.DataFrame(columns=COLUMNS)
-    with cache._connect() as conn:
+    with _connect() as conn:
         f = conn.execute("SELECT * REPLACE (ts_open::TIMESTAMP AS ts_open, fetched_at::TIMESTAMP AS fetched_at) "
                          f"FROM read_parquet(?) {where} ORDER BY ts_open",
                          [[str(p) for p in files], *(params or [])]).df()
@@ -189,7 +200,7 @@ def write_bars(coin_id: str, source_id: str, market: str, interval: str, rows, *
     d = series_dir(coin_id, source_id, market, interval)
     existing = sorted(d.glob("*.parquet"))
     if existing:                                    # a series' quote never changes: read outside the lock
-        with cache._connect() as conn:
+        with _connect() as conn:
             stored = conn.execute("SELECT quote FROM read_parquet(?) LIMIT 1", [str(existing[0])]).fetchone()
         if stored:
             quotes.add(stored[0])
@@ -260,7 +271,7 @@ def _scan_parts(files: dict[str, Path], step: int, conn=None) -> dict[str, tuple
     """(rows, first, newest, gaps inside) per partition key, read from the files in one query (on `conn` when
     given, so a rebuild opens one connection for the whole store)."""
     if conn is None:
-        with cache._connect() as own:
+        with _connect() as own:
             return _scan_parts(files, step, own)
     got = conn.execute(
         "SELECT filename, count(*), epoch(min(ts_open))::BIGINT, epoch(max(ts_open))::BIGINT, "
@@ -305,7 +316,7 @@ def rebuild_summaries(pulse: Callable[[], None] | None = None) -> int:
     if not root.exists():
         return 0
     n = 0
-    with cache._connect() as conn:
+    with _connect() as conn:
         for interval in FETCHED:
             for d in root.glob(f"*/*/*/{interval}"):
                 if pulse is not None:
@@ -319,7 +330,7 @@ def last_bar(coin_id: str, source_id: str, market: str, interval: str) -> pd.Tim
     files = sorted(series_dir(coin_id, source_id, market, interval).glob("*.parquet"))
     if not files:
         return None
-    with cache._connect() as conn:
+    with _connect() as conn:
         t, = conn.execute("SELECT max(ts_open)::TIMESTAMP FROM read_parquet(?)", [str(files[-1])]).fetchone()
     return pd.Timestamp(t, tz="UTC") if t is not None else None
 
@@ -329,7 +340,7 @@ def first_bar(coin_id: str, source_id: str, market: str, interval: str) -> pd.Ti
     files = sorted(series_dir(coin_id, source_id, market, interval).glob("*.parquet"))
     if not files:
         return None
-    with cache._connect() as conn:
+    with _connect() as conn:
         t, = conn.execute("SELECT min(ts_open)::TIMESTAMP FROM read_parquet(?)", [str(files[0])]).fetchone()
     return pd.Timestamp(t, tz="UTC") if t is not None else None
 
@@ -427,7 +438,7 @@ def read_bars(coin_id: str, interval: str, start, end, *, source_id: str | None 
     if not files:
         return _empty("not-collected-yet", interval, source_id=sid, market=mkt)
     start, end = pd.Timestamp(start), pd.Timestamp(end)
-    with cache._connect() as conn:
+    with _connect() as conn:
         first, = conn.execute("SELECT min(ts_open)::TIMESTAMP FROM read_parquet(?)",
                               [[str(p) for p in files]]).fetchone()
     step = STEP_S[interval]
@@ -537,7 +548,7 @@ def _batch_frames(files: list[Path], lo, hi) -> tuple[pd.DataFrame, dict[str, pd
     """One connection: the bars of every file with `lo <= ts_open < hi` (with their `filename`) and each file's
     oldest `ts_open`. Reads no summary and writes nothing."""
     names = [str(p) for p in files]
-    with cache._connect() as conn:
+    with _connect() as conn:
         firsts = {name: t for name, t in conn.execute(
             "SELECT filename, min(ts_open)::TIMESTAMP FROM read_parquet(?, filename = true, union_by_name = true) "
             "GROUP BY filename", [names]).fetchall()}

@@ -93,13 +93,13 @@ def test_gaps_and_missing_conversion_bars_are_kept():
 
 def test_connections_are_bounded(monkeypatch):
     calls = []
-    real = cache._connect
+    real = bar_store._connect
 
     def counting():
         calls.append(1)
         return real()
 
-    monkeypatch.setattr(cache, "_connect", counting)
+    monkeypatch.setattr(bar_store, "_connect", counting)
     bar_store.read_usd_bars_many(IDS, "1h", DAY - timedelta(days=2), NOW, now=NOW)
     assert 1 <= len(calls) <= 3          # coin files plus at most one per conversion series (an upper bound)
 

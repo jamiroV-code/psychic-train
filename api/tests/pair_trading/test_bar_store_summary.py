@@ -12,7 +12,6 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 import pytest
 
-from api.data import cache
 from api.data.pair_trading import bar_store
 from api.tests.pair_trading.fixtures.bars.helpers import bars, install
 
@@ -30,7 +29,7 @@ def _scan(interval: str, series=SERIES):
     files = sorted(bar_store.series_dir(*series, interval).glob("*.parquet"))
     if not files:
         return None
-    with cache._connect() as conn:
+    with bar_store._connect() as conn:
         lo, hi, n = conn.execute(
             "SELECT min(ts_open)::TIMESTAMP, max(ts_open)::TIMESTAMP, "
             "count(*) FILTER (WHERE epoch(ts_open) - epoch(prev) > ?) FROM "

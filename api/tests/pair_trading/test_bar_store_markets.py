@@ -12,7 +12,6 @@ import pandas as pd
 import pytest
 
 from api.analytics.pair_trading import screen
-from api.data import cache
 from api.data.pair_trading import bar_store, sources
 from api.tests.pair_trading.fixtures.bars.helpers import NOW, REGISTRY, bars, install
 
@@ -124,13 +123,13 @@ def test_same_coin_two_markets_are_two_results():
 
 def test_connections_are_bounded(monkeypatch):
     calls = []
-    real = cache._connect
+    real = bar_store._connect
 
     def counting():
         calls.append(1)
         return real()
 
-    monkeypatch.setattr(cache, "_connect", counting)
+    monkeypatch.setattr(bar_store, "_connect", counting)
     bar_store.read_usd_markets_many(USDT_KEYS + [USDC_KEY] + STATE_KEYS, "1h", START, END, now=NOW)
     assert 1 <= len(calls) <= 3          # coin and conversion files on one batch (an upper bound)
 
