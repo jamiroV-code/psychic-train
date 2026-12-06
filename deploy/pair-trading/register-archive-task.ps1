@@ -4,21 +4,38 @@
 # DPAPI-encrypted CoinGecko store, which only that user can decrypt), no elevation. Idempotent: re-running replaces
 # the task with the same definition. -DryRun prints the definition and registers nothing.
 #
-#   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\pair-trading\register-archive-task.ps1 [-DryRun] [-Remove]
+#   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\pair-trading\register-archive-task.ps1 [-RepoRoot <path>] [-CacheRoot <path>] [-DryRun] [-Remove]
 #
-# The owner runs this script; it is never run by an agent. NOT RUN: registration waits until the code the deployed
-# checkout runs contains Phase 02 and Phase 06 Stage 1 (owner O-18, step S1-H7). See README-archive.md.
-param([switch]$Remove, [switch]$DryRun)
+# -RepoRoot (go-live B-h): the code checkout the task runs; its own deploy\pair-trading\start-pair-archive.ps1 is the
+# action, started in that folder, and gets -RepoRoot. -CacheRoot: passed to the launcher as given. Without them the
+# task runs the launcher next to this script and the launcher reads the roots from the config, as before B-h. Use
+# the same -RepoRoot and -CacheRoot as the collector task.
+#
+# The owner runs this script; it is never run by an agent. NOT RUN: registration waits until the code the live site
+# runs contains Phase 02 and Phase 06 Stage 1 (owner O-18, step S1-H7, B-h). See README-archive.md.
+param(
+    [string]$RepoRoot,
+    [string]$CacheRoot,
+    [switch]$Remove,
+    [switch]$DryRun
+)
 
 . "$PSScriptRoot\..\_common.ps1"
 $script:MySiteLogName = 'register-pair-archive'
 
 $taskName = 'mysite-pair-archive'
-$launcher = Join-Path $PSScriptRoot 'start-pair-archive.ps1'
+$workDir = if (-not [string]::IsNullOrWhiteSpace($RepoRoot)) { $RepoRoot.TrimEnd('\', '/') } else { Split-Path (Split-Path $PSScriptRoot -Parent) -Parent }
+$launcher = Join-Path $workDir 'deploy\pair-trading\start-pair-archive.ps1'
 $user = "$env:USERDOMAIN\$env:USERNAME"
 $powershellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$launcher`""
-$workDir = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+if (-not [string]::IsNullOrWhiteSpace($RepoRoot)) { $arguments += " -RepoRoot `"$workDir`"" }
+if (-not [string]::IsNullOrWhiteSpace($CacheRoot)) { $arguments += " -CacheRoot `"$($CacheRoot.TrimEnd('\', '/'))`"" }
+
+if (-not $Remove -and -not (Test-Path -LiteralPath $launcher)) {
+    Write-Host "Launcher not found: $launcher (check -RepoRoot); nothing registered"
+    exit 2
+}
 
 if ($DryRun) {
     Write-Host "DRY RUN (nothing registered)"

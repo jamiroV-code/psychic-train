@@ -13,6 +13,12 @@ owner-approved share of each exchange's request limit (`api/data/pair_trading/bu
   `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\pair-trading\register-collector-task.ps1`
   (`-DryRun` to preview, `-Remove` to delete it). The task `mysite-pair-collector` runs as you, without elevation,
   restarts up to three times a minute apart and has no time limit.
+- Code root and cache root (go-live B-h): both scripts take optional `-RepoRoot <code checkout>` and
+  `-CacheRoot <cache root>`, in the same order as `deploy\run-perp-collector.ps1`: the parameter, else `RepoRoot` /
+  `CacheRoot` in `%LOCALAPPDATA%\my_site\deploy.psd1`, else (cache only) an inherited `SCREENER_CACHE_ROOT`, else
+  `api\data\cache` under the config's `RepoRoot`. Registered with `-RepoRoot`, the task runs that checkout's own
+  launcher in that folder and passes both values on, like the `mysite-perp-collector` task. Use the code checkout
+  the live API runs and the cache root the live API reads; check with `-DryRun` first.
 - Exit codes: 0 stopped cleanly, 2 `PAIR_TRADING_COLLECTOR` is not exactly `1`, 3 another collector already runs on
   this cache root, 4 it could not start. The launcher logs them under `%LOCALAPPDATA%\my_site\logs\pair-collector.log`.
 - The collector reads its job list (`api/data/pair_trading/collector_jobs.py`) once, when it starts. After a pull

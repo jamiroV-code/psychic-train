@@ -12,14 +12,34 @@ TASKS = (Path(__file__).resolve().parents[3] / "deploy" / "register-tasks.ps1").
 KEY_ENV = "PAIR_TRADING_COINGECKO_DEMO_KEY"
 
 
+ROOT_PARAMS = "param(\n    [string]$RepoRoot,\n    [string]$CacheRoot,\n"
+COLLECTOR = (DEPLOY / "start-pair-collector.ps1").read_text(encoding="utf-8")
+
+
+def _root_block(text: str) -> str:
+    """The root resolution lines, from the code-root choice to the variable assignment."""
+    start = text.index("$configuredRepoRoot = ")
+    end = text.index("$env:SCREENER_CACHE_ROOT = $effectiveCacheRoot") + len("$env:SCREENER_CACHE_ROOT = $effectiveCacheRoot")
+    return "\n".join(line for line in text[start:end].splitlines() if not line.lstrip().startswith("#"))
+
+
 def test_launcher_shape_matches_the_collector_launcher():
-    assert "param([switch]$DryRun)" in LAUNCHER
+    assert ROOT_PARAMS in LAUNCHER and "[switch]$DryRun" in LAUNCHER
     assert '. "$PSScriptRoot\\..\\_common.ps1"' in LAUNCHER
-    assert "Import-MySiteConfig -LogName 'pair-archive'" in LAUNCHER
-    assert "if ($config.CacheRoot) { $env:SCREENER_CACHE_ROOT = [string]$config.CacheRoot }" in LAUNCHER
-    assert "Set-Location $config.RepoRoot" in LAUNCHER
+    assert "Import-MySiteConfig -LogName 'pair-archive' -AllowMissingRepoRoot" in LAUNCHER
+    # B-h: the same root order as the collector launcher, so both run on the API's cache root.
+    assert _root_block(LAUNCHER) == _root_block(COLLECTOR)
+    assert "Push-Location $effectiveRepoRoot" in LAUNCHER and "Set-Location $config.RepoRoot" not in LAUNCHER
     assert "'run', '--project', 'api', 'python', 'api/scripts/pair_trading_archive_supply.py'" in LAUNCHER
     assert "DRY-RUN ONLY" not in LAUNCHER and "NOT RUN" in LAUNCHER
+
+
+def test_registration_passes_the_roots_to_the_launcher_in_that_checkout():
+    assert ROOT_PARAMS in REGISTER and "[switch]$Remove" in REGISTER
+    assert "$launcher = Join-Path $workDir 'deploy\\pair-trading\\start-pair-archive.ps1'" in REGISTER
+    assert "$arguments += \" -RepoRoot `\"$workDir`\"\"" in REGISTER
+    assert "$arguments += \" -CacheRoot `\"$($CacheRoot.TrimEnd('\\', '/'))`\"\"" in REGISTER
+    assert "-WorkingDirectory $workDir" in REGISTER and "Launcher not found" in REGISTER
 
 
 def test_dry_run_flag_is_passed_only_under_dry_run_and_exit_codes_are_logged():
