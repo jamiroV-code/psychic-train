@@ -10,6 +10,7 @@
 param([switch]$DryRun)
 
 . "$PSScriptRoot\_common.ps1"
+Remove-Item Env:PAIR_TRADING_COINGECKO_DEMO_KEY -ErrorAction SilentlyContinue
 
 $config = Import-MySiteConfig -LogName 'api'
 $ip = Wait-TailscaleIPv4 -Config $config

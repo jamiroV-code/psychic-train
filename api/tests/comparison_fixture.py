@@ -15,6 +15,8 @@ PATHS = {
     "NARRATIVES_PATH": "narratives.json",
     "PAIRS_UNIVERSE_PATH": "pairs-universe.json",
     "E2E_FIXTURE_MANIFEST": "manifest.json",
+    "PAIR_TRADING_IDENTITY_PATH": "pair_trading_identity.json",
+    "PAIR_TRADING_SOURCES_PATH": "pair_trading_sources.json",
 }
 
 
@@ -49,6 +51,7 @@ def configure() -> dict[str, str]:
     os.environ["SCREENER_REFRESH_WORKER"] = "0"
     os.environ["SCREENER_FALLBACK_PROVIDERS"] = ""
     os.environ["LSE_API_KEY"] = ""
+    os.environ["PAIR_TRADING_COLLECTOR"] = "0"
     os.environ["E2E_EPOCH"] = EPOCH
     return result
 

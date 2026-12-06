@@ -107,7 +107,7 @@ class SeriesCoverage:
 
 
 def _root() -> Path:
-    return cache.CACHE_ROOT / "pair_trading" / "bars"
+    return cache.cache_root() / "pair_trading" / "bars"
 
 
 def _part(name: str) -> str:

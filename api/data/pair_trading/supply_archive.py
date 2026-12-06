@@ -61,7 +61,7 @@ class Day:
 
 
 def archive_root() -> Path:
-    return cache.CACHE_ROOT / "pair_trading" / "supply" / "archive"
+    return cache.cache_root() / "pair_trading" / "supply" / "archive"
 
 
 def json_bytes(doc: dict) -> bytes:

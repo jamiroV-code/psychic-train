@@ -33,7 +33,7 @@ def _isolate(isolated_cache, monkeypatch):
 
 
 def test_system_status_contract_redaction_relative_paths_and_no_banned_words(isolated_cache):
-    now = datetime(2026, 12, 4, 17, 30, tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc)
     store = SupervisorStore()
     store.upsert_heartbeat(
         worker_name="freshness-supervisor",

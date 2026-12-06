@@ -150,7 +150,7 @@ def load_shares(path: Path | None = None) -> dict[str, ShareRow]:
 # --- file state and lock -----------------------------------------------------------------------------------------
 
 def _dir() -> Path:
-    return cache.CACHE_ROOT / "pair_trading" / "_budget"
+    return cache.cache_root() / "pair_trading" / "_budget"
 
 
 def _pid_alive(pid: int) -> bool:

@@ -14,7 +14,7 @@ from pathlib import Path
 
 from fastapi import APIRouter
 
-from api.data import cache, freshness_supervisor
+from api.data import cache, freshness_supervisor, supervisor_adapters
 from api.data.circuit_breaker import CircuitBreaker
 from api.data.dataset_registry import REGISTRY
 from api.data.supervisor_store import SupervisorStore, default_store_path, parse_utc
@@ -73,7 +73,14 @@ def _extract_data_day(last_bar_utc: str | None) -> str | None:
 def get_system_status() -> SystemStatusResponse:
     sup = freshness_supervisor.current_supervisor()
     now = _now_utc(sup)
-    store = SupervisorStore() if (sup is not None or default_store_path().exists()) else None
+    pt_dir = cache.cache_root() / "pair_trading"
+    pt_has_telemetry = any(
+        (pt_dir / sub).exists()
+        for sub in ("_collector/heartbeat.json", "_collector/job_runs.json", "_status", "_budget", "supply/archive")
+    )
+    store = SupervisorStore() if (sup is not None or default_store_path().exists() or pt_has_telemetry) else None
+    if store is not None:
+        supervisor_adapters.sync_pair_trading_telemetry(store, now_utc=now)
 
     states_by_id = {
         row["dataset_id"]: row
@@ -127,6 +134,12 @@ def get_system_status() -> SystemStatusResponse:
         total_auto_healed += healed
         last_bar_utc = row.get("last_bar_utc") if row else None
         raw_reason = row.get("reason") if row else None
+        if raw_reason and spec.domain == "pair_trading":
+            clean_reason: str | None = supervisor_adapters.sanitize_pair_trading_reason(str(raw_reason))
+        elif raw_reason:
+            clean_reason = redact_secrets(str(raw_reason))
+        else:
+            clean_reason = None
         datasets.append(
             SystemDatasetStatus(
                 dataset_id=spec.dataset_id,
@@ -134,7 +147,7 @@ def get_system_status() -> SystemStatusResponse:
                 provider=spec.provider,
                 data_day=_extract_data_day(last_bar_utc),
                 status=row["status"] if row else "bootstrapping",
-                reason=redact_secrets(str(raw_reason)) if raw_reason else None,
+                reason=clean_reason,
                 recovery_mode=spec.recovery_mode,
                 calendar_profile=spec.calendar_profile,
                 breaker_state=breaker_state,

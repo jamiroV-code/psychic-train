@@ -36,7 +36,8 @@ from api.data import (
 from api.data.freshness import as_utc, iso_z as legacy_iso_z
 from api.data.freshness_supervisor import DatasetRunResult, JobContext
 from api.data.perp import paths as perp_paths
-from api.data.supervisor_store import SupervisorStore, iso_z, utc_now
+from api.data.supervisor_store import SupervisorStore, iso_z, parse_utc, utc_now
+from api.data.telegram_notifier import TelegramNotifier
 
 logger = logging.getLogger(__name__)
 
@@ -497,6 +498,504 @@ def sync_route_feeder_heartbeat(store: SupervisorStore, now_mono: float | None =
         return True
     except Exception:
         return False
+
+
+PAIR_TRADING_CLOSED_CODES: frozenset[str] = frozenset({
+    "ok",
+    "not_started",
+    "collector_stopped",
+    "heartbeat_stale",
+    "missing_api_key",
+    "rate_limited",
+    "monthly_budget_reached",
+    "budget_exhausted",
+    "halted",
+    "source_unavailable",
+    "source_stale",
+    "source_not_approved",
+    "archive_gap",
+    "archive_flagged",
+    "unreadable_store",
+    "timeout",
+    "network_error",
+    "http_4xx",
+    "http_5xx",
+    "corrupt_telemetry",
+    "unknown_error",
+})
+
+_PAIR_TRADING_COLLECTOR_SOURCES: tuple[str, ...] = (
+    "binance-spot",
+    "bybit-spot",
+    "kraken-spot",
+    "coingecko-supply",
+    "coingecko-coin-profile",
+    "coingecko-tickers",
+    "coingecko-derivatives",
+)
+_PAIR_TRADING_ARCHIVE_SOURCES: tuple[str, ...] = (
+    "curated-unlock-schedules",
+    "coingecko-supply",
+    "xrpl-escrow",
+    "unlock-page-watch",
+)
+
+
+def sanitize_pair_trading_reason(raw: str | None) -> str:
+    """Map arbitrary Pair Trading error/reason text strictly onto `PAIR_TRADING_CLOSED_CODES`.
+
+    Never echoes raw `str(exc)`, OS paths, URLs, secrets, or `no_verdict` banned words.
+    """
+    if not raw or not isinstance(raw, str):
+        return "unknown_error"
+    low = raw.strip().lower()
+    if not low:
+        return "unknown_error"
+    if low in PAIR_TRADING_CLOSED_CODES:
+        return low
+    if "corrupt" in low or "jsondecode" in low or "malformed" in low:
+        return "corrupt_telemetry"
+    if "monthly-budget-reached" in low or "monthly_budget" in low or "monthly budget" in low:
+        return "monthly_budget_reached"
+    if "429" in low or "rate limit" in low or "rate-limit" in low or "rate_limit" in low or "throttl" in low:
+        return "rate_limited"
+    if "halt" in low or "403" in low or "418" in low:
+        return "halted"
+    if "share-exhausted" in low or "budget" in low:
+        return "budget_exhausted"
+    if "demo key" in low or "api key" in low or "api_key" in low or "key_required" in low or "missing key" in low or "not set" in low:
+        return "missing_api_key"
+    if "unreadable" in low or "cryptunprotect" in low or "dpapi" in low:
+        return "unreadable_store"
+    if "not-approved" in low or "not approved" in low or "rejected" in low:
+        return "source_not_approved"
+    if "timeout" in low or "timed out" in low:
+        return "timeout"
+    if any(tok in low for tok in ("http 5", "http_5", "500", "502", "503", "504")):
+        return "http_5xx"
+    if any(tok in low for tok in ("http 4", "http_4", "400", "401", "404")):
+        return "http_4xx"
+    if any(tok in low for tok in ("network", "connect", "httperror", "socket", "dns", "ssl")):
+        return "network_error"
+    if "stale" in low:
+        return "source_stale"
+    if "unavailable" in low:
+        return "source_unavailable"
+    if "gap" in low:
+        return "archive_gap"
+    if "flag" in low:
+        return "archive_flagged"
+    if "stop" in low:
+        return "collector_stopped"
+    return "unknown_error"
+
+
+def _safe_parse_utc(raw: Any) -> datetime | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        return parse_utc(raw.strip())
+    except (ValueError, TypeError):
+        return None
+
+
+def _read_json_dict(path: Path) -> tuple[dict[str, Any] | None, bool]:
+    """Return `(parsed_dict, is_corrupt)`. Missing files return `(None, False)`."""
+    if not path.is_file():
+        return None, False
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return None, True
+    if not isinstance(doc, dict):
+        return None, True
+    return doc, False
+
+
+def _sync_pair_trading_budgets(
+    store: SupervisorStore,
+    pt_root: Path,
+    now: datetime,
+) -> tuple[bool, str | None]:
+    """Mirror `pair_trading/_budget/<host>.json` into `supervisor_store.rolling_budgets`."""
+    budget_dir = pt_root / "_budget"
+    if not budget_dir.is_dir():
+        return False, None
+
+    from api.data.pair_trading import budget as pt_budget
+
+    try:
+        shares = pt_budget.load_shares()
+    except Exception:
+        shares = {}
+
+    any_synced = False
+    fault_reason: str | None = None
+    now_ts = now.timestamp()
+    now_iso = iso_z(now)
+
+    for json_file in sorted(budget_dir.glob("*.json")):
+        host = json_file.stem
+        doc, corrupt = _read_json_dict(json_file)
+        if corrupt or doc is None:
+            fault_reason = fault_reason or "corrupt_telemetry"
+            continue
+
+        row = shares.get(host)
+        if row is None:
+            continue
+
+        main = row.windows[0]
+        win_secs = int(main.window_seconds or 60)
+        raw_events = doc.get("events")
+        events: list[tuple[float, int]] = []
+        if isinstance(raw_events, list):
+            for entry in raw_events:
+                if (
+                    isinstance(entry, (list, tuple))
+                    and len(entry) == 2
+                    and isinstance(entry[0], (int, float))
+                    and isinstance(entry[1], (int, float))
+                    and not isinstance(entry[0], bool)
+                    and not isinstance(entry[1], bool)
+                ):
+                    ts_e, wt_e = float(entry[0]), int(entry[1])
+                    if ts_e > now_ts - win_secs and wt_e > 0:
+                        events.append((ts_e, wt_e))
+
+        used = sum(w for _, w in events)
+        header = doc.get("header")
+        if isinstance(header, dict):
+            h_at = header.get("at")
+            h_val = header.get("value")
+            if isinstance(h_at, (int, float)) and isinstance(h_val, (int, float)) and now_ts - float(h_at) < win_secs:
+                since = sum(w for ts_e, w in events if ts_e > float(h_at))
+                used = max(used, int(h_val) + since)
+
+        halted_until = doc.get("halt_until")
+        halted = isinstance(halted_until, (int, float)) and not isinstance(halted_until, bool) and float(halted_until) > now_ts
+        monthly = next((w for w in row.windows if w.calendar == "utc-month"), None)
+        month_key = now.strftime("%Y-%m")
+        month_used = int(doc.get("month_used") or 0) if doc.get("month") == month_key else 0
+        monthly_exhausted = monthly is not None and month_used >= monthly.share
+
+        if halted:
+            unlock_iso = iso_z(datetime.fromtimestamp(float(halted_until), tz=timezone.utc))
+            used_val = max(used, main.share)
+            fault_reason = fault_reason or "halted"
+        elif monthly_exhausted:
+            next_m = (now.replace(day=1, hour=0, minute=0, second=0, microsecond=0) + timedelta(days=32)).replace(day=1)
+            unlock_iso = iso_z(next_m)
+            used_val = max(used, main.share)
+            fault_reason = fault_reason or "monthly_budget_reached"
+        else:
+            unlock_iso = iso_z(now + timedelta(seconds=win_secs))
+            used_val = used
+
+        win_start_ts = min((ts_e for ts_e, _ in events), default=now_ts)
+        win_start_iso = iso_z(datetime.fromtimestamp(win_start_ts, tz=timezone.utc))
+        last_ts = max((ts_e for ts_e, _ in events), default=None)
+        last_iso = iso_z(datetime.fromtimestamp(last_ts, tz=timezone.utc)) if last_ts is not None else now_iso
+
+        store.upsert_budget_snapshot(
+            budget_key=f"pt:{host}",
+            window_seconds=win_secs,
+            max_units=main.share,
+            used_units=used_val,
+            window_started_utc=win_start_iso,
+            unlock_at_utc=unlock_iso,
+            last_attempt_utc=last_iso,
+        )
+        any_synced = True
+
+    return any_synced, fault_reason
+
+
+def sync_pair_trading_telemetry(
+    store: SupervisorStore,
+    now_utc: datetime | None = None,
+    now_mono: float | None = None,
+    *,
+    notifier: TelegramNotifier | None = None,
+) -> bool:
+    """Passively mirror Pair Trading telemetry into `supervisor_store` (observe-only).
+
+    Reads `<cache_root>/pair_trading/{_collector,_status,_budget,supply/archive}` with
+    full missing/corrupt file tolerance and closed-code sanitization (`P14`, `P18`).
+    """
+    from api.data.pair_trading import collector_heartbeat, sources as pt_sources, supply_archive
+
+    now = utc_now(now_utc)
+    now_str = iso_z(now)
+    mono = time.monotonic() if now_mono is None else float(now_mono)
+    pt_root = cache.cache_root() / "pair_trading"
+
+    hb_path = pt_root / "_collector" / "heartbeat.json"
+    job_runs_path = pt_root / "_collector" / "job_runs.json"
+    status_dir = pt_root / "_status"
+    budget_dir = pt_root / "_budget"
+    archive_dir = pt_root / "supply" / "archive"
+
+    has_status = status_dir.is_dir() and any(status_dir.glob("*.json"))
+    has_budget = budget_dir.is_dir() and any(budget_dir.glob("*.json"))
+    has_archive = archive_dir.is_dir() and any(archive_dir.iterdir())
+    if not hb_path.is_file() and not job_runs_path.is_file() and not has_status and not has_budget and not has_archive:
+        return False
+
+    try:
+        source_rows = pt_sources.load()
+    except Exception:
+        source_rows = {}
+
+    budget_synced, budget_fault = _sync_pair_trading_budgets(store, pt_root, now)
+    any_updated = budget_synced
+
+    # --- 1. Collector heartbeat & collector sources -> `pair-collector` + `pair_trading_collector`
+    hb_doc, hb_corrupt = _read_json_dict(hb_path)
+    _, job_runs_corrupt = _read_json_dict(job_runs_path)
+
+    collector_status_files: list[Path] = []
+    if status_dir.is_dir():
+        collector_status_files = sorted(
+            p for p in status_dir.glob("*.json")
+            if p.stem in _PAIR_TRADING_COLLECTOR_SOURCES or p.stem not in _PAIR_TRADING_ARCHIVE_SOURCES
+        )
+
+    if hb_path.is_file() or job_runs_path.is_file() or collector_status_files or budget_synced or budget_fault:
+        existing_col = store.get_dataset_state("pair_trading_collector")
+        last_success_dt: datetime | None = _safe_parse_utc(existing_col.get("last_success_utc")) if existing_col else None
+        last_attempt_dt: datetime | None = _safe_parse_utc(existing_col.get("last_attempt_utc")) if existing_col else None
+        corrupt_found = hb_corrupt or job_runs_corrupt
+        action_required: str | None = None
+        fault_reasons: list[str] = []
+        hb_ok = False
+        hb_stale_or_stopped: str | None = None
+
+        if hb_doc is not None:
+            tick_dt = _safe_parse_utc(hb_doc.get("last_tick"))
+            started_dt = _safe_parse_utc(hb_doc.get("started_at")) or tick_dt or now
+            raw_pid = hb_doc.get("pid")
+            pid = int(raw_pid) if isinstance(raw_pid, int) and not isinstance(raw_pid, bool) else 0
+            stopped_dt = _safe_parse_utc(hb_doc.get("stopped_at"))
+            last_sweep = hb_doc.get("last_sweep")
+            sweep_jobs = [
+                f"sweep:{re.sub(r'[^A-Za-z0-9_.-]+', '_', str(k))}"
+                for k in sorted(last_sweep)
+            ] if isinstance(last_sweep, dict) else []
+            if stopped_dt is not None or hb_doc.get("stopped_at"):
+                sweep_jobs.append("stopped")
+
+            if tick_dt is not None:
+                store.upsert_heartbeat(
+                    worker_name="pair-collector",
+                    pid=pid,
+                    started_at_utc=iso_z(started_dt),
+                    last_tick_utc=iso_z(tick_dt),
+                    last_tick_mono=mono,
+                    bootstrapping=False,
+                    active_jobs=sweep_jobs,
+                )
+                if last_attempt_dt is None or tick_dt > last_attempt_dt:
+                    last_attempt_dt = tick_dt
+                age_s = (now - tick_dt).total_seconds()
+                if stopped_dt is not None or hb_doc.get("stopped_at"):
+                    hb_stale_or_stopped = "collector_stopped"
+                elif age_s > collector_heartbeat.FRESH_S:
+                    hb_stale_or_stopped = "heartbeat_stale"
+                else:
+                    hb_ok = True
+                    if last_success_dt is None or tick_dt > last_success_dt:
+                        last_success_dt = tick_dt
+            else:
+                corrupt_found = True
+
+            raw_err = hb_doc.get("last_error")
+            if isinstance(raw_err, dict) and raw_err.get("message"):
+                err_at = _safe_parse_utc(raw_err.get("at"))
+                err_active = (
+                    tick_dt is None
+                    or err_at is None
+                    or (tick_dt - err_at).total_seconds() <= collector_heartbeat.FRESH_S
+                )
+                if err_active:
+                    code = sanitize_pair_trading_reason(str(raw_err.get("message")))
+                    fault_reasons.append(code)
+                    if code == "missing_api_key":
+                        action_required = "set-coingecko-key"
+
+            raw_notice = hb_doc.get("last_notice")
+            if isinstance(raw_notice, dict) and raw_notice.get("message"):
+                notice_code = sanitize_pair_trading_reason(str(raw_notice.get("message")))
+                if notice_code == "missing_api_key":
+                    action_required = "set-coingecko-key"
+                    fault_reasons.append("missing_api_key")
+
+        for st_path in collector_status_files:
+            sid = st_path.stem
+            if sid in _PAIR_TRADING_ARCHIVE_SOURCES and sid != "coingecko-supply":
+                continue
+            st_doc, st_corrupt = _read_json_dict(st_path)
+            if st_corrupt or st_doc is None:
+                corrupt_found = True
+                continue
+            succ_dt = _safe_parse_utc(st_doc.get("last_success_at"))
+            att_dt = _safe_parse_utc(st_doc.get("last_attempt_at"))
+            if succ_dt is not None and (last_success_dt is None or succ_dt > last_success_dt):
+                last_success_dt = succ_dt
+            if att_dt is not None and (last_attempt_dt is None or att_dt > last_attempt_dt):
+                last_attempt_dt = att_dt
+            if st_doc.get("unavailable_since"):
+                code = sanitize_pair_trading_reason(str(st_doc.get("reason") or "source_unavailable"))
+                fault_reasons.append(code)
+                if code == "missing_api_key":
+                    action_required = "set-coingecko-key"
+            elif succ_dt is not None:
+                src_row = source_rows.get(sid)
+                if src_row is not None and src_row.stale_after_seconds is not None:
+                    if (now - succ_dt).total_seconds() > src_row.stale_after_seconds:
+                        fault_reasons.append("source_stale")
+
+        if budget_fault:
+            fault_reasons.append(budget_fault)
+        if hb_stale_or_stopped:
+            fault_reasons.append(hb_stale_or_stopped)
+        if corrupt_found:
+            fault_reasons.insert(0, "corrupt_telemetry")
+
+        has_prior = last_success_dt is not None
+        if corrupt_found or fault_reasons:
+            reason_code = fault_reasons[0] if fault_reasons else "corrupt_telemetry"
+            if reason_code in ("missing_api_key", "source_stale", "halted", "monthly_budget_reached", "budget_exhausted"):
+                col_status = "warning" if (has_prior or hb_ok) else "unavailable"
+            else:
+                col_status = "warning" if has_prior else "unavailable"
+        elif hb_ok or has_prior:
+            col_status = "current"
+            reason_code = None
+        else:
+            col_status = "bootstrapping"
+            reason_code = None
+
+        store.upsert_dataset_state(
+            dataset_id="pair_trading_collector",
+            domain="pair_trading",
+            recovery_mode="observe_only",
+            status=col_status,
+            reason=reason_code,
+            last_success_utc=iso_z(last_success_dt) if last_success_dt else None,
+            last_attempt_utc=iso_z(last_attempt_dt) if last_attempt_dt else None,
+            last_bar_utc=iso_z(last_success_dt) if last_success_dt else None,
+            next_refresh_utc=None,
+            action_required=action_required,
+            now_utc=now,
+        )
+        any_updated = True
+        if notifier is not None:
+            if col_status == "current":
+                notifier.resolve_alert("dataset:pair_trading_collector", now_utc=now)
+            elif col_status == "unavailable" or action_required or reason_code in (
+                "halted", "monthly_budget_reached", "corrupt_telemetry", "collector_stopped", "heartbeat_stale",
+            ):
+                notifier.record_fault(
+                    "dataset:pair_trading_collector",
+                    severity="urgent" if (col_status == "unavailable" or action_required) else "warning",
+                    reason=reason_code or col_status,
+                    dataset_id="pair_trading_collector",
+                    action_required=action_required,
+                    immediate=bool(action_required),
+                    now_utc=now,
+                )
+
+    # --- 2. Supply archive telemetry -> `pair_trading_supply_archive`
+    archive_status_files: list[Path] = []
+    if status_dir.is_dir():
+        archive_status_files = sorted(
+            p for p in status_dir.glob("*.json") if p.stem in _PAIR_TRADING_ARCHIVE_SOURCES
+        )
+    if has_archive or archive_status_files:
+        existing_arc = store.get_dataset_state("pair_trading_supply_archive")
+        arc_last_succ: datetime | None = _safe_parse_utc(existing_arc.get("last_success_utc")) if existing_arc else None
+        arc_last_att: datetime | None = _safe_parse_utc(existing_arc.get("last_attempt_utc")) if existing_arc else None
+        arc_corrupt = False
+        arc_faults: list[str] = []
+
+        for st_path in archive_status_files:
+            st_doc, st_corrupt = _read_json_dict(st_path)
+            if st_corrupt or st_doc is None:
+                arc_corrupt = True
+                continue
+            succ_dt = _safe_parse_utc(st_doc.get("last_success_at"))
+            att_dt = _safe_parse_utc(st_doc.get("last_attempt_at"))
+            if succ_dt is not None and (arc_last_succ is None or succ_dt > arc_last_succ):
+                arc_last_succ = succ_dt
+            if att_dt is not None and (arc_last_att is None or att_dt > arc_last_att):
+                arc_last_att = att_dt
+            if st_doc.get("unavailable_since"):
+                arc_faults.append(sanitize_pair_trading_reason(str(st_doc.get("reason") or "source_unavailable")))
+
+        today_d = now.date()
+        yesterday_d = today_d - timedelta(days=1)
+        latest_dates = []
+        perm_gaps: set[str] = set()
+        for src_id in _PAIR_TRADING_ARCHIVE_SOURCES:
+            try:
+                ds_list = supply_archive.dates(src_id)
+                if ds_list:
+                    latest_dates.append(ds_list[-1])
+                    for g in supply_archive.gaps(src_id, yesterday_d):
+                        perm_gaps.add(g.isoformat())
+            except Exception:
+                arc_corrupt = True
+
+        newest_day = max(latest_dates) if latest_dates else None
+        last_bar_iso = f"{newest_day.isoformat()}T00:00:00Z" if newest_day is not None else None
+        if newest_day is not None and arc_last_succ is None:
+            arc_last_succ = datetime.combine(newest_day, datetime.min.time(), tzinfo=timezone.utc)
+        if newest_day is not None and newest_day < yesterday_d:
+            arc_faults.append("source_stale")
+        if perm_gaps:
+            arc_faults.append("archive_gap")
+        if arc_corrupt:
+            arc_faults.insert(0, "corrupt_telemetry")
+
+        has_prior_arc = newest_day is not None or arc_last_succ is not None
+        if arc_corrupt or arc_faults:
+            arc_reason = arc_faults[0]
+            arc_status = "warning" if has_prior_arc else "unavailable"
+        elif has_prior_arc:
+            arc_status = "current"
+            arc_reason = None
+        else:
+            arc_status = "bootstrapping"
+            arc_reason = None
+
+        store.upsert_dataset_state(
+            dataset_id="pair_trading_supply_archive",
+            domain="pair_trading",
+            recovery_mode="observe_only",
+            status=arc_status,
+            reason=arc_reason,
+            last_success_utc=iso_z(arc_last_succ) if arc_last_succ else None,
+            last_attempt_utc=iso_z(arc_last_att) if arc_last_att else (iso_z(arc_last_succ) if arc_last_succ else None),
+            last_bar_utc=last_bar_iso,
+            next_refresh_utc=None,
+            permanent_gaps=sorted(perm_gaps),
+            now_utc=now,
+        )
+        any_updated = True
+        if notifier is not None:
+            if arc_status == "current":
+                notifier.resolve_alert("dataset:pair_trading_supply_archive", now_utc=now)
+            elif arc_status == "unavailable" or arc_reason in ("corrupt_telemetry", "source_stale"):
+                notifier.record_fault(
+                    "dataset:pair_trading_supply_archive",
+                    severity="urgent" if arc_status == "unavailable" else "warning",
+                    reason=arc_reason or arc_status,
+                    dataset_id="pair_trading_supply_archive",
+                    now_utc=now,
+                )
+
+    return any_updated
 
 
 def gh_snapshot_sync(

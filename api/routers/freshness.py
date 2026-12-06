@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
-from api.data import cache, freshness_supervisor
+from api.data import cache, freshness_supervisor, supervisor_adapters
 from api.data.circuit_breaker import CircuitBreaker
 from api.data.dataset_registry import REGISTRY, VALID_DOMAINS, DatasetSpec
 from api.data.supervisor_store import SupervisorStore, default_store_path, iso_z, parse_utc, utc_now
@@ -145,6 +145,16 @@ def evaluate_spec_retry_block(
     dataset_state: dict[str, Any] | None = None,
 ) -> tuple[int, dict[str, Any]] | None:
     """Return `(status_code, detail)` if `spec` is hard-blocked (`409`) or breaker-blocked (`429`)."""
+    if spec.recovery_mode == "observe_only":
+        return (
+            409,
+            {
+                "reason": "observe-only",
+                "dataset_id": spec.dataset_id,
+                "action_required": None,
+                "budget_unlock_utc": None,
+            },
+        )
     if not spec.retryable_manually:
         return (
             409,
@@ -351,7 +361,14 @@ def _worst_status(statuses: list[str]) -> str:
 def get_summary() -> FreshnessSummaryResponse:
     sup = freshness_supervisor.current_supervisor()
     now = _now_utc(sup)
-    store = SupervisorStore() if (sup is not None or default_store_path().exists()) else None
+    pt_dir = cache.cache_root() / "pair_trading"
+    pt_has_telemetry = any(
+        (pt_dir / sub).exists()
+        for sub in ("_collector/heartbeat.json", "_collector/job_runs.json", "_status", "_budget", "supply/archive")
+    )
+    store = SupervisorStore() if (sup is not None or default_store_path().exists() or pt_has_telemetry) else None
+    if store is not None:
+        supervisor_adapters.sync_pair_trading_telemetry(store, now_utc=now)
     states_by_id = {
         row["dataset_id"]: row
         for row in (store.list_dataset_states() if store is not None else ())
@@ -393,7 +410,12 @@ def get_summary() -> FreshnessSummaryResponse:
         for s in specs:
             row = states_by_id.get(s.dataset_id)
             if row and row.get("reason") and row.get("status") in ("warning", "unavailable"):
-                alerts.append(f"{s.dataset_id}:{row['reason']}")
+                reason_val = (
+                    supervisor_adapters.sanitize_pair_trading_reason(str(row["reason"]))
+                    if s.domain == "pair_trading"
+                    else str(row["reason"])
+                )
+                alerts.append(f"{s.dataset_id}:{reason_val}")
             if row and row.get("action_required") and action_required is None:
                 action_required = str(row["action_required"])
             blk = evaluate_spec_retry_block(store, s, now, dataset_state=row)

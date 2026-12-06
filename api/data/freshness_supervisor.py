@@ -151,6 +151,7 @@ class FreshnessSupervisor:
         base_retry_backoff_seconds: float = DEFAULT_BASE_BACKOFF_SECONDS,
         max_retry_backoff_seconds: float = DEFAULT_MAX_BACKOFF_SECONDS,
         route_feeder_sync: Callable[[SupervisorStore, float], None] | None = None,
+        pair_trading_sync: Callable[..., Any] | None = None,
         digest_time_brussels: dtime = DEFAULT_DIGEST_TIME,
     ) -> None:
         self.store = store if store is not None else SupervisorStore()
@@ -169,6 +170,7 @@ class FreshnessSupervisor:
         self.base_retry_backoff_seconds = float(base_retry_backoff_seconds)
         self.max_retry_backoff_seconds = float(max_retry_backoff_seconds)
         self._route_feeder_sync = route_feeder_sync
+        self._pair_trading_sync = pair_trading_sync
         self.digest_time_brussels = digest_time_brussels
 
         self._lock = threading.RLock()
@@ -243,7 +245,11 @@ class FreshnessSupervisor:
             self._started_at_utc = now_str
             self.breaker.release_orphaned_probes(now_utc=now)
 
-            p1_ids = [s.dataset_id for s in self.registry.all() if s.priority == 1]
+            p1_ids = [
+                s.dataset_id
+                for s in self.registry.all()
+                if s.priority == 1 and s.recovery_mode != "observe_only"
+            ]
             self._p1_passed.clear()
 
             for spec in self.registry.topological_order():
@@ -254,12 +260,14 @@ class FreshnessSupervisor:
                         domain=spec.domain,
                         recovery_mode=spec.recovery_mode,
                         status="bootstrapping",
-                        next_refresh_utc=now_str,
+                        next_refresh_utc=None if spec.recovery_mode == "observe_only" else now_str,
                         now_utc=now,
                     )
-                elif existing["status"] == "current" and spec.priority == 1:
+                elif existing["status"] == "current" and spec.priority == 1 and spec.recovery_mode != "observe_only":
                     self._p1_passed.add(spec.dataset_id)
 
+                if spec.recovery_mode == "observe_only":
+                    continue
                 stagger = self.initial_delay_seconds + max(0.0, (spec.priority - 1) * self.priority_stagger_seconds)
                 due_mono = now_mono + stagger
                 self._push_schedule_locked(spec.dataset_id, spec.priority, due_mono)
@@ -269,6 +277,12 @@ class FreshnessSupervisor:
             self._write_heartbeat_locked(now, now_mono)
             self._last_heartbeat_mono = now_mono
             self._last_retention_mono = now_mono
+
+        if self._pair_trading_sync is not None:
+            try:
+                self._pair_trading_sync(self.store, now, now_mono, notifier=self.notifier)
+            except Exception as exc:
+                logger.warning("pair_trading initial telemetry sync failed: %s", type(exc).__name__)
 
     def start(self) -> None:
         with self._lock:
@@ -309,6 +323,8 @@ class FreshnessSupervisor:
             if not self._initialized:
                 self.initialize()
             spec = self.registry.get(dataset_id)
+            if spec.recovery_mode == "observe_only":
+                return False
             now_mono = float(self._mono_clock())
             if force:
                 self._forced.add(dataset_id)
@@ -325,6 +341,8 @@ class FreshnessSupervisor:
             raise KeyError(f"Unknown domain {domain!r}")
         enqueued: list[str] = []
         for spec in specs:
+            if spec.recovery_mode == "observe_only":
+                continue
             self.enqueue_dataset(spec.dataset_id, force=force, reason=reason)
             enqueued.append(spec.dataset_id)
         return enqueued
@@ -347,7 +365,7 @@ class FreshnessSupervisor:
             if not self._initialized:
                 self.initialize()
             for spec in specs:
-                if spec.recovery_mode == "derived":
+                if spec.recovery_mode in ("derived", "observe_only"):
                     continue
                 if spec.dataset_id == "btc_1d" and norm != "BTC":
                     continue
@@ -385,7 +403,11 @@ class FreshnessSupervisor:
         )
 
     def _refresh_bootstrapping_locked(self) -> None:
-        p1_ids = {s.dataset_id for s in self.registry.all() if s.priority == 1}
+        p1_ids = {
+            s.dataset_id
+            for s in self.registry.all()
+            if s.priority == 1 and s.recovery_mode != "observe_only"
+        }
         if not p1_ids:
             self._bootstrapping = False
             return
@@ -490,6 +512,12 @@ class FreshnessSupervisor:
             except Exception as exc:
                 logger.warning("route_feeder heartbeat sync failed: %s", type(exc).__name__)
 
+        if run_heartbeat and self._pair_trading_sync is not None:
+            try:
+                self._pair_trading_sync(self.store, now, now_mono, notifier=self.notifier)
+            except Exception as exc:
+                logger.warning("pair_trading telemetry sync failed: %s", type(exc).__name__)
+
         if run_retention:
             try:
                 prune_bounded_artifacts(self.store, now_utc=now)
@@ -537,6 +565,8 @@ class FreshnessSupervisor:
 
                 self._scheduled.pop(ds_id, None)
                 spec = self.registry.get(ds_id)
+                if spec.recovery_mode == "observe_only":
+                    continue
 
                 # Check upstream availability for derived datasets before running.
                 if spec.upstream_ids and self._has_blocking_upstream_locked(spec):
@@ -665,6 +695,10 @@ class FreshnessSupervisor:
 
     def _finish_job(self, ctx: JobContext, res: DatasetRunResult) -> None:
         spec = ctx.spec
+        if spec.recovery_mode == "observe_only":
+            with self._lock:
+                self._in_flight.discard(spec.dataset_id)
+            return
         now = utc_now(self._utc_clock())
         now_mono = float(self._mono_clock())
         now_str = iso_z(now)
@@ -1014,6 +1048,7 @@ def start_from_env(
         handlers=resolved_handlers,
         initial_delay_seconds=initial_delay_seconds,
         route_feeder_sync=supervisor_adapters.sync_route_feeder_heartbeat,
+        pair_trading_sync=supervisor_adapters.sync_pair_trading_telemetry,
     )
     set_supervisor(sup, disabled_reason=None)
     sup.start()

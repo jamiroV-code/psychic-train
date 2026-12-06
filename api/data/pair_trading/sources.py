@@ -135,7 +135,7 @@ def gated_client(source_id: str, action: str, factory: Callable[[], C]) -> C | N
 
 
 def status_path(source_id: str) -> Path:
-    return cache.CACHE_ROOT / "pair_trading" / "_status" / f"{source_id}.json"
+    return cache.cache_root() / "pair_trading" / "_status" / f"{source_id}.json"
 
 
 def _read_status(source_id: str) -> dict | None:

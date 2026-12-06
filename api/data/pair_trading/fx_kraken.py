@@ -176,7 +176,7 @@ def trades_to_bars(trades: list, interval: str, *, covered_from: float, covered_
 
 
 def manifest_path(market: str) -> Path:
-    return cache.CACHE_ROOT / "pair_trading" / "_backfill" / "kraken-spot-trades" / f"{market}.json"
+    return cache.cache_root() / "pair_trading" / "_backfill" / "kraken-spot-trades" / f"{market}.json"
 
 
 def _retention_from(interval: str, end: datetime) -> float:

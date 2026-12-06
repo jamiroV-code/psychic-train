@@ -80,7 +80,7 @@ def build_context(long: str, short: str, tf: str | None, window: str | None, wl:
         if not row.coin_id:
             raise AnchorError("bad", f"{row.symbol} has no CoinGecko id, so it has no stored bars.")
     key = ("pair-context", tf, window, lrow.coin_id, srow.coin_id, anchors.newest_close(tf, now),
-           str(cache.CACHE_ROOT), str(identity.path()), str(sources.path()))
+           str(cache.cache_root()), str(identity.path()), str(sources.path()))
     core: _Core = cached(key, (tf,), lambda: _compute(lrow, srow, tf, window, now, pu))
     return PairContextResponse(**core.fields, wl=wl, btc_exposure_at_split=_exposure(wl, core))
 

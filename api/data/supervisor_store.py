@@ -318,6 +318,34 @@ class SupervisorStore:
             rows = conn.execute("SELECT * FROM rolling_budgets ORDER BY budget_key").fetchall()
             return [dict(r) for r in rows]
 
+    def upsert_budget_snapshot(
+        self,
+        *,
+        budget_key: str,
+        window_seconds: int,
+        max_units: int,
+        used_units: int,
+        window_started_utc: str,
+        unlock_at_utc: str,
+        last_attempt_utc: str,
+    ) -> None:
+        """Passively mirror an external budget snapshot (e.g. Pair Trading `_budget/`) into SQLite."""
+        with self.write_tx() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO rolling_budgets "
+                "(budget_key, window_seconds, max_units, used_units, window_started_utc, unlock_at_utc, last_attempt_utc) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    budget_key,
+                    max(1, int(window_seconds)),
+                    max(0, int(max_units)),
+                    max(0, int(used_units)),
+                    str(window_started_utc),
+                    str(unlock_at_utc),
+                    str(last_attempt_utc),
+                ),
+            )
+
     def migrate_legacy_etf_budget(self, legacy_db_path: Path | None = None) -> bool:
         """Idempotently import `bg-etf` lock timestamp from `budget.sqlite3`.
 

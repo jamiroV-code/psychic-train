@@ -18,9 +18,11 @@ def seed():
         raise RuntimeError("comparison fixture already created; refusing destructive reseed")
     from api.tests.comparison_guard import install
     install()
-    from api.scripts import seed_e2e_cache, seed_e2e_equities
+    from api.scripts import seed_e2e_cache, seed_e2e_equities, seed_e2e_pair_trading
     seed_e2e_cache.main()
     seed_e2e_equities.seed()
+    if seed_e2e_pair_trading.main() != 0:
+        raise RuntimeError("seed_e2e_pair_trading failed")
     data = json.loads(manifest_path().read_text(encoding="utf-8"))
     data.update(version=1, mode="comparison", epoch=EPOCH, paths=configure())
     write_manifest(data)
@@ -52,7 +54,7 @@ def serve():
 if __name__ == "__main__":
     action = sys.argv[1]
     if action == "config":
-        print(json.dumps({**configure(), "SCREENER_CACHE_ROOT": str(root()), "E2E_EPOCH": EPOCH, "SCREENER_REFRESH_WORKER": "0", "SCREENER_FALLBACK_PROVIDERS": "", "LSE_API_KEY": "", **{key: os.environ[key] for key in ("E2E_API_PORT", "E2E_WEB_PORT") if key in os.environ}}))
+        print(json.dumps({**configure(), "SCREENER_CACHE_ROOT": str(root()), "E2E_EPOCH": EPOCH, "SCREENER_REFRESH_WORKER": "0", "SCREENER_FALLBACK_PROVIDERS": "", "LSE_API_KEY": "", "PAIR_TRADING_COLLECTOR": "0", **{key: os.environ[key] for key in ("E2E_API_PORT", "E2E_WEB_PORT") if key in os.environ}}))
     elif action == "seed":
         seed()
     elif action == "serve":

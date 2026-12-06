@@ -23,6 +23,7 @@ export const fixtureEnv: Record<string, string> = {
   SCREENER_PERP_ROOT: path.join(E2E_CACHE_ROOT, "perp"),
   SCREENER_PERP_LOG_PATH: path.join(E2E_CACHE_ROOT, "perp-local", "confirmations.jsonl"),
   SCREENER_PERP_MODEL_MODULES: "api.tests.perp.fixture_models",
+  PAIR_TRADING_COLLECTOR: "0",
   E2E_CACHE_ROOT, SCREENER_CACHE_ROOT: E2E_CACHE_ROOT,
   COMPARISON_E2E: COMPARISON ? "1" : "0", D18_E2E: D18 ? "1" : "0",
   E2E_API_PORT: String(API_PORT), E2E_WEB_PORT: String(WEB_PORT), E2E_EPOCH,

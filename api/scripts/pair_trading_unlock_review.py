@@ -14,7 +14,6 @@ non-zero on any problem. Every command takes `--root` (default: the committed fo
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -23,6 +22,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from api.data import cache  # noqa: E402
 from api.data.pair_trading import unlock_schedules as us  # noqa: E402
 
 
@@ -111,9 +111,7 @@ def _approve(root: Path, batch: str, coins: list[str], record_ref: str, on: str,
     for path, e in ready:
         e["review"] = {"status": "approved", "batch": batch, "approved_on": on, "approved_by": "owner",
                        "content_sha256": us.content_sha256(e), "record_ref": record_ref}
-        tmp = path.with_suffix(".json.tmp")
-        tmp.write_bytes(us.dump_entry(e))
-        os.replace(tmp, path)
+        cache._atomic_write_bytes(us.dump_entry(e), path)
         print(f"{path.stem}: approved {on} ({e['review']['content_sha256']})", file=out)
     return 0
 

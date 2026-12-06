@@ -20,9 +20,10 @@ VALID_DOMAINS: frozenset[str] = frozenset({
     "onchain",
     "perp",
     "attention",
+    "pair_trading",
 })
 
-RecoveryMode = Literal["backfillable", "forward_only", "derived"]
+RecoveryMode = Literal["backfillable", "forward_only", "derived", "observe_only"]
 CalendarProfile = Literal["crypto_24x7", "xnys_cash", "macro_lag_2bd", "daily_utc_window"]
 
 
@@ -56,7 +57,7 @@ class DatasetSpec:
             raise ValueError(f"Invalid dataset_id {self.dataset_id!r}; must match ^[a-z0-9_]+$")
         if self.domain not in VALID_DOMAINS:
             raise ValueError(f"Invalid domain {self.domain!r} for {self.dataset_id}")
-        if self.recovery_mode not in ("backfillable", "forward_only", "derived"):
+        if self.recovery_mode not in ("backfillable", "forward_only", "derived", "observe_only"):
             raise ValueError(f"Invalid recovery_mode {self.recovery_mode!r}")
         if self.calendar_profile not in ("crypto_24x7", "xnys_cash", "macro_lag_2bd", "daily_utc_window"):
             raise ValueError(f"Invalid calendar_profile {self.calendar_profile!r}")
@@ -347,6 +348,32 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         priority=4,
         upstream_ids=("btc_1d", "eth_1d", "liqtide", "htf_evidence"),
         handler_id="direction_workbench",
+    ),
+    DatasetSpec(
+        dataset_id="pair_trading_collector",
+        domain="pair_trading",
+        provider="pair_trading_collector",
+        recovery_mode="observe_only",
+        calendar_profile="crypto_24x7",
+        freshness_ttl_seconds=300,
+        stale_after_seconds=7200,
+        proactive_lead_seconds=0,
+        priority=2,
+        retryable_manually=False,
+        handler_id="",
+    ),
+    DatasetSpec(
+        dataset_id="pair_trading_supply_archive",
+        domain="pair_trading",
+        provider="pair_trading_archive",
+        recovery_mode="observe_only",
+        calendar_profile="daily_utc_window",
+        freshness_ttl_seconds=86400,
+        stale_after_seconds=172800,
+        proactive_lead_seconds=0,
+        priority=3,
+        retryable_manually=False,
+        handler_id="",
     ),
 )
 
