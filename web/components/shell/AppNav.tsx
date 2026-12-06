@@ -10,6 +10,7 @@ const ROUTES = [
   { href: "/screener", label: "Screener" },
   { href: "/equities", label: "Equities" },
   { href: "/regime", label: "Regime" },
+  { href: "/bitcoin-context", label: "Bitcoin Context" },
   { href: "/narrative", label: "Narrative" },
   { href: "/pairs", label: "Pairs" },
   { href: "/pair-trading", label: "Pair Trading" },

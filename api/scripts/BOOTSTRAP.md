@@ -208,3 +208,70 @@ E2E_CACHE_ROOT=/absolute/disposable/perp-s4-e2e E2E_API_PORT=8001 E2E_WEB_PORT=3
 ```
 
 This Bash-form invocation lets Playwright supply the explicit seed/API overrides above; do not invoke the seeder directly with inherited operational roots. Set `PLAYWRIGHT_CHROMIUM_PATH` only when using an installed browser. Repeat the identical command without manual deletion for repeat-safety evidence. For another port, also change the test process's `NEXT_PUBLIC_API_BASE_URL`. Unit/fixture commands and current passed-versus-pending evidence are in `process/context/tests/all-tests.md`; accepted S3 counts are not S4 totals. Known Narrative 375px accepted failures are not converted into green compatibility evidence.
+
+## 13. Bitcoin Context — private HTF evidence
+
+`/bitcoin-context` and `GET /api/bitcoin-context` read one retained generation. They do not fetch providers, initialize a store, install direction rules, or confirm readings. The homepage catalogue exposes one optional HTF-only source, `justowling_htf_bottom_evidence`; the detailed ledger/history are on the separate page, not a new Cycle page.
+
+This independent sixteen-factor method is not a faithful BitcoinBottom replica or a calibrated probability. Coin Metrics fixings, Bitview's **150d** LTH/oracle-valued metrics, official OFR FSI and qualified reported/revisable BGeometrics ETF proxies have distinct definitions. ETF fund completeness and actual investor cost basis are not asserted. Keep the source qualifications/attribution visible; public/commercial use or redistribution requires a fresh review.
+
+### Private roots and explicit commands
+
+`SCREENER_HTF_ROOT` defaults to `%LOCALAPPDATA%/my_site/htf` on Windows (the user-local share directory elsewhere). It must be outside the source checkout and market cache, without linked/junction traversal. API and manual collector must use the same selected root. Raw responses, dated source data, checkpoints, evidence/history and audit metadata stay outside Git.
+
+The following acquisition commands contact the approved providers. Run them only as an explicitly authorized owner-PC operation; this runbook does not activate production or register a task:
+
+```bash
+# Initial acquisition / full source-method reconciliation:
+uv run --project api --frozen python -m api.scripts.refresh_htf --root /absolute/private/htf --backfill
+
+# Normal bounded tail refresh (separate from page reads):
+uv run --project api --frozen python -m api.scripts.refresh_htf --root /absolute/private/htf
+
+# Resume a completed acquisition after scoring/interruption, with NO acquisition:
+uv run --project api --frozen python -m api.scripts.refresh_htf --root /absolute/private/htf --resume
+
+# Recompute the active retained dataset, with NO acquisition:
+uv run --project api --frozen python -m api.scripts.refresh_htf --root /absolute/private/htf --offline
+
+# Offline availability-first, revised-history descriptive research:
+uv run --project api --frozen python -m api.scripts.assess_htf --root /absolute/private/htf --start YYYY-MM-DD --end YYYY-MM-DD
+```
+
+Replace the example root, not the protected source/cache paths. `--backfill --start YYYY-MM-DD` bounds a compatible acquisition; it cannot silently combine incompatible method versions. Missing older history does not redefine ATH/reference origins. An incompatible method requires reconciliation from the fixed origin. Backfills are explicitly bounded; a truncated response is an error, not silently shortened history.
+
+### Budgets, failure and history
+
+- CM is sequential at no faster than one request/second; Bitview requests are sequential/modest; OFR is one published aggregate CSV. There is no FRED/Farside substitution or generic retry framework in this feature.
+- This model makes at most one attempted BGeometrics data query per rolling 24 hours, using the shared `%LOCALAPPDATA%/my_site/htf-budget/budget.sqlite3` ledger regardless of selected data root. Other consumers can still exhaust upstream quotas. Stop on 429; never delete/reset the ledger or rotate roots/hosts/IPs/keys to bypass a limit. A subsequent run may use retained ETF data with its original dates; it does not make it fresh.
+- Completed acquisition is staged before scoring. `--resume` uses the saved inputs without re-fetching and refuses if another run has moved the active generation. Publication uses compare-and-swap and one atomic pointer; failure does not redate or overwrite active evidence. Existing generations/raw objects remain for audit; do not edit them to repair a score.
+- Current reconstruction uses every applicable factor. The flow proxy independently needs 136 complete ETF sessions; the price proxy needs 126. Historical holes remain unavailable. Before 2024-01-11 the explicit historical profile has fourteen factors; after launch missingness never falls back to fourteen. OFR holes also propagate through required peak/reference windows.
+- Data day, collection/first-seen/evaluation times and component measurement dates are different. The technical factor shows both weekly and monthly ends. A read rechecks the cached freshness boundary but never acquires/recalculates source data.
+- Historical assessment is revised-history with modeled release lags and retrospectively selected weights, not certified as-published or out-of-sample performance. Check actual availability before interpreting any association/forward summary. The observed full-sixteen history is currently very short; do not infer validity from it or fill gaps to create a backtest.
+- No recurring task is registered by these commands. The planned daily target is 12:30 UTC, subject to separately approved provider/root/schedule/deployment settings. No owner thresholds, configuration or confirmation is seeded.
+
+### Owner-PC launcher
+
+`deploy/run-htf-refresh.ps1` performs one normal bounded refresh through the configured absolute `UvPath` and frozen API lock. Its source defaults to the checkout containing that script, **not** the shared config's canonical repo; pass `-RepoRoot` and `-HtfRoot` explicitly in Scheduler. `-DryRun` prints those exact settings without contacting providers. It does not register tasks, retry, pull, change existing collectors, or create owner decisions.
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy/run-htf-refresh.ps1 -RepoRoot C:/Users/jamir/Documents/my_site-perp-stance-s1 -HtfRoot C:/Users/jamir/AppData/Local/my_site/htf -DryRun
+```
+
+Private logs: `%LOCALAPPDATA%/my_site/logs/htf-refresh.log` (dated outcomes) plus `htf-refresh.last.stdout.log` / `.last.stderr.log` (latest pass). Nonzero collector status propagates to the task. Task-level `IgnoreNew` prevents overlapping scheduled launches; the provider budget and generation CAS still protect manual/other concurrent operations.
+
+The owner explicitly selected `deploy_and_daily` on 2026-11-26. **Registered and exercised:** `mysite-htf-refresh`, 12:30 UTC year-round and at logon with missed-run catch-up, interactive current user/Limited, no wake or automatic retries, `IgnoreNew`, 30-minute limit. The first manual Scheduler firing returned 0; future timed/logon firing has not yet been observed. Deployment/served-page proof, exact command/boundary and rollback are in `deploy/README.md` under Bitcoin Context private publication. No other collectors or owner decisions were changed.
+
+
+### Core 13 and retained BTC price history (2026-11-27)
+
+The owner-selected `comparison` cache is a separate content-addressed artifact in the same atomic generation. It contains actual retained Coin Metrics daily fixings plus one **fixed thirteen-factor research profile**, excluding OFR and both ETF factors for every date. Denominator 7.71, every included factor required; no splicing, imputation or replacement of the primary full-16/pre-ETF-14 score. It is not a Direction catalogue source.
+
+For an existing retained dataset, run the explicit `refresh_htf --root <same-private-root> --offline` command once. A missing comparison or changed comparison method forces a full-origin replay from retained inputs **without provider requests**. Normal compatible refreshes replace only the affected dated tail; a comparison method change cannot retain an incompatible prefix. Existing archived generations are preserved. An absent artifact is honestly shown as “not materialized”; API reads never build it.
+
+The history UI has separate score 0–100 and BTC USD axes, log/linear price scaling, independent visibility controls, UTC date inspection and distinct primary/Core13 coverage. Price is D's CM fixing at 00:00 UTC D+1; the reconstructed score is available at D+1 12:30 UTC. This is visual revised-history research, not a causal strategy backtest with executable entries/fees or a calibrated forecast.
+
+The actual offline migration retained all **5,975** primary points unchanged and materialized **4,211** valid Core13 days, 2015-05-17–2026-11-25, with source-matching prices on all retained days. Genuine earlier warmup remains unavailable. The primary method/evidence identity and collection timestamp were unchanged; a subsequent compatible one-day offline tail pass also succeeded. No source data was fetched or budget reset during either operation.
+
+Missing-source recovery findings are in the selected source REF under “Missing-observation recovery investigation”. Checked official JSON/revision and archived CSV copies did not recover the OFR holes; the located ETF archive was the preceding date, not a missing observation. This does not establish impossibility. Never silently replace missing observations with a different provider, vintage, definition or zero.
+

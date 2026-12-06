@@ -9,6 +9,7 @@ import pandas as pd
 from api.analytics.indicators.rsi import compute_rsi
 from api.data import cache, liqtide_adapter
 from api.data.direction_store import digest
+from api.analytics.htf_view import direction_observation
 
 PERIODS = {
     '1d': ('D', 'Daily UTC', ['ltf'], 3),
@@ -86,6 +87,7 @@ def _observation(identifier, label, period, unit, transform, value, date, source
 
 
 def build_catalogue(today=None):
+    cut = datetime.now(timezone.utc) if today is None else pd.Timestamp(today).to_pydatetime()
     today = utc_today() if today is None else pd.Timestamp(today).tz_convert('UTC').normalize()
     result = []
     frames = {}
@@ -156,4 +158,5 @@ def build_catalogue(today=None):
                                    row['stamp'].date().isoformat() if row is not None else None,
                                    f'LiqTide archived metrics.{key} history · upstream observation dates', today,
                                    archive_error or 'No archived source observation in the last closed period'))
+    result.append(direction_observation(cut=cut))
     return result
