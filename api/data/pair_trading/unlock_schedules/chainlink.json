@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "coin_id": "chainlink",
+  "symbol": "LINK",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "chain.link",
+      "path_prefix": "/",
+      "evidence_url": "https://chain.link/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://chain.link/circulating-supply",
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute",
+      "outcome": "used"
+    },
+    {
+      "url": "https://chain.link/economics",
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "token-release",
+      "kind": "rate-based-issuance",
+      "valid_from": "2026-11-27",
+      "rate_percent": "7",
+      "rate_text": "Token release schedule is currently 7% of the total supply per year.",
+      "rate_base": "total-supply",
+      "rate_base_text": "of the total supply",
+      "rate_base_source_url": null,
+      "stated_rule": null,
+      "stated_base": null,
+      "recipient_label": null,
+      "recipient_label_source_url": null,
+      "source_url": "https://chain.link/circulating-supply",
+      "source_published_on": null,
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B01",
+    "approved_on": "2026-11-28",
+    "approved_by": "owner",
+    "content_sha256": "e6340b20f70e072e58c503c014fb6f8cc5a62e73062f93d8d24ca43a31d89e19",
+    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b01b (owner 2026-11-28: \"Approve all five as shown\")"
+  }
+}

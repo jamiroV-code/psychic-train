@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="500" viewBox="0 0 940 500" font-size="14" role="img" aria-labelledby="title desc">
+  <title id="title">Design study — illustrative, not live</title>
+  <desc id="desc">A main-page briefing strip above the existing research links. Five independent lanes show accepted-input results, a separately marked pending suggestion, conflicted inputs, stale evidence, and missing readings. LTF evidence is expanded. Every value and timestamp is synthetic. This is concept art for a paused specification, not an implemented interface.</desc>
+  <style>
+    text { font-family: "Segoe UI", system-ui, sans-serif; fill: var(--fg); }
+    .muted { fill: var(--muted); }
+    .accent { fill: var(--accent); }
+    .warning { fill: var(--warning); }
+    .heading { font-weight: 600; letter-spacing: -.3px; }
+    .rule { stroke: var(--border); stroke-width: 1; }
+    .tabular { font-variant-numeric: tabular-nums; }
+  </style>
+
+  <text x="20" y="24" class="muted">Design study — illustrative, not live</text>
+  <text x="20" y="60" font-size="26" class="heading">my_site</text>
+  <text x="128" y="59" class="muted">Market research tooling. No silent fills.</text>
+  <line x1="20" y1="80" x2="920" y2="80" class="rule"/>
+
+  <text x="20" y="112" font-size="22" class="heading">Direction briefing</text>
+  <text x="920" y="110" text-anchor="end" class="muted">Paused SPEC · concept only</text>
+  <text x="20" y="136" class="muted">Accepted readings first. Five independent lanes — no combined market score.</text>
+
+  <rect x="20" y="152" width="900" height="120" rx="4" fill="var(--surface)" stroke="var(--border)"/>
+  <path d="M200 152V272 M380 152V272 M560 152V272 M740 152V272" fill="none" class="rule"/>
+  <path d="M20 152H200" fill="none" stroke="var(--accent)" stroke-width="3"/>
+
+  <text x="36" y="176" class="accent heading">LTF</text>
+  <path d="m168 172 5-5 5 5" fill="none" stroke="var(--accent)" stroke-width="1.5"/>
+  <text x="36" y="206" font-size="24" class="heading">Bullish</text>
+  <text x="36" y="228" class="muted">Accepted-input result</text>
+  <rect x="36" y="240" width="144" height="24" rx="3" fill="none" stroke="var(--accent)"/>
+  <text x="48" y="257" class="accent">Review pending</text>
+
+  <text x="216" y="176" class="muted heading">MTF</text>
+  <path d="m350 167 5 5 5-5" fill="none" stroke="var(--muted)" stroke-width="1.5"/>
+  <text x="216" y="206" font-size="22" class="heading">Conflicted</text>
+  <text x="216" y="228" class="muted">Accepted inputs differ</text>
+  <text x="216" y="256" class="muted">View rule breakdown</text>
+
+  <text x="396" y="176" class="muted heading">HTF</text>
+  <path d="m530 167 5 5 5-5" fill="none" stroke="var(--muted)" stroke-width="1.5"/>
+  <text x="396" y="206" font-size="24" class="heading">Bearish</text>
+  <text x="396" y="228" class="muted">Accepted-input result</text>
+  <text x="396" y="256" class="warning">Evidence stale</text>
+
+  <text x="576" y="176" class="muted heading">CYCLE</text>
+  <path d="m710 167 5 5 5-5" fill="none" stroke="var(--muted)" stroke-width="1.5"/>
+  <text x="576" y="206" font-size="18" class="heading">Insufficient data</text>
+  <text x="576" y="228" class="muted">No reading yet</text>
+  <text x="576" y="256" class="muted">History too short</text>
+
+  <text x="756" y="176" class="muted heading">PERP</text>
+  <path d="m890 167 5 5 5-5" fill="none" stroke="var(--muted)" stroke-width="1.5"/>
+  <text x="756" y="204" font-size="18" class="heading">No confirmed</text>
+  <text x="756" y="226" font-size="18" class="heading">perp reading</text>
+  <text x="756" y="256" class="muted">Import only · missing</text>
+
+  <rect x="20" y="284" width="900" height="132" rx="4" fill="var(--surface)" stroke="var(--border)"/>
+  <text x="36" y="308" font-size="16" class="heading">LTF / Evidence</text>
+  <text x="904" y="308" text-anchor="end" class="muted">Synthetic fixture · Nov 2026 · expanded</text>
+  <line x1="36" y1="320" x2="904" y2="320" class="rule"/>
+  <path d="M376 332V376 M556 332V376 M728 332V376" fill="none" class="rule"/>
+  <text x="36" y="344" class="muted">Input A · source: synthetic fixture</text>
+  <text x="36" y="368" class="tabular">Accepted +1 · 20 Nov, 12:00 UTC</text>
+  <text x="392" y="344" class="muted">Owner accepted</text>
+  <text x="392" y="368" font-size="18" class="heading">Bullish</text>
+  <text x="572" y="344" class="accent">New suggestion</text>
+  <text x="572" y="368" font-size="18">Neutral</text>
+  <text x="744" y="344" class="muted">Why / fixture rule</text>
+  <text x="744" y="368" class="tabular">Accepted +1 &gt; 0 · w 1</text>
+  <line x1="36" y1="384" x2="904" y2="384" class="rule"/>
+  <text x="36" y="405" class="accent">Changed: input now 0 (21 Nov, 12:00 UTC). Neutral awaits review.</text>
+  <text x="904" y="405" text-anchor="end" class="accent heading">Review input →</text>
+
+  <text x="20" y="448" font-size="16" class="heading">Continue research</text>
+  <text x="920" y="448" text-anchor="end" class="muted">Existing routes, unchanged</text>
+  <text x="20" y="480" class="accent">Screener ↗</text>
+  <text x="168" y="480" class="accent">Regime ↗</text>
+  <text x="308" y="480" class="accent">Narrative ↗</text>
+  <text x="464" y="480" class="accent">Pair screener ↗</text>
+  <text x="652" y="480" class="accent">On-chain growth ↗</text>
+  <text x="848" y="480" class="accent">Perp ↗</text>
+</svg>

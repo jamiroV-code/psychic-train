@@ -16,5 +16,7 @@ def _perp_isolation(isolated_cache, monkeypatch):
     monkeypatch.setenv("SCREENER_CACHE_ROOT", str(root))
     monkeypatch.setenv("SCREENER_PERP_ROOT", str(root / "perp"))
     monkeypatch.setenv("SCREENER_PERP_LOG_PATH", str(root / "perp-local" / "confirmations.jsonl"))
+    monkeypatch.setenv("SCREENER_REFRESH_WORKER", "0")
+    monkeypatch.setenv("SCREENER_ATTENTION_PC_WORKER", "0")
     monkeypatch.delenv("SCREENER_PERP_MODEL_MODULES", raising=False)
     return root

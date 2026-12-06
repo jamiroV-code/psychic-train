@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "coin_id": "ferrolite-fixture",
+  "symbol": "FRL",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "docs.ferrolite.test",
+      "path_prefix": "/",
+      "evidence_url": "https://www.ferrolite.test/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://docs.ferrolite.test/protocol/issuance",
+      "checked_at": "2026-11-26",
+      "reviewer": "fixture-worker",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "staking-issuance",
+      "kind": "rate-based-issuance",
+      "valid_from": "2026-11-20",
+      "rate_percent": "1.5",
+      "rate_text": "The current issuance is 1.5% of total supply per year.",
+      "rate_base": "total-supply",
+      "rate_base_text": "of total supply",
+      "rate_base_source_url": "https://docs.ferrolite.test/protocol/rewards",
+      "stated_rule": {
+        "rule_text": "Issuance began at 8% and falls by 15% each year until it reaches 1.5%.",
+        "initial_rate_percent": "8",
+        "yearly_change_percent": "-15",
+        "floor_rate_percent": "1.5",
+        "source_url": "https://docs.ferrolite.test/protocol/issuance"
+      },
+      "stated_base": null,
+      "recipient_label": "stakers and validators",
+      "recipient_label_source_url": null,
+      "source_url": "https://docs.ferrolite.test/protocol/issuance",
+      "source_published_on": null,
+      "checked_at": "2026-11-26",
+      "reviewer": "fixture-worker"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B01",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

@@ -1,0 +1,15 @@
+{
+ "name": "polygon-ecosystem-token",
+ "tickers": [
+  {
+   "base": "POL",
+   "target": "USDT",
+   "market": {
+    "name": "bybit_spot",
+    "identifier": "bybit_spot"
+   },
+   "coin_id": "polygon-ecosystem-token",
+   "target_coin_id": "tether"
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+{
+ "retCode": 0,
+ "retMsg": "OK",
+ "result": {
+  "category": "linear",
+  "list": [
+   {
+    "symbol": "PUMPFUNUSDT",
+    "contractType": "LinearPerpetual",
+    "status": "Trading",
+    "baseCoin": "PUMPFUN",
+    "quoteCoin": "USDT",
+    "launchTime": "1752600000000",
+    "isPreListing": false
+   },
+   {
+    "symbol": "SHIB1000USDT",
+    "contractType": "LinearPerpetual",
+    "status": "Trading",
+    "baseCoin": "SHIB1000",
+    "quoteCoin": "USDT",
+    "launchTime": "1620000000000",
+    "isPreListing": false
+   }
+  ]
+ }
+}

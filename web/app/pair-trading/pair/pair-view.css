@@ -1,0 +1,117 @@
+/* Pair view (Phase 04 Step E3) on the Paper/Dusk tokens: shell text --ink-*, rules --sh-rule*, controls
+   --control-rule, spacing --sp-*, type --fs-*, charts on the analytical ground (--an-*), legs --pt-ink-*.
+   No colour literal; colour carries identity only. Scoped to .pt-pair. */
+
+.pt-pair {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.pt-pair-empty {
+  padding: var(--sp-4) 0;
+  color: var(--ink-2);
+}
+.pt-pair-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--fs-sm);
+}
+.pt-pair-controls input[type="number"] {
+  width: 8em;
+  border: 1px solid var(--control-rule);
+  border-radius: var(--radius-sm);
+  padding: 2px var(--sp-1);
+  background: var(--sh-0);
+  color: var(--ink-1);
+}
+.pt-pair-tfs {
+  display: inline-flex;
+  gap: var(--sp-1);
+}
+.pt-pair-tfs button {
+  border: 1px solid var(--control-rule);
+  border-radius: var(--radius-sm);
+  padding: 2px var(--sp-2);
+  background: var(--sh-0);
+  color: var(--ink-2);
+}
+.pt-pair-tfs button[aria-pressed="true"] {
+  background: var(--sh-2);
+  color: var(--ink-1);
+  font-weight: 600;
+}
+.pt-pair-box {
+  border: 1px solid var(--sh-rule);
+  border-radius: var(--radius-md);
+  padding: var(--sp-3);
+  background: var(--sh-1);
+  min-width: 0;
+}
+.pt-pair-box h3 {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-md);
+  color: var(--ink-1);
+}
+.pt-pair-box h4 {
+  margin: var(--sp-2) 0 var(--sp-1);
+  font-size: var(--fs-sm);
+  color: var(--ink-1);
+}
+.pt-pair-box dl {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-2);
+}
+.pt-pair-box dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.pt-pair-box dt {
+  min-width: 16em;
+  color: var(--ink-2);
+}
+.pt-pair-box dd {
+  margin: 0;
+  color: var(--ink-1);
+  font-variant-numeric: tabular-nums;
+}
+.pt-pair-scroll {
+  overflow-x: auto;
+}
+.pt-pair-table {
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.pt-pair-table th,
+.pt-pair-table td {
+  border-bottom: 1px solid var(--sh-rule-soft);
+  padding: var(--sp-1) var(--sp-2);
+  text-align: left;
+  white-space: nowrap;
+  color: var(--ink-1);
+}
+.pt-pair-table thead th {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.pt-pair-subrow th {
+  padding-left: var(--sp-4);
+  color: var(--ink-2);
+  font-weight: 400;
+}
+.pt-pair-tag {
+  margin-left: var(--sp-2);
+  border: 1px solid var(--sh-rule);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--sp-1);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.pt-pair-events {
+  border-style: dashed;
+}

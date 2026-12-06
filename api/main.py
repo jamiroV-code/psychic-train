@@ -33,6 +33,7 @@ unless `SCREENER_ATTENTION_PC_WORKER=1`, which no test or workflow sets.
 """
 from __future__ import annotations
 
+import logging
 import os
 from contextlib import asynccontextmanager
 
@@ -43,14 +44,21 @@ from fastapi.middleware.gzip import GZipMiddleware
 # NOTE (RFC-002/RFC-003 scope): routers/regime.py (item 42) and
 # routers/narrative.py (item 56) are now both wired in.
 from api.data import attention_pc_refresh, equities_refresh, refresh_worker, spot_volume_refresh
+from api.analytics.perp import registry as perp_registry
 from api.routers import attention as attention_router
 from api.routers import discovery as discovery_router
 from api.routers import equities
-from api.routers import baskets, layout, narrative, onchain_activity, pairs, refresh, regime, screener, symbols, watchlist
+from api.routers import pair_trading
+from api.routers import baskets, layout, narrative, onchain_activity, pairs, perp, refresh, regime, screener, symbols, watchlist
+from api.routers import bitcoin_context, direction
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    models = perp_registry.load_models()
+    logging.getLogger(__name__).info(
+        "Perp model modules loaded: %s", sorted({model.module for model in models}),
+    )
     refresh_worker.start_from_env()
     equities_refresh.start_from_env()
     attention_pc_refresh.start_from_env()
@@ -121,9 +129,13 @@ app.include_router(regime.router)
 app.include_router(narrative.router)
 app.include_router(onchain_activity.router)
 app.include_router(pairs.router)
+app.include_router(pair_trading.router)
 app.include_router(refresh.router)
 app.include_router(equities.router)
 app.include_router(symbols.router)
+app.include_router(perp.router)
+app.include_router(direction.router)
+app.include_router(bitcoin_context.router)
 
 
 @app.get("/api/health")

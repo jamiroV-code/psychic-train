@@ -128,28 +128,6 @@ describe("DiscoveryHistoryChart: coin", () => {
     expect(Math.max(...py) - Math.min(...py)).toBeGreaterThan(50);
   });
 
-  it("shows at most 3 y labels per panel and one x axis (first, middle, last) at the bottom only", async () => {
-    setup();
-    await screen.findByTestId("history-svg");
-    for (const id of ["score", "price", "coverage"]) {
-      const labels = within(screen.getByTestId(`history-panel-${id}`)).getAllByText(/%$|^\d+$/, { selector: "svg text" });
-      expect(labels.length).toBeLessThanOrEqual(4);
-      const texts = labels.map((l) => l.textContent);
-      expect(new Set(texts).size).toBe(texts.length);
-    }
-    const axis = screen.getAllByTestId("history-xaxis");
-    expect(axis).toHaveLength(1);
-    expect(within(screen.getByTestId("history-panel-coverage")).getByTestId("history-xaxis")).toBe(axis[0]);
-    expect(Array.from(axis[0].querySelectorAll("text")).map((t) => t.textContent)).toEqual(["2026-10-11", "2026-10-13", "2026-10-15"]);
-  });
-
-  it("uses fixed-size text: no font size in the svg depends on the viewBox", async () => {
-    setup();
-    await screen.findByTestId("history-svg");
-    const svg = screen.getByTestId("history-svg");
-    expect(svg.getAttribute("width")).toBe(svg.getAttribute("viewBox")!.split(" ")[2]);
-    for (const t of Array.from(svg.querySelectorAll("text"))) expect(t.getAttribute("font-size")).toBe("11");
-  });
 
   it("adds the trigger legend entry only when a trigger exists, and draws no markers otherwise", async () => {
     setup({

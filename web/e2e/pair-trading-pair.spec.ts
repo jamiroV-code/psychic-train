@@ -1,0 +1,167 @@
+/**
+ * End-to-end proof for /pair-trading/pair (Phase 04: ratio with real-width gaps, three figures, per-venue activity,
+ * leg context). Real browser, real Next.js pages, real FastAPI `/api/pair-trading/pair*` routes on the fixture that
+ * `seed_e2e_pair_trading.py` writes (Phase 04 seed: `api/scripts/pair_trading_seed/pair.py`). Expected figures come
+ * from its manifest, worked by hand from the stored closes (never from the API).
+ */
+import { expect, test, type Page } from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
+
+interface PairFacts {
+  anchor: string;
+  pairs: Record<"two_quote" | "gap" | "not_covered" | "short_history", { long: string; short: string }>;
+  two_quote: Record<string, number | string>;
+  gap: { start: string; end: string; bars: number };
+  context: { beta_long: number; beta_short: number; spread: { value: number; bars_used: number } };
+}
+
+function facts(): PairFacts {
+  return JSON.parse(fs.readFileSync(path.join(__dirname, ".pair-trading-manifest.json"), "utf-8")).pair;
+}
+
+const FORBIDDEN_WORDS = [
+  "sentiment", "score", "rank", "signal", "verdict", "rating", "confidence", "bullish", "bearish", "recommend",
+  "suggest", "pick", "leader", "laggard", "outperform", "importance", "pressure", "overhang", "resilien",
+  "aggressive", "passive", "buying", "selling", "dumping", "accumulation",
+];
+
+// Same formatting as web/components/pair-trading/pair/pair-format.ts.
+function signedPct(f: number, d: number): string {
+  const s = Math.abs(f * 100).toFixed(d);
+  return Number(s) === 0 ? `${(0).toFixed(d)}%` : `${f > 0 ? "+" : "−"}${s}%`;
+}
+function signedUsd(v: number): string {
+  const s = `$${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return Number(Math.abs(v).toFixed(2)) === 0 ? s : `${v > 0 ? "+" : "−"}${s}`;
+}
+
+function url(p: { long: string; short: string }, extra = ""): string {
+  return `/pair-trading/pair?long=${p.long}&short=${p.short}&anchor=${facts().anchor}&tf=1h${extra}`;
+}
+
+async function visibleText(page: Page): Promise<string> {
+  return page.locator("main").evaluate((el) => {
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll("[data-source-text]").forEach((n) => n.remove());
+    return (copy.textContent ?? "").toLowerCase();
+  });
+}
+
+test.describe("/pair-trading/pair (Phase 04)", () => {
+  test("Screen with both legs: sub-navigation and Open in Pair view keep the selection", async ({ page }) => {
+    const p = facts().pairs.two_quote;
+    await page.goto(`/pair-trading?long=${p.long}&short=${p.short}`);
+    const open = page.getByTestId("pt-open-pair");
+    await expect(open).toHaveText("Open in Pair view");
+    const nav = page.getByTestId("pt-section-nav");
+    await expect(nav.locator("a")).toHaveText(["Screen", "Pair"]);
+    await expect(nav.getByRole("link", { name: "Pair" })).toHaveAttribute("href", `/pair-trading/pair?long=${p.long}&short=${p.short}`);
+    await open.click();
+    await expect(page).toHaveURL(new RegExp(`/pair-trading/pair\\?long=${p.long}&short=${p.short}$`));
+    await expect(page.getByTestId("pt-since-box")).toBeVisible();
+    await expect(page.getByTestId("pt-section-nav").locator('a[aria-current="page"]')).toHaveText("Pair");
+    await expect(page.getByTestId("pt-open-pair")).toHaveCount(0);
+  });
+
+  test("Since anchor box: manifest figures at 50/50 and 70/30; the amount moves dollars, not percent", async ({ page }) => {
+    const f = facts();
+    const t = f.two_quote;
+    await page.goto(url(f.pairs.two_quote));
+    await expect(page.getByTestId("pt-long-change")).toHaveText(signedPct(t.long_change as number, 2));
+    await expect(page.getByTestId("pt-short-change")).toHaveText(signedPct(t.short_change as number, 2));
+    await expect(page.getByTestId("pt-ratio-change")).toHaveText(signedPct(t.ratio_change as number, 2));
+    await expect(page.getByTestId("pt-fixed-usd")).toHaveText(signedUsd(t["usd_0.5_1000"] as number));
+    await expect(page.getByTestId("pt-fixed-fraction")).toHaveText(signedPct(t["fraction_0.5"] as number, 3));
+    await expect(page.getByTestId("pt-costs")).toContainText("before fees, funding, borrowing and slippage.");
+    await expect(page.getByTestId("pt-ratio-sentence"))
+      .toHaveText("The ratio change is a price relation, not the profit or loss of a position.");
+    await page.getByTestId("pt-split").fill("70");
+    await expect(page.getByTestId("pt-split-text")).toHaveText(" Long 70% / Short 30%");
+    await expect(page.getByTestId("pt-fixed-fraction")).toHaveText(signedPct(t["fraction_0.7"] as number, 3));
+    await expect(page.getByTestId("pt-fixed-usd")).toHaveText(signedUsd(t["usd_0.7_1000"] as number));
+    await page.getByTestId("pt-amount").fill("2500");
+    await expect(page.getByTestId("pt-fixed-usd")).toHaveText(signedUsd(t["usd_0.7_2500"] as number));
+    await expect(page.getByTestId("pt-fixed-fraction")).toHaveText(signedPct(t["fraction_0.7"] as number, 3));
+    await page.reload();
+    await expect(page.getByTestId("pt-split-text")).toHaveText(" Long 70% / Short 30%");
+    await expect(page.getByTestId("pt-amount")).toHaveValue("2500");
+    await expect(page.getByTestId("pt-tf-1h")).toHaveAttribute("aria-pressed", "true");
+    expect(page.url()).toContain(`long=${f.pairs.two_quote.long}`);
+    expect(page.url()).toContain(`anchor=${f.anchor}`);
+  });
+
+  test("the designed gap band has its real width and the neighbours keep their time positions", async ({ page }) => {
+    const f = facts();
+    await page.goto(url(f.pairs.gap));
+    const chart = page.getByTestId("pt-ratio-chart");
+    await expect(chart.locator("path").first()).toBeVisible();
+    await expect(chart.locator(`[data-testid="pt-ratio-chart-gap"][data-start="${f.gap.start}"]`)).toHaveCount(1);
+    const g = JSON.parse((await chart.getAttribute("data-geometry")) ?? "{}") as {
+      points: { t: string; x: number }[]; bands: { start: string; end: string; x0: number; x1: number }[]; step: number;
+    };
+    const band = g.bands.find((b) => b.start === f.gap.start)!;
+    expect(band.x1 - band.x0).toBeCloseTo(f.gap.bars * g.step, 9);
+    const before = g.points.find((p) => p.t === f.gap.start)!;       // close of the bar just before the gap
+    expect(before.x).toBeCloseTo(band.x0, 9);
+    const afterT = new Date(Date.parse(f.gap.end) + 3600_000).toISOString().replace(".000Z", "Z");
+    const after = g.points.find((p) => p.t === afterT)!;              // close of the first bar after the gap
+    expect(after.x - before.x).toBeCloseTo((f.gap.bars + 1) * g.step, 9);
+    await expect(page.getByTestId("pt-ratio-inset").locator("path").first()).toBeVisible();
+  });
+
+  test("activity table: venue rows apart, via CoinGecko directly under its venue row, named states, no totals", async ({ page }) => {
+    await page.goto(url(facts().pairs.two_quote));
+    const long = page.getByTestId("pt-activity-long");
+    const rows = long.locator("table").first().locator("tbody > tr");
+    await expect(rows.nth(0).locator("th")).toHaveText("Binance spot");
+    await expect(rows.nth(1).locator("th")).toHaveText("Binance via CoinGecko");
+    const v0 = await page.getByTestId("pt-activity-long-0-volume").textContent();
+    const v2 = await page.getByTestId("pt-activity-long-2-volume").textContent();
+    expect(v0).not.toEqual(v2);
+    await expect(long.locator('[data-state="missing"]').first()).toBeVisible();
+    await expect(long.locator('[data-state="identity-unverified"]').first()).toBeVisible();
+    await expect(page.getByTestId("pt-activity-short").locator('[data-state="stale"]').first()).toBeVisible();
+    expect((await page.getByTestId("pt-activity").textContent())!.toLowerCase()).not.toMatch(/total|aggregate|combined/);
+  });
+
+  test("anchor-not-covered pair shows its reason and no figure", async ({ page }) => {
+    await page.goto(url(facts().pairs.not_covered));
+    const r = page.getByTestId("pt-ratio-change");
+    await expect(r).toHaveText("anchor not covered");
+    await expect(r).toHaveAttribute("title", /no bar at the anchor/);
+    await expect(page.getByTestId("pt-fixed-usd")).toHaveText("anchor not covered");
+  });
+
+  test("context block shows the manifest values and not enough history", async ({ page }) => {
+    const f = facts();
+    await page.goto(url(f.pairs.two_quote));
+    await expect(page.getByTestId("pt-context-spread-value")).toHaveText(`${(f.context.spread.value * 100).toFixed(2)}% per day`);
+    await expect(page.getByTestId("pt-context-exposure")).toContainText(
+      `0.50 × ${f.context.beta_long.toFixed(3)} (beta ${f.pairs.two_quote.long}) − 0.50 × ${f.context.beta_short.toFixed(3)}`);
+    await expect(page.getByTestId("pt-context")).toContainText("Past data only; not a forecast.");
+    await page.goto(url(f.pairs.short_history));
+    await expect(page.getByTestId("pt-context-long-corr")).toHaveText("not enough history");
+  });
+
+  test("events placeholder, attribution, nothing unbuilt, no mockup text, no verdict word", async ({ page }) => {
+    await page.goto(url(facts().pairs.two_quote));
+    const events = page.getByTestId("pt-events");
+    await expect(events).toContainText("Placeholder");
+    await expect(events.locator('[data-testid*="marker"]')).toHaveCount(0);
+    await expect(page.getByText(/Powered by CoinGecko/)).toBeVisible();
+    await expect(page.getByTestId("pt-section-nav").getByText("Timeline")).toHaveCount(0);
+    await expect(page.locator('main [data-testid^="pt-evidence"], main [data-testid^="pt-headline"], main [data-testid^="pt-conditions"]'))
+      .toHaveCount(0);
+    await expect(page.locator("main").getByText(/mockup|real data:|example marker|what is real on this image/i)).toHaveCount(0);
+    const text = await visibleText(page);
+    expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
+    const outside = text.split("the ratio change is a price relation, not the profit or loss of a position.").join("");
+    expect(outside).not.toMatch(/profit|loss/);
+  });
+
+  test("no legs: the empty state", async ({ page }) => {
+    await page.goto("/pair-trading/pair");
+    await expect(page.getByTestId("pt-pair-empty")).toHaveText("Choose a long and a short leg on Screen to see the pair.");
+  });
+});

@@ -1,0 +1,25 @@
+{
+ "name": "binancecoin",
+ "tickers": [
+  {
+   "base": "BNB",
+   "target": "USDT",
+   "market": {
+    "name": "Binance",
+    "identifier": "binance"
+   },
+   "coin_id": "bnb",
+   "target_coin_id": "tether"
+  },
+  {
+   "base": "SOL",
+   "target": "BNB",
+   "market": {
+    "name": "Binance",
+    "identifier": "binance"
+   },
+   "coin_id": "solana",
+   "target_coin_id": "bnb"
+  }
+ ]
+}

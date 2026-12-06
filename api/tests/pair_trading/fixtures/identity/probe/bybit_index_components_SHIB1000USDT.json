@@ -1,0 +1,29 @@
+{
+ "retCode": 0,
+ "retMsg": "",
+ "result": {
+  "indexName": "SHIB1000USDT",
+  "lastPrice": "0.01002",
+  "updateTime": "1763546400000",
+  "components": [
+   {
+    "exchange": "Binance",
+    "spotPair": "SHIBUSDT",
+    "equivalentPrice": "0.01001",
+    "multiplier": "1000",
+    "price": "0.00001001",
+    "weight": "0.6"
+   },
+   {
+    "exchange": "GateIO",
+    "spotPair": "SHIB_USDT",
+    "equivalentPrice": "0.01",
+    "multiplier": "1000",
+    "price": "0.00001",
+    "weight": "0.4"
+   }
+  ]
+ },
+ "retExtInfo": {},
+ "time": 1763546400000
+}

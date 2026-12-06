@@ -24,7 +24,7 @@ date: 03-10-26
 | E2E | `cd web && pnpm test:e2e` (cloud container: set `PLAYWRIGHT_CHROMIUM_PATH` first, see all-tests.md) |
 | Populate caches | runbook `api/scripts/BOOTSTRAP.md` |
 
-**Deploy (user's home PC, Tailscale only):** use the fast-forward-only PC sync; rebuild with `deploy/build-web.ps1` after any `web/` change, then restart the `mysite-api` / `mysite-web` scheduled tasks. Runbook and hard stops (no Funnel, no port forwarding, no `0.0.0.0`): `deploy/README.md`. Script behaviour on Windows is verifiable only on the PC.
+**Deploy (user's home PC, Tailscale only):** the current Perp publication (22-11-26) runs from `C:/Users/jamir/Documents/my_site-perp-stance-s1` via the existing `mysite-api` / `mysite-web` tasks and `%LOCALAPPDATA%/my_site/perp-site/start-*.ps1`. The shared `deploy.psd1` deliberately still points at canonical `my_site` for collectors/data; do not assume its RepoRoot is the published web source or rebuild canonical and expect Perp to update. Follow `deploy/README.md` → “Current Perp publication” for the candidate production build/marker and rollback. Normal PC main sync remains fast-forward-only; no uncommitted candidate auto-pull. No Funnel, port forwarding or `0.0.0.0`; no physical-phone proof is inferred from same-PC live verification.
 
 **Env names** (values never in git): `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`, `LIQTIDE_ATTRIBUTION_URL`, `API_BASE_URL`, `API_PORT`; deploy also sets `SCREENER_CORS_ORIGINS` and `NEXT_PUBLIC_API_BASE_URL`.
 

@@ -1,0 +1,168 @@
+"""Source registry and approval gate (REF section 6, C-12): fail closed, no client before approval."""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+
+import pytest
+
+from api.data.pair_trading import sources
+
+PROBE_IDS = {"coingecko-coin-detail", "binance-spot-instruments", "binance-usdm-instruments", "bybit-instruments",
+             "hyperliquid-meta"}
+UNLOCK_STAGE1_IDS = {"coingecko-supply", "coingecko-coin-profile", "curated-unlock-schedules", "unlock-page-watch",
+                     "xrpl-escrow"}
+PHASE04_APPROVED_IDS = {"coingecko-tickers", "coingecko-derivatives"}        # Phase 04 CG1 (shared entry R-1)
+
+
+def _row(sid, status="pending", **scope):
+    sc = {"collect": False, "retain": False, "display": False, "retain_raw": False, **scope}
+    return {"id": sid, "label": sid.title(), "family": "bars", "hosts": ["example.org"], "docs_url": None,
+            "key_required": False, "phase": "02",
+            "approval": {"status": status, "date": "2026-11-17" if status == "approved" else None, "scope": sc,
+                         "record_ref": "test" if status == "approved" else None},
+            "stale_after_seconds": 3600}
+
+
+def _write(tmp_path, monkeypatch, rows):
+    p = tmp_path / "sources-test.json"
+    p.write_text(json.dumps({"sources": rows}))
+    monkeypatch.setenv("PAIR_TRADING_SOURCES_PATH", str(p))
+    return p
+
+
+def test_real_file_rows_pending_except_probe_and_internal():
+    rows = sources.load()
+    approved = {sid for sid, r in rows.items() if r.approval["status"] == "approved"}
+    assert UNLOCK_STAGE1_IDS <= approved
+    approved -= UNLOCK_STAGE1_IDS
+    assert PHASE04_APPROVED_IDS <= approved                                 # Phase 04 CG1 (R-1)
+    approved -= PHASE04_APPROVED_IDS                                        # Phase 04 CG1 (R-1)
+    assert approved == PROBE_IDS | {"attention-universe", "attention-narratives"} | {
+        "binance-spot", "bybit-spot", "bitstamp-spot",                    # Phase 02 D1 (owner 2026-11-17)
+        "kraken-spot"}                                                     # Phase 02 D0 result, owner O-12 2026-11-20
+    for sid in PROBE_IDS:
+        r = rows[sid]
+        assert r.approval["date"] == "2026-11-17" and r.approval["record_ref"]
+        assert r.approval["scope"] == {"collect": True, "retain": True, "display": False, "retain_raw": False}
+        assert r.family == "identity"
+    # approving a probe row approves no price source on the same venue
+    for sid in ("binance-usdm", "bybit-linear", "hyperliquid-perp"):
+        assert rows[sid].approval["status"] == "pending" and not sources.permits(sid, "collect")
+    assert rows["bitstamp-spot"].family == rows["kraken-spot"].family == "conversion"
+
+
+def test_pending_source_builds_no_client(tmp_path, monkeypatch):
+    _write(tmp_path, monkeypatch, [_row("venue-a")])
+    calls = []
+    assert sources.gated_client("venue-a", "collect", lambda: calls.append(1) or object()) is None
+    assert calls == []
+
+
+def test_approved_source_with_scope_builds_the_client(tmp_path, monkeypatch):
+    _write(tmp_path, monkeypatch, [_row("venue-a", "approved", collect=True)])
+    client = object()
+    assert sources.gated_client("venue-a", "collect", lambda: client) is client
+    assert sources.permits("venue-a", "collect") and not sources.permits("venue-a", "display")
+
+
+@pytest.mark.parametrize("sid,action", [("venue-r", "collect"), ("unknown-id", "collect"), ("venue-a", "delete")])
+def test_rejected_unknown_source_or_action_refuses(tmp_path, monkeypatch, sid, action):
+    _write(tmp_path, monkeypatch, [_row("venue-a", "approved", collect=True), _row("venue-r", "rejected")])
+    calls = []
+    assert not sources.permits(sid, action)
+    assert sources.gated_client(sid, action, lambda: calls.append(1)) is None and calls == []
+
+
+def test_malformed_file_fails_loudly_with_the_row_named(tmp_path, monkeypatch):
+    bad = _row("venue-b")
+    del bad["approval"]["scope"]["retain"]
+    _write(tmp_path, monkeypatch, [_row("venue-a"), bad])
+    with pytest.raises(sources.SourcesError, match="venue-b"):
+        sources.load()
+    with pytest.raises(sources.SourcesError, match="venue-b"):
+        sources.permits("venue-a", "collect")
+
+
+def test_approved_row_without_record_fails_loudly(tmp_path, monkeypatch):
+    bad = _row("venue-c", "approved", collect=True)
+    bad["approval"]["record_ref"] = None
+    _write(tmp_path, monkeypatch, [bad])
+    with pytest.raises(sources.SourcesError, match="venue-c"):
+        sources.load()
+
+
+def test_duplicate_id_fails(tmp_path, monkeypatch):
+    _write(tmp_path, monkeypatch, [_row("venue-a"), _row("venue-a")])
+    with pytest.raises(sources.SourcesError, match="duplicate.*venue-a"):
+        sources.load()
+
+
+def test_override_is_honoured_when_set_after_import(tmp_path, monkeypatch):
+    _write(tmp_path, monkeypatch, [_row("late-set", "approved", display=True)])
+    assert set(sources.load()) == {"late-set"} and sources.permits("late-set", "display")
+    assert sources.get("late-set").label == "Late-Set"
+    with pytest.raises(sources.SourcesError, match="nope"):
+        sources.get("nope")
+
+
+NOW = datetime(2026, 11, 17, 12, 0, tzinfo=timezone.utc)
+
+
+def test_recorded_failure_reads_unavailable_since_and_keeps_last_success(tmp_path, monkeypatch):
+    _write(tmp_path, monkeypatch, [_row("venue-a", "approved", collect=True)])
+    sources.record_status("venue-a", ok=True, at="2026-11-17T11:00:00Z")
+    (row,) = sources.status_rows(total=10, covered={"venue-a": 4}, now=NOW)
+    assert (row.state, row.last_success_at, row.unavailable_since, row.covered, row.total) == (
+        "ok", "2026-11-17T11:00:00Z", None, 4, 10)
+    sources.record_status("venue-a", ok=False, at="2026-11-17T11:30:00Z", reason="HTTP 503")
+    sources.record_status("venue-a", ok=False, at="2026-11-17T11:45:00Z", reason="HTTP 503")
+    (row,) = sources.status_rows(total=10, covered={}, now=NOW)
+    assert (row.state, row.last_success_at, row.unavailable_since) == (
+        "unavailable", "2026-11-17T11:00:00Z", "2026-11-17T11:30:00Z")
+    # written through the atomic JSON helper and read back from the cache root
+    on_disk = json.loads(sources.status_path("venue-a").read_text())
+    assert on_disk["last_success_at"] == "2026-11-17T11:00:00Z" and on_disk["reason"] == "HTTP 503"
+    assert sources.status_path("venue-a").is_relative_to(tmp_path)
+    sources.record_status("venue-a", ok=True, at="2026-11-17T11:50:00Z")
+    (row,) = sources.status_rows(total=10, covered={}, now=NOW)
+    assert (row.state, row.unavailable_since) == ("ok", None)
+
+
+def test_a_success_keeps_the_callers_reason_and_a_failure_is_unchanged(tmp_path, monkeypatch):
+    _write(tmp_path, monkeypatch, [_row("venue-a", "approved", collect=True)])
+
+    def on_disk():
+        return json.loads(sources.status_path("venue-a").read_text())
+    sources.record_status("venue-a", ok=True, at="2026-11-17T11:00:00Z", reason="2 refused")       # T-P06-1
+    assert on_disk() == {"last_success_at": "2026-11-17T11:00:00Z", "unavailable_since": None,
+                         "last_attempt_at": "2026-11-17T11:00:00Z", "reason": "2 refused"}
+    sources.record_status("venue-a", ok=True, at="2026-11-17T11:10:00Z")
+    assert on_disk()["reason"] == ""
+    sources.record_status("venue-a", ok=False, at="2026-11-17T11:20:00Z", reason="HTTP 503")
+    assert on_disk() == {"last_success_at": "2026-11-17T11:10:00Z", "unavailable_since": "2026-11-17T11:20:00Z",
+                         "last_attempt_at": "2026-11-17T11:20:00Z", "reason": "HTTP 503"}
+    (row,) = sources.status_rows(total=1, covered={}, now=NOW)
+    assert row.state == "unavailable"
+
+
+def test_status_states_not_approved_not_collected_and_stale(tmp_path, monkeypatch):
+    _write(tmp_path, monkeypatch, [_row("venue-p"), _row("venue-n", "approved", collect=True),
+                                   _row("venue-s", "approved", collect=True)])
+    sources.record_status("venue-s", ok=True, at="2026-11-17T10:00:00Z")   # 2 h ago, stale after 1 h
+    states = {r.source_id: r.state for r in sources.status_rows(total=3, covered={}, now=NOW)}
+    assert states == {"venue-p": "not-approved", "venue-n": "not-collected-yet", "venue-s": "stale"}
+
+
+def test_internal_success_is_used_for_an_internal_source(tmp_path, monkeypatch):
+    _write(tmp_path, monkeypatch, [_row("venue-i", "approved", display=True)])
+    (row,) = sources.status_rows(total=3, covered={}, now=NOW, internal_success={"venue-i": "2026-11-17T11:30:00Z"})
+    assert (row.state, row.last_success_at) == ("ok", "2026-11-17T11:30:00Z")
+    (row,) = sources.status_rows(total=3, covered={}, now=NOW, internal_success={"venue-i": "2026-11-16"})
+    assert row.state == "stale"
+
+
+def test_record_status_for_unknown_source_fails(tmp_path, monkeypatch):
+    _write(tmp_path, monkeypatch, [_row("venue-a")])
+    with pytest.raises(sources.SourcesError):
+        sources.record_status("ghost-id", ok=True, at="2026-11-17T00:00:00Z")

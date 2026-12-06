@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owl motion study — blink, two-degree tilt, settle</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --page: #0c0f14;
+    --panel: #141922;
+    --fg: #f2f4f8;
+    --secondary: #c2cbd8;
+    --border: #3d4858;
+    --control: #7f90a8;
+    --accent: #9bc4f5;
+    --sage: #acc79f;
+    --warning: #f1c45f;
+    --error: #f29b9b;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--page);
+    color: var(--fg);
+  }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    padding: 24px 16px 32px;
+    font-variant-numeric: tabular-nums;
+  }
+  main {
+    max-width: 40rem;
+    margin: 0 auto;
+  }
+  h1 {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.3;
+    margin: 0 0 8px;
+  }
+  h2 {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.4;
+    margin: 24px 0 8px;
+  }
+  p { margin: 0 0 12px; }
+  .secondary { color: var(--secondary); }
+  .stage {
+    width: 280px;
+    height: 280px;
+    margin: 16px 0;
+    background: #141922;
+    outline: 1px solid #3d4858;
+    outline-offset: -1px;
+  }
+  canvas {
+    display: block;
+    width: 280px;
+    height: 280px;
+    background: #141922;
+  }
+  .controls { margin: 0 0 4px; }
+  button {
+    appearance: none;
+    min-height: 44px;
+    min-width: 7.5rem;
+    padding: 8px 16px;
+    font: inherit;
+    font-size: 16px;
+    line-height: 1.25;
+    color: #f2f4f8;
+    background: #141922;
+    border: 1px solid #7f90a8;
+    border-radius: 0;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:hover:not(:disabled) { border-color: #9bc4f5; }
+  button:focus-visible {
+    outline: 2px solid #9bc4f5;
+    outline-offset: 2px;
+  }
+  button:disabled {
+    color: #c2cbd8;
+    cursor: default;
+  }
+  #owl-status { min-height: 4.5em; margin: 12px 0; }
+  #pose-readout { min-height: 1.5em; margin: 0 0 12px; }
+  dl {
+    margin: 0;
+    display: grid;
+    grid-template-columns: 9.5rem 1fr;
+    gap: 4px 16px;
+  }
+  dt { color: var(--secondary); }
+  dd { margin: 0; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Owl motion study</h1>
+  <p id="motion-desc">A one-second study of the existing owl mark. The eyes blink, the whole mark tilts two degrees clockwise, then it settles back to the exact rest pose and stays still. It does not loop, bounce, or keep moving.</p>
+  <div class="stage">
+    <canvas id="owl-canvas" width="280" height="280" role="img" aria-labelledby="motion-desc">
+      Compact owl mark with sage wings, shown at the rest pose.
+    </canvas>
+  </div>
+  <div class="controls">
+    <button type="button" id="owl-play" aria-describedby="motion-desc reduced-note">Play</button>
+  </div>
+  <p id="pose-readout" aria-hidden="true">Pose · blink 0.00 · tilt 0.00°</p>
+  <p id="owl-status" role="status" aria-live="polite">At rest. Press Play to run the one-second study.</p>
+  <h2>Timing</h2>
+  <dl>
+    <dt>Close</dt>
+    <dd>0.00–0.14 s</dd>
+    <dt>Shut</dt>
+    <dd>0.14–0.32 s</dd>
+    <dt>Open</dt>
+    <dd>0.32–0.50 s</dd>
+    <dt>Tilt to 2°</dt>
+    <dd>0.10–0.26 s, then hold through 0.50 s</dd>
+    <dt>Settle to 0°</dt>
+    <dd>0.50–1.00 s, then still</dd>
+  </dl>
+  <h2>Four beats</h2>
+  <p>The same beats are the storyboard stills: rest at 0.00 s, blink at 0.08 s, eyes shut at 2° at 0.28 s, and settle at 1° at 0.75 s.</p>
+  <p id="reduced-note">If reduced motion is preferred, the mark stays on the rest pose and Play does not schedule animation.</p>
+  <h2>What this is</h2>
+  <p>Motion code authored by Grok 4.7. This page draws the owl on a canvas. It is not Grok Imagine video and not a generated clip.</p>
+  <p class="secondary">Illustrative draft, not a live reading. It does not confirm, import, or trade anything.</p>
+  <noscript>
+    <p>JavaScript is required to draw the owl. This page makes no network request.</p>
+  </noscript>
+</main>
+<script>
+/* Owl motion study.
+   Motion code authored by Grok 4.7. Not Grok Imagine video.
+   window.renderOwlFrame(progress) draws progress 0..1 and does not read a clock.
+   window.owlMotionState.frames counts Play-loop paints only.
+   Sampling does not set running and does not schedule animation.
+   prefers-reduced-motion: Play never calls requestAnimationFrame. */
+(function () {
+  var DURATION_MS = 1000;
+  var PEAK = 2;
+  var BLINK_CLOSE_END = 0.14;
+  var BLINK_HOLD_END = 0.32;
+  var BLINK_OPEN_END = 0.50;
+  var TILT_START = 0.10;
+  var TILT_ARRIVE = 0.26;
+  var TILT_HOLD_END = 0.50;
+  var LID_UPPER = 0.76;
+  var LID_LOWER = 0.14;
+  var EYE_MIN_Y = 19.92;
+  var EYE_MAX_Y = 27.097255723871054;
+  var EYE_H = EYE_MAX_Y - EYE_MIN_Y;
+  var PIVOT_X = 32;
+  var PIVOT_Y = 38;
+  var VISUAL_Y = 31.45;
+  var SCALE = 5.5;
+  var CSS = 280;
+
+  var WING_L = "M26.2 29.4 C22.2 31.4 19.9 35.4 19.9 39.6 C19.9 42.3 20.8 44.3 22.2 45.4 C23.3 41.6 24.5 35.8 26.2 29.4 Z";
+  var WING_R = "M37.8 29.4 C41.8 31.4 44.1 35.4 44.1 39.6 C44.1 42.3 43.2 44.3 41.8 45.4 C40.7 41.6 39.5 35.8 37.8 29.4 Z";
+  var TUFT_L = "M26.8 17.4 C24.6 15.4 22.4 14.0 21.0 13.6 C21.4 16.4 21.9 19.2 22.9 21.8 Z";
+  var TUFT_R = "M37.2 17.4 C39.4 15.4 41.6 14.0 43.0 13.6 C42.6 16.4 42.1 19.2 41.1 21.8 Z";
+  var BODY = "M32 14.1 C38.3 14.1 43.4 19.2 43.4 25.5 C43.4 29.4 41.6 32.9 38.6 35.0 C37.9 39.2 36.5 44.4 34.4 47.6 C33.6 48.8 32.8 49.3 32 49.3 C31.2 49.3 30.4 48.8 29.6 47.6 C27.5 44.4 26.1 39.2 25.4 35.0 C22.4 32.9 20.6 29.4 20.6 25.5 C20.6 19.2 25.7 14.1 32 14.1 Z";
+  var EYE_L = "M25.63 19.92 A3.7 3.7 0 1 0 30.10 21.55 Z";
+  var EYE_R = "M38.37 19.92 A3.7 3.7 0 1 1 33.90 21.55 Z";
+  var BEAK = "M32 25.0 C33.1 26.2 33.2 27.4 32 29.6 C30.8 27.4 30.9 26.2 32 25.0 Z";
+
+  var COLOR = {
+    panel: "#141922",
+    fg: "#f2f4f8",
+    border: "#3d4858",
+    sage: "#acc79f"
+  };
+
+  var canvas = document.getElementById("owl-canvas");
+  var button = document.getElementById("owl-play");
+  var statusEl = document.getElementById("owl-status");
+  var poseEl = document.getElementById("pose-readout");
+  var ctx = canvas.getContext("2d");
+  var wingL = new Path2D(WING_L);
+  var wingR = new Path2D(WING_R);
+  var tuftL = new Path2D(TUFT_L);
+  var tuftR = new Path2D(TUFT_R);
+  var body = new Path2D(BODY);
+  var eyeL = new Path2D(EYE_L);
+  var eyeR = new Path2D(EYE_R);
+  var beak = new Path2D(BEAK);
+  var rafId = 0;
+  var playStartedAt = 0;
+  var motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  function clamp01(value) {
+    var n = Number(value);
+    if (!isFinite(n)) return 0;
+    if (n < 0) return 0;
+    if (n > 1) return 1;
+    return n;
+  }
+
+  function easeInOutCubic(t) {
+    if (t < 0.5) return 4 * t * t * t;
+    return 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  function blinkAmount(progress) {
+    var p = clamp01(progress);
+    if (p <= 0 || p >= BLINK_OPEN_END) return 0;
+    if (p < BLINK_CLOSE_END) return easeInOutCubic(p / BLINK_CLOSE_END);
+    if (p < BLINK_HOLD_END) return 1;
+    return 1 - easeInOutCubic((p - BLINK_HOLD_END) / (BLINK_OPEN_END - BLINK_HOLD_END));
+  }
+
+  function tiltDegrees(progress) {
+    var p = clamp01(progress);
+    if (p <= TILT_START || p >= 1) return 0;
+    if (p < TILT_ARRIVE) return PEAK * easeInOutCubic((p - TILT_START) / (TILT_ARRIVE - TILT_START));
+    if (p <= TILT_HOLD_END) return PEAK;
+    return PEAK * (1 - easeInOutCubic((p - TILT_HOLD_END) / (1 - TILT_HOLD_END)));
+  }
+
+  function readReduced() {
+    return !!(motionQuery && motionQuery.matches);
+  }
+
+  function setStatus(text) {
+    statusEl.textContent = text;
+  }
+
+  function setButton(label, disabled) {
+    button.textContent = label;
+    button.disabled = disabled;
+  }
+
+  function prepareContext() {
+    var dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 4));
+    var px = Math.round(CSS * dpr);
+    if (canvas.width !== px || canvas.height !== px) {
+      canvas.width = px;
+      canvas.height = px;
+    }
+    canvas.style.width = CSS + "px";
+    canvas.style.height = CSS + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function fillShape(path, color) {
+    ctx.fillStyle = color;
+    ctx.fill(path);
+  }
+
+  function drawOwl(blink, tiltDeg) {
+    prepareContext();
+    ctx.fillStyle = COLOR.panel;
+    ctx.fillRect(0, 0, CSS, CSS);
+    ctx.save();
+    ctx.translate(CSS / 2, CSS / 2 + (PIVOT_Y - VISUAL_Y) * SCALE);
+    ctx.rotate(tiltDeg * Math.PI / 180);
+    ctx.scale(SCALE, SCALE);
+    ctx.translate(-PIVOT_X, -PIVOT_Y);
+    fillShape(tuftL, COLOR.fg);
+    fillShape(tuftR, COLOR.fg);
+    fillShape(wingL, COLOR.sage);
+    fillShape(wingR, COLOR.sage);
+    fillShape(body, COLOR.fg);
+    fillShape(eyeL, COLOR.panel);
+    fillShape(eyeR, COLOR.panel);
+    ctx.fillStyle = COLOR.fg;
+    ctx.beginPath();
+    ctx.arc(27.5, 23.6, 1.3, 0, Math.PI * 2);
+    ctx.arc(36.5, 23.6, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+    if (blink > 0) {
+      var upperY = EYE_MIN_Y + blink * LID_UPPER * EYE_H;
+      var lowerY = EYE_MAX_Y - blink * LID_LOWER * EYE_H;
+      var eyes = [eyeL, eyeR];
+      for (var i = 0; i < eyes.length; i++) {
+        ctx.save();
+        ctx.clip(eyes[i]);
+        ctx.fillStyle = COLOR.fg;
+        ctx.fillRect(18, EYE_MIN_Y - 2, 28, upperY - (EYE_MIN_Y - 2));
+        ctx.fillRect(18, lowerY, 28, (EYE_MAX_Y + 2) - lowerY);
+        ctx.restore();
+      }
+    }
+    fillShape(beak, COLOR.border);
+    ctx.restore();
+  }
+
+  function stopLoop() {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    window.owlMotionState.running = false;
+  }
+
+  window.owlMotionState = {
+    running: false,
+    frames: 0,
+    reducedMotion: readReduced(),
+    progress: 0,
+    blink: 0,
+    tiltDeg: 0,
+    durationMs: DURATION_MS,
+    peakTiltDeg: PEAK
+  };
+
+  window.renderOwlFrame = function renderOwlFrame(progress) {
+    var p = clamp01(progress);
+    var blink = blinkAmount(p);
+    var tilt = tiltDegrees(p);
+    drawOwl(blink, tilt);
+    window.owlMotionState.progress = p;
+    window.owlMotionState.blink = blink;
+    window.owlMotionState.tiltDeg = tilt;
+    poseEl.textContent = "Pose · blink " + blink.toFixed(2) + " · tilt " + tilt.toFixed(2) + "°";
+    return { progress: p, blink: blink, tiltDeg: tilt };
+  };
+
+  function tick(now) {
+    if (!window.owlMotionState.running) return;
+    if (window.owlMotionState.reducedMotion) {
+      stopLoop();
+      window.renderOwlFrame(0);
+      setButton("Play", false);
+      setStatus("Reduced motion is preferred. The owl stays at the rest pose. No animation was scheduled.");
+      return;
+    }
+    var p = Math.min(1, (now - playStartedAt) / DURATION_MS);
+    window.renderOwlFrame(p);
+    window.owlMotionState.frames += 1;
+    if (p < 1) {
+      rafId = requestAnimationFrame(tick);
+      return;
+    }
+    window.owlMotionState.running = false;
+    rafId = 0;
+    setButton("Replay", false);
+    setStatus("Finished. The owl is back at the rest pose and still. Press Replay to run the study again.");
+  }
+
+  function play() {
+    if (window.owlMotionState.reducedMotion) {
+      stopLoop();
+      window.renderOwlFrame(0);
+      setButton("Play", false);
+      setStatus("Reduced motion is preferred. The owl stays at the rest pose. No animation was scheduled.");
+      return;
+    }
+    if (window.owlMotionState.running) return;
+    stopLoop();
+    window.owlMotionState.frames = 0;
+    window.owlMotionState.running = true;
+    playStartedAt = performance.now();
+    setButton("Playing", true);
+    setStatus("Playing. One blink, a two-degree tilt, then settle. About one second.");
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function onMotionPreferenceChange() {
+    var reduced = readReduced();
+    window.owlMotionState.reducedMotion = reduced;
+    if (reduced) {
+      stopLoop();
+      window.renderOwlFrame(0);
+      setButton("Play", false);
+      setStatus("Reduced motion is preferred. The owl stays at the rest pose. No animation was scheduled.");
+      return;
+    }
+    setStatus("Reduced motion is off. The owl is at rest until you press Play.");
+  }
+
+  button.addEventListener("click", play);
+  if (motionQuery.addEventListener) motionQuery.addEventListener("change", onMotionPreferenceChange);
+  else if (motionQuery.addListener) motionQuery.addListener(onMotionPreferenceChange);
+
+  window.renderOwlFrame(0);
+  if (window.owlMotionState.reducedMotion) {
+    setStatus("Reduced motion is preferred. The owl stays at the rest pose. Play will not schedule animation.");
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "date": "2026-11-22",
+  "source": "Direct user conversation and submitted clarification form",
+  "visualReferences": "Three owner-provided astronomical/barometer/engraved-dial images; image3 is the drawing-style priority. Raw reference images are not redistributed in these source artifacts.",
+  "requests": [
+    "Research and drafts before building",
+    "Smart, smooth interface",
+    "Improved contrast",
+    "Branded owl animation; Grok suggested",
+    "Deep compass/barometer/drawing-style research and plan"
+  ],
+  "hierarchyQuote": "think about the classes ; cycle (biggest arrow for exemple or shown bigger or however you want) -> ltf-mtf-htf -> perps",
+  "biasQuote": "i will rephrase it ; bullish cycle will give more bullishness in the 3 timeframes and perps will give signal in the shortest timeframe",
+  "clarificationQuote": "sorry , i mean they are basicly based on 3 time dimensions going from higher to lower",
+  "clarificationForm": {
+    "temporal_structure": "cycle_timeframes_perp",
+    "chosenMeaning": "CYCLE (broadest) -> HTF/MTF/LTF group -> PERP (shortest-term trigger)"
+  },
+  "ruleBoundary": "Cycle bias strength, mappings and automatic gates remain undefined. Do not infer Perp numerical feedback into confirmed timeframe readings.",
+  "priorLayoutForm": {
+    "layout": "refined_briefing",
+    "feedback": "i dont know yet as i dont see any prototypes ?",
+    "approval": false
+  },
+  "productionBuildAuthorizedByThisDesignRequest": false,
+  "liveHomepageChanged": false
+}

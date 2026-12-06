@@ -61,11 +61,12 @@
     onRangeChange = null,
   } = $props();
 
-  const PAD_LEFT = 52;
+  const PAD_LEFT = 60;
   const PAD_TOP = 6;
-  const PAD_BOTTOM = 18;
-  // Average width of a 10px tabular label character, for the right padding.
-  const CHAR_PX = 6;
+  const PAD_BOTTOM = 26;
+  const axisText = { fontSize: 12, fontWeight: 400 };
+  // Half the widest 12px date label remains inside the plot host.
+  const CHAR_PX = 7;
 
   const lines = $derived(
     series.map((s) => {
@@ -329,9 +330,18 @@
     let bestDist = Infinity;
     for (const l of visibleLines) {
       if (l.points.length === 0) continue;
-      let nearest = l.points[0];
-      for (const p of l.points) {
-        if (Math.abs(p.date.getTime() - t) < Math.abs(nearest.date.getTime() - t)) nearest = p;
+      // Points are time-sorted when props change; hover only needs the two
+      // neighbours of its timestamp, not a scan of the entire history.
+      let lo = 0;
+      let hi = l.points.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (l.points[mid].date.getTime() < t) lo = mid + 1;
+        else hi = mid;
+      }
+      let nearest = l.points[Math.min(lo, l.points.length - 1)];
+      if (lo > 0 && Math.abs(l.points[lo - 1].date.getTime() - t) <= Math.abs(nearest.date.getTime() - t)) {
+        nearest = l.points[lo - 1];
       }
       const d = Math.abs(nearest.value - valueAt);
       if (d < bestDist) {
@@ -402,11 +412,11 @@
       padding={{ left: PAD_LEFT, bottom: PAD_BOTTOM, top: PAD_TOP, right: padRight }}
     >
       <Svg>
-        <Axis placement="left" grid rule ticks={4} format={format ?? undefined} />
+        <Axis placement="left" grid rule ticks={4} format={format ?? undefined} tickLabelProps={axisText} />
         {#if xAxis}
-          <Axis placement="bottom" rule ticks={xAxis.ticks} format={xAxis.format} />
+          <Axis placement="bottom" rule ticks={xAxis.ticks} format={xAxis.format} tickLabelProps={axisText} tickOcclusion />
         {:else}
-          <Axis placement="bottom" rule ticks={4} />
+          <Axis placement="bottom" rule ticks={4} tickLabelProps={axisText} tickOcclusion />
         {/if}
       </Svg>
       <Canvas>

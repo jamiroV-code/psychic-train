@@ -96,12 +96,21 @@ def _guard() -> Path:
             "Without it this would seed fixture bars into the real cache and "
             "overwrite live market data."
         )
-    root = Path(raw).resolve()
-    if root == cache.DEFAULT_CACHE_ROOT.resolve():
-        sys.exit(
-            f"REFUSING: SCREENER_CACHE_ROOT points at the real cache ({root}).\n"
-            "Point it somewhere disposable."
-        )
+    from api.data.perp import securefs
+    try:
+        lexical = securefs.ensure_path(raw, raw)
+    except (OSError, securefs.PathIntegrityError) as exc:
+        sys.exit(f"REFUSING: unsafe cache-root path: {exc}")
+    root = lexical.resolve()
+    protected = (
+        _REPO_ROOT.resolve(),
+        cache.DEFAULT_CACHE_ROOT.resolve(),
+        (cache.DEFAULT_CACHE_ROOT.parent / "local" / "perp").resolve(),
+    )
+    if any(root == target or root in target.parents for target in protected):
+        sys.exit(f"REFUSING: cache root contains a protected checkout, cache or private history: {root}")
+    if any((parent / ".git").exists() for parent in (root, *root.parents)):
+        sys.exit(f"REFUSING: E2E cache root must be outside every Git checkout/worktree: {root}")
     return root
 
 
@@ -840,21 +849,160 @@ def seed_onchain(seed_today: str = ONCHAIN_SEED_TODAY, now: pd.Timestamp | None 
 SEED_MARKER = "_e2e_seeded"
 
 
+def _perp_containment(root: Path) -> Path:
+    """Fail closed before the root wipe, including redirected links/junctions."""
+    from api.data.perp import paths
+    for name in ("SCREENER_PERP_ROOT", "SCREENER_PERP_LOG_PATH"):
+        raw = os.environ.get(name)
+        if not raw:
+            sys.exit(f"REFUSING: {name} must be explicitly isolated.")
+        path = Path(raw).resolve()
+        if root not in path.parents:
+            sys.exit(f"REFUSING: {name} must resolve strictly inside {root}.")
+    # Junctions and symlinks must not redirect any part of the disposable tree.
+    import stat
+    if root.exists():
+        for entry in root.rglob("*"):
+            if (entry.is_symlink()
+                    or getattr(entry.lstat(), "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+                sys.exit(f"REFUSING: linked path inside disposable cache: {entry}")
+    try:
+        perp = paths.perp_root().resolve()
+    except ValueError as exc:
+        sys.exit(f"REFUSING: {exc}")
+    return perp
+
+
+def build_perp_fixture(now: pd.Timestamp | None = None) -> dict:
+    """Sparse independent 730-day grid; never replace the core OHLCV fixture.
+
+    Two isolated Bybit OI points anchor the older history, followed by 120
+    recent days. Premium needs only 180 days, stale OI 25, and funding 30:
+    1,010 durable rows across both symbols, without weakening real writers.
+    High markers compare strictly smaller preceding values: tied 0.01 days
+    cannot mark, while the final 0.02 exceeds all 177 present window values.
+    """
+    now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
+    closed = now.normalize() - pd.Timedelta(days=1)
+    days = [d.date() for d in pd.date_range(end=closed, periods=730)]
+    gaps = {days[-61], days[-60]}
+    rows = {
+        ("Binance", "premium"): [(d, 0.02 if d == days[-1] else 0.01, 1)
+                                  for d in days[-180:] if d not in gaps],
+        ("Bybit", "open_interest"): [(d, 80.0, 1) for d in [days[0], days[5], *days[-120:]]],
+        ("Binance", "open_interest"): [(d, 70.0, 1) for d in days[-30:-5]],
+    }
+    return {"now": now.to_pydatetime(), "days": days, "rows": rows, "facts": {
+        "closed_through": days[-1].isoformat(), "grid_start": days[0].isoformat(),
+        "grid_end": days[-1].isoformat(), "symbols": ["BTC", "ETH"],
+        "gap": {"venue": "Binance", "series_id": "premium",
+                "dates": sorted(d.isoformat() for d in gaps)},
+        "marker": {"venue": "Binance", "series_id": "premium",
+                   "rule": "percentile_high", "dates": [days[-1].isoformat()]},
+        "stale": {"venue": "Binance", "series_id": "open_interest"},
+        "unavailable": {"venue": "Binance", "series_id": "long_short_accounts"},
+    }}
+
+
+def seed_perp(now: pd.Timestamp | None = None) -> dict:
+    """Write isolated real stores and assert the real S2/S3 response facts."""
+    from api.analytics.perp import series, pending, handover, registry
+    from api.data import cache
+    from api.data.perp import daily_store
+    root = _guard()
+    perp = _perp_containment(root)
+    models = registry.load_models()
+    if len(models) != 2:
+        sys.exit("REFUSING: Perp E2E requires exactly two configured synthetic models.")
+    _refuse_unmarked_perp_data(root)
+    perp.mkdir(parents=True, exist_ok=True)
+    (perp / SEED_MARKER).write_text("", encoding="utf-8")
+    fixture = build_perp_fixture(now)
+    current, days, facts = fixture["now"], fixture["days"], fixture["facts"]
+    for symbol in facts["symbols"]:
+        if not cache.ohlcv_path(symbol, "1d").exists():
+            df = _bars("1d", BAR_COUNTS["1d"], 100.0 if symbol == "BTC" else 1100.0)
+            if symbol == "BTC":
+                df, _ = _btc_signal_bars(df)
+            cache.write_ohlcv(symbol, "1d", df)
+        for (venue, sid), rows in fixture["rows"].items():
+            outcome = daily_store.append_daily(venue, symbol, sid, rows, current)
+            if outcome.failed or outcome.refused or outcome.problems:
+                sys.exit(f"Perp daily seed failed: {outcome}")
+        for venue, rate in (("Binance", "0.0001"), ("Bybit", "0.0002")):
+            events = [(pd.Timestamp(d, tz="UTC").to_pydatetime() + pd.Timedelta(hours=h), rate)
+                      for d in days[-30:] for h in (8, 16, 24)]
+            outcome = daily_store.append_events(venue, symbol, events, current)
+            if outcome.failed or outcome.refused or outcome.problems:
+                sys.exit(f"Perp funding seed failed: {outcome}")
+    response = series.build_series_response("BTC", facts["grid_start"], facts["grid_end"])
+    lines = {(s.venue, s.id): s for s in response.series}
+    problems = []
+    if response.history_from != facts["grid_start"]:
+        problems.append("history start")
+    if [p.date for p in lines["Binance", "premium"].points if p.missing] != facts["gap"]["dates"]:
+        problems.append("interior gaps")
+    marked = series.build_markers_response("BTC", "Binance", "premium", "percentile_high",
+                                            facts["grid_start"], facts["grid_end"])
+    if marked.dates != facts["marker"]["dates"]:
+        problems.append("marker dates")
+    for key, status in (("stale", "stale"), ("unavailable", "unavailable")):
+        ref = facts[key]
+        if lines[ref["venue"], ref["series_id"]].status != status:
+            problems.append(key)
+    for venue in ("Binance", "Bybit"):
+        if lines[venue, "funding"].points[-1].value is None:
+            problems.append(f"{venue} funding")
+    model_response = pending.build_models_response()
+    if (len(model_response.models) != 2 or model_response.history_status != "empty"
+            or any(m.state != "pending" or m.approved or m.last_confirmed is not None
+                   for m in model_response.models)
+            or handover.build_handover() != {"status": "no confirmed perp reading", "entries": []}):
+        problems.append("pending models / empty handover")
+    if problems:
+        sys.exit(f"Perp fixture selfcheck failed: {', '.join(problems)}")
+    facts["models"] = [{"id": m.id, "name": m.name, "reading": m.suggestion.reading,
+                        "data_day": m.suggestion.data_day, "version": m.version, "state": m.state}
+                       for m in model_response.models]
+    facts["readout_samples"] = []
+    for venue, sid in (("Binance", "premium"), ("Bybit", "open_interest")):
+        row = daily_store.read_daily(venue, "BTC", sid, current).rows[days[-1]]
+        if lines[venue, sid].points[-1].value != row.number:
+            sys.exit("Perp fixture readout differs from stored row")
+        facts["readout_samples"].append({"date": days[-1].isoformat(), "venue": venue,
+                                          "series_id": sid, "value": row.number})
+    return facts
+
+
 def _refuse_unmarked_perp_data(root: Path) -> None:
     """VA-41: refuse to wipe a root that holds unmarked perp data.
 
-    Perp collector files cannot be fetched again. A perp tree under the
-    guarded root that holds any file and no top-level `_e2e_seeded` marker is
-    not disposable test data, so exit before the wipe changes anything.
+    Collector files and local decision history are not disposable without
+    the fixture marker. Preserve the entire configured history directory,
+    including manually retained damaged logs when the active file is absent.
     """
     from api.data.perp import paths
 
     trees = {root / "perp"}
     perp = paths.perp_root().resolve()
+    log_raw = os.environ.get("SCREENER_PERP_LOG_PATH")
+    if log_raw:
+        history = Path(log_raw).resolve().parent
+        if ((history == root or root in history.parents)
+                and not (perp / SEED_MARKER).is_file()
+                and history.is_dir()
+                and any(entry.is_file() for entry in history.rglob("*"))):
+            sys.exit(
+                f"REFUSING: {history} holds confirmation history without a "
+                f"{SEED_MARKER} disposal marker. Preserve it before seeding."
+            )
     if perp == root or root in perp.parents:
         trees.add(perp)
     for tree in sorted(trees):
-        if not tree.is_dir() or (tree / SEED_MARKER).exists():
+        marker = tree / SEED_MARKER
+        if marker.exists() and not marker.is_file():
+            sys.exit(f"REFUSING: {marker} is not a disposal marker file.")
+        if not tree.is_dir() or marker.is_file():
             continue
         if any(p.is_file() for p in tree.rglob("*")):
             sys.exit(
@@ -865,12 +1013,15 @@ def _refuse_unmarked_perp_data(root: Path) -> None:
 
 def main() -> int:
     root = _guard()
+    perp_root = _perp_containment(root)
     _refuse_unmarked_perp_data(root)
     from api.data import cache, watchlist as watchlist_store
 
     if root.exists():
         shutil.rmtree(root)
     cache.bootstrap_cache_dirs()
+    perp_root.mkdir(parents=True, exist_ok=True)
+    (perp_root / SEED_MARKER).write_text("", encoding="utf-8")
 
     written: dict[str, dict[str, int]] = {}
     for offset, symbol in enumerate(sorted(set(WATCHLIST) | set(BENCHMARKS))):
@@ -906,12 +1057,14 @@ def main() -> int:
     t0 = time.perf_counter()
     onchain = seed_onchain()
     onchain_seconds = round(time.perf_counter() - t0, 2)
+    perp = seed_perp()
 
     manifest = {
         "regime": regime,
         "narrative": narrative,
         "pairs": pairs,
         "onchain": onchain,
+        "perp": perp,
         "cache_root": str(root),
         "watchlist": WATCHLIST,
         "benchmarks": BENCHMARKS,

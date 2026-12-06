@@ -1,25 +1,27 @@
 import type { ReactNode } from "react";
 import "./globals.css";
 import { AppNav } from "@/components/shell/AppNav";
+import { PALETTE_BOOT_SCRIPT } from "@/lib/palette";
 
 export const metadata = {
-  // `%s` lets each route set its own tab title. Before this, all six pages
-  // shared the title "Momentum Screener" — the name of one of the five areas,
-  // used as the name of the whole app.
   title: {
-    default: "my_site",
-    template: "%s · my_site",
+    default: "justowling",
+    template: "%s · justowling",
   },
-  description: "Market research tooling: screener, regime, narrative, pairs and on-chain growth.",
+  description: "Market research tooling: crypto and equities screeners, regime, narrative, pairs, on-chain growth and perpetual futures.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-theme="terminus">
+    <html lang="en" data-theme="terminus" data-palette="paper" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: PALETTE_BOOT_SCRIPT }} />
+      </head>
       <body>
+        <a className="skip-link" href="#main-content">Skip to content</a>
         <div className="app-shell">
           <AppNav />
-          <div className="app-main">{children}</div>
+          <div className="app-main" id="main-content" tabIndex={-1}>{children}</div>
         </div>
       </body>
     </html>

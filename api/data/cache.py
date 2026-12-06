@@ -111,7 +111,7 @@ def _atomic_to_parquet(df: pd.DataFrame, path: Path) -> None:
 
 def bootstrap_cache_dirs() -> None:
     """Create the cache/ directory tree if it doesn't exist yet."""
-    for sub in ("ohlcv", "liquidity", "liqtide", "legs", "narrative", "pairs"):
+    for sub in ("ohlcv", "liquidity", "liqtide", "legs", "narrative", "pairs", "perp"):
         (CACHE_ROOT / sub).mkdir(parents=True, exist_ok=True)
 
 

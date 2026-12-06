@@ -41,10 +41,18 @@ const apiEnv = {
   D18_API_PORT: String(API_PORT),
   SCREENER_LAYOUT_PATH: path.join(E2E_CACHE_ROOT, "layout.json"),
   SCREENER_CACHE_ROOT: E2E_CACHE_ROOT,
+  SCREENER_PERP_ROOT: path.join(E2E_CACHE_ROOT, "perp"),
+  SCREENER_PERP_LOG_PATH: path.join(E2E_CACHE_ROOT, "perp-local", "confirmations.jsonl"),
+  SCREENER_PERP_MODEL_MODULES: "api.tests.perp.fixture_models",
+  // /bitcoin-context is now in the route inventory: keep its HTF store in the disposable root, never the owner's.
+  SCREENER_HTF_ROOT: path.join(E2E_CACHE_ROOT, "htf"),
   SCREENER_WATCHLIST_PATH: E2E_WATCHLIST,
   PAIRS_UNIVERSE_PATH: E2E_PAIRS_UNIVERSE,
   NARRATIVES_PATH: E2E_NARRATIVES,
   SCREENER_EQUITIES_PATH: E2E_EQUITIES,
+  PAIR_TRADING_IDENTITY_PATH: path.join(E2E_CACHE_ROOT, "pair_trading_identity.json"),
+  PAIR_TRADING_SOURCES_PATH: path.join(E2E_CACHE_ROOT, "pair_trading_sources.json"),
+  PAIR_TRADING_COLLECTOR: "0",
   // Empty, so the equities refresh can never reach the data vendor: an add
   // reports a missing key and the board serves the seeded cache only.
   LSE_API_KEY: "",
@@ -56,6 +64,11 @@ const apiEnv = {
 
 export default defineConfig({
   testDir: "./e2e",
+  // The daily-gap spec requires its dedicated offline fixture/server. The
+  // package runner executes it separately with D18_E2E=1; the standard seeded
+  // stack must not collect it against the unrelated cache setup.
+  testMatch: D18 ? "daily-data-gap.spec.ts" : undefined,
+  testIgnore: D18 ? undefined : ["daily-data-gap.spec.ts"],
   // These specs drive two real servers; a flaky-retry would hide a genuine
   // ordering bug rather than surface it.
   retries: 0,
@@ -108,6 +121,7 @@ export default defineConfig({
           ? `uv run --project api python -m api.tests.daily_gap_e2e seed && uv run --project api python -m api.tests.daily_gap_e2e serve`
           : `uv run --project api python api/scripts/seed_e2e_cache.py && ` +
             `uv run --project api python api/scripts/seed_e2e_equities.py && ` +
+            `uv run --project api python api/scripts/seed_e2e_pair_trading.py && ` +
             `uv run --project api uvicorn api.main:app --host 127.0.0.1 --port ${API_PORT}`,
       cwd: REPO_ROOT,
       url: `${API_BASE_URL}/api/health`,
@@ -121,7 +135,7 @@ export default defineConfig({
       // The Svelte/LayerChart island is built by Vite, not by Next, and
       // `next dev` does not build it. Without this the pair detail view
       // would 404 on /islands/spread-chart.js in a clean checkout.
-      command: `pnpm build:islands && pnpm dev --port ${WEB_PORT}`,
+      command: `pnpm build:islands && pnpm dev --hostname 127.0.0.1 --port ${WEB_PORT}`,
       cwd: __dirname,
       url: `http://localhost:${WEB_PORT}/screener`,
       env: { NEXT_PUBLIC_API_BASE_URL: API_BASE_URL },

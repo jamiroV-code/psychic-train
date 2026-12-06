@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "coin_id": "hyperliquid",
+  "symbol": "HYPE",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "hyperliquid.gitbook.io",
+      "path_prefix": "/hyperliquid-docs/",
+      "evidence_url": "https://hyperliquid.xyz/"
+    },
+    {
+      "host": "hyperfnd.medium.com",
+      "path_prefix": "/",
+      "evidence_url": "https://hyperfoundation.org/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/hypercore/staking",
+      "checked_at": "2026-11-27",
+      "reviewer": "B01bResearch",
+      "outcome": "no-schedule-stated"
+    },
+    {
+      "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/about-hyperliquid/core-contributors",
+      "checked_at": "2026-11-27",
+      "reviewer": "B01bResearch",
+      "outcome": "no-schedule-stated"
+    },
+    {
+      "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/hype",
+      "checked_at": "2026-11-27",
+      "reviewer": "B01bResearch",
+      "outcome": "not-found"
+    },
+    {
+      "url": "https://hyperfnd.medium.com/hype-genesis-1830a4dc2e3f",
+      "checked_at": "2026-11-28",
+      "reviewer": "P06S1Execute",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B01",
+    "approved_on": "2026-11-28",
+    "approved_by": "owner",
+    "content_sha256": "c8190cc88b5e8b752b63b002fad319712ba4a283e48a592ae48df6f2513a9388",
+    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b01b (owner 2026-11-28: \"Approve as proposed\")"
+  }
+}

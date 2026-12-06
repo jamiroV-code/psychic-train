@@ -16,7 +16,7 @@ export type DrillDownProps =
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <>
-      <dt style={{ color: "#8a8f98" }}>{label}</dt>
+      <dt style={{ color: "var(--ink-2)" }}>{label}</dt>
       <dd style={{ margin: 0 }}>{value}</dd>
     </>
   );

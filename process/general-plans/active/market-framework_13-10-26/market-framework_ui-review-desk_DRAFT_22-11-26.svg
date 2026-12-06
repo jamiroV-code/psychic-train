@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="536" viewBox="0 0 960 536" role="img" aria-labelledby="title desc">
+  <title id="title">Review desk — direction model design study</title>
+  <desc id="desc">Illustrative, not live. An asymmetric main-page layout keeps five independent confirmed readings visible beside a single-input review workspace and sample append-only history. No bulk approval or combined market score. PERP has no confirmed hand-over and is managed only in its own section.</desc>
+  <style>
+    text { font-family: "Segoe UI", system-ui, sans-serif; font-size: 15px; fill: var(--fg); font-variant-numeric: tabular-nums; }
+    .muted { fill: var(--muted); }
+    .small { font-size: 14px; }
+    .label { font-size: 14px; font-weight: 600; }
+    .strong { font-weight: 600; }
+    .reading { font-size: 18px; font-weight: 600; }
+    .accent { fill: var(--accent); }
+    .warn { fill: var(--warning); }
+    .rule { stroke: var(--border); stroke-width: 1; }
+    .panel { fill: var(--surface); stroke: var(--border); stroke-width: 1; }
+  </style>
+  <text x="24" y="24" class="small muted">Design study — illustrative, not live</text>
+  <text x="936" y="24" text-anchor="end" class="small muted">C / Review desk</text>
+  <text x="24" y="59" style="font-size:26px;font-weight:600">my_site</text>
+  <text x="152" y="58" class="muted">Market research tooling</text>
+  <line x1="24" y1="76" x2="936" y2="76" class="rule"/>
+
+  <text x="24" y="105" style="font-size:20px;font-weight:600">Direction model</text>
+  <text x="936" y="104" text-anchor="end" class="small muted">Fictional snapshot · 18 Jun 2026, 08:00 UTC</text>
+  <text x="24" y="128" class="small muted">Five independent readings. Review an input without losing sight of what is confirmed.</text>
+
+  <rect x="24" y="144" width="344" height="312" rx="4" class="panel"/>
+  <text x="40" y="170" class="strong">Confirmed overview</text>
+  <text x="40" y="200" class="label muted">LTF</text>
+  <text x="112" y="200" class="reading">Bullish</text>
+  <text x="112" y="220" class="small muted">Current · 07:40</text>
+  <line x1="40" y1="232" x2="352" y2="232" class="rule"/>
+
+  <text x="40" y="251" class="label muted">MTF</text>
+  <text x="112" y="251" class="reading">Bearish</text>
+  <text x="112" y="271" class="small accent">1 input pending · current</text>
+  <line x1="40" y1="283" x2="352" y2="283" class="rule"/>
+
+  <text x="40" y="302" class="label muted">HTF</text>
+  <text x="112" y="302" class="reading">Conflicted</text>
+  <text x="112" y="322" class="small warn">Stale · 16 Jun</text>
+  <line x1="40" y1="334" x2="352" y2="334" class="rule"/>
+
+  <text x="40" y="353" class="label muted">CYCLE</text>
+  <text x="112" y="353" class="reading">Insufficient data</text>
+  <text x="112" y="373" class="small muted">History missing · no suggestion</text>
+  <line x1="40" y1="385" x2="352" y2="385" class="rule"/>
+
+  <text x="40" y="406" class="label muted">PERP</text>
+  <text x="112" y="406" class="small strong">No confirmed perp reading</text>
+  <text x="112" y="426" class="small muted">No hand-over received</text>
+  <text x="112" y="447" class="small accent">Manage only in Perp →</text>
+
+  <rect x="388" y="144" width="548" height="204" rx="4" fill="none" stroke="var(--border)"/>
+  <text x="408" y="170" class="strong">Review one input</text>
+  <text x="916" y="170" text-anchor="end" class="label accent">MTF / trend</text>
+  <text x="408" y="195" class="small muted">Accepted input</text>
+  <text x="684" y="195" class="small accent">Changed suggestion</text>
+  <text x="408" y="224" style="font-size:24px;font-weight:600">Bearish</text>
+  <text x="630" y="222" class="muted" style="font-size:22px">→</text>
+  <text x="684" y="224" style="font-size:24px" class="accent">Neutral</text>
+  <text x="408" y="249" class="small">MTF stays Bearish; this suggestion is not yet counted.</text>
+  <text x="408" y="272" class="small muted">Fictional trend source · 18 Jun, 07:35 UTC · current</text>
+
+  <rect x="408" y="288" width="176" height="32" rx="4" fill="var(--surface)" stroke="var(--accent)"/>
+  <text x="496" y="309" text-anchor="middle" class="small accent">Accept suggestion</text>
+  <rect x="596" y="288" width="152" height="32" rx="4" fill="none" stroke="var(--border)"/>
+  <text x="672" y="309" text-anchor="middle" class="small">Keep / override</text>
+  <text x="408" y="339" class="small muted">Proposed controls only · no action in this study</text>
+
+  <line x1="388" y1="368" x2="936" y2="368" class="rule"/>
+  <text x="408" y="391" class="strong">Sample history</text>
+  <text x="916" y="391" text-anchor="end" class="small muted">Append-only · config v3</text>
+  <circle cx="412" cy="412" r="3" fill="var(--accent)"/>
+  <text x="428" y="417" class="small muted">07:35</text>
+  <text x="492" y="417" class="small">Suggestion changed · Bearish → Neutral</text>
+  <line x1="412" y1="419" x2="412" y2="434" class="rule"/>
+  <circle cx="412" cy="440" r="3" fill="var(--muted)"/>
+  <text x="428" y="445" class="small muted">17 Jun</text>
+  <text x="492" y="445" class="small">Confirmed input · Bearish retained</text>
+
+  <text x="24" y="493" class="label muted">RESEARCH</text>
+  <text x="936" y="493" text-anchor="end" class="small muted">Continue into the existing research surfaces</text>
+  <text x="24" y="522" class="accent">Screener ↗</text>
+  <text x="168" y="522" class="accent">Regime ↗</text>
+  <text x="304" y="522" class="accent">Narrative ↗</text>
+  <text x="456" y="522" class="accent">Pair screener ↗</text>
+  <text x="652" y="522" class="accent">On-chain growth ↗</text>
+  <text x="866" y="522" class="accent">Perp ↗</text>
+</svg>

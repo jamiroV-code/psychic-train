@@ -11,10 +11,9 @@ api/**/__pycache__/
 **/__pycache__/
 *.pyc
 # LiqTide has no historical endpoint — an uncaptured day is gone forever, so
-# cache/liqtide/ is tracked while every other cache subdir (regenerable from
-# its source API on demand) stays ignored. The `*` is required: git cannot
-# un-ignore a path inside a directory excluded by a bare directory pattern,
-# so the parent must be excluded per-entry for the negation to take effect.
+# cache/liqtide/ is tracked while other cache subdirs stay ignored. Most can
+# be regenerated, except the irreplaceable perp snapshots. The `*` excludes
+# children per-entry so git can honor the tracked archive negations below.
 api/data/cache/*
 !api/data/cache/liqtide/
 # Narrative forward-archive (RFC-4): pytrends/Google Trends and Reddit
@@ -30,6 +29,8 @@ api/data/cache/narrative/coingecko_trending.parquet
 api/data/cache/**/*.tmp
 # Perp data is the owner's record, never regenerable cache: no negation may ever be added here.
 api/data/cache/perp/
+# Owner confirmation history is private, append-only and not regenerable.
+api/data/local/
 api/data/watchlist.json
 api/data/equities.json
 

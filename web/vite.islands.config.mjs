@@ -16,6 +16,8 @@ import { resolve } from "node:path";
  * would hurt at five.
  */
 export default defineConfig({
+  // Next owns public assets; copying them into public/islands duplicates fonts.
+  publicDir: false,
   plugins: [svelte({ emitCss: true })],
   build: {
     lib: {

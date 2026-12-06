@@ -1,0 +1,211 @@
+"""No-verdict gate lists and checks for the Pair Trading section (contracts REF section 13; AC-19, C-7, C-20).
+
+The gate works on typed boundaries only: response schema field names, enum/Literal values and string values of
+seeded responses. Rendered copy is checked by the web tests. Nothing here scans source code for words.
+
+Matching is case-insensitive substring. Each phase adds its own response models, seeded requests and
+`source_text` fields to the explicit lists below while it holds this file.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from pydantic import BaseModel
+from pydantic.json_schema import models_json_schema
+
+from api.models.pair_trading.collection import CollectionResponse
+from api.models.pair_trading.pair import PairActivityResponse, PairContextResponse, PairResponse
+from api.models.pair_trading.screen import CoMoveGridResponse, CoMoveResponse, CoMoveRow, ScreenResponse
+from api.models.pair_trading.universe import IdentityResponse, SectionResponse, UniverseResponse
+
+FIELD_WORDS = ("sentiment", "score", "rank", "signal", "verdict", "rating", "confidence", "bullish", "bearish",
+               "recommend", "suggest", "pick", "leader", "laggard", "outperform", "importance", "pressure",
+               "overhang", "resilien")
+VALUE_WORDS = FIELD_WORDS + ("aggressive", "passive", "buying", "selling", "dumping", "accumulation")
+
+# (schema name, field name) -> reason. A field here passes the field-name rule on that schema only.
+FACTUAL_EXCEPTIONS: dict[tuple[str, str], str] = {
+    ("UniverseCoin", "market_cap_rank"): "the universe snapshot's own market-value position (CoinGecko order); "
+                                         "a fact about the list, not advice",
+}
+
+# Closed list of fields marked json_schema_extra={"source_text": True} (verbatim third-party text only).
+# (schema name, field name). Phase 01 has none.
+SOURCE_TEXT_FIELDS: frozenset[tuple[str, str]] = frozenset()
+
+SECTION_PREFIX = "/api/pair-trading/"
+SECTION_MODELS: tuple[type[BaseModel], ...] = (SectionResponse, UniverseResponse, IdentityResponse,
+                                                CollectionResponse,            # Phase 02
+                                                ScreenResponse, CoMoveResponse,    # Phase 03
+                                                CoMoveGridResponse,                # Phase 03
+                                                PairResponse, PairActivityResponse,    # Phase 04
+                                                PairContextResponse)               # Phase 04
+SEEDED_REQUESTS: tuple[tuple[str, dict], ...] = (
+    ("/api/pair-trading/section", {}),
+    ("/api/pair-trading/universe", {}),
+    ("/api/pair-trading/identity", {"symbol": "POL"}),
+    ("/api/pair-trading/identity", {"symbol": "SHIB"}),
+    ("/api/pair-trading/identity", {"symbol": "PUMP"}),
+    ("/api/pair-trading/identity", {"symbol": "SKY"}),
+    ("/api/pair-trading/identity", {"symbol": "QZX"}),
+    ("/api/pair-trading/collection", {}),                                           # Phase 02
+    ("/api/pair-trading/screen", {}),                                               # Phase 03
+    ("/api/pair-trading/screen", {"anchor": "week", "mode": "btc"}),                # Phase 03
+    ("/api/pair-trading/screen/co-movement", {}),                                   # Phase 03
+    ("/api/pair-trading/screen/co-movement", {"tf": "4h", "window": "90d", "with": "SHIB"}),   # Phase 03
+    ("/api/pair-trading/screen/co-movement/grid", {"symbol": "SHIB"}),              # Phase 03
+    ("/api/pair-trading/pair", {"long": "SHIB", "short": "PEPE"}),                  # Phase 04
+    ("/api/pair-trading/pair/activity", {"long": "SHIB", "short": "PEPE"}),         # Phase 04
+    ("/api/pair-trading/pair/context", {"long": "SHIB", "short": "PEPE"}),          # Phase 04
+)
+
+# Co-movement word list (REF 13, CR-CM-1): on top of the lists above, for the co-movement models and endpoints.
+# "Past data only; not a forecast." is rendered copy, never a payload value, so "forecast" is not listed here.
+COMOVE_WORDS = ("decoupl", "decorrelat", "alpha", "opportunit", "strong", "weak", "will move", "likely")
+COMOVE_MODELS: tuple[type[BaseModel], ...] = (CoMoveResponse, CoMoveRow, CoMoveGridResponse,
+                                               PairContextResponse)                # Phase 04
+COMOVE_PATHS = ("/api/pair-trading/screen/co-movement", "/api/pair-trading/screen/co-movement/grid",
+                "/api/pair-trading/pair/context")                                   # Phase 04
+
+
+def comove_schema_problems(schemas: dict[str, dict]) -> list[str]:
+    """Field names and enum values of the co-movement schemas against both lists."""
+    out = []
+    for name, sch in schemas.items():
+        for field in sch.get("properties") or {}:
+            if hits(field, FIELD_WORDS + COMOVE_WORDS):
+                out.append(f"field name {name}.{field}")
+        for v in _enum_values(sch):
+            if hits(v, VALUE_WORDS + COMOVE_WORDS):
+                out.append(f"enum value {name}: {v!r}")
+    return out
+
+
+def comove_payload_problems(payload, path: str = "$") -> list[str]:
+    """Every string value of a co-movement payload against the co-movement word list (no source_text fields)."""
+    out = []
+    if isinstance(payload, dict):
+        for k, v in payload.items():
+            out.extend(comove_payload_problems(v, f"{path}.{k}"))
+    elif isinstance(payload, list):
+        for i, v in enumerate(payload):
+            out.extend(comove_payload_problems(v, f"{path}[{i}]"))
+    elif isinstance(payload, str) and (w := hits(payload, COMOVE_WORDS)):
+        out.append(f"{path}: {payload!r} contains {w}")
+    return out
+
+
+def hits(text: str, words: Iterable[str]) -> list[str]:
+    low = text.lower()
+    return [w for w in words if w in low]
+
+
+def schemas_of(models: Iterable[type[BaseModel]]) -> dict[str, dict]:
+    """Component schemas for throwaway or section models, in the same shape as `app.openapi()`."""
+    _, top = models_json_schema([(m, "serialization") for m in models],
+                                ref_template="#/components/schemas/{model}")
+    return top.get("$defs", {})
+
+
+def section_schemas(openapi: dict) -> dict[str, dict]:
+    """Every component schema reachable from a path under the section prefix."""
+    comps = openapi.get("components", {}).get("schemas", {})
+    seen: set[str] = set()
+    stack = [op for p, item in openapi["paths"].items() if p.startswith(SECTION_PREFIX) for op in item.values()]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if isinstance(ref, str) and ref.startswith("#/components/schemas/"):
+                name = ref.rsplit("/", 1)[1]
+                if name not in seen:
+                    seen.add(name)
+                    stack.append(comps[name])
+            stack.extend(node.values())
+        elif isinstance(node, list):
+            stack.extend(node)
+    return {n: comps[n] for n in sorted(seen) if not n.startswith(("HTTPValidationError", "ValidationError"))}
+
+
+def _enum_values(node) -> Iterable[str]:
+    if isinstance(node, dict):
+        for key in ("enum",):
+            for v in node.get(key, []) or []:
+                if isinstance(v, str):
+                    yield v
+        if isinstance(node.get("const"), str):
+            yield node["const"]
+        for v in node.values():
+            yield from _enum_values(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _enum_values(v)
+
+
+def schema_problems(schemas: dict[str, dict], exceptions: dict[tuple[str, str], str] = FACTUAL_EXCEPTIONS,
+                    source_text: frozenset[tuple[str, str]] = SOURCE_TEXT_FIELDS) -> list[str]:
+    out = []
+    for name, sch in schemas.items():
+        for field, prop in (sch.get("properties") or {}).items():
+            if (name, field) not in exceptions and hits(field, FIELD_WORDS):
+                out.append(f"field name {name}.{field}")
+            if isinstance(prop, dict) and prop.get("source_text") and (name, field) not in source_text:
+                out.append(f"source_text marker outside the closed list: {name}.{field}")
+        for v in _enum_values(sch):
+            if hits(v, VALUE_WORDS):
+                out.append(f"enum value {name}: {v!r}")
+    for (name, field), reason in exceptions.items():
+        if not reason.strip():
+            out.append(f"exception {name}.{field} has no reason")
+    return out
+
+
+def exception_problems(schemas: dict[str, dict],
+                       exceptions: dict[tuple[str, str], str] = FACTUAL_EXCEPTIONS) -> list[str]:
+    """The single factual exception may appear on its own model only, and no second exception is allowed."""
+    out = []
+    if set(exceptions) != set(FACTUAL_EXCEPTIONS) or any(not r.strip() for r in exceptions.values()):
+        out.append("the factual exception list changed")
+    for name, sch in schemas.items():
+        for field in sch.get("properties") or {}:
+            if field == "market_cap_rank" and name != "UniverseCoin":
+                out.append(f"market_cap_rank on {name}")
+    return out
+
+
+def _ref_name(node) -> str | None:
+    """The component name a property schema points at, through `$ref`, `items` and `anyOf`/`oneOf` (nullable)."""
+    if not isinstance(node, dict):
+        return None
+    ref = node.get("$ref")
+    if isinstance(ref, str):
+        return ref.rsplit("/", 1)[1]
+    if "items" in node:
+        return _ref_name(node["items"])
+    for key in ("anyOf", "oneOf", "allOf"):
+        for alt in node.get(key, []) or []:
+            if (name := _ref_name(alt)) is not None:
+                return name
+    if isinstance(node.get("additionalProperties"), dict):
+        return _ref_name(node["additionalProperties"])
+    return None
+
+
+def payload_problems(payload, schema: str | None = None, schemas: dict[str, dict] | None = None,
+                     source_text: frozenset[tuple[str, str]] = SOURCE_TEXT_FIELDS, path: str = "$") -> list[str]:
+    """Every string value not under a `source_text` field. The exemption is keyed on (schema, field): the walk
+    follows the response schema, so a `title` key is exempt only on the model that marks it."""
+    schemas = schemas or {}
+    out = []
+    if isinstance(payload, dict):
+        props = (schemas.get(schema) or {}).get("properties") or {} if schema else {}
+        for k, v in payload.items():
+            if schema is not None and (schema, k) in source_text:
+                continue
+            out.extend(payload_problems(v, _ref_name(props.get(k)), schemas, source_text, f"{path}.{k}"))
+    elif isinstance(payload, list):
+        for i, v in enumerate(payload):
+            out.extend(payload_problems(v, schema, schemas, source_text, f"{path}[{i}]"))
+    elif isinstance(payload, str) and (w := hits(payload, VALUE_WORDS)):
+        out.append(f"{path}: {payload!r} contains {w}")
+    return out

@@ -1,0 +1,84 @@
+{
+  "format": 1,
+  "coin_id": "quartzine-fixture",
+  "symbol": "QZX",
+  "status": "has-schedule",
+  "project_domains": [
+    {
+      "host": "docs.quartzine.test",
+      "path_prefix": "/",
+      "evidence_url": "https://www.quartzine.test/"
+    },
+    {
+      "host": "www.quartzine.test",
+      "path_prefix": "/blog/",
+      "evidence_url": "https://www.quartzine.test/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://docs.quartzine.test/tokenomics",
+      "checked_at": "2026-11-20",
+      "reviewer": "fixture-worker",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "team-cliff",
+      "kind": "one-off",
+      "kind_text": null,
+      "date": "2026-12-01",
+      "date_precision": "day",
+      "end": null,
+      "tokens": "12500000",
+      "tokens_derivation": "stated",
+      "derivation_inputs": null,
+      "tokens_per_year": null,
+      "rate_basis": null,
+      "recipient_label": "Équipe et conseillers",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://docs.quartzine.test/tokenomics#vesting",
+      "source_published_on": "2026-01-15",
+      "checked_at": "2026-11-20",
+      "reviewer": "fixture-worker"
+    },
+    {
+      "event_id": "investors-q1",
+      "kind": "step-change",
+      "kind_text": null,
+      "date": "2027-Q1",
+      "date_precision": "quarter",
+      "end": "2027-03-31",
+      "tokens": "2500000",
+      "tokens_derivation": "computed-from-stated-share",
+      "derivation_inputs": {
+        "share_percent": "2.5",
+        "total_tokens": "100000000"
+      },
+      "tokens_per_year": null,
+      "rate_basis": null,
+      "recipient_label": "Early backers",
+      "treasury_transfer": true,
+      "relocked": null,
+      "flag_basis": "project-statement",
+      "flag_source_url": "https://www.quartzine.test/blog/treasury",
+      "source_url": "https://docs.quartzine.test/tokenomics",
+      "source_published_on": null,
+      "checked_at": "2026-11-20",
+      "reviewer": "fixture-worker"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B01",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

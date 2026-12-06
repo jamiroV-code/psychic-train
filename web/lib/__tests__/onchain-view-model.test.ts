@@ -17,9 +17,13 @@ const resp = makeResponse();
 const chain = (id: string) => resp.chains.find((c) => c.id === id)!;
 
 describe("onchain view model", () => {
-  it("colour follows the chain entity, in fixed slot order, never generating a 7th hue", () => {
-    expect(CHAIN_SLOT_ORDER.map((id) => chainColor(id))).toEqual(["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300"]);
-    expect(chainColor("base", "dark")).toBe("#d95926");
+  it("keeps chain colours stable across response order and unknown chains neutral", () => {
+    const original = resp.chains.map((c) => buildPanelModel(c, GRID));
+    const reordered = [...resp.chains].reverse().map((c) => buildPanelModel(c, GRID));
+    for (const panel of reordered) {
+      expect(panel.color).toBe(original.find((p) => p.id === panel.id)!.color);
+    }
+    expect(new Set(CHAIN_SLOT_ORDER.map(chainColor)).size).toBe(CHAIN_SLOT_ORDER.length);
     expect(chainColor("solana")).toBe(UNSLOTTED_COLOR);
   });
 

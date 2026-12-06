@@ -30,10 +30,10 @@ function EGBlock({ testId, eg, used }: { testId: string; eg: EGDirection | null;
     return <div data-testid={testId}>{NO_VALUE}</div>;
   }
   return (
-    <div data-testid={testId} data-used={used ? "true" : "false"} style={{ flex: 1, padding: 8, border: "1px solid #2a2e39" }}>
+    <div data-testid={testId} data-used={used ? "true" : "false"} style={{ flex: 1, padding: 8, border: "1px solid var(--control-rule)" }}>
       <h4 style={{ margin: "0 0 4px" }}>
         {eg.dependent} on {eg.independent}
-        {used && <span style={{ marginLeft: 6, fontSize: "0.8em", color: "var(--brand-navy-lift)" }}>(used for ranking)</span>}
+        {used && <span style={{ marginLeft: 6, fontSize: 12, color: "var(--accent)" }}>(used for ranking)</span>}
       </h4>
       <div>p-value: {formatPValue(eg.p_value)}</div>
       <div>Hedge ratio: {formatNumber(eg.hedge_ratio, 3)}</div>
@@ -65,7 +65,7 @@ function OkBody({ pair }: { pair: PairDetail }) {
           <EGBlock testId="pairs-eg-b-on-a" eg={pair.eg_b_on_a} used={key(pair.eg_b_on_a) === usedKey} />
         </div>
         <p data-testid="pairs-bh-p">BH-corrected p (ranking direction): {formatPValue(pair.eg_p_bh)}</p>
-        <p data-testid="pairs-optimism-note" style={{ fontSize: "0.9em", color: "#8a8f98" }}>
+        <p data-testid="pairs-optimism-note" style={{ fontSize: "0.9em", color: "var(--ink-2)" }}>
           {OPTIMISM_NOTE}
         </p>
       </section>
@@ -90,7 +90,7 @@ function OkBody({ pair }: { pair: PairDetail }) {
       <section data-testid="pairs-half-life">
         <h3>Half-life</h3>
         {pair.half_life?.state === "not_mean_reverting" ? (
-          <div data-testid="pairs-not-mean-reverting" role="status" style={{ border: "1px solid #ff9800", padding: 8 }}>
+          <div data-testid="pairs-not-mean-reverting" role="status" style={{ border: "1px solid var(--sev-prov)", color: "var(--sev-prov)", padding: 8 }}>
             {NOT_MEAN_REVERTING_TEXT}
           </div>
         ) : (
@@ -156,7 +156,7 @@ export function PairDetailView({ a, b, fetchData = fetchPairDetail }: PairDetail
           <p data-testid="pairs-sample-window">
             Sample: {formatSampleWindow(pair.sample_start, pair.sample_end, pair.overlap_days)}
           </p>
-          <p data-testid="pairs-disclosure" role="note" style={{ border: "1px solid #2a2e39", padding: 8 }}>
+          <p data-testid="pairs-disclosure" role="note" style={{ border: "1px solid var(--control-rule)", padding: 8 }}>
             {data.diagnostic_disclosure}
           </p>
           {pair.status === "ok" ? (
