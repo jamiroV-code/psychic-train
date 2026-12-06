@@ -141,6 +141,12 @@ Shares of each documented limit: `api/data/pair_trading/budget_shares.json` (REF
 - Gate set: `UV_FROZEN=1 uv run --project api pytest api/ -q`; `pnpm --filter web test`; `tsc --noEmit`;
   `pnpm build:islands`; `next build`; `pnpm test:e2e pair-trading-pair pair-trading-screen pairs screener narrative
   contrast perp perp-label-scope`. Known flake: `narrative.spec.ts:192`.
+- Results on `71607517` (06-12-26): pytest 5364 passed / 16 skipped / 13 deselected, 1 failed
+  (`test_htf_evidence.py::test_real_catalogue_htf_only_and_dated_correction_unbinds_without_new_decision`, perps
+  Bitcoin Context, fails identically at `d9987338` in a temp worktree); vitest 845 in 85 files; tsc, islands,
+  `next build` rc 0; E2E 105 passed, 1 failed (`perp-label-scope.spec.ts:62`: `/bitcoin-context` has no
+  `route-inventory.ts` row; fails identically at `d9987338`). First E2E attempt timed out starting the web server
+  while the baseline check ran in parallel; re-run alone as above.
 
 ## 8 Invariants an upgrade must keep
 

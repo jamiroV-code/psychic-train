@@ -1,0 +1,1 @@
+{"entries":[{"source":"ledger","action":"entered","coin_id":"sofiusd","symbol":"SOFID"},{"source":"ledger","action":"entered","coin_id":"starknet","symbol":"STRK"},{"source":"classify","action":"applied","coin_id":"sofiusd","symbol":"SOFID","class":"stablecoin"},{"source":"classify","action":"applied","coin_id":"starknet","symbol":"STRK","class":"normal"}],"dropped":0}
