@@ -1,60 +1,130 @@
 {
-  "task": "RFC-005 (Phase 5) Architectural Fitness Guards, Creator-Pause Cascade & Deploy Consolidation",
-  "result": "passed-with-documented-live-cache-and-preexisting-notes",
+  "task": "RFC-005 (Phase 5) Architectural Fitness Guards, Creator-Pause Cascade & Deploy Consolidation — Independent EVL Step 3 + Live Cutover Verification",
+  "branch": "claude/freshness-unified",
+  "headSha": "a3da3d87bf890cc03bda34996199d29d79b7a04d",
+  "verifiedBy": "vc-tester (EVL Step 3) + vc-execute-agent (authorized live cutover & Agent-Probe)",
+  "verifiedAtUtc": "2026-12-06T20:10:21Z",
+  "result": "evl-and-live-cutover-verified-pending-interactive-telegram-dpapi",
   "commands": [
-    "uv run --project api python -m pytest api/tests/data/test_creator_pause_cascade.py api/tests/data/test_telegram_notifier.py api/tests/data/test_supervisor_store.py api/tests/data/test_freshness_supervisor.py api/tests/data/test_attention_pc_refresh_collector.py api/tests/routers/test_freshness_router.py api/tests/routers/test_system_router.py api/tests/routers/test_pair_trading_freshness.py api/tests/tooling_guards/test_freshness_coverage_guards.py api/tests/scripts/test_probe_api_health.py api/tests/deploy/test_deploy_config_shape.py api/tests/deploy/test_deploy_collector_shape.py api/tests/deploy/test_deploy_r12_guards_shape.py api/tests/pair_trading/test_bar_store_connection.py api/tests/pair_trading/test_no_verdict_contract.py -q",
-    "uv run --project api python -m pytest api/ -q",
+    "$env:UV_FROZEN=\"1\"; uv run --project api python -m pytest api/tests/tooling_guards/test_freshness_coverage_guards.py api/tests/scripts/test_probe_api_health.py api/tests/deploy/test_deploy_config_shape.py api/tests/deploy/test_deploy_collector_shape.py api/tests/deploy/test_deploy_r12_guards_shape.py api/tests/pair_trading/test_bar_store_connection.py api/tests/pair_trading/test_no_verdict_contract.py api/tests/pair_trading/test_collector_deploy.py api/tests/pair_trading/test_supply_archive_launcher.py api/tests/routers/test_pair_trading_freshness.py api/tests/routers/test_freshness_router.py api/tests/routers/test_system_router.py api/tests/data/test_supervisor_store.py api/tests/data/test_freshness_calendars.py api/tests/data/test_circuit_breaker.py api/tests/data/test_quarantine_staging.py api/tests/data/test_freshness_supervisor.py api/tests/data/test_telegram_notifier.py -q",
+    "$env:UV_FROZEN=\"1\"; uv run --project api python -m pytest api/tests/data/test_dag_propagation.py api/tests/data/test_atomic_concurrency.py -q",
+    "$env:UV_FROZEN=\"1\"; uv run --project api python -m pytest api/ -q",
+    "$env:UV_FROZEN=\"1\"; uv run --project api python -m pytest api/tests/data/attention/test_route_source.py -k test_once_produces_files_the_real_b2_loader_and_admission_accept -q",
     "pnpm --filter web test",
     "pnpm --filter web exec tsc --noEmit --incremental false",
-    "Push-Location web; pnpm build:islands; Pop-Location",
-    "pnpm --filter web build",
-    "Push-Location web; $env:SCREENER_REFRESH_WORKER='0'; $env:COMPARISON_E2E='1'; pnpm test:e2e; Pop-Location",
-    "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/start-api.ps1 -DryRun",
-    "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/watch-api.ps1 -DryRun",
-    "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/migrate-data-root.ps1 -DryRun -TargetDataRoot $env:TEMP/mysite-dryrun-data",
-    "Get-ScheduledTask -TaskName 'mysite-*'"
+    "Push-Location web; pnpm build:islands; Pop-Location; pnpm --filter web build",
+    "Push-Location web; $env:SCREENER_REFRESH_WORKER=\"0\"; $env:COMPARISON_E2E=\"1\"; pnpm test:e2e; Pop-Location",
+    "Push-Location web; $env:SCREENER_REFRESH_WORKER=\"0\"; $env:COMPARISON_E2E=\"1\"; pnpm test:e2e -- e2e/chart-comparison.spec.ts -g \"mounted axes, finite endpoints and measured rail: /screener dusk 375\"; Pop-Location",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File deploy\\migrate-data-root.ps1 -TargetDataRoot 'C:\\Users\\jamir\\AppData\\Local\\my_site\\data' -DryRun",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File deploy\\migrate-data-root.ps1 -TargetDataRoot 'C:\\Users\\jamir\\AppData\\Local\\my_site\\data'",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File deploy\\build-web.ps1",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File deploy\\start-api.ps1 -DryRun",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File deploy\\start-web.ps1 -DryRun",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File deploy\\watch-api.ps1 -DryRun",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File deploy\\register-tasks.ps1 -IncludeWatchdog",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File deploy\\pair-trading\\register-collector-task.ps1 -RepoRoot 'C:\\Users\\jamir\\Documents\\my_site' -CacheRoot 'C:\\Users\\jamir\\AppData\\Local\\my_site\\data\\cache'",
+    "powershell -NoProfile -ExecutionPolicy Bypass -File deploy\\pair-trading\\register-archive-task.ps1 -RepoRoot 'C:\\Users\\jamir\\Documents\\my_site' -CacheRoot 'C:\\Users\\jamir\\AppData\\Local\\my_site\\data\\cache'",
+    "$env:SCREENER_DATA_ROOT=\"C:\\Users\\jamir\\AppData\\Local\\my_site\\data\"; $env:UV_FROZEN=\"1\"; uv run --project api --frozen python -m api.scripts.probe_api_health --url http://100.112.66.11:8000",
+    "Get-ScheduledTask -TaskName 'mysite-*'",
+    "node .claude/skills/vc-risk-evidence-pack/scripts/validate-risk-artifacts.mjs process/general-plans/active/data-freshness-self-healing_04-12-26/harness"
   ],
   "manualChecks": [
-    "PowerShell Language.Parser AST parse across all 19 deploy/**/*.ps1 scripts (0 errors)",
-    "Read-only Scheduled Task inspection (mysite-api, mysite-web, mysite-collector, mysite-route-feeder, mysite-pair-collector, mysite-pair-archive, mysite-htf-refresh, mysite-perp-collector)",
-    "CLAUDE.md vs AGENTS.md ENTRY-SET parity verified after origin/main merge (afb0cba0)"
+    "PowerShell System.Management.Automation.Language.Parser::ParseFile AST parse across all 19 deploy/**/*.ps1 scripts (PS_PARSE_ERRORS=0)",
+    "Verified negative-case guard fixture proofs exist and pass in api/tests/tooling_guards/test_freshness_coverage_guards.py (lines 326-398) and web/lib/__tests__/freshness-coverage-guard.test.ts (lines 110-142)",
+    "Verified CLAUDE.md vs AGENTS.md ENTRY-SET parity (ENTRY_SET_MATCH=True)",
+    "Non-destructive robocopy migration into C:\\Users\\jamir\\AppData\\Local\\my_site\\data verified with exact file counts & UTC timestamps preserved (pair_trading supply/archive=30, bars=8930, _backfill=2, coingecko=191, _status=10, _budget=6, identity_probe=2; htf=274; htf-budget=1; direction=1; watchlist.json=239B; equities.json=198B) and originals intact",
+    "Updated external %LOCALAPPDATA%\\my_site\\deploy.psd1 (DataRoot='C:\\Users\\jamir\\AppData\\Local\\my_site\\data', CacheRoot='C:\\Users\\jamir\\AppData\\Local\\my_site\\data\\cache'); retired %LOCALAPPDATA%\\my_site\\perp-site to perp-site.retired-20261206T210722; unregistered mysite-htf-refresh, mysite-perp-collector, mysite-route-feeder",
+    "Live Agent-Probe verified both stopped-API (api_health failed: reason=network_error, exit 1 without crashing when telegram.dat absent) and running-API (api_health ok, exit 0; scheduled mysite-watch-api LastTaskResult=0)",
+    "Single-checkout process topology verified: only one uvicorn (100.112.66.11:8000), one next start (100.112.66.11:3000), and one pair_trading.collector running out of C:\\Users\\jamir\\Documents\\my_site writing heartbeat to C:\\Users\\jamir\\AppData\\Local\\my_site\\data\\cache\\pair_trading\\_collector\\heartbeat.json; zero legacy worktree processes",
+    "Owner interactive step remaining after cutover: run powershell -NoProfile -ExecutionPolicy Bypass -File deploy\\set-telegram-key.ps1 to store DPAPI %LOCALAPPDATA%\\my_site\\telegram.dat"
   ],
   "steps": [
     {
-      "step": "RFC-005 targeted backend suite + negative-case guards + deploy shapes",
-      "command": "$env:UV_FROZEN='1'; uv run --project api python -m pytest api/tests/data/test_creator_pause_cascade.py ... api/tests/pair_trading/test_no_verdict_contract.py -q",
-      "result": "164 passed, 3 teardown errors (live host mysite-pair-collector mutated real pair_trading cache)",
-      "notes": "All 164 test assertions in RFC-005 modules, fitness guards, deploy shapes, and pair_trading connection/verdict contracts passed; the 3 teardown errors are exclusively _real_data_snapshot/_real_files_untouched detecting concurrent writes from live mysite-pair-collector on the owner PC."
+      "step": "Gate 1 (Pre-Cutover): Targeted RFC-001..005 freshness, guard, deploy, watchdog & Pair Trading connection/verdict suite",
+      "command": "$env:UV_FROZEN=\"1\"; uv run --project api python -m pytest api/tests/tooling_guards/test_freshness_coverage_guards.py api/tests/scripts/test_probe_api_health.py api/tests/deploy/test_deploy_config_shape.py api/tests/deploy/test_deploy_collector_shape.py api/tests/deploy/test_deploy_r12_guards_shape.py api/tests/pair_trading/test_bar_store_connection.py api/tests/pair_trading/test_no_verdict_contract.py api/tests/pair_trading/test_collector_deploy.py api/tests/pair_trading/test_supply_archive_launcher.py api/tests/routers/test_pair_trading_freshness.py api/tests/routers/test_freshness_router.py api/tests/routers/test_system_router.py api/tests/data/test_supervisor_store.py api/tests/data/test_freshness_calendars.py api/tests/data/test_circuit_breaker.py api/tests/data/test_quarantine_staging.py api/tests/data/test_freshness_supervisor.py api/tests/data/test_telegram_notifier.py -q",
+      "timestampUtc": "2026-12-06T18:18:05Z",
+      "exitCode": 1,
+      "duration": "176.83s",
+      "result": "167 passed, 3 teardown errors, 0 assertion failures",
+      "notes": "Pre-cutover baseline while legacy host collectors still wrote to repo api/data/cache."
     },
     {
-      "step": "Full backend pytest suite",
-      "command": "$env:UV_FROZEN='1'; uv run --project api python -m pytest api/ -q",
-      "result": "6998 passed, 30 skipped, 13 deselected, 15 failed, 47 errors in 3659.98s",
-      "notes": "Zero RFC-005 regressions. 47 errors + 5 snapshot failures came from concurrent live mysite-collector / mysite-pair-collector writes on the unstopped host; 1 Windows PATH missing bash failure in test_attention_workflow_guard.py; 9 pre-existing failures outside RFC-005 scope (test_sources_finish_status, test_seed_perp x2, test_seed_e2e_equities x4, test_perp_label_scope, test_perp_local_guards)."
+      "step": "Gate 1 (Post-Cutover): Clean rerun of 18-module targeted RFC-001..005 + guard + deploy + Pair Trading suite",
+      "command": "$env:UV_FROZEN=\"1\"; uv run --project api python -m pytest api/tests/tooling_guards/test_freshness_coverage_guards.py api/tests/scripts/test_probe_api_health.py api/tests/deploy/test_deploy_config_shape.py api/tests/deploy/test_deploy_collector_shape.py api/tests/deploy/test_deploy_r12_guards_shape.py api/tests/pair_trading/test_bar_store_connection.py api/tests/pair_trading/test_no_verdict_contract.py api/tests/pair_trading/test_collector_deploy.py api/tests/pair_trading/test_supply_archive_launcher.py api/tests/routers/test_pair_trading_freshness.py api/tests/routers/test_freshness_router.py api/tests/routers/test_system_router.py api/tests/data/test_supervisor_store.py api/tests/data/test_freshness_calendars.py api/tests/data/test_circuit_breaker.py api/tests/data/test_quarantine_staging.py api/tests/data/test_freshness_supervisor.py api/tests/data/test_telegram_notifier.py -q",
+      "timestampUtc": "2026-12-06T20:10:21Z",
+      "exitCode": 0,
+      "duration": "62.49s",
+      "result": "167 passed, 0 failed, 0 errors",
+      "notes": "All 3 prior live-cache teardown errors eliminated after moving mysite-pair-collector to C:\\Users\\jamir\\AppData\\Local\\my_site\\data\\cache and pausing legacy mysite-collector."
     },
     {
-      "step": "Frontend Vitest unit + architectural guard suite",
+      "step": "Gate 1b: Targeted DAG propagation & atomic concurrency tests",
+      "command": "$env:UV_FROZEN=\"1\"; uv run --project api python -m pytest api/tests/data/test_dag_propagation.py api/tests/data/test_atomic_concurrency.py -q",
+      "timestampUtc": "2026-12-06T18:18:30Z",
+      "exitCode": 0,
+      "duration": "2.95s",
+      "result": "5 passed",
+      "notes": "Clean pass."
+    },
+    {
+      "step": "Gate 2: Full backend pytest suite + isolated rerun of transient route_source ordering flake",
+      "command": "$env:UV_FROZEN=\"1\"; uv run --project api python -m pytest api/ -q",
+      "timestampUtc": "2026-12-06T19:52:49Z",
+      "exitCode": 1,
+      "duration": "3750.11s",
+      "result": "6997 passed, 30 skipped, 13 deselected, 16 failed, 44 errors",
+      "notes": "Zero RFC-001..005 regressions. Breakdown of 16 failures + 44 errors: (a) 44 teardown/guard errors and 5 snapshot failures from pre-cutover concurrent live host writes to api/data/cache; (b) 1 Windows PATH missing bash failure in test_attention_workflow_guard.py::test_trends_step_propagates_the_fetcher_exit_code; (c) 1 unrelated transient ordering flake in test_route_source.py::test_once_produces_files_the_real_b2_loader_and_admission_accept (passed 1/1 in 11.78s, exit 0, on isolated rerun at 2026-12-06T19:53:28Z); (d) 9 pre-existing baseline failures outside RFC-005 scope (test_sources_finish_status, test_seed_perp x2, test_seed_e2e_equities x4, test_perp_label_scope, test_perp_local_guards)."
+    },
+    {
+      "step": "Gate 3: Frontend Vitest unit & coverage guard suite",
       "command": "pnpm --filter web test",
-      "result": "96 files passed, 909 tests passed",
-      "notes": "Includes web/lib/__tests__/freshness-coverage-guard.test.ts (4/4) and web/components/system/__tests__/SystemStatusView.test.tsx (2/2)."
+      "timestampUtc": "2026-12-06T18:18:08Z",
+      "exitCode": 0,
+      "duration": "133.77s",
+      "result": "96 files passed (96), 909 tests passed (909)",
+      "notes": "Includes freshness-coverage-guard.test.ts (4/4 incl. 2 negative-case proofs), SystemStatusView.test.tsx (2/2), FreshnessProvider.test.tsx (2/2), ChartStatus.test.tsx (6/6), FreshnessStrip.test.tsx (8/8), ScreenView.test.tsx (18/18), PairView.test.tsx (15/15), co-movement-view.test.tsx (14/14)."
     },
     {
-      "step": "Frontend TypeScript check & production builds",
-      "command": "tsc --noEmit --incremental false; pnpm build:islands; pnpm --filter web build",
-      "result": "exit 0 (1096 island modules; 16 static pages + /pairs/[a]/[b])",
-      "notes": "Clean build after all RFC-005 edits."
+      "step": "Gate 4: TypeScript strict check",
+      "command": "pnpm --filter web exec tsc --noEmit --incremental false",
+      "timestampUtc": "2026-12-06T18:18:45Z",
+      "exitCode": 0,
+      "result": "exit 0",
+      "notes": "Clean."
     },
     {
-      "step": "Playwright full E2E comparison + daily gap suites",
-      "command": "SCREENER_REFRESH_WORKER=0 COMPARISON_E2E=1 pnpm test:e2e",
-      "result": "123 passed + 1 passed (daily-data-gap) = 124 passed, 0 failed, exit 0",
-      "notes": "All routes verified end-to-end including /system live operations view."
+      "step": "Gate 5: Chart islands build & full web production build via deploy\\build-web.ps1",
+      "command": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy\\build-web.ps1",
+      "timestampUtc": "2026-12-06T20:06:45Z",
+      "exitCode": 0,
+      "duration": "94s",
+      "result": "exit 0 (NEXT_PUBLIC_API_BASE_URL=http://100.112.66.11:8000; 1096 island modules; 16 static pages + /pairs/[a]/[b]; build_id=Sj4zHjgGK262LY10SGGLu)",
+      "notes": "Clean production build with build marker written."
     },
     {
-      "step": "Windows PowerShell AST parse + -DryRun & task inspection",
-      "command": "Parser::ParseFile + start-api.ps1 -DryRun + watch-api.ps1 -DryRun + migrate-data-root.ps1 -DryRun + Get-ScheduledTask mysite-*",
-      "result": "PS_PARSE_ERRORS=0; all -DryRun scripts exited 0",
-      "notes": "Live scheduled tasks and host data roots left strictly unmutated awaiting owner sign-off."
+      "step": "Gate 6: Cross-page Playwright E2E + single isolated rerun of transient timeout",
+      "command": "Push-Location web; $env:SCREENER_REFRESH_WORKER=\"0\"; $env:COMPARISON_E2E=\"1\"; pnpm test:e2e; Pop-Location",
+      "timestampUtc": "2026-12-06T18:45:34Z",
+      "exitCode": 1,
+      "duration": "1520s",
+      "result": "122 passed + 1 failed (main suite) + 1 passed (daily-data-gap) = 123 passed, 1 failed",
+      "notes": "Broad run failed 1 test: e2e/chart-comparison.spec.ts:51:7 ('mounted axes, finite endpoints and measured rail: /screener dusk 375') timed out at 15000ms. Isolated rerun passed 1/1 (exit 0) at 2026-12-06T18:50:01Z."
+    },
+    {
+      "step": "Gate 7: Authorized Live Cutover, Robocopy Migration, Task Registration, Agent-Probe & Live HTTP Verification",
+      "command": "migrate-data-root.ps1 + register-tasks.ps1 -IncludeWatchdog + register-collector-task.ps1 + register-archive-task.ps1 + probe_api_health.py + HTTP probes",
+      "timestampUtc": "2026-12-06T20:09:02Z",
+      "exitCode": 0,
+      "result": "migrate-data-root exit 0; register-tasks & pair-trading registrations exit 0; stopped-API probe exit 1 (network_error); live-API probe exit 0 (api_health ok); mysite-watch-api LastTaskResult=0; /api/health, /api/freshness/summary, /api/system/status, /api/pair-trading/collection & all 12 web routes HTTP 200",
+      "notes": "Scheduled tasks: mysite-api (Running), mysite-web (Running), mysite-pair-collector (Running), mysite-watch-api (Ready, PT2M, LastTaskResult=0), mysite-pair-archive (Ready, daily 12:00), mysite-collector (Ready). Legacy perp-site retired; legacy tasks mysite-htf-refresh, mysite-perp-collector, mysite-route-feeder unregistered. In /api/freshness/summary: supervisor_alive=true, pair_trading.retry_allowed=false (observe-only). In /api/system/status: mysite_collector=turned_off_manual ('due for fixing - choice by creator'), mysite_route_feeder=turned_off_cascade, mysite_pair_collector running=true, zero leaked secrets/paths."
+    },
+    {
+      "step": "Gate 8: Risk Evidence Pack validator",
+      "command": "node .claude/skills/vc-risk-evidence-pack/scripts/validate-risk-artifacts.mjs process/general-plans/active/data-freshness-self-healing_04-12-26/harness",
+      "timestampUtc": "2026-12-06T20:11:00Z",
+      "exitCode": 0,
+      "result": "warnings=[], failures=[] (exit 0)",
+      "notes": "All 5 required JSON artifacts valid after post-cutover verification update."
     }
   ]
 }
