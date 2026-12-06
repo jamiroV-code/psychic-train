@@ -13,6 +13,7 @@ const ROUTES = [
   { href: "/bitcoin-context", label: "Bitcoin Context" },
   { href: "/narrative", label: "Narrative" },
   { href: "/pairs", label: "Pairs" },
+  { href: "/pair-trading", label: "Pair Trading" },
   { href: "/onchain", label: "On-chain" },
   { href: "/perp", label: "Perp" },
 ] as const;

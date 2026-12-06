@@ -1,0 +1,53 @@
+[
+ {
+  "universe": [
+   {
+    "name": "kPEPE",
+    "szDecimals": 0,
+    "maxLeverage": 10
+   },
+   {
+    "name": "POL",
+    "szDecimals": 0
+   },
+   {
+    "name": "kSHIB",
+    "szDecimals": 0
+   },
+   {
+    "name": "HYPE",
+    "szDecimals": 2
+   },
+   {
+    "name": "PURR",
+    "szDecimals": 0
+   },
+   {
+    "name": "OLDX",
+    "szDecimals": 0,
+    "isDelisted": true
+   }
+  ]
+ },
+ [
+  {
+   "oraclePx": "0.0098",
+   "markPx": "0.0098"
+  },
+  {
+   "oraclePx": "0.2002"
+  },
+  {
+   "oraclePx": "0.010005"
+  },
+  {
+   "oraclePx": "40.1"
+  },
+  {
+   "oraclePx": "0.2"
+  },
+  {
+   "oraclePx": "1.0"
+  }
+ ]
+]

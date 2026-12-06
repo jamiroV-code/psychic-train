@@ -1,0 +1,349 @@
+---
+name: plan:pair-trading-phase-08-conditions
+description: "Pair Trading - Phase 08: market-condition numbers as a strip on the Screen and Pair views, dated numbers only, no state name or suggestion"
+date: 16-11-26
+metadata:
+  node_type: memory
+  type: plan
+  feature: pair-trading
+  phase: phase-08
+---
+
+# Phase 08 - Market Conditions (Strip on Screen and Pair)
+
+**Program:** pair-trading
+**Umbrella plan:** process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
+**Date**: 16-11-26
+**Complexity**: COMPLEX (one phase of a 9-phase program)
+**Status**: ⏳ PLANNED
+**Phase status:** ⏳ PLANNED
+**Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-08-conditions_REPORT_16-11-26.md (flat in the program task folder)
+**SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
+**Contracts:** pair-trading-contracts_REF_16-11-26.md (sections 4, 8.3, 8.6, 10, 13, 14). **Ownership:** phase-blast-radius-registry.md (Phase 08 rows)
+
+**TL;DR:** After this phase a narrow strip on the Screen view and on the Pair view shows dated numbers describing the market: BTC against its long moving average on several timeframes, the share of the universe above its own average, how spread out coin returns are, how closely coins move together, volume and trade count against their own recent history, and recent volatility. Each number shows its date, the window and how many coins or bars it used. The strip names no state, says nothing about conditions being good or bad, and suggests no timeframe. It adds no view and no tab, and it calls no outside source.
+
+Quick links: [Purpose](#purpose) / [Entry Gate](#entry-gate) / [Checklist](#implementation-checklist) / [Acceptance Criteria](#acceptance-criteria) / [Exit Gate](#exit-gate) / [Verification Evidence](#verification-evidence) / [Handoff](#resume-and-execution-handoff)
+
+---
+
+## Purpose
+
+The trader asked for timing context (US-11; SPEC outcomes 35-37). Research found no validated "good conditions" rule and no rule that picks a timeframe from tape speed (C-19), so this phase delivers the measurements only. It owns AC-18: each number matches a hand-computed value and the strip contains no state name, no good or bad wording and no timeframe suggestion. It is placed after Phase 04 because it adds lines to both pages that Phases 03 and 04 create.
+
+What this phase is not: no regime label, no colour meaning, no threshold line, no computed "tape speed" category, no suggestion, no new source, no new view.
+
+## Overview
+
+Context loaded for this plan: the umbrella, the contracts REF (as amended 16-11-26), the registry, the Phase 01 plan and the frozen SPEC (outcomes 35-37, AC-18, AC-19, AC-20, C-3, C-7, C-8, C-10, C-19, C-20). To load at RESEARCH: the process context files in the handoff and the Phase 02-04 reports.
+
+Inputs from earlier phases (re-read at RESEARCH):
+
+| Need | Where |
+|---|---|
+| US-dollar bars with `volume_usd`, `trade_count`, gaps | `bar_store.read_usd_bars`, `read_bars`, `primary_series` (Phase 02) |
+| `btc-reference` series | `identity.json` `references` block (Phase 02) |
+| Universe | `api/data/pair_trading/universe.py :: load` (Phase 01) |
+| `tf` | `web/lib/pair-trading/selection.ts` (frozen) |
+| Pages and specs received by transfer | `web/app/pair-trading/page.tsx` (after 03), `pair/page.tsx` and `pair-trading-pair.spec.ts` (after 04), `pair-trading-screen.spec.ts` (after 03) |
+
+### Definitions (this plan's technical defaults; confirmed at INNOVATE, each returned with its window and counts)
+
+Every input is a US-dollar bar from a coin's primary series (REF 8.6). A coin whose inputs are incomplete is left out of a cross-coin number and counted as left out; it is never treated as zero or as "below". No bar is filled.
+
+| Number | Definition | Missing state |
+|---|---|---|
+| BTC against its long moving average, per interval (`1h`, `4h`, `1d`) | `close` = newest completed `close_usd` of `btc-reference`; `average` = arithmetic mean of the newest `length` completed closes (default `length` 200); `distance_pct = close / average - 1`. Returns `close`, `average`, `length`, `distance_pct`, bar time. | `not-enough-history` when fewer than `length` bars are stored; `unavailable-input` when a bar or its conversion is missing inside the window, with the number missing |
+| Share of the universe above its own average | At `tf`: among coins whose own average is computable, the count with `close > average`, the count computable, the count left out, and the share = above / computable | `unavailable-input` when no coin is computable |
+| Return dispersion | At `tf` over the newest `window` bars: population standard deviation across coins of each coin's return over the window (`close_usd` at the end / `open_usd` at the window start - 1), with the coin count | `unavailable-input` under two coins |
+| Co-movement | At `tf` over the same window: mean of the pairwise correlations of simple bar returns between coins with every bar of the window present, with the coin count and pair count | `not-enough-history` below the minimum bars; `unavailable-input` under two coins |
+| Relative volume | Per coin: newest completed bar's `volume_usd` divided by the mean `volume_usd` of the `lookback` bars before it. Shown for `btc-reference` and as the median across universe coins with the coin count. Each coin uses its own single series; volumes of different venues are never added. | `unavailable-input` when a lookback bar or its conversion is missing |
+| Relative trade count | Same, with `trade_count`, only for series whose source provides it; the count of coins whose source has no trade count is shown | `missing` when the source has no trade count |
+| Volatility | At `tf` over the window: sample standard deviation of simple bar returns, per bar and not annualised, for `btc-reference` and as the median across universe coins with the coin count | `not-enough-history`, `unavailable-input` |
+| Typical move next to a stated fee (SPEC outcome 37, "can show") | Median absolute bar return per interval. Built only if the owner states the fee figure and where it comes from at this phase's entry; then the fee is shown beside it as the owner's stated number. Not built otherwise, and recorded as not requested. | - |
+
+Defaults for `length`, `window`, `lookback` and the minimum bars are fixed at INNOVATE from the stored history depth (Phase 02 retention) and are part of the response; they are not user-tunable in this phase.
+
+### Execution strategy (vc-agent-strategy-compare, Simple Mode, recorded 16-11-26)
+
+| Signal | Present | Evidence |
+|---|---|---|
+| S1 multi-package (3+) | No | `api/` and `web/` only |
+| S2 schema/API surface | Yes | new public endpoint `/conditions` |
+| S3 3+ viable directions | No | measures listed in REF 10; definitions above |
+| S4 phase program | Yes | 9 phases |
+| S5 depth requested | No | |
+| S6 high-risk class | Yes | public API |
+| S7 5+ files | Yes | about 14 new files, 8 files by transfer |
+
+Score 4/7 (HIGH).
+
+| Strategy | Agent count | Verdict |
+|---|---|---|
+| Sequential | 7 (one per loop step) | **Chosen.** A small strict chain (analytics -> model and router -> seed -> strip -> two pages -> two specs). |
+| Parallel subagents | 1 + 2 (api, web) + 1 merge = 4 for EXECUTE | Rejected: too small to split; the web half needs the final model. |
+| Workflow | P7 x A1 x I1 = 7 | Rejected: no workflow runner in this harness. |
+| Agent team | M2 x R1 = 2 | Rejected: no mid-run coordination is needed and team tooling is unavailable. |
+
+Recommended: sequential, one agent per loop step, opus only for EXECUTE, sonnet elsewhere; EVL by an independent tester. Cost guard not triggered. The owner confirms this before EXECUTE.
+
+---
+
+## Phase Completion Rules
+
+A phase is NOT complete until:
+
+1. **Integration Test** - Works with other system pieces
+2. **Manual Test** - User can perform the action
+3. **Data Verification** - Database/state changes confirmed
+4. **Error Handling** - Failure cases handled gracefully
+5. **User Confirmation** - User says "it works"
+
+Status meanings:
+- ⏳ PLANNED - Not started
+- 🔨 CODE DONE - Written but not E2E tested
+- 🧪 TESTING - Currently being tested
+- ✅ VERIFIED - Tested AND confirmed working (user confirmed)
+- 🚧 BLOCKED - Has issues
+
+After each phase, document:
+- [ ] What was tested manually
+- [ ] Data verified in the store (show command + result)
+- [ ] Errors encountered and fixed
+- [ ] User confirmation received
+
+---
+
+## Entry Gate
+
+- Phases 02, 03 and 04 are ✅ VERIFIED (and therefore 01).
+- This plan's `## Validate Contract` is written by vc-validate-agent (PVL). Today it is a placeholder, so EXECUTE is blocked.
+- The owner said "ENTER EXECUTE MODE" for Phase 08.
+- No source approval is needed: this phase reads the bar store only.
+- One optional owner input, asked at Step 0: whether to show typical move next to a fee, and if so the fee figure and its source. No answer means it is not built.
+- A work branch from the agreed base with a saved test baseline; shared files received by transfer.
+
+---
+
+## Blast Radius
+
+Exact list: `phase-blast-radius-registry.md`, section "Phase 08". Summary:
+
+- New: `api/analytics/pair_trading/conditions.py`; `api/models/pair_trading/conditions.py`; `api/routers/pair_trading/conditions.py`; `api/scripts/pair_trading_seed/conditions.py`; `api/tests/pair_trading/test_conditions*.py`; `web/components/pair-trading/conditions/**`; `web/lib/api/pair-trading/conditions.ts`; `web/lib/types/pair-trading/conditions.ts`; vitest files.
+- By transfer, own lines only: `api/routers/pair_trading/__init__.py` (one import, one include), `api/scripts/seed_e2e_pair_trading.py` (one call), `api/tests/pair_trading/no_verdict.py` and `test_no_verdict_contract.py`, `web/app/pair-trading/page.tsx` and `web/app/pair-trading/pair/page.tsx` (one strip mount each), `web/e2e/pair-trading-screen.spec.ts`, `web/e2e/pair-trading-pair.spec.ts`.
+- Risk tier: RT3 plus Playwright (public API, two shared page files). No provider call, no runtime or deploy change, no island, no new dependency.
+- Not touched: `views.ts` and `SectionNav.tsx` (no view is added), `sources.json`, `collector_jobs.py`, `bar_store.py`, `anchors.py`, `selection.ts`, `common.py`, and the registry's forbidden list (in particular `api/analytics/screener_board.py` and the screener's own indicators).
+
+---
+
+## Implementation Checklist
+
+Each step ends with its own test gate. Names are from the contracts REF. Every number is computed in Python. Every API test module has a module-level autouse fixture depending on `isolated_cache`.
+
+### Step 0 - Pre-phase research (RESEARCH loop step; present findings and STOP)
+
+- [ ] 0.1 Re-read the Phase 02-04 reports and the inputs table; record drift. Record the real stored history depth per interval and which approved bar sources provide `trade_count`.
+- [ ] 0.2 From that depth, propose `length`, `window`, `lookback` and the minimum bars, and say for which intervals the 200-bar average is computable today and from what date the others become computable.
+- [ ] 0.3 Measure the cost of the cross-coin numbers for the eligible count at each `tf` (the pairwise correlation is the largest); decide whether the result is computed per request from the store or needs a small per-bar memo under `cache/pair_trading/` (a store read either way; no provider call).
+- [ ] 0.4 Check every planned field name, text key and visible word against REF 13 and the three existing guard tests. Words that must not appear anywhere in this phase's schema, payload or copy, beyond the gate's lists: regime, state name of any kind, risk-on, risk-off, trending, choppy, favourable, good, bad, strong, weak, fast, slow, recommended, best timeframe.
+- [ ] 0.5 Ask the owner the optional typical-move-and-fee question. Record the test baseline. Present findings. PAUSE.
+
+### Step A - Analytics with golden values
+
+- [ ] A1. `api/analytics/pair_trading/conditions.py :: build_conditions(tf, now) -> ConditionsResult`, one pure function per number in the definitions table, each taking bars and parameters and returning a value with its window start and end, counts and state. Parameters (`length`, `window`, `lookback`, minimum bars) are module constants echoed in every result.
+- [ ] A2. Golden tests `test_conditions_golden.py`, small fixtures with the parameters passed explicitly so every expected value is worked by hand in a comment:
+
+| Number | Fixture | Expected |
+|---|---|---|
+| BTC against its average (`length` 5) | closes 100, 102, 104, 106, 108 | `average` 104, `close` 108, `distance_pct` +3.846% |
+| same, USDT-quoted BTC with a moving conversion | native closes 100 each, conversion closes 1.000, 0.999, 1.001, 1.000, 1.002 | `average` 100.04, `close` 100.20, `distance_pct` +0.160%; the unconverted result (0.000%) is asserted not returned |
+| Share above own average | four coins: two above, one below, one with a missing bar in its window | above 2, computable 3, left out 1, share 66.667% |
+| Return dispersion | three coins with window returns +10%, 0%, -10% | 8.165 percentage points (population standard deviation), coin count 3 |
+| Co-movement | three coins, four bar returns each: A = (+1, -1, +1, -1)%, B = A, C = -A | pair correlations +1, -1, -1; mean -0.3333; coin count 3, pair count 3 |
+| Relative volume (`lookback` 4) | coin A newest 300 after 100, 100, 100, 100; B 50; C 100 | A 3.00, B 0.50, C 1.00; median 1.00, coin count 3 |
+| Relative volume, cross-quote | a USDT coin's `volume_quote` converted bar by bar with a moving rate | hand-computed ratio differs from the unconverted one, which is asserted not returned |
+| Relative trade count | two coins with trade counts (ratios 2.00 and 1.00), one coin whose source has none | median 1.50, coin count 2, without trade count 1; that coin reads `missing` |
+| Volatility | bar returns +1%, -1%, +1%, -1% | sample standard deviation 1.155% per bar; not annualised |
+
+- [ ] A3. State tests `test_conditions_states.py`: fewer bars than `length` gives `not-enough-history` with the count, never a shorter average; one missing bar inside the BTC window gives `unavailable-input` and no average over the remaining bars; a coin with a gap is left out of each cross-coin number and counted; a coin `identity-unverified`, `no-market-data-source` or `conversion-unavailable` is left out and counted; `btc-reference` absent marks only the BTC numbers; a stale bar source marks the numbers `stale` with their bar time; a failed source keeps the last computed numbers dated with `unavailable_since`; no result is 0 because an input was missing; no volumes from two venues are added (each coin's series is one `(source, market)`).
+- [ ] A4. `test_conditions_store_roundtrip.py`: one golden fixture written with `write_bars` and read back through `read_usd_bars` before computing.
+- [ ] A5. Run the touched test files - green.
+
+### Step B - Model, router, gate
+
+- [ ] B1. `api/models/pair_trading/conditions.py`: `ConditionsResponse` with `tf`, `btc_vs_average[]` (per interval: `close`, `average`, `length`, `distance_pct`, `bar_time`), `share_above_average` (`above`, `computable`, `left_out`, `share`), `return_dispersion`, `co_movement`, `relative_volume` (`btc`, `universe_median`, `coin_count`), `relative_trade_count` (same plus `without_trade_count`), `volatility` (`btc`, `universe_median`, `coin_count`), `typical_move[]` and `stated_fee` only if the owner asked for them, `parameters`, `sources`, `generated_at`. Every number is `Sourced[float]`. The model has no string field other than ids, times, units and states: no label, description, category or wording field.
+- [ ] B2. `api/routers/pair_trading/conditions.py`: `GET /api/pair-trading/conditions?tf=`; store reads only; 422 on a bad `tf`. `__init__.py`: one import and one include.
+- [ ] B3. Gate: `ConditionsResponse` and a seeded request per `tf` added to `no_verdict.py` and `test_no_verdict_contract.py`. Extra test `test_conditions_no_state.py`: the schema has no enum or Literal other than `ValueState`, `BarInterval` and source status; every non-id, non-time, non-unit, non-state string field count is zero; the planted-label check goes red when a field named like a state, or a payload string such as a condition name, is planted in this model.
+- [ ] B4. Tests `test_conditions_router.py`: shapes; 422; each number carries its date, window and counts; the response is identical in structure for every `tf` (no `tf` is marked or ordered as preferred); the path list is the earlier phases' paths plus `/conditions`.
+- [ ] B5. Run the touched test files with the three existing guard tests - green.
+
+### Step C - Web: the strip on both views
+
+- [ ] C1. `web/lib/types/pair-trading/conditions.ts`, `web/lib/api/pair-trading/conditions.ts`.
+- [ ] C2. `web/components/pair-trading/conditions/**`: `ConditionsStrip` showing each number with a plain measure name ("BTC vs 200-bar average, 1h", "Share of coins above own average", "Return spread across coins", "Co-movement (mean pair correlation)", "Volume vs own recent average", "Trade count vs own recent average", "Volatility per bar"), its value, its date, and on demand the window, counts, source and conversion source. Missing states through `ValueCell`. One neutral colour for every value: no red or green, no arrow, no icon, no threshold marker, no highlight that depends on the value. No sentence about conditions; the timeframe control stays the user's (the strip reads `tf` from `usePairSelection()` and offers no control of its own).
+- [ ] C3. `web/app/pair-trading/page.tsx` and `web/app/pair-trading/pair/page.tsx`: one strip mount each. No link, tab or page is added; `views.ts` is not edited.
+- [ ] C4. Vitest: each number renders with name, value and date; each missing state renders its phrase; the left-out and without-trade-count counts are visible; the class and style of a value cell are identical for a positive, a negative and a large value (no value-dependent styling); API error keeps the last data with a dated note; rendered-copy check against the gate's word lists plus the Step 0.4 words; mutation-check each distinct render branch once.
+- [ ] C5. Run `pnpm --filter web test` for the touched files, then `pnpm --filter web exec tsc --noEmit --incremental false` - green.
+
+### Step C2 - CoinGecko rows 5, 6 and 7 (owner 19-11-26; storage and cadence owner 20-11-26, O-CG-STORE and O-CG-ENC; REF 16)
+
+- [ ] CG0. RESEARCH: re-read the Demo pages for `/coins/{id}/market_chart`, `/global`, `/coins/categories` and the terms; pin the short `days` value used for row 5's daily latest price (REF 16.1) and confirm row 5 stays at ~529 calls a month (76 monthly history + 14 no-market coins x ~32 daily refreshes; REF 16.2); if the no-market coin count or the calls differ, recompute REF 16.2 and stop for the contract owner if the total passes 9,500. Terms 6.1 is answered (O-CG-STORE 20-11-26): no further owner question.
+- [ ] CG1. `sources.json`: `coingecko-market-chart`, `coingecko-global`, `coingecko-categories` written as REF 16.5 states; ids added to this phase's constant in the sources-gate assertion.
+- [ ] CG2. Adapters through `coingecko_client.py`, stored only through Phase 06 Stage 1's `coingecko_store.py` (DPAPI-encrypted at rest; REF 16.4): `coingecko_market_chart.py` (row 5; series kind `coingecko-aggregate-daily`; the 365-day history is dated history, kept, each daily record stamped with its date and "via CoinGecko"; the latest daily price for `no-market-data-source` coins is a current value), `coingecko_global.py` (row 6), `coingecko_categories.py` (row 7) (rows 6 and 7: newest copy kept, older copies pruned after 48 h); `api/scripts/pair_trading_coingecko_backfill.py` for the one-time 365-day backfill (owner-run, inside the ledger, writes through the same store); job lines in `collector_jobs.py`: row 5 monthly history plus the daily latest price (hourly check, no-market coins whose newest price is older than 23 h, at most 1 per tick), row 6 hourly, row 7 daily (hourly check, older than 23 h). This phase's own lines in the shared job-list assertion `test_collector.py::test_the_committed_job_list_is_explicit_and_ordered` (registry R-4: one constant with its expected factories, appended after Phase 04's; no other phase's line changes). After the pull the owner restarts the collector so the new lines load.
+- [ ] CG3. `api/analytics/pair_trading/coingecko_market.py` and routes `GET /conditions/market` (rows 6 and 7, dated, labelled "CoinGecko") and `GET /conditions/aggregate-prices` (row 5, only for coins whose state is `no-market-data-source`); each route added to the paths assertion. The aggregate series is never read by `read_bars` / `read_usd_bars` or by any `/conditions` number. A current value (row 5 latest price, rows 6 and 7) older than 24 h reads `stale` (`CoinGecko value older than 24 h`); a stored file that fails to decrypt reads `source-unavailable` (`stored CoinGecko file unreadable`), value `None`.
+- [ ] CG4. Web: a CoinGecko market block beside the strip on Screen, and one "CoinGecko aggregate" price cell in `CoinTable.tsx` (by transfer) for no-market coins only, with its date and the stale state when past 24 h.
+- [ ] CG5. Tests `test_coingecko_market_chart.py`, `test_coingecko_global.py`, `test_coingecko_categories.py`, `test_coingecko_market.py`, vitest for the block and the cell: projection drops every unlisted field; the three failure reasons; a coin with a verified market gets no aggregate price; a `/conditions` golden value is unchanged when the aggregate store holds data (no mixing); E2E: the no-market seed coin shows the labelled aggregate price, a market coin does not. Storage (fixed clock, fake codec): the latest aggregate price and a row 6 figure exactly 24 h old read `ok`, at 24 h + 1 s read `stale` with reason `CoinGecko value older than 24 h`; a 365-day history record older than 24 h stays dated history with its date and "via CoinGecko" (not `stale`); a row 6 copy exactly 48 h old is kept, one at 48 h + 1 s pruned, the newest never; an undecryptable file reads `source-unavailable` (`stored CoinGecko file unreadable`) with value `None`, never 0; the bytes on disk are not plain JSON.
+
+### Step D - Seeder, E2E, real-data check
+
+- [ ] D1. `api/scripts/pair_trading_seed/conditions.py` (`seed`, `check`) and one call in `seed_e2e_pair_trading.py`: through the real writers and the real analytics, enough bars for one interval's BTC average with a hand-computed manifest value, one interval with too few bars (`not-enough-history`), a coin left out by a gap, a coin whose source has no trade count, cross-quote coins with a moving conversion. `check()` fails naming any missing state; `test_seed_conditions.py` proves it.
+- [ ] D2. `web/e2e/pair-trading-screen.spec.ts` and `web/e2e/pair-trading-pair.spec.ts` (added scenarios only): the strip is visible on both views with the same numbers for the same `tf`; the manifest BTC figure matches; the short-history interval reads "not enough history"; each number shows a date; changing `tf` on the page changes the strip's `tf` numbers and nothing in the strip changes `tf`; the strip's visible text contains no word from the gate's lists or the Step 0.4 list; the sub-navigation still shows exactly Screen and Pair.
+- [ ] D3. Owner-PC check on the real store: open both views, record each number with its date and counts, and hand-check one of them (BTC against its average on one interval) from the exchange's own chart.
+- [ ] D4. Full gates once (Exit Gate).
+
+---
+
+## Acceptance Criteria
+
+| ID | Criterion | Proven by |
+|---|---|---|
+| P08-1 (AC-18) | BTC against its long moving average per timeframe matches a hand-computed value, with close, average, length and distance | market-conditions golden-value scenario: `test_conditions_golden.py` |
+| P08-2 (AC-18) | Breadth, dispersion and co-movement match hand-computed values and state how many coins were used and left out | market-conditions golden-value scenario: `test_conditions_golden.py`, `test_conditions_states.py` |
+| P08-3 (AC-18) | Relative volume, relative trade count and volatility match hand-computed values; a source without trade counts reads as a named missing state | market-conditions golden-value scenario: `test_conditions_golden.py` |
+| P08-4 (AC-18, SPEC outcome 35) | Every number is dated and carries its window | conditions dated-numbers scenario: `test_conditions_router.py`; vitest; E2E |
+| P08-5 (AC-18, SPEC outcome 36) | No state name, no good or bad wording, no timeframe suggestion, in the schema, the payload or the strip; no value-dependent colour | conditions no-state-name scenario: `test_conditions_no_state.py`, `test_no_verdict_contract.py`, vitest styling and copy checks, E2E copy check |
+| P08-6 (REF 8.6) | All numbers come from US-dollar bars; unconverted results are proven not returned | `test_conditions_golden.py` cross-quote rows |
+| P08-7 (C-3, C-8) | Too little history, a gap or a missing conversion gives a named state, never a shortened window, a fill or a zero | `test_conditions_states.py` |
+| P08-8 (part of AC-19) | No verdict field, value or wording in `/conditions` or the strip | `test_no_verdict_contract.py` with this phase's lists; three existing guards |
+| P08-9 (part of AC-20) | With a bar source or the conversion source failed or stale, the affected numbers are marked with their time and the rest are unaffected | conditions source-failure-and-staleness scenario: `test_conditions_states.py`, vitest |
+| P08-10 (program rule) | The strip is shown on Screen and on Pair; the workspace still has exactly the views built so far (Screen, Pair) and no new tab | E2E on both specs |
+| P08-11 (real data) | The strip shows real approved-source numbers on the owner's PC | owner-PC check D3 |
+| P08-12 (REF 16 rows 5-7) | Global and category figures are dated and labelled CoinGecko; the CoinGecko aggregate price appears only for no-market coins, labelled, refreshed daily, and never feeds a ratio, return or condition number; current values are `stale` past 24 h; stored files are DPAPI-encrypted and a decrypt failure reads `source-unavailable`, never 0 (O-CG-STORE, O-CG-ENC 20-11-26) | Step CG5 tests, vitest, E2E |
+
+---
+
+## Exit Gate
+
+Run once, after the last edit, from the repo root (RT3 plus Playwright):
+
+```bash
+uv run --project api pytest api/tests/pair_trading -q
+# Expected: all passed
+
+UV_FROZEN=1 uv run --project api pytest api/ -q
+# Expected: no failure beyond the saved baseline
+
+pnpm --filter web test
+# Expected: no failure beyond the saved baseline
+
+pnpm --filter web exec tsc --noEmit --incremental false
+# Expected: exit 0
+
+cd web && pnpm build:islands
+# Expected: exit 0 (no island is added in this phase)
+
+cd web && SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-screen pair-trading-pair pairs
+# Expected: all pass; pairs.spec.ts unmodified
+
+git diff --stat <base>..HEAD -- web/lib/pair-trading/views.ts web/components/pair-trading/SectionNav.tsx api/data/pair_trading/bar_store.py api/data/pair_trading/collector_jobs.py api/data/pair_trading/sources.json api/analytics/pair_trading/anchors.py web/lib/pair-trading/selection.ts api/models/pair_trading/common.py api/analytics/screener_board.py api/routers/pairs.py web/app/pairs .github
+# Expected: empty
+```
+
+- All checklist items checked; hand workings for every golden row are in the test file.
+- Regression: Phase 01-04 gates and `/pairs` E2E pass unchanged; the Screen and Pair scenarios of earlier phases still pass in the two extended specs.
+- Owner-PC check D3 recorded.
+- Independent tester re-ran the gates; the owner confirmed the strip on both views (User Confirmation).
+- Phase report written to the report destination above.
+
+What green proves: AC-18. What it does not prove: that any of these numbers says anything about pair results (the SPEC lists that as an unproven research candidate).
+
+---
+
+## Blockers That Would Justify BLOCKED Status
+
+- Phase 02, 03 or 04 not VERIFIED, the validate-contract still a placeholder, or no "ENTER EXECUTE MODE" from the owner.
+- No `btc-reference` series with reviewed identity: the BTC numbers cannot be shown on real data.
+- Stored history is shorter than `length` on every interval: the BTC average reads "not enough history" everywhere and AC-18 cannot be proven on real data until history accumulates; this goes to the owner rather than shortening the average silently.
+- No approved bar source provides trade counts: relative trade count reads `missing` for every coin; reported to the owner as a coverage fact, and AC-18's trade-count number is proven on the seed only with that stated.
+- A needed edit falls outside the Phase 08 registry rows.
+- An existing guard test, `pairs.spec.ts` or an earlier phase's gate fails because of this phase's change.
+
+---
+
+## Phase Loop Progress
+
+Orchestrator reads this before deciding which subagent to spawn next. The canonical 7-step inner loop
+`R → I → P → PVL → E → EVL → UP` SKIPS SPEC (SPEC ran once in the outer program loop).
+
+- [ ] 1. RESEARCH — research-agent: Step 0 done; Phase 02-04 reports read; test context loaded; plan drift checked; findings shown to the owner
+- [ ] 2. INNOVATE — innovate-agent: parameters and compute approach confirmed; Decision Summary written
+- [ ] 3. PLAN-SUPPLEMENT — plan-agent: this plan updated with the fixed parameters and the owner's answer on typical move and fee; Inner Loop Refresh Note if sections changed (or "n/a — research clean")
+- [ ] 4. PVL — vc-validate-agent: full V1-V7; validate-contract written per `.claude/skills/vc-validate-findings/references/example-validate-output.md` (Status / Gate / Plan updates applied / Execute-agent instructions / Test gates / High-risk pack / Backlog artifacts / Known gaps / Accepted by); then STOP for the owner
+- [ ] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 08; all checklist items done; per-step test gates green
+- [ ] 6. EVL — independent tester: all gates green; regression checked; EVL HANDOFF SUMMARY written
+- [ ] 7. UPDATE PROCESS — phase report written, umbrella state updated, commit done; then STOP for the owner
+
+**Validate-contract required before execute.** If step 4 (PVL) is unchecked or `## Validate Contract`
+reads "(placeholder — vc-validate-agent writes this section before EXECUTE)", the orchestrator must
+spawn vc-validate-agent first. A partial contract missing Plan updates applied / Execute-agent
+instructions / Test gates is treated as a placeholder. This program is supervised: a written contract
+is still not permission to execute.
+
+---
+
+## Touchpoints
+
+- Created: the Phase 08 rows of `phase-blast-radius-registry.md` (listed under Blast Radius above).
+- Edited by transfer, own lines only: `api/routers/pair_trading/__init__.py`, `api/scripts/seed_e2e_pair_trading.py`, `api/tests/pair_trading/no_verdict.py`, `test_no_verdict_contract.py`, `web/app/pair-trading/page.tsx`, `web/app/pair-trading/pair/page.tsx`, `web/e2e/pair-trading-screen.spec.ts`, `web/e2e/pair-trading-pair.spec.ts`.
+- Read only: `bar_store.py`, `identity.py`, `universe.py`, `common.py`, `selection.ts`, `ValueCell.tsx`.
+
+---
+
+## Public Contracts
+
+- New: `GET /api/pair-trading/conditions?tf=`; the `ConditionsStrip` component mounted on `/pair-trading` and `/pair-trading/pair`.
+- Unchanged: every existing route, response and page; the list of views; the screener's own indicators; `/pairs`; all Phase 01-04 contracts.
+- Compatibility rule for later phases: Phase 07 adds its evidence panel to `pair/page.tsx` after this phase and does not move or restyle the strip; no later phase adds a label, state or suggestion to `ConditionsResponse`.
+
+---
+
+## Verification Evidence
+
+| Gate / Scenario | Strategy | Proves SPEC criterion |
+|---|---|---|
+| market-conditions golden-value scenario: `test_conditions_golden.py` (BTC against its average, breadth, dispersion, co-movement, relative volume, relative trade count, volatility; cross-quote rows), `test_conditions_store_roundtrip.py` | Fully-Automated | AC-18 |
+| conditions dated-numbers scenario: `test_conditions_router.py` (date, window, counts on every number), vitest, E2E on both views | Fully-Automated | AC-18 (dated numbers) |
+| conditions no-state-name scenario: `test_conditions_no_state.py`, vitest value-independent styling and copy check, E2E copy check | Fully-Automated | AC-18 (no state name, no good or bad wording, no timeframe suggestion) |
+| no-verdict wording gate: `test_no_verdict_contract.py` with this phase's model and requests + three existing guards | Fully-Automated | AC-18; part of AC-19 |
+| `test_conditions_states.py` (not enough history, gaps, left-out counts, no fill, no zero) | Fully-Automated | C-3, C-8 |
+| conditions source-failure-and-staleness scenario: `test_conditions_states.py`, vitest | Fully-Automated | part of AC-20 |
+| E2E: strip on Screen and Pair, sub-navigation unchanged | Fully-Automated | program rule (three views, no extra tab) |
+| Owner-PC check on the real store with one hand-checked number | Hybrid | real-data requirement for VERIFIED |
+| `pairs.spec.ts` unchanged and green | Fully-Automated | AC-1 regression |
+
+Manual test for the owner after EVL: open Screen and Pair, read the strip on each, change the timeframe and watch the numbers change, open one number's detail to read its date, window and coin counts, and confirm nothing in the strip tells you what to do.
+
+---
+
+## Test Infra Improvement Notes
+
+(none identified yet)
+
+---
+
+## Resume and Execution Handoff
+
+- Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-08-conditions_PLAN_16-11-26.md`
+- Last completed step: not started (plan drafted 16-11-26)
+- Validate-contract status: pending
+- Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md` (as amended 16-11-26); `phase-blast-radius-registry.md`; the Phase 01 plan; the frozen SPEC. To load at RESEARCH: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `tests/all-tests.md`, the Phase 02-04 reports
+- Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-08-conditions_PLAN_16-11-26.md`
+- Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
+- Contract changes: none requested by this phase
+- Next step: after Phase 04 is VERIFIED and the owner confirms, spawn the research agent for RESEARCH (Step 0). Do not execute without the owner's "ENTER EXECUTE MODE" for Phase 08 (RIPER-5).
+
+---
+
+## Validate Contract
+
+(placeholder — vc-validate-agent writes this section before EXECUTE)

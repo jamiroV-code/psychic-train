@@ -1,0 +1,798 @@
+{
+  "sources": [
+    {
+      "id": "attention-universe",
+      "label": "Narrative universe snapshot",
+      "family": "universe",
+      "hosts": [],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "01",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-17",
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "internal: existing attention universe snapshot (api/data/attention/universe_store.py), read through its public functions; phase-01 plan D-1"
+      },
+      "stale_after_seconds": 172800
+    },
+    {
+      "id": "attention-narratives",
+      "label": "Narrative memberships file",
+      "family": "narratives",
+      "hosts": [],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "01",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-17",
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "internal: existing reviewed narratives file (api/data/attention_narratives.json), read through narratives.load_narratives; phase-01 plan D-1"
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "coingecko-coin-detail",
+      "label": "CoinGecko coin detail and exchange tickers",
+      "family": "identity",
+      "hosts": [
+        "api.coingecko.com"
+      ],
+      "docs_url": "https://docs.coingecko.com/reference/coins-id",
+      "key_required": false,
+      "phase": "01",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-17",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-01-identity_PLAN_16-11-26.md#validate-contract (owner approval of probe hosts, 17-11-26)"
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "binance-spot-instruments",
+      "label": "Binance spot exchangeInfo",
+      "family": "identity",
+      "hosts": [
+        "api.binance.com"
+      ],
+      "docs_url": "https://developers.binance.com/docs/binance-spot-api-docs/rest-api/general-endpoints",
+      "key_required": false,
+      "phase": "01",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-17",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-01-identity_PLAN_16-11-26.md#validate-contract (owner approval of probe hosts, 17-11-26)"
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "binance-usdm-instruments",
+      "label": "Binance USD-M exchangeInfo",
+      "family": "identity",
+      "hosts": [
+        "fapi.binance.com"
+      ],
+      "docs_url": "https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Exchange-Information",
+      "key_required": false,
+      "phase": "01",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-17",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-01-identity_PLAN_16-11-26.md#validate-contract (owner approval of probe hosts, 17-11-26)"
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "bybit-instruments",
+      "label": "Bybit instruments-info",
+      "family": "identity",
+      "hosts": [
+        "api.bybit.com"
+      ],
+      "docs_url": "https://bybit-exchange.github.io/docs/v5/market/instrument",
+      "key_required": false,
+      "phase": "01",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-17",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-01-identity_PLAN_16-11-26.md#validate-contract (owner approval of probe hosts, 17-11-26)"
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "hyperliquid-meta",
+      "label": "Hyperliquid meta",
+      "family": "identity",
+      "hosts": [
+        "api.hyperliquid.xyz"
+      ],
+      "docs_url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals",
+      "key_required": false,
+      "phase": "01",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-17",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-01-identity_PLAN_16-11-26.md#validate-contract (owner approval of probe hosts, 17-11-26)"
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "binance-usdm",
+      "label": "Binance USD-M",
+      "family": "bars",
+      "hosts": [
+        "fapi.binance.com"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "02",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": 7200
+    },
+    {
+      "id": "binance-spot",
+      "label": "Binance spot",
+      "family": "bars",
+      "hosts": [
+        "api.binance.com"
+      ],
+      "docs_url": "https://developers.binance.com/docs/binance-spot-api-docs/rest-api/market-data-endpoints#klinecandlestick-data",
+      "key_required": false,
+      "phase": "02",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-17",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_REPORT_16-11-26.md"
+      },
+      "stale_after_seconds": 7200
+    },
+    {
+      "id": "bybit-linear",
+      "label": "Bybit linear",
+      "family": "bars",
+      "hosts": [
+        "api.bybit.com"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "02",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": 7200
+    },
+    {
+      "id": "bybit-spot",
+      "label": "Bybit spot",
+      "family": "bars",
+      "hosts": [
+        "api.bybit.com"
+      ],
+      "docs_url": "https://bybit-exchange.github.io/docs/v5/market/kline",
+      "key_required": false,
+      "phase": "02",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-17",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_REPORT_16-11-26.md"
+      },
+      "stale_after_seconds": 7200
+    },
+    {
+      "id": "hyperliquid-perp",
+      "label": "Hyperliquid perps",
+      "family": "bars",
+      "hosts": [
+        "api.hyperliquid.xyz"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "02",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": 7200
+    },
+    {
+      "id": "binance-usdm-activity",
+      "label": "Binance USD-M funding and open interest",
+      "family": "activity",
+      "hosts": [
+        "fapi.binance.com"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "04",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "bybit-activity",
+      "label": "Bybit funding and open interest",
+      "family": "activity",
+      "hosts": [
+        "api.bybit.com"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "04",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "hyperliquid-activity",
+      "label": "Hyperliquid metaAndAssetCtxs",
+      "family": "activity",
+      "hosts": [
+        "api.hyperliquid.xyz"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "04",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "defillama-emissions",
+      "label": "DefiLlama emissions",
+      "family": "unlocks",
+      "hosts": [
+        "defillama-datasets.llama.fi"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "06",
+      "approval": {
+        "status": "rejected",
+        "date": "2026-11-17",
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1"
+      },
+      "stale_after_seconds": 172800
+    },
+    {
+      "id": "coingecko-supply",
+      "label": "CoinGecko markets",
+      "family": "supply-inputs",
+      "hosts": [
+        "api.coingecko.com"
+      ],
+      "docs_url": "https://docs.coingecko.com/demo/reference/coins-markets",
+      "key_required": true,
+      "phase": "06",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-19",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "pair-trading-contracts_REF_16-11-26.md section 16 (owner decision 2026-11-19)"
+      },
+      "stale_after_seconds": 172800
+    },
+    {
+      "id": "coingecko-coin-profile",
+      "label": "CoinGecko coin profile",
+      "family": "coin-profile",
+      "hosts": [
+        "api.coingecko.com"
+      ],
+      "docs_url": "https://docs.coingecko.com/demo/reference/coins-id",
+      "key_required": true,
+      "phase": "06",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-19",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "pair-trading-contracts_REF_16-11-26.md section 16 (owner decision 2026-11-19)"
+      },
+      "stale_after_seconds": 691200
+    },
+    {
+      "id": "coingecko-tickers",
+      "label": "CoinGecko tickers",
+      "family": "activity",
+      "hosts": [
+        "api.coingecko.com"
+      ],
+      "docs_url": "https://docs.coingecko.com/demo/reference/coins-id-tickers",
+      "key_required": true,
+      "phase": "04",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-19",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "pair-trading-contracts_REF_16-11-26.md section 16 (owner decision 2026-11-19)"
+      },
+      "stale_after_seconds": 172800
+    },
+    {
+      "id": "coingecko-derivatives",
+      "label": "CoinGecko derivatives",
+      "family": "activity",
+      "hosts": [
+        "api.coingecko.com"
+      ],
+      "docs_url": "https://docs.coingecko.com/demo/reference/derivatives-tickers",
+      "key_required": true,
+      "phase": "04",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-19",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "pair-trading-contracts_REF_16-11-26.md section 16 (owner decision 2026-11-19)"
+      },
+      "stale_after_seconds": 172800
+    },
+    {
+      "id": "curated-unlock-schedules",
+      "label": "Curated unlock schedules (project documents)",
+      "family": "unlocks",
+      "hosts": [],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "06",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-18",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md#owner-decisions-2026-11-18-through-main"
+      },
+      "stale_after_seconds": 172800
+    },
+    {
+      "id": "unlock-page-watch",
+      "label": "Cited unlock page check",
+      "family": "unlocks-watch",
+      "hosts": [
+        "bitcoin.org",
+        "chain.link",
+        "developers.tron.network",
+        "ethereum.org",
+        "github.com",
+        "hyperfnd.medium.com",
+        "hyperliquid.gitbook.io",
+        "ripple.com",
+        "whitebit.com",
+        "www.bnbchain.org",
+        "www.near.org"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "06",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-18",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md#owner-decisions-2026-11-18-through-main"
+      },
+      "stale_after_seconds": 172800,
+      "manual_recheck": [
+        {
+          "url": "https://whitebit.com/wbt",
+          "reason": "The page's visible text carries a live WBT price, 24 h volume and 24 h change, so its fingerprint changes on every fetch (live check 2026-11-28); owner: not watchable, the next curation batch re-checks it by hand",
+          "decided_on": "2026-11-28",
+          "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md#wbt-page-on-the-manual-re-check-list-28-11-26"
+        }
+      ]
+    },
+    {
+      "id": "xrpl-escrow",
+      "label": "XRPL escrow check (Ripple accounts)",
+      "family": "unlocks-onchain",
+      "hosts": [
+        "xrplcluster.com"
+      ],
+      "docs_url": "https://xrpl.org/docs/references/http-websocket-apis/public-api-methods/account-methods/account_objects",
+      "key_required": false,
+      "phase": "06",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-18",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md#owner-decisions-2026-11-18-through-main"
+      },
+      "stale_after_seconds": 172800
+    },
+    {
+      "id": "defillama-exchange-balances",
+      "label": "DefiLlama exchange balances",
+      "family": "supply-exchange-balances",
+      "hosts": [
+        "api.llama.fi"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "06",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "bybit-margin",
+      "label": "Bybit margin borrow",
+      "family": "supply-borrow",
+      "hosts": [
+        "api.bybit.com"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "06",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "okx-margin",
+      "label": "OKX margin borrow",
+      "family": "supply-borrow",
+      "hosts": [
+        "www.okx.com"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "06",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "bybit-announcements",
+      "label": "Bybit announcements",
+      "family": "announcements",
+      "hosts": [
+        "api.bybit.com"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "okx-announcements",
+      "label": "OKX announcements",
+      "family": "announcements",
+      "hosts": [
+        "www.okx.com"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "kucoin-announcements",
+      "label": "KuCoin announcements",
+      "family": "announcements",
+      "hosts": [
+        "api.kucoin.com"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "bitget-announcements",
+      "label": "Bitget announcements",
+      "family": "announcements",
+      "hosts": [
+        "api.bitget.com"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "bithumb-announcements",
+      "label": "Bithumb announcements",
+      "family": "announcements",
+      "hosts": [
+        "api.bithumb.com"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "snapshot-governance",
+      "label": "Snapshot governance",
+      "family": "governance",
+      "hosts": [
+        "hub.snapshot.org"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "07",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "bitstamp-spot",
+      "label": "Bitstamp (USD conversion)",
+      "family": "conversion",
+      "hosts": [
+        "www.bitstamp.net"
+      ],
+      "docs_url": "https://www.bitstamp.net/api/#tag/Market-info/operation/GetOHLCData",
+      "key_required": false,
+      "phase": "02",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-17",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_REPORT_16-11-26.md"
+      },
+      "stale_after_seconds": 7200
+    },
+    {
+      "id": "kraken-spot",
+      "label": "Kraken (USD conversion fallback)",
+      "family": "conversion",
+      "hosts": [
+        "api.kraken.com"
+      ],
+      "docs_url": "https://docs.kraken.com/api-reference/market-data/get-ohlc-data",
+      "key_required": false,
+      "phase": "02",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-20",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_REPORT_16-11-26.md"
+      },
+      "stale_after_seconds": 7200
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "format": 1,
+  "coin_id": "ethereum",
+  "symbol": "ETH",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "ethereum.org",
+      "path_prefix": "/en/",
+      "evidence_url": "https://ethereum.org/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://ethereum.org/en/staking/",
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute",
+      "outcome": "used"
+    },
+    {
+      "url": "https://ethereum.org/en/roadmap/merge/issuance/",
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "staking-issuance",
+      "kind": "rate-based-issuance",
+      "valid_from": "2026-11-27",
+      "rate_percent": "2.5",
+      "rate_text": "2.5% Current APR",
+      "rate_base": "staked-supply",
+      "rate_base_text": "Total ETH staked",
+      "rate_base_source_url": null,
+      "stated_rule": {
+        "rule_text": "The exact staking issuance fluctuates based on the total amount of ETH staked",
+        "initial_rate_percent": null,
+        "yearly_change_percent": null,
+        "floor_rate_percent": null,
+        "source_url": "https://ethereum.org/en/roadmap/merge/issuance/"
+      },
+      "stated_base": {
+        "amount": "44188630",
+        "amount_text": "44,188,630 Total ETH staked",
+        "source_url": "https://ethereum.org/en/staking/",
+        "checked_at": "2026-11-27"
+      },
+      "recipient_label": "Stakers",
+      "recipient_label_source_url": "https://ethereum.org/en/roadmap/merge/issuance/",
+      "source_url": "https://ethereum.org/en/staking/",
+      "source_published_on": null,
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B01",
+    "approved_on": "2026-11-28",
+    "approved_by": "owner",
+    "content_sha256": "11623ed0671e4623251817fb7438bc09bea593a4e471dc94ce0ce01f73dc6abf",
+    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b01b (owner 2026-11-28: \"Approve all five as shown\")"
+  }
+}

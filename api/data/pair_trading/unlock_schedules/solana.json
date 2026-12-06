@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "coin_id": "solana",
+  "symbol": "SOL",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "github.com",
+      "path_prefix": "/anza-xyz/",
+      "evidence_url": "https://solana.com/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://github.com/anza-xyz/solana-sdk/blob/master/inflation/src/lib.rs",
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute",
+      "outcome": "used"
+    },
+    {
+      "url": "https://github.com/anza-xyz/agave/blob/master/math-utils/src/inflation.rs",
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "inflation",
+      "kind": "rate-based-issuance",
+      "valid_from": "2026-11-27",
+      "rate_percent": null,
+      "rate_text": null,
+      "rate_base": "total-supply",
+      "rate_base_text": "let annual = u128::from(capitalization)",
+      "rate_base_source_url": "https://github.com/anza-xyz/agave/blob/master/math-utils/src/inflation.rs",
+      "stated_rule": {
+        "rule_text": "inflation(year) == MAX(terminal, initial*((1-taper)^year))",
+        "initial_rate_percent": "8",
+        "yearly_change_percent": "-15",
+        "floor_rate_percent": "1.5",
+        "source_url": "https://github.com/anza-xyz/solana-sdk/blob/master/inflation/src/lib.rs"
+      },
+      "stated_base": null,
+      "recipient_label": null,
+      "recipient_label_source_url": null,
+      "source_url": "https://github.com/anza-xyz/solana-sdk/blob/master/inflation/src/lib.rs",
+      "source_published_on": null,
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B01",
+    "approved_on": "2026-11-28",
+    "approved_by": "owner",
+    "content_sha256": "ef6fede97f2a204de0282541dcefdbd6fb3eea0f7c9a427dc8bf2e0ac66bda37",
+    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b01b (owner 2026-11-28: \"Approve all five as shown\")"
+  }
+}

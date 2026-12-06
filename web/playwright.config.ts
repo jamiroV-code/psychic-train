@@ -20,6 +20,7 @@ export default defineConfig({
   testMatch: D18 ? "daily-data-gap.spec.ts" : [
     "contrast.spec.ts", "chart-comparison.spec.ts", "screener.spec.ts", "equities.spec.ts",
     "layout.spec.ts", "live-refresh.spec.ts", "equities-live.spec.ts", "brussels-time.spec.ts",
+    "pair-trading-screen.spec.ts", "pair-trading-pair.spec.ts",
   ],
   // These specs drive two real servers; a flaky-retry would hide a genuine
   // ordering bug rather than surface it.

@@ -1,0 +1,18 @@
+{
+ "symbol": "PUMPUSDT",
+ "time": 1763546400000,
+ "constituents": [
+  {
+   "exchange": "binance",
+   "symbol": "PUMPUSDT",
+   "price": "0.00500000",
+   "weight": "0.6"
+  },
+  {
+   "exchange": "bybit",
+   "symbol": "PUMPUSDT",
+   "price": "0.00500000",
+   "weight": "0.4"
+  }
+ ]
+}

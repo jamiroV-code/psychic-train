@@ -1,0 +1,176 @@
+{
+  "as_of": "2026-11-17",
+  "status": "proposed",
+  "coins": {
+    "pump-fun": {
+      "symbol": "PUMP",
+      "alt_ids": [],
+      "markets": [
+        {
+          "source_id": "bybit-linear",
+          "market": "PUMPFUNUSDT",
+          "kind": "perp",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "third-party-mapping",
+            "ref": "fixture: mapping names pump-fun",
+            "checked_at": "2026-11-17"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null
+        },
+        {
+          "source_id": "binance-usdm",
+          "market": "PUMPUSDT",
+          "kind": "perp",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "unverified",
+          "evidence": {
+            "method": "venue-field",
+            "ref": "fixture: same ticker, mapping disputed",
+            "checked_at": "2026-11-17"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null
+        }
+      ],
+      "lineage": []
+    },
+    "polygon-ecosystem-token": {
+      "symbol": "POL",
+      "alt_ids": [
+        "matic-network"
+      ],
+      "markets": [
+        {
+          "source_id": "binance-spot",
+          "market": "POLUSDT",
+          "kind": "spot",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "venue-announcement",
+            "ref": "fixture: venue swap notice",
+            "checked_at": "2026-11-17"
+          },
+          "listing_start": {
+            "date": "2024-09-13",
+            "at": "2024-09-13T10:00:00Z",
+            "basis": "venue-announcement"
+          },
+          "valid_from": null,
+          "valid_to": null
+        },
+        {
+          "source_id": "binance-spot",
+          "market": "MATICUSDT",
+          "kind": "spot",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "legacy",
+          "evidence": {
+            "method": "venue-announcement",
+            "ref": "fixture: venue swap notice",
+            "checked_at": "2026-11-17"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": "2024-09-10"
+        }
+      ],
+      "lineage": [
+        {
+          "prior_symbol": "MATIC",
+          "change": "rename",
+          "ratio": null,
+          "effective_date": "2024-09-10",
+          "evidence": {
+            "ref": "fixture: venue swap notice"
+          }
+        }
+      ]
+    },
+    "shiba-inu": {
+      "symbol": "SHIB",
+      "alt_ids": [],
+      "markets": [
+        {
+          "source_id": "binance-usdm",
+          "market": "1000SHIBUSDT",
+          "kind": "perp",
+          "quote": "USDT",
+          "multiplier": 1000,
+          "status": "verified",
+          "evidence": {
+            "method": "venue-field",
+            "ref": "fixture: contract size field 1000",
+            "checked_at": "2026-11-17"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": null,
+          "valid_to": null
+        }
+      ],
+      "lineage": []
+    },
+    "sky": {
+      "symbol": "SKY",
+      "alt_ids": [],
+      "markets": [
+        {
+          "source_id": "binance-spot",
+          "market": "SKYUSDT",
+          "kind": "spot",
+          "quote": "USDT",
+          "multiplier": 1,
+          "status": "verified",
+          "evidence": {
+            "method": "venue-field",
+            "ref": "fixture: venue instrument list",
+            "checked_at": "2026-11-17"
+          },
+          "listing_start": {
+            "date": null,
+            "at": null,
+            "basis": "unknown"
+          },
+          "valid_from": "2024-09-18",
+          "valid_to": null
+        }
+      ],
+      "lineage": [
+        {
+          "prior_symbol": "MKR",
+          "change": "redenomination",
+          "ratio": null,
+          "effective_date": "2024-09-18",
+          "evidence": {
+            "ref": "fixture: redenomination notice"
+          }
+        }
+      ]
+    }
+  }
+}

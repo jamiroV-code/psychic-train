@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "coin_id": "dogecoin",
+  "symbol": "DOGE",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "github.com",
+      "path_prefix": "/dogecoin/dogecoin/",
+      "evidence_url": "https://dogecoin.com/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://github.com/dogecoin/dogecoin/blob/master/doc/FAQ.md",
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute",
+      "outcome": "used"
+    },
+    {
+      "url": "https://github.com/dogecoin/dogecoin/blob/master/doc/FAQ.md",
+      "checked_at": "2026-11-28",
+      "reviewer": "P06S1Execute",
+      "outcome": "checked-schedule-unchanged"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "block-reward",
+      "kind": "continuous-emission",
+      "kind_text": null,
+      "date": "2026-11-27",
+      "date_precision": "day",
+      "end": null,
+      "tokens": null,
+      "tokens_derivation": null,
+      "derivation_inputs": null,
+      "tokens_per_year": "5256000000",
+      "rate_basis": "'a permanent reward of 10,000 Dogecoin per block' x 525,600 one-minute blocks per year (target time, computed)",
+      "recipient_label": "miners",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://github.com/dogecoin/dogecoin/blob/master/doc/FAQ.md",
+      "source_published_on": null,
+      "checked_at": "2026-11-27",
+      "reviewer": "P06S1Execute"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B01",
+    "approved_on": "2026-11-28",
+    "approved_by": "owner",
+    "content_sha256": "c8021b5f10801904032609a94e95d5dd4b957cb57da2c8f3b36bf4d76beaa65a",
+    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b01-recheck (owner 2026-11-28: \"Approve the four 'checked unchanged' notes\")"
+  }
+}

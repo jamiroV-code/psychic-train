@@ -1,0 +1,198 @@
+"""Source registry and per-source approval gate (contracts REF section 6, C-12).
+
+`sources.json` lists every candidate source with its approval record. `permits(source_id, action)` is the gate:
+anything but an `approved` row whose scope grants the action is refused, an unknown id or action included (fail
+closed). Adapters build their HTTP client only through `gated_client`, so a refused source never gets a client.
+
+A malformed file fails loudly with the row named; it is never read as "nothing approved".
+
+Per-source run status lives in `cache/pair_trading/_status/<source_id>.json` (written atomically, resolved at call
+time so `SCREENER_CACHE_ROOT` and tests redirect it); `/section` reads it through `status_rows`. A failure keeps
+the last success time and dates the outage with `unavailable_since`.
+
+The registry path is `PAIR_TRADING_SOURCES_PATH` when set (read at call time), else the committed file.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+from dataclasses import dataclass
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Callable, TypeVar
+
+from api.data import cache
+from api.models.pair_trading.common import SourceStatus
+
+ENV = "PAIR_TRADING_SOURCES_PATH"
+DEFAULT_PATH = Path(__file__).resolve().parent / "sources.json"
+ACTIONS = ("collect", "retain", "display", "retain_raw")
+APPROVAL_STATES = ("pending", "approved", "rejected")
+ID_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+C = TypeVar("C")
+
+
+class SourcesError(ValueError):
+    """The source registry is invalid or a source id is unknown; the message names the row."""
+
+
+@dataclass(frozen=True)
+class SourceRow:
+    id: str
+    label: str
+    family: str
+    hosts: tuple[str, ...]
+    docs_url: str | None
+    key_required: bool
+    phase: str
+    approval: dict
+    stale_after_seconds: int | None
+
+
+def path() -> Path:
+    raw = os.environ.get(ENV)
+    return Path(raw) if raw else DEFAULT_PATH
+
+
+def _check(raw, index: int) -> SourceRow:
+    sid = raw.get("id") if isinstance(raw, dict) else None
+    where = f"sources: row {sid!r}" if isinstance(sid, str) else f"sources: row #{index}"
+    if not isinstance(sid, str) or not ID_RE.fullmatch(sid):
+        raise SourcesError(f"{where}: id must be kebab-case")
+    for key in ("label", "family", "phase"):
+        if not isinstance(raw.get(key), str) or not raw[key].strip():
+            raise SourcesError(f"{where}: {key} must be a non-empty string")
+    hosts = raw.get("hosts")
+    if not isinstance(hosts, list) or not all(isinstance(h, str) and h for h in hosts):
+        raise SourcesError(f"{where}: hosts must be a list of host names")
+    if raw.get("docs_url") is not None and not isinstance(raw["docs_url"], str):
+        raise SourcesError(f"{where}: docs_url must be a string or null")
+    if not isinstance(raw.get("key_required"), bool):
+        raise SourcesError(f"{where}: key_required must be true or false")
+    stale = raw.get("stale_after_seconds")
+    if stale is not None and (not isinstance(stale, int) or isinstance(stale, bool) or stale <= 0):
+        raise SourcesError(f"{where}: stale_after_seconds must be a positive integer or null")
+    ap = raw.get("approval")
+    if not isinstance(ap, dict) or ap.get("status") not in APPROVAL_STATES:
+        raise SourcesError(f"{where}: approval.status must be one of {', '.join(APPROVAL_STATES)}")
+    scope = ap.get("scope")
+    if not isinstance(scope, dict) or set(scope) != set(ACTIONS) or not all(
+            isinstance(v, bool) for v in scope.values()):
+        raise SourcesError(f"{where}: approval.scope must hold exactly {', '.join(ACTIONS)} as true or false")
+    if ap["status"] == "approved":
+        if not isinstance(ap.get("date"), str) or not ap["date"]:
+            raise SourcesError(f"{where}: an approved row needs approval.date")
+        try:
+            date.fromisoformat(ap["date"])
+        except ValueError as exc:
+            raise SourcesError(f"{where}: approval.date {ap['date']!r} is not YYYY-MM-DD") from exc
+        if not isinstance(ap.get("record_ref"), str) or not ap["record_ref"].strip():
+            raise SourcesError(f"{where}: an approved row needs approval.record_ref")
+    return SourceRow(id=sid, label=raw["label"], family=raw["family"], hosts=tuple(hosts),
+                     docs_url=raw.get("docs_url"), key_required=raw["key_required"], phase=raw["phase"],
+                     approval=ap, stale_after_seconds=stale)
+
+
+def load() -> dict[str, SourceRow]:
+    """Every row, file order. Raises `SourcesError` naming the row on any defect."""
+    p = path()
+    try:
+        doc = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SourcesError(f"sources: cannot read {p}: {exc}") from exc
+    rows = doc.get("sources") if isinstance(doc, dict) else None
+    if not isinstance(rows, list):
+        raise SourcesError(f"sources: {p} must hold a 'sources' list")
+    out: dict[str, SourceRow] = {}
+    for i, raw in enumerate(rows):
+        row = _check(raw, i)
+        if row.id in out:
+            raise SourcesError(f"sources: duplicate id {row.id!r}")
+        out[row.id] = row
+    return out
+
+
+def get(source_id: str) -> SourceRow:
+    rows = load()
+    if source_id not in rows:
+        raise SourcesError(f"sources: unknown source id {source_id!r}")
+    return rows[source_id]
+
+
+def permits(source_id: str, action: str, rows: dict[str, SourceRow] | None = None) -> bool:
+    """True only for an `approved` row whose scope grants `action`. Unknown id or action: False. `rows` lets a
+    request pass the registry it loaded once, so every check in that request reads the same file state."""
+    row = (load() if rows is None else rows).get(source_id)
+    if row is None or action not in ACTIONS:
+        return False
+    return row.approval["status"] == "approved" and row.approval["scope"][action] is True
+
+
+def gated_client(source_id: str, action: str, factory: Callable[[], C]) -> C | None:
+    """The only way an adapter gets a client: `factory` runs only when `permits` says yes."""
+    return factory() if permits(source_id, action) else None
+
+
+def status_path(source_id: str) -> Path:
+    return cache.CACHE_ROOT / "pair_trading" / "_status" / f"{source_id}.json"
+
+
+def _read_status(source_id: str) -> dict | None:
+    try:
+        doc = json.loads(status_path(source_id).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return doc if isinstance(doc, dict) else None
+
+
+def record_status(source_id: str, *, ok: bool, at: str, reason: str = "") -> None:
+    """Record one run: a success clears the outage; a failure keeps the last success and the first failure time.
+    `reason` is stored either way (a success may carry a note, e.g. partial errors; T-P06-1, 2026-11-28)."""
+    get(source_id)
+    prev = _read_status(source_id) or {}
+    if ok:
+        doc = {"last_success_at": at, "unavailable_since": None, "last_attempt_at": at, "reason": reason}
+    else:
+        doc = {"last_success_at": prev.get("last_success_at"),
+               "unavailable_since": prev.get("unavailable_since") or at, "last_attempt_at": at, "reason": reason}
+    p = status_path(source_id)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    cache._atomic_write_json(doc, p)
+
+
+def _parse(ts: str) -> datetime:
+    if len(ts) == 10:
+        return datetime.fromisoformat(ts).replace(tzinfo=timezone.utc)
+    return datetime.fromisoformat(ts.replace("Z", "+00:00"))
+
+
+def _state(row: SourceRow, last_success: str | None, since: str | None, now: datetime) -> str:
+    if row.approval["status"] != "approved":
+        return "not-approved"
+    if since:
+        return "unavailable"
+    if not last_success:
+        return "not-collected-yet"
+    if row.stale_after_seconds is not None and (now - _parse(last_success)).total_seconds() > row.stale_after_seconds:
+        return "stale"
+    return "ok"
+
+
+def status_rows(*, total: int, covered: dict[str, int], now: datetime,
+                internal_success: dict[str, str | None] | None = None,
+                rows: dict[str, SourceRow] | None = None) -> list[SourceStatus]:
+    """One `SourceStatus` per registry row, file order. `internal_success` gives the last success of a source this
+    site does not fetch itself (the universe snapshot date)."""
+    internal = internal_success or {}
+    out = []
+    for sid, row in (load() if rows is None else rows).items():
+        if sid in internal:
+            last, since = internal[sid], None
+        else:
+            st = _read_status(sid) or {}
+            last, since = st.get("last_success_at"), st.get("unavailable_since")
+        out.append(SourceStatus(source_id=sid, label=row.label, family=row.family,
+                                state=_state(row, last, since, now), last_success_at=last,
+                                unavailable_since=since, covered=covered.get(sid, 0), total=total))
+    return out
