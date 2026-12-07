@@ -11,7 +11,7 @@
       "enabled": true,
       "neurons_per_m_in": 40909,
       "neurons_per_m_out": 290909,
-      "max_tokens": 2000
+      "max_tokens": 10000
     },
     {
       "name": "cloudflare-gpt-oss",
@@ -47,7 +47,7 @@
   "daily_call_budget": 20,
   "min_seconds_between_calls": 60,
   "daily_neuron_cap": 7000,
-  "request_timeout_seconds": 120,
+  "request_timeout_seconds": 240,
   "expiry_days": 7,
   "trends_hold_days": 7,
   "confidence_policy": "send-flagged",

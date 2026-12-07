@@ -124,8 +124,8 @@ def _provider(raw, i: int) -> ProviderConfig:
     for k in ("neurons_per_m_in", "neurons_per_m_out"):
         if not _int(raw[k], 0, 10_000_000):
             _fail(f"{where} {k} must be a whole number from 0 to 10000000")
-    if not _int(raw["max_tokens"], 64, 8000):
-        _fail(f"{where} max_tokens must be a whole number from 64 to 8000")
+    if not _int(raw["max_tokens"], 64, 16000):
+        _fail(f"{where} max_tokens must be a whole number from 64 to 16000")
     if raw["enabled"] and raw["kind"] == "cloudflare" and not (raw["neurons_per_m_in"] and raw["neurons_per_m_out"]):
         _fail(f"{where} an enabled cloudflare provider needs its neuron rates")
     return ProviderConfig(**raw)
