@@ -13,6 +13,10 @@ Read this file only when you need the history of a decision, a past finding, or 
 
 ---
 
+## 2026-12-07 — UPDATE PROCESS: narrative onboarding closeout
+
+- Archived `llm-narrative-onboarding_07-12-26` to `narrative-mindshare/completed/` with REPORT (PRs #255–#259, #261). Added D-36 (no GitHub data collection), D-37 (live-checkout rule), D-38 (LLM provider). architecture.md no longer claims GitHub nightly jobs.
+
 ## 2026-12-07 — No data collection on GitHub (branch claude/no-github-data-jobs, draft PR)
 
 - Removed the six data workflows (attention-refresh, narrative, pairs-refresh, liquidity-backfill, chain-growth, liqtide snapshots); only `ci.yml` remains, guarded by `test_no_github_data_jobs.py`. Snapshot data was already refreshed on the PC by freshness-supervisor datasets.

@@ -7,6 +7,13 @@ date: 07-12-26
 
 # Current State
 
+## LLM narrative onboarding & PC-only data collection (07-12-26)
+
+- **Stamp:** `origin/main` `da71f680` (2026-12-07T19:12+01:00), after PRs #255–#259; #261 (D-35 docs) open.
+- **Live:** narrative bot task `mysite-narrative-bot` running since 2026-12-07 18:49, mode `live`; `mysite-attention-refresh` daily 07:40 (first scheduled run not observed). No GitHub data jobs (D-36).
+- **Unverified / open:** first real sync-main build/swap/rollback; hyperliquid exits 2 until 90-day history; flaky `test_browser_cdp` (real pipe); unpushed local branch `claude/live-comparison-20261206` (2 commits) in `C:/Users/jamir/.omp/wt/comparison-live-20261128` needs owner check.
+- **Report:** `process/features/narrative-mindshare/completed/llm-narrative-onboarding_07-12-26/llm-narrative-onboarding_REPORT_07-12-26.md`.
+
 ## /onchain Quant Workbench & Chart Redesign (07-12-26)
 
 - **Branch & commits:** `claude/onchain-quant-workbench` at `85695342` (branched from `main` `e3bb7148`), comprising `6cc0cd01` (35 files, `RFC-001`..`RFC-005`) + `85695342` (`fix(onchain): out-specify globals.css button rules in overlay island`). Live production build deployed via `deploy\build-web.ps1` (`mysite-web` + `mysite-api` verified on `http://100.112.66.11:3000/onchain`, `HTTP 200`).

@@ -45,6 +45,9 @@ Abbreviations for sources: **RECOVERY** = `process/general-plans/completed/maste
 | D-0 | Original goal: one confidence level that sizes positions | 17-09-26 | superseded by D-1, D-2 |
 | D-33 | Perp trigger exception to D-2 | 21-11-26 | active |
 | D-35 | Temporary North Star override (A.11): unmount BTC legs strip from `/screener` | 06-12-26 | active |
+| D-36 | No data collection on GitHub | 07-12-26 | active |
+| D-37 | Live checkout is never worked in | 07-12-26 | active |
+| D-38 | LLM provider for narrative onboarding | 07-12-26 | active |
 
 ## Entries
 
@@ -304,3 +307,15 @@ Abbreviations for sources: **RECOVERY** = `process/general-plans/completed/maste
 - **Alternatives:** delete BTC legs code and endpoint (rejected: owner wants to revise and restore it later); keep it mounted on `/screener` (rejected by owner).
 - **Consequences:** `/screener` renders zero BTC legs DOM (`btc-leg-chart`, `btc-leg-span`, `btc-signal-point`, `leg-estimate`); `BtcLegChart.test.tsx` and `test_btc_legs_router.py` remain green; D-14 and D-32 remain intact for when the strip is revised and re-mounted. Source: `process/features/charting-indicators/active/screener-equities-polish_02-12-26/screener-equities-polish_SPEC_02-12-26.md` (A.11 / AC13).
 - **Status:** active.
+
+### D-36 No data collection on GitHub
+- **Decision:** all data collection, snapshots and refreshes run on the owner PC (freshness supervisor + scheduled tasks); `.github/workflows/` holds only `ci.yml`, guarded by `test_no_github_data_jobs.py`. Reddit/X stay off behind the `mysite_collector` switch.
+- **Date:** 07-12-26 (PR #259). **Status:** active.
+
+### D-37 Live checkout is never worked in
+- **Decision:** `C:/Users/jamir/documents/my_site` is the live checkout; agents never edit, pull, build or restart there. Work happens in worktrees from `origin/main`; the live checkout updates only via sync-main build/swap/rollback.
+- **Date:** 07-12-26 (PR #258). **Status:** active.
+
+### D-38 LLM provider for narrative onboarding
+- **Decision:** Cloudflare Workers AI free plan; main `@cf/qwen/qwen3.8-27b` (default reasoning, `max_tokens` 10000), fallback `@cf/openai/gpt-oss-120b`; neuron cap 9000/day with a 14-call reserve. OpenRouter/Nemotron dropped over NVIDIA trial terms. Feature mode `live` until the owner disables it; every placement still needs owner approval in Telegram.
+- **Date:** 07-12-26 (PRs #255, #257). **Status:** active.

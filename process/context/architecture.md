@@ -29,7 +29,7 @@ Carved out of all-context.md on 03-10-26. The earlier long-form layout, stack an
 | `api/tests/` | pytest: `analytics/`, `data/`, `routers/`, `scripts/`, `deploy/`, `pair_trading/`, `perp/`, `tooling_guards/` (incl. `test_freshness_coverage_guards.py`) |
 | `<SCREENER_DATA_ROOT>` | External runtime root (Windows `%LOCALAPPDATA%\my_site\data`, Linux `/var/lib/my_site`): `cache/`, `state/supervisor.sqlite3` (WAL), `htf/`, `htf-budget/`, `direction/`, `perp/`, `quarantine/`, `logs/` |
 | `deploy/` | Single-checkout PowerShell launchers (`start-api.ps1`, `start-web.ps1`, `start-collector.ps1`, `build-web.ps1`, `watch-api.ps1`, `set-telegram-key.ps1`, `migrate-data-root.ps1`, `register-tasks.ps1`), `pair-trading/`, `systemd/` (`mysite-{api,web,collector}.service`), `README.md` |
-| `.github/workflows/` | `ci.yml` plus five nightly snapshot/refresh jobs |
+| `.github/workflows/` | `ci.yml` only; no data collection on GitHub (D-36, guarded by `test_no_github_data_jobs.py`) |
 | `process/` | agent harness: context, protocols, plans, `MASTER-PLAN.md` registry, archive index |
 
 ## Runtimes and boundaries
@@ -56,9 +56,9 @@ providers (ccxt/Hyperliquid, FRED, DefiLlama, LiqTide, Farside, CoinGecko,
    -> web (web/lib/api clients -> React pages -> Svelte chart islands)
 ```
 
-- **Writers:** request-time fetches (cache-first), manual scripts in `api/scripts/`, and the scheduled jobs in `.github/workflows/`.
+- **Writers:** request-time fetches (cache-first), manual scripts in `api/scripts/`, the PC freshness supervisor, and PC scheduled tasks (`mysite-attention-refresh`, `mysite-narrative-bot`).
 - **Precompute:** pair statistics are computed offline by `compute_pairs.py` and only read by the router.
-- **Archives:** sources that keep no history (narrative attention, LiqTide, chain growth) are snapshotted nightly and committed, because a missed day cannot be re-fetched.
+- **Archives:** sources that keep no history (narrative attention, LiqTide, chain growth) are snapshotted on the PC into the data root, because a missed day cannot be re-fetched.
 - **Deployment:** the user's home PC, reached only over Tailscale; the web app is a built bundle, so any `web/` change needs a rebuild before it shows. Details: operating-instructions.md and `deploy/README.md`.
 
 **Perp history path (RFC-002 S2, approved 20-11-26; evidence in the task harness):** source adapters write append-only funding-event and closed-day CSV under the Perp root; the separate S1 `metaAndAssetCtxs` snapshot remains forward-only. A shared history lock and per-file lock protect collection and appends. `api/scripts/collect_perp.py` has `hl-snapshot`, `daily`, and resumable `backfill` jobs with sidecars; the PowerShell launcher preserves the S1 default and does not register Scheduler tasks. `/api/perp/series` and `/api/perp/markers` read those stores plus the existing price cache; price reads use cache-only mode with refresh enqueue disabled. See `api/scripts/BOOTSTRAP.md` and `deploy/README.md`.
