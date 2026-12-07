@@ -144,3 +144,13 @@ def test_unknown_callback_and_closed_proposal():
     upd = {"update_id": 9, "callback_query": {"id": "x", "data": "garbage", "from": {"id": int(f.OWNER)},
                                               "message": {"chat": {"id": int(f.CHAT)}}}}
     assert tg.handle_update(upd, f.ctx(r)) == "unknown"
+
+
+def test_redelivered_toggle_is_stale_and_never_inverts():
+    r = f.runner("live", api=f.FakeApi())
+    rec = _open_picker(r, f.sent_coin(r))
+    assert f.press(r, rec, "t", 0) == "toggled"
+    ticked = st.load(rec["id"])["picking"]["ticked"]
+    assert f.press(r, rec, "t", 0) == "stale"          # same update delivered again (old nonce)
+    assert st.load(rec["id"])["picking"]["ticked"] == ticked
+    assert f.press(r, rec, "pg", 0) == "stale"

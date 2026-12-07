@@ -372,12 +372,14 @@ def _picker(rec: dict, ctx: Ctx, cq: dict, action: str, arg: str | None) -> str:
                 return "cap"
             else:
                 ticked.append(nid)
-            st.transition(rec, "picking", actor="owner", reason="toggle", now=now, picking={**pk, "ticked": ticked})
+            # Rotate the nonce: a redelivered toggle (crash before the offset write) is then stale, never re-inverted.
+            st.transition(rec, "picking", actor="owner", reason="toggle", now=now, telegram=_rotate(rec),
+                          picking={**pk, "ticked": ticked})
             _edit(ctx, rec, render_picker(rec, runner))
             _answer(ctx, cq["id"])
             return "toggled"
         if action == "pg" and arg is not None and arg.isdigit():
-            st.update(rec, picking={**pk, "page": int(arg)})
+            st.update(rec, telegram=_rotate(rec), picking={**pk, "page": int(arg)})
             _edit(ctx, rec, render_picker(rec, runner))
             _answer(ctx, cq["id"])
             return "paged"
