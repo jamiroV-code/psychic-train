@@ -11,7 +11,7 @@ metadata:
 # Screener & Equities UI, Chart Clarity, Interactive Time Markers, and Freshness Polish — PLAN
 
 **Date**: 02-12-26 (2026-12-02)
-**Status**: ⏳ VALIDATED (Gate: PASS, 03-12-26) — ready for explicit ENTER EXECUTE MODE. No source, test, or context edits authorized until ENTER EXECUTE MODE.
+**Status**: ✅ VERIFIED (06-12-26) — EVL PASS (A1 86/86, W2 679/679, T1 exit 0, B1 82/82, B2 1/1), live L1 16/16 green, V1 live Dusk visual check PASS; uncommitted on top of checkpoint f06c70e7 in C:\Users\jamir\.omp\wt\comparison-live-20261128.
 **Complexity**: COMPLEX (single integrated plan with 4 dependency-ordered slices under one integration owner — not a multi-phase program).
 
 **TL;DR:** Deliver all 13 owner-requested Screener & Equities polish items (`A.0`–`A.12`, `B.1`) in four ordered slices on worktree `C:\Users\jamir\.omp\wt\comparison-live-20261128` (`claude/comparison-live-20261128`, base `d9987338`): (1) accurate crypto freshness/source identity, copy guard, and `/screener` BTC legs unmount; (2) crisp SVG `compact` charts, SMA-under-Price hierarchy, scoped Dusk dark plots, spaghetti `%` tags without `"reference"`, and Equities cash-session line removal; (3) single-row card headers with icon drill-down, centered native `<dialog>` drill-down, unlinked `1W` own-history framing, and functional `Full history`; (4) single global `Time markers` split control with external pub-sub interactive guide (`Enter` saves, `Escape` cancels), always-visible per-group sort, and centered `<dialog>` Regroup organizer.
@@ -454,7 +454,7 @@ All commands below use exact **Windows PowerShell 5.1** syntax (no bash brace ex
 ## Resume and Execution Handoff
 
 1. **Selected plan file path:** `C:\Users\jamir\documents\my_site\process\features\charting-indicators\active\screener-equities-polish_02-12-26\screener-equities-polish_PLAN_02-12-26.md`
-2. **Last completed phase or step:** `VALIDATE (PVL Cycle 1, Gate: PASS, 03-12-26)` — applied PVL Cycle 1 fix groups P1–P11 + V6 pinpoint fixes P12a–P12c, passed two independent closure audits with 0 FAILs, wrote `## Validate Contract` and `## Autonomous Goal Block`, recorded iteration `1` in `results.tsv`, and strict-validated via `validate-plan-artifact.mjs --strict`.
+2. **Last completed phase or step:** `UPDATE PROCESS (06-12-26)` — EVL PASS (A1 86/86, W2 679/679, T1 exit 0, B1 82/82, B2 1/1), live L1 16/16 green, V1 live Dusk visual check PASS, `D-35` recorded in `process/context/decisions.md`, and `closeout_REPORT_06-12-26.md` written.
 3. **Validate-contract status:** `written (03-12-26, Gate: PASS, generated-by: outer-pvl)`
 4. **Supporting context files loaded:**
    - `C:\Users\jamir\documents\my_site\process\features\charting-indicators\active\screener-equities-polish_02-12-26\screener-equities-polish_SPEC_02-12-26.md`
@@ -463,7 +463,7 @@ All commands below use exact **Windows PowerShell 5.1** syntax (no bash brace ex
    - `C:\Users\jamir\documents\my_site\process\context\tests\all-tests.md`
    - `C:\Users\jamir\documents\my_site\process\features\charting-indicators\active\screener-equities-comparison_27-11-26\screener-equities-comparison_PLAN_27-11-26.md`
    - Target implementation, deploy, and test files verified in `C:\Users\jamir\.omp\wt\comparison-live-20261128` (`api/analytics/screener_board.py`, `api/analytics/chart_health.py`, `api/data/ccxt_adapter.py`, `deploy/_common.ps1`, `web/lib/chart-freshness.ts`, `web/lib/chart-palette.ts`, `web/lib/spaghetti-lines.ts`, `web/lib/chart-end-labels.ts`, `web/lib/chart-session-markers.ts`, `web/lib/island-loader.ts`, `web/lib/use-simple-lines.ts`, `web/islands/comparison-lines.svelte`, `web/islands/simple-lines.svelte`, `web/islands/entry.js`, `web/components/screener/ScreenerBoard.tsx`, `web/components/screener/CoinGroup.tsx`, `web/components/screener/CoinPanel.tsx`, `web/components/screener/CoinActions.tsx`, `web/components/screener/DrillDownView.tsx`, `web/components/screener/SpaghettiChart.tsx`, `web/components/screener/RsiChart.tsx`, `web/components/screener/BtcLegChart.tsx`, `web/components/screener/AddCoinForm.tsx`, `web/components/chart/MiniChart.tsx`, `web/components/chart/ChartMarkersProvider.tsx`, `web/components/chart/TimeMarkersControl.tsx`, `web/components/equities/EquitiesScreener.tsx`, `web/app/screener/page.tsx`, `web/app/equities/page.tsx`, `web/app/globals.css`, `web/playwright.config.ts`, `web/vitest.setup.ts`, `web/e2e/route-inventory.ts`, `web/e2e/contrast.spec.ts`, `web/e2e/chart-comparison.spec.ts`, `web/e2e/screener.spec.ts`, `web/e2e/live-refresh.spec.ts`).
-5. **Next step for a fresh agent picking up mid-execution:** Explicit user `ENTER EXECUTE MODE` -> spawn `vc-execute-agent` (opus, sequential Slices 1->4 in `C:\Users\jamir\.omp\wt\comparison-live-20261128`) -> independent `vc-tester` EVL re-running Validate Contract gates -> owner AC17 live/second-device verification -> `UPDATE PROCESS` (including the `decisions.md` North Star override entry for `A.11`).
+5. **Next step for a fresh agent picking up mid-execution:** owner commit/PR on `claude/comparison-live-20261128` (on top of checkpoint `f06c70e7`) and archive folder `screener-equities-polish_02-12-26/` when ready.
 
 ---
 

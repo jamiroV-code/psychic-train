@@ -44,6 +44,7 @@ Abbreviations for sources: **RECOVERY** = `process/general-plans/completed/maste
 | D-28 | GitHub canonical; branch + PR; agents may self-merge after gates | 29-10-26 (updated 11-11-26) | active |
 | D-0 | Original goal: one confidence level that sizes positions | 17-09-26 | superseded by D-1, D-2 |
 | D-33 | Perp trigger exception to D-2 | 21-11-26 | active |
+| D-35 | Temporary North Star override (A.11): unmount BTC legs strip from `/screener` | 06-12-26 | active |
 
 ## Entries
 
@@ -296,3 +297,10 @@ Abbreviations for sources: **RECOVERY** = `process/general-plans/completed/maste
 - **Contract:** CYCLE → grouped HTF/MTF/LTF → separate PERP. Python computes weighted confirmed input balances, explicitly configured boundaries and bounded symmetric Cycle contributions; horizons do not rewrite each other and Perp never rewrites them. Optional threshold suggestions require explicit acceptance/override. Closed/cache-only observations, missing/stale states, source-version bindings, optimistic concurrency and immutable private history are required.
 - **Scope:** classification labels are confined to the actual direction landmark on `/` and its named implementation files, in addition to the separately approved Perp boundary. Palette acceptance is preserved, not a site-wide verdict exception. No provider activation, real owner confirmation/approval, default trading model or trade is performed by this integration.
 - **Status:** active; implementation and measured publication evidence live in the selected direction-instrument plan and current-state entry.
+
+### D-35 Temporary North Star override (A.11): unmount BTC legs strip from `/screener`
+- **Decision:** (owner, 02-12-26; recorded 06-12-26) unmount `BtcLegChart` / the BTC legs strip from `/screener` for now while keeping `web/components/screener/BtcLegChart.tsx`, `web/components/screener/LegEstimate.tsx`, `web/lib/btc-leg-lines.ts`, and `GET /api/regime/btc-legs` dormant and intact on disk for future revision.
+- **Date:** 06-12-26. **Reason:** owner requested decluttering `/screener` during the Screener & Equities polish pass without deleting the BTC legs implementation or backend route.
+- **Alternatives:** delete BTC legs code and endpoint (rejected: owner wants to revise and restore it later); keep it mounted on `/screener` (rejected by owner).
+- **Consequences:** `/screener` renders zero BTC legs DOM (`btc-leg-chart`, `btc-leg-span`, `btc-signal-point`, `leg-estimate`); `BtcLegChart.test.tsx` and `test_btc_legs_router.py` remain green; D-14 and D-32 remain intact for when the strip is revised and re-mounted. Source: `process/features/charting-indicators/active/screener-equities-polish_02-12-26/screener-equities-polish_SPEC_02-12-26.md` (A.11 / AC13).
+- **Status:** active.
