@@ -70,33 +70,69 @@ try {
     . (Join-Path $RepoPath 'deploy\_common.ps1')
     $config = Import-MySiteConfig -LogName 'sync-main'
     $failed = $false
+    $ip = Wait-TailscaleIPv4 -Config $config
 
     if ($apiDepsChanged) {
-        $ip = Wait-TailscaleIPv4 -Config $config
         $uvArgs = @('sync', '--project', 'api', '--frozen', '--group', 'xreader')
         Write-SyncLog "step: $($config.UvPath) $($uvArgs -join ' ')"
-        & $config.UvPath @uvArgs | Out-Host
-        $uvCode = $LASTEXITCODE
+        Push-Location $config.RepoRoot
+        try {
+            & $config.UvPath @uvArgs | Out-Host
+            $uvCode = $LASTEXITCODE
+        } finally {
+            Pop-Location
+        }
         if ($uvCode -ne 0) {
             Write-SyncLog "failed: uv sync exited $uvCode; mysite-api NOT restarted (still running the old code)"
+            Send-DeployAlert -Config $config -Key 'api_sync_failed' -Reason "uv_sync_exit_$uvCode"
             $failed = $true
         } else {
             Write-SyncLog 'step: uv sync ok; restarting mysite-api'
-            Restart-MySiteTask -TaskName 'mysite-api' -Config $config -ListenIp $ip
+            $apiUp = $false
+            try {
+                Restart-MySiteTask -TaskName 'mysite-api' -Config $config -ListenIp $ip
+                $apiDeadline = (Get-Date).AddSeconds(90)
+                while (-not $apiUp -and (Get-Date) -lt $apiDeadline) {
+                    $apiUp = @(Get-WebPortListenerIds -Port ([int]$config.ApiPort) -LocalAddress $ip).Count -gt 0
+                    if (-not $apiUp) { Start-Sleep -Seconds 2 }
+                }
+            } catch {
+                Write-SyncLog "failed: mysite-api restart threw: $($_.Exception.Message)"
+            }
+            if ($apiUp) {
+                Write-SyncLog 'step: mysite-api restarted and listening'
+                Send-DeployAlert -Config $config -Key 'api_sync_failed' -Resolve
+            } else {
+                Write-SyncLog 'failed: mysite-api is not listening after the restart'
+                Send-DeployAlert -Config $config -Key 'api_sync_failed' -Reason 'api_restart_failed'
+                $failed = $true
+            }
         }
     }
 
     if ($webChanged) {
-        Write-SyncLog 'step: building web (build before restart)'
+        # Build into web\.next-staging while the old server keeps serving web\.next.
+        Write-SyncLog 'step: building web into staging (old server keeps serving)'
         $built = Invoke-LockedWebBuild -Config $config
         if ($built -ne 'ok') {
-            Write-SyncLog "failed: web build $built; mysite-web NOT restarted"
-            if ($built -eq 'failed') { Send-DeployAlert -Config $config -Key 'web_build_failed' -Reason 'sync_main_build_failed' }
+            Write-SyncLog "failed: web build $built; mysite-web NOT restarted (old build still serving)"
+            if ($built -eq 'failed') {
+                # Keep the old build acceptable to start-web after a crash or reboot.
+                Set-WebRollbackPin -Config $config
+                Send-DeployAlert -Config $config -Key 'web_build_failed' -Reason 'sync_main_build_failed'
+            }
             $failed = $true
         } else {
-            Write-SyncLog 'step: web build ok; restarting mysite-web'
-            Send-DeployAlert -Config $config -Key 'web_build_failed' -Resolve
-            Restart-MySiteTask -TaskName 'mysite-web' -Config $config
+            Write-SyncLog 'step: web build ok; swapping it in and restarting mysite-web'
+            $published = Publish-WebBuild -Config $config -Ip $ip
+            if ($published -ne 'ok') {
+                Write-SyncLog "failed: web publish $published; the previous build is serving"
+                Send-DeployAlert -Config $config -Key 'web_build_failed' -Reason "sync_main_publish_$published"
+                $failed = $true
+            } else {
+                Write-SyncLog 'step: new web build is serving'
+                Send-DeployAlert -Config $config -Key 'web_build_failed' -Resolve
+            }
         }
     }
 

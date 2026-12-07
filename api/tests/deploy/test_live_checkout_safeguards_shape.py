@@ -50,20 +50,25 @@ def test_sync_records_old_head_before_pull_and_diffs_after():
     assert 0 <= old < pull < diff
 
 
-def test_sync_web_build_before_web_restart_and_gated_on_success():
+def test_sync_web_stages_build_then_publishes_only_on_success():
     lines = _code(SYNC)
     build = _idx(lines, "Invoke-LockedWebBuild")
     assert build >= 0
     fail = _idx(lines, "$built -ne 'ok'", build)
-    restart = _idx(lines, "Restart-MySiteTask -TaskName 'mysite-web'", build)
-    assert build < fail < restart
-    # the failure branch alerts and marks failure; the restart lives only in the else branch
-    branch = "\n".join(lines[fail:restart])
+    publish = _idx(lines, "Publish-WebBuild -Config $config", build)
+    assert build < fail < publish
+    # the failure branch pins the still-serving build, alerts, marks failure; publish only in else
+    branch = "\n".join(lines[fail:publish])
+    assert "Set-WebRollbackPin" in branch
     assert "Send-DeployAlert" in branch
     assert "$failed = $true" in branch
     assert "} else {" in branch
-    assert _idx(lines, "Restart-MySiteTask -TaskName 'mysite-web'") == restart
-    assert _idx(lines, "if ($failed) { exit 1 }", restart) > restart
+    assert _idx(lines, "Publish-WebBuild") == publish
+    # no direct web restart in sync-main: Publish-WebBuild owns stop/swap/start/rollback
+    assert _idx(lines, "Restart-MySiteTask -TaskName 'mysite-web'") == -1
+    after = "\n".join(lines[publish:])
+    assert "$published -ne 'ok'" in after and "Send-DeployAlert" in after
+    assert _idx(lines, "if ($failed) { exit 1 }", publish) > publish
 
 
 def test_sync_api_deps_use_frozen_xreader_and_restart_only_on_success():
@@ -75,7 +80,41 @@ def test_sync_api_deps_use_frozen_xreader_and_restart_only_on_success():
     assert sync < fail < restart
     branch = "\n".join(lines[fail:restart])
     assert "$failed = $true" in branch and "} else {" in branch
+    assert "Send-DeployAlert -Config $config -Key 'api_sync_failed'" in branch
     assert _idx(lines, "Restart-MySiteTask -TaskName 'mysite-api'") == restart
+    # a restart that does not come up also alerts
+    up_fail = _idx(lines, "'api_restart_failed'", restart)
+    assert up_fail > restart
+
+
+def test_publish_stops_swaps_starts_checks_and_rolls_back():
+    body = _function_body(DEPLOY / "_common.ps1", "Publish-WebBuild")
+    order = [
+        "Stop-ScheduledTask -TaskName 'mysite-web'",
+        "Switch-WebBuild -Config $Config -Mode 'Promote'",
+        "Wait-WebServing",
+        "Switch-WebBuild -Config $Config -Mode 'Rollback'",
+    ]
+    idx = [body.index(token) for token in order]
+    assert idx == sorted(idx)
+    assert "return 'rolled_back'" in body and "return 'ok'" in body
+
+
+def test_swap_renames_folders_and_pins_rollback():
+    body = _function_body(DEPLOY / "_common.ps1", "Switch-WebBuild")
+    assert "Rename-Item" in body
+    assert "Set-WebRollbackPin" in body
+    fresh = _function_body(DEPLOY / "_common.ps1", "Test-WebBuildFresh")
+    assert "WebRollbackPinPath" in fresh
+
+
+def test_staging_dir_is_ignored_and_selected_by_env():
+    ignore = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8")
+    for d in ("web/.next-staging/", "web/.next-previous/", "web/.next-failed/"):
+        assert d in ignore
+    assert "process.env.NEXT_DIST_DIR" in (REPO_ROOT / "web" / "next.config.mjs").read_text(encoding="utf-8")
+    # next build adds <distDir>/types to tsconfig; keep it committed so a PC build leaves the tree clean
+    assert ".next-staging/types/**/*.ts" in (REPO_ROOT / "web" / "tsconfig.json").read_text(encoding="utf-8")
 
 
 def test_sync_triggers_only_on_matching_paths():
@@ -100,6 +139,7 @@ def test_locked_build_uses_exclusive_lock_and_once_per_tree():
     lock = body.index("[System.IO.FileShare]::None")
     record = body.index("Set-Content")
     run = body.index("build-web.ps1")
+    assert "-StageOnly" in body
     # lock first, then record the attempted tree, then build: a crash cannot cause a retry loop
     assert lock < record < run
     assert "Dispose()" in body
@@ -111,10 +151,14 @@ def test_start_web_self_repairs_stale_build_once_then_alerts():
     assert probe >= 0
     build = _idx(lines, "Invoke-LockedWebBuild -Config $config -OncePerTree", probe)
     alert = _idx(lines, "Send-DeployAlert", build)
-    recheck = _idx(lines, "Test-WebBuildFresh -Config $config", build + 1)
     stop = _idx(lines, "Stop-WebPortListener -Config $config", probe)
-    assert probe < build < alert < stop
-    assert build < recheck < stop
+    promote = _idx(lines, "Switch-WebBuild -Config $config -Mode 'Promote'", stop)
+    recheck = _idx(lines, "Test-WebBuildFresh -Config $config", promote)
+    start = _idx(lines, "Start-Process", recheck)
+    assert probe < build < alert < stop < promote < recheck < start
+    rollback = _idx(lines, "Switch-WebBuild -Config $config -Mode 'Rollback'", start)
+    assert rollback > start
+    assert _idx(lines, "Send-DeployAlert", rollback) > rollback
     # exactly one build attempt in start-web
     assert sum("Invoke-LockedWebBuild" in ln for ln in lines) == 1
 

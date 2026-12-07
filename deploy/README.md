@@ -319,13 +319,26 @@ phone means the phone itself — every panel would fail.
 
 ## Restarting safely after a web change (R12 guards)
 
-The supported way to put a web change live:
+Normally `scripts\pc-sync\sync-main.ps1` does this for you after each pull that changes
+`web\`: it builds into `web\.next-staging` while the old server keeps serving `web\.next`,
+then stops `mysite-web`, renames the folders (`.next` -> `.next-previous`,
+`.next-staging` -> `.next`), starts `mysite-web` and checks that the new build id is served.
+If that check fails it swaps the previous build back, starts it again and sends one Telegram
+alert. A failed build changes nothing that is served.
+
+By hand:
 
 1. `Stop-ScheduledTask mysite-web`
 2. `git pull --ff-only`
-3. `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\build-web.ps1`
+3. `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\build-web.ps1` (builds into
+   `web\.next-staging`, then swaps it into `web\.next`; `-StageOnly` skips the swap)
 4. `Start-ScheduledTask mysite-web`
 5. Read `%LOCALAPPDATA%\my_site\logs\web.log` and look for `Smoke check ok`.
+
+If `start-web.ps1` finds a stale build it builds once itself (under the shared build lock,
+at most once per `web\` tree), swaps it in and starts; if that build fails it sends one
+Telegram alert and exits 4. A rolled-back build is pinned in
+`%LOCALAPPDATA%\my_site\web-rollback-pin.txt` so it may keep serving although `web\` moved on.
 
 Run `start-web.ps1` by hand only while the `mysite-web` task is stopped. If you start a
 second copy while the task runs, it stops the running server; the old script then exits
@@ -361,6 +374,7 @@ Exit codes of `build-web.ps1` and `start-web.ps1`:
 | 5 | The web port was not freed, or its listener is a protected process. |
 | 6 | Smoke check failed; the new server was stopped. |
 | 7 | The build marker could not be written. |
+| 8 | `build-web.ps1`: the staged build could not be swapped into `web\.next` (the old build is left in place). |
 
 A failed build keeps pnpm's own exit code. After a passing smoke check, `start-web.ps1`
 exits with the web server's own code when the server ends.

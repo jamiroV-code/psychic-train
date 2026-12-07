@@ -40,9 +40,12 @@ if ($DryRun) {
 }
 
 # Refuse a missing or stale build before touching the running server (exit 4).
-# Self-repair: on a stale build, run one locked build per new web/ tree (no concurrent builds,
-# never twice for the same tree), then check again. A failed build alerts once via Telegram
-# (deduplicated in Python) and exits 4 instead of looping silently.
+# Self-repair: on a stale build, run one locked staged build per new web/ tree (no concurrent
+# builds, never twice for the same tree), swap it in once the port is free, then check again.
+# A failed build alerts once via Telegram (deduplicated in Python) and exits 4 instead of
+# looping silently. If the swapped-in build then fails the smoke check, the previous build is
+# swapped back (and pinned), one alert is sent, and the script exits 6.
+$promote = $false
 if (-not (Test-WebBuildFresh -Config $config -PassThru)) {
     $built = Invoke-LockedWebBuild -Config $config -OncePerTree
     if ($built -ne 'ok') {
@@ -52,12 +55,16 @@ if (-not (Test-WebBuildFresh -Config $config -PassThru)) {
         Write-MySiteLog "Self-repair build $built; not starting the web."
         exit 4
     }
-    Send-DeployAlert -Config $config -Key 'web_build_failed' -Resolve
-    Test-WebBuildFresh -Config $config
+    $promote = $true
 }
 
 # Free the web port (by PID, never by name) so the new server can bind it.
 Stop-WebPortListener -Config $config
+
+if ($promote) {
+    if (-not (Switch-WebBuild -Config $config -Mode 'Promote')) { exit 8 }
+    Test-WebBuildFresh -Config $config
+}
 
 Write-MySiteLog "Starting web on ${ip}:$($config.WebPort)"
 $proc = Start-Process -FilePath $config.PnpmPath -ArgumentList $webArgs -WorkingDirectory $config.RepoRoot -NoNewWindow -PassThru
@@ -69,8 +76,14 @@ if (-not (Invoke-WebSmokeCheck -Config $config -Ip $ip -Process $proc -TimeoutSe
     # The port listener is the node grandchild; stop it first, then the pnpm parent.
     Stop-WebPortListener -Config $config
     Stop-Process -Id $proc.Id -ErrorAction SilentlyContinue
+    if ($promote) {
+        Start-Sleep -Seconds 2
+        $null = Switch-WebBuild -Config $config -Mode 'Rollback'
+        Send-DeployAlert -Config $config -Key 'web_build_failed' -Reason 'self_repair_smoke_failed_rolled_back'
+    }
     exit 6
 }
+if ($promote) { Send-DeployAlert -Config $config -Key 'web_build_failed' -Resolve }
 
 # Deliberately unbounded: the server runs until it stops (D6, as the old foreground call did).
 $proc.WaitForExit()

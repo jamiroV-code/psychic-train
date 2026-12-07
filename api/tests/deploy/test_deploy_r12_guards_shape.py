@@ -98,7 +98,7 @@ def test_stop_helper_protects_system_pids_and_is_bounded():
         assert not assign.search(code), f"{path.name}: assigns an automatic variable"
 
 
-def test_build_web_stops_port_listener_before_build_and_dry_run_is_report_only():
+def test_build_web_frees_port_only_after_staged_build_and_dry_run_is_report_only():
     lines = _code_lines(_read("build-web.ps1"))
     calls = _call_lines(lines, "Stop-WebPortListener")
     assert len(calls) == 2, f"expected exactly two Stop-WebPortListener calls, found {len(calls)}"
@@ -106,9 +106,12 @@ def test_build_web_stops_port_listener_before_build_and_dry_run_is_report_only()
     build = _first_index(lines, "& $config.PnpmPath @buildArgs")
     assert build > end, "the build must run after the dry-run block"
     assert "-ReportOnly" in lines[calls[0]] and begin < calls[0] < end
-    assert "-ReportOnly" not in lines[calls[1]] and end < calls[1] < build
-    assert not any("Remove-WebBuildMarker" in line for line in lines[begin:end + 1]), (
-        "the dry run must not remove the build marker"
+    # staged build: the running server keeps serving until the build succeeded
+    assert "-ReportOnly" not in lines[calls[1]] and calls[1] > build
+    swap = _first_index(lines, "Switch-WebBuild", build)
+    assert calls[1] < swap
+    assert not any("Remove-Item" in line for line in lines[begin:end + 1]), (
+        "the dry run must not remove any build output"
     )
 
 
@@ -158,13 +161,14 @@ def _blocks_after(code: str, opener: str) -> list[str]:
     return blocks
 
 
-def test_build_web_clears_marker_before_build_and_writes_it_only_after_success():
+def test_build_web_clears_staging_before_build_and_writes_marker_only_after_success():
     lines = _code_lines(_read("build-web.ps1"))
     build = _first_index(lines, "& $config.PnpmPath @buildArgs")
-    remove = _first_index(lines, "Remove-WebBuildMarker")
+    remove = _first_index(lines, "Remove-Item -LiteralPath $stagingPath")
     write = _first_index(lines, "Write-WebBuildMarker")
-    assert 0 <= remove < build, "the marker must be removed before the build"
+    assert 0 <= remove < build, "the old staging build must be removed before the build"
     assert write > build, "the marker must be written after the build"
+    assert "-DistDir $script:WebStagingDir" in lines[write], "the marker goes into the staged build"
     guard = next((i for i in range(write - 1, build, -1) if lines[i].strip().startswith("if ")), -1)
     assert guard > build and "$code -eq 0" in lines[guard], "write the marker only when the build exited 0"
     assert any(line.strip() == "exit $code" for line in lines[write:]), "keep exit $code"

@@ -237,17 +237,160 @@ function Stop-WebPortListener {
     Write-MySiteLog "Port ${port}: free."
 }
 
+# The served build lives in web\.next. deploy\build-web.ps1 builds into web\.next-staging
+# (NEXT_DIST_DIR, read by web\next.config.mjs) while the running server keeps serving .next;
+# Switch-WebBuild then renames the folders. The previous build is kept for rollback.
+$script:WebServedDir = '.next'
+$script:WebStagingDir = '.next-staging'
+$script:WebPreviousDir = '.next-previous'
+$script:WebFailedDir = '.next-failed'
+$script:WebRollbackPinPath = Join-Path $script:MySiteHome 'web-rollback-pin.txt'
+
+function Get-WebDistPath {
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [string]$DistDir = '.next'
+    )
+    return (Join-Path (Join-Path $Config.RepoRoot 'web') $DistDir)
+}
+
 function Get-WebBuildMarkerPath {
-    # Inside the build output: every next build clears it, and git already ignores it.
+    # Inside the build output: it moves with the folder on every swap, and git ignores it.
     # Absolute, because the stale check runs before any Set-Location.
-    param([Parameter(Mandatory)][hashtable]$Config)
-    return (Join-Path $Config.RepoRoot 'web\.next\static\build-marker.json')
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [string]$DistDir = '.next'
+    )
+    return (Join-Path (Get-WebDistPath -Config $Config -DistDir $DistDir) 'static\build-marker.json')
 }
 
 function Get-WebBuildIdPath {
-    param([Parameter(Mandatory)][hashtable]$Config)
-    return (Join-Path $Config.RepoRoot 'web\.next\BUILD_ID')
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [string]$DistDir = '.next'
+    )
+    return (Join-Path (Get-WebDistPath -Config $Config -DistDir $DistDir) 'BUILD_ID')
 }
+
+function Switch-WebBuild {
+    # Rename build folders; the web server MUST be stopped first (Windows keeps served files open).
+    # Promote: .next -> .next-previous, .next-staging -> .next (clears any rollback pin).
+    # Rollback: .next -> .next-failed, .next-previous -> .next, and pins the restored build id so
+    # Test-WebBuildFresh accepts it although web/ moved on. Returns $true or $false; never exits.
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [Parameter(Mandatory)][ValidateSet('Promote', 'Rollback')][string]$Mode
+    )
+    $served = Get-WebDistPath -Config $Config -DistDir $script:WebServedDir
+    if ($Mode -eq 'Promote') {
+        $incoming = Get-WebDistPath -Config $Config -DistDir $script:WebStagingDir
+        $outgoing = Get-WebDistPath -Config $Config -DistDir $script:WebPreviousDir
+    } else {
+        $incoming = Get-WebDistPath -Config $Config -DistDir $script:WebPreviousDir
+        $outgoing = Get-WebDistPath -Config $Config -DistDir $script:WebFailedDir
+    }
+    if (-not (Test-Path -LiteralPath $incoming)) {
+        Write-MySiteLog "Web swap ${Mode}: $incoming does not exist; nothing swapped."
+        return $false
+    }
+    try {
+        if (Test-Path -LiteralPath $outgoing) { Remove-Item -LiteralPath $outgoing -Recurse -Force }
+        $hadServed = Test-Path -LiteralPath $served
+        if ($hadServed) { Rename-Item -LiteralPath $served -NewName (Split-Path -Leaf $outgoing) }
+        try {
+            Rename-Item -LiteralPath $incoming -NewName $script:WebServedDir
+        } catch {
+            if ($hadServed) { Rename-Item -LiteralPath $outgoing -NewName $script:WebServedDir }
+            throw
+        }
+    } catch {
+        Write-MySiteLog "Web swap $Mode failed, folders left as they were: $($_.Exception.Message)"
+        return $false
+    }
+    if ($Mode -eq 'Promote') {
+        Remove-Item -LiteralPath $script:WebRollbackPinPath -ErrorAction SilentlyContinue
+    } else {
+        Set-WebRollbackPin -Config $Config
+    }
+    Write-MySiteLog "Web swap ${Mode}: done."
+    return $true
+}
+
+function Set-WebRollbackPin {
+    # Pin the build id now in web\.next so Test-WebBuildFresh accepts it although web/ moved on
+    # (after a rollback, or when a swap failed and the old build must keep serving).
+    param([Parameter(Mandatory)][hashtable]$Config)
+    $pinnedId = ''
+    $idPath = Get-WebBuildIdPath -Config $Config
+    if (Test-Path -LiteralPath $idPath) { $pinnedId = ([System.IO.File]::ReadAllText($idPath)).Trim() }
+    if (-not (Test-Path $script:MySiteHome)) { New-Item -ItemType Directory -Force -Path $script:MySiteHome | Out-Null }
+    Set-Content -LiteralPath $script:WebRollbackPinPath -Value $pinnedId -Encoding ASCII
+    Write-MySiteLog "Web build $pinnedId pinned as the accepted fallback."
+}
+
+function Wait-WebServing {
+    # Poll this PC's own web address until / answers 200 and the served marker matches the
+    # build id now in web\.next. Bounded; returns $true or $false.
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [Parameter(Mandatory)][string]$Ip,
+        [int]$TimeoutSeconds = 120
+    )
+    $ProgressPreference = 'SilentlyContinue'
+    $expectedId = ''
+    $idPath = Get-WebBuildIdPath -Config $Config
+    if (Test-Path -LiteralPath $idPath) { $expectedId = ([System.IO.File]::ReadAllText($idPath)).Trim() }
+    $baseUrl = "http://${Ip}:$($Config.WebPort)"
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        $page = Get-WebSmokeResponse -Url ($baseUrl + '/')
+        if ($page.StatusCode -eq 200) {
+            $served = Get-WebSmokeResponse -Url ($baseUrl + '/_next/static/build-marker.json')
+            $servedId = ''
+            if ($served.StatusCode -eq 200) {
+                try { $servedId = [string](($served.Body | ConvertFrom-Json).build_id) } catch { $servedId = '' }
+            }
+            if ($expectedId -and $servedId -eq $expectedId) {
+                Write-MySiteLog "Web serving check ok: build id $expectedId answers on $baseUrl."
+                return $true
+            }
+        }
+        Start-Sleep -Seconds 2
+    }
+    Write-MySiteLog "Web serving check FAILED: build id $expectedId not served on $baseUrl within ${TimeoutSeconds}s."
+    return $false
+}
+
+function Publish-WebBuild {
+    # sync-main after a successful staged build: stop mysite-web, promote the staged build,
+    # start mysite-web, check it serves. On a failed check: stop, roll back to the previous
+    # build, start again. Returns 'ok', 'swap_failed' (old build still in place, restarted)
+    # or 'rolled_back'. Never exits.
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [Parameter(Mandatory)][string]$Ip
+    )
+    Write-MySiteLog 'Web publish: stopping mysite-web for the folder swap.'
+    Stop-ScheduledTask -TaskName 'mysite-web' -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    Stop-WebPortListener -Config $Config
+    if (-not (Switch-WebBuild -Config $Config -Mode 'Promote')) {
+        Set-WebRollbackPin -Config $Config
+        Start-ScheduledTask -TaskName 'mysite-web'
+        return 'swap_failed'
+    }
+    Start-ScheduledTask -TaskName 'mysite-web'
+    if (Wait-WebServing -Config $Config -Ip $Ip) { return 'ok' }
+    Write-MySiteLog 'Web publish: new build did not serve; rolling back to the previous build.'
+    Stop-ScheduledTask -TaskName 'mysite-web' -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    Stop-WebPortListener -Config $Config
+    $null = Switch-WebBuild -Config $Config -Mode 'Rollback'
+    Start-ScheduledTask -TaskName 'mysite-web'
+    $null = Wait-WebServing -Config $Config -Ip $Ip
+    return 'rolled_back'
+}
+
 
 function Get-ShortSha {
     param([string]$Sha)
@@ -279,24 +422,17 @@ function Invoke-MySiteGit {
     return $out
 }
 
-function Remove-WebBuildMarker {
-    # Called before a build: a failed or running build must leave no marker behind.
-    param([Parameter(Mandatory)][hashtable]$Config)
-    $markerPath = Get-WebBuildMarkerPath -Config $Config
-    if (Test-Path -LiteralPath $markerPath) {
-        Remove-Item -LiteralPath $markerPath
-        Write-MySiteLog 'Build marker removed before the build.'
-    }
-}
-
 function Write-WebBuildMarker {
     # Called only after a successful build, as the last step. Records what was built so
     # start-web.ps1 can refuse a stale build. Nothing secret goes in it. Any failure: exit 7.
-    param([Parameter(Mandatory)][hashtable]$Config)
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [string]$DistDir = '.next'
+    )
     $now = [DateTime]::UtcNow
     $epoch = ConvertTo-MySiteEpoch -Utc $now
-    $markerPath = Get-WebBuildMarkerPath -Config $Config
-    $buildIdPath = Get-WebBuildIdPath -Config $Config
+    $markerPath = Get-WebBuildMarkerPath -Config $Config -DistDir $DistDir
+    $buildIdPath = Get-WebBuildIdPath -Config $Config -DistDir $DistDir
     try {
         if (-not (Test-Path -LiteralPath $buildIdPath)) { throw 'BUILD_ID not found after the build' }
         $buildId = ([System.IO.File]::ReadAllText($buildIdPath)).Trim()
@@ -367,6 +503,11 @@ function Test-WebBuildFresh {
             $reason = 'build output missing or differs from the marker'
         }
     }
+    # A rolled-back build (Switch-WebBuild -Mode Rollback) is accepted although web/ moved on.
+    $pinned = $false
+    if ($null -eq $reason -and (Test-Path -LiteralPath $script:WebRollbackPinPath)) {
+        $pinned = ([System.IO.File]::ReadAllText($script:WebRollbackPinPath)).Trim() -eq [string]$marker.build_id
+    }
     if ($null -eq $reason) {
         try {
             $headCommit = ([string](@(Invoke-MySiteGit -Config $Config -GitArgs @('rev-parse', 'HEAD'))[0])).Trim()
@@ -404,6 +545,10 @@ function Test-WebBuildFresh {
         if ($null -eq $reason -and $newest -gt $builtAt) {
             $reason = "tracked web file newer than the build: $newestPath"
         }
+    }
+    if ($null -ne $reason -and $pinned) {
+        $notes += "Note: serving the rolled-back build $($marker.build_id) although it is stale ($reason)."
+        $reason = $null
     }
     if ($null -ne $reason) {
         $line = "Stale build: $reason. Run deploy\build-web.ps1, then start again."
@@ -483,7 +628,8 @@ function Invoke-LockedWebBuild {
         if ($tree) { Set-Content -LiteralPath $attemptPath -Value $tree -Encoding ASCII }
         $buildScript = Join-Path $Config.RepoRoot 'deploy\build-web.ps1'
         Write-MySiteLog "Web build: starting $buildScript (web tree $(Get-ShortSha $tree))."
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $buildScript | Out-Host
+        # -StageOnly: build into web\.next-staging; the running server is not touched.
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $buildScript -StageOnly | Out-Host
         $code = $LASTEXITCODE
         Write-MySiteLog "Web build: exited with code $code."
         if ($code -eq 0) { return 'ok' }
@@ -500,7 +646,7 @@ function Send-DeployAlert {
     # in the environment, so a web server started later never inherits them. Never throws.
     param(
         [Parameter(Mandatory)][hashtable]$Config,
-        [Parameter(Mandatory)][ValidateSet('web_build_failed')][string]$Key,
+        [Parameter(Mandatory)][ValidateSet('web_build_failed', 'api_sync_failed')][string]$Key,
         [string]$Reason = 'unknown_error',
         [switch]$Resolve
     )
