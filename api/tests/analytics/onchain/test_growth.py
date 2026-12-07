@@ -160,3 +160,57 @@ class TestRealDataRegression:
     def test_base_pre_launch_would_distort(self):
         # pre-launch rows exist in the real data (starts 2023-06-15, launch 2023-08-09)
         assert _fixture("base_active_addresses").index[0] < pd.Timestamp("2023-08-09")
+
+
+class TestSpikeBounds:
+    def test_empty_series(self):
+        b = growth.compute_spike_bounds(pd.Series(dtype=float), pd.Series(dtype=float))
+        assert b == growth.SpikeBounds(None, None, None, [])
+
+    def test_all_zero_and_flat_series_no_cap(self):
+        s_zero = _daily(np.zeros(60))
+        b_zero = growth.compute_spike_bounds(s_zero, growth.ema(s_zero, 28))
+        assert b_zero.y_cap is None and b_zero.peak_value == 0.0 and b_zero.spike_dates == []
+
+        s_flat = _daily(np.full(60, 100.0))
+        b_flat = growth.compute_spike_bounds(s_flat, growth.ema(s_flat, 28))
+        assert b_flat.y_cap is None and b_flat.peak_value == 100.0 and b_flat.spike_dates == []
+
+    def test_min_obs_boundary_29_vs_30(self):
+        vals29 = np.full(29, 100.0)
+        vals29[10] = 1000.0
+        s29 = _daily(vals29)
+        b29 = growth.compute_spike_bounds(s29, growth.ema(s29, 28))
+        assert b29.y_cap is None and b29.peak_value == 1000.0 and b29.spike_dates == []
+
+        vals30 = np.full(30, 100.0)
+        vals30[10] = 1000.0
+        s30 = _daily(vals30)
+        b30 = growth.compute_spike_bounds(s30, growth.ema(s30, 28))
+        assert b30.y_cap is not None and b30.y_cap < 1000.0
+        assert b30.peak_value == 1000.0
+        assert b30.peak_date == date(2020, 1, 11)
+        assert b30.spike_dates == [date(2020, 1, 11)]
+
+    def test_ema_max_drives_cap_when_higher_than_p98_mult(self):
+        # Sustained rise near end + spike: ema_max * 1.05 > p98 * 1.15
+        vals = np.concatenate([np.full(40, 100.0), np.full(20, 400.0)])
+        vals[5] = 1000.0
+        s = _daily(vals)
+        e28 = _daily(np.full(60, 450.0))
+        b = growth.compute_spike_bounds(s, e28)
+        assert b.y_cap == pytest.approx(450.0 * 1.05)
+        assert b.spike_dates == [date(2020, 1, 6)]
+
+    def test_non_finite_stripped(self):
+        vals = np.full(40, 100.0)
+        vals[3] = np.inf
+        vals[4] = -np.inf
+        vals[10] = 600.0
+        s = _daily(vals)
+        e = growth.ema(s.replace([np.inf, -np.inf], np.nan), 28)
+        b = growth.compute_spike_bounds(s, e)
+        assert b.peak_value == 600.0
+        assert b.peak_date == date(2020, 1, 11)
+        assert b.y_cap is not None and np.isfinite(b.y_cap)
+        assert b.spike_dates == [date(2020, 1, 11)]

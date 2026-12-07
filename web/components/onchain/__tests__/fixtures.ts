@@ -19,6 +19,10 @@ function live(id: string, label: string, state: FloorRampState, over: Partial<Ch
       redistributable: true,
       max_gap_days: 1,
       last_as_of_utc: "2026-09-20T23:10:00Z",
+      y_cap: null,
+      peak_value: 1500,
+      peak_date: GRID[5],
+      spike_dates: [],
       points: GRID.map((date, i) => ({
         date,
         value: 1000 + i * 100,
@@ -130,6 +134,7 @@ export function makeResponse(metric: OnchainMetric = "active_addresses", start =
     comparison: {
       normalization_method: "index-100-at-start-ema28",
       alternative_method: "pct-above-180d-low-ema28",
+      statistical_method: "rolling-180d-z-ema28",
       start_date: start,
       log_scale_default: true,
       series: liveIds.map((id) => ({
@@ -138,6 +143,7 @@ export function makeResponse(metric: OnchainMetric = "active_addresses", start =
         rebased_late: id === "robinhood",
         index_values: GRID.map((_, i) => (id === "robinhood" && i < 4 ? null : 100 + i)),
         pct_above_low_values: GRID.map((_, i) => (i < 3 ? null : i * 2)),
+        rolling_z_values: GRID.map((_, i) => (i < 3 ? null : (i - 3) * 0.5)),
       })),
     },
   };

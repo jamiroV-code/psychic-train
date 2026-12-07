@@ -6,6 +6,7 @@ chain list via `load_chains`. Never calls an adapter, never writes.
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+import math
 
 import pandas as pd
 
@@ -16,6 +17,7 @@ from api.analytics.onchain.comparison import (
     DEFAULT_RANGE_DAYS,
     LOG_SCALE_DEFAULT,
     NORMALIZATION_METHOD,
+    STATISTICAL_METHOD,
     build_comparison_series,
 )
 from api.data import cache, growthepie_adapter, l2beat_adapter
@@ -75,8 +77,11 @@ def is_stale(last_as_of_utc: str | None, now: datetime) -> bool:
     return (now - ts.to_pydatetime()) > timedelta(days=STALE_AFTER_DAYS)
 
 
-def _round(v: float) -> float | None:
-    return None if pd.isna(v) else round(float(v), 4)
+def _round(v: float | None) -> float | None:
+    if v is None or pd.isna(v):
+        return None
+    f = float(v)
+    return round(f, 4) if math.isfinite(f) else None
 
 
 def _points(raw: pd.Series, launch_date: str | None) -> list[GrowthPoint]:
@@ -161,6 +166,8 @@ def build_growth_response(
             cdf = cache.read_onchain_series(chain.cross_check.source, chain.id, metric)
             cc = cross_check_summary(raw, _series(cdf).dropna())
         obs_post = post.dropna()
+        e28_post = growth.ema(post, growth.EMA_SPAN)
+        spike_bounds = growth.compute_spike_bounds(post, e28_post)
         chain_status = "stale" if is_stale(last_as_of, now) else "ok"
         chain_last_day = raw.index.max().date().isoformat() if not raw.empty else None
         item = ChainGrowth(
@@ -173,6 +180,10 @@ def build_growth_response(
                 attribution=growthepie_adapter.ATTRIBUTION,
                 redistributable=growthepie_adapter.REDISTRIBUTABLE,
                 max_gap_days=MAX_GAP_DAYS, last_as_of_utc=last_as_of,
+                y_cap=_round(spike_bounds.y_cap),
+                peak_value=_round(spike_bounds.peak_value),
+                peak_date=spike_bounds.peak_date.isoformat() if spike_bounds.peak_date else None,
+                spike_dates=[d.isoformat() for d in spike_bounds.spike_dates],
                 points=_points(raw, chain.launch_date),
             ),
             floor_ramp=FloorRamp(
@@ -206,8 +217,9 @@ def build_growth_response(
             chain_id=cs.chain_id,
             rebase_date=cs.rebase_date.isoformat() if cs.rebase_date else None,
             rebased_late=cs.rebased_late,
-            index_values=[None if v is None else round(v, 4) for v in cs.index_values],
-            pct_above_low_values=[None if v is None else round(v, 4) for v in cs.pct_above_low_values],
+            index_values=[_round(v) for v in cs.index_values],
+            pct_above_low_values=[_round(v) for v in cs.pct_above_low_values],
+            rolling_z_values=[_round(v) for v in cs.rolling_z_values],
         ))
 
     generated_utc = now.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -233,6 +245,7 @@ def build_growth_response(
         chains=chain_items,
         comparison=Comparison(
             normalization_method=NORMALIZATION_METHOD, alternative_method=ALTERNATIVE_METHOD,
+            statistical_method=STATISTICAL_METHOD,
             start_date=start.isoformat(), log_scale_default=LOG_SCALE_DEFAULT, series=comp,
         ),
         chart_health=chart_health_for_status(

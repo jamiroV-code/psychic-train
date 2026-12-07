@@ -69,3 +69,34 @@ def test_ac13_no_raw_value_field():
 def test_defaults():
     assert cmp.LOG_SCALE_DEFAULT is True
     assert cmp.DEFAULT_RANGE_DAYS == 365
+    assert cmp.STATISTICAL_METHOD == "rolling-180d-z-ema28"
+
+
+def test_rolling_z_score_insufficient_history_is_nan():
+    s = _daily(np.linspace(10.0, 20.0, 179))
+    z = cmp.rolling_z_score(s)
+    assert z.isna().all()
+
+
+def test_rolling_z_score_constant_tail_returns_zero():
+    s = _daily(np.full(220, 50.0))
+    z = cmp.rolling_z_score(s)
+    assert z.iloc[:179].isna().all()
+    assert np.allclose(z.iloc[179:].to_numpy(), 0.0)
+
+
+def test_rolling_z_score_positive_shift_and_alignment():
+    vals = np.concatenate([np.full(200, 100.0), np.linspace(100.0, 300.0, 40)])
+    s = _daily(vals)
+    grid = [d.date().isoformat() for d in s.index]
+    cs = cmp.build_comparison_series("x", s, date(2025, 1, 1), grid)
+    assert len(cs.rolling_z_values) == len(grid)
+    assert all(v is None for v in cs.rolling_z_values[:179])
+    assert cs.rolling_z_values[-1] is not None and cs.rolling_z_values[-1] > 1.5
+
+
+def test_clean_strips_non_finite():
+    assert cmp._clean(float("inf")) is None
+    assert cmp._clean(float("-inf")) is None
+    assert cmp._clean(float("nan")) is None
+    assert cmp._clean(1.25) == 1.25

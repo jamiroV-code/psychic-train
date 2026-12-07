@@ -1,0 +1,95 @@
+{
+  "feature": "onchain-activity",
+  "plan_path": "process/features/onchain-activity/active/onchain-quant-workbench_07-12-26/onchain-quant-workbench_PLAN_07-12-26.md",
+  "report_path": "process/features/onchain-activity/active/onchain-quant-workbench_07-12-26/onchain-quant-workbench_REPORT_07-12-26.md",
+  "evl_role": "vc-tester",
+  "verified_at_utc": "2026-12-07T16:18:42Z",
+  "git": {
+    "branch": "claude/onchain-quant-workbench",
+    "head_sha": "6cc0cd013f308eeb5b6573f29581443dd2e489dd",
+    "files_changed_count": 35,
+    "insertions": 3494,
+    "deletions": 527,
+    "ownership_audit": "PASS (35 committed files match plan declared Touchpoints; read-only references untouched; unrelated dirty/untracked files preserved untouched)"
+  },
+  "gates": {
+    "backend_validate_contract": {
+      "command": "$env:UV_FROZEN=\"1\"; uv run --project api python -m pytest api/tests/analytics/onchain/ api/tests/routers/test_onchain_activity_router.py api/tests/scripts/test_seed_onchain_fixture.py api/tests/tooling_guards/test_freshness_coverage_guards.py api/tests/routers/test_uniform_chart_health.py -q",
+      "timestamp_utc": "2026-12-07T16:03:41Z",
+      "duration": "33.34s",
+      "exit_code": 0,
+      "counts": "79 passed, 2 warnings",
+      "status": "PASS"
+    },
+    "frontend_build_islands": {
+      "command": "Remove-Item Env:NEXT_PUBLIC_API_BASE_URL -ErrorAction SilentlyContinue; pnpm --filter web build:islands",
+      "timestamp_utc": "2026-12-07T16:04:24Z",
+      "duration": "14.72s",
+      "exit_code": 0,
+      "details": "1099 modules transformed",
+      "status": "PASS"
+    },
+    "frontend_tsc": {
+      "command": "pnpm --filter web exec tsc --noEmit --incremental false",
+      "timestamp_utc": "2026-12-07T16:04:24Z",
+      "exit_code": 0,
+      "status": "PASS"
+    },
+    "frontend_vitest": {
+      "command": "pnpm --filter web test",
+      "timestamp_utc": "2026-12-07T16:06:20Z",
+      "duration": "109.36s",
+      "exit_code": 0,
+      "counts": "97 test files passed, 924 tests passed",
+      "status": "PASS"
+    },
+    "frontend_next_build": {
+      "command": "Remove-Item Env:NEXT_PUBLIC_API_BASE_URL -ErrorAction SilentlyContinue; pnpm --filter web build",
+      "timestamp_utc": "2026-12-07T16:18:32Z",
+      "duration": "1m22s",
+      "exit_code": 0,
+      "details": "1099 island modules (12.77s), Next.js 15.0.3, 16/16 static pages (/onchain 12.3 kB / 120 kB First Load JS); rebuilt cleanly after ephemeral next dev AC-15 probe",
+      "status": "PASS"
+    },
+    "playwright_targeted_e2e": {
+      "command": "Remove-Item Env:SCREENER_DATA_ROOT -ErrorAction SilentlyContinue; Push-Location web; $env:COMPARISON_E2E=\"1\"; $env:SCREENER_REFRESH_WORKER=\"0\"; pnpm test:e2e -- e2e/onchain.spec.ts e2e/freshness-all-pages.spec.ts e2e/contrast.spec.ts; $code = $LASTEXITCODE; Pop-Location; exit $code",
+      "timestamp_utc": "2026-12-07T16:14:26Z",
+      "duration": "6m44s",
+      "exit_code": 0,
+      "counts": "54 passed (e2e/onchain.spec.ts 22, e2e/contrast.spec.ts 29, e2e/freshness-all-pages.spec.ts 3)",
+      "status": "PASS"
+    }
+  },
+  "real_cache_ac15_probe": {
+    "status": "PASS",
+    "timestamp_utc": "2026-12-07T16:16:47Z",
+    "read_only_isolation": "Copied C:\\Users\\jamir\\AppData\\Local\\my_site\\data\\cache\\onchain (16 parquet files) read-only into scratch directory C:\\Users\\jamir\\.gemini\\antigravity-cli\\brain\\c40ad479-17d7-4d43-99ea-036703d1a630\\scratch\\real_probe_data\\cache\\onchain; live SCREENER_DATA_ROOT and api/data/cache verified untouched (timestamps 7/12/2026 6:49:21..6:49:30 preserved) and live Task Scheduler services untouched",
+    "ephemeral_servers": {
+      "api": "http://127.0.0.1:8019 (uvicorn api.main:app, SCREENER_REFRESH_WORKER=0, stopped cleanly)",
+      "web": "http://127.0.0.1:3019 (next dev -H 127.0.0.1 -p 3019, NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8019, stopped cleanly; followed by clean pnpm --filter web build)"
+    },
+    "runtime_health": {
+      "console_errors": [],
+      "page_errors": [],
+      "failed_api_responses": []
+    },
+    "findings": {
+      "all_cohort": "Log scale shows sparse non-colliding ticks (50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0) and non-overlapping right-rail tags (Robinhood Chain 3607.9, Ethereum 121.9, Optimism 88.9, Arbitrum 81.1, Base 51.3, Polygon 28.1).",
+      "core_cohort": "Clicking Core removes Robinhood Chain and expands Ethereum/Optimism/Arbitrum/Base/Polygon across 50.0..200.0 cleanly.",
+      "z_score_mode": "180d Std-Dev (σ) disables Log scale, renders signed sigma ticks (+0.00σ, +5.00σ), shows Robinhood Chain as 'no data in range' (<180d), and packs Core right-rail tags (+2.91σ..-2.09σ) without overlap.",
+      "per_chain_subgrid_and_spikes": "2-column CSS subgrid aligns every row's 220px plot top to subpixel precision (row1 y=1336.53, row2 y=1751.63, row3 y=2219.91 even with Robinhood Limited-history notice). Arbitrum (1 spike, Peak 1.49M on 2024-05-18 · Capped at 812.39K), Optimism (4 spikes, Peak 402.34K on 2026-11-09 · Capped at 169.85K), Polygon (8 spikes, Peak 2.95M on 2025-12-11 · Capped at 1.49M), and Robinhood Chain (3 spikes, Peak 5.18M on 2026-08-12 · Capped at 835.32K) render crisp ▲ ceiling markers and disclosure chips.",
+      "provenance_and_dusk": "Singular shared provenance bar + collapsible drawer (0 per-card source footers); Dusk palette renders warm dark workbench surrounds with readable contrast across controls, charts, badges, and unavailable cards (Solana, BNB Chain, Tron)."
+    },
+    "screenshots": [
+      "C:\\Users\\jamir\\.gemini\\antigravity-cli\\brain\\e082ef26-c8ef-4cf5-aa43-8174bf6d1890\\scratch\\real_onchain_paper_all.png",
+      "C:\\Users\\jamir\\.gemini\\antigravity-cli\\brain\\e082ef26-c8ef-4cf5-aa43-8174bf6d1890\\scratch\\real_onchain_paper_core.png",
+      "C:\\Users\\jamir\\.gemini\\antigravity-cli\\brain\\e082ef26-c8ef-4cf5-aa43-8174bf6d1890\\scratch\\real_onchain_paper_z.png",
+      "C:\\Users\\jamir\\.gemini\\antigravity-cli\\brain\\e082ef26-c8ef-4cf5-aa43-8174bf6d1890\\scratch\\real_onchain_dusk.png"
+    ]
+  },
+  "known_gaps": [
+    "Full repo-wide pytest api/ and full api/tests/tooling_guards/ were not re-run (Windows bash PATH gap in test_attention_workflow_guard.py and long subprocess guards); targeted onchain + freshness/uniform-chart-health guard suite passed 79/79.",
+    "Per locked SPEC Out Of Scope, new_addresses metric and additional chains (solana, bnb, tron) remain unavailable placeholders and out of scope."
+  ],
+  "closeout_classification": "WITH_GAPS"
+}

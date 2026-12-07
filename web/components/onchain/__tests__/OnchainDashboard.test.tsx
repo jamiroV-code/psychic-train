@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 
 import { ChainPanel } from "@/components/onchain/ChainPanel";
 import { OnchainDashboard } from "@/components/onchain/OnchainDashboard";
+import * as islandLoader from "@/lib/island-loader";
 import { buildPanelModel } from "@/lib/onchain-view-model";
 import { isoDateToUtcSeconds } from "@/lib/regime-chart-sync";
 import type { OnchainGrowthResponse, OnchainMetric } from "@/lib/types/onchain";
@@ -68,15 +69,78 @@ describe("OnchainDashboard", () => {
     expect(screen.queryByTestId("onchain-refetching")).toBeNull();
   });
 
-  it("shows source and method as visible text on every live panel (AC-2)", async () => {
+  it("shows shared provenance once, collapsible method drawer, and zero per-card source duplication (AC-12)", async () => {
+    await renderLoaded();
+    const shared = screen.getByTestId("onchain-shared-provenance");
+    expect(shared).toBeVisible();
+    expect(shared).toHaveTextContent("Source: growthepie");
+    expect(shared).toHaveTextContent("unique addresses active per UTC day");
+    expect(screen.queryByTestId(/^onchain-panel-.*-source$/)).toBeNull();
+    expect(screen.getByTestId("onchain-provenance-drawer")).toBeInTheDocument();
+    expect(screen.getByTestId("onchain-method-note")).toHaveTextContent("180-day low");
+  });
+
+  it("renders strictly 4 permanent direct-child wrappers inside every live ChainPanel for CSS subgrid", async () => {
     await renderLoaded();
     for (const id of LIVE) {
-      const badge = screen.getByTestId(`onchain-panel-${id}-source`);
-      expect(badge).toBeVisible();
-      expect(badge).toHaveTextContent("Source: growthepie");
-      expect(badge).toHaveTextContent("unique addresses active per UTC day");
+      const card = screen.getByTestId(`onchain-panel-${id}`);
+      expect(card.children).toHaveLength(4);
     }
-    expect(screen.getByTestId("onchain-method-note")).toHaveTextContent("180-day low");
+  });
+
+  it("displays true Peak chip and supports global & per-panel Raw and Log/Linear toggles via in-place island .update()", async () => {
+    const panelUpdates: unknown[] = [];
+    const panelMounts = vi.fn(() => Object.assign(() => {}, { update: (next: unknown) => panelUpdates.push(next) }));
+    const overlayMounts = vi.fn(() => Object.assign(() => {}, { update: () => {} }));
+    let capturedOnHover: ((idx: number | null) => void) | undefined;
+    const spy = vi.spyOn(islandLoader, "loadIslands").mockResolvedValue({
+      mountSpreadChart: () => () => {},
+      createHoverSync: ({ onHover }) => {
+        capturedOnHover = onHover;
+        return { state: { hoverIndex: null }, setHover: (i) => onHover?.(i) };
+      },
+      createPanelSync: () => ({
+        state: { from: 0, to: GRID.length - 1, hoverIndex: null },
+        registerElement: () => () => {},
+        zoomAt: () => {},
+        setHover: (i) => capturedOnHover?.(i),
+        visibleBounds: () => ({ lo: 0, hi: GRID.length - 1 }),
+      }),
+      mountNarrativePanel: () => () => {},
+      mountOnchainPanel: panelMounts,
+      mountOnchainOverlay: overlayMounts,
+      mountSimpleLines: () => () => {},
+      mountPerpPane: () => () => {},
+      mountRegimePanel: () => () => {},
+    });
+
+    try {
+      await renderLoaded();
+      await waitFor(() => expect(panelMounts).toHaveBeenCalledTimes(6));
+      expect(screen.getByTestId("onchain-panel-ethereum-peak")).toHaveTextContent("Peak 1,500 on 2026-09-20");
+      expect(screen.getByTestId("onchain-panel-ethereum")).toHaveAttribute("data-show-raw", "false");
+      expect(screen.getByTestId("onchain-panel-ethereum")).toHaveAttribute("data-scale", "linear");
+
+      const mountsBefore = panelMounts.mock.calls.length;
+      const updatesBefore = panelUpdates.length;
+      await act(async () => fireEvent.click(screen.getByTestId("onchain-global-raw-toggle")));
+      for (const id of LIVE) {
+        expect(screen.getByTestId(`onchain-panel-${id}`)).toHaveAttribute("data-show-raw", "true");
+      }
+      await act(async () => fireEvent.click(screen.getByTestId("onchain-panel-ethereum-scale-log")));
+      expect(screen.getByTestId("onchain-panel-ethereum")).toHaveAttribute("data-scale", "log");
+      expect(panelMounts).toHaveBeenCalledTimes(mountsBefore);
+      expect(panelUpdates.length).toBeGreaterThan(updatesBefore);
+
+      // rAF-coalesced hover update reaches panel readouts
+      await act(async () => {
+        capturedOnHover?.(3);
+        await new Promise((r) => setTimeout(r, 30));
+      });
+      expect(screen.getByTestId("onchain-panel-arbitrum-readout")).toHaveTextContent(`on ${GRID[3]}`);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("renders the growthepie attribution once, verbatim, with a link (E6)", async () => {

@@ -107,6 +107,10 @@ export interface PanelModel {
   gapBefore: boolean[];
   hasPreLaunch: boolean;
   markers: PanelMarker[];
+  yCap: number | null;
+  peakValue: number | null;
+  peakDate: string | null;
+  spikeDates: string[];
 }
 
 /** Grid-aligned arrays for one live chain. Pre-launch points are split out (D2). */
@@ -148,6 +152,10 @@ export function buildPanelModel(chain: ChainGrowth, gridDates: string[]): PanelM
     gapBefore,
     hasPreLaunch,
     markers,
+    yCap: chain.series?.y_cap ?? null,
+    peakValue: chain.series?.peak_value ?? null,
+    peakDate: chain.series?.peak_date ?? null,
+    spikeDates: chain.series?.spike_dates ?? [],
   };
 }
 
@@ -176,17 +184,33 @@ export function limitedHistoryText(chain: ChainGrowth): string | null {
 export function methodNote(params: GrowthParams): string {
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   return (
-    `Daily values per chain from growthepie, smoothed with a ${params.ema_span}-day EMA (the ${params.ema_fast_span}-day EMA is shown on hover). ` +
-    `A floor is a ${params.window_days}-day low of the smoothed line; a ramp is a recovery of ${pct(params.recovery_pct)} above that floor held for ${params.sustain_days} days. ` +
+    `Daily values per chain from growthepie. Panels default to ${params.ema_fast_span}-day and ${params.ema_span}-day EMAs (daily raw values toggleable); extreme single-day spikes are capped visually with ceiling markers while the true peak stays disclosed. ` +
+    `A floor is a ${params.window_days}-day low of the ${params.ema_span}-day EMA; a ramp is a recovery of ${pct(params.recovery_pct)} above that floor held for ${params.sustain_days} days. ` +
     `"Near floor" means within ${pct(params.floor_state_pct)} of the ${params.window_days}-day low. ` +
     `Markers need ${params.min_history_days} days of history. Raw counts are not comparable across chains — use the normalised comparison.`
   );
 }
 
-export type ComparisonMode = "index" | "pct";
+export type ComparisonMode = "index" | "pct" | "z";
+export type CohortFilter = "all" | "core" | "late";
+
+export function filterSeriesByCohort(
+  series: readonly ComparisonSeries[],
+  chains: readonly ChainGrowth[],
+  cohort: CohortFilter,
+): ComparisonSeries[] {
+  if (cohort === "all") return [...series];
+  const limitedByChain = new Map(chains.map((c) => [c.id, Boolean(c.limited_history)]));
+  return series.filter((s) => {
+    const isLimited = limitedByChain.get(s.chain_id) ?? false;
+    return cohort === "late" ? isLimited : !isLimited;
+  });
+}
 
 export function comparisonValues(s: ComparisonSeries, mode: ComparisonMode): (number | null)[] {
-  return mode === "index" ? s.index_values : s.pct_above_low_values;
+  if (mode === "index") return s.index_values;
+  if (mode === "pct") return s.pct_above_low_values;
+  return s.rolling_z_values;
 }
 
 /** Last non-null value in a grid-aligned array (the direct endpoint label). */
@@ -207,7 +231,9 @@ export function formatCount(v: number | null): string {
 
 export function formatComparison(v: number | null, mode: ComparisonMode): string {
   if (v === null) return "—";
-  return mode === "index" ? v.toFixed(1) : `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
+  if (mode === "index") return v.toFixed(1);
+  if (mode === "z") return `${v >= 0 ? "+" : ""}${v.toFixed(2)}σ`;
+  return `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
 }
 
 export function formatSignedPct(v: number | null, digits = 2): string {

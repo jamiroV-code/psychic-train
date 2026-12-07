@@ -3,6 +3,7 @@ import type { ComparisonSeries } from "@/lib/types/onchain";
 
 export interface OverlayLine {
   key: string;
+  label: string;
   color: string;
   values: (number | null)[];
   gapBefore?: boolean[];
@@ -22,9 +23,13 @@ export function overlayLines(
   series: readonly ComparisonSeries[],
   mode: ComparisonMode,
   gapBefore: Record<string, boolean[]>,
+  labels: Record<string, string> = {},
+  activeIds?: ReadonlySet<string>,
 ): OverlayLine[] {
-  return series.map((s) => ({
+  const filtered = activeIds ? series.filter((s) => activeIds.has(s.chain_id)) : series;
+  return filtered.map((s) => ({
     key: s.chain_id,
+    label: labels[s.chain_id] ?? s.chain_id,
     color: chainColor(s.chain_id),
     values: comparisonValues(s, mode),
     gapBefore: gapBefore[s.chain_id],

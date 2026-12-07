@@ -1,0 +1,642 @@
+/* Quant Workbench CSS Module for /onchain (Paper + Dusk adaptive).
+ * Mirrors BitcoinContext.module.css tokens and defeats globals.css:1267
+ * standalone button specificity where compact inline pills/toggles are used.
+ */
+
+.workbench {
+  display: grid;
+  gap: 20px;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 20px 32px 36px;
+  min-width: 0;
+  color: var(--ink-1);
+}
+
+.pageHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+}
+
+.pageHead h1 {
+  font: 500 clamp(28px, 3.2vw, 38px) / 1.12 var(--font-display);
+  margin: 0;
+  color: var(--ink-1);
+  letter-spacing: -0.02em;
+}
+
+.pageSubtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 12px 16px;
+  background: var(--sh-2);
+  border: 1px solid var(--control-rule);
+  border-radius: var(--radius-md);
+}
+
+.toolbarGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.toolbarLabel {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.segmented {
+  display: inline-flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+
+:global(.app-main) .workbench .toolbar [role="radiogroup"] > button,
+:global(.app-main) .workbench .toolbar [role="group"] > button,
+:global(.app-main) .workbench .toolbar button.toolbarBtn {
+  min-height: 44px;
+  height: 44px;
+  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font: inherit;
+  font-size: var(--fs-sm);
+  line-height: 1;
+  color: var(--ink-1);
+  background: var(--sh-1);
+  border-color: var(--control-rule);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+:global(.app-main) .workbench .toolbar button.toolbarBtn {
+  border: 1px solid var(--control-rule);
+  border-radius: var(--radius-sm);
+}
+
+:global(.app-main) .workbench .toolbar [role="radiogroup"] > button[aria-checked="true"],
+:global(.app-main) .workbench .toolbar [role="group"] > button[aria-pressed="true"],
+:global(.app-main) .workbench .toolbar button.toolbarBtn[aria-pressed="true"] {
+  background: var(--ink-1);
+  color: var(--sh-1);
+  font-weight: 600;
+}
+
+:global(.app-main) .workbench .toolbar [role="radiogroup"] > button:hover:not([aria-checked="true"]),
+:global(.app-main) .workbench .toolbar [role="group"] > button:hover:not([aria-pressed="true"]),
+:global(.app-main) .workbench .toolbar button.toolbarBtn:hover:not([aria-pressed="true"]) {
+  background: var(--sh-3);
+  color: var(--ink-1);
+}
+
+.provenanceBar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--sh-1);
+  border: 1px solid var(--sh-rule);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.provenanceTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 18px;
+}
+
+.provenanceMeta {
+  color: var(--ink-1);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.provenanceAttribution :global(footer) {
+  margin-top: 0 !important;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.provenanceAttribution :global(a) {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.methodDrawer {
+  border-top: 1px solid var(--sh-rule);
+  padding-top: 8px;
+}
+
+.methodDrawer summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink-1);
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.methodDrawer p {
+  margin: 8px 0 0;
+  line-height: 1.6;
+  color: var(--ink-2);
+  max-width: 110ch;
+}
+
+.staleBanner {
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--ink-1);
+  background: var(--sh-2);
+  border-left: 3px solid var(--sev-prov);
+  border-radius: var(--radius-sm);
+}
+
+.refetching {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.errorBox {
+  padding: 12px 14px;
+  font-size: 13px;
+  color: var(--ink-1);
+  background: var(--sh-2);
+  border-left: 3px solid var(--sev-bad);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.emptyBox {
+  padding: 20px;
+  border: 1px dashed var(--control-rule);
+  border-radius: var(--radius-md);
+  color: var(--ink-2);
+  background: var(--sh-1);
+}
+
+.heroCard {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  background: var(--sh-1);
+  border: 1px solid var(--sh-rule);
+  border-radius: var(--radius-md);
+  overflow: visible;
+  min-width: 0;
+}
+
+.heroHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.heroHead h2 {
+  font: 500 22px / 1.2 var(--font-display);
+  margin: 0;
+  color: var(--ink-1);
+}
+
+.heroControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  font-size: 13px;
+}
+
+:global(.app-main) .workbench .heroControls [role="radiogroup"] > button {
+  min-height: 36px;
+  padding: 6px 11px;
+  font-size: 13px;
+  color: var(--ink-1);
+  background: var(--sh-2);
+}
+
+:global(.app-main) .workbench .heroControls [role="radiogroup"] > button[aria-checked="true"] {
+  background: var(--ink-1);
+  color: var(--sh-1);
+  font-weight: 600;
+}
+
+.logToggleLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-1);
+  cursor: pointer;
+}
+
+.methodSubline {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+/* Validated light ground for chain swatches + toggle pills in both Paper and Dusk. */
+.legendBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  list-style: none;
+  background: var(--an-bg);
+  color: var(--an-ink-1);
+  border: 1px solid var(--sh-rule);
+  border-radius: var(--radius-sm);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+:global(.app-main) .workbench .legendBar .legendItem button.legendPill {
+  min-height: 28px;
+  padding: 3px 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.2;
+  background: var(--an-panel);
+  color: var(--an-ink-1);
+  border: 1px solid var(--an-axis);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+:global(.app-main) .workbench .legendBar .legendItem button.legendPill[aria-pressed="false"] {
+  border-style: dashed;
+  opacity: 0.62;
+}
+
+:global(.app-main) .workbench .legendBar .legendItem button.legendPill[aria-pressed="true"] {
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--an-ink-1);
+}
+
+:global(.app-main) .workbench .legendBar .legendItem button.soloBtn {
+  min-height: 28px;
+  padding: 3px 7px;
+  font-size: 11px;
+  line-height: 1.2;
+  background: var(--an-bg);
+  color: var(--an-ink-2);
+  border: 1px solid var(--an-axis);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+:global(.app-main) .workbench .legendBar .legendItem button.soloBtn[aria-pressed="true"] {
+  background: var(--an-ink-1);
+  color: var(--an-panel);
+  border-color: var(--an-ink-1);
+  font-weight: 600;
+}
+
+.lateTag {
+  font-size: 11px;
+  color: var(--an-ink-2);
+  border: 1px solid var(--an-axis);
+  border-radius: 3px;
+  padding: 1px 5px;
+  background: var(--an-panel);
+}
+
+.readoutWrap {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--sh-2);
+  border: 1px solid var(--sh-rule);
+  border-radius: var(--radius-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.readoutDate {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-1);
+}
+
+.readoutPrompt {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.readoutGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 10px 14px;
+  margin: 0;
+}
+
+.readoutCell {
+  min-width: 0;
+  border-top: 1px solid var(--sh-rule);
+  padding-top: 6px;
+}
+
+.readoutCell dt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.readoutCell dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-1);
+}
+
+.compTableDetails summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  min-height: 28px;
+}
+
+.compTableWrap {
+  overflow-x: auto;
+  max-width: 100%;
+  margin-top: 8px;
+  border-top: 1px solid var(--sh-rule);
+}
+
+.compTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-1);
+}
+
+.compTable th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: var(--sh-2);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--sh-rule);
+  white-space: nowrap;
+}
+
+.compTable th[data-align="right"],
+.compTable td[data-align="right"] {
+  text-align: right;
+}
+
+.compTable td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--sh-rule);
+}
+
+.sectionHeading {
+  font: 500 22px / 1.25 var(--font-display);
+  margin: 4px 0 0;
+  color: var(--ink-1);
+}
+
+/* 2-column CSS subgrid: strictly 4 permanent rows inside every .chainCard. */
+.panelsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+
+.chainCard {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 4;
+  row-gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--sh-1);
+  border: 1px solid var(--sh-rule);
+  border-top-width: 3px;
+  border-radius: var(--radius-md);
+  overflow: visible;
+}
+
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+.cardTitleGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink-1);
+  line-height: 1.25;
+}
+
+.cardControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+:global(.app-main) .workbench .cardControls [role="group"] > button,
+:global(.app-main) .workbench .cardControls button.compactToggle {
+  min-height: 28px;
+  padding: 3px 8px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--ink-1);
+  background: var(--sh-2);
+  border-color: var(--control-rule);
+  cursor: pointer;
+}
+
+:global(.app-main) .workbench .cardControls button.compactToggle {
+  border: 1px solid var(--control-rule);
+  border-radius: var(--radius-sm);
+}
+
+:global(.app-main) .workbench .cardControls [role="group"] > button[aria-pressed="true"],
+:global(.app-main) .workbench .cardControls button.compactToggle[aria-pressed="true"] {
+  background: var(--ink-1);
+  color: var(--sh-1);
+  font-weight: 600;
+}
+
+.cardNotices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.noticeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.staleBadge {
+  font-size: 12px;
+  color: var(--ink-1);
+  border: 1px solid var(--sev-prov);
+  border-radius: var(--radius-sm);
+  padding: 1px 6px;
+  background: var(--sh-2);
+}
+
+.cardPlot {
+  min-width: 0;
+  overflow: visible;
+}
+
+.cardFooter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.readoutRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.peakChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink-1);
+  background: var(--sh-2);
+  border: 1px solid var(--sh-rule);
+  border-radius: var(--radius-sm);
+  padding: 2px 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.unavailableGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+
+.unavailableCard {
+  padding: 12px 14px;
+  border: 1px dashed var(--control-rule);
+  border-radius: var(--radius-md);
+  background: var(--sh-1);
+  color: var(--ink-1);
+}
+
+.unavailableCard h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-1);
+}
+
+.unavailableReason {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+@media (max-width: 960px) {
+  .panelsGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chainCard {
+    grid-template-rows: auto;
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 760px) {
+  .workbench {
+    padding: 16px;
+    gap: 16px;
+  }
+  .heroCard {
+    padding: 14px;
+  }
+  .chainCard {
+    padding: 12px;
+  }
+  .toolbar {
+    padding: 10px 12px;
+  }
+}
+
+@media (forced-colors: active) {
+  .toolbar,
+  .provenanceBar,
+  .heroCard,
+  .chainCard,
+  .unavailableCard {
+    border-color: CanvasText;
+  }
+  :global(.app-main) .workbench button[aria-pressed="true"],
+  :global(.app-main) .workbench button[aria-checked="true"] {
+    background: Highlight;
+    color: HighlightText;
+  }
+}

@@ -750,6 +750,7 @@ ONCHAIN_SEED_TODAY = "2026-09-26"
 ONCHAIN_STALE_CHAIN = "optimism"
 ONCHAIN_STALE_DAYS = 10
 ONCHAIN_GAP = ("base", "2026-05-10", "2026-05-14")  # missing days, inclusive
+ONCHAIN_SPIKE = ("base", "2026-01-15", 1_500_000.0)  # single-day spike (in-place)
 ONCHAIN_TX_SCALE = 10.0  # transactions = active_addresses * 10 (same shape)
 ONCHAIN_L2BEAT_FACTOR = 1.02  # l2beat tx = growthepie tx / 1.02 -> +2.0 % divergence
 ONCHAIN_L2BEAT_DAYS = 120
@@ -812,6 +813,9 @@ def build_onchain_fixture(seed_today: str = ONCHAIN_SEED_TODAY) -> dict:
         pts = [(d, v) for d, v in _onchain_piecewise(first, segments) if d <= seed_today]
         if cid == gap_chain:
             pts = [(d, v) for d, v in pts if not (gap_from <= d <= gap_to)]
+        if cid == ONCHAIN_SPIKE[0]:
+            spike_date, spike_value = ONCHAIN_SPIKE[1], ONCHAIN_SPIKE[2]
+            pts = [(d, spike_value if d == spike_date else v) for d, v in pts]
         stale = cid == ONCHAIN_STALE_CHAIN
         tx = [(d, v * ONCHAIN_TX_SCALE) for d, v in pts]
         rows.append(("growthepie", cid, "active_addresses", pts, stale))
@@ -848,6 +852,12 @@ def build_onchain_fixture(seed_today: str = ONCHAIN_SEED_TODAY) -> dict:
                     "rebase_date": chains["robinhood"].launch_date},
         "cross_check": {"chains": cross_check, "divergence_pct": round((ONCHAIN_L2BEAT_FACTOR - 1) * 100, 4)},
         "no_tx_archive": {"chain": ONCHAIN_NO_TX_ARCHIVE, "reason": "no-archived-data"},
+        "spike": {
+            "chain": ONCHAIN_SPIKE[0],
+            "peak_date": ONCHAIN_SPIKE[1],
+            "peak_value": ONCHAIN_SPIKE[2],
+            "peak_value_tx": ONCHAIN_SPIKE[2] * ONCHAIN_TX_SCALE,
+        },
         "attribution": "Source: growthepie, https://www.growthepie.com.",
         "attribution_url": "https://www.growthepie.com",
     }

@@ -19,6 +19,7 @@
 | 2026-10-29 | T221: MASTER-PLAN compact block T88-T118 (with its worker-spend line) relocated verbatim; the board keeps every ID in a compact replacement | archived (history) | `claude/t221-docs-catchup-exec` | uncommitted | `process/archive/master-plan-archived-rows_29-10-26.md` |
 | 2026-10-30 | docs catch-up 2: `current-state.md` as stamped at `4b3f70a` (29-10-26) relocated verbatim when the file was caught up to `3cd39e2` | archived (history) | `claude/docs-catchup-2` | uncommitted | `process/archive/current-state-archived_30-10-26.md` |
 | 2026-11-22 | Perp S1–S5 full-plan completion; actual private site owner-confirmed working; whole local taskfolder moved active -> completed (operation A); subsequent owner phone/network report passed | complete with accepted operational deferrals; archive snapshot preserved; backup/provider/server gates retained | `claude/perp-rfc002-s2` | source `8fde2ba3`; process closure separate; no push/merge | `process/general-plans/completed/perp-stance_10-11-26/` |
+| 2026-12-07 | P13: `/onchain` Quant Workbench & Chart Redesign (`RFC-001`–`RFC-005`) task folder moved `active/` -> `completed/` (operation A) | archived (`WITH_GAPS`; `AC-1`..`AC-15` verified; live `:3000/onchain` HTTP 200) | `claude/onchain-quant-workbench` | `6cc0cd01` + `85695342`; PR push/merge pending | `process/features/onchain-activity/completed/onchain-quant-workbench_07-12-26/` |
 
 ## Approvals Log
 

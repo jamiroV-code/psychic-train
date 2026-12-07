@@ -24,6 +24,10 @@ export interface OnchainGrowthSeries {
   redistributable: boolean;
   max_gap_days: number;
   last_as_of_utc: string | null;
+  y_cap: number | null;
+  peak_value: number | null;
+  peak_date: string | null;
+  spike_dates: string[];
   points: OnchainGrowthPoint[];
 }
 
@@ -72,11 +76,14 @@ export interface ComparisonSeries {
   index_values: (number | null)[];
   /** Aligned to `grid_dates`. */
   pct_above_low_values: (number | null)[];
+  /** Aligned to `grid_dates`. */
+  rolling_z_values: (number | null)[];
 }
 
 export interface Comparison {
   normalization_method: string;
   alternative_method: string;
+  statistical_method: string;
   start_date: string;
   log_scale_default: boolean;
   series: ComparisonSeries[];
