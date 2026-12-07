@@ -202,7 +202,12 @@ def scan_source(path: str, text: str) -> list[LabelHit]:
     ):
         return []
     exceptions = []
-    if path in ("web/islands/simple-lines.svelte", "web/islands/comparison-lines.svelte"):
+    if path in (
+        "web/islands/simple-lines.svelte",
+        "web/islands/comparison-lines.svelte",
+        "web/islands/onchain-overlay.svelte",
+        "web/islands/onchain-panel.svelte",
+    ):
         technical = [*WHEEL_OPTION.finditer(text), *KNOWN_COMMENT.finditer(text)]
         starts = _script_exception_starts(text, technical)
         exceptions.extend(match.span("token") for match in technical if match.start() in starts)
