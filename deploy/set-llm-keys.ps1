@@ -37,7 +37,10 @@ function Read-LlmKeyFile {
     $raw = $null
     $out = @{}
     foreach ($name in @('cloudflare_account_id', 'cloudflare_ai_token', 'groq_api_key')) {
-        if (-not [string]::IsNullOrWhiteSpace([string]$parsed.$name)) { $out[$name] = ([string]$parsed.$name).Trim() }
+        $prop = $parsed.PSObject.Properties[$name]
+        $value = if ($prop) { [string]$prop.Value } else { '' }
+        if (-not [string]::IsNullOrWhiteSpace($value)) { $out[$name] = $value.Trim() }
+        $value = $null
     }
     return $out
 }

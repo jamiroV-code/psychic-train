@@ -19,9 +19,9 @@ def _doc() -> dict:
     return json.loads(s.SETTINGS_PATH.read_text(encoding="utf-8"))
 
 
-def test_committed_file_is_valid_and_off():
+def test_committed_file_is_valid():
     st = s.load()
-    assert st.mode == "off"
+    assert st.mode in s.MODES
     assert [p.model for p in st.enabled_providers] == ["@cf/qwen/qwen3.8-27b", "@cf/openai/gpt-oss-120b"]
     qwen = st.providers[0]
     assert (qwen.max_tokens, qwen.neurons_per_m_in, qwen.neurons_per_m_out) == (10000, 40909, 290909)

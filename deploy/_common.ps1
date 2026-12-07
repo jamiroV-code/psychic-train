@@ -618,7 +618,8 @@ function Import-LlmKeys {
         $map = @{ cloudflare_account_id = 'CLOUDFLARE_ACCOUNT_ID'; cloudflare_ai_token = 'CLOUDFLARE_AI_TOKEN'; groq_api_key = 'GROQ_API_KEY' }
         foreach ($name in $map.Keys) {
             $envName = $map[$name]
-            $value = [string]$parsed.$name
+            $prop = $parsed.PSObject.Properties[$name]
+            $value = if ($prop) { [string]$prop.Value } else { '' }
             if (-not [string]::IsNullOrWhiteSpace($value) -and [string]::IsNullOrEmpty([Environment]::GetEnvironmentVariable($envName, 'Process'))) {
                 [Environment]::SetEnvironmentVariable($envName, $value.Trim(), 'Process')
             }
