@@ -1220,6 +1220,12 @@ the attention store is refreshed by this task:
   (seeded from the tracked `api\data\attention\probe_records.json`, which is never written on the PC). Step logs are in
   `%LOCALAPPDATA%\my_site\logs\attention-refresh-steps\`. Every call uses `--frozen`; it sets
   `SCREENER_DATA_ROOT`/`SCREENER_CACHE_ROOT` exactly like `start-api.ps1` and never runs git. `-DryRun` prints the steps.
+- When a fatal step or the verifier fails, the launcher sends one urgent Telegram alert (`attention_refresh_failed`)
+  through `Send-DeployAlert`, deduplicated and repeated at most daily; the next clean run resolves it.
+- A step exit `2` from `refresh_attention.py` means "no series is `ok` yet", not a failure. On 2026-12-07
+  `hyperliquid_volume` exited 2 because every stored Hyperliquid series had 3–49 days (fewer than the 90 that `ok`
+  needs) while rows were still written through 2026-12-06. The verifier counts written rows as refreshed, so this
+  stays non-fatal and goes away once the series reach 90 days.
 - `deploy\register-attention-refresh-task.ps1` registers `mysite-attention-refresh`: daily 07:40 local time,
   current user, Interactive, Limited, `IgnoreNew`, `StartWhenAvailable`. `-Unregister` removes it; `-DryRun` prints.
   The task re-reads the launcher file every run, so launcher changes need no re-registration.
@@ -1239,6 +1245,12 @@ turn the steps on. To enable them:
    set only for its own step.
 2. Turn the switch on: in `<DataRoot>\state\system_toggles.json` set `"mysite_collector": true` (keep the other
    entries). This is the same switch `/system` shows for the social collector.
+   **This also lets the X & Reddit social collector run.** The `mysite-collector` task (registered on this PC, at
+   logon) starts `python -m api.data.attention_collector`, which checks this switch once at start: while it is off it
+   logs `status=paused` and exits; once it is on, the next start (next logon or `Start-ScheduledTask
+   mysite-collector`) runs the collector until stopped. Turning the switch off again does not stop a collector that is
+   already running: also run `Stop-ScheduledTask mysite-collector`. To use only the daily Reddit/X refresh steps, keep
+   the collector off with `Disable-ScheduledTask mysite-collector` before turning the switch on.
 3. X also needs the user environment variable `ATTENTION_X_LIVE=1` (`[Environment]::SetEnvironmentVariable(
    'ATTENTION_X_LIVE', '1', 'User')`); without it the X step logs `skipped: X not live`.
 

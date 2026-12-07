@@ -750,7 +750,7 @@ function Send-DeployAlert {
     # in the environment, so a web server started later never inherits them. Never throws.
     param(
         [Parameter(Mandatory)][hashtable]$Config,
-        [Parameter(Mandatory)][ValidateSet('web_build_failed', 'api_sync_failed')][string]$Key,
+        [Parameter(Mandatory)][ValidateSet('web_build_failed', 'api_sync_failed', 'attention_refresh_failed')][string]$Key,
         [string]$Reason = 'unknown_error',
         [switch]$Resolve
     )
@@ -1048,7 +1048,8 @@ function Import-AttentionKeys {
         $parsed = $json | ConvertFrom-Json
         $json = $null
         foreach ($name in $map.Keys) {
-            $value = [string]$parsed.$name
+            $prop = $parsed.PSObject.Properties[$name]
+            $value = if ($prop) { [string]$prop.Value } else { '' }
             if (-not [string]::IsNullOrWhiteSpace($value) -and -not $out.ContainsKey($map[$name])) { $out[$map[$name]] = $value.Trim() }
             $value = $null
         }

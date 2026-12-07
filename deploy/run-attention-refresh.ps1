@@ -117,6 +117,7 @@ if ($socialEnabled) { $keys = Import-AttentionKeys -Inherited $inherited }
 $inherited = $null
 
 $exit = 0
+$failedStep = ''
 foreach ($s in $steps) {
     $stepEnv = @{}
     if ($s.Gate) {
@@ -141,14 +142,14 @@ foreach ($s in $steps) {
     Write-MySiteLog "attention refresh step $($s.Name): start"
     $code = Invoke-AttentionStep -Name $s.Name -UvArgs $s.Args -StepEnv $stepEnv
     Write-MySiteLog "attention refresh step $($s.Name): exit $code"
-    if ($code -ne 0 -and $s.Fatal -and $exit -eq 0) { $exit = $code }
+    if ($code -ne 0 -and $s.Fatal -and $exit -eq 0) { $exit = $code; $failedStep = $s.Name }
 }
 $keys = $null
 
 Write-MySiteLog "attention refresh step verify: start"
 $code = Invoke-AttentionStep -Name 'verify' -UvArgs ($uvRun + @('python', 'api/scripts/attention_extra.py', '--log-dir', $stepLogDir))
 Write-MySiteLog "attention refresh step verify: exit $code"
-if ($code -ne 0 -and $exit -eq 0) { $exit = $code }
+if ($code -ne 0 -and $exit -eq 0) { $exit = $code; $failedStep = 'verify' }
 
 $okPath = Join-Path $stepLogDir 'probe-ok.txt'
 $ok = if (Test-Path -LiteralPath $okPath) { ([System.IO.File]::ReadAllText($okPath)).Trim() } else { '' }
@@ -160,4 +161,11 @@ if ([string]::IsNullOrEmpty($ok)) {
     Write-MySiteLog "attention refresh step record_probe: exit $code"
 }
 Write-MySiteLog "attention refresh finished with exit $exit"
+# One deduplicated Telegram alert per failing kind (Send-DeployAlert loads the Telegram values for that call only and
+# removes them again); a clean run resolves it.
+if ($exit -ne 0) {
+    Send-DeployAlert -Config $config -Key 'attention_refresh_failed' -Reason "step_$($failedStep)_exit_$exit"
+} else {
+    Send-DeployAlert -Config $config -Key 'attention_refresh_failed' -Resolve
+}
 exit $exit

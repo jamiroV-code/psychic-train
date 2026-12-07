@@ -110,21 +110,23 @@ def _ps_literal(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
-def _run_launcher(tmp_path: Path, gate_rc: int) -> tuple[subprocess.CompletedProcess, list[dict]]:
+def _run_launcher(tmp_path: Path, gate_rc: int, fail_default: bool = False) -> tuple[subprocess.CompletedProcess, list[dict]]:
     powershell = shutil.which("powershell.exe") or shutil.which("powershell")
     if powershell is None:
         pytest.skip("Windows PowerShell is not installed")
     local = tmp_path / "localappdata"
     (local / "my_site").mkdir(parents=True)
     fake_bin = tmp_path / "fake-bin"
-    fake_bin.mkdir()
+    fake_bin.mkdir(parents=True)
     (fake_bin / "fake_uv.py").write_text(
         "import json, os, sys\n"
         "args = sys.argv[1:]\n"
         "rec = {'args': args, 'env': {k: os.environ.get(k) for k in ('REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET',"
         " 'X_BEARER_TOKEN', 'X_LIVE')}}\n"
         "open(os.environ['FAKE_UV_RECORD'], 'a', encoding='utf-8').write(json.dumps(rec) + '\\n')\n"
-        "sys.exit(int(os.environ['FAKE_GATE_RC']) if 'api/scripts/social_gate.py' in args else 0)\n",
+        "fail = os.environ.get('FAKE_FAIL_DEFAULT') == '1' and 'refresh_attention.py' in ' '.join(args)"
+        " and '--sources' not in args\n"
+        "sys.exit(1 if fail else int(os.environ['FAKE_GATE_RC']) if 'api/scripts/social_gate.py' in args else 0)\n",
         encoding="ascii")
     fake_uv = fake_bin / "uv.cmd"
     fake_uv.write_text('@echo off\n"%FAKE_UV_PYTHON%" "%FAKE_UV_SCRIPT%" %*\nexit /b %errorlevel%\n', encoding="ascii")
@@ -138,7 +140,7 @@ def _run_launcher(tmp_path: Path, gate_rc: int) -> tuple[subprocess.CompletedPro
     record = tmp_path / "uv.jsonl"
     env = {**os.environ, "LOCALAPPDATA": str(local), "TEMP": str(tmp_path), "TMP": str(tmp_path),
            "FAKE_UV_PYTHON": sys.executable, "FAKE_UV_SCRIPT": str(fake_bin / "fake_uv.py"),
-           "FAKE_UV_RECORD": str(record), "FAKE_GATE_RC": str(gate_rc),
+           "FAKE_UV_RECORD": str(record), "FAKE_GATE_RC": str(gate_rc), "FAKE_FAIL_DEFAULT": "1" if fail_default else "0",
            # keys present in the environment and X marked live: they must not turn the steps on by themselves
            "REDDIT_CLIENT_ID": "dummy-id-not-real", "REDDIT_CLIENT_SECRET": "dummy-value-not-real",
            "X_BEARER_TOKEN": "dummy-x-not-real", "ATTENTION_X_LIVE": "1"}
@@ -178,3 +180,23 @@ def test_switch_on_runs_reddit_and_x_with_step_scoped_keys(tmp_path):
     assert by_source["xsearch"]["X_BEARER_TOKEN"] == "dummy-x-not-real" and by_source["xsearch"]["X_LIVE"] == "1"
     assert by_source["trends"] == {k: None for k in by_source["trends"]}
     assert "dummy" not in proc.stdout
+
+
+def _alerts(calls: list[dict]) -> list[list[str]]:
+    return [c["args"][c["args"].index("--key") + 1:] for c in calls if "api.scripts.deploy_alert" in c["args"]]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the launcher behaviour test requires Windows PowerShell")
+def test_fatal_step_failure_sends_one_telegram_alert_and_success_resolves(tmp_path):
+    proc, calls = _run_launcher(tmp_path / "fail", gate_rc=3, fail_default=True)
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert _alerts(calls) == [["attention_refresh_failed", "--reason", "step_default_exit_1"]]
+    proc, calls = _run_launcher(tmp_path / "ok", gate_rc=3)
+    assert proc.returncode == 0
+    assert _alerts(calls) == [["attention_refresh_failed", "--resolve"]]
+
+
+def test_alert_goes_only_through_send_deploy_alert():
+    code = _code("run-attention-refresh.ps1")
+    assert "Send-DeployAlert -Config $config -Key 'attention_refresh_failed'" in code
+    assert "Import-TelegramConfig" not in code and "TELEGRAM_" not in code

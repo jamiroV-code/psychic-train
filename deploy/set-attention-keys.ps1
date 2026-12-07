@@ -40,7 +40,9 @@ function Read-AttentionKeyFile {
     $raw = $null
     $out = @{}
     foreach ($name in $fields) {
-        if (-not [string]::IsNullOrWhiteSpace([string]$parsed.$name)) { $out[$name] = ([string]$parsed.$name).Trim() }
+        $prop = $parsed.PSObject.Properties[$name]
+        $value = if ($prop) { [string]$prop.Value } else { '' }
+        if (-not [string]::IsNullOrWhiteSpace($value)) { $out[$name] = $value.Trim() }
     }
     return $out
 }
