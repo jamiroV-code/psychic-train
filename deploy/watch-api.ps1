@@ -127,6 +127,13 @@ if ($code -ne 0) {
         }
     }
 
+    # A web build (sync-main or the start-web self-repair) stops the server while it runs;
+    # restarting mysite-web then would kill the build mid-way. Leave it to finish.
+    if ($downWeb -and (Test-WebBuildLockHeld)) {
+        Write-MySiteLog 'Web probe failed while a web build holds the build lock; not restarting mysite-web mid-build.'
+        $downWeb = $false
+    }
+
     if ($downWeb) {
         Write-MySiteLog "Web probe failed (exit $code); restarting scheduled task mysite-web."
         try {

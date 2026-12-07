@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from api.data.circuit_breaker import CLOSED_ERROR_CODES
-from api.data.supervisor_store import SupervisorStore, iso_z, utc_now
+from api.data.supervisor_store import SupervisorStore, iso_z, parse_utc, utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -240,8 +240,13 @@ class TelegramNotifier:
         action_required: str | None = None,
         immediate: bool = False,
         now_utc: datetime | None = None,
+        repeat_after_seconds: float | None = None,
     ) -> dict[str, Any]:
-        """Track a fault with hysteresis, dedup, quiet hours, and redacted persistence."""
+        """Track a fault with hysteresis, dedup, quiet hours, and redacted persistence.
+
+        `repeat_after_seconds`: an active, already-sent fault is sent again once its last send is
+        at least this old (a reminder, so one lost message cannot hide a persistent failure).
+        """
         if severity not in ("urgent", "warning"):
             raise ValueError(f"Invalid alert severity: {severity!r}")
         now = utc_now(now_utc)
@@ -275,6 +280,10 @@ class TelegramNotifier:
                 prev_last_sent is not None
                 and not (severity == "urgent" and prev_severity == "warning")
             )
+            if should_dedupe and repeat_after_seconds is not None:
+                last_sent_at = parse_utc(prev_last_sent)
+                if last_sent_at is not None and (now - last_sent_at).total_seconds() >= repeat_after_seconds:
+                    should_dedupe = False
             if should_dedupe:
                 self._upsert_alert_row(
                     alert_key=alert_key,

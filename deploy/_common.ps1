@@ -159,16 +159,20 @@ function Stop-WebPortListener {
     # Stop whatever listens on the configured web port, by PID only, then wait (bounded) for
     # the port to clear. Refuses System/Idle (PID 4 or less) and this script itself. Any
     # failure is fail-closed: log and exit 5. With -ReportOnly nothing is stopped or logged
-    # to the file; it only prints what would happen and never exits.
+    # to the file; it only prints what would happen and never exits. With -PassThru it never
+    # exits either: it returns $true (port free) or $false (failure, already logged), so a
+    # dot-sourcing caller such as sync-main can still restart and alert.
     param(
         [Parameter(Mandatory)][hashtable]$Config,
-        [switch]$ReportOnly
+        [switch]$ReportOnly,
+        [switch]$PassThru
     )
     $port = 0
     $valid = [int]::TryParse([string]$Config.WebPort, [ref]$port)
     if (-not $valid -or $port -lt 1 -or $port -gt 65535 -or [string]$port -eq [string]$Config.ApiPort) {
         $message = "WebPort $($Config.WebPort) is not a usable port: it must be 1-65535 and differ from ApiPort."
         if ($ReportOnly) { Write-Host "DRY RUN: $message" } else { Write-MySiteLog $message }
+        if ($PassThru) { return $false }
         exit 2
     }
     try {
@@ -180,6 +184,7 @@ function Stop-WebPortListener {
             return
         }
         Write-MySiteLog "Port ${port}: cannot list listeners, not continuing: $reason"
+        if ($PassThru) { return $false }
         exit 5
     }
     if ($ids.Count -eq 0) {
@@ -188,6 +193,7 @@ function Stop-WebPortListener {
         } else {
             Write-MySiteLog "Port ${port}: nothing listening; nothing to stop."
         }
+        if ($PassThru) { return $true }
         return
     }
     foreach ($listenerId in $ids) {
@@ -200,6 +206,7 @@ function Stop-WebPortListener {
                 continue
             }
             Write-MySiteLog "Port ${port}: PID $listenerId ($name) is protected; refusing to stop it."
+            if ($PassThru) { return $false }
             exit 5
         }
         if ($ReportOnly) {
@@ -214,6 +221,7 @@ function Stop-WebPortListener {
             $still = Get-Process -Id $listenerId -ErrorAction SilentlyContinue
             if ($null -ne $still) {
                 Write-MySiteLog "Port ${port}: could not stop PID ${listenerId}: $reason."
+                if ($PassThru) { return $false }
                 exit 5
             }
         }
@@ -225,29 +233,249 @@ function Stop-WebPortListener {
             $left = @(Get-WebPortListenerIds -Port $port)
         } catch {
             Write-MySiteLog "Port ${port}: cannot list listeners, not continuing: $($_.Exception.Message)"
+            if ($PassThru) { return $false }
             exit 5
         }
         if ($left.Count -eq 0) { break }
         if ((Get-Date) -ge $deadline) {
             Write-MySiteLog "Port ${port}: still in use after 10s; not continuing."
+            if ($PassThru) { return $false }
             exit 5
         }
         Start-Sleep -Milliseconds 500
     }
     Write-MySiteLog "Port ${port}: free."
+    if ($PassThru) { return $true }
+}
+
+# The served build lives in web\.next. deploy\build-web.ps1 builds into web\.next-staging
+# (NEXT_DIST_DIR, read by web\next.config.mjs) while the running server keeps serving .next;
+# Switch-WebBuild then renames the folders. The previous build is kept for rollback.
+$script:WebServedDir = '.next'
+$script:WebStagingDir = '.next-staging'
+$script:WebPreviousDir = '.next-previous'
+$script:WebFailedDir = '.next-failed'
+$script:WebRollbackPinPath = Join-Path $script:MySiteHome 'web-rollback-pin.txt'
+
+function Get-WebDistPath {
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [string]$DistDir = '.next'
+    )
+    return (Join-Path (Join-Path $Config.RepoRoot 'web') $DistDir)
 }
 
 function Get-WebBuildMarkerPath {
-    # Inside the build output: every next build clears it, and git already ignores it.
+    # Inside the build output: it moves with the folder on every swap, and git ignores it.
     # Absolute, because the stale check runs before any Set-Location.
-    param([Parameter(Mandatory)][hashtable]$Config)
-    return (Join-Path $Config.RepoRoot 'web\.next\static\build-marker.json')
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [string]$DistDir = '.next'
+    )
+    return (Join-Path (Get-WebDistPath -Config $Config -DistDir $DistDir) 'static\build-marker.json')
 }
 
 function Get-WebBuildIdPath {
-    param([Parameter(Mandatory)][hashtable]$Config)
-    return (Join-Path $Config.RepoRoot 'web\.next\BUILD_ID')
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [string]$DistDir = '.next'
+    )
+    return (Join-Path (Get-WebDistPath -Config $Config -DistDir $DistDir) 'BUILD_ID')
 }
+
+function Invoke-RenameWithRetry {
+    # Rename-Item with a few retries (antivirus or the indexer can hold a folder briefly).
+    # Returns $true or $false; never throws.
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$NewName,
+        [int]$Tries = 5
+    )
+    for ($try = 1; $try -le $Tries; $try++) {
+        try {
+            Rename-Item -LiteralPath $Path -NewName $NewName -ErrorAction Stop
+            return $true
+        } catch {
+            Write-MySiteLog "Rename $Path -> $NewName failed (try $try of $Tries): $($_.Exception.Message)"
+            Start-Sleep -Milliseconds 500
+        }
+    }
+    return $false
+}
+
+function Switch-WebBuild {
+    # Rename build folders; the web server MUST be stopped first (Windows keeps served files open).
+    # Promote: .next -> .next-previous, .next-staging -> .next (clears any rollback pin).
+    # Rollback: .next -> .next-failed, .next-previous -> .next, and pins the restored build id so
+    # Test-WebBuildFresh accepts it although web/ moved on. Every rename is retried.
+    # Returns 'ok', 'failed' (nothing changed; the old web\.next is in place) or 'broken'
+    # (the restore failed too: there is NO web\.next). Never exits.
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [Parameter(Mandatory)][ValidateSet('Promote', 'Rollback')][string]$Mode
+    )
+    $served = Get-WebDistPath -Config $Config -DistDir $script:WebServedDir
+    if ($Mode -eq 'Promote') {
+        $incoming = Get-WebDistPath -Config $Config -DistDir $script:WebStagingDir
+        $outgoing = Get-WebDistPath -Config $Config -DistDir $script:WebPreviousDir
+    } else {
+        $incoming = Get-WebDistPath -Config $Config -DistDir $script:WebPreviousDir
+        $outgoing = Get-WebDistPath -Config $Config -DistDir $script:WebFailedDir
+    }
+    if (-not (Test-Path -LiteralPath $incoming)) {
+        Write-MySiteLog "Web swap ${Mode}: $incoming does not exist; nothing swapped."
+        return 'failed'
+    }
+    try {
+        if (Test-Path -LiteralPath $outgoing) { Remove-Item -LiteralPath $outgoing -Recurse -Force }
+    } catch {
+        Write-MySiteLog "Web swap ${Mode}: cannot clear ${outgoing}; nothing swapped: $($_.Exception.Message)"
+        return 'failed'
+    }
+    $hadServed = Test-Path -LiteralPath $served
+    if ($hadServed -and -not (Invoke-RenameWithRetry -Path $served -NewName (Split-Path -Leaf $outgoing))) {
+        Write-MySiteLog "Web swap ${Mode}: web\.next could not be moved aside; nothing swapped."
+        return 'failed'
+    }
+    if (-not (Invoke-RenameWithRetry -Path $incoming -NewName $script:WebServedDir)) {
+        if (-not $hadServed) {
+            Write-MySiteLog "Web swap ${Mode} FAILED and there was no web\.next before it."
+            return 'broken'
+        }
+        if (Invoke-RenameWithRetry -Path $outgoing -NewName $script:WebServedDir) {
+            Write-MySiteLog "Web swap ${Mode} failed; the previous web\.next was restored."
+            return 'failed'
+        }
+        Write-MySiteLog "Web swap ${Mode} FAILED and the restore failed too: there is NO web\.next (see $outgoing and $incoming)."
+        return 'broken'
+    }
+    if ($Mode -eq 'Promote') {
+        Remove-Item -LiteralPath $script:WebRollbackPinPath -ErrorAction SilentlyContinue
+    } else {
+        $null = Set-WebRollbackPin -Config $Config
+    }
+    Write-MySiteLog "Web swap ${Mode}: done."
+    return 'ok'
+}
+
+function Set-WebRollbackPin {
+    # Pin the build id now in web\.next so Test-WebBuildFresh accepts it although web/ moved on
+    # (after a rollback, or when a swap failed and the old build must keep serving). Never pins
+    # an empty id: without a BUILD_ID there is nothing valid to accept. Returns $true or $false.
+    param([Parameter(Mandatory)][hashtable]$Config)
+    $pinnedId = ''
+    $idPath = Get-WebBuildIdPath -Config $Config
+    if (Test-Path -LiteralPath $idPath) { $pinnedId = ([System.IO.File]::ReadAllText($idPath)).Trim() }
+    if (-not $pinnedId) {
+        Write-MySiteLog 'No BUILD_ID in web\.next; nothing pinned.'
+        return $false
+    }
+    if (-not (Test-Path $script:MySiteHome)) { New-Item -ItemType Directory -Force -Path $script:MySiteHome | Out-Null }
+    Set-Content -LiteralPath $script:WebRollbackPinPath -Value $pinnedId -Encoding ASCII
+    Write-MySiteLog "Web build $pinnedId pinned as the accepted fallback."
+    return $true
+}
+
+function Wait-WebServing {
+    # Poll this PC's own web address until / answers 200 and the served marker matches the
+    # build id now in web\.next. Bounded; returns $true or $false.
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [Parameter(Mandatory)][string]$Ip,
+        [int]$TimeoutSeconds = 120
+    )
+    $ProgressPreference = 'SilentlyContinue'
+    $expectedId = ''
+    $idPath = Get-WebBuildIdPath -Config $Config
+    if (Test-Path -LiteralPath $idPath) { $expectedId = ([System.IO.File]::ReadAllText($idPath)).Trim() }
+    $baseUrl = "http://${Ip}:$($Config.WebPort)"
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        $page = Get-WebSmokeResponse -Url ($baseUrl + '/')
+        if ($page.StatusCode -eq 200) {
+            $served = Get-WebSmokeResponse -Url ($baseUrl + '/_next/static/build-marker.json')
+            $servedId = ''
+            if ($served.StatusCode -eq 200) {
+                try { $servedId = [string](($served.Body | ConvertFrom-Json).build_id) } catch { $servedId = '' }
+            }
+            if ($expectedId -and $servedId -eq $expectedId) {
+                Write-MySiteLog "Web serving check ok: build id $expectedId answers on $baseUrl."
+                return $true
+            }
+        }
+        Start-Sleep -Seconds 2
+    }
+    Write-MySiteLog "Web serving check FAILED: build id $expectedId not served on $baseUrl within ${TimeoutSeconds}s."
+    return $false
+}
+
+function Start-MySiteTaskSafe {
+    # Start-ScheduledTask that never throws (the global Stop preference would otherwise abort
+    # the caller with the service left stopped). Returns $true or $false.
+    param([Parameter(Mandatory)][string]$TaskName)
+    try {
+        Start-ScheduledTask -TaskName $TaskName -ErrorAction Stop
+        Write-MySiteLog "Started scheduled task $TaskName."
+        return $true
+    } catch {
+        Write-MySiteLog "Could not start scheduled task ${TaskName}: $($_.Exception.Message)"
+        return $false
+    }
+}
+
+function Publish-WebBuild {
+    # Run by sync-main INSIDE the build lock, after a successful staged build: stop mysite-web,
+    # promote the staged build, start mysite-web, check it serves. On a failed check: stop, roll
+    # back to the previous build, start again. Whatever fails, mysite-web is started again in
+    # finally and a status comes back for the caller to alert on. Never exits.
+    # Returns 'ok', 'stop_failed', 'swap_failed', 'swap_broken', 'rolled_back',
+    # 'rollback_failed', 'rollback_broken', 'start_failed' or 'error'.
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [Parameter(Mandatory)][string]$Ip
+    )
+    $result = 'error'
+    $started = $false
+    try {
+        Write-MySiteLog 'Web publish: stopping mysite-web for the folder swap.'
+        Stop-ScheduledTask -TaskName 'mysite-web' -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 2
+        if (-not (Stop-WebPortListener -Config $Config -PassThru)) {
+            $null = Set-WebRollbackPin -Config $Config
+            $result = 'stop_failed'
+        } else {
+            $swap = Switch-WebBuild -Config $Config -Mode 'Promote'
+            if ($swap -ne 'ok') {
+                if ($swap -eq 'failed') { $null = Set-WebRollbackPin -Config $Config }
+                $result = "swap_$swap"
+            } else {
+                $started = Start-MySiteTaskSafe -TaskName 'mysite-web'
+                if ($started -and (Wait-WebServing -Config $Config -Ip $Ip)) {
+                    $result = 'ok'
+                } else {
+                    Write-MySiteLog 'Web publish: new build did not serve; rolling back to the previous build.'
+                    Stop-ScheduledTask -TaskName 'mysite-web' -ErrorAction SilentlyContinue
+                    $started = $false
+                    Start-Sleep -Seconds 2
+                    $null = Stop-WebPortListener -Config $Config -PassThru
+                    $rollback = Switch-WebBuild -Config $Config -Mode 'Rollback'
+                    if ($rollback -eq 'ok') { $result = 'rolled_back' } else { $result = "rollback_$rollback" }
+                }
+            }
+        }
+    } catch {
+        Write-MySiteLog "Web publish error: $($_.Exception.Message)"
+        $result = 'error'
+    } finally {
+        if (-not $started) {
+            $started = Start-MySiteTaskSafe -TaskName 'mysite-web'
+            if ($started -and $result -eq 'rolled_back') { $null = Wait-WebServing -Config $Config -Ip $Ip }
+        }
+    }
+    if (-not $started -and $result -eq 'ok') { $result = 'start_failed' }
+    return $result
+}
+
 
 function Get-ShortSha {
     param([string]$Sha)
@@ -279,24 +507,17 @@ function Invoke-MySiteGit {
     return $out
 }
 
-function Remove-WebBuildMarker {
-    # Called before a build: a failed or running build must leave no marker behind.
-    param([Parameter(Mandatory)][hashtable]$Config)
-    $markerPath = Get-WebBuildMarkerPath -Config $Config
-    if (Test-Path -LiteralPath $markerPath) {
-        Remove-Item -LiteralPath $markerPath
-        Write-MySiteLog 'Build marker removed before the build.'
-    }
-}
-
 function Write-WebBuildMarker {
     # Called only after a successful build, as the last step. Records what was built so
     # start-web.ps1 can refuse a stale build. Nothing secret goes in it. Any failure: exit 7.
-    param([Parameter(Mandatory)][hashtable]$Config)
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [string]$DistDir = '.next'
+    )
     $now = [DateTime]::UtcNow
     $epoch = ConvertTo-MySiteEpoch -Utc $now
-    $markerPath = Get-WebBuildMarkerPath -Config $Config
-    $buildIdPath = Get-WebBuildIdPath -Config $Config
+    $markerPath = Get-WebBuildMarkerPath -Config $Config -DistDir $DistDir
+    $buildIdPath = Get-WebBuildIdPath -Config $Config -DistDir $DistDir
     try {
         if (-not (Test-Path -LiteralPath $buildIdPath)) { throw 'BUILD_ID not found after the build' }
         $buildId = ([System.IO.File]::ReadAllText($buildIdPath)).Trim()
@@ -331,9 +552,11 @@ function Test-WebBuildFresh {
     # marker readable, build output matches it, git readable, web/ tree unchanged, no tracked
     # web file newer than the build. HEAD alone moving is only a note. Refusal: exit 4.
     # With -ReportOnly it prints the result and returns; it never exits.
+    # With -PassThru it returns $false instead of exiting 4, and $true when the build is current.
     param(
         [Parameter(Mandatory)][hashtable]$Config,
-        [switch]$ReportOnly
+        [switch]$ReportOnly,
+        [switch]$PassThru
     )
     $reason = $null
     $marker = $null
@@ -364,6 +587,11 @@ function Test-WebBuildFresh {
         if (-not $currentBuildId -or $currentBuildId -ne [string]$marker.build_id) {
             $reason = 'build output missing or differs from the marker'
         }
+    }
+    # A rolled-back build (Switch-WebBuild -Mode Rollback) is accepted although web/ moved on.
+    $pinned = $false
+    if ($null -eq $reason -and (Test-Path -LiteralPath $script:WebRollbackPinPath)) {
+        $pinned = ([System.IO.File]::ReadAllText($script:WebRollbackPinPath)).Trim() -eq [string]$marker.build_id
     }
     if ($null -eq $reason) {
         try {
@@ -403,6 +631,10 @@ function Test-WebBuildFresh {
             $reason = "tracked web file newer than the build: $newestPath"
         }
     }
+    if ($null -ne $reason -and $pinned) {
+        $notes += "Note: serving the rolled-back build $($marker.build_id) although it is stale ($reason)."
+        $reason = $null
+    }
     if ($null -ne $reason) {
         $line = "Stale build: $reason. Run deploy\build-web.ps1, then start again."
         if ($ReportOnly) {
@@ -410,6 +642,7 @@ function Test-WebBuildFresh {
             return
         }
         Write-MySiteLog $line
+        if ($PassThru) { return $false }
         exit 4
     }
     if ($headCommit -ne [string]$marker.commit) {
@@ -422,6 +655,158 @@ function Test-WebBuildFresh {
     foreach ($text in $result) {
         if ($ReportOnly) { Write-Host "DRY RUN: $text" } else { Write-MySiteLog $text }
     }
+    if ($PassThru) { return $true }
+}
+
+function Test-WebBuildLockHeld {
+    # True while a web build holds the build lock (Invoke-LockedWebBuild). Never throws.
+    $lockPath = Join-Path $script:MySiteHome 'web-build.lock'
+    if (-not (Test-Path -LiteralPath $lockPath)) { return $false }
+    try {
+        $probe = [System.IO.File]::Open($lockPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+        $probe.Dispose()
+        return $false
+    } catch {
+        return $true
+    }
+}
+
+function Invoke-WebStageBuild {
+    # Run deploy\build-web.ps1 -StageOnly (build into web\.next-staging; the running server is
+    # not touched) and return its exit code. Callers MUST hold the build lock.
+    param([Parameter(Mandatory)][hashtable]$Config)
+    $buildScript = Join-Path $Config.RepoRoot 'deploy\build-web.ps1'
+    Write-MySiteLog "Web build: starting $buildScript -StageOnly."
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $buildScript -StageOnly | Out-Host
+    $code = $LASTEXITCODE
+    Write-MySiteLog "Web build: exited with code $code."
+    return $code
+}
+
+function Invoke-LockedWebBuild {
+    # Run deploy\build-web.ps1 under an exclusive lock file, so two builds never overlap.
+    # -OncePerTree (watchdog self-repair): at most one attempt per web/ tree hash. The attempted
+    # tree is recorded BEFORE building, so a crashed or failing build is never retried in a loop.
+    # Returns 'ok' (build exited 0), 'failed' (build ran and failed) or 'skipped' (lock busy,
+    # tree already attempted, or git unreadable). With -AfterBuild, a successful build is
+    # followed by that scriptblock (the folder swap / publish) BEFORE the lock is released, so
+    # the watchdog never sees the lock free mid-swap; the result is then the scriptblock's own
+    # status string. Never exits.
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [switch]$OncePerTree,
+        [scriptblock]$AfterBuild = $null
+    )
+    if (-not (Test-Path $script:MySiteHome)) { New-Item -ItemType Directory -Force -Path $script:MySiteHome | Out-Null }
+    $lockPath = Join-Path $script:MySiteHome 'web-build.lock'
+    $attemptPath = Join-Path $script:MySiteHome 'web-build-attempt.txt'
+    $lock = $null
+    try {
+        $lock = [System.IO.File]::Open($lockPath, [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+    } catch {
+        Write-MySiteLog 'Web build: another build holds the lock; not starting a second one.'
+        return 'skipped'
+    }
+    try {
+        $tree = ''
+        try {
+            $tree = ([string](@(Invoke-MySiteGit -Config $Config -GitArgs @('rev-parse', 'HEAD:web'))[0])).Trim()
+        } catch {
+            $tree = ''
+        }
+        if ($OncePerTree) {
+            if (-not $tree) {
+                Write-MySiteLog 'Web build: cannot read the web/ tree; self-repair build skipped.'
+                return 'skipped'
+            }
+            $last = ''
+            if (Test-Path -LiteralPath $attemptPath) { $last = ([System.IO.File]::ReadAllText($attemptPath)).Trim() }
+            if ($last -eq $tree) {
+                Write-MySiteLog "Web build: web tree $(Get-ShortSha $tree) was already attempted; not building again."
+                return 'skipped'
+            }
+        }
+        if ($tree) { Set-Content -LiteralPath $attemptPath -Value $tree -Encoding ASCII }
+        Write-MySiteLog "Web build: web tree $(Get-ShortSha $tree)."
+        $code = Invoke-WebStageBuild -Config $Config
+        if ($code -eq 0) {
+            if ($null -ne $AfterBuild) {
+                $after = [string](@(& $AfterBuild) | Select-Object -Last 1)
+                Write-MySiteLog "Web build: step after the build returned '$after'."
+                return $after
+            }
+            return 'ok'
+        }
+        return 'failed'
+    } finally {
+        $lock.Dispose()
+    }
+}
+
+function Send-DeployAlert {
+    # One urgent Telegram alert through the Python notifier (api.scripts.deploy_alert), which
+    # deduplicates per key: a repeated failure sends one message, not a loop. -Resolve clears it.
+    # Telegram values are loaded for the alert only and removed again unless they were already
+    # in the environment, so a web server started later never inherits them. Never throws.
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [Parameter(Mandatory)][ValidateSet('web_build_failed', 'api_sync_failed')][string]$Key,
+        [string]$Reason = 'unknown_error',
+        [switch]$Resolve
+    )
+    $hadTelegram = (Get-TelegramConfigSource) -eq 'environment'
+    try {
+        Import-TelegramConfig
+        if ($Config.ContainsKey('DataRoot') -and -not [string]::IsNullOrWhiteSpace([string]$Config['DataRoot'])) {
+            $env:SCREENER_DATA_ROOT = [string]$Config['DataRoot']
+        }
+        $alertArgs = @('run', '--project', 'api', '--frozen', 'python', '-m', 'api.scripts.deploy_alert', '--key', $Key)
+        if ($Resolve) { $alertArgs += '--resolve' } else { $alertArgs += @('--reason', $Reason) }
+        Push-Location $Config.RepoRoot
+        try {
+            & $Config.UvPath @alertArgs | ForEach-Object { Write-MySiteLog ([string]$_) }
+            $code = $LASTEXITCODE
+        } finally {
+            Pop-Location
+        }
+        if ($code -ne 0) { Write-MySiteLog "Deploy alert ${Key}: notifier exited with code $code." }
+    } catch {
+        Write-MySiteLog "Deploy alert ${Key} not sent: $($_.Exception.Message)"
+    } finally {
+        if (-not $hadTelegram) {
+            Remove-Item Env:TELEGRAM_BOT_TOKEN -ErrorAction SilentlyContinue
+            Remove-Item Env:TELEGRAM_CHAT_ID -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+function Restart-MySiteTask {
+    # Stop one my_site scheduled task, free its port (by PID, port-scoped), then start it again.
+    # Never throws or exits: the task is started again in finally whatever failed.
+    # Returns $true when the stop and start both succeeded, else $false (already logged).
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [Parameter(Mandatory)][ValidateSet('mysite-api', 'mysite-web')][string]$TaskName,
+        [string]$ListenIp = ''
+    )
+    $freed = $false
+    $started = $false
+    try {
+        Write-MySiteLog "Restarting scheduled task $TaskName."
+        Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 2
+        if ($TaskName -eq 'mysite-api') {
+            Stop-ApiPortListener -Config $Config -ListenIp $ListenIp
+            $freed = $true
+        } else {
+            $freed = Stop-WebPortListener -Config $Config -PassThru
+        }
+    } catch {
+        Write-MySiteLog "Restart ${TaskName}: freeing the port failed: $($_.Exception.Message)"
+    } finally {
+        $started = Start-MySiteTaskSafe -TaskName $TaskName
+    }
+    return ($freed -and $started)
 }
 
 function Get-WebSmokeResponse {
@@ -548,7 +933,8 @@ function Import-LseApiKey {
 }
 
 # Telegram bot token and chat ID (API and dead-API watchdog only). Stored once by deploy\set-telegram-key.ps1
-# as a Windows DPAPI blob outside the repo. Never read by start-web, start-collector, or pair-trading scripts.
+# as a Windows DPAPI blob outside the repo. Never read by start-web, start-collector, or pair-trading scripts,
+# except transiently inside Send-DeployAlert, which removes the values again before returning.
 $script:TelegramKeyPath = Join-Path $script:MySiteHome 'telegram.dat'
 
 function Get-TelegramConfigSource {

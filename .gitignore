@@ -38,6 +38,9 @@ api/data/equities.json
 # Node (web/)
 node_modules/
 web/.next/
+web/.next-staging/
+web/.next-previous/
+web/.next-failed/
 web/node_modules/
 web/tsconfig.tsbuildinfo
 

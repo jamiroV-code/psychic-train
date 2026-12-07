@@ -224,7 +224,7 @@ existing folder is leftover data. Skip it.
 +---------------------------------------------------------------------------------+
 ```
 
-Also never copy: `.venv\` (recreate with `uv sync --project api`), `node_modules\`
+Also never copy: `.venv\` (recreate with `uv sync --project api --frozen --group xreader`), `node_modules\`
 (recreate with `pnpm install --frozen-lockfile`), any `__pycache__\`, and
 `web\tsconfig.tsbuildinfo`. They are machine- and path-specific.
 
@@ -238,14 +238,15 @@ location on any machine. `api\data\cache\pairs\provenance.json` holds only `comp
 **The one data-level gotcha:** `/pairs` serves `computation_status: stale` (flagged, not
 wrong) if the new machine's installed `statsmodels` differs from the version the copied
 results were computed with, or if the OHLCV bar counts change. `api\uv.lock` pins
-statsmodels **0.15.0** exactly, so `uv sync --project api` reproduces it and a copied
+statsmodels **0.15.0** exactly, so `uv sync --project api --frozen --group xreader` reproduces it and a copied
 `pairs\` cache stays `fresh`. If it ever reports `stale` anyway, one run of
 `uv run --project api python -m api.scripts.compute_pairs` (about 56 seconds) fixes it.
 
 ### New-PC prerequisites
 
 git, uv, pnpm + Node, Python 3.12 (`api\.python-version`), Tailscale. Then
-`uv sync --project api` and `cd web; pnpm install --frozen-lockfile`.
+`uv sync --project api --frozen --group xreader` and `cd web; pnpm install --frozen-lockfile`. (`uv sync` is
+exact: leaving out `--group xreader` uninstalls the owner's xreader group. `uv run` does not remove anything.)
 
 ### Migration steps, in this order
 
@@ -258,7 +259,7 @@ stopped on the old PC** so nothing is mid-write.
 | M0 | On the OLD PC: stop both services — `Stop-ScheduledTask mysite-api; Stop-ScheduledTask mysite-web` — and close any foreground windows. | Nothing is writing to `api\data`. | A process lingers: `Get-Process uvicorn,node -ErrorAction SilentlyContinue \| Stop-Process` |
 | M1 | On the OLD PC, record what you are about to copy: `foreach($d in 'ohlcv','liquidity','pairs'){ $f=Get-ChildItem "api\data\cache\$d" -Recurse -File; "$d files=$($f.Count) MB=$([math]::Round(($f \| Measure-Object Length -Sum).Sum/1MB,2))" }` | Three lines with non-zero file counts. Write them down — M6 compares against them. | A count of 0 means that cache was never built on this PC; see "If a copy is missed" below. |
 | M2 | On the NEW PC: install git, uv, pnpm + Node, Python 3.12, Tailscale. Then `git clone <your repo URL>` and `cd` into it. | The repo exists; `git log -1` shows a recent commit. | A tool is missing: `where.exe uv` / `where.exe pnpm` print nothing — install it before continuing. |
-| M3 | On the NEW PC: `uv sync --project api`; then `cd web; pnpm install --frozen-lockfile; cd ..` | Both finish without error. | Network error: retry; these need internet. |
+| M3 | On the NEW PC: `uv sync --project api --frozen --group xreader`; then `cd web; pnpm install --frozen-lockfile; cd ..` | Both finish without error. | Network error: retry; these need internet. |
 | M4 | Copy from the OLD PC to the NEW PC (USB drive, `robocopy` over the tailnet, or any file transfer): `api\data\cache\ohlcv\`, `api\data\cache\liquidity\`, `api\data\cache\pairs\`, `api\data\watchlist.json`, and optionally `api\data\cache\narrative\coingecko_trending.parquet`. Copy nothing else from `api\data`. | The five paths exist on the new PC. | No `watchlist.json` on the old PC: `Copy-Item api\data\watchlist.example.json api\data\watchlist.json` (BTC, HYPE, ETH, SOL). |
 | M5 | On the NEW PC: install and sign into Tailscale with the SAME account, then `& "C:\Program Files\Tailscale\tailscale.exe" ip -4` | One NEW address starting `100.` — it is **different** from the old PC's. Write it down. | Empty or error: not signed in — use the tray icon. |
 | M6 | Verify the copy arrived: re-run the M1 command on the NEW PC and compare. | The same file counts and sizes as M1. | A mismatch: re-copy that folder; a partial copy is worse than none. |
@@ -318,13 +319,26 @@ phone means the phone itself — every panel would fail.
 
 ## Restarting safely after a web change (R12 guards)
 
-The supported way to put a web change live:
+Normally `scripts\pc-sync\sync-main.ps1` does this for you after each pull that changes
+`web\`: it builds into `web\.next-staging` while the old server keeps serving `web\.next`,
+then stops `mysite-web`, renames the folders (`.next` -> `.next-previous`,
+`.next-staging` -> `.next`), starts `mysite-web` and checks that the new build id is served.
+If that check fails it swaps the previous build back, starts it again and sends one Telegram
+alert. A failed build changes nothing that is served.
+
+By hand:
 
 1. `Stop-ScheduledTask mysite-web`
 2. `git pull --ff-only`
-3. `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\build-web.ps1`
+3. `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\build-web.ps1` (builds into
+   `web\.next-staging`, then swaps it into `web\.next`; `-StageOnly` skips the swap)
 4. `Start-ScheduledTask mysite-web`
 5. Read `%LOCALAPPDATA%\my_site\logs\web.log` and look for `Smoke check ok`.
+
+If `start-web.ps1` finds a stale build it builds once itself (under the shared build lock,
+at most once per `web\` tree), swaps it in and starts; if that build fails it sends one
+Telegram alert and exits 4. A rolled-back build is pinned in
+`%LOCALAPPDATA%\my_site\web-rollback-pin.txt` so it may keep serving although `web\` moved on.
 
 Run `start-web.ps1` by hand only while the `mysite-web` task is stopped. If you start a
 second copy while the task runs, it stops the running server; the old script then exits
@@ -360,6 +374,7 @@ Exit codes of `build-web.ps1` and `start-web.ps1`:
 | 5 | The web port was not freed, or its listener is a protected process. |
 | 6 | Smoke check failed; the new server was stopped. |
 | 7 | The build marker could not be written. |
+| 8 | `build-web.ps1`: the staged build could not be swapped into `web\.next` (the old build is left in place). |
 
 A failed build keeps pnpm's own exit code. After a passing smoke check, `start-web.ps1`
 exits with the web server's own code when the server ends.
@@ -1204,10 +1219,10 @@ finding F2). The PC now runs the same steps itself:
   the Reddit step or the X step, and never runs git. `-DryRun` prints the steps.
 - `deploy\register-attention-refresh-task.ps1` registers `mysite-attention-refresh`: daily 07:40 local time,
   current user, Interactive, Limited, `IgnoreNew`, `StartWhenAvailable`. `-Unregister` removes it; `-DryRun` prints.
-- `pytrends==4.9.2` is now an api dependency (`uv sync --project api --frozen` installs it), so the in-process
+- `pytrends==4.9.2` is now an api dependency (`uv sync --project api --frozen --group xreader` installs it), so the in-process
   /narrative snapshot (`narrative_proxies`) gets its pytrends part on the PC.
 
-Owner steps: `uv sync --project api --frozen`; `powershell -NoProfile -ExecutionPolicy Bypass -File
+Owner steps: `uv sync --project api --frozen --group xreader`; `powershell -NoProfile -ExecutionPolicy Bypass -File
 deploy\register-attention-refresh-task.ps1`; `Start-ScheduledTask mysite-attention-refresh`; check that
 `<DataRoot>\cache\attention\onboarding\ledger.json` has a new modified time. Rollback:
 `register-attention-refresh-task.ps1 -Unregister` (the data stays, just fresher).
