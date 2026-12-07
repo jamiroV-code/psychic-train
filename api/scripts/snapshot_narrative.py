@@ -1,6 +1,6 @@
 """Nightly narrative forward-archive (narrative dashboard RFC-4).
 
-Run by `.github/workflows/narrative-snapshot.yml` once a day. For every
+Run once a day on the owner PC by the API's freshness supervisor (dataset `narrative_proxies`). For every
 seed category it archives one point per source:
 
   pytrends/{keywords[0]}           Google Trends, "now 7-d" last point,

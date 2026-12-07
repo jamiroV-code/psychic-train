@@ -323,6 +323,21 @@ def run_liqtide(ctx: JobContext) -> DatasetRunResult:
         else (f"{max(observed)}T00:00:00Z" if observed else None)
     )
 
+    # The arithmetic verifier formerly run by liqtide-snapshot.yml: a fresh payload whose published index does
+    # not match its own components/weights is archived but flagged (warning, so the digest and /system show it).
+    if payload.status == "ok" and payload.raw is not None:
+        from api.scripts.snapshot_liqtide import check_arithmetic
+
+        if check_arithmetic(payload.raw):
+            return DatasetRunResult(
+                status="warning",
+                reason="liqtide_arithmetic_mismatch",
+                last_bar_utc=last_bar,
+                observed_dates=observed,
+                gap_window_start=window_start,
+                gap_window_end=window_end,
+                updated=True,
+            )
     if payload.status == "ok" and etf_res.status in ("ok", "stale"):
         return DatasetRunResult(
             status="current",

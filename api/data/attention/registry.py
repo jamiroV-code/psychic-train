@@ -5,6 +5,7 @@ import json
 from datetime import date, timedelta
 from pathlib import Path
 
+from api.data import cache
 from api.data.attention import (coingecko_attention, exchange_volume, reddit, store, trends, web_evidence,
                                  wikipedia, xsearch)
 from api.data.attention.types import MIN_HISTORY_DAYS, SourceSeries
@@ -49,12 +50,26 @@ def known_lag_days(source: str) -> int:
     return KNOWN_LAG_DAYS.get(source, DEFAULT_KNOWN_LAG_DAYS)
 
 
-PROBE_RECORDS_PATH = Path(__file__).with_name("probe_records.json")
+# The live probe records sit under the data root and are written on the owner PC (record_probe.py). The tracked repo
+# file is only the seed, read while the data-root file does not exist yet; nothing writes it anymore.
+SEED_PROBE_RECORDS_PATH = Path(__file__).with_name("probe_records.json")
+PROBE_RECORDS_PATH: Path | None = None  # explicit override (tests); None = the data-root file
+
+
+def probe_records_path() -> Path:
+    """Where probe records are written: the override, else `<data root>/attention/probe_records.json`."""
+    if PROBE_RECORDS_PATH is not None:
+        return PROBE_RECORDS_PATH
+    return cache.data_root() / "attention" / "probe_records.json"
 
 
 def load_probe_records(path: Path | None = None) -> dict:
+    if path is None:
+        path = probe_records_path()
+        if PROBE_RECORDS_PATH is None and not path.exists():
+            path = SEED_PROBE_RECORDS_PATH
     try:
-        data = json.loads((path or PROBE_RECORDS_PATH).read_text())
+        data = json.loads(path.read_text())
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}

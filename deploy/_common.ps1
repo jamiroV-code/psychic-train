@@ -750,7 +750,7 @@ function Send-DeployAlert {
     # in the environment, so a web server started later never inherits them. Never throws.
     param(
         [Parameter(Mandatory)][hashtable]$Config,
-        [Parameter(Mandatory)][ValidateSet('web_build_failed', 'api_sync_failed')][string]$Key,
+        [Parameter(Mandatory)][ValidateSet('web_build_failed', 'api_sync_failed', 'attention_refresh_failed', 'attention_social_keys_missing')][string]$Key,
         [string]$Reason = 'unknown_error',
         [switch]$Resolve
     )
@@ -1018,6 +1018,49 @@ function Import-LlmKeys {
     } finally {
         if ($bstr -ne [IntPtr]::Zero) { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
     }
+}
+
+# Reddit and X API keys (PC attention refresh only). Stored once by deploy\set-attention-keys.ps1 as a Windows DPAPI
+# blob outside the repo. Keys never turn the steps on: the owner switch (api\scripts\social_gate.py) does.
+$script:AttentionKeyPath = Join-Path $script:MySiteHome 'attention_keys.dat'
+
+function Import-AttentionKeys {
+    # Returns @{ ENV_NAME = value } for the stored keys; values in -Inherited (taken from the environment the task
+    # started with) win. The caller sets them only around the one step that needs them. Never prints or logs values.
+    param([hashtable]$Inherited = @{})
+    $out = @{}
+    $map = @{ reddit_client_id = 'REDDIT_CLIENT_ID'; reddit_client_secret = 'REDDIT_CLIENT_SECRET'; x_bearer_token = 'X_BEARER_TOKEN' }
+    foreach ($envName in $map.Values) {
+        if ($Inherited.ContainsKey($envName) -and -not [string]::IsNullOrEmpty([string]$Inherited[$envName])) {
+            $out[$envName] = [string]$Inherited[$envName]
+        }
+    }
+    if (-not (Test-Path -LiteralPath $script:AttentionKeyPath)) {
+        Write-MySiteLog 'Attention keys: no key file'
+        return $out
+    }
+    $bstr = [IntPtr]::Zero
+    try {
+        $blob = ([System.IO.File]::ReadAllText($script:AttentionKeyPath)).Trim()
+        $secure = ConvertTo-SecureString -String $blob
+        $bstr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+        $json = [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+        $parsed = $json | ConvertFrom-Json
+        $json = $null
+        foreach ($name in $map.Keys) {
+            $prop = $parsed.PSObject.Properties[$name]
+            $value = if ($prop) { [string]$prop.Value } else { '' }
+            if (-not [string]::IsNullOrWhiteSpace($value) -and -not $out.ContainsKey($map[$name])) { $out[$map[$name]] = $value.Trim() }
+            $value = $null
+        }
+        $parsed = $null
+        Write-MySiteLog 'Attention keys: from key file'
+    } catch {
+        Write-MySiteLog 'Attention keys: could not read attention_keys.dat (re-run deploy\set-attention-keys.ps1)'
+    } finally {
+        if ($bstr -ne [IntPtr]::Zero) { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+    }
+    return $out
 }
 
 function Stop-ApiPortListener {

@@ -63,9 +63,9 @@ other code) = a crash.
 | Directory / file | Filled by | Scheduled or manual |
 |---|---|---|
 | `api/data/watchlist.json` | `bootstrap_watchlist` | manual one-time (then hand-edited via `/screener`) |
-| `api/data/cache/ohlcv/` | `refresh_cache`, and deep-seeded by `backfill_pairs_universe` | both — nightly via `pairs-refresh-snapshot.yml`, plus the manual one-time deep seed |
-| `api/data/cache/liquidity/` | `backfill_primaries` | both — nightly via `liquidity-backfill-snapshot.yml`, plus manual |
-| `api/data/cache/pairs/` | `compute_pairs` | both — nightly (second step of `pairs-refresh-snapshot.yml`), plus manual |
+| `api/data/cache/ohlcv/` | `refresh_cache`, and deep-seeded by `backfill_pairs_universe` | both — on the owner PC by the API's freshness supervisor (datasets `screener_ohlcv`, `btc_1d`, `eth_1d`), plus the manual one-time deep seed |
+| `api/data/cache/liquidity/` | `backfill_primaries` | both — on the owner PC by the freshness supervisor (dataset `fred_liquidity`), plus manual |
+| `api/data/cache/pairs/` | `compute_pairs` | both — on the owner PC by the freshness supervisor (dataset `pairs_cointegration`), plus manual |
 
 ## 5. Expected wall-clock per step
 
@@ -113,45 +113,31 @@ ccxt and FRED are themselves the durable primary source, so re-fetching is the
 recovery path — which is what this runbook is. Estimated full recovery time
 from an empty checkout: see section 5 (estimated 10-15 minutes).
 
-## 8. What the two new nightly workflows do today
+## 8. Where the scheduled refresh runs
 
-`pairs-refresh-snapshot.yml` (11:17 UTC) and `liquidity-backfill-snapshot.yml`
-(11:47 UTC) run the same scripts on a schedule. **Their commit steps are inert
-today**: the runner is ephemeral and the owned directories are gitignored, so
-nothing persists between runs and the commit step always reports "nothing new
-to commit".
-
-What they genuinely buy now is a nightly integration canary: a crash (any exit
-code other than 0 or 2) fails the job loudly, which is real value given this
-project's history of silent provider breakage. A total provider outage
-(exit 2) raises a warning annotation only and does not fail the job.
-
-Once a persistent disk exists, the schedule and safety shape become fully
-functional with **zero rewrite** — either the host's own disk carries the
-cache, or the paths are un-ignored and the same staging lines start committing
-real changes.
+All scheduled collection runs on the owner's PC (owner decision 2026-12-07): no
+GitHub workflow collects or commits data anymore, and
+`api/tests/tooling_guards/test_no_github_data_jobs.py` keeps it that way. The
+API's in-process freshness supervisor (`api/data/freshness_supervisor.py`,
+`api/data/dataset_registry.py`) refreshes these caches under the PC data root
+(`%LOCALAPPDATA%\my_site\data` by default), not in the checkout.
 
 ## 9. Known limits
 
-- Live fetches and real cron firing are **unverified** as of writing: the
-  development container's egress proxy blocks ccxt/Hyperliquid and FRED, and a
-  scheduled run cannot be observed before merge. The first scheduled or
-  `workflow_dispatch` run after merge is the proof.
+- Live fetches are **unverified** from the development container: its egress
+  proxy blocks ccxt/Hyperliquid and FRED. The first supervisor run on the PC is
+  the proof (`/system` and the Telegram digest show each dataset's state).
 - No documented rate-limit ceiling exists for bulk Hyperliquid fetches. 18
   sequential deep fetches succeeded with no throttling in a prior real run;
   beyond that, behaviour is unknown.
-- If `uv run` itself fails with exit code 2, the workflow reads it as
-  "degraded" rather than a crash. Accepted known gap.
-- Because commits are inert, `git log` on the cache directories shows nothing
-  even when the workflows run fine. The observable is the Actions run history.
 
 ## 10. Staleness: always run `compute_pairs` after `refresh_cache`
 
 `/pairs` provenance compares per-coin bar counts against the OHLCV cache. Any
 `refresh_cache` run changes those counts, so **`/pairs` reads `stale` until
 `compute_pairs` runs**. This is honest reporting, not a bug — but it means the
-two commands belong together, which is exactly why the nightly workflow runs
-them as two steps of one job.
+two commands belong together, which is why the supervisor's `pairs_cointegration`
+dataset depends on the OHLCV datasets.
 
 ## 11. Perp history (`/api/perp`, RFC-001/002)
 

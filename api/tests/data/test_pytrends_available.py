@@ -1,4 +1,4 @@
-"""F3 owner decision: pytrends is installed in the api environment, pinned like the workflow's `--with` pin."""
+"""F3 owner decision: pytrends is installed in the api environment, pinned like the PC launcher's `--with` pin."""
 from __future__ import annotations
 
 import re
@@ -12,9 +12,9 @@ def test_pytrends_imports_in_the_api_env():
     import pytrends.request  # noqa: F401
 
 
-def test_pytrends_version_matches_pyproject_and_workflow_pin():
+def test_pytrends_version_matches_pyproject_and_launcher_pin():
     assert metadata.version("pytrends") == "4.9.2"
     assert '"pytrends==4.9.2"' in (REPO / "api" / "pyproject.toml").read_text(encoding="utf-8")
     pins = set(re.findall(r"pytrends==([0-9.]+)",
-                          (REPO / ".github" / "workflows" / "attention-refresh.yml").read_text(encoding="utf-8")))
+                          (REPO / "deploy" / "run-attention-refresh.ps1").read_text(encoding="utf-8")))
     assert pins == {"4.9.2"}

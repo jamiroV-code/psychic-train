@@ -1207,36 +1207,67 @@ manual `mysite-pair-archive`:
 
 ## PC attention refresh
 
-GitHub's attention refresh commits its data to the repo, but nothing copies it into the PC data root, so the PC
-coin ledger, CoinGecko/Wikipedia/volume series and the Trends store froze on 2026-12-06 (LLM narrative onboarding,
-finding F2). The PC now runs the same steps itself:
+No GitHub workflow collects data (owner decision 2026-12-07): the six former data workflows were removed and
+`api/tests/tooling_guards/test_no_github_data_jobs.py` keeps only `ci.yml`, unscheduled and unable to commit. The
+snapshot jobs (narrative, pairs/OHLCV, FRED liquidity, chain growth, LiqTide) run inside the API's freshness supervisor;
+the attention store is refreshed by this task:
 
-- `deploy\run-attention-refresh.ps1` runs `api/scripts/refresh_attention.py` with the workflow's source sets, in
-  order: default, `categories` (both fatal), `exchange_volume`, `hyperliquid_volume`, `trends`,
-  `classify,resolve_wiki,resolve_trends` (non-fatal, the last two with `--with pytrends==4.9.2`). Every call uses
-  `--frozen`. It sets `SCREENER_DATA_ROOT`/`SCREENER_CACHE_ROOT` exactly like `start-api.ps1`, so it writes the data
-  root the API reads. It never runs the probe recorder (it writes a tracked repo file and would block the auto-pull),
-  the Reddit step or the X step, and never runs git. `-DryRun` prints the steps.
+- `deploy\run-attention-refresh.ps1` runs `api/scripts/refresh_attention.py` in order: default, `categories` (both
+  fatal), `xsearch`, `exchange_volume`, `hyperliquid_volume`, `trends`, `classify,resolve_wiki,resolve_trends` (the
+  last two with `--with pytrends==4.9.2`), `reddit` (all non-fatal). Then `api/scripts/attention_extra.py` verifies the
+  step logs (fatal: a code error, a missing result line or a stale Wikipedia/CoinGecko store makes the task exit
+  non-zero) and `record_probe` records only the sources it passed, into `<DataRoot>\attention\probe_records.json`
+  (seeded from the tracked `api\data\attention\probe_records.json`, which is never written on the PC). Step logs are in
+  `%LOCALAPPDATA%\my_site\logs\attention-refresh-steps\`. Every call uses `--frozen`; it sets
+  `SCREENER_DATA_ROOT`/`SCREENER_CACHE_ROOT` exactly like `start-api.ps1` and never runs git. `-DryRun` prints the steps.
+- When a fatal step or the verifier fails, the launcher sends one urgent Telegram alert (`attention_refresh_failed`)
+  through `Send-DeployAlert`, deduplicated and repeated at most daily; the next clean run resolves it. With the
+  Reddit/X owner switch on but `attention_keys.dat` missing or unreadable (Reddit keys, or the X token while
+  `ATTENTION_X_LIVE=1`), it sends `attention_social_keys_missing` instead of skipping silently; loaded keys resolve it.
+- A step exit `2` from `refresh_attention.py` means "no series is `ok` yet", not a failure. On 2026-12-07
+  `hyperliquid_volume` exited 2 because every stored Hyperliquid series had 3–49 days (fewer than the 90 that `ok`
+  needs) while rows were still written through 2026-12-06. The verifier counts written rows as refreshed, so this
+  stays non-fatal and goes away once the series reach 90 days.
 - `deploy\register-attention-refresh-task.ps1` registers `mysite-attention-refresh`: daily 07:40 local time,
   current user, Interactive, Limited, `IgnoreNew`, `StartWhenAvailable`. `-Unregister` removes it; `-DryRun` prints.
-- `pytrends==4.9.2` is now an api dependency (`uv sync --project api --frozen --group xreader` installs it), so the in-process
-  /narrative snapshot (`narrative_proxies`) gets its pytrends part on the PC.
+  The task re-reads the launcher file every run, so launcher changes need no re-registration.
+- `pytrends==4.9.2` is an api dependency, so the in-process /narrative snapshot (`narrative_proxies`) gets its
+  pytrends part on the PC.
 
-Owner steps: `uv sync --project api --frozen --group xreader`; `powershell -NoProfile -ExecutionPolicy Bypass -File
-deploy\register-attention-refresh-task.ps1`; `Start-ScheduledTask mysite-attention-refresh`; check that
-`<DataRoot>\cache\attention\onboarding\ledger.json` has a new modified time. Rollback:
-`register-attention-refresh-task.ps1 -Unregister` (the data stays, just fresher).
+### Reddit and X: off until the owner turns them on
+
+The Reddit and X steps are **disabled by default** and every run logs `attention refresh step reddit: skipped:
+disabled by owner` (same for `xsearch`). The switch is the existing creator pause of the `mysite_collector` system
+("X & Reddit Social Collector", `api\data\dataset_registry.py`), read by `api\scripts\social_gate.py`. Stored keys never
+turn the steps on. To enable them:
+
+1. Store the keys (hidden prompts, DPAPI, `%LOCALAPPDATA%\my_site\attention_keys.dat`):
+   `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\set-attention-keys.ps1 -Source reddit` and/or
+   `... set-attention-keys.ps1 -Source x`; check with `... -Status`. Only this launcher reads the file, and each key is
+   set only for its own step.
+2. Turn the switch on: in `<DataRoot>\state\system_toggles.json` set `"mysite_collector": true` (keep the other
+   entries). This is the same switch `/system` shows for the social collector.
+   **This also lets the X & Reddit social collector run.** The `mysite-collector` task (registered on this PC, at
+   logon) starts `python -m api.data.attention_collector`, which checks this switch once at start: while it is off it
+   logs `status=paused` and exits; once it is on, the next start (next logon or `Start-ScheduledTask
+   mysite-collector`) runs the collector until stopped. Turning the switch off again does not stop a collector that is
+   already running: also run `Stop-ScheduledTask mysite-collector`. To use only the daily Reddit/X refresh steps, keep
+   the collector off with `Disable-ScheduledTask mysite-collector` before turning the switch on.
+3. X also needs the user environment variable `ATTENTION_X_LIVE=1` (`[Environment]::SetEnvironmentVariable(
+   'ATTENTION_X_LIVE', '1', 'User')`); without it the X step logs `skipped: X not live`.
+
+To turn them off again: set `"mysite_collector": false` (or remove the entry) or add `mysite_collector` to
+`SCREENER_DISABLED_SYSTEMS`; `set-attention-keys.ps1 -Remove` deletes the keys.
+
+Owner steps: `uv sync --project api --frozen --group xreader` (a plain sync would remove the `xreader` group);
+`powershell -NoProfile -ExecutionPolicy Bypass -File deploy\register-attention-refresh-task.ps1`;
+`Start-ScheduledTask mysite-attention-refresh`; check that `<DataRoot>\cache\attention\onboarding\ledger.json` has a
+new modified time. Rollback: `register-attention-refresh-task.ps1 -Unregister` (the data stays, just fresher).
 
 ## GitHub jobs that do not see approved placements
 
-LLM narrative onboarding keeps approved choices in PC-local files (`<DataRoot>\llm_onboarding\approved\`). Jobs that
-run on GitHub read only the committed owner files, so they do not see those placements:
-
-| Job | Effect |
-|---|---|
-| `narrative-snapshot.yml` (`snapshot_narrative`) | GitHub's nightly /narrative snapshot misses approved coins and never snapshots `infrastructure` before its keyword is approved. The PC serves its own in-process snapshot (`narrative_proxies`), which does see them. |
-| `attention-refresh.yml` (default, categories, volumes, trends, onboarding steps) | GitHub's duplicate run writes the committed copy, which the PC never reads; the PC task above is the one the site uses. Approved coins look unplaced there. |
-| `attention-refresh.yml` reddit step | Stays on GitHub only; approved query entries are missing there. Subreddit choices are information only. |
+None: since 2026-12-07 no GitHub job reads narrative, keyword or article files for data collection. Every consumer of
+the approved placements (`<DataRoot>\llm_onboarding\approved\`) runs on the PC.
 
 ## Narrative bot (LLM narrative onboarding)
 

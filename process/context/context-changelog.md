@@ -13,6 +13,12 @@ Read this file only when you need the history of a decision, a past finding, or 
 
 ---
 
+## 2026-12-07 — No data collection on GitHub (branch claude/no-github-data-jobs, draft PR)
+
+- Removed the six data workflows (attention-refresh, narrative, pairs-refresh, liquidity-backfill, chain-growth, liqtide snapshots); only `ci.yml` remains, guarded by `test_no_github_data_jobs.py`. Snapshot data was already refreshed on the PC by freshness-supervisor datasets.
+- PC attention launcher now also runs Reddit and X (off until the owner turns on the `mysite_collector` switch; keys via `set-attention-keys.ps1`, DPAPI), the attention verifier (`attention_extra.py --log-dir`) and `record_probe`, which writes `<data root>/attention/probe_records.json` (tracked repo file is only the seed).
+- The LiqTide `check_arithmetic` verifier runs in the supervisor `liqtide` adapter (mismatch → warning).
+
 ## 2026-12-07 — LLM narrative onboarding (branch claude/llm-narrative-onboarding, draft PR)
 
 - New PC attention refresh task (`run-attention-refresh.ps1`, daily 07:40) so the PC ledger and series stop freezing; `pytrends==4.9.2` is an api dependency.

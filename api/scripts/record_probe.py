@@ -1,4 +1,4 @@
-"""Record observed source states into probe_records.json (owner PC, after a live refresh).
+"""Record observed source states into `<data root>/attention/probe_records.json` (owner PC, after a live refresh).
 
 Reads the attention store only; it never fetches. Per source it stores the
 state, coin counts, longest completed-day history and the UTC date observed.
@@ -66,8 +66,8 @@ def main(argv: list[str] | None = None, *, records_path: Path | None = None,
         return 1
 
     today = today or datetime.now(timezone.utc).date()
-    path = records_path or registry.PROBE_RECORDS_PATH
-    records = registry.load_probe_records(path)
+    path = records_path or registry.probe_records_path()
+    records = registry.load_probe_records(records_path)  # first run on the PC: seeded from the tracked repo file
     symbols = _symbols(args.symbols)
     lines = []
     for name in names:

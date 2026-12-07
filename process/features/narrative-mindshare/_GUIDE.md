@@ -22,9 +22,8 @@ committed to branch `claude/kind-tesla-tat3vo` @ `7ef8eb3`):
 - `api/data/narrative_category_map.json` — new, user-editable curated map (see Notes below);
   `api/analytics/narrative/mapping.py::LEGACY_COIN_CATEGORY_MAP` stays frozen and drives
   `/categories`/`/screener`
-- `api/scripts/{snapshot_narrative.py,backfill_pytrends_history.py}` — nightly forward-archive +
-  one-off pytrends backfill; `.github/workflows/narrative-snapshot.yml` — the second scheduled
-  workflow in this repo (after `liqtide-snapshot.yml`)
+- `api/scripts/{snapshot_narrative.py,backfill_pytrends_history.py}` — nightly forward-archive (run on the owner PC by
+  the freshness supervisor, dataset `narrative_proxies`) + one-off pytrends backfill
 - `web/app/narrative/page.tsx`, `web/components/narrative/*` — the standalone dashboard
 - `web/components/screener/NarrativeStrip.tsx` — unchanged, proven byte-compatible
 

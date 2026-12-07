@@ -82,8 +82,8 @@ has a real 209-day hole, 2025-12-07 → 2026-07-04; see `all-context.md` Open Qu
 folder is archived at:
 `process/features/cycle-regime/completed/regime-dashboard_24-09-26/regime-dashboard_PLAN_24-09-26.md`.
 
-A LiqTide raw-JSON archive now runs nightly via `.github/workflows/liqtide-snapshot.yml` (23:30
-UTC, commits to `main`) — no manual scheduling step is needed.
+The LiqTide raw-JSON archive is written daily on the owner PC by the API's freshness supervisor (dataset `liqtide`,
+which also flags a payload whose published index fails `check_arithmetic`); no GitHub workflow runs it since 2026-12-07.
 
 ## Folder Contents
 
