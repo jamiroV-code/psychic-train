@@ -102,6 +102,7 @@ Enforced mechanically in CI by `api/tests/tooling_guards/test_freshness_coverage
 4. **Numbers are never silently wrong.** Insufficient data, failed convergence or a stale cache returns an explicit state the UI shows as such. No NaN, no zero-fill, no silently shortened lookback.
 5. **Data, not verdicts.** Analytics return data and data-quality states; they do not return market calls (north-star.md).
 6. **Atomic cache writes.** All mutable Parquet/JSON/file writes go through `api/data/cache.py` atomic helpers (`_replace_atomic`, `_atomic_to_parquet`, `_atomic_write_bytes`) with Windows `PermissionError` retry, enforced by `test_freshness_coverage_guards.py`.
+7. **LLM narrative onboarding (07-12-26).** The model only drafts; the owner approves in Telegram. Approved choices live in PC-local files under `<data root>/llm_onboarding/approved/` (outside the checkout, never committed, never written by GitHub jobs); the owner files in `api/data/` always win and are never edited by software. The narrative loaders merge the approved layer only on their default-path call. Provider hosts (`api.cloudflare.com`, `api.groq.com`) appear only in `api/data/attention/llm_client.py`; `api.telegram.org` still only in `telegram_notifier.py`; `llm_*` modules never start a subprocess or a repository command. All enforced by `test_freshness_coverage_guards.py`. The feature switch is `api/data/llm_onboarding.json` `mode` (`off` | `shadow` | `live`).
 
 **Naming:** kebab-case files in `web/`, PascalCase React components, snake_case in `api/`.
 

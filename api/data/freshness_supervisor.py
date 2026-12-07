@@ -159,6 +159,7 @@ class FreshnessSupervisor:
         base_retry_backoff_seconds: float = DEFAULT_BASE_BACKOFF_SECONDS,
         max_retry_backoff_seconds: float = DEFAULT_MAX_BACKOFF_SECONDS,
         route_feeder_sync: Callable[[SupervisorStore, float], None] | None = None,
+        narrative_bot_sync: Callable[[SupervisorStore, float], None] | None = None,
         pair_trading_sync: Callable[..., Any] | None = None,
         digest_time_brussels: dtime = DEFAULT_DIGEST_TIME,
         bootstrap_timeout_seconds: float = 120.0,
@@ -179,6 +180,7 @@ class FreshnessSupervisor:
         self.base_retry_backoff_seconds = float(base_retry_backoff_seconds)
         self.max_retry_backoff_seconds = float(max_retry_backoff_seconds)
         self._route_feeder_sync = route_feeder_sync
+        self._narrative_bot_sync = narrative_bot_sync
         self._pair_trading_sync = pair_trading_sync
         self.digest_time_brussels = digest_time_brussels
         self.bootstrap_timeout_seconds = max(0.0, float(bootstrap_timeout_seconds))
@@ -716,6 +718,12 @@ class FreshnessSupervisor:
                 self._route_feeder_sync(self.store, now_mono)
             except Exception:
                 logger.exception("route_feeder heartbeat sync failed")
+
+        if run_heartbeat and self._narrative_bot_sync is not None:
+            try:
+                self._narrative_bot_sync(self.store, now_mono)
+            except Exception:
+                logger.exception("narrative_bot heartbeat sync failed")
 
         if run_heartbeat and self._pair_trading_sync is not None:
             try:
@@ -1407,6 +1415,7 @@ def start_from_env(
         handlers=resolved_handlers,
         initial_delay_seconds=initial_delay_seconds,
         route_feeder_sync=supervisor_adapters.sync_route_feeder_heartbeat,
+        narrative_bot_sync=supervisor_adapters.sync_narrative_bot_heartbeat,
         pair_trading_sync=supervisor_adapters.sync_pair_trading_telemetry,
     )
     set_supervisor(sup, disabled_reason=None)

@@ -17,16 +17,16 @@
 
 | Phase | Title | Status |
 |---|---|---|
-| 0 | Feasibility probes | ⏳ PLANNED |
-| 1 | PC attention refresh + pytrends in the api env (REQUIRED, F2/F3) | ⏳ PLANNED |
-| 2 | Settings, `infrastructure` history entry, approved-choices overlay + loader merge | ⏳ PLANNED |
-| 3 | LLM client, secrets, availability check, budget | ⏳ PLANNED |
-| 4 | Evidence packs, prompts, validation V1–V15, CoinGecko description | ⏳ PLANNED |
-| 5 | Proposal store + daily run (coin, definition, narrative-keyword) | ⏳ PLANNED |
-| 6 | Telegram transport, bot process, callbacks, picker, commands | ⏳ PLANNED |
-| 7 | Apply (live) / shadow recording, all-or-nothing | ⏳ PLANNED |
-| 8 | Deploy scripts, tooling guards, docs | ⏳ PLANNED |
-| 9 | Owner live walkthrough (shadow → live) | ⏳ PLANNED |
+| 0 | Feasibility probes | ✅ DONE (PR-3..PR-9 owner/tool-run; see probe report) |
+| 1 | PC attention refresh + pytrends in the api env (REQUIRED, F2/F3) | ✅ CODE DONE (owner registers the task) |
+| 2 | Settings, `infrastructure` history entry, approved-choices overlay + loader merge | ✅ DONE |
+| 3 | LLM client, secrets, availability check, budget | ✅ DONE |
+| 4 | Evidence packs, prompts, validation V1–V15, CoinGecko description | ✅ DONE |
+| 5 | Proposal store + daily run (coin, definition, narrative-keyword) | ✅ DONE |
+| 6 | Telegram transport, bot process, callbacks, picker, commands | ✅ DONE |
+| 7 | Apply (live) / shadow recording, all-or-nothing | ✅ DONE (seeded browser case not added, see Deviations) |
+| 8 | Deploy scripts, tooling guards, docs | ✅ DONE |
+| 9 | Owner live walkthrough (shadow → live) | ⏳ OWNER |
 
 ## Context and Goals
 
@@ -598,14 +598,15 @@ See E1–E10 in the VALIDATE report; each is binding for the named phase entry.
 - 07-12-26 (owner probes PR-6..PR-9, relayed by Main; see `llm-narrative-onboarding_probe-report_07-12-26.md`): PR-6 PASS (model search path confirmed). PR-8 FAIL at max_tokens 2000 (`finish_reason=length`, empty content). Decisions: qwen at default reasoning effort, `max_tokens` 10000, request timeout 240 s; `finish_reason=length` or empty content counts as a provider failure (fallback gpt-oss-120b); neuron accounting uses the `cf-ai-neurons` response header, rate estimate only when it is missing; `daily_neuron_cap` stays 7000 and the remaining neurons are checked before every call; a primary repeated in the secondaries is removed and flagged as a normalization; quotes match verbatim modulo trailing punctuation/whitespace. Execution base: stacked on `claude/freshness-unified` (`d09cff02`) until it lands on main.
 - 07-12-26 (planner, low risk: the free plan cannot bill above 10,000 neurons, it only errors 429/4006): `daily_neuron_cap` raised to 9000. The pre-call check uses a reserve = max real `cf-ai-neurons` cost over the last 14 calls for that model (default 1,600 with no history), not the max_tokens worst case; refuse when spent_today + reserve > cap. 429/4006 = over-limit → stop for the day + alert. Supersedes "cap stays 7000" above.
 - 07-12-26 (owner probe PR-3 PASS, newer poller wins): a second getUpdates takes over and the running poller gets 409. Phase 6 bot: the heartbeat lock is checked before the first getUpdates; on 409 alert once, back off with growing delay, never advance the offset, re-check the lock and exit if a live other pid holds it; on start, updates older than the start time or not matching an open proposal callback are dropped (at-least-once, idempotent).
+- 07-12-26 (EXECUTE): tests for Phases 5–7 are consolidated into `test_llm_onboarding_{store,run,telegram,apply,bot_loop}.py` (shared fakes in `llm_onboarding_fakes.py`) instead of the ~15 per-topic files listed; every listed scenario family is covered there. Eligibility adds "one attempt per coin per Brussels day" so an invalid answer is retried on a later day, not again in the same pass. The Phase 7 seeded browser case (G6) was NOT added: the E2E seed has no attention universe/discovery fixture and `NARRATIVES_PATH` (set in E2E) disables the history merge by design (E4), so a real seeded assertion needs a new attention fixture (scope expansion, left for review). Loader/apply behaviour is proven end to end in `test_llm_onboarding_apply.py` with the real loaders. The bot's V6 Trends check reads the owner-run campaign file (`~/trends_campaign.json`, exact single-term group with outcome ok); untested names are held.
 
 ## Resume and Execution Handoff
 
 1. Selected plan file: `process/features/narrative-mindshare/active/llm-narrative-onboarding_07-12-26/llm-narrative-onboarding_PLAN_07-12-26.md`
-2. Last completed phase or step: PLAN written; SPEC corrected (B10 entry 07-12-26 "corrections after INNOVATE"). No code phase started.
+2. Last completed phase or step: Phases 0–8 implemented and gated on branch `claude/llm-narrative-onboarding` (draft PR to main). Phase 9 is the owner walkthrough (deploy/README.md "Narrative bot").
 3. Validate-contract status: written 07-12-26, net gate CONDITIONAL (0 FAIL / 11 CONCERN); report `llm-narrative-onboarding_VALIDATE_07-12-26.md`.
 4. Supporting context loaded: SPEC, INNOVATE Decision Summary (agent `Innovate`), `process/context/tests/all-tests.md`, `.claude/skills/vc-generate-plan/SKILL.md` + `references/generate-plan.md`. `process/context/all-context.md` was not loaded (the PLAN lane's scope was limited to the named inputs); EXECUTE should load it plus `process/context/architecture.md` before Phase 2.
-5. Next step for a fresh agent: EXECUTE Phase 0 (PR-3, PR-4, PR-6, PR-8 tool-run; PR-7 docs; PR-1/PR-5 already passed), then Phase 1. One phase at a time, with a STOP after each. Follow E1–E10 of the VALIDATE report.
+5. Next step: owner review of the draft PR; then Phase 9 runbook (shadow, then live). Open: seeded browser case (G6) needs an attention E2E fixture.
 
 ## Cursor + RIPER-5 Guidance
 

@@ -400,6 +400,10 @@ Practical rules that follow:
 
 API: attention store, sources, scoring, discovery, `test_record_probe.py`, `test_no_narrative_verdict_fields.py`. Web: `NarrativeTabs`, basket and Discovery vitest; e2e `narrative.spec.ts`, `contrast.spec.ts`. Check-run at `e3e6b63`: API 1377 passed, vitest 481, e2e 86.
 
+## LLM narrative onboarding tests (07-12-26)
+
+API only, all offline (`deny_network` in every module; fake provider client and fake Telegram API in `api/tests/data/attention/llm_onboarding_fakes.py`; `conftest.py` points every test at an empty approved-choices root). Modules: `test_llm_client.py`, `test_llm_onboarding_{settings,overlay,evidence,validate,store,run,telegram,apply,bot_loop}.py`, `api/tests/deploy/test_llm_deploy_shape.py`, `test_attention_refresh_deploy_shape.py`, `api/tests/data/test_pytrends_available.py`, plus the LLM guards at the end of `tooling_guards/test_freshness_coverage_guards.py`. Gates: G1a `pytest api/tests/data/attention/ -k llm`; G9 `pytest api/tests/tooling_guards/test_freshness_coverage_guards.py -k "provider_host or telegram or subprocess or deny_network or overlay_location or consumer_inventory"`. Never call a real provider or Telegram from a test.
+
 ## Update Triggers
 
 Update this file when:

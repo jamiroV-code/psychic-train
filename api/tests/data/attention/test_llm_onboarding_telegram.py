@@ -1,0 +1,146 @@
+"""Telegram rendering and update handling: format, allowlist, idempotent callbacks, picker, reject, commands
+(AC-7, AC-8, AC-9, AC-12, AC-27, AC-28, AC-29, AC-31)."""
+from __future__ import annotations
+
+import pytest
+
+from api.data.attention import llm_onboarding_store as st
+from api.data.attention import llm_onboarding_telegram as tg
+from api.tests.data.attention import llm_onboarding_fakes as f
+from api.tests.network_guard import deny_network
+
+
+@pytest.fixture(autouse=True)
+def _env(monkeypatch, isolated_cache):
+    deny_network(monkeypatch)
+    f.approve_definitions("layer-1", "defi", "privacy")
+
+
+def test_message_format_and_buttons():
+    api = f.FakeApi()
+    r = f.runner("shadow", api=api)
+    rec = f.sent_coin(r)
+    _, text, markup, _ = api.sent[0]
+    assert f.SYM in text and "[SHADOW]" in text and "qwen3.8-27b" in text and len(text) <= 4096
+    datas = [b["callback_data"] for row in markup["inline_keyboard"] for b in row]
+    assert all(d.startswith("nl:") and len(d.encode()) <= 64 for d in datas)
+    assert rec["telegram"]["nonce"] in datas[0]
+
+
+def test_callback_data_cap_asserted():
+    with pytest.raises(AssertionError):
+        tg.callback_data("a", "0" * 10, "0" * 4, "x" * 60)
+
+
+def test_long_evidence_is_trimmed_to_4096():
+    lines = ["head"] + [f"- evidence line {i} " + "x" * 200 for i in range(60)]
+    assert len(tg._fit(lines, ["tail"])) <= 4096
+
+
+def test_allowlist_ignores_other_chat_and_user_and_forwards():
+    api = f.FakeApi()
+    r = f.runner("live", api=api)
+    rec = f.sent_coin(r)
+    assert f.press(r, rec, "a", user="999") == "ignored"
+    assert f.press(r, rec, "a", chat="999") == "ignored"
+    fwd = {"update_id": 3, "message": {"chat": {"id": int(f.CHAT)}, "from": {"id": int(f.OWNER)}, "text": "pause",
+                                       "forward_origin": {"type": "user"}}}
+    assert tg.handle_update(fwd, f.ctx(r)) == "ignored"
+    assert st.load(rec["id"])["state"] == "sent" and not st.paused()
+
+
+def test_approve_is_idempotent_and_stale_nonce_refused():
+    api = f.FakeApi()
+    r = f.runner("shadow", api=api)
+    rec = f.sent_coin(r)
+    assert f.press(r, rec, "a") == "approved"
+    after = st.load(rec["id"])
+    assert after["state"] == "recorded_shadow"
+    # the same button again (Telegram redelivery) changes nothing
+    assert f.press(r, rec, "a") == "closed"
+    assert st.load(rec["id"])["history"] == after["history"]
+
+
+def test_old_keyboard_nonce_is_stale():
+    r = f.runner("live", api=f.FakeApi())
+    rec = f.sent_coin(r)
+    old = dict(rec, telegram=dict(rec["telegram"], nonce="ffff" if rec["telegram"]["nonce"] != "ffff" else "eeee"))
+    assert f.press(r, old, "a") == "stale"
+    assert st.load(rec["id"])["state"] == "sent"
+
+
+def test_off_mode_answers_and_changes_nothing():
+    api = f.FakeApi()
+    r = f.runner("live", api=api)
+    rec = f.sent_coin(r)
+    off = f.runner("off", api=api)
+    assert f.press(off, rec, "a") == "off"
+    assert st.load(rec["id"])["state"] == "sent"
+
+
+def _open_picker(r, rec):
+    assert f.press(r, rec, "r") == "picker"
+    return st.load(rec["id"])
+
+
+def test_picker_toggle_cap_empty_confirm_and_primary_step():
+    api = f.FakeApi()
+    r = f.runner("shadow", api=api)
+    rec = _open_picker(r, f.sent_coin(r))
+    assert rec["state"] == "picking"
+    offered = rec["picking"]["offered"]
+    assert set(offered) == {"layer-1", "defi", "privacy"}            # only narratives with approved definitions
+    assert f.press(r, rec, "c") == "empty"
+    for i in range(3):
+        assert f.press(r, st.load(rec["id"]), "t", i) == "toggled"
+    rec = st.load(rec["id"])
+    assert len(rec["picking"]["ticked"]) == 3
+    assert f.press(r, rec, "t", 0) == "toggled"                       # untick works
+    assert f.press(r, st.load(rec["id"]), "t", 0) == "toggled"
+    assert f.press(r, st.load(rec["id"]), "c") == "primary-step"
+    rec = st.load(rec["id"])
+    target = offered.index("privacy")
+    assert f.press(r, rec, "pp", target) == "primary-moved"
+    assert f.press(r, st.load(rec["id"]), "pc") == "picked"
+    done = st.load(rec["id"])
+    assert done["state"] == "recorded_shadow"
+    assert done["decision"]["picked"]["primary"] == "privacy"
+    assert set(done["decision"]["picked"]["secondaries"]) == set(offered) - {"privacy"}
+
+
+def test_picker_back_returns_to_proposal():
+    r = f.runner("live", api=f.FakeApi())
+    rec = _open_picker(r, f.sent_coin(r))
+    assert f.press(r, rec, "b") == "back"
+    assert st.load(rec["id"])["state"] == "sent"
+
+
+def test_reject_with_reason_and_note():
+    api = f.FakeApi()
+    r = f.runner("live", api=api)
+    rec = _open_picker(r, f.sent_coin(r))
+    assert f.press(r, rec, "rx") == "reason"
+    assert f.press(r, st.load(rec["id"]), "rr", "nr") == "rejected"
+    done = st.load(rec["id"])
+    assert done["state"] == "rejected" and done["decision"]["reason_code"] == "not-a-real-project"
+    assert done["decision"]["rejected_choice"]["primary"] == "layer-1"
+    assert f.say(r, "it is a scam token") == "note"
+    assert st.load(rec["id"])["decision"]["reason_text"] == "it is a scam token"
+
+
+def test_commands_status_pause_resume_requeue():
+    api = f.FakeApi()
+    r = f.runner("live", api=api, client=f.FakeClient())
+    assert f.say(r, "pause") == "pause" and st.paused()
+    assert f.say(r, "status") == "status" and "(paused)" in api.sent[-1][1]
+    assert f.say(r, "resume") == "resume" and not st.paused()
+    assert f.say(r, "requeue qqqx") == "requeue" and "QQQX" in st.requeued()["coin"]
+    assert f.say(r, "requeue def:layer-1") == "requeue" and "layer-1" in st.requeued()["definition"]
+    assert f.say(r, "requeue") == "unknown"
+
+
+def test_unknown_callback_and_closed_proposal():
+    r = f.runner("live", api=f.FakeApi())
+    upd = {"update_id": 9, "callback_query": {"id": "x", "data": "garbage", "from": {"id": int(f.OWNER)},
+                                              "message": {"chat": {"id": int(f.CHAT)}}}}
+    assert tg.handle_update(upd, f.ctx(r)) == "unknown"

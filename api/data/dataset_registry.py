@@ -503,6 +503,17 @@ DEFAULT_WORKERS: tuple[WorkerSpec, ...] = (
         heartbeat_worker_name="route-feeder",
     ),
     WorkerSpec(
+        worker_id="mysite_narrative_bot",
+        display_name="Narrative Onboarding Telegram Bot",
+        report_group="Social & Proxy Collectors",
+        serves_sections=("/narrative",),
+        depends_on_systems=(),
+        enabled=True,
+        disabled_reason=None,
+        aliases=("narrative_bot",),
+        heartbeat_worker_name="narrative-bot",
+    ),
+    WorkerSpec(
         worker_id="mysite_pair_collector",
         display_name="Pair Trading External Collector",
         report_group="Pair Trading",

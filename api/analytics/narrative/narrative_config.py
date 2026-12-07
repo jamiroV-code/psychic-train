@@ -77,6 +77,9 @@ def _validate_entry(raw: object, index: int) -> dict | None:
         return None
     where = f"{where} id={nid!r}"
     label = raw.get("label")
+    if not isinstance(label, str) or not label.strip():
+        logger.warning("narratives: skipping %s (label must be a non-empty string)", where)
+        return None
     keywords = raw.get("keywords")
     pending = raw.get("pending_keyword", False)
     if type(pending) is not bool:

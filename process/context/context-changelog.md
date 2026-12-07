@@ -13,6 +13,13 @@ Read this file only when you need the history of a decision, a past finding, or 
 
 ---
 
+## 2026-12-07 — LLM narrative onboarding (branch claude/llm-narrative-onboarding, draft PR)
+
+- New PC attention refresh task (`run-attention-refresh.ps1`, daily 07:40) so the PC ledger and series stop freezing; `pytrends==4.9.2` is an api dependency.
+- Cloudflare Workers AI drafts coin placements, narrative definitions and history keywords; deterministic validation (V1–V15); the owner approves/rejects (multi-select picker) in Telegram via a new single-instance narrative bot; approved choices go to PC-local `<data root>/llm_onboarding/approved/` and merge into the loaders (owner files win). Feature switch `api/data/llm_onboarding.json` ships `off`.
+- Neuron guard settles from the `cf-ai-neurons` header with a max-of-last-14 reserve and a 9,000/day cap; 429/4006 stops the day.
+- `infrastructure` history narrative added as `pending_keyword` (hidden until a keyword is approved).
+
 ## 2026-11-25 — Configurable direction engine and homepage integration
 
 - Corrected the earlier readiness implication: Perp infrastructure was ready, but the deployed registry was empty and no Cycle/horizon engine existed. Owner selected the complete configurable engine plus compass before publication and accepted the existing Paper/Dusk UI.

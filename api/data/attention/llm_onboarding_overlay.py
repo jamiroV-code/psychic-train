@@ -5,7 +5,8 @@ Root: `cache.data_root() / "llm_onboarding"` (outside the checkout on the PC, ne
 the loaders merge these files only on their default-path call, after the owner file is validated, and every merge
 here never raises. A file that fails validation is ignored in favour of the last valid copy seen in this process
 (logged; `invalid_files()` lets the bot alert). Reads are keyed on (mtime, size), so an approval shows on the next
-request with no restart. No subprocess, no network, no git; all writes go through the cache atomic helpers.
+request with no restart. No subprocess, no network, no repository commands; all writes go through the cache atomic
+helpers.
 """
 from __future__ import annotations
 

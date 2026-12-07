@@ -4,8 +4,8 @@
 alert), so tests run with fakes and no network. Order of a pass: mode/pause gate, availability, expiry sweep,
 queued deliveries, held re-checks, definitions (FR-20), narrative keywords (FR-21), then coins (FR-1).
 
-Apply never calls a model, git, a subprocess or the network: it re-checks (V13) and writes the approved-choices files
-all-or-nothing (`llm_onboarding_overlay.apply_all`), or in `shadow` records `would_apply` only.
+Apply never calls a model, a repository command, a subprocess or the network: it re-checks (V13) and writes the
+approved-choices files all-or-nothing (`llm_onboarding_overlay.apply_all`), or in `shadow` records `would_apply` only.
 """
 from __future__ import annotations
 
@@ -374,6 +374,9 @@ class Runner:
             recs = [r for r in st.records_for("coin", sym) if r["history"][0]["at"] > after]
             if any(r["state"] in st.BLOCKING for r in recs):
                 continue
+            if any(st.parse_iso(r["history"][0]["at"]).astimezone(BRUSSELS_TZ).date().isoformat() == today
+                   for r in recs):
+                continue   # one attempt per coin per day; an invalid answer is retried on a later day
             if sum(r["state"] == "expired" for r in recs) >= 2:
                 continue
             out.append((cid, sym, e))
