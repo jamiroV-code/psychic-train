@@ -110,7 +110,8 @@ def _ps_literal(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
-def _run_launcher(tmp_path: Path, gate_rc: int, fail_default: bool = False) -> tuple[subprocess.CompletedProcess, list[dict]]:
+def _run_launcher(tmp_path: Path, gate_rc: int, fail_default: bool = False,
+                  with_keys: bool = True) -> tuple[subprocess.CompletedProcess, list[dict]]:
     powershell = shutil.which("powershell.exe") or shutil.which("powershell")
     if powershell is None:
         pytest.skip("Windows PowerShell is not installed")
@@ -144,6 +145,9 @@ def _run_launcher(tmp_path: Path, gate_rc: int, fail_default: bool = False) -> t
            # keys present in the environment and X marked live: they must not turn the steps on by themselves
            "REDDIT_CLIENT_ID": "dummy-id-not-real", "REDDIT_CLIENT_SECRET": "dummy-value-not-real",
            "X_BEARER_TOKEN": "dummy-x-not-real", "ATTENTION_X_LIVE": "1"}
+    if not with_keys:
+        for k in ("REDDIT_CLIENT_ID", "REDDIT_CLIENT_SECRET", "X_BEARER_TOKEN"):
+            env.pop(k)
     proc = subprocess.run([powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
                            str(DEPLOY / "run-attention-refresh.ps1")], cwd=tmp_path, env=env, capture_output=True,
                           text=True, timeout=120, check=False)
@@ -200,3 +204,15 @@ def test_alert_goes_only_through_send_deploy_alert():
     code = _code("run-attention-refresh.ps1")
     assert "Send-DeployAlert -Config $config -Key 'attention_refresh_failed'" in code
     assert "Import-TelegramConfig" not in code and "TELEGRAM_" not in code
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the launcher behaviour test requires Windows PowerShell")
+def test_switch_on_without_keys_alerts_and_keys_resolve_it(tmp_path):
+    proc, calls = _run_launcher(tmp_path / "missing", gate_rc=0, with_keys=False)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "reddit" not in _sources(calls) and "xsearch" not in _sources(calls)
+    assert ["attention_social_keys_missing", "--reason", "keys_missing_reddit_x"] in _alerts(calls)
+    proc, calls = _run_launcher(tmp_path / "present", gate_rc=0)
+    assert ["attention_social_keys_missing", "--resolve"] in _alerts(calls)
+    proc, calls = _run_launcher(tmp_path / "off", gate_rc=3, with_keys=False)
+    assert not any(a[0] == "attention_social_keys_missing" for a in _alerts(calls)), "switch off: no key alert"

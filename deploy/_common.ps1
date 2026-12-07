@@ -750,7 +750,7 @@ function Send-DeployAlert {
     # in the environment, so a web server started later never inherits them. Never throws.
     param(
         [Parameter(Mandatory)][hashtable]$Config,
-        [Parameter(Mandatory)][ValidateSet('web_build_failed', 'api_sync_failed', 'attention_refresh_failed')][string]$Key,
+        [Parameter(Mandatory)][ValidateSet('web_build_failed', 'api_sync_failed', 'attention_refresh_failed', 'attention_social_keys_missing')][string]$Key,
         [string]$Reason = 'unknown_error',
         [switch]$Resolve
     )

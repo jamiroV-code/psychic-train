@@ -144,6 +144,18 @@ foreach ($s in $steps) {
     Write-MySiteLog "attention refresh step $($s.Name): exit $code"
     if ($code -ne 0 -and $s.Fatal -and $exit -eq 0) { $exit = $code; $failedStep = $s.Name }
 }
+# Owner switch on but keys missing or unreadable: Reddit (and X when ATTENTION_X_LIVE=1) cannot run. Never silent.
+if ($socialEnabled) {
+    $missing = @()
+    if (-not ($keys.ContainsKey('REDDIT_CLIENT_ID') -and $keys.ContainsKey('REDDIT_CLIENT_SECRET'))) { $missing += 'reddit' }
+    if ([string]$env:ATTENTION_X_LIVE -eq '1' -and -not $keys.ContainsKey('X_BEARER_TOKEN')) { $missing += 'x' }
+    if ($missing.Count -gt 0) {
+        Write-MySiteLog "attention refresh: owner switch is on but keys are missing for: $($missing -join ',')"
+        Send-DeployAlert -Config $config -Key 'attention_social_keys_missing' -Reason "keys_missing_$($missing -join '_')"
+    } else {
+        Send-DeployAlert -Config $config -Key 'attention_social_keys_missing' -Resolve
+    }
+}
 $keys = $null
 
 Write-MySiteLog "attention refresh step verify: start"

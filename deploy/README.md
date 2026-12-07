@@ -1221,7 +1221,9 @@ the attention store is refreshed by this task:
   `%LOCALAPPDATA%\my_site\logs\attention-refresh-steps\`. Every call uses `--frozen`; it sets
   `SCREENER_DATA_ROOT`/`SCREENER_CACHE_ROOT` exactly like `start-api.ps1` and never runs git. `-DryRun` prints the steps.
 - When a fatal step or the verifier fails, the launcher sends one urgent Telegram alert (`attention_refresh_failed`)
-  through `Send-DeployAlert`, deduplicated and repeated at most daily; the next clean run resolves it.
+  through `Send-DeployAlert`, deduplicated and repeated at most daily; the next clean run resolves it. With the
+  Reddit/X owner switch on but `attention_keys.dat` missing or unreadable (Reddit keys, or the X token while
+  `ATTENTION_X_LIVE=1`), it sends `attention_social_keys_missing` instead of skipping silently; loaded keys resolve it.
 - A step exit `2` from `refresh_attention.py` means "no series is `ok` yet", not a failure. On 2026-12-07
   `hyperliquid_volume` exited 2 because every stored Hyperliquid series had 3–49 days (fewer than the 90 that `ok`
   needs) while rows were still written through 2026-12-06. The verifier counts written rows as refreshed, so this
