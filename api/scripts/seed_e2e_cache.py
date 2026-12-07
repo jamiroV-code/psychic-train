@@ -415,6 +415,8 @@ def seed_narrative_v2(today: pd.Timestamp, n_narratives: int = NARRATIVE_V2_MAX)
 
     path = _narratives_path()
     base = json.loads(narrative_config.NARRATIVES_PATH.read_text(encoding="utf-8"))
+    # A `pending_keyword` entry (no keyword until the owner approves one) is not live and never snapshotted.
+    base["narratives"] = [x for x in base["narratives"] if not x.get("pending_keyword")]
     configs = build_narrative_v2_configs(base, n_narratives)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(base, indent=2), encoding="utf-8")

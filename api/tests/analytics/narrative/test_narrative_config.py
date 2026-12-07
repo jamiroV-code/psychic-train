@@ -237,6 +237,8 @@ def test_migration_is_union_of_legacy_files():
         assert n["coins"] == [sym for sym, cid in cmap.items() if cid == s["id"]]
     assert dropped == ["BTC -> store-of-value"]
     committed = json.loads((data / "narratives.json").read_text())
+    # Entries added after the migration as `pending_keyword` (LLM narrative onboarding) are not legacy data.
+    committed["narratives"] = [n for n in committed["narratives"] if not n.get("pending_keyword")]
     assert committed == doc
 
 
