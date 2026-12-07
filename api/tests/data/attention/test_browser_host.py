@@ -10,6 +10,9 @@ from pathlib import Path
 
 import pytest
 
+if os.name != "nt":
+    pytest.skip("native Windows browser host tests", allow_module_level=True)
+
 from api.data.attention import browser_host as h
 from api.data.attention import browser_profile as p
 from api.tests.data.attention.fixture_seams import spawn_launcher

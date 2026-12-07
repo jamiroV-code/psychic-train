@@ -1,12 +1,16 @@
 """S-BrowserHost: browser profile ACL policy A10-A12 (finish plan; probes BP3a, BP3c)."""
 from __future__ import annotations
 
-import _winapi
 import json
 import os
 from pathlib import Path
 
 import pytest
+
+if os.name != "nt":
+    pytest.skip("native Windows browser host tests", allow_module_level=True)
+
+import _winapi
 
 from api.data.attention import browser_profile as bp
 from api.tests.data.attention.fixture_seams import require_permitted
