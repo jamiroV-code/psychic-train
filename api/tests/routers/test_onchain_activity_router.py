@@ -90,7 +90,10 @@ def test_shape_and_grid_sync(archive, client):
     assert set(p["date"] for p in s["points"]) <= set(grid)
     assert alpha["status"] == "ok"
     for cs in body["comparison"]["series"]:
-        assert len(cs["index_values"]) == len(grid) == len(cs["pct_above_low_values"])
+        assert len(cs["index_values"]) == len(grid) == len(cs["pct_above_low_values"]) == len(cs["rolling_z_values"])
+    assert body["comparison"]["statistical_method"] == "rolling-180d-z-ema28"
+    assert s["peak_value"] is not None and s["peak_date"] is not None
+    assert s["y_cap"] is None and s["spike_dates"] == []
     assert body["params"]["min_history_days"] == 194
 
 

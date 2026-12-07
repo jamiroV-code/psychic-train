@@ -85,6 +85,7 @@ def serve():
     from api.tests.comparison_guard import install
     install(fixture_factory)
     import pandas as pd
+    from api.analytics.onchain import response as onchain_response
     from api.data import ccxt_adapter, lse_adapter
     def now():
         from api.tests.comparison_fixture import contained
@@ -93,6 +94,9 @@ def serve():
     ccxt_adapter._now = now
     lse_adapter._now = now
     ccxt_adapter._host_time = lambda: now().timestamp()
+    onchain_response._utcnow = lambda: (
+        now().tz_convert("UTC").to_pydatetime() if now().tzinfo else now().tz_localize("UTC").to_pydatetime()
+    )
     import uvicorn
     uvicorn.run("api.main:app", host="127.0.0.1", port=int(os.environ["E2E_API_PORT"]))
 

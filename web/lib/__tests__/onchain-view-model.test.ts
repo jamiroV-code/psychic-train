@@ -5,8 +5,12 @@ import {
   UNSLOTTED_COLOR,
   buildPanelModel,
   chainColor,
+  comparisonValues,
+  filterSeriesByCohort,
+  formatComparison,
   latestValue,
   limitedHistoryText,
+  methodNote,
   rangeStart,
   staleDays,
   visibleRangeFrom,
@@ -71,6 +75,42 @@ describe("onchain view model", () => {
     expect(limitedHistoryText(chain("ethereum"))).toBeNull();
     expect(latestValue([1, null, 3, null])).toEqual({ index: 2, value: 3 });
     expect(latestValue([null])).toBeNull();
+  });
+
+  it("supports z mode formatting, cohort filtering, and spike metadata on PanelModel", () => {
+    expect(formatComparison(1.423, "z")).toBe("+1.42σ");
+    expect(formatComparison(-0.851, "z")).toBe("-0.85σ");
+    expect(formatComparison(null, "z")).toBe("—");
+
+    const rhSeries = resp.comparison.series.find((s) => s.chain_id === "robinhood")!;
+    expect(comparisonValues(rhSeries, "z")).toEqual(rhSeries.rolling_z_values);
+
+    const core = filterSeriesByCohort(resp.comparison.series, resp.chains, "core");
+    expect(core.map((s) => s.chain_id)).not.toContain("robinhood");
+    const late = filterSeriesByCohort(resp.comparison.series, resp.chains, "late");
+    expect(late.map((s) => s.chain_id)).toEqual(["robinhood"]);
+
+    const panel = buildPanelModel(chain("ethereum"), GRID);
+    expect(panel.peakValue).toBe(1500);
+    expect(panel.peakDate).toBe(GRID[5]);
+    expect(panel.yCap).toBeNull();
+    expect(panel.spikeDates).toEqual([]);
+  });
+
+  it("methodNote keeps key analytical copy and contains zero FORBIDDEN_WORDS", () => {
+    const note = methodNote(resp.params);
+    expect(note).toContain("28-day EMA");
+    expect(note).toContain("180-day low");
+    expect(note).toContain("25% above that floor held for 14 days");
+    expect(note).toContain("194 days of history");
+
+    const lower = note.toLowerCase();
+    for (const word of [
+      "sentiment", "score", "rank", "signal", "verdict", "rating", "confidence",
+      "bullish", "bearish", "recommend", "suggest", "pick", "leader", "laggard", "outperform",
+    ]) {
+      expect(lower).not.toContain(word);
+    }
   });
 });
 

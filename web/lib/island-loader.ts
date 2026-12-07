@@ -14,6 +14,11 @@ import type { TimeMarkerGuideStore } from "@/lib/time-marker-guide";
 const ISLAND_URL = "/islands/spread-chart.js";
 const ISLAND_CSS = "/islands/spread-chart.css";
 
+export interface HoverSyncStore {
+  state: { hoverIndex: number | null };
+  setHover(index: number | null): void;
+}
+
 export interface PanelSyncStore {
   state: { from: number; to: number; hoverIndex: number | null };
   registerElement(id: string, el: HTMLElement): () => void;
@@ -70,10 +75,50 @@ export interface OnchainMarker {
 
 export interface OnchainOverlayLine {
   key: string;
+  label?: string;
   color: string;
   values: (number | null)[];
   gapBefore?: boolean[];
 }
+
+export interface OnchainPanelProps {
+  store: PanelSyncStore;
+  chainId?: string;
+  gridDates: string[];
+  value: (number | null)[];
+  preLaunchValue: (number | null)[];
+  ema7?: (number | null)[];
+  ema28: (number | null)[];
+  gapBefore: boolean[];
+  markers: OnchainMarker[];
+  showRaw?: boolean;
+  logScale?: boolean;
+  yCap?: number | null;
+  spikeDates?: string[];
+  color: string;
+  rawColor: string;
+  preLaunchColor: string;
+  preLaunchFill: string;
+  floorColor: string;
+  rampColor: string;
+  height: number;
+  label: string;
+}
+
+export interface OnchainOverlayProps {
+  store: PanelSyncStore;
+  gridDates: string[];
+  lines: OnchainOverlayLine[];
+  logScale: boolean;
+  format: (v: number) => string;
+  height: number;
+  label: string;
+  hoveredChainId?: string | null;
+  onHoverChain?: (id: string | null) => void;
+}
+
+export type OnchainPanelHandle = (() => void) & { update?: (props: OnchainPanelProps) => void };
+export type OnchainOverlayHandle = (() => void) & { update?: (props: OnchainOverlayProps) => void };
 
 export interface SimpleLineSeries {
   key: string;
@@ -152,10 +197,15 @@ export interface IslandApi {
     target: HTMLElement,
     props: { points: SpreadPoint[]; height: number },
   ): () => void;
+  createHoverSync(options: {
+    gridDates: string[];
+    onHover?: (index: number | null) => void;
+  }): HoverSyncStore;
   createPanelSync(options: {
     gridDates: string[];
     gridTimes: number[];
     initialRange: { from: number; to: number } | null;
+    hoverSync?: HoverSyncStore | null;
     onHover?: (index: number | null) => void;
     onRangeChange?: (range: { from: number; to: number }) => void;
   }): PanelSyncStore;
@@ -169,38 +219,8 @@ export interface IslandApi {
       height: number;
     },
   ): () => void;
-  mountOnchainPanel(
-    target: HTMLElement,
-    props: {
-      store: PanelSyncStore;
-      gridDates: string[];
-      value: (number | null)[];
-      preLaunchValue: (number | null)[];
-      ema28: (number | null)[];
-      gapBefore: boolean[];
-      markers: OnchainMarker[];
-      color: string;
-      rawColor: string;
-      preLaunchColor: string;
-      preLaunchFill: string;
-      floorColor: string;
-      rampColor: string;
-      height: number;
-      label: string;
-    },
-  ): () => void;
-  mountOnchainOverlay(
-    target: HTMLElement,
-    props: {
-      store: PanelSyncStore;
-      gridDates: string[];
-      lines: OnchainOverlayLine[];
-      logScale: boolean;
-      format: (v: number) => string;
-      height: number;
-      label: string;
-    },
-  ): () => void;
+  mountOnchainPanel(target: HTMLElement, props: OnchainPanelProps): OnchainPanelHandle;
+  mountOnchainOverlay(target: HTMLElement, props: OnchainOverlayProps): OnchainOverlayHandle;
   mountSimpleLines(target: HTMLElement, props: SimpleLinesProps): SimpleLinesHandle;
   mountPerpPane(target: HTMLElement, props: PerpPaneProps): () => void;
   mountRegimePanel(

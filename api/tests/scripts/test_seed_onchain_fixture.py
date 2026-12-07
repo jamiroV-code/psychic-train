@@ -15,7 +15,12 @@ from fastapi.testclient import TestClient
 from api.analytics.onchain.response import build_growth_response, is_stale
 from api.data import cache
 from api.main import app
-from api.scripts.seed_e2e_cache import ONCHAIN_SEED_TODAY, build_onchain_fixture, seed_onchain
+from api.scripts.seed_e2e_cache import (
+    ONCHAIN_SEED_TODAY,
+    ONCHAIN_TX_SCALE,
+    build_onchain_fixture,
+    seed_onchain,
+)
 
 NOW = pd.Timestamp("2026-09-27T12:00:00Z")
 
@@ -99,6 +104,15 @@ def test_growth_response_over_the_seed_matches_the_manifest(isolated_cache, metr
     gap_point = next(p for p in by_id["base"].series.points if p.date == facts["gap"]["gap_before_date"])
     assert gap_point.gap_before is True
     assert sum(p.gap_before for p in by_id["base"].series.points) == 1
+
+    scale = ONCHAIN_TX_SCALE if metric == "transactions" else 1.0
+    base_series = by_id[facts["spike"]["chain"]].series
+    assert base_series.peak_date == facts["spike"]["peak_date"]
+    assert base_series.peak_value == pytest.approx(facts["spike"]["peak_value"] * scale)
+    assert base_series.y_cap is not None and base_series.y_cap < base_series.peak_value
+    assert base_series.spike_dates == [facts["spike"]["peak_date"]]
+    assert r.comparison.statistical_method == "rolling-180d-z-ema28"
+    assert any(v is not None for v in r.comparison.series[0].rolling_z_values)
 
     for cid in facts["cross_check"]["chains"]:
         cc = by_id[cid].cross_check

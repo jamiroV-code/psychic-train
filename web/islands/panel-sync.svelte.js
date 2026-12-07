@@ -22,15 +22,55 @@ import { clampRange, pan, zoomAt as zoomRange } from "../lib/chart-viewport";
  * `visibleRangeAttribute` the lightweight-charts path uses, so the attribute
  * an end-to-end test reads is byte-identical between the two implementations.
  */
-export function createPanelSync({ gridDates, gridTimes, initialRange, onHover, onRangeChange }) {
+export function createHoverSync({ gridDates = [], onHover } = {}) {
+  const lastIndex = Math.max(0, gridDates.length - 1);
+  const state = $state({ hoverIndex: null });
+
+  function setHover(index) {
+    let next = null;
+    if (index !== null && index !== undefined && gridDates.length > 0 && Number.isFinite(index)) {
+      next = Math.min(lastIndex, Math.max(0, Math.round(index)));
+    }
+    if (state.hoverIndex === next) return;
+    state.hoverIndex = next;
+    onHover?.(next);
+  }
+
+  return { state, setHover };
+}
+
+export function createPanelSync({ gridDates, gridTimes, initialRange, hoverSync = null, onHover, onRangeChange }) {
   const lastIndex = Math.max(0, gridDates.length - 1);
   const extent = { from: 0, to: lastIndex, minSpan: Math.min(2, lastIndex) };
 
-  const state = $state({
+  const localState = $state({
     from: initialRange ? initialRange.from : 0,
     to: initialRange ? initialRange.to : lastIndex,
     hoverIndex: null,
   });
+
+  const state = hoverSync
+    ? {
+        get from() {
+          return localState.from;
+        },
+        set from(value) {
+          localState.from = value;
+        },
+        get to() {
+          return localState.to;
+        },
+        set to(value) {
+          localState.to = value;
+        },
+        get hoverIndex() {
+          return hoverSync.state.hoverIndex;
+        },
+        set hoverIndex(value) {
+          hoverSync.setHover(value);
+        },
+      }
+    : localState;
 
   /** Panel host elements that carry `data-visible-range`. */
   const elements = new Map();
@@ -102,8 +142,12 @@ export function createPanelSync({ gridDates, gridTimes, initialRange, onHover, o
     },
 
     setHover(index) {
-      if (state.hoverIndex === index) return;
-      state.hoverIndex = index;
+      if (hoverSync) {
+        hoverSync.setHover(index);
+        return;
+      }
+      if (localState.hoverIndex === index) return;
+      localState.hoverIndex = index;
       onHover?.(index);
     },
 

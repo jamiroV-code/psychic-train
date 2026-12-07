@@ -9,7 +9,7 @@ import PairTradingScreen from "./pair-trading-screen.svelte";
 import PairTradingCoMovement from "./pair-trading-co-movement.svelte";
 import PairTradingRatio from "./pair-trading-ratio.svelte";
 import PerpPane from "./perp-pane.svelte";
-import { createPanelSync } from "./panel-sync.svelte.js";
+import { createHoverSync, createPanelSync } from "./panel-sync.svelte.js";
 import { createLiveProps } from "./live-props.svelte.js";
 
 /**
@@ -34,7 +34,7 @@ export function mountSpreadChart(target, props) {
  * React and handed to every mount, is what keeps the coupled range/hover state
  * undivided. Used by /regime, /onchain and /perp.
  */
-export { createPanelSync };
+export { createHoverSync, createPanelSync };
 
 export function mountRegimePanel(target, props) {
   const app = mount(RegimePanel, { target, props });
@@ -56,19 +56,57 @@ export function mountNarrativePanel(target, props) {
   return () => unmount(app);
 }
 
-/** One /onchain chain panel. Shares the chain-panel store, like /regime. */
+const ONCHAIN_PANEL_KEYS = [
+  "store",
+  "chainId",
+  "gridDates",
+  "value",
+  "preLaunchValue",
+  "ema7",
+  "ema28",
+  "gapBefore",
+  "markers",
+  "showRaw",
+  "logScale",
+  "yCap",
+  "spikeDates",
+  "color",
+  "rawColor",
+  "preLaunchColor",
+  "preLaunchFill",
+  "floorColor",
+  "rampColor",
+  "height",
+  "label",
+];
+
+/** One /onchain chain panel. Shares the chain-panel store, like /regime. Updated in place. */
 export function mountOnchainPanel(target, props) {
-  const app = mount(OnchainPanel, { target, props });
-  return () => unmount(app);
+  const live = createLiveProps(props, ONCHAIN_PANEL_KEYS);
+  const app = mount(OnchainPanel, { target, props: live.props });
+  return Object.assign(() => unmount(app), { update: (next) => live.set(next) });
 }
+
+const ONCHAIN_OVERLAY_KEYS = [
+  "store",
+  "gridDates",
+  "lines",
+  "logScale",
+  "format",
+  "height",
+  "label",
+  "hoveredChainId",
+  "onHoverChain",
+];
 
 /**
  * The /onchain normalised comparison overlay. Takes its OWN store instance —
- * its range and readout are independent of the chain panels below it.
+ * its range is independent of the chain panels below it while sharing hoverSync.
  */
 export function mountOnchainOverlay(target, props) {
-  const app = mount(OnchainOverlay, { target, props });
-  return () => unmount(app);
+  const live = createLiveProps(props, ONCHAIN_OVERLAY_KEYS);
+  const app = mount(OnchainOverlay, { target, props: live.props });
+  return Object.assign(() => unmount(app), { update: (next) => live.set(next) });
 }
 
 /**

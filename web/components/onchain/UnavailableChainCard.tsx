@@ -1,6 +1,6 @@
-import { INK } from "@/lib/onchain-view-model";
 import { formatOnchainReason } from "@/lib/format-unavailable-reason";
 import type { ChainGrowth } from "@/lib/types/onchain";
+import styles from "@/components/onchain/OnchainDashboard.module.css";
 
 /** A chain with no source: a labelled card, never a chart and never a zero. */
 export function UnavailableChainCard({ chain }: { chain: ChainGrowth }) {
@@ -8,10 +8,10 @@ export function UnavailableChainCard({ chain }: { chain: ChainGrowth }) {
     <section
       data-testid={`onchain-unavailable-${chain.id}`}
       data-reason={chain.unavailable_reason ?? undefined}
-      style={{ border: `1px dashed ${INK.baseline}`, borderRadius: 4, padding: "8px 10px" }}
+      className={styles.unavailableCard}
     >
-      <strong style={{ color: INK.primary }}>{chain.label}</strong>
-      <div style={{ fontSize: 12, color: INK.secondary }}>
+      <h3>{chain.label}</h3>
+      <div className={styles.unavailableReason}>
         {formatOnchainReason(chain.unavailable_reason ?? "source-unavailable")}
       </div>
     </section>

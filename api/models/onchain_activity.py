@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.models.screener import ChartHealth
 
@@ -33,6 +33,10 @@ class GrowthSeries(BaseModel):
     redistributable: bool
     max_gap_days: int
     last_as_of_utc: str | None = None
+    y_cap: float | None = None
+    peak_value: float | None = None
+    peak_date: str | None = None
+    spike_dates: list[str] = Field(default_factory=list)
     points: list[GrowthPoint]
 
 
@@ -80,11 +84,13 @@ class ComparisonSeriesModel(BaseModel):
     rebased_late: bool
     index_values: list[float | None]
     pct_above_low_values: list[float | None]
+    rolling_z_values: list[float | None] = Field(default_factory=list)
 
 
 class Comparison(BaseModel):
     normalization_method: str
     alternative_method: str
+    statistical_method: str = "rolling-180d-z-ema28"
     start_date: str
     log_scale_default: bool
     series: list[ComparisonSeriesModel]
