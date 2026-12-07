@@ -6,7 +6,7 @@ Probe script (owner-run, not committed): `%TEMP%\llm-onboarding-probes.ps1`. No 
 |---|---|---|---|
 | PR-1 | PASS (earlier) | gpt-oss-120b strict json_schema | fallback model |
 | PR-2 | OBSOLETE | OpenRouter removed | — |
-| PR-3 | NOT RUN YET | — | lock-only single instance if it fails |
+| PR-3 | **PASS (newer poller wins)** | `getWebhookInfo`: no webhook. Long-poll A (timeout 25) running; getUpdates B 5 s later → 200; A → HTTP 409 "Conflict: terminated by other getUpdates request; make sure that only one bot instance is running". Earlier run saw `pending_updates=1` (old owner message, 2026-12-06) | The ALREADY-RUNNING poller gets the 409. (1) The heartbeat lock must stop a second instance BEFORE its first getUpdates (the real single-instance guard). (2) A running bot that gets 409 treats it as "another instance took over": alert once, growing back-off, offset not advanced, re-check the lock, exit if the lock shows a live other pid. (3) On first start / after downtime, drop updates older than the bot's start time or not matching an open proposal callback (at-least-once delivery, idempotent handling) |
 | PR-4 | NOT RUN YET (started, cancelled at pause) | — | — |
 | PR-5 | PASS (earlier) | qwen3.8-27b strict json_schema | main model |
 | PR-6 | **PASS** | `GET /accounts/{id}/ai/models/search?search=<name>` returns exact-name hits for `@cf/qwen/qwen3.8-27b` and `@cf/openai/gpt-oss-120b`; item keys `[id, source, name, description, task, created_at, tags, properties]` | `check_available` matches on `result[].name` (as coded) |
