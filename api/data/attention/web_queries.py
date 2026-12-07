@@ -799,8 +799,9 @@ def guard_account_directory(directory, labels=(), *, repo_root=REPOSITORY_ROOT) 
 
         if any(reparse(part) for part in (raw, *raw.parents)):
             raise ValueError("accounts_path_invalid")
-        children = [*(resolved / f"{label}.db" for label in labels),
-                    resolved / "account_ready.json", resolved / "cookie_ages.json"]
+        db_paths = {resolved / f"{label}.db" for label in labels}
+        db_paths.update(p for p in resolved.iterdir() if p.suffix == ".db")
+        children = [*sorted(db_paths), resolved / "account_ready.json", resolved / "cookie_ages.json"]
         for child in children:
             if reparse(child):
                 raise ValueError("accounts_path_invalid")

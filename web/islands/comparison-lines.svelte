@@ -101,7 +101,12 @@
   function excluded(e) { return !!e.target.closest?.('[data-chart-control], [data-chart-rail]'); }
   function reset(e) { if (e && excluded(e)) return; setRange(null); }
   function zoomBy(clientX, factor) { if (extent && view) setRange(zoomAt(view, fractionAt(clientX), factor, extent)); }
-  $effect(() => { if (!el) return; const wheel = e => { if (excluded(e) || !shouldHandleWheel(e)) return; e.preventDefault(); zoomBy(e.clientX, wheelFactor(e.deltaY)); }; el.addEventListener('wheel', wheel, { passive: false }); return () => el.removeEventListener('wheel', wheel); });
+  $effect(() => {
+    if (!el) return;
+    const wheel = e => { if (excluded(e) || !shouldHandleWheel(e)) return; e.preventDefault(); zoomBy(e.clientX, wheelFactor(e.deltaY)); };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  });
   const pointers = new Map(); let pinchStart = null, lastTap = null;
   function distance() { const [a,b] = [...pointers.values()]; return Math.hypot(a.x-b.x,a.y-b.y); }
   function onPointerDown(e) {

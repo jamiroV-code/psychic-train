@@ -87,8 +87,8 @@ export function ChartStatus({
   useEffect(() => {
     if (!active || typeof window === "undefined") return;
     const onMove = () => updatePosition();
-    window.addEventListener("resize", onMove, { passive: true });
-    window.addEventListener("scroll", onMove, { capture: true, passive: true });
+    window.addEventListener("resize", onMove);
+    window.addEventListener("scroll", onMove, true);
     return () => {
       window.removeEventListener("resize", onMove);
       window.removeEventListener("scroll", onMove, true);

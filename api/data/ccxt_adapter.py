@@ -224,7 +224,12 @@ def _exchange():
         if _markets_unavailable:
             return None
         if _exchange_instance is None:
-            ex = ccxt.hyperliquid({"timeout": 15000, "enableRateLimit": True})
+            ex = ccxt.hyperliquid()
+            try:
+                ex.timeout = 15000
+                ex.enableRateLimit = True
+            except Exception:
+                pass
             try:
                 ex.load_markets()
             except Exception:
@@ -724,7 +729,12 @@ def _fallback_exchange(name: str):
         if failed is not None and time.monotonic() - failed < FALLBACK_RETRY_SECONDS:
             return None
         try:
-            ex = getattr(ccxt, name)({"timeout": 15000, "enableRateLimit": True})
+            ex = getattr(ccxt, name)()
+            try:
+                ex.timeout = 15000
+                ex.enableRateLimit = True
+            except Exception:
+                pass
             ex.load_markets()
         except Exception:
             _fallback_failed_at[name] = time.monotonic()

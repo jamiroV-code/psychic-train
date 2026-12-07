@@ -252,10 +252,10 @@ def test_all_off_wire_shape_is_unchanged(live):
     assert all("methods" not in s for s in res["collector"]["sources"])
 
 
-def test_reddit_row_and_collector_carry_method_rows(live, monkeypatch):
+def test_reddit_row_and_collector_carry_method_rows(live, isolated_cache, monkeypatch):
     monkeypatch.setattr(src, "_collector", lambda: cfg(**REDDIT))
-    put(live, "_pc_state/reddit_live/reddit_live_browser_health.json", {"state": "blocked", "reason": "cap"})
-    put(live, "_reports/doctor.json", {"state": "FAIL", "failures": ["a", "b"]})
+    put(isolated_cache, "_pc_state/reddit_live/reddit_live_browser_health.json", {"state": "blocked", "reason": "cap"})
+    put(isolated_cache, "_reports/doctor.json", {"state": "FAIL", "failures": ["a", "b"]})
     res = src.build_sources(TODAY, now=NOW)
     health = row(res, "reddit").health
     assert [m.state for m in health.methods] == ["blocked", "disabled", "unknown", "unknown"]

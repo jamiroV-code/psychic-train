@@ -1,6 +1,10 @@
 """Cycle fixture contract: real TwscrapeReader, upstream search and bootstrap over TLS."""
 import asyncio
 
+import pytest
+
+pytest.importorskip("twscrape")
+
 from api.data.attention import twscrape_reader as tr
 from api.tests.cycle.services import AUTH, CSRF, Clock, Origin
 

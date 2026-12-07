@@ -180,6 +180,7 @@ def test_logged_out_or_proxy_required_accounts_are_not_ready(ready):
     assert method(path, x_proxy_required=True).gate_state(NOW) == "no_ready_account"
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows PE version admission")
 def test_admission_state_reads_the_binary_record(tmp_path):
     from api.tests.data.attention.test_browser_session import BINARY
     cfg = config(tmp_path / "s.json", browser_path=str(BINARY))

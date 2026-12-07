@@ -130,7 +130,7 @@ def _accounts(now: datetime, health: DiscoverySourceHealth) -> None:
         return
     if cfg is None or not cfg.x_accounts:
         return
-    path = cache.CACHE_ROOT / "attention" / "_pc_state" / "x_pool.json"
+    path = cache.cache_root() / "attention" / "_pc_state" / "x_pool.json"
     try:
         from api.data.attention import twscrape_reader
         ages = twscrape_reader.cookie_ages(cfg, now=now)
@@ -208,7 +208,7 @@ def _count(value) -> int | None:
 def _queryids(cfg, now: datetime) -> DiscoveryQueryIdHealth | None:
     """X query-id registry state (`_pc_state/x_queryids.json`, S-XProto): omitted while off and never checked."""
     mode = cfg.x_queryid_mode if cfg is not None else "off"
-    path = cache.CACHE_ROOT / "attention" / "_pc_state" / "x_queryids.json"
+    path = cache.cache_root() / "attention" / "_pc_state" / "x_queryids.json"
     if mode == "off" and not path.exists():
         return None
     doc = _json_file(path)
@@ -230,7 +230,7 @@ def _queryids(cfg, now: datetime) -> DiscoveryQueryIdHealth | None:
 
 def _settled_day(store_id: str) -> str | None:
     """Newest UTC day with a valid completeness document for this store (the method's own, never another's)."""
-    directory = cache.CACHE_ROOT / "attention" / store_id / "_meta" / "_completeness"
+    directory = cache.cache_root() / "attention" / store_id / "_meta" / "_completeness"
     days = []
     for path in directory.glob("*.json"):
         try:
@@ -249,7 +249,7 @@ def _live_method(store_id: str, cfg) -> DiscoveryRedditMethodHealth:
     if REDDIT_LIVE_STORES[store_id] not in cfg.reddit_live_methods:
         return DiscoveryRedditMethodHealth(method=store_id, label=label, state="disabled", reason="method_disabled",
                                            last_settled_day=_settled_day(store_id))
-    doc = _json_file(cache.CACHE_ROOT / "attention" / "_pc_state" / "reddit_live" / f"{store_id}_health.json") or {}
+    doc = _json_file(cache.cache_root() / "attention" / "_pc_state" / "reddit_live" / f"{store_id}_health.json") or {}
     state = doc.get("state")
     lanes = doc.get("lanes")
     if not (isinstance(lanes, dict) and set(lanes) <= {"posts", "comments"} and all(
@@ -292,7 +292,7 @@ def reddit_accounts(cfg, now: datetime) -> list[DiscoveryRedditAccountHealth] | 
     configured labels are shown; an absent or malformed entry is `unknown`. None while no account is configured."""
     if cfg is None or not cfg.reddit_browser_accounts:
         return None
-    root = cache.CACHE_ROOT / "attention" / "_pc_state"
+    root = cache.cache_root() / "attention" / "_pc_state"
     doc = _json_file(root / "reddit_accounts.json")
     entries = doc.get("accounts") if doc and isinstance(doc.get("accounts"), dict) else {}
     ready_doc = _json_file(root / "reddit_account_ready.json")
@@ -328,7 +328,7 @@ def reddit_accounts(cfg, now: datetime) -> list[DiscoveryRedditAccountHealth] | 
 
 def _daily_report() -> DiscoveryDailyReportStatus | None:
     """Newest `_reports/daily_report_<D>.json` (S-Report); a malformed one keeps its day with counts unknown."""
-    directory = cache.CACHE_ROOT / "attention" / "_reports"
+    directory = cache.cache_root() / "attention" / "_reports"
     days = []
     for path in directory.glob("daily_report_*.json"):
         try:
@@ -352,7 +352,7 @@ def _daily_report() -> DiscoveryDailyReportStatus | None:
 
 def _doctor() -> DiscoveryDoctorStatus | None:
     """`_reports/doctor.json` (S-OpsDoctor): verdict and counts only; unreadable → UNKNOWN."""
-    path = cache.CACHE_ROOT / "attention" / "_reports" / "doctor.json"
+    path = cache.cache_root() / "attention" / "_reports" / "doctor.json"
     if not path.exists():
         return None
     doc = _json_file(path) or {}
@@ -365,7 +365,7 @@ def _doctor() -> DiscoveryDoctorStatus | None:
 
 def _browser() -> DiscoveryBrowserHealth | None:
     """`_pc_state/browser_health.json` (S-Relay): top refused hostnames (≤ 5) and the profile state."""
-    path = cache.CACHE_ROOT / "attention" / "_pc_state" / "browser_health.json"
+    path = cache.cache_root() / "attention" / "_pc_state" / "browser_health.json"
     if not path.exists():
         return None
     doc = _json_file(path) or {}
@@ -385,7 +385,7 @@ def _browser() -> DiscoveryBrowserHealth | None:
 
 
 def _completeness(store_id: str, day: date, now: datetime, health: DiscoverySourceHealth) -> None:
-    directory = cache.CACHE_ROOT / "attention" / store_id / "_meta" / "_completeness"
+    directory = cache.cache_root() / "attention" / store_id / "_meta" / "_completeness"
     today_attempted = today_fetched = 0
     known_today = directory.exists()
     target = None
@@ -501,7 +501,7 @@ def _health(store_id: str, day: date, now: datetime) -> DiscoverySourceHealth | 
     elif idle_until and now < idle_until:
         h.completeness += "; waiting for next UTC day"
     try:
-        h.free_disk_bytes = shutil.disk_usage(cache.CACHE_ROOT).free
+        h.free_disk_bytes = shutil.disk_usage(cache.cache_root()).free
     except OSError:
         pass
     return h

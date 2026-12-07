@@ -1041,7 +1041,6 @@ def main() -> int:
     if comparison:
         os.environ.setdefault("SCREENER_PERP_ROOT", str(root / "perp"))
         os.environ.setdefault("SCREENER_PERP_LOG_PATH", str(root / "perp-local" / "confirmations.jsonl"))
-        os.environ.setdefault("SCREENER_PERP_MODEL_MODULES", "api.tests.perp.fixture_models")
     perp_root = _perp_containment(root)
     _refuse_unmarked_perp_data(root)
     from api.data import cache, watchlist as watchlist_store
@@ -1089,17 +1088,18 @@ def main() -> int:
 
     epoch = _naive_epoch()
     day = None if epoch is None else epoch.normalize()
-    regime = seed_regime(day)
+    regime = seed_regime() if day is None else seed_regime(day)
     from api.data import fred_adapter
     wednesday = cache.read_liquidity_series(fred_adapter.TGA_WEDNESDAY)
     if not wednesday.empty:
         cache.write_liquidity_series(fred_adapter.TGA, wednesday)
-    narrative = seed_narrative(day)
-    pairs = seed_pairs(day)
+    narrative = seed_narrative() if day is None else seed_narrative(day)
+    pairs = seed_pairs() if day is None else seed_pairs(day)
     t0 = time.perf_counter()
-    onchain = seed_onchain(now=pd.Timestamp(os.environ["E2E_EPOCH"]) if os.environ.get("E2E_EPOCH") else None)
+    epoch_raw = os.environ.get("E2E_EPOCH")
+    onchain = seed_onchain(now=pd.Timestamp(epoch_raw)) if epoch_raw else seed_onchain()
     onchain_seconds = round(time.perf_counter() - t0, 2)
-    perp = seed_perp(now=pd.Timestamp(os.environ["E2E_EPOCH"]) if os.environ.get("E2E_EPOCH") else None)
+    perp = seed_perp(now=pd.Timestamp(epoch_raw)) if epoch_raw else seed_perp()
 
     manifest = {
         "regime": regime,

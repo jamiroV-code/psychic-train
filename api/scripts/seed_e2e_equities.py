@@ -41,12 +41,14 @@ SESSION_COUNT = 420
 THIN_SESSION_COUNT = 20  # below the 60-bar rule on purpose
 BASES = {"SYNA": 50.0, "SYNB": 120.0, "SYNC": 300.0, "SYNTHIN": 10.0}
 
+MANIFEST_PATH = _REPO_ROOT / "web" / "e2e" / ".fixture-manifest.json"
 MANIFEST_KEY = "equities"
 
 
 def guard() -> tuple[Path, Path]:
     """The disposable cache root and equities file; exits on a real path."""
-    if os.environ.get("COMPARISON_E2E") == "1" or os.environ.get("D18_E2E") == "1":
+    comparison = os.environ.get("COMPARISON_E2E") == "1" or os.environ.get("D18_E2E") == "1"
+    if comparison:
         from api.tests.comparison_fixture import configure
         configure()
         from api.tests.comparison_guard import install
@@ -69,15 +71,27 @@ def guard() -> tuple[Path, Path]:
         sys.exit(f"REFUSING: SCREENER_EQUITIES_PATH points at the real equities list ({path}).")
     import tempfile
     temp = Path(tempfile.gettempdir()).resolve()
-    if root == temp or not root.is_relative_to(temp) or root.name == "screener-e2e-cache" or path == root or not path.is_relative_to(root):
+    data_root_env = os.environ.get("SCREENER_DATA_ROOT")
+    fixture_root = (
+        root.parent
+        if (not comparison and data_root_env and root.parent == Path(data_root_env).resolve())
+        else root
+    )
+    if (
+        fixture_root == temp
+        or not fixture_root.is_relative_to(temp)
+        or root.name == "screener-e2e-cache"
+        or path == root
+        or not path.is_relative_to(fixture_root)
+    ):
         raise RuntimeError("REFUSING: all writes must remain inside the fixture root")
     for variable in ("E2E_FIXTURE_MANIFEST", "SCREENER_CHART_MARKERS_PATH", "SCREENER_LAYOUT_PATH"):
         raw = os.environ.get(variable)
-        if variable == "E2E_FIXTURE_MANIFEST" and not raw:
+        if comparison and variable == "E2E_FIXTURE_MANIFEST" and not raw:
             raise RuntimeError("REFUSING: E2E_FIXTURE_MANIFEST must name a file inside the fixture root")
         if raw:
             destination = Path(raw).resolve()
-            if destination == root or not destination.is_relative_to(root):
+            if destination == root or not destination.is_relative_to(fixture_root):
                 raise RuntimeError(f"REFUSING: {variable} escapes fixture root")
     return root, path
 
@@ -130,12 +144,26 @@ def update_manifest(manifest_path: Path, entry: dict) -> None:
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
 
-def seed(now: pd.Timestamp | None = None) -> dict:
+def seed(now: pd.Timestamp | None = None, manifest_path: Path | None = None) -> dict:
     """Write the synthetic equities; returns the manifest entry."""
     root, equities_path = guard()
-    manifest_path = Path(os.environ["E2E_FIXTURE_MANIFEST"]).resolve()
-    if not manifest_path.resolve().is_relative_to(root):
-        raise RuntimeError("REFUSING: manifest escapes fixture root")
+    comparison = os.environ.get("COMPARISON_E2E") == "1" or os.environ.get("D18_E2E") == "1"
+    data_root_env = os.environ.get("SCREENER_DATA_ROOT")
+    fixture_root = (
+        root.parent
+        if (not comparison and data_root_env and root.parent == Path(data_root_env).resolve())
+        else root
+    )
+    if manifest_path is None:
+        env_manifest = os.environ.get("E2E_FIXTURE_MANIFEST")
+        if env_manifest:
+            manifest_path = Path(env_manifest).resolve()
+            if not manifest_path.is_relative_to(fixture_root):
+                raise RuntimeError("REFUSING: manifest escapes fixture root")
+        elif comparison:
+            raise RuntimeError("REFUSING: E2E_FIXTURE_MANIFEST must name a file inside the fixture root")
+        else:
+            manifest_path = MANIFEST_PATH
     from api.data import equities_calendar, lse_adapter
     from api.data.ccxt_adapter import _derive_weekly_from_daily
 

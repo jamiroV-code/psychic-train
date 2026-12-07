@@ -18,6 +18,7 @@ def seed():
         raise RuntimeError("comparison fixture already created; refusing destructive reseed")
     from api.tests.comparison_guard import install
     install()
+    os.environ.setdefault("SCREENER_PERP_MODEL_MODULES", "api.tests.perp.fixture_models")
     from api.scripts import seed_e2e_cache, seed_e2e_equities, seed_e2e_pair_trading
     seed_e2e_cache.main()
     seed_e2e_equities.seed()

@@ -2,6 +2,10 @@
 
 The doctor's real self-test runner is driven by `python -m api.tests.cycle.acceptance` (C13), not from pytest.
 """
+import pytest
+
+pytest.importorskip("loguru")
+
 from api.tests.cycle.acceptance import SCENARIOS, run_cycle
 
 

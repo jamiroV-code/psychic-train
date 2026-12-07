@@ -116,8 +116,14 @@ def seeded(tmp_path, monkeypatch):
     """Snapshot ROWS in the isolated cache, the fixture identity file, and the four bar sources approved in a tmp
     copy of the source registry. Returns a writer for a different snapshot."""
     import json
+    from datetime import date, datetime, time, timezone
 
     from api.data.attention import universe_store
+    from api.routers.pair_trading import pair as pair_router, screen as screen_router
+
+    fixed_now = datetime.combine(date.fromisoformat(SNAPSHOT_DATE), time(23, 0), tzinfo=timezone.utc)
+    monkeypatch.setattr(screen_router, "_now", lambda: fixed_now)
+    monkeypatch.setattr(pair_router, "_now", lambda: fixed_now)
 
     universe_store.write_snapshot(SNAPSHOT_DATE, ROWS)
     ident = tmp_path / "identity-seeded.json"
