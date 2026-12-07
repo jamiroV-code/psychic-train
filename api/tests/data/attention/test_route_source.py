@@ -446,7 +446,10 @@ def test_once_produces_files_the_real_b2_loader_and_admission_accept(world, cert
     alpha = doc["accounts"]["alpha"]
     assert alpha["region"] == "US" and alpha["timezone"] == "America/New_York" and alpha["accept_language"] == "en-US"
     assert alpha["expected_ip"] in ("8.8.8.8", "8.8.4.4")
-    assert lines[doc["lines"][alpha["proxy_id"]] - 1] in (f"http://{TOKEN}:8001", f"http://{TOKEN}:8002")
+    # 8001 and 8008 share exit 8.8.8.8; selection is by measured latency, so either may carry that exit (but the
+    # one-per-exit dedupe means never both). The line must be a fixture proxy that really exits as expected_ip.
+    exit_ports = {"8.8.8.8": (8001, 8008), "8.8.4.4": (8002,)}[alpha["expected_ip"]]
+    assert lines[doc["lines"][alpha["proxy_id"]] - 1] in {f"http://{TOKEN}:{port}" for port in exit_ports}
     assert state["owned_ids"] == [alpha["proxy_id"]] and len(state["spares"]) == 1
     assert {state["bank"][state["spares"][0]]["exit_ip"], alpha["expected_ip"]} == {"8.8.8.8", "8.8.4.4"}
     rejections = status(tmp_path)["rejections"]
@@ -462,7 +465,7 @@ def test_once_produces_files_the_real_b2_loader_and_admission_accept(world, cert
     monkeypatch.setattr(runtime, "atomic_json", lambda path, value, **kw: atomic_json(path, value))
     monkeypatch.setattr(runtime, "atomic_bytes", lambda path, value, **kw: atomic_bytes(path, value))
     monkeypatch.setattr(runtime, "secure_directory", lambda path, **kw: path.mkdir(parents=True, exist_ok=True))
-    exits = {f"http://{TOKEN}:8001": "8.8.8.8", f"http://{TOKEN}:8002": "8.8.4.4"}
+    exits = {f"http://{TOKEN}:8001": "8.8.8.8", f"http://{TOKEN}:8002": "8.8.4.4", f"http://{TOKEN}:8008": "8.8.8.8"}
 
     async def request(route, policy, url, limit):
         return {policy.echo: json.dumps({"ip": exits[route.url]}).encode(), p.SPAMHAUS: spamhaus(NOW),
