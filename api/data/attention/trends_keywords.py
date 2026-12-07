@@ -202,10 +202,12 @@ def overlay_path() -> Path:
     return cache.CACHE_ROOT / "attention" / "onboarding" / OVERLAY_NAME
 
 
-def merge_overlay(km: KeywordMap, overlay) -> tuple[KeywordMap, list[tuple[str, str]]]:
+def merge_overlay(km: KeywordMap, overlay, *, owner_approved: bool = False) -> tuple[KeywordMap, list[tuple[str, str]]]:
     """Owner map plus every overlay entry that passes the owner checks alone and collides with nothing; never
     raises. Returns (merged map, [(symbol, why dropped)]). An overlay entry may carry no `approved`, no
-    `no-keyword`, and no term for a symbol on the `_ambiguous` list; `_anchor` and `_ambiguous` keys are refused."""
+    `no-keyword`, and no term for a symbol on the `_ambiguous` list; `_anchor` and `_ambiguous` keys are refused.
+    `owner_approved=True` (the PC-local approved choices the owner confirmed in Telegram) also accepts an
+    `approved` equal to the term, so an `_ambiguous` coin's owner-approved term is merged and pulled."""
     entries = overlay.get("entries") if isinstance(overlay, dict) else None
     if not isinstance(entries, dict):
         return km, []
@@ -223,7 +225,7 @@ def merge_overlay(km: KeywordMap, overlay) -> tuple[KeywordMap, list[tuple[str, 
             dropped.append((sym, "owner entry wins"))
             continue
         e = {k: v for k, v in raw.items() if k not in OVERLAY_EXTRA_KEYS} if isinstance(raw, dict) else raw
-        if isinstance(e, dict) and ("approved" in e or "no-keyword" in e):
+        if isinstance(e, dict) and ("no-keyword" in e or ("approved" in e and not owner_approved)):
             dropped.append((sym, "approved or no-keyword not allowed"))
             continue
         try:
@@ -231,7 +233,7 @@ def merge_overlay(km: KeywordMap, overlay) -> tuple[KeywordMap, list[tuple[str, 
         except KeywordFileError:
             dropped.append((sym, "invalid entry"))
             continue
-        if "term" in e and sym in km.ambiguous:
+        if "term" in e and sym in km.ambiguous and not (owner_approved and e.get("approved") == e["term"]):
             dropped.append((sym, "ambiguous symbol: no automatic term"))
             continue
         if "topic" in e and e["topic"] in topics or "term" in e and e["term"].casefold() in terms:
@@ -256,7 +258,7 @@ def load_merged(path: Path | None = None) -> KeywordMap:
     if path is not None:
         return km
     from api.data.attention import llm_onboarding_overlay
-    km = merge_overlay(km, llm_onboarding_overlay.read_approved(llm_onboarding_overlay.TRENDS))[0]
+    km = merge_overlay(km, llm_onboarding_overlay.read_approved(llm_onboarding_overlay.TRENDS), owner_approved=True)[0]
     return merge_overlay(km, _read_overlay())[0]
 
 

@@ -108,7 +108,7 @@ def _trends_ok(e) -> bool:
     if not isinstance(e, dict) or not _text(e.get("source")) or not isinstance(e.get("resolved_at"), str):
         return False
     core = {k: v for k, v in e.items() if k not in ("source", "resolved_at")}
-    if "approved" in core or "no-keyword" in core:
+    if "no-keyword" in core or ("approved" in core and core.get("approved") != core.get("term")):
         return False
     try:
         tk._check_entry("approved", core, anchor=False)

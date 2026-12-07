@@ -64,6 +64,14 @@ def _norm(text: str) -> str:
     return " ".join(str(text).split()).casefold()
 
 
+_TRAILING = " \t\r\n.,;:!?\"'’”)]"
+
+
+def _quote_core(text: str) -> str:
+    """Whitespace/case-normalised, with trailing punctuation and whitespace dropped (owner decision 07-12-26)."""
+    return _norm(text).rstrip(_TRAILING).lstrip(" \"'‘“([")
+
+
 def _unsafe_strings(v) -> bool:
     if isinstance(v, str):
         return bool(_UNSAFE.search(v))
@@ -75,8 +83,10 @@ def _unsafe_strings(v) -> bool:
 
 
 def quote_ok(quote, source_text: str) -> bool:
-    return (isinstance(quote, str) and QUOTE_MIN <= len(quote.strip()) <= QUOTE_MAX
-            and _norm(quote) in _norm(source_text))
+    if not isinstance(quote, str) or not QUOTE_MIN <= len(quote.strip()) <= QUOTE_MAX:
+        return False
+    core = _quote_core(quote)
+    return len(core) >= QUOTE_MIN and core in _norm(source_text)
 
 
 def _evidence_ok(evidence, texts: dict[str, str]) -> bool:
@@ -143,12 +153,21 @@ def validate_coin(answer, pack: dict, ctx: CoinContext) -> Validation:
         return v
     # V3 narratives
     prim = answer["primary_narrative"]["id"]
-    secs = [s["id"] for s in answer["secondary_narratives"]]
     allowed = set(ctx.allowed_ids)
+    deduped, seen = [], {prim}
+    for s in answer["secondary_narratives"]:
+        if s["id"] in seen:
+            v.flags.append(f"normalized: {'primary' if s['id'] == prim else 'duplicate'} {s['id']} removed from "
+                           f"secondaries")
+            continue
+        seen.add(s["id"])
+        deduped.append(s)
+    answer = {**answer, "secondary_narratives": deduped}
+    secs = [s["id"] for s in deduped]
     if prim not in allowed or any(s not in allowed for s in secs):
         v.reasons.append("V3 narrative without an approved definition")
         return v
-    if prim in secs or len(set(secs)) != len(secs) or len(secs) > MAX_SECONDARIES:
+    if len(secs) > MAX_SECONDARIES:
         v.reasons.append("V3 duplicate or too many narratives")
         return v
     v.passed.append("V3")

@@ -76,6 +76,19 @@
         "TRUMP"
       ],
       "enabled": true
+    },
+    {
+      "id": "infrastructure",
+      "label": "Infrastructure",
+      "keywords": [],
+      "pending_keyword": true,
+      "coins": [
+        "LINK",
+        "QNT",
+        "FIL",
+        "ZRO"
+      ],
+      "enabled": true
     }
   ]
 }

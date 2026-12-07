@@ -7,13 +7,14 @@ Providers come from `llm_onboarding_settings` in order; `{account_id}` in a Clou
 - Strict `json_schema` response format when the provider says `structured: "json_schema"`; with `"prompt"` the
   schema goes into the prompt instead. Either way the answer is parsed locally: surrounding whitespace is stripped
   and nothing else is repaired (a code fence or prose fails V1). One retry, on a schema failure only.
-- Fallback to the next provider on 429, 5xx, timeout, network error, 400, 404, an empty answer, a Cloudflare
-  over-limit code (default 4006, PR-7: HTTP 429 "daily free allocation of 10,000 neurons"; any other 429 and any 4xx
-  carrying a Cloudflare `errors[].code` count the same), and 410 / code 5028 (model withdrawn, also alerted).
+- Fallback to the next provider on 5xx, timeout, network error, 4xx (400, 404, ...), an empty answer,
+  `finish_reason: "length"` (PR-8: reasoning used the whole `max_tokens`) and 410 / code 5028 (model withdrawn, also
+  alerted). A Cloudflare 429 or code 4006 means the shared free daily neurons are used up (PR-7): every call stops for
+  the rest of the UTC day and the owner is alerted. A 429 from a non-Cloudflare provider falls back.
 - Budget (persisted in `state/budget.json`, UTC day): the call counter is incremented BEFORE each send; a per-item
-  cap; at least `min_seconds_between_calls` between sends; a neuron guard refusing a send whose upper bound (prompt
-  estimate + max_tokens at the provider's rates) would pass `daily_neuron_cap`. The estimate is settled to the
-  answer's `usage` when present.
+  cap; at least `min_seconds_between_calls` between sends. Neuron guard: a call is refused when today's spend plus
+  the model's reserve (the largest real `cf-ai-neurons` cost of its last 14 calls, 1,600 without history) passes
+  `daily_neuron_cap`. Each call is settled from the `cf-ai-neurons` header, else usage x rates, else the bound.
 - Errors and logs carry fixed codes only: never a URL, key, account id or response text.
 """
 from __future__ import annotations
@@ -41,6 +42,9 @@ ACCOUNT_ENV = "CLOUDFLARE_ACCOUNT_ID"
 PROVIDER_HOSTS = ("api.cloudflare.com", "api.groq.com")
 CHARS_PER_TOKEN_BOUND = 3        # conservative: real tokenizers average ~4 chars per token
 BUDGET_FILE = "budget.json"
+NEURON_HEADER = "cf-ai-neurons"
+RESERVE_WINDOW = 14
+DEFAULT_RESERVE = 1600.0
 
 
 def _now_utc() -> datetime:
@@ -112,7 +116,9 @@ def parse_answer(content, schema: dict) -> tuple[dict | None, str]:
 # --- budget ----------------------------------------------------------------------------------------------------
 
 class Budget:
-    """Daily (UTC) call counter, per-item counter, neuron total and last send time, persisted under `state/`."""
+    """Daily (UTC) call counter, per-item counter, neurons spent, last send time and an over-limit stop, persisted in
+    `state/budget.json`. `history` keeps the real `cf-ai-neurons` cost of the last RESERVE_WINDOW calls per model across
+    days; the pre-call reserve is the largest of them (DEFAULT_RESERVE without history)."""
 
     def __init__(self, path: Path | None = None, clock: Callable[[], datetime] | None = None):
         from api.data.attention import llm_onboarding_overlay
@@ -127,36 +133,52 @@ class Budget:
             doc = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             doc = None
-        if not isinstance(doc, dict) or doc.get("day") != self._today():
-            last = doc.get("last_send_at") if isinstance(doc, dict) else None
-            doc = {"day": self._today(), "calls": 0, "neurons": 0.0, "per_item": {}, "last_send_at": last}
+        doc = doc if isinstance(doc, dict) else {}
+        history = doc.get("history") if isinstance(doc.get("history"), dict) else {}
+        if doc.get("day") != self._today():
+            doc = {"day": self._today(), "calls": 0, "neurons": 0.0, "per_item": {}, "stopped": None,
+                   "last_send_at": doc.get("last_send_at")}
+        doc["history"] = history
         return doc
 
     def _write(self, doc: dict) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         cache._atomic_write_json(doc, self.path)
 
-    def refusal(self, settings: Settings, item_key: str, neuron_bound: float) -> str | None:
+    def reserve(self, model: str) -> float:
+        costs = [c for c in self.read()["history"].get(model, []) if isinstance(c, (int, float))]
+        return float(max(costs[-RESERVE_WINDOW:])) if costs else DEFAULT_RESERVE
+
+    def refusal(self, settings: Settings, item_key: str, model: str) -> str | None:
         doc = self.read()
+        if doc.get("stopped"):
+            return "over-limit"
         if doc["calls"] >= settings.daily_call_budget:
             return "budget-exhausted"
         if doc["per_item"].get(item_key, 0) >= settings.per_coin_call_cap:
             return "item-cap"
-        if doc["neurons"] + neuron_bound > settings.daily_neuron_cap:
+        if doc["neurons"] + self.reserve(model) > settings.daily_neuron_cap:
             return "neuron-cap"
         return None
 
-    def record_send(self, item_key: str, neuron_bound: float) -> None:
+    def record_send(self, item_key: str) -> None:
         doc = self.read()
         doc["calls"] += 1
         doc["per_item"][item_key] = doc["per_item"].get(item_key, 0) + 1
-        doc["neurons"] = round(doc["neurons"] + neuron_bound, 3)
         doc["last_send_at"] = self.clock().astimezone(timezone.utc).isoformat()
         self._write(doc)
 
-    def settle(self, bound: float, actual: float) -> None:
+    def record_cost(self, model: str, cost: float, *, measured: bool) -> None:
+        """Add a call's neurons to today's total; a measured (`cf-ai-neurons`) cost also feeds the reserve."""
         doc = self.read()
-        doc["neurons"] = round(max(0.0, doc["neurons"] - bound + actual), 3)
+        doc["neurons"] = round(doc["neurons"] + max(0.0, cost), 3)
+        if measured:
+            doc["history"][model] = (doc["history"].get(model, []) + [round(cost, 3)])[-RESERVE_WINDOW:]
+        self._write(doc)
+
+    def stop_for_today(self, reason: str) -> None:
+        doc = self.read()
+        doc["stopped"] = reason
         self._write(doc)
 
     def seconds_since_last_send(self) -> float | None:
@@ -166,14 +188,36 @@ class Budget:
         except (TypeError, ValueError):
             return None
 
+    def summary(self) -> dict:
+        doc = self.read()
+        return {"calls": doc["calls"], "neurons": doc["neurons"], "stopped": doc.get("stopped")}
+
 
 def neurons(provider: ProviderConfig, prompt_tokens: float, completion_tokens: float) -> float:
     return (prompt_tokens * provider.neurons_per_m_in + completion_tokens * provider.neurons_per_m_out) / 1_000_000
 
 
 def neuron_bound(provider: ProviderConfig, messages: list[dict]) -> float:
+    """Fallback estimate when neither the header nor usage is present: prompt bound + max_tokens at the rates."""
     chars = len(json.dumps(messages, ensure_ascii=False))
     return neurons(provider, math.ceil(chars / CHARS_PER_TOKEN_BOUND), provider.max_tokens)
+
+
+def call_cost(provider: ProviderConfig, resp: httpx.Response | None, doc: dict | None,
+              messages: list[dict]) -> tuple[float, bool]:
+    """(neurons, measured): the `cf-ai-neurons` header when present (PR-7), else usage x rates, else the bound."""
+    if resp is not None:
+        raw = resp.headers.get(NEURON_HEADER)
+        try:
+            val = float(raw) if raw is not None else None
+        except ValueError:
+            val = None
+        if val is not None and math.isfinite(val) and val >= 0:
+            return val, True
+    usage = doc.get("usage") if isinstance(doc, dict) and isinstance(doc.get("usage"), dict) else None
+    if usage and isinstance(usage.get("prompt_tokens"), int) and isinstance(usage.get("completion_tokens"), int):
+        return neurons(provider, usage["prompt_tokens"], usage["completion_tokens"]), False
+    return neuron_bound(provider, messages), False
 
 
 # --- client ----------------------------------------------------------------------------------------------------
@@ -194,17 +238,20 @@ class LlmResult:
     raw_sha256: str | None = None
     usage: dict | None = None
     neurons: float = 0.0
-    error: str | None = None             # all-failed | budget-exhausted | item-cap | neuron-cap | invalid | no-provider
+    error: str | None = None   # all-failed | budget-exhausted | item-cap | neuron-cap | over-limit | invalid | no-provider
     reason: str = ""
     attempts: list[Attempt] = field(default_factory=list)
     alerts: list[str] = field(default_factory=list)
 
 
 class _Fail(Exception):
-    def __init__(self, outcome: str, alert: str | None = None):
+    def __init__(self, outcome: str, alert: str | None = None, resp: httpx.Response | None = None,
+                 doc: dict | None = None):
         super().__init__(outcome)
         self.outcome = outcome
         self.alert = alert
+        self.resp = resp
+        self.doc = doc
 
 
 class LlmClient:
@@ -258,8 +305,8 @@ class LlmClient:
         if resp.status_code == 410 or codes & set(cf.withdrawn_codes):
             self.withdrawn.add(provider.name)
             return _Fail("withdrawn", f"model withdrawn: {provider.model} ({provider.name})")
-        if codes & set(cf.over_limit_codes):
-            return _Fail("over_limit", f"provider over its free daily limit: {provider.name}")
+        if codes & set(cf.over_limit_codes) or (provider.kind == "cloudflare" and resp.status_code == 429):
+            return _Fail("over_limit", "Workers AI free daily neurons used up (429/4006): LLM calls stop for today")
         if codes & set(cf.unavailable_codes):
             return _Fail("unavailable", f"model unavailable: {provider.model} ({provider.name})")
         if resp.status_code == 429:
@@ -268,9 +315,6 @@ class LlmClient:
             return _Fail("http_5xx")
         if 300 <= resp.status_code < 400:
             return _Fail("redirect_refused")
-        if codes:
-            # PR-7 fallback rule: an unknown 4xx carrying a Cloudflare errors[].code counts as over-limit.
-            return _Fail("over_limit", f"provider refused the call: {provider.name}")
         return _Fail(f"http_{resp.status_code}")
 
     # -- availability (FR-3) --
@@ -306,7 +350,8 @@ class LlmClient:
         return ("ok", "") if provider.model in names else ("missing", "model not listed")
 
     # -- one call --
-    def _send(self, provider: ProviderConfig, messages: list[dict], schema: dict, name: str) -> tuple[dict, str]:
+    def _send(self, provider: ProviderConfig, messages: list[dict], schema: dict,
+              name: str) -> tuple[httpx.Response, dict, str]:
         key, base = self._key(provider), self._base(provider)
         if key is None or base is None:
             raise _Fail("no_key")
@@ -323,15 +368,20 @@ class LlmClient:
         except httpx.HTTPError:
             raise _Fail("network") from None
         if resp.status_code != 200:
-            raise self._classify(provider, resp)
+            fail = self._classify(provider, resp)
+            fail.resp = resp
+            raise fail
         try:
             doc = resp.json()     # UTF-8 decode
-            content = doc["choices"][0]["message"]["content"]
+            choice = doc["choices"][0]
+            content = choice["message"]["content"]
         except (ValueError, KeyError, IndexError, TypeError):
-            raise _Fail("bad_shape") from None
+            raise _Fail("bad_shape", resp=resp) from None
+        if choice.get("finish_reason") == "length":
+            raise _Fail("truncated", resp=resp, doc=doc)       # PR-8: reasoning used up max_tokens
         if not isinstance(content, str) or not content.strip():
-            raise _Fail("empty")
-        return doc, content
+            raise _Fail("empty", resp=resp, doc=doc)
+        return resp, doc, content
 
     def _pace(self) -> None:
         gap = self.budget.seconds_since_last_send()
@@ -356,31 +406,36 @@ class LlmClient:
                                 "JSON schema, and nothing else: " + json.dumps(schema, separators=(",", ":"))}]
             tries = 0
             while tries < 2:
-                bound = neuron_bound(provider, msgs)
-                refusal = self.budget.refusal(self.settings, item_key, bound)
+                refusal = self.budget.refusal(self.settings, item_key, provider.model)
                 if refusal:
                     result.error = refusal
                     if refusal == "budget-exhausted":
                         result.alerts.append("daily LLM call budget exhausted; the rest waits for tomorrow")
                     return result
                 self._pace()
-                self.budget.record_send(item_key, bound)
+                self.budget.record_send(item_key)
                 tries += 1
                 try:
-                    doc, content = self._send(provider, msgs, schema, kind)
+                    resp, doc, content = self._send(provider, msgs, schema, kind)
                 except _Fail as f:
-                    self.budget.settle(bound, 0.0 if f.outcome in ("no_key", "timeout", "network") else bound)
+                    if f.resp is not None and (NEURON_HEADER in f.resp.headers or f.doc is not None):
+                        # A refused request (no header, no answer) costs nothing; a truncated answer is charged.
+                        cost, measured = call_cost(provider, f.resp, f.doc, msgs)
+                        self.budget.record_cost(provider.model, cost, measured=measured)
+                        result.neurons += cost
                     result.attempts.append(Attempt(provider.name, provider.model, f.outcome))
                     if f.alert:
                         result.alerts.append(f.alert)
                     logger.warning("llm provider %s failed: %s", provider.name, f.outcome)
+                    if f.outcome == "over_limit":
+                        self.budget.stop_for_today("over-limit")
+                        result.error = "over-limit"
+                        return result
                     break  # next provider
+                cost, measured = call_cost(provider, resp, doc, msgs)
+                self.budget.record_cost(provider.model, cost, measured=measured)
+                result.neurons += cost
                 usage = doc.get("usage") if isinstance(doc.get("usage"), dict) else None
-                actual = bound
-                if usage and isinstance(usage.get("prompt_tokens"), int) and isinstance(usage.get("completion_tokens"), int):
-                    actual = neurons(provider, usage["prompt_tokens"], usage["completion_tokens"])
-                self.budget.settle(bound, actual)
-                result.neurons += actual
                 parsed, why = parse_answer(content, schema)
                 if parsed is None:
                     result.attempts.append(Attempt(provider.name, provider.model, "schema"))
