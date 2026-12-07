@@ -159,16 +159,20 @@ function Stop-WebPortListener {
     # Stop whatever listens on the configured web port, by PID only, then wait (bounded) for
     # the port to clear. Refuses System/Idle (PID 4 or less) and this script itself. Any
     # failure is fail-closed: log and exit 5. With -ReportOnly nothing is stopped or logged
-    # to the file; it only prints what would happen and never exits.
+    # to the file; it only prints what would happen and never exits. With -PassThru it never
+    # exits either: it returns $true (port free) or $false (failure, already logged), so a
+    # dot-sourcing caller such as sync-main can still restart and alert.
     param(
         [Parameter(Mandatory)][hashtable]$Config,
-        [switch]$ReportOnly
+        [switch]$ReportOnly,
+        [switch]$PassThru
     )
     $port = 0
     $valid = [int]::TryParse([string]$Config.WebPort, [ref]$port)
     if (-not $valid -or $port -lt 1 -or $port -gt 65535 -or [string]$port -eq [string]$Config.ApiPort) {
         $message = "WebPort $($Config.WebPort) is not a usable port: it must be 1-65535 and differ from ApiPort."
         if ($ReportOnly) { Write-Host "DRY RUN: $message" } else { Write-MySiteLog $message }
+        if ($PassThru) { return $false }
         exit 2
     }
     try {
@@ -180,6 +184,7 @@ function Stop-WebPortListener {
             return
         }
         Write-MySiteLog "Port ${port}: cannot list listeners, not continuing: $reason"
+        if ($PassThru) { return $false }
         exit 5
     }
     if ($ids.Count -eq 0) {
@@ -188,6 +193,7 @@ function Stop-WebPortListener {
         } else {
             Write-MySiteLog "Port ${port}: nothing listening; nothing to stop."
         }
+        if ($PassThru) { return $true }
         return
     }
     foreach ($listenerId in $ids) {
@@ -200,6 +206,7 @@ function Stop-WebPortListener {
                 continue
             }
             Write-MySiteLog "Port ${port}: PID $listenerId ($name) is protected; refusing to stop it."
+            if ($PassThru) { return $false }
             exit 5
         }
         if ($ReportOnly) {
@@ -214,6 +221,7 @@ function Stop-WebPortListener {
             $still = Get-Process -Id $listenerId -ErrorAction SilentlyContinue
             if ($null -ne $still) {
                 Write-MySiteLog "Port ${port}: could not stop PID ${listenerId}: $reason."
+                if ($PassThru) { return $false }
                 exit 5
             }
         }
@@ -225,16 +233,19 @@ function Stop-WebPortListener {
             $left = @(Get-WebPortListenerIds -Port $port)
         } catch {
             Write-MySiteLog "Port ${port}: cannot list listeners, not continuing: $($_.Exception.Message)"
+            if ($PassThru) { return $false }
             exit 5
         }
         if ($left.Count -eq 0) { break }
         if ((Get-Date) -ge $deadline) {
             Write-MySiteLog "Port ${port}: still in use after 10s; not continuing."
+            if ($PassThru) { return $false }
             exit 5
         }
         Start-Sleep -Milliseconds 500
     }
     Write-MySiteLog "Port ${port}: free."
+    if ($PassThru) { return $true }
 }
 
 # The served build lives in web\.next. deploy\build-web.ps1 builds into web\.next-staging
@@ -272,11 +283,33 @@ function Get-WebBuildIdPath {
     return (Join-Path (Get-WebDistPath -Config $Config -DistDir $DistDir) 'BUILD_ID')
 }
 
+function Invoke-RenameWithRetry {
+    # Rename-Item with a few retries (antivirus or the indexer can hold a folder briefly).
+    # Returns $true or $false; never throws.
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$NewName,
+        [int]$Tries = 5
+    )
+    for ($try = 1; $try -le $Tries; $try++) {
+        try {
+            Rename-Item -LiteralPath $Path -NewName $NewName -ErrorAction Stop
+            return $true
+        } catch {
+            Write-MySiteLog "Rename $Path -> $NewName failed (try $try of $Tries): $($_.Exception.Message)"
+            Start-Sleep -Milliseconds 500
+        }
+    }
+    return $false
+}
+
 function Switch-WebBuild {
     # Rename build folders; the web server MUST be stopped first (Windows keeps served files open).
     # Promote: .next -> .next-previous, .next-staging -> .next (clears any rollback pin).
     # Rollback: .next -> .next-failed, .next-previous -> .next, and pins the restored build id so
-    # Test-WebBuildFresh accepts it although web/ moved on. Returns $true or $false; never exits.
+    # Test-WebBuildFresh accepts it although web/ moved on. Every rename is retried.
+    # Returns 'ok', 'failed' (nothing changed; the old web\.next is in place) or 'broken'
+    # (the restore failed too: there is NO web\.next). Never exits.
     param(
         [Parameter(Mandatory)][hashtable]$Config,
         [Parameter(Mandatory)][ValidateSet('Promote', 'Rollback')][string]$Mode
@@ -291,41 +324,56 @@ function Switch-WebBuild {
     }
     if (-not (Test-Path -LiteralPath $incoming)) {
         Write-MySiteLog "Web swap ${Mode}: $incoming does not exist; nothing swapped."
-        return $false
+        return 'failed'
     }
     try {
         if (Test-Path -LiteralPath $outgoing) { Remove-Item -LiteralPath $outgoing -Recurse -Force }
-        $hadServed = Test-Path -LiteralPath $served
-        if ($hadServed) { Rename-Item -LiteralPath $served -NewName (Split-Path -Leaf $outgoing) }
-        try {
-            Rename-Item -LiteralPath $incoming -NewName $script:WebServedDir
-        } catch {
-            if ($hadServed) { Rename-Item -LiteralPath $outgoing -NewName $script:WebServedDir }
-            throw
-        }
     } catch {
-        Write-MySiteLog "Web swap $Mode failed, folders left as they were: $($_.Exception.Message)"
-        return $false
+        Write-MySiteLog "Web swap ${Mode}: cannot clear ${outgoing}; nothing swapped: $($_.Exception.Message)"
+        return 'failed'
+    }
+    $hadServed = Test-Path -LiteralPath $served
+    if ($hadServed -and -not (Invoke-RenameWithRetry -Path $served -NewName (Split-Path -Leaf $outgoing))) {
+        Write-MySiteLog "Web swap ${Mode}: web\.next could not be moved aside; nothing swapped."
+        return 'failed'
+    }
+    if (-not (Invoke-RenameWithRetry -Path $incoming -NewName $script:WebServedDir)) {
+        if (-not $hadServed) {
+            Write-MySiteLog "Web swap ${Mode} FAILED and there was no web\.next before it."
+            return 'broken'
+        }
+        if (Invoke-RenameWithRetry -Path $outgoing -NewName $script:WebServedDir) {
+            Write-MySiteLog "Web swap ${Mode} failed; the previous web\.next was restored."
+            return 'failed'
+        }
+        Write-MySiteLog "Web swap ${Mode} FAILED and the restore failed too: there is NO web\.next (see $outgoing and $incoming)."
+        return 'broken'
     }
     if ($Mode -eq 'Promote') {
         Remove-Item -LiteralPath $script:WebRollbackPinPath -ErrorAction SilentlyContinue
     } else {
-        Set-WebRollbackPin -Config $Config
+        $null = Set-WebRollbackPin -Config $Config
     }
     Write-MySiteLog "Web swap ${Mode}: done."
-    return $true
+    return 'ok'
 }
 
 function Set-WebRollbackPin {
     # Pin the build id now in web\.next so Test-WebBuildFresh accepts it although web/ moved on
-    # (after a rollback, or when a swap failed and the old build must keep serving).
+    # (after a rollback, or when a swap failed and the old build must keep serving). Never pins
+    # an empty id: without a BUILD_ID there is nothing valid to accept. Returns $true or $false.
     param([Parameter(Mandatory)][hashtable]$Config)
     $pinnedId = ''
     $idPath = Get-WebBuildIdPath -Config $Config
     if (Test-Path -LiteralPath $idPath) { $pinnedId = ([System.IO.File]::ReadAllText($idPath)).Trim() }
+    if (-not $pinnedId) {
+        Write-MySiteLog 'No BUILD_ID in web\.next; nothing pinned.'
+        return $false
+    }
     if (-not (Test-Path $script:MySiteHome)) { New-Item -ItemType Directory -Force -Path $script:MySiteHome | Out-Null }
     Set-Content -LiteralPath $script:WebRollbackPinPath -Value $pinnedId -Encoding ASCII
     Write-MySiteLog "Web build $pinnedId pinned as the accepted fallback."
+    return $true
 }
 
 function Wait-WebServing {
@@ -361,34 +409,71 @@ function Wait-WebServing {
     return $false
 }
 
+function Start-MySiteTaskSafe {
+    # Start-ScheduledTask that never throws (the global Stop preference would otherwise abort
+    # the caller with the service left stopped). Returns $true or $false.
+    param([Parameter(Mandatory)][string]$TaskName)
+    try {
+        Start-ScheduledTask -TaskName $TaskName -ErrorAction Stop
+        Write-MySiteLog "Started scheduled task $TaskName."
+        return $true
+    } catch {
+        Write-MySiteLog "Could not start scheduled task ${TaskName}: $($_.Exception.Message)"
+        return $false
+    }
+}
+
 function Publish-WebBuild {
-    # sync-main after a successful staged build: stop mysite-web, promote the staged build,
-    # start mysite-web, check it serves. On a failed check: stop, roll back to the previous
-    # build, start again. Returns 'ok', 'swap_failed' (old build still in place, restarted)
-    # or 'rolled_back'. Never exits.
+    # Run by sync-main INSIDE the build lock, after a successful staged build: stop mysite-web,
+    # promote the staged build, start mysite-web, check it serves. On a failed check: stop, roll
+    # back to the previous build, start again. Whatever fails, mysite-web is started again in
+    # finally and a status comes back for the caller to alert on. Never exits.
+    # Returns 'ok', 'stop_failed', 'swap_failed', 'swap_broken', 'rolled_back',
+    # 'rollback_failed', 'rollback_broken', 'start_failed' or 'error'.
     param(
         [Parameter(Mandatory)][hashtable]$Config,
         [Parameter(Mandatory)][string]$Ip
     )
-    Write-MySiteLog 'Web publish: stopping mysite-web for the folder swap.'
-    Stop-ScheduledTask -TaskName 'mysite-web' -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 2
-    Stop-WebPortListener -Config $Config
-    if (-not (Switch-WebBuild -Config $Config -Mode 'Promote')) {
-        Set-WebRollbackPin -Config $Config
-        Start-ScheduledTask -TaskName 'mysite-web'
-        return 'swap_failed'
+    $result = 'error'
+    $started = $false
+    try {
+        Write-MySiteLog 'Web publish: stopping mysite-web for the folder swap.'
+        Stop-ScheduledTask -TaskName 'mysite-web' -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 2
+        if (-not (Stop-WebPortListener -Config $Config -PassThru)) {
+            $null = Set-WebRollbackPin -Config $Config
+            $result = 'stop_failed'
+        } else {
+            $swap = Switch-WebBuild -Config $Config -Mode 'Promote'
+            if ($swap -ne 'ok') {
+                if ($swap -eq 'failed') { $null = Set-WebRollbackPin -Config $Config }
+                $result = "swap_$swap"
+            } else {
+                $started = Start-MySiteTaskSafe -TaskName 'mysite-web'
+                if ($started -and (Wait-WebServing -Config $Config -Ip $Ip)) {
+                    $result = 'ok'
+                } else {
+                    Write-MySiteLog 'Web publish: new build did not serve; rolling back to the previous build.'
+                    Stop-ScheduledTask -TaskName 'mysite-web' -ErrorAction SilentlyContinue
+                    $started = $false
+                    Start-Sleep -Seconds 2
+                    $null = Stop-WebPortListener -Config $Config -PassThru
+                    $rollback = Switch-WebBuild -Config $Config -Mode 'Rollback'
+                    if ($rollback -eq 'ok') { $result = 'rolled_back' } else { $result = "rollback_$rollback" }
+                }
+            }
+        }
+    } catch {
+        Write-MySiteLog "Web publish error: $($_.Exception.Message)"
+        $result = 'error'
+    } finally {
+        if (-not $started) {
+            $started = Start-MySiteTaskSafe -TaskName 'mysite-web'
+            if ($started -and $result -eq 'rolled_back') { $null = Wait-WebServing -Config $Config -Ip $Ip }
+        }
     }
-    Start-ScheduledTask -TaskName 'mysite-web'
-    if (Wait-WebServing -Config $Config -Ip $Ip) { return 'ok' }
-    Write-MySiteLog 'Web publish: new build did not serve; rolling back to the previous build.'
-    Stop-ScheduledTask -TaskName 'mysite-web' -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 2
-    Stop-WebPortListener -Config $Config
-    $null = Switch-WebBuild -Config $Config -Mode 'Rollback'
-    Start-ScheduledTask -TaskName 'mysite-web'
-    $null = Wait-WebServing -Config $Config -Ip $Ip
-    return 'rolled_back'
+    if (-not $started -and $result -eq 'ok') { $result = 'start_failed' }
+    return $result
 }
 
 
@@ -591,10 +676,14 @@ function Invoke-LockedWebBuild {
     # -OncePerTree (watchdog self-repair): at most one attempt per web/ tree hash. The attempted
     # tree is recorded BEFORE building, so a crashed or failing build is never retried in a loop.
     # Returns 'ok' (build exited 0), 'failed' (build ran and failed) or 'skipped' (lock busy,
-    # tree already attempted, or git unreadable). Never exits.
+    # tree already attempted, or git unreadable). With -AfterBuild, a successful build is
+    # followed by that scriptblock (the folder swap / publish) BEFORE the lock is released, so
+    # the watchdog never sees the lock free mid-swap; the result is then the scriptblock's own
+    # status string. Never exits.
     param(
         [Parameter(Mandatory)][hashtable]$Config,
-        [switch]$OncePerTree
+        [switch]$OncePerTree,
+        [scriptblock]$AfterBuild = $null
     )
     if (-not (Test-Path $script:MySiteHome)) { New-Item -ItemType Directory -Force -Path $script:MySiteHome | Out-Null }
     $lockPath = Join-Path $script:MySiteHome 'web-build.lock'
@@ -632,7 +721,14 @@ function Invoke-LockedWebBuild {
         & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $buildScript -StageOnly | Out-Host
         $code = $LASTEXITCODE
         Write-MySiteLog "Web build: exited with code $code."
-        if ($code -eq 0) { return 'ok' }
+        if ($code -eq 0) {
+            if ($null -ne $AfterBuild) {
+                $after = [string](@(& $AfterBuild) | Select-Object -Last 1)
+                Write-MySiteLog "Web build: step after the build returned '$after'."
+                return $after
+            }
+            return 'ok'
+        }
         return 'failed'
     } finally {
         $lock.Dispose()
@@ -678,21 +774,31 @@ function Send-DeployAlert {
 
 function Restart-MySiteTask {
     # Stop one my_site scheduled task, free its port (by PID, port-scoped), then start it again.
+    # Never throws or exits: the task is started again in finally whatever failed.
+    # Returns $true when the stop and start both succeeded, else $false (already logged).
     param(
         [Parameter(Mandatory)][hashtable]$Config,
         [Parameter(Mandatory)][ValidateSet('mysite-api', 'mysite-web')][string]$TaskName,
         [string]$ListenIp = ''
     )
-    Write-MySiteLog "Restarting scheduled task $TaskName."
-    Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 2
-    if ($TaskName -eq 'mysite-api') {
-        Stop-ApiPortListener -Config $Config -ListenIp $ListenIp
-    } else {
-        Stop-WebPortListener -Config $Config
+    $freed = $false
+    $started = $false
+    try {
+        Write-MySiteLog "Restarting scheduled task $TaskName."
+        Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 2
+        if ($TaskName -eq 'mysite-api') {
+            Stop-ApiPortListener -Config $Config -ListenIp $ListenIp
+            $freed = $true
+        } else {
+            $freed = Stop-WebPortListener -Config $Config -PassThru
+        }
+    } catch {
+        Write-MySiteLog "Restart ${TaskName}: freeing the port failed: $($_.Exception.Message)"
+    } finally {
+        $started = Start-MySiteTaskSafe -TaskName $TaskName
     }
-    Start-ScheduledTask -TaskName $TaskName
-    Write-MySiteLog "Started scheduled task $TaskName."
+    return ($freed -and $started)
 }
 
 function Get-WebSmokeResponse {

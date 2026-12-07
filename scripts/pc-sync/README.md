@@ -18,7 +18,7 @@ Both take `-WhatIf` (print what they would do, change nothing).
 | both | 0 | success, dry run, or (sync-main only) skipped on purpose: not on `main`, dirty tree, or diverged |
 | `sync-main.ps1` | 1 | real failure: not a git repo, `git fetch` failed, or the fast-forward was refused |
 | `push-task-branch.ps1` | 1 | refused (not a `claude/*` branch, `main`, detached HEAD) or the push failed |
-| `sync-main.ps1` | 1 | also: a post-pull web build or `uv sync` failed (that service was not restarted) |
+| `sync-main.ps1` | 1 | also: a post-pull step failed (web build/swap, `uv sync` or the API restart). The last HEAD whose steps all succeeded is kept in `%LOCALAPPDATA%\my_site\sync-applied.txt`; every run diffs from it, so a failed step is retried on the next run even without new commits. A still-failing step re-sends its Telegram alert once a day. |
 | `push-task-branch.ps1` | 2 | pushed, but no draft PR was opened (`gh` missing, not logged in, or PR already exists); the message gives the URL |
 
 Task Scheduler shows a non-zero code as a failed run, so a real failure is visible there.

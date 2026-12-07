@@ -1,9 +1,10 @@
 """One-shot deploy failure alert for the PC PowerShell launchers.
 
-`deploy/_common.ps1` `Send-DeployAlert` calls this after a failed web build or dependency sync.
-It records an urgent fault through `TelegramNotifier` (all Telegram URLs and secrets stay in
-Python), so a repeated failure of the same kind is deduplicated: one message, not a loop.
-`--resolve` clears the fault after a later success.
+`deploy/_common.ps1` `Send-DeployAlert` calls this after a failed web build, swap, dependency
+sync or API restart. It records an urgent fault through `TelegramNotifier` (all Telegram URLs and
+secrets stay in Python), so a repeated failure of the same kind is deduplicated: one message, not
+a loop. A fault that is still failing is sent again once a day (REPEAT_AFTER_SECONDS), so one
+lost message cannot hide a pinned stale build. `--resolve` clears the fault after a success.
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from api.data.supervisor_store import SupervisorStore
 from api.data.telegram_notifier import TelegramNotifier
 
 KEYS = ("web_build_failed", "api_sync_failed")
+REPEAT_AFTER_SECONDS = 24 * 3600.0
 
 
 def _alert_key(key: str) -> str:
@@ -34,6 +36,7 @@ def raise_alert(
         action_required="check-deploy-log",
         immediate=True,
         now_utc=now_utc,
+        repeat_after_seconds=REPEAT_AFTER_SECONDS,
     )
 
 

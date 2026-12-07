@@ -60,7 +60,7 @@ if ($code -eq 0) {
     if (-not $StageOnly) {
         # The running server holds web\.next open; free the web port (by PID) before the swap.
         Stop-WebPortListener -Config $config
-        if (-not (Switch-WebBuild -Config $config -Mode 'Promote')) { exit 8 }
+        if ((Switch-WebBuild -Config $config -Mode 'Promote') -ne 'ok') { exit 8 }
     }
 }
 exit $code

@@ -117,7 +117,8 @@ def test_build_web_frees_port_only_after_staged_build_and_dry_run_is_report_only
 
 def test_start_web_stops_port_listener_before_bind_and_dry_run_is_report_only():
     lines = _code_lines(_read("start-web.ps1"))
-    calls = _call_lines(lines, "Stop-WebPortListener")
+    # the self-repair swap step (inside the build lock) uses the non-exiting -PassThru stop
+    calls = [i for i in _call_lines(lines, "Stop-WebPortListener") if "-PassThru" not in lines[i]]
     assert len(calls) in (2, 3), f"expected two or three Stop-WebPortListener calls, found {len(calls)}"
     begin, end = _dry_run_block(lines)
     assert "-ReportOnly" in lines[calls[0]] and begin < calls[0] < end

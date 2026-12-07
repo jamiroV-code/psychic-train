@@ -17,6 +17,7 @@
 param(
     [string]$RepoPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,
     [string]$LogFile = (Join-Path $env:LOCALAPPDATA 'my_site\logs\sync-main.log'),
+    [string]$AppliedFile = (Join-Path $env:LOCALAPPDATA 'my_site\sync-applied.txt'),
     [switch]$WhatIf
 )
 
@@ -30,6 +31,14 @@ function Write-SyncLog {
     $line = '{0} [sync-main] {1}' -f (Get-Date -Format 'yyyy-MM-ddTHH:mm:ssK'), $Message
     Add-Content -Path $LogFile -Value $line
     Write-Host $line
+}
+
+function Save-AppliedHead {
+    # Record the last HEAD whose post-pull steps all succeeded (or the baseline on first run).
+    param([Parameter(Mandatory)][string]$Head)
+    $dir = Split-Path -Parent $AppliedFile
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    Set-Content -LiteralPath $AppliedFile -Value $Head -Encoding ASCII
 }
 
 Push-Location $RepoPath
@@ -57,15 +66,39 @@ try {
     git pull --ff-only origin main
     if ($LASTEXITCODE -ne 0) { Write-SyncLog "failed: fast-forward refused (exit $LASTEXITCODE); nothing changed"; exit 1 }
     Write-SyncLog 'ok: main is up to date with origin/main'
-
     $newHead = (git rev-parse HEAD).Trim()
-    if ($newHead -eq $oldHead) { Write-SyncLog 'no new commits; nothing to build or restart'; return }
-    $changed = @(git diff --name-only $oldHead $newHead)
-    if ($LASTEXITCODE -ne 0) { Write-SyncLog "failed: git diff --name-only $oldHead $newHead (exit $LASTEXITCODE); nothing built or restarted"; exit 1 }
+
+    # Post-pull steps are tracked against the last HEAD whose steps all SUCCEEDED (AppliedFile),
+    # not against the pre-pull HEAD: a failed step is retried on every run until it succeeds,
+    # even when no new commits arrive. First run (no file): the pre-pull HEAD is recorded as the
+    # baseline, so a step that fails on that first run is still pending on the next one.
+    $appliedHead = $oldHead
+    if (Test-Path -LiteralPath $AppliedFile) {
+        $recorded = ([System.IO.File]::ReadAllText($AppliedFile)).Trim()
+        $isAncestor = $false
+        if ($recorded -match '^[0-9a-f]{40}$') {
+            git merge-base --is-ancestor $recorded $newHead
+            $isAncestor = ($LASTEXITCODE -eq 0)
+        }
+        if ($isAncestor) {
+            $appliedHead = $recorded
+        } else {
+            Write-SyncLog "note: recorded applied HEAD '$recorded' is not an ancestor of HEAD; using the pre-pull HEAD"
+            Save-AppliedHead -Head $oldHead
+        }
+    } else {
+        Save-AppliedHead -Head $oldHead
+    }
+    if ($appliedHead -eq $newHead) { Write-SyncLog 'nothing pending; no build or restart'; return }
+    $changed = @(git diff --name-only $appliedHead $newHead)
+    if ($LASTEXITCODE -ne 0) { Write-SyncLog "failed: git diff --name-only $appliedHead $newHead (exit $LASTEXITCODE); nothing built or restarted"; exit 1 }
     $webChanged = @($changed | Where-Object { $_ -match '^web/' }).Count -gt 0
     $apiDepsChanged = @($changed | Where-Object { $_ -match '^api/(pyproject\.toml|uv\.lock)$' }).Count -gt 0
-    Write-SyncLog "changed $($changed.Count) path(s) $($oldHead.Substring(0, 7))..$($newHead.Substring(0, 7)); web changed: $webChanged; api deps changed: $apiDepsChanged"
-    if (-not $webChanged -and -not $apiDepsChanged) { return }
+    Write-SyncLog "pending $($changed.Count) path(s) $($appliedHead.Substring(0, 7))..$($newHead.Substring(0, 7)); web changed: $webChanged; api deps changed: $apiDepsChanged"
+    if (-not $webChanged -and -not $apiDepsChanged) {
+        Save-AppliedHead -Head $newHead
+        return
+    }
 
     . (Join-Path $RepoPath 'deploy\_common.ps1')
     $config = Import-MySiteConfig -LogName 'sync-main'
@@ -88,16 +121,18 @@ try {
             $failed = $true
         } else {
             Write-SyncLog 'step: uv sync ok; restarting mysite-api'
-            $apiUp = $false
-            try {
-                Restart-MySiteTask -TaskName 'mysite-api' -Config $config -ListenIp $ip
+            $apiUp = Restart-MySiteTask -TaskName 'mysite-api' -Config $config -ListenIp $ip
+            if ($apiUp) {
+                $apiUp = $false
                 $apiDeadline = (Get-Date).AddSeconds(90)
                 while (-not $apiUp -and (Get-Date) -lt $apiDeadline) {
-                    $apiUp = @(Get-WebPortListenerIds -Port ([int]$config.ApiPort) -LocalAddress $ip).Count -gt 0
+                    try {
+                        $apiUp = @(Get-WebPortListenerIds -Port ([int]$config.ApiPort) -LocalAddress $ip).Count -gt 0
+                    } catch {
+                        $apiUp = $false
+                    }
                     if (-not $apiUp) { Start-Sleep -Seconds 2 }
                 }
-            } catch {
-                Write-SyncLog "failed: mysite-api restart threw: $($_.Exception.Message)"
             }
             if ($apiUp) {
                 Write-SyncLog 'step: mysite-api restarted and listening'
@@ -111,32 +146,32 @@ try {
     }
 
     if ($webChanged) {
-        # Build into web\.next-staging while the old server keeps serving web\.next.
-        Write-SyncLog 'step: building web into staging (old server keeps serving)'
-        $built = Invoke-LockedWebBuild -Config $config
-        if ($built -ne 'ok') {
-            Write-SyncLog "failed: web build $built; mysite-web NOT restarted (old build still serving)"
-            if ($built -eq 'failed') {
-                # Keep the old build acceptable to start-web after a crash or reboot.
-                Set-WebRollbackPin -Config $config
-                Send-DeployAlert -Config $config -Key 'web_build_failed' -Reason 'sync_main_build_failed'
-            }
+        # Build into web\.next-staging while the old server keeps serving web\.next, then (still
+        # holding the build lock, so the watchdog never restarts the web mid-swap) publish it.
+        Write-SyncLog 'step: building web into staging (old server keeps serving), then publishing'
+        $publishStep = { 'publish_' + (Publish-WebBuild -Config $config -Ip $ip) }
+        $built = Invoke-LockedWebBuild -Config $config -AfterBuild $publishStep
+        if ($built -eq 'publish_ok') {
+            Write-SyncLog 'step: new web build is serving'
+            Send-DeployAlert -Config $config -Key 'web_build_failed' -Resolve
+        } elseif ($built -eq 'failed') {
+            Write-SyncLog 'failed: web build failed; mysite-web NOT restarted (old build still serving)'
+            # Keep the old build acceptable to start-web after a crash or reboot.
+            $null = Set-WebRollbackPin -Config $config
+            Send-DeployAlert -Config $config -Key 'web_build_failed' -Reason 'sync_main_build_failed'
+            $failed = $true
+        } elseif ($built -eq 'skipped') {
+            Write-SyncLog 'failed: web build skipped (another build holds the lock); retried next run'
             $failed = $true
         } else {
-            Write-SyncLog 'step: web build ok; swapping it in and restarting mysite-web'
-            $published = Publish-WebBuild -Config $config -Ip $ip
-            if ($published -ne 'ok') {
-                Write-SyncLog "failed: web publish $published; the previous build is serving"
-                Send-DeployAlert -Config $config -Key 'web_build_failed' -Reason "sync_main_publish_$published"
-                $failed = $true
-            } else {
-                Write-SyncLog 'step: new web build is serving'
-                Send-DeployAlert -Config $config -Key 'web_build_failed' -Resolve
-            }
+            Write-SyncLog "failed: web $built; see the log above for what is serving"
+            Send-DeployAlert -Config $config -Key 'web_build_failed' -Reason "sync_main_$built"
+            $failed = $true
         }
     }
 
-    if ($failed) { exit 1 }
+    if ($failed) { Write-SyncLog 'failed: post-pull steps incomplete; they are retried on the next run'; exit 1 }
+    Save-AppliedHead -Head $newHead
     Write-SyncLog 'ok: post-pull steps done'
 }
 finally {
