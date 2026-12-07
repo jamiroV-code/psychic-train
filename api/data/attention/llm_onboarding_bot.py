@@ -134,6 +134,8 @@ class Bot:
             logger.warning("narrative bot: another instance (pid %s) holds the lock; exiting", holder)
             return False
         self.started = now
+        # Keep the lock fresh during a long daily pass (per item and before each provider call).
+        self.runner.d.heartbeat = lambda: beat(self.pid, self.started or self.now(), self.now())
         beat(self.pid, now, now)
         return True
 
@@ -267,7 +269,8 @@ def build(env=None) -> Bot:
         with httpx.Client(timeout=20.0, follow_redirects=True) as c:
             return onboarding_sources.fetch_wiki_page(title, client=c)[0]
 
-    deps = Deps(settings=settings, client=llm_client.LlmClient(settings, env=env), api=api, chat_id=chat,
+    deps = Deps(settings=settings, settings_loader=llm_onboarding_settings.current,
+                client=llm_client.LlmClient(settings, env=env), api=api, chat_id=chat,
                 alert=alert, fetch_detail=fetch_detail, fetch_wiki=fetch_wiki,
                 trends_verdict=campaign_trends_verdict())
     runner = Runner(deps)

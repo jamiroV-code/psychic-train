@@ -148,3 +148,62 @@ def test_no_reasoning_or_evidence_reaches_site_files():
             text = p.read_text(encoding="utf-8")
             assert "evidence" not in text and "quote" not in text and "confidence" not in text
             json.loads(text)
+
+
+def test_mode_flip_without_restart(tmp_path):
+    """SPEC: settings are re-read on file change; a running bot needs no restart (off -> shadow -> live -> off)."""
+    src = llm_onboarding_settings.SETTINGS_PATH.read_text(encoding="utf-8")
+    cfg = tmp_path / "llm_onboarding.json"
+
+    def set_mode(mode):
+        doc = json.loads(src)
+        doc["mode"] = mode
+        cfg.write_text(json.dumps(doc), encoding="utf-8")
+
+    set_mode("shadow")
+    r = f.runner("shadow", api=f.FakeApi())
+    r.d.settings_loader = lambda: llm_onboarding_settings.current(cfg)
+    first, second, third = f.sent_coin(r), None, None
+    set_mode("off")
+    assert f.press(r, first, "a") == "off" and st.load(first["id"])["state"] == "sent"
+    set_mode("shadow")
+    assert f.press(r, st.load(first["id"]), "a") == "approved"
+    assert st.load(first["id"])["state"] == "recorded_shadow" and not ov.approved_path(ov.DISCOVERY).exists()
+    set_mode("live")
+    st.set_requeued({"coin": {f.SYM: st.now_iso(r.now())}})
+    second = f.sent_coin(r)
+    assert f.press(r, second, "a") == "approved"
+    assert st.load(second["id"])["state"] == "applied" and f.SYM in str(_placed(f.SYM))
+    set_mode("off")
+    assert r.s.mode == "off"
+    cfg.write_text("{not json", encoding="utf-8")       # invalid file behaves as off
+    assert r.s.mode == "off"
+
+
+def test_stranded_approved_is_finished_once_by_sweep():
+    api = f.FakeApi()
+    r = f.runner("live", api=api)
+    rec = f.sent_coin(r)
+    st.transition(rec, "approved", actor="owner", reason="approve", now=r.now(),
+                  decision={"action": "approve", "at": st.now_iso(r.now()), "reason_code": None,
+                            "reason_text": None, "rejected_choice": None, "picked": None})
+    r.sweep(type("R", (), {"sent": []})())                # crash happened before apply
+    done = st.load(rec["id"])
+    assert done["state"] == "applied"
+    r.sweep(type("R", (), {"sent": []})())
+    assert st.load(rec["id"])["history"] == done["history"]   # applied exactly once
+
+
+def test_apply_exception_ends_failed_with_one_alert(monkeypatch):
+    alerts = []
+    r = f.runner("live", api=f.FakeApi(), alerts=alerts)
+    rec = f.sent_coin(r)
+
+    def boom(rec):
+        raise RuntimeError("disk gone")
+    monkeypatch.setattr(r, "apply_decision", boom)
+    assert f.press(r, rec, "a") == "approved"
+    assert st.load(rec["id"])["state"] == "failed"
+    r.sweep(type("R", (), {"sent": []})())
+    assert st.load(rec["id"])["state"] == "failed"
+    assert len([a for a in alerts if "Apply failed" in a]) == 1

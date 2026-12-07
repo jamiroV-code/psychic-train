@@ -48,6 +48,9 @@ class Deps:
     fetch_wiki: Callable[[str], dict | None] = lambda title: None
     trends_verdict: Callable[[str, str, str], str] = lambda symbol, kind, value: "untested"
     clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
+    # Re-reads the settings file when it changes (the bot passes llm_onboarding_settings.current); None = fixed.
+    settings_loader: Callable[[], tuple[Settings, str]] | None = None
+    heartbeat: Callable[[], None] = lambda: None             # called per item and before every provider call
 
 
 @dataclass
@@ -67,7 +70,16 @@ class Runner:
     # --- helpers ---------------------------------------------------------------------------------------------------
     @property
     def s(self) -> Settings:
+        """Current settings: re-read on file change when a loader is set (an invalid file means mode off)."""
+        if self.d.settings_loader is not None:
+            self.d.settings = self.d.settings_loader()[0]
         return self.d.settings
+
+    def beat(self) -> None:
+        try:
+            self.d.heartbeat()
+        except Exception:  # noqa: BLE001 - a heartbeat failure never stops the pass
+            logger.warning("llm onboarding heartbeat failed")
 
     def now(self) -> datetime:
         return self.d.clock()
@@ -224,6 +236,19 @@ class Runner:
                 res.sent.append(rec["id"])
             elif rec["state"] == "held":
                 self.recheck_held(rec, res)
+            elif rec["state"] == "approved":
+                self.apply_safely(rec)   # AC-9: an approval interrupted before apply is finished, never stranded
+
+    def apply_safely(self, rec: dict) -> dict:
+        """apply_decision; any exception ends the record in `failed` with one alert (never left `approved`)."""
+        try:
+            return self.apply_decision(rec)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("llm onboarding: apply raised")
+            fresh = st.load(rec["id"]) or rec
+            if fresh["state"] != "approved":
+                return fresh
+            return self._fail(fresh, f"apply error ({type(exc).__name__})")
 
     def recheck_held(self, rec: dict, res: PassResult) -> None:
         now = self.now()
@@ -233,7 +258,7 @@ class Runner:
         if state in ("confirmed", "owner", "none"):
             if (rec.get("decision") or {}).get("action") == "pick":
                 st.transition(rec, "approved", actor="system", reason="trends confirmed; owner pick stored", now=now)
-                self.apply_decision(rec)
+                self.apply_safely(rec)
             else:
                 st.transition(rec, "proposed", actor="system", reason="trends confirmed", now=now)
                 if self.deliver(rec):
@@ -250,6 +275,7 @@ class Runner:
 
     # --- definitions (FR-20) -----------------------------------------------------------------------------------------
     def _call(self, kind: str, msgs: list[dict], schema: dict, item_key: str, res: PassResult):
+        self.beat()
         r = self.d.client.complete(kind, msgs, schema, item_key)
         for a in r.alerts:
             self.alert(a, once_key=f"llm:{a}")
@@ -280,6 +306,7 @@ class Runner:
         names = self.names()
         all_symbols = {c["symbol"] for n in self.discovery_doc()["narratives"] for c in n["coins"]}
         for nid, name in names.items():
+            self.beat()
             if nid in defs or st.open_for("definition", nid):
                 continue
             if nid in excluded:
@@ -320,6 +347,7 @@ class Runner:
         loaded = narrative_config.load_all_narratives()
         other = {k.casefold() for n in loaded for k in n["keywords"]}
         for n in narrative_config.pending_narratives():
+            self.beat()
             hid = n["id"]
             definition = defs.get(inverse.get(hid, ""))
             if not definition or st.open_for("narrative-keyword", hid):
@@ -385,6 +413,7 @@ class Runner:
 
     def coins(self, res: PassResult) -> str | None:
         for cid, sym, entry in self.eligible():
+            self.beat()
             detail = self.d.fetch_detail(cid)
             if not detail:
                 continue

@@ -143,3 +143,23 @@ def test_heartbeat_sync_upserts_supervisor_row():
     b.start()
     assert supervisor_adapters.sync_narrative_bot_heartbeat(Store(), 1.0)
     assert rows[0]["worker_name"] == "narrative-bot" and rows[0]["pid"] == 111
+
+
+def test_heartbeat_advances_during_multi_coin_pass():
+    b, _, _ = make("live")
+    clock = b.runner.d.clock
+    b.start()
+    seen = []
+
+    def detail(cid):                                      # runs after the per-coin beat
+        seen.append(bot._read_json(bot.heartbeat_path())["last_beat"])
+        clock.t = clock.t + timedelta(minutes=5)          # each coin takes minutes
+        return None
+    b.runner.definitions = lambda res: None
+    b.runner.keywords = lambda res: None
+    b.runner.eligible = lambda: [(f"c{i}", f"C{i}XX", {}) for i in range(3)]
+    b.runner.d.fetch_detail = detail
+    b.runner.run_daily()
+    assert len(set(seen)) == 3
+    # 10 minutes after start, one minute after the last per-coin beat: the lock is still held
+    assert bot.lock_holder(999, clock.t - timedelta(minutes=4), lambda pid: True) == 111

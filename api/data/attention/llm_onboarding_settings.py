@@ -202,3 +202,20 @@ def safe_load(path: Path | None = None) -> tuple[Settings, str]:
         return load(path), ""
     except ValueError as exc:
         return Settings(mode="off"), str(exc)
+
+
+_cached: dict = {}
+
+
+def current(path: Path | None = None) -> tuple[Settings, str]:
+    """`safe_load`, re-read only when the file's (mtime, size) changes: a running bot picks up a mode change on the
+    next call with no restart (SPEC). An unreadable/invalid file behaves as mode off."""
+    p = path or SETTINGS_PATH
+    try:
+        st = p.stat()
+        key = (str(p), st.st_mtime_ns, st.st_size)
+    except OSError:
+        key = (str(p), None, None)
+    if _cached.get("key") != key:
+        _cached["key"], _cached["value"] = key, safe_load(p)
+    return _cached["value"]

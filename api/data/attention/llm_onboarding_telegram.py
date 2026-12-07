@@ -316,7 +316,7 @@ def _approve(rec: dict, ctx: Ctx, cq: dict) -> str:
                   decision={"action": "approve", "at": st.now_iso(now), "reason_code": None, "reason_text": None,
                             "rejected_choice": None, "picked": None})
     _answer(ctx, cq["id"], "Approved.")
-    runner.apply_decision(rec)
+    runner.apply_safely(rec)
     return "approved"
 
 
@@ -458,7 +458,7 @@ def _finalize(rec: dict, ctx: Ctx, cq: dict, primary: str, secondaries: list[str
     st.transition(rec, "approved", actor="owner", reason="owner pick", now=now, telegram=_rotate(rec),
                   decision=decision)
     _answer(ctx, cq["id"], "Pick confirmed.")
-    runner.apply_decision(rec)
+    runner.apply_safely(rec)
     return "picked"
 
 
