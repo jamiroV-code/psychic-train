@@ -67,7 +67,7 @@ class Settings:
     per_coin_call_cap: int = 2
     daily_call_budget: int = 20
     min_seconds_between_calls: int = 60
-    daily_neuron_cap: int = 7000
+    daily_neuron_cap: int = 9000
     request_timeout_seconds: int = 120
     expiry_days: int = 7
     trends_hold_days: int = 7

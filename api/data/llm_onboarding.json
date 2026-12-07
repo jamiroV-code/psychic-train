@@ -46,7 +46,7 @@
   "per_coin_call_cap": 2,
   "daily_call_budget": 20,
   "min_seconds_between_calls": 60,
-  "daily_neuron_cap": 7000,
+  "daily_neuron_cap": 9000,
   "request_timeout_seconds": 240,
   "expiry_days": 7,
   "trends_hold_days": 7,
