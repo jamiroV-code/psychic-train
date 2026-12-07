@@ -42,12 +42,13 @@ def _line(lines: list[str], exact: str) -> int:
     return next((i for i, ln in enumerate(lines) if ln.strip() == exact), -1)
 
 
-def test_sync_records_old_head_before_pull_and_diffs_from_applied_head():
+def test_sync_records_old_head_before_pull_and_diffs_per_step_after():
     lines = _code(SYNC)
     old = _idx(lines, "$oldHead = (git rev-parse HEAD)")
     pull = _line(lines, "git pull --ff-only origin main")
-    diff = _idx(lines, "git diff --name-only $appliedHead $newHead", pull)
-    assert 0 <= old < pull < diff
+    base = _idx(lines, "Get-StepBase -Path $WebAppliedFile -OldHead $oldHead -NewHead $newHead", pull)
+    assert 0 <= old < pull < base
+    assert "git diff --name-only $Base $NewHead" in _function_body(SYNC, "Test-StepPending")
 
 
 # Review P1: failed post-pull steps are retried, per step, without repeating the other step.
