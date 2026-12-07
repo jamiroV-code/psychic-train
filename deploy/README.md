@@ -1228,7 +1228,8 @@ run on GitHub read only the committed owner files, so they do not see those plac
 A free Cloudflare Workers AI model drafts a narrative placement, Trends name and Wikipedia title for each coin that
 turns `member`; software checks the draft and the owner approves or rejects it in Telegram. Approved choices go to
 `<DataRoot>\llm_onboarding\approved\` (never the repo); the site picks them up on the next request. Nothing happens
-while `api\data\llm_onboarding.json` says `"mode": "off"` (the default).
+while `api\data\llm_onboarding.json` says `"mode": "off"`. The shipped mode is `"live"` (owner decision 2026-12-07); to turn
+it off set `"mode": "off"` (or `"shadow"`) in that file (a PR or a local edit the auto-pull keeps).
 
 - `deploy\set-llm-keys.ps1` stores the Cloudflare Account ID and Workers AI token (hidden prompts) in
   `%LOCALAPPDATA%\my_site\llm_keys.dat` (DPAPI, this user on this PC). `-Status` shows what is set; `-Remove` deletes.

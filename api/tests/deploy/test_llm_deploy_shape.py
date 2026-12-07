@@ -41,3 +41,11 @@ def test_register_narrative_bot_task_settings():
         assert token in text, token
     assert "Highest" not in text and "SYSTEM" not in text
     assert text.index("if ($DryRun)") < text.index("Register-ScheduledTask")
+
+
+def test_llm_key_readers_tolerate_missing_optional_keys():
+    # Under Set-StrictMode, `$parsed.$name` throws when the optional groq_api_key is absent.
+    for name in ("set-llm-keys.ps1", "_common.ps1"):
+        text = _read(name)
+        assert "$parsed.$name" not in text, name
+        assert "$parsed.PSObject.Properties[$name]" in text, name
