@@ -671,6 +671,18 @@ function Test-WebBuildLockHeld {
     }
 }
 
+function Invoke-WebStageBuild {
+    # Run deploy\build-web.ps1 -StageOnly (build into web\.next-staging; the running server is
+    # not touched) and return its exit code. Callers MUST hold the build lock.
+    param([Parameter(Mandatory)][hashtable]$Config)
+    $buildScript = Join-Path $Config.RepoRoot 'deploy\build-web.ps1'
+    Write-MySiteLog "Web build: starting $buildScript -StageOnly."
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $buildScript -StageOnly | Out-Host
+    $code = $LASTEXITCODE
+    Write-MySiteLog "Web build: exited with code $code."
+    return $code
+}
+
 function Invoke-LockedWebBuild {
     # Run deploy\build-web.ps1 under an exclusive lock file, so two builds never overlap.
     # -OncePerTree (watchdog self-repair): at most one attempt per web/ tree hash. The attempted
@@ -715,12 +727,8 @@ function Invoke-LockedWebBuild {
             }
         }
         if ($tree) { Set-Content -LiteralPath $attemptPath -Value $tree -Encoding ASCII }
-        $buildScript = Join-Path $Config.RepoRoot 'deploy\build-web.ps1'
-        Write-MySiteLog "Web build: starting $buildScript (web tree $(Get-ShortSha $tree))."
-        # -StageOnly: build into web\.next-staging; the running server is not touched.
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $buildScript -StageOnly | Out-Host
-        $code = $LASTEXITCODE
-        Write-MySiteLog "Web build: exited with code $code."
+        Write-MySiteLog "Web build: web tree $(Get-ShortSha $tree)."
+        $code = Invoke-WebStageBuild -Config $Config
         if ($code -eq 0) {
             if ($null -ne $AfterBuild) {
                 $after = [string](@(& $AfterBuild) | Select-Object -Last 1)

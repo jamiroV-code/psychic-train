@@ -17,7 +17,7 @@
 param(
     [string]$RepoPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,
     [string]$LogFile = (Join-Path $env:LOCALAPPDATA 'my_site\logs\sync-main.log'),
-    [string]$AppliedFile = (Join-Path $env:LOCALAPPDATA 'my_site\sync-applied.txt'),
+    [string]$StateDir = (Join-Path $env:LOCALAPPDATA 'my_site'),
     [switch]$WhatIf
 )
 
@@ -33,12 +33,83 @@ function Write-SyncLog {
     Write-Host $line
 }
 
-function Save-AppliedHead {
-    # Record the last HEAD whose post-pull steps all succeeded (or the baseline on first run).
+# Per-step progress: the last HEAD whose web step / api step SUCCEEDED. Each step is tracked on
+# its own, so a step that keeps failing never makes the other (successful) step run again.
+$WebAppliedFile = Join-Path $StateDir 'sync-applied-web.txt'
+$ApiAppliedFile = Join-Path $StateDir 'sync-applied-api.txt'
+# Web build backoff: "<head> <failures> <next-try-epoch>". A failing web step for the same HEAD
+# is retried after 15 min, 1 h, 4 h, then daily; a new HEAD or a success resets it.
+$WebBackoffFile = Join-Path $StateDir 'sync-web-backoff.txt'
+$WebBackoffSeconds = @(900, 3600, 14400, 86400)
+
+function Save-StepHead {
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$Head
+    )
+    if (-not (Test-Path $StateDir)) { New-Item -ItemType Directory -Force -Path $StateDir | Out-Null }
+    Set-Content -LiteralPath $Path -Value $Head -Encoding ASCII
+}
+
+function Get-StepBase {
+    # The HEAD this step was last applied at. First run, or a recorded HEAD that is no longer an
+    # ancestor: the pre-pull HEAD becomes the recorded baseline, so a first-run failure stays pending.
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$OldHead,
+        [Parameter(Mandatory)][string]$NewHead
+    )
+    if (Test-Path -LiteralPath $Path) {
+        $recorded = ([System.IO.File]::ReadAllText($Path)).Trim()
+        if ($recorded -match '^[0-9a-f]{40}$') {
+            git merge-base --is-ancestor $recorded $NewHead
+            if ($LASTEXITCODE -eq 0) { return $recorded }
+        }
+        Write-SyncLog "note: recorded HEAD '$recorded' in $Path is not an ancestor of HEAD; using the pre-pull HEAD"
+    }
+    Save-StepHead -Path $Path -Head $OldHead
+    return $OldHead
+}
+
+function Test-StepPending {
+    # True when a path matching Pattern changed between Base and NewHead.
+    param(
+        [Parameter(Mandatory)][string]$Base,
+        [Parameter(Mandatory)][string]$NewHead,
+        [Parameter(Mandatory)][string]$Pattern
+    )
+    if ($Base -eq $NewHead) { return $false }
+    $paths = @(git diff --name-only $Base $NewHead)
+    if ($LASTEXITCODE -ne 0) { throw "git diff --name-only $Base $NewHead exited $LASTEXITCODE" }
+    return (@($paths | Where-Object { $_ -match $Pattern }).Count -gt 0)
+}
+
+function Get-NowEpoch {
+    return [int64][Math]::Floor(([DateTime]::UtcNow - (New-Object DateTime 1970, 1, 1, 0, 0, 0, ([DateTimeKind]::Utc))).TotalSeconds)
+}
+
+function Test-WebBackoffActive {
+    # True while a failed web step for this same HEAD is still waiting for its next try.
     param([Parameter(Mandatory)][string]$Head)
-    $dir = Split-Path -Parent $AppliedFile
-    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
-    Set-Content -LiteralPath $AppliedFile -Value $Head -Encoding ASCII
+    if (-not (Test-Path -LiteralPath $WebBackoffFile)) { return $false }
+    $parts = ([System.IO.File]::ReadAllText($WebBackoffFile)).Trim() -split '\s+'
+    if ($parts.Count -ne 3 -or $parts[0] -ne $Head) { return $false }
+    return ((Get-NowEpoch) -lt [int64]$parts[2])
+}
+
+function Register-WebFailure {
+    # Count another failed web step for Head and schedule the next try (15 min, 1 h, 4 h, daily).
+    param([Parameter(Mandatory)][string]$Head)
+    $failures = 0
+    if (Test-Path -LiteralPath $WebBackoffFile) {
+        $parts = ([System.IO.File]::ReadAllText($WebBackoffFile)).Trim() -split '\s+'
+        if ($parts.Count -eq 3 -and $parts[0] -eq $Head) { $failures = [int]$parts[1] }
+    }
+    $failures++
+    $delay = $WebBackoffSeconds[[Math]::Min($failures, $WebBackoffSeconds.Count) - 1]
+    if (-not (Test-Path $StateDir)) { New-Item -ItemType Directory -Force -Path $StateDir | Out-Null }
+    Set-Content -LiteralPath $WebBackoffFile -Value "$Head $failures $((Get-NowEpoch) + $delay)" -Encoding ASCII
+    Write-SyncLog "web step failure $failures for $($Head.Substring(0, 7)); next try in $delay s"
 }
 
 Push-Location $RepoPath
@@ -68,41 +139,38 @@ try {
     Write-SyncLog 'ok: main is up to date with origin/main'
     $newHead = (git rev-parse HEAD).Trim()
 
-    # Post-pull steps are tracked against the last HEAD whose steps all SUCCEEDED (AppliedFile),
-    # not against the pre-pull HEAD: a failed step is retried on every run until it succeeds,
-    # even when no new commits arrive. First run (no file): the pre-pull HEAD is recorded as the
-    # baseline, so a step that fails on that first run is still pending on the next one.
-    $appliedHead = $oldHead
-    if (Test-Path -LiteralPath $AppliedFile) {
-        $recorded = ([System.IO.File]::ReadAllText($AppliedFile)).Trim()
-        $isAncestor = $false
-        if ($recorded -match '^[0-9a-f]{40}$') {
-            git merge-base --is-ancestor $recorded $newHead
-            $isAncestor = ($LASTEXITCODE -eq 0)
-        }
-        if ($isAncestor) {
-            $appliedHead = $recorded
-        } else {
-            Write-SyncLog "note: recorded applied HEAD '$recorded' is not an ancestor of HEAD; using the pre-pull HEAD"
-            Save-AppliedHead -Head $oldHead
-        }
-    } else {
-        Save-AppliedHead -Head $oldHead
+    # Each post-pull step is tracked against the last HEAD at which THAT step succeeded, not the
+    # pre-pull HEAD: a failed step is retried on later runs even when no new commits arrive, and
+    # a step that keeps failing never repeats the other step.
+    try {
+        $webBase = Get-StepBase -Path $WebAppliedFile -OldHead $oldHead -NewHead $newHead
+        $apiBase = Get-StepBase -Path $ApiAppliedFile -OldHead $oldHead -NewHead $newHead
+        $webChanged = Test-StepPending -Base $webBase -NewHead $newHead -Pattern '^web/'
+        $apiDepsChanged = Test-StepPending -Base $apiBase -NewHead $newHead -Pattern '^api/(pyproject\.toml|uv\.lock)$'
+    } catch {
+        Write-SyncLog "failed: cannot compute pending steps: $($_.Exception.Message); nothing built or restarted"
+        exit 1
     }
-    if ($appliedHead -eq $newHead) { Write-SyncLog 'nothing pending; no build or restart'; return }
-    $changed = @(git diff --name-only $appliedHead $newHead)
-    if ($LASTEXITCODE -ne 0) { Write-SyncLog "failed: git diff --name-only $appliedHead $newHead (exit $LASTEXITCODE); nothing built or restarted"; exit 1 }
-    $webChanged = @($changed | Where-Object { $_ -match '^web/' }).Count -gt 0
-    $apiDepsChanged = @($changed | Where-Object { $_ -match '^api/(pyproject\.toml|uv\.lock)$' }).Count -gt 0
-    Write-SyncLog "pending $($changed.Count) path(s) $($appliedHead.Substring(0, 7))..$($newHead.Substring(0, 7)); web changed: $webChanged; api deps changed: $apiDepsChanged"
+    Write-SyncLog "pending: web $($webBase.Substring(0, 7))..$($newHead.Substring(0, 7)) changed: $webChanged; api deps $($apiBase.Substring(0, 7))..$($newHead.Substring(0, 7)) changed: $apiDepsChanged"
+    # A step with nothing pending is up to date at the new HEAD.
+    if (-not $webChanged -and $webBase -ne $newHead) { Save-StepHead -Path $WebAppliedFile -Head $newHead }
+    if (-not $apiDepsChanged -and $apiBase -ne $newHead) { Save-StepHead -Path $ApiAppliedFile -Head $newHead }
+    if ($webChanged -and (Test-WebBackoffActive -Head $newHead)) {
+        Write-SyncLog "web step for $($newHead.Substring(0, 7)) failed before and is backing off; not rebuilding this run"
+        $webChanged = $false
+        $webDeferred = $true
+    } else {
+        $webDeferred = $false
+    }
     if (-not $webChanged -and -not $apiDepsChanged) {
-        Save-AppliedHead -Head $newHead
+        if ($webDeferred) { exit 1 }
+        Write-SyncLog 'nothing pending; no build or restart'
         return
     }
 
     . (Join-Path $RepoPath 'deploy\_common.ps1')
     $config = Import-MySiteConfig -LogName 'sync-main'
-    $failed = $false
+    $failed = $webDeferred
     $ip = Wait-TailscaleIPv4 -Config $config
 
     if ($apiDepsChanged) {
@@ -136,6 +204,7 @@ try {
             }
             if ($apiUp) {
                 Write-SyncLog 'step: mysite-api restarted and listening'
+                Save-StepHead -Path $ApiAppliedFile -Head $newHead
                 Send-DeployAlert -Config $config -Key 'api_sync_failed' -Resolve
             } else {
                 Write-SyncLog 'failed: mysite-api is not listening after the restart'
@@ -148,30 +217,45 @@ try {
     if ($webChanged) {
         # Build into web\.next-staging while the old server keeps serving web\.next, then (still
         # holding the build lock, so the watchdog never restarts the web mid-swap) publish it.
+        # A 'broken' swap leaves no web\.next and start-web cannot self-repair while this run
+        # holds the lock, so rebuild and publish once more right here before giving up.
         Write-SyncLog 'step: building web into staging (old server keeps serving), then publishing'
-        $publishStep = { 'publish_' + (Publish-WebBuild -Config $config -Ip $ip) }
+        $publishStep = {
+            $published = Publish-WebBuild -Config $config -Ip $ip
+            if ($published -like '*_broken') {
+                Write-SyncLog "web publish $published left no web\.next; rebuilding and publishing once more"
+                if ((Invoke-WebStageBuild -Config $config) -eq 0) {
+                    $published = 'retry_' + (Publish-WebBuild -Config $config -Ip $ip)
+                } else {
+                    $published = 'retry_build_failed'
+                }
+            }
+            'publish_' + $published
+        }
         $built = Invoke-LockedWebBuild -Config $config -AfterBuild $publishStep
-        if ($built -eq 'publish_ok') {
-            Write-SyncLog 'step: new web build is serving'
+        if ($built -eq 'publish_ok' -or $built -eq 'publish_retry_ok') {
+            Write-SyncLog "step: new web build is serving ($built)"
+            Save-StepHead -Path $WebAppliedFile -Head $newHead
+            Remove-Item -LiteralPath $WebBackoffFile -ErrorAction SilentlyContinue
             Send-DeployAlert -Config $config -Key 'web_build_failed' -Resolve
-        } elseif ($built -eq 'failed') {
-            Write-SyncLog 'failed: web build failed; mysite-web NOT restarted (old build still serving)'
-            # Keep the old build acceptable to start-web after a crash or reboot.
-            $null = Set-WebRollbackPin -Config $config
-            Send-DeployAlert -Config $config -Key 'web_build_failed' -Reason 'sync_main_build_failed'
-            $failed = $true
         } elseif ($built -eq 'skipped') {
             Write-SyncLog 'failed: web build skipped (another build holds the lock); retried next run'
             $failed = $true
         } else {
-            Write-SyncLog "failed: web $built; see the log above for what is serving"
+            if ($built -eq 'failed') {
+                Write-SyncLog 'failed: web build failed; mysite-web NOT restarted (old build still serving)'
+                # Keep the old build acceptable to start-web after a crash or reboot.
+                $null = Set-WebRollbackPin -Config $config
+            } else {
+                Write-SyncLog "failed: web $built; see the log above for what is serving"
+            }
+            Register-WebFailure -Head $newHead
             Send-DeployAlert -Config $config -Key 'web_build_failed' -Reason "sync_main_$built"
             $failed = $true
         }
     }
 
-    if ($failed) { Write-SyncLog 'failed: post-pull steps incomplete; they are retried on the next run'; exit 1 }
-    Save-AppliedHead -Head $newHead
+    if ($failed) { Write-SyncLog 'failed: post-pull steps incomplete; the failed step is retried on a later run'; exit 1 }
     Write-SyncLog 'ok: post-pull steps done'
 }
 finally {

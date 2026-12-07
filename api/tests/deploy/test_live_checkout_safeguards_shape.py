@@ -50,43 +50,70 @@ def test_sync_records_old_head_before_pull_and_diffs_from_applied_head():
     assert 0 <= old < pull < diff
 
 
-# Review P1 #1: failed post-pull steps are retried until they succeed.
-def test_sync_retries_pending_steps_via_applied_head_file():
+# Review P1: failed post-pull steps are retried, per step, without repeating the other step.
+def test_sync_tracks_each_step_in_its_own_progress_file():
     text = SYNC.read_text(encoding="utf-8")
     lines = _code(SYNC)
-    assert "[string]$AppliedFile = (Join-Path $env:LOCALAPPDATA 'my_site\\sync-applied.txt')" in text
+    assert "$WebAppliedFile = Join-Path $StateDir 'sync-applied-web.txt'" in text
+    assert "$ApiAppliedFile = Join-Path $StateDir 'sync-applied-api.txt'" in text
     pull = _line(lines, "git pull --ff-only origin main")
-    read = _idx(lines, "ReadAllText($AppliedFile)", pull)
-    diff = _idx(lines, "git diff --name-only $appliedHead $newHead", pull)
-    assert pull < read < diff
-    # "no new commits" no longer short-circuits: only "nothing pending" against the applied HEAD does
+    web_base = _idx(lines, "$webBase = Get-StepBase -Path $WebAppliedFile", pull)
+    api_base = _idx(lines, "$apiBase = Get-StepBase -Path $ApiAppliedFile", pull)
+    web_pending = _idx(lines, "$webChanged = Test-StepPending -Base $webBase", pull)
+    api_pending = _idx(lines, "$apiDepsChanged = Test-StepPending -Base $apiBase", pull)
+    assert pull < web_base < web_pending and pull < api_base < api_pending
+    # "no new commits" never short-circuits the retry of a pending step
     assert _idx(lines, "$newHead -eq $oldHead") == -1
-    assert _idx(lines, "if ($appliedHead -eq $newHead)") > read
     # first run records the baseline so a first-run failure stays pending
-    assert "Save-AppliedHead -Head $oldHead" in "\n".join(lines[read - 10:diff])
-    # the new HEAD is recorded only after every step succeeded
-    fail_exit = _idx(lines, "if ($failed) {")
-    saves = [i for i, ln in enumerate(lines) if "Save-AppliedHead -Head $newHead" in ln]
-    assert saves and fail_exit >= 0
-    assert saves[-1] > fail_exit
-    assert all(i < _idx(lines, ". (Join-Path $RepoPath 'deploy\\_common.ps1')") or i > fail_exit for i in saves)
-    assert "exit 1" in lines[fail_exit]
+    base_fn = _function_body(SYNC, "Get-StepBase")
+    assert "Save-StepHead -Path $Path -Head $OldHead" in base_fn
+    # each step records ITS OWN file as soon as it succeeds, inside its own success branch
+    api_ok = _idx(lines, "Write-SyncLog 'step: mysite-api restarted and listening'")
+    assert "Save-StepHead -Path $ApiAppliedFile -Head $newHead" in lines[api_ok + 1]
+    web_ok = _idx(lines, "if ($built -eq 'publish_ok' -or $built -eq 'publish_retry_ok')")
+    assert any("Save-StepHead -Path $WebAppliedFile -Head $newHead" in ln for ln in lines[web_ok:web_ok + 3])
+    # the web step never writes the api file and vice versa; no global "all steps ok" record
+    web_section = "\n".join(lines[_idx(lines, "if ($webChanged) {", api_ok):])
+    assert "$ApiAppliedFile" not in web_section
+    api_section = "\n".join(lines[_idx(lines, "if ($apiDepsChanged) {", web_pending):_idx(lines, "if ($webChanged) {", api_ok)])
+    assert "$WebAppliedFile" not in api_section
+    assert "sync-applied.txt" not in text
 
 
-def test_sync_web_builds_and_publishes_inside_the_lock():
+def test_sync_web_failure_backs_off_15m_1h_4h_daily():
+    text = SYNC.read_text(encoding="utf-8")
+    assert "$WebBackoffSeconds = @(900, 3600, 14400, 86400)" in text
     lines = _code(SYNC)
-    step = _idx(lines, "$publishStep = { 'publish_' + (Publish-WebBuild -Config $config -Ip $ip) }")
-    build = _idx(lines, "Invoke-LockedWebBuild -Config $config -AfterBuild $publishStep")
-    assert 0 <= step < build
-    ok = _idx(lines, "$built -eq 'publish_ok'", build)
-    failed = _idx(lines, "$built -eq 'failed'", build)
-    assert build < ok < failed
-    branch = "\n".join(lines[failed:])
+    active = _idx(lines, "Test-WebBackoffActive -Head $newHead")
+    dot = _idx(lines, ". (Join-Path $RepoPath 'deploy\\_common.ps1')")
+    assert 0 <= active < dot, "backoff is decided before any build"
+    register = _function_body(SYNC, "Register-WebFailure")
+    assert "$failures++" in register and "[Math]::Min($failures, $WebBackoffSeconds.Count)" in register
+    check = _function_body(SYNC, "Test-WebBackoffActive")
+    assert "$parts[0] -ne $Head" in check, "a new HEAD resets the backoff"
+    web_ok = _idx(lines, "if ($built -eq 'publish_ok' -or $built -eq 'publish_retry_ok')")
+    assert any("Remove-Item -LiteralPath $WebBackoffFile" in ln for ln in lines[web_ok:web_ok + 4])
+    assert _idx(lines, "Register-WebFailure -Head $newHead", web_ok) > web_ok
+
+
+def test_sync_web_builds_and_publishes_inside_the_lock_and_retries_broken_once():
+    lines = _code(SYNC)
+    code = "\n".join(lines)
+    step = code.index("$publishStep = {")
+    build = code.index("Invoke-LockedWebBuild -Config $config -AfterBuild $publishStep")
+    block = code[step:build]
+    assert block.count("Publish-WebBuild -Config $config -Ip $ip") == 2
+    broken = block.index("-like '*_broken'")
+    rebuild = block.index("Invoke-WebStageBuild -Config $config")
+    second = block.rindex("Publish-WebBuild")
+    assert broken < rebuild < second
+    ok = code.index("$built -eq 'publish_ok' -or $built -eq 'publish_retry_ok'", build)
+    failed = code.index("$built -eq 'failed'", ok)
+    branch = code[failed:]
     assert "Set-WebRollbackPin" in branch and "Send-DeployAlert" in branch and "$failed = $true" in branch
-    # every non-ok web outcome marks the run failed (so it is retried) and the catch-all alerts
     assert "\"sync_main_$built\"" in branch
     # no direct web restart in sync-main: Publish-WebBuild owns stop/swap/start/rollback
-    assert _idx(lines, "Restart-MySiteTask -TaskName 'mysite-web'") == -1
+    assert "Restart-MySiteTask -TaskName 'mysite-web'" not in code
 
 
 def test_sync_api_deps_use_frozen_xreader_and_restart_only_on_success():
@@ -166,7 +193,7 @@ def test_lock_held_across_build_and_publish():
     assert "[scriptblock]$AfterBuild" in body
     run_after = body.index("& $AfterBuild")
     dispose = body.index("$lock.Dispose()")
-    assert body.index("build-web.ps1") < run_after < dispose
+    assert body.index("Invoke-WebStageBuild") < run_after < dispose
     start_web = "\n".join(_code(DEPLOY / "start-web.ps1"))
     assert "-AfterBuild $swapStep" in start_web
     step = start_web[start_web.index("$swapStep = {"):start_web.index("-AfterBuild $swapStep")]
@@ -204,8 +231,8 @@ def test_locked_build_uses_exclusive_lock_and_once_per_tree():
     assert "HEAD:web" in body
     lock = body.index("[System.IO.FileShare]::None")
     record = body.index("Set-Content")
-    run = body.index("build-web.ps1")
-    assert "-StageOnly" in body
+    run = body.index("Invoke-WebStageBuild")
+    assert "-StageOnly" in _function_body(DEPLOY / "_common.ps1", "Invoke-WebStageBuild")
     # lock first, then record the attempted tree, then build: a crash cannot cause a retry loop
     assert lock < record < run
     assert "Dispose()" in body
