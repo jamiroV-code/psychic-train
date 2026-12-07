@@ -626,13 +626,14 @@
     font-size: 13px;
     color: var(--an-ink-2);
   }
-  button[data-chart-control] {
+  :global(.app-main) .onchain-overlay-plot button[data-chart-control] {
     box-sizing: border-box;
     width: 100%;
     height: 100%;
     min-height: 0;
     border: 1px solid transparent;
     border-left: 3px solid var(--line-color);
+    border-radius: 0;
     background: var(--an-panel);
     color: var(--an-ink-1);
     text-align: left;
@@ -642,21 +643,27 @@
     padding: 3px 5px;
     cursor: pointer;
   }
-  button[data-chart-control] span {
+  :global(.app-main) .onchain-overlay-plot button[data-chart-control]:hover {
+    background: var(--an-panel);
+    color: var(--an-ink-1);
+  }
+  :global(.app-main) .onchain-overlay-plot button[data-chart-control] span {
     display: block;
     white-space: pre;
   }
-  button[data-chart-control].active,
-  button[data-chart-control]:focus-visible {
+  :global(.app-main) .onchain-overlay-plot button[data-chart-control].active,
+  :global(.app-main) .onchain-overlay-plot button[data-chart-control]:focus-visible {
     border-color: var(--line-color);
     outline: 1px solid var(--line-color);
   }
-  .onchain-overlay-reset {
+  :global(.app-main) .onchain-overlay-plot button[data-chart-control].onchain-overlay-reset {
     position: absolute;
     top: 6px;
     width: auto !important;
     height: auto !important;
     min-height: 0;
+    background: var(--an-panel);
+    color: var(--an-ink-1);
     font: inherit;
     font-size: 11px;
     padding: 2px 6px;
