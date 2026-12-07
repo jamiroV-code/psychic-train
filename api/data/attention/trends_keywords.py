@@ -249,10 +249,15 @@ def _read_overlay():
 
 
 def load_merged(path: Path | None = None) -> KeywordMap:
-    """The owner file plus the overlay. An explicit `path` never merges (tests and owner tools read that file
-    alone); `load` and `safe_load` stay owner-only. Raises only when the OWNER file is bad, like `load`."""
+    """The owner file plus the PC-local approved choices, then the resolver overlay (owner > approved > overlay).
+    An explicit `path` never merges (tests and owner tools read that file alone); `load` and `safe_load` stay
+    owner-only. Raises only when the OWNER file is bad, like `load`."""
     km = load(path)
-    return km if path is not None else merge_overlay(km, _read_overlay())[0]
+    if path is not None:
+        return km
+    from api.data.attention import llm_onboarding_overlay
+    km = merge_overlay(km, llm_onboarding_overlay.read_approved(llm_onboarding_overlay.TRENDS))[0]
+    return merge_overlay(km, _read_overlay())[0]
 
 
 def safe_load_merged(path: Path | None = None) -> tuple[KeywordMap | None, str]:

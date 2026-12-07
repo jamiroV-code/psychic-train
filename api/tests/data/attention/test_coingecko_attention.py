@@ -142,7 +142,7 @@ def test_categories_malformed_json_returns_none():
 
 # --- T223 O3: coin detail and price statistics for the classifier (live shapes UNVERIFIED until P-O0) ---
 
-def test_coin_detail_keeps_only_categories_name_platform_and_quotes_the_id():
+def test_coin_detail_keeps_categories_name_platform_description_and_quotes_the_id():
     seen = []
 
     def h(r: httpx.Request):
@@ -150,8 +150,21 @@ def test_coin_detail_keeps_only_categories_name_platform_and_quotes_the_id():
         return httpx.Response(200, json={"categories": ["Stablecoins", None, 3], "name": "Pay", "symbol": "pay",
                                          "asset_platform_id": "ethereum", "description": {"en": "long"}})
     got, state = cg.fetch_coin_detail("a b", client=client_for(h), sleep=lambda x: None)
-    assert state == "ok" and got == {"categories": ["Stablecoins"], "name": "Pay", "asset_platform_id": "ethereum"}
+    assert state == "ok" and got == {"categories": ["Stablecoins"], "name": "Pay", "asset_platform_id": "ethereum",
+                                     "description": "long"}
     assert "/coins/a%20b" in seen[0][0] and seen[0][1].get("market_data") == "false"
+
+
+def test_coin_detail_description_is_plain_text_capped_and_optional():
+    html = ('<p>Sui is a <a href="https://x">Layer 1</a> chain &amp; more.\r\n</p>\u202e' + "x" * 3000)
+    c = client_for(lambda r: httpx.Response(200, json={"categories": [], "name": "Sui",
+                                                       "description": {"en": html}}))
+    got, _ = cg.fetch_coin_detail("sui", client=c, sleep=lambda x: None)
+    assert got["description"].startswith("Sui is a Layer 1 chain & more. x")
+    assert len(got["description"]) == cg.DESCRIPTION_MAX and "<" not in got["description"]
+    assert "\u202e" not in got["description"]
+    c = client_for(lambda r: httpx.Response(200, json={"categories": [], "name": "Sui"}))
+    assert cg.fetch_coin_detail("sui", client=c, sleep=lambda x: None)[0]["description"] == ""
 
 
 def test_coin_detail_failures_are_states_never_raise():

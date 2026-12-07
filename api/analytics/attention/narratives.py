@@ -89,12 +89,25 @@ def validate(doc) -> dict:
 
 
 def load_narratives(path: Path | None = None) -> dict:
-    return validate(json.loads((path or NARRATIVES_PATH).read_text(encoding="utf-8")))
+    """The owner file, validated. On the default-path call (`path is None`) the PC-local approved-choices
+    placements are merged after validation (owner entries win; the merge never raises)."""
+    doc = validate(json.loads((path or NARRATIVES_PATH).read_text(encoding="utf-8")))
+    if path is not None:
+        return doc
+    from api.data.attention import llm_onboarding_overlay
+    return llm_onboarding_overlay.merge_discovery(doc)[0]
 
 
 def file_sha(path: Path | None = None) -> str:
-    """sha256 prefix of the narratives file bytes (folded into the signal snapshot hash)."""
-    return hashlib.sha256((path or NARRATIVES_PATH).read_bytes()).hexdigest()[:16]
+    """sha256 prefix of the narratives file bytes (folded into the signal snapshot hash). The default-path call
+    also folds in the approved-choices Discovery file when one exists, so an approval changes the hash."""
+    data = (path or NARRATIVES_PATH).read_bytes()
+    if path is None:
+        from api.data.attention import llm_onboarding_overlay
+        extra = llm_onboarding_overlay.file_bytes(llm_onboarding_overlay.DISCOVERY)
+        if extra is not None:
+            data += b"\n" + extra
+    return hashlib.sha256(data).hexdigest()[:16]
 
 
 @dataclass

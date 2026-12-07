@@ -1,0 +1,64 @@
+{
+  "_comment": "LLM narrative onboarding (owner settings). mode: off | shadow | live, independent of coin_onboarding.json. Providers are tried in order; {account_id} is filled from the CLOUDFLARE_ACCOUNT_ID env var at run time. Rates are Workers AI neurons per million tokens; daily_neuron_cap stays under the free 10,000/day. cloudflare.*_codes: Workers AI errors[].code values (4006 = daily free neurons used up, HTTP 429; 5028 = model deprecated/withdrawn, HTTP 410; 5007 = no such model; 5035 = paid plan only). A bad file makes the feature behave as off and raises an alert.",
+  "mode": "off",
+  "providers": [
+    {
+      "name": "cloudflare-qwen",
+      "kind": "cloudflare",
+      "base_url": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+      "model": "@cf/qwen/qwen3.8-27b",
+      "structured": "json_schema",
+      "enabled": true,
+      "neurons_per_m_in": 40909,
+      "neurons_per_m_out": 290909,
+      "max_tokens": 2000
+    },
+    {
+      "name": "cloudflare-gpt-oss",
+      "kind": "cloudflare",
+      "base_url": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+      "model": "@cf/openai/gpt-oss-120b",
+      "structured": "json_schema",
+      "enabled": true,
+      "neurons_per_m_in": 31818,
+      "neurons_per_m_out": 68182,
+      "max_tokens": 2000
+    },
+    {
+      "name": "groq",
+      "kind": "openai",
+      "base_url": "https://api.groq.com/openai/v1",
+      "model": "openai/gpt-oss-120b",
+      "structured": "json_schema",
+      "enabled": false,
+      "neurons_per_m_in": 0,
+      "neurons_per_m_out": 0,
+      "max_tokens": 2000
+    }
+  ],
+  "cloudflare": {
+    "models_search_path": "/accounts/{account_id}/ai/models/search",
+    "over_limit_codes": [4006],
+    "withdrawn_codes": [5028],
+    "unavailable_codes": [5007, 5035]
+  },
+  "max_coins_per_day": 3,
+  "per_coin_call_cap": 2,
+  "daily_call_budget": 20,
+  "min_seconds_between_calls": 60,
+  "daily_neuron_cap": 7000,
+  "request_timeout_seconds": 120,
+  "expiry_days": 7,
+  "trends_hold_days": 7,
+  "confidence_policy": "send-flagged",
+  "quiet_delivery": "08:00",
+  "definition_redraft_limit": 2,
+  "picker_page_size": 8,
+  "correspondence": {
+    "ai-data-compute": "ai",
+    "real-world-assets": "rwa",
+    "layer-2": "l2s",
+    "memecoins": "memecoins",
+    "infrastructure": "infrastructure"
+  }
+}

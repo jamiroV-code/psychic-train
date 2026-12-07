@@ -83,14 +83,7 @@ def wiki_verdict(symbol: str, name: str | None, page: dict | None, *, taken: dic
     return Verdict("applied", {"title": canonical}, evidence=ev)
 
 
-def merge_wiki(owner: dict, overlay) -> tuple[dict, list[tuple[str, str]]]:
-    """Owner symbol -> title map plus valid overlay titles for symbols the owner file does not list; a title used by
-    another symbol (owner or earlier overlay entry) is dropped. Never raises."""
-    merged = dict(owner) if isinstance(owner, dict) else {}
-    entries = overlay.get("entries") if isinstance(overlay, dict) else None
-    if not isinstance(entries, dict):
-        return merged, []
-    used = {title_key(t) for t in merged.values() if t}
+def _merge_titles(merged: dict, entries, used: set[str]) -> list[tuple[str, str]]:
     dropped = []
     for sym, raw in entries.items():
         title = raw.get("title") if isinstance(raw, dict) else None
@@ -104,7 +97,25 @@ def merge_wiki(owner: dict, overlay) -> tuple[dict, list[tuple[str, str]]]:
         else:
             merged[sym] = title
             used.add(title_key(title))
-    return merged, dropped
+    return dropped
+
+
+def merge_wiki(owner: dict, overlay, approved=None) -> tuple[dict, list[tuple[str, str]]]:
+    """Owner symbol -> title map, then the PC-local approved titles, then valid overlay titles, each only for
+    symbols not already mapped; a title used by another symbol is dropped. The dropped list names overlay entries
+    only. `approved` defaults to the approved-choices file. Never raises."""
+    merged = dict(owner) if isinstance(owner, dict) else {}
+    used = {title_key(t) for t in merged.values() if t}
+    if approved is None:
+        from api.data.attention import llm_onboarding_overlay
+        approved = llm_onboarding_overlay.read_approved(llm_onboarding_overlay.WIKI)
+    approved_entries = approved.get("entries") if isinstance(approved, dict) else None
+    if isinstance(approved_entries, dict):
+        _merge_titles(merged, approved_entries, used)
+    entries = overlay.get("entries") if isinstance(overlay, dict) else None
+    if not isinstance(entries, dict):
+        return merged, []
+    return merged, _merge_titles(merged, entries, used)
 
 
 # --- Google Trends ---

@@ -43,6 +43,10 @@ SECRET_ENV_VARS: tuple[str, ...] = (
     "REDDIT_CLIENT_SECRET",
     "X_BEARER_TOKEN",
     "DUNE_API_KEY",
+    "TELEGRAM_OWNER_USER_ID",
+    "CLOUDFLARE_AI_TOKEN",
+    "CLOUDFLARE_ACCOUNT_ID",
+    "GROQ_API_KEY",
 )
 
 _NOTIFIER_ERROR_CODES = CLOSED_ERROR_CODES | {"redirect_refused", "not_configured"}
