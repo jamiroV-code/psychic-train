@@ -331,9 +331,11 @@ function Test-WebBuildFresh {
     # marker readable, build output matches it, git readable, web/ tree unchanged, no tracked
     # web file newer than the build. HEAD alone moving is only a note. Refusal: exit 4.
     # With -ReportOnly it prints the result and returns; it never exits.
+    # With -PassThru it returns $false instead of exiting 4, and $true when the build is current.
     param(
         [Parameter(Mandatory)][hashtable]$Config,
-        [switch]$ReportOnly
+        [switch]$ReportOnly,
+        [switch]$PassThru
     )
     $reason = $null
     $marker = $null
@@ -410,6 +412,7 @@ function Test-WebBuildFresh {
             return
         }
         Write-MySiteLog $line
+        if ($PassThru) { return $false }
         exit 4
     }
     if ($headCommit -ne [string]$marker.commit) {
@@ -422,6 +425,128 @@ function Test-WebBuildFresh {
     foreach ($text in $result) {
         if ($ReportOnly) { Write-Host "DRY RUN: $text" } else { Write-MySiteLog $text }
     }
+    if ($PassThru) { return $true }
+}
+
+function Test-WebBuildLockHeld {
+    # True while a web build holds the build lock (Invoke-LockedWebBuild). Never throws.
+    $lockPath = Join-Path $script:MySiteHome 'web-build.lock'
+    if (-not (Test-Path -LiteralPath $lockPath)) { return $false }
+    try {
+        $probe = [System.IO.File]::Open($lockPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+        $probe.Dispose()
+        return $false
+    } catch {
+        return $true
+    }
+}
+
+function Invoke-LockedWebBuild {
+    # Run deploy\build-web.ps1 under an exclusive lock file, so two builds never overlap.
+    # -OncePerTree (watchdog self-repair): at most one attempt per web/ tree hash. The attempted
+    # tree is recorded BEFORE building, so a crashed or failing build is never retried in a loop.
+    # Returns 'ok' (build exited 0), 'failed' (build ran and failed) or 'skipped' (lock busy,
+    # tree already attempted, or git unreadable). Never exits.
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [switch]$OncePerTree
+    )
+    if (-not (Test-Path $script:MySiteHome)) { New-Item -ItemType Directory -Force -Path $script:MySiteHome | Out-Null }
+    $lockPath = Join-Path $script:MySiteHome 'web-build.lock'
+    $attemptPath = Join-Path $script:MySiteHome 'web-build-attempt.txt'
+    $lock = $null
+    try {
+        $lock = [System.IO.File]::Open($lockPath, [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+    } catch {
+        Write-MySiteLog 'Web build: another build holds the lock; not starting a second one.'
+        return 'skipped'
+    }
+    try {
+        $tree = ''
+        try {
+            $tree = ([string](@(Invoke-MySiteGit -Config $Config -GitArgs @('rev-parse', 'HEAD:web'))[0])).Trim()
+        } catch {
+            $tree = ''
+        }
+        if ($OncePerTree) {
+            if (-not $tree) {
+                Write-MySiteLog 'Web build: cannot read the web/ tree; self-repair build skipped.'
+                return 'skipped'
+            }
+            $last = ''
+            if (Test-Path -LiteralPath $attemptPath) { $last = ([System.IO.File]::ReadAllText($attemptPath)).Trim() }
+            if ($last -eq $tree) {
+                Write-MySiteLog "Web build: web tree $(Get-ShortSha $tree) was already attempted; not building again."
+                return 'skipped'
+            }
+        }
+        if ($tree) { Set-Content -LiteralPath $attemptPath -Value $tree -Encoding ASCII }
+        $buildScript = Join-Path $Config.RepoRoot 'deploy\build-web.ps1'
+        Write-MySiteLog "Web build: starting $buildScript (web tree $(Get-ShortSha $tree))."
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $buildScript | Out-Host
+        $code = $LASTEXITCODE
+        Write-MySiteLog "Web build: exited with code $code."
+        if ($code -eq 0) { return 'ok' }
+        return 'failed'
+    } finally {
+        $lock.Dispose()
+    }
+}
+
+function Send-DeployAlert {
+    # One urgent Telegram alert through the Python notifier (api.scripts.deploy_alert), which
+    # deduplicates per key: a repeated failure sends one message, not a loop. -Resolve clears it.
+    # Telegram values are loaded for the alert only and removed again unless they were already
+    # in the environment, so a web server started later never inherits them. Never throws.
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [Parameter(Mandatory)][ValidateSet('web_build_failed')][string]$Key,
+        [string]$Reason = 'unknown_error',
+        [switch]$Resolve
+    )
+    $hadTelegram = (Get-TelegramConfigSource) -eq 'environment'
+    try {
+        Import-TelegramConfig
+        if ($Config.ContainsKey('DataRoot') -and -not [string]::IsNullOrWhiteSpace([string]$Config['DataRoot'])) {
+            $env:SCREENER_DATA_ROOT = [string]$Config['DataRoot']
+        }
+        $alertArgs = @('run', '--project', 'api', '--frozen', 'python', '-m', 'api.scripts.deploy_alert', '--key', $Key)
+        if ($Resolve) { $alertArgs += '--resolve' } else { $alertArgs += @('--reason', $Reason) }
+        Push-Location $Config.RepoRoot
+        try {
+            & $Config.UvPath @alertArgs | ForEach-Object { Write-MySiteLog ([string]$_) }
+            $code = $LASTEXITCODE
+        } finally {
+            Pop-Location
+        }
+        if ($code -ne 0) { Write-MySiteLog "Deploy alert ${Key}: notifier exited with code $code." }
+    } catch {
+        Write-MySiteLog "Deploy alert ${Key} not sent: $($_.Exception.Message)"
+    } finally {
+        if (-not $hadTelegram) {
+            Remove-Item Env:TELEGRAM_BOT_TOKEN -ErrorAction SilentlyContinue
+            Remove-Item Env:TELEGRAM_CHAT_ID -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+function Restart-MySiteTask {
+    # Stop one my_site scheduled task, free its port (by PID, port-scoped), then start it again.
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [Parameter(Mandatory)][ValidateSet('mysite-api', 'mysite-web')][string]$TaskName,
+        [string]$ListenIp = ''
+    )
+    Write-MySiteLog "Restarting scheduled task $TaskName."
+    Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    if ($TaskName -eq 'mysite-api') {
+        Stop-ApiPortListener -Config $Config -ListenIp $ListenIp
+    } else {
+        Stop-WebPortListener -Config $Config
+    }
+    Start-ScheduledTask -TaskName $TaskName
+    Write-MySiteLog "Started scheduled task $TaskName."
 }
 
 function Get-WebSmokeResponse {
@@ -548,7 +673,8 @@ function Import-LseApiKey {
 }
 
 # Telegram bot token and chat ID (API and dead-API watchdog only). Stored once by deploy\set-telegram-key.ps1
-# as a Windows DPAPI blob outside the repo. Never read by start-web, start-collector, or pair-trading scripts.
+# as a Windows DPAPI blob outside the repo. Never read by start-web, start-collector, or pair-trading scripts,
+# except transiently inside Send-DeployAlert, which removes the values again before returning.
 $script:TelegramKeyPath = Join-Path $script:MySiteHome 'telegram.dat'
 
 function Get-TelegramConfigSource {

@@ -1,0 +1,64 @@
+"""One-shot deploy failure alert for the PC PowerShell launchers.
+
+`deploy/_common.ps1` `Send-DeployAlert` calls this after a failed web build or dependency sync.
+It records an urgent fault through `TelegramNotifier` (all Telegram URLs and secrets stay in
+Python), so a repeated failure of the same kind is deduplicated: one message, not a loop.
+`--resolve` clears the fault after a later success.
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+from datetime import datetime
+from typing import Any
+
+from api.data import logging_config
+from api.data.supervisor_store import SupervisorStore
+from api.data.telegram_notifier import TelegramNotifier
+
+KEYS = ("web_build_failed", "api_sync_failed")
+
+
+def _alert_key(key: str) -> str:
+    return f"system:{key}"
+
+
+def raise_alert(
+    *, key: str, reason: str, notifier: TelegramNotifier | None = None, now_utc: datetime | None = None
+) -> dict[str, Any]:
+    notifier = notifier or TelegramNotifier(SupervisorStore(), hysteresis_threshold=1)
+    return notifier.record_fault(
+        _alert_key(key),
+        severity="urgent",
+        reason=reason,
+        action_required="check-deploy-log",
+        immediate=True,
+        now_utc=now_utc,
+    )
+
+
+def resolve(*, key: str, notifier: TelegramNotifier | None = None, now_utc: datetime | None = None) -> dict[str, Any]:
+    notifier = notifier or TelegramNotifier(SupervisorStore(), hysteresis_threshold=1)
+    return notifier.resolve_alert(_alert_key(key), now_utc=now_utc)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Record or resolve a deploy failure alert via Telegram")
+    parser.add_argument("--key", required=True, choices=KEYS)
+    parser.add_argument("--reason", default="unknown_error")
+    parser.add_argument("--resolve", action="store_true")
+    args = parser.parse_args(argv)
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)sZ %(levelname)s %(message)s")
+    logging_config.configure_service_logging("deploy-alert")
+    if args.resolve:
+        resolve(key=args.key)
+        print(f"deploy_alert resolved {args.key}")
+    else:
+        result = raise_alert(key=args.key, reason=args.reason)
+        print(f"deploy_alert {args.key} action={result.get('action')} sent={result.get('sent')}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

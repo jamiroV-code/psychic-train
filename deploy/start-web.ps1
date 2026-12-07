@@ -40,7 +40,21 @@ if ($DryRun) {
 }
 
 # Refuse a missing or stale build before touching the running server (exit 4).
-Test-WebBuildFresh -Config $config
+# Self-repair: on a stale build, run one locked build per new web/ tree (no concurrent builds,
+# never twice for the same tree), then check again. A failed build alerts once via Telegram
+# (deduplicated in Python) and exits 4 instead of looping silently.
+if (-not (Test-WebBuildFresh -Config $config -PassThru)) {
+    $built = Invoke-LockedWebBuild -Config $config -OncePerTree
+    if ($built -ne 'ok') {
+        if ($built -eq 'failed') {
+            Send-DeployAlert -Config $config -Key 'web_build_failed' -Reason 'self_repair_build_failed'
+        }
+        Write-MySiteLog "Self-repair build $built; not starting the web."
+        exit 4
+    }
+    Send-DeployAlert -Config $config -Key 'web_build_failed' -Resolve
+    Test-WebBuildFresh -Config $config
+}
 
 # Free the web port (by PID, never by name) so the new server can bind it.
 Stop-WebPortListener -Config $config
