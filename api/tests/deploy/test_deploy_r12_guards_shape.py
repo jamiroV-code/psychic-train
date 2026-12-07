@@ -243,7 +243,11 @@ CREDENTIAL_WORDS = ("authorization", "bearer", "credential", "securestring", "pa
 
 
 def _securestring_allowed(path: Path) -> bool:
-    return path.name in ("set-lse-key.ps1", "set-telegram-key.ps1", "set-llm-keys.ps1", "_common.ps1")
+    return path.name in ("set-lse-key.ps1", "set-telegram-key.ps1", "set-llm-keys.ps1", "set-attention-keys.ps1",
+                         "_common.ps1")
+
+
+X_TOKEN_ENV_ALLOWED = ("_common.ps1", "set-attention-keys.ps1", "run-attention-refresh.ps1")
 
 
 def test_securestring_still_forbidden_in_other_scripts():
@@ -336,16 +340,20 @@ def test_no_credentials_or_literal_remote_hosts_in_deploy_scripts():
     for path in _ps1_files():
         code = "\n".join(_code_lines(path.read_text(encoding="utf-8")))
         lower = code.lower()
+        if path.name in X_TOKEN_ENV_ALLOWED:
+            # The X step's environment variable name (never a value) is the one allowed "bearer" mention.
+            lower = lower.replace("x_bearer_token", "")
         for word in CREDENTIAL_WORDS:
             assert word not in lower or (word == "securestring" and _securestring_allowed(path)), (
                 f"{path.name} mentions {word!r}"
             )
         # T52 / RFC-005: "securestring" is allowed only in DPAPI key scripts and the
-        # Import-LseApiKey / Import-TelegramConfig / Import-LlmKeys functions of _common.ps1; nowhere else.
+        # Import-LseApiKey / Import-TelegramConfig / Import-LlmKeys / Import-AttentionKeys functions of _common.ps1.
         if path.name == "_common.ps1":
             rest = code.replace(_function_body(path.read_text(encoding="utf-8"), "Import-LseApiKey"), "")
             rest = rest.replace(_function_body(path.read_text(encoding="utf-8"), "Import-TelegramConfig"), "")
             rest = rest.replace(_function_body(path.read_text(encoding="utf-8"), "Import-LlmKeys"), "")
+            rest = rest.replace(_function_body(path.read_text(encoding="utf-8"), "Import-AttentionKeys"), "")
             assert "securestring" not in rest.lower(), "_common.ps1 uses securestring outside DPAPI import helpers"
         for m in re.finditer(r"https?://", code):
             assert code[m.end():m.end() + 1] == "$", f"{path.name}: URL must take a variable host: {code[m.start():m.end() + 20]!r}"

@@ -439,6 +439,29 @@ def test_collect_perp_bridge_maps_exit_codes_and_takeover_guard(isolated_cache, 
     assert res_fail.status == "unavailable"
 
 
+def test_liqtide_adapter_flags_arithmetic_mismatch(isolated_cache, monkeypatch):
+    """The liqtide-snapshot.yml arithmetic verifier now runs in the PC supervisor: mismatch -> warning."""
+    from types import SimpleNamespace
+
+    from api.data import etf_flows_adapter, liqtide_adapter
+    from api.data.dataset_registry import REGISTRY
+    from api.data.freshness_supervisor import JobContext
+    from api.scripts.snapshot_liqtide import WEIGHTS
+
+    def raw(value):
+        return {"data_quality": "live",
+                "tide_index": {"value": value, "components": {k: 0.0 for k in WEIGHTS}, "weights": dict(WEIGHTS)}}
+
+    monkeypatch.setattr(etf_flows_adapter, "fetch_btc_spot_flows", lambda *a, **k: SimpleNamespace(status="ok"))
+    ctx = JobContext(dataset_id="liqtide", spec=REGISTRY.get("liqtide"), store=SupervisorStore(),
+                     now_utc=datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc))
+    for value, want in ((50, ("current", None)), (80, ("warning", "liqtide_arithmetic_mismatch"))):
+        monkeypatch.setattr(liqtide_adapter, "fetch_latest",
+                            lambda *a, v=value, **k: SimpleNamespace(status="ok", raw=raw(v), date="2026-12-07"))
+        res = supervisor_adapters.run_liqtide(ctx)
+        assert (res.status, res.reason) == want
+
+
 def test_gh_snapshot_sync_rejects_redirects_oversize_and_merges_valid(isolated_cache):
     # Redirect refused
     redirect_transport = httpx.MockTransport(lambda req: httpx.Response(302, headers={"Location": "https://evil.example"}))

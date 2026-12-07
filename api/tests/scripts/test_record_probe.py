@@ -107,7 +107,7 @@ def test_summary_lines(isolated_cache, rec, capsys):
 def test_real_cache_and_real_records_untouched(isolated_cache, rec):
     def snap():
         h = hashlib.sha256()
-        for root in (Path(cache.DEFAULT_CACHE_ROOT), registry.PROBE_RECORDS_PATH):
+        for root in (Path(cache.DEFAULT_CACHE_ROOT), registry.SEED_PROBE_RECORDS_PATH):
             for p in sorted(root.rglob("*")) if root.is_dir() else [root]:
                 if p.is_file():
                     h.update(str(p).encode() + p.read_bytes())
@@ -116,3 +116,16 @@ def test_real_cache_and_real_records_untouched(isolated_cache, rec):
     _fill("wikipedia", "BTC", 95)
     _run(rec, "--sources", "wikipedia", "--symbols", "BTC")
     assert snap() == before
+
+
+def test_default_target_is_data_root_seeded_and_repo_file_never_written(isolated_cache, monkeypatch):
+    monkeypatch.setattr(registry, "PROBE_RECORDS_PATH", None)
+    seed_before = registry.SEED_PROBE_RECORDS_PATH.read_bytes()
+    seeded = json.loads(seed_before)
+    _fill("wikipedia", "BTC", 95)
+    assert record_probe.main(["--sources", "wikipedia", "--symbols", "BTC"], today=TODAY) == 0
+    live = cache.data_root() / "attention" / "probe_records.json"
+    got = json.loads(live.read_text())
+    assert got["wikipedia"]["state"] == "ok"
+    assert {k: v for k, v in got.items() if k != "wikipedia"} == {k: v for k, v in seeded.items() if k != "wikipedia"}
+    assert registry.SEED_PROBE_RECORDS_PATH.read_bytes() == seed_before

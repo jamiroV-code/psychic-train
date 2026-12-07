@@ -141,3 +141,39 @@ def test_failure_class_labels_cover_every_status():
     assert set(x.FAILURE_CLASS) == {"ok", "unavailable", "failed", "not-probed"}
     assert x.failure_class("unavailable").startswith("provider block")
     assert x.failure_class("failed") == "code error"
+
+
+def _logs(d, **logs):
+    d.mkdir(exist_ok=True)
+    for name, text in logs.items():
+        (d / f"{name}.log").write_text(text, encoding="utf-8")
+    return d
+
+
+def test_pc_main_probes_ok_sources_and_skipped_reddit_is_not_probed(isolated_cache, tmp_path):
+    from api.data import cache
+    root = cache.CACHE_ROOT / "attention"
+    root.mkdir(parents=True, exist_ok=True)
+    for src in ("wikipedia", "coingecko", "hyperliquid_volume"):
+        _store(root, src, "2026-10-16")
+    d = _logs(tmp_path / "logs",
+              default="wikipedia: 5/5 ok, 5 rows written [ok 5]\ncoingecko: 5/5 ok, 5 rows written [ok 5]\nuniverse: ok 100",
+              categories="categories: snapshot written",
+              hyperliquid_volume="hyperliquid_volume: 1/1 ok, 1 rows written [ok 1]",
+              exchange_volume="exchange_volume: 0/1 ok, 0 rows written [other 1] reasons: fetch-failed: ExchangeNotAvailable HTTP 451 x1",
+              trends="trends: 0/1 ok, 0 rows written [other 1] reasons: fetch-failed: ReadTimeout x1",
+              reddit="reddit: not-probed disabled by owner")
+    assert x.main(["--log-dir", str(d)], today=TODAY) == 0
+    assert (d / "probe-ok.txt").read_text() == "wikipedia,coingecko,hyperliquid_volume"
+
+
+def test_pc_main_fails_on_missing_core_line_or_stale_store(isolated_cache, tmp_path, capsys):
+    from api.data import cache
+    root = cache.CACHE_ROOT / "attention"
+    root.mkdir(parents=True, exist_ok=True)
+    _store(root, "wikipedia", "2026-09-01")
+    d = _logs(tmp_path / "logs", default="wikipedia: 5/5 ok, 5 rows written [ok 5]")
+    assert x.main(["--log-dir", str(d)], today=TODAY) == 1
+    out = capsys.readouterr().out
+    assert "summary wikipedia: FAILED" in out and "summary coingecko: FAILED" in out
+    assert (d / "probe-ok.txt").read_text() == ""

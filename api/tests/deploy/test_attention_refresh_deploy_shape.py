@@ -1,17 +1,24 @@
-"""PC attention refresh (LLM onboarding P-1): text-shape checks of the launcher and its task script.
+"""PC attention refresh: text-shape and behaviour checks of the launcher and its task script.
 
-The launcher must run the same `refresh_attention.py --sources` sets as the workflow (parsed from the yml, compared
-as sets because the launcher adds `--frozen`), never the probe recorder, Reddit or X, and never git.
+No GitHub workflow collects attention data (owner decision 2026-12-07), so the launcher is the only collector: every
+source set, the verifier and the probe recorder run here. Reddit and X stay off unless the owner switch is on.
 """
 from __future__ import annotations
 
+import json
+import os
 import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[3]
 DEPLOY = REPO / "deploy"
-WORKFLOW = REPO / ".github" / "workflows" / "attention-refresh.yml"
-EXCLUDED = {"reddit", "xsearch"}
+SOURCE_SETS = {"default", "categories", "xsearch", "exchange_volume", "hyperliquid_volume", "trends",
+               "classify,resolve_wiki,resolve_trends", "reddit"}
 
 
 def _code(name: str) -> str:
@@ -21,16 +28,6 @@ def _code(name: str) -> str:
         if stripped.strip():
             out.append(stripped)
     return "\n".join(out)
-
-
-def _workflow_source_sets() -> set[str]:
-    sets = set()
-    for line in WORKFLOW.read_text(encoding="utf-8").splitlines():
-        if "refresh_attention.py" not in line:
-            continue
-        m = re.search(r"--sources\s+(\S+)", line)
-        sets.add(m.group(1) if m else "default")
-    return sets
 
 
 def _launcher_source_sets() -> set[str]:
@@ -43,21 +40,34 @@ def _launcher_source_sets() -> set[str]:
     return sets
 
 
-def test_launcher_runs_every_workflow_source_set_except_reddit_and_x():
-    expected = {s for s in _workflow_source_sets() if s not in EXCLUDED}
-    assert expected >= {"default", "categories", "exchange_volume", "hyperliquid_volume", "trends",
-                        "classify,resolve_wiki,resolve_trends"}
-    assert _launcher_source_sets() == expected
+def test_launcher_runs_every_source_set_formerly_on_github():
+    assert _launcher_source_sets() == SOURCE_SETS
 
 
-def test_launcher_never_runs_probe_recorder_reddit_x_or_git_and_is_frozen():
+def test_launcher_is_frozen_never_git_and_pins_pytrends():
     code = _code("run-attention-refresh.ps1")
-    lower = code.lower()
-    for word in ("record_probe", "reddit", "xsearch", "git "):
-        assert word not in lower, word
+    assert "git " not in code.lower()
     uv_lines = [ln for ln in code.splitlines() if "'run', '--project', 'api'" in ln]
-    assert len(uv_lines) == 6 and all("'--frozen'" in ln for ln in uv_lines)
+    assert uv_lines and all("'--frozen'" in ln for ln in uv_lines)
     assert sum("'pytrends==4.9.2'" in ln for ln in uv_lines) == 2
+
+
+def test_reddit_and_x_are_gated_by_the_owner_switch_and_keys_are_step_scoped():
+    code = _code("run-attention-refresh.ps1")
+    assert "api/scripts/social_gate.py" in code
+    assert "if ($socialEnabled) { $keys = Import-AttentionKeys -Inherited $inherited }" in code
+    assert "'disabled by owner'" in code
+    for line in code.splitlines():
+        if re.search(r"Name = '(reddit|xsearch)'", line):
+            assert "Fatal = $false" in line and re.search(r"Gate = '(reddit|x)'", line), line
+    assert "[string]$env:ATTENTION_X_LIVE -ne '1'" in code and "X_LIVE = '1'" in code
+
+
+def test_verifier_gates_the_probe_recorder():
+    code = _code("run-attention-refresh.ps1")
+    assert "api/scripts/attention_extra.py', '--log-dir', $stepLogDir" in code
+    assert "api/scripts/record_probe.py', '--sources', $ok" in code
+    assert code.index("attention_extra.py") < code.index("record_probe.py', '--sources'")
 
 
 def test_launcher_exports_data_roots_like_start_api():
@@ -77,11 +87,94 @@ def test_register_task_shape():
     assert "SYSTEM" not in code and "Highest" not in code
 
 
-def test_record_probe_never_on_pc_and_readme_documents_github_only_jobs():
-    for path in DEPLOY.glob("*.ps1"):
-        assert "record_probe" not in path.read_text(encoding="utf-8"), path.name
+def test_attention_keys_isolated_to_the_attention_launcher():
+    assert "function Import-AttentionKeys" in _code("_common.ps1") and "attention_keys.dat" in _code("_common.ps1")
+    for path in DEPLOY.rglob("*.ps1"):
+        if path.name in ("_common.ps1", "run-attention-refresh.ps1", "set-attention-keys.ps1"):
+            continue
+        text = path.read_text(encoding="utf-8")
+        assert "Import-AttentionKeys" not in text and "attention_keys.dat" not in text, path.name
+        assert "REDDIT_CLIENT_SECRET" not in text and "X_BEARER_TOKEN" not in text, path.name
+
+
+def test_readme_documents_the_pc_only_collection_and_the_owner_switch():
     readme = (DEPLOY / "README.md").read_text(encoding="utf-8")
-    assert "## PC attention refresh" in readme
-    section = readme[readme.index("## GitHub jobs that do not see approved placements"):]
-    for name in ("narrative-snapshot.yml", "attention-refresh.yml", "reddit"):
-        assert name in section
+    section = readme[readme.index("## PC attention refresh"):]
+    section = section[:section.index("\n## ", 1)]
+    for token in ("social_gate.py", "mysite_collector", "system_toggles.json", "set-attention-keys.ps1",
+                  "disabled by owner", "record_probe", "uv sync --project api --frozen --group xreader"):
+        assert token in section, token
+
+
+def _ps_literal(value: str) -> str:
+    return "'" + value.replace("'", "''") + "'"
+
+
+def _run_launcher(tmp_path: Path, gate_rc: int) -> tuple[subprocess.CompletedProcess, list[dict]]:
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    if powershell is None:
+        pytest.skip("Windows PowerShell is not installed")
+    local = tmp_path / "localappdata"
+    (local / "my_site").mkdir(parents=True)
+    fake_bin = tmp_path / "fake-bin"
+    fake_bin.mkdir()
+    (fake_bin / "fake_uv.py").write_text(
+        "import json, os, sys\n"
+        "args = sys.argv[1:]\n"
+        "rec = {'args': args, 'env': {k: os.environ.get(k) for k in ('REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET',"
+        " 'X_BEARER_TOKEN', 'X_LIVE')}}\n"
+        "open(os.environ['FAKE_UV_RECORD'], 'a', encoding='utf-8').write(json.dumps(rec) + '\\n')\n"
+        "sys.exit(int(os.environ['FAKE_GATE_RC']) if 'api/scripts/social_gate.py' in args else 0)\n",
+        encoding="ascii")
+    fake_uv = fake_bin / "uv.cmd"
+    fake_uv.write_text('@echo off\n"%FAKE_UV_PYTHON%" "%FAKE_UV_SCRIPT%" %*\nexit /b %errorlevel%\n', encoding="ascii")
+    (local / "my_site" / "deploy.psd1").write_text(
+        "@{\n"
+        f"    RepoRoot = {_ps_literal(str(tmp_path))}\n"
+        f"    UvPath = {_ps_literal(str(fake_uv))}\n"
+        "    PnpmPath = 'x'\n    TailscaleExe = 'x'\n    ApiPort = 18123\n    WebPort = 18124\n    MaxWaitSeconds = 1\n"
+        f"    DataRoot = {_ps_literal(str(tmp_path / 'data'))}\n    CacheRoot = ''\n"
+        "}\n", encoding="utf-8-sig")
+    record = tmp_path / "uv.jsonl"
+    env = {**os.environ, "LOCALAPPDATA": str(local), "TEMP": str(tmp_path), "TMP": str(tmp_path),
+           "FAKE_UV_PYTHON": sys.executable, "FAKE_UV_SCRIPT": str(fake_bin / "fake_uv.py"),
+           "FAKE_UV_RECORD": str(record), "FAKE_GATE_RC": str(gate_rc),
+           # keys present in the environment and X marked live: they must not turn the steps on by themselves
+           "REDDIT_CLIENT_ID": "dummy-id-not-real", "REDDIT_CLIENT_SECRET": "dummy-value-not-real",
+           "X_BEARER_TOKEN": "dummy-x-not-real", "ATTENTION_X_LIVE": "1"}
+    proc = subprocess.run([powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
+                           str(DEPLOY / "run-attention-refresh.ps1")], cwd=tmp_path, env=env, capture_output=True,
+                          text=True, timeout=120, check=False)
+    calls = [json.loads(ln) for ln in record.read_text(encoding="utf-8").splitlines()] if record.exists() else []
+    return proc, calls
+
+
+def _sources(calls: list[dict]) -> list[str]:
+    return [c["args"][c["args"].index("--sources") + 1] for c in calls
+            if "--sources" in c["args"] and "api/scripts/refresh_attention.py" in c["args"]]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the launcher behaviour test requires Windows PowerShell")
+def test_keys_present_but_switch_off_never_runs_reddit_or_x(tmp_path):
+    proc, calls = _run_launcher(tmp_path, gate_rc=3)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    sources = _sources(calls)
+    assert "reddit" not in sources and "xsearch" not in sources
+    assert "exchange_volume" in sources and "trends" in sources
+    assert "attention refresh step reddit: skipped: disabled by owner" in proc.stdout
+    assert "attention refresh step xsearch: skipped: disabled by owner" in proc.stdout
+    assert all(v is None for c in calls for v in c["env"].values()), "no key reaches any step while switched off"
+    assert "dummy" not in proc.stdout
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the launcher behaviour test requires Windows PowerShell")
+def test_switch_on_runs_reddit_and_x_with_step_scoped_keys(tmp_path):
+    proc, calls = _run_launcher(tmp_path, gate_rc=0)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    by_source = {c["args"][c["args"].index("--sources") + 1]: c["env"] for c in calls
+                 if "--sources" in c["args"] and "api/scripts/refresh_attention.py" in c["args"]}
+    assert by_source["reddit"]["REDDIT_CLIENT_ID"] == "dummy-id-not-real"
+    assert by_source["reddit"]["X_BEARER_TOKEN"] is None
+    assert by_source["xsearch"]["X_BEARER_TOKEN"] == "dummy-x-not-real" and by_source["xsearch"]["X_LIVE"] == "1"
+    assert by_source["trends"] == {k: None for k in by_source["trends"]}
+    assert "dummy" not in proc.stdout

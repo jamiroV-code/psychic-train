@@ -1,17 +1,20 @@
-# Run the daily attention refresh ON THIS PC (LLM narrative onboarding P-1 / F2): the same refresh_attention.py
-# steps as .github/workflows/attention-refresh.yml, written to the PC data root the API reads. GitHub's committed
-# copy never reaches the PC cache root, so without this task the PC coin ledger, CoinGecko/Wikipedia/volume series
-# and the Trends store stay frozen.
+# Run the daily attention refresh ON THIS PC: every refresh_attention.py step, its verifier and the probe recorder,
+# written to the PC data root the API reads. No GitHub workflow collects data (owner decision 2026-12-07); this task is
+# the only collector of the attention store.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\run-attention-refresh.ps1 [-DryRun]
 #
-# Steps, in workflow order (attention-refresh.yml lines 62, 68, 193, 200, 213, 234):
-#   1 default sources (fatal)        2 categories (fatal)
-#   3 exchange_volume (non-fatal)    4 hyperliquid_volume (non-fatal)
-#   5 trends (non-fatal, with pytrends)   6 classify,resolve_wiki,resolve_trends (non-fatal, with pytrends)
-# Never run here: the probe recorder (it writes a tracked repo file and would block the auto-pull), the Reddit step
-# (stays on GitHub, see deploy\README.md) and the optional X step. Every uv call uses --frozen so the auto-pulled
-# checkout is never re-locked. No git command runs here.
+# Steps, in order:
+#   1 default sources (fatal)       2 categories (fatal)
+#   3 xsearch (non-fatal; owner switch AND an X token AND ATTENTION_X_LIVE=1)
+#   4 exchange_volume  5 hyperliquid_volume  6 trends (with pytrends)  7 classify,resolve_wiki,resolve_trends
+#   8 reddit (non-fatal; owner switch AND both Reddit keys)
+#   9 verify (fatal): api\scripts\attention_extra.py reads the step logs, checks freshness, lists the ok sources
+#  10 record_probe (non-fatal): records only the sources the verifier passed, into <DataRoot>\attention\
+# The Reddit and X steps are OFF by default: the owner switch is the existing creator pause of the `mysite_collector`
+# system (api\scripts\social_gate.py). Stored keys alone never turn them on; each run logs "skipped: disabled by owner".
+# Keys come from attention_keys.dat (deploy\set-attention-keys.ps1, DPAPI) and are set only around their own step.
+# Every uv call uses --frozen so the auto-pulled checkout is never re-locked. No git command runs here.
 #
 # Exit code: 0 when the fatal steps succeed (non-fatal step failures are logged only), else the first fatal code.
 param([switch]$DryRun)
@@ -42,34 +45,119 @@ if (-not [string]::IsNullOrWhiteSpace([string]$config.CacheRoot)) {
 $env:SCREENER_CACHE_ROOT = $effectiveCacheRoot
 
 $script = 'api/scripts/refresh_attention.py'
+$uvRun = @('run', '--project', 'api', '--frozen')
 $steps = @(
-    @{ Name = 'default';            Fatal = $true;  Args = @('run', '--project', 'api', '--frozen', 'python', $script) },
-    @{ Name = 'categories';         Fatal = $true;  Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'categories') },
-    @{ Name = 'exchange_volume';    Fatal = $false; Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'exchange_volume') },
-    @{ Name = 'hyperliquid_volume'; Fatal = $false; Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'hyperliquid_volume') },
-    @{ Name = 'trends';             Fatal = $false; Args = @('run', '--project', 'api', '--frozen', '--with', 'pytrends==4.9.2', 'python', $script, '--sources', 'trends') },
-    @{ Name = 'onboarding';         Fatal = $false; Args = @('run', '--project', 'api', '--frozen', '--with', 'pytrends==4.9.2', 'python', $script, '--sources', 'classify,resolve_wiki,resolve_trends') }
+    @{ Name = 'default';            Fatal = $true;  Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script) },
+    @{ Name = 'categories';         Fatal = $true;  Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'categories') },
+    @{ Name = 'xsearch';            Fatal = $false; Gate = 'x';      Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'xsearch') },
+    @{ Name = 'exchange_volume';    Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'exchange_volume') },
+    @{ Name = 'hyperliquid_volume'; Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'hyperliquid_volume') },
+    @{ Name = 'trends';             Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', '--with', 'pytrends==4.9.2', 'python', $script, '--sources', 'trends') },
+    @{ Name = 'onboarding';         Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', '--with', 'pytrends==4.9.2', 'python', $script, '--sources', 'classify,resolve_wiki,resolve_trends') },
+    @{ Name = 'reddit';             Fatal = $false; Gate = 'reddit'; Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'reddit') }
 )
+$stepLogDir = Join-Path $script:MySiteLogDir 'attention-refresh-steps'
 
 if ($DryRun) {
     Write-Host "DRY RUN (nothing started)"
     Write-Host "SCREENER_DATA_ROOT  = $(if ($effectiveDataRoot) { $effectiveDataRoot } else { '(default: user-local data root)' })"
     Write-Host "SCREENER_CACHE_ROOT = $effectiveCacheRoot"
+    Write-Host ("gate   social switch      : {0} {1}" -f $config.UvPath, (($uvRun + @('python', 'api/scripts/social_gate.py')) -join ' '))
     foreach ($s in $steps) {
-        Write-Host ("step {0,-18} fatal={1} : {2} {3}" -f $s.Name, $s.Fatal, $config.UvPath, ($s.Args -join ' '))
+        $gateNote = if ($s.Gate) { " (only when the owner switch is on, gate=$($s.Gate))" } else { '' }
+        Write-Host ("step {0,-18} fatal={1} : {2} {3}{4}" -f $s.Name, $s.Fatal, $config.UvPath, ($s.Args -join ' '), $gateNote)
     }
+    Write-Host ("step {0,-18} fatal=True : {1} {2} --log-dir {3}" -f 'verify', $config.UvPath, (($uvRun + @('python', 'api/scripts/attention_extra.py')) -join ' '), $stepLogDir)
+    Write-Host ("step {0,-18} fatal=False : {1} {2} --sources <verified ok sources>" -f 'record_probe', $config.UvPath, (($uvRun + @('python', 'api/scripts/record_probe.py')) -join ' '))
     exit 0
 }
 
+function Invoke-AttentionStep {
+    # Runs one uv call, keeps stdout+stderr in <step log dir>\<Name>.log (the verifier reads it) and echoes it.
+    # StepEnv values are set for this call only and removed afterwards; they are never printed.
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string[]]$UvArgs, [hashtable]$StepEnv = @{})
+    foreach ($k in $StepEnv.Keys) { [Environment]::SetEnvironmentVariable($k, [string]$StepEnv[$k], 'Process') }
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $lines = @(& $config.UvPath @UvArgs 2>&1 | ForEach-Object { "$_" })
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previous
+        foreach ($k in $StepEnv.Keys) { [Environment]::SetEnvironmentVariable($k, $null, 'Process') }
+    }
+    [System.IO.File]::WriteAllLines((Join-Path $stepLogDir "$Name.log"), [string[]]$lines)
+    foreach ($line in $lines) { Write-Host $line }
+    return $code
+}
+
+function Skip-AttentionStep {
+    # A skipped gated step still leaves the not-probed line the verifier expects.
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Why)
+    Write-MySiteLog "attention refresh step ${Name}: skipped: $Why"
+    [System.IO.File]::WriteAllLines((Join-Path $stepLogDir "$Name.log"), [string[]]@("${Name}: not-probed $Why"))
+}
+
 Set-Location $config.RepoRoot
+New-Item -ItemType Directory -Force -Path $stepLogDir | Out-Null
+Get-ChildItem -LiteralPath $stepLogDir -File | Remove-Item -Force
+
+# Keys inherited from the task environment are taken out of it first: they reach only their own step, never the gate.
+$inherited = @{}
+foreach ($envName in @('REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET', 'X_BEARER_TOKEN')) {
+    $inherited[$envName] = [Environment]::GetEnvironmentVariable($envName, 'Process')
+    [Environment]::SetEnvironmentVariable($envName, $null, 'Process')
+}
+
+# Owner switch for the Reddit and X steps (the `mysite_collector` creator pause). Exit 0 = on; anything else = off.
+$gateArgs = $uvRun + @('python', 'api/scripts/social_gate.py')
+$socialEnabled = (Invoke-AttentionStep -Name 'social_gate' -UvArgs $gateArgs) -eq 0
+$keys = @{}
+if ($socialEnabled) { $keys = Import-AttentionKeys -Inherited $inherited }
+$inherited = $null
+
 $exit = 0
 foreach ($s in $steps) {
+    $stepEnv = @{}
+    if ($s.Gate) {
+        if (-not $socialEnabled) {
+            Skip-AttentionStep -Name $s.Name -Why 'disabled by owner'
+            continue
+        }
+        if ($s.Gate -eq 'reddit') {
+            if (-not ($keys.ContainsKey('REDDIT_CLIENT_ID') -and $keys.ContainsKey('REDDIT_CLIENT_SECRET'))) {
+                Skip-AttentionStep -Name $s.Name -Why 'no keys'
+                continue
+            }
+            $stepEnv = @{ REDDIT_CLIENT_ID = $keys['REDDIT_CLIENT_ID']; REDDIT_CLIENT_SECRET = $keys['REDDIT_CLIENT_SECRET'] }
+        } else {
+            if (-not $keys.ContainsKey('X_BEARER_TOKEN') -or [string]$env:ATTENTION_X_LIVE -ne '1') {
+                Skip-AttentionStep -Name $s.Name -Why 'X not live (needs the X token and ATTENTION_X_LIVE=1)'
+                continue
+            }
+            $stepEnv = @{ X_BEARER_TOKEN = $keys['X_BEARER_TOKEN']; X_LIVE = '1' }
+        }
+    }
     Write-MySiteLog "attention refresh step $($s.Name): start"
-    $stepArgs = $s.Args
-    & $config.UvPath @stepArgs
-    $code = $LASTEXITCODE
+    $code = Invoke-AttentionStep -Name $s.Name -UvArgs $s.Args -StepEnv $stepEnv
     Write-MySiteLog "attention refresh step $($s.Name): exit $code"
     if ($code -ne 0 -and $s.Fatal -and $exit -eq 0) { $exit = $code }
+}
+$keys = $null
+
+Write-MySiteLog "attention refresh step verify: start"
+$code = Invoke-AttentionStep -Name 'verify' -UvArgs ($uvRun + @('python', 'api/scripts/attention_extra.py', '--log-dir', $stepLogDir))
+Write-MySiteLog "attention refresh step verify: exit $code"
+if ($code -ne 0 -and $exit -eq 0) { $exit = $code }
+
+$okPath = Join-Path $stepLogDir 'probe-ok.txt'
+$ok = if (Test-Path -LiteralPath $okPath) { ([System.IO.File]::ReadAllText($okPath)).Trim() } else { '' }
+if ([string]::IsNullOrEmpty($ok)) {
+    Write-MySiteLog "attention refresh step record_probe: skipped: no source verified ok"
+} else {
+    Write-MySiteLog "attention refresh step record_probe: start ($ok)"
+    $code = Invoke-AttentionStep -Name 'record_probe' -UvArgs ($uvRun + @('python', 'api/scripts/record_probe.py', '--sources', $ok))
+    Write-MySiteLog "attention refresh step record_probe: exit $code"
 }
 Write-MySiteLog "attention refresh finished with exit $exit"
 exit $exit

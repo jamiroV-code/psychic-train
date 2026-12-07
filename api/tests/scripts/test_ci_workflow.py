@@ -1,9 +1,8 @@
 """Guard for `.github/workflows/ci.yml` (MASTER-PLAN T13).
 
-The five snapshot workflows have their own guard (`test_snapshot_workflow_schedules.py`), which is
-parametrized over an explicit dict and deliberately does not see this file. CI has the opposite
-safety profile to a snapshot job — it must NOT be able to write to the repo, and it SHOULD cancel
-superseded runs — so the properties worth pinning are different ones.
+No data workflow exists anymore (owner decision 2026-12-07; guarded by
+`api/tests/tooling_guards/test_no_github_data_jobs.py`). CI must NOT be able to write to the repo,
+and it SHOULD cancel superseded runs.
 
 No network, no YAML round-trip beyond a parse: this reads the file the way the sibling guard does.
 """

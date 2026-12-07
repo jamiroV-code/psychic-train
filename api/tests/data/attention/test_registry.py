@@ -77,17 +77,31 @@ def test_unreadable_or_non_dict_records_are_not_probed(attention_cache, tmp_path
 
 
 def test_shipped_probe_records_contract():
-    """Stable contract on the committed file; the daily job rewrites its contents, so never assert them."""
+    """Stable contract on the committed seed file (no workflow rewrites it anymore; the PC writes the data-root copy)."""
     states = {"ok", "unavailable", "insufficient-history", "no-article", "capped"}
-    data = json.loads(registry.PROBE_RECORDS_PATH.read_text())
+    data = json.loads(registry.SEED_PROBE_RECORDS_PATH.read_text())
     assert isinstance(data, dict)
     for name, rec in data.items():
         assert name in registry.FETCHERS, name
         assert isinstance(rec, dict), name
         assert rec["state"] in states, (name, rec)
-    text = registry.PROBE_RECORDS_PATH.read_text()
+    text = registry.SEED_PROBE_RECORDS_PATH.read_text()
     assert not re.search(r"(?i)secret|token|api[_-]?key|bearer|password", text)
     assert not re.search(r"\b\d{1,3}(\.\d{1,3}){3}\b", text)
+
+
+def test_probe_records_live_under_data_root_and_seed_from_repo_file(isolated_cache, monkeypatch):
+    """record_probe target is `<data root>/attention/probe_records.json`; the repo file is the read-only seed."""
+    from api.data import cache
+    monkeypatch.setattr(registry, "PROBE_RECORDS_PATH", None)
+    live = cache.data_root() / "attention" / "probe_records.json"
+    assert registry.probe_records_path() == live
+    assert registry.SEED_PROBE_RECORDS_PATH not in (live, *live.parents)
+    assert not live.exists()
+    assert registry.load_probe_records() == json.loads(registry.SEED_PROBE_RECORDS_PATH.read_text())
+    live.parent.mkdir(parents=True, exist_ok=True)
+    live.write_text('{"wikipedia": {"state": "ok"}}')
+    assert registry.load_probe_records() == {"wikipedia": {"state": "ok"}}
 
 
 def test_reader_makes_no_network(attention_cache, tmp_path, monkeypatch):

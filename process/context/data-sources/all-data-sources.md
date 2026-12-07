@@ -163,7 +163,7 @@ liqtide.com) is the only stated condition.
 GET https://liqtide.com/data/latest.json
 ```
 
-Refreshes daily; observed `generated_utc` falls around 00:25–01:12 UTC (corrected 2026-09-27 — earlier docs said ~22:45 UTC). The nightly archive is keyed by `generated_utc[:10]`; `liqtide-snapshot.yml` is scheduled for 13:17 UTC (moved 2026-10-01 from 18:47 UTC; takes effect once merged to `main`, real firing unverified). GitHub's measured start delay was 2h39m–5h01m on 2026-09-27/28 (it varies by hours rather than growing steadily — on 2026-09-29/30 narrative and liqtide were about 4h late (narrative 4h02m/4h01m, liqtide 3h52m/3h52m)), not the "~2h" once recorded; LiqTide only publishes "latest", so a missed run before ~00:25 UTC loses that day's file permanently. Top-level keys include `generated_utc`, `data_quality`,
+Refreshes daily; observed `generated_utc` falls around 00:25–01:12 UTC (corrected 2026-09-27 — earlier docs said ~22:45 UTC). The archive is keyed by `generated_utc[:10]` and written on the owner PC by the API's freshness supervisor (dataset `liqtide`, which flags a failed `check_arithmetic` as a warning); the former GitHub `liqtide-snapshot.yml` was removed 2026-12-07. LiqTide only publishes "latest", so a day the PC never fetches is lost permanently. Top-level keys include `generated_utc`, `data_quality`,
 `tide_index` (value, label, score, components, weights), `tide_series` (historical date/value
 pairs), `regime`, `regime_plain`, `signals`, `sectors`, `lead_chart`, `fng`, and `metrics` —
 the last carrying time series for net liquidity, WALCL, TGA, RRP, reserves, dollar index,
@@ -357,7 +357,7 @@ do nothing — this is a deliberate two-step gate, not an oversight.
 Added 2026-09-28 (chain-growth plan, `process/features/onchain-activity/completed/chain-growth_25-09-26/`;
 RFC-1 VERDICT `chain-growth-feasibility_FEASIBILITY_25-09-26.md`). Feeds the `/onchain` page.
 Chain list: `api/data/chains.json`. Cache: `api/data/cache/onchain/{source}/{chain}/{metric}.parquet`
-(git-tracked carve-out), written nightly by `chain-growth-snapshot.yml` (22:00 UTC).
+(git-tracked carve-out; the live copy is under the PC data root), refreshed on the owner PC by the freshness supervisor (dataset `onchain_growth`).
 
 ### growthepie — primary source (`api/data/growthepie_adapter.py`)
 
@@ -467,7 +467,7 @@ A selector miss prints a page outline, missing columns a table outline (no text)
 
 ## Attention sources (P5)
 
-Wikipedia, CoinGecko, exchange volume (Binance, Hyperliquid), Google Trends, Reddit and X feed the attention store (`api/data/attention/`); X is low-trust and needs 90 own days. Ranking uses a top-100 market-cap reference (`universe`); Discovery reads `categories`. Daily refresh: `attention-refresh.yml`; probe states: `record_probe.py`.
+Wikipedia, CoinGecko, exchange volume (Binance, Hyperliquid), Google Trends, Reddit and X feed the attention store (`api/data/attention/`); X is low-trust and needs 90 own days. Ranking uses a top-100 market-cap reference (`universe`); Discovery reads `categories`. Daily refresh: the PC task `mysite-attention-refresh` (`deploy/run-attention-refresh.ps1`; Reddit and X only when the owner switch `mysite_collector` is on); probe states: `record_probe.py` into the data root.
 Google Trends keywords (D-30): one term or topic per coin in `api/data/trends_keywords.json`; ambiguous coins (`_ambiguous`) are pulled by topic or an owner-approved term only (`approved` equals the term); the daily run file `trends_runs/<date>.json` records the keyword attempted; `probe_trends --report` proposes changes and writes nothing; the Sources response carries the waking-up watch list (`trends_watch`, not scored).
 Coin onboarding (D-31): the daily `ledger` step reads the 120-row CoinGecko snapshot; owner-run or workflow-run `classify`, `resolve_wiki` and `resolve_trends` write sanitized bot overlays, `pending.json` and daily logs under `cache/attention/onboarding/`, stop at the first HTTP 429, and never decide the refresh exit code.
 Collector identity pool (branch `claude/b2-validate`, default off, fixture-proven only): per-account X identities and a Reddit browser/GraphQL method set feed the same attention store through a loopback per-account relay; Reddit browser needs the owner's firewall rule (O-2) and a manual first login. See the finish-final REPORT for gates and owner actions.

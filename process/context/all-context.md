@@ -186,7 +186,7 @@ Still open, one line each (history and resolved items: context-changelog.md):
 ## Narrative baskets (P5)
 
 - /narrative has two tabs: My baskets (groups are baskets; attention chart and table) and Discovery (categories gaining attention).
-- Attention store: `cache/attention/` (one row per completed UTC day per source); daily refresh by `.github/workflows/attention-refresh.yml`; `api/scripts/record_probe.py` writes `probe_records.json` from the store.
+- Attention store: `cache/attention/` under the PC data root (one row per completed UTC day per source); daily refresh by the PC task `mysite-attention-refresh` (`deploy/run-attention-refresh.ps1`; no GitHub workflow collects data since 2026-12-07); `api/scripts/record_probe.py` writes `<data root>/attention/probe_records.json` (seeded from the tracked `api/data/attention/probe_records.json`).
 
 ## References
 

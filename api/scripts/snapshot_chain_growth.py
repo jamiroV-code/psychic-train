@@ -1,6 +1,6 @@
 """Nightly chain-growth archive (chain-growth RFC-3).
 
-Run by `.github/workflows/chain-growth-snapshot.yml` once a day. For every
+Run once a day on the owner PC by the API's freshness supervisor (dataset `onchain_growth`). For every
 live chain in `api/data/chains.json` it fetches the FULL history from
 growthepie (active_addresses, transactions) and, where configured, the L2BEAT
 `range=max` transactions cross-check, then merges each series into

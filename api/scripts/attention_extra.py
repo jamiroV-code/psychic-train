@@ -1,13 +1,19 @@
-"""Verifier for the attention-refresh `refresh-extra` job (pure classifier plus a thin log reader).
+"""Verifier for the PC attention refresh (deploy/run-attention-refresh.ps1): pure classifiers plus a thin log reader.
 
-Each extra source prints one `source: ...` line (refresh_attention.py). A provider block
-(HTTP 4xx/5xx, timeouts, rate limits) is `unavailable`: a yellow ::warning::, no probe record,
-no failure. A line whose reasons are mostly code errors (exception classes outside PROVIDER_CLASSES, no HTTP
-status), an `error` line that is not a provider failure, or a missing line is `failed`.
+Core sources (wikipedia, coingecko, universe, categories) must report a result line without `error`; wikipedia and
+coingecko also need >0 ok series and a fresh store (attention_freshness). Each extra source prints one `source: ...`
+line (refresh_attention.py). A provider block (HTTP 4xx/5xx, timeouts, rate limits) is `unavailable`: a warning, no
+probe record, no failure. A line whose reasons are mostly code errors (exception classes outside PROVIDER_CLASSES, no
+HTTP status), an `error` line that is not a provider failure, or a missing line is `failed`.
+
+    python api/scripts/attention_extra.py --log-dir DIR
+
+DIR holds the launcher's per-step logs (`default.log`, `categories.log`, `<extra source>.log`). Writes
+`DIR/probe-ok.txt` (the sources record_probe.py may record) and exits 1 when any source failed.
 """
 from __future__ import annotations
 
-import os
+import argparse
 import re
 import sys
 from datetime import date, datetime, timezone
@@ -137,16 +143,56 @@ def verify(logs: dict[str, str | None], root: Path, today: date) -> tuple[list[s
     return out, probe, failed
 
 
-def main() -> int:
-    tmp = Path(os.environ["RUNNER_TEMP"])
-    logs = {s: (tmp / f"extra-{s}.log").read_text() if (tmp / f"extra-{s}.log").exists() else None
-            for s in EXTRA_SOURCES}
-    root = Path("api/data/cache/attention")
-    out, probe, failed = verify(logs, root, datetime.now(timezone.utc).date())
-    print("\n".join(out))
-    (tmp / "attention-extra-ok.txt").write_text(",".join(probe))
-    if failed:
-        print(f"::error::attention extra refresh failed (code error or missing result) for: {', '.join(failed)}")
+CORE_SOURCES = ("wikipedia", "coingecko", "universe")
+
+
+def verify_core(log: str, root: Path, today: date, *, categories: bool) -> tuple[list[str], list[str], list[str]]:
+    """The core-job verifier (formerly inline in attention-refresh.yml): (summary lines, probe-ok sources, failed)."""
+    out, probe, failed = [], [], []
+    for src in (*CORE_SOURCES, "categories") if categories else CORE_SOURCES:
+        lines = [ln for ln in log.splitlines() if ln.startswith(src + ":")]
+        line = lines[-1] if lines else f"{src}: no result line"
+        status = "ok"
+        if not lines or " error " in line + " ":
+            status = "FAILED"
+        elif src in ("wikipedia", "coingecko"):
+            m = re.match(rf"{src}: (\d+)/(\d+) ok", line)
+            if not m or int(m.group(1)) == 0:
+                status = "FAILED"
+            else:
+                latest = latest_day(src, root)
+                v = attention_freshness.judge(src, latest, today)
+                line += f", latest day {latest}, stale before {v.threshold}"
+                if not v.ok:
+                    status = f"FAILED ({v.reason})"
+                else:
+                    probe.append(src)
+        if status != "ok":
+            failed.append(src)
+        out.append(f"summary {src}: {status} - {_clean(line)}")
+    return out, probe, failed
+
+
+def main(argv: list[str] | None = None, *, today: date | None = None) -> int:
+    p = argparse.ArgumentParser(description="Verify the PC attention refresh step logs (no network).")
+    p.add_argument("--log-dir", required=True, type=Path)
+    args = p.parse_args(argv)
+    from api.data import cache
+
+    def read(name: str) -> str | None:
+        f = args.log_dir / f"{name}.log"
+        return f.read_text(encoding="utf-8", errors="replace") if f.exists() else None
+
+    today = today or datetime.now(timezone.utc).date()
+    root = cache.CACHE_ROOT / "attention"  # the store's own root (attention.store.store_path)
+    cats = read("categories")
+    core_log = (read("default") or "") + ("\n" + cats if cats is not None else "")
+    out, probe, failed = verify_core(core_log, root, today, categories=cats is not None)
+    x_out, x_probe, x_failed = verify({s: read(s) for s in EXTRA_SOURCES}, root, today)
+    print("\n".join(out + x_out))
+    (args.log_dir / "probe-ok.txt").write_text(",".join(probe + x_probe), encoding="ascii")
+    if failed or x_failed:
+        print(f"attention refresh failed (code error, stale store or missing result) for: {', '.join(failed + x_failed)}")
         return 1
     return 0
 
