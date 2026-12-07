@@ -499,7 +499,7 @@ def test_start_api_runs_one_uvicorn_worker_despite_web_concurrency(
 
 # --- RFC-005: Secrets isolation, watchdog, robocopy migration & systemd -----
 
-def test_telegram_secrets_isolated_to_api_and_watchdog_only():
+def test_telegram_secrets_isolated_to_api_watchdog_and_narrative_bot_only():
     assert (DEPLOY / "set-telegram-key.ps1").is_file()
     common = _read("_common.ps1")
     assert "Import-TelegramConfig" in common and "Get-TelegramConfigSource" in common
@@ -507,12 +507,14 @@ def test_telegram_secrets_isolated_to_api_and_watchdog_only():
 
     assert "Import-TelegramConfig" in _read("start-api.ps1")
     assert "Import-TelegramConfig" in _read("watch-api.ps1")
+    assert "Import-TelegramConfig" in _read("start-narrative-bot.ps1")
     for forbidden_script in (
         "start-web.ps1",
         "build-web.ps1",
         "start-collector.ps1",
         "migrate-data-root.ps1",
         "register-tasks.ps1",
+        "run-attention-refresh.ps1",
     ):
         txt = _read(forbidden_script)
         assert "Import-TelegramConfig" not in txt, forbidden_script
@@ -526,6 +528,22 @@ def test_telegram_secrets_isolated_to_api_and_watchdog_only():
     assert "telegram" not in _read("config.example.psd1").lower()
     for path in _ps1_files():
         assert "api.telegram.org" not in path.read_text(encoding="utf-8"), path.name
+
+
+def test_llm_keys_isolated_to_narrative_bot_only():
+    assert (DEPLOY / "set-llm-keys.ps1").is_file()
+    common = _read("_common.ps1")
+    assert "function Import-LlmKeys" in common and "llm_keys.dat" in common
+    bot = _read("start-narrative-bot.ps1")
+    assert bot.index("Import-LlmKeys") > bot.index("if ($DryRun) {")
+    assert "SCREENER_NARRATIVE_BOT = '1'" in bot
+    for path in _ps1_files():
+        if path.name in ("_common.ps1", "start-narrative-bot.ps1", "set-llm-keys.ps1"):
+            continue
+        txt = path.read_text(encoding="utf-8")
+        assert "Import-LlmKeys" not in txt and "llm_keys.dat" not in txt, path.name
+        assert "CLOUDFLARE_AI_TOKEN" not in txt and "GROQ_API_KEY" not in txt, path.name
+    assert "cloudflare" not in _read("config.example.psd1").lower()
 
 
 def test_api_and_web_launchers_clear_coingecko_demo_key():

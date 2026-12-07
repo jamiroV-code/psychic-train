@@ -710,6 +710,36 @@ def sync_route_feeder_heartbeat(store: SupervisorStore, now_mono: float | None =
         return False
 
 
+def sync_narrative_bot_heartbeat(store: SupervisorStore, now_mono: float | None = None) -> bool:
+    """Sync `<data_root>/llm_onboarding/state/bot_heartbeat.json` -> `supervisor_heartbeat` row `narrative-bot`."""
+    from api.data.attention import llm_onboarding_bot
+
+    status_file = llm_onboarding_bot.heartbeat_path()
+    if not status_file.is_file():
+        return False
+    try:
+        doc = json.loads(status_file.read_text(encoding="utf-8"))
+        if not isinstance(doc, dict) or doc.get("stopped"):
+            return False
+        last_beat, started = doc.get("last_beat"), doc.get("started_at")
+        if not isinstance(last_beat, str) or not last_beat or not isinstance(started, str) or not started:
+            return False
+        mono = time.monotonic() if now_mono is None else float(now_mono)
+        store.upsert_heartbeat(
+            worker_name=llm_onboarding_bot.WORKER_NAME,
+            pid=int(doc.get("pid") or 0),
+            started_at_utc=iso_z(started),
+            last_tick_utc=iso_z(last_beat),
+            last_tick_mono=mono,
+            bootstrapping=False,
+            active_jobs=[str(doc.get("state") or "running")],
+        )
+        return True
+    except Exception:
+        return False
+
+
+
 PAIR_TRADING_CLOSED_CODES: frozenset[str] = frozenset({
     "ok",
     "not_started",

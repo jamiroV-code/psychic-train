@@ -17,6 +17,7 @@ dependencies = [
     "statsmodels>=0.14",
     "tzdata>=2026.4",
     "exchange-calendars==4.13.3",
+    "pytrends==4.9.2",
 ]
 
 [dependency-groups]

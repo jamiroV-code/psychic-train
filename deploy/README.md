@@ -1189,3 +1189,65 @@ manual `mysite-pair-archive`:
    `SCREENER_DATA_ROOT=/var/lib/my_site`, and place `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` /
    `LSE_API_KEY` only in a `0600` `/etc/my_site/api.env` file outside the repo.
 
+
+## PC attention refresh
+
+GitHub's attention refresh commits its data to the repo, but nothing copies it into the PC data root, so the PC
+coin ledger, CoinGecko/Wikipedia/volume series and the Trends store froze on 2026-12-06 (LLM narrative onboarding,
+finding F2). The PC now runs the same steps itself:
+
+- `deploy\run-attention-refresh.ps1` runs `api/scripts/refresh_attention.py` with the workflow's source sets, in
+  order: default, `categories` (both fatal), `exchange_volume`, `hyperliquid_volume`, `trends`,
+  `classify,resolve_wiki,resolve_trends` (non-fatal, the last two with `--with pytrends==4.9.2`). Every call uses
+  `--frozen`. It sets `SCREENER_DATA_ROOT`/`SCREENER_CACHE_ROOT` exactly like `start-api.ps1`, so it writes the data
+  root the API reads. It never runs the probe recorder (it writes a tracked repo file and would block the auto-pull),
+  the Reddit step or the X step, and never runs git. `-DryRun` prints the steps.
+- `deploy\register-attention-refresh-task.ps1` registers `mysite-attention-refresh`: daily 07:40 local time,
+  current user, Interactive, Limited, `IgnoreNew`, `StartWhenAvailable`. `-Unregister` removes it; `-DryRun` prints.
+- `pytrends==4.9.2` is now an api dependency (`uv sync --project api --frozen` installs it), so the in-process
+  /narrative snapshot (`narrative_proxies`) gets its pytrends part on the PC.
+
+Owner steps: `uv sync --project api --frozen`; `powershell -NoProfile -ExecutionPolicy Bypass -File
+deploy\register-attention-refresh-task.ps1`; `Start-ScheduledTask mysite-attention-refresh`; check that
+`<DataRoot>\cache\attention\onboarding\ledger.json` has a new modified time. Rollback:
+`register-attention-refresh-task.ps1 -Unregister` (the data stays, just fresher).
+
+## GitHub jobs that do not see approved placements
+
+LLM narrative onboarding keeps approved choices in PC-local files (`<DataRoot>\llm_onboarding\approved\`). Jobs that
+run on GitHub read only the committed owner files, so they do not see those placements:
+
+| Job | Effect |
+|---|---|
+| `narrative-snapshot.yml` (`snapshot_narrative`) | GitHub's nightly /narrative snapshot misses approved coins and never snapshots `infrastructure` before its keyword is approved. The PC serves its own in-process snapshot (`narrative_proxies`), which does see them. |
+| `attention-refresh.yml` (default, categories, volumes, trends, onboarding steps) | GitHub's duplicate run writes the committed copy, which the PC never reads; the PC task above is the one the site uses. Approved coins look unplaced there. |
+| `attention-refresh.yml` reddit step | Stays on GitHub only; approved query entries are missing there. Subreddit choices are information only. |
+
+## Narrative bot (LLM narrative onboarding)
+
+A free Cloudflare Workers AI model drafts a narrative placement, Trends name and Wikipedia title for each coin that
+turns `member`; software checks the draft and the owner approves or rejects it in Telegram. Approved choices go to
+`<DataRoot>\llm_onboarding\approved\` (never the repo); the site picks them up on the next request. Nothing happens
+while `api\data\llm_onboarding.json` says `"mode": "off"` (the default).
+
+- `deploy\set-llm-keys.ps1` stores the Cloudflare Account ID and Workers AI token (hidden prompts) in
+  `%LOCALAPPDATA%\my_site\llm_keys.dat` (DPAPI, this user on this PC). `-Status` shows what is set; `-Remove` deletes.
+- `deploy\start-narrative-bot.ps1` loads `telegram.dat` and `llm_keys.dat` into its own process only, sets the same
+  data roots as the API and `SCREENER_NARRATIVE_BOT=1`, then runs `api.data.attention.llm_onboarding_bot`. `-DryRun`
+  prints what it would do. No other launcher reads `llm_keys.dat`.
+- `deploy\register-narrative-bot-task.ps1` registers `mysite-narrative-bot`: at logon, current user, Interactive,
+  Limited, 3 restarts, no time limit, `IgnoreNew`. `-Unregister` removes it; `-DryRun` prints.
+
+Owner runbook (shadow first):
+1. `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\set-llm-keys.ps1`, then `... set-llm-keys.ps1 -Status`.
+2. Set `"mode": "shadow"` in `api\data\llm_onboarding.json` (a PR or a local edit the auto-pull keeps).
+3. `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\register-narrative-bot-task.ps1`, then
+   `Start-ScheduledTask mysite-narrative-bot`. `/system` shows "Narrative Onboarding Telegram Bot" running.
+4. Approve one definition, then one coin (recorded as SHADOW, nothing changes on the site), and try Reject (picker).
+5. Switch to `"mode": "live"` and approve one coin; check `approved\*.json`, Discovery and /narrative, and that
+   `git status` stays clean.
+
+Telegram replies: `status`, `pause`, `resume`, `requeue <SYMBOL>`, `requeue def:<narrative-id>`. Rollback: set
+`"mode": "off"` or send `pause`; `Disable-ScheduledTask mysite-narrative-bot`; to undo placements rename
+`<DataRoot>\llm_onboarding\approved\` (owner files are never touched). If Workers AI answers 429/4006 the bot stops
+for the day and alerts; a 409 alert means a second poller uses the bot token.

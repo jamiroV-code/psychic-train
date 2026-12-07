@@ -396,3 +396,151 @@ def test_negative_unapproved_cache_root_parents_and_db_connect_fail_guard(tmp_pa
     assert any("bar_store.py: bar_store must never call cache._connect(" in v for v in violations)
     assert any("bad_hack.py: unapproved Path(__file__).resolve().parents" in v for v in violations)
     assert any("bad_hack.py: unapproved duckdb.connect(" in v for v in violations)
+
+
+# --- LLM narrative onboarding guards (Phase 8; AC-19, AC-24, AC-25) ---------------------------------------------
+
+PROVIDER_HOSTS = ("api.cloudflare.com", "api.groq.com")
+LLM_CLIENT = "api/data/attention/llm_client.py"
+LOADER_IMPORT_RE = re.compile(
+    r"^\s*(?:from|import)\s+[\w.]*\b(?:narratives|narrative_config|trends_keywords|onboarding_resolver|web_queries)\b"
+    r"|^\s*from\s+api\.[\w.]+\s+import\s+[^\n]*\b(?:narratives|narrative_config|trends_keywords|onboarding_resolver"
+    r"|web_queries)\b",
+    re.M,
+)
+WORKFLOW_SCRIPT_RE = re.compile(r"python\s+(?:-m\s+(api\.scripts\.\w+)|(api/scripts/\w+\.py))")
+PC_TASK_SCRIPTS = {"refresh_attention"}
+
+
+def find_provider_host_leaks(api_root: Path) -> list[str]:
+    """Provider hosts only in llm_client.py; openrouter.ai nowhere."""
+    out = []
+    for py in walk_py(api_root):
+        rel = _rel_posix(py, api_root.parent)
+        if rel.startswith("api/tests/"):
+            continue
+        text = py.read_text(encoding="utf-8", errors="ignore")
+        if "openrouter.ai" in text:
+            out.append(f"{rel}: openrouter.ai")
+        if rel != LLM_CLIENT and any(h in text for h in PROVIDER_HOSTS):
+            out.append(f"{rel}: provider host")
+    for json_path in (api_root / "data").glob("*.json"):
+        if "openrouter.ai" in json_path.read_text(encoding="utf-8", errors="ignore"):
+            out.append(f"{_rel_posix(json_path, api_root.parent)}: openrouter.ai")
+    return out
+
+
+def find_llm_subprocess_or_git(api_root: Path) -> list[str]:
+    """llm_onboarding_* and llm_client never import subprocess or mention git."""
+    out = []
+    for py in sorted((api_root / "data" / "attention").glob("llm_*.py")):
+        text = py.read_text(encoding="utf-8", errors="ignore")
+        if re.search(r"^\s*(?:import|from)\s+subprocess\b", text, re.M) or "os.system(" in text:
+            out.append(f"{py.name}: subprocess")
+        if re.search(r"\bgit\b", text, re.I):
+            out.append(f"{py.name}: git")
+    return out
+
+
+def find_llm_tests_without_deny_network(api_root: Path) -> list[str]:
+    tests = api_root / "tests" / "data" / "attention"
+    return [p.name for p in sorted(tests.glob("test_llm_*.py"))
+            if "deny_network(" not in p.read_text(encoding="utf-8", errors="ignore")]
+
+
+def find_unlisted_loader_workflows(repo_root: Path) -> list[str]:
+    """AC-25: every workflow step whose script imports a narrative/keyword/article loader runs on the PC task or is
+    named in the deploy/README.md exception table."""
+    readme = (repo_root / "deploy" / "README.md").read_text(encoding="utf-8")
+    start = readme.find("## GitHub jobs that do not see approved placements")
+    section = readme[start:readme.find("\n## ", start + 1)] if start >= 0 else ""
+    out = []
+    for wf in sorted((repo_root / ".github" / "workflows").glob("*.yml")):
+        for m in WORKFLOW_SCRIPT_RE.finditer(wf.read_text(encoding="utf-8")):
+            mod = m.group(1) or m.group(2)
+            name = mod.rsplit(".", 1)[-1] if m.group(1) else Path(mod).stem
+            script = repo_root / "api" / "scripts" / f"{name}.py"
+            if not script.is_file() or not LOADER_IMPORT_RE.search(script.read_text(encoding="utf-8")):
+                continue
+            if name in PC_TASK_SCRIPTS and name in section:
+                continue
+            if name not in section and wf.name not in section:
+                out.append(f"{wf.name}: {name}")
+    return out
+
+
+def test_provider_hosts_only_in_llm_client():
+    assert find_provider_host_leaks(API_DIR) == []
+
+
+def test_telegram_host_still_only_in_notifier_with_bot_api():
+    assert find_telegram_leaks(API_DIR) == []
+    assert "class TelegramBotApi" in (API_DIR / "data" / "telegram_notifier.py").read_text(encoding="utf-8")
+
+
+def test_llm_modules_no_subprocess_no_git():
+    assert find_llm_subprocess_or_git(API_DIR) == []
+
+
+def test_llm_test_modules_apply_deny_network():
+    assert find_llm_tests_without_deny_network(API_DIR) == []
+
+
+def test_overlay_location_outside_checkout_and_git_add_paths(monkeypatch):
+    from api.data import cache
+    from api.data.attention import llm_onboarding_overlay as ov
+
+    monkeypatch.setattr(ov, "ROOT_OVERRIDE", None)
+    monkeypatch.delenv("SCREENER_DATA_ROOT", raising=False)
+    monkeypatch.setattr(cache, "CACHE_ROOT", cache.DEFAULT_CACHE_ROOT)
+    repo = API_DIR.parent.resolve()
+    root = ov.root().resolve()
+    assert repo != root and repo not in root.parents, "approved root must be outside the checkout"
+    for wf in (repo / ".github" / "workflows").glob("*.yml"):
+        for line in wf.read_text(encoding="utf-8").splitlines():
+            if "git add" in line:
+                assert "llm_onboarding" not in line, wf.name
+
+
+def test_consumer_inventory_workflows_listed():
+    assert find_unlisted_loader_workflows(API_DIR.parent) == []
+
+
+def test_negative_provider_host_and_openrouter_fail_guard(tmp_path):
+    fake_api = tmp_path / "api"
+    (fake_api / "data" / "attention").mkdir(parents=True)
+    (fake_api / "data" / "attention" / "llm_client.py").write_text("H = 'api.cloudflare.com'\n", encoding="utf-8")
+    (fake_api / "data" / "rogue.py").write_text("H = 'https://api.groq.com/x'\nO = 'openrouter.ai'\n", encoding="utf-8")
+    v = find_provider_host_leaks(fake_api)
+    assert "api/data/rogue.py: provider host" in v and "api/data/rogue.py: openrouter.ai" in v
+    assert not any("llm_client" in x for x in v)
+
+
+def test_negative_llm_subprocess_and_git_fail_guard(tmp_path):
+    fake_api = tmp_path / "api"
+    (fake_api / "data" / "attention").mkdir(parents=True)
+    (fake_api / "data" / "attention" / "llm_onboarding_bad.py").write_text(
+        "import subprocess\nCMD = ['git', 'commit']\nok = '1'.isdigit()\n", encoding="utf-8")
+    (fake_api / "data" / "attention" / "llm_onboarding_ok.py").write_text("ok = '1'.isdigit()\n", encoding="utf-8")
+    assert find_llm_subprocess_or_git(fake_api) == ["llm_onboarding_bad.py: subprocess", "llm_onboarding_bad.py: git"]
+
+
+def test_negative_deny_network_missing_fails_guard(tmp_path):
+    fake_api = tmp_path / "api"
+    d = fake_api / "tests" / "data" / "attention"
+    d.mkdir(parents=True)
+    (d / "test_llm_onboarding_x.py").write_text("def test_x():\n    pass\n", encoding="utf-8")
+    assert find_llm_tests_without_deny_network(fake_api) == ["test_llm_onboarding_x.py"]
+
+
+def test_negative_unlisted_loader_workflow_fails_guard(tmp_path):
+    (tmp_path / ".github" / "workflows").mkdir(parents=True)
+    (tmp_path / "api" / "scripts").mkdir(parents=True)
+    (tmp_path / "deploy").mkdir()
+    (tmp_path / "deploy" / "README.md").write_text("## GitHub jobs that do not see approved placements\n\nnone\n",
+                                                    encoding="utf-8")
+    (tmp_path / "api" / "scripts" / "new_job.py").write_text(
+        "from api.analytics.attention import narratives\n", encoding="utf-8")
+    (tmp_path / ".github" / "workflows" / "new.yml").write_text("run: uv run python -m api.scripts.new_job\n",
+                                                               encoding="utf-8")
+    assert find_unlisted_loader_workflows(tmp_path) == ["new.yml: new_job"]

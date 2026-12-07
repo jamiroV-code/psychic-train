@@ -43,6 +43,10 @@ SECRET_ENV_VARS: tuple[str, ...] = (
     "REDDIT_CLIENT_SECRET",
     "X_BEARER_TOKEN",
     "DUNE_API_KEY",
+    "TELEGRAM_OWNER_USER_ID",
+    "CLOUDFLARE_AI_TOKEN",
+    "CLOUDFLARE_ACCOUNT_ID",
+    "GROQ_API_KEY",
 )
 
 _NOTIFIER_ERROR_CODES = CLOSED_ERROR_CODES | {"redirect_refused", "not_configured"}
@@ -789,3 +793,91 @@ class TelegramNotifier:
                     (today_brussels, worker_name),
                 )
         return {"sent": True, "digest_date_brussels": today_brussels}
+
+
+# --- Two-way Bot API transport (LLM narrative onboarding, FR-8/FR-9; invariant 5 keeps the host here) ---------
+
+
+class PollConflict(Exception):
+    """HTTP 409 on getUpdates: another poller took over (PR-3: the NEWER poller wins, the running one gets 409)."""
+
+
+class TelegramApiError(Exception):
+    """A Bot API call failed; `code` is a fixed token (never a URL, token or response text)."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+class TelegramBotApi:
+    """Minimal sync Bot API client: long-poll updates, send/edit messages with inline keyboards, answer callbacks.
+    Redirects off, httpx INFO logs suppressed, errors carry fixed codes only."""
+
+    def __init__(self, token: str, *, transport: httpx.BaseTransport | None = None, timeout_seconds: float = 15.0):
+        if not isinstance(token, str) or not token.strip():
+            raise ValueError("telegram bot api: token required")
+        self._token = token.strip()
+        self._transport = transport
+        self.timeout_seconds = float(timeout_seconds)
+        suppress_httpx_info_logs()
+
+    def _call(self, method: str, payload: dict[str, Any], *, timeout: float | None = None) -> Any:
+        kw: dict[str, Any] = {"follow_redirects": False, "timeout": timeout or self.timeout_seconds}
+        if self._transport is not None:
+            kw["transport"] = self._transport
+        url = f"{TELEGRAM_API_BASE}/bot{self._token}/{method}"
+        try:
+            with httpx.Client(**kw) as client:
+                resp = client.post(url, json=payload)
+        except httpx.TimeoutException:
+            raise TelegramApiError("timeout") from None
+        except httpx.HTTPError:
+            raise TelegramApiError("network_error") from None
+        if resp.status_code == 409:
+            raise PollConflict("conflict")
+        if resp.status_code == 429:
+            raise TelegramApiError("rate_limited")
+        if resp.status_code != 200:
+            raise TelegramApiError(f"http_{resp.status_code}")
+        try:
+            body = resp.json()
+        except ValueError:
+            raise TelegramApiError("bad_json") from None
+        if not isinstance(body, dict) or body.get("ok") is not True:
+            raise TelegramApiError("not_ok")
+        return body.get("result")
+
+    def get_updates(self, offset: int | None, timeout: int = 25) -> list[dict]:
+        payload: dict[str, Any] = {"timeout": int(timeout), "allowed_updates": ["callback_query", "message"]}
+        if offset is not None:
+            payload["offset"] = int(offset)
+        result = self._call("getUpdates", payload, timeout=timeout + 10)
+        return [u for u in result if isinstance(u, dict)] if isinstance(result, list) else []
+
+    def send_message(self, chat_id: str, text: str, reply_markup: dict | None = None) -> int:
+        payload: dict[str, Any] = {"chat_id": chat_id, "text": text[:TELEGRAM_MAX_MESSAGE_LEN],
+                                   "disable_web_page_preview": True}
+        if reply_markup is not None:
+            payload["reply_markup"] = reply_markup
+        result = self._call("sendMessage", payload)
+        mid = result.get("message_id") if isinstance(result, dict) else None
+        if not isinstance(mid, int):
+            raise TelegramApiError("no_message_id")
+        return mid
+
+    def edit_message_text(self, chat_id: str, message_id: int, text: str, reply_markup: dict | None = None) -> None:
+        payload: dict[str, Any] = {"chat_id": chat_id, "message_id": int(message_id),
+                                   "text": text[:TELEGRAM_MAX_MESSAGE_LEN], "disable_web_page_preview": True,
+                                   "reply_markup": reply_markup or {"inline_keyboard": []}}
+        self._call("editMessageText", payload)
+
+    def edit_message_reply_markup(self, chat_id: str, message_id: int, reply_markup: dict | None) -> None:
+        self._call("editMessageReplyMarkup", {"chat_id": chat_id, "message_id": int(message_id),
+                                              "reply_markup": reply_markup or {"inline_keyboard": []}})
+
+    def answer_callback_query(self, callback_id: str, text: str | None = None, show_alert: bool = False) -> None:
+        payload: dict[str, Any] = {"callback_query_id": callback_id, "show_alert": bool(show_alert)}
+        if text:
+            payload["text"] = text[:200]
+        self._call("answerCallbackQuery", payload)

@@ -596,6 +596,43 @@ function Import-TelegramConfig {
     }
 }
 
+# LLM provider keys (narrative bot only). Stored once by deploy\set-llm-keys.ps1 as a Windows DPAPI blob outside
+# the repo. Never read by start-api, watch-api, start-web, the collectors or the attention refresh.
+$script:LlmKeyPath = Join-Path $script:MySiteHome 'llm_keys.dat'
+
+function Import-LlmKeys {
+    # Populate $env:CLOUDFLARE_ACCOUNT_ID, $env:CLOUDFLARE_AI_TOKEN and (if stored) $env:GROQ_API_KEY for THIS
+    # process only. An existing environment value wins. Never prints or logs values.
+    if (-not (Test-Path -LiteralPath $script:LlmKeyPath)) {
+        Write-MySiteLog 'LLM keys: not set'
+        return
+    }
+    $bstr = [IntPtr]::Zero
+    try {
+        $blob = ([System.IO.File]::ReadAllText($script:LlmKeyPath)).Trim()
+        $secure = ConvertTo-SecureString -String $blob
+        $bstr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+        $json = [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+        $parsed = $json | ConvertFrom-Json
+        $json = $null
+        $map = @{ cloudflare_account_id = 'CLOUDFLARE_ACCOUNT_ID'; cloudflare_ai_token = 'CLOUDFLARE_AI_TOKEN'; groq_api_key = 'GROQ_API_KEY' }
+        foreach ($name in $map.Keys) {
+            $envName = $map[$name]
+            $value = [string]$parsed.$name
+            if (-not [string]::IsNullOrWhiteSpace($value) -and [string]::IsNullOrEmpty([Environment]::GetEnvironmentVariable($envName, 'Process'))) {
+                [Environment]::SetEnvironmentVariable($envName, $value.Trim(), 'Process')
+            }
+            $value = $null
+        }
+        $parsed = $null
+        Write-MySiteLog 'LLM keys: from key file'
+    } catch {
+        Write-MySiteLog 'LLM keys: could not read llm_keys.dat (re-run deploy\set-llm-keys.ps1)'
+    } finally {
+        if ($bstr -ne [IntPtr]::Zero) { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+    }
+}
+
 function Stop-ApiPortListener {
     # Port-scoped cleanup for orphan uvicorn/python listeners on ApiPort before/after restart.
     # Scopes to ListenIp when given, otherwise excludes loopback dev servers. Waits up to 10s

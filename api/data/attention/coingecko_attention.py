@@ -171,9 +171,23 @@ def _onboarding_get(client, url, params, sleep):
                           headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
 
 
+DESCRIPTION_MAX = 1500
+
+
+def clean_description(raw) -> str:
+    """`description.en` as plain text: tags dropped, entities unescaped, whitespace collapsed, capped (FR-4)."""
+    import html
+    if not isinstance(raw, str):
+        return ""
+    text = html.unescape(re.sub(r"<[^>]*>", " ", raw))
+    text = re.sub("[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]", " ", text)
+    return " ".join(text.split())[:DESCRIPTION_MAX]
+
+
 def fetch_coin_detail(coin_id: str, *, client: httpx.Client, sleep=time.sleep) -> tuple[dict | None, str]:
-    """T223 classifier evidence: ({categories, name, asset_platform_id}, "ok"), or (None, "capped" | "unavailable").
-    Never raises; nothing else of the answer is kept. The live shape is UNVERIFIED until probe P-O0."""
+    """T223 classifier evidence and the LLM evidence pack: ({categories, name, asset_platform_id, description},
+    "ok"), or (None, "capped" | "unavailable"). Never raises; nothing else of the answer is kept. The description is
+    `description.en` with HTML stripped and capped. The live shape is UNVERIFIED until probe P-O0."""
     try:
         resp = _onboarding_get(client, _coin_url(DETAIL_URL, coin_id),
                     {"localization": "false", "tickers": "false", "market_data": "false", "community_data": "false",
@@ -186,9 +200,10 @@ def fetch_coin_detail(coin_id: str, *, client: httpx.Client, sleep=time.sleep) -
         if not isinstance(body, dict) or not isinstance(body.get("categories"), list):
             return None, "unavailable"
         platform = body.get("asset_platform_id")
+        desc = body.get("description")
         return {"categories": [c for c in body["categories"] if isinstance(c, str)],
                 "name": str(body.get("name") or ""), "asset_platform_id": platform if isinstance(platform, str)
-                else None}, "ok"
+                else None, "description": clean_description(desc.get("en") if isinstance(desc, dict) else None)}, "ok"
     except Exception:  # noqa: BLE001 - fail closed; the caller records `unknown`
         return None, "unavailable"
 

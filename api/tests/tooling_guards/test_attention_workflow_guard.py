@@ -204,11 +204,13 @@ def test_onboarding_step_is_isolated_bounded_and_after_trends() -> None:
     assert steps.index(_trends_step()) < steps.index(onboard[0])
 
 
-def test_trends_step_pins_pytrends_exactly_without_touching_pyproject() -> None:
+def test_trends_step_pins_pytrends_exactly_matching_pyproject() -> None:
     run = _trends_step()["run"]
-    assert re.search(r"--with pytrends==\d+\.\d+\.\d+(?!\S)", run), run  # exact pin, never a range
+    m = re.search(r"--with pytrends==(\d+\.\d+\.\d+)(?!\S)", run)
+    assert m, run  # exact pin, never a range
     assert not re.search(r"pytrends\s*[<>~!]|pytrends==[^\s]*[*,]", run)
-    assert "pytrends" not in (REPO_ROOT / "api" / "pyproject.toml").read_text(encoding="utf-8")
+    # LLM narrative onboarding Phase 1: pytrends is an api dependency, pinned to the workflow's exact version.
+    assert f'"pytrends=={m.group(1)}"' in (REPO_ROOT / "api" / "pyproject.toml").read_text(encoding="utf-8")
 
 
 def test_trends_step_timeout_fits_the_time_budget_and_the_job_covers_all_steps() -> None:

@@ -28,9 +28,18 @@ from api.data import cache
 
 @pytest.fixture(autouse=True)
 def _clear_telegram_env(monkeypatch):
-    """Ensure ambient Telegram credentials never leak into automated tests."""
-    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
-    monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
+    """Ensure ambient Telegram/LLM credentials and the narrative-bot gate never leak into automated tests."""
+    for name in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_OWNER_USER_ID", "CLOUDFLARE_AI_TOKEN",
+                 "CLOUDFLARE_ACCOUNT_ID", "GROQ_API_KEY", "SCREENER_NARRATIVE_BOT"):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _isolated_llm_overlay_root(tmp_path_factory, monkeypatch):
+    """Validate V-T1: every test reads an EMPTY approved-choices root, never the owner's real
+    `<data root>/llm_onboarding/`. Tests that exercise the overlay set their own root on top."""
+    from api.data.attention import llm_onboarding_overlay
+    monkeypatch.setattr(llm_onboarding_overlay, "ROOT_OVERRIDE", tmp_path_factory.mktemp("llm_onboarding"))
 
 
 @pytest.fixture

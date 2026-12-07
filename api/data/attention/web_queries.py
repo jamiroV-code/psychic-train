@@ -867,8 +867,9 @@ def load_runtime_effective() -> Queries:
 def load_runtime_merged(placed_symbols=None) -> Queries:
     q = _runtime_config()
     from api.data.attention import onboarding_store
-    overlay = onboarding_store.read_json(OVERLAY_NAME)
-    q, _ = merge_overlay(q, overlay, placed_symbols if placed_symbols is not None else _current_placed())
+    placed = placed_symbols if placed_symbols is not None else _current_placed()
+    q, _ = merge_overlay(q, _approved_queries(), placed)
+    q, _ = merge_overlay(q, onboarding_store.read_json(OVERLAY_NAME), placed)
     if placed_symbols is not None:
         missing = sorted(set(placed_symbols) - set(q.coins))
         if missing:
@@ -910,15 +911,22 @@ def merge_overlay(q: Queries, overlay, placed) -> tuple[Queries, list[tuple[str,
     return Queries(q.config, q.subreddits, q.ambiguous, coins), dropped
 
 
+def _approved_queries():
+    from api.data.attention import llm_onboarding_overlay
+    return llm_onboarding_overlay.read_approved(llm_onboarding_overlay.QUERIES)
+
+
 def load_merged(path: Path | None = None, placed_symbols=None) -> Queries:
-    """The owner file plus the overlay for placed coins; an explicit `path` never merges; `load` stays owner-only.
-    A placed coin with neither an owner nor an overlay entry raises, like `load`."""
+    """The owner file plus the PC-local approved choices, then the overlay, for placed coins (owner > approved >
+    overlay); an explicit `path` never merges; `load` stays owner-only. A placed coin with neither an owner, an
+    approved nor an overlay entry raises, like `load`."""
     if path is not None:
         return load(path, placed_symbols)
     q = load(None)
     from api.data.attention import onboarding_store
-    overlay = onboarding_store.read_json(OVERLAY_NAME)
-    q, _ = merge_overlay(q, overlay, placed_symbols if placed_symbols is not None else _current_placed())
+    placed = placed_symbols if placed_symbols is not None else _current_placed()
+    q, _ = merge_overlay(q, _approved_queries(), placed)
+    q, _ = merge_overlay(q, onboarding_store.read_json(OVERLAY_NAME), placed)
     if placed_symbols is not None:
         missing = sorted(set(placed_symbols) - set(q.coins))
         if missing:
@@ -927,9 +935,17 @@ def load_merged(path: Path | None = None, placed_symbols=None) -> Queries:
 
 
 def placed_symbols(path: Path | None = None) -> list[str]:
-    """Every symbol placed in a narrative (read here so api.data never imports api.analytics)."""
+    """Every symbol placed in a narrative (read here so api.data never imports api.analytics). The default-path
+    call includes the PC-local approved placements whose narrative still exists in the owner file."""
     doc = json.loads((path or NARRATIVES_PATH).read_text(encoding="utf-8"))
     syms = {_symbol(c.get("symbol"), "narratives") for n in doc.get("narratives", []) for c in n.get("coins", [])}
+    if path is None:
+        from api.data.attention import llm_onboarding_overlay
+        try:
+            merged, _ = llm_onboarding_overlay.merge_discovery(doc)
+            syms |= {c["symbol"] for n in merged.get("narratives", []) for c in n.get("coins", [])}
+        except Exception:  # noqa: BLE001 - the owner view never breaks
+            pass
     return sorted(syms)
 
 

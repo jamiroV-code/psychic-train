@@ -81,7 +81,13 @@ def _validate_entry(raw: object, index: int) -> dict | None:
         logger.warning("narratives: skipping %s (label must be a non-empty string)", where)
         return None
     keywords = raw.get("keywords")
-    if (not isinstance(keywords, list) or not keywords
+    pending = raw.get("pending_keyword", False)
+    if type(pending) is not bool:
+        logger.warning("narratives: skipping %s (pending_keyword must be true or false)", where)
+        return None
+    if pending and keywords == []:
+        keywords = []
+    elif (not isinstance(keywords, list) or not keywords
             or not all(isinstance(k, str) and k.strip() for k in keywords)):
         logger.warning("narratives: skipping %s (keywords must be a non-empty list of non-empty strings)", where)
         return None
@@ -100,8 +106,11 @@ def _validate_entry(raw: object, index: int) -> dict | None:
             continue
         if sym not in coins:
             coins.append(sym)
-    return {"id": nid, "label": label.strip(), "keywords": [k.strip() for k in keywords],
-            "coins": coins, "enabled": enabled}
+    entry = {"id": nid, "label": label.strip(), "keywords": [k.strip() for k in keywords],
+             "coins": coins, "enabled": enabled}
+    if pending and not keywords:
+        entry["pending_keyword"] = True
+    return entry
 
 
 def _parse(path: Path) -> list[dict]:
@@ -139,10 +148,20 @@ def _parse(path: Path) -> list[dict]:
     return out
 
 
-def load_all_narratives(path: Path | None = None) -> list[dict]:
-    """Every valid entry, including disabled ones, in file order."""
+def _merge_approved(path: Path | None) -> bool:
+    """Approved choices merge only on the default call with no NARRATIVES_PATH override (E4)."""
+    return path is None and not os.environ.get(NARRATIVES_PATH_ENV)
+
+
+def _load_entries(path: Path | None) -> list[dict]:
+    """Every valid entry incl. pending ones (no keyword yet), with approved coins/keywords merged when allowed."""
+    merge = _merge_approved(path)
     path = default_narratives_path() if path is None else path
-    key = (str(path), _mtime(path))
+    approved_key = None
+    if merge:
+        from api.data.attention import llm_onboarding_overlay
+        approved_key = llm_onboarding_overlay.mtime_key(llm_onboarding_overlay.HISTORY)
+    key = (str(path), _mtime(path), merge, approved_key)
     with _lock:
         if _cache["key"] == key:
             return copy.deepcopy(_cache["narratives"])  # type: ignore[arg-type]
@@ -157,8 +176,22 @@ def load_all_narratives(path: Path | None = None) -> list[dict]:
             else:
                 logger.warning("narratives: %s; keeping last-known-good configuration", exc)
                 loaded = fallback
+        if merge:
+            from api.data.attention import llm_onboarding_overlay
+            loaded = llm_onboarding_overlay.merge_history(loaded)[0]
         _cache["key"], _cache["narratives"] = key, loaded
         return copy.deepcopy(loaded)
+
+
+def load_all_narratives(path: Path | None = None) -> list[dict]:
+    """Every valid entry, including disabled ones, in file order. An entry still waiting for its first approved
+    keyword (`pending_keyword`) is left out: it is not live and is never snapshotted (see `pending_narratives`)."""
+    return [n for n in _load_entries(path) if n["keywords"]]
+
+
+def pending_narratives(path: Path | None = None) -> list[dict]:
+    """Entries marked `pending_keyword` that have no keyword yet (owner or approved), in file order."""
+    return [n for n in _load_entries(path) if not n["keywords"]]
 
 
 def load_narratives(path: Path | None = None) -> list[dict]:
