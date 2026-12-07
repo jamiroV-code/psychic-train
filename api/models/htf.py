@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal, NotRequired, TypedDict
 
 AvailabilityBasis = Literal['first_seen', 'modeled_lag']
 ComponentStatus = Literal['ok', 'unavailable', 'invalid', 'insufficient', 'stale', 'not_applicable']
@@ -74,3 +74,4 @@ class HtfEvidence(TypedDict):
     components: list[HtfComponent]
     fresh_until: str | None
     provenance: list[dict[str, Any]]
+    chart_health: NotRequired[dict[str, Any] | None]

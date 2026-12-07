@@ -1,3 +1,4 @@
+import { notifyMutation } from "@/lib/api/freshness";
 import type { DirectionConfig, DirectionHistory, DirectionReading, DirectionSnapshot } from "@/lib/types/direction";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
@@ -12,6 +13,9 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
     let detail = "";
     try { const error = await response.json(); if (typeof error.detail === "string") detail = error.detail; } catch { /* HTTP status remains authoritative. */ }
     throw new Error(detail || `Direction request failed (${response.status})`);
+  }
+  if (body !== undefined) {
+    notifyMutation(response.headers);
   }
   return response.json() as Promise<T>;
 }

@@ -84,7 +84,11 @@ export function DiscoverySourcesPanel({ fetchSources = fetchDefault }: Discovery
   return (
     <>
     {/* Outside the collapsed table: whether the collector runs is visible at a glance. */}
-    <CollectorStatus collector={data.collector} xHealth={data.sources.find((r) => r.id === "xsearch")?.health} />
+    <CollectorStatus
+      collector={data.collector}
+      xHealth={data.sources.find((r) => r.id === "xsearch")?.health}
+      redditHealth={data.sources.find((r) => r.id === "reddit")?.health}
+    />
     <details data-testid="sources-panel" className="discovery-sources">
       <summary data-testid="sources-summary">
         <span className={`discovery-dot discovery-dot--${tone}`} data-testid="sources-dot" data-tone={tone} aria-hidden="true" />
@@ -129,7 +133,7 @@ export function DiscoverySourcesPanel({ fetchSources = fetchDefault }: Discovery
                     <tr data-testid={`sources-health-${r.id}`}>
                       {/* One cell over all columns: the lines wrap instead of widening the table on phones. */}
                       <td colSpan={7} className="discovery-muted" style={{ whiteSpace: "normal", overflowWrap: "anywhere" }}>
-                        <ul style={{ margin: 0, paddingLeft: "1.25em", maxWidth: "min(100%, 80ch)" }}>
+                        <ul aria-label={`${r.label} collector health`} style={{ margin: 0, paddingLeft: "1.25em", maxWidth: "min(100%, 80ch)" }}>
                           {health.map((l) => (
                             <li key={l.key} data-testid={`sources-health-${r.id}-${l.key}`}>{l.text}</li>
                           ))}

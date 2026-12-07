@@ -1,5 +1,5 @@
 {
-  "date": "2026-11-22",
+  "date": "2026-11-23",
   "source": "Direct user conversation and submitted clarification form",
   "visualReferences": "Three owner-provided astronomical/barometer/engraved-dial images; image3 is the drawing-style priority. Raw reference images are not redistributed in these source artifacts.",
   "requests": [
@@ -21,6 +21,16 @@
     "layout": "refined_briefing",
     "feedback": "i dont know yet as i dont see any prototypes ?",
     "approval": false
+  },
+  "visualReview": {
+    "date": "2026-11-23",
+    "visibility": "visible",
+    "direction": "more_illustrated",
+    "feedback": "cleaner visualisation of signal ",
+    "followup": "and where is the animation",
+    "modelInstruction": "stick to sol model , continue",
+    "meaning": "Revise the visible prototype toward more expressive illustration and cleaner signals; make actual animation easy to watch. Use Sol for further work.",
+    "finalDesignApproval": false
   },
   "productionBuildAuthorizedByThisDesignRequest": false,
   "liveHomepageChanged": false

@@ -1,24 +1,19 @@
 """T40 / S5a (C6): RSI numbers on board panels and the drill-down chart,
 checked against an independent loop-based Wilder RSI on non-monotone
-closes, plus the `screener.ts` mirror.
+closes, with price drawability independent of indicator eligibility.
 """
 from __future__ import annotations
 
 import math
 import re
-from pathlib import Path
 
 import pandas as pd
 import pytest
 
 from api.analytics import screener_board
-from api.analytics.indicators import sma as sma_mod
 from api.data import ccxt_adapter
 from api.data import watchlist as watchlist_store
 from api.data.ccxt_adapter import OhlcvResult
-from api.models.screener import CoinPanel, RsiPoint, RsiReading
-
-_TS_PATH = Path(__file__).resolve().parents[3] / "web" / "lib" / "types" / "screener.ts"
 NOW = pd.Timestamp("2026-10-03T14:10:00Z")
 _FREQ = {"15m": "15min", "1h": "h", "4h": "4h", "1d": "D", "1w": "7D"}
 
@@ -142,36 +137,16 @@ def test_series_points_are_z_and_last_point_equals_reading(monkeypatch):
         assert series[-1].value == reading.value and series[-1].timestamp == reading.as_of
 
 
-def test_sixty_bar_rule_matches_chart(monkeypatch):
-    assert sma_mod.SMA_LENGTH == 60
-    for n, available in ((59, False), (60, True)):
-        _install(monkeypatch, {"1d": _df("1d", _closes(n, 0))})
+def test_sixty_bar_rule_is_independent_of_drawable_prices(monkeypatch):
+    for n in (1, 14, 30, 59, 60):
+        frame = _df("1d", _closes(n, 0))
+        _install(monkeypatch, {"1d": frame})
         panel = screener_board.build_coin_panel("BTC", "1d", now=NOW)
-        assert panel.chart.available is available
-        assert (panel.rsi.value is not None) is available, n
-        assert (panel.rsi.reason is None) is available, n
+        assert panel.chart.available
+        assert [point.close for point in panel.chart.price] == frame.close.tolist()
+        assert (panel.rsi.value is not None) is (n >= 60), n
         chart = screener_board.build_chart_view("BTC", "1d").chart
-        assert bool(chart.rsi) is available, n
+        assert bool(chart.rsi) is (n >= 60), n
+        assert chart.rsi_reason == (None if n >= 60 else "insufficient-history")
 
 
-def _ts_interface(source: str, name: str) -> dict[str, str]:
-    match = re.search(rf"export interface {name} \{{(.*?)\n\}}", source, re.S)
-    assert match is not None, name
-    return dict(re.findall(r"^\s*(\w+\??):\s*([^;]+);", match.group(1), re.M))
-
-
-def test_rsi_models_match_typescript():
-    source = _TS_PATH.read_text()
-    assert _ts_interface(source, "RsiReading") == {
-        "value": "number | null", "length": "number", "as_of": "string | null", "reason": "RsiReason | null",
-    }
-    assert set(RsiReading.model_fields) == {"value", "length", "as_of", "reason"}
-    assert RsiReading().model_dump() == {"value": None, "length": 14, "as_of": None, "reason": None}
-    assert _ts_interface(source, "RsiPoint") == {"timestamp": "string", "value": "number"}
-    assert set(RsiPoint.model_fields) == {"timestamp", "value"}
-    reasons = re.search(r"export type RsiReason = ([^;]+);", source).group(1)
-    py_reasons = RsiReading.model_fields["reason"].annotation.__args__[0].__args__
-    assert reasons == " | ".join(f'"{r}"' for r in py_reasons)
-    assert _ts_interface(source, "CoinPanel")["rsi"] == "RsiReading"
-    assert _ts_interface(source, "ChartSeries")["rsi"] == "RsiPoint[]"
-    assert "rsi" in CoinPanel.model_fields

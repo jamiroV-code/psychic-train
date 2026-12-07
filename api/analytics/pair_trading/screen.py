@@ -68,7 +68,7 @@ def _mtime(p) -> int:
 def store_token(intervals: tuple[str, ...]) -> tuple:
     """Changes whenever a bar file of these intervals, a source status, a registry or the universe snapshot is
     written (newest partition file per series folder: the collector writes there)."""
-    root = cache.CACHE_ROOT / "pair_trading"
+    root = cache.cache_root() / "pair_trading"
     marks: list[int] = []
     for base in {bar_store._base(i) for i in intervals}:
         for d in (root / "bars").glob(f"*/*/*/{base}"):
@@ -157,7 +157,7 @@ def build_screen(anchor: str | None, tf: str | None, mode: str | None, narr: lis
     n = anchors.check(resolved, now)
     key = ("screen", resolved.requested, resolved.instant, resolved.tf, mode, tuple(sorted(narr)),
            anchors.newest_close(resolved.tf, now), tuple((c.symbol, c.coin_id) for c in pu.coins),
-           str(cache.CACHE_ROOT), str(identity.path()), str(sources.path()))
+           str(cache.cache_root()), str(identity.path()), str(sources.path()))
     return cached(key, (resolved.tf,), lambda: _compute(resolved, n, mode, pu, shown, now))
 
 

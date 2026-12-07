@@ -1,0 +1,35 @@
+{
+  "task": "RFC-005 (Phase 5) Adversarial Validation Matrix",
+  "scenarios": [
+    {
+      "scenario": "Telegram bot token or chat ID leaks to start-web.ps1, start-collector.ps1, pair-trading scripts, logs, or Telegram message bodies.",
+      "ruled_out": true,
+      "rationale": "Import-TelegramConfig is called ONLY in deploy/start-api.ps1 and deploy/watch-api.ps1; test_deploy_config_shape.py and test_deploy_r12_guards_shape.py assert neither TelegramKeyPath nor Import-TelegramConfig nor DPAPI secret reads occur in start-web/start-collector/pair-trading scripts, and telegram_notifier.redact_secrets() scrubs tokens, chat_ids, URLs, and OS paths before SQLite persistence or outbound text formatting."
+    },
+    {
+      "scenario": "PAIR_TRADING_COINGECKO_DEMO_KEY leaks into main FastAPI or Next.js environments.",
+      "ruled_out": true,
+      "rationale": "deploy/start-api.ps1, deploy/start-web.ps1, and deploy/watch-api.ps1 explicitly clear Env:PAIR_TRADING_COINGECKO_DEMO_KEY at startup (enforced by test_deploy_r12_guards_shape.py)."
+    },
+    {
+      "scenario": "Stopping mysite-api via Scheduled Task leaves an orphan uvicorn/Python listener on port 8000 blocking restart or reading stale code.",
+      "ruled_out": true,
+      "rationale": "deploy/watch-api.ps1 calls Stop-ApiPortListener (using Get-WebPortListenerIds + Stop-Process -Id with PID > 4 and != $PID guards, avoiding banned process-name kills) after Stop-ScheduledTask and before Start-ScheduledTask, and deploy/migrate-data-root.ps1 refuses non-dry-run execution whenever ApiPort or WebPort has active listeners."
+    },
+    {
+      "scenario": "Data migration destroys live Pair Trading supply/archive timestamps or crosses symlinks/junctions or runs concurrently with collectors.",
+      "ruled_out": true,
+      "rationale": "deploy/migrate-data-root.ps1 runs non-destructive robocopy with /COPY:DAT /DCOPY:T /XJ /XF *.lock *.tmp /XD .staging _collector (leaving originals intact, failing on $LASTEXITCODE >= 8), enforces Assert-NoReparsePoint on repo, cache, and DataRoot, and refuses non-dry-run execution if any mysite-* Scheduled Task is Running."
+    },
+    {
+      "scenario": "Dependency cycle or manual pause causes infinite loops, false circuit-breaker trips, or noisy alerts.",
+      "ruled_out": true,
+      "rationale": "api/data/dataset_registry.py resolve_system_states() performs deterministic topological sort raising CycleError on cycles, marks turned_off_manual / turned_off_cascade dependents cleanly; freshness_supervisor.py skips scheduling/breakers/alerts for paused items; attention_collector.py & route_feeder.py exit 0 immediately when paused; POST /api/freshness/retry returns HTTP 409; test_creator_pause_cascade.py verifies every case."
+    },
+    {
+      "scenario": "New route, chart, raw cache write, raw Telegram HTTP call, or direct SQLite/DuckDB connect silently regresses freshness coverage or storage boundaries.",
+      "ruled_out": true,
+      "rationale": "api/tests/tooling_guards/test_freshness_coverage_guards.py and web/lib/__tests__/freshness-coverage-guard.test.ts statically verify router/dataset coverage, ChartHealth/ChartStatus emission, Telegram host isolation, atomic write boundaries, bar_store._connect() isolation, and sqlite/duckdb/parents[..] allowlists, backed by negative-case failure proofs."
+    }
+  ]
+}

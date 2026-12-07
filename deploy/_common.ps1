@@ -16,8 +16,41 @@ function Write-MySiteLog {
     if (-not (Test-Path $script:MySiteLogDir)) {
         New-Item -ItemType Directory -Force -Path $script:MySiteLogDir | Out-Null
     }
+    $logPath = Join-Path $script:MySiteLogDir "$($script:MySiteLogName).log"
+    $maxLogBytes = 5242880
+    if (Test-Path -LiteralPath $logPath) {
+        try {
+            $info = Get-Item -LiteralPath $logPath -ErrorAction Stop
+            if ($info.Length -ge $maxLogBytes) {
+                for ($i = 5; $i -ge 1; $i--) {
+                    $src = if ($i -eq 1) { $logPath } else { "$logPath.$($i - 1)" }
+                    $dst = "$logPath.$i"
+                    if (Test-Path -LiteralPath $src) {
+                        for ($tryIdx = 0; $tryIdx -lt 3; $tryIdx++) {
+                            try {
+                                Move-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop
+                                break
+                            } catch {
+                                Start-Sleep -Milliseconds 50
+                            }
+                        }
+                    }
+                }
+            }
+        } catch {
+            # Best-effort rotation; never fail logging if file handle is transiently held.
+        }
+    }
     $line = '{0} [{1}] {2}' -f (Get-Date -Format 'yyyy-MM-ddTHH:mm:ssK'), $script:MySiteLogName, $Message
-    Add-Content -Path (Join-Path $script:MySiteLogDir "$($script:MySiteLogName).log") -Value $line
+    for ($tryWrite = 0; $tryWrite -lt 3; $tryWrite++) {
+        try {
+            Add-Content -Path $logPath -Value $line -ErrorAction Stop
+            break
+        } catch {
+            if ($tryWrite -eq 2) { break }
+            Start-Sleep -Milliseconds 50
+        }
+    }
     Write-Host $line
 }
 
@@ -93,10 +126,14 @@ function Invoke-StageAPull {
 }
 
 function Get-WebPortListenerIds {
-    # Unique PIDs listening on a local TCP port, selected by port only. Nothing returned means
-    # the port is free. SilentlyContinue keeps a no-match quiet under the global Stop
-    # preference; a real failure (cmdlet missing, CIM error) is thrown to the caller.
-    param([Parameter(Mandatory)][int]$Port)
+    # Unique PIDs listening on a local TCP port, optionally scoped by LocalAddress or excluding
+    # loopback addresses. Nothing returned means the port is free. SilentlyContinue keeps a
+    # no-match quiet under the global Stop preference; a real failure is thrown to the caller.
+    param(
+        [Parameter(Mandatory)][int]$Port,
+        [string]$LocalAddress = '',
+        [switch]$ExcludeLoopback
+    )
     $ids = @()
     try {
         $conns = @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue)
@@ -104,7 +141,16 @@ function Get-WebPortListenerIds {
         throw ('Get-NetTCPConnection failed: ' + $_.Exception.Message)
     }
     foreach ($conn in $conns) {
-        if ($null -ne $conn) { $ids += [int]$conn.OwningProcess }
+        if ($null -eq $conn) { continue }
+        $addr = [string]$conn.LocalAddress
+        if ($LocalAddress -and $addr -ne $LocalAddress) { continue }
+        if ($ExcludeLoopback) {
+            $parsed = $null
+            if ([System.Net.IPAddress]::TryParse($addr, [ref]$parsed) -and [System.Net.IPAddress]::IsLoopback($parsed)) {
+                continue
+            }
+        }
+        $ids += [int]$conn.OwningProcess
     }
     return @($ids | Sort-Object -Unique)
 }
@@ -476,7 +522,7 @@ function Get-LseKeySource {
 function Import-LseApiKey {
     # Fill $env:LSE_API_KEY for THIS process only. An existing environment value wins. Any
     # failure reading the key file is logged in one line without detail and is not fatal: the
-    # API starts without a key and the equities worker reports missing-key as designed.
+    # API starts without a key; native prices still refresh and the LSE secondary source stays off.
     $source = Get-LseKeySource
     if ($source -eq 'environment') {
         Write-MySiteLog 'LSE key: from environment'
@@ -499,4 +545,113 @@ function Import-LseApiKey {
     } finally {
         if ($bstr -ne [IntPtr]::Zero) { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
     }
+}
+
+# Telegram bot token and chat ID (API and dead-API watchdog only). Stored once by deploy\set-telegram-key.ps1
+# as a Windows DPAPI blob outside the repo. Never read by start-web, start-collector, or pair-trading scripts.
+$script:TelegramKeyPath = Join-Path $script:MySiteHome 'telegram.dat'
+
+function Get-TelegramConfigSource {
+    # Where Telegram settings would come from without decrypting anything: environment | key file | none.
+    if (-not [string]::IsNullOrEmpty($env:TELEGRAM_BOT_TOKEN) -and -not [string]::IsNullOrEmpty($env:TELEGRAM_CHAT_ID)) {
+        return 'environment'
+    }
+    if (Test-Path -LiteralPath $script:TelegramKeyPath) { return 'key file' }
+    return 'none'
+}
+
+function Import-TelegramConfig {
+    # Populate $env:TELEGRAM_BOT_TOKEN and $env:TELEGRAM_CHAT_ID for THIS process only.
+    # An existing environment value wins. Never prints or logs values.
+    $source = Get-TelegramConfigSource
+    if ($source -eq 'environment') {
+        Write-MySiteLog 'Telegram config: from environment'
+        return
+    }
+    if ($source -eq 'none') {
+        Write-MySiteLog 'Telegram config: not set'
+        return
+    }
+    $bstr = [IntPtr]::Zero
+    try {
+        $blob = ([System.IO.File]::ReadAllText($script:TelegramKeyPath)).Trim()
+        $secure = ConvertTo-SecureString -String $blob
+        $bstr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+        $json = [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+        $parsed = $json | ConvertFrom-Json
+        $json = $null
+        if (-not [string]::IsNullOrWhiteSpace([string]$parsed.bot_token) -and -not [string]::IsNullOrWhiteSpace([string]$parsed.chat_id)) {
+            $env:TELEGRAM_BOT_TOKEN = ([string]$parsed.bot_token).Trim()
+            $env:TELEGRAM_CHAT_ID = ([string]$parsed.chat_id).Trim()
+            Write-MySiteLog 'Telegram config: from key file'
+        } else {
+            Write-MySiteLog 'Telegram config: key file missing required fields'
+        }
+    } catch {
+        $env:TELEGRAM_BOT_TOKEN = $null
+        $env:TELEGRAM_CHAT_ID = $null
+        Write-MySiteLog 'Telegram config: could not read telegram.dat (re-run deploy\set-telegram-key.ps1)'
+    } finally {
+        if ($bstr -ne [IntPtr]::Zero) { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+    }
+}
+
+function Stop-ApiPortListener {
+    # Port-scoped cleanup for orphan uvicorn/python listeners on ApiPort before/after restart.
+    # Scopes to ListenIp when given, otherwise excludes loopback dev servers. Waits up to 10s
+    # for the port to become free. Refuses System/Idle (PID <= 4) and this process ($PID).
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [string]$ListenIp = ''
+    )
+    $port = 0
+    $valid = [int]::TryParse([string]$Config.ApiPort, [ref]$port)
+    if (-not $valid -or $port -lt 1 -or $port -gt 65535) {
+        Write-MySiteLog "ApiPort $($Config.ApiPort) is invalid; skipping port cleanup."
+        return
+    }
+    $useExcludeLoopback = [string]::IsNullOrWhiteSpace($ListenIp)
+    try {
+        $ids = @(Get-WebPortListenerIds -Port $port -LocalAddress $ListenIp -ExcludeLoopback:$useExcludeLoopback)
+    } catch {
+        Write-MySiteLog "ApiPort ${port}: cannot list listeners: $($_.Exception.Message)"
+        return
+    }
+    if ($ids.Count -eq 0) {
+        return
+    }
+    foreach ($listenerId in $ids) {
+        if ($listenerId -le 4 -or $listenerId -eq $PID) {
+            Write-MySiteLog "ApiPort ${port}: PID $listenerId is protected; refusing to stop it."
+            continue
+        }
+        $name = '(unknown)'
+        $proc = Get-Process -Id $listenerId -ErrorAction SilentlyContinue
+        if ($null -ne $proc) { $name = [string]$proc.ProcessName }
+        Write-MySiteLog "ApiPort ${port}: stopping orphan listener PID $listenerId ($name)."
+        try {
+            Stop-Process -Id $listenerId -ErrorAction Stop
+        } catch {
+            $still = Get-Process -Id $listenerId -ErrorAction SilentlyContinue
+            if ($null -ne $still) {
+                Write-MySiteLog "ApiPort ${port}: could not stop PID ${listenerId}: $($_.Exception.Message)"
+            }
+        }
+    }
+    $deadline = (Get-Date).AddSeconds(10)
+    while ($true) {
+        try {
+            $left = @(Get-WebPortListenerIds -Port $port -LocalAddress $ListenIp -ExcludeLoopback:$useExcludeLoopback)
+        } catch {
+            Write-MySiteLog "ApiPort ${port}: cannot list listeners while waiting: $($_.Exception.Message)"
+            throw
+        }
+        if ($left.Count -eq 0) { break }
+        if ((Get-Date) -ge $deadline) {
+            Write-MySiteLog "ApiPort ${port}: still in use after 10s."
+            throw "ApiPort $port still in use after 10s"
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    Write-MySiteLog "ApiPort ${port}: free."
 }

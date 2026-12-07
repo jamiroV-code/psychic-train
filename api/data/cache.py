@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Literal
@@ -32,6 +34,74 @@ TIMEFRAMES: tuple[Timeframe, ...] = ("15m", "1h", "4h", "1d", "1w")
 # argument — the RFC-005 watchlist defect.
 DEFAULT_CACHE_ROOT = Path(__file__).resolve().parent / "cache"
 CACHE_ROOT = Path(os.environ["SCREENER_CACHE_ROOT"]) if os.environ.get("SCREENER_CACHE_ROOT") else DEFAULT_CACHE_ROOT
+_CHECKOUT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _same_path(a: Path, b: Path) -> bool:
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def _is_writable_dir_target(target: Path) -> bool:
+    probe = target
+    while not probe.exists():
+        if probe.parent == probe:
+            return False
+        probe = probe.parent
+    return probe.is_dir() and os.access(probe, os.W_OK | os.X_OK)
+
+
+def _validate_external_root(raw_path: Path, *, label: str = "SCREENER_DATA_ROOT") -> Path:
+    original = Path(raw_path).absolute()
+    path = Path(os.path.abspath(original))
+    if path.is_relative_to(_CHECKOUT_ROOT) or _CHECKOUT_ROOT.is_relative_to(path):
+        raise ValueError(f"{label} must be outside repository checkout")
+    for node in (original, *original.parents, path, *path.parents):
+        try:
+            info = node.lstat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+            raise ValueError(f"{label} path crosses a link or junction")
+        if not stat.S_ISDIR(info.st_mode):
+            raise ValueError(f"{label} must be a regular directory")
+    return path
+
+
+def data_root() -> Path:
+    """Resolve the unified external runtime data root.
+
+    Precedence:
+    1) Explicit/monkeypatched `CACHE_ROOT != DEFAULT_CACHE_ROOT` -> `CACHE_ROOT.parent`
+       (so `isolated_cache` always wins over ambient `SCREENER_DATA_ROOT` env vars).
+    2) `SCREENER_DATA_ROOT` env var (validated outside checkout, no symlink/junction).
+    3) OS user-local default (`%LOCALAPPDATA%\\my_site\\data` on Windows;
+       `/var/lib/my_site` on POSIX when writable, else `~/.local/share/my_site/data`).
+    """
+    if not _same_path(CACHE_ROOT, DEFAULT_CACHE_ROOT):
+        return Path(os.path.abspath(CACHE_ROOT)).parent
+    env_root = os.environ.get("SCREENER_DATA_ROOT")
+    if env_root:
+        return _validate_external_root(Path(env_root), label="SCREENER_DATA_ROOT")
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA")
+        root = Path(base) if base else (Path.home() / ".local" / "share")
+        return root / "my_site" / "data"
+    var_lib = Path("/var/lib/my_site")
+    if _is_writable_dir_target(var_lib):
+        return var_lib
+    return Path.home() / ".local" / "share" / "my_site" / "data"
+
+
+def cache_root() -> Path:
+    """Resolve the active cache directory at call time."""
+    if not _same_path(CACHE_ROOT, DEFAULT_CACHE_ROOT):
+        return CACHE_ROOT
+    env_cache = os.environ.get("SCREENER_CACHE_ROOT")
+    if env_cache:
+        return Path(env_cache)
+    if os.environ.get("SCREENER_DATA_ROOT"):
+        return data_root() / "cache"
+    return CACHE_ROOT
 
 OHLCV_COLUMNS = ["timestamp", "open", "high", "low", "close", "volume", "source"]
 
@@ -57,10 +127,18 @@ OHLCV_COLUMNS = ["timestamp", "open", "high", "low", "close", "volume", "source"
 # Parquet/DuckDB boundary where the conversion happens. See
 # `api/tests/data/test_cache_timezone.py`, which does cross it.
 # --------------------------------------------------------------------------
+# Reuse the in-memory connection per worker thread without sharing it across
+# concurrent threads; each query still resolves its Parquet path.
+_CONNECTIONS = threading.local()
+
+
 def _connect():
-    """A DuckDB connection pinned to UTC. Use for every read in this module."""
-    conn = duckdb.connect()
-    conn.execute("SET TimeZone='UTC'")
+    """Return the calling thread's in-memory DuckDB connection, pinned to UTC."""
+    conn = getattr(_CONNECTIONS, "connection", None)
+    if conn is None:
+        conn = duckdb.connect()
+        conn.execute("SET TimeZone='UTC'")
+        _CONNECTIONS.connection = conn
     return conn
 
 
@@ -74,6 +152,21 @@ def _as_utc(df: pd.DataFrame, column: str = "timestamp") -> pd.DataFrame:
     if column in df.columns and len(df):
         df[column] = pd.to_datetime(df[column], utc=True)
     return df
+
+
+def _replace_atomic(tmp: str | Path, path: Path) -> None:
+    """Atomically replace `path` with `tmp`; on Windows retry briefly while a concurrent reader closes its handle."""
+    if os.name != "nt":
+        os.replace(tmp, path)
+        return
+    for attempt in range(12):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if attempt == 11:
+                raise
+            time.sleep(0.01 * (attempt + 1))
 
 
 def _atomic_to_parquet(df: pd.DataFrame, path: Path) -> None:
@@ -100,7 +193,7 @@ def _atomic_to_parquet(df: pd.DataFrame, path: Path) -> None:
         except FileNotFoundError:
             mode = 0o644
         os.chmod(tmp, mode)
-        os.replace(tmp, path)
+        _replace_atomic(tmp, path)
     except BaseException:
         try:
             os.unlink(tmp)
@@ -111,12 +204,13 @@ def _atomic_to_parquet(df: pd.DataFrame, path: Path) -> None:
 
 def bootstrap_cache_dirs() -> None:
     """Create the cache/ directory tree if it doesn't exist yet."""
+    root = cache_root()
     for sub in ("ohlcv", "liquidity", "liqtide", "legs", "narrative", "pairs", "perp"):
-        (CACHE_ROOT / sub).mkdir(parents=True, exist_ok=True)
+        (root / sub).mkdir(parents=True, exist_ok=True)
 
 
 def ohlcv_path(symbol: str, timeframe: Timeframe) -> Path:
-    return CACHE_ROOT / "ohlcv" / symbol.upper() / f"{timeframe}.parquet"
+    return cache_root() / "ohlcv" / symbol.upper() / f"{timeframe}.parquet"
 
 
 def read_ohlcv(symbol: str, timeframe: Timeframe) -> pd.DataFrame:
@@ -132,7 +226,7 @@ def read_ohlcv(symbol: str, timeframe: Timeframe) -> pd.DataFrame:
 
 def ohlcv_meta_path(symbol: str, timeframe: Timeframe) -> Path:
     """`fetched_at` sidecar for one (symbol, timeframe) (T32 / S1, B1)."""
-    return CACHE_ROOT / "ohlcv" / symbol.upper() / f"{timeframe}.meta.json"
+    return cache_root() / "ohlcv" / symbol.upper() / f"{timeframe}.meta.json"
 
 
 def _atomic_write_bytes(data: bytes, path: Path) -> None:
@@ -146,7 +240,7 @@ def _atomic_write_bytes(data: bytes, path: Path) -> None:
             fh.flush()
             os.fsync(fh.fileno())
         os.chmod(tmp, 0o644)
-        os.replace(tmp, path)
+        _replace_atomic(tmp, path)
     except BaseException:
         try:
             os.unlink(tmp)
@@ -276,15 +370,15 @@ def ohlcv_footer_stats_many(
 # only by `api/routers/pairs.py`. Built from CACHE_ROOT at call time.
 
 def pairs_results_path() -> Path:
-    return CACHE_ROOT / "pairs" / "results.parquet"
+    return cache_root() / "pairs" / "results.parquet"
 
 
 def pairs_provenance_path() -> Path:
-    return CACHE_ROOT / "pairs" / "provenance.json"
+    return cache_root() / "pairs" / "provenance.json"
 
 
 def pairs_spreads_dir() -> Path:
-    return CACHE_ROOT / "pairs" / "spreads"
+    return cache_root() / "pairs" / "spreads"
 
 
 def pairs_spread_path(symbol_a: str, symbol_b: str) -> Path:
@@ -300,7 +394,7 @@ def pairs_spread_path(symbol_a: str, symbol_b: str) -> Path:
 
 
 def liqtide_payload_path(date: str) -> Path:
-    return CACHE_ROOT / "liqtide" / f"{date}.parquet"
+    return cache_root() / "liqtide" / f"{date}.parquet"
 
 
 def write_liqtide_payload(date: str, row_df: pd.DataFrame) -> None:
@@ -314,7 +408,7 @@ def read_liqtide_history() -> pd.DataFrame:
     """Read every archived daily LiqTide payload, sorted by date. Empty
     (columnless) df if nothing has been archived yet.
     """
-    liqtide_dir = CACHE_ROOT / "liqtide"
+    liqtide_dir = cache_root() / "liqtide"
     if not liqtide_dir.exists() or not any(liqtide_dir.glob("*.parquet")):
         return pd.DataFrame()
     # union_by_name: rows archived before 24-09-26 lack the additive
@@ -341,7 +435,7 @@ def read_liqtide_history() -> pd.DataFrame:
 
 
 def liqtide_raw_path(date: str) -> Path:
-    return CACHE_ROOT / "liqtide" / "raw" / f"{date}.json"
+    return cache_root() / "liqtide" / "raw" / f"{date}.json"
 
 
 def write_liqtide_raw(date: str, raw: dict) -> bool:
@@ -363,14 +457,14 @@ def read_liqtide_raw(date: str) -> dict | None:
 
 
 def list_liqtide_raw_dates() -> list[str]:
-    raw_dir = CACHE_ROOT / "liqtide" / "raw"
+    raw_dir = cache_root() / "liqtide" / "raw"
     if not raw_dir.exists():
         return []
     return sorted(p.stem for p in raw_dir.glob("*.json"))
 
 
 def liqtide_backfill_path(date: str) -> Path:
-    return CACHE_ROOT / "liqtide" / "backfill" / f"{date}.parquet"
+    return cache_root() / "liqtide" / "backfill" / f"{date}.parquet"
 
 
 def write_liqtide_backfill(date: str, df: pd.DataFrame) -> None:
@@ -391,7 +485,7 @@ def write_liqtide_backfill(date: str, df: pd.DataFrame) -> None:
 
 
 def liquidity_series_path(series_id: str) -> Path:
-    return CACHE_ROOT / "liquidity" / f"{series_id}.parquet"
+    return cache_root() / "liquidity" / f"{series_id}.parquet"
 
 
 def read_liquidity_series(series_id: str) -> pd.DataFrame:
@@ -439,7 +533,7 @@ NARRATIVE_COLUMNS = ["date", "raw_value", "normalized_value", "source_status"]
 
 
 def narrative_series_path(source: str, category_id: str) -> Path:
-    return CACHE_ROOT / "narrative" / source / f"{category_id}.parquet"
+    return cache_root() / "narrative" / source / f"{category_id}.parquet"
 
 
 def read_narrative_series(source: str, category_id: str) -> pd.DataFrame:
@@ -476,7 +570,7 @@ def write_narrative_point(source: str, category_id: str, date: str, raw_value: f
 
 
 def trending_snapshot_path() -> Path:
-    return CACHE_ROOT / "narrative" / "coingecko_trending.parquet"
+    return cache_root() / "narrative" / "coingecko_trending.parquet"
 
 
 def write_trending_snapshot(date: str, symbols: list[str]) -> None:
@@ -519,7 +613,7 @@ EXCHANGE_SERIES_COLUMNS = [
 
 
 def exchange_market_snapshot_path(date: str) -> Path:
-    return CACHE_ROOT / "narrative" / "exchange" / "markets" / f"{date}.json"
+    return cache_root() / "narrative" / "exchange" / "markets" / f"{date}.json"
 
 
 def write_exchange_market_snapshot(date: str, names: list[str]) -> bool:
@@ -541,14 +635,14 @@ def read_exchange_market_snapshot(date: str) -> list[str] | None:
 
 
 def list_exchange_market_snapshot_dates() -> list[str]:
-    snap_dir = CACHE_ROOT / "narrative" / "exchange" / "markets"
+    snap_dir = cache_root() / "narrative" / "exchange" / "markets"
     if not snap_dir.exists():
         return []
     return sorted(p.stem for p in snap_dir.glob("*.json"))
 
 
 def exchange_series_path(category_id: str) -> Path:
-    return CACHE_ROOT / "narrative" / "exchange" / f"{category_id}.parquet"
+    return cache_root() / "narrative" / "exchange" / f"{category_id}.parquet"
 
 
 def read_exchange_series(category_id: str) -> pd.DataFrame:
@@ -628,7 +722,7 @@ class OnchainMergeResult:
 
 
 def onchain_series_path(source: str, chain_id: str, metric: str) -> Path:
-    return CACHE_ROOT / "onchain" / source / chain_id / f"{metric}.parquet"
+    return cache_root() / "onchain" / source / chain_id / f"{metric}.parquet"
 
 
 def _empty_onchain_frame() -> pd.DataFrame:

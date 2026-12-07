@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, model_validator
 
+from api.models.screener import ChartHealth
+
 PerpStatus = Literal["ok", "stale", "unavailable"]
 PointReason = Literal[
     "not-started", "awaiting-collection", "no-data", "partial", "input-gap",
@@ -58,6 +60,7 @@ class PerpSeries(_StrictModel):
     backfill_from: str | None
     forward_from: str | None
     points: list[PerpPoint]
+    chart_health: ChartHealth | None = None
 
 
 class PerpSeriesResponse(_StrictModel):
@@ -68,6 +71,7 @@ class PerpSeriesResponse(_StrictModel):
     history_from: str | None
     grid_dates: list[str]
     series: list[PerpSeries]
+    chart_health: ChartHealth | None = None
 
 class PerpMarkersResponse(_StrictModel):
     series_id: str

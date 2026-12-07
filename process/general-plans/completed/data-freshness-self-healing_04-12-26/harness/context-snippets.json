@@ -1,0 +1,35 @@
+{
+  "task": "RFC-005 (Phase 5) Risk Evidence Context Snippets",
+  "snippets": [
+    {
+      "file": "deploy/watch-api.ps1",
+      "lines": "33-51",
+      "description": "Imports Telegram DPAPI config only inside the watchdog process, probes /api/health via Python, stops mysite-api + port-8000 orphan listener via Stop-ApiPortListener, and restarts mysite-api.",
+      "content": "Import-TelegramConfig\nSet-Location $config.RepoRoot\n& $config.UvPath @probeArgs\n$code = $LASTEXITCODE\nif ($code -ne 0) {\n    Stop-ScheduledTask -TaskName 'mysite-api' -ErrorAction SilentlyContinue\n    Start-Sleep -Seconds 2\n    Stop-ApiPortListener -Config $config\n    Start-Sleep -Seconds 1\n    Start-ScheduledTask -TaskName 'mysite-api'\n}"
+    },
+    {
+      "file": "deploy/migrate-data-root.ps1",
+      "lines": "39-105",
+      "description": "Preflight refuses live migration while any mysite-* task is Running or ApiPort/WebPort has active listeners or ReparsePoints exist; uses non-destructive robocopy /COPY:DAT /DCOPY:T excluding *.lock, *.tmp, .staging, and _collector.",
+      "content": "$runningTasks = @(Get-ScheduledTask -TaskName 'mysite-*' -ErrorAction SilentlyContinue | Where-Object { $_.State -eq 'Running' })\nAssert-NoReparsePoint -PathToCheck $srcRepo\nAssert-NoReparsePoint -PathToCheck $dstRoot\nAssert-NoReparsePoint -PathToCheck $srcCache\n$rcArgs = @($Src, $Dst, '/E', '/COPY:DAT', '/DCOPY:T', '/XJ', '/XF', '*.lock', '*.tmp', '/XD', '.staging', '_collector', '/R:2', '/W:1')"
+    },
+    {
+      "file": "deploy/_common.ps1",
+      "lines": "517-584",
+      "description": "DPAPI Telegram loader (Get-TelegramConfigSource, Import-TelegramConfig) and port-scoped Stop-ApiPortListener refusing PID <= 4 and $PID.",
+      "content": "function Import-TelegramConfig { ... }\nfunction Stop-ApiPortListener {\n    $ids = @(Get-WebPortListenerIds -Port $port)\n    foreach ($listenerId in $ids) {\n        if ($listenerId -le 4 -or $listenerId -eq $PID) { continue }\n        Stop-Process -Id $listenerId -ErrorAction Stop\n    }\n}"
+    },
+    {
+      "file": "api/data/dataset_registry.py",
+      "lines": "623-700",
+      "description": "Topologically resolves DatasetSpec and WorkerSpec dependency graph with cycle detection, runtime system_toggles.json + SCREENER_DISABLED_SYSTEMS overrides, and transitive cascade state.",
+      "content": "if len(topo) != len(nodes):\n    cyclic = sorted(sid for sid, deg in in_degree.items() if deg > 0)\n    raise CycleError(f\"Cycle detected in system dependency graph: {cyclic}\")"
+    },
+    {
+      "file": "api/data/telegram_notifier.py",
+      "lines": "430-530",
+      "description": "Grouped plain-English daily freshness digest summarizing RUNNING groups with site sections, TURNED OFF BY CREATOR items with reasons, DEGRADED/UNAVAILABLE items, auto-healed counts, breakers, and quotas.",
+      "content": "for sys_id, sys_st in sys_states.items():\n    if not sys_st.enabled:\n        counts[\"turned_off\"] += 1\n        turned_off_lines.append(f\"• {sys_st.display_name} — {reason_txt} [{sections}]\")"
+    }
+  ]
+}

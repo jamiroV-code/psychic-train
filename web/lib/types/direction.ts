@@ -1,3 +1,5 @@
+import type { ChartHealth } from "@/lib/types/screener";
+
 export type DirectionLane = "cycle" | "htf" | "mtf" | "ltf";
 export type DirectionReading = -1 | 0 | 1;
 export interface SuggestionRule { lower: number; upper: number; higher_is_positive: boolean }
@@ -37,6 +39,7 @@ export interface DirectionSnapshot {
   catalogue: DirectionSource[]; inputs: DirectionInput[];
   lanes: Record<DirectionLane, DirectionLaneResult>;
   prior_readings: Partial<Record<DirectionLane, { recorded_at_utc: string; config_version: string; result: DirectionLaneResult }>>;
+  chart_health?: ChartHealth | null;
 }
 export interface DirectionHistoryEntry {
   sequence: number; recorded_at_utc: string; event: string; revision: string;

@@ -13,6 +13,7 @@ from datetime import date, datetime, timezone
 
 import pandas as pd
 
+from api.analytics.chart_health import chart_health_for_status
 from api.analytics.regime.components import (
     PUBLISHED_MAX_GAP_DAYS,
     REPRODUCED_MAX_GAP_DAYS,
@@ -95,6 +96,16 @@ def _flagged(df: pd.DataFrame, cols: tuple[str, ...], max_gap_days: int, start, 
     return _in_range(with_gap_flags(keep, max_gap_days), start, end)
 
 
+_DATASET_BY_COMPONENT: dict[str, str] = {
+    "net_liquidity": "fred_liquidity",
+    "stablecoin_supply": "defillama_stablecoins",
+    "broad_dollar": "fred_liquidity",
+    "rrp_release": "fred_liquidity",
+    "etf_flows": "liqtide",
+    "btc_dominance": "liqtide",
+}
+
+
 def _component(c: ComponentSeries, start, end) -> RegimeComponent:
     rows = _flagged(c.points, ("value", "raw", "contribution"), c.spec.max_gap_days, start, end)
     points = [
@@ -107,15 +118,25 @@ def _component(c: ComponentSeries, start, end) -> RegimeComponent:
         # Data exists, just not in the requested window.
         status, reason = "no_data", "no points in the requested date range"
     spec = c.spec
+    fetched_utc = last_fetched_utc(spec.id)
+    last_d = points[-1].date if points else None
     return RegimeComponent(
         id=spec.id, label=spec.label, weight=spec.weight, source=spec.source,
         transform=spec.transform, frequency=spec.frequency, unit=spec.unit,
         status=status, reason=reason, notes=list(c.notes),
         first_date=points[0].date if points else None,
-        last_date=points[-1].date if points else None,
-        last_fetched_utc=last_fetched_utc(spec.id),
+        last_date=last_d,
+        last_fetched_utc=fetched_utc,
         max_gap_days=spec.max_gap_days,
         points=points,
+        chart_health=chart_health_for_status(
+            status,
+            source=spec.source,
+            as_of=last_d,
+            fetched_at=fetched_utc,
+            reason=reason,
+            dataset_id=_DATASET_BY_COMPONENT.get(spec.id),
+        ),
     )
 
 
@@ -158,10 +179,18 @@ def serialize_components(
         full_coverage_mean_abs_diff=_optional_float(a.get("full_coverage_mean_abs_diff")),
     )
     generated = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    built_components = [_component(c, s, e) for c in result.components]
+    comp_states = [c.chart_health.state if c.chart_health else "unavailable" for c in built_components]
+    if all(st == "unavailable" for st in comp_states):
+        agg_status = "unavailable"
+    elif any(st != "current" for st in comp_states):
+        agg_status = "warning"
+    else:
+        agg_status = "ok"
     return RegimeComponentsResponse(
         generated_utc=generated,
         grid_dates=grid,
-        components=[_component(c, s, e) for c in result.components],
+        components=built_components,
         composite=RegimeComposite(
             reproduced=ReproducedComposite(label=REPRODUCED_LABEL, normalisation=REPRODUCED_NORMALISATION,
                                            max_gap_days=REPRODUCED_MAX_GAP_DAYS, points=reproduced),
@@ -169,5 +198,12 @@ def serialize_components(
                                          status="ok" if published else "unavailable",
                                          max_gap_days=PUBLISHED_MAX_GAP_DAYS, points=published),
             agreement=agreement,
+        ),
+        chart_health=chart_health_for_status(
+            agg_status,
+            source="regime_composite",
+            as_of=grid[-1] if grid else None,
+            fetched_at=generated,
+            dataset_id="regime_composite",
         ),
     )

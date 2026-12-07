@@ -1,0 +1,23 @@
+{
+  "task": "screener-equities-comparison",
+  "targetWorkspace": "C:/Users/jamir/.omp/wt/comparison-live-20261128",
+  "branch": "claude/comparison-live-20261128",
+  "baseCommit": "d9987338c04776ec7179e3443b639396e4bb399a",
+  "reviewer": "ComparisonLiveReviewer (independent read-only research subagent 0bd7d1da-1916-4d82-a840-ed2313e484a5)",
+  "decision": "approved",
+  "rationale": "The integrated implementation on claude/comparison-live-20261128 (base d9987338c04776ec7179e3443b639396e4bb399a) satisfies the approved plan and all 16 ACs without regressing live shell surfaces (Paper/Dusk, Bitcoin Context, Perp), standard-profile Narrative charts, D18 daily-gap isolation, or deploy/auth/CORS/key-loading boundaries. Follow-up re-review of _replace_atomic in api/data/cache.py confirmed clean bounded Windows sharing-violation retry with atomic temp cleanup and fail-closed re-raise.",
+  "timestamp": "2026-12-02T16:43:54+01:00",
+  "blockingFindings": [],
+  "nonBlockingFindings": [
+    "api/data/equities_hyperliquid.py:137 — refresh_ticker allocates ticker_lock before _refresh_ticker validates TICKER_RE (callers currently pass validated tickers).",
+    "api/data/equities_refresh.py:26,29-31,66,71,290 — _source_due could use a dedicated lock to make cross-thread read/write synchronization explicit beyond CPython GIL atomicity.",
+    "web/lib/api/chart-markers.ts:32-47 — client abort timeout rejects safely as network-error rather than timeout because controller.abort() throws AbortError.",
+    "web/components/screener/SpaghettiChart.tsx:83 — navigation useMemo omits current?.server_time (comparison-lines.svelte:20 still encloses initialRange safely)."
+  ],
+  "notes": [
+    "Verified api/data/{cache,ccxt_adapter,equities_hyperliquid,equities_prices,equities_refresh,lse_adapter,chart_markers}.py, api/models/chart_markers.py, api/routers/chart_markers.py, api/main.py.",
+    "Verified web/islands/{comparison-lines,simple-lines}.svelte, web/islands/entry.js, web/app/globals.css, web/components/screener/{ScreenerBoard,BtcLegChart,SpaghettiChart,DrillDownView}.tsx, web/components/equities/EquitiesScreener.tsx, web/app/screener/page.tsx.",
+    "Verified api/tests/{comparison_scenarios,comparison_sdk,comparison_guard,daily_gap_e2e}.py and web/e2e/{offline-fixture,chart-comparison,equities,screener,live-refresh}.spec.ts for zero AC weakening and strict offline provider isolation.",
+    "Verified README.md, deploy/README.md, deploy/_common.ps1 (comment-only LSE note; no deploy/auth/CORS/key-loading changes)."
+  ]
+}

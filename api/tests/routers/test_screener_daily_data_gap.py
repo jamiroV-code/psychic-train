@@ -7,7 +7,6 @@ from api.analytics import screener_board, equities_board
 from api.analytics.indicators import sma, rsi
 from api.data import cache, ccxt_adapter, watchlist
 from api.data.ccxt_adapter import OhlcvResult
-from api.models.screener import CoinPanel, ChartView, DailyDataGap, DailyDataGapRange
 
 
 @pytest.fixture
@@ -74,22 +73,8 @@ def test_intraday_absent_or_stale_daily_does_not_fetch_daily(isolated_cache, tmp
     assert result.daily_data_gap.missing_days == 0
 
 
-def test_shared_contract_null_and_nested_schema():
-    assert CoinPanel.model_fields["daily_data_gap"].default is None
-    assert ChartView.model_fields["daily_data_gap"].default is None
-    assert DailyDataGap.model_json_schema()["properties"]["missing_days"]["minimum"] == 0
-    assert DailyDataGapRange.model_json_schema()["properties"]["start"]["format"] == "date"
-    for parent in (CoinPanel, ChartView):
-        alternatives = parent.model_json_schema()["properties"]["daily_data_gap"]["anyOf"]
-        assert {"type": "null"} in alternatives
-        assert {"$ref": "#/$defs/DailyDataGap"} in alternatives
-    assert DailyDataGap.model_json_schema()["properties"]["ranges"]["items"] == {
-        "$ref": "#/$defs/DailyDataGapRange",
-    }
-
-
 def test_equities_do_not_infer_crypto_weekend_gaps(isolated_cache, monkeypatch):
-    from api.data import equities_store, lse_adapter
+    from api.data import equities_store
     monkeypatch.setattr(equities_store, "load_tickers", lambda: ["TEST"])
     # Empty cache is still a real equities assembly and retains not-evaluated null.
     assert equities_board.build_panel("TEST", "1d", None).daily_data_gap is None

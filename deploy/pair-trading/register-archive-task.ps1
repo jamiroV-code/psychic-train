@@ -26,9 +26,10 @@ $script:MySiteLogName = 'register-pair-archive'
 $taskName = 'mysite-pair-archive'
 $workDir = if (-not [string]::IsNullOrWhiteSpace($RepoRoot)) { $RepoRoot.TrimEnd('\', '/') } else { Split-Path (Split-Path $PSScriptRoot -Parent) -Parent }
 $launcher = Join-Path $workDir 'deploy\pair-trading\start-pair-archive.ps1'
+$hiddenWrapper = Join-Path $workDir 'deploy\run-hidden.vbs'
 $user = "$env:USERDOMAIN\$env:USERNAME"
-$powershellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$launcher`""
+$wscriptExe = Join-Path $env:SystemRoot 'System32\wscript.exe'
+$arguments = "//B //Nologo `"$hiddenWrapper`" `"$launcher`""
 if (-not [string]::IsNullOrWhiteSpace($RepoRoot)) { $arguments += " -RepoRoot `"$workDir`"" }
 if (-not [string]::IsNullOrWhiteSpace($CacheRoot)) { $arguments += " -CacheRoot `"$($CacheRoot.TrimEnd('\', '/'))`"" }
 
@@ -43,7 +44,7 @@ if ($DryRun) {
     Write-Host "trigger   = daily at 12:00 local time, StartWhenAvailable (a missed start runs at the next chance)"
     Write-Host "principal = $user, Interactive, RunLevel Limited (no elevation)"
     Write-Host "settings  = time limit 1 hour"
-    Write-Host "action    = $powershellExe $arguments  (in $workDir)"
+    Write-Host "action    = $wscriptExe $arguments  (in $workDir)"
     exit 0
 }
 
@@ -64,7 +65,7 @@ $settings = New-ScheduledTaskSettingsSet `
     -StartWhenAvailable `
     -AllowStartIfOnBatteries `
     -DontStopIfGoingOnBatteries
-$action = New-ScheduledTaskAction -Execute $powershellExe -Argument $arguments -WorkingDirectory $workDir
+$action = New-ScheduledTaskAction -Execute $wscriptExe -Argument $arguments -WorkingDirectory $workDir
 Register-ScheduledTask -TaskName $taskName -Trigger $trigger -Principal $principal -Settings $settings -Action $action -Force | Out-Null
 Write-MySiteLog "Registered scheduled task $taskName (daily 12:00 for $user, no elevation)"
 exit 0

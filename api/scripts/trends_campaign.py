@@ -100,7 +100,8 @@ def save_state(path: Path, state: dict) -> None:
             json.dump(state, fh, indent=1, sort_keys=True, allow_nan=False)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, path)
+        from api.data import cache
+        cache._replace_atomic(tmp, path)
     except BaseException:
         try:
             os.unlink(tmp)

@@ -238,7 +238,7 @@ CREDENTIAL_WORDS = ("authorization", "bearer", "credential", "securestring", "pa
 
 
 def _securestring_allowed(path: Path) -> bool:
-    return path.name in ("set-lse-key.ps1", "_common.ps1")
+    return path.name in ("set-lse-key.ps1", "set-telegram-key.ps1", "_common.ps1")
 
 
 def test_securestring_still_forbidden_in_other_scripts():
@@ -335,10 +335,11 @@ def test_no_credentials_or_literal_remote_hosts_in_deploy_scripts():
             assert word not in lower or (word == "securestring" and _securestring_allowed(path)), (
                 f"{path.name} mentions {word!r}"
             )
-        # T52 (planner-approved): "securestring" is allowed only in set-lse-key.ps1 and the
-        # Import-LseApiKey function of _common.ps1 (DPAPI key file); nowhere else.
+        # T52 / RFC-005: "securestring" is allowed only in DPAPI key scripts and the
+        # Import-LseApiKey / Import-TelegramConfig functions of _common.ps1; nowhere else.
         if path.name == "_common.ps1":
             rest = code.replace(_function_body(path.read_text(encoding="utf-8"), "Import-LseApiKey"), "")
-            assert "securestring" not in rest.lower(), "_common.ps1 uses securestring outside Import-LseApiKey"
+            rest = rest.replace(_function_body(path.read_text(encoding="utf-8"), "Import-TelegramConfig"), "")
+            assert "securestring" not in rest.lower(), "_common.ps1 uses securestring outside DPAPI import helpers"
         for m in re.finditer(r"https?://", code):
             assert code[m.end():m.end() + 1] == "$", f"{path.name}: URL must take a variable host: {code[m.start():m.end() + 20]!r}"

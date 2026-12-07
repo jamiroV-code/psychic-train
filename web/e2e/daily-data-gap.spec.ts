@@ -1,23 +1,13 @@
-import { test, expect } from "@playwright/test";
-import { execFileSync } from "node:child_process";
+import { test, expect } from "./offline-fixture";
 import fs from "node:fs";
 import path from "node:path";
-import { API_BASE_URL, E2E_CACHE_ROOT } from "../playwright.config";
+import { API_BASE_URL, E2E_CACHE_ROOT, E2E_FIXTURE_MANIFEST, fixtureAction } from "./fixture-config";
 import type { ScreenerBoardResponse, ChartView, DailyDataGap } from "../lib/types/screener";
 
-const repo = path.resolve(__dirname, "../..");
-function fixture(action: "repair" | "restore") {
-  execFileSync("uv", ["run", "--project", "api", "python", "-m", "api.tests.daily_gap_e2e", action], {
-    cwd: repo, env: {
-      ...process.env, UV_FROZEN: "1", SCREENER_CACHE_ROOT: E2E_CACHE_ROOT,
-      OPENBLAS_NUM_THREADS: "1", OMP_NUM_THREADS: "1", MKL_NUM_THREADS: "1", NUMEXPR_NUM_THREADS: "1",
-    }, stdio: "pipe",
-  });
-}
 
 test("stored daily gaps persist across cache/reload, all widths, and disappear on repair offline", async ({ page, request }, testInfo) => {
   test.setTimeout(180_000);
-  const gap: DailyDataGap = JSON.parse(fs.readFileSync(path.join(E2E_CACHE_ROOT, "manifest.json"), "utf8"));
+  const gap: DailyDataGap = JSON.parse(fs.readFileSync(E2E_FIXTURE_MANIFEST, "utf8"));
   const attempts = path.join(E2E_CACHE_ROOT, "attempts.jsonl");
   const localOnly: string[] = [];
   await page.route("**/*", route => {
@@ -29,12 +19,12 @@ test("stored daily gaps persist across cache/reload, all widths, and disappear o
     return route.continue();
   });
   const getBoard = async () => {
-    const response = await request.get(`${API_BASE_URL}/api/screener/board?timeframe=4h`);
+    const response = await request.get(`${API_BASE_URL}/api/screener/board?timeframe=4h`, { headers: { Connection: "close" } });
     expect(response.ok()).toBeTruthy();
     return await response.json() as ScreenerBoardResponse;
   };
   const getChart = async () => {
-    const response = await request.get(`${API_BASE_URL}/api/screener/BTC/chart?timeframe=4h`);
+    const response = await request.get(`${API_BASE_URL}/api/screener/BTC/chart?timeframe=4h`, { headers: { Connection: "close" } });
     expect(response.ok()).toBeTruthy();
     return await response.json() as ChartView;
   };
@@ -66,7 +56,7 @@ test("stored daily gaps persist across cache/reload, all widths, and disappear o
     await page.screenshot({ path: testInfo.outputPath(`daily-gap-${width}.png`), fullPage: true });
   }
   try {
-    fixture("repair");
+    fixtureAction("repair");
     const repaired = await getChart();
     expect(repaired.daily_data_gap).toEqual({ missing_days: 0, ranges: [] });
     expect((await getBoard()).coins.find(c => c.symbol === "BTC")?.daily_data_gap?.missing_days).toBe(0);
@@ -81,7 +71,7 @@ test("stored daily gaps persist across cache/reload, all widths, and disappear o
     await expect(drill.getByText(/Daily data gap:/)).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath("daily-gap-repaired.png"), fullPage: true });
   } finally {
-    fixture("restore");
+    fixtureAction("restore");
   }
   expect(fs.readFileSync(attempts, "utf8")).toBe("");
   expect(localOnly).toEqual([]);

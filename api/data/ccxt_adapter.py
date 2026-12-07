@@ -198,8 +198,16 @@ def refresh_clock_skew(exchange) -> None:
 # construction and the ccxt call itself, never across that recursion.
 # --------------------------------------------------------------------------
 _exchange_lock = threading.RLock()
+# Weekly writes for the same key serialize; fixed stripes bound the registry
+# when callers use arbitrary ticker names. Hash collisions only add contention.
+_WEEKLY_CACHE_LOCKS = tuple(threading.Lock() for _ in range(64))
 _exchange_instance = None
 _markets_unavailable = False
+
+
+def _weekly_cache_lock_for(key: str):
+    """Return a bounded striped lock; hash collisions only add serialization."""
+    return _WEEKLY_CACHE_LOCKS[hash(key) % len(_WEEKLY_CACHE_LOCKS)]
 
 
 def _exchange():
@@ -217,6 +225,11 @@ def _exchange():
             return None
         if _exchange_instance is None:
             ex = ccxt.hyperliquid()
+            try:
+                ex.timeout = 15000
+                ex.enableRateLimit = True
+            except Exception:
+                pass
             try:
                 ex.load_markets()
             except Exception:
@@ -304,6 +317,8 @@ def _mark_symbol(symbol: str | None, bad: bool) -> None:
 
 
 def _cached_only_result(symbol, timeframe, cached, fetched_at) -> OhlcvResult:
+    if cached.empty and symbol in _known_bad_symbols:
+        return _result(symbol, timeframe, cached, "bad_symbol", None, None)
     note = None
     hook = _refresh_hook if _enqueue_refresh.get() else None
     if hook is not None and not _cache_is_fresh(cached, timeframe, fetched_at):
@@ -416,12 +431,11 @@ def _fetch_with_backoff(
     """
     for attempt in range(MAX_RETRIES):
         try:
-            return (
-                exchange.fetch_ohlcv(
+            with _exchange_lock:
+                raw = exchange.fetch_ohlcv(
                     symbol, timeframe=timeframe, since=since, limit=limit
-                ),
-                None,
-            )
+                )
+            return (raw, None)
         except ccxt.RateLimitExceeded:
             if attempt == MAX_RETRIES - 1:
                 return (None, "unavailable")
@@ -539,27 +553,37 @@ def _fetch_one(
     cache.bootstrap_cache_dirs()
     key = cache_key or symbol
 
-    # `1w` is derived from daily, never fetched. Recurse BEFORE taking any
-    # lock (gap G2) — the inner call does its own locking — and before any
-    # exchange work, since the derivation itself needs no market list.
+    # `1w` is derived from daily, never fetched. Recurse before taking the
+    # weekly-cache lock so the inner daily fetch completes independently.
     if timeframe == "1w":
         daily = _fetch_one(
             symbol, "1d", since=since, limit=limit, exchange=exchange, cache_key=cache_key, resolver=resolver
         )
         if daily.status == "bad_symbol":
             return _result(symbol, "1w", cache.read_ohlcv(key, "1w"), "bad_symbol", daily.fetched_at)
-        weekly_df = _derive_weekly_from_daily(daily.df, source=_source_label(exchange, daily.df))
-        if _cached_reads_only.get():
-            # S8: a read never writes; the worker derives and stores `1w`.
-            if weekly_df.empty:
-                weekly_df = cache.read_ohlcv(key, "1w")
-            return _result(symbol, "1w", weekly_df, daily.status, daily.fetched_at, daily.note)
-        if not weekly_df.empty:
-            # `1w` stores its daily leg's fetch time (B1).
-            cache.write_ohlcv(key, "1w", weekly_df, fetched_at=daily.fetched_at)
-        return _result(
-            symbol, "1w", cache.read_ohlcv(key, "1w"), daily.status, daily.fetched_at, daily.note
-        )
+        with _weekly_cache_lock_for(key):
+            weekly_df = _derive_weekly_from_daily(daily.df, source=_source_label(exchange, daily.df))
+            if _cached_reads_only.get():
+                # S8: a read never writes; the worker derives and stores `1w`.
+                if weekly_df.empty:
+                    weekly_df = cache.read_ohlcv(key, "1w")
+                return _result(symbol, "1w", weekly_df, daily.status, daily.fetched_at, daily.note)
+            weekly_cached = cache.read_ohlcv(key, "1w")
+            weekly_fetched_at = (
+                cache.read_fetched_at(key, "1w") if not weekly_cached.empty else None
+            )
+            if (
+                not weekly_df.empty
+                and daily.fetched_at is not None
+                and weekly_fetched_at == daily.fetched_at
+                and weekly_cached.equals(weekly_df)
+            ):
+                return _result(symbol, "1w", weekly_cached, daily.status, daily.fetched_at, daily.note)
+            if not weekly_df.empty:
+                # `1w` stores its daily leg's fetch time (B1).
+                cache.write_ohlcv(key, "1w", weekly_df, fetched_at=daily.fetched_at)
+                weekly_cached = cache.read_ohlcv(key, "1w")
+            return _result(symbol, "1w", weekly_cached, daily.status, daily.fetched_at, daily.note)
 
     cached = cache.read_ohlcv(key, timeframe)
     fetched_at = cache.read_fetched_at(key, timeframe) if not cached.empty else None
@@ -609,10 +633,9 @@ def _fetch_one(
         effective_since = since
         effective_limit = limit or DEFAULT_LIMIT
 
-    with _exchange_lock:
-        raw, failure = _fetch_with_backoff(
-            exchange, market_symbol, timeframe, effective_since, effective_limit
-        )
+    raw, failure = _fetch_with_backoff(
+        exchange, market_symbol, timeframe, effective_since, effective_limit
+    )
 
     if failure is not None:
         # Serve cache, mark the real reason — never a silent stale-reuse
@@ -706,7 +729,12 @@ def _fallback_exchange(name: str):
         if failed is not None and time.monotonic() - failed < FALLBACK_RETRY_SECONDS:
             return None
         try:
-            ex = getattr(ccxt, name)({"enableRateLimit": True})
+            ex = getattr(ccxt, name)()
+            try:
+                ex.timeout = 15000
+                ex.enableRateLimit = True
+            except Exception:
+                pass
             ex.load_markets()
         except Exception:
             _fallback_failed_at[name] = time.monotonic()
@@ -755,13 +783,21 @@ def _fallback_plan(symbol: str) -> list[tuple[str, object]]:
 
 
 def _fetch_fallback(symbol: str, timeframe: Timeframe, primary: OhlcvResult) -> OhlcvResult:
+    cached_only = _cached_reads_only.get()
+    already_queued = cached_only and primary.note == "refresh-queued"
     for name, resolver in _fallback_plan(symbol):
-        exchange = _CachedOnlyExchange(name) if _cached_reads_only.get() else _fallback_exchange(name)
+        exchange = _CachedOnlyExchange(name) if cached_only else _fallback_exchange(name)
         if exchange is None:
             continue
-        result = _fetch_one(
-            symbol, timeframe, exchange=exchange, cache_key=f"{symbol.upper()}@{name}", resolver=resolver
-        )
+        if already_queued:
+            with cached_reads_only(enqueue_refresh=False):
+                result = _fetch_one(
+                    symbol, timeframe, exchange=exchange, cache_key=f"{symbol.upper()}@{name}", resolver=resolver
+                )
+        else:
+            result = _fetch_one(
+                symbol, timeframe, exchange=exchange, cache_key=f"{symbol.upper()}@{name}", resolver=resolver
+            )
         if not result.df.empty:
             return dataclasses.replace(result, source=name)
     return primary

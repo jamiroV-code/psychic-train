@@ -51,8 +51,9 @@ class _FakeAdapter:
     prove one coin's panel never leaks another coin's values (AC-5).
     """
 
-    def __init__(self, per_symbol: dict[str, dict[str, pd.DataFrame]]):
+    def __init__(self, per_symbol: dict[str, dict[str, pd.DataFrame]], *, fetched_at=None):
         self.per_symbol = per_symbol
+        self.fetched_at = fetched_at if fetched_at is not None else pd.Timestamp("2026-10-03T14:08:30Z")
         self.calls: list[tuple[str, str]] = []
 
     def fetch_ohlcv(self, symbol, timeframe, since=None, limit=None, exchange=None):
@@ -64,6 +65,7 @@ class _FakeAdapter:
             df=df,
             insufficient_history=len(df) < 60,
             status="ok" if not df.empty else "unavailable",
+            fetched_at=self.fetched_at if not df.empty else None,
         )
 
 
@@ -85,7 +87,7 @@ def two_coin_fixture(monkeypatch):
     return fake
 
 
-def test_screener_board_grid_data_binding(two_coin_fixture):
+def test_screener_board_grid_data_binding(two_coin_fixture, isolated_cache):
     board = screener_board.build_screener_board(timeframe="1d")
     assert len(board.coins) == 2
     by_symbol = {p.symbol: p for p in board.coins}
@@ -107,6 +109,8 @@ def test_screener_board_grid_data_binding(two_coin_fixture):
     assert view.chart.available is True
     assert view.chart.price and view.chart.sma
     assert view.chart.last_bar_ts is not None and view.chart.server_time is not None
+    assert view.chart.source == "hyperliquid"
+    assert view.chart.source_info.kind == "perpetual"
 
 
 def test_board_timeframe_toggle_global_switch(two_coin_fixture):
@@ -126,10 +130,7 @@ def test_board_timeframe_toggle_global_switch(two_coin_fixture):
 
 
 def test_board_timeframe_toggle_insufficient_history(monkeypatch):
-    """AC-19: a coin with too little cached history at the requested
-    timeframe returns an unavailable chart for itself only; other coins on
-    the same response are unaffected.
-    """
+    """Short prices remain drawable; indicator warmup is independent."""
     n = 90
     per_symbol = {
         "BTC": {tf: _df(_bullish_closes(n, 100.0)) for tf in ("15m", "1h", "4h", "1d", "1w")},
@@ -145,12 +146,14 @@ def test_board_timeframe_toggle_insufficient_history(monkeypatch):
     board = screener_board.build_screener_board(timeframe="15m")
     by_symbol = {p.symbol: p for p in board.coins}
 
-    assert by_symbol["THIN"].chart.available is False
-    assert by_symbol["THIN"].chart.price == []
+    assert by_symbol["THIN"].chart.available
+    assert [bar.close for bar in by_symbol["THIN"].chart.price] == per_symbol["THIN"]["15m"].close.tolist()
+    assert by_symbol["THIN"].chart.sma == []
+    assert by_symbol["THIN"].rsi.reason == "insufficient-history"
     assert by_symbol["BTC"].chart.available is True  # unaffected by THIN's thinness
 
 
-def test_drilldown_chart_timeframe_range(two_coin_fixture):
+def test_drilldown_chart_timeframe_range(two_coin_fixture, isolated_cache):
     """AC-18: the drill-down chart honors its own `timeframe` param,
     independent of the board's own toggle.
     """

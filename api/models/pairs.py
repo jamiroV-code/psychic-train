@@ -16,6 +16,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from api.models.screener import ChartHealth
+
 PairStatus = Literal["ok", "insufficient_overlap", "coin_unavailable"]
 ComputationStatus = Literal["fresh", "stale", "results_unavailable"]
 HalfLifeState = Literal["computed", "not_mean_reverting"]
@@ -87,6 +89,7 @@ class _Envelope(BaseModel):
     stale_reason: str | None
     diagnostic_scope: DiagnosticScope = "whole_history_in_sample"
     diagnostic_disclosure: str = DIAGNOSTIC_DISCLOSURE
+    chart_health: ChartHealth | None = None
 
 
 class PairsResponse(_Envelope):

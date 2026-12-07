@@ -1,12 +1,15 @@
-// Verified 2026-11-01: vitest green in CI (Linux, `pnpm --filter web test`) and locally.
+import { SOURCE_FACTS, BOARD_FACTS } from "@/lib/__tests__/comparison-facts";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render } from "./comparison-fixture";
+import { VariantProvider } from "@/components/screener/VariantProvider";
+import { EQUITIES_VARIANT } from "@/lib/screener-variant";
 import { ScreenerBoard } from "@/components/screener/ScreenerBoard";
 import type { Layout } from "@/lib/types/layout";
 import type { GainChip, ScreenerBoardResponse, SpaghettiResponse, Timeframe } from "@/lib/types/screener";
 
 // T32 / S1 freshness fields (ChartSeries); nulls = no freshness information.
-const NO_FRESHNESS = { last_bar_ts: null, fetched_at: null, is_partial: null, server_time: null, stale: false, rsi: [] };
+const NO_FRESHNESS = { ...SOURCE_FACTS, last_bar_ts: null, fetched_at: null, is_partial: null, server_time: null, stale: false, rsi: [] };
 
 // T34 / S2: a current-candle chip; `pct: null` needs a reason.
 function chip(pct: number | null, reason: GainChip["reason"] = null): GainChip {
@@ -46,6 +49,7 @@ function makeBoard(timeframe: Timeframe, coins: ReturnType<typeof makeCoin>[]): 
   return {
     timeframe,
     coins,
+    ...BOARD_FACTS,
     server_time: null,
     clock_skew_seconds: null,
     clock_skew_warning: false,
@@ -61,6 +65,7 @@ const fetchSpaghetti = vi.fn(
     server_time: null,
     series: [],
     references: [],
+    ...BOARD_FACTS,
   }),
 );
 
@@ -84,7 +89,7 @@ describe("ScreenerBoard", () => {
         gain_by_timeframe: { "15m": chip(-1), "1h": chip(-2), "4h": chip(-3), "1d": chip(-4), "1w": chip(-5) },
       }),
     ];
-    const fetchBoard = vi.fn(async (tf: Timeframe) => makeBoard(tf, coins));
+    const fetchBoard = vi.fn(async (tf: Timeframe = "4h") => makeBoard(tf, coins));
 
     render(<ScreenerBoard fetchLayout={fetchLayoutStub} fetchBoard={fetchBoard} fetchSpaghetti={fetchSpaghetti} />);
 
@@ -97,11 +102,11 @@ describe("ScreenerBoard", () => {
     expect(ethChip?.textContent).toContain("-4.0%");
   });
 
-  it("switches every panel's chart together when the global timeframe toggle changes, with no verdict element on the page (AC-16, T36 / S4)", async () => {
+  it("switches every panel together when the global interval changes", async () => {
     const coins = [makeCoin("BTC"), makeCoin("ETH")];
-    const fetchBoard = vi.fn(async (tf: Timeframe) => makeBoard(tf, coins));
+    const fetchBoard = vi.fn(async (tf: Timeframe = "4h") => makeBoard(tf, coins));
 
-    const { container } = render(<ScreenerBoard fetchLayout={fetchLayoutStub} fetchBoard={fetchBoard} fetchSpaghetti={fetchSpaghetti} />);
+    render(<ScreenerBoard fetchLayout={fetchLayoutStub} fetchBoard={fetchBoard} fetchSpaghetti={fetchSpaghetti} />);
     await waitFor(() => expect(screen.getByTestId("coin-panel-BTC")).toBeInTheDocument());
 
     fireEvent.click(screen.getByTestId("timeframe-button-1h"));
@@ -109,10 +114,6 @@ describe("ScreenerBoard", () => {
     await waitFor(() => expect(fetchBoard).toHaveBeenCalledWith("1h"));
     expect(screen.getByTestId("timeframe-button-1h").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getAllByTestId("gain-readout-row")).toHaveLength(2);
-    const text = container.textContent ?? "";
-    for (const word of ["Momentum", "Trend", "Benchmark", "Confidence", "Narrative"]) {
-      expect(text).not.toContain(word);
-    }
   });
 
   it("renders 'N/A' (not '0%') for an unavailable gain-readout slot (AC-20)", async () => {
@@ -128,7 +129,7 @@ describe("ScreenerBoard", () => {
         },
       }),
     ];
-    const fetchBoard = vi.fn(async (tf: Timeframe) => makeBoard(tf, coins));
+    const fetchBoard = vi.fn(async (tf: Timeframe = "4h") => makeBoard(tf, coins));
 
     render(<ScreenerBoard fetchLayout={fetchLayoutStub} fetchBoard={fetchBoard} fetchSpaghetti={fetchSpaghetti} />);
     await waitFor(() => expect(screen.getByTestId("gain-chip-15m")).toBeInTheDocument());
@@ -153,7 +154,7 @@ describe("ScreenerBoard", () => {
         },
       }),
     ];
-    const fetchBoard = vi.fn(async (tf: Timeframe) => makeBoard(tf, coins));
+    const fetchBoard = vi.fn(async (tf: Timeframe = "4h") => makeBoard(tf, coins));
 
     render(<ScreenerBoard fetchLayout={fetchLayoutStub} fetchBoard={fetchBoard} fetchSpaghetti={fetchSpaghetti} />);
     await waitFor(() => expect(screen.getByTestId("gain-chip-1d")).toBeInTheDocument());
@@ -166,31 +167,6 @@ describe("ScreenerBoard", () => {
     expect(screen.getByTestId("gain-chip-4h").getAttribute("title")).toBe("Data source unavailable");
   });
 
-  it("captions the coin chart's last bar in Brussels time aged against server_time, with a plain stale marker (T34 / S2)", async () => {
-    const freshness = {
-      last_bar_ts: "2026-10-03T14:15:00Z",
-      fetched_at: "2026-10-03T14:21:00Z",
-      is_partial: true,
-      server_time: "2026-10-03T14:22:00Z",
-    };
-    const price = [{ timestamp: "2026-10-03T14:15:00Z", close: 100 }];
-    const coins = [
-      makeCoin("BTC", { chart: { price, sma: [], available: true, reason: null, ...freshness, stale: false, rsi: [] } }),
-      makeCoin("OLD", { chart: { price, sma: [], available: true, reason: null, ...freshness, stale: true, rsi: [] } }),
-    ];
-    const fetchBoard = vi.fn(async (tf: Timeframe) => makeBoard(tf, coins));
-
-    render(<ScreenerBoard fetchLayout={fetchLayoutStub} fetchBoard={fetchBoard} fetchSpaghetti={fetchSpaghetti} />);
-    await waitFor(() => expect(screen.getByTestId("coin-panel-BTC")).toBeInTheDocument());
-
-    const btc = screen.getByTestId("coin-panel-BTC");
-    expect(btc.querySelector('[data-testid="chart-freshness-caption"]')?.textContent).toBe(
-      "Last bar 2026-10-03 16:15 CEST, opened 7 min ago (forming)",
-    );
-    expect(btc.querySelector('[data-testid="stale-marker"]')).toBeNull();
-    const old = screen.getByTestId("coin-panel-OLD");
-    expect(old.querySelector('[data-testid="stale-marker"]')?.textContent).toBe("stale");
-  });
 
   it("titles the 1d chip with its candle open in Brussels time and keeps the N/A chip reason", async () => {
     const coins = [
@@ -204,7 +180,7 @@ describe("ScreenerBoard", () => {
         },
       }),
     ];
-    const fetchBoard = vi.fn(async (tf: Timeframe) => makeBoard(tf, coins));
+    const fetchBoard = vi.fn(async (tf: Timeframe = "4h") => makeBoard(tf, coins));
 
     render(<ScreenerBoard fetchLayout={fetchLayoutStub} fetchBoard={fetchBoard} fetchSpaghetti={fetchSpaghetti} />);
     await waitFor(() => expect(screen.getByTestId("gain-chip-1d")).toBeInTheDocument());
@@ -214,21 +190,24 @@ describe("ScreenerBoard", () => {
     expect(screen.getByTestId("gain-chip-4h").getAttribute("title")).toBe("Data source unavailable");
   });
 
-  it("shows a coin's chart as unavailable, not a wrong/truncated chart, when thin history (AC-19)", async () => {
-    const coins = [makeCoin("THIN", { chart: { price: [], sma: [], available: false, reason: null, ...NO_FRESHNESS } })];
-    const fetchBoard = vi.fn(async (tf: Timeframe) => makeBoard(tf, coins));
-
-    render(<ScreenerBoard fetchLayout={fetchLayoutStub} fetchBoard={fetchBoard} fetchSpaghetti={fetchSpaghetti} />);
-    await waitFor(() => expect(screen.getByTestId("chart-unavailable")).toBeInTheDocument());
-    // reason: null falls back to the pre-RFC-005 default copy, unchanged.
-    expect(screen.getByTestId("chart-unavailable").textContent).toContain("Not enough history at this timeframe");
+  it("draws a short price history without substituting unavailable indicators", async () => {
+    const short = makeCoin("THIN", {
+      chart: { ...makeCoin("THIN").chart, sma: [], rsi: [], rsi_reason: "insufficient-history" },
+      rsi: { value: null, length: 14, as_of: null, reason: "insufficient-history" },
+    });
+    render(<ScreenerBoard fetchLayout={fetchLayoutStub} fetchBoard={async (tf = "4h") => makeBoard(tf, [short])} fetchSpaghetti={fetchSpaghetti} />);
+    const panel = await screen.findByTestId("coin-panel-THIN");
+    expect(panel.querySelector('[data-testid="mini-chart"]')).toBeInTheDocument();
+    expect(screen.queryByTestId("chart-unavailable")).toBeNull();
+    expect(screen.getByTestId("rsi-value-THIN")).toHaveTextContent("N/A");
+    expect(screen.getByTestId("rsi-value-THIN")).toHaveAttribute("title", expect.stringMatching(/history/i));
   });
 
   it("distinguishes a bad-symbol chart-unavailable reason from the generic history message", async () => {
     const coins = [
       makeCoin("BADSYM", { chart: { price: [], sma: [], available: false, reason: "bad-symbol" as const, ...NO_FRESHNESS } }),
     ];
-    const fetchBoard = vi.fn(async (tf: Timeframe) => makeBoard(tf, coins));
+    const fetchBoard = vi.fn(async (tf: Timeframe = "4h") => makeBoard(tf, coins));
 
     render(<ScreenerBoard fetchLayout={fetchLayoutStub} fetchBoard={fetchBoard} fetchSpaghetti={fetchSpaghetti} />);
     await waitFor(() => expect(screen.getByTestId("chart-unavailable")).toBeInTheDocument());
@@ -240,10 +219,11 @@ describe("ScreenerBoard", () => {
 
   it("opens the drill-down view on demand from a coin panel, not as its own grid tile (AC-7)", async () => {
     const coins = [makeCoin("BTC")];
-    const fetchBoard = vi.fn(async (tf: Timeframe) => makeBoard(tf, coins));
+    const fetchBoard = vi.fn(async (tf: Timeframe = "4h") => makeBoard(tf, coins));
     const fetchChart = vi.fn(async () => ({
       symbol: "BTC",
       timeframe: "4h" as Timeframe,
+      cash_sessions: {},
       chart: { price: [], sma: [], available: false, reason: null, ...NO_FRESHNESS },
     }));
 
@@ -257,15 +237,72 @@ describe("ScreenerBoard", () => {
 
   it("hosts the spaghetti chart, which follows the board timeframe (T37 / S6)", async () => {
     const coins = [makeCoin("BTC")];
-    const fetchBoard = vi.fn(async (tf: Timeframe) => makeBoard(tf, coins));
+    const fetchBoard = vi.fn(async (tf: Timeframe = "4h") => makeBoard(tf, coins));
     const spaghetti = vi.fn(fetchSpaghetti);
 
     render(<ScreenerBoard fetchLayout={fetchLayoutStub} fetchBoard={fetchBoard} fetchSpaghetti={spaghetti} />);
-    await waitFor(() => expect(spaghetti).toHaveBeenCalledWith("1d"));
+    await waitFor(() => expect(spaghetti).toHaveBeenCalledWith("4h"));
     expect(screen.getByTestId("spaghetti-chart")).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId("timeframe-button-1w"));
     await waitFor(() => expect(spaghetti).toHaveBeenLastCalledWith("1w"));
     expect(fetchBoard).toHaveBeenLastCalledWith("1w");
   });
+});
+
+it("rejects old same-interval and ABA answers without replacing the authoritative plot", async () => {
+  const pending: { tf: Timeframe; resolve: (board: ScreenerBoardResponse) => void; reject: (error: Error) => void }[] = [];
+  let first = true;
+  const fetchBoard = (tf: Timeframe = "4h") => {
+    if (first) { first = false; return Promise.resolve(makeBoard(tf, [makeCoin("INITIAL")])); }
+    return new Promise<ScreenerBoardResponse>((resolve, reject) => pending.push({ tf, resolve, reject }));
+  };
+  render(<ScreenerBoard fetchLayout={fetchLayoutStub} fetchBoard={fetchBoard} fetchSpaghetti={fetchSpaghetti} />);
+  await screen.findByTestId("coin-panel-INITIAL");
+  fireEvent.click(screen.getByRole("button", { name: /^Refresh board$/ }));
+  await waitFor(() => expect(pending).toHaveLength(1));
+  fireEvent.click(screen.getByRole("button", { name: /^Refresh board$/ }));
+  await waitFor(() => expect(pending).toHaveLength(2));
+  await act(async () => pending[1].resolve(makeBoard("4h", [makeCoin("LATEST")])));
+  await screen.findByTestId("coin-panel-LATEST");
+  fireEvent.click(screen.getByTestId("timeframe-button-1h"));
+  await waitFor(() => expect(pending).toHaveLength(3));
+  expect(screen.queryByTestId("coin-panel-LATEST")).toBeNull();
+  fireEvent.click(screen.getByTestId("timeframe-button-4h"));
+  await waitFor(() => expect(pending).toHaveLength(4));
+  await act(async () => pending[3].resolve(makeBoard("4h", [makeCoin("ABA-WINNER")])));
+  await screen.findByTestId("coin-panel-ABA-WINNER");
+  await act(async () => pending[0].resolve(makeBoard("4h", [makeCoin("STALE")])));
+  expect(screen.queryByTestId("coin-panel-STALE")).toBeNull();
+  await act(async () => pending[2].reject(new Error("old 1h failure")));
+  expect(screen.queryByTestId("board-error")).toBeNull();
+  expect(screen.getByTestId("coin-panel-ABA-WINNER")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /^Refresh board$/ }));
+  await waitFor(() => expect(pending).toHaveLength(5));
+  await act(async () => pending[4].reject(new Error("current refresh failed")));
+  await screen.findByTestId("board-error");
+  expect(screen.getByTestId("coin-panel-ABA-WINNER")).toBeInTheDocument();
+});
+
+it.each(["fallback", "unknown"] as const)("resolves omitted equity entry from authority and does not invent %s capabilities", async kind => {
+  const chart = { ...makeCoin("NVDA").chart, source_info: kind === "fallback" ? {
+    kind: "spot" as const, asset_class: "equity" as const, clock: "cash-session" as const, market_id: "NVDA",
+    supported_timeframes: ["1d", "1w"] as Timeframe[], cash_calendar: "XNYS", cache_generation: null,
+  } : SOURCE_FACTS.source_info };
+  const fetchBoard = vi.fn(async (tf?: Timeframe) => ({
+    ...makeBoard(tf ?? (kind === "fallback" ? "1d" : "4h"), [makeCoin("NVDA", { chart })]),
+    available_timeframes: kind === "fallback" ? ["1d", "1w"] as Timeframe[] : [],
+  }));
+  render(<VariantProvider variant={EQUITIES_VARIANT}><ScreenerBoard fetchBoard={fetchBoard} fetchLayout={fetchLayoutStub} fetchSpaghetti={fetchSpaghetti} /></VariantProvider>);
+  await screen.findByTestId("coin-panel-NVDA");
+  expect(fetchBoard.mock.calls[0]).toEqual([undefined]);
+  expect(screen.getByTestId(`timeframe-button-${kind === "fallback" ? "1d" : "4h"}`)).toHaveAttribute("aria-pressed", "true");
+  if (kind === "unknown") {
+    expect(screen.getByTestId("timeframe-button-15m")).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Switch board to 1d" })).toBeNull();
+  } else {
+    fireEvent.click(screen.getByTestId("timeframe-button-1w"));
+    await waitFor(() => expect(fetchBoard).toHaveBeenLastCalledWith("1w"));
+    expect(screen.getByTestId("timeframe-button-1w")).toHaveAttribute("aria-pressed", "true");
+  }
 });

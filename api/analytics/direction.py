@@ -5,6 +5,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 
 from api.analytics import direction_sources
+from api.analytics.chart_health import chart_health_for_status
 from api.data import direction_store as store
 from api.models.direction import DirectionConfig
 
@@ -132,10 +133,38 @@ def snapshot():
                                'config_version': event['payload']['state']['config_version'], 'result': result}
         if len(prior) == len(LANES):
             break
+    evaluated = evaluate(state, catalogue)
+    generated = store.utc_now()
+    cat_dates = [s['data_day'] for s in catalogue if s.get('data_day')]
+    as_of_day = max(cat_dates) if cat_dates else None
+    if state['config'] is None:
+        ok_cnt = sum(1 for s in catalogue if s.get('status') == 'ok')
+        if ok_cnt == 0:
+            agg_status, agg_reason = 'unavailable', 'no-direction-sources'
+        elif ok_cnt < len(catalogue):
+            agg_status, agg_reason = 'warning', 'partial-direction-sources'
+        else:
+            agg_status, agg_reason = 'ok', None
+    else:
+        lane_statuses = [v['status'] for v in evaluated['lanes'].values()]
+        if all(st in ('unconfigured', 'insufficient', 'cycle-unavailable') for st in lane_statuses):
+            agg_status, agg_reason = 'unavailable', 'direction-lanes-unavailable'
+        elif any(st in ('stale', 'insufficient', 'cycle-unavailable', 'conflicted') for st in lane_statuses):
+            agg_status, agg_reason = 'warning', 'direction-lane-degraded'
+        else:
+            agg_status, agg_reason = 'ok', None
     return {'revision': events[-1]['revision'] if events else 'empty', 'history_status': 'ok' if events else 'empty',
-            'generated_utc': store.utc_now(), 'config': state['config'], 'config_version': state['config_version'],
-            'catalogue': catalogue, **evaluate(state, catalogue),
-            'prior_readings': prior}
+            'generated_utc': generated, 'config': state['config'], 'config_version': state['config_version'],
+            'catalogue': catalogue, **evaluated,
+            'prior_readings': prior,
+            'chart_health': chart_health_for_status(
+                agg_status,
+                source='direction_workbench',
+                as_of=as_of_day,
+                fetched_at=generated,
+                reason=agg_reason,
+                dataset_id='direction_workbench',
+            ).model_dump()}
 
 
 def _validate_config(config, catalogue):

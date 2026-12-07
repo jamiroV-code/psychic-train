@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ChartStatus } from "@/components/chart/ChartStatus";
 import { barsUsed, fmt2, fmtCorr, fmtVol, sparklinePaths, statePhrase } from "@/lib/pair-trading/co-movement";
 import { formatWhen } from "@/lib/pair-trading/format-value-state";
 import type { Sourced } from "@/lib/types/pair-trading/common";
@@ -83,7 +84,22 @@ export function CoMoveBlock({ symbol, fetchGrid }: {
               ))}
             </tbody>
           </table>
-          <p style={{ margin: "6px 0 2px" }}>Rolling 30-day correlation of {data.history_tf} returns, one point per day over 90 days (scale −0.2 to 1.0):</p>
+          <div className="pt-chart-head" style={{ margin: "6px 0 2px" }}>
+            <span className="pt-chart-head__title">Rolling 30-day correlation ({data.history_tf})</span>
+            <ChartStatus
+              health={{
+                state: data.sources.some((s) => s.state !== "ok") ? "warning" : "current",
+                reasons: data.sources.filter((s) => s.state !== "ok").map((s) => `${s.source_id}:${s.state}`),
+              }}
+              source={data.source_id ?? (data.sources.map((s) => s.label).filter(Boolean).join(", ") || null)}
+              asOf={data.history_times.at(-1) ?? null}
+              fetchedAt={data.generated_at}
+              reason={data.sources.find((s) => s.state !== "ok")?.state ?? null}
+              serverTime={data.generated_at}
+              testId="pt-cm-block-chart-status"
+            />
+          </div>
+          <p style={{ margin: "0 0 4px" }}>Rolling 30-day correlation of {data.history_tf} returns, one point per day over 90 days (scale −0.2 to 1.0):</p>
           <div className="analytic-plot pt-spark" style={{ display: "flex", alignItems: "stretch", gap: 6 }}>
             <div className="pt-muted" style={{ position: "relative", width: 28, height: 60, fontSize: 12, lineHeight: 1, textAlign: "right" }}
               data-testid="pt-cm-spark-range">

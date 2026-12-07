@@ -28,11 +28,13 @@ function runPlaywright(testArgs, env) {
 
 function runDailyGap(testArgs) {
   const cacheRoot = path.join(os.tmpdir(), `d18-e2e-${randomUUID()}`);
-  const status = runPlaywright(testArgs, {
+  const d18Env = {
     ...process.env,
     D18_E2E: "1",
     E2E_CACHE_ROOT: cacheRoot,
-  });
+  };
+  delete d18Env.COMPARISON_E2E;
+  const status = runPlaywright(testArgs, d18Env);
   try {
     rmSync(cacheRoot, { recursive: true, force: true });
   } catch (error) {

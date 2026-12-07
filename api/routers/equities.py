@@ -14,21 +14,23 @@ from __future__ import annotations
 import logging
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel
 
 from api.analytics import equities_board
 from api.data import equities_refresh
 from api.data import equities_store
+from api.data import freshness_supervisor
 from api.data import layout as layout_store
 from api.models.screener import ChartView, ScreenerBoardResponse, SpaghettiResponse
+from api.routers.freshness import attach_freshness_headers, enforce_legacy_retry_guards
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/equities", tags=["equities"])
 
 _SECTION = "equities"
-EquityTimeframe = Literal["1d", "1w"]
+EquityTimeframe = Literal["15m", "1h", "4h", "1d", "1w"]
 
 
 class EquitiesResponse(BaseModel):
@@ -46,7 +48,7 @@ def get_equities() -> EquitiesResponse:
 
 
 @router.post("", response_model=EquitiesResponse)
-def add_equity(body: AddTickerRequest) -> EquitiesResponse:
+def add_equity(body: AddTickerRequest, response: Response) -> EquitiesResponse:
     try:
         ticker = equities_store.normalize_ticker(body.symbol)
         before = equities_store.load_tickers()
@@ -55,9 +57,10 @@ def add_equity(body: AddTickerRequest) -> EquitiesResponse:
         raise HTTPException(status_code=422, detail=f"invalid ticker: {body.symbol!r}")
     except equities_store.TickerLimitError:
         raise HTTPException(status_code=409, detail=equities_store.CAP_MESSAGE)
-    if ticker not in before:
+    added = ticker not in before
+    if added:
         try:
-            equities_refresh.request_refresh_now()
+            equities_refresh.request_now()
         except Exception as exc:
             logger.warning("equities refresh not started after adding %s: %s", ticker, type(exc).__name__)
         if body.group_id is not None:
@@ -65,11 +68,17 @@ def add_equity(body: AddTickerRequest) -> EquitiesResponse:
                 layout_store.place_coin(_SECTION, ticker, body.group_id)
             except Exception:
                 logger.warning("layout not updated after adding %s", ticker, exc_info=True)
+    attach_freshness_headers(
+        response,
+        domain="equities" if added else None,
+        symbol=ticker if added else None,
+        enqueue=added,
+    )
     return EquitiesResponse(tickers=tickers)
 
 
 @router.delete("/{ticker}", response_model=EquitiesResponse)
-def remove_equity(ticker: str) -> EquitiesResponse:
+def remove_equity(ticker: str, response: Response) -> EquitiesResponse:
     try:
         tickers = equities_store.remove_ticker(ticker)
     except (equities_store.TickerNotFoundError, equities_store.InvalidTickerError):
@@ -78,16 +87,17 @@ def remove_equity(ticker: str) -> EquitiesResponse:
         layout_store.drop_coin(_SECTION, ticker.strip().upper())
     except Exception:
         logger.warning("layout not updated after removing %s", ticker, exc_info=True)
+    attach_freshness_headers(response, dataset_id="equities_bars", reason="equity_removed", enqueue=False)
     return EquitiesResponse(tickers=tickers)
 
 
 @router.get("/board", response_model=ScreenerBoardResponse)
-def get_board(timeframe: EquityTimeframe = Query(default="1d")) -> ScreenerBoardResponse:
+def get_board(timeframe: EquityTimeframe | None = Query(default=None)) -> ScreenerBoardResponse:
     return equities_board.build_board(timeframe=timeframe)
 
 
 @router.get("/spaghetti", response_model=SpaghettiResponse)
-def get_spaghetti(timeframe: EquityTimeframe = Query(default="1d")) -> SpaghettiResponse:
+def get_spaghetti(timeframe: EquityTimeframe = Query(default="4h")) -> SpaghettiResponse:
     return equities_board.build_spaghetti(timeframe=timeframe)
 
 
@@ -97,11 +107,17 @@ def get_status() -> dict:
 
 
 @router.post("/refresh", status_code=202)
-def post_refresh() -> dict:
-    # S9E: wakes the market-hours worker when it runs, else a background pass.
-    return equities_refresh.request_now()
+def post_refresh(response: Response) -> dict:
+    # Enforce supervisor lock/budget/breaker/cooldown guards, then wake the worker/pass.
+    sup = freshness_supervisor.current_supervisor()
+    enforce_legacy_retry_guards("equities_bars", consume_cooldown=(sup is not None and sup.running))
+    out = equities_refresh.request_now()
+    attach_freshness_headers(response, enqueue=False)
+    if sup is not None and sup.running:
+        response.headers["X-Freshness-In-Flight"] = "true"
+    return out
 
 
 @router.get("/{ticker}/chart", response_model=ChartView)
-def get_chart_view(ticker: str, timeframe: EquityTimeframe = Query(default="1d")) -> ChartView:
+def get_chart_view(ticker: str, timeframe: EquityTimeframe = Query(default="4h")) -> ChartView:
     return equities_board.build_chart_view(ticker, timeframe=timeframe)

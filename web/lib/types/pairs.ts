@@ -1,3 +1,5 @@
+import type { ChartHealth } from "@/lib/types/screener";
+
 /**
  * Pair screener API contract — a TypeScript mirror of api/models/pairs.py
  * (cointegration-screener RFC-003). Two levels of status, never merged:
@@ -67,6 +69,7 @@ export interface PairsEnvelope {
   stale_reason: string | null;
   diagnostic_scope: "whole_history_in_sample";
   diagnostic_disclosure: string;
+  chart_health?: ChartHealth | null;
 }
 
 export interface PairsResponse extends PairsEnvelope {

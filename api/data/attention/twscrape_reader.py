@@ -37,6 +37,10 @@ Owner procedures (exact commands in the W8d2 report):
   put the cookie string in the environment variable `X_REFRESH_COOKIES` (never on the command line) and run
   `python -m api.data.attention.twscrape_reader --refresh-cookies <label>`; it records the refresh time for the
   cookie age in the health line and sets the file to owner-only on POSIX. Then remove the variable.
+- Session harvest (S-Cookie-X, default off): `--harvest-cookies <label> [--interactive]` opens X once in that
+  account's collector browser profile (S-Cookie-C helper, the account's admitted route, never typing a
+  credential) and hands a logged-in session's `auth_token`/`ct0` in memory to the same upsert. Automatic use is at
+  most once per account per UTC day (pool key `harvest_day`); `--interactive` is the owner's manual login.
 """
 from __future__ import annotations
 
@@ -323,7 +327,7 @@ def env_guard(env: Mapping[str, str], *, fallback: bool = False, selected_backen
 def service_env(base: Mapping[str, str], *, private_tmp: Path, fallback: bool = False) -> dict:
     """The X process environment: the required switches, no proxy, a private temporary directory, and
     `TWS_HTTP_BACKEND=curl` only for the fallback child."""
-    proxies = {v.upper() for v in xr.PROXY_VARS}
+    proxies = {v.upper() for v in xr.PROXY_VARS} | {"SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE"}
     env = {k: v for k, v in base.items() if k.upper() not in proxies and k.upper() != "TWS_HTTP_BACKEND"}
     env.update(REQUIRED_ENV)
     env.update(dict.fromkeys(TMP_VARS, str(private_tmp)))
@@ -373,10 +377,14 @@ def accounts_problems(config: CollectorConfig, *, repo_root: Path = REPO_ROOT, p
     d = Path(raw)
     if not d.is_absolute():
         return ["accounts_path_not_absolute"]
-    if _inside(d, repo_root):
-        return ["accounts_path_in_repo"]
-    if not d.is_dir():
-        return ["accounts_path_missing"]
+    try:
+        if _inside(d, repo_root):
+            return ["accounts_path_in_repo"]
+        if not d.is_dir():
+            return ["accounts_path_missing"]
+        d = web_queries.guard_account_directory(raw, config.x_accounts, repo_root=repo_root)
+    except ValueError:
+        return ["accounts_path_invalid"]
     labels = list(config.x_accounts)
     if not 1 <= len(labels) <= config.x_pool_max:
         return ["pool_size"]
@@ -393,16 +401,17 @@ def accounts_problems(config: CollectorConfig, *, repo_root: Path = REPO_ROOT, p
                 return ["permissions"]
     return []
 
-
 def _ages_path(config: CollectorConfig) -> Path:
-    return Path(config.x_accounts_db_path) / COOKIE_AGES
+    return web_queries.guard_account_directory(config.x_accounts_db_path, config.x_accounts) / COOKIE_AGES
 
 
 def cookie_ages(config: CollectorConfig, *, now: datetime) -> dict[str, int | None]:
     """Whole days since each account's last cookie refresh (None: never refreshed through `refresh_cookies`)."""
+    from api.data.attention import x_proxy as xp
+    from api.data.attention.x_proxy_private import read_bounded
     try:
-        seen = json.loads(_ages_path(config).read_text(encoding="utf-8")) if config.x_accounts_db_path else {}
-    except (OSError, ValueError):
+        seen = xp.strict_json(read_bounded(_ages_path(config), xp.SMALL_LIMIT)) if config.x_accounts_db_path else {}
+    except (OSError, ValueError, xp.ProxyFailure):
         seen = {}
     out = {}
     for label in config.x_accounts:
@@ -428,6 +437,8 @@ class Library:
 
 def load_library() -> Library:
     """Import the wrapped surface of twscrape (call only after `env_guard` passed)."""
+    for variable in ("SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE"):
+        os.environ.pop(variable, None)
     import twscrape
     from twscrape.models import parse_tweets
 
@@ -440,12 +451,18 @@ def load_library() -> Library:
 class IdentityAdapter:
     """Bind verified process transport and account identity at both upstream factory references."""
 
-    def __init__(self, style: str, identities: Mapping[str, Mapping[str, str]]):
+    def __init__(self, style: str, identities: Mapping[str, Mapping[str, str]], *, runtime=None):
         self.style = style
         self.identities = {label: dict(value) for label, value in identities.items()}
         self._label = contextvars.ContextVar("x_transport_label", default=None)
         self._items = {}
         self._installed = False
+        self.runtime = runtime
+        self._route_failures = {}
+        # Observe-only (REF-X rec 8, §3.2): rotated `ct0` values seen on responses; None = never observed. A rotated
+        # value replaces the old one inside the live client only; it is never written back to the account.
+        self.ct0_rotations_seen = None
+        self._db_guard = None
 
     @contextlib.contextmanager
     def bind(self, label: str):
@@ -455,8 +472,86 @@ class IdentityAdapter:
         finally:
             self._label.reset(token)
 
+    def ensure_current(self, label):
+        if self.runtime is None or self.runtime.snapshot.policy is None or getattr(self.runtime, "child_frozen", False):
+            return
+        from api.data.attention import x_proxy as xp
+        reason = None
+        try:
+            current = self.runtime.snapshot_loader(self.runtime.config_path, repo_root=self.runtime.repo_root)
+            xp.require(current.roles == self.runtime.snapshot.private_snapshot.roles, "proxy_revision")
+        except xp.ProxyFailure as error:
+            reason = error.reason
+        if reason is not None:
+            self._route_failures[label] = reason
+            self.runtime.admissions.pop(label, None)
+            raise self._route_abort(reason)
+
     def install(self):
         from twscrape import account, http, queue_client, xclid
+        from api.data.attention import x_proxy as xp
+
+        class RouteAbort(queue_client.AbortReqError):
+            def __init__(self, reason):
+                self.proxy_reason = reason if isinstance(reason, str) and reason in xp.REASONS else "proxy_transport"
+                super().__init__(self.proxy_reason)
+
+        class DirectAbort(queue_client.AbortReqError):
+            failure_kind = "api"
+            def __init__(self):
+                super().__init__("transport_failed")
+
+        self._route_abort = RouteAbort
+        self._curl_retries = http._CURL_MAX_RETRIES
+        self._http = http
+
+        adapter = self
+
+        class RoutedClient(http.HttpClient):
+            def __init__(self, label, client, *, curl, routed=True):
+                self.label, self.client, self.curl, self.routed = label, client, curl, routed
+                self.backend = "curl" if curl else "httpx"
+
+            @property
+            def headers(self):
+                return self.client.headers
+
+            @property
+            def cookies(self):
+                return self.client.cookies
+
+            async def request(self, method, url, **kwargs):
+                from api.data.attention.x_proxy_curl import cookie_values, scope_cookies
+                reason = adapter._route_failures.get(self.label)
+                if reason:
+                    raise RouteAbort(reason)
+                previous = cookie_values(self.client.cookies)
+                if "x-csrf-token" in self.client.headers and "ct0" in previous:
+                    self.client.headers["x-csrf-token"] = previous["ct0"]
+                try:
+                    if self.routed:
+                        xp.require(adapter.runtime.admitted(self.label), "proxy_revision")
+                    if self.curl:
+                        response = await self.client.request(method, url, **kwargs)
+                    else:
+                        import asyncio
+                        async with asyncio.timeout(10):
+                            response = http.Response(await self.client.request(method, url, **kwargs))
+                except Exception as error:
+                    reason = error.reason if isinstance(error, xp.ProxyFailure) else "proxy_transport"
+                else:
+                    rotated = "ct0" in scope_cookies(self.client.cookies, previous)
+                    if "ct0" in previous:
+                        adapter.ct0_rotations_seen = (adapter.ct0_rotations_seen or 0) + rotated
+                    return response
+                if not self.routed:
+                    raise DirectAbort() from None
+                adapter._route_failures[self.label] = reason
+                adapter.runtime.admissions.pop(self.label, None)
+                raise RouteAbort(reason) from None
+
+            async def aclose(self):
+                await self.client.aclose()
 
         try:
             factory = http.make_client
@@ -480,6 +575,11 @@ class IdentityAdapter:
         self._factory = factory
         self._get = self._store.__dict__["get"]
 
+        def scoped_jar(cookies):
+            import httpx
+            from api.data.attention.x_proxy_curl import seed_cookies
+            return seed_cookies(httpx.Cookies(), cookies)
+
         def make_client(backend=None, *, proxy=None, headers=None, cookies=None, seed=None):
             label = self._label.get()
             identity = self.identities.get(label)
@@ -493,30 +593,84 @@ class IdentityAdapter:
                 for key in supplied:
                     if key.lower() == "x-twitter-client-language":
                         supplied[key] = identity["accept_language"].split(",", 1)[0].split(";", 1)[0].split("-", 1)[0].lower()
-            client = factory(backend="httpx" if self.style == "plain" else "curl", proxy=proxy,
-                             headers=supplied, cookies=cookies, seed=seed)
-            if self.style == "curl" and identity is not None:
-                session = getattr(client, "_session", None)
-                if session is None or not hasattr(session, "impersonate"):
-                    raise XStartRefused(["identity_adapter_incompatible"])
-                session.impersonate = identity["impersonation_target"]
-            return client
+            if self.runtime is not None and self.runtime.snapshot.policy is not None:
+                snapshot = self.runtime.snapshot
+                if label not in snapshot.assignments or not self.runtime.admitted(label):
+                    raise RouteAbort("proxy_revision")
+                route = snapshot.assignments[label].route
+                supplied = {k: v for k, v in supplied.items() if k.lower() not in ("accept-language", "x-twitter-client-language")}
+                language = snapshot.assignments[label].accept_language
+                supplied["accept-language"] = language
+                supplied["x-twitter-client-language"] = language.split(",", 1)[0].split(";", 1)[0].split("-", 1)[0].lower()
+                if self.style == "plain":
+                    from api.data.attention.x_proxy_transport import client as route_client
+                    supplied["user-agent"] = http._resolve_browser(supplied.get("user-agent"), seed=seed)[0]
+                    client = route_client(route, snapshot.policy, headers=supplied, cookies=scoped_jar(cookies))
+                else:
+                    from api.data.attention.x_proxy_curl import CurlRouteClient
+                    client = CurlRouteClient(route, snapshot.policy,
+                        target=identity["impersonation_target"] if identity else http._resolve_browser(supplied.get("user-agent"))[1],
+                        headers=supplied, cookies=cookies)
+                return RoutedClient(label, client, curl=self.style == "curl")
+            if proxy is not None:
+                raise XStartRefused(["unexpected_account_proxy"])
+            if self.style == "plain":
+                from api.data.attention.x_proxy_transport import direct_client
+                supplied["user-agent"] = http._resolve_browser(supplied.get("user-agent"), seed=seed)[0]
+                client = direct_client(headers=supplied, cookies=scoped_jar(cookies))
+            else:
+                from api.data.attention.x_proxy_curl import CurlRouteClient
+                client = CurlRouteClient(None, None,
+                    target=identity["impersonation_target"] if identity else http._resolve_browser(supplied.get("user-agent"))[1],
+                    headers=supplied, cookies=cookies)
+            return RoutedClient(label, client, curl=self.style == "curl", routed=False)
 
         async def get(_cls, username, proxy=None, cookies=None, fresh=False):
-            if not self.identities:
+            if not self.identities and (self.runtime is None or self.runtime.snapshot.policy is None):
                 return await self._get.__func__(_cls, username, proxy=proxy, cookies=cookies, fresh=fresh)
             label = self._label.get()
             identity = self.identities.get(label)
-            if identity is None:
+            if identity is None and self.identities:
                 raise XStartRefused(["identity_context_missing"])
-            key = (label, tuple(sorted(identity.items())), username)
+            revision = self.runtime.snapshot.revisions.get(label) if self.runtime else None
+            key = (label, revision, tuple(sorted((identity or {}).items())), username)
             if not fresh and key in self._items:
                 return self._items[key]
-            result = await xclid.XClIdGen.create(proxy=proxy, cookies=cookies)
+            try:
+                result = await xclid.XClIdGen.create(proxy=proxy, cookies=cookies)
+            except Exception:
+                if label in self._route_failures:
+                    raise RouteAbort(self._route_failures[label]) from None
+                raise
+            if label in self._route_failures:
+                raise RouteAbort(self._route_failures[label])
             self._items[key] = result
             return result
 
+        self._queue_client = queue_client.QueueClient
+        self._check_rep = self._queue_client._check_rep
+        original_check = self._check_rep
+
+        async def check_rep(client, response):
+            try:
+                await original_check(client, response)
+            except queue_client.GqlFeaturesOutdatedError:
+                failure = DirectAbort()
+                failure.failure_kind = "gql_outdated"
+                raise failure from None
+
+        if self.runtime is not None:
+            from api.data.attention.x_proxy_sqlite import DatabaseGuard
+            refusal = None
+            try:
+                self._db_guard = DatabaseGuard(self.runtime, RouteAbort, self._label)
+            except xp.ProxyFailure as error:
+                refusal = error.reason
+            if refusal is not None:
+                raise XStartRefused([refusal])
+        self._queue_client._check_rep = check_rep
         account._make_http_client = xclid._make_http_client = make_client
+        http._CURL_MAX_RETRIES = 0
         self._store.get = classmethod(get)
         self._installed = True
 
@@ -524,14 +678,31 @@ class IdentityAdapter:
         if self._installed:
             self._account._make_http_client = self._xclid._make_http_client = self._factory
             self._store.get = self._get
+            self._queue_client._check_rep = self._check_rep
             self._items.clear()
             self._installed = False
+            self._http._CURL_MAX_RETRIES = self._curl_retries
+            self._route_failures.clear()
+            if self._db_guard is not None:
+                self._db_guard.close()
+                self._db_guard = None
 
 
 def map_exception(exc: BaseException, lib: Library) -> xr.ReaderFailure:
     """The W8d1 failure kind of a library exception; the message is read for its prefix only and dropped."""
+    from api.data.attention.x_proxy import ProxyFailure
     if isinstance(exc, xr.ReaderFailure):
-        return exc
+        text = {"cloudflare": xr.CLOUDFLARE_PREFIX, "html": xr.HTML_PREFIX}.get(exc.abort)
+        return xr.ReaderFailure(exc.kind, text=text, status=exc.status,
+                                proxy_reason=exc.proxy_reason, charged_reads=exc.charged_reads, codes=exc.codes)
+    if isinstance(exc, ProxyFailure):
+        return xr.ReaderFailure("proxy", proxy_reason=exc.reason)
+    reason = getattr(exc, "proxy_reason", None)
+    kind = getattr(exc, "failure_kind", None)
+    if kind in xr.FAILURE_KINDS:
+        return xr.ReaderFailure(kind)
+    if isinstance(reason, str) and reason in xr.PROXY_REASONS:
+        return xr.ReaderFailure("proxy", proxy_reason=reason)
     if isinstance(exc, lib.NoAccountError):
         return xr.ReaderFailure("no_account")
     if isinstance(exc, lib.GqlFeaturesOutdatedError):
@@ -539,7 +710,9 @@ def map_exception(exc: BaseException, lib: Library) -> xr.ReaderFailure:
     if isinstance(exc, lib.XClIdParseError):
         return xr.ReaderFailure("xclid_parse")
     if isinstance(exc, lib.ApiError):
-        return xr.ReaderFailure("api")
+        errors = getattr(exc, "errors", None)
+        codes = [xr.error_code(e) for e in errors if isinstance(e, str)] if isinstance(errors, list) else []
+        return xr.ReaderFailure("api", codes=[c for c in codes if c is not None])
     if isinstance(exc, lib.AbortReqError):
         text = str(exc)
         if text.startswith(XCLID_404_PREFIX):
@@ -668,6 +841,15 @@ class TwscrapeReader:
                 self._run(gen.aclose())
 
     def search_raw(self, query: str, kv: dict, page: int) -> xr.RawPage | None:
+        if self._adapter is not None:
+            try:
+                self._adapter.ensure_current(self.label)
+            except Exception as error:
+                failure = map_exception(error, self._lib)
+            else:
+                failure = None
+            if failure is not None:
+                raise failure
         if page == 0:
             self._close_gen()
             self._query, self._kv, self._read, self.cursor, self._remaining = query, dict(kv), 0, None, None
@@ -743,6 +925,76 @@ class TwscrapeReader:
         locks = {k: _aware(v) for k, v in (acc.locks or {}).items()}
         return xr.PoolRow(bool(acc.active), acc.error_msg, locks, _aware(acc.last_used))
 
+
+    def ordinary(self, op: str, target: str, *, on_page: Callable[[int], None]) -> None:
+        """One pinned ordinary page, never a high-level generator or QueueClient retry loop.
+
+        The callback runs before response classification. No result enters the coin archive or ledger.
+        The existing identity-bound client supplies transport and cookies; queue cleanup stays upstream.
+        """
+        operations = {
+            "user_by_login": "AMIBMjtxEEATh4z8V9GtRg/UserByScreenName",
+            "tweet_details": "wjV7NuWEsHgTBFfW3zYKzQ/TweetDetail",
+            "user_tweets": "OdBLACRZ0-9NikpJotaT7g/UserTweets",
+        }
+        if op not in operations or not isinstance(target, str) or not re.fullmatch(
+                r"[A-Za-z0-9_]{1,15}" if op == "user_by_login" else r"[0-9]{1,20}", target):
+            raise ValueError("ordinary operation or target refused")
+        async def single_page():
+            from twscrape.api import GQL_FEATURES, ARTICLE_FIELD_TOGGLES
+            from twscrape.queue_client import QueueClient, XClIdGenStore
+
+            operation = operations[op]
+            path = "/i/api/graphql/" + operation
+            if op == "user_by_login":
+                variables = {"screen_name": target, "withSafetyModeUserFields": True}
+            elif op == "tweet_details":
+                variables = {"focalTweetId": target, "with_rux_injections": True,
+                             "includePromotedContent": True, "withCommunity": True,
+                             "withQuickPromoteEligibilityTweetFields": True, "withBirdwatchNotes": True,
+                             "withVoice": True, "withV2Timeline": True}
+            else:
+                variables = {"userId": target, "count": 20, "includePromotedContent": True,
+                             "withQuickPromoteEligibilityTweetFields": True, "withVoice": True,
+                             "withV2Timeline": True}
+            params = {"variables": json.dumps(variables), "features": json.dumps(GQL_FEATURES)}
+            if op == "tweet_details":
+                params["fieldToggles"] = json.dumps(ARTICLE_FIELD_TOGGLES)
+            async with QueueClient(self._api.pool, operation.split("/")[1], False) as client:
+                ctx = await client._get_ctx()
+                if ctx is None:
+                    raise xr.ReaderFailure("no_account")
+                gen = await XClIdGenStore.get(ctx.acc.username, proxy=ctx.proxy, cookies=ctx.acc.cookies)
+                ctx.req_count += 1
+                try:
+                    response = await ctx.clt.request("GET", "https://x.com" + path, params=params,
+                                                    headers={"x-client-transaction-id": gen.calc("GET", path)})
+                except Exception:
+                    on_page(0)
+                    raise
+                try:
+                    body = response.json()
+                except Exception:
+                    body = None
+                on_page(len(timeline_entry_ids(body)) if body is not None else 0)
+                if response.status_code == 404:  # an HTML 404 is still a 404 (pinned operation stale)
+                    raise xr.ReaderFailure("not_found")
+                if body is None:
+                    raise xr.ReaderFailure("parse")
+                errors = body.get("errors", []) if isinstance(body, dict) else []
+                codes = [e.get("code") for e in errors if isinstance(e, dict)
+                         and e.get("code") in xr.FAILURE_CODES]
+                if response.status_code >= 400 or errors:
+                    raise xr.ReaderFailure("api", status=response.status_code, codes=codes)
+        try:
+            if self._adapter is not None:
+                self._adapter.ensure_current(self.label)
+            self._run(single_page())
+        except Exception as exc:
+            failure = map_exception(exc, self._lib)
+        else:
+            return
+        raise failure from None
     def close(self) -> None:
         self._close_gen()
         self._loop.close()
@@ -750,12 +1002,50 @@ class TwscrapeReader:
 
 # --- the curl fallback child --------------------------------------------------------------------------------------
 
-def fallback_request(label: str, db: Path, query: str, kv: Mapping, *, cursor: str | None) -> dict:
-    """What the child is told: the account, its file, the query and the search variables (no other options)."""
-    if set(kv) - {"product"}:
-        raise ValueError("only the search product may be passed to the fallback")
-    return {"label": label, "db": str(db), "query": query,
-            "kv": {**kv, **({"cursor": cursor} if cursor else {})}}
+def current_query_id():
+    """Read the already-loaded operation at the fallback unit boundary."""
+    from api.data.attention import x_proxy as xp
+    module = sys.modules.get("twscrape.api")
+    if module is None:
+        return None
+    operation = getattr(module, "OP_SearchTimeline", None)
+    xp.require(isinstance(operation, str) and re.fullmatch(r"[A-Za-z0-9_-]{16,32}/SearchTimeline", operation),
+               "proxy_config")
+    return operation.split("/", 1)[0]
+
+
+def bind_query_id(query_id):
+    """Bind v2 work before any child request; refuse a changed library hook."""
+    from api.data.attention import x_proxy as xp
+    if query_id is None:
+        return
+    xp.require(isinstance(query_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{16,32}", query_id), "proxy_config")
+    xp.require(current_query_id() is not None, "proxy_config")
+    sys.modules["twscrape.api"].OP_SearchTimeline = query_id + "/SearchTimeline"
+
+
+def query_hook_compatible() -> bool:
+    """The pinned library reads its module-level `OP_SearchTimeline` at call time in `API.search_raw`
+    (`twscrape/api.py:287-288`); binding a query ID through that hook is only sound while that shape holds."""
+    module = sys.modules.get("twscrape.api")
+    api = getattr(module, "API", None)
+    operation = getattr(module, "OP_SearchTimeline", None)
+    code = getattr(getattr(api, "search_raw", None), "__code__", None)
+    return (isinstance(operation, str) and re.fullmatch(r"[A-Za-z0-9_-]{16,32}/SearchTimeline", operation) is not None
+            and code is not None and "OP_SearchTimeline" in code.co_names)
+
+
+def fallback_request(label: str, config_path: Path, query: str, kv: Mapping, *, cursor: str | None, query_id=None) -> dict:
+    """Bounded work only; the child derives the DB from this explicitly selected config."""
+    if (not x_pool.LABEL_RE.fullmatch(label) or not config_path.is_absolute()
+            or not set(kv) <= {"product", "count"} or kv.get("product") != "Latest"
+            or "count" in kv and (type(kv["count"]) is not int or kv["count"] not in (10, 20))
+            or query_id is not None and (not isinstance(query_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,32}", query_id))
+            or not isinstance(query, str) or not 0 < len(query.encode("utf-8")) <= 4096
+            or cursor is not None and (not isinstance(cursor, str) or len(cursor.encode("utf-8")) > 4096)):
+        raise ValueError("invalid child work")
+    return {"label": label, "config_path": str(config_path.resolve()), "query": query, "backend": "curl",
+            "kv": {**kv, **({"cursor": cursor} if cursor is not None else {})}, "query_id": query_id}
 
 
 def identity_revision(identity: Mapping[str, str]) -> str:
@@ -765,20 +1055,71 @@ def identity_revision(identity: Mapping[str, str]) -> str:
 
 
 def child_reply_for(failure: xr.ReaderFailure) -> dict:
-    return {"status": "fail", "kind": failure.kind, "abort": failure.abort}
+    return {"status": "fail", "kind": failure.kind, "abort": failure.abort,
+            **({"proxy_reason": failure.proxy_reason} if failure.kind == "proxy" else {}),
+            **({"charged_reads": failure.charged_reads} if failure.charged_reads else {})}
 
 
 def run_child(request: dict, env: Mapping[str, str], *, timeout: float = 180) -> dict:
     """Run the fallback child (`--curl-fallback`) with `env`; its reply, or a failure reply."""
     import subprocess
+    import threading
+    from api.data.attention import x_proxy as xp
 
+    payload = json.dumps(request, separators=(",", ":")).encode("utf-8")
+    if len(payload) > xp.CHILD_STDOUT_LIMIT:
+        return child_reply_for(xr.ReaderFailure("proxy", proxy_reason="proxy_response"))
+    allowed = {"PATH", "SYSTEMROOT", "WINDIR", "HOMEDRIVE", "HOMEPATH", "USERPROFILE",
+               "LOCALAPPDATA", "APPDATA", "TEMP", "TMP", "TMPDIR", "SCREENER_CACHE_ROOT",
+               "TWS_TELEMETRY", "DO_NOT_TRACK", "TWS_LOG_LEVEL", "TWS_RAISE_WHEN_NO_ACCOUNT", "TWS_HTTP_BACKEND"}
+    child_env = {k: v for k, v in env.items() if k.upper() in allowed}
+    process = None
+    failed = threading.Event()
+    stdout, stderr = bytearray(), bytearray()
+    def collect(pipe, target, ceiling):
+        try:
+            while True:
+                chunk = pipe.read(65536)
+                if not chunk:
+                    break
+                if len(target) + len(chunk) > ceiling:
+                    failed.set()
+                    process.kill()
+                    break
+                target.extend(chunk)
+        except OSError:
+            failed.set()
+        finally:
+            pipe.close()
+    def send():
+        try:
+            process.stdin.write(payload)
+        except (OSError, BrokenPipeError):
+            failed.set()
+        finally:
+            process.stdin.close()
     try:
-        done = subprocess.run([sys.executable, "-m", __name__, "--curl-fallback"], input=json.dumps(request),
-                              capture_output=True, text=True, env=dict(env), cwd=str(REPO_ROOT), timeout=timeout,
-                              check=False)
-        reply = json.loads(done.stdout.strip().splitlines()[-1]) if done.stdout.strip() else {}
-    except (OSError, ValueError, subprocess.SubprocessError):
-        reply = {}
+        process = subprocess.Popen([sys.executable, "-m", __name__, "--curl-fallback"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            env=child_env, cwd=str(REPO_ROOT))
+        threads = [threading.Thread(target=collect, args=(process.stdout, stdout, xp.CHILD_STDOUT_LIMIT), daemon=True),
+                   threading.Thread(target=collect, args=(process.stderr, stderr, xp.CHILD_STDERR_LIMIT), daemon=True),
+                   threading.Thread(target=send, daemon=True)]
+        for thread in threads:
+            thread.start()
+        process.wait(timeout=timeout)
+        for thread in threads:
+            thread.join(timeout=1)
+        if failed.is_set() or any(thread.is_alive() for thread in threads) or process.returncode != 0:
+            return child_reply_for(xr.ReaderFailure("proxy", proxy_reason="proxy_response"))
+        reply = xp.strict_json(bytes(stdout), limit=xp.CHILD_STDOUT_LIMIT)
+    except (OSError, ValueError, subprocess.SubprocessError, xp.ProxyFailure):
+        if process is not None and process.poll() is None:
+            process.kill()
+            process.wait(timeout=2)
+        return child_reply_for(xr.ReaderFailure("proxy", proxy_reason="proxy_transport"))
+    finally:
+        stderr.clear()  # never expose captured third-party diagnostics
     return reply if isinstance(reply, dict) and reply.get("status") else {"status": "fail", "kind": "api"}
 
 
@@ -791,17 +1132,41 @@ class CurlFallback:
     env: Mapping[str, str]
     run: Callable[[dict, Mapping[str, str]], dict] = run_child
     identities: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
+    runtime: object | None = None
 
     def __call__(self, label: str, query: str, kv: dict, page: int) -> xr.RawPage | None:
+        from api.data.attention import x_proxy as xp
+        from api.data.attention.x_proxy_child import prepare, validate_reply
         reader = self.readers[label]
-        req = fallback_request(label, self.accounts_dir / f"{label}.db", query, kv,
-                               cursor=reader.cursor if page else None)
-        if self.identities:
-            identity = self.identities.get(label)
-            if not identity or not identity.get("impersonation_target"):
-                raise xr.ReaderFailure("api")
-            req["identity_revision"] = identity_revision(identity)
-        reply = self.run(req, service_env(self.env, private_tmp=private_tmp(), fallback=True))
+        cursor = reader.cursor if page else None
+        routed = self.runtime is not None and self.runtime.snapshot.policy is not None
+        req, reply, failure = None, None, None
+        try:
+            query_id = current_query_id()
+            if routed:
+                req = prepare(self.runtime, label, query, {**kv, **({"cursor": cursor} if cursor is not None else {})},
+                              query_id=query_id)
+            else:
+                path = self.runtime.config_path if self.runtime is not None else None
+                req = fallback_request(label, path or web_queries.QUERIES_PATH.resolve(), query, kv, cursor=cursor,
+                                       query_id=query_id)
+                req["identity_revision"] = identity_revision(self.identities.get(label, {}))
+            reply = self.run(req, service_env(self.env, private_tmp=private_tmp(), fallback=True))
+            if routed:
+                validate_reply(self.runtime, req, reply)
+        except xp.ProxyFailure as error:
+            charged = len(timeline_entry_ids(reply["body"])) if isinstance(reply, dict) and isinstance(reply.get("body"), dict) else 0
+            if not charged and isinstance(reply, dict) and type(reply.get("charged_reads")) is int and 0 <= reply["charged_reads"] <= xp.X_LIMIT:
+                charged = reply["charged_reads"]
+            failure = xr.ReaderFailure("proxy", proxy_reason=error.reason, charged_reads=charged)
+        finally:
+            if req is not None:
+                req.pop("attestation_key", None)
+                req.pop("attestation_tag", None)
+        if failure is not None:
+            if self.runtime is not None:
+                self.runtime.admissions.pop(label, None)
+            raise failure
         status = reply.get("status")
         if status == "ok" and isinstance(reply.get("body"), dict):
             return reader.adopt(reply["body"], {"x-rate-limit-remaining": reply.get("remaining"),
@@ -810,7 +1175,12 @@ class CurlFallback:
             return None
         kind = reply.get("kind") if reply.get("kind") in xr.FAILURE_KINDS else "api"
         text = {"cloudflare": xr.CLOUDFLARE_PREFIX, "html": xr.HTML_PREFIX}.get(reply.get("abort"))
-        raise xr.ReaderFailure(kind, text=text)
+        charged = reply.get("charged_reads", 0)
+        if type(charged) is not int or not 0 <= charged <= xp.X_LIMIT:
+            raise xr.ReaderFailure("proxy", proxy_reason="proxy_response")
+        if kind == "proxy" and self.runtime is not None:
+            self.runtime.admissions.pop(label, None)
+        raise xr.ReaderFailure(kind, text=text, proxy_reason=reply.get("proxy_reason"), charged_reads=charged)
 
 
 # --- start, health, cookie refresh --------------------------------------------------------------------------------
@@ -822,6 +1192,93 @@ class XStart:
     curl_status: str
     notes: list[str] = field(default_factory=list)
     adapter: IdentityAdapter | None = None
+    runtime: object | None = None
+    library: Library | None = None
+    version: str = "unknown"
+
+    def reconcile(self, config: CollectorConfig, pool) -> None:
+        if self.runtime is None:
+            return
+        from api.data.attention import x_proxy as xp
+        self.runtime.initial_config = config
+        changed = self.runtime.reconcile(pool)
+        config = self.runtime.snapshot.config
+        xp.require(config.x_connection_style == self.adapter.style, "proxy_revision")
+        self.adapter.identities = dict(config.x_account_identities) if config.x_identity_enabled else {}
+        if self.fallback is not None:
+            self.fallback.identities = self.adapter.identities
+        for label in changed:
+            self.adapter._route_failures.pop(label, None)
+            self._rebuild(label, config)
+        for label in config.x_accounts:
+            if self.runtime.snapshot.policy is not None:
+                try:
+                    self.runtime.admit(label, pool)
+                    self.adapter._route_failures.pop(label, None)
+                except xp.ProxyFailure as failure:
+                    if failure.reason == "proxy_budget":
+                        pool.proxy_unknown(label, failure.reason, wake_at=self.runtime.next_health(label))
+                    if failure.reason not in ("proxy_quarantine", "proxy_budget"):
+                        self.adapter._route_failures[label] = failure.reason
+
+    def _rebuild(self, label: str, config: CollectorConfig) -> None:
+        """Evict one account's reader and bootstrap cache; its next real read opens the account file afresh."""
+        previous = self.readers.pop(label, None)
+        names = previous.account_names if previous is not None else ()
+        if previous is not None:
+            previous.close()
+        self.adapter._items = {key: item for key, item in self.adapter._items.items() if key[0] != label}
+        if label in config.x_accounts:
+            self.readers[label] = TwscrapeReader(label, Path(config.x_accounts_db_path) / f"{label}.db",
+                self.library, max_entries=config.x_page_cap * xr.PAGE_ENTRIES,
+                version=self.version, adapter=self.adapter, account_names=names)
+
+    def harvest(self, config: CollectorConfig, pool, now: datetime, *, check: Callable | None = None) -> dict:
+        """S-Cookie-X at a unit boundary (never inside a unit): each due account's automatic harvest, its upsert on
+        that account's own reader (the installed adapter and the B2 protected writer), then its eviction."""
+        due = pool.harvest_due(cookie_ages(config, now=now), enabled=config.x_cookie_harvest_enabled,
+                               refresh_age_days=config.x_cookie_refresh_age_days)
+        if not due:
+            return {}
+        check = check or session_check(config, pool, self.runtime)
+        policy = getattr(getattr(self.runtime, "snapshot", None), "policy", None)
+
+        def upsert(label, cookies, *, reactivate):
+            reader = self.readers[label]
+            try:
+                reader._run(_upsert_account(reader._api, label, cookies, config, reactivate=reactivate))
+            except Exception as exc:  # noqa: BLE001 - only the class is reported; the message can hold the cookies
+                raise RefreshFailed(type(exc).__name__) from None
+            _record_age(config, label, now, getattr(policy, "service_sid", None), protected=policy is not None)
+        return {label: harvest_account(label, config=config, pool=pool, check=check, upsert=upsert,
+                                       evict=lambda x: self._rebuild(x, config))[0] for label in due}
+
+    def bind_query(self, query_id: str) -> None:
+        bind_query_id(query_id)
+
+    def query_boundary(self, config: CollectorConfig, pool, cache_root, now: datetime) -> str | None:
+        """S-XDrift XD-4 at a synchronous unit boundary: the day's static check on the next selected account's
+        admitted route (direct when no proxy policy; none without admission), then the registry's active
+        SearchTimeline ID bound through the library hook before the next request. Off is inert."""
+        if config.x_queryid_mode == "off":
+            return None
+        from api.data.attention import x_queryids as xq
+        from api.data.attention import x_queryids_fetch as xqf
+        state = xq.load(xq.state_path(cache_root))
+        last = state["last_check"]
+        if last is None or datetime.fromisoformat(last).date() != now.date():
+            route, policy = self._static_route(pool.peek())
+            state = xqf.run_check(config, cache_root=cache_root, now=now, route=route, policy=policy) or state
+        query_id = xq.active_id(state)
+        bind_query_id(query_id)
+        return query_id
+
+    def _static_route(self, label):
+        snapshot = getattr(self.runtime, "snapshot", None)
+        if (snapshot is None or snapshot.policy is None or label is None or label not in snapshot.assignments
+                or not self.runtime.admitted(label)):
+            return None, None
+        return snapshot.assignments[label].route, snapshot.policy
 
     def close(self) -> None:
         for r in self.readers.values():
@@ -839,7 +1296,8 @@ def _curl(config: CollectorConfig, platform: str | None, dist_lookup, record: di
 def start(config: CollectorConfig, *, env: Mapping[str, str] = os.environ, repo_root: Path = REPO_ROOT,
           dist_lookup: Callable[[str], DistInfo | None] = find_dist, load: Callable[[], Library] = load_library,
           platform: str | None = None, dump_roots: Iterable[Path] | None = None, curl_record: dict | None = None,
-          run_child: Callable = run_child, account_names: Mapping[str, tuple[str, ...]] | None = None) -> XStart:
+          run_child: Callable = run_child, account_names: Mapping[str, tuple[str, ...]] | None = None,
+          config_path: Path | None = None, runtime_factory=None) -> XStart:
     """One reader per configured account, or `XStartRefused` with every reason (nothing imported before the
     environment passed; no library call is made here other than building each account's `API`)."""
     selected_backend = "curl" if config.x_connection_style == "curl" else "httpx"
@@ -866,10 +1324,19 @@ def start(config: CollectorConfig, *, env: Mapping[str, str] = os.environ, repo_
         curl = _curl(config, platform, dist_lookup, record)
     if reasons:
         raise XStartRefused(reasons)
+    from api.data.attention import x_proxy as xp
+    from api.data.attention.x_proxy_runtime import ProxyRuntime
+    runtime = (runtime_factory or ProxyRuntime)(config, config_path=config_path, repo_root=repo_root)
+    try:
+        runtime.reconcile(x_pool.from_config(config, clock=lambda: datetime.now(UTC)))
+    except xp.ProxyFailure as failure:
+        raise XStartRefused([failure.reason]) from None
     clean_dumps([LIBRARY_DUMP_ROOT, private_tmp()] if dump_roots is None else dump_roots)
     lib = load()
+    if config.x_queryid_mode != "off" and not query_hook_compatible():
+        raise XStartRefused(["query_hook_incompatible"])
     adapter = IdentityAdapter(config.x_connection_style,
-                              config.x_account_identities if config.x_identity_enabled else {})
+                              config.x_account_identities if config.x_identity_enabled else {}, runtime=runtime)
     adapter.install()
     d = Path(config.x_accounts_db_path)
     names = account_names or {}
@@ -890,7 +1357,9 @@ def start(config: CollectorConfig, *, env: Mapping[str, str] = os.environ, repo_
                                 config.x_account_identities if config.x_identity_enabled else {})
     elif config.x_connection_style == "plain":
         notes.append(f"curl_fallback_off:{curl}")
-    return XStart(readers, fallback, curl, notes, adapter)
+    if fallback is not None:
+        fallback.runtime = runtime
+    return XStart(readers, fallback, curl, notes, adapter, runtime, lib, dist.version)
 
 
 def reader_status(config: CollectorConfig, *, env: Mapping[str, str], now: datetime,
@@ -931,7 +1400,11 @@ def _word(v) -> str:
 
 
 def status_lines(h: dict) -> list[str]:
-    """`reader_status` as probe lines; every value is a number, a known code, a label or an ISO time."""
+    """Compact allowlisted probe; deliberately omit B2 proxy metadata.
+
+    The sources API owns the optional proxy fields. Unknown/new dictionary keys
+    never reach this CLI, including private path/URL/IP or malformed metadata.
+    """
     lines = [(f"xreader accounts_active={h['active']} accounts_total={h['total']}"
               f" commit_match={_word(h['commit_match'])}"
               f" env_ok={_word(h['env_ok'])} env_bad={_word(','.join(h['env_bad']) or None)}"
@@ -946,8 +1419,57 @@ def status_lines(h: dict) -> list[str]:
     return lines
 
 
+async def _upsert_account(api, label: str, cookies: str, config: CollectorConfig, *, reactivate: bool = False) -> None:
+    """The one cookie upsert. Identity mode keeps the row's locks, counters and active state; `reactivate` is the
+    caller's reason-checked login recovery (CX-3), the only path that sets an inactive row active again."""
+    keep = config.x_identity_enabled or reactivate
+    previous = None
+    if keep:
+        try:
+            previous = await api.pool.get(label)
+        except ValueError:
+            pass
+    await api.pool.add_account_cookies(label, cookies)
+    if not keep:
+        return
+    current = await api.pool.get(label)
+    if previous is not None:
+        current.active, current.error_msg = previous.active, previous.error_msg
+        current.locks, current.stats = previous.locks, previous.stats
+    if reactivate:
+        current.active, current.error_msg = True, None
+    if config.x_identity_enabled:
+        identity = config.x_account_identities[label]
+        current.headers = {k: v for k, v in current.headers.items() if k.lower() != "accept-language"}
+        current.headers["accept-language"] = identity["accept_language"]
+        if config.x_connection_style == "plain":
+            current.user_agent = identity["user_agent"]
+    await api.pool.save(current)
+
+
+def _record_age(config: CollectorConfig, label: str, now: datetime, service_sid=None, *, protected: bool) -> None:
+    """The refresh time for the cookie age (never a value); through the B2 protected writer when a policy holds."""
+    path = Path(config.x_accounts_db_path) / f"{label}.db"
+    if os.name == "posix":
+        os.chmod(path, 0o600)
+    ages_path = _ages_path(config)
+    try:
+        ages = json.loads(ages_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        ages = {}
+    ages[label] = now.astimezone(UTC).isoformat()
+    if not protected:
+        cache._atomic_write_json(ages, ages_path)
+    else:
+        from api.data.attention.x_proxy_private import atomic_json
+        atomic_json(ages_path, ages, service_sid=service_sid)
+    if os.name == "posix":
+        os.chmod(ages_path, 0o600)
+
+
 def refresh_cookies(label: str, cookies: str, *, config: CollectorConfig, env: Mapping[str, str] = os.environ,
-                    now: datetime, repo_root: Path = REPO_ROOT, load: Callable[[], Library] = load_library) -> None:
+                    now: datetime, repo_root: Path = REPO_ROOT, load: Callable[[], Library] = load_library,
+                    config_path: Path | None = None, reactivate: bool = False) -> None:
     """The cookie upsert `pool.add_account_cookies(label, cookies)` on that account's own file."""
     import asyncio
 
@@ -964,88 +1486,279 @@ def refresh_cookies(label: str, cookies: str, *, config: CollectorConfig, env: M
     if problems:
         raise XStartRefused(problems)
     path = Path(config.x_accounts_db_path) / f"{label}.db"
+    adapter = None
+    runtime = None
+    if config.x_proxy_required or any(value is not None for value in
+            (config.x_proxy_list_path, config.x_proxy_assignments_path, config.x_proxy_policy_path)):
+        from api.data.attention import x_proxy as xp
+        from api.data.attention.x_proxy_runtime import ProxyRuntime, Snapshot
+        from api.data.attention.x_proxy_snapshot import load_snapshot
+        try:
+            xp.require(config_path is not None, "proxy_config")
+            private = load_snapshot(Path(config_path), repo_root=repo_root)
+            xp.require(private.config == config, "proxy_revision")
+            runtime = ProxyRuntime(config, config_path=config_path, repo_root=repo_root)
+            runtime.snapshot = Snapshot(config, private.policy, private.assignments, {}, Path(config_path), private)
+        except xp.ProxyFailure as failure:
+            raise XStartRefused([failure.reason]) from None
     try:
-        api = load().API(str(path), raise_when_no_account=True, wait_timeout=0)
-        async def refresh():
-            previous = None
-            if config.x_identity_enabled:
-                try:
-                    previous = await api.pool.get(label)
-                except ValueError:
-                    pass
-            await api.pool.add_account_cookies(label, cookies)
-            if not config.x_identity_enabled:
-                return
-            current = await api.pool.get(label)
-            if previous is not None:
-                current.active, current.error_msg = previous.active, previous.error_msg
-                current.locks, current.stats = previous.locks, previous.stats
-            identity = config.x_account_identities[label]
-            current.headers = {k: v for k, v in current.headers.items() if k.lower() != "accept-language"}
-            current.headers["accept-language"] = identity["accept_language"]
-            if config.x_connection_style == "plain":
-                current.user_agent = identity["user_agent"]
-            await api.pool.save(current)
-        asyncio.run(refresh())
+        library = load()
+        if runtime is not None:
+            adapter = IdentityAdapter(config.x_connection_style,
+                config.x_account_identities if config.x_identity_enabled else {}, runtime=runtime)
+            adapter.install()
+        api = library.API(str(path), raise_when_no_account=True, wait_timeout=0)
+        asyncio.run(_upsert_account(api, label, cookies, config, reactivate=reactivate))
     except Exception as exc:  # noqa: BLE001 - only the class is reported; the message can hold the cookies
         cls = type(exc).__name__
     else:
         cls = None
+    finally:
+        if adapter is not None:
+            adapter.close()
     if cls:
         raise RefreshFailed(cls)
-    if os.name == "posix":
-        os.chmod(path, 0o600)
-    ages_path = _ages_path(config)
-    try:
-        ages = json.loads(ages_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        ages = {}
-    ages[label] = now.astimezone(UTC).isoformat()
-    cache._atomic_write_json(ages, ages_path)
-    if os.name == "posix":
-        os.chmod(ages_path, 0o600)
+    _record_age(config, label, now, runtime.snapshot.policy.service_sid if runtime is not None else None,
+                protected=runtime is not None)
+
+
+# --- S-Cookie-X: X session harvest wiring (CX-1..CX-3) -------------------------------------------------------------
+
+DIRECT_ADMISSION_S = 3600.0  # relay-clock validity of a direct route's admission snapshot (re-read per CONNECT)
+_HARVEST_VALUE = re.compile(r"[0-9A-Za-z]{16,512}")
+
+
+class XRouteProvider:
+    """CK-6 `RouteProvider` for site `x` over the B2 runtime: the account's current admitted route, a pure lookup
+    (never a network call). Direct only under the all-null direct configuration; proxy only for a currently
+    admitted, current-revision assignment; anything else is refused."""
+
+    def __init__(self, runtime, *, clock: Callable[[], float] | None = None):
+        import time
+        self.runtime, self.clock = runtime, clock or time.monotonic
+
+    def admitted_route(self, site: str, label: str):
+        from api.data.attention import browser_relay as relay
+        from api.data.attention import browser_session as bs
+        runtime = self.runtime
+        snapshot = getattr(runtime, "snapshot", None)
+        if site != "x" or snapshot is None or label not in snapshot.config.x_accounts:
+            return "proxy_not_admitted"
+        revision = snapshot.revisions.get(label)
+        if revision is None:
+            return "proxy_not_admitted"
+        if snapshot.policy is None:
+            if snapshot.config.x_proxy_required:
+                return "proxy_not_admitted"
+            return bs.AdmittedRoute("direct", revision,
+                                    lambda: relay.Admission(revision, self.clock() + DIRECT_ADMISSION_S))
+        if label not in snapshot.assignments or not runtime.admitted(label):
+            return "proxy_not_admitted"
+
+        def admission():
+            item = runtime.admissions.get(label)
+            if item is None or item.revision != revision or not runtime.admitted(label):
+                return None
+            return relay.Admission(revision, self.clock() + (item.expires_at - runtime.clock()).total_seconds())
+
+        return bs.AdmittedRoute("proxy", revision, admission, route=snapshot.assignments[label].route)
+
+
+def harvest_cookie_string(cookies) -> str:
+    """CX-2 validation of the helper's in-memory `(name, value, expires)` jar: exactly one `auth_token` and one
+    `ct0` value, alphanumeric and bounded; the error carries no value."""
+    found: dict[str, str] = {}
+    for item in cookies:
+        name, value = item[0], item[1]
+        if name not in ("auth_token", "ct0"):
+            continue
+        if not isinstance(value, str) or not _HARVEST_VALUE.fullmatch(value) or found.get(name, value) != value:
+            raise ValueError("cookie_invalid")
+        found[name] = value
+    if set(found) != {"auth_token", "ct0"}:
+        raise ValueError("cookie_invalid")
+    return f"auth_token={found['auth_token']}; ct0={found['ct0']}"
+
+
+def harvest_account(label: str, *, config: CollectorConfig, pool, check: Callable, upsert: Callable,
+                    evict: Callable[[str], None] | None = None, mode: str = "automatic") -> tuple[str, str | None]:
+    """One harvest of one account: (harvest state, reason code). `check(label, mode)` is the S-Cookie-C session
+    check (it claims the pool's day guard for an automatic run); `upsert(label, cookies, reactivate=)` is the
+    protected DB upsert. A suspended account is never touched."""
+    if label not in config.x_accounts:
+        raise ValueError("label is not configured")
+    _state, reason = pool.account_state(label)
+    if reason == "x_account_suspended":
+        return "failed", "account_suspended"
+    if mode == "automatic" and not config.x_cookie_harvest_enabled:
+        return "failed", "harvest_disabled"
+    result = check(label, mode)
+    if result.state == "failed" and result.reason == "daily_check_used":
+        return "failed", "daily_check_used"
+    pool.fact({"kind": "session_check", "source": x_pool.FACTS_SOURCE, "account": label,
+               "result_class": result.state, "cookie_age_class": result.expiry_class or "unknown"})
+    if result.state == "logged_in":
+        try:
+            cookies = harvest_cookie_string(result.cookies)
+        except ValueError:
+            pool.note_harvest(label, "failed", "cookie_invalid")
+            return "failed", "cookie_invalid"
+        try:
+            upsert(label, cookies, reactivate=reason == "x_login_required")
+        except (RefreshFailed, XStartRefused, OSError, ValueError):
+            pool.note_harvest(label, "failed", "refresh_failed")
+            return "failed", "refresh_failed"
+        finally:
+            del cookies
+        pool.note_harvest(label, "ok")
+        if evict is not None:
+            evict(label)
+        return "ok", None
+    state = "needs_owner" if result.state in ("login_required", "challenge") else result.state
+    pool.note_harvest(label, state, result.reason)
+    return state, result.reason
+
+
+def session_check(config: CollectorConfig, pool, runtime) -> Callable:
+    """The real `check(label, mode)`: S-Cookie-C's helper with the pool as the X day guard and the account's
+    admitted route. The browser host is built on first use, never at import."""
+    from api.data.attention import browser_session as bs
+    routes, host = XRouteProvider(runtime), None
+
+    def check(label, mode):
+        nonlocal host
+        name = dict(config.x_account_profiles).get(label)
+        fail = None if name else "label_unconfigured"
+        if fail is None and not (config.browser_path and config.browser_profiles_dir):
+            fail = "browser_not_configured"
+        if fail is not None:
+            return bs.SessionResult("x", label, "failed", fail, mode, mode != "automatic")
+        if host is None:
+            host = bs.bh.BrowserHost(config.browser_path, config.browser_profiles_dir, cache_root=cache.CACHE_ROOT,
+                                     memory_floor=config.browser_memory_floor_mb,
+                                     rss_ceiling=config.browser_rss_ceiling_mb,
+                                     timeout=min(300, config.x_harvest_timeout_s + 60))
+        return bs.check_session("x", label, host=host, profile_name=name, day_guard=pool, routes=routes, mode=mode,
+                                timeout=config.x_harvest_timeout_s)
+    return check
+
+
+def harvest_cli(label: str, *, config: CollectorConfig, now: datetime, config_path: Path | None = None,
+                interactive: bool = False, runtime_factory=None, check: Callable | None = None,
+                env: Mapping[str, str] = os.environ, repo_root: Path = REPO_ROOT) -> tuple[str, str | None]:
+    """The owner command: admit the account's route (B2), check the session, upsert through `refresh_cookies`."""
+    from api.data.attention.x_proxy_runtime import ProxyRuntime
+    if label not in config.x_accounts:
+        raise ValueError("label is not configured")
+    pool = x_pool.from_config(config, clock=lambda: datetime.now(UTC))
+    runtime = (runtime_factory or ProxyRuntime)(config, config_path=config_path, repo_root=repo_root)
+    runtime.reconcile(pool)
+    if runtime.snapshot.policy is not None:
+        runtime.admit(label, pool)
+
+    def upsert(lbl, cookies, *, reactivate):
+        refresh_cookies(lbl, cookies, config=config, env=env, now=now, repo_root=repo_root, config_path=config_path,
+                        reactivate=reactivate)
+    return harvest_account(label, config=config, pool=pool, check=check or session_check(config, pool, runtime),
+                           upsert=upsert, mode="interactive" if interactive else "automatic")
 
 
 # --- command line: the fallback child, the install record, the cookie refresh -------------------------------------
 
-def _child(stdin: str, env: Mapping[str, str]) -> dict:
-    """The fallback process: one page on the curl backend for one account, from the given cursor."""
+def _child_work(req: dict, env: Mapping[str, str]) -> dict:
+    from api.data.attention import x_proxy as xp
+    routed = "attestation_key" in req or "proxy_id" in req
     if env_guard(env, fallback=True):
-        return {"status": "refused", "reason": "env"}
+        return child_reply_for(xr.ReaderFailure("proxy", proxy_reason="proxy_policy")) if routed else {"status": "refused", "reason": "env"}
     if identity_problem(find_dist("twscrape"), PINNED_COMMIT):
-        return {"status": "refused", "reason": "identity"}
+        return child_reply_for(xr.ReaderFailure("proxy", proxy_reason="proxy_policy")) if routed else {"status": "refused", "reason": "identity"}
     if curl_status(read_install_record(), platform_key(), find_dist("curl_cffi")) != "ok":
-        return {"status": "refused", "reason": "curl"}
-    try:
-        req = json.loads(stdin)
-        label, db, query, kv = req["label"], Path(req["db"]), req["query"], dict(req["kv"])
-        config = web_queries.validate_config(web_queries.load().config.as_dict())
-        if (label not in config.x_accounts or config.x_connection_style != "plain"
-                or db.resolve() != (Path(config.x_accounts_db_path) / f"{label}.db").resolve()
-                or not isinstance(query, str) or set(kv) - {"product", "cursor"}):
-            return {"status": "refused", "reason": "request"}
-        identities = config.x_account_identities if config.x_identity_enabled else {}
-        if identities and req.get("identity_revision") != identity_revision(identities[label]):
-            return {"status": "refused", "reason": "identity"}
-    except (OSError, ValueError, KeyError, TypeError):
-        return {"status": "refused", "reason": "identity"}
+        return child_reply_for(xr.ReaderFailure("proxy", proxy_reason="proxy_policy")) if routed else {"status": "refused", "reason": "curl"}
+    label = req.get("label")
+    xp.require(isinstance(label, str) and x_pool.LABEL_RE.fullmatch(label) is not None, "proxy_assignment")
+    runtime = None
+    if routed:
+        from api.data.attention.x_proxy_child import reload_verified
+        from api.data.attention.x_proxy_runtime import Admission, ProxyRuntime, Snapshot
+        from api.data.attention.x_proxy_private import verified_open
+        private, admission = reload_verified(req, repo_root=REPO_ROOT, now=datetime.now(UTC))
+        config = private.config
+        db = Path(config.x_accounts_db_path) / f"{label}.db"
+        with verified_open(db, private.policy.private_root, repo_root=REPO_ROOT,
+                           service_sid=private.policy.service_sid):
+            pass  # inspect/hold the exact DB handle before SQLite opens its validated path
+        runtime = ProxyRuntime(config, config_path=Path(req["config_path"]), repo_root=REPO_ROOT)
+        runtime.child_frozen = True
+        runtime._revisions = {label: req["identity_revision"]}
+        runtime.snapshot = Snapshot(config, private.policy, private.assignments, dict(runtime._revisions),
+                                    Path(req["config_path"]), private)
+        runtime.admissions[label] = Admission(req["proxy_id"], req["identity_revision"],
+            datetime.fromisoformat(admission["checked_at"]), datetime.fromisoformat(admission["expires_at"]),
+            tuple(admission["feeds"].items()))
+        req.pop("attestation_key", None)
+        req.pop("attestation_tag", None)
+    else:
+        xp.exact(req, ("config_path", "label", "query", "kv", "backend", "identity_revision", "query_id"))
+        path = Path(req["config_path"])
+        xp.require(path.is_absolute() and path.resolve(strict=True) == path, "proxy_private")
+        from api.data.attention.x_proxy_private import read_bounded
+        config = web_queries.validate(xp.strict_json(read_bounded(path, 1024 * 1024), limit=1024 * 1024)).config
+        xp.require(not config.x_proxy_required and all(value is None for value in
+            (config.x_proxy_list_path, config.x_proxy_assignments_path, config.x_proxy_policy_path)), "proxy_config")
+        xp.require(isinstance(req["kv"], dict) and set(req["kv"]) <= {"product", "cursor", "count"}
+                   and req["backend"] == "curl", "proxy_config")
+        fallback_request(label, path, req["query"], {k: v for k, v in req["kv"].items() if k != "cursor"},
+                         cursor=req["kv"].get("cursor"), query_id=req["query_id"])
+        db = Path(config.x_accounts_db_path) / f"{label}.db"
+    xp.require(label in config.x_accounts and config.x_connection_style == "plain", "proxy_config")
+    xp.require(not accounts_problems(config, repo_root=REPO_ROOT), "proxy_private")
+    identities = config.x_account_identities if config.x_identity_enabled else {}
+    if not routed:
+        xp.require(req["identity_revision"] == identity_revision(identities.get(label, {})), "proxy_revision")
+    query, kv = req["query"], dict(req["kv"])
+    cursor = kv.pop("cursor", None)
     lib = load_library()
-    adapter = IdentityAdapter("curl", identities)
+    bind_query_id(req["query_id"])
+    adapter = IdentityAdapter("curl", identities, runtime=runtime)
+    reader = None
     try:
         adapter.install()
         reader = TwscrapeReader(label, db, lib, max_entries=xr.PAGE_ENTRIES, adapter=adapter)
-    except XStartRefused:
-        return {"status": "refused", "reason": "identity"}
-    try:
-        raw = reader.resume(query, kv, kv.pop("cursor", None))
-    except xr.ReaderFailure as f:
-        return child_reply_for(f)
+        raw = reader.resume(query, kv, cursor)
+    except xr.ReaderFailure as failure:
+        return child_reply_for(failure)
     finally:
-        reader.close()
+        if reader is not None:
+            reader.close()
         adapter.close()
     if raw is None:
         return {"status": "empty"}
     return {"status": "ok", "body": raw.body, "remaining": raw.rate_limit_remaining, "limit": raw.rate_limit_limit}
+
+
+def _child(stdin: str, env: Mapping[str, str]) -> dict:
+    """Real child entry, bounded before parse, with safe failures on every path."""
+    from api.data.attention import x_proxy as xp
+    req = None
+    try:
+        raw = stdin.encode("utf-8") if isinstance(stdin, str) else stdin
+        req = xp.strict_json(raw, limit=xp.CHILD_STDOUT_LIMIT)
+        xp.require(isinstance(req, dict), "proxy_config")
+        result = _child_work(req, env)
+    except xp.ProxyFailure as failure:
+        result = child_reply_for(xr.ReaderFailure("proxy", proxy_reason=failure.reason))
+    except Exception:
+        result = child_reply_for(xr.ReaderFailure("proxy", proxy_reason="proxy_transport")) if isinstance(req, dict) and "proxy_id" in req else {"status": "refused", "reason": "request"}
+    finally:
+        if isinstance(req, dict):
+            req.pop("attestation_key", None)
+            req.pop("attestation_tag", None)
+    if isinstance(req, dict) and isinstance(req.get("request_nonce"), str) and re.fullmatch(r"[0-9a-f]{64}", req["request_nonce"]):
+        result["request_nonce"] = req["request_nonce"]
+        revision = req.get("identity_revision")
+        if isinstance(revision, str) and re.fullmatch(r"[0-9a-f-]{36}", revision):
+            result["identity_revision"] = revision
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1056,10 +1769,28 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--curl-fallback", action="store_true", help="internal: the curl fallback child")
     g.add_argument("--write-curl-record", action="store_true", help="record the curl_cffi wheel for this platform")
     g.add_argument("--refresh-cookies", metavar="LABEL", help="cookie upsert; cookies from X_REFRESH_COOKIES")
+    g.add_argument("--harvest-cookies", metavar="LABEL", help="session harvest from the collector browser profile")
     g.add_argument("--mark-ready", metavar="LABEL", help="mark a configured account ready for the next UTC day")
+    p.add_argument("--queries", type=Path, help="explicit absolute owner query configuration")
+    p.add_argument("--interactive", action="store_true", help="with --harvest-cookies: the owner logs in by hand")
     args = p.parse_args(argv)
+    if args.interactive and not args.harvest_cookies:
+        p.error("--interactive needs --harvest-cookies")
     if args.curl_fallback:
-        print(json.dumps(_child(sys.stdin.read(), os.environ)))
+        from api.data.attention import x_proxy as xp
+        raw = sys.stdin.buffer.read(xp.CHILD_STDOUT_LIMIT + 1)
+        result = _child(raw, os.environ)
+        encoded = bytearray()
+        for piece in json.JSONEncoder(ensure_ascii=False, separators=(",", ":")).iterencode(result):
+            data = piece.encode("utf-8")
+            if len(encoded) + len(data) > xp.CHILD_STDOUT_LIMIT:
+                charged = len(timeline_entry_ids(result["body"])) if isinstance(result.get("body"), dict) else 0
+                proof = {k: result[k] for k in ("request_nonce", "identity_revision") if k in result}
+                result = child_reply_for(xr.ReaderFailure("proxy", proxy_reason="proxy_response", charged_reads=charged))
+                encoded = bytearray(json.dumps({**result, **proof}, separators=(",", ":")).encode())
+                break
+            encoded.extend(data)
+        sys.stdout.write(encoded.decode("utf-8"))
         return 0
     if args.write_curl_record:
         key = platform_key()
@@ -1075,25 +1806,46 @@ def main(argv: list[str] | None = None) -> int:
         print(f"curl_record status={status} platform={key}")
         return 0 if status == "ok" else 2
     from api.data.attention import web_queries
+    from api.data.attention.x_proxy import ProxyFailure
 
     if args.mark_ready:
         try:
-            config = web_queries.load().config
-            x_pool.write_ready(config.x_accounts_db_path, args.mark_ready, datetime.now(UTC),
-                               labels=config.x_accounts)
-        except (OSError, ValueError):
+            config = web_queries.load(args.queries).config if args.queries else web_queries.load_runtime_effective().config
+            service_sid = None
+            if config.x_proxy_required or any(value is not None for value in
+                    (config.x_proxy_list_path, config.x_proxy_assignments_path, config.x_proxy_policy_path)):
+                from api.data.attention.x_proxy_snapshot import load_snapshot
+                if args.queries is None:
+                    raise ValueError("explicit configuration required")
+                service_sid = load_snapshot(args.queries, repo_root=REPO_ROOT).policy.service_sid
+            directory = web_queries.guard_account_directory(config.x_accounts_db_path, config.x_accounts)
+            x_pool.write_ready(directory, args.mark_ready, datetime.now(UTC),
+                               labels=config.x_accounts, service_sid=service_sid)
+        except (OSError, ValueError, ProxyFailure):
             print("ready status=refused")
             return 2
         print(f"ready status=ok label={_word(args.mark_ready)}")
         return 0
+
+    if args.harvest_cookies:
+        try:
+            config = web_queries.load(args.queries).config if args.queries else web_queries.load().config
+            state, reason = harvest_cli(args.harvest_cookies, config=config, now=datetime.now(UTC),
+                                        config_path=args.queries, interactive=args.interactive)
+        except (XStartRefused, ValueError, ProxyFailure, x_pool.XPoolStateError) as e:
+            print(f"harvest status=refused detail={_word(type(e).__name__)}")
+            return 2
+        print(f"harvest status={_word(state)} reason={_word(reason)} label={_word(args.harvest_cookies)}")
+        return 0 if state == "ok" else 2
 
     cookies = os.environ.get("X_REFRESH_COOKIES", "")
     if not cookies:
         print("refresh status=no_cookies_in_env")
         return 2
     try:
-        refresh_cookies(args.refresh_cookies, cookies, config=web_queries.load().config,
-                        now=datetime.now(UTC))
+        config = web_queries.load(args.queries).config if args.queries else web_queries.load_runtime_effective().config
+        refresh_cookies(args.refresh_cookies, cookies, config=config,
+                        now=datetime.now(UTC), config_path=args.queries)
     except (XStartRefused, RefreshFailed, ValueError) as e:
         reasons = getattr(e, "reasons", None)
         detail = ",".join(reasons) if reasons else reasons

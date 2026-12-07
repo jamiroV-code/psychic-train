@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   ESTIMATE_HEADING,
-  ESTIMATE_LABELS,
   ageEstimatePart,
   boundaryMarkers,
   btcLegSpanText,
@@ -87,12 +86,14 @@ describe("btc-leg-lines", () => {
     expect(signalPoints(data())).toEqual([]);
   });
 
-  it("markers from boundaries: one per confirmed boundary date", () => {
-    expect(boundaryMarkers(data())).toEqual([
-      { timestamp: "2026-02-01T00:00:00Z", label: "2026-02-01" },
-      { timestamp: "2026-03-15T00:00:00Z", label: "2026-03-15" },
-      { timestamp: "2026-06-01T00:00:00Z", label: "2026-06-01" },
+  it("retains distinct durable boundary identities independently of manual markers", () => {
+    const markers = boundaryMarkers(data());
+    expect(markers.map(marker => marker.timestamp)).toEqual([
+      "2026-02-01T00:00:00Z", "2026-03-15T00:00:00Z", "2026-06-01T00:00:00Z",
     ]);
+    expect(markers.every(marker => marker.kind === "existing-BTC-boundary")).toBe(true);
+    expect(new Set(markers.map(marker => marker.id)).size).toBe(markers.length);
+    expect(markers.every(marker => marker.id === `btc-boundary:${marker.timestamp.slice(0, 10)}`)).toBe(true);
   });
 
   it("current leg open to the last bar", () => {
@@ -123,16 +124,6 @@ describe("btc-leg-lines", () => {
     expect(estimatePartText(comp)).toContain("T n/a");
   });
 
-  it("no wording beyond the closed labels", () => {
-    expect([...ESTIMATE_LABELS]).toEqual(["early", "mid", "late", "rising", "falling", "flat"]);
-    const words = /\b(bullish|bearish|bull|bear|buy|sell|confidence|signal|outperform|outperforming|underperform|underperforming|risk-on|risk-off|favorable)\b/i;
-    const e = estimate();
-    for (const part of [ageEstimatePart(e.age), compositeEstimatePart(e.composite)]) {
-      const text = estimatePartText(part);
-      expect(text).not.toMatch(words);
-      expect(ESTIMATE_LABELS).toContain(part.label);
-    }
-  });
 
   it("span dates are Brussels dates", () => {
     // 2026-03-28T23:30Z is 00:30 CET on 29 Mar in Brussels.

@@ -86,7 +86,26 @@ ETF_FIRST_DATE = "2024-01-11"  # US spot-BTC ETF launch; the component is n/a be
 LIQTIDE_ARCHIVE_DAYS = 5
 
 
+def _comparison_mode() -> bool:
+    return os.environ.get("COMPARISON_E2E") == "1" or os.environ.get("D18_E2E") == "1"
+
+
+def _naive_epoch() -> pd.Timestamp | None:
+    raw = os.environ.get("E2E_EPOCH")
+    if not raw:
+        return None
+    stamp = pd.Timestamp(raw)
+    if stamp.tzinfo is not None:
+        stamp = stamp.tz_convert("UTC").tz_localize(None)
+    return stamp
+
+
 def _guard() -> Path:
+    if _comparison_mode():
+        from api.tests.comparison_fixture import configure
+        configure()
+        from api.tests.comparison_guard import install
+        install()
     from api.data import cache
 
     raw = os.environ.get("SCREENER_CACHE_ROOT")
@@ -118,7 +137,9 @@ def _bars(timeframe: str, count: int, base: float) -> pd.DataFrame:
     """A deterministic rising series whose newest bar is the current, still-open
     one for this timeframe — so `_cache_is_fresh` is True and no exchange is
     contacted."""
-    end = pd.Timestamp.now(tz="UTC").floor(FLOOR_FREQ[timeframe])
+    clock = _naive_epoch()
+    end = pd.Timestamp.now(tz="UTC") if clock is None else pd.Timestamp(clock).tz_localize("UTC")
+    end = end.floor(FLOOR_FREQ[timeframe])
     idx = pd.date_range(end=end, periods=count, freq=STEP[timeframe], tz="UTC")
     n = range(count)
     return pd.DataFrame(
@@ -953,11 +974,14 @@ def seed_perp(now: pd.Timestamp | None = None) -> dict:
     for venue in ("Binance", "Bybit"):
         if lines[venue, "funding"].points[-1].value is None:
             problems.append(f"{venue} funding")
-    model_response = pending.build_models_response()
+    from unittest.mock import patch
+    with patch.object(series, "utc_now", return_value=current):
+        model_response = pending.build_models_response()
+        handover_response = handover.build_handover()
     if (len(model_response.models) != 2 or model_response.history_status != "empty"
             or any(m.state != "pending" or m.approved or m.last_confirmed is not None
                    for m in model_response.models)
-            or handover.build_handover() != {"status": "no confirmed perp reading", "entries": []}):
+            or handover_response != {"status": "no confirmed perp reading", "entries": []}):
         problems.append("pending models / empty handover")
     if problems:
         sys.exit(f"Perp fixture selfcheck failed: {', '.join(problems)}")
@@ -1013,11 +1037,17 @@ def _refuse_unmarked_perp_data(root: Path) -> None:
 
 def main() -> int:
     root = _guard()
+    comparison = os.environ.get("COMPARISON_E2E") == "1"
+    if comparison:
+        os.environ.setdefault("SCREENER_PERP_ROOT", str(root / "perp"))
+        os.environ.setdefault("SCREENER_PERP_LOG_PATH", str(root / "perp-local" / "confirmations.jsonl"))
     perp_root = _perp_containment(root)
     _refuse_unmarked_perp_data(root)
     from api.data import cache, watchlist as watchlist_store
 
-    if root.exists():
+    # Comparison keeps guard ledgers and marker/layout authority. Generic Perp
+    # seeding still replaces an explicitly disposable root.
+    if root.exists() and not comparison:
         shutil.rmtree(root)
     cache.bootstrap_cache_dirs()
     perp_root.mkdir(parents=True, exist_ok=True)
@@ -1031,7 +1061,12 @@ def main() -> int:
             df = _bars(timeframe, bars, base=100.0 + offset * 1000)
             if symbol == "BTC" and timeframe == "1d":
                 df, btc_signals = _btc_signal_bars(df)
-            cache.write_ohlcv(symbol, timeframe, df)
+            cache.write_ohlcv(
+                symbol,
+                timeframe,
+                df,
+                fetched_at=pd.Timestamp(os.environ["E2E_EPOCH"]) if os.environ.get("E2E_EPOCH") else None,
+            )
             written[symbol][timeframe] = bars
         # `1w` is deliberately NOT seeded. It is derived from `1d` on request,
         # which is what makes the Monday-anchor assertion (ADR-5/ADR-6) an
@@ -1051,13 +1086,20 @@ def main() -> int:
     else:
         print("WARNING: SCREENER_WATCHLIST_PATH unset — the API will read the real watchlist.")
 
-    regime = seed_regime()
-    narrative = seed_narrative()
-    pairs = seed_pairs()
+    epoch = _naive_epoch()
+    day = None if epoch is None else epoch.normalize()
+    regime = seed_regime() if day is None else seed_regime(day)
+    from api.data import fred_adapter
+    wednesday = cache.read_liquidity_series(fred_adapter.TGA_WEDNESDAY)
+    if not wednesday.empty:
+        cache.write_liquidity_series(fred_adapter.TGA, wednesday)
+    narrative = seed_narrative() if day is None else seed_narrative(day)
+    pairs = seed_pairs() if day is None else seed_pairs(day)
     t0 = time.perf_counter()
-    onchain = seed_onchain()
+    epoch_raw = os.environ.get("E2E_EPOCH")
+    onchain = seed_onchain(now=pd.Timestamp(epoch_raw)) if epoch_raw else seed_onchain()
     onchain_seconds = round(time.perf_counter() - t0, 2)
-    perp = seed_perp()
+    perp = seed_perp(now=pd.Timestamp(epoch_raw)) if epoch_raw else seed_perp()
 
     manifest = {
         "regime": regime,
@@ -1072,10 +1114,13 @@ def main() -> int:
         "min_bars_required": 60,
         "bars_written": written,
         "btc_signals": btc_signals,
-        "seeded_at": pd.Timestamp.now(tz="UTC").isoformat(),
+        "seeded_at": (pd.Timestamp(os.environ["E2E_EPOCH"]) if os.environ.get("E2E_EPOCH") else pd.Timestamp.now(tz="UTC")).isoformat(),
     }
-    MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
-    MANIFEST_PATH.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    manifest_path = Path(os.environ["E2E_FIXTURE_MANIFEST"]).resolve() if os.environ.get("E2E_FIXTURE_MANIFEST") else MANIFEST_PATH
+    if os.environ.get("E2E_FIXTURE_MANIFEST") and not manifest_path.is_relative_to(root):
+        raise RuntimeError("REFUSING: E2E_FIXTURE_MANIFEST escapes fixture root")
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
     print(f"seeded {len(written)} symbols into {root}")
     print(f"regime     inputs seeded; gap at {regime['gap']['expected_gap_date']}")
@@ -1089,4 +1134,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    if os.environ.get("COMPARISON_E2E") != "1" and os.environ.get("D18_E2E") != "1":
+        raise SystemExit("select exactly one offline fixture mode")
+    raise SystemExit(main())

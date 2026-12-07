@@ -46,7 +46,7 @@ test("off: the switch is named in plain words", () => {
   const s = eq({ running: false, disabled_reason: "SCREENER_REFRESH_WORKER=0", next_tick_at: null });
   const model = equitiesStripModel(live(s), at("2026-10-09T22:00:00Z"));
   expect(model.off).toBe(
-    "Automatic market-close refresh is off (switched off by SCREENER_REFRESH_WORKER=0). This page still re-checks every minute.",
+    "Automatic source refresh is off (switched off by SCREENER_REFRESH_WORKER=0). This page still re-checks every minute.",
   );
   expect(model.next).toBeNull();
   expect(model.overdue).toBeNull();
@@ -56,7 +56,7 @@ test("missing key: says no market data key is set", () => {
   const s = eq({ running: false, disabled_reason: "missing-key", next_tick_at: null, last_tick_finished: null });
   const model = equitiesStripModel(live(s), at("2026-10-09T22:00:00Z"));
   expect(model.off).toBe(
-    "Automatic market-close refresh is off (no market data key is set on the server). This page still re-checks every minute.",
+    "Automatic source refresh is off (the keyed secondary source is not configured; the primary does not require a key). This page still re-checks every minute.",
   );
   expect(model.state).toBe("normal");
 });
@@ -109,12 +109,14 @@ test("failed: a failed check keeps the last answer and says so", () => {
   const model = equitiesStripModel(live(eq(), "failed"), at("2026-10-09T22:00:00Z"));
   expect(model.state).toBe("failed");
   expect(model.failed).toBe("Could not check the server. Last answer from the server: 00:00 CEST.");
-  expect(model.lastBar).toBe("Latest daily bar 2026-10-09");
+  expect(model.lastBar).toBe("Cached daily date 2026-10-09; chart intervals and source health are shown per ticker");
 });
 
 test("last bar text: the date only, or a plain line when nothing is cached", () => {
-  expect(equitiesStripModel(live(eq()), null).lastBar).toBe("Latest daily bar 2026-10-09");
-  expect(equitiesStripModel(live(eq({ last_bar_date: null })), null).lastBar).toBe("No daily bars cached yet");
+  expect(equitiesStripModel(live(eq()), null).lastBar).toBe(
+    "Cached daily date 2026-10-09; chart intervals and source health are shown per ticker",
+  );
+  expect(equitiesStripModel(live(eq({ last_bar_date: null })), null).lastBar).toBeNull();
 });
 
 test("next time in Brussels: CEST, then CET in the weeks the clocks differ", () => {
@@ -146,10 +148,9 @@ test("backoff and failed tickers are noted in plain words", () => {
   ]);
 });
 
-test("help text explains the market-close schedule, no 15-minute proof", () => {
+test("help text explains the primary perpetual and secondary cash schedule", () => {
   const model = equitiesStripModel(live(eq()), at("2026-10-09T22:00:00Z"));
   expect(model.help).toBe(EQUITIES_STRIP_HELP);
-  expect(model.help).toContain("about 30 min after the 16:00 New York close");
-  expect(model.help).toContain("weekends and US market holidays have no refresh");
-  expect(model.help).not.toContain("15 min");
+  expect(model.help).toContain("primary perpetual source refreshes every 15 minutes");
+  expect(model.help).toContain("Cash-market secondary data");
 });

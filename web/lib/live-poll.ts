@@ -1,3 +1,5 @@
+import type { MutationSignal } from "@/lib/api/freshness";
+import type { FreshnessSummaryResponse } from "@/lib/types/freshness";
 import type { RefreshStatus } from "@/lib/types/refresh";
 
 /**
@@ -25,6 +27,7 @@ import type { RefreshStatus } from "@/lib/types/refresh";
  */
 
 export const POLL_INTERVAL_MS = 60_000;
+export const FAST_POLL_INTERVAL_MS = 1_500;
 export const CHECK_TIMEOUT_MS = 10_000;
 export const MAX_WAIT_MS = 300_000;
 export const CLOCK_TICK_MS = 30_000;
@@ -59,9 +62,25 @@ export interface LivePollerOptions {
   mono?: () => number;
 }
 
+export interface FreshnessState {
+  phase: LivePhase;
+  failures: number;
+  summary: FreshnessSummaryResponse | null;
+  serverMs: number | null;
+}
+
+export interface FreshnessPollerOptions {
+  fetchSummary: (signal: AbortSignal) => Promise<FreshnessSummaryResponse>;
+  intervalMs?: number;
+  fastIntervalMs?: number;
+  timeoutMs?: number;
+  mono?: () => number;
+}
+
 interface InFlight {
   controller: AbortController;
   timeoutId: ReturnType<typeof setTimeout>;
+  source: "idle" | "fast";
 }
 
 function parseInstant(value: string | null | undefined): number | null {
@@ -74,6 +93,24 @@ function defaultMono(): number {
   return performance.now();
 }
 
+export function summaryToRefreshStatus(summary: FreshnessSummaryResponse, domain: string | null = "screener"): RefreshStatus {
+  const dom = domain ? summary.domains[domain] : undefined;
+  const hasDomain = dom !== undefined;
+  return {
+    running: summary.supervisor.running,
+    disabled_reason: summary.supervisor.disabled_reason,
+    interval_seconds: 900,
+    last_tick_started: summary.supervisor.last_heartbeat_utc,
+    last_tick_finished: hasDomain ? (dom.last_refresh_utc ?? null) : summary.supervisor.last_refresh_utc,
+    last_tick_ok: summary.degraded_count === 0 && summary.unavailable_count === 0 ? 1 : 0,
+    last_tick_failed: summary.unavailable_count,
+    next_tick_at: hasDomain ? (dom.next_refresh_utc ?? null) : summary.supervisor.next_refresh_utc,
+    queue_depth: summary.in_flight_datasets.length,
+    backoff_seconds: 0,
+    server_time: summary.server_time,
+  };
+}
+
 export class LivePoller {
   private readonly fetchStatus: LivePollerOptions["fetchStatus"];
   private readonly intervalMs: number;
@@ -83,7 +120,7 @@ export class LivePoller {
   private running = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private clockTimer: ReturnType<typeof setInterval> | null = null;
-  private inflight: InFlight | null = null;
+  private inflight: Omit<InFlight, "source"> | null = null;
   private settled = 0;
   private sync: { serverMs: number; monoMs: number } | null = null;
   private listeners = new Set<() => void>();
@@ -204,7 +241,7 @@ export class LivePoller {
       timedOut = true;
       controller.abort();
     }, this.timeoutMs);
-    const token: InFlight = { controller, timeoutId };
+    const token = { controller, timeoutId };
     this.inflight = token;
 
     let result: RefreshStatus | null = null;
@@ -265,6 +302,318 @@ export class LivePoller {
 
   private onFailure(): void {
     this.status = { phase: "failed", failures: this.status.failures + 1, lastGood: this.status.lastGood };
+  }
+
+  private refreshClock(notify = true): void {
+    const nowMs = this.serverNowMs();
+    if (nowMs === this.clock.nowMs) return;
+    this.clock = { nowMs };
+    if (notify) this.emit();
+  }
+
+  private emit(): void {
+    for (const listener of [...this.listeners]) listener();
+  }
+}
+
+/**
+ * RFC-004 root freshness poller:
+ * - Keeps `tick` strictly on the `60_000 ms` idle poll loop (preserving
+ *   `ScreenerBoard`, `DrillDownView`, `ChartMarkersProvider`, `live-refresh.spec.ts`,
+ *   and `chart-comparison.spec.ts`).
+ * - Runs a separate `1_500 ms` fast-poll timer ONLY while `in_flight === true`
+ *   or after `notifyMutation(headers)` observes in-flight/revision work.
+ * - Increments `dataVersion` ONLY when `freshness_revision` advances or
+ *   `in_flight` transitions `true -> false`.
+ */
+export class FreshnessPoller {
+  private readonly fetchSummary: FreshnessPollerOptions["fetchSummary"];
+  private readonly intervalMs: number;
+  private readonly fastIntervalMs: number;
+  private readonly timeoutMs: number;
+  private readonly mono: () => number;
+
+  private running = false;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  private fastTimer: ReturnType<typeof setTimeout> | null = null;
+  private clockTimer: ReturnType<typeof setInterval> | null = null;
+  private inflight: InFlight | null = null;
+
+  private idleSettled = 0;
+  private hasBaseline = false;
+  private lastRevision: number | null = null;
+  private lastInFlight = false;
+  private sawInFlight = false;
+  private mutationPending = false;
+  private sync: { serverMs: number; monoMs: number } | null = null;
+  private listeners = new Set<() => void>();
+
+  private data: LiveData = { tick: 0, dataVersion: 0 };
+  private status: LiveStatus = { phase: "waiting", failures: 0, lastGood: null };
+  private state: FreshnessState = { phase: "waiting", failures: 0, summary: null, serverMs: null };
+  private clock: LiveClock = { nowMs: null };
+
+  constructor(options: FreshnessPollerOptions) {
+    this.fetchSummary = options.fetchSummary;
+    this.intervalMs = options.intervalMs ?? POLL_INTERVAL_MS;
+    this.fastIntervalMs = options.fastIntervalMs ?? FAST_POLL_INTERVAL_MS;
+    this.timeoutMs = options.timeoutMs ?? CHECK_TIMEOUT_MS;
+    this.mono = options.mono ?? defaultMono;
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  getData = (): LiveData => this.data;
+  getStatus = (): LiveStatus => this.status;
+  getState = (): FreshnessState => this.state;
+  getClock = (): LiveClock => this.clock;
+
+  serverNowMs(): number | null {
+    if (!this.sync) return null;
+    return this.sync.serverMs + (this.mono() - this.sync.monoMs);
+  }
+
+  start(): void {
+    if (this.running) return;
+    this.running = true;
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", this.onVisibility);
+    }
+    if (this.isVisible()) this.resume();
+  }
+
+  stop(): void {
+    if (!this.running) return;
+    this.running = false;
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", this.onVisibility);
+    }
+    this.pause();
+  }
+
+  /** Trigger an idle check immediately (cancels pending idle timer). */
+  checkNow(): void {
+    if (!this.running || !this.isVisible() || this.inflight) return;
+    this.clearIdleTimer();
+    void this.runCheck("idle");
+  }
+
+  /**
+   * Called after mutations or manual retries. Uses `X-Freshness-Revision` and
+   * `X-Freshness-In-Flight` headers to trigger fast `1_500 ms` polling without
+   * ever touching the `60_000 ms` `tick` cadence.
+   */
+  notifyMutation = (signal?: MutationSignal): void => {
+    const rev = signal?.revision ?? null;
+    const headerInFlight = signal?.inFlight ?? null;
+    const revAhead = rev !== null && (this.lastRevision === null || rev > this.lastRevision);
+    if (headerInFlight === true) {
+      this.sawInFlight = true;
+    }
+    if (!this.running || !this.isVisible()) return;
+    if (headerInFlight === true || revAhead || (rev === null && headerInFlight === null)) {
+      this.mutationPending = true;
+      if (headerInFlight === false && revAhead) {
+        // Mutation already completed synchronously on the server; fetch summary once fast.
+        if (!this.inflight) {
+          this.clearFastTimer();
+          void this.runCheck("fast");
+        }
+        return;
+      }
+      this.scheduleFast(this.fastIntervalMs);
+    }
+  };
+
+  // ---- internals ------------------------------------------------------------
+
+  private isVisible(): boolean {
+    return typeof document === "undefined" || document.visibilityState !== "hidden";
+  }
+
+  private onVisibility = (): void => {
+    if (!this.running) return;
+    if (this.isVisible()) this.resume();
+    else this.pause();
+  };
+
+  private resume(): void {
+    this.refreshClock();
+    if (this.clockTimer === null) {
+      this.clockTimer = setInterval(() => this.refreshClock(), CLOCK_TICK_MS);
+    }
+    this.checkNow();
+  }
+
+  private pause(): void {
+    this.clearIdleTimer();
+    this.clearFastTimer();
+    if (this.clockTimer !== null) {
+      clearInterval(this.clockTimer);
+      this.clockTimer = null;
+    }
+    const inflight = this.inflight;
+    if (inflight) {
+      this.inflight = null;
+      clearTimeout(inflight.timeoutId);
+      inflight.controller.abort();
+    }
+  }
+
+  private clearIdleTimer(): void {
+    if (this.idleTimer !== null) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
+  }
+
+  private clearFastTimer(): void {
+    if (this.fastTimer !== null) {
+      clearTimeout(this.fastTimer);
+      this.fastTimer = null;
+    }
+  }
+
+  private scheduleIdle(delayMs: number): void {
+    this.clearIdleTimer();
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = null;
+      void this.runCheck("idle");
+    }, delayMs);
+  }
+
+  private scheduleFast(delayMs: number): void {
+    if (!this.running || !this.isVisible()) return;
+    if (this.fastTimer !== null) return;
+    this.fastTimer = setTimeout(() => {
+      this.fastTimer = null;
+      void this.runCheck("fast");
+    }, delayMs);
+  }
+
+  private async runCheck(source: "idle" | "fast"): Promise<void> {
+    if (!this.running || !this.isVisible()) return;
+    if (this.inflight) {
+      if (source === "fast" && (this.lastInFlight || this.sawInFlight || this.mutationPending)) {
+        this.scheduleFast(this.fastIntervalMs);
+      }
+      return;
+    }
+
+    const controller = new AbortController();
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, this.timeoutMs);
+    const token: InFlight = { controller, timeoutId, source };
+    this.inflight = token;
+
+    let result: FreshnessSummaryResponse | null = null;
+    try {
+      result = await new Promise<FreshnessSummaryResponse>((resolve, reject) => {
+        controller.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+        this.fetchSummary(controller.signal).then(resolve, reject);
+      });
+    } catch {
+      result = null;
+    }
+
+    if (this.inflight !== token) return;
+    this.inflight = null;
+    clearTimeout(timeoutId);
+
+    if (result !== null && !timedOut) {
+      this.onSuccess(result);
+    } else {
+      this.onFailure();
+    }
+
+    if (source === "idle") {
+      this.idleSettled += 1;
+      if (this.idleSettled > 1) {
+        this.data = { ...this.data, tick: this.data.tick + 1 };
+      }
+      const failures = this.state.failures;
+      this.scheduleIdle(failures > 0 ? Math.min(this.intervalMs * 2 ** failures, MAX_WAIT_MS) : this.intervalMs);
+    }
+
+    // Fast-poll ONLY while `in_flight === true` or a mutation was signaled and has not settled yet.
+    if (result !== null && !timedOut && (result.in_flight || this.mutationPending)) {
+      this.scheduleFast(this.fastIntervalMs);
+    } else if (result === null || timedOut) {
+      this.mutationPending = false;
+      this.sawInFlight = false;
+      this.clearFastTimer();
+    }
+
+    this.emit();
+  }
+
+  private onSuccess(next: FreshnessSummaryResponse): void {
+    const prevSummary = this.state.summary;
+    const prevServerMs = this.state.serverMs;
+    const serverMs = parseInstant(next.server_time);
+    if (serverMs !== null) this.sync = { serverMs, monoMs: this.mono() };
+
+    if (!this.hasBaseline) {
+      this.hasBaseline = true;
+      this.lastRevision = next.freshness_revision;
+      this.lastInFlight = next.in_flight;
+      if (!next.in_flight) {
+        this.mutationPending = false;
+        this.sawInFlight = false;
+      }
+    } else {
+      const revisionAdvanced = this.lastRevision !== null && next.freshness_revision > this.lastRevision;
+      const inFlightCompleted = (this.lastInFlight || this.sawInFlight) && !next.in_flight;
+      if (revisionAdvanced || inFlightCompleted) {
+        this.data = { ...this.data, dataVersion: this.data.dataVersion + 1 };
+      }
+      this.lastRevision = next.freshness_revision;
+      this.lastInFlight = next.in_flight;
+      if (!next.in_flight) {
+        this.mutationPending = false;
+        this.sawInFlight = false;
+      }
+    }
+
+    const effServerMs = serverMs ?? prevServerMs ?? (prevSummary ? parseInstant(prevSummary.server_time) : null);
+    this.state = {
+      phase: "ok",
+      failures: 0,
+      summary: next,
+      serverMs: effServerMs,
+    };
+    this.status = {
+      phase: "ok",
+      failures: 0,
+      lastGood: {
+        status: summaryToRefreshStatus(next),
+        serverMs: effServerMs,
+      },
+    };
+    this.refreshClock(false);
+  }
+
+  private onFailure(): void {
+    const failures = this.state.failures + 1;
+    this.state = {
+      phase: "failed",
+      failures,
+      summary: this.state.summary,
+      serverMs: this.state.serverMs,
+    };
+    this.status = {
+      phase: "failed",
+      failures,
+      lastGood: this.status.lastGood,
+    };
   }
 
   private refreshClock(notify = true): void {

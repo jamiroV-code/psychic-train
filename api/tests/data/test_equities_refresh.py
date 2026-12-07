@@ -65,11 +65,13 @@ def test_refresh_all_is_sequential_and_isolates_each_ticker():
     assert order == ["AAA", "BBB", "CCC"]
 
 
-def test_default_fetch_is_looked_up_at_call_time(monkeypatch):
-    calls = []
-    monkeypatch.setattr(lse_adapter, "refresh_equity", lambda t: calls.append(t) or _ok(t))
-    assert equities_refresh.refresh_all(tickers=["MSFT"]) == {"ok": 1, "failed": 0}
-    assert calls == ["MSFT"]
+def test_default_fetch_publishes_native_without_secondary_key(monkeypatch):
+    from api.data import equities_hyperliquid as native
+    from api.tests.data.test_equities_hyperliquid import FixtureExchange
+    monkeypatch.setattr(native, "_exchange", lambda: FixtureExchange())
+    monkeypatch.setattr(lse_adapter, "_now", lambda: pd.Timestamp("2026-11-30T12:00Z"))
+    assert equities_refresh.refresh_all(tickers=["ACME"]) == {"ok": 1, "failed": 0}
+    assert native.capture("ACME")[1]["4h"].close.tolist() == [12, 13]
 
 
 def test_refresh_inside_fresh_window_still_fetches(monkeypatch):
@@ -112,23 +114,12 @@ def test_request_during_a_pass_is_not_lost():
     assert seen == ["AAA", "AAA", "BBB"]
 
 
-def test_status_missing_key_shape(monkeypatch):
+def test_status_without_key_reports_continuous_native_schedule(monkeypatch):
     monkeypatch.setattr(lse_adapter, "_now", lambda: NOW)
     body = equities_refresh.status()
-    assert body == {
-        "running": False,
-        "disabled_reason": "missing-key",
-        "interval_seconds": 86400,
-        "last_tick_started": None,
-        "last_tick_finished": None,
-        "last_tick_ok": None,
-        "last_tick_failed": None,
-        "next_tick_at": None,
-        "queue_depth": 0,
-        "backoff_seconds": 0.0,
-        "server_time": "2026-10-13T12:00:00Z",
-        "last_bar_date": None,
-    }
+    assert body["interval_seconds"] == 900
+    assert body["disabled_reason"] != "missing-key"
+    assert body["server_time"] == "2026-10-13T12:00:00Z"
 
 
 def test_status_with_key_is_not_started_and_never_shows_the_key(monkeypatch):
@@ -138,6 +129,59 @@ def test_status_with_key_is_not_started_and_never_shows_the_key(monkeypatch):
     fx.seed("AAPL", date(2026, 10, 9), 80)
     fx.seed("MSFT", END, 80)
     body = equities_refresh.status(now=NOW)
-    assert body["disabled_reason"] == "not-started"
+    assert body["disabled_reason"] != "missing-key"
     assert body["last_bar_date"] == "2026-10-12"
     assert fx.SYNTHETIC_CREDENTIAL not in json.dumps(body)
+
+
+def test_default_fetch_synthetic_dxy_fresh_cache_is_ok_and_failure_stays_unavailable(monkeypatch):
+    import httpx
+    from api.data import equities_hyperliquid as native, equities_prices
+
+    now = pd.Timestamp("2026-11-27T17:30Z")
+    monkeypatch.setattr(equities_refresh, "_source_due", {})
+    monkeypatch.setattr(lse_adapter, "_now", lambda: now)
+    monkeypatch.setattr(
+        native,
+        "refresh_ticker",
+        lambda ticker, now=None: {"status": "unavailable", "intervals": {}, "reason": "unknown-ticker"},
+    )
+
+    # 1. Missing synthetic cache and failing ECB -> unavailable
+    orig_refresh_synthetic = equities_prices.refresh_synthetic
+    monkeypatch.setattr(
+        equities_prices,
+        "refresh_synthetic",
+        lambda ticker, now=None: lse_adapter.EquityOhlcvResult(
+            ticker, "1d", pd.DataFrame(columns=lse_adapter.OHLCV_COLUMNS), "unavailable", "network-error", source="ecb"
+        ),
+    )
+    res_missing = equities_refresh._default_fetch("DXY", now=now)
+    assert res_missing["status"] == "unavailable"
+
+    # 2. Seed valid synthetic DXY cache via ECB -> ok, then clear failures & re-fetch within fresh window -> ok
+    monkeypatch.setattr(equities_prices, "refresh_synthetic", orig_refresh_synthetic)
+    equities_refresh._source_due.clear()
+    rates = {
+        (pd.Timestamp("2026-06-01") + pd.Timedelta(days=i)).date().isoformat(): {
+            "EUR": 0.895, "JPY": 157.25, "GBP": 0.7463, "CAD": 1.3969, "SEK": 9.8264, "CHF": 0.82295
+        }
+        for i in range(120)
+    }
+    with httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"rates": rates}))) as client:
+        seeded = orig_refresh_synthetic("DXY", now=now, client=client)
+    assert seeded.status == "ok"
+
+    # Simulate fresh restart where _source_due is empty and ECB is not due yet
+    equities_refresh._source_due.clear()
+    res_fresh = equities_refresh._default_fetch("DXY", now=now)
+    assert res_fresh["status"] == "ok"
+    assert res_fresh["reference"] is None
+
+    # 3. Cached file exists, but previous ECB refresh recorded failures > 0 -> still unavailable
+    equities_refresh._source_due[("DXY", "ecb")] = {
+        "next": now + pd.Timedelta(hours=1),
+        "failures": 1,
+    }
+    res_prior_fail = equities_refresh._default_fetch("DXY", now=now)
+    assert res_prior_fail["status"] == "unavailable"

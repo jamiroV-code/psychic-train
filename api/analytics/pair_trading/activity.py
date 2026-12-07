@@ -84,7 +84,7 @@ def build_activity(long: str, short: str, now: datetime, *,
     lrow, srow = pair.resolve_legs(long, short, pu)
     marks = tuple(_newest_name(coingecko_store.root(TICKERS) / c) if c else None for c in (lrow.coin_id, srow.coin_id))
     key = ("pair-activity", long, short, lrow.coin_id, srow.coin_id, anchors.newest_close("1h", now), marks,
-           _newest_name(coingecko_store.root(DERIVATIVES)), str(cache.CACHE_ROOT), str(identity.path()),
+           _newest_name(coingecko_store.root(DERIVATIVES)), str(cache.cache_root()), str(identity.path()),
            str(sources.path()))
     return cached(key, ("1h",), lambda: _compute(lrow, srow, now))
 

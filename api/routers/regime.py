@@ -54,4 +54,5 @@ def get_components(
     degrades only its own component's status; the endpoint still answers."""
     if start is not None and end is not None and start > end:
         raise HTTPException(status_code=422, detail="start must be on or before end")
-    return serialize_components(components.build_regime_components(), start, end)
+    with reads_cache_only_if_running():
+        return serialize_components(components.build_regime_components(), start, end)

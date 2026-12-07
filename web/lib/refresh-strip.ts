@@ -1,11 +1,12 @@
 import { dayKey, formatDay, formatTimeZone, offsetLabel, zoneAbbr } from "@/lib/brussels-time";
 import { formatAge } from "@/lib/chart-freshness";
-import type { LiveStatus } from "@/lib/live-poll";
+import type { FreshnessState, LiveStatus } from "@/lib/live-poll";
+import type { DomainFreshnessSummary } from "@/lib/types/freshness";
 
 /**
- * T43 / S11b: the words of the freshness strip, kept pure so every state is
- * tested here. All times are Brussels time from the server's own clock;
- * nothing here reads the browser clock.
+ * T43 / S11b + RFC-004: the words of the freshness strip, kept pure so every
+ * state is tested here. All times are Brussels time from the server's own
+ * clock; nothing here reads the browser clock.
  */
 
 /** Overdue means more than this past the scheduled refresh (covers a running tick). */
@@ -17,6 +18,13 @@ export const STRIP_HELP =
   "it re-checks every minute while this tab is visible. Overdue means more than 5 min past the scheduled refresh time.";
 
 export type StripState = "waiting" | "normal" | "overdue" | "failed";
+
+export interface DomainStripContext {
+  domain?: string;
+  dom?: DomainFreshnessSummary;
+  inFlight?: boolean;
+  bootstrapping?: boolean;
+}
 
 export interface StripModel {
   state: StripState;
@@ -33,11 +41,44 @@ export interface StripModel {
   help: string;
 }
 
+export type BannerKind =
+  | "waiting"
+  | "ok"
+  | "refreshing"
+  | "bootstrapping"
+  | "supervisor_stopped"
+  | "degraded"
+  | "unreachable";
+
+export interface RetryControlModel {
+  visible: boolean;
+  disabled: boolean;
+  label: string;
+  note: string | null;
+}
+
+export interface SummaryBannerModel {
+  kind: BannerKind;
+  text: string | null;
+  clock: string | null;
+  alerts: string[];
+  schemaDriftAlert: string | null;
+  retry: RetryControlModel;
+}
+
 const REASONS: Record<string, string> = {
   "SCREENER_REFRESH_WORKER=0": "switched off by SCREENER_REFRESH_WORKER=0",
   "not-started": "not running",
   "not-running": "not running",
   "start-failed": "failed to start",
+};
+
+const ACTION_LABELS: Record<string, string> = {
+  "set-api-key": "Action required: set API key",
+  "refresh-credentials": "Action required: refresh credentials",
+  "inspect-schema-drift": "Action required: inspect schema drift",
+  "check-proxy": "Action required: check proxy route",
+  "takeover-guard-left": "Action required: clear takeover guard",
 };
 
 export function offReason(reason: string | null): string {
@@ -61,14 +102,26 @@ export function stripTime(ms: number | null, refMs: number | null): string {
 }
 
 /** Running, past its first refresh, and the server clock strictly beyond `next_tick_at` plus the grace. */
-export function isOverdue(status: LiveStatus, nowMs: number | null): boolean {
+export function isOverdue(status: LiveStatus, nowMs: number | null, ctx?: DomainStripContext): boolean {
   const s = status.lastGood?.status;
   if (!s || !s.running || !s.last_tick_finished || nowMs === null) return false;
+  if (ctx?.inFlight || ctx?.bootstrapping) return false;
+  const dom = ctx?.dom;
+  if (dom) {
+    if (dom.retry_blocked_reason === "observe-only" || dom.next_refresh_utc === null) return false;
+    if (
+      dom.status === "turned_off_manual" ||
+      dom.status === "turned_off_cascade" ||
+      dom.status === "bootstrapping"
+    ) {
+      return false;
+    }
+  }
   const next = instant(s.next_tick_at);
   return next !== null && nowMs > next + OVERDUE_GRACE_SECONDS * 1000;
 }
 
-export function stripModel(status: LiveStatus, nowMs: number | null): StripModel {
+export function stripModel(status: LiveStatus, nowMs: number | null, ctx?: DomainStripContext): StripModel {
   const last = status.lastGood;
   const model: StripModel = {
     state: "waiting",
@@ -97,14 +150,35 @@ export function stripModel(status: LiveStatus, nowMs: number | null): StripModel
     const s = last.status;
     const finished = instant(s.last_tick_finished);
     const next = instant(s.next_tick_at);
+    const dom = ctx?.dom;
+    const isObserveOnly = dom?.retry_blocked_reason === "observe-only";
+    const isTurnedOff = dom?.status === "turned_off_manual" || dom?.status === "turned_off_cascade";
+    const isBootstrapping = Boolean(ctx?.bootstrapping || dom?.status === "bootstrapping");
+    const isInFlight = Boolean(ctx?.inFlight);
+
     if (!s.running) {
       model.off = `Automatic server refresh is off (${offReason(s.disabled_reason)}). This page still re-checks every minute.`;
+    } else if (isTurnedOff) {
+      model.off = `Automatic server refresh is off (${dom?.turned_off_reason ?? "turned off by creator"}). This page still re-checks every minute.`;
+    } else if (isObserveOnly) {
+      if (finished !== null) {
+        const age = nowMs !== null ? ` (${formatAge((nowMs - finished) / 1000)} ago)` : "";
+        model.refreshed = `Collector updated ${time(finished)}${age}`;
+      }
+    } else if (isBootstrapping || isInFlight) {
+      if (finished !== null) {
+        const age = nowMs !== null ? ` (${formatAge((nowMs - finished) / 1000)} ago)` : "";
+        model.refreshed = `Server refreshed ${time(finished)}${age}`;
+      }
+      if (!isBootstrapping && next !== null && (nowMs === null || next >= nowMs)) {
+        model.next = `Next refresh ${time(next)}`;
+      }
     } else if (finished === null) {
       model.first = `Server has not finished its first refresh. Next refresh ${time(next)}`;
     } else {
-      model.next = `Next refresh ${time(next)}`;
+      if (next !== null) model.next = `Next refresh ${time(next)}`;
     }
-    if (finished !== null) {
+    if (!isObserveOnly && !isBootstrapping && !isInFlight && finished !== null) {
       const age = nowMs !== null ? ` (${formatAge((nowMs - finished) / 1000)} ago)` : "";
       model.refreshed = `Server refreshed ${time(finished)}${age}`;
     }
@@ -116,7 +190,7 @@ export function stripModel(status: LiveStatus, nowMs: number | null): StripModel
       model.notes.push(`Refreshes are failing; retrying about ${time(retry)}`);
     }
     model.checked = `Page checked ${time(last.serverMs)}`;
-    if (isOverdue(status, nowMs)) model.overdue = `Refresh overdue: expected ${time(next)}`;
+    if (isOverdue(status, nowMs, ctx)) model.overdue = `Refresh overdue: expected ${time(next)}`;
   }
 
   if (status.phase === "failed") {
@@ -128,6 +202,142 @@ export function stripModel(status: LiveStatus, nowMs: number | null): StripModel
   model.state =
     status.phase === "failed" ? "failed" : model.overdue ? "overdue" : status.phase === "waiting" ? "waiting" : "normal";
   return model;
+}
+
+function buildRetryControl(
+  _domain: string | undefined,
+  _dom: DomainFreshnessSummary | undefined,
+  _supervisorAlive: boolean,
+  _disabledReason: string | null,
+  _refMs: number | null,
+  _retrying: boolean,
+): RetryControlModel {
+  // Section <FreshnessStrip /> intentionally omits retry/observe-only button clutter;
+  // full per-dataset retry & worker state live on /system.
+  return { visible: false, disabled: true, label: "Retry refresh", note: null };
+}
+
+/**
+ * Pure banner/retry model derived from `GET /api/freshness/summary` for `<FreshnessStrip />`.
+ */
+export function summaryBannerModel(
+  state: FreshnessState,
+  domain: string | undefined,
+  nowMs: number | null,
+  retrying = false,
+): SummaryBannerModel {
+  const ref = nowMs ?? state.serverMs;
+  const clock = ref !== null ? `Brussels ${stripTime(ref, ref)}` : null;
+  const summary = state.summary;
+  const dom = domain && summary ? summary.domains[domain] : undefined;
+  const alerts = dom?.alerts ? [...dom.alerts] : [];
+  const hasSchemaDrift =
+    dom?.action_required === "inspect-schema-drift" ||
+    alerts.some((a) => a.includes("schema_drift") || a.includes("unit_mismatch"));
+  const schemaDriftAlert = hasSchemaDrift
+    ? "Schema drift quarantined — prior valid data preserved"
+    : null;
+
+  const retry = buildRetryControl(
+    domain,
+    dom,
+    summary?.supervisor_alive ?? false,
+    summary?.supervisor.disabled_reason ?? null,
+    ref,
+    retrying,
+  );
+
+  if (state.phase === "failed") {
+    return {
+      kind: "unreachable",
+      text: "API server unreachable (retrying…)",
+      clock,
+      alerts,
+      schemaDriftAlert,
+      retry,
+    };
+  }
+
+  if (!summary) {
+    return {
+      kind: "waiting",
+      text: null,
+      clock,
+      alerts,
+      schemaDriftAlert,
+      retry,
+    };
+  }
+
+  const isGlobalScope = domain === undefined;
+  const domainInFlight =
+    Boolean(dom?.datasets.some((id) => summary.in_flight_datasets.includes(id))) ||
+    (isGlobalScope && summary.in_flight);
+  const isRefreshing =
+    retrying || (isGlobalScope ? summary.global_banner === "refreshing" || summary.in_flight : domainInFlight);
+  const isBootstrapping = isGlobalScope
+    ? summary.global_banner === "bootstrapping" || summary.bootstrapping
+    : dom?.status === "bootstrapping";
+
+  if (isRefreshing) {
+    return {
+      kind: "refreshing",
+      text: "Refreshing…",
+      clock,
+      alerts,
+      schemaDriftAlert,
+      retry,
+    };
+  }
+
+  if (
+    summary.global_banner === "supervisor_stopped" &&
+    summary.supervisor.disabled_reason !== "SCREENER_REFRESH_WORKER=0"
+  ) {
+    return {
+      kind: "supervisor_stopped",
+      text: "Supervisor stopped",
+      clock,
+      alerts,
+      schemaDriftAlert,
+      retry,
+    };
+  }
+
+  if (isBootstrapping) {
+    return {
+      kind: "bootstrapping",
+      text: "Bootstrapping…",
+      clock,
+      alerts,
+      schemaDriftAlert,
+      retry,
+    };
+  }
+
+  const isDegraded = isGlobalScope
+    ? summary.global_banner === "upstream_degraded"
+    : dom?.status === "warning" || dom?.status === "unavailable";
+
+  if (isDegraded) {
+    return {
+      kind: "degraded",
+      text: "Upstream provider degraded",
+      clock,
+      alerts,
+      schemaDriftAlert,
+      retry,
+    };
+  }
+
+  return {
+    kind: "ok",
+    text: null,
+    clock,
+    alerts,
+    schemaDriftAlert,
+    retry,
+  };
 }
 
 /**

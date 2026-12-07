@@ -1,0 +1,26 @@
+{
+  "task": "RFC-005 (Phase 5) Architectural Fitness Guards, Creator-Pause Cascade & Deploy Consolidation",
+  "decision": "approved-with-concerns",
+  "reviewer": "vc-execute-agent self-audit (pending independent vc-tester EVL + owner cutover)",
+  "timestamp": "2026-12-06T18:00:00Z",
+  "rationale": "All RFC-005 unit, router, deploy-shape, architectural-guard, Web unit/build, and PowerShell -DryRun probes pass. Live system cutover was strictly withheld behind -DryRun per critical trust boundaries. Independent vc-tester EVL and owner execution of the cutover runbook remain required before UPDATE PROCESS / archival.",
+  "blockingFindings": [],
+  "nonBlockingFindings": [
+    {
+      "id": "NB-1",
+      "area": "pytest_live_collector_interference",
+      "summary": "During full `pytest api/ -q` on the owner PC while `mysite-pair-collector` and `mysite-collector` remained running (not stopped per no-live-mutation trust boundary), live writers updated `api/data/cache/pair_trading/*` and `attention/_pc_state/collector_heartbeat.json`, causing 47 snapshot teardown errors (`test_zz_real_data_guard` + `pair_trading/conftest.py`) and 5 snapshot assertions in `test_check_trends_keywords.py`, `test_probe_trends_campaign.py`, and `test_record_probe.py`. Zero RFC-005 modules failed."
+    },
+    {
+      "id": "NB-2",
+      "area": "preexisting_and_windows_path_failures",
+      "summary": "Full `pytest api/ -q` also surfaced 9 pre-existing failures outside RFC-005 scope (`test_reddit_row_and_collector_carry_method_rows`, 2 in `test_seed_perp.py`, 4 in `test_seed_e2e_equities.py`, `test_tracked_production_tree_has_no_out_of_scope_labels`, `test_fixture_modules_are_not_activated_outside_test_surfaces`) plus 1 Windows PATH `bash` not-found failure in `test_trends_step_propagates_the_fetcher_exit_code`."
+    },
+    {
+      "id": "NB-3",
+      "area": "live_cutover_held",
+      "summary": "All Windows Scheduled Task edits (`register-tasks.ps1`, `mysite-pair-collector`/`mysite-pair-archive` re-point) and live `migrate-data-root.ps1` / `set-telegram-key.ps1` runs remain unexecuted on the live PC until owner review."
+    }
+  ],
+  "notes": "No files outside RFC-005 scope were modified; pre-existing local dirty/untracked files remain preserved outside git staging."
+}

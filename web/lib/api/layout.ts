@@ -1,3 +1,4 @@
+import { notifyMutation } from "@/lib/api/freshness";
 import type { Layout, LayoutUpdate } from "@/lib/types/layout";
 
 // T41 / S5b: client for GET/POST /api/layout/crypto (T40 / S5a).
@@ -27,6 +28,9 @@ async function request(path: string, init?: RequestInit): Promise<Layout> {
   }
   if (res.status === 409) throw new LayoutConflictError();
   if (!res.ok) throw new Error(`API request failed: ${path} -> ${res.status}`);
+  if (init?.method && init.method.toUpperCase() !== "GET") {
+    notifyMutation(res.headers);
+  }
   return (await res.json()) as Layout;
 }
 

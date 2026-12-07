@@ -158,8 +158,11 @@ def make_lib():
 def lib(monkeypatch):
     fake = make_lib()
     class FakeAdapter:
-        def __init__(self, style, identities):
-            self.style, self.identities = style, identities
+        def __init__(self, style, identities, *, runtime=None):
+            self.style, self.identities, self.runtime = style, identities, runtime
+
+        def ensure_current(self, label):
+            pass
 
         def install(self):
             pass
@@ -370,10 +373,71 @@ def test_no_ua_override_or_proxy_with_curl(tmp_path):
                          private_tmp=tmp_path, fallback=True)
     assert not set(env) & set(xr.PROXY_VARS)
     assert env["TWS_HTTP_BACKEND"] == "curl"
-    req = tr.fallback_request("acct1", Path("/srv/x/acct1.db"), QUERY, {"product": "Latest"}, cursor=None)
-    assert set(req) == {"label", "db", "query", "kv"} and set(req["kv"]) == {"product"}
+    config_path = tmp_path / "queries.json"
+    req = tr.fallback_request("acct1", config_path, QUERY, {"product": "Latest"}, cursor=None)
+    assert set(req) == {"label", "config_path", "query", "kv", "backend", "query_id"} and set(req["kv"]) == {"product"}
+    assert req["config_path"] == str(config_path.resolve()) and req["backend"] == "curl" and req["query_id"] is None
     with pytest.raises(ValueError):
-        tr.fallback_request("acct1", Path("/srv/x/acct1.db"), QUERY, {"product": "Latest", "proxy": "h"}, cursor=None)
+        tr.fallback_request("acct1", config_path, QUERY, {"product": "Latest", "proxy": "h"}, cursor=None)
+    v2 = tr.fallback_request("acct1", config_path, QUERY, {"product": "Latest"}, cursor=None,
+                             query_id="vLHjqbDv7TPFMBkIIO1nOA")
+    assert v2["query_id"] == "vLHjqbDv7TPFMBkIIO1nOA"
+    for bad in ("short", "x" * 33, "bad id!", 7, ""):
+        with pytest.raises(ValueError):
+            tr.fallback_request("acct1", config_path, QUERY, {"product": "Latest"}, cursor=None, query_id=bad)
+
+
+def test_fallback_request_accepts_only_variation_page_sizes(tmp_path):
+    config_path = tmp_path / "queries.json"
+    for size in (10, 20):
+        req = tr.fallback_request("acct1", config_path, QUERY, {"product": "Latest", "count": size}, cursor=None)
+        assert req["kv"] == {"product": "Latest", "count": size}
+    for bad in (0, 11, 21, True, "10", None):
+        with pytest.raises(ValueError):
+            tr.fallback_request("acct1", config_path, QUERY, {"product": "Latest", "count": bad}, cursor=None)
+
+
+def test_bind_query_id_sets_the_library_operation_before_requests_and_refuses_a_changed_hook(monkeypatch):
+    import sys
+    from types import ModuleType
+    from api.data.attention import x_proxy as xp
+    fake = ModuleType("twscrape.api")
+    fake.OP_SearchTimeline = "BYppgupFFS2yqVmmRNjlsw/SearchTimeline"
+    monkeypatch.setitem(sys.modules, "twscrape.api", fake)
+    tr.bind_query_id(None)
+    assert fake.OP_SearchTimeline == "BYppgupFFS2yqVmmRNjlsw/SearchTimeline"
+    tr.bind_query_id("vLHjqbDv7TPFMBkIIO1nOA")
+    assert fake.OP_SearchTimeline == "vLHjqbDv7TPFMBkIIO1nOA/SearchTimeline"
+    fake.OP_SearchTimeline = "something-else"
+    with pytest.raises(xp.ProxyFailure):
+        tr.bind_query_id("vLHjqbDv7TPFMBkIIO1nOA")
+    monkeypatch.delitem(sys.modules, "twscrape.api")
+    with pytest.raises(xp.ProxyFailure):
+        tr.bind_query_id("vLHjqbDv7TPFMBkIIO1nOA")
+
+
+@pytest.mark.parametrize("mutation", ["v1", "malformed", "tampered_type"])
+def test_direct_child_refuses_v1_or_malformed_envelope_before_library_load(tmp_path, lib, monkeypatch, mutation):
+    d = accounts(tmp_path, labels=("acct1",))
+    config = cfg(d, labels=("acct1",))
+    document = {"version": 1, "note": "synthetic", "collector": config.as_dict(),
+                "subreddits": ["Bitcoin"], "ambiguous": {key: [] for key in wq.SOURCES}, "coins": {}}
+    config_path = tmp_path / "queries.json"
+    config_path.write_text(json.dumps(document), encoding="utf-8")
+    monkeypatch.setattr(tr, "find_dist", lookup(curl=curl_dist()))
+    monkeypatch.setattr(tr, "curl_status", lambda *args: "ok")
+    monkeypatch.setattr(tr, "identity_problem", lambda *args: None)
+    loaded = []
+    monkeypatch.setattr(tr, "load_library", lambda: loaded.append(True))
+    req = tr.fallback_request("acct1", config_path, QUERY, {"product": "Latest"}, cursor=None)
+    req["identity_revision"] = tr.identity_revision({})
+    if mutation == "v1":
+        req.pop("query_id")
+    else:
+        req["query_id"] = "bad id!" if mutation == "malformed" else 12345678901234567
+    env = tr.service_env(GOOD_ENV, private_tmp=tmp_path / "tmp", fallback=True)
+    assert tr._child(json.dumps(req), env)["status"] in ("fail", "refused")
+    assert loaded == []
 
 
 def test_fallback_child_refuses_enabled_identity_without_target_before_library_load(tmp_path, lib, monkeypatch):
@@ -381,13 +445,17 @@ def test_fallback_child_refuses_enabled_identity_without_target_before_library_l
     identity = {"accept_language": "en-US", "region": "US", "timezone": "America/New_York",
                 "user_agent": "Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36"}
     config = cfg(d, labels=("acct1",), x_identity_enabled=True, x_account_identities={"acct1": identity})
-    monkeypatch.setattr(wq, "load", lambda: types.SimpleNamespace(config=config))
+    document = {"version": 1, "note": "invalid synthetic identity", "collector": config.as_dict(),
+                "subreddits": ["Bitcoin"], "ambiguous": {key: [] for key in wq.SOURCES}, "coins": {}}
+    config_path = tmp_path / "queries.json"
+    config_path.write_text(json.dumps(document), encoding="utf-8")
     monkeypatch.setattr(tr, "find_dist", lookup(curl=curl_dist()))
     monkeypatch.setattr(tr, "curl_status", lambda *args: "ok")
     monkeypatch.setattr(tr, "read_install_record", lambda: record())
     loaded = []
     monkeypatch.setattr(tr, "load_library", lambda: loaded.append(True))
-    req = tr.fallback_request("acct1", d / "acct1.db", QUERY, {"product": "Latest"}, cursor=None)
+    req = tr.fallback_request("acct1", config_path, QUERY, {"product": "Latest"}, cursor=None)
+    req["identity_revision"] = tr.identity_revision(identity)
     env = tr.service_env(GOOD_ENV, private_tmp=tmp_path / "tmp", fallback=True)
     assert tr._child(json.dumps(req), env)["status"] == "refused"
     assert loaded == []
@@ -630,7 +698,7 @@ def test_curl_fallback_runs_in_separate_process_with_backend_env_only_there(tmp_
     assert out.result is not None and len(child.calls) == 1
     request, env = child.calls[0]
     assert env["TWS_HTTP_BACKEND"] == "curl" and tr.env_guard(env, fallback=True) == []
-    assert request["db"] == str(d / "acct1.db") and request["label"] == "acct1" and request["query"] == QUERY
+    assert request["config_path"] == str(wq.QUERIES_PATH.resolve()) and request["label"] == "acct1" and request["query"] == QUERY
     assert "TWS_HTTP_BACKEND" not in os.environ  # the main process keeps the default backend
     assert ("curl_cffi" in sys.modules) == curl_loaded_before
     s.close()
@@ -880,7 +948,7 @@ def test_health_active_over_total_with_label_last_used_state_cookie_age_no_secre
     assert h["accounts"][0] == {"label": "acct1", "state": "active", "reason": None, "last_used": T0.isoformat(),
                                 "cookie_age_days": None, "reads_today": None, "cap": None,
                                 "rest_until": None, "ready": None, "parse_strikes": None,
-                                "parse_strike_last_at": None}
+                                "parse_strike_last_at": None, "proxy_state": "direct", "connection_style": "plain"}
     assert h["accounts"][1]["state"] == "inactive" and h["accounts"][1]["reason"] == "x_login_required"
     assert h["commit_match"] is True and h["env_ok"] is False and h["env_bad"] == ["HTTPS_PROXY"]
     assert h["accounts_path"] == "ok" and h["curl_fallback"] == "flag_false"
@@ -962,7 +1030,7 @@ def test_mark_ready_cli_never_loads_library_or_cookie_secrets(tmp_path, monkeypa
     from types import SimpleNamespace
 
     config = cfg(accounts(tmp_path))
-    monkeypatch.setattr(web_queries, "load", lambda: SimpleNamespace(config=config))
+    monkeypatch.setattr(web_queries, "load_runtime_effective", lambda: SimpleNamespace(config=config))
     monkeypatch.setattr(tr, "load_library", lambda: pytest.fail("ready command loaded X library"))
     monkeypatch.delenv("X_REFRESH_COOKIES", raising=False)
     assert tr.main(["--mark-ready", "acct1"]) == 0
@@ -971,3 +1039,178 @@ def test_mark_ready_cli_never_loads_library_or_cookie_secrets(tmp_path, monkeypa
     assert tr.main(["--mark-ready", "unknown"]) == 2
     assert (Path(config.x_accounts_db_path) / xp.READY_FILE).read_bytes() == before
     assert "ready status=ok label=acct1" in capsys.readouterr().out
+
+
+# --- S-XDrift: code 64 carried from ApiError, query-ID hook binding at the unit boundary (XD-2, XD-4) ---------------
+
+CAND_ID = "vLHjqbDv7TPFMBkIIO1nOA"
+PINNED_OP = "BYppgupFFS2yqVmmRNjlsw/SearchTimeline"
+
+
+def fake_api_module(op=PINNED_OP, reads_global=True):
+    module = types.ModuleType("twscrape.api")
+    body = "op = OP_SearchTimeline" if reads_global else "op = 'fixed'"
+    exec(f"OP_SearchTimeline = {op!r}\nclass API:\n    async def search_raw(self, q, limit=-1, kv=None):\n"
+         f"        {body}\n        yield op\n", module.__dict__)
+    return module
+
+
+def test_api_error_codes_are_carried_allowlisted_and_never_the_text(lib):
+    lib_ = tr.load_library()
+    f = tr.map_exception(ApiError("API error: " + SECRET, ["(64) Your account is suspended " + SECRET,
+                                                          "(999) whatever", "no code"]), lib_)
+    assert f.kind == "api" and f.codes == (64,) and SECRET not in str(f)
+    assert tr.map_exception(ApiError("(88) Rate limit exceeded"), lib_).codes == ()
+    assert tr.map_exception(ApiError("x", ["(88) Rate limit exceeded", "(326) locked"]), lib_).codes == (88, 326)
+    assert tr.map_exception(f, lib_).codes == (64,)  # a re-map keeps them
+    assert xr.inactive_reason(f) == "x_account_suspended"
+
+
+@pytest.mark.parametrize("module", [None, "changed_op", "no_global_read"])
+def test_start_refuses_a_changed_query_hook_when_query_ids_are_on(tmp_path, lib, monkeypatch, module):
+    if module is None:
+        monkeypatch.delitem(sys.modules, "twscrape.api", raising=False)
+    else:
+        fake = fake_api_module("x/SearchTimeline") if module == "changed_op" else fake_api_module(reads_global=False)
+        monkeypatch.setitem(sys.modules, "twscrape.api", fake)
+    d = accounts(tmp_path)
+    with pytest.raises(tr.XStartRefused) as e:
+        tr.start(cfg(d, x_queryid_mode="auto"), env=GOOD_ENV, repo_root=tmp_path / "repo", dist_lookup=lookup(),
+                 load=tr.load_library, platform="manylinux_x86_64", dump_roots=[tmp_path / "tmp"])
+    assert e.value.reasons == ["query_hook_incompatible"]
+    s = tr.start(cfg(d), env=GOOD_ENV, repo_root=tmp_path / "repo", dist_lookup=lookup(), load=tr.load_library,
+                 platform="manylinux_x86_64", dump_roots=[tmp_path / "tmp"])  # off: unchanged behaviour
+    s.close()
+
+
+def adopted_registry(now):
+    from api.data.attention import x_queryids as xq
+    state = xq.apply_check(xq.initial_state(), now, outcome="ok", mapping={"SearchTimeline": CAND_ID},
+                           sha256="b" * 64)
+    state["evidence"] = [{"evidence_id": "ev1", "operation": "SearchTimeline", "candidate_id": CAND_ID,
+                          "account_label": "acct1", "evaluated_at": now.isoformat(), "result": "passed",
+                          "entries": 20, "parse_ok": True}]
+    state["operations"]["SearchTimeline"]["active"] = {"id": CAND_ID, "source": "bundle",
+                                                       "adopted_at": now.isoformat(), "evidence_id": "ev1"}
+    state["operations"]["SearchTimeline"]["candidate"] = None
+    state["last_check"] = None
+    xq.save(xq.state_path(cache.CACHE_ROOT), state)
+    return state
+
+
+def test_query_boundary_runs_the_check_once_a_day_and_binds_the_active_id(tmp_path, lib, monkeypatch):
+    from api.data.attention import x_queryids as xq
+    from api.data.attention import x_queryids_fetch as xqf
+    api = fake_api_module()
+    monkeypatch.setitem(sys.modules, "twscrape.api", api)
+    d = accounts(tmp_path)
+    config = cfg(d, x_queryid_mode="auto")
+    s = tr.start(config, env=GOOD_ENV, repo_root=tmp_path / "repo", dist_lookup=lookup(), load=tr.load_library,
+                 platform="manylinux_x86_64", dump_roots=[tmp_path / "tmp"])
+    adopted_registry(T0)
+    calls = []
+
+    def run_check(config_, *, cache_root, now, route=None, policy=None):
+        calls.append((route, policy))
+        state = xq.apply_check(xq.load(xq.state_path(cache_root)), now, outcome="blocked")
+        xq.save(xq.state_path(cache_root), state)
+        return state
+
+    monkeypatch.setattr(xqf, "run_check", run_check)
+    pool = xp.XPool(["acct1", "acct2"], clock=lambda: T0)
+    try:
+        assert s.query_boundary(config, pool, cache.CACHE_ROOT, T0) == CAND_ID
+        assert api.OP_SearchTimeline == CAND_ID + "/SearchTimeline"
+        assert s.query_boundary(config, pool, cache.CACHE_ROOT, T0 + timedelta(hours=1)) == CAND_ID
+        assert calls == [(None, None)]  # direct: no route, once per UTC day
+        s.query_boundary(config, pool, cache.CACHE_ROOT, T0 + timedelta(days=1))
+        assert len(calls) == 2
+        api.OP_SearchTimeline = "changed"
+        from api.data.attention import x_proxy as xpx
+        with pytest.raises(xpx.ProxyFailure):
+            s.query_boundary(config, pool, cache.CACHE_ROOT, T0 + timedelta(days=1))
+    finally:
+        s.close()
+
+
+def test_query_boundary_off_is_inert(tmp_path, lib, monkeypatch):
+    from api.data.attention import x_queryids as xq
+    from api.data.attention import x_queryids_fetch as xqf
+    api = fake_api_module()
+    monkeypatch.setitem(sys.modules, "twscrape.api", api)
+    s, d = start(tmp_path, lib)
+    monkeypatch.setattr(xqf, "run_check", lambda *a, **k: pytest.fail("off never checks"))
+    try:
+        assert s.query_boundary(cfg(d), xp.XPool(["acct1", "acct2"], clock=lambda: T0), cache.CACHE_ROOT, T0) is None
+        assert api.OP_SearchTimeline == PINNED_OP and not xq.state_path(cache.CACHE_ROOT).exists()
+    finally:
+        s.close()
+
+
+def test_bind_query_restores_through_the_hook(lib, monkeypatch):
+    api = fake_api_module()
+    monkeypatch.setitem(sys.modules, "twscrape.api", api)
+    s = tr.XStart({}, None, "flag_false")
+    s.bind_query(CAND_ID)
+    assert api.OP_SearchTimeline == CAND_ID + "/SearchTimeline"
+
+
+def test_ordinary_refuses_unapproved_operation_before_library_import():
+    reader = object.__new__(tr.TwscrapeReader)
+    with pytest.raises(ValueError):
+        reader.ordinary("home_timeline", "123", on_page=lambda n: None)
+
+
+@pytest.mark.parametrize("op,target,key", [
+    ("user_by_login", "public_name", "screen_name"),
+    ("tweet_details", "123", "focalTweetId"),
+    ("user_tweets", "456", "userId"),
+])
+@pytest.mark.parametrize("json_body", [True, False])
+def test_ordinary_is_one_bound_request_and_charges_before_status(op, target, key, json_body, monkeypatch):
+    calls = []
+    def body():
+        if not json_body:
+            raise ValueError("not json")  # an HTML 404 page is still a 404, never a parse failure
+        return {}
+    class Client:
+        async def request(self, method, url, **kwargs):
+            calls.append(("request", url, kwargs))
+            return types.SimpleNamespace(status_code=404, headers={}, json=body)
+    ctx = types.SimpleNamespace(acc=types.SimpleNamespace(username="acct1", cookies={}),
+                                proxy=None, clt=Client(), req_count=0)
+    class Queue:
+        def __init__(self, *args, **kwargs):
+            pass
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            calls.append(("closed",))
+        async def _get_ctx(self):
+            return ctx
+    class Store:
+        @classmethod
+        async def get(cls, *args, **kwargs):
+            return types.SimpleNamespace(calc=lambda *args: "transaction")
+    monkeypatch.setitem(sys.modules, "twscrape.queue_client",
+                        types.SimpleNamespace(QueueClient=Queue, XClIdGenStore=Store))
+    monkeypatch.setitem(sys.modules, "twscrape.api",
+                        types.SimpleNamespace(GQL_FEATURES={}, ARTICLE_FIELD_TOGGLES={}))
+    reader = object.__new__(tr.TwscrapeReader)
+    import asyncio
+    reader._loop = asyncio.new_event_loop()
+    reader._adapter = None
+    reader._api = types.SimpleNamespace(pool=object())
+    reader.label = "acct1"
+    reader._lib = make_lib()
+    try:
+        with pytest.raises(xr.ReaderFailure) as exc:
+            reader.ordinary(op, target, on_page=lambda n: calls.append(("charge", n)))
+        assert exc.value.kind == "not_found"
+        assert [c[0] for c in calls] == ["request", "charge", "closed"]
+        variables = json.loads(calls[0][2]["params"]["variables"])
+        assert variables[key] == target
+        if op == "user_tweets":
+            assert variables["count"] == 20
+    finally:
+        reader._loop.close()

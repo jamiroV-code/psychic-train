@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BasketAttentionChart } from "@/components/narrative/BasketAttentionChart";
 import { BasketTable } from "@/components/narrative/BasketTable";
 import { DiscoveryTab } from "@/components/narrative/DiscoveryTab";
 import { NewCoinsPanel } from "@/components/narrative/NewCoinsPanel";
+import { useLiveData } from "@/components/screener/LiveProvider";
 import { fetchBasketAttention } from "@/lib/api/attention";
 import type { AttentionResponse, AttentionWindow } from "@/lib/types/attention";
 import type { DiscoveryResponse, DiscoveryWindow, OnboardingResponse } from "@/lib/types/discovery";
@@ -30,10 +31,14 @@ export function NarrativeTabs({ fetchAttention = fetchBasketAttention, fetchDisc
   const [data, setData] = useState<AttentionResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const { dataVersion } = useLiveData();
+  const prevRef = useRef<{ window: AttentionWindow; attempt: number } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setData(null);
+    const keyChanged = !prevRef.current || prevRef.current.window !== window || prevRef.current.attempt !== attempt;
+    prevRef.current = { window, attempt };
+    if (keyChanged) setData(null);
     setError(null);
     fetchAttention(window)
       .then((d) => {
@@ -46,7 +51,7 @@ export function NarrativeTabs({ fetchAttention = fetchBasketAttention, fetchDisc
       cancelled = true;
     };
     // fetchAttention is a stable default or an injected test double.
-  }, [window, attempt]);
+  }, [window, attempt, dataVersion]);
 
   return (
     <div className="narrative-tabs">

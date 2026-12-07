@@ -54,7 +54,7 @@ def test_ok_payload_shape(wired):
                          "excluded_counts", "min_category_coins",
                          "rising_threshold_pct", "min_covered_weight", "categories",
                          "narratives_status", "unassigned", "hidden_narratives", "weights_version",
-                         "tradeability_unknown", "venue_lists", "tradeability_data_suspect"}
+                         "tradeability_unknown", "venue_lists", "tradeability_data_suspect", "chart_health"}
     assert set(body["excluded"]) == {"exclusion_list", "below_volume_floor", "no_category", "no_source_data"}
     c = body["categories"][0]
     assert set(c) == {"id", "name", "score", "median", "coins_used", "gaining_count", "ranked", "coins"}
@@ -90,7 +90,7 @@ def test_sources_route_shape_and_no_network(wired):
     assert r.status_code == 200
     b = r.json()
     assert set(b) == {"as_of", "universe_size", "eligible_size", "live_sources", "total_sources", "live_weight",
-                      "newest", "sources", "trends_keyword", "trends_watch", "collector"}
+                      "newest", "sources", "trends_keyword", "trends_watch", "collector", "chart_health"}
     assert set(b["trends_keyword"]) == {"eligible_size", "with_keyword", "missing"}
     assert set(b["collector"]) == {"state", "reason", "started_at", "last_beat", "age_s", "mode", "version",
                                    "running_sources", "sources"}
@@ -100,7 +100,7 @@ def test_sources_route_shape_and_no_network(wired):
                                                  "pause_reason", "pause_until", "stale", "budget_used",
                                                  "effective_budget"}
     assert set(b["sources"][0]) == {"id", "label", "kind", "weight", "state", "newest", "history_days",
-                                    "coins_with_data", "eligible_size", "note", "reason", "impl"}
+                                    "coins_with_data", "eligible_size", "note", "reason", "impl", "chart_health"}
     assert b["total_sources"] == 7 and b["eligible_size"] == 2
 
 
@@ -127,7 +127,7 @@ def test_payload_is_backward_compatible_with_a_not_tradeable_coin(isolated_cache
     gain("A"), gain("B", factor=3.0), gain("JAAA")
     body = TestClient(app).get(URL, params={"window": 30}).json()
     assert OLD_TOP <= set(body) and set(body) - OLD_TOP == {"tradeability_unknown", "venue_lists",
-                                                             "tradeability_data_suspect"}
+                                                             "tradeability_data_suspect", "chart_health"}
     new = {"not-tradeable", "commodity-backed", "watching", "inactive", "unclassified"}
     assert set(body["excluded_counts"]) == OLD_REASONS | new
     assert all(body["excluded_counts"][k] == 0 for k in OLD_REASONS | new - {"not-tradeable"})

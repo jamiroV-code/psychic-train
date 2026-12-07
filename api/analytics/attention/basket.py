@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from api.analytics.attention import series as ser
+from api.analytics.chart_health import chart_health_for_status
 from api.analytics.attention.score import coin_score, load_weights
 from api.analytics.attention.universe import load_reference
 from api.data import baskets_view
@@ -64,7 +65,14 @@ def _basket(group, window, sources, weights, data, reference, universe_size, end
         status, reason = "ok", ""
     return BasketAttention(id=group.id, name=group.name, score=score, change=change, breadth=breadth,
                            coverage=coverage, series=rebased, coins=coins, status=status, reason=reason,
-                           universe_size=universe_size)
+                           universe_size=universe_size,
+                           chart_health=chart_health_for_status(
+                               status,
+                               source="attention_discovery",
+                               as_of=end.isoformat(),
+                               reason=reason or None,
+                               dataset_id="attention_discovery",
+                           ))
 
 
 def build_attention(window: int, *, layout: Layout, today: date, probe_path: Path | None = None,
@@ -79,5 +87,17 @@ def build_attention(window: int, *, layout: Layout, today: date, probe_path: Pat
     end = today - timedelta(days=1)
     universe_size = max((len(ser.reference_ratios(s, reference, data, end)) for s in sources), default=0)
     baskets = [_basket(g, window, sources, weights, data, reference, universe_size, end) for g in members]
+    if not baskets or all(b.status == "no-data" for b in baskets):
+        agg_status = "unavailable"
+    elif any(b.status != "ok" for b in baskets):
+        agg_status = "warning"
+    else:
+        agg_status = "ok"
     return AttentionResponse(window=window, as_of=end.isoformat(),
-                             membership_as_of=layout.saved_at or today.isoformat(), baskets=baskets)
+                             membership_as_of=layout.saved_at or today.isoformat(), baskets=baskets,
+                             chart_health=chart_health_for_status(
+                                 agg_status,
+                                 source="attention_discovery",
+                                 as_of=end.isoformat(),
+                                 dataset_id="attention_discovery",
+                             ))

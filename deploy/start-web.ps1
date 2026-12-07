@@ -15,6 +15,7 @@ param(
 )
 
 . "$PSScriptRoot\_common.ps1"
+Remove-Item Env:PAIR_TRADING_COINGECKO_DEMO_KEY -ErrorAction SilentlyContinue
 
 $config = Import-MySiteConfig -LogName 'web'
 if ($SmokeTimeoutSeconds -ne 0 -and ($SmokeTimeoutSeconds -lt 5 -or $SmokeTimeoutSeconds -gt 600)) {

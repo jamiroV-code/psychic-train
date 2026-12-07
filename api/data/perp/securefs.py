@@ -223,7 +223,8 @@ def replace(source: Path | str, target: Path | str, *, root: Path | str) -> None
     target_path = ensure_path(target, root)
     if source_path.parent != target_path.parent:
         raise PathIntegrityError("path-replace-parent")
-    os.replace(source_path, target_path)
+    from api.data import cache
+    cache._replace_atomic(source_path, target_path)
     ensure_path(target_path, root)
 
 

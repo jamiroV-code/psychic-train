@@ -21,6 +21,7 @@ import json
 import math
 import os
 import shutil
+import threading
 import time
 import uuid
 from dataclasses import dataclass
@@ -31,6 +32,7 @@ from typing import Any
 import pandas as pd
 import statsmodels
 
+from api.analytics.chart_health import chart_health_for_status
 from api.analytics.cointegration import stats
 from api.data import cache, pairs_universe
 from api.models.pairs import (
@@ -147,6 +149,8 @@ def _coin_snapshot(coins: list[str]) -> tuple[dict, dict]:
 _STAGING_PREFIX = "spreads.tmp"
 _STALE_STAGING_AGE_S = 3600.0
 _SWAP_ATTEMPTS = 5
+_SWAP_LOCK = threading.Lock()
+_RECOMPUTE_LOCK = threading.Lock()
 
 
 def _sweep_stale_staging(parent: Path) -> None:
@@ -178,7 +182,7 @@ def _swap_into_place(staging: Path, spreads_dir: Path) -> None:
         if backups and not spreads_dir.exists():
             for backup in reversed(backups):
                 try:
-                    os.replace(backup, spreads_dir)
+                    cache._replace_atomic(backup, spreads_dir)
                 except OSError:
                     continue
                 backups.remove(backup)
@@ -188,15 +192,15 @@ def _swap_into_place(staging: Path, spreads_dir: Path) -> None:
         moved_old = False
         try:
             try:
-                os.replace(spreads_dir, old)
+                cache._replace_atomic(spreads_dir, old)
                 moved_old = True
             except FileNotFoundError:
                 pass
-            os.replace(staging, spreads_dir)
+            cache._replace_atomic(staging, spreads_dir)
         except OSError:
             if moved_old:
                 try:
-                    os.replace(old, spreads_dir)
+                    cache._replace_atomic(old, spreads_dir)
                 except OSError:
                     # Another writer or transient filesystem failure blocked restoration.
                     # Retry from this preserved backup on the next attempt.
@@ -205,7 +209,7 @@ def _swap_into_place(staging: Path, spreads_dir: Path) -> None:
                 if not spreads_dir.exists():
                     for backup in reversed(backups):
                         try:
-                            os.replace(backup, spreads_dir)
+                            cache._replace_atomic(backup, spreads_dir)
                         except OSError:
                             continue
                         backups.remove(backup)
@@ -233,10 +237,8 @@ def compute_and_persist() -> ComputeSummary:
     results = [stats.compute_pair_stats(frames[a], frames[b], a, b) for a, b in pairs]
     p_bh = stats.bh_adjust(results)
 
-    # Invalidate first: from here until provenance is rewritten, readers see results_unavailable.
     prov_path = cache.pairs_provenance_path()
     prov_path.parent.mkdir(parents=True, exist_ok=True)  # E9
-    prov_path.unlink(missing_ok=True)
 
     spreads_dir = cache.pairs_spreads_dir()
     spreads_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -249,22 +251,23 @@ def compute_and_persist() -> ComputeSummary:
                 cache._atomic_to_parquet(
                     _spread_frame(r.spread), staging / cache.pairs_spread_path(r.symbol_a, r.symbol_b).name
                 )
-        _swap_into_place(staging, spreads_dir)
+        table = pd.DataFrame([_row(r, p) for r, p in zip(results, p_bh)])
+        provenance = {
+            "computed_at": _utc_now_iso(),
+            "universe": coins,
+            "per_coin_last_bar_date": last_bar,
+            "per_coin_bar_count": bar_count,
+            "statsmodels_version": statsmodels.__version__,
+            "eg_autolag": stats.EG_AUTOLAG,
+        }
+        with _SWAP_LOCK:
+            # Invalidate first: from here until provenance is rewritten, readers see results_unavailable.
+            prov_path.unlink(missing_ok=True)
+            _swap_into_place(staging, spreads_dir)
+            cache._atomic_to_parquet(table, cache.pairs_results_path())
+            cache._atomic_write_bytes(json.dumps(provenance, indent=2).encode("utf-8"), prov_path)
     finally:
         shutil.rmtree(staging, ignore_errors=True)  # a failed run's partial staging; gone after a swap
-
-    table = pd.DataFrame([_row(r, p) for r, p in zip(results, p_bh)])
-    cache._atomic_to_parquet(table, cache.pairs_results_path())
-
-    provenance = {
-        "computed_at": _utc_now_iso(),
-        "universe": coins,
-        "per_coin_last_bar_date": last_bar,
-        "per_coin_bar_count": bar_count,
-        "statsmodels_version": statsmodels.__version__,
-        "eg_autolag": stats.EG_AUTOLAG,
-    }
-    cache._atomic_write_bytes(json.dumps(provenance, indent=2).encode("utf-8"), prov_path)
 
     counts = {s: 0 for s in ("ok", "insufficient_overlap", "coin_unavailable")}
     for r in results:
@@ -357,9 +360,10 @@ def recompute_if_needed() -> ComputeSummary | None:
     The refresh worker calls this after each tick so the pair screener follows
     the OHLCV cache without a manual `compute_pairs` run. Cache reads only.
     """
-    if _load(pairs_universe.load_universe()).status == "fresh":
-        return None
-    return compute_and_persist()
+    with _RECOMPUTE_LOCK:
+        if _load(pairs_universe.load_universe()).status == "fresh":
+            return None
+        return compute_and_persist()
 
 
 def _summary_fields(row: dict) -> dict:
@@ -405,6 +409,14 @@ def read_table() -> PairsResponse:
         computation_status=loaded.status, stale_reason=loaded.reason,
         universe_size=len(coins), pair_count=len(pairs),
         min_overlap_days=stats.MIN_OVERLAP_DAYS, pairs=pairs,
+        chart_health=chart_health_for_status(
+            loaded.status,
+            source="pairs_cointegration",
+            as_of=loaded.computed_at,
+            fetched_at=loaded.computed_at,
+            reason=loaded.reason,
+            dataset_id="pairs_cointegration",
+        ),
     )
 
 
@@ -424,14 +436,22 @@ def read_detail(a: str, b: str) -> PairDetailResponse:
     coins = pairs_universe.load_universe()
     loaded = _load(coins)
     envelope = dict(generated_utc=_utc_now_iso(), computed_at=loaded.computed_at)
+    base_health = chart_health_for_status(
+        loaded.status,
+        source="pairs_cointegration",
+        as_of=loaded.computed_at,
+        fetched_at=loaded.computed_at,
+        reason=loaded.reason,
+        dataset_id="pairs_cointegration",
+    )
     if loaded.table is None:
         return PairDetailResponse(**envelope, computation_status=loaded.status,
-                                  stale_reason=loaded.reason, pair=None)
+                                  stale_reason=loaded.reason, pair=None, chart_health=base_health)
     t = loaded.table
     hit = t[((t["coin_a"] == a) & (t["coin_b"] == b)) | ((t["coin_a"] == b) & (t["coin_b"] == a))]
     if hit.empty:  # pair involves a coin added since the last compute -> stale names it
         return PairDetailResponse(**envelope, computation_status=loaded.status,
-                                  stale_reason=loaded.reason, pair=None)
+                                  stale_reason=loaded.reason, pair=None, chart_health=base_health)
     row = hit.iloc[0].to_dict()
     spread: list[SpreadPoint] = []
     if row["status"] == "ok":
@@ -439,11 +459,22 @@ def read_detail(a: str, b: str) -> PairDetailResponse:
         try:
             sdf = pd.read_parquet(path)
         except Exception as exc:
+            err_reason = (
+                f"spread file for {row['coin_a']}/{row['coin_b']} unreadable "
+                f"({type(exc).__name__}) — {REFRESH_HINT}"
+            )
             return PairDetailResponse(
                 **envelope, computation_status="results_unavailable",
-                stale_reason=f"spread file for {row['coin_a']}/{row['coin_b']} unreadable "
-                             f"({type(exc).__name__}) — {REFRESH_HINT}",
+                stale_reason=err_reason,
                 pair=None,
+                chart_health=chart_health_for_status(
+                    "results_unavailable",
+                    source="pairs_cointegration",
+                    as_of=loaded.computed_at,
+                    fetched_at=loaded.computed_at,
+                    reason=err_reason,
+                    dataset_id="pairs_cointegration",
+                ),
             )
         spread = [
             SpreadPoint(date=pd.Timestamp(d).date().isoformat(), spread=float(s), z_score=float(z))
@@ -457,5 +488,15 @@ def read_detail(a: str, b: str) -> PairDetailResponse:
         half_life_ar1_beta=_opt(row.get("half_life_ar1_beta")) if row["status"] == "ok" else None,
         spread=spread,
     )
+    detail_health = base_health
+    if loaded.status == "fresh" and row["status"] != "ok":
+        detail_health = chart_health_for_status(
+            "warning",
+            source="pairs_cointegration",
+            as_of=loaded.computed_at,
+            fetched_at=loaded.computed_at,
+            reason=_opt(row.get("reason")) or str(row["status"]),
+            dataset_id="pairs_cointegration",
+        )
     return PairDetailResponse(**envelope, computation_status=loaded.status,
-                              stale_reason=loaded.reason, pair=detail)
+                              stale_reason=loaded.reason, pair=detail, chart_health=detail_health)

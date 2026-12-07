@@ -1,0 +1,71 @@
+{
+  "task": "screener-equities-comparison",
+  "snippets": [
+    {
+      "file": "api/routers/chart_markers.py",
+      "lines": "37-42",
+      "description": "Public read endpoint returns the validated authoritative collection.",
+      "content": "@router.get(\"\", response_model=ChartMarkerCollection)\ndef get_chart_markers() -> ChartMarkerCollection:\n    try:\n        return store.read_chart_markers()\n    except store.MarkerError as exc:\n        raise _error(exc) from exc"
+    },
+    {
+      "file": "api/routers/chart_markers.py",
+      "lines": "45-70",
+      "description": "Create/delete endpoints enforce bounded UTF-8 input and revisioned mutations.",
+      "content": "@router.post(\"\", response_model=ChartMarkerCollection)\nasync def create_chart_marker(request: Request) -> ChartMarkerCollection:\n    raw = await _bounded_body(request)\n    try:\n        # Decode UTF-8 explicitly: json.loads(bytes) would also accept UTF-16.\n        body = ChartMarkerCreate.model_validate(json.loads(raw.decode(\"utf-8\")))\n    except ValidationError as exc:\n        raise HTTPException(422, detail=jsonable_encoder(exc.errors(include_context=False, include_input=False))) from exc\n    except (ValueError, UnicodeError, RecursionError) as exc:\n        raise HTTPException(422, detail={\"code\": \"validation-error\", \"message\": \"Expected a valid UTF-8 JSON marker object.\"}) from exc\n    try:\n        return await run_in_threadpool(store.create_chart_marker, body)\n    except store.MarkerError as exc:\n        raise _error(exc) from exc\n\n\n@router.delete(\"/{marker_id}\", response_model=ChartMarkerCollection)\nasync def remove_chart_marker(marker_id: str, request: Request) -> ChartMarkerCollection:\n    await _bounded_body(request)\n    revisions = request.query_params.getlist(\"revision\")\n    if len(revisions) != 1 or not re.fullmatch(r\"0|[1-9][0-9]{0,15}\", revisions[0]) or int(revisions[0]) > 9007199254740991:\n        raise HTTPException(422, detail={\"code\": \"validation-error\", \"message\": \"revision must be a canonical nonnegative safe decimal integer.\"})\n    try:\n        return await run_in_threadpool(store.remove_chart_marker, marker_id, int(revisions[0]))\n    except store.MarkerError as exc:\n        raise _error(exc) from exc"
+    },
+    {
+      "file": "api/data/chart_markers.py",
+      "lines": "32-38, 45-59",
+      "description": "Resolves durable marker storage independently from caches; only true absence is an empty collection, while invalid or inaccessible state fails closed.",
+      "content": "def _resolve(path: Path | None) -> Path:\n    if path is not None:\n        return path\n    configured = os.environ.get(\"SCREENER_CHART_MARKERS_PATH\")\n    if configured:\n        return Path(configured)\n    return watchlist._resolve(None).with_name(\"chart_markers.json\")\n\ndef _read(path: Path) -> ChartMarkerCollection:\n    try:\n        raw = path.read_bytes()\n    except FileNotFoundError:\n        # Only absence is empty authority; a dangling symlink is not absence.\n        if path.is_symlink():\n            raise _storage_error()\n        return ChartMarkerCollection(revision=0, markers=[])\n    except OSError as exc:\n        raise _storage_error() from exc\n    try:\n        stored = ChartMarkerFile.model_validate(json.loads(raw))\n        return ChartMarkerCollection(revision=stored.revision, markers=stored.markers)\n    except (ValueError, UnicodeError, ValidationError) as exc:\n        raise _storage_error() from exc"
+    },
+    {
+      "file": "api/data/chart_markers.py",
+      "lines": "96-102, 105-119",
+      "description": "Enforces compare-and-swap revisions and atomically replaces the authoritative file; storage errors do not reset retained state.",
+      "content": "def _check_revision(revision: int, current: ChartMarkerCollection) -> None:\n    if type(revision) is not int or revision < 0 or revision > 9007199254740991:\n        raise MarkerError(\"validation-error\", \"revision must be a nonnegative safe integer\")\n    if revision != current.revision:\n        raise MarkerError(\"revision-conflict\", \"Markers changed elsewhere; review current state before resubmitting.\", 409, current=current)\n    if revision == 9007199254740991:\n        raise _storage_error()\n\ndef _replace(path: Path, authority: ChartMarkerCollection) -> None:\n    # Only this operation's unique temporary is disposable; authority is never\n    # removed or recovered from another file.\n    temporary: str | None = None\n    try:\n        payload = json.dumps({\"version\": 1, **authority.model_dump()}, ensure_ascii=False, separators=(\", \":\")).encode(\"utf-8\")\n        with tempfile.NamedTemporaryFile(mode=\"wb\", prefix=f\".{path.name}.\", suffix=\".tmp\", dir=path.parent, delete=False) as stream:\n            temporary = stream.name\n            stream.write(payload)\n            stream.flush()\n            os.fsync(stream.fileno())\n        os.replace(temporary, path)\n        temporary = None\n    except (OSError, UnicodeError) as exc:\n        raise _storage_error() from exc"
+    },
+    {
+      "file": "api/models/chart_markers.py",
+      "lines": "11-23, 71-93",
+      "description": "Wire models constrain revisions, labels, wall-clock timestamp shape, and time-zone/fold semantics.",
+      "content": "Revision = Annotated[StrictInt, Field(ge=0, le=9007199254740991)]\n_WALL = re.compile(r\"^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,3})?)?$\")\n_UTC = re.compile(r\"^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$\")\n\nclass StrictModel(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\", strict=True)\n\nclass ChartMarker(StrictModel):\n    id: StrictStr\n    timestamp: StrictStr\n    label: Annotated[StrictStr, Field(max_length=128)] | None\n\nclass ChartMarkerCreate(StrictModel):\n    revision: Revision\n    wall_time: StrictStr\n    zone: Literal[\"Europe/Brussels\", \"UTC\"]\n    fold: Annotated[StrictInt, Field(ge=0, le=1)] | None = None\n    label: Annotated[StrictStr, Field(max_length=128)] | None = None\n\n    @field_validator(\"wall_time\")\n    @classmethod\n    def exact_wall_time(cls, value: str) -> str:\n        if not _WALL.fullmatch(value):\n            raise ValueError(\"wall_time must be a local ISO date/time with at most millisecond precision and no offset\")\n        datetime.fromisoformat(value)\n        return value"
+    },
+    {
+      "file": "api/main.py",
+      "lines": "62-65, 70-78, 135",
+      "description": "Application lifespan starts/stops the workers and registers the marker router.",
+      "content": "    refresh_worker.start_from_env()\n    equities_refresh.start_from_env()\n    attention_pc_refresh.start_from_env()\n    spot_volume_refresh.start_from_env()\n\n        try:\n            refresh_worker.stop_worker()\n        finally:\n            try:\n                equities_refresh.stop_worker()\n            finally:\n                try:\n                    attention_pc_refresh.stop_worker()\n                finally:\n                    spot_volume_refresh.stop_worker()\n\napp.include_router(chart_markers.router)"
+    },
+    {
+      "file": "api/data/equities_refresh.py",
+      "lines": "38-45, 75-80",
+      "description": "LSE secondary acquisition is conditional on its key, while native Hyperliquid acquisition remains primary.",
+      "content": "    if source == \"lse\":\n        if not os.environ.get(KEY_ENV):\n            return False\n        fetched = lse_adapter.cached_fetched_at(ticker)\n        if equities_prices.source_info(ticker, \"lse\").cash_calendar != \"XNYS\":\n            return fetched is None or now - as_utc(fetched) >= pd.Timedelta(seconds=lse_adapter.FRESH_TTL_SECONDS)\n        session = equities_calendar.last_due_session(now)\n        return fetched is None or as_utc(fetched) < equities_calendar.bar_due_at(session)\n\ndef _default_fetch(ticker, now=None):\n    now = as_utc(lse_adapter._now() if now is None else now)\n    primary = equities_hyperliquid.refresh_ticker(ticker, now=now)\n    secondary = _secondary_refresh(ticker, \"lse\", now)\n    reference = _secondary_refresh(ticker, \"ecb\", now)\n    return {\"status\": \"ok\" if primary[\"status\"] == \"ok\" or any(result is not None and result.status == \"ok\" for result in (secondary, reference)) else \"unavailable\", \"primary\": primary, \"secondary\": secondary, \"reference\": reference}"
+    },
+    {
+      "file": "api/data/refresh_worker.py",
+      "lines": "367-373, 401-416",
+      "description": "The shared worker flag is off only for explicit zero; startup failures fall back without taking down the API.",
+      "content": "def enabled_from_env(env=None) -> tuple[bool, str | None]:\n    \"\"\"Tri-state `SCREENER_REFRESH_WORKER`: `0` off, `1` forces on, unset on.\"\"\"\n    env = os.environ if env is None else env\n    raw = env.get(ENV_FLAG)\n    if raw is not None and raw.strip() == \"0\":\n        return False, f\"{ENV_FLAG}=0\"\n    return True, None\n\n\ndef start_from_env(env=None) -> RefreshWorker | None:\n    \"\"\"Lifespan entry: start the worker unless the env switches it off.\"\"\"\n    global _disabled_reason\n    enabled, reason = enabled_from_env(env)\n    if not enabled:\n        with _registry_lock:\n            _disabled_reason = reason\n        return None\n    try:\n        return install_worker(RefreshWorker(interval_seconds=interval_from_env(env)))\n    except Exception as exc:\n        logger.warning(\"refresh worker failed to start: %s\", type(exc).__name__)\n        stop_worker(reason=\"start-failed\")\n        return None"
+    },
+    {
+      "file": "api/data/cache.py",
+      "lines": "61-73",
+      "description": "Reuses a UTC-pinned DuckDB connection per worker thread without sharing it across concurrent threads; each read still resolves its Parquet path.",
+      "content": "# Reuse the in-memory connection per worker thread without sharing it across\n# concurrent threads; each query still resolves its Parquet path.\n_CONNECTIONS = threading.local()\n\n\ndef _connect():\n    \"\"\"Return the calling thread's in-memory DuckDB connection, pinned to UTC.\"\"\"\n    conn = getattr(_CONNECTIONS, \"connection\", None)\n    if conn is None:\n        conn = duckdb.connect()\n        conn.execute(\"SET TimeZone='UTC'\")\n        _CONNECTIONS.connection = conn\n    return conn"
+    },
+    {
+      "file": "api/data/ccxt_adapter.py",
+      "lines": "201-210",
+      "description": "Uses a fixed striped lock set to bound memory while serializing weekly cache publications.",
+      "content": "# Weekly writes for the same key serialize; fixed stripes bound the registry\n# when callers use arbitrary ticker names. Hash collisions only add contention.\n_WEEKLY_CACHE_LOCKS = tuple(threading.Lock() for _ in range(64))\n_exchange_instance = None\n_markets_unavailable = False\n\n\ndef _weekly_cache_lock_for(key: str):\n    \"\"\"Return a bounded striped lock; hash collisions only add serialization.\"\"\"\n    return _WEEKLY_CACHE_LOCKS[hash(key) % len(_WEEKLY_CACHE_LOCKS)]"
+    },
+    {
+      "file": "api/data/ccxt_adapter.py",
+      "lines": "549-577",
+      "description": "Derives weekly data under the bounded lock, leaves cache-only reads write-free, and avoids republishing unchanged current weekly data.",
+      "content": "    if timeframe == \"1w\":\n        daily = _fetch_one(\n            symbol, \"1d\", since=since, limit=limit, exchange=exchange, cache_key=cache_key, resolver=resolver\n        )\n        if daily.status == \"bad_symbol\":\n            return _result(symbol, \"1w\", cache.read_ohlcv(key, \"1w\"), \"bad_symbol\", daily.fetched_at)\n        with _weekly_cache_lock_for(key):\n            weekly_df = _derive_weekly_from_daily(daily.df, source=_source_label(exchange, daily.df))\n            if _cached_reads_only.get():\n                # S8: a read never writes; the worker derives and stores `1w`.\n                if weekly_df.empty:\n                    weekly_df = cache.read_ohlcv(key, \"1w\")\n                return _result(symbol, \"1w\", weekly_df, daily.status, daily.fetched_at, daily.note)\n            weekly_cached = cache.read_ohlcv(key, \"1w\")\n            weekly_fetched_at = (\n                cache.read_fetched_at(key, \"1w\") if not weekly_cached.empty else None\n            )\n            if (\n                not weekly_df.empty\n                and daily.fetched_at is not None\n                and weekly_fetched_at == daily.fetched_at\n                and weekly_cached.equals(weekly_df)\n            ):\n                return _result(symbol, \"1w\", weekly_cached, daily.status, daily.fetched_at, daily.note)\n            if not weekly_df.empty:\n                # `1w` stores its daily leg's fetch time (B1).\n                cache.write_ohlcv(key, \"1w\", weekly_df, fetched_at=daily.fetched_at)\n                weekly_cached = cache.read_ohlcv(key, \"1w\")\n            return _result(symbol, \"1w\", weekly_cached, daily.status, daily.fetched_at, daily.note)"
+    }
+  ]
+}

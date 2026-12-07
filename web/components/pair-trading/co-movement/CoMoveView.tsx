@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { ChartStatus } from "@/components/chart/ChartStatus";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { btcVolLine } from "@/components/pair-trading/co-movement/CoMoveColumns";
 import { useCoMove } from "@/components/pair-trading/co-movement/CoMoveProvider";
@@ -111,6 +112,28 @@ export function CoMoveView() {
           </p>
           <p data-testid="pt-cm-btc-vol" className="pt-meta">{btcVolLine(data)}</p>
           <div className="analytic-plot pt-plot">
+            <div className="pt-chart-head">
+              <span className="pt-chart-head__title">Co-movement with BTC ({data.tf}, {data.window})</span>
+              <ChartStatus
+                health={{
+                  state:
+                    cm.error && !data
+                      ? "unavailable"
+                      : data.sources.some((s) => s.state !== "ok") || cm.error
+                        ? "warning"
+                        : "current",
+                  reasons: cm.error
+                    ? ["request-failed"]
+                    : data.sources.filter((s) => s.state !== "ok").map((s) => `${s.source_id}:${s.state}`),
+                }}
+                source={data.sources.map((s) => s.label).filter(Boolean).join(", ") || null}
+                asOf={span?.end ?? data.history_times.at(-1) ?? null}
+                fetchedAt={data.generated_at}
+                reason={cm.error ? "request-failed" : data.sources.find((s) => s.state !== "ok")?.state ?? null}
+                serverTime={data.generated_at}
+                testId="pt-cm-chart-status"
+              />
+            </div>
             <Scatter props={props} />
           </div>
           {cm.brush && (

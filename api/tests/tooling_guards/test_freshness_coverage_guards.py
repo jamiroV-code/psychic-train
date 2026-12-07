@@ -1,0 +1,398 @@
+"""Architectural 'nothing gets worse' CI fitness guards (AC12, AC13).
+
+Enforces:
+1. Every page router maps to registered `DatasetSpec`(s) (including `observe_only`
+   `pair_trading`) and emits `chart_health` / `ChartHealth` (or `no_verdict`-safe
+   `sources`/`generated_at` for `pair_trading`).
+2. Every `DatasetSpec` and `WorkerSpec` declares non-empty plain-English
+   `display_name`, `report_group`, `serves_sections`, valid non-cyclic
+   dependencies, and zero banned stance/verdict tokens.
+3. Zero direct `api.telegram.org` references outside `api/data/telegram_notifier.py`.
+4. Zero raw `os.replace(` or `.to_parquet(` outside `api/data/cache.py`.
+5. Zero bare `cache.CACHE_ROOT` in `pair_trading` or outside the frozen legacy
+   allowlist; zero new `Path(__file__).resolve().parents[...]` storage-path
+   hacks; zero unapproved `sqlite3.connect(` / `duckdb.connect(` callers (and
+   `bar_store.py` never calls `cache._connect()`).
+6. Negative-case tests prove every guard fails red on violation.
+"""
+from __future__ import annotations
+
+import ast
+import os
+import re
+from pathlib import Path
+
+import pytest
+
+from api.data.dataset_registry import (
+    DEFAULT_SPECS,
+    DEFAULT_WORKERS,
+    REGISTRY,
+    CycleError,
+    DatasetRegistry,
+    DatasetSpec,
+    WorkerSpec,
+    resolve_system_states,
+)
+from api.tests.tooling_guards._common import API_DIR, walk_py
+
+BANNED_COPY_RE = re.compile(
+    r"\b(?:aggressive|delta-neutral|delta\s+neutral|passive|bullish|bearish)\b",
+    re.IGNORECASE,
+)
+
+# Page router files (relative to api/routers/) -> registered domain(s) + model/analytics modules
+PAGE_ROUTER_CONTRACTS: dict[str, dict[str, object]] = {
+    "direction.py": {"domains": ("direction",), "health_files": ("models/direction.py", "analytics/direction.py")},
+    "screener.py": {"domains": ("screener",), "health_files": ("models/screener.py",)},
+    "equities.py": {"domains": ("equities",), "health_files": ("models/screener.py",)},
+    "regime.py": {"domains": ("regime",), "health_files": ("models/regime.py",)},
+    "bitcoin_context.py": {"domains": ("bitcoin_context",), "health_files": ("models/htf.py",)},
+    "narrative.py": {"domains": ("narrative",), "health_files": ("models/narrative.py", "routers/narrative.py")},
+    "attention.py": {"domains": ("attention",), "health_files": ("models/attention.py",)},
+    "discovery.py": {"domains": ("attention",), "health_files": ("models/discovery.py",)},
+    "pairs.py": {"domains": ("pairs",), "health_files": ("models/pairs.py",)},
+    "onchain_activity.py": {"domains": ("onchain",), "health_files": ("models/onchain_activity.py",)},
+    "perp.py": {"domains": ("perp",), "health_files": ("models/perp.py",)},
+    "pair_trading/screen.py": {"domains": ("pair_trading",), "observe_only_sources_files": ("models/pair_trading/screen.py",)},
+    "pair_trading/pair.py": {"domains": ("pair_trading",), "observe_only_sources_files": ("models/pair_trading/pair.py",)},
+}
+
+# Non-page utility/mutation/status routers explicitly excluded from page chart_health checks
+UTILITY_ROUTERS: frozenset[str] = frozenset({
+    "__init__.py",
+    "baskets.py",
+    "chart_markers.py",
+    "freshness.py",
+    "layout.py",
+    "refresh.py",
+    "symbols.py",
+    "system.py",
+    "watchlist.py",
+    "pair_trading/__init__.py",
+    "pair_trading/collection.py",
+    "pair_trading/universe.py",
+})
+
+# Frozen legacy allowlist for `cache.CACHE_ROOT` (must NEVER grow; `pair_trading` must have 0)
+LEGACY_CACHE_ROOT_ALLOWLIST: frozenset[str] = frozenset({
+    "api/data/cache.py",
+    "api/data/direction_store.py",
+    "api/data/equities_hyperliquid.py",
+    "api/data/etf_flows_adapter.py",
+    "api/data/fred_adapter.py",
+    "api/data/htf_store.py",
+    "api/data/lse_adapter.py",
+    "api/data/perp/paths.py",
+    "api/data/refresh_worker.py",
+    "api/data/symbol_index.py",
+    "api/data/watchlist.py",
+    "api/data/attention_pc_live.py",
+    "api/data/attention_pc_refresh.py",
+    "api/data/attention/browser_session.py",
+    "api/data/attention/categories_store.py",
+    "api/data/attention/collector_heartbeat.py",
+    "api/data/attention/daily_facts.py",
+    "api/data/attention/defillama.py",
+    "api/data/attention/onboarding_store.py",
+    "api/data/attention/pc_adapter.py",
+    "api/data/attention/pc_pace.py",
+    "api/data/attention/reddit_accounts.py",
+    "api/data/attention/reddit_browser.py",
+    "api/data/attention/reddit_core.py",
+    "api/data/attention/reddit_gql.py",
+    "api/data/attention/reddit_items.py",
+    "api/data/attention/reddit_live.py",
+    "api/data/attention/reddit_stream.py",
+    "api/data/attention/reddit_surface.py",
+    "api/data/attention/reddit_web.py",
+    "api/data/attention/route_source.py",
+    "api/data/attention/spot_volume.py",
+    "api/data/attention/store.py",
+    "api/data/attention/surface_history.py",
+    "api/data/attention/tradeable_markets.py",
+    "api/data/attention/trends_keywords.py",
+    "api/data/attention/trends_runs.py",
+    "api/data/attention/twscrape_reader.py",
+    "api/data/attention/universe_store.py",
+    "api/data/attention/web_evidence.py",
+    "api/data/attention/web_queries.py",
+    "api/data/attention/x_behaviour.py",
+    "api/data/attention/x_pool.py",
+    "api/data/attention/x_proxy_private.py",
+    "api/data/attention/x_proxy_runtime.py",
+    "api/data/attention/x_raw.py",
+    "api/data/attention/xsearch.py",
+    "api/analytics/attention/daily_report.py",
+    "api/analytics/attention/signal_snapshots.py",
+    "api/analytics/attention/sources.py",
+    "api/analytics/cointegration/pairs_response.py",
+})
+
+# Frozen legacy allowlist for `Path(__file__).resolve().parents[...]` in api/data & api/analytics
+LEGACY_PARENTS_ALLOWLIST: frozenset[str] = frozenset({
+    "api/data/cache.py",
+    "api/data/direction_store.py",
+    "api/data/htf_store.py",
+    "api/data/perp/confirmation_log.py",
+    "api/data/perp/paths.py",
+    "api/data/attention/browser_profile.py",
+    "api/data/attention/collector_heartbeat.py",
+    "api/data/attention/narrative_proposals.py",
+    "api/data/attention/onboarding_settings.py",
+    "api/data/attention/pc_adapter.py",
+    "api/data/attention/reddit_browser.py",
+    "api/data/attention/reddit_items.py",
+    "api/data/attention/trends_keywords.py",
+    "api/data/attention/twscrape_reader.py",
+    "api/data/attention/web_queries.py",
+    "api/analytics/attention/discovery.py",
+    "api/analytics/attention/narratives.py",
+    "api/analytics/attention/onboarding.py",
+    "api/analytics/attention/score.py",
+    "api/analytics/attention/universe.py",
+    "api/analytics/narrative/mapping.py",
+    "api/analytics/narrative/narrative_config.py",
+})
+
+SQLITE_CONNECT_ALLOWLIST: frozenset[str] = frozenset({
+    "api/data/cache.py",
+    "api/data/direction_store.py",
+    "api/data/htf_checkpoint.py",
+    "api/data/htf_store.py",
+    "api/data/supervisor_store.py",
+    "api/scripts/refresh_htf.py",
+})
+
+DUCKDB_CONNECT_ALLOWLIST: frozenset[str] = frozenset({
+    "api/data/cache.py",
+    "api/data/pair_trading/bar_store.py",
+})
+
+
+def _rel_posix(path: Path, root: Path) -> str:
+    return path.relative_to(root).as_posix()
+
+
+def find_unregistered_page_routers(api_root: Path, registry: DatasetRegistry = REGISTRY) -> list[str]:
+    routers_dir = api_root / "routers"
+    violations: list[str] = []
+    registered_domains = {spec.domain for spec in registry.all()}
+
+    for py_path in sorted(walk_py(routers_dir)):
+        rel = _rel_posix(py_path, routers_dir)
+        if rel in UTILITY_ROUTERS:
+            continue
+        contract = PAGE_ROUTER_CONTRACTS.get(rel)
+        if contract is None:
+            violations.append(f"unregistered router: api/routers/{rel}")
+            continue
+        for dom in contract["domains"]:  # type: ignore[index]
+            if dom not in registered_domains:
+                violations.append(f"router {rel} references unregistered domain {dom}")
+        health_files = contract.get("health_files")
+        if health_files:
+            combined = "\n".join((api_root / f).read_text(encoding="utf-8") for f in health_files)  # type: ignore[arg-type]
+            if "ChartHealth" not in combined and "chart_health" not in combined:
+                violations.append(f"router {rel} health files missing ChartHealth/chart_health")
+        observe_files = contract.get("observe_only_sources_files")
+        if observe_files:
+            combined = "\n".join((api_root / f).read_text(encoding="utf-8") for f in observe_files)  # type: ignore[arg-type]
+            if "generated_at" not in combined or "sources" not in combined:
+                violations.append(f"observe_only router {rel} missing generated_at/sources contract")
+    return violations
+
+
+def find_registry_metadata_violations(
+    specs: tuple[DatasetSpec, ...] = DEFAULT_SPECS,
+    workers: tuple[WorkerSpec, ...] = DEFAULT_WORKERS,
+) -> list[str]:
+    violations: list[str] = []
+    reg = DatasetRegistry(specs)
+    resolve_system_states(registry=reg, workers=workers)
+
+    for s in reg.all():
+        if not s.display_name.strip():
+            violations.append(f"{s.dataset_id}: empty display_name")
+        if not s.report_group.strip():
+            violations.append(f"{s.dataset_id}: empty report_group")
+        if not s.serves_sections:
+            violations.append(f"{s.dataset_id}: empty serves_sections")
+        if BANNED_COPY_RE.search(f"{s.display_name} {s.report_group}"):
+            violations.append(f"{s.dataset_id}: banned verdict token in display metadata")
+    for w in workers:
+        if not w.display_name.strip():
+            violations.append(f"{w.worker_id}: empty display_name")
+        if not w.report_group.strip():
+            violations.append(f"{w.worker_id}: empty report_group")
+        if not w.serves_sections:
+            violations.append(f"{w.worker_id}: empty serves_sections")
+        if BANNED_COPY_RE.search(f"{w.display_name} {w.report_group}"):
+            violations.append(f"{w.worker_id}: banned verdict token in display metadata")
+    return violations
+
+
+def find_telegram_leaks(api_root: Path) -> list[str]:
+    violations: list[str] = []
+    tests_dir = api_root / "tests"
+    notifier = (api_root / "data" / "telegram_notifier.py").resolve()
+    for py_path in sorted(walk_py(api_root)):
+        if tests_dir in py_path.parents or py_path.resolve() == notifier:
+            continue
+        text = py_path.read_text(encoding="utf-8", errors="ignore")
+        if "api.telegram.org" in text:
+            violations.append(_rel_posix(py_path, api_root.parent))
+    return violations
+
+
+def find_raw_atomic_write_violations(api_root: Path) -> list[str]:
+    violations: list[str] = []
+    cache_py = (api_root / "data" / "cache.py").resolve()
+    for sub in ("data", "analytics", "routers", "scripts"):
+        base = api_root / sub
+        if not base.is_dir():
+            continue
+        for py_path in sorted(walk_py(base)):
+            if py_path.resolve() == cache_py:
+                continue
+            text = py_path.read_text(encoding="utf-8", errors="ignore")
+            rel = _rel_posix(py_path, api_root.parent)
+            if "os.replace(" in text:
+                violations.append(f"{rel}: raw os.replace(")
+            # Exclude `_atomic_to_parquet(` helper calls while rejecting `.to_parquet(`.
+            if re.search(r"(?<!_atomic)\.to_parquet\(", text):
+                violations.append(f"{rel}: raw .to_parquet(")
+    return violations
+
+
+def find_storage_and_db_violations(api_root: Path) -> list[str]:
+    violations: list[str] = []
+    repo_root = api_root.parent
+    for sub in ("data", "analytics", "routers", "scripts"):
+        base = api_root / sub
+        if not base.is_dir():
+            continue
+        for py_path in sorted(walk_py(base)):
+            rel = _rel_posix(py_path, repo_root)
+            text = py_path.read_text(encoding="utf-8", errors="ignore")
+            if sub in ("data", "analytics"):
+                if "cache.CACHE_ROOT" in text or re.search(r"from\s+api\.data\.cache\s+import\b[^\n]*\bCACHE_ROOT\b", text):
+                    if "/pair_trading/" in rel or rel not in LEGACY_CACHE_ROOT_ALLOWLIST:
+                        violations.append(f"{rel}: unapproved CACHE_ROOT reference")
+                if re.search(r"Path\(__file__\)\.resolve\(\)\.parents\[", text) and rel not in LEGACY_PARENTS_ALLOWLIST:
+                    violations.append(f"{rel}: unapproved Path(__file__).resolve().parents[...] path hack")
+            if "sqlite3.connect(" in text and rel not in SQLITE_CONNECT_ALLOWLIST:
+                violations.append(f"{rel}: unapproved sqlite3.connect(")
+            if "duckdb.connect(" in text and rel not in DUCKDB_CONNECT_ALLOWLIST:
+                violations.append(f"{rel}: unapproved duckdb.connect(")
+            if rel == "api/data/pair_trading/bar_store.py":
+                tree = ast.parse(text)
+                for node in ast.walk(tree):
+                    if (
+                        isinstance(node, ast.Call)
+                        and isinstance(node.func, ast.Attribute)
+                        and isinstance(node.func.value, ast.Name)
+                        and node.func.value.id == "cache"
+                        and node.func.attr == "_connect"
+                    ):
+                        violations.append(f"{rel}: bar_store must never call cache._connect(")
+    return violations
+
+
+# --- Positive guards (actual repo must pass cleanly) --------------------------
+
+def test_all_page_routers_have_dataset_specs_and_chart_health():
+    assert find_unregistered_page_routers(API_DIR) == []
+
+
+def test_registry_and_workers_have_plain_english_metadata_and_no_cycles():
+    assert find_registry_metadata_violations() == []
+
+
+def test_no_direct_telegram_urls_outside_telegram_notifier():
+    assert find_telegram_leaks(API_DIR) == []
+
+
+def test_no_raw_os_replace_or_to_parquet_outside_cache():
+    assert find_raw_atomic_write_violations(API_DIR) == []
+
+
+def test_no_unapproved_cache_root_parents_or_db_connect():
+    assert find_storage_and_db_violations(API_DIR) == []
+
+
+# --- Negative-case fixture proofs (every guard MUST fail red on violation) ----
+
+def test_negative_unregistered_page_router_fails_guard(tmp_path):
+    fake_api = tmp_path / "api"
+    (fake_api / "routers").mkdir(parents=True)
+    (fake_api / "routers" / "new_unregistered_page.py").write_text("from fastapi import APIRouter\n", encoding="utf-8")
+    violations = find_unregistered_page_routers(fake_api)
+    assert any("new_unregistered_page.py" in v for v in violations)
+
+
+def test_negative_missing_metadata_and_cycle_fail_guard():
+    bad_spec = DatasetSpec(
+        dataset_id="bad_ds",
+        domain="screener",
+        provider="ccxt",
+        recovery_mode="backfillable",
+        calendar_profile="crypto_24x7",
+        freshness_ttl_seconds=60,
+        stale_after_seconds=300,
+        proactive_lead_seconds=10,
+        priority=1,
+    )
+    violations = find_registry_metadata_violations(specs=(bad_spec,), workers=())
+    assert len(violations) == 3
+
+    cyc_w1 = WorkerSpec("w1", "W1", "G", ("/",), depends_on_systems=("w2",))
+    cyc_w2 = WorkerSpec("w2", "W2", "G", ("/",), depends_on_systems=("w1",))
+    with pytest.raises(CycleError):
+        find_registry_metadata_violations(specs=DEFAULT_SPECS, workers=(cyc_w1, cyc_w2))
+
+
+def test_negative_direct_telegram_url_fails_guard(tmp_path):
+    fake_api = tmp_path / "api"
+    (fake_api / "data").mkdir(parents=True)
+    (fake_api / "data" / "telegram_notifier.py").write_text("URL = 'https://api.telegram.org'\n", encoding="utf-8")
+    (fake_api / "data" / "rogue_sender.py").write_text("URL = 'https://api.telegram.org/bot123'\n", encoding="utf-8")
+    violations = find_telegram_leaks(fake_api)
+    assert violations == ["api/data/rogue_sender.py"]
+
+
+def test_negative_raw_atomic_writes_fail_guard(tmp_path):
+    fake_api = tmp_path / "api"
+    (fake_api / "data" / "pair_trading").mkdir(parents=True)
+    (fake_api / "data" / "cache.py").write_text("os.replace(a, b)\ndf.to_parquet(fh)\n", encoding="utf-8")
+    (fake_api / "data" / "pair_trading" / "bad_writer.py").write_text(
+        "import os\nos.replace('a', 'b')\ndf.to_parquet('x.parquet')\n",
+        encoding="utf-8",
+    )
+    violations = find_raw_atomic_write_violations(fake_api)
+    assert len(violations) == 2
+    assert all("bad_writer.py" in v for v in violations)
+
+
+def test_negative_unapproved_cache_root_parents_and_db_connect_fail_guard(tmp_path):
+    fake_api = tmp_path / "api"
+    (fake_api / "data" / "pair_trading").mkdir(parents=True)
+    (fake_api / "data" / "pair_trading" / "bad_pt.py").write_text(
+        "p = cache.CACHE_ROOT / 'x'\nsqlite3.connect('x.db')\n",
+        encoding="utf-8",
+    )
+    (fake_api / "data" / "pair_trading" / "bar_store.py").write_text(
+        "conn = cache._connect()\n",
+        encoding="utf-8",
+    )
+    (fake_api / "analytics").mkdir(parents=True)
+    (fake_api / "analytics" / "bad_hack.py").write_text(
+        "root = Path(__file__).resolve().parents[2] / 'cache'\nduckdb.connect()\n",
+        encoding="utf-8",
+    )
+    violations = find_storage_and_db_violations(fake_api)
+    assert any("bad_pt.py: unapproved CACHE_ROOT" in v for v in violations)
+    assert any("bad_pt.py: unapproved sqlite3.connect(" in v for v in violations)
+    assert any("bar_store.py: bar_store must never call cache._connect(" in v for v in violations)
+    assert any("bad_hack.py: unapproved Path(__file__).resolve().parents" in v for v in violations)
+    assert any("bad_hack.py: unapproved duckdb.connect(" in v for v in violations)

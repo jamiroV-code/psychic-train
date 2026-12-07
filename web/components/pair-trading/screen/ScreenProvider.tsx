@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useLiveData } from "@/components/screener/LiveProvider";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { fetchScreen, type ScreenQuery } from "@/lib/api/pair-trading/screen";
 import { usePairSelection } from "@/lib/pair-trading/selection";
@@ -37,6 +38,7 @@ export function ScreenProvider({ children, fetchData = fetchScreen }: ScreenProv
   const [failedAt, setFailedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const { dataVersion } = useLiveData();
 
   const ready = universe.data !== null || universe.error !== null;
   const narr = useMemo(() => {
@@ -68,7 +70,7 @@ export function ScreenProvider({ children, fetchData = fetchScreen }: ScreenProv
     return () => {
       live = false;
     };
-  }, [key, ready, fetchData]);
+  }, [key, ready, fetchData, dataVersion]);
 
   const toggle = useCallback((k: string) => {
     setHidden((prev) => {

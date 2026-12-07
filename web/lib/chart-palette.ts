@@ -36,6 +36,32 @@ export const CATEGORICAL = [
 ] as const;
 
 /**
+ * CSS-variable series colours for SVG-rendered comparison/compact charts.
+ * Automatically adapt to Paper and scoped Dusk `--series-N` tokens without JS listeners.
+ */
+export const SVG_SERIES = {
+  primary: "var(--series-1)",
+  secondary: "var(--series-2)",
+  green: "var(--series-3)",
+  indigo: "var(--series-4)",
+  pink: "var(--series-5)",
+  darkGreen: "var(--series-6)",
+  amber: "var(--series-7)",
+  red: "var(--series-8)",
+} as const;
+
+export const SVG_CATEGORICAL = [
+  SVG_SERIES.primary,
+  SVG_SERIES.secondary,
+  SVG_SERIES.green,
+  SVG_SERIES.indigo,
+  SVG_SERIES.pink,
+  SVG_SERIES.darkGreen,
+  SVG_SERIES.amber,
+  SVG_SERIES.red,
+] as const;
+
+/**
  * Narrative source identities use the same slots on every shell palette.
  * The two Google Trends windows share a hue and are distinguished by dash:
  * they are the same source over different windows.

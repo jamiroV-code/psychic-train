@@ -70,7 +70,7 @@ def _codec(codec):
 
 
 def root(source_id: str) -> Path:
-    return cache.CACHE_ROOT / "pair_trading" / "coingecko" / source_id
+    return cache.cache_root() / "pair_trading" / "coingecko" / source_id
 
 
 def iso(t: datetime) -> str:

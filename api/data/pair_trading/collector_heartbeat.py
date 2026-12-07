@@ -29,7 +29,7 @@ FRESH_S = 300           # five 60 s ticks
 
 
 def _dir() -> Path:
-    return cache.CACHE_ROOT / "pair_trading" / "_collector"
+    return cache.cache_root() / "pair_trading" / "_collector"
 
 
 def heartbeat_path() -> Path:

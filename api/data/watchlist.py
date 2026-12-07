@@ -41,10 +41,11 @@ from pathlib import Path
 # uvicorn process starts); still a plain module attribute, still resolved at
 # call time by every function, per the Deviation #1 note above.
 _WATCHLIST_ENV = "SCREENER_WATCHLIST_PATH"
+_CANONICAL_WATCHLIST_PATH = Path(__file__).resolve().parent / "watchlist.json"
 DEFAULT_WATCHLIST_PATH = (
     Path(os.environ[_WATCHLIST_ENV])
     if os.environ.get(_WATCHLIST_ENV)
-    else Path(__file__).resolve().parent / "watchlist.json"
+    else _CANONICAL_WATCHLIST_PATH
 )
 
 
@@ -82,9 +83,19 @@ class SymbolNotFoundError(Exception):
 
 
 def _resolve(path: Path | None) -> Path:
-    """Read the module attribute at CALL time, not at def time, so tests
-    that patch `DEFAULT_WATCHLIST_PATH` actually redirect the store."""
-    return DEFAULT_WATCHLIST_PATH if path is None else path
+    """Read the module attribute and runtime data root at CALL time, not at
+    def time, so tests that patch `DEFAULT_WATCHLIST_PATH` or set
+    `SCREENER_DATA_ROOT` actually redirect the store."""
+    if path is not None:
+        return path
+    if os.path.normcase(os.path.abspath(DEFAULT_WATCHLIST_PATH)) != os.path.normcase(os.path.abspath(_CANONICAL_WATCHLIST_PATH)):
+        return DEFAULT_WATCHLIST_PATH
+    if os.environ.get(_WATCHLIST_ENV):
+        return Path(os.environ[_WATCHLIST_ENV])
+    if os.environ.get("SCREENER_DATA_ROOT"):
+        from api.data import cache
+        return cache.data_root() / "watchlist.json"
+    return DEFAULT_WATCHLIST_PATH
 
 
 def _load_raw(path: Path) -> dict:
@@ -112,7 +123,8 @@ def _save_raw(path: Path, data: dict) -> None:
             f.flush()
             os.fsync(f.fileno())
         os.chmod(tmp, 0o644)
-        os.replace(tmp, path)
+        from api.data import cache
+        cache._replace_atomic(tmp, path)
     except BaseException:
         try:
             os.unlink(tmp)

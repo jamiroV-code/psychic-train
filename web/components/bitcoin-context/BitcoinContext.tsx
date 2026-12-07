@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { scaleLinear, scaleLog } from "d3-scale";
 import { fetchBitcoinContext } from "@/lib/api/bitcoin-context";
+import { ChartStatus } from "@/components/chart/ChartStatus";
+import { useLiveData } from "@/components/screener/LiveProvider";
 import type { BitcoinContextResponse, ComparisonHistory, ComparisonPoint, EvidenceHistoryPoint } from "@/lib/types/bitcoin-context";
+import type { ChartHealth } from "@/lib/types/screener";
 import styles from "./BitcoinContext.module.css";
 
 const number = (value: number | null, digits = 2) => value === null ? "Unavailable" : value.toLocaleString(undefined, { maximumFractionDigits: digits });
@@ -57,7 +60,19 @@ function priceDomain(days: HistoryDay[], scale: PriceScale): [number, number] | 
   return [Math.max(0, min - padding), max + padding];
 }
 
-function History({ rows, comparison }: { rows: EvidenceHistoryPoint[]; comparison: ComparisonHistory | null }) {
+function History({
+  rows,
+  comparison,
+  chartHealth,
+  collectedAt,
+  fallbackReason,
+}: {
+  rows: EvidenceHistoryPoint[];
+  comparison: ComparisonHistory | null;
+  chartHealth?: ChartHealth | null;
+  collectedAt?: string | null;
+  fallbackReason?: string | null;
+}) {
   const [range, setRange] = useState("all");
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [priceScale, setPriceScale] = useState<PriceScale>("log");
@@ -129,7 +144,7 @@ function History({ rows, comparison }: { rows: EvidenceHistoryPoint[]; compariso
     setSelectedDay(visible[nearest].data_day);
   }
   return <section className={styles.panel} aria-labelledby="context-history-title">
-    <div className={styles.sectionHead}><div><p className="eyebrow">Dated observations</p><h2 id="context-history-title">Evidence through time</h2></div><div className={styles.actions} role="group" aria-label="History range"><button aria-pressed={range === "year"} onClick={() => { setRange("year"); setSelectedDay(null); }}>1 year</button><button aria-pressed={range === "all"} onClick={() => { setRange("all"); setSelectedDay(null); }}>All retained</button></div></div>
+    <div className={styles.sectionHead}><div><p className="eyebrow">Dated observations</p><div className="chart-head__title-group"><h2 id="context-history-title" style={{ margin: 0 }}>Evidence through time</h2><ChartStatus testId="bitcoin-context-chart-status" health={chartHealth} source="htf-evidence" asOf={days.at(-1)?.data_day ?? null} fetchedAt={collectedAt} reason={fallbackReason} /></div></div><div className={styles.actions} role="group" aria-label="History range"><button aria-pressed={range === "year"} onClick={() => { setRange("year"); setSelectedDay(null); }}>1 year</button><button aria-pressed={range === "all"} onClick={() => { setRange("all"); setSelectedDay(null); }}>All retained</button></div></div>
     <p className={styles.note}>Primary coverage is unchanged: solid full-16 and dashed historical pre-ETF-14 have different denominators. Core13 is a separate research-only profile across its entire valid history, never a primary fallback or a Direction input.</p>
     {!comparison && <p className={styles.note}>Supplemental Core13 history and BTC price are not materialized. Reading this page does not acquire data or calculate a comparison.</p>}
     {visible.length ? <>
@@ -175,6 +190,7 @@ export function BitcoinContext() {
   const [busy, setBusy] = useState(true);
   const [filter, setFilter] = useState("");
   const ticket = useRef(0);
+  const { dataVersion } = useLiveData();
   async function load() {
     const current = ++ticket.current;
     setBusy(true); setError("");
@@ -182,7 +198,7 @@ export function BitcoinContext() {
     catch (e) { if (ticket.current === current) { setData(null); setError(e instanceof Error ? e.message : "Local evidence could not be read"); } }
     finally { if (ticket.current === current) setBusy(false); }
   }
-  useEffect(() => { void load(); return () => { ticket.current++; }; }, []);
+  useEffect(() => { void load(); return () => { ticket.current++; }; }, [dataVersion]);
   const evidence = data?.evidence;
   const factors = evidence?.components ?? [];
   const filtered = factors.filter(f => (f.label + " " + f.description).toLowerCase().includes(filter.toLowerCase()));
@@ -195,7 +211,24 @@ export function BitcoinContext() {
     </section>
     {(data?.reason || evidence?.reason) && <p className={styles.warning} role="status">{data?.reason ?? evidence?.reason}</p>}
     {evidence?.status !== "ok" && data?.last_valid && <p className={styles.note}>Last valid reconstructed aggregate: {number(data.last_valid.score, 1)} / 100 on {data.last_valid.data_day}, {data.last_valid.profile}. Display only, not a current replacement.</p>}
-    <History rows={data?.history ?? []} comparison={data?.comparison ?? null} />
+    <History
+      rows={data?.history ?? []}
+      comparison={data?.comparison ?? null}
+      chartHealth={
+        data?.chart_health ?? {
+          state: error
+            ? "unavailable"
+            : data?.status === "ok"
+              ? "current"
+              : data?.status === "stale"
+                ? "warning"
+                : "unavailable",
+          reasons: error ? ["request-failed"] : data?.reason ? [data.reason] : [],
+        }
+      }
+      collectedAt={data?.collected_at ?? null}
+      fallbackReason={error ? "request-failed" : data?.reason ?? null}
+    />
     <section className={styles.panel} aria-labelledby="context-factors-title">
       <div className={styles.sectionHead}><div><p className="eyebrow">Inside the score</p><h2 id="context-factors-title">The evidence ledger</h2></div><label className={styles.search}>Find a factor<input type="search" value={filter} onChange={e => setFilter(e.target.value)} placeholder="Name or definition" /></label></div>
       <p className={styles.note}>One aggregate HTF input, not sixteen independent confirmations. Each applicable factor is required; missing data never becomes a neutral value or a larger weight for the others.</p>

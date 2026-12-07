@@ -24,8 +24,9 @@ T35 / S8: the `lifespan` starts the in-process OHLCV refresh worker
 `with TestClient(app)`; the test conftest defaults the variable to `0`.
 
 T50 / S9E: the equities market-hours worker (`api/data/equities_refresh.py`)
-starts after the crypto one and stops after it; it stays off with
-`SCREENER_REFRESH_WORKER=0` or without `LSE_API_KEY`.
+starts after the crypto one and stops after it. It stays off when
+`SCREENER_REFRESH_WORKER=0`; native Hyperliquid acquisition is keyless, and
+`LSE_API_KEY` optionally enables the secondary LSE source.
 
 W8e: the PC-side attention worker (`api/data/attention_pc_refresh.py`, X and
 Reddit collectors) starts after the equities one and stops last; it stays off
@@ -43,39 +44,50 @@ from fastapi.middleware.gzip import GZipMiddleware
 
 # NOTE (RFC-002/RFC-003 scope): routers/regime.py (item 42) and
 # routers/narrative.py (item 56) are now both wired in.
-from api.data import attention_pc_refresh, equities_refresh, refresh_worker, spot_volume_refresh
+from api.data import attention_pc_refresh, equities_refresh, freshness_supervisor, logging_config, refresh_worker, spot_volume_refresh
 from api.analytics.perp import registry as perp_registry
 from api.routers import attention as attention_router
 from api.routers import discovery as discovery_router
 from api.routers import equities
 from api.routers import pair_trading
-from api.routers import baskets, layout, narrative, onchain_activity, pairs, perp, refresh, regime, screener, symbols, watchlist
+from api.routers import baskets, chart_markers, freshness, layout, narrative, onchain_activity, pairs, perp, refresh, regime, screener, symbols, system, watchlist
 from api.routers import bitcoin_context, direction
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    logging_config.configure_service_logging("api")
     models = perp_registry.load_models()
     logging.getLogger(__name__).info(
         "Perp model modules loaded: %s", sorted({model.module for model in models}),
     )
-    refresh_worker.start_from_env()
-    equities_refresh.start_from_env()
+    sup = freshness_supervisor.start_from_env(
+        initial_delay_seconds=refresh_worker.FIRST_TICK_DELAY_SECONDS,
+    )
+    if sup is not None:
+        refresh_worker.install_supervisor_bridge(sup)
+        equities_refresh.install_supervisor_bridge(sup)
+        spot_volume_refresh.install_supervisor_bridge(sup)
+    else:
+        refresh_worker.mark_disabled_from_env()
+        equities_refresh.mark_disabled_from_env()
     attention_pc_refresh.start_from_env()
-    spot_volume_refresh.start_from_env()
     try:
         yield
     finally:
         try:
-            refresh_worker.stop_worker()
+            freshness_supervisor.stop_supervisor()
         finally:
             try:
-                equities_refresh.stop_worker()
+                refresh_worker.stop_worker()
             finally:
                 try:
-                    attention_pc_refresh.stop_worker()
+                    equities_refresh.stop_worker()
                 finally:
-                    spot_volume_refresh.stop_worker()
+                    try:
+                        attention_pc_refresh.stop_worker()
+                    finally:
+                        spot_volume_refresh.stop_worker()
 
 
 app = FastAPI(title="Momentum Screener API", lifespan=lifespan)
@@ -108,6 +120,7 @@ def _cors_options(origins: list[str]) -> dict:
         "allow_credentials": False,
         "allow_methods": ["GET", "POST", "DELETE"],
         "allow_headers": ["Content-Type"],
+        "expose_headers": ["X-Freshness-Revision", "X-Freshness-In-Flight"],
     }
 
 
@@ -133,9 +146,12 @@ app.include_router(pair_trading.router)
 app.include_router(refresh.router)
 app.include_router(equities.router)
 app.include_router(symbols.router)
+app.include_router(chart_markers.router)
 app.include_router(perp.router)
 app.include_router(direction.router)
 app.include_router(bitcoin_context.router)
+app.include_router(freshness.router)
+app.include_router(system.router)
 
 
 @app.get("/api/health")

@@ -293,7 +293,7 @@ def build_co_movement(tf: str | None, window: str | None, narr: list[str], with_
     if with_symbol is not None and not any(c.symbol == with_symbol for c in pu.coins):
         raise LegNotFound(f"{with_symbol} is not in the Pair Trading list")
     key = ("co-movement", tf, window, tuple(sorted(narr)), with_symbol, anchors.newest_close(tf, now),
-           tuple((c.symbol, c.coin_id) for c in pu.coins), str(cache.CACHE_ROOT), str(identity.path()),
+           tuple((c.symbol, c.coin_id) for c in pu.coins), str(cache.cache_root()), str(identity.path()),
            str(sources.path()))
     return cached(key, (tf,), lambda: _compute(tf, window, pu, shown, with_symbol, now))
 
@@ -378,7 +378,7 @@ def build_co_movement_grid(symbol: str, now: datetime, *,
     coin = next((c for c in pu.coins if c.symbol == symbol), None)
     if coin is None:
         raise LegNotFound(f"{symbol} is not in the Pair Trading list")
-    key = ("co-movement-grid", symbol, anchors.newest_close("1h", now), coin.coin_id, str(cache.CACHE_ROOT),
+    key = ("co-movement-grid", symbol, anchors.newest_close("1h", now), coin.coin_id, str(cache.cache_root()),
            str(identity.path()), str(sources.path()))
     return cached(key, ("1h", "1d"), lambda: _grid(coin, pu, now))
 

@@ -11,12 +11,41 @@ export const TIMEFRAMES: Timeframe[] = ["15m", "1h", "4h", "1d", "1w"];
 // entry has no data. Before this existed, `available: false` collapsed three unrelated
 // causes — a misconfigured symbol, a dead data source, and genuinely short history —
 // into one signal.
-export type UnavailableReason = "insufficient-history" | "bad-symbol" | "source-unavailable";
+export type UnavailableReason = "insufficient-history" | "bad-symbol" | "source-unavailable" | "unsupported-timeframe";
 
 // T40 / S5a (mirrors api/models/screener.py::RsiReason/RsiReading/RsiPoint):
 // RSI(14, Wilder) of the displayed timeframe. `value` is null with a `reason`
 // when there is nothing honest to show, never 0; `as_of` ends in "Z".
-export type RsiReason = "insufficient-history" | "bad-symbol" | "source-unavailable" | "flat-price";
+export type RsiReason = UnavailableReason | "flat-price";
+
+export interface SourceInfo {
+  kind: "spot" | "perpetual" | "reconstructed" | "unknown";
+  asset_class: "crypto" | "equity" | "equity-index" | "commodity" | "fx-reference" | "unknown";
+  clock: "continuous" | "cash-session" | "reference-daily" | "unknown";
+  market_id: string | null;
+  supported_timeframes: Timeframe[] | null;
+  cash_calendar: string | null;
+  cache_generation: string | null;
+}
+
+export interface ChartHealth {
+  state: "current" | "warning" | "unavailable";
+  reasons: string[];
+  source?: string | null;
+  as_of?: string | null;
+  fetched_at?: string | null;
+  reason?: string | null;
+  upstream_dataset?: string | null;
+  next_attempt_utc?: string | null;
+}
+
+export interface CashSessionCoverage {
+  status: "ok" | "unavailable";
+  coverage_start: string;
+  coverage_end: string;
+  sessions: { session_date: string; open: string; close: string }[];
+  reason?: string | null;
+}
 
 export interface RsiReading {
   value: number | null;
@@ -47,8 +76,11 @@ export interface ChartSeries {
   is_partial: boolean | null;
   server_time: string | null;
   stale: boolean;
-  // Equities only: the provider when it is not the primary one ("hyperliquid"); null/absent otherwise.
-  source?: string | null;
+  // Actual provider, or null when genuinely unknown.
+  source: string | null;
+  source_info: SourceInfo;
+  health: ChartHealth;
+  rsi_reason: RsiReason | null;
   // T40 / S5a: filled only by the drill-down chart view; board charts carry [].
   rsi: RsiPoint[];
 }
@@ -89,6 +121,8 @@ export interface CoinPanel {
 export interface ScreenerBoardResponse {
   timeframe: Timeframe;
   coins: CoinPanel[];
+  available_timeframes: Timeframe[];
+  cash_sessions: Record<string, CashSessionCoverage>;
   // T32 / S1: server clock and measured skew vs the exchange (seconds,
   // null = unknown); warning above 120 s.
   server_time: string | null;
@@ -103,6 +137,7 @@ export interface ChartView {
   timeframe: Timeframe;
   chart: ChartSeries;
   daily_data_gap?: DailyDataGap | null;
+  cash_sessions: Record<string, CashSessionCoverage>;
 }
 
 // T37 / S6 (mirrors api/models/screener.py::SpaghettiLine/SpaghettiResponse;
@@ -119,6 +154,12 @@ export interface SpaghettiLine {
   bars: number;
   last_bar_ts: string | null;
   stale: boolean;
+  source: string | null;
+  source_info: SourceInfo;
+  health: ChartHealth;
+  fetched_at: string | null;
+  is_partial: boolean | null;
+  server_time: string | null;
 }
 
 export interface SpaghettiResponse {
@@ -127,4 +168,5 @@ export interface SpaghettiResponse {
   server_time: string | null;
   series: SpaghettiLine[];
   references: SpaghettiLine[];
+  cash_sessions: Record<string, CashSessionCoverage>;
 }

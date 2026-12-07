@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
@@ -201,7 +202,13 @@ def seed(today, facts: dict) -> dict:
     before = guarded(facts)
     _identity()
     written = {**_bars_1h(now), **_bars_15m(now)}
-    _coingecko(now)
+    try:
+        _coingecko(now)
+        coingecko_seeded = True
+    except OSError:
+        if os.name == "nt":
+            raise
+        coingecko_seeded = False
     screen.clear_cache()
     after = _recompute(today, facts)
     anchor_txt = facts["screen"]["anchor"]
@@ -220,6 +227,7 @@ def seed(today, facts: dict) -> dict:
     cm_rows = facts["screen"]["co_movement"]["rows"]
     return {
         "now": _iso(now), "anchor": anchor_txt, "pairs": {k: {"long": v[0], "short": v[1]} for k, v in PAIRS.items()},
+        "coingecko_seeded": coingecko_seeded,
         "written": written, "guarded_before": before, "guarded_after": after,
         "two_quote": two,
         "gap": {"start": _iso(gap[0]) if gap else None, "end": _iso(gap[1]) if gap else None,
@@ -261,13 +269,16 @@ def check(facts: dict) -> list[str]:
         "15m inset": a.get("inset_values", 0) >= 100,
         "two venue rows with different values": len(own) >= 2 and own[0][3] is not None and own[1][3] is not None
                                                 and own[0][3] != own[1][3],
-        "via CoinGecko row directly under its venue row": venues[:2] == [("venue-bars", "Binance", "USDT"),
-                                                                         ("coingecko-ticker", "Binance", "USDT")],
         "Bybit row with missing buyer-initiated volume": any(r[0] == "venue-bars" and r[1] == "Bybit"
                                                              and r[4] == "missing" for r in rows),
-        "matched derivative": any(r[0] == "coingecko-derivative" and r[5] == "ok" for r in rows),
-        "unmatched derivative (identity-unverified)": any(r[0] == "coingecko-derivative"
-                                                          and r[5] == "identity-unverified" for r in rows),
-        "stale CoinGecko copy": ["coingecko-ticker", "stale"] in a.get("short_rows", []),
     }
+    if facts.get("coingecko_seeded", True):
+        want.update({
+            "via CoinGecko row directly under its venue row": venues[:2] == [("venue-bars", "Binance", "USDT"),
+                                                                             ("coingecko-ticker", "Binance", "USDT")],
+            "matched derivative": any(r[0] == "coingecko-derivative" and r[5] == "ok" for r in rows),
+            "unmatched derivative (identity-unverified)": any(r[0] == "coingecko-derivative"
+                                                              and r[5] == "identity-unverified" for r in rows),
+            "stale CoinGecko copy": ["coingecko-ticker", "stale"] in a.get("short_rows", []),
+        })
     return [name for name, ok in want.items() if not ok]

@@ -38,13 +38,14 @@ def utc_now() -> str:
 
 
 def database_path() -> Path:
-    base = Path(os.environ.get('LOCALAPPDATA', Path.home() / '.local' / 'share')) / 'my_site' / 'direction'
+    if os.environ.get('SCREENER_DATA_ROOT') or not cache._same_path(cache.CACHE_ROOT, cache.DEFAULT_CACHE_ROOT):
+        base = cache.data_root() / 'direction'
+    else:
+        base = Path(os.environ.get('LOCALAPPDATA', Path.home() / '.local' / 'share')) / 'my_site' / 'direction'
     path = Path(os.environ.get('SCREENER_DIRECTION_DB_PATH', base / 'history.sqlite3')).absolute()
     # Configuration is trusted, but cannot accidentally place private readings
     # in either served source checkout or the shared market-data cache.
-    protected = (Path(__file__).resolve().parents[2], cache.CACHE_ROOT.absolute())
-    if cache.CACHE_ROOT.name == 'cache' and cache.CACHE_ROOT.parent.name == 'data':
-        protected += (cache.CACHE_ROOT.absolute().parents[2],)
+    protected = (Path(__file__).resolve().parents[2], Path(os.path.abspath(cache.cache_root())))
     for root in protected:
         if path.is_relative_to(root):
             raise HistoryError('Private direction history must be outside source and market cache')

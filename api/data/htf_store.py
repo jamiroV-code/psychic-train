@@ -27,12 +27,13 @@ _HASH = re.compile(r'^[0-9a-f]{64}$')
 
 
 def private_root(root=None):
-    base = Path(os.environ.get('LOCALAPPDATA', Path.home() / '.local' / 'share')) / 'my_site' / 'htf'
+    if os.environ.get('SCREENER_DATA_ROOT') or not cache._same_path(cache.CACHE_ROOT, cache.DEFAULT_CACHE_ROOT):
+        base = cache.data_root() / 'htf'
+    else:
+        base = Path(os.environ.get('LOCALAPPDATA', Path.home() / '.local' / 'share')) / 'my_site' / 'htf'
     original = Path(root if root is not None else os.environ.get('SCREENER_HTF_ROOT', base)).absolute()
     path = Path(os.path.abspath(original))
-    protected = [Path(__file__).resolve().parents[2], Path(os.path.abspath(cache.CACHE_ROOT))]
-    if cache.CACHE_ROOT.name == 'cache' and cache.CACHE_ROOT.parent.name == 'data':
-        protected.append(Path(os.path.abspath(cache.CACHE_ROOT)).parents[2])
+    protected = [Path(__file__).resolve().parents[2], Path(os.path.abspath(cache.cache_root()))]
     if any(path.is_relative_to(p) or p.is_relative_to(path) for p in protected):
         raise StoreError('Private HTF storage must be outside source and market-cache roots')
     # Inspect the original traversal too: normalizing link/../ must not erase
@@ -224,7 +225,30 @@ def merge_series(old, incoming):
     return result
 
 
-def publish_generation(dataset, evidence, history, raw_snapshots=(), root=None, *, comparison=None, expected_generation=_UNSET):
+def record_first_seen_audit(store, dataset: HtfDataset, *, observed_at_utc: datetime | str | None = None) -> dict[str, int]:
+    """Record or update `first_seen_audit` rows for every series in `dataset`."""
+    from api.data import staging_quarantine
+    from api.data.supervisor_store import iso_z
+
+    totals = {"inserted": 0, "revised": 0, "unchanged": 0}
+    default_ts = iso_z(observed_at_utc) if observed_at_utc is not None else dataset.audit.get("collected_at") or iso_z()
+    for key, series in sorted(dataset.series.items()):
+        ds_id = f"htf_{re.sub(r'[^a-z0-9_]+', '_', key.lower()).strip('_')}"
+        if not ds_id:
+            continue
+        by_ts: dict[str, dict[str, object]] = {}
+        for day, val in series.values.items():
+            seen_ts = series.first_seen.get(day) or default_ts
+            by_ts.setdefault(seen_ts, {})[day] = val
+        for seen_ts, obs in sorted(by_ts.items()):
+            counts = staging_quarantine.record_first_seen_revisions(store, ds_id, obs, seen_ts)
+            totals["inserted"] += counts["inserted"]
+            totals["revised"] += counts["revised"]
+            totals["unchanged"] += counts["unchanged"]
+    return totals
+
+
+def publish_generation(dataset, evidence, history, raw_snapshots=(), root=None, *, comparison=None, expected_generation=_UNSET, audit_store=None):
     root = private_root(root)
     _evidence(evidence)
     compact = [{k: row[k] for k in ('data_day', 'score', 'status', 'reason', 'profile', 'expected_weight', 'available_weight', 'availability_basis')} for row in history]
@@ -273,6 +297,8 @@ def publish_generation(dataset, evidence, history, raw_snapshots=(), root=None, 
         if not archive.exists():
             cache._atomic_write_bytes(canonical(pointer).encode('utf-8'), archive)
         cache._atomic_write_bytes(canonical(pointer).encode('utf-8'), _file(root, 'current.json'))
+        if audit_store is not None:
+            record_first_seen_audit(audit_store, dataset)
         return generation
     except sqlite3.Error as exc:
         raise StoreError('HTF writer is busy or unavailable; active evidence is preserved') from exc

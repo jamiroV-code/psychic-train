@@ -1,4 +1,4 @@
-import type { ChartBar } from "@/lib/types/screener";
+import type { ChartBar, ChartHealth } from "@/lib/types/screener";
 
 /**
  * T38 / S7: GET /api/regime/btc-legs. Mirrors api/models/regime.py by hand;
@@ -93,4 +93,5 @@ export interface BtcLegChartResponse {
   current_leg: CurrentLeg | null;
   estimate: LegEstimate | null;
   signals: BtcMomentumSignal[];
+  chart_health?: ChartHealth | null;
 }

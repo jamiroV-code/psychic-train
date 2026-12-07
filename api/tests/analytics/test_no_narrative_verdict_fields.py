@@ -24,7 +24,7 @@ VERDICT = re.compile(r"\b(triggered|confirmed)\b")
 COMPOSITE_POINT_KEYS = {"date", "value", "coverage", "sources_present", "trust_weight", "mixed_scale", "gap_before"}
 COMPOSITE_KEYS = {"status", "reason", "sources", "min_sources", "max_gap_days", "points"}
 CATEGORY_KEYS = {"category_id", "label", "keywords", "coins", "series", "composite"}
-RESPONSE_KEYS = {"generated_utc", "redistributable_all", "grid_dates", "categories", "comparison", "change_in_attention"}
+RESPONSE_KEYS = {"generated_utc", "redistributable_all", "grid_dates", "categories", "comparison", "change_in_attention", "chart_health"}
 
 
 @pytest.mark.parametrize("path", ["/api/narrative/categories", "/api/narrative/momentum"])

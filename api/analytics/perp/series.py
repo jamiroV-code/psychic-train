@@ -10,6 +10,7 @@ from typing import Iterable
 
 import pandas as pd
 
+from api.analytics.chart_health import chart_health_for_status
 from api.analytics.perp import markers, reduce, volatility
 from api.data import ccxt_adapter
 from api.data.perp import daily_store, hl_snapshot, snapshot_scan
@@ -554,16 +555,26 @@ def _make_series(
         )
         if latest_point is not None else None
     )
+    series_source = (latest_point.source or loaded.source) if latest_point is not None else None
+    last_closed = latest_present.isoformat() if latest_present else None
     return PerpSeries(
         id=series_id, venue=venue, label=_LABELS[(venue, series_id)],
         unit=_UNITS[(venue, series_id)], derived=derived_series,
         display_only=display_only, status=status, reason=reason,
-        source=(latest_point.source or loaded.source) if latest_point is not None else None,
-        as_of_utc=as_of, last_closed_date=latest_present.isoformat() if latest_present else None,
+        source=series_source,
+        as_of_utc=as_of, last_closed_date=last_closed,
         staleness_limit_days=loaded.stale_after_days,
         backfill_from=backfill_from.isoformat() if backfill_from else None,
         forward_from=forward_from.isoformat() if forward_from else None,
         points=points,
+        chart_health=chart_health_for_status(
+            status,
+            source=series_source or loaded.source,
+            as_of=last_closed,
+            fetched_at=as_of,
+            reason=reason,
+            dataset_id="perp_positioning",
+        ),
     )
 
 
@@ -595,11 +606,25 @@ def build_series_response(
         for loaded in loaded_series
     ]
     history_from = min((day for day in first_values if day is not None), default=None)
+    server_iso = daily_store.format_utc(now)
+    if not output or all(s.status == "unavailable" for s in output):
+        agg_status = "unavailable"
+    elif any(s.status != "ok" for s in output):
+        agg_status = "warning"
+    else:
+        agg_status = "ok"
     return PerpSeriesResponse(
-        server_time=daily_store.format_utc(now), symbol=symbol, display_only=symbol == "ETH",
+        server_time=server_iso, symbol=symbol, display_only=symbol == "ETH",
         closed_through=closed_through.isoformat(),
         history_from=history_from.isoformat() if history_from else None,
         grid_dates=[day.isoformat() for day in grid], series=output,
+        chart_health=chart_health_for_status(
+            agg_status,
+            source="perp_positioning",
+            as_of=closed_through.isoformat(),
+            fetched_at=server_iso,
+            dataset_id="perp_positioning",
+        ),
     )
 
 

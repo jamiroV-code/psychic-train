@@ -1,3 +1,5 @@
+import type { ChartHealth } from "@/lib/types/screener";
+
 export type PerpSymbol = "BTC" | "ETH";
 export type PerpStatus = "ok" | "stale" | "unavailable";
 export type PerpPointReason =
@@ -36,6 +38,7 @@ export interface PerpSeries {
   backfill_from: string | null;
   forward_from: string | null;
   points: PerpPoint[];
+  chart_health?: ChartHealth | null;
 }
 
 export interface PerpSeriesResponse {
@@ -46,6 +49,7 @@ export interface PerpSeriesResponse {
   history_from: string | null;
   grid_dates: string[];
   series: PerpSeries[];
+  chart_health?: ChartHealth | null;
 }
 
 export interface PerpMarkersResponse {

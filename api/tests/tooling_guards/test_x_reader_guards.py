@@ -87,13 +87,21 @@ def test_default_env_does_not_install_or_import_twscrape(monkeypatch):
     monkeypatch.delitem(sys.modules, tr.__name__)
     __import__(tr.__name__)
     assert not {"twscrape", "curl_cffi"} & set(sys.modules)
-    # Only the reader module names the library in an import, and only inside functions (lazy).
-    others = [p for p in walk_py(API_DIR) if p.resolve() != READER.resolve()
+    # B2's app-owned native transport/DB hooks are explicit lazy reader boundaries,
+    # not pure-core or default-import exceptions.
+    boundaries = {READER.resolve(), (READER.parent / "x_proxy_curl.py").resolve(),
+                  (READER.parent / "x_proxy_sqlite.py").resolve()}
+    others = [p for p in walk_py(API_DIR) if p.resolve() not in boundaries
               and "tests" not in p.relative_to(API_DIR).parts and ".venv" not in p.parts]
     assert not [p.name for p in others if _roots(imported(p.read_text(encoding="utf-8")), LIBRARY_ROOTS)]
-    assert not _roots(_module_level_imports(TREE), LIBRARY_ROOTS)
+    for path in boundaries:
+        assert not _roots(_module_level_imports(ast.parse(path.read_text(encoding="utf-8"))), LIBRARY_ROOTS), path.name
     lazy = {fn for fn, mods in _function_imports(TREE).items() if _roots(mods, LIBRARY_ROOTS)}
-    assert lazy == {"load_library", "install"}  # B1: adapter installs only after transport verification.
+    # B1: adapter installs only after transport verification. S-B3I: the ordinary single page (and its enclosing
+    # method) is the one function-scoped approval for the pinned low-level request surface.
+    assert lazy == {"load_library", "install", "ordinary", "single_page"}
+    ordinary = _function_imports(TREE)["single_page"]
+    assert _roots(ordinary, LIBRARY_ROOTS) == {"twscrape.api", "twscrape.queue_client"}
 
 
 def test_reimport_check_leaves_the_original_module_in_place():
@@ -107,7 +115,10 @@ def test_no_network_import_at_module_level_and_subprocess_only_in_the_child_runn
     assert not _roots(top, NETWORK_ROOTS + LIBRARY_ROOTS), sorted(top)
     by_fn = _function_imports(TREE)
     assert {fn for fn, mods in by_fn.items() if "subprocess" in mods} == {"run_child"}
-    assert {fn for fn, mods in by_fn.items() if _roots(mods, ("asyncio",))} <= {"__init__", "refresh_cookies"}
+    # B2: the maintained lazy routed request wrapper owns the total timeout.
+    # `install` includes its nested method under this guard's AST traversal.
+    assert {fn for fn, mods in by_fn.items() if _roots(mods, ("asyncio",))} <= {
+        "__init__", "refresh_cookies", "install", "request"}
 
 
 def test_pinned_full_sha_required_short_sha_refused():
@@ -164,7 +175,8 @@ def test_debug_true_never_used():
 
 def test_wrapped_surface_allowlist_and_no_cli_telemetry_import():
     mods = imported(SOURCE)
-    assert _roots(mods, LIBRARY_ROOTS) == {"twscrape", "twscrape.models", "curl_cffi.requests"}
+    assert _roots(mods, LIBRARY_ROOTS) == {"twscrape", "twscrape.models", "curl_cffi.requests",
+                                           "twscrape.api", "twscrape.queue_client"}  # S-B3I: single_page only
     attrs = {n.attr for n in ast.walk(TREE) if isinstance(n, ast.Attribute)}
     assert not {a for a in attrs if REFUSED_ATTR.match(a)}
     assert {"add_account_cookies", "get", "search_raw", "parse_tweets", "API"} <= attrs
@@ -224,7 +236,18 @@ def test_no_auto_update_code_path():
                  "auto_update"):
         assert word not in lower, word
     calls = {getattr(n.func, "attr", getattr(n.func, "id", None)) for n in ast.walk(TREE) if isinstance(n, ast.Call)}
-    assert not calls & {"system", "popen", "Popen", "check_call", "check_output", "call"}
+    assert not calls & {"system", "popen", "check_call", "check_output", "call"}
+    runner = next(node for node in TREE.body if isinstance(node, ast.FunctionDef) and node.name == "run_child")
+    launches = [node for node in ast.walk(TREE) if isinstance(node, ast.Call)
+                and getattr(node.func, "attr", getattr(node.func, "id", None)) == "Popen"]
+    assert len(launches) == 1 and launches[0] in tuple(ast.walk(runner))
+    launch = launches[0]
+    assert isinstance(launch.func, ast.Attribute) and isinstance(launch.func.value, ast.Name)
+    assert launch.func.value.id == "subprocess"
+    assert isinstance(launch.args[0], ast.List)
+    assert [ast.unparse(item) for item in launch.args[0].elts] == [
+        "sys.executable", "'-m'", "__name__", "'--curl-fallback'"]
+    assert "shell" not in {keyword.arg for keyword in launch.keywords}
 
 
 def test_cookie_upsert_procedure_documented_and_guarded():
@@ -233,9 +256,22 @@ def test_cookie_upsert_procedure_documented_and_guarded():
     attrs = [n.attr for n in ast.walk(TREE) if isinstance(n, ast.Attribute)]
     assert attrs.count("add_account_cookies") == 1 and "add_account" not in attrs
     # Cookies come from an environment variable, never from the command line or a file in the repo: the only
-    # command-line value of the refresh is the label.
+    # command-line value of the refresh is the label. S-Cookie-X: the harvest takes them from the collector's
+    # browser profile in memory, also with only the label on the command line.
     assert '"X_REFRESH_COOKIES"' in SOURCE
     flags = [n for n in ast.walk(TREE) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "add_argument"]
     cookie_flags = [f for f in flags if "cookie" in f.args[0].value]
-    assert [f.args[0].value for f in cookie_flags] == ["--refresh-cookies"]
-    assert {k.arg: k.value.value for k in cookie_flags[0].keywords}["metavar"] == "LABEL"
+    assert [f.args[0].value for f in cookie_flags] == ["--refresh-cookies", "--harvest-cookies"]
+    assert all({k.arg: k.value.value for k in f.keywords}["metavar"] == "LABEL" for f in cookie_flags)
+
+
+def test_static_queryid_fetch_is_lazy_and_uses_only_b2_one_shot():
+    source = (READER.parent / "x_queryids_fetch.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    assert not _roots(_module_level_imports(tree), NETWORK_ROOTS + LIBRARY_ROOTS)
+    assert not _roots(imported(source), LIBRARY_ROOTS + ("httpx", "requests", "socket", "subprocess"))
+    assert "from api.data.attention.x_proxy_runtime import one_shot" in source
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+             and isinstance(n.func, ast.Name) and n.func.id == "one_shot"]
+    assert len(calls) == 1 and len(calls[0].args) == 4
+    assert {k.arg for k in calls[0].keywords} == {"headers"}

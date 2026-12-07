@@ -33,8 +33,19 @@
     # e.g. @('http://my-pc.tail1234.ts.net:3000'). No trailing slash.
     ExtraCorsOrigins = @()
 
-    # Optional overrides. Leave empty on the PC that already holds the caches:
-    # the defaults (api\data\cache and api\data\watchlist.json in RepoRoot) are correct.
+    # Optional external runtime root (caches, state DB, quarantine, logs, HTF, direction).
+    # Leave empty on an existing repo-cache checkout, or set to e.g. "$env:LOCALAPPDATA\my_site\data".
+    DataRoot         = ''
+
+    # Optional overrides. Leave empty when using DataRoot or the repo defaults.
     CacheRoot        = ''
     WatchlistPath    = ''
+    # Optional absolute PRIVATE owner query config, outside RepoRoot. Required
+    # for B2 proxy routing; contains only private file paths, never route URLs.
+    # Empty retains the existing direct/off committed query file.
+    # Shared by start-collector -Doctor, doctor.ps1 and register-collector-tasks.ps1.
+    # See deploy/examples/ and README "Collector identity pool runbook" before enabling.
+    # Registration verifies the actual user SID against the private policy; tasks are
+    # Interactive/Limited and collect only while that user is logged on.
+    CollectorQueriesPath = ''
 }

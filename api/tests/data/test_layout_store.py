@@ -161,8 +161,10 @@ def test_corrupt_or_wrong_version_reads_recovered_and_moves_to_bad_on_save(tmp_p
         saved = layout_store.save_layout("crypto", _update(0, [("main", "Main", ["BTC"])]))
         assert saved.revision == 1 and saved.source == "file"
         assert bad.read_text() == content
+    from api.data import cache
     source = inspect.getsource(layout_store)
-    assert "os.replace(" in source and "os.rename(" not in source
+    assert "cache._replace_atomic(" in source and "os.rename(" not in source
+    assert "os.replace(" in inspect.getsource(cache._replace_atomic)
 
 
 def test_other_sections_survive_save_and_reset(tmp_path):

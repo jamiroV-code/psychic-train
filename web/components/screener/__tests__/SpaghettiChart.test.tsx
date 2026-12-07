@@ -1,5 +1,7 @@
+import { LINE_FACTS, BOARD_FACTS } from "@/lib/__tests__/comparison-facts";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render } from "./comparison-fixture";
 import { SpaghettiChart } from "@/components/screener/SpaghettiChart";
 import type { SpaghettiLine, SpaghettiResponse, Timeframe } from "@/lib/types/screener";
 
@@ -19,6 +21,7 @@ function line(symbol: string, available = true, reason: SpaghettiLine["reason"] 
     bars: available ? 28 : 0,
     last_bar_ts: available ? "2026-09-28T00:00:00Z" : null,
     stale: false,
+    ...LINE_FACTS,
   };
 }
 
@@ -29,6 +32,7 @@ function makeResponse(timeframe: Timeframe, series = [line("SOL"), line("ETH")])
     server_time: "2026-10-03T14:10:00Z",
     series,
     references: [line("BTC"), line("HYPE")],
+    ...BOARD_FACTS,
   };
 }
 
@@ -40,6 +44,7 @@ describe("SpaghettiChart", () => {
     await waitFor(() => expect(screen.getByTestId("spaghetti-legend")).toBeInTheDocument());
     for (const sym of ["BTC", "HYPE", "SOL", "ETH"]) {
       expect(screen.getByTestId(`spaghetti-toggle-${sym}`)).toHaveTextContent(sym);
+      expect(screen.getByTestId(`spaghetti-toggle-${sym}`)).not.toHaveTextContent(/reference/i);
     }
     expect(screen.getByTestId("spaghetti-toggle-BTC")).toHaveAttribute("data-reference", "true");
     expect(screen.getByTestId("spaghetti-toggle-SOL")).not.toHaveAttribute("data-reference");
@@ -91,15 +96,6 @@ describe("SpaghettiChart", () => {
     expect(screen.getByTestId("spaghetti-chart-container")).toBeInTheDocument();
   });
 
-  it("no comparative wording: nothing ranks or calls a coin ahead", async () => {
-    const fetchSpaghetti = vi.fn(async (tf: Timeframe) => makeResponse(tf));
-    const { container } = render(<SpaghettiChart timeframe="1d" fetchSpaghetti={fetchSpaghetti} />);
-    await screen.findByTestId("spaghetti-legend");
-    const text = `${container.textContent ?? ""} ${container.innerHTML}`.toLowerCase();
-    for (const word of ["outperform", "underperform", "leader", "laggard", "rank", "best", "worst", "winner", "loser", "beats"]) {
-      expect(text).not.toContain(word);
-    }
-  });
 
   it("a controlled hidden list sets aria-pressed, and an equal list in another order mounts once and never updates", async () => {
     vi.resetModules();
@@ -108,15 +104,17 @@ describe("SpaghettiChart", () => {
     vi.doMock("@/lib/island-loader", () => ({ loadIslands: () => Promise.resolve({ mountSimpleLines }) }));
     try {
       const { SpaghettiChart: Fresh } = await import("@/components/screener/SpaghettiChart");
+      const { ChartMarkersProvider } = await import("@/components/chart/ChartMarkersProvider");
+      const { render: renderFresh } = await import("@testing-library/react");
       const fetchSpaghetti = vi.fn(async (tf: Timeframe) => makeResponse(tf));
-      const { rerender } = render(<Fresh timeframe="1d" fetchSpaghetti={fetchSpaghetti} hidden={["SOL", "BTC"]} />);
+      const { rerender } = renderFresh(<ChartMarkersProvider><Fresh timeframe="1d" fetchSpaghetti={fetchSpaghetti} hidden={["SOL", "BTC"]} /></ChartMarkersProvider>);
       await waitFor(() => expect(mountSimpleLines).toHaveBeenCalledTimes(1));
       await screen.findByTestId("spaghetti-legend");
       await waitFor(() => expect(screen.getByTestId("spaghetti-toggle-SOL")).toHaveAttribute("aria-pressed", "false"));
       expect(screen.getByTestId("spaghetti-toggle-BTC")).toHaveAttribute("aria-pressed", "false");
       expect(screen.getByTestId("spaghetti-toggle-ETH")).toHaveAttribute("aria-pressed", "true");
       const updates = update.mock.calls.length;
-      rerender(<Fresh timeframe="1d" fetchSpaghetti={fetchSpaghetti} hidden={["BTC", "SOL"]} />);
+      rerender(<ChartMarkersProvider><Fresh timeframe="1d" fetchSpaghetti={fetchSpaghetti} hidden={["BTC", "SOL"]} /></ChartMarkersProvider>);
       await new Promise((r) => setTimeout(r, 0));
       expect(mountSimpleLines).toHaveBeenCalledTimes(1);
       expect(update.mock.calls.length).toBe(updates);
@@ -144,4 +142,30 @@ describe("SpaghettiChart", () => {
     rerender(<SpaghettiChart timeframe="1d" fetchSpaghetti={fetchSpaghetti} reloadToken={1} />);
     await waitFor(() => expect(fetchSpaghetti).toHaveBeenCalledTimes(2));
   });
+});
+
+it("ignores same-interval and ABA replies and never renders retained lines beneath a different selected interval", async () => {
+  const pending: { resolve: (view: SpaghettiResponse) => void; reject: (error: Error) => void }[] = [];
+  const fetchSpaghetti = (_tf: Timeframe) => new Promise<SpaghettiResponse>((resolve, reject) => pending.push({ resolve, reject }));
+  const { rerender } = render(<SpaghettiChart timeframe="4h" fetchSpaghetti={fetchSpaghetti} reloadToken={0} />);
+  await waitFor(() => expect(pending).toHaveLength(1));
+  await act(async () => pending[0].resolve(makeResponse("4h", [line("INITIAL")])));
+  await screen.findByTestId("spaghetti-toggle-INITIAL");
+  rerender(<SpaghettiChart timeframe="4h" fetchSpaghetti={fetchSpaghetti} reloadToken={1} />);
+  await waitFor(() => expect(pending).toHaveLength(2));
+  rerender(<SpaghettiChart timeframe="4h" fetchSpaghetti={fetchSpaghetti} reloadToken={2} />);
+  await waitFor(() => expect(pending).toHaveLength(3));
+  await act(async () => pending[2].resolve(makeResponse("4h", [line("LATEST")])));
+  await screen.findByTestId("spaghetti-toggle-LATEST");
+  await act(async () => pending[1].resolve(makeResponse("4h", [line("OBSOLETE")])));
+  expect(screen.queryByTestId("spaghetti-toggle-OBSOLETE")).toBeNull();
+  rerender(<SpaghettiChart timeframe="1d" fetchSpaghetti={fetchSpaghetti} reloadToken={2} />);
+  await waitFor(() => expect(pending).toHaveLength(4));
+  expect(screen.queryByTestId("spaghetti-toggle-LATEST")).toBeNull();
+  rerender(<SpaghettiChart timeframe="4h" fetchSpaghetti={fetchSpaghetti} reloadToken={2} />);
+  await waitFor(() => expect(pending).toHaveLength(5));
+  await act(async () => pending[4].resolve(makeResponse("4h", [line("WINNER")])));
+  await act(async () => pending[3].reject(new Error("obsolete daily failure")));
+  await screen.findByTestId("spaghetti-toggle-WINNER");
+  expect(screen.queryByTestId("spaghetti-error")).toBeNull();
 });

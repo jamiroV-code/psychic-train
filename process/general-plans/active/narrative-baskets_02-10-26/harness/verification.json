@@ -1,0 +1,107 @@
+{
+  "task": "W8d3",
+  "host_gate_amendment": {
+    "date": "2026-11-13",
+    "status": "BLOCKED",
+    "command": "PYTHONDONTWRITEBYTECODE=1 UV_FROZEN=1 uv run --project api python <temporary capability probe>; detached final-isolation checkout",
+    "result": "File symlink creation raised OSError: winerror=1314, errno=22; exit 2. Synthetic target unchanged; temporary fixtures removed.",
+    "stop": "Supersedes pending-host summaries below. No remaining host boundary/junction probes, staging, staged scope/secret/banned-name gates, plan validator, JSON parse or final diff checks. Capable host or explicit reviewer/owner bounded-gap acceptance required; no host PASS.",
+    "privacy": "Local config ignored=yes, absent; no content or ACL read. PC-sync README preserved unstaged; no source edits, commit, push, PR or merge.",
+    "review": "Independent run 4 and final security review outstanding; no final decision."
+  },
+  "verification_status": "blocked_host_file_symlink_privilege",
+  "privacy": "Used only a detached temporary test checkout, confirmed distinct from the active checkout, with no local attention_queries.local.json and no ignored caches copied; its 593 cache files were tracked HEAD files. All original active-checkout cache data remained untouched. No real local config, account DB, or cookies were read. Recovery authorization was the owner-approved bounded recovery cycle recorded in the W8d3 REF (2026-11-11).",
+  "prior_evidence": {
+    "pre_implementation_red_first": "160 passed, 58 expected failures, 12 skipped; supplied preflight, not rerun.",
+    "initial_console_script_attempt": "Failed before pytest: uv trampoline failed to canonicalize script path.",
+    "focused_initial": "45 failed, 415 passed, 13 skipped; corrections followed.",
+    "focused_fix_cycle_1": "1 failed, 460 passed, 13 skipped; cookie-age projection corrected.",
+    "focused_fix_cycle_2_final": "461 passed, 13 skipped, 2 warnings.",
+    "full_api_run_1": {
+      "command": "UV_FROZEN=1 uv run --project api python -m pytest api/ -q",
+      "result": "3 failed, 3857 passed, 16 skipped, 5 deselected, 4 warnings, 1 error in 902.38s.",
+      "failures": [
+        "test_fallback_child_uses_configured_target_on_both_paths: injected loader only provides config, runtime code assumed .coins.",
+        "test_nothing_outside_the_tool_references_the_cli: scanner included 11 tooling-guard test files due to Windows path normalization/case differences.",
+        "test_real_data_paths_untouched and teardown: detected changes to existing cache entries; exact writer unknown. Prior worker did not inspect or restore cache content."
+      ]
+    },
+    "recovery_changes": "The two bounded approved recovery fixes are present in the isolated checkout: web_queries._runtime_config tolerates loader results without .coins; test_cli_guard._scan_files normalizes Windows paths."
+  },
+  "executor_runs": [
+    {
+      "gate": "focused-eight-file",
+      "attempt": "post-recovery executor gate (exactly once; isolated checkout)",
+      "command": "UV_FROZEN=1 uv run --project api python -m pytest api/tests/data/attention/test_web_queries.py api/tests/data/attention/test_x_pool.py api/tests/analytics/attention/test_sources_health.py api/tests/data/attention/test_twscrape_reader.py api/tests/data/test_attention_pc_refresh.py api/tests/data/test_attention_pc_refresh_stream.py api/tests/scripts/test_probe_pc_sources.py api/tests/tooling_guards/test_pc_collector_guards.py -q",
+      "result": "461 passed, 13 skipped, 2 warnings in 360.32s."
+    },
+    {
+      "gate": "full-api",
+      "attempt": "executor run 2 (exactly once post-recovery; isolated checkout)",
+      "command": "UV_FROZEN=1 uv run --project api python -m pytest api/ -q",
+      "environment": "Fresh disposable SCREENER_CACHE_ROOT outside repository.",
+      "result": "2 failed, 3849 passed, 18 skipped, 5 deselected, 2 warnings in 743.54s.",
+      "failures": [
+        "api/tests/data/attention/test_trends_keyword_guard.py::test_eligible_discovery_symbols_is_the_discovery_eligible_set — len(discovery.eligible_discovery_symbols()) was 0, expected > 0.",
+        "api/tests/data/attention/test_trends_keyword_guard.py::test_new_live_coin_without_keyword_fails_no_shipped_data_test — FileNotFoundError reading attention/universe.json under the deliberately fresh SCREENER_CACHE_ROOT."
+      ],
+      "stop": "Gate failed; no further tests or gates run, per instruction. No retry."
+    },
+    {
+      "gate": "full-api",
+      "attempt": "executor run 3 (owner-authorized; isolated checkout; 2026-11-11)",
+      "command": "SCREENER_CACHE_ROOT=<fresh disposable root seeded only from the two tracked attention fixtures> UV_FROZEN=1 uv run --project api python -m pytest api/ -q",
+      "result": "3851 passed, 18 skipped, 5 deselected, 2 warnings in 878.59s."
+    },
+    {
+      "gate": "web-e2e",
+      "attempt": "invalid D18 harness setup (2026-11-12)",
+      "command": "from web/: SCREENER_REFRESH_WORKER=0 PLAYWRIGHT_CHROMIUM_PATH=<managed Chromium> SCREENER_CACHE_ROOT=<fresh disposable root> pnpm test:e2e",
+      "result": "The command ran, but used SCREENER_CACHE_ROOT instead of E2E_CACHE_ROOT and omitted D18_E2E=1. The D18 test failed opening manifest.json under the default temporary cache (ENOENT); invalid setup, not a product-test result."
+    },
+    {
+      "gate": "web-e2e",
+      "attempt": "invalid normal-suite harness setup (2026-11-12)",
+      "command": "from web/: E2E_CACHE_ROOT=<fresh root> E2E_API_PORT=18001 E2E_WEB_PORT=13100 SCREENER_REFRESH_WORKER=0 PLAYWRIGHT_CHROMIUM_PATH=<managed Chromium> pnpm exec playwright test --project=chromium --grep-invert 'stored daily gaps persist across cache/reload, all widths, and disappear on repair offline'",
+      "result": "Runner reported 89 tests. The first test at brussels-time.spec.ts:54 requested default port 8001 and received ECONNREFUSED while the isolated API server listened on 18001. The test-runner environment lacked NEXT_PUBLIC_API_BASE_URL. This was invalid port wiring, not product-test evidence."
+    },
+    {
+      "gate": "web-e2e",
+      "attempt": "aligned normal suite (2026-11-12; no retry)",
+      "command": "from web/: E2E_CACHE_ROOT=<fresh unique root> E2E_API_PORT=18001 E2E_WEB_PORT=13100 NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:18001 SCREENER_REFRESH_WORKER=0 PLAYWRIGHT_CHROMIUM_PATH=<managed Chromium> pnpm exec playwright test --project=chromium --grep-invert 'stored daily gaps persist across cache/reload, all widths, and disappear on repair offline'",
+      "result": "Ports were checked free. Playwright reported 89 tests; at e2e/layout.spec.ts:238:5 expected 'The saved layout file was unreadable', but data-testid=layout-notice remained empty after 15 seconds. Exit code 1. Stop after this valid assertion failure; dedicated D18 and all downstream gates not run."
+    },
+    {
+      "gate": "web-e2e",
+      "attempt": "owner decision (2026-11-13)",
+      "result": "Owner accepted the exact aligned normal-suite failure at e2e/layout.spec.ts:238:5 as a documented gap. Not rerun, not fixed. E2E is not fully green."
+    },
+    {
+      "gate": "web-e2e",
+      "attempt": "D18 attempt with erroneous CI=1 (as relayed by Main; not observed by this executor)",
+      "result": "Timed out after 180s waiting for /screener; Next webpack cache allocation error; extra CI=1 was incorrect. Owner then authorized exactly one corrected D18 rerun: no CI=1, memory checked first, no source changes."
+    },
+    {
+      "gate": "web-e2e",
+      "attempt": "corrected D18 rerun (2026-11-13; owner-authorized once)",
+      "command": "not executed; pre-check only: Get-CimInstance Win32_OperatingSystem, five samples 10:24Z-10:25Z",
+      "result": "NOT RUN at this pre-check. FreePhysicalMemory 835488/897756/893180/842636/871844 KB of 8284736 KB; FreeVirtualMemory (commit headroom) 792908/771188/797748/689600/817380 KB of 23831080 KB. Clearly insufficient for API + Next dev server + Chromium; stopped before starting any server or creating a cache root. No flags changed, no processes stopped, no retry. The authorized rerun stayed unspent until the owner freed memory (see next entry)."
+    },
+    {
+      "gate": "web-e2e",
+      "attempt": "corrected D18 rerun, executed exactly once (2026-11-13, started 10:31:58Z; owner freed memory and said to continue)",
+      "pre_check": "Get-CimInstance Win32_OperatingSystem immediately before launch: FreePhysicalMemory 2906216 KB, FreeVirtualMemory (commit headroom) 4112316 KB; both above the 1 GB floor. Ports 18001 and 13100 bind-checked free on 127.0.0.1 and 0.0.0.0. CI unset. Isolated detached checkout's api/, web/ and .gitignore diffs against HEAD were hash-identical to the task branch's.",
+      "command": "from web/ in the isolated detached checkout: D18_E2E=1 E2E_CACHE_ROOT=<fresh unique d18-e2e-* root directly under system temp> E2E_API_PORT=18001 E2E_WEB_PORT=13100 NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:18001 SCREENER_REFRESH_WORKER=0 PLAYWRIGHT_CHROMIUM_PATH=<managed Chromium> pnpm exec playwright test e2e/daily-data-gap.spec.ts --project=chromium --workers=1",
+      "result": "PASS. Exit code 0. '1 passed (58.8s)': [chromium] e2e/daily-data-gap.spec.ts:18:5 'stored daily gaps persist across cache/reload, all widths, and disappear on repair offline' ok in 17.4s; wall time 60.5s. No CI=1, no default cache root, no reused servers, no source edits, no retry, no other test run."
+    }
+  ],
+  "host_local_config_metadata": "git check-ignore reported ignored=yes; expected file absent; ACL not checked. No contents read.",
+  "not_run_due_to_stop": ["host path-boundary probes", "staged-scope/secret/banned-name gates", "commit"],
+  "accepted_gaps": ["Aligned normal E2E suite failure at e2e/layout.spec.ts:238:5 (owner-accepted 2026-11-13; not rerun, not fixed). E2E is not fully green."],
+  "independent_confirmation": {
+    "independent focused gate": "pending",
+    "independent full API run 4": "pending; reserved for independent tester",
+    "review_decision": "pending; review-decision.json not created"
+  },
+  "stop": "Dedicated D18 E2E passed on the one authorized corrected rerun (2026-11-13). Aligned normal E2E failure at e2e/layout.spec.ts:238:5 remains an owner-accepted documented gap. Host path-boundary probes, staged-scope/secret/banned-name gates, and commit are deferred to a separate task; no staging or commit."
+}

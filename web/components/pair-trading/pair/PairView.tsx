@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLiveData } from "@/components/screener/LiveProvider";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { ActivityTable } from "@/components/pair-trading/pair/ActivityTable";
 import { ContextBlock } from "@/components/pair-trading/pair/ContextBlock";
@@ -61,8 +62,9 @@ export function PairView({ fetchers = REAL }: { fetchers?: PairFetchers }) {
   const { symbols } = useUniverse();
   const { selection, update } = usePairSelection(symbols);
   const { long, short, anchor, tf, wl, n, cm } = selection;
+  const { dataVersion } = useLiveData();
   const ready = long !== null && short !== null;
-  const pair = useLoad<PairResponse>(ready ? `${long}|${short}|${anchor}|${tf}|${wl}|${n}` : null,
+  const pair = useLoad<PairResponse>(ready ? `${long}|${short}|${anchor}|${tf}|${wl}|${n}|${dataVersion}` : null,
     () => fetchers.pair({ long: long!, short: short!, anchor, tf, wl, n }));
   const activity = useLoad<PairActivityResponse>(ready ? `${long}|${short}` : null,
     () => fetchers.activity(long!, short!));
@@ -108,10 +110,23 @@ export function PairView({ fetchers = REAL }: { fetchers?: PairFetchers }) {
             {headerLine(d.anchor_resolved, d.legs.long, d.legs.short, d.sources)}
           </p>
           <section className="pt-pair-box" aria-label="Ratio">
-            <h3>{ratioTitle(d)}</h3>
-            <RatioChart times={d.ratio.times} values={d.ratio.values} gaps={d.ratio.gaps} height={320}
-              testId="pt-ratio-chart" ylabel={`Ratio ${d.legs.long.symbol} / ${d.legs.short.symbol}`}
-              summary={`${ratioTitle(d)} since ${utc(d.anchor_resolved.instant)}; ${d.ratio.gaps.length} gaps`} />
+            <RatioChart
+              times={d.ratio.times}
+              values={d.ratio.values}
+              gaps={d.ratio.gaps}
+              height={320}
+              testId="pt-ratio-chart"
+              title={ratioTitle(d)}
+              ylabel={`Ratio ${d.legs.long.symbol} / ${d.legs.short.symbol}`}
+              summary={`${ratioTitle(d)} since ${utc(d.anchor_resolved.instant)}; ${d.ratio.gaps.length} gaps`}
+              source={[d.legs.long.source_label, d.legs.short.source_label].filter(Boolean).join(", ") || "pair-trading"}
+              fetchedAt={d.generated_at}
+              health={{
+                state: (d.sources ?? []).some((s) => s.state !== "ok") ? "warning" : "current",
+                reasons: (d.sources ?? []).filter((s) => s.state !== "ok").map((s) => `${s.source_id}:${s.state}`),
+              }}
+              reason={(d.sources ?? []).find((s) => s.state !== "ok")?.state ?? null}
+            />
             <p className="pt-meta" data-testid="pt-ratio-span">
               {[d.legs.long, d.legs.short].map((l) => `${l.source_label ?? "no source"} ${l.market ?? ""}`).join(", ")}{" "}
               {d.tf} · {utc(d.anchor_resolved.instant)} → {d.legs.long.last_at ? utc(d.legs.long.last_at) : "no joined bar"}.
@@ -119,8 +134,7 @@ export function PairView({ fetchers = REAL }: { fetchers?: PairFetchers }) {
             </p>
           </section>
           <section className="pt-pair-box" aria-label="Each leg since anchor">
-            <h3>Each leg since anchor, in US dollars ({d.tf})</h3>
-            <LegsChart data={d} />
+            <LegsChart data={d} title={`Each leg since anchor, in US dollars (${d.tf})`} />
             <p className="pt-meta" data-testid="pt-legs-end">
               {d.legs.long.symbol} {d.long_change.value !== null ? fmtSignedPctDigits(d.long_change.value, 1) : "no value"} ·{" "}
               {d.legs.short.symbol} {d.short_change.value !== null ? fmtSignedPctDigits(d.short_change.value, 1) : "no value"}
@@ -133,9 +147,23 @@ export function PairView({ fetchers = REAL }: { fetchers?: PairFetchers }) {
       {context.data && <ContextBlock data={context.data} />}
       {d && (
         <section className="pt-pair-box" aria-label="Ratio, last 48 hours">
-          <h3>Ratio {d.legs.long.symbol} / {d.legs.short.symbol}, 15m bars, last 48 hours</h3>
-          <RatioChart times={d.inset.times} values={d.inset.values} gaps={d.inset.gaps} height={160}
-            testId="pt-ratio-inset" ylabel="Ratio" summary="Ratio on 15m bars over the last 48 hours" />
+          <RatioChart
+            times={d.inset.times}
+            values={d.inset.values}
+            gaps={d.inset.gaps}
+            height={160}
+            testId="pt-ratio-inset"
+            title={`Ratio ${d.legs.long.symbol} / ${d.legs.short.symbol}, 15m bars, last 48 hours`}
+            ylabel="Ratio"
+            summary="Ratio on 15m bars over the last 48 hours"
+            source={[d.legs.long.source_label, d.legs.short.source_label].filter(Boolean).join(", ") || "pair-trading"}
+            fetchedAt={d.generated_at}
+            health={{
+              state: (d.sources ?? []).some((s) => s.state !== "ok") ? "warning" : "current",
+              reasons: (d.sources ?? []).filter((s) => s.state !== "ok").map((s) => `${s.source_id}:${s.state}`),
+            }}
+            reason={(d.sources ?? []).find((s) => s.state !== "ok")?.state ?? null}
+          />
           {d.inset.times.length > 0 && (
             <p className="pt-meta">{utc(d.inset.times[0])} → {utc(d.inset.times[d.inset.times.length - 1])}</p>
           )}

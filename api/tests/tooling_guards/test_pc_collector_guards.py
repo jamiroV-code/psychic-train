@@ -4,6 +4,7 @@ Static checks only: no module under test is run against a provider, nothing is i
 """
 from __future__ import annotations
 
+import subprocess
 import ast
 import re
 import tomllib
@@ -40,7 +41,7 @@ def imported(source: str) -> set[str]:
 
 def network_offenders(source: str) -> list[str]:
     """Network-capable imports/dynamic code; static package data access stays pure."""
-    bad = sorted(m for m in imported(source) if m != "importlib.resources"
+    bad = sorted(m for m in imported(source) if m not in ("importlib.resources", "urllib.parse")
                  and any(m == r or m.startswith(r + ".") for r in NETWORK_ROOTS))
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Call):
@@ -198,10 +199,23 @@ def test_no_machine_state_committed():
     assert not [ln for ln in ignore if ln.startswith("!api/data/cache/attention")]
 
 
+def test_local_x_config_and_backup_names_are_ignored_only():
+    for path in ("api/data/attention_queries.local.json",
+                 "api/data/attention_queries.local.json.bak",
+                 "api/data/attention_queries.local.json.tmp"):
+        result = subprocess.run(["git", "check-ignore", "-q", "--", path], cwd=REPO_ROOT)
+        assert result.returncode == 0, path
+    result = subprocess.run(["git", "check-ignore", "-q", "--", "api/data/attention_queries.json"],
+                            cwd=REPO_ROOT)
+    assert result.returncode != 0
+
 # --- W8d1: the X pure core for the X library (SPEC rules 17-20, AC41, AC53, AC55) --------------------------------
 
 X_MODULES = [API_DIR / "data" / "attention" / f for f in
-             ("x_window.py", "x_filters.py", "x_density.py", "x_raw.py", "x_reader.py", "x_pool.py", "x_capacity.py")]
+             ("x_window.py", "x_filters.py", "x_density.py", "x_raw.py", "x_reader.py", "x_pool.py", "x_capacity.py",
+              "x_proxy.py", "x_proxy_private.py", "x_proxy_snapshot.py", "x_queryids.py", "x_behaviour.py", "x_quiet.py")]
+# Table H (S-B3P): only x_quiet.py's zone-aware quiet-window math may read a local hour; detection stays elsewhere.
+FIXED_HOUR_EXEMPT = {"x_quiet.py"}
 # The X library, its optional HTTP backend and every network client stay out of the pure core (W8d2 wraps them).
 X_LIBRARY_ROOTS = ("twscrape", "curl_cffi")
 
@@ -235,14 +249,19 @@ def test_x_library_guard_detects_planted_imports():
                 "from curl_cffi import requests", "import httpx"):
         assert x_library_offenders(src), src
     assert x_library_offenders("import json\nfrom api.data.attention import x_filters") == []
+    assert x_library_offenders("from urllib.parse import urlsplit") == []
+    assert x_library_offenders("from urllib.request import urlopen")
 
 
 def test_x_core_has_no_evasion_strings_no_fixed_hour_and_no_logger():
     hits = [f"{p.name}:{n}" for p in X_MODULES for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
             if EVASION.search(line)]
     assert not hits
-    hours = {p.name: bad for p in X_MODULES if (bad := fixed_hour_offenders(p.read_text(encoding="utf-8")))}
+    hours = {p.name: bad for p in X_MODULES
+             if p.name not in FIXED_HOUR_EXEMPT and (bad := fixed_hour_offenders(p.read_text(encoding="utf-8")))}
     assert not hours
+    assert FIXED_HOUR_EXEMPT == {"x_quiet.py"}
+    assert fixed_hour_offenders((API_DIR / "data" / "attention" / "x_quiet.py").read_text(encoding="utf-8"))
     logs = [p.name for p in X_MODULES if re.search(r"\blogg(ing|er)\b\.", p.read_text(encoding="utf-8"))]
     assert not logs
 

@@ -33,6 +33,7 @@ from statistics import mean, median
 from api.analytics.attention import narratives, universe_classes
 from api.analytics.attention import universe as universe_mod
 from api.analytics.attention.universe import load_universe_rows
+from api.analytics.chart_health import chart_health_for_status
 from api.data.attention import onboarding_settings, onboarding_store, universe_store
 from api.data.attention import registry
 from api.models.discovery import (DiscoveryCategory, DiscoveryCoin, DiscoveryExcluded, DiscoveryExcludedCoin,
@@ -290,10 +291,10 @@ def _series_source(label, data, series, symbol, end, recent, window, max_lag) ->
     return None if c is None else DiscoverySource(source=label, change=c, as_of=_as_of(sr.points, end))
 
 
-def _weighted_source(src, cfg, data, symbol, end, recent, window, max_lag) -> DiscoverySource | None:
-    """One weighted source from the first of its `source_impl` stores that yields a change: that one store feeds
-    the whole window, points of two methods are never mixed (AC14). X in rotation mode uses `_rotation_change`
-    with `x_rotation_max_lag_days`; every other source keeps the window and `max_source_lag_days`."""
+def pick_source_impl(src, cfg, data, symbol, end, recent, window, max_lag) -> tuple[str, DiscoverySource] | None:
+    """The first of `src`'s `source_impl` stores that yields a change, and that change: that one store feeds the
+    whole window, points of two methods are never mixed (AC14). X in rotation mode uses `_rotation_change` with
+    `x_rotation_max_lag_days`; every other source keeps the window and `max_source_lag_days`."""
     rotation = src == X_SOURCE and x_setting(cfg, "x_discovery_mode") == "rotation"
     for impl in source_impls(cfg)[src]:
         sr = data.get((impl, symbol))
@@ -308,8 +309,13 @@ def _weighted_source(src, cfg, data, symbol, end, recent, window, max_lag) -> Di
         else:
             s = None
         if s is not None:
-            return s
+            return impl, s
     return None
+
+
+def _weighted_source(src, cfg, data, symbol, end, recent, window, max_lag) -> DiscoverySource | None:
+    picked = pick_source_impl(src, cfg, data, symbol, end, recent, window, max_lag)
+    return None if picked is None else picked[1]
 
 
 def _exchange_slot(symbol, sub_weights, data, end, recent, window, max_lag) -> DiscoverySource | None:
@@ -379,7 +385,15 @@ def _coin(symbol, cfg, data, end, recent, window, max_lag, frozen=None
 
 def _empty(window, as_of, cats_asof, status, reason, usize=0, esize=0, cats=None, **extra) -> DiscoveryResponse:
     return DiscoveryResponse(window=window, as_of=as_of, categories_as_of=cats_asof, status=status,
-                             reason=reason, universe_size=usize, eligible_size=esize, categories=cats or [], **extra)
+                             reason=reason, universe_size=usize, eligible_size=esize, categories=cats or [],
+                             chart_health=chart_health_for_status(
+                                 status,
+                                 source="attention_discovery",
+                                 as_of=as_of,
+                                 reason=reason or None,
+                                 dataset_id="attention_discovery",
+                             ),
+                             **extra)
 
 
 def series_names(cfg: dict) -> set[str]:

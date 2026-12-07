@@ -91,12 +91,18 @@ def test_bad_symbol_maps_to_bad_symbol(_isolate):
     assert panel.gain_by_timeframe["1w"].reason == "bad-symbol"
 
 
-def test_short_history_maps_to_insufficient_history():
+@pytest.mark.parametrize("count", [1, 14, 30, 59, 60])
+def test_short_prices_draw_without_changing_rsi_warmup(count):
     equities_store.add_ticker("NEW")
-    fx.seed("NEW", MON, 40)
-    panel = equities_board.build_board("1d", now=MON_2130).coins[0]
-    assert panel.chart.available is False and panel.chart.reason == "insufficient-history"
-    assert panel.gain_by_timeframe["1d"].pct is not None  # chips need one bar
+    frame = fx.seed("NEW", MON, count)
+    chart = equities_board.build_chart_view("NEW", "1d", now=MON_2130).chart
+    assert chart.available
+    assert [bar.close for bar in chart.price] == frame.close.tolist()
+    if count < 60:
+        assert chart.rsi == []
+        assert chart.rsi_reason == "insufficient-history"
+    else:
+        assert chart.rsi and chart.rsi_reason is None
 
 
 def test_chips_exist_for_1d_and_1w_only():
@@ -170,3 +176,29 @@ def test_spaghetti_windows_start_at_zero_and_have_no_references():
     assert daily.series[1].available is False and daily.series[1].points == []
     weekly = equities_board.build_spaghetti("1w", now=MON_2130)
     assert weekly.window_cap_bars == 28 and weekly.series[0].bars == 28
+
+
+def test_cash_sessions_annotate_only_applicable_intraday_native_prices():
+    from api.data import equities_hyperliquid as native
+    from api.tests.comparison_scenarios import NativeFixture
+    now = pd.Timestamp("2026-11-27T17:30Z")
+    for ticker in ("NVDA", "GOLD"):
+        native.refresh_ticker(ticker, exchange=NativeFixture(ticker), now=now)
+    stock = equities_board.build_chart_view("NVDA", "4h", now=now)
+    assert stock.chart.available and stock.chart.source_info.clock == "continuous"
+    sessions = [session.model_dump() for session in stock.cash_sessions["XNYS"].sessions]
+    assert {"session_date": "2026-11-27", "open": "2026-11-27T14:30:00Z", "close": "2026-11-27T18:00:00Z"} in sessions
+    assert equities_board.build_chart_view("NVDA", "1d", now=now).cash_sessions == {}
+    assert equities_board.build_chart_view("NVDA", "1w", now=now).cash_sessions == {}
+    assert equities_board.build_chart_view("GOLD", "4h", now=now).cash_sessions == {}
+
+
+def test_flat_sixty_bar_prices_draw_but_rsi_remains_honestly_unavailable():
+    frame = fx.daily_frame(MON, 60)
+    for column in ("open", "high", "low", "close"):
+        frame[column] = 100.0
+    lse_adapter._write_cache("FLAT", "1d", frame, MON_2130, attrs=dict(lse_adapter.PARQUET_ATTRS, batch_identity="flat-fixture"))
+    chart = equities_board.build_chart_view("FLAT", "1d", now=MON_2130).chart
+    assert chart.available and len(chart.price) == 60
+    assert all(point.close == 100 for point in chart.price)
+    assert chart.rsi == [] and chart.rsi_reason == "flat-price"

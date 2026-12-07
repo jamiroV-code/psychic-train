@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useLiveData } from "@/components/screener/LiveProvider";
 import * as api from "@/lib/api/direction";
 import { fetchPerpHandover } from "@/lib/api/perp";
 import type { DirectionConfig, DirectionHistory, DirectionInput, DirectionLane, DirectionLaneResult, DirectionReading, DirectionSnapshot } from "@/lib/types/direction";
@@ -64,6 +65,7 @@ export function DirectionWorkbench() {
   const generation = useRef(0);
   const historyGeneration = useRef(0);
   const inFlight = useRef(false);
+  const { dataVersion } = useLiveData();
 
   async function load() {
     const token = ++generation.current;
@@ -80,7 +82,7 @@ export function DirectionWorkbench() {
     } else { setPerp(null); setPerpError(errorText(handover.reason)); }
     setLoading(false);
   }
-  useEffect(() => { void load(); return () => { generation.current++; historyGeneration.current++; }; }, []);
+  useEffect(() => { void load(); return () => { generation.current++; historyGeneration.current++; }; }, [dataVersion]);
 
   async function perform(action: () => Promise<unknown>, success: string): Promise<boolean> {
     if (inFlight.current) return false;

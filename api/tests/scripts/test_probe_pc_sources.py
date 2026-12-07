@@ -57,6 +57,24 @@ def test_report_error_prints_class_and_status_only(capsys):
     assert "feed error=ValueError status=403" in out and "feed error=RedditBlocked status=403" in out
 
 
+def test_reader_status_reports_only_fixed_invalid_config_code(monkeypatch, capsys):
+    from api.data.attention import web_queries
+    monkeypatch.setattr(probe, "_reader_status_config",
+                        lambda: (_ for _ in ()).throw(web_queries.QueriesError(SECRET)))
+    assert probe.reader_status() == 2
+    out = capsys.readouterr().out
+    assert out.strip() == "reader_status pause_reason=local_config_invalid"
+    assert SECRET not in out
+
+
+
+def test_reader_status_reports_not_configured_without_reader_io(monkeypatch, capsys):
+    from api.data.attention import web_queries
+    monkeypatch.setattr(probe, "_reader_status_config",
+                        lambda: web_queries.validate_config(dict(web_queries.DEFAULTS)))
+    assert probe.reader_status() == 0
+    assert capsys.readouterr().out.strip() == "reader_status reason=not_configured"
+
 def test_probe_script_imports_no_network_module():
     tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
     mods = set()

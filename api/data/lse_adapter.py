@@ -27,15 +27,16 @@ import json
 import os
 import tempfile
 from dataclasses import dataclass, field
-from datetime import date, timedelta
 from pathlib import Path
 from typing import Literal
+from uuid import uuid4
 
 import httpx
 import pandas as pd
 
 from api.data import cache
 from api.data.ccxt_adapter import _derive_weekly_from_daily
+from api.data import equities_calendar
 from api.data.equities_store import TICKER_RE
 
 BASE_URL = "https://api.londonstrategicedge.com/vault"
@@ -71,7 +72,7 @@ CAVEATS = (
     "split-adjusted-only",
     "close-may-include-extended-hours",
     "survivorship-bias",
-    "special-closures-not-modelled",
+    "cash-session-reference",
 )
 PARQUET_ATTRS = {"mysite.redistributable": "false", "source": SOURCE}
 OHLCV_COLUMNS = cache.OHLCV_COLUMNS
@@ -93,69 +94,6 @@ def _now() -> pd.Timestamp:
     return pd.Timestamp.now(tz="UTC")
 
 
-# --- NYSE session calendar (D11) --------------------------------------------
-# An explicit rule set, NOT pandas' USFederalHolidayCalendar: that calendar
-# observes a Saturday New Year on the Friday before (NYSE stays open) and
-# includes Columbus and Veterans Day (NYSE open). Special one-off closures
-# (2007-01-02, 2012-10-29/30, 2018-12-05, 2025-01-09) are not modelled.
-
-
-def _nth_weekday(year: int, month: int, weekday: int, n: int) -> date:
-    first = date(year, month, 1)
-    return first + timedelta(days=(weekday - first.weekday()) % 7 + 7 * (n - 1))
-
-
-def _last_weekday(year: int, month: int, weekday: int) -> date:
-    nxt = date(year + (month == 12), month % 12 + 1, 1)
-    last = nxt - timedelta(days=1)
-    return last - timedelta(days=(last.weekday() - weekday) % 7)
-
-
-def _easter(year: int) -> date:
-    # Anonymous Gregorian computus.
-    a, b, c = year % 19, year // 100, year % 100
-    d, e = b // 4, b % 4
-    f = (b + 8) // 25
-    g = (b - f + 1) // 3
-    h = (19 * a + b - d - g + 15) % 30
-    i, k = c // 4, c % 4
-    m = (32 + 2 * e + 2 * i - h - k) % 7
-    n = (a + 11 * h + 22 * m) // 451
-    month = (h + m - 7 * n + 114) // 31
-    day = (h + m - 7 * n + 114) % 31 + 1
-    return date(year, month, day)
-
-
-def _observed(d: date) -> date:
-    """Saturday holiday -> Friday, Sunday holiday -> Monday."""
-    if d.weekday() == 5:
-        return d - timedelta(days=1)
-    if d.weekday() == 6:
-        return d + timedelta(days=1)
-    return d
-
-
-def nyse_holidays(year: int) -> set[date]:
-    new_year = date(year, 1, 1)
-    days = {
-        # A Saturday New Year is NOT observed (Dec 31 trades); Sunday -> Monday.
-        new_year + timedelta(days=1) if new_year.weekday() == 6 else new_year,
-        _nth_weekday(year, 1, 0, 3),  # MLK
-        _nth_weekday(year, 2, 0, 3),  # Presidents
-        _easter(year) - timedelta(days=2),  # Good Friday
-        _last_weekday(year, 5, 0),  # Memorial
-        _observed(date(year, 7, 4)),
-        _nth_weekday(year, 9, 0, 1),  # Labor
-        _nth_weekday(year, 11, 3, 4),  # Thanksgiving
-        _observed(date(year, 12, 25)),
-    }
-    if year >= 2022:
-        days.add(_observed(date(year, 6, 19)))  # Juneteenth
-    return days
-
-
-def is_nyse_session(d: date) -> bool:
-    return d.weekday() < 5 and d not in nyse_holidays(d.year)
 
 
 # --- parsing -----------------------------------------------------------------
@@ -205,7 +143,7 @@ def parse_candles(payload) -> pd.DataFrame:
             **{c: pd.to_numeric(df[c]).astype("float64") for c in ("open", "high", "low", "close", "volume")},
         }
     )
-    sessions = out["timestamp"].map(lambda ts: is_nyse_session(ts.date()))
+    sessions = out["timestamp"].map(lambda ts: equities_calendar.is_nyse_session(ts.date()))
     out = out[sessions].drop_duplicates(subset="timestamp", keep="last")
     out = out.sort_values("timestamp").reset_index(drop=True)
     out["source"] = SOURCE
@@ -238,15 +176,17 @@ def _write_cache(symbol: str, timeframe: str, df: pd.DataFrame, fetched_at: pd.T
     path.parent.mkdir(parents=True, exist_ok=True)
     tagged = df.copy()
     tagged.attrs = dict(PARQUET_ATTRS if attrs is None else attrs)
+    identity = uuid4().hex
+    tagged.attrs["frame_identity"] = identity
     cache._atomic_to_parquet(tagged, path)
     sidecar = _sidecar_path(symbol, timeframe, root)
     fd, tmp = tempfile.mkstemp(dir=sidecar.parent, prefix=f".{sidecar.name}.", suffix=".tmp")
     try:
         with os.fdopen(fd, "w") as fh:
-            json.dump({"fetched_at": fetched_at.isoformat(), "schema": SIDECAR_SCHEMA}, fh)
+            json.dump({"fetched_at": fetched_at.isoformat(), "schema": SIDECAR_SCHEMA, "frame_identity": identity}, fh)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, sidecar)
+        cache._replace_atomic(tmp, sidecar)
     except BaseException:
         try:
             os.unlink(tmp)
@@ -255,24 +195,40 @@ def _write_cache(symbol: str, timeframe: str, df: pd.DataFrame, fetched_at: pd.T
         raise
 
 
-def _read_cache(symbol: str, timeframe: str, root: str = CACHE_DIR) -> pd.DataFrame | None:
-    path = equity_parquet_path(symbol, timeframe, root)
-    if not path.exists():
-        return None
+def read_cache_pair(symbol: str, timeframe: str, root: str = CACHE_DIR):
+    """Prices survive metadata loss, but fetch quality never becomes fabricated."""
     try:
-        df = pd.read_parquet(path)
+        df = pd.read_parquet(equity_parquet_path(symbol, timeframe, root))
+        df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
+        if df["timestamp"].isna().any():
+            raise ValueError("invalid-candle-time")
+        for column in ("open", "high", "low", "close", "volume"):
+            values = pd.to_numeric(df[column], errors="raise")
+            if values.isna().any() or values.isin([float("inf"), -float("inf")]).any():
+                raise ValueError("invalid-candle-value")
+            df[column] = values
+        frame_identity = df.attrs.get("frame_identity")
+        df = df[OHLCV_COLUMNS]
     except Exception:
-        return None
-    df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
-    return df[OHLCV_COLUMNS]
+        return None, None
+    try:
+        meta = json.loads(_sidecar_path(symbol, timeframe, root).read_text())
+        if meta.get("schema") != SIDECAR_SCHEMA or not frame_identity or meta.get("frame_identity") != frame_identity:
+            raise ValueError("cache-metadata-inconsistent")
+        at = pd.Timestamp(meta["fetched_at"]).tz_convert("UTC")
+        if pd.isna(at):
+            raise ValueError("unknown-fetch-time")
+    except Exception:
+        at = None
+    return df, at
+
+
+def _read_cache(symbol: str, timeframe: str, root: str = CACHE_DIR) -> pd.DataFrame | None:
+    return read_cache_pair(symbol, timeframe, root)[0]
 
 
 def _fetched_at(symbol: str, timeframe: str, root: str = CACHE_DIR) -> pd.Timestamp | None:
-    try:
-        meta = json.loads(_sidecar_path(symbol, timeframe, root).read_text())
-        return pd.Timestamp(meta["fetched_at"]).tz_convert("UTC")
-    except Exception:
-        return None
+    return read_cache_pair(symbol, timeframe, root)[1]
 
 
 def cached_fetched_at(symbol: str, timeframe: str = "1d") -> pd.Timestamp | None:
@@ -369,9 +325,7 @@ def fetch_equity_ohlcv(symbol: str, timeframe: str, transport=None, now=None) ->
     if daily is None:
         return _with_cached(ticker, timeframe, status, reason)
 
-    _write_cache(ticker, "1d", daily, now)
-    weekly = _derive_weekly_from_daily(daily, SOURCE)
-    _write_cache(ticker, "1w", weekly, now)
+    weekly = _publish_daily(ticker, daily, now)
     return _finish(ticker, timeframe, daily if timeframe == "1d" else weekly, now, reason)
 
 
@@ -384,6 +338,17 @@ def _finish(symbol: str, timeframe: str, df: pd.DataFrame, now: pd.Timestamp, re
     if now - newest > STALE_AFTER:
         return EquityOhlcvResult(symbol, timeframe, df, "stale", "newest-bar-old")
     return EquityOhlcvResult(symbol, timeframe, df, "ok", reason)
+
+
+def _publish_daily(ticker, daily, now):
+    # Local import avoids a provider import cycle; acquisition finishes before locking.
+    from api.data.equities_hyperliquid import ticker_lock
+    weekly = _derive_weekly_from_daily(daily, SOURCE)
+    attrs = dict(PARQUET_ATTRS, batch_identity=uuid4().hex)
+    with ticker_lock(ticker):
+        _write_cache(ticker, "1d", daily, now, attrs=attrs)
+        _write_cache(ticker, "1w", weekly, now, attrs=attrs)
+    return weekly
 
 
 # --- S9A: cache-only read and forced refresh ----------------------------------
@@ -447,8 +412,7 @@ def refresh_equity(symbol: str, transport=None, now=None) -> EquityOhlcvResult:
         if daily is None:
             return _with_cached(ticker, "1d", status, reason)
 
-        _write_cache(ticker, "1d", daily, now)
-        _write_cache(ticker, "1w", _derive_weekly_from_daily(daily, SOURCE), now)
+        _publish_daily(ticker, daily, now)
         return _finish(ticker, "1d", daily, now, reason)
     except Exception:
         return EquityOhlcvResult(

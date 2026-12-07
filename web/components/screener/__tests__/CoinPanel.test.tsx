@@ -1,4 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { SOURCE_FACTS } from "@/lib/__tests__/comparison-facts";
+import { screen } from "@testing-library/react";
+import { render } from "./comparison-fixture";
 import { describe, expect, it } from "vitest";
 import { CoinPanel } from "@/components/screener/CoinPanel";
 import type { CoinPanel as CoinPanelData, RsiReading } from "@/lib/types/screener";
@@ -16,6 +18,7 @@ function panel(symbol: string, rsi: RsiReading, available = true): CoinPanelData
       is_partial: null,
       server_time: null,
       stale: false,
+      ...SOURCE_FACTS,
       rsi: [],
     },
     percent_change_by_timeframe: {} as CoinPanelData["percent_change_by_timeframe"],
@@ -54,9 +57,14 @@ describe("CoinPanel RSI row and actions", () => {
     expect(screen.getByTestId("rsi-readout-BTC")).toHaveTextContent("RSI 14 (4h)");
   });
 
-  it("renders the actions slot in the header", () => {
-    render(<CoinPanel panel={panel("BTC", VALUE)} actions={<button type="button">Do it</button>} />);
-    expect(screen.getByRole("button", { name: "Do it" })).toBeInTheDocument();
+  it("renders an icon-only drill-down button with accessible label and no + Time marker button", () => {
+    render(<CoinPanel panel={panel("BTC", VALUE)} onOpenDrillDown={() => undefined} />);
+    const btn = screen.getByTestId("open-drilldown-BTC");
+    expect(btn).toHaveAttribute("aria-label", "Drill down BTC");
+    expect(btn).toHaveAttribute("title", "Drill down BTC");
+    expect(btn.textContent?.trim()).toBe("");
+    expect(btn.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /add time marker/i })).toBeNull();
   });
 });
 
@@ -72,4 +80,15 @@ it("discloses daily gaps without a chart and removes summary-only repairs", () =
   expect(screen.queryByText(/Daily data gap:/)).not.toBeInTheDocument();
   rerender(<CoinPanel panel={original} timeframe="1w" />);
   expect(screen.queryByText(/Daily data gap:/)).not.toBeInTheDocument();
+});
+
+it.each([1, 14, 30, 59])("keeps %i real short price bars drawable while preserving indicator unavailability", bars => {
+  const data = panel("SHORT", { value: null, length: 14, as_of: null, reason: "insufficient-history" });
+  data.chart.price = Array.from({ length: bars }, (_, i) => ({ timestamp: new Date(Date.UTC(2026, 10, 1, i)).toISOString(), close: 100 + i }));
+  data.chart.rsi_reason = "insufficient-history";
+  render(<CoinPanel panel={data} timeframe="1h" />);
+  expect(screen.getByTestId("mini-chart")).toBeInTheDocument();
+  expect(screen.queryByTestId("chart-unavailable")).toBeNull();
+  expect(screen.getByTestId("rsi-value-SHORT")).toHaveTextContent("N/A");
+  expect(data.chart.sma).toEqual([]);
 });

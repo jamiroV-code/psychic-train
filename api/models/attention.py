@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from api.models.screener import ChartHealth
+
 SourceState = Literal["ok", "unavailable", "insufficient-history", "no-article", "capped", "not-probed"]
 BasketStatus = Literal["ok", "no-data", "empty"]
 
@@ -42,6 +44,7 @@ class BasketAttention(BaseModel):
     status: BasketStatus
     reason: str
     universe_size: int
+    chart_health: ChartHealth | None = None
 
 
 class AttentionResponse(BaseModel):
@@ -49,3 +52,4 @@ class AttentionResponse(BaseModel):
     as_of: str
     membership_as_of: str
     baskets: list[BasketAttention]
+    chart_health: ChartHealth | None = None

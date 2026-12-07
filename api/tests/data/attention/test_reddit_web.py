@@ -753,6 +753,7 @@ def test_reddit_source_resets_a_stale_clamped_budget_on_disk(q, attention_cache)
 
 def test_planted_secret_url_query_never_reaches_a_log_record(q, caplog):
     caplog.set_level(logging.DEBUG)
+    caplog.set_level(logging.DEBUG, logger="httpx")
     rw.fetch_feed(Fake(ok(EXACT)).client(), "https://www.reddit.com/r/x/search.rss?q=PLANTED&" + SECRET)
     unit(Fake(ok(EXACT)), q, Clock(NOW))
     httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))).get("https://example.org/ok")

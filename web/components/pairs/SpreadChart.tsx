@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { ChartStatus } from "@/components/chart/ChartStatus";
 import type { SpreadPoint } from "@/lib/types/pairs";
+import type { ChartHealth } from "@/lib/types/screener";
 import { loadIslands } from "@/lib/island-loader";
 
 /**
@@ -16,7 +18,25 @@ import { loadIslands } from "@/lib/island-loader";
  * lib/pairs-spread-series.ts, where it is unit-tested independently of whatever
  * chart library sits underneath.
  */
-export function SpreadChart({ points, height = 260 }: { points: SpreadPoint[]; height?: number }) {
+export function SpreadChart({
+  points,
+  height = 260,
+  title,
+  health,
+  asOf,
+  fetchedAt,
+  reason,
+  serverTime,
+}: {
+  points: SpreadPoint[];
+  height?: number;
+  title?: string;
+  health?: ChartHealth | null;
+  asOf?: string | null;
+  fetchedAt?: string | null;
+  reason?: string | null;
+  serverTime?: string | null;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -48,8 +68,24 @@ export function SpreadChart({ points, height = 260 }: { points: SpreadPoint[]; h
   // so the plot keeps the contrast budget that reading small numbers needs.
   // The testid stays on the chart host, not the panel.
   return (
-    <div className="analytic-panel">
-      <div data-testid="pairs-spread-chart" ref={containerRef} style={{ width: "100%" }} />
+    <div>
+      <div className="chart-head__bar" style={{ padding: "0 0 4px" }}>
+        <div className="chart-head__title-group">
+          <h3 style={{ margin: 0 }}>{title ?? "Spread"}</h3>
+          <ChartStatus
+            health={health ?? { state: points.length > 0 ? "current" : "unavailable", reasons: reason ? [reason] : [] }}
+            source="pairs-spread"
+            asOf={asOf ?? points.at(-1)?.date ?? null}
+            fetchedAt={fetchedAt}
+            reason={reason}
+            serverTime={serverTime}
+            testId="pairs-spread-chart-status"
+          />
+        </div>
+      </div>
+      <div className="analytic-panel">
+        <div data-testid="pairs-spread-chart" ref={containerRef} style={{ width: "100%" }} />
+      </div>
     </div>
   );
 }

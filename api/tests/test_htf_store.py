@@ -169,3 +169,89 @@ def test_comparison_date_mismatch_and_invalid_prices_preserve_active_generation(
         store.publish_generation(source,a,[a],comparison=bad,expected_generation=first)
     assert store.read_generation()['generation'] == first
     assert htf_view.snapshot()['comparison']['rows'][0]['btc_price_usd'] == 123.25
+
+
+def _seed_refresh_generation():
+    ds = HtfDataset(
+        {
+            'price': HtfSeries('CM', '1', 'USD', {'2026-11-25': 123.25}, {'2026-11-25': '2026-11-26T01:00:00Z'}),
+            'mvrv': HtfSeries('Bitview', '1', 'ratio', {'2026-11-25': 1.5}, {'2026-11-25': '2026-11-26T01:00:00Z'}, metadata={'index': 'day1'}),
+            'ofr': HtfSeries('OFR', '1', 'index', {'2026-11-25': 0.1}, {'2026-11-25': '2026-11-26T01:00:00Z'}),
+            'etf_flow_btc': HtfSeries('BG', '1', 'BTC', {'2026-11-25': 10.0}, {'2026-11-25': '2026-11-26T01:00:00Z'}),
+        },
+        '2026-11-25',
+        halvings={},
+        audit={'collected_at': '2026-11-26T17:00:00Z'},
+    )
+    a = packet()
+    return store.publish_generation(ds, a, [a], comparison=comparison_packet(ds))
+
+
+def _patch_refresh_env(monkeypatch, *, bv_version='1', bv_unit='ratio'):
+    from api.scripts import refresh_htf
+    cm_calls, bv_calls, etf_calls, reserve_calls = [], [], [], []
+    monkeypatch.setattr(refresh_htf.time, 'sleep', lambda _s: None)
+    monkeypatch.setattr(refresh_htf, 'score_dataset', lambda _ds, cut, basis: packet())
+    monkeypatch.setattr(refresh_htf, 'score_history', lambda _ds, _first, _last: [packet()])
+    monkeypatch.setattr(refresh_htf, 'build_comparison', lambda ds, _rev, previous=None: comparison_packet(ds))
+
+    def fake_cm(_client, begin, end):
+        cm_calls.append((begin, end))
+        return HtfSeries('CM', '1', 'USD', {'2026-11-25': 123.25}, {'2026-11-25': '2026-11-26T01:00:00Z'}), {'provider': 'CM', 'body': b'{}'}
+
+    def fake_bv(_client, begin, boundary_end):
+        bv_calls.append((begin, boundary_end))
+        bv = {'mvrv': HtfSeries('Bitview', bv_version, bv_unit, {'2026-11-25': 1.5}, {'2026-11-25': '2026-11-26T01:00:00Z'}, metadata={'index': 'day1'})}
+        return bv, '2026-11-25', {}, [{'provider': 'Bitview', 'body': b'{}'}], {'tip': 1}
+
+    def fake_ofr(_client):
+        return HtfSeries('OFR', '1', 'index', {'2026-11-25': 0.1}, {'2026-11-25': '2026-11-26T01:00:00Z'}), {'provider': 'OFR', 'body': b'{}'}
+
+    def fake_etf(_client, begin, end):
+        etf_calls.append((begin, end))
+        return HtfSeries('BG', '1', 'BTC', {'2026-11-25': 10.0}, {'2026-11-25': '2026-11-26T01:00:00Z'}), {'provider': 'BG', 'body': b'{}'}
+
+    def fake_reserve(_now):
+        reserve_calls.append(True)
+        return True
+
+    monkeypatch.setattr(refresh_htf.coinmetrics_adapter, 'fetch', fake_cm)
+    monkeypatch.setattr(refresh_htf.bitview_adapter, 'fetch', fake_bv)
+    monkeypatch.setattr(refresh_htf.ofr_adapter, 'fetch', fake_ofr)
+    monkeypatch.setattr(refresh_htf.htf_etf_adapter, 'fetch', fake_etf)
+    monkeypatch.setattr(refresh_htf, 'reserve_etf_request', fake_reserve)
+    return refresh_htf, cm_calls, bv_calls, etf_calls, reserve_calls
+
+
+def test_daily_refresh_version_bump_promotes_to_origin_reconciliation(monkeypatch):
+    first = _seed_refresh_generation()
+    refresh_htf, cm_calls, bv_calls, etf_calls, reserve_calls = _patch_refresh_env(monkeypatch, bv_version='2')
+
+    result = refresh_htf.refresh(backfill=False, client=object())
+
+    assert result['generation'] != first
+    assert len(cm_calls) == 2
+    assert cm_calls[0][0] == '2026-11-18'
+    assert cm_calls[1][0] == '2010-07-18'
+    assert len(bv_calls) == 2
+    assert bv_calls[0][0] == '2026-11-18'
+    assert bv_calls[1][0] == '2010-07-18'
+    assert len(reserve_calls) == 1
+    assert len(etf_calls) == 1 and etf_calls[0][0] == '2024-01-11'
+    restored = store.load_dataset()
+    assert restored.series['mvrv'].version == '2'
+    assert restored.audit['reconciliation'] == 'explicit full/backfill'
+
+
+def test_daily_refresh_method_change_fails_before_reserving_etf_budget(monkeypatch):
+    first = _seed_refresh_generation()
+    refresh_htf, cm_calls, bv_calls, etf_calls, reserve_calls = _patch_refresh_env(monkeypatch, bv_unit='percent')
+
+    with pytest.raises(store.StoreError, match='Provider method changed; explicit full backfill/reconciliation is required'):
+        refresh_htf.refresh(backfill=False, client=object())
+
+    assert len(cm_calls) == 1
+    assert len(bv_calls) == 1
+    assert reserve_calls == []
+    assert etf_calls == []
+    assert store.read_generation()['generation'] == first

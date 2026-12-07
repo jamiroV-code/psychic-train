@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useLiveData } from "@/components/screener/LiveProvider";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import {
   fetchCoMovement,
@@ -43,6 +44,7 @@ export function CoMoveProvider({ children, fetchData = fetchCoMovement, fetchGri
   const [failedAt, setFailedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [brush, setBrush] = useState<Brush | null>(null);
+  const { dataVersion } = useLiveData();
 
   const ready = universe.data !== null || universe.error !== null;
   const narr = useMemo(() => {
@@ -75,7 +77,7 @@ export function CoMoveProvider({ children, fetchData = fetchCoMovement, fetchGri
     return () => {
       live = false;
     };
-  }, [key, ready, fetchData]);
+  }, [key, ready, fetchData, dataVersion]);
 
   const value = useMemo(() => ({ data, error, failedAt, loading, brush, setBrush, fetchGrid }),
     [data, error, failedAt, loading, brush, fetchGrid]);

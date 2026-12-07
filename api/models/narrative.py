@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from api.models.screener import ChartHealth
+
 # --- Narrative dashboard RFC-3: GET /api/narrative/history (ADR-4) ---------
 #
 # Separate model set from `NarrativeCategory` above: nothing here is used by
@@ -46,6 +48,7 @@ class NarrativeHistorySeries(BaseModel):
     max_gap_days: int
     in_composite: bool
     points: list[NarrativeHistoryPoint]
+    chart_health: ChartHealth | None = None
 
 
 class NarrativeCoin(BaseModel):
@@ -119,6 +122,7 @@ class NarrativeHistoryResponse(BaseModel):
     categories: list[NarrativeHistoryCategory]
     comparison: NarrativeComparison
     change_in_attention: NarrativeChange
+    chart_health: ChartHealth | None = None
 
 
 # --- Narrative-v2 RFC-5 (ADR-5): GET /api/narrative/mindshare. Additive only;
@@ -149,3 +153,4 @@ class NarrativeMindshareResponse(BaseModel):
     only_one_source: bool
     no_sources_available: bool
     entries: list[NarrativeMindshareEntry]
+    chart_health: ChartHealth | None = None

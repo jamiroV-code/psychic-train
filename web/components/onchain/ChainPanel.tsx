@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef } from "react";
+import { ChartStatus } from "@/components/chart/ChartStatus";
 import { loadIslands, type PanelSyncStore } from "@/lib/island-loader";
 import { MARKER } from "@/lib/chart-palette";
 import { RedistributionBadge } from "@/components/narrative/RedistributionBadge";
@@ -103,20 +104,37 @@ function ChainPanelImpl({ chain, model, gridDates, gridTimes, generatedUtc, sync
       data-testid={`onchain-panel-${chain.id}`}
       style={{ borderTop: `2px solid ${model.color}`, padding: "6px 0", minWidth: 0 }}
     >
-      <div>
-        <strong style={{ color: INK.primary }}>{chain.label}</strong>
-        {chain.floor_ramp && <FloorRampStateLabel chainId={chain.id} state={chain.floor_ramp.state} />}
-        {chain.status === "stale" && (
-          <span
-            data-testid={`onchain-panel-${chain.id}-stale`}
-            style={{ fontSize: 12, color: "var(--sev-prov)", border: "1px solid var(--sev-prov)", borderRadius: 3, padding: "0 4px", marginLeft: 6 }}
-          >
-            ⚠ Stale — last updated {days === null ? "an unknown number of" : days} day{days === 1 ? "" : "s"} ago
-          </span>
-        )}
-        {series && (
-          <RedistributionBadge redistributable={series.redistributable} testId={`onchain-panel-${chain.id}-redistribution`} />
-        )}
+      <div className="chart-head__bar" style={{ marginBottom: 4 }}>
+        <div className="chart-head__title-group">
+          <strong style={{ color: INK.primary }}>{chain.label}</strong>
+          <ChartStatus
+            health={
+              chain.chart_health ?? {
+                state: chain.status === "ok" ? "current" : chain.status === "stale" ? "warning" : "unavailable",
+                reasons: chain.unavailable_reason ? [chain.unavailable_reason] : [],
+              }
+            }
+            source={series?.source ?? null}
+            asOf={series?.last_as_of_utc ?? null}
+            reason={chain.unavailable_reason}
+            serverTime={generatedUtc}
+            testId={`onchain-panel-${chain.id}-chart-status`}
+          />
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginLeft: "auto" }}>
+          {chain.floor_ramp && <FloorRampStateLabel chainId={chain.id} state={chain.floor_ramp.state} />}
+          {chain.status === "stale" && (
+            <span
+              data-testid={`onchain-panel-${chain.id}-stale`}
+              style={{ fontSize: 12, color: "var(--sev-prov)", border: "1px solid var(--sev-prov)", borderRadius: 3, padding: "0 4px" }}
+            >
+              ⚠ Stale — last updated {days === null ? "an unknown number of" : days} day{days === 1 ? "" : "s"} ago
+            </span>
+          )}
+          {series && (
+            <RedistributionBadge redistributable={series.redistributable} testId={`onchain-panel-${chain.id}-redistribution`} />
+          )}
+        </div>
       </div>
       {series && <SourceMethodBadge chainId={chain.id} source={series.source} method={series.method} />}
       <LimitedHistoryFlag chain={chain} />

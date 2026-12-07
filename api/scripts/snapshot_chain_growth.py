@@ -30,10 +30,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
+import httpx
+
 from api.data import cache, growthepie_adapter, l2beat_adapter
 from api.data.chain_growth_config import load_chains
 
 REQUEST_SPACING_SECONDS = 6.0
+DEFAULT_MAX_WALL_SECONDS = 120.0
 GROWTHEPIE_METRICS = ("active_addresses", "transactions")
 L2BEAT_METRIC = "transactions"
 
@@ -83,7 +86,9 @@ def _merge(source: str, chain_id: str, metric: str, points: list[tuple[str, floa
 def run_snapshot(*, now: datetime | None = None, only: set[str] | None = None,
                  window_days: int = cache.ONCHAIN_REVISION_WINDOW_DAYS,
                  sleep: Callable[[float], None] = time.sleep,
-                 spacing: float = REQUEST_SPACING_SECONDS) -> tuple[list[SeriesSummary], list[str]]:
+                 spacing: float = REQUEST_SPACING_SECONDS,
+                 max_wall_seconds: float | None = DEFAULT_MAX_WALL_SECONDS,
+                 monotonic: Callable[[], float] = time.monotonic) -> tuple[list[SeriesSummary], list[str]]:
     """Returns (series summaries, skipped-chain lines)."""
     now = (now or utc_now()).astimezone(timezone.utc)
     today = now.strftime("%Y-%m-%d")
@@ -91,6 +96,7 @@ def run_snapshot(*, now: datetime | None = None, only: set[str] | None = None,
     summaries: list[SeriesSummary] = []
     skipped: list[str] = []
     requests_made = 0
+    started_mono = monotonic()
 
     def spaced() -> None:
         nonlocal requests_made
@@ -98,43 +104,55 @@ def run_snapshot(*, now: datetime | None = None, only: set[str] | None = None,
             sleep(spacing)
         requests_made += 1
 
-    for chain in load_chains():
-        if only is not None and chain.id not in only:
-            continue
-        if not chain.enabled:
-            skipped.append(f"{chain.id}: skipped (disabled)")
-            continue
-        live = False
-        for metric in GROWTHEPIE_METRICS:
-            spec = chain.metric(metric)
-            if spec is None:
+    def budget_exhausted() -> bool:
+        return max_wall_seconds is not None and (monotonic() - started_mono) > max_wall_seconds
+
+    transport = httpx.HTTPTransport(local_address="0.0.0.0")
+    timeout = httpx.Timeout(growthepie_adapter.TIMEOUT_S, connect=growthepie_adapter.CONNECT_TIMEOUT_S)
+    with httpx.Client(transport=transport, timeout=timeout, follow_redirects=True) as client:
+        for chain in load_chains():
+            if only is not None and chain.id not in only:
                 continue
-            if spec.source != "growthepie":
-                skipped.append(f"{chain.id}/{metric}: skipped ({spec.unavailable_reason or 'source-unavailable'})")
+            if not chain.enabled:
+                skipped.append(f"{chain.id}: skipped (disabled)")
                 continue
-            live = True
-            try:
-                spaced()
-                series = growthepie_adapter.fetch_chain_metric(spec.source_key, metric)
-                if series.status != "ok" or not series.points:
-                    summaries.append(SeriesSummary("growthepie", chain.id, metric, ok=False,
-                                                   reason=series.reason or series.status))
+            live = False
+            for metric in GROWTHEPIE_METRICS:
+                spec = chain.metric(metric)
+                if spec is None:
                     continue
-                summaries.append(_merge("growthepie", chain.id, metric, series.points, today, now_iso, window_days))
-            except Exception as exc:  # per-series isolation
-                summaries.append(SeriesSummary("growthepie", chain.id, metric, ok=False, reason=f"error: {exc!r}"))
-        if chain.cross_check is not None and live:
-            try:
-                spaced()
-                act = l2beat_adapter.fetch_activity(chain.cross_check.source_key, "max")
-                if act.status != "ok" or not act.points:
-                    summaries.append(SeriesSummary("l2beat", chain.id, L2BEAT_METRIC, ok=False,
-                                                   reason=act.reason or act.status))
-                else:
-                    pts = [(p.date, float(p.count)) for p in act.points]
-                    summaries.append(_merge("l2beat", chain.id, L2BEAT_METRIC, pts, today, now_iso, window_days))
-            except Exception as exc:
-                summaries.append(SeriesSummary("l2beat", chain.id, L2BEAT_METRIC, ok=False, reason=f"error: {exc!r}"))
+                if spec.source != "growthepie":
+                    skipped.append(f"{chain.id}/{metric}: skipped ({spec.unavailable_reason or 'source-unavailable'})")
+                    continue
+                live = True
+                if budget_exhausted():
+                    summaries.append(SeriesSummary("growthepie", chain.id, metric, ok=False, reason="wall-budget-exceeded"))
+                    continue
+                try:
+                    spaced()
+                    series = growthepie_adapter.fetch_chain_metric(spec.source_key, metric, client=client)
+                    if series.status != "ok" or not series.points:
+                        summaries.append(SeriesSummary("growthepie", chain.id, metric, ok=False,
+                                                       reason=series.reason or series.status))
+                        continue
+                    summaries.append(_merge("growthepie", chain.id, metric, series.points, today, now_iso, window_days))
+                except Exception as exc:  # per-series isolation
+                    summaries.append(SeriesSummary("growthepie", chain.id, metric, ok=False, reason=f"error: {exc!r}"))
+            if chain.cross_check is not None and live:
+                if budget_exhausted():
+                    summaries.append(SeriesSummary("l2beat", chain.id, L2BEAT_METRIC, ok=False, reason="wall-budget-exceeded"))
+                    continue
+                try:
+                    spaced()
+                    act = l2beat_adapter.fetch_activity(chain.cross_check.source_key, "max", client=client)
+                    if act.status != "ok" or not act.points:
+                        summaries.append(SeriesSummary("l2beat", chain.id, L2BEAT_METRIC, ok=False,
+                                                       reason=act.reason or act.status))
+                    else:
+                        pts = [(p.date, float(p.count)) for p in act.points]
+                        summaries.append(_merge("l2beat", chain.id, L2BEAT_METRIC, pts, today, now_iso, window_days))
+                except Exception as exc:
+                    summaries.append(SeriesSummary("l2beat", chain.id, L2BEAT_METRIC, ok=False, reason=f"error: {exc!r}"))
     return summaries, skipped
 
 
@@ -143,7 +161,7 @@ def exit_code(summaries: list[SeriesSummary]) -> int:
 
 
 def verify_report() -> list[str]:
-    root = cache.CACHE_ROOT / "onchain"
+    root = cache.cache_root() / "onchain"
     lines: list[str] = []
     for p in sorted(root.glob("*/*/*.parquet")) if root.exists() else []:
         source, chain_id, metric = p.parent.parent.name, p.parent.name, p.stem
@@ -178,7 +196,8 @@ def main(argv: list[str] | None = None, *, sleep: Callable[[float], None] = time
     only = {c.strip() for c in args.only.split(",") if c.strip()} if args.only else None
 
     tmp_root: Path | None = None
-    real_root = cache.CACHE_ROOT
+    prev_cache_root = cache.CACHE_ROOT
+    real_root = cache.cache_root()
     if args.dry_run:
         tmp_root = Path(tempfile.mkdtemp(prefix="chain-growth-dry-run-"))
         if (real_root / "onchain").exists():
@@ -188,7 +207,7 @@ def main(argv: list[str] | None = None, *, sleep: Callable[[float], None] = time
         summaries, skipped = run_snapshot(only=only, window_days=args.window_days, sleep=sleep)
     finally:
         if tmp_root is not None:
-            cache.CACHE_ROOT = real_root
+            cache.CACHE_ROOT = prev_cache_root
             shutil.rmtree(tmp_root, ignore_errors=True)
 
     prefix = "[dry-run] " if args.dry_run else ""

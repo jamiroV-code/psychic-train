@@ -1,4 +1,5 @@
 // T41 / S5b: client for POST /api/watchlist and DELETE /api/watchlist/{symbol}.
+import { notifyMutation } from "@/lib/api/freshness";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
 const TIMEOUT_MS = 10_000;
@@ -55,6 +56,7 @@ async function send<R>(path: string, init: RequestInit): Promise<R> {
   if (res.status === 409) throw new WatchlistFullError((await detail(res)) ?? `API request failed: ${path} -> 409`);
   if (res.status === 422) throw new InvalidSymbolError((await detail(res)) ?? "invalid symbol");
   if (!res.ok) throw new Error(`API request failed: ${path} -> ${res.status}`);
+  notifyMutation(res.headers);
   return (await res.json()) as R;
 }
 

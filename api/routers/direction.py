@@ -1,11 +1,12 @@
 """Direction reads and explicit owner configuration/reading decisions."""
 from contextlib import contextmanager
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from api.analytics import direction
 from api.data.direction_store import HistoryError, RevisionConflict
 from api.models.direction import ConfigureRequest, InputDecision, RevisionRequest
+from api.routers.freshness import attach_freshness_headers
 
 router = APIRouter(prefix='/api/direction', tags=['direction'])
 
@@ -48,18 +49,24 @@ def get_history(request: Request, before: int | None = Query(None, ge=1), limit:
 
 
 @router.post('/config', dependencies=[Depends(_json)])
-def configure(body: ConfigureRequest):
+def configure(body: ConfigureRequest, response: Response):
     with _errors():
-        return direction.mutate('configure', body)
+        out = direction.mutate('configure', body)
+    attach_freshness_headers(response, dataset_id="direction_workbench", reason="direction_configure")
+    return out
 
 
 @router.post('/refresh', dependencies=[Depends(_json)])
-def refresh(body: RevisionRequest):
+def refresh(body: RevisionRequest, response: Response):
     with _errors():
-        return direction.mutate('refresh', body)
+        out = direction.mutate('refresh', body)
+    attach_freshness_headers(response, dataset_id="direction_workbench", reason="direction_refresh")
+    return out
 
 
 @router.post('/inputs/{input_id}/reading', dependencies=[Depends(_json)])
-def decide(input_id: str, body: InputDecision):
+def decide(input_id: str, body: InputDecision, response: Response):
     with _errors():
-        return direction.mutate(body.action, body, input_id)
+        out = direction.mutate(body.action, body, input_id)
+    attach_freshness_headers(response, dataset_id="direction_workbench", reason="direction_decision")
+    return out

@@ -27,18 +27,18 @@ def test_footer_stats_missing_file_and_batch(isolated_cache):
     assert many["AAA"][0] == 10 and many["ZZZ"] == (0, None)
 
 
-def test_footer_stats_resolve_through_cache_root(isolated_cache, tmp_path):
+def test_footer_stats_resolve_through_cache_root(isolated_cache):
     """The helper follows a redirected CACHE_ROOT (isolation really isolates)."""
     cache.write_ohlcv("AAA", "1d", ohlcv_frame(np.linspace(1, 2, 5)))
-    assert (tmp_path / "ohlcv" / "AAA" / "1d.parquet").exists()
+    assert (isolated_cache / "ohlcv" / "AAA" / "1d.parquet").exists()
     assert cache.ohlcv_footer_stats("AAA", "1d")[0] == 5
 
 
-def test_pairs_paths_resolve_at_call_time(isolated_cache, tmp_path):
-    assert cache.pairs_results_path() == tmp_path / "pairs" / "results.parquet"
-    assert cache.pairs_provenance_path() == tmp_path / "pairs" / "provenance.json"
-    assert cache.pairs_spread_path("btc", "eth") == tmp_path / "pairs" / "spreads" / "BTC_ETH.parquet"
+def test_pairs_paths_resolve_at_call_time(isolated_cache):
+    assert cache.pairs_results_path() == isolated_cache / "pairs" / "results.parquet"
+    assert cache.pairs_provenance_path() == isolated_cache / "pairs" / "provenance.json"
+    assert cache.pairs_spread_path("btc", "eth") == isolated_cache / "pairs" / "spreads" / "BTC_ETH.parquet"
 
 
-def test_bootstrap_creates_pairs_dir(isolated_cache, tmp_path):
-    assert (tmp_path / "pairs").is_dir()
+def test_bootstrap_creates_pairs_dir(isolated_cache):
+    assert (isolated_cache / "pairs").is_dir()

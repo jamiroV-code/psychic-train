@@ -9,6 +9,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from api.models.screener import ChartHealth
+
 Metric = Literal["active_addresses", "transactions"]
 SeriesStatus = Literal["ok", "stale", "unavailable"]
 FloorRampState = Literal["not-enough-history", "floor", "ramping", "declining", "neutral"]
@@ -68,6 +70,7 @@ class ChainGrowth(BaseModel):
     series: GrowthSeries | None = None
     floor_ramp: FloorRamp | None = None
     cross_check: CrossCheck | None = None
+    chart_health: ChartHealth | None = None
 
 
 class ComparisonSeriesModel(BaseModel):
@@ -107,6 +110,7 @@ class OnchainGrowthResponse(BaseModel):
     params: GrowthParams
     chains: list[ChainGrowth]
     comparison: Comparison
+    chart_health: ChartHealth | None = None
 
 
 class ChainMetricInfo(BaseModel):

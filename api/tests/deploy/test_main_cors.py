@@ -94,6 +94,7 @@ def test_cors_options_no_credentials_no_wildcards():
     assert "*" not in opts["allow_headers"]
     assert set(opts["allow_methods"]) == {"GET", "POST", "DELETE"}
     assert list(opts["allow_headers"]) == ["Content-Type"]
+    assert list(opts["expose_headers"]) == ["X-Freshness-Revision", "X-Freshness-In-Flight"]
     # A method the API never serves is refused at preflight.
     client = TestClient(_throwaway_app([TAILNET_ORIGIN]))
     assert _preflight(client, TAILNET_ORIGIN, method="PUT").status_code == 400

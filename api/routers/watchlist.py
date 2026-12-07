@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel
 
 from api.data import baskets_view
 from api.data import layout as layout_store
 from api.data import watchlist as watchlist_store
+from api.routers.freshness import attach_freshness_headers
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,7 @@ def get_watchlist() -> WatchlistResponse:
 
 
 @router.post("", response_model=WatchlistResponse)
-def add_coin(body: AddCoinRequest) -> WatchlistResponse:
+def add_coin(body: AddCoinRequest, response: Response) -> WatchlistResponse:
     try:
         symbol = watchlist_store.normalize_symbol(body.symbol)
         before = watchlist_store.read_watchlist()
@@ -50,12 +51,13 @@ def add_coin(body: AddCoinRequest) -> WatchlistResponse:
         raise HTTPException(status_code=422, detail=f"invalid symbol: {body.symbol!r}")
     except watchlist_store.WatchlistFullError:
         raise HTTPException(status_code=409, detail=watchlist_store.CAP_MESSAGE)
-    if body.group_id is not None and symbol not in before:
+    added = symbol not in before
+    if body.group_id is not None and added:
         try:
             layout_store.place_coin(_SECTION, symbol, body.group_id)
         except Exception:
             logger.warning("layout not updated after adding %s", symbol, exc_info=True)
-    elif symbol not in before:
+    elif added:
         # _reconcile appends unplaced coins to the LAST group, which would be a
         # basket: pin a new coin to Unassigned (main) when a saved layout has one.
         try:
@@ -64,11 +66,17 @@ def add_coin(body: AddCoinRequest) -> WatchlistResponse:
                 layout_store.place_coin(_SECTION, symbol, layout_store.DEFAULT_GROUP_ID)
         except Exception:
             logger.warning("layout not updated after adding %s", symbol, exc_info=True)
+    attach_freshness_headers(
+        response,
+        domain="screener" if added else None,
+        symbol=symbol if added else None,
+        enqueue=added,
+    )
     return WatchlistResponse(coins=coins)
 
 
 @router.delete("/{symbol}", response_model=RemoveCoinResponse)
-def remove_coin(symbol: str) -> RemoveCoinResponse:
+def remove_coin(symbol: str, response: Response) -> RemoveCoinResponse:
     affected: list[str] = []
     try:
         basket = baskets_view.basket_of(layout_store.read_layout(_SECTION), symbol.upper().strip())
@@ -83,4 +91,5 @@ def remove_coin(symbol: str) -> RemoveCoinResponse:
         layout_store.drop_coin(_SECTION, symbol.upper().strip())
     except Exception:
         logger.warning("layout not updated after removing %s", symbol, exc_info=True)
+    attach_freshness_headers(response, dataset_id="pairs_cointegration", reason="watchlist_removed")
     return RemoveCoinResponse(coins=coins, affected_baskets=affected)

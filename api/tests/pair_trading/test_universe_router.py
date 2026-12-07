@@ -167,6 +167,9 @@ def test_identity_unknown_symbol_is_404_and_malformed_is_422(seeded):
 
 def test_isolated_cache_setup_count_equals_collected(request):
     """all-tests rule 10: every collected Pair Trading test runs under `isolated_cache` (via the autouse fixture)."""
-    items = [i for i in request.session.items if "pair_trading" in str(i.path)]
+    from pathlib import Path
+
+    pt_dir = Path(__file__).resolve().parent
+    items = [i for i in request.session.items if Path(i.path).resolve().is_relative_to(pt_dir)]
     assert items and all("isolated_cache" in i.fixturenames and "_pair_trading_isolation" in i.fixturenames
                          for i in items)

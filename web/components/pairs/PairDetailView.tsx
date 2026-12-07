@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLiveData } from "@/components/screener/LiveProvider";
+import type { ChartHealth } from "@/lib/types/screener";
 import { ApiUnavailableNotice, ComputationStatusBanner } from "@/components/pairs/ComputationStatusBanner";
 import { SpreadChart } from "@/components/pairs/SpreadChart";
 import { DeadDataNotice } from "@/components/screener/DeadDataNotice";
@@ -42,7 +44,19 @@ function EGBlock({ testId, eg, used }: { testId: string; eg: EGDirection | null;
   );
 }
 
-function OkBody({ pair }: { pair: PairDetail }) {
+function OkBody({
+  pair,
+  chartHealth,
+  computedAt,
+  staleReason,
+  generatedUtc,
+}: {
+  pair: PairDetail;
+  chartHealth?: ChartHealth | null;
+  computedAt?: string | null;
+  staleReason?: string | null;
+  generatedUtc?: string | null;
+}) {
   const usedKey = pair.eg_direction;
   const key = (eg: EGDirection | null) => (eg ? `${eg.dependent}~${eg.independent}` : null);
   const first = pair.spread[0]?.date ?? null;
@@ -50,11 +64,18 @@ function OkBody({ pair }: { pair: PairDetail }) {
   return (
     <>
       <section>
-        <h3>Spread ({formatDirection(pair.spread_direction)})</h3>
+        <SpreadChart
+          points={pair.spread}
+          title={`Spread (${formatDirection(pair.spread_direction)})`}
+          health={chartHealth}
+          asOf={pair.sample_end ?? last}
+          fetchedAt={computedAt}
+          reason={staleReason}
+          serverTime={generatedUtc}
+        />
         <p data-testid="pairs-chart-range">
           Plotted: {first ?? NO_VALUE} → {last ?? NO_VALUE} ({pair.spread.length.toLocaleString("en-US")} points)
         </p>
-        <SpreadChart points={pair.spread} />
         <p data-testid="pairs-detail-z">Latest z-score: {formatZScore(pair.z_score)}</p>
       </section>
 
@@ -110,12 +131,18 @@ function OkBody({ pair }: { pair: PairDetail }) {
 export function PairDetailView({ a, b, fetchData = fetchPairDetail }: PairDetailViewProps) {
   const [data, setData] = useState<PairDetailResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { dataVersion } = useLiveData();
+  const fetchRef = useRef(fetchData);
+  fetchRef.current = fetchData;
 
   useEffect(() => {
     let cancelled = false;
-    fetchData(a, b)
+    fetchRef.current(a, b)
       .then((d) => {
-        if (!cancelled) setData(d);
+        if (!cancelled) {
+          setData(d);
+          setError(null);
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
@@ -123,7 +150,7 @@ export function PairDetailView({ a, b, fetchData = fetchPairDetail }: PairDetail
     return () => {
       cancelled = true;
     };
-  }, [a, b]);
+  }, [a, b, dataVersion]);
 
   const back = (
     <p>

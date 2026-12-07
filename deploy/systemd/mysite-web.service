@@ -1,0 +1,16 @@
+[Unit]
+Description=my_site Next.js Web Frontend (Tailscale-only)
+After=network-online.target tailscaled.service mysite-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/my_site
+Environment=SCREENER_DATA_ROOT=/var/lib/my_site
+EnvironmentFile=-/etc/my_site/web.env
+ExecStart=/usr/local/bin/pnpm --filter web exec next start -H 100.x.y.z -p 3000
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

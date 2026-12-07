@@ -105,17 +105,23 @@ def _python_data_starts(text: str, matches: list[re.Match]) -> set[int]:
 
 
 def _script_exception_starts(text: str, matches: list[re.Match]) -> set[int]:
-    """Conservative lexical eligibility in the known component's opening script.
+    """Conservative lexical eligibility in the known component's opening script(s).
 
     Labels remain scanned everywhere. Only exemption eligibility is classified;
     nested template expressions stay ineligible, even when they contain code.
     Ambiguous regexp-like text containing literal/brace delimiters fails closed.
     """
-    script = re.match(r"\s*<script(?:\s[^>]*)?>(.*?)</script\s*>", text, re.DOTALL)
-    if script is None:
-        return set()
-    source = script.group(1)
-    offset = script.start(1)
+    eligible = set()
+    pos = 0
+    while (script := re.match(r"\s*<script(?:\s[^>]*)?>(.*?)</script\s*>", text[pos:], re.DOTALL)) is not None:
+        source = script.group(1)
+        offset = pos + script.start(1)
+        pos += script.end()
+        eligible.update(_scan_script_source(source, offset, matches))
+    return eligible
+
+
+def _scan_script_source(source: str, offset: int, matches: list[re.Match]) -> set[int]:
     wanted = {match.start() - offset for match in matches}
     eligible = set()
     frames = [("code", 0)]
@@ -196,7 +202,7 @@ def scan_source(path: str, text: str) -> list[LabelHit]:
     ):
         return []
     exceptions = []
-    if path == "web/islands/simple-lines.svelte":
+    if path in ("web/islands/simple-lines.svelte", "web/islands/comparison-lines.svelte"):
         technical = [*WHEEL_OPTION.finditer(text), *KNOWN_COMMENT.finditer(text)]
         starts = _script_exception_starts(text, technical)
         exceptions.extend(match.span("token") for match in technical if match.start() in starts)

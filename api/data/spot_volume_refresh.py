@@ -195,5 +195,35 @@ def stop_worker() -> None:
             logger.warning("spot volume worker failed to stop: %s", type(exc).__name__)
 
 
+class SupervisorSpotVolumeBridge:
+    """Compatibility bridge exposing `SpotVolumeWorker` status via `FreshnessSupervisor`."""
+
+    def __init__(self, supervisor) -> None:
+        self._supervisor = supervisor
+        self.passes = 0
+        self.last_result: dict[str, dict[str, int]] | None = None
+        self.last_finished: datetime | None = None
+
+    @property
+    def running(self) -> bool:
+        return self._supervisor.running
+
+    def _record_supervisor_pass(self, result: dict[str, dict[str, int]], finished: datetime) -> None:
+        self.passes += 1
+        self.last_result = result
+        self.last_finished = finished
+
+    def stop(self, timeout: float = 10.0) -> None:
+        return None
+
+
+def install_supervisor_bridge(supervisor) -> SupervisorSpotVolumeBridge:
+    global _worker
+    bridge = SupervisorSpotVolumeBridge(supervisor)
+    with _registry_lock:
+        _worker = bridge  # type: ignore[assignment]
+    return bridge
+
+
 def current_worker() -> SpotVolumeWorker | None:
     return _worker

@@ -618,3 +618,66 @@ Target: a dedicated spare laptop that runs 24/7 (owner decision 24-10-26). All c
 - Identity validation remains off by default. When enabled, `region` is an uppercase alpha-2 declaration. Reject an explicit disagreement with local IANA country-table memberships or the primary language tag's alpha-2 regional subtag. Do not infer residence from language alone, secondary preferences, UTC offset or DST. Shared zones can cover multiple countries; valid aliases/neutral zones absent from country tables are unknown. Missing all local country tables refuses enabled validation. Existing system tzdb or locked `tzdata` supplies local data; no networking.
 - An OS does not determine geography: do not compare macOS/Windows to a country or timezone. Reject only recognizable literal-UA platform contradictions against B1's four wire-observed targets or explicit mobile target suffixes; platform-neutral UA and other target platforms are unknown. This also bounds plain-mode fallback consistency, without claiming literal UA equals curl's derived UA.
 - Offline test-only capture now observes raw ClientHello and separately negotiated h2 initial SETTINGS for chrome131, safari170, firefox133 and edge101. The identity-pool task folder's dated WIRE, FEASIBILITY and REPORT-B1-FOLLOWUPS artifacts contain the evidence and commands. No reference-browser baseline was captured or adopted; no JA3/JA4/complete HTTP2 match, anti-ban effectiveness or cross-host stability is established. No runtime capture, new networking, live-account probe, B2/B3, collector restart or deployment.
+
+## Superseding B2 rules 04-11-26 (approved local cutover; historical decisions retained)
+
+These rules supersede conflicting proxy/identity exclusions in rules 5, 8 and 17–20,
+AC41, AC46, AC53, AC55, the proxy/evasion non-goals, Q24 and Q30. They implement
+only the selected identity-pool PLAN B2 and its VALIDATE §§14–17; B3, cookie
+automation and Part C are not authorized by this amendment. Local implementation
+is CONDITIONAL; automated acceptance is recorded separately and live release is
+BLOCKED. Neither this text nor synthetic fixtures establish live route quality.
+
+- Deliberate per-account private routing is permitted through the maintained lazy
+  reader adapters, including GraphQL and transaction-ID bootstrap. Each configured
+  account retains an opaque route ID and revision, verified expected unique exit,
+  bounded sequential admission, quarantine and a fresh canary after change even
+  with identity disabled. Numeric CONNECT preserves the original Host/SNI and
+  separately verifies proxy and origin TLS. No automatic retry, redirect, ambient
+  proxy/CA trust, hostname fallback or direct fallback is permitted on these paths.
+  URL policy applies to discovered bootstrap assets as well as initial requests.
+- Direct/off is exactly `x_proxy_required=false` with all three private paths null.
+  Configured, partial, malformed, unavailable or quarantined routing never means
+  direct. A unit-boundary change rebuilds affected reader/bootstrap state; a typed
+  route failure discards its partial sample without refunding spent read charges.
+  It is not login, suspension, Cloudflare or a UTC-day pause.
+- Region without selected metadata provider is an owner-declared mapping for the
+  echo-verified expected exit, not measured geolocation. Optional ipapi is off by
+  default; selection requires its fixed schema and matching observations, never
+  owner-declaration fallback. Its durable 899/day request-start budget is reserved
+  before send under the shared adjacent state lock, held through completion with
+  no refund, no overlap and final-11-second deferral.
+- Plain→curl fallback remains once per UTC day pool-wide for Cloudflare/HTML only;
+  normal verified curl never retries curl. Children receive an explicit canonical
+  query path and bounded work in private stdin. Configured children additionally
+  verify fresh HMAC-bound exact raw query/policy/assignment/list/admission snapshots,
+  canonical paths, label, route ID, revision, backend, nonce, expiry and work before
+  clients. Parent rechecks freshness before adoption. No key/tag, raw credentials
+  or credential-derived persistent hash may enter argv, environment, output,
+  logs, status, reports or account DB proxy fields.
+- Configured private files require protected owner/SID ACLs, same-handle identity
+  and reparse checks, strict ancestor policy and no automatic ACL repair. The
+  app-owned SQLite hook securely creates/verifies DB and persistent rollback
+  journal before writes, verifies EXCLUSIVE locking before any recovery-triggering
+  read and then PERSIST/MEMORY before migrations/writes. Hot recovery retains the
+  original verified journal; no replacement exception exists. It rejects
+  WAL/shm/unknown sidecars and checks identities/ACLs after transactions and close. Live database handle
+  inspection permits the SQLite writer but denies replacement; immutable input
+  snapshot handles deny both writing and replacement. Refresh and child reuse the
+  same scoped hook; direct/off retains its original database behavior.
+- The global ceiling, per-account caps, canary, first-write-wins completeness,
+  no-account/debug/telemetry protections, pure cores and global proxy-environment
+  ban remain mandatory. No bought accounts/proxies, main/Premium account use,
+  Reddit change, provider terms acceptance, live probes, deploy or restart is
+  authorized. Production service SID/path/ancestor ACL evidence and RT4/manual
+  acceptance remain separate release gates.
+
+## Superseding finish-plan notes 07-11-26 (owner decisions 06-11-26; PLAN `collector-identity-pool-finish_PLAN_06-11-26`; history above preserved)
+
+These notes supersede conflicting text above (including rule 8 and the Reddit, browser, evasion and proxy non-goals) only as far as stated. Every later guard or test amendment of the finish plan cites one of N1-N5. Nothing here authorizes a live request, an account purchase, money, typing a credential, a deploy or a restart; live use stays gated by owner probe records (one gate rule: a failed gate blocks LIVE-READY only, never CODE-COMPLETE).
+
+- **N1 Owner decisions 06-11-26.** Reddit collection moves to the live identity route only. Archive sources are declined; AC33-AC36 stay untouched. The existing feed methods (`reddit_web`, `reddit_stream`) keep running and are expected to go stale after 13-11-26; zero option B is NOT applied to the feeds (they keep the trailing-median rule). Camoufox is not adopted. Stage 3 (the shared gateway) stays parked: no gateway module, setting or process exists.
+- **N2 Reddit live methods.** Two new methods, each with its own source id, store, method string, completeness document, budget, state, label and status row: `reddit_live_browser` (primary, logged-in installed browser) and `reddit_live_gql` (secondary, anonymous GraphQL). `reddit_impl_order` code default becomes `reddit_live_browser, reddit_live_gql, reddit_web, reddit_stream` (S-Config); the committed data order changes only in S-RDisc. One method per window, never mixed. Owner zero option B is implemented for the live methods only, through the explicit `zero_policy="positive_history"` commit policy (finish plan C3); the default commit path stays bit-for-bit unchanged. Reddit accounts (≤ 3, labels disjoint from X labels, rest 7 days, per-account and total navigation caps) form their own pool; proxy assignments use one combined label namespace with site-scoped reconciliation (finish plan contract F) and one shared provider budget.
+- **N3 Browser rules.** Only an installed Chrome or Edge, driven over CDP through a debugging PIPE (no port, no GUID endpoint), with the exact per-role CDP method table of finish plan A1 (no `Input.*`, `Fetch.*`, `Storage.*`, cookie writes, `Emulation.*`, `DOM.*`). Each browser session gets an app-owned, per-account, loopback-only CONNECT relay (A5-A9) bound to that account's admitted route; this relay is allowed and is NOT the Stage-3 gateway. For X the browser is harvest-only (it renews cookies from the saved profile; reads stay on the HTTP reader). The software never types credentials; any login or recovery is owner-initiated.
+- **N4 X-side exceptions.** The B3 measures (quiet hours, mixed traffic limited to `user_by_login`/`tweet_details`/`user_tweets`, variation, adaptive cooldown, warm-up) are independent default-off switches and are allowed scheduler exceptions to the fixed pacing; none bypasses the global ceiling, canary or challenge pause. The query-id static fetch (`x_queryid_mode` `sentinel|auto`, ≤ 12/day, no cookies, no account) is the only new outbound X-side request class beyond reads.
+- **N5 Evasion/identity wording for Reddit.** Reddit live methods carry account risk: the browser method reads with owner-supplied logged-in accounts; the GraphQL method impersonates Reddit's Android app (rule 8 superseded for this method only; REF-R §4) and may stop working at any time. Both are default off and refuse to run without a fresh `verify` probe record bound to the current surface section hash (`needs_probe` otherwise).

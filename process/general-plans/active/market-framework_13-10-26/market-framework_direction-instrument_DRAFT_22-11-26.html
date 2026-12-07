@@ -1,26 +1,63 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Direction • engraved instrument study</title><style>
-:root{color-scheme:dark;--bg:#0c0f14;--fg:#f2f4f8;--muted:#c2cbd8;--paper:#f5f1e7;--ink:#17232e;--line:#7f90a8}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}main{max-width:1440px;margin:auto;padding:28px 32px 40px}header{display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid var(--line);padding-bottom:20px}.eyebrow{font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0}h1{font:clamp(30px,4vw,48px)/1.15 Georgia,serif;margin:8px 0}h2{font:26px/1.2 Georgia,serif;margin:0 0 16px}h3{font-size:17px;margin:18px 0 5px}p{margin:8px 0 14px}.banner{border:1px solid var(--line);padding:10px 16px;margin:20px 0;color:var(--fg)}.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(310px,1fr);gap:36px;align-items:start}.instrument{margin:0;min-width:0}.plate{background:var(--paper);color:var(--ink);border-radius:50% 50% 8px 8px;padding:8px;border:2px solid #b9b09c;box-shadow:0 16px 44px #0006}canvas{display:block;width:100%;height:auto;aspect-ratio:1}figcaption{font-size:14px;color:var(--muted);padding:14px 4px}.story{display:flex;gap:10px;flex-wrap:wrap;font-size:14px;margin:0 0 18px}.story span{border-bottom:2px solid var(--line);padding:4px 0}.readings{padding:0;margin:0;list-style:none}.readings li{border-top:1px solid #7f90a8;padding:12px 0}.reading-head{display:flex;justify-content:space-between;gap:12px}.reading-head strong{font-size:18px}.reading-detail{font-size:14px;color:var(--muted);margin:3px 0 0}.controls{border-top:1px solid var(--line);margin-top:24px;padding-top:20px}label{display:block;font-size:14px;color:var(--muted);margin:12px 0 6px}button,select{font:inherit;color:var(--fg);background:#141922;border:1px solid var(--line);border-radius:3px;min-height:44px;padding:8px 12px}button{cursor:pointer}button:hover{background:#263346}button:focus-visible,select:focus-visible{outline:3px solid #9bc4f5;outline-offset:3px}button[aria-pressed=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}button:disabled{color:#c2cbd8;cursor:not-allowed;background:#252b34}select{width:100%;max-width:100%}.tabs,.actions{display:flex;gap:8px;flex-wrap:wrap}.tabs button{flex:1}.explanation{border-left:3px solid #c2cbd8;padding-left:15px;margin-top:18px;min-height:150px}.explanation p{font-size:15px}.small{font-size:14px;color:var(--muted)}.pending{border:1px dashed #c2cbd8;padding:14px;margin-top:16px}.pending[hidden]{display:none}footer{border-top:1px solid var(--line);padding-top:18px;margin-top:30px}details{margin-top:18px}summary{cursor:pointer;min-height:44px;padding:10px 0}code{overflow-wrap:anywhere;font-size:14px}#motion-status{min-height:24px}noscript{display:block;padding:20px;border:2px solid white}@media(max-width:850px){main{padding:20px 16px}.layout{grid-template-columns:1fr;gap:20px}.instrument{max-width:700px;margin:auto}header{align-items:start}.header-note{display:none}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+:root{color-scheme:dark;--bg:#0c0f14;--fg:#f2f4f8;--muted:#c2cbd8;--paper:#f5f1e7;--ink:#17232e;--line:#7f90a8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
+main{max-width:1380px;margin:auto;padding:24px 32px 40px}header{display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid var(--line);padding-bottom:16px}
+.eyebrow{font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0}h1{font:clamp(30px,4vw,46px)/1.15 Georgia,serif;margin:8px 0}h2{font:27px/1.2 Georgia,serif;margin:0 0 16px}h3{font-size:17px;margin:16px 0 5px}p{margin:8px 0 14px}
+.banner{border-left:3px solid var(--line);padding:4px 14px;margin:18px 0;color:var(--muted);font-size:14px}.banner strong{color:var(--fg)}
+.motion-toolbar{display:flex;justify-content:space-between;align-items:center;gap:16px;border-block:1px solid var(--line);padding:12px 0;margin-bottom:24px}.motion-toolbar p{margin:2px 0 0}.motion-toolbar .actions{flex-shrink:0}
+#play-animation{background:var(--paper);color:var(--ink);border-color:var(--paper);font-weight:700}#play-animation:hover{background:#e3ddcd}
+#play-animation:disabled{background:#252b34;color:var(--muted);border-color:var(--line)}.clip-link{display:inline-flex;align-items:center;min-height:44px;padding:8px 2px;color:var(--fg);text-underline-offset:4px}.clip-link:focus-visible{outline:3px solid #9bc4f5;outline-offset:3px}
+progress{display:block;width:100%;height:4px;border:0;appearance:none;visibility:hidden;background:#252b34;margin:-20px 0 24px}progress::-webkit-progress-bar{background:#252b34}progress::-webkit-progress-value{background:#9bc4f5}progress::-moz-progress-bar{background:#9bc4f5}
+.layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(340px,1fr);gap:32px;align-items:start}.instrument{margin:0;min-width:0}.plate{background:var(--paper);color:var(--ink);padding:8px;border:1px solid #b9b09c;border-radius:8px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:1}.scale-key{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:10px 4px 0;color:var(--muted)}figcaption{font-size:14px;color:var(--muted);padding:10px 4px}
+.story{display:flex;gap:12px;flex-wrap:wrap;font-size:14px;margin:0 0 14px}.story span{border-bottom:2px solid var(--line);padding:3px 0}
+.readings{padding:0;margin:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 16px}.readings li{border-top:1px solid var(--line);padding:14px 0;min-width:0}.readings li[data-reading=cycle],.readings li[data-reading=perp]{grid-column:1/-1}
+.reading-head{display:flex;flex-direction:column;gap:6px}.reading-head strong:first-child{font-size:14px;letter-spacing:.12em;color:var(--muted)}.reading-head strong:last-child{font-size:23px;line-height:1.2;overflow-wrap:anywhere}.readings li[data-reading=cycle] .reading-head{flex-direction:row;justify-content:space-between;align-items:baseline}.readings li[data-reading=cycle] .reading-head strong:last-child{font:40px/1.1 Georgia,serif}.reading-detail{font-size:14px;color:var(--muted);margin:6px 0 0;overflow-wrap:anywhere}
+.controls{border-top:1px solid var(--line);margin-top:8px;padding-top:10px}label{display:block;font-size:14px;color:var(--muted);margin:12px 0 6px}
+button,select{font:inherit;color:var(--fg);background:#141922;border:1px solid var(--line);border-radius:3px;min-height:44px;padding:8px 12px}button{cursor:pointer}button:hover{background:#263346}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #9bc4f5;outline-offset:3px}button[aria-pressed=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}button:disabled{color:var(--muted);cursor:not-allowed;background:#252b34}select{width:100%;max-width:100%}
+.tabs,.actions{display:flex;gap:8px;flex-wrap:wrap}.tabs button{flex:1}.explanation{border-left:2px solid var(--line);padding-left:15px;margin-top:14px;min-height:174px}.explanation p{font-size:15px}.small{font-size:14px;color:var(--muted)}.pending{border:1px dashed var(--muted);padding:14px;margin-top:16px}.pending[hidden]{display:none}
+footer{border-top:1px solid var(--line);padding-top:18px;margin-top:30px}details{margin-top:18px}summary{cursor:pointer;min-height:44px;padding:10px 0}code{overflow-wrap:anywhere;font-size:14px}noscript{display:block;padding:20px;border:2px solid white}
+@media(max-width:850px){main{padding:20px 16px}.layout{grid-template-columns:1fr;gap:20px}.instrument{max-width:700px;width:100%;margin:auto}header{align-items:start}.header-note{display:none}.motion-toolbar{align-items:start;flex-direction:column}.motion-toolbar .actions{width:100%}#play-animation{flex:1}.reading-head strong:last-child{font-size:21px}.explanation{min-height:200px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style></head><body><main>
-<header><div><p class="eyebrow">Research observatory / design study 03</p><h1>The direction instrument</h1></div><p class="small header-note">A regime, three horizons,<br>one shortest-layer trigger.</p></header>
-<p class="banner"><strong>ILLUSTRATIVE • NO LIVE DATA</strong> — synthetic examples only. No approved weights, model mappings, trading rules, network requests or saved history.</p>
-<div class="layout"><figure class="instrument"><div class="plate"><canvas id="instrument-canvas" width="900" height="900" role="img" aria-label="Engraved categorical direction instrument. All readings, contributions and states are provided in the adjacent HTML readout." aria-describedby="reading-list instrument-caption">Direction: synthetic Cycle Bull; HTF Neutral; MTF Bullish; LTF Bullish. No confirmed Perp reading. JavaScript updates the equivalent HTML readout.</canvas></div><figcaption id="instrument-caption">Broad arrow = CYCLE. Diamond / open circle / fork = HTF / MTF / LTF. The lower seal is PERP, not a fourth horizon. Rings are categorical tracks, never numerical scales. Exact readings are below or alongside.</figcaption></figure>
-<section aria-labelledby="readout-title"><p class="eyebrow">Temporal architecture</p><h2 id="readout-title">Broad context. Local evidence.</h2><div class="story"><span>01 CYCLE → all three horizons</span><span>02 HTF · MTF · LTF</span><span>03 PERP · distinct shortest trigger</span></div><ul class="readings" id="reading-list" aria-live="polite"></ul>
-<div class="controls"><h3>Inspect a class</h3><div class="tabs" aria-label="Reading inspector"><button id="inspect-cycle" data-class="cycle" aria-pressed="true">Cycle</button><button id="inspect-htf" data-class="htf" aria-pressed="false">HTF</button><button id="inspect-mtf" data-class="mtf" aria-pressed="false">MTF</button><button id="inspect-ltf" data-class="ltf" aria-pressed="false">LTF</button><button id="inspect-perp" data-class="perp" aria-pressed="false">Perp</button></div><div id="explanation" class="explanation" data-explain="selected-class"></div>
+<header><div><p class="eyebrow">Research observatory / illustrated study 04</p><h1>The direction instrument</h1></div><p class="small header-note">Broad context.<br>Local evidence. Fast trigger.</p></header>
+<p class="banner"><strong>DESIGN STUDY · NO LIVE DATA</strong> — fictional readings and example mappings. No approved weights or saved history.</p>
+<div class="motion-toolbar" id="animation"><div><strong>Watch the owl and dial</strong><p id="motion-status" class="small" role="status">A finite presentation replay, not a new signal.</p></div><div class="actions"><button id="play-animation">Play animation</button><button id="stop-animation" disabled>Stop</button><a class="clip-link" href="/motion">Watch recorded animation</a></div></div><progress id="motion-progress" max="1" value="1" aria-label="Animation preview progress"></progress>
+<div class="layout"><figure class="instrument"><div class="plate"><canvas id="instrument-canvas" width="900" height="900" role="img" aria-label="Illustrated direction instrument. Broad Cycle arrow and separately labelled horizon markers; exact readings are also provided in HTML." aria-describedby="reading-list instrument-caption">Synthetic Cycle Bull; HTF Neutral; MTF Bullish; LTF Bullish. No confirmed Perp reading.</canvas></div><div class="scale-key" aria-label="Categorical direction scale"><span>Bearish</span><span>Neutral</span><span>Bullish</span></div><figcaption id="instrument-caption">Broad arrow: CYCLE. Separate ring markers: HTF / MTF / LTF (H / M / L on small screens). The PERP seal is the shortest trigger, not a fourth horizon. No numerical score.</figcaption></figure>
+<section aria-labelledby="readout-title"><p class="eyebrow">Three temporal layers</p><h2 id="readout-title">Read the signal, not the machinery.</h2><div class="story"><span>01 CYCLE</span><span>02 HTF · MTF · LTF</span><span>03 PERP</span></div><ul class="readings" id="reading-list" aria-live="polite"></ul>
+<div class="controls"><h3>Why this reading?</h3><div class="tabs" aria-label="Reading inspector"><button id="inspect-cycle" data-class="cycle" aria-pressed="true">Cycle</button><button id="inspect-htf" data-class="htf" aria-pressed="false">HTF</button><button id="inspect-mtf" data-class="mtf" aria-pressed="false">MTF</button><button id="inspect-ltf" data-class="ltf" aria-pressed="false">LTF</button><button id="inspect-perp" data-class="perp" aria-pressed="false">Perp</button></div><div id="explanation" class="explanation" data-explain="selected-class"></div>
 <label for="scenario">Explore a synthetic example</label><select id="scenario"><option value="mixed">Mixed horizons • bullish Cycle</option><option value="pending">Pending Cycle • keep confirmed Bull</option><option value="missing">Missing HTF • suppress hand</option><option value="conflicted">Conflicted MTF • suppress hand</option><option value="stale">Stale LTF • retain dated reading</option><option value="eligible-perp">Eligible fictional Perp A • lowest band only</option><option value="ineligible-perp">Fictional Perp A • feed not approved</option><option value="missing-cycle">Missing Cycle • horizons unresolved</option></select>
 <label for="cycle-input">Sample confirmed Cycle context</label><select id="cycle-input"><option value="Bull">Bull</option><option value="Bear">Bear</option><option value="Missing">Missing — not neutral</option></select>
 <label for="horizon-input">Selected horizon’s own-input baseline (select HTF / MTF / LTF above)</label><select id="horizon-input" disabled><option>Bearish</option><option>Neutral</option><option>Bullish</option></select>
 <div id="pending-panel" class="pending" hidden><strong>Pending sample: Cycle Bear</strong><p>The solid Bull hand and all confirmed readouts stay unchanged. The dashed outline is a proposal, not a reading.</p><div class="actions"><button id="accept-pending">Accept sample input</button><button id="keep-pending">Keep confirmed input</button></div></div>
-<div class="actions" style="margin-top:16px"><button id="reset-demo">Reset example</button><button id="replay-motion">Replay reveal & owl</button></div><p id="action-status" class="small" role="status">Mixed synthetic example loaded.</p><p id="motion-status" class="small">Motion settled.</p></div></section></div>
-<footer><h2>A three-band study, not a prediction</h2><p>The old independent-lane idea is intentionally replaced: broad CYCLE → grouped HTF / MTF / LTF → distinct shortest-term PERP. Cycle contributes context to every horizon. Perp changes its own lowest trigger band only; it never rewrites Cycle or confirmed timeframe readings. No automatic timeframe gate, feedback loop or combined score is implied.</p><p class="small">For this demonstrator only, Bull moves a categorical baseline one named stop toward Bullish; Bear moves it one stop toward Bearish. End stops remain end stops. These explicitly fictional Cycle-bias lookup transitions are not production weights, thresholds or an approved bearish mapping. A missing upstream Cycle makes derived horizons unresolved, not Neutral. Own-input confirmations remain separately visible. Exact model coupling is unapproved.</p><p class="small">Perp starts absent: no confirmed Perp reading. The eligible example represents fictional signal A already explicitly confirmed at its source with a separately approved feed; there is no second framework confirmation. Changing Perp eligibility changes only its seal and explanation, not any timeframe confirmation, baseline or derived category. Real Perp output ranges, approval integration, backend mappings and history remain unimplemented. Dates are fixed fictional provenance, never fake refresh times.</p><details><summary>Prototype verification hooks & motion provenance</summary><p class="small">Owl geometry and finite blink / two-degree tilt / settle reuse the Grok 4.7 Canvas study, recolored as engraving. Code animation, not generated video. No idle animation, random jitter or animated SVG.</p><p class="small"><code>window.instrumentDemo</code> exposes <code>getState(), loadScenario(name), selectClass(name), setCycle(value), setBaseline(horizon,value), acceptPending(), keepPending(), reset(), replay(), sampleOwl(progress), sampleFrame(progress), drawFrame(progress), settle()</code>. Sampling is clock-free and schedules nothing. drawFrame paints one frame without changing domain state. getState includes confirmed, pending, readings, contributions, provenance, drawnHands, reducedMotion, running, rafPending and frames. Angles are layout positions, not market quantities.</p></details></footer><noscript>JavaScript required for interaction. Static synthetic example: Cycle Bull; HTF Neutral (own Bearish + illustrative Bull context); MTF Bullish (own Neutral + illustrative Bull context); LTF Bullish (own Bullish + illustrative Bull context). Perp has no confirmed reading. No live data.</noscript></main>
+<div class="actions" style="margin-top:16px"><button id="reset-demo">Reset example</button></div><p id="action-status" class="small" role="status">Mixed synthetic example loaded.</p></div></section></div>
+<footer><h2>A three-band study, not a prediction</h2>
+<p>Broad CYCLE → grouped HTF / MTF / LTF → distinct shortest-term PERP. Cycle contributes context to every horizon. Perp changes only its own lowest trigger band; it never rewrites confirmed upper readings. No automatic timeframe gate or combined score is implied.</p>
+<details><summary>How these fictional examples work</summary>
+<p class="small">For this demonstrator only, Bull moves a categorical baseline one named stop toward Bullish; Bear moves it one stop toward Bearish. These fictional lookup transitions are not approved production weights, thresholds or bearish mappings. Missing Cycle makes derived horizons unresolved, not Neutral. Stale readings retain their old date.</p>
+<p class="small">Perp starts absent. The eligible example is fictional signal A, already confirmed at its source with a separately approved feed; no second framework confirmation. Real models, mappings, history and trading rules remain unimplemented. All dates are fictional.</p></details>
+<details><summary>Motion and verification details</summary>
+<p class="small">Existing brand geometry and the earlier Grok-authored study informed the owl. This illustrated revision and its more visible finite motion were implemented on Sol. No new model or video-generation provider was called. Recorded preview clips capture this actual Canvas animation.</p>
+<p class="small">Play animation replays a 3.4-second presentation: pointer reveal, two blinks, a glance and wing settle. Readings do not change. Stop, reduced motion and a hidden page settle immediately; no idle loop. Reduced-motion preferences are never changed or silently overridden.</p>
+<p class="small"><code>window.instrumentDemo</code> exposes deterministic state/frame sampling and the existing scenario/selection/decision controls. Sampling schedules nothing; animation changes only presentation, not confirmed state. Angles are layout positions, never probabilities.</p></details></footer>
+<noscript>JavaScript is required for interaction. Static fictional example: Cycle Bull; HTF Neutral; MTF Bullish; LTF Bullish. Perp has no confirmed reading. No live data.</noscript></main>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id), canvas=$('instrument-canvas'),ctx=canvas.getContext('2d'),ink='#17232e',paper='#f5f1e7',secondary='#37444d';
 const names=['cycle','htf','mtf','ltf','perp'],horizons=['htf','mtf','ltf'],categories=['Bearish','Neutral','Bullish'],stops={Bearish:-2.35,Neutral:-1.57,Bullish:-.79,Bear:-2.35,Bull:-.79};
 const date='2026-11-18 12:00 UTC (fictional)',oldDate='2026-11-12 09:00 UTC (fictional)';
-let state,selected='cycle',scenario='mixed',raf=0,start=0,frames=0,running=false,from={},target={},visual={};const mq=matchMedia('(prefers-reduced-motion: reduce)');
+let state,selected='cycle',scenario='mixed',raf=0,start=0,frames=0,running=false,from={},target={},visual={},motionProgress=1;
+const mq=matchMedia('(prefers-reduced-motion: reduce)'),compactMq=matchMedia('(max-width:560px)');
+const motionDuration=3400;
 const clone=x=>JSON.parse(JSON.stringify(x));const clamp=p=>Math.max(0,Math.min(1,Number(p)||0));const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
-function sampleOwl(progress){const p=clamp(progress);let blink=0,tilt=0;if(p>0&&p<.5)blink=p<.14?ease(p/.14):p<.32?1:1-ease((p-.32)/.18);if(p>.10&&p<1)tilt=p<.26?2*ease((p-.10)/.16):p<=.5?2:2*(1-ease((p-.5)/.5));return{progress:p,blink,tiltDeg:tilt};}
+function sampleOwl(progress){
+ const p=clamp(progress);
+ if(p===0||p===1)return{progress:p,blink:0,tiltDeg:0,wingDeg:0,glance:0,lift:0};
+ const pulse=(center,width)=>ease(Math.max(0,1-Math.abs(p-center)/width));
+ const envelope=Math.sin(Math.PI*p);
+ return{progress:p,blink:Math.max(pulse(.28,.065),pulse(.72,.055)),tiltDeg:7*Math.sin(2*Math.PI*p)*envelope,wingDeg:8*envelope*envelope,glance:1.4*Math.sin(2*Math.PI*p)*envelope,lift:2.5*envelope};
+}
 function base(){return{confirmed:{cycle:'Bull',baseline:{htf:'Bearish',mtf:'Neutral',ltf:'Bullish'}},pending:null,status:{htf:'confirmed',mtf:'confirmed',ltf:'confirmed'},perp:{signal:null,sourceConfirmed:false,feedApproved:false},dates:{cycle:date,htf:date,mtf:date,ltf:date,perp:null}};}
 function shift(value,direction){return categories[Math.max(0,Math.min(2,categories.indexOf(value)+direction))];}
 function derive(){let readings={cycle:{value:state.confirmed.cycle==='Missing'?null:state.confirmed.cycle,status:state.confirmed.cycle==='Missing'?'missing':'confirmed',own:'Broad synthetic regime',cycle:'Upstream of HTF, MTF and LTF',perp:'No Perp influence',date:state.dates.cycle}},contributions={};
@@ -30,29 +67,143 @@ const eligiblePerp=Boolean(state.perp.signal&&state.perp.sourceConfirmed&&state.
 readings.perp={value:eligiblePerp?state.perp.signal:null,status:!state.perp.signal?'absent':eligiblePerp?'eligible fictional sample':'ineligible: feed not approved',own:eligiblePerp?'Fictional signal A; not a model rule':state.perp.signal?'Fictional signal A is watched only, not imported':'No confirmed Perp reading',cycle:'No upstream Cycle mapping to Perp',perp:state.perp.signal?`Source confirmed: ${state.perp.sourceConfirmed?'yes':'no'}; separate feed approved: ${state.perp.feedApproved?'yes':'no'}`:'Source confirmation absent; feed approval absent',date:eligiblePerp?state.dates.perp:null};return{readings,contributions};}
 function angles(){const r=derive().readings;return Object.fromEntries(['cycle',...horizons].map(k=>[k,r[k].value?stops[r[k].value]:null]));}
 function readingText(k,r){if(k==='perp')return r.value?r.value:'No confirmed Perp reading';return r.value||r.status.toUpperCase();}
-function renderText(){const {readings:r}=derive();$('reading-list').replaceChildren(...names.map(k=>{const li=document.createElement('li');li.dataset.reading=k;const head=document.createElement('div');head.className='reading-head';const label=document.createElement('strong');label.textContent=k.toUpperCase();const val=document.createElement('strong');val.textContent=readingText(k,r[k]);head.append(label,val);const detail=document.createElement('p');detail.className='reading-detail';detail.textContent=k==='cycle'?`${r[k].status} · ${r[k].date}. Context reaches all three horizons.`:k==='perp'?`${r[k].status}. ${r[k].perp}. ${r[k].date||'No provenance: no sample exists.'}`:`${r[k].status} · own ${r[k].own} → Cycle ${r[k].cycle} → ${r[k].value||'no derived category'}. ${r[k].perp}. As of ${r[k].date}.`;li.append(head,detail);return li;}));
-for(const k of names)$('inspect-'+k).setAttribute('aria-pressed',String(k===selected));$('cycle-input').value=state.confirmed.cycle;$('horizon-input').disabled=!horizons.includes(selected);if(horizons.includes(selected))$('horizon-input').value=state.confirmed.baseline[selected];$('pending-panel').hidden=!state.pending;const x=r[selected];$('explanation').replaceChildren();const title=document.createElement('h3');title.textContent=selected.toUpperCase()+' / '+readingText(selected,x);const p=document.createElement('p');p.textContent=selected==='cycle'?`Confirmed context: ${readingText(selected,x)}. ${state.pending?'Pending Bear is a dashed proposal; confirmed results are unchanged.':'Broad hand size denotes scope, not confidence.'} Cycle-bias transitions are explicitly fictional, not approved weights or a calendar calculation.`:selected==='perp'?`${x.own}. ${x.perp}. This distinct lowest temporal band changes no Cycle, HTF, MTF or LTF confirmation. No automatic timeframe gate or trading rule is defined. No second confirmation here.`:`Own input ${x.own}; illustrative Cycle context ${x.cycle}; after Cycle ${derive().contributions[selected].afterCycle||'unresolved'}; ${x.perp}; final ${x.value||'hand suppressed: '+x.status}. ${x.status==='stale'?'Dated prior reading retained; nothing refreshed.':'Synthetic categorical lookup only, not an approved weight.'}`;$('explanation').append(title,p);}
+function renderText(){
+ const {readings:r,contributions}=derive();
+ $('reading-list').replaceChildren(...names.map(k=>{
+  const li=document.createElement('li');li.dataset.reading=k;
+  const head=document.createElement('div');head.className='reading-head';
+  const label=document.createElement('strong');label.textContent=k.toUpperCase();
+  const val=document.createElement('strong');val.textContent=readingText(k,r[k]);head.append(label,val);
+  const detail=document.createElement('p');detail.className='reading-detail';
+  detail.textContent=k==='cycle'?'Broad context · '+r[k].status:k==='perp'?(r[k].value?'Confirmed source · approved feed':r[k].status==='absent'?'Awaiting a confirmed, approved signal':'Watched only · feed not approved'):r[k].status;
+  li.append(head,detail);return li;
+ }));
+ for(const k of names)$('inspect-'+k).setAttribute('aria-pressed',String(k===selected));
+ $('cycle-input').value=state.confirmed.cycle;
+ $('horizon-input').disabled=!horizons.includes(selected);
+ if(horizons.includes(selected))$('horizon-input').value=state.confirmed.baseline[selected];
+ $('pending-panel').hidden=!state.pending;
+ const x=r[selected],title=document.createElement('h3'),p=document.createElement('p'),provenance=document.createElement('p');
+ title.textContent=selected.toUpperCase()+' / '+readingText(selected,x);
+ p.textContent=selected==='cycle'?(state.pending?'Bear is proposed; confirmed Bull and all upper readings remain unchanged.':'Broad arrow means broad context, not confidence. Cycle influence in this demo is fictional.'):selected==='perp'?`${x.own}. ${x.perp}. No second confirmation; no upper-reading rewrite.`:`Own input: ${x.own}. Cycle context: ${x.cycle}. Result: ${contributions[selected].afterCycle||'unresolved'}${x.status==='stale'?' — dated prior reading retained':''}. Fictional lookup, not approved weights.`;
+ provenance.className='small';provenance.textContent=x.date?'As of '+x.date:'No confirmed provenance.';
+ $('explanation').replaceChildren(title,p,provenance);
+}
 function line(x1,y1,x2,y2,w=1,color=ink){ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}function circle(x,y,r,w=1,color=ink){ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();}function text(s,x,y,size=18,color=ink,font='Georgia'){ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`${size}px ${font}`;ctx.fillText(s,x,y);}function polar(a,r){return[450+Math.cos(a)*r,440+Math.sin(a)*r];}
 const owlPaths={wingL:'M26.2 29.4 C22.2 31.4 19.9 35.4 19.9 39.6 C19.9 42.3 20.8 44.3 22.2 45.4 C23.3 41.6 24.5 35.8 26.2 29.4 Z',wingR:'M37.8 29.4 C41.8 31.4 44.1 35.4 44.1 39.6 C44.1 42.3 43.2 44.3 41.8 45.4 C40.7 41.6 39.5 35.8 37.8 29.4 Z',tuftL:'M26.8 17.4 C24.6 15.4 22.4 14.0 21.0 13.6 C21.4 16.4 21.9 19.2 22.9 21.8 Z',tuftR:'M37.2 17.4 C39.4 15.4 41.6 14.0 43.0 13.6 C42.6 16.4 42.1 19.2 41.1 21.8 Z',body:'M32 14.1 C38.3 14.1 43.4 19.2 43.4 25.5 C43.4 29.4 41.6 32.9 38.6 35.0 C37.9 39.2 36.5 44.4 34.4 47.6 C33.6 48.8 32.8 49.3 32 49.3 C31.2 49.3 30.4 48.8 29.6 47.6 C27.5 44.4 26.1 39.2 25.4 35.0 C22.4 32.9 20.6 29.4 20.6 25.5 C20.6 19.2 25.7 14.1 32 14.1 Z',eyeL:'M25.63 19.92 A3.7 3.7 0 1 0 30.10 21.55 Z',eyeR:'M38.37 19.92 A3.7 3.7 0 1 1 33.90 21.55 Z',beak:'M32 25.0 C33.1 26.2 33.2 27.4 32 29.6 C30.8 27.4 30.9 26.2 32 25.0 Z'};for(const k in owlPaths)owlPaths[k]=new Path2D(owlPaths[k]);
-function owl(p){const o=sampleOwl(p);ctx.save();ctx.translate(450,584);ctx.rotate(o.tiltDeg*Math.PI/180);ctx.scale(2.5,2.5);ctx.translate(-32,-38);for(const k of ['tuftL','tuftR','wingL','wingR','body']){ctx.fillStyle=ink;ctx.fill(owlPaths[k]);}for(const k of ['eyeL','eyeR']){ctx.fillStyle=paper;ctx.fill(owlPaths[k]);}ctx.fillStyle=ink;ctx.beginPath();ctx.arc(27.5,23.6,1.3,0,7);ctx.arc(36.5,23.6,1.3,0,7);ctx.fill();if(o.blink>0){for(const k of ['eyeL','eyeR']){ctx.save();ctx.clip(owlPaths[k]);ctx.fillRect(18,17.92,28,2+o.blink*.76*(27.097255723871054-19.92));const y=27.097255723871054-o.blink*.14*(27.097255723871054-19.92);ctx.fillRect(18,y,28,29.097255723871054-y);ctx.restore();}}ctx.fillStyle=paper;ctx.fill(owlPaths.beak);ctx.restore();}
-function hand(k,a,ghost=false){if(a===null)return;const length={cycle:333,htf:273,mtf:228,ltf:183}[k];ctx.save();ctx.translate(450,440);ctx.rotate(a+Math.PI/2);ctx.strokeStyle=ink;ctx.fillStyle=paper;ctx.lineWidth=ghost?3:k==='cycle'?3:4;ctx.setLineDash(ghost?[8,6]:[]);if(k==='cycle'){ctx.beginPath();ctx.moveTo(0,-length);ctx.lineTo(17,-length+58);ctx.lineTo(8,-length+54);ctx.lineTo(5,40);ctx.lineTo(-5,40);ctx.lineTo(-8,-length+54);ctx.lineTo(-17,-length+58);ctx.closePath();if(!ghost){ctx.fillStyle=ink;ctx.fill();}ctx.stroke();if(!ghost)line(0,-length+58,0,-20,2,paper);}else{line(0,29,0,-length+18,7,paper);line(0,29,0,-length+18,3,ink);ctx.beginPath();if(k==='htf'){ctx.moveTo(0,-length);ctx.lineTo(9,-length+13);ctx.lineTo(0,-length+26);ctx.lineTo(-9,-length+13);ctx.closePath();ctx.fill();ctx.stroke();}if(k==='mtf')circle(0,-length+10,9,3);if(k==='ltf'){line(-9,-length+16,0,-length,3);line(9,-length+16,0,-length,3);}}ctx.restore();}
+const plateEngraving=new Path2D(),plateTicks=new Path2D();
+for(const radius of [414,386,354,286,220,154]){
+ for(let i=0;i<=240;i++){
+  const a=i*Math.PI/120,r=radius+.8*Math.sin(5*a+radius)+.55*Math.cos(9*a);
+  const x=450+Math.cos(a)*r,y=440+Math.sin(a)*r;
+  if(i===0)plateEngraving.moveTo(x,y);else plateEngraving.lineTo(x,y);
+ }
+ plateEngraving.closePath();
+}
+for(let i=0;i<96;i++){
+ const a=i*Math.PI/48,p=polar(a,i%4===0?368:378),q=polar(a,386);
+ plateTicks.moveTo(...p);plateTicks.lineTo(...q);
+}
+const lowerEtching=new Path2D('M160 660 Q220 590 312 620 M165 666 Q225 602 310 626 M588 620 Q680 590 740 660 M590 626 Q675 602 735 666 M185 644 L181 620 M205 630 L201 604 M225 622 L225 595 M247 619 L251 596 M715 644 L719 620 M695 630 L699 604 M675 622 L675 595 M653 619 L649 596');
+function owl(p){
+ const o=sampleOwl(p);
+ ctx.save();ctx.translate(450,609-o.lift);ctx.rotate(o.tiltDeg*Math.PI/180);ctx.scale(4.1,4.1);ctx.translate(-32,-38);
+ ctx.fillStyle=ink;
+ for(const [k,x,direction] of [['wingL',26,-1],['wingR',38,1]]){
+  ctx.save();ctx.translate(x,31);ctx.rotate(direction*o.wingDeg*Math.PI/180);ctx.translate(-x,-31);ctx.fill(owlPaths[k]);ctx.restore();
+ }
+ for(const k of ['tuftL','tuftR','body'])ctx.fill(owlPaths[k]);
+ ctx.fillStyle=paper;for(const k of ['eyeL','eyeR'])ctx.fill(owlPaths[k]);
+ ctx.fillStyle=ink;ctx.beginPath();ctx.arc(27.5+o.glance,23.6,1.3,0,7);ctx.arc(36.5+o.glance,23.6,1.3,0,7);ctx.fill();
+ if(o.blink>0)for(const k of ['eyeL','eyeR']){
+  ctx.save();ctx.clip(owlPaths[k]);ctx.fillRect(18,17.92,28,2+o.blink*.82*7.18);
+  const y=27.1-o.blink*.18*7.18;ctx.fillRect(18,y,28,29.1-y);ctx.restore();
+ }
+ ctx.fillStyle=paper;ctx.fill(owlPaths.beak);
+ for(let i=0;i<3;i++)line(29+i*2,36+i,30+i*2,40+i,.45,paper);
+ ctx.restore();
+}
+function hand(k,a,ghost=false){
+ if(a===null)return;
+ if(k!=='cycle'){
+  const radius={htf:286,mtf:220,ltf:154}[k],point=polar(a,radius),compact=compactMq.matches;
+  const w=compact?60:82,h=compact?60:42;
+  ctx.fillStyle=paper;ctx.strokeStyle=ink;ctx.lineWidth=selected===k?4:2.4;
+  ctx.beginPath();ctx.roundRect(point[0]-w/2,point[1]-h/2,w,h,compact?30:10);ctx.fill();ctx.stroke();
+  text(compact?k[0].toUpperCase():k.toUpperCase(),point[0],point[1]+1,compact?40:29,ink,'Georgia');
+  return;
+ }
+ ctx.save();ctx.translate(450,440);ctx.rotate(a+Math.PI/2);ctx.strokeStyle=ink;ctx.fillStyle=ink;ctx.lineWidth=ghost?3:2.4;ctx.setLineDash(ghost?[10,8]:[]);
+ ctx.beginPath();ctx.moveTo(0,-372);ctx.lineTo(23,-306);ctx.lineTo(9,-313);ctx.lineTo(5,40);ctx.quadraticCurveTo(0,48,-5,40);ctx.lineTo(-9,-313);ctx.lineTo(-23,-306);ctx.closePath();
+ if(!ghost)ctx.fill();ctx.stroke();
+ if(!ghost){line(0,-315,0,-28,2,paper);line(-8,-315,0,-350,1.2,paper);line(8,-315,0,-350,1.2,paper);}
+ ctx.restore();
+}
 function sampleFrame(progress){const p=clamp(progress),e=ease(p),hands={};for(const k of ['cycle',...horizons])hands[k]=target[k]===null?null:(from[k]===null||from[k]===undefined?target[k]:from[k]+(target[k]-from[k])*e);return{progress:p,hands,owl:sampleOwl(p)};}
-function drawFrame(progress){if(mq.matches)progress=1;const f=sampleFrame(progress);visual={...f.hands};ctx.clearRect(0,0,900,900);ctx.fillStyle=paper;ctx.fillRect(0,0,900,900);for(const r of [421,415,397,364,353,308,298,257,247,210,200])circle(450,440,r,r===421?3:1.2);for(let i=0;i<120;i++){const a=i*Math.PI/60;const p=polar(a,i%5===0?375:386),q=polar(a,396);line(...p,...q,i%5===0?2:1);}for(let i=0;i<72;i++){const a=i*Math.PI/36;const p=polar(a,355),q=polar(a+.027,364);line(...p,...q,.8,secondary);}for(const a of [-2.35,-1.57,-.79]){const p=polar(a,194),q=polar(a,350);line(...p,...q,1,secondary);for(const r of [333,278,228,183]){const v=polar(a,r);circle(...v,4,1);}}
-text('BEARISH',188,193,22);text('NEUTRAL',450,95,22);text('BULLISH',712,193,22);text('CYCLE',450,144,23);text('HTF  ◇',450,207,21);text('MTF  ○',450,260,21);text('LTF  ⋔',450,306,21);
-// Fixed ornamental lower fan: no astronomical or numeric meaning.
-for(let i=0;i<=12;i++){const a=.26+i*(Math.PI-.52)/12;const p=polar(a,306);line(450,654,...p,.65,secondary);}ctx.fillStyle=paper;ctx.fillRect(313,492,274,176);circle(450,568,79,1.4);circle(450,568,73,.8);owl(progress);text('CONTEXT → HORIZONS',450,649,17);for(const k of ['cycle',...horizons])hand(k,f.hands[k]);if(state.pending)hand('cycle',stops[state.pending.cycle],true);circle(450,440,17,2);ctx.fillStyle=ink;ctx.beginPath();ctx.arc(450,440,8,0,7);ctx.fill();
-ctx.fillStyle=paper;ctx.fillRect(238,695,424,116);ctx.strokeStyle=ink;ctx.lineWidth=2;ctx.strokeRect(238,695,424,116);ctx.strokeRect(245,702,410,102);text('PERP  /  SHORTEST TRIGGER',450,724,20);const pr=derive().readings.perp;text(pr.value?(pr.status==='eligible fictional sample'?'FICTIONAL A · ELIGIBLE':'FICTIONAL A · INELIGIBLE'):'NO CONFIRMED READING',450,758,19);text('Illustrative • no live data',450,846,20);return f;}
+function drawFrame(progress){
+ if(mq.matches)progress=1;
+ const f=sampleFrame(progress);visual={...f.hands};motionProgress=f.progress;
+ if(!ctx)return f;
+ ctx.clearRect(0,0,900,900);ctx.fillStyle=paper;ctx.fillRect(0,0,900,900);ctx.lineCap='round';ctx.lineJoin='round';
+ circle(450,440,421,3);ctx.strokeStyle=ink;ctx.lineWidth=1.5;ctx.stroke(plateEngraving);ctx.lineWidth=1.2;ctx.stroke(plateTicks);
+ ctx.strokeStyle=secondary;ctx.lineWidth=1.2;ctx.stroke(lowerEtching);
+ ctx.fillStyle=paper;ctx.fillRect(90,119,150,40);ctx.fillRect(660,119,150,40);ctx.fillRect(375,53,150,40);
+ text('BEARISH',165,139,25);text('NEUTRAL',450,73,25);text('BULLISH',735,139,25);
+ for(const a of [-2.35,-1.57,-.79])for(const radius of [286,220,154]){const point=polar(a,radius);circle(...point,5,1.2,secondary);}
+ ctx.fillStyle=paper;ctx.beginPath();ctx.arc(450,590,96,0,Math.PI*2);ctx.fill();circle(450,590,96,1.8);circle(450,590,90,.9);
+ owl(progress);text('CYCLE',450,395,24);text('CONTEXT · HORIZONS · TRIGGER',450,698,20);
+ hand('cycle',f.hands.cycle);
+ if(state.pending)hand('cycle',stops[state.pending.cycle],true);
+ for(const k of horizons)hand(k,f.hands[k]);
+ circle(450,440,17,2.5);ctx.fillStyle=ink;ctx.beginPath();ctx.arc(450,440,7,0,7);ctx.fill();
+ ctx.fillStyle=paper;ctx.fillRect(207,727,486,95);ctx.strokeStyle=ink;ctx.lineWidth=2;ctx.strokeRect(207,727,486,95);ctx.strokeRect(214,734,472,81);
+ text('PERP / SHORTEST TRIGGER',450,754,23);
+ const pr=derive().readings.perp;text(pr.value?'FICTIONAL A · ELIGIBLE':'NO CONFIRMED READING',450,790,22);
+ text('Motion study · fictional readings',450,886,20);
+ return f;
+}
 function stop(){if(raf)cancelAnimationFrame(raf);raf=0;running=false;}
-function settle(){stop();from={...target};drawFrame(1);$('motion-status').textContent=mq.matches?'Reduced motion · immediately settled; no animation scheduled.':'Motion settled · no idle loop.';}
-function animate(reveal=false){stop();from=reveal?Object.fromEntries(Object.keys(target).map(k=>[k,target[k]===null?null:target[k]-.12])):{...visual};frames=0;if(mq.matches){settle();return;}running=true;start=performance.now();$('motion-status').textContent='Finite reveal · owl blink, two-degree tilt, settle.';function tick(now){raf=0;const p=clamp((now-start)/1000);drawFrame(p);frames++;if(p<1)raf=requestAnimationFrame(tick);else{running=false;$('motion-status').textContent='Motion settled · no idle loop.';}}raf=requestAnimationFrame(tick);}
+function syncMotionControls(){
+ $('play-animation').disabled=mq.matches||!ctx;
+ $('stop-animation').disabled=!running;
+ $('motion-progress').value=motionProgress;
+ $('motion-progress').style.visibility=running?'visible':'hidden';
+}
+function settle(){
+ stop();from={...target};drawFrame(1);syncMotionControls();
+ $('motion-status').textContent=!ctx?'Canvas unavailable · exact readings remain in text.':mq.matches?'Reduced motion is on · playback is disabled by your preference.':'Ready to replay · 3.4 seconds, no idle loop or new signal.';
+}
+function animate(reveal=false){
+ stop();from=reveal?Object.fromEntries(Object.keys(target).map(k=>[k,target[k]===null?null:target[k]-.35])):{...visual};frames=0;
+ if(mq.matches||!ctx||document.hidden){settle();return;}
+ running=true;start=performance.now();motionProgress=0;syncMotionControls();
+ $('motion-status').textContent='Playing · pointer reveal, owl blink, glance and wing settle. Readings stay unchanged.';
+ function tick(now){
+  raf=0;const p=clamp((now-start)/motionDuration);drawFrame(p);frames++;$('motion-progress').value=p;
+  if(p<1)raf=requestAnimationFrame(tick);
+  else{running=false;from={...target};syncMotionControls();$('motion-status').textContent='Animation finished · replay above. No idle loop or new signal.';}
+ }
+ raf=requestAnimationFrame(tick);
+}
 function update(message){target=angles();renderText();$('action-status').textContent=message;animate();}
 function loadScenario(name){const allowed=['mixed','pending','missing','conflicted','stale','eligible-perp','ineligible-perp','missing-cycle'];if(!allowed.includes(name))throw Error('Unknown synthetic scenario');state=base();scenario=name;$('scenario').value=name;if(name==='pending')state.pending={cycle:'Bear'};if(name==='missing')state.status.htf='missing';if(name==='conflicted')state.status.mtf='conflicted';if(name==='stale'){state.status.ltf='stale';state.dates.ltf=oldDate;}if(name.includes('perp')){state.perp={signal:'Fictional signal A',sourceConfirmed:true,feedApproved:name==='eligible-perp'};state.dates.perp=date;}if(name==='missing-cycle')state.confirmed.cycle='Missing';update('Loaded synthetic example: '+name+'.');}
-function selectClass(k){if(!names.includes(k))throw Error('Unknown class');selected=k;renderText();}
+function selectClass(k){if(!names.includes(k))throw Error('Unknown class');selected=k;renderText();drawFrame(motionProgress);}
 function setCycle(v){if(!['Bull','Bear','Missing'].includes(v))throw Error('Unknown Cycle category');state.confirmed.cycle=v;state.pending=null;update('Sample confirmed Cycle changed explicitly; horizon contexts recomputed except retained stale readings.');}
 function setBaseline(h,v){if(!horizons.includes(h)||!categories.includes(v))throw Error('Unknown horizon/category');state.confirmed.baseline[h]=v;update(h.toUpperCase()+' own-input changed; other own-inputs stay isolated.');}
 function acceptPending(){if(!state.pending)return;state.confirmed.cycle=state.pending.cycle;state.pending=null;update('Sample Bear accepted explicitly. All three horizon contexts recomputed.');}
 function keepPending(){if(!state.pending)return;state.pending=null;update('Proposal dismissed. Confirmed Bull and all readings kept.');}
-for(const k of names)$('inspect-'+k).addEventListener('click',()=>selectClass(k));$('scenario').addEventListener('change',e=>loadScenario(e.target.value));$('cycle-input').addEventListener('change',e=>setCycle(e.target.value));$('horizon-input').addEventListener('change',e=>setBaseline(selected,e.target.value));$('accept-pending').addEventListener('click',acceptPending);$('keep-pending').addEventListener('click',keepPending);function reset(){selected='cycle';loadScenario('mixed');}$('reset-demo').addEventListener('click',reset);$('replay-motion').addEventListener('click',()=>animate(true));mq.addEventListener('change',()=>{if(mq.matches)settle();else $('motion-status').textContent='Reduced motion off · remains still until an interaction.';});
-window.instrumentDemo={getState(){return clone({...state,...derive(),selected,scenario,provenance:{kind:'synthetic fixtures only',dates:state.dates,approvedWeights:false,liveData:false},drawnHands:visual,pendingGhost:state.pending?{class:'cycle',category:state.pending.cycle}:null,reducedMotion:mq.matches,running,rafPending:!!raf,frames});},loadScenario,selectClass,setCycle,setBaseline,acceptPending,keepPending,reset,replay:()=>animate(true),sampleOwl,sampleFrame,drawFrame,settle};state=base();target=angles();from={...target};renderText();drawFrame(1);animate(true);
+for(const k of names)$('inspect-'+k).addEventListener('click',()=>selectClass(k));
+$('scenario').addEventListener('change',e=>loadScenario(e.target.value));
+$('cycle-input').addEventListener('change',e=>setCycle(e.target.value));
+$('horizon-input').addEventListener('change',e=>setBaseline(selected,e.target.value));
+$('accept-pending').addEventListener('click',acceptPending);$('keep-pending').addEventListener('click',keepPending);
+function reset(){selected='cycle';loadScenario('mixed');}
+$('reset-demo').addEventListener('click',reset);
+$('play-animation').addEventListener('click',()=>animate(true));$('stop-animation').addEventListener('click',settle);
+mq.addEventListener('change',()=>{if(mq.matches)settle();else{syncMotionControls();$('motion-status').textContent='Reduced motion off · press Play animation when ready.';}});
+compactMq.addEventListener('change',()=>drawFrame(motionProgress));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)settle();});
+window.instrumentDemo={getState(){return clone({...state,...derive(),selected,scenario,provenance:{kind:'synthetic fixtures only',dates:state.dates,approvedWeights:false,liveData:false},drawnHands:visual,pendingGhost:state.pending?{class:'cycle',category:state.pending.cycle}:null,reducedMotion:mq.matches,running,rafPending:!!raf,frames,motionProgress,motionDuration,markers:horizons.map(k=>({class:k,radius:{htf:286,mtf:220,ltf:154}[k],label:compactMq.matches?k[0].toUpperCase():k.toUpperCase()}))});},loadScenario,selectClass,setCycle,setBaseline,acceptPending,keepPending,reset,replay:()=>animate(true),sampleOwl,sampleFrame,drawFrame,settle};
+state=base();target=angles();from={...target};renderText();drawFrame(1);animate(true);
 })();
 </script></body></html>

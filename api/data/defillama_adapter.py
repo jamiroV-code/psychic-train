@@ -29,13 +29,15 @@ Standing-Rule-8 per-day archival).
 from __future__ import annotations
 
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Literal
+from typing import Iterator, Literal
 
 import httpx
 import pandas as pd
 
-from api.data import cache
+from api.data import cache, staging_quarantine
 
 STABLECOIN_CHARTS_URL = "https://stablecoins.llama.fi/stablecoincharts/all"
 SERIES_ID = "stablecoin_supply"
@@ -53,6 +55,19 @@ Status = Literal["ok", "unavailable", "stale"]
 class StablecoinSupplyResult:
     df: pd.DataFrame  # columns: date, value (aggregate circulating USD supply)
     status: Status
+
+
+_cached_reads_only: ContextVar[bool] = ContextVar("defillama_cached_reads_only", default=False)
+
+
+@contextmanager
+def cached_reads_only() -> Iterator[None]:
+    """Serve from cache only without issuing external DefiLlama HTTP requests."""
+    token = _cached_reads_only.set(True)
+    try:
+        yield
+    finally:
+        _cached_reads_only.reset(token)
 
 
 def _fetch_with_backoff(client: httpx.Client) -> list | None:
@@ -104,6 +119,13 @@ def fetch_stablecoin_supply(client: httpx.Client | None = None) -> StablecoinSup
     cache.bootstrap_cache_dirs()
 
     age = cache.liquidity_series_age_seconds(SERIES_ID)
+    if _cached_reads_only.get():
+        cached = cache.read_liquidity_series(SERIES_ID)
+        if cached is None or cached.empty:
+            return StablecoinSupplyResult(df=pd.DataFrame(columns=["date", "value"]), status="unavailable")
+        status: Status = "ok" if (age is not None and age < FRESH_TTL_SECONDS) else "stale"
+        return StablecoinSupplyResult(df=cached, status=status)
+
     if age is not None and age < FRESH_TTL_SECONDS:
         fresh_cached = cache.read_liquidity_series(SERIES_ID)
         if not fresh_cached.empty:
@@ -122,6 +144,9 @@ def fetch_stablecoin_supply(client: httpx.Client | None = None) -> StablecoinSup
     if raw is not None:
         try:
             fetched = _parse_points(raw)
+            staging_quarantine.validate_staging_frame(fetched, numeric_columns=("value",))
+        except staging_quarantine.StagingValidationError:
+            fetched = pd.DataFrame(columns=["date", "value"])
         except Exception:
             fetched = pd.DataFrame(columns=["date", "value"])
         if not fetched.empty:

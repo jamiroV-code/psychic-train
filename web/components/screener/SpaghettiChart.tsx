@@ -7,13 +7,17 @@ import { shareStructure, VOLATILE } from "@/lib/same-data";
 import { useSimpleLines } from "@/lib/use-simple-lines";
 import {
   buildSpaghettiLines,
-  formatPercentChange,
   spaghettiLegend,
   spaghettiSpanText,
 } from "@/lib/spaghetti-lines";
 import { DeadDataNotice } from "@/components/screener/DeadDataNotice";
 import { fetchSpaghetti as fetchSpaghettiDefault } from "@/lib/api/screener";
-import type { SpaghettiResponse, Timeframe } from "@/lib/types/screener";
+import type { ChartHealth, SpaghettiLine, SpaghettiResponse, Timeframe } from "@/lib/types/screener";
+import { ChartStatus } from "@/components/chart/ChartStatus";
+import { useOptionalChartMarkers, useUserTimeMarkers } from "@/components/chart/ChartMarkersProvider";
+import { initialDailyRange, enclosingChartRange } from "@/lib/chart-initial-range";
+import { chartDataExtent } from "@/lib/chart-session-markers";
+import type { ChartRange } from "@/lib/island-loader";
 
 export interface SpaghettiChartProps {
   /** The board's timeframe; the chart follows it and has no control of its own. */
@@ -28,17 +32,7 @@ export interface SpaghettiChartProps {
   reloadToken?: number;
 }
 
-/**
- * T37 / S6: one plot with every watchlist coin as percent change from the
- * start of its own window, so every line starts at 0, plus BTC and HYPE as
- * thicker reference lines. Each legend entry toggles its line (in memory
- * only, unless the parent controls them: T41 / S5b). Line building and colours live in
- * lib/spaghetti-lines.ts, where they are unit-tested.
- *
- * T43 / S11b: refetches when the server's data changes (`dataVersion`),
- * keeps the last data and shows the error on a failure, and hands new lines
- * to the mounted chart in place (re-mounted only for a new timeframe).
- */
+/** Comparison identity belongs to the core rail; legend buttons only change visibility. */
 export function SpaghettiChart({
   timeframe,
   fetchSpaghetti = fetchSpaghettiDefault,
@@ -58,42 +52,94 @@ export function SpaghettiChart({
   );
   const hidden = controlledSet ?? localHidden;
   const containerRef = useRef<HTMLDivElement>(null);
+  const manual = useUserTimeMarkers();
+  const guideStore = useOptionalChartMarkers()?.guideStore;
+  const initial = useRef<ChartRange | null>(null);
+  const request = useRef(0);
 
   const { dataVersion } = useLiveData();
 
   useEffect(() => {
     let cancelled = false;
+    const id = ++request.current;
     fetchSpaghetti(timeframe)
       .then((res) => {
-        if (cancelled) return;
+        if (cancelled || id !== request.current) return;
+        if (res.timeframe === "1d" && !initial.current && res.server_time) initial.current = initialDailyRange(res.server_time);
         setData((prev) => shareStructure(prev, res, VOLATILE));
         setError(null);
       })
       .catch((err: Error) => {
-        if (!cancelled) setError(err.message);
+        if (!cancelled && id === request.current) setError(err.message);
       });
     return () => {
       cancelled = true;
     };
   }, [timeframe, fetchSpaghetti, dataVersion, reloadToken]);
 
-  const lines = useMemo(() => (data ? buildSpaghettiLines(data, hidden) : []), [data, hidden]);
-  const legend = useMemo(() => (data ? spaghettiLegend(data) : []), [data]);
-  const span = data ? spaghettiSpanText(data) : null;
-  const chartTimeframe = data?.timeframe ?? timeframe;
+  const current = data?.timeframe === timeframe ? data : null;
+  const allLines = useMemo(() => current ? buildSpaghettiLines(current) : [], [current]);
+  const lines = useMemo(() => allLines.filter((line) => !hidden.has(line.key.slice(line.key.indexOf(":") + 1))), [allLines, hidden]);
+  const extent = useMemo(() => chartDataExtent(allLines), [allLines]);
+  const navigation = useMemo(() => enclosingChartRange(timeframe === "1d" ? initial.current : null, extent), [extent, timeframe]);
+  const legend = useMemo(() => current ? spaghettiLegend(current) : [], [current]);
+  const span = current ? spaghettiSpanText(current) : null;
+  const chartTimeframe = current?.timeframe ?? timeframe;
+  const spaghettiMeta = useMemo<{
+    health: ChartHealth | null;
+    source: string | null;
+    asOf: string | null;
+    fetchedAt: string | null;
+    reason: string | null;
+  }>(() => {
+    if (!current) {
+      return {
+        health: error ? { state: "unavailable", reasons: ["request-failed"] } : null,
+        source: null,
+        asOf: null,
+        fetchedAt: null,
+        reason: error ? "request-failed" : null,
+      };
+    }
+    const all: SpaghettiLine[] = [...current.series, ...current.references];
+    const reasons = Array.from(new Set(all.flatMap((line) => line.health?.reasons ?? (line.reason ? [line.reason] : []))));
+    const anyUnavailable = all.some((line) => line.health?.state === "unavailable" || !line.available);
+    const anyWarning = all.some((line) => line.health?.state === "warning" || line.stale);
+    const allAvailable = all.some((line) => line.available);
+    const state: ChartHealth["state"] = !allAvailable || (anyUnavailable && !all.some((l) => l.health?.state === "current"))
+      ? "unavailable"
+      : anyUnavailable || anyWarning || reasons.length > 0
+        ? "warning"
+        : "current";
+    const sources = Array.from(new Set(all.map((line) => line.source).filter((s): s is string => Boolean(s))));
+    const asOfList = all.map((line) => line.last_bar_ts).filter((t): t is string => Boolean(t)).sort();
+    const fetchedList = all.map((line) => line.fetched_at).filter((t): t is string => Boolean(t)).sort();
+    return {
+      health: { state, reasons },
+      source: sources.join(", ") || null,
+      asOf: asOfList.at(-1) ?? null,
+      fetchedAt: fetchedList.at(-1) ?? null,
+      reason: reasons[0] ?? null,
+    };
+  }, [current, error]);
 
   const islandProps = useMemo<SimpleLinesProps>(
     () => ({
       series: lines,
       height: 320,
-      format: formatPercentChange,
+      profile: "comparison",
+      axisKind: "percent",
+      initialRange: chartTimeframe === "1d" ? initial.current : null,
+      sharedDataExtent: extent,
+      navigationExtent: navigation,
+      markers: manual,
       label: span ? `Percent change from the window start. ${span}` : "Percent change from the window start",
       timeframe: chartTimeframe,
-      highlight: true,
+      ...(guideStore ? { guideStore } : {}),
     }),
-    [lines, span, chartTimeframe],
+    [lines, span, chartTimeframe, extent, navigation, manual, guideStore],
   );
-  useSimpleLines(containerRef, islandProps, chartTimeframe);
+  useSimpleLines(containerRef, islandProps, "spaghetti");
 
   const toggle = (symbol: string) => {
     onToggle?.(symbol);
@@ -111,11 +157,22 @@ export function SpaghettiChart({
 
   return (
     <section data-testid="spaghetti-chart" aria-label="Percent change from the window start" className="spaghetti-chart">
-      {span && (
-        <p data-testid="spaghetti-span" className="spaghetti-chart__span">
-          {span}
-        </p>
-      )}
+      <div className="spaghetti-chart__head">
+        {span && (
+          <p data-testid="spaghetti-span" className="spaghetti-chart__span">
+            {span}
+          </p>
+        )}
+        <ChartStatus
+          health={spaghettiMeta.health}
+          source={spaghettiMeta.source}
+          asOf={spaghettiMeta.asOf}
+          fetchedAt={spaghettiMeta.fetchedAt}
+          reason={spaghettiMeta.reason}
+          serverTime={current?.server_time}
+          testId="spaghetti-chart-status"
+        />
+      </div>
 
       {error && <DeadDataNotice testId="spaghetti-error" message={error} />}
 
@@ -125,7 +182,7 @@ export function SpaghettiChart({
         <div className="plot-legend" data-testid="spaghetti-legend" role="group" aria-label="Lines shown">
           {available.map((e) => (
             <button
-              key={e.symbol}
+              key={`${e.reference ? "reference" : "coin"}:${e.symbol}`}
               type="button"
               className="spaghetti-chart__toggle"
               data-testid={`spaghetti-toggle-${e.symbol}`}

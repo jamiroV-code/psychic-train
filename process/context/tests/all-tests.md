@@ -2,12 +2,12 @@
 name: context:all-tests
 description: "Test runners, commands, verification order, debugging reference, and known gaps"
 keywords: pytest, vitest, playwright, test, e2e, runner, coverage, fixture, debugging, isolated_cache, gate
-date: 21-11-26
+date: 06-12-26
 ---
 
 # my_site - All Tests
 
-Last updated: 2026-11-22 (S1/S2 approved; S3–S5 owner-approved offline with concerns; actual S5 final gates, retained failures and deviations below)
+Last updated: 2026-12-06 (Data Freshness, Self-Healing & Single-Checkout Cutover RFC-005 + EVL + Agent-Probe verified)
 
 Attach this file first when the task involves testing, verification, or test debugging.
 
@@ -23,6 +23,30 @@ Do not load the whole `process/context/tests/` folder by default. Start here, th
 ---
 
 Which tests to run per change, the full commands, the test budget, bounded retry and the no-re-run rule: the RT0-RT4 table in operating-instructions.md (single home; this file holds detail and history).
+
+## Data Freshness, Self-Healing & Guard Suite (06-12-26, RFC-005 + Live Cutover)
+
+New/updated freshness, self-healing, architectural fitness-guard, watchdog, and deploy test surfaces on `claude/freshness-unified`:
+
+- **CI Fitness Guards (`AC12`, `AC13`):**
+  - `api/tests/tooling_guards/test_freshness_coverage_guards.py`: enforces router->`DatasetSpec` mapping, `ChartHealth`/`chart_health` (or `observe_only` `generated_at`/`sources`), plain-English `DatasetSpec`/`WorkerSpec` metadata & acyclic DAGs, `api.telegram.org` isolation, `os.replace(`/`.to_parquet(` write boundaries, `cache.cache_root()` & `parents[...]` path-hack bans, `sqlite3.connect`/`duckdb.connect` allowlists, and `bar_store._connect()` independence (with 5 negative-case proof tests).
+  - `web/lib/__tests__/freshness-coverage-guard.test.ts`: enforces `<FreshnessStrip` across all `web/app/**/page.tsx` routes and `<ChartStatus` across all chart components (with 2 negative-case temp-dir fixture tests).
+- **Backend Core, Routers, Watchdog & Deploy:**
+  - `api/tests/data/{test_supervisor_store,test_freshness_calendars,test_circuit_breaker,test_quarantine_staging,test_freshness_supervisor,test_dag_propagation,test_atomic_concurrency,test_telegram_notifier,test_creator_pause_cascade}.py`
+  - `api/tests/routers/{test_freshness_router,test_system_router,test_pair_trading_freshness,test_uniform_chart_health}.py`
+  - `api/tests/scripts/test_probe_api_health.py`, `api/tests/deploy/test_deploy_{config,collector,r12_guards}_shape.py`, `api/tests/pair_trading/{test_bar_store_connection,test_no_verdict_contract,test_collector_deploy,test_supply_archive_launcher}.py`
+- **Frontend & E2E:** `web/components/freshness/__tests__/FreshnessProvider.test.tsx`, `web/components/system/__tests__/SystemStatusView.test.tsx`, `web/components/chart/__tests__/ChartStatus.test.tsx`, `web/e2e/{freshness-all-pages,system-status}.spec.ts`.
+- **Windows & Isolation Notes:** Invoke backend tests with `$env:UV_FROZEN="1"; uv run --project api python -m pytest ...`. `api/tests/conftest.py::isolated_cache` now sets both `cache.CACHE_ROOT = tmp_path / "cache"` and `SCREENER_DATA_ROOT = str(tmp_path)` (with an autouse fixture clearing `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID`), and `data_root()` checks `CACHE_ROOT != DEFAULT_CACHE_ROOT` before `SCREENER_DATA_ROOT`. Avoid running live host collectors against repo-local `api/data/cache/` during full-suite runs (`_real_data_snapshot` guards fail if live collectors mutate repo cache concurrently).
+
+| Gate (`harness/verification.json`) | Command | Result (06-12-26) |
+|---|---|---|
+| Post-cutover Gate 1 (18 targeted freshness/guard/deploy/Pair Trading modules) | `$env:UV_FROZEN="1"; uv run --project api python -m pytest ... -q` | **167 passed, 0 failed, 0 errors** (`62.49s`, `2026-12-06T20:10:21Z`) |
+| Gate 1b (DAG & concurrency) | `uv run --project api python -m pytest api/tests/data/test_dag_propagation.py api/tests/data/test_atomic_concurrency.py -q` | **5 passed** (`2.95s`) |
+| Gate 2 (Full backend suite, pre-cutover) | `$env:UV_FROZEN="1"; uv run --project api python -m pytest api/ -q` | **6997 passed, 30 skipped, 13 deselected, 16 failed, 44 errors** (`3750.11s`) — **0 RFC-001..005 failures** (44+5 from pre-cutover concurrent live host writes, eliminated post-cutover; 1 Windows `bash` PATH test in `test_attention_workflow_guard.py`; 1 transient `test_route_source.py` flake passed `1/1` isolated in `11.78s`; 9 pre-existing unrelated failures: `test_sources_finish_status`, `test_seed_perp` x2, `test_seed_e2e_equities` x4, `test_perp_label_scope`, `test_perp_local_guards`) |
+| Gate 3 (Vitest + coverage guards) | `pnpm --filter web test` | **96 files / 909 passed** (`133.77s`) |
+| Gate 4 (`tsc`) & Gate 5 (`deploy\build-web.ps1`) | `tsc --noEmit --incremental false` + `deploy\build-web.ps1` | **Exit 0** (`1096` islands, `16` static routes + `/pairs/[a]/[b]`) |
+| Gate 6 (Playwright E2E) | `SCREENER_REFRESH_WORKER=0 COMPARISON_E2E=1 pnpm test:e2e` | **123 passed, 1 failed** broad (`chart-comparison.spec.ts:51:7` 15s timeout -> **1/1 passed** isolated) + **1 passed** (`daily-data-gap.spec.ts`) |
+| Gate 7 & 8 (Live cutover, DPAPI `telegram.dat`, `Agent-Probe`, Risk Pack) | `migrate-data-root.ps1` + `register-tasks.ps1 -IncludeWatchdog` + `probe_api_health.py` + `validate-risk-artifacts.mjs` | **Exit 0** (`PID 2196` `Telegram config: from key file`, `12/12` web routes HTTP `200`, `warnings: [], failures: []`) |
 
 ## Seeded-stack E2E: refresh worker off (A3, 04-10-26)
 

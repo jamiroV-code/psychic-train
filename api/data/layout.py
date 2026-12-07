@@ -24,7 +24,7 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
-from api.data import equities_store, freshness
+from api.data import cache, equities_store, freshness
 from api.data import watchlist as watchlist_store
 from api.models.layout import MAX_GROUP_NAME, MAX_GROUPS, Layout, LayoutGroup, LayoutUpdate
 
@@ -131,7 +131,7 @@ def _write(path: Path, data: dict) -> None:
             fh.write("\n")
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, path)
+        cache._replace_atomic(tmp, path)
     except BaseException:
         try:
             os.unlink(tmp)
@@ -145,7 +145,7 @@ def _load_for_write(path: Path) -> dict:
     moved aside to `.bad` (replacing an older one)."""
     data, corrupt = _load(path)
     if corrupt:
-        os.replace(path, _bad_path(path))
+        cache._replace_atomic(path, _bad_path(path))
         logger.warning("unreadable layout moved to %s", _bad_path(path))
     if data is None:
         data = {"version": LAYOUT_VERSION, "sections": {}}

@@ -34,6 +34,7 @@ from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 
+from api.data import logging_config
 from api.data.pair_trading import (bar_store, bars_binance_spot, bars_bybit_spot, budget, collector_heartbeat,
                                    fx_kraken, identity, sources)
 from api.models.pair_trading.universe import Market
@@ -417,6 +418,7 @@ def run_forever(jobs: list[Job], *, ctx: Context, stop: threading.Event, tick_s:
 
 def main(env=None, *, stop: threading.Event | None = None, ctx: Context | None = None,
          max_ticks: int | None = None, install_signals: bool = True) -> int:
+    logging_config.configure_service_logging("pair-collector")
     env = os.environ if env is None else env
     if env.get(FLAG) != "1":
         log.info("%s is not exactly 1: nothing started", FLAG)
@@ -462,5 +464,5 @@ if __name__ == "__main__":
     logging.Formatter.converter = time.gmtime          # the trailing Z in the format is true: log times are UTC
     logging.basicConfig(level=logging.INFO, format="%(asctime)sZ %(levelname)s %(name)s %(message)s",
                         datefmt="%Y-%m-%dT%H:%M:%S", stream=sys.stdout)
-    logging.getLogger("httpx").setLevel(logging.WARNING)   # one line per request is noise; errors still show
+    logging_config.configure_service_logging("pair-collector")
     sys.exit(main())

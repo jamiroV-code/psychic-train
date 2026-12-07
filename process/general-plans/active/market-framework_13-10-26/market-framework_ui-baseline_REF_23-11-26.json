@@ -1,0 +1,233 @@
+{
+  "scope": "Read-only current production baseline, not candidate redesign acceptance",
+  "browser": "153.0.8010.12",
+  "os": "Windows host; Chromium headless",
+  "desktop": {
+    "viewport": [
+      1440,
+      1000
+    ],
+    "dpr": 1,
+    "text": {
+      "homeChecked": 22,
+      "perpChecked": 246,
+      "ordinaryFailures": 0,
+      "axisSmallText": 19,
+      "axisPx": 10,
+      "axisWeight": 300,
+      "axisContrast": 7.937
+    },
+    "ordinaryGlyphExclusion": true,
+    "legendGlyphContrasts": [
+      2.109,
+      2.622,
+      2.742
+    ],
+    "overflow": 0,
+    "maxShiftWindow": 0.24505416666666668,
+    "largestIndividualShift": 0.21286666666666668,
+    "interactionEventDurationsMs": [
+      64,
+      160,
+      160
+    ],
+    "interactionLongTasksMs": [
+      112,
+      110
+    ],
+    "traceSummary": {
+      "traceEvents": 6340,
+      "topMainThreadTasks": [
+        {
+          "name": "EventDispatch",
+          "ms": 107.43
+        },
+        {
+          "name": "FunctionCall",
+          "ms": 105.46
+        },
+        {
+          "name": "EventDispatch",
+          "ms": 105.38
+        },
+        {
+          "name": "FunctionCall",
+          "ms": 103
+        },
+        {
+          "name": "EventDispatch",
+          "ms": 34.88
+        },
+        {
+          "name": "FunctionCall",
+          "ms": 32.14
+        },
+        {
+          "name": "MajorGC",
+          "ms": 4.1
+        },
+        {
+          "name": "V8.GC_MARK_COMPACTOR",
+          "ms": 4.01
+        }
+      ],
+      "layoutEvents": 45,
+      "paintEvents": 70
+    }
+  },
+  "narrow": {
+    "viewport": [
+      375,
+      812
+    ],
+    "dpr": 1,
+    "isPhysicalPhone": false,
+    "textNodes": 242,
+    "ordinaryFailures": 0,
+    "axisSmallText": 16,
+    "overflow": 0,
+    "maxShiftWindow": 0.34004597701149425,
+    "largestIndividualShift": 0.34004597701149425,
+    "shiftSources": [
+      {
+        "time": 423.89999997615814,
+        "value": 0.009288941736028537,
+        "recent": false,
+        "sources": [
+          {
+            "node": "H3.",
+            "previous": {
+              "x": 16,
+              "y": 683.65625,
+              "width": 343,
+              "height": 23.25
+            },
+            "current": {
+              "x": 16,
+              "y": 660.40625,
+              "width": 343,
+              "height": 23.25
+            }
+          },
+          {
+            "node": "H3.",
+            "previous": {
+              "x": 16,
+              "y": 757.40625,
+              "width": 343,
+              "height": 23.25
+            },
+            "current": {
+              "x": 16,
+              "y": 710.90625,
+              "width": 343,
+              "height": 23.25
+            }
+          },
+          {
+            "node": "P.",
+            "previous": {
+              "x": 16,
+              "y": 784.65625,
+              "width": 343,
+              "height": 23.25
+            },
+            "current": {
+              "x": 16,
+              "y": 738.15625,
+              "width": 343,
+              "height": 23.25
+            }
+          },
+          {
+            "node": "P.",
+            "previous": {
+              "x": 16,
+              "y": 807.90625,
+              "width": 343,
+              "height": 4.09375
+            },
+            "current": {
+              "x": 16,
+              "y": 761.40625,
+              "width": 343,
+              "height": 23.25
+            }
+          },
+          {
+            "node": "BUTTON.",
+            "previous": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0
+            },
+            "current": {
+              "x": 16,
+              "y": 784.65625,
+              "width": 118.765625,
+              "height": 27.34375
+            }
+          }
+        ]
+      },
+      {
+        "time": 5563.700000047684,
+        "value": 0.34004597701149425,
+        "recent": false,
+        "sources": [
+          {
+            "node": "SECTION.",
+            "previous": {
+              "x": 15,
+              "y": 510.71875,
+              "width": 344,
+              "height": 301.28125
+            },
+            "current": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0
+            }
+          }
+        ]
+      }
+    ],
+    "shortestRangeButtonWidth": 36.65625,
+    "controlHeight": 44
+  },
+  "network": {
+    "pageErrors": [],
+    "blockedRequests": [],
+    "permittedOrigins": [
+      "existing private web and API"
+    ],
+    "allowedMethods": [
+      "GET",
+      "HEAD"
+    ],
+    "allowedApiPaths": [
+      "perp/series",
+      "perp/models",
+      "perp/history",
+      "perp/handover",
+      "perp/markers"
+    ],
+    "noBrowserMutationRequestSent": true
+  },
+  "limits": [
+    "Single bounded production observation per scenario, not field INP or hardware-independent frame certification",
+    "Computed ordinary DOM/SVG text only; Canvas, overlays, antialiasing and full state coverage not certified",
+    "No candidate redesign has been built or measured",
+    "No API/provider acquisition, model activation or real confirmation requested; no claim that server access logs were untouched",
+    "Headless trace does not prove presented frame pacing or physical-phone behavior"
+  ],
+  "screenshots": [
+    "C:/Users/jamir/AppData/Local/Temp/justowling-ui-baseline-home.png",
+    "C:/Users/jamir/AppData/Local/Temp/justowling-ui-baseline-perp-desktop.png",
+    "C:/Users/jamir/AppData/Local/Temp/justowling-ui-baseline-perp-mobile.png",
+    "C:/Users/jamir/AppData/Local/Temp/justowling-ui-baseline-price-native.png",
+    "C:/Users/jamir/AppData/Local/Temp/justowling-ui-baseline-price-mobile.png"
+  ]
+}
