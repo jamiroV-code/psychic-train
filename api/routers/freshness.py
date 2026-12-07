@@ -155,7 +155,7 @@ def evaluate_spec_retry_block(
         return (
             409,
             {
-                "reason": sys_st.reason or sys_st.state,
+                "reason": redact_secrets(sys_st.reason) if sys_st.reason else sys_st.state,
                 "state": sys_st.state,
                 "dataset_id": spec.dataset_id,
                 "root_system_id": sys_st.root_system_id,
@@ -195,7 +195,7 @@ def evaluate_spec_retry_block(
             return (
                 409,
                 {
-                    "reason": ds_reason or action_req,
+                    "reason": redact_secrets(str(ds_reason)) if ds_reason else action_req,
                     "dataset_id": spec.dataset_id,
                     "action_required": action_req,
                     "budget_unlock_utc": unlock_utc,
@@ -205,7 +205,7 @@ def evaluate_spec_retry_block(
             return (
                 409,
                 {
-                    "reason": ds_reason,
+                    "reason": redact_secrets(str(ds_reason)),
                     "dataset_id": spec.dataset_id,
                     "action_required": action_req,
                     "budget_unlock_utc": unlock_utc,
@@ -490,9 +490,9 @@ def get_summary() -> FreshnessSummaryResponse:
                 reason_val = (
                     supervisor_adapters.sanitize_pair_trading_reason(str(row["reason"]))
                     if s.domain == "pair_trading"
-                    else str(row["reason"])
+                    else redact_secrets(str(row["reason"]))
                 )
-                alerts.append(f"{s.dataset_id}:{reason_val}")
+                alerts.append(f"{s.dataset_id}:{redact_secrets(reason_val)}")
             if (sys_st is None or sys_st.enabled) and row and row.get("action_required") and action_required is None:
                 action_required = str(row["action_required"])
             blk = evaluate_spec_retry_block(store, s, now, dataset_state=row, system_states=sys_states)
@@ -540,7 +540,7 @@ def get_summary() -> FreshnessSummaryResponse:
             report_group=specs[0].report_group if specs else domain,
             serves_sections=domain_sections,
             turned_off_count=domain_turned_off,
-            turned_off_reason=domain_turned_off_reasons[0] if domain_turned_off_reasons else None,
+            turned_off_reason=redact_secrets(domain_turned_off_reasons[0]) if domain_turned_off_reasons else None,
         )
 
     in_flight = bool(in_flight_datasets)

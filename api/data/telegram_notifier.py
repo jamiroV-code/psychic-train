@@ -41,6 +41,8 @@ SECRET_ENV_VARS: tuple[str, ...] = (
     "PAIR_TRADING_COINGECKO_DEMO_KEY",
     "REDDIT_CLIENT_ID",
     "REDDIT_CLIENT_SECRET",
+    "X_BEARER_TOKEN",
+    "DUNE_API_KEY",
 )
 
 _NOTIFIER_ERROR_CODES = CLOSED_ERROR_CODES | {"redirect_refused", "not_configured"}
@@ -483,7 +485,12 @@ class TelegramNotifier:
         now = utc_now(now_utc)
         now_str = iso_z(now)
         was_sent = existing["state"] == "active" and existing["last_sent_utc"] is not None
-        payload = json.loads(existing["last_payload_json"])
+        try:
+            payload = json.loads(existing["last_payload_json"])
+            if not isinstance(payload, dict):
+                payload = {}
+        except (ValueError, TypeError):
+            payload = {}
 
         send_res: dict[str, Any] = {"sent": False, "error_code": None}
         if was_sent:

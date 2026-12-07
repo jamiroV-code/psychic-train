@@ -999,3 +999,141 @@ def test_probe_api_survives_single_transient_timeout_and_flags_repeated_timeouts
     assert r_down["ok"] is False and r_down["exit_code"] == 1
     assert r_down["reason"] == "timeout"
     assert len(sent) == 1 and "reason=timeout" in sent[0]
+
+
+def test_freshness_summary_and_retry_block_redact_secrets(isolated_cache, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from api.data.dataset_registry import SystemState
+    from api.data.telegram_notifier import redact_secrets
+    from api.main import app
+    from api.routers import freshness as freshness_router
+
+    monkeypatch.setenv("X_BEARER_TOKEN", "x-bearer-secret-999")
+    monkeypatch.setenv("DUNE_API_KEY", "dune-secret-key-888")
+    assert redact_secrets("tok=x-bearer-secret-999 key=dune-secret-key-888") == "tok=[REDACTED] key=[REDACTED]"
+
+    fred_spec = REGISTRY.get("fred_liquidity")
+    store = SupervisorStore()
+    now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+    store.upsert_dataset_state(
+        dataset_id="fred_liquidity",
+        domain=fred_spec.domain,
+        recovery_mode=fred_spec.recovery_mode,
+        status="unavailable",
+        reason="failed with x-bearer-secret-999 at C:\\secret\\file.txt",
+        now_utc=now,
+    )
+    store.upsert_dataset_state(
+        dataset_id="btc_1d",
+        domain="screener",
+        recovery_mode="backfillable",
+        status="unavailable",
+        reason="auth dune-secret-key-888",
+        action_required="set-api-key",
+        now_utc=now,
+    )
+
+    # evaluate_spec_retry_block redacts ds["reason"] and sys_st.reason
+    blk_ds = freshness_router.evaluate_spec_retry_block(store, REGISTRY.get("btc_1d"), now)
+    assert blk_ds is not None
+    assert "dune-secret-key-888" not in str(blk_ds[1]["reason"])
+    assert "[REDACTED]" in str(blk_ds[1]["reason"])
+
+    disabled_state = {
+        "btc_1d": SystemState("btc_1d", "dataset", "BTC", "Screener", ("/screener",), "turned_off_manual", False, reason="disabled x-bearer-secret-999")
+    }
+    blk_sys = freshness_router.evaluate_spec_retry_block(store, REGISTRY.get("btc_1d"), now, system_states=disabled_state)
+    assert blk_sys is not None
+    assert "x-bearer-secret-999" not in str(blk_sys[1]["reason"])
+    assert "[REDACTED]" in str(blk_sys[1]["reason"])
+
+    # get_summary redacts alerts and turned_off_reason
+    sys_map = freshness_router.resolve_system_states()
+    sys_map["btc_1d"] = disabled_state["btc_1d"]
+    monkeypatch.setattr(freshness_router, "resolve_system_states", lambda: sys_map)
+
+    client = TestClient(app)
+    resp = client.get("/api/freshness/summary")
+    assert resp.status_code == 200
+    body = resp.json()
+    fred_domain = body["domains"][fred_spec.domain]
+    assert all("x-bearer-secret-999" not in a and "C:\\secret" not in a for a in fred_domain["alerts"])
+    assert any("[REDACTED]" in a and "[PATH]" in a for a in fred_domain["alerts"])
+    screener = body["domains"]["screener"]
+    assert screener["turned_off_reason"] is not None
+    assert "x-bearer-secret-999" not in screener["turned_off_reason"]
+    assert "[REDACTED]" in screener["turned_off_reason"]
+
+
+def test_configure_service_logging_attaches_filter_to_root_and_uvicorn_handlers_once(isolated_cache, tmp_path, monkeypatch):
+    import io
+
+    from api.data.logging_config import SecretRedactingFilter, configure_service_logging
+
+    monkeypatch.setenv("X_BEARER_TOKEN", "x-stream-secret-111")
+    monkeypatch.setenv("DUNE_API_KEY", "dune-stream-secret-222")
+
+    root = logging.getLogger()
+    uv_access = logging.getLogger("uvicorn.access")
+    root_buf = io.StringIO()
+    uv_buf = io.StringIO()
+    root_stream = logging.StreamHandler(root_buf)
+    uv_stream = logging.StreamHandler(uv_buf)
+    root.addHandler(root_stream)
+    uv_access.addHandler(uv_stream)
+    prev_uv_level = uv_access.level
+    uv_access.setLevel(logging.INFO)
+    try:
+        log_path = configure_service_logging("pr254-handler-test", log_dir=tmp_path / "logs")
+        configure_service_logging("pr254-handler-test", log_dir=tmp_path / "logs")
+        assert log_path is not None
+
+        assert sum(isinstance(f, SecretRedactingFilter) for f in root_stream.filters) == 1
+        assert sum(isinstance(f, SecretRedactingFilter) for f in uv_stream.filters) == 1
+
+        uv_access.info("req token=x-stream-secret-111 dune=dune-stream-secret-222 path=C:\\Users\\alice\\key.txt")
+        uv_text = uv_buf.getvalue()
+        assert "x-stream-secret-111" not in uv_text
+        assert "dune-stream-secret-222" not in uv_text
+        assert "C:\\Users\\alice" not in uv_text
+        assert "[REDACTED]" in uv_text and "[PATH]" in uv_text
+    finally:
+        uv_access.setLevel(prev_uv_level)
+        uv_access.removeHandler(uv_stream)
+        root.removeHandler(root_stream)
+        for h in list(root.handlers):
+            if getattr(h, "_mysite_service", None) == "pr254-handler-test":
+                root.removeHandler(h)
+                h.close()
+
+
+def test_resolve_alert_survives_corrupt_last_payload_json(isolated_cache):
+    store = SupervisorStore()
+    sent: list[str] = []
+    notifier = TelegramNotifier(
+        store,
+        bot_token="123456:TokenXYZ",
+        chat_id="-100123",
+        transport=_make_tg_transport(sent),
+        hysteresis_threshold=1,
+    )
+    now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+    conn = store._connect()
+    try:
+        conn.execute(
+            """
+            INSERT INTO alert_state(alert_key, severity, state, first_seen_utc, last_sent_utc, occurrence_count, resolved_utc, last_payload_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            ("dataset:corrupt_test", "warning", "active", iso_z(now), iso_z(now), 2, None, "{not-valid-json"),
+        )
+    finally:
+        conn.close()
+
+    res = notifier.resolve_alert("dataset:corrupt_test", now_utc=now + timedelta(minutes=1))
+    assert res["action"] == "recovered"
+    assert res["sent"] is True
+    assert len(sent) == 1 and "[RECOVERED] dataset:corrupt_test" in sent[0]
+    row = notifier._get_alert_row("dataset:corrupt_test")
+    assert row is not None and row["state"] == "inactive"

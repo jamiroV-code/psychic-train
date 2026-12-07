@@ -51,10 +51,20 @@ class _UtcIsoFormatter(logging.Formatter):
         )
 
 
-def attach_redacting_filter(target_logger: logging.Logger) -> None:
-    """Attach a `SecretRedactingFilter` once to `target_logger`."""
-    if not any(isinstance(f, SecretRedactingFilter) for f in target_logger.filters):
-        target_logger.addFilter(SecretRedactingFilter())
+def attach_redacting_filter(target: logging.Filterer) -> None:
+    """Attach a `SecretRedactingFilter` once to `target` (logger or handler)."""
+    if not any(isinstance(f, SecretRedactingFilter) for f in target.filters):
+        target.addFilter(SecretRedactingFilter())
+
+
+def _attach_filter_to_service_handlers(root: logging.Logger) -> None:
+    """Attach `SecretRedactingFilter` once to all root and uvicorn handlers."""
+    for handler in list(root.handlers):
+        attach_redacting_filter(handler)
+    for logger_name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        uv_logger = logging.getLogger(logger_name)
+        for handler in list(uv_logger.handlers):
+            attach_redacting_filter(handler)
 
 
 def configure_service_logging(
@@ -81,6 +91,7 @@ def configure_service_logging(
         root = logging.getLogger()
         if root.level == logging.NOTSET or root.level > logging.INFO:
             root.setLevel(logging.INFO)
+        _attach_filter_to_service_handlers(root)
 
         for handler in list(root.handlers):
             if getattr(handler, "_mysite_service", None) == service_name:
@@ -102,7 +113,7 @@ def configure_service_logging(
         )
         handler.setLevel(logging.INFO)
         handler.setFormatter(_UtcIsoFormatter())
-        handler.addFilter(SecretRedactingFilter())
+        attach_redacting_filter(handler)
         handler._mysite_service = service_name  # type: ignore[attr-defined]
         root.addHandler(handler)
         return log_path
