@@ -4,86 +4,49 @@
 
 ## Scope
 
-Tracks raw on-chain participant growth per chain — daily active addresses, new addresses, and
-transaction count — across the major chains the user watches (Ethereum, the leading L2s including
-the newly-launched Robinhood Chain, BNB Chain, Tron, and Solana), and presents them so a "this
-chain hit a floor and is now ramping back up" pattern is visually obvious. This is distinct from
-`cycle-regime` (macro liquidity backdrop) and `narrative-mindshare` (social/search attention
-proxies) — this feature is raw, chain-native usage data, not a derived sentiment or liquidity read.
+Tracks raw on-chain participant growth per chain — daily active addresses and transaction count (`new_addresses` plus `solana`/`bnb`/`tron` remain explicit unavailable placeholders) — across Ethereum, Robinhood Chain, Arbitrum, Base, Optimism, and Polygon, and presents `/onchain` as a Paper/Dusk Quant Workbench so floor-then-ramp patterns are immediately legible without visual clutter. Distinct from `cycle-regime` (macro liquidity backdrop) and `narrative-mindshare` (social/search attention proxies).
 
 ## Key Source Files
 
-Not started — no code exists yet. Planned/target locations (final choices are an
-INNOVATE/PLAN decision — see the SPEC's Open Questions):
-
-- `api/data/{growthepie,l2beat,etherscan_v2,dune}_adapter.py` (TBD — exact source-per-chain
-  mapping is OQ-1 in the SPEC) — one adapter per provider, common adapter shape, following the
-  project's "providers live behind adapters" pattern
-- `api/analytics/onchain/` (TBD) — normalization, floor/ramp detection, cross-chain comparison
-  maths; Python-only, per the project's "one source of numerical truth" rule
-- `api/routers/onchain_activity.py` (TBD), `api/models/onchain_activity.py` (TBD)
-- `api/data/chain_growth_config.json` (TBD) — user-editable tracked-chain list, same "option B"
-  pattern as `narrative_category_map.json`
-- `web/app/onchain-activity/page.tsx` (TBD)
-- `web/components/onchain-activity/` (TBD) — per-chain panels, normalized comparison/overlay view,
-  drill-down
-- `web/lib/api/onchain-activity.ts`, `web/lib/types/onchain-activity.ts` (TBD)
-- Possible scheduled workflow, `.github/workflows/onchain-activity-snapshot.yml` (TBD — whether a
-  nightly archive is needed is left to INNOVATE, same open question shape as the narrative and
-  regime dashboards' own nightly snapshots)
+- **Backend (`api/`):**
+  - `api/data/{growthepie,l2beat}_adapter.py` & `api/data/chains.json` — provider adapters and tracked-chain config
+  - `api/analytics/onchain/growth.py` — `EMA7` / `EMA28`, 194-day gate, `detect_floor_ramp`, and spike-aware `compute_spike_bounds` (`y_cap`, `peak_value`, `peak_date`, `spike_dates`)
+  - `api/analytics/onchain/comparison.py` — `Index = 100`, `% above 180-day low`, and `rolling_z_score` (`rolling-180d-z-ema28`, raw counts excluded)
+  - `api/analytics/onchain/response.py`, `api/models/onchain_activity.py`, `api/routers/onchain_activity.py` — `/api/onchain/growth` and `/api/onchain/chains`
+  - `api/scripts/snapshot_chain_growth.py` & `api/scripts/seed_e2e_cache.py` — collector snapshot & deterministic E2E spike fixture
+- **Frontend (`web/`):**
+  - `web/app/onchain/page.tsx` — mounts workbench shell + `<FreshnessStrip domain="onchain" />` + `<OnchainDashboard />`
+  - `web/components/onchain/` — `OnchainDashboard.tsx`, `OnchainDashboard.module.css` (Paper/Dusk + 2-column CSS `subgrid`), `ComparisonOverlay.tsx`, `ComparisonReadout.tsx`, `ChainPanel.tsx`, `UnavailableChainCard.tsx`, `MetricSelector.tsx`, `RangePicker.tsx`
+  - `web/islands/` — `onchain-overlay.svelte` (LayerChart `<Chart><Svg>`, sparse log ticks, right-rail end labels, hover spotlight, linked crosshair, zoom/pan), `onchain-panel.svelte` (`<Svg>` -> `<Canvas>` -> `<Svg>` hybrid with `EMA7`/`EMA28`/toggleable `Raw`, `Linear | Log`, `▲` spike markers), `panel-sync.svelte.js` (`createHoverSync` + independent zoom stores), `entry.js`
+  - `web/lib/` — `onchain-view-model.ts`, `onchain-chart-math.ts`, `onchain-overlay-lines.ts`, `types/onchain.ts`, `island-loader.ts`
+  - `web/e2e/onchain.spec.ts` — offline seeded Playwright E2E suite (registered in `web/playwright.config.ts`)
 
 ## Related Context
 
 - `process/context/all-context.md` — root router, stack decisions, Open Decisions/Questions
-- `process/context/data-sources/all-data-sources.md` — standing rules on free/keyless sources,
-  redistribution flags, adapter conventions; does **not** yet list any chain-activity provider —
-  this feature introduces that provider category (growthepie / L2BEAT / Etherscan V2 / Dune are
-  candidates, none yet added to that file — see the SPEC's Background section)
-- `process/context/tests/all-tests.md` — runner split (pytest/vitest/Playwright), the Standing
-  Lesson table (esp. the narrative-dashboard RFC-6 real-cache-boundary bug, directly relevant to
-  why this feature also needs a real-machine walkthrough AC)
-- `process/features/cycle-regime/_GUIDE.md` — sibling dashboard feature; same "reproduce from
-  primaries + honest gap states" philosophy, different data domain (macro liquidity, not chain
-  activity)
-- `process/features/narrative-mindshare/_GUIDE.md` — sibling dashboard feature; direct precedent
-  for the user-editable config-file pattern (`narrative_category_map.json`) this feature's chain
-  list follows
+- `process/context/data-sources/all-data-sources.md` — standing rules on free/keyless sources, On-chain Activity provider notes, adapter conventions
+- `process/context/tests/all-tests.md` — runner split (`pytest`/`vitest`/`Playwright`), `isolated_cache`, `COMPARISON_E2E=1`
+- `process/features/cycle-regime/_GUIDE.md` — sibling dashboard feature; same "reproduce from primaries + honest gap states" philosophy
+- `process/features/narrative-mindshare/_GUIDE.md` — sibling dashboard feature; config-file pattern precedent
 
 ## Notes
 
-Locked user decisions (2026-09-25) carried forward from the SPEC:
-
-- "Robinhood" means **Robinhood Chain** (Arbitrum Orbit L2, mainnet 2026-07-01) — not Robinhood's
-  brokerage app user count.
-- Metrics: daily active addresses, new addresses, transaction count — all three, all chains.
-- Chains: Ethereum, Robinhood Chain, Base, Arbitrum, Optimism, Polygon, BNB Chain, Tron, Solana —
-  "all these above," including non-EVM, which implies at least one free-tier **keyed** source
-  (most likely Dune) for Solana/BNB/Tron coverage. The user will create their own free account/API
-  key as a setup step; the key is stored in env/GitHub Actions secrets, never shipped to the
-  client.
-- Robinhood Chain shown from launch, flagged "launched 2026-07-01, limited history"; floor/ramp
-  markers only appear once a chain has enough history for the rule to mean something.
-- Free sources only — no paid vendor, no exception, until a proxy demonstrably earns one (same
-  standing bar the narrative feature already uses).
-
-None of the candidate providers (growthepie, L2BEAT activity API, Etherscan V2, Dune) have been
-live-probed yet — this sandbox's egress proxy blocks all of them, same constraint every other
-dashboard feature in this repo has hit. Feasibility and exact per-chain source assignment is
-INNOVATE/PLAN work, not resolved by the SPEC.
+- **2026-10-03 (`chain-growth_25-09-26`):** Initial on-chain activity pipeline, endpoints, and `/onchain` UI rescued & archived via T31 (`34e3bb3`).
+- **2026-12-07 (`onchain-quant-workbench_07-12-26`):** Shipped full-stack Quant Workbench & Chart Redesign (`6cc0cd01` + `85695342`) on `claude/onchain-quant-workbench`: server-computed `y_cap`/peak/spike bounds + `rolling_z_values` (`"180d Std-Dev (σ)"`), `All | Core | Late-start` cohort filtering & `Solo` chain isolation, sparse `1-2-5` / power-of-10 log ticks, hover spotlight + right-rail end labels, trend-first `EMA7` + `EMA28` panels with toggleable `Raw` and `Linear | Log`, `▲` ceiling spike markers, linked crosshairs with independent comparison vs. panel zoom scopes and `Ctrl`/`Cmd` wheel gating, singular shared provenance bar + collapsible drawer, 2-column CSS `subgrid` alignment, and offline `onchain.spec.ts` integration. `new_addresses` and `solana`/`bnb`/`tron` remain out-of-scope unavailable placeholders.
 
 ## Current Status
 
-Status: **Not started.** SPEC written and locked (`chain-growth_25-09-26`); INNOVATE has not run.
-No adapters, endpoints, or UI exist yet.
+Status: **Shipped & Archived** (`chain-growth_25-09-26` and `onchain-quant-workbench_07-12-26` both completed; `onchain-quant-workbench` verified on `http://100.112.66.11:3000/onchain` (`HTTP 200`), pending PR push/CI/merge of `claude/onchain-quant-workbench` to `main`).
 
 ## Folder Contents
 
 ```
 process/features/onchain-activity/
-  active/       -- in-progress plans for this feature (each task lives inside a {slug}_{date}/ task folder)
-    chain-growth_25-09-26/   -- SPEC written; awaiting INNOVATE
-  completed/    -- archived completed plans; currently empty
+  active/       -- currently empty
+  completed/    -- archived completed plans:
+    chain-growth_25-09-26/
+    onchain-quant-workbench_07-12-26/
   backlog/      -- deferred/future plans; currently empty
 ```
 
-All artifacts (plans, specs, reports, references) colocate inside each `{slug}_{date}/` task folder. Do NOT create `reports/` or `references/` sibling dirs.
+All artifacts (plans, specs, reports, closeouts, verification receipts) colocate inside each `{slug}_{date}/` task folder. Do NOT create `reports/` or `references/` sibling dirs.

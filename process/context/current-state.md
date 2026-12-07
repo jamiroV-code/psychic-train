@@ -2,10 +2,21 @@
 name: context:current-state
 description: "Observed, timestamped state of the repo: commit, workflows, tests, validator results, scheduled-job evidence, and what is unverified. Re-verify when stale."
 keywords: current state, status, branch, commit, working tree, validators, baseline, ground truth, stale, verified, unverified, snapshot, cron
-date: 06-12-26
+date: 07-12-26
 ---
 
 # Current State
+
+## /onchain Quant Workbench & Chart Redesign (07-12-26)
+
+- **Branch & commits:** `claude/onchain-quant-workbench` at `85695342` (branched from `main` `e3bb7148`), comprising `6cc0cd01` (35 files, `RFC-001`..`RFC-005`) + `85695342` (`fix(onchain): out-specify globals.css button rules in overlay island`). Live production build deployed via `deploy\build-web.ps1` (`mysite-web` + `mysite-api` verified on `http://100.112.66.11:3000/onchain`, `HTTP 200`).
+- **Delivered scope (`AC-1`..`AC-15`):**
+  - **Backend (`api/`):** Server-computed `compute_spike_bounds` (`y_cap`, `peak_value`, `peak_date`, `spike_dates`) and `rolling_z_score` (`rolling-180d-z-ema28`, raw counts omitted from `ComparisonSeries`) in `api/analytics/onchain/{growth,comparison,response}.py` and `api/models/onchain_activity.py`, preserving `detect_floor_ramp`, 194-day gate, `post_launch` exclusion, and `/api/onchain/*` routes; deterministic `base` spike seed + `_utcnow` `E2E_EPOCH` patch for offline E2E.
+  - **Frontend & Islands (`web/`):** Pure chart-math helpers (`web/lib/onchain-chart-math.ts`), shared `createHoverSync` with independent comparison vs. panel zoom scopes and `Ctrl`/`Cmd` wheel gating (`web/islands/panel-sync.svelte.js`), LayerChart `<Svg>` comparison chart with `All | Core | Late-start` cohorts, chain toggle/`Solo`, sparse `1-2-5`/power-of-10 log ticks, hover spotlight, and right-rail end labels (`web/islands/onchain-overlay.svelte`), hybrid `<Svg>`/`<Canvas>`/`<Svg>` per-chain panels defaulting to `EMA7` + `EMA28` with toggleable `Raw`, `Linear | Log`, and `▲` ceiling markers (`web/islands/onchain-panel.svelte`), Paper/Dusk CSS `subgrid` workbench with singular shared provenance bar & collapsible method drawer (`web/components/onchain/OnchainDashboard.module.css`), and `web/e2e/onchain.spec.ts` wired into `web/playwright.config.ts`.
+- **Verification (`6cc0cd01` EVL + `85695342` post-review):**
+  - Independent `vc-tester` EVL (`6cc0cd01`): targeted pytest `79 passed` (`33.34s`), `build:islands` `1099` modules (`14.72s`), `tsc --noEmit` exit `0`, Vitest `97 files / 924 tests passed` (`109.36s`), `next build` `16/16` static pages (`/onchain` `12.3 kB / 120 kB`), Playwright targeted E2E `54 passed` (`22/22` `onchain.spec.ts`, `29/29` `contrast.spec.ts`, `3/3` `freshness-all-pages.spec.ts`), plus read-only real-cache `AC-15` probe (`real_onchain_paper_{all,core,z}.png`, `real_onchain_dusk.png`, 0 errors).
+  - Post-code-review fix (`85695342`): `build:islands` `1099` modules (`13.20s`), `tsc --noEmit` exit `0`, Playwright `onchain.spec.ts` + `contrast.spec.ts` `51 passed` (`22/22` + `29/29`).
+- **Known gaps:** Full `api/tests/tooling_guards/` and repo-wide `pytest api/` not run on Windows (`bash` PATH gap in `test_attention_workflow_guard.py`); `new_addresses` and `solana`/`bnb`/`tron` remain out-of-scope unavailable placeholders; GitHub PR push/CI/merge to `main` pending.
 
 ## Post-Cutover Live-Testing UI/UX, FreshnessSupervisor & Logbook Hardening (06-12-26)
 
