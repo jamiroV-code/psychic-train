@@ -348,3 +348,45 @@ def test_pair_trading_screener_data_root_convergence_and_launcher_scrub(tmp_path
     for name in ("start-api.ps1", "start-web.ps1"):
         text = (repo / "deploy" / name).read_text(encoding="utf-8")
         assert "Remove-Item Env:PAIR_TRADING_COINGECKO_DEMO_KEY -ErrorAction SilentlyContinue" in text
+
+
+def test_pair_trading_summary_last_refresh_reflects_collector_and_digest_matches_stale_archive(isolated_cache):
+    now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+    old_archive_day = now.date() - timedelta(days=8)
+    collector_tick = now - timedelta(seconds=20)
+
+    pt_root = cache.cache_root() / "pair_trading"
+    (pt_root / "_collector").mkdir(parents=True, exist_ok=True)
+    (pt_root / "_collector" / "heartbeat.json").write_text(
+        json.dumps({
+            "pid": 9001,
+            "started_at": iso_z(now - timedelta(hours=1)),
+            "last_tick": iso_z(collector_tick),
+            "last_sweep": {"1m": iso_z(collector_tick)},
+            "stopped_at": None,
+        }),
+        encoding="utf-8",
+    )
+    supply_archive.write_member(
+        "curated-unlock-schedules",
+        old_archive_day,
+        "universe.json",
+        b'{"format":1}\n',
+        {},
+        run_date=old_archive_day,
+    )
+
+    store = SupervisorStore()
+    notifier = TelegramNotifier(store, hysteresis_threshold=1)
+    assert supervisor_adapters.sync_pair_trading_telemetry(store, now_utc=now, notifier=notifier) is True
+
+    client = TestClient(app)
+    summary = client.get("/api/freshness/summary").json()
+    pt_dom = summary["domains"]["pair_trading"]
+    assert pt_dom["last_refresh_utc"] == iso_z(collector_tick)
+    assert pt_dom["next_refresh_utc"] is None
+    assert "pair_trading_supply_archive:source_stale" in pt_dom["alerts"]
+
+    digest = notifier.build_digest_message(now_utc=now)
+    assert "Pair Trading Daily Supply & Unlock Archive" in digest
+    assert "source_stale" in digest

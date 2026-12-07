@@ -102,7 +102,7 @@ def test_supervisor_store_initializes_wal_and_eight_tables(isolated_cache, tmp_p
     assert mode.lower() == "wal"
     assert version == 1
     assert tables == sorted(EXPECTED_TABLES)
-    assert len(tables) == 8
+    assert len(tables) == 9
 
 
 def test_reserve_budget_rolling_24h_and_concurrent_contention(isolated_cache):

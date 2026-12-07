@@ -112,7 +112,8 @@ export function CoMoveView() {
           </p>
           <p data-testid="pt-cm-btc-vol" className="pt-meta">{btcVolLine(data)}</p>
           <div className="analytic-plot pt-plot">
-            <div style={{ display: "flex", justifyContent: "flex-end", paddingBottom: 4 }}>
+            <div className="pt-chart-head">
+              <span className="pt-chart-head__title">Co-movement with BTC ({data.tf}, {data.window})</span>
               <ChartStatus
                 health={{
                   state:

@@ -1,7 +1,9 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FreshnessProvider } from "@/components/freshness/FreshnessProvider";
 import { FreshnessStrip } from "@/components/screener/FreshnessStrip";
 import { LiveProvider } from "@/components/screener/LiveProvider";
+import type { FreshnessSummaryResponse } from "@/lib/types/freshness";
 import type { RefreshStatus } from "@/lib/types/refresh";
 
 // Expected strings come from clock arithmetic: 2026-10-03 is summer time
@@ -199,5 +201,76 @@ describe("FreshnessStrip", () => {
     expect(text("strip-refreshed")).toBe("Server refreshed 03 Oct 23:50 CEST (11 min ago)");
     expect(text("strip-next")).toBe("Next refresh 00:05 CEST");
     expect(text("strip-checked")).toBe("Page checked 00:01 CEST");
+  });
+
+  it("FreshnessProvider strips omit retry/observe-only clutter, scope refreshing per domain, and show Collector updated", async () => {
+    const summary: FreshnessSummaryResponse = {
+      status: "warn",
+      server_time: "2026-10-03T12:18:00Z",
+      supervisor_alive: true,
+      supervisor_heartbeat_at: "2026-10-03T12:17:50Z",
+      freshness_revision: 3,
+      in_flight: true,
+      in_flight_datasets: ["onchain_growth"],
+      bootstrapping: true,
+      supervisor: {
+        running: true,
+        state: "bootstrapping",
+        disabled_reason: null,
+        last_heartbeat_utc: "2026-10-03T12:17:50Z",
+        heartbeat_age_seconds: 10,
+        heartbeat_threshold_seconds: 90,
+        last_refresh_utc: "2026-10-03T12:15:00Z",
+        next_refresh_utc: "2026-10-03T12:30:00Z",
+        collector_running: true,
+        collector_last_heartbeat_utc: "2026-10-03T12:17:40Z",
+        route_feeder_last_heartbeat_utc: null,
+      },
+      global_banner: "bootstrapping",
+      degraded_count: 0,
+      unavailable_count: 0,
+      domains: {
+        screener: {
+          status: "current",
+          last_refresh_utc: "2026-10-03T12:15:00Z",
+          next_refresh_utc: "2026-10-03T12:30:00Z",
+          budget_unlock_utc: null,
+          retry_allowed: true,
+          retry_cooldown_seconds: 0,
+          retry_blocked_reason: null,
+          action_required: null,
+          alerts: [],
+          datasets: ["screener_ohlcv"],
+        },
+        pair_trading: {
+          status: "current",
+          last_refresh_utc: "2026-10-03T12:17:00Z",
+          next_refresh_utc: null,
+          budget_unlock_utc: null,
+          retry_allowed: false,
+          retry_cooldown_seconds: 0,
+          retry_blocked_reason: "observe-only",
+          action_required: null,
+          alerts: [],
+          datasets: ["pair_trading_collector"],
+        },
+      },
+    };
+    render(
+      <FreshnessProvider fetchSummary={async () => summary} mono={mono}>
+        <FreshnessStrip domain="screener" />
+        <FreshnessStrip domain="pair_trading" />
+      </FreshnessProvider>,
+    );
+    await advance(0);
+    expect(screen.queryByTestId("strip-retry")).toBeNull();
+    expect(screen.queryByTestId("strip-retry-note")).toBeNull();
+    expect(screen.queryByTestId("strip-banner-refreshing")).toBeNull();
+    expect(screen.queryByTestId("strip-banner-bootstrapping")).toBeNull();
+    expect(screen.queryByTestId("strip-overdue")).toBeNull();
+    expect(screen.getAllByTestId("strip-refreshed").map((el) => el.textContent)).toEqual([
+      "Server refreshed 14:15 CEST (3 min ago)",
+      "Collector updated 14:17 CEST (1 min ago)",
+    ]);
   });
 });

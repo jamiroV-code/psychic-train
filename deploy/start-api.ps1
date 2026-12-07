@@ -72,9 +72,28 @@ Import-LseApiKey
 # Telegram config: kept if already set, else decrypted from the DPAPI file (set-telegram-key.ps1).
 Import-TelegramConfig
 
+Stop-ApiPortListener -Config $config -ListenIp $ip
+
 Write-MySiteLog "Starting API on ${ip}:$($config.ApiPort); CORS origins: $env:SCREENER_CORS_ORIGINS"
 Set-Location $config.RepoRoot
-& $config.UvPath @apiArgs
-$code = $LASTEXITCODE
+$env:PYTHONUNBUFFERED = '1'
+$tail = New-Object 'System.Collections.Generic.Queue[string]'
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+$code = 0
+try {
+    & $config.UvPath @apiArgs 2>&1 | ForEach-Object {
+        $line = [string]$_
+        Write-Host $line
+        if ($tail.Count -ge 20) { $null = $tail.Dequeue() }
+        $tail.Enqueue($line)
+    }
+    $code = $LASTEXITCODE
+} finally {
+    $ErrorActionPreference = $prevEap
+}
+if ($code -ne 0 -and $tail.Count -gt 0) {
+    Write-MySiteLog ('API exit tail: ' + (($tail.ToArray()) -join ' | '))
+}
 Write-MySiteLog "API process exited with code $code"
 exit $code

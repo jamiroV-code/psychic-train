@@ -102,7 +102,8 @@ export function ScreenChart({ data, series, legs, hidden }: {
 
   return (
     <div style={{ width: "100%" }}>
-      <div style={{ display: "flex", justifyContent: "flex-end", paddingBottom: 4 }}>
+      <div className="pt-chart-head">
+        <span className="pt-chart-head__title">Returns since anchor ({data.tf})</span>
         <ChartStatus
           health={statusMeta.health}
           source={statusMeta.source}

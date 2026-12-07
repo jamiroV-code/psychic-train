@@ -110,13 +110,13 @@ export function PairView({ fetchers = REAL }: { fetchers?: PairFetchers }) {
             {headerLine(d.anchor_resolved, d.legs.long, d.legs.short, d.sources)}
           </p>
           <section className="pt-pair-box" aria-label="Ratio">
-            <h3>{ratioTitle(d)}</h3>
             <RatioChart
               times={d.ratio.times}
               values={d.ratio.values}
               gaps={d.ratio.gaps}
               height={320}
               testId="pt-ratio-chart"
+              title={ratioTitle(d)}
               ylabel={`Ratio ${d.legs.long.symbol} / ${d.legs.short.symbol}`}
               summary={`${ratioTitle(d)} since ${utc(d.anchor_resolved.instant)}; ${d.ratio.gaps.length} gaps`}
               source={[d.legs.long.source_label, d.legs.short.source_label].filter(Boolean).join(", ") || "pair-trading"}
@@ -134,8 +134,7 @@ export function PairView({ fetchers = REAL }: { fetchers?: PairFetchers }) {
             </p>
           </section>
           <section className="pt-pair-box" aria-label="Each leg since anchor">
-            <h3>Each leg since anchor, in US dollars ({d.tf})</h3>
-            <LegsChart data={d} />
+            <LegsChart data={d} title={`Each leg since anchor, in US dollars (${d.tf})`} />
             <p className="pt-meta" data-testid="pt-legs-end">
               {d.legs.long.symbol} {d.long_change.value !== null ? fmtSignedPctDigits(d.long_change.value, 1) : "no value"} ·{" "}
               {d.legs.short.symbol} {d.short_change.value !== null ? fmtSignedPctDigits(d.short_change.value, 1) : "no value"}
@@ -148,13 +147,13 @@ export function PairView({ fetchers = REAL }: { fetchers?: PairFetchers }) {
       {context.data && <ContextBlock data={context.data} />}
       {d && (
         <section className="pt-pair-box" aria-label="Ratio, last 48 hours">
-          <h3>Ratio {d.legs.long.symbol} / {d.legs.short.symbol}, 15m bars, last 48 hours</h3>
           <RatioChart
             times={d.inset.times}
             values={d.inset.values}
             gaps={d.inset.gaps}
             height={160}
             testId="pt-ratio-inset"
+            title={`Ratio ${d.legs.long.symbol} / ${d.legs.short.symbol}, 15m bars, last 48 hours`}
             ylabel="Ratio"
             summary="Ratio on 15m bars over the last 48 hours"
             source={[d.legs.long.source_label, d.legs.short.source_label].filter(Boolean).join(", ") || "pair-trading"}

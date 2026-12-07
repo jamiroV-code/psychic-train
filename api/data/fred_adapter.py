@@ -34,6 +34,7 @@ identity and is therefore never converted or combined here.
 from __future__ import annotations
 
 import io
+import logging
 import os
 import time
 from contextlib import contextmanager
@@ -46,6 +47,10 @@ import httpx
 import pandas as pd
 
 from api.data import cache, staging_quarantine
+from api.data.logging_config import attach_redacting_filter
+
+logger = logging.getLogger(__name__)
+attach_redacting_filter(logger)
 
 FRED_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 MAX_RETRIES = 3
@@ -211,8 +216,13 @@ def fetch_series(
                     target_store = SupervisorStore()
                 if target_store is not None:
                     record_first_seen(target_store, series_id, fetched, observed_at_utc=now_utc)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning(
+                    "fred_adapter record_first_seen failed for %s: %s",
+                    series_id,
+                    type(exc).__name__,
+                    exc_info=True,
+                )
             return FredSeriesResult(series_id=series_id, df=fetched, status="ok")
 
     if cached is None or cached.empty:

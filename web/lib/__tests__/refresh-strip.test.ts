@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FreshnessState, LiveStatus } from "@/lib/live-poll";
+import { summaryToRefreshStatus, type FreshnessState, type LiveStatus } from "@/lib/live-poll";
 import { announcement, isOverdue, STRIP_CHECKING, STRIP_HELP, stripModel, summaryBannerModel, type StripModel } from "@/lib/refresh-strip";
 import type { FreshnessSummaryResponse } from "@/lib/types/freshness";
 import type { RefreshStatus } from "@/lib/types/refresh";
@@ -246,16 +246,84 @@ describe("refresh-strip", () => {
     ).toBeNull();
     expect(
       summaryBannerModel(
-        mkState({ summary: { ...baseSummary, global_banner: "bootstrapping" } }),
+        mkState({ summary: { ...baseSummary, global_banner: "bootstrapping", bootstrapping: true } }),
         "screener",
+        T("2026-10-03T12:17:00Z"),
+        false,
+      )?.text,
+    ).toBeNull();
+    expect(
+      summaryBannerModel(
+        mkState({
+          summary: {
+            ...baseSummary,
+            global_banner: "bootstrapping",
+            bootstrapping: true,
+            domains: {
+              ...baseSummary.domains,
+              onchain: {
+                ...baseSummary.domains.screener,
+                status: "bootstrapping",
+                last_refresh_utc: null,
+                datasets: ["onchain_growth"],
+              },
+            },
+          },
+        }),
+        "onchain",
         T("2026-10-03T12:17:00Z"),
         false,
       )?.text,
     ).toBe("Bootstrapping…");
     expect(
       summaryBannerModel(
-        mkState({ summary: { ...baseSummary, global_banner: "refreshing" } }),
+        mkState({ summary: { ...baseSummary, global_banner: "bootstrapping", bootstrapping: true } }),
+        undefined,
+        T("2026-10-03T12:17:00Z"),
+        false,
+      )?.text,
+    ).toBe("Bootstrapping…");
+    expect(
+      summaryBannerModel(
+        mkState({
+          summary: {
+            ...baseSummary,
+            global_banner: "refreshing",
+            in_flight: true,
+            in_flight_datasets: ["onchain_growth"],
+          },
+        }),
         "screener",
+        T("2026-10-03T12:17:00Z"),
+        false,
+      )?.text,
+    ).toBeNull();
+    expect(
+      summaryBannerModel(
+        mkState({
+          summary: {
+            ...baseSummary,
+            global_banner: "refreshing",
+            in_flight: true,
+            in_flight_datasets: ["screener_ohlcv"],
+          },
+        }),
+        "screener",
+        T("2026-10-03T12:17:00Z"),
+        false,
+      )?.text,
+    ).toBe("Refreshing…");
+    expect(
+      summaryBannerModel(
+        mkState({
+          summary: {
+            ...baseSummary,
+            global_banner: "refreshing",
+            in_flight: true,
+            in_flight_datasets: ["onchain_growth"],
+          },
+        }),
+        undefined,
         T("2026-10-03T12:17:00Z"),
         false,
       )?.text,
@@ -267,15 +335,85 @@ describe("refresh-strip", () => {
         T("2026-10-03T12:17:00Z"),
         false,
       )?.text,
+    ).toBeNull();
+    expect(
+      summaryBannerModel(
+        mkState({ summary: { ...baseSummary, global_banner: "upstream_degraded" } }),
+        undefined,
+        T("2026-10-03T12:17:00Z"),
+        false,
+      )?.text,
+    ).toBe("Upstream provider degraded");
+    expect(
+      summaryBannerModel(
+        mkState({
+          summary: {
+            ...baseSummary,
+            global_banner: "upstream_degraded",
+            domains: {
+              ...baseSummary.domains,
+              screener: { ...baseSummary.domains.screener, status: "warning" },
+            },
+          },
+        }),
+        "screener",
+        T("2026-10-03T12:17:00Z"),
+        false,
+      )?.text,
     ).toBe("Upstream provider degraded");
 
     const screenerBanner = summaryBannerModel(mkState(), "screener", T("2026-10-03T12:17:00Z"), false)!;
     expect(screenerBanner.schemaDriftAlert).toContain("Schema drift quarantined");
-    expect(screenerBanner.retry.disabled).toBe(false);
+    expect(screenerBanner.retry.visible).toBe(false);
 
     const ptBanner = summaryBannerModel(mkState(), "pair_trading", T("2026-10-03T12:17:00Z"), false)!;
-    expect(ptBanner.retry.disabled).toBe(true);
-    expect(ptBanner.retry.label).toBe("Observe-only");
-    expect(ptBanner.retry.note).toContain("Observe-only");
+    expect(ptBanner.retry.visible).toBe(false);
+    expect(ptBanner.retry.note).toBeNull();
+
+    // summaryToRefreshStatus never falls back to supervisor timestamps for domain pages
+    const ptStatus = summaryToRefreshStatus(
+      {
+        ...baseSummary,
+        domains: {
+          ...baseSummary.domains,
+          pair_trading: {
+            ...baseSummary.domains.pair_trading,
+            last_refresh_utc: null,
+            next_refresh_utc: null,
+          },
+        },
+      },
+      "pair_trading",
+    );
+    expect(ptStatus.last_tick_finished).toBeNull();
+    expect(ptStatus.next_tick_at).toBeNull();
+
+    // observe-only collector updated copy + zero false overdue/first-refresh
+    const ptModel = stripModel(
+      live(summaryToRefreshStatus(baseSummary, "pair_trading")),
+      T("2026-10-03T14:00:00Z"),
+      { domain: "pair_trading", dom: baseSummary.domains.pair_trading, inFlight: false },
+    );
+    expect(ptModel.refreshed).toBe("Collector updated 14:15 CEST (105 min ago)");
+    expect(ptModel.next).toBeNull();
+    expect(ptModel.overdue).toBeNull();
+    expect(ptModel.first).toBeNull();
+
+    // bootstrapping / in_flight never emit overdue or first-refresh copy
+    const onchainDom = {
+      ...baseSummary.domains.screener,
+      status: "bootstrapping" as const,
+      last_refresh_utc: null,
+      next_refresh_utc: "2026-10-03T11:00:00Z",
+      datasets: ["onchain_growth"],
+    };
+    const onchainModel = stripModel(
+      live(status({ last_tick_finished: null, next_tick_at: "2026-10-03T11:00:00Z" })),
+      T("2026-10-03T14:00:00Z"),
+      { domain: "onchain", dom: onchainDom, inFlight: true, bootstrapping: true },
+    );
+    expect(onchainModel.first).toBeNull();
+    expect(onchainModel.overdue).toBeNull();
+    expect(isOverdue(live(status()), T("2026-10-03T14:00:00Z"), { domain: "onchain", dom: onchainDom, inFlight: true })).toBe(false);
   });
 });

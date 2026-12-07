@@ -28,6 +28,7 @@ import json
 
 import httpx
 
+from api.data import logging_config
 from api.data.perp import hl_snapshot as hs, securefs, textlog
 from api.data.perp.paths import EVENT_SERIES, hl_snapshot_path, perp_root
 from api.analytics.perp import reduce
@@ -795,6 +796,7 @@ def run(
 
 
 def main(argv: list[str] | None = None) -> int:
+    logging_config.configure_service_logging("perp-collector")
     return run(sys.argv[1:] if argv is None else argv)
 
 

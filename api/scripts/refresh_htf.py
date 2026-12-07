@@ -9,6 +9,7 @@ import argparse
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 import hashlib
+import inspect
 import json
 import os
 from pathlib import Path
@@ -30,12 +31,22 @@ HTF_PROVIDER_STEPS: tuple[str, ...] = ("coinmetrics", "bitview", "ofr", "etf")
 _PROVIDER_CHECKPOINT_FILE = "provider_checkpoint.json"
 
 
-def reserve_etf_request(now, path=None):
+def reserve_etf_request(now, path=None, *, store=None):
     """One attempted model query per rolling 24h, shared across storage roots.
 
     Other consumers can exhaust the upstream shared budget first: 429 stops the
     run without any alternate host/key/retry. A reservation survives failures.
     """
+    if path is None:
+        active_store = _active_supervisor_store(store)
+        if active_store is not None:
+            try:
+                active_store.migrate_legacy_etf_budget()
+            except Exception:
+                pass
+            res = active_store.reserve_budget("bg-etf", 86400, 1, now_utc=now)
+            return bool(res.allowed)
+
     base = Path(os.environ.get('LOCALAPPDATA', Path.home()/'.local'/'share'))/'my_site'/'htf-budget'
     root = htf_store.private_root(path if path is not None else base)
     root.mkdir(parents=True, exist_ok=True)
@@ -339,7 +350,13 @@ def refresh(
                         )
 
                 if 'etf' not in completed_steps:
-                    if reserve_etf_request(datetime.now(timezone.utc)):
+                    reserve_sig = inspect.signature(reserve_etf_request)
+                    reserved = (
+                        reserve_etf_request(datetime.now(timezone.utc), store=active_store)
+                        if 'store' in reserve_sig.parameters
+                        else reserve_etf_request(datetime.now(timezone.utc))
+                    )
+                    if reserved:
                         incoming['etf_flow_btc'], receipt = htf_etf_adapter.fetch(
                             client, '2024-01-11' if old is None or backfill else max('2024-01-11', begin), end,
                         )

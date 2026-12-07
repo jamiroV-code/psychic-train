@@ -84,8 +84,8 @@ export function CoMoveBlock({ symbol, fetchGrid }: {
               ))}
             </tbody>
           </table>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, margin: "6px 0 2px" }}>
-            <p style={{ margin: 0 }}>Rolling 30-day correlation of {data.history_tf} returns, one point per day over 90 days (scale −0.2 to 1.0):</p>
+          <div className="pt-chart-head" style={{ margin: "6px 0 2px" }}>
+            <span className="pt-chart-head__title">Rolling 30-day correlation ({data.history_tf})</span>
             <ChartStatus
               health={{
                 state: data.sources.some((s) => s.state !== "ok") ? "warning" : "current",
@@ -99,6 +99,7 @@ export function CoMoveBlock({ symbol, fetchGrid }: {
               testId="pt-cm-block-chart-status"
             />
           </div>
+          <p style={{ margin: "0 0 4px" }}>Rolling 30-day correlation of {data.history_tf} returns, one point per day over 90 days (scale −0.2 to 1.0):</p>
           <div className="analytic-plot pt-spark" style={{ display: "flex", alignItems: "stretch", gap: 6 }}>
             <div className="pt-muted" style={{ position: "relative", width: 28, height: 60, fontSize: 12, lineHeight: 1, textAlign: "right" }}
               data-testid="pt-cm-spark-range">

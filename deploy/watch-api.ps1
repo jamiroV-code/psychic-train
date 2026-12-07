@@ -29,6 +29,7 @@ if (-not [string]::IsNullOrWhiteSpace($configuredCacheRoot)) {
 } else {
     $effectiveCacheRoot = Join-Path $config.RepoRoot 'api\data\cache'
 }
+$env:SCREENER_CACHE_ROOT = $effectiveCacheRoot
 
 $apiUrl = "http://${ip}:$($config.ApiPort)"
 $webUrl = "http://${ip}:$($config.WebPort)"
@@ -72,12 +73,37 @@ if ($DryRun) {
 
 Import-TelegramConfig
 Set-Location $config.RepoRoot
-$probeLines = @(& $config.UvPath @probeArgs | ForEach-Object {
-    $line = [string]$_
-    Write-Host $line
-    $line
-})
-$code = $LASTEXITCODE
+
+function Invoke-WatchProbe {
+    param([string[]]$ProbeArgs)
+    $lines = @()
+    $exitCode = 1
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $lines = @(& $config.UvPath @ProbeArgs 2>&1 | ForEach-Object {
+            $line = [string]$_
+            if (-not [string]::IsNullOrWhiteSpace($line)) {
+                Write-MySiteLog $line
+            }
+            $line
+        })
+        $exitCode = $LASTEXITCODE
+    } catch {
+        Write-MySiteLog "Watchdog probe invocation error: $($_.Exception.Message)"
+        $exitCode = 1
+    } finally {
+        $ErrorActionPreference = $prevEap
+    }
+    return [pscustomobject]@{
+        Code = $exitCode
+        Lines = $lines
+    }
+}
+
+$probeResult = Invoke-WatchProbe -ProbeArgs $probeArgs
+$probeLines = $probeResult.Lines
+$code = $probeResult.Code
 
 if ($code -ne 0) {
     $downApi = $probeLines -contains 'DOWN: api'
@@ -93,7 +119,7 @@ if ($code -ne 0) {
             Stop-ScheduledTask -TaskName 'mysite-api' -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 2
             # Stopping mysite-api via Task Scheduler does not always end a child uvicorn listener on ApiPort.
-            Stop-ApiPortListener -Config $config
+            Stop-ApiPortListener -Config $config -ListenIp $ip
             Start-Sleep -Seconds 1
             Start-ScheduledTask -TaskName 'mysite-api'
         } catch {
@@ -107,13 +133,17 @@ if ($code -ne 0) {
             Stop-ScheduledTask -TaskName 'mysite-web' -ErrorAction SilentlyContinue
             Start-Sleep -Seconds 2
             $webPort = [int]$config.WebPort
-            $webIds = @(Get-WebPortListenerIds -Port $webPort)
+            $webIds = @(Get-WebPortListenerIds -Port $webPort -LocalAddress $ip)
             foreach ($listenerId in $webIds) {
                 if ($listenerId -le 4 -or $listenerId -eq $PID) { continue }
                 Write-MySiteLog "WebPort ${webPort}: stopping listener PID $listenerId."
                 Stop-Process -Id $listenerId -ErrorAction SilentlyContinue
             }
-            Start-Sleep -Seconds 1
+            $webFreeDeadline = (Get-Date).AddSeconds(10)
+            while ((Get-Date) -lt $webFreeDeadline) {
+                if (@(Get-WebPortListenerIds -Port $webPort -LocalAddress $ip).Count -eq 0) { break }
+                Start-Sleep -Milliseconds 500
+            }
             Start-ScheduledTask -TaskName 'mysite-web'
         } catch {
             Write-MySiteLog "Failed to restart mysite-web: $($_.Exception.Message)"
@@ -135,19 +165,17 @@ if ($code -ne 0) {
     }
 
     Start-Sleep -Seconds 5
-    # Allow restarted HTTP services a brief bounded window to finish binding before the single reprobe.
-    $readyDeadline = (Get-Date).AddSeconds(10)
+    # Allow restarted HTTP services a bounded window to finish binding before the single reprobe.
+    $readyDeadline = (Get-Date).AddSeconds(30)
     while ((Get-Date) -lt $readyDeadline) {
-        $apiReady = (-not $downApi) -or (@(Get-WebPortListenerIds -Port ([int]$config.ApiPort)).Count -gt 0)
-        $webReady = (-not $downWeb) -or (@(Get-WebPortListenerIds -Port ([int]$config.WebPort)).Count -gt 0)
+        $apiReady = (-not $downApi) -or (@(Get-WebPortListenerIds -Port ([int]$config.ApiPort) -LocalAddress $ip).Count -gt 0)
+        $webReady = (-not $downWeb) -or (@(Get-WebPortListenerIds -Port ([int]$config.WebPort) -LocalAddress $ip).Count -gt 0)
         if ($apiReady -and $webReady) { break }
         Start-Sleep -Seconds 1
     }
 
     $reprobeArgs = Build-WatchProbeArgs -ApiUrl $apiUrl -WebUrl $webUrl -CacheRoot $effectiveCacheRoot
-    $null = @(& $config.UvPath @reprobeArgs | ForEach-Object {
-        Write-Host ([string]$_)
-    })
-    $code = $LASTEXITCODE
+    $reprobeResult = Invoke-WatchProbe -ProbeArgs $reprobeArgs
+    $code = $reprobeResult.Code
 }
 exit $code

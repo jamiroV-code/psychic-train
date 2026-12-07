@@ -210,6 +210,23 @@
 .pt-plot .pt-meta {
   color: var(--an-ink-2);
 }
+.pt-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: var(--sp-2);
+}
+.pt-chart-head h3,
+.pt-chart-head__title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--ink-1);
+}
+.analytic-plot .pt-chart-head__title {
+  color: var(--an-ink-1);
+}
 
 /* Lists under the chart: started after anchor, unavailable, show / hide lines. */
 .pt-lines label {

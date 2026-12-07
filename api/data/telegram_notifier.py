@@ -30,9 +30,18 @@ TELEGRAM_API_BASE = "https://api.telegram.org"
 
 _BOT_URL_RE = re.compile(r"https?://api\.telegram\.org\S*", re.IGNORECASE)
 _BOT_TOKEN_PATH_RE = re.compile(r"bot[0-9]{4,}:[A-Za-z0-9_-]{8,}")
-_WIN_PATH_RE = re.compile(r"[A-Za-z]:\\[^\s|\]\)]+")
+_WIN_PATH_RE = re.compile(r"[A-Za-z]:[/\\][^\s|\]\)]+")
 _POSIX_PATH_RE = re.compile(r"(?:^|(?<=[\s=(]))/(?:Users|home|var|tmp|opt|etc|mnt|srv|root)/[^\s|\]\)]+")
 TELEGRAM_MAX_MESSAGE_LEN = 4096
+
+SECRET_ENV_VARS: tuple[str, ...] = (
+    "TELEGRAM_BOT_TOKEN",
+    "TELEGRAM_CHAT_ID",
+    "LSE_API_KEY",
+    "PAIR_TRADING_COINGECKO_DEMO_KEY",
+    "REDDIT_CLIENT_ID",
+    "REDDIT_CLIENT_SECRET",
+)
 
 _NOTIFIER_ERROR_CODES = CLOSED_ERROR_CODES | {"redirect_refused", "not_configured"}
 
@@ -51,12 +60,21 @@ def redact_secrets(
     bot_token: str | None = None,
     chat_id: str | None = None,
 ) -> str:
-    """Strip Telegram bot tokens, API URLs, chat IDs, and local OS paths from arbitrary text."""
+    """Strip Telegram bot tokens, configured API secrets, API URLs, chat IDs, and local OS paths."""
     out = str(text)
+    literals: list[str] = []
     if bot_token:
-        out = out.replace(bot_token, "[REDACTED]")
+        literals.append(bot_token)
     if chat_id:
-        out = out.replace(chat_id, "[REDACTED]")
+        literals.append(chat_id)
+    for var in SECRET_ENV_VARS:
+        val = os.environ.get(var)
+        if isinstance(val, str):
+            stripped = val.strip()
+            if len(stripped) >= 3:
+                literals.append(stripped)
+    for secret in sorted(set(literals), key=len, reverse=True):
+        out = out.replace(secret, "[REDACTED]")
     out = _BOT_URL_RE.sub("[REDACTED_URL]", out)
     out = _BOT_TOKEN_PATH_RE.sub("bot[REDACTED]", out)
     out = _WIN_PATH_RE.sub("[PATH]", out)
@@ -122,6 +140,10 @@ class TelegramNotifier:
             return {"sent": False, "error_code": "not_configured"}
 
         safe_msg = redact_secrets(message, bot_token=token, chat_id=chat_id)
+        if len(safe_msg) >= TELEGRAM_MAX_MESSAGE_LEN:
+            suffix = "... (truncated)"
+            limit = TELEGRAM_MAX_MESSAGE_LEN - 1 - len(suffix)
+            safe_msg = safe_msg[: max(0, limit)] + suffix
         url = f"{TELEGRAM_API_BASE}/bot{token}/sendMessage"
         client_kwargs: dict[str, Any] = {
             "follow_redirects": False,
@@ -226,11 +248,13 @@ class TelegramNotifier:
             count = 1
             prev_state = "inactive"
             prev_last_sent = None
+            prev_severity = severity
         else:
             first_seen = existing["first_seen_utc"]
             count = int(existing["occurrence_count"]) + 1
             prev_state = existing["state"]
             prev_last_sent = existing["last_sent_utc"]
+            prev_severity = str(existing.get("severity") or severity)
 
         payload: dict[str, Any] = {
             "alert_key": alert_key,
@@ -241,19 +265,24 @@ class TelegramNotifier:
         }
 
         if prev_state == "active":
-            self._upsert_alert_row(
-                alert_key=alert_key,
-                severity=severity,
-                state="active",
-                first_seen_utc=first_seen,
-                last_sent_utc=prev_last_sent,
-                occurrence_count=count,
-                resolved_utc=None,
-                payload=payload,
+            should_dedupe = (
+                prev_last_sent is not None
+                and not (severity == "urgent" and prev_severity == "warning")
             )
-            return {"action": "deduped", "sent": False}
+            if should_dedupe:
+                self._upsert_alert_row(
+                    alert_key=alert_key,
+                    severity=severity,
+                    state="active",
+                    first_seen_utc=first_seen,
+                    last_sent_utc=prev_last_sent,
+                    occurrence_count=count,
+                    resolved_utc=None,
+                    payload=payload,
+                )
+                return {"action": "deduped", "sent": False}
 
-        if not immediate and count < self.hysteresis_threshold:
+        if prev_state != "active" and not immediate and count < self.hysteresis_threshold:
             self._upsert_alert_row(
                 alert_key=alert_key,
                 severity=severity,
@@ -277,6 +306,15 @@ class TelegramNotifier:
                 resolved_utc=None,
                 payload=payload,
             )
+            if prev_state != "suppressed_quiet_hours":
+                self._record_notifier_event(
+                    "alert_suppressed_quiet_hours",
+                    dataset_id=dataset_id,
+                    status=severity,
+                    reason=safe_reason,
+                    detail=f"alert_key={alert_key}",
+                    now_utc=now,
+                )
             return {"action": "suppressed_quiet_hours", "sent": False}
 
         lines = [f"[{severity.upper()}] {alert_key}", f"reason={safe_reason}"]
@@ -302,7 +340,134 @@ class TelegramNotifier:
             resolved_utc=None,
             payload=payload,
         )
+        if send_res["sent"]:
+            self._record_notifier_event(
+                "alert_sent",
+                dataset_id=dataset_id,
+                status=severity,
+                reason=safe_reason,
+                detail=f"alert_key={alert_key}",
+                now_utc=now,
+            )
+        elif send_res.get("error_code") != "not_configured":
+            self._record_notifier_event(
+                "alert_send_failed",
+                dataset_id=dataset_id,
+                status=severity,
+                reason=str(send_res.get("error_code") or "unknown_error"),
+                detail=f"alert_key={alert_key}",
+                now_utc=now,
+            )
         return {"action": "sent" if send_res["sent"] else "active_unsent", **send_res}
+
+    def _record_notifier_event(
+        self,
+        event_type: str,
+        *,
+        dataset_id: str | None = None,
+        status: str | None = None,
+        reason: str | None = None,
+        detail: str | None = None,
+        now_utc: datetime | None = None,
+    ) -> None:
+        if not hasattr(self.store, "record_event"):
+            return
+        try:
+            self.store.record_event(
+                event_type,
+                dataset_id=dataset_id,
+                status=status,
+                reason=reason,
+                detail=detail,
+                now_utc=now_utc,
+            )
+        except Exception:
+            pass
+
+    def flush_quiet_hours(self, now_utc: datetime | None = None) -> dict[str, Any]:
+        """Replay warnings suppressed during Brussels quiet hours once quiet hours end."""
+        now = utc_now(now_utc)
+        if is_quiet_hours_brussels(now):
+            return {"flushed": 0, "sent": 0, "reason": "quiet_hours"}
+
+        with self.store.read_conn() as conn:
+            rows = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT * FROM alert_state WHERE state = 'suppressed_quiet_hours' "
+                    "ORDER BY first_seen_utc ASC, alert_key ASC"
+                ).fetchall()
+            ]
+        if not rows:
+            return {"flushed": 0, "sent": 0}
+
+        now_str = iso_z(now)
+        sent_count = 0
+        for row in rows:
+            alert_key = str(row["alert_key"])
+            severity = str(row.get("severity") or "warning")
+            try:
+                payload = json.loads(row["last_payload_json"])
+                if not isinstance(payload, dict):
+                    payload = {}
+            except Exception:
+                payload = {}
+            safe_reason = _safe_reason_code(payload.get("reason"))
+            dataset_id = payload.get("dataset_id")
+            action_required = payload.get("action_required")
+
+            self._record_notifier_event(
+                "alert_requeued",
+                dataset_id=dataset_id,
+                status=severity,
+                reason=safe_reason,
+                detail=f"alert_key={alert_key}",
+                now_utc=now,
+            )
+            lines = [f"[{severity.upper()}] {alert_key}", f"reason={safe_reason}"]
+            if dataset_id:
+                lines.append(f"dataset={dataset_id}")
+            if action_required:
+                lines.append(f"action_required={action_required}")
+            send_res = self.send_text(" | ".join(lines))
+            if send_res["sent"]:
+                sent_count += 1
+                payload.pop("send_error_code", None)
+                self._record_notifier_event(
+                    "alert_sent",
+                    dataset_id=dataset_id,
+                    status=severity,
+                    reason=safe_reason,
+                    detail=f"alert_key={alert_key}",
+                    now_utc=now,
+                )
+            else:
+                payload["send_error_code"] = (
+                    send_res["error_code"]
+                    if send_res.get("error_code") in _NOTIFIER_ERROR_CODES
+                    else "unknown_error"
+                )
+                if send_res.get("error_code") != "not_configured":
+                    self._record_notifier_event(
+                        "alert_send_failed",
+                        dataset_id=dataset_id,
+                        status=severity,
+                        reason=str(send_res.get("error_code") or "unknown_error"),
+                        detail=f"alert_key={alert_key}",
+                        now_utc=now,
+                    )
+            last_sent = now_str if send_res["sent"] else row.get("last_sent_utc")
+            self._upsert_alert_row(
+                alert_key=alert_key,
+                severity=severity,
+                state="active",
+                first_seen_utc=str(row["first_seen_utc"]),
+                last_sent_utc=last_sent,
+                occurrence_count=int(row["occurrence_count"]),
+                resolved_utc=None,
+                payload=payload,
+            )
+        return {"flushed": len(rows), "sent": sent_count}
 
     def resolve_alert(
         self,
@@ -323,12 +488,30 @@ class TelegramNotifier:
         send_res: dict[str, Any] = {"sent": False, "error_code": None}
         if was_sent:
             send_res = self.send_text(f"[RECOVERED] {alert_key} resolved at {now_str}")
-            if not send_res["sent"]:
+            if send_res["sent"]:
+                self._record_notifier_event(
+                    "alert_recovered",
+                    dataset_id=payload.get("dataset_id"),
+                    status="resolved",
+                    reason=payload.get("reason"),
+                    detail=f"alert_key={alert_key}",
+                    now_utc=now,
+                )
+            else:
                 payload["recovery_error_code"] = (
                     send_res["error_code"]
                     if send_res.get("error_code") in _NOTIFIER_ERROR_CODES
                     else "unknown_error"
                 )
+                if send_res.get("error_code") != "not_configured":
+                    self._record_notifier_event(
+                        "alert_send_failed",
+                        dataset_id=payload.get("dataset_id"),
+                        status="recovery",
+                        reason=str(send_res.get("error_code") or "unknown_error"),
+                        detail=f"alert_key={alert_key}",
+                        now_utc=now,
+                    )
 
         self._upsert_alert_row(
             alert_key=alert_key,
@@ -497,42 +680,51 @@ class TelegramNotifier:
             for b in breakers
             if b["state"] != "closed"
         ]
-        budget_parts = [
-            f"{b['budget_key']}:{b['used_units']}/{b['max_units']}@{b['unlock_at_utc']}"
-            for b in budgets
-            if not str(b["budget_key"]).startswith("retry:")
-        ]
+        def _assemble_digest(*, include_idle_pt: bool) -> str:
+            budget_parts = [
+                f"{b['budget_key']}:{b['used_units']}/{b['max_units']}@{b['unlock_at_utc']}"
+                for b in budgets
+                if not str(b["budget_key"]).startswith("retry:")
+                and (
+                    include_idle_pt
+                    or not (str(b["budget_key"]).startswith("pt:") and int(b.get("used_units") or 0) == 0)
+                )
+            ]
 
-        lines = [
-            f"Daily Freshness Digest ({local_date} Europe/Brussels)",
-            f"Datasets: current={counts['current']} warning={counts['warning']} unavailable={counts['unavailable']} bootstrapping={counts['bootstrapping']} paused={counts['turned_off']}",
-            "",
-            "RUNNING:",
-        ]
-        for group, (names, secs) in running_groups.items():
-            sec_str = ", ".join(sorted(secs)) if secs else "background"
-            lines.append(f"• {group}: {', '.join(names)} [{sec_str}]")
+            lines = [
+                f"Daily Freshness Digest ({local_date} Europe/Brussels)",
+                f"Datasets: current={counts['current']} warning={counts['warning']} unavailable={counts['unavailable']} bootstrapping={counts['bootstrapping']} paused={counts['turned_off']}",
+                "",
+                "RUNNING:",
+            ]
+            for group, (names, secs) in running_groups.items():
+                sec_str = ", ".join(sorted(secs)) if secs else "background"
+                lines.append(f"• {group}: {', '.join(names)} [{sec_str}]")
 
-        lines.append("")
-        lines.append("TURNED OFF BY CREATOR:")
-        if turned_off_lines:
-            lines.extend(turned_off_lines)
-        else:
-            lines.append("• none")
-
-        if degraded_lines:
             lines.append("")
-            lines.append("DEGRADED / UNAVAILABLE:")
-            lines.extend(degraded_lines)
+            lines.append("TURNED OFF BY CREATOR:")
+            if turned_off_lines:
+                lines.extend(turned_off_lines)
+            else:
+                lines.append("• none")
 
-        lines.extend([
-            "",
-            f"Auto-healed 24h: {healed_24h}",
-            f"Breakers: {', '.join(open_breakers) if open_breakers else 'none'}",
-            f"Quotas: {', '.join(budget_parts) if budget_parts else 'none'}",
-            f"Action required: {', '.join(actions) if actions else 'none'}",
-        ])
-        text = redact_secrets("\n".join(lines), bot_token=token, chat_id=chat_id)
+            if degraded_lines:
+                lines.append("")
+                lines.append("DEGRADED / UNAVAILABLE:")
+                lines.extend(degraded_lines)
+
+            lines.extend([
+                "",
+                f"Auto-healed 24h: {healed_24h}",
+                f"Breakers: {', '.join(open_breakers) if open_breakers else 'none'}",
+                f"Quotas: {', '.join(budget_parts) if budget_parts else 'none'}",
+                f"Action required: {', '.join(actions) if actions else 'none'}",
+            ])
+            return redact_secrets("\n".join(lines), bot_token=token, chat_id=chat_id)
+
+        text = _assemble_digest(include_idle_pt=True)
+        if len(text) >= TELEGRAM_MAX_MESSAGE_LEN:
+            text = _assemble_digest(include_idle_pt=False)
         if len(text) >= TELEGRAM_MAX_MESSAGE_LEN:
             suffix = "\n... (truncated)"
             text = text[: TELEGRAM_MAX_MESSAGE_LEN - len(suffix) - 1] + suffix
@@ -551,6 +743,8 @@ class TelegramNotifier:
     ) -> dict[str, Any]:
         """Send once per Europe/Brussels calendar day at/after `digest_time_brussels`."""
         now = utc_now(now_utc)
+        if not is_quiet_hours_brussels(now):
+            self.flush_quiet_hours(now_utc=now)
         local_dt = now.astimezone(BRUSSELS_TZ)
         today_brussels = local_dt.date().isoformat()
         if local_dt.time() < digest_time_brussels:

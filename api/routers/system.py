@@ -25,11 +25,18 @@ from api.models.freshness import (
     RetentionStats,
     RollingBudgetStatus,
     SystemDatasetStatus,
+    SystemEventEntry,
     SystemHeartbeatEntry,
     SystemStatusResponse,
     SystemWorkerStatus,
 )
-from api.routers.freshness import HEARTBEAT_THRESHOLD_SECONDS, _heartbeat_age, _now_utc, build_supervisor_summary
+from api.routers.freshness import (
+    HEARTBEAT_THRESHOLD_SECONDS,
+    _heartbeat_age,
+    _now_utc,
+    build_supervisor_summary,
+    maybe_sync_pair_trading_telemetry,
+)
 
 router = APIRouter(prefix="/api/system", tags=["system"])
 
@@ -81,7 +88,7 @@ def get_system_status() -> SystemStatusResponse:
     )
     store = SupervisorStore() if (sup is not None or default_store_path().exists() or pt_has_telemetry) else None
     if store is not None:
-        supervisor_adapters.sync_pair_trading_telemetry(store, now_utc=now)
+        maybe_sync_pair_trading_telemetry(store, sup, now)
 
     states_by_id = {
         row["dataset_id"]: row
@@ -265,6 +272,22 @@ def get_system_status() -> SystemStatusResponse:
     q_count, q_bytes = _dir_stats(root / "quarantine")
     l_count, l_bytes = _dir_stats(root / "logs")
 
+    recent_events: list[SystemEventEntry] = []
+    if store is not None:
+        for ev in store.list_events(limit=50):
+            recent_events.append(
+                SystemEventEntry(
+                    id=int(ev["id"]),
+                    ts_utc=str(ev["ts_utc"]),
+                    event_type=str(ev["event_type"]),
+                    dataset_id=ev.get("dataset_id"),
+                    status=ev.get("status"),
+                    reason=redact_secrets(str(ev["reason"])) if ev.get("reason") else None,
+                    duration_ms=int(ev["duration_ms"]) if ev.get("duration_ms") is not None else None,
+                    detail=redact_secrets(str(ev["detail"])) if ev.get("detail") else None,
+                )
+            )
+
     return SystemStatusResponse(
         server_time=now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         freshness_revision=rev,
@@ -283,4 +306,5 @@ def get_system_status() -> SystemStatusResponse:
             log_files=l_count,
             log_bytes=l_bytes,
         ),
+        recent_events=recent_events,
     )

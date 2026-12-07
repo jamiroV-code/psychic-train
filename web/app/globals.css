@@ -654,7 +654,9 @@
 .chart-status__dot { display: block; width: 9px; height: 9px; border-radius: 50%; background: #b47b12; border: 1px solid currentColor; }
 .chart-status--current .chart-status__dot { background: #2b9b63; }
 .chart-status--unavailable .chart-status__dot { background: #d54c45; }
-.chart-status__detail { display: none; position: absolute; z-index: 15; top: 100%; left: -4rem; width: min(290px, 75vw); padding: 10px; background: var(--sh-1); color: var(--ink-1); border: 1px solid var(--sh-rule); border-radius: var(--radius-sm); font-size: var(--fs-sm); line-height: 1.5; overflow-wrap: anywhere; box-shadow: 0 4px 16px #0003; }
+.chart-status__detail { display: none; position: fixed; z-index: 60; top: 8px; left: 8px; width: min(290px, calc(100vw - 16px)); max-width: calc(100vw - 16px); padding: 10px; background: var(--sh-1); color: var(--ink-1); border: 1px solid var(--sh-rule); border-radius: var(--radius-sm); font-size: var(--fs-sm); line-height: 1.5; overflow-wrap: anywhere; box-shadow: 0 4px 16px #0003; }
+.chart-head__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.chart-head__title-group { display: inline-flex; align-items: center; gap: 0.45rem; min-width: 0; }
 .chart-status[open] .chart-status__detail,
 .chart-status:hover .chart-status__detail,
 .chart-status:focus-within .chart-status__detail { display: block; }
@@ -900,9 +902,6 @@
 }
 .drilldown-dialog::backdrop {
   background: rgb(0 0 0 / 65%);
-}
-.drilldown-dialog .chart-status__detail {
-  left: 0;
 }
 .drilldown-view__header {
   display: flex;
@@ -2584,15 +2583,25 @@
 /* ── RFC-004: Chart header alignment & /system live operations view ───────── */
 .regime-panel__head-row {
   display: flex;
-  align-items: flex-start;
-  gap: var(--sp-2);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  margin-bottom: var(--sp-1);
 }
 .analytic-panel .chart-status,
 .analytic-plot .chart-status {
   color: var(--an-ink-1);
 }
 .regime-panel__head-row .regime-panel__header {
-  flex: 1 1 auto;
+  width: auto;
+  flex: 0 1 auto;
+  margin-bottom: 0;
+}
+.regime-panel__facts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-2);
 }
 .spaghetti-chart__head,
 .btc-leg-chart__head {

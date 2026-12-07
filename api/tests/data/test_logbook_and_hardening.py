@@ -1,0 +1,1001 @@
+"""Chaos & regression tests for the 2-layer secret-safe logbook,
+FreshnessSupervisor scheduler/bootstrapping invariants, TelegramNotifier
+recovery/escalation/quiet-hours flush, adapters, and HTF budget reservation.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import httpx
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from api.data import (
+    cache,
+    ccxt_adapter,
+    freshness,
+    freshness_supervisor,
+    logging_config,
+    refresh_worker,
+    spot_volume_refresh,
+    supervisor_adapters,
+)
+from api.data.dataset_registry import DatasetRegistry, DatasetSpec, REGISTRY, SystemState
+from api.data.freshness_supervisor import DatasetRunResult, FreshnessSupervisor, JobContext, _call_handler
+from api.data.staging_quarantine import prune_bounded_artifacts
+from api.data.supervisor_store import SupervisorStore, iso_z
+from api.data.telegram_notifier import TELEGRAM_MAX_MESSAGE_LEN, TelegramNotifier
+from api.main import app
+from api.scripts import refresh_htf
+from api.tests.pair_trading import no_verdict as nv
+
+
+class FakeClock:
+    def __init__(self, start_utc: datetime, start_mono: float = 100.0) -> None:
+        self.now_utc = start_utc
+        self.now_mono = start_mono
+
+    def utc(self) -> datetime:
+        return self.now_utc
+
+    def mono(self) -> float:
+        return self.now_mono
+
+    def advance(self, seconds: float) -> None:
+        self.now_utc = self.now_utc + timedelta(seconds=seconds)
+        self.now_mono += seconds
+
+
+def _make_tg_transport(sent: list[str]) -> httpx.MockTransport:
+    def handler(req: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(req.content.decode("utf-8"))["text"])
+        return httpx.Response(200, json={"ok": True})
+
+    return httpx.MockTransport(handler)
+
+
+# ---------------------------------------------------------------------------
+# 1. Logbook: SQLite migration, secret redaction, pruning, RotatingFileHandler, API
+# ---------------------------------------------------------------------------
+
+def test_supervisor_events_migration_on_existing_db(isolated_cache, tmp_path):
+    db_path = tmp_path / "state" / "supervisor.sqlite3"
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    # Create legacy v1 DB with ONLY the original 8 tables (no supervisor_events)
+    with sqlite3.connect(db_path) as conn:
+        for name in (
+            "alert_state",
+            "circuit_breakers",
+            "dataset_state",
+            "first_seen_audit",
+            "job_checkpoints",
+            "quarantine_log",
+            "rolling_budgets",
+            "supervisor_heartbeat",
+        ):
+            conn.execute(f"CREATE TABLE {name} (id TEXT PRIMARY KEY)")
+        conn.execute("PRAGMA user_version = 1")
+        conn.commit()
+
+    store = SupervisorStore(db_path)
+    with sqlite3.connect(db_path) as conn:
+        tables = {
+            r[0]
+            for r in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+            ).fetchall()
+        }
+        indexes = {
+            r[0]
+            for r in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='index' AND name NOT LIKE 'sqlite_%'"
+            ).fetchall()
+        }
+    assert "supervisor_events" in tables
+    assert "idx_supervisor_events_ts_id" in indexes
+    row_id = store.record_event("dispatch", dataset_id="btc_1d", status="dispatched")
+    assert row_id >= 1
+
+
+def test_supervisor_events_redaction_truncation_and_rolling_prune(isolated_cache, monkeypatch):
+    secrets = {
+        "TELEGRAM_BOT_TOKEN": "111222333:SecretBotTokenValueXYZ",
+        "TELEGRAM_CHAT_ID": "-100444555666",
+        "LSE_API_KEY": "lse-secret-abc-999",
+        "PAIR_TRADING_COINGECKO_DEMO_KEY": "cg-demo-secret-888",
+        "REDDIT_CLIENT_ID": "reddit-cid-777",
+        "REDDIT_CLIENT_SECRET": "reddit-sec-666",
+    }
+    for k, v in secrets.items():
+        monkeypatch.setenv(k, v)
+
+    store = SupervisorStore()
+    now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+    dirty_detail = (
+        f"tok={secrets['TELEGRAM_BOT_TOKEN']} chat={secrets['TELEGRAM_CHAT_ID']} "
+        f"lse={secrets['LSE_API_KEY']} cg={secrets['PAIR_TRADING_COINGECKO_DEMO_KEY']} "
+        f"rc={secrets['REDDIT_CLIENT_ID']} rs={secrets['REDDIT_CLIENT_SECRET']} "
+        f"url=https://api.telegram.org/bot{secrets['TELEGRAM_BOT_TOKEN']}/sendMessage "
+        r"win1=C:\Users\jamir\AppData\Local\my_site\secret.dat "
+        "win2=D:/secrets/key.txt "
+        + ("x" * 700)
+    )
+    store.record_event(
+        "loop_error",
+        dataset_id="btc_1d",
+        status="error",
+        reason=f"failed C:\\Users\\jamir\\file.py {secrets['LSE_API_KEY']}",
+        duration_ms=42,
+        detail=dirty_detail,
+        now_utc=now,
+    )
+    events = store.list_events(limit=10, dataset_id="btc_1d", event_type="loop_error")
+    assert len(events) == 1
+    ev = events[0]
+    assert len(ev["detail"]) <= 512
+    combined = f"{ev['reason']} {ev['detail']}"
+    for val in secrets.values():
+        assert val not in combined
+    assert "api.telegram.org" not in combined
+    assert "C:\\Users" not in combined
+    assert "D:/secrets" not in combined
+
+    # Rolling prune: deletes >14d rows and bounds to max_rows
+    store.record_event("dispatch", dataset_id="eth_1d", now_utc=now - timedelta(days=15))
+    for i in range(6):
+        store.record_event("dispatch", dataset_id="eth_1d", detail=f"row-{i}", now_utc=now + timedelta(seconds=i))
+    removed_age = store.prune_events(now_utc=now + timedelta(seconds=10), max_rows=5000, retention_days=14)
+    assert removed_age == 1
+    removed_cap = store.prune_events(now_utc=now + timedelta(seconds=10), max_rows=3, retention_days=14)
+    assert removed_cap >= 3
+    remaining = store.list_events(limit=100)
+    assert len(remaining) == 3
+    assert [r["detail"] for r in remaining] == ["row-5", "row-4", "row-3"]
+
+
+def test_rotating_file_handler_secret_redaction_and_pytest_skip(isolated_cache, tmp_path, monkeypatch):
+    # Default call under pytest skips file handler creation while suppressing httpx
+    assert logging_config.configure_service_logging("api") is None
+    assert logging.getLogger("httpx").level >= logging.WARNING
+    assert logging.getLogger("httpcore").level >= logging.WARNING
+
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "999111222:SecretTestTokenXYZ")
+    monkeypatch.setenv("LSE_API_KEY", "lse-top-secret-key")
+    monkeypatch.setenv("REDDIT_CLIENT_SECRET", "reddit-top-secret")
+
+    log_dir = tmp_path / "logs"
+    log_path = logging_config.configure_service_logging("api", log_dir=log_dir, max_bytes=20000, backup_count=2)
+    assert log_path == (log_dir / "api.log").resolve()
+    # Idempotent repeat call
+    assert logging_config.configure_service_logging("api", log_dir=log_dir) == log_path
+
+    test_logger = logging.getLogger("api.tests.logbook_probe")
+    try:
+        test_logger.info(
+            "config url=https://api.telegram.org/bot999111222:SecretTestTokenXYZ/sendMessage path=C:/Users/jamir/key.dat key=lse-top-secret-key"
+        )
+        try:
+            raise RuntimeError(r"failed reading C:\Users\jamir\telegram.dat with reddit-top-secret")
+        except RuntimeError:
+            test_logger.exception("boom during probe")
+    finally:
+        root = logging.getLogger()
+        for h in list(root.handlers):
+            if getattr(h, "_mysite_service", None) == "api":
+                root.removeHandler(h)
+                h.close()
+
+    text = log_path.read_text(encoding="utf-8")
+    assert "999111222:SecretTestTokenXYZ" not in text
+    assert "lse-top-secret-key" not in text
+    assert "reddit-top-secret" not in text
+    assert "api.telegram.org" not in text
+    assert "C:/Users/jamir" not in text
+    assert r"C:\Users\jamir" not in text
+    assert "Z INFO " in text
+    assert "RuntimeError" in text
+
+
+def test_events_endpoint_and_system_status_recent_events_and_sync_throttle(isolated_cache, monkeypatch):
+    monkeypatch.setenv("SCREENER_REFRESH_WORKER", "0")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "555666777:SecretEndpointTok")
+    freshness_supervisor.stop_supervisor()
+
+    now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+    clock = FakeClock(now)
+    store = SupervisorStore()
+    store.record_event(
+        "dispatch",
+        dataset_id="btc_1d",
+        status="dispatched",
+        reason="scheduled",
+        detail="secret=555666777:SecretEndpointTok path=C:\\Users\\jamir\\x",
+        now_utc=now,
+    )
+    store.record_event(
+        "finish",
+        dataset_id="eth_1d",
+        status="current",
+        duration_ms=15,
+        detail="next_refresh_utc=2026-12-06T12:13:00Z",
+        now_utc=now + timedelta(seconds=1),
+    )
+
+    client = TestClient(app)
+    r_all = client.get("/api/freshness/events")
+    assert r_all.status_code == 200
+    events = r_all.json()["events"]
+    assert len(events) == 2
+    assert events[0]["event_type"] == "finish"
+    assert "555666777:SecretEndpointTok" not in json.dumps(events)
+    assert "C:\\Users\\jamir" not in json.dumps(events)
+    assert nv.payload_problems(events) == []
+
+    r_filt = client.get("/api/freshness/events", params={"dataset_id": "btc_1d", "event_type": "dispatch", "limit": 10})
+    assert r_filt.status_code == 200
+    assert len(r_filt.json()["events"]) == 1
+    assert client.get("/api/freshness/events", params={"limit": 201}).status_code == 422
+
+    r_sys = client.get("/api/system/status")
+    assert r_sys.status_code == 200
+    sys_body = r_sys.json()
+    assert len(sys_body["recent_events"]) == 2
+    assert nv.payload_problems(sys_body["recent_events"]) == []
+
+    # Sync throttling when live supervisor is running
+    sync_calls: list[datetime] = []
+
+    def fake_sync(s, now_utc=None, now_mono=None, notifier=None):
+        sync_calls.append(now_utc)
+        return True
+
+    monkeypatch.setattr(supervisor_adapters, "sync_pair_trading_telemetry", fake_sync)
+    sup = FreshnessSupervisor(
+        store=store,
+        registry=DatasetRegistry((REGISTRY.get("btc_1d"),)),
+        utc_clock=clock.utc,
+        mono_clock=clock.mono,
+        initial_delay_seconds=3600.0,
+        handlers={"btc_1d": lambda ctx: DatasetRunResult(status="current")},
+    )
+    sup.start()
+    freshness_supervisor.set_supervisor(sup, disabled_reason=None)
+    try:
+        # First call syncs once
+        assert client.get("/api/system/status").status_code == 200
+        assert len(sync_calls) == 1
+        # Within 10s -> throttled on both /api/system/status and /api/freshness/summary
+        clock.advance(5.0)
+        assert client.get("/api/system/status").status_code == 200
+        assert client.get("/api/freshness/summary").status_code == 200
+        assert len(sync_calls) == 1
+        # Past 10s -> syncs again
+        clock.advance(6.0)
+        assert client.get("/api/system/status").status_code == 200
+        assert len(sync_calls) == 2
+    finally:
+        freshness_supervisor.stop_supervisor()
+
+
+# ---------------------------------------------------------------------------
+# 2. Supervisor Invariants: try...finally, heap_reconcile, starvation, bootstrapping, DAG
+# ---------------------------------------------------------------------------
+
+def test_finish_job_exception_discards_in_flight_reschedules_and_logs_loop_error(isolated_cache, caplog):
+    caplog.set_level(logging.ERROR)
+    store = SupervisorStore()
+    clock = FakeClock(datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc))
+    spec = REGISTRY.get("btc_1d")
+    sup = FreshnessSupervisor(
+        store=store,
+        registry=DatasetRegistry((spec,)),
+        utc_clock=clock.utc,
+        mono_clock=clock.mono,
+        handlers={"btc_1d": lambda ctx: DatasetRunResult(status="current")},
+    )
+    sup.initialize()
+    sup._in_flight.add("btc_1d")
+    sup._scheduled.pop("btc_1d", None)
+
+    orig_upsert = store.upsert_dataset_state
+
+    def boom(**kwargs):
+        raise RuntimeError(r"db failure C:\Users\jamir\secret.db")
+
+    store.upsert_dataset_state = boom  # type: ignore[method-assign]
+    ctx = JobContext(dataset_id="btc_1d", spec=spec, store=store, now_utc=clock.utc())
+    sup._finish_job(ctx, DatasetRunResult(status="current"))
+    store.upsert_dataset_state = orig_upsert  # type: ignore[method-assign]
+
+    assert "btc_1d" not in sup._in_flight
+    assert "btc_1d" in sup._scheduled
+    err_events = store.list_events(dataset_id="btc_1d", event_type="loop_error")
+    assert len(err_events) == 1
+    assert "C:\\Users\\jamir" not in (err_events[0]["detail"] or "")
+    assert "C:\\Users\\jamir" not in caplog.text
+
+
+def test_heap_reconcile_recovers_missing_and_overdue_datasets(isolated_cache):
+    store = SupervisorStore()
+    clock = FakeClock(datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc))
+    sent: list[str] = []
+    notifier = TelegramNotifier(
+        store,
+        bot_token="123456:TokenABC",
+        chat_id="-100999",
+        transport=_make_tg_transport(sent),
+        hysteresis_threshold=1,
+    )
+    spec = DatasetSpec(
+        dataset_id="btc_1d",
+        domain="screener",
+        provider="ccxt",
+        recovery_mode="backfillable",
+        calendar_profile="crypto_24x7",
+        freshness_ttl_seconds=300,
+        stale_after_seconds=900,
+        proactive_lead_seconds=30,
+        priority=1,
+    )
+    runs = {"n": 0}
+
+    def handler(ctx):
+        runs["n"] += 1
+        return DatasetRunResult(status="current")
+
+    sup = FreshnessSupervisor(
+        store=store,
+        registry=DatasetRegistry((spec,)),
+        notifier=notifier,
+        utc_clock=clock.utc,
+        mono_clock=clock.mono,
+        handlers={"btc_1d": handler},
+    )
+    sup.step(wait=True)
+    assert runs["n"] == 1
+
+    # (a) Missing from _scheduled & _in_flight -> heap_reconcile immediately pushes and runs it
+    with sup._lock:
+        sup._scheduled.pop("btc_1d", None)
+    clock.advance(1.0)
+    sup.step(wait=True)
+    assert runs["n"] == 2
+    reconcile_missing = store.list_events(dataset_id="btc_1d", event_type="heap_reconcile")
+    assert any(e["reason"] == "missing_from_schedule" for e in reconcile_missing)
+
+    # (b) Stored next_refresh_utc far in past (> stale_after_seconds=900) while heap due_mono is in future -> nudges + warns
+    with sup._lock:
+        sup._push_schedule_locked("btc_1d", 1, clock.mono() + 5000.0, force=True)
+        store.upsert_dataset_state(
+            dataset_id="btc_1d",
+            domain="screener",
+            recovery_mode="backfillable",
+            status="current",
+            last_success_utc=iso_z(clock.utc() - timedelta(seconds=1500)),
+            next_refresh_utc=iso_z(clock.utc() - timedelta(seconds=1000)),
+            now_utc=clock.utc(),
+        )
+    clock.advance(1.0)
+    sup.step(wait=True)
+    assert runs["n"] == 3
+    reconcile_overdue = store.list_events(dataset_id="btc_1d", event_type="heap_reconcile")
+    assert any(e["reason"] == "schedule_overdue" for e in reconcile_overdue)
+    assert any("schedule_overdue" in m for m in sent)
+
+
+def test_enqueue_symbol_does_not_starve_full_screener_or_leak_15m_to_btc_1d(isolated_cache, monkeypatch):
+    store = SupervisorStore()
+    clock = FakeClock(datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc))
+    specs = (REGISTRY.get("screener_ohlcv"), REGISTRY.get("btc_1d"), REGISTRY.get("eth_1d"))
+    seen_screener: list[tuple] = []
+
+    def handle_screener(ctx):
+        seen_screener.append((clock.mono(), ctx.symbols))
+        return DatasetRunResult(status="current")
+
+    sup = FreshnessSupervisor(
+        store=store,
+        registry=DatasetRegistry(specs),
+        utc_clock=clock.utc,
+        mono_clock=clock.mono,
+        handlers={
+            "screener_ohlcv": handle_screener,
+            "btc_1d": lambda ctx: DatasetRunResult(status="current"),
+            "eth_1d": lambda ctx: DatasetRunResult(status="current"),
+        },
+    )
+    sup.step(wait=True)
+    assert len(seen_screener) == 1 and seen_screener[0][1] == ()
+    # screener_ohlcv ttl=180, lead=30 -> full pass due at t + 150s (mono=250.0)
+
+    # At t+100s, targeted 15m symbol enqueue runs SOL 15m, must NOT target btc_1d/eth_1d, and must NOT reset full pass!
+    clock.advance(100.0)
+    targeted = sup.enqueue_symbol("screener", "SOL", timeframe="15m")
+    assert targeted == ["screener_ohlcv"]
+    btc_targeted = sup.enqueue_symbol("screener", "BTC", timeframe="15m")
+    assert btc_targeted == ["screener_ohlcv"]
+    sup.step(wait=True)
+    assert len(seen_screener) == 2 and set(seen_screener[1][1]) == {("BTC", "15m"), ("SOL", "15m")}
+
+    # At t+150s (50s later, NOT 150s later!), full pass runs!
+    clock.advance(50.0)
+    sup.step(wait=True)
+    assert len(seen_screener) == 3 and seen_screener[2][1] == ()
+
+    # And run_btc_1d always runs "1d" even if ctx.symbols had "15m"
+    fetched: list[tuple[str, str]] = []
+    monkeypatch.setattr(ccxt_adapter, "retry_markets_if_latched", lambda: False)
+    monkeypatch.setattr(refresh_worker, "pair_is_fresh", lambda *a: False)
+
+    def fake_fetch(sym, tf, exchange=None):
+        fetched.append((sym, tf))
+        return type("Res", (), {"status": "ok", "df": pd.DataFrame()})()
+
+    monkeypatch.setattr(refresh_worker, "_default_fetch", fake_fetch)
+    monkeypatch.setattr(cache, "ohlcv_footer_stats", lambda s, t: (0, None))
+    ctx_bad = JobContext(
+        dataset_id="btc_1d",
+        spec=REGISTRY.get("btc_1d"),
+        store=store,
+        now_utc=clock.utc(),
+        symbols=(("BTC", "15m"),),
+    )
+    supervisor_adapters.run_btc_1d(ctx_bad)
+    assert fetched == [("BTC", "1d"), ("BTC", "1w")]
+
+
+def test_repush_in_flight_cooldown_does_not_ignore_finish_job_schedule(isolated_cache):
+    store = SupervisorStore()
+    clock = FakeClock(datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc))
+    spec = REGISTRY.get("screener_ohlcv")
+    sup = FreshnessSupervisor(
+        store=store,
+        registry=DatasetRegistry((spec,)),
+        utc_clock=clock.utc,
+        mono_clock=clock.mono,
+        handlers={"screener_ohlcv": lambda ctx: DatasetRunResult(status="current")},
+    )
+    sup.initialize()
+    # Pop batch -> screener_ohlcv is now in _in_flight
+    batch = sup._pop_due_batch()
+    assert len(batch) == 1
+    assert "screener_ohlcv" in sup._in_flight
+
+    # Simulate enqueue while in-flight -> _pop_due_batch puts (1, now_mono + 0.5) repush into _scheduled
+    sup.enqueue_dataset("screener_ohlcv", force=False, reason="manual")
+    # Drain the forced/pending queue check as if a second trigger happened without queued symbols
+    sup._pop_due_batch()
+    assert sup._scheduled["screener_ohlcv"][1] == pytest.approx(clock.mono() + 0.5)
+
+    # Clear pending reason/forced and finish the in-flight job -> must overwrite 0.5s repush with full ~150s schedule!
+    with sup._lock:
+        sup._forced.discard("screener_ohlcv")
+        sup._queued_symbols.clear()
+        sup._queued_gaps.clear()
+    sup._finish_job(batch[0], DatasetRunResult(status="current"))
+    assert sup._scheduled["screener_ohlcv"][1] >= clock.mono() + 140.0
+
+
+def test_bootstrapping_exits_on_p1_warning_unavailable_timeout_and_turned_off(isolated_cache, monkeypatch):
+    clock = FakeClock(datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc))
+    p1_a = DatasetSpec("p1_a", "screener", "ccxt", "backfillable", "crypto_24x7", 180, 3600, 30, 1)
+    p1_b = DatasetSpec("p1_b", "equities", "lse", "backfillable", "xnys_cash", 180, 3600, 30, 1)
+    reg = DatasetRegistry((p1_a, p1_b))
+
+    # 1. Warning without last_bar_utc + unavailable -> exits bootstrapping
+    store1 = SupervisorStore()
+    sup1 = FreshnessSupervisor(
+        store=store1,
+        registry=reg,
+        utc_clock=clock.utc,
+        mono_clock=clock.mono,
+        handlers={
+            "p1_a": lambda ctx: DatasetRunResult(status="warning", reason="degraded"),
+            "p1_b": lambda ctx: DatasetRunResult(status="unavailable", reason="network_error"),
+        },
+    )
+    sup1.step(wait=True)
+    assert sup1.bootstrapping is False
+    assert any(e["event_type"] == "bootstrapping_change" for e in store1.list_events())
+
+    # 2. Timeout fallback -> exits bootstrapping after 120s even if P1 never ran
+    store2 = SupervisorStore(isolated_cache / "state" / "sup2.sqlite3")
+    sup2 = FreshnessSupervisor(
+        store=store2,
+        registry=reg,
+        utc_clock=clock.utc,
+        mono_clock=clock.mono,
+        initial_delay_seconds=600.0,
+        bootstrap_timeout_seconds=120.0,
+    )
+    sup2.initialize()
+    assert sup2.bootstrapping is True
+    clock.advance(121.0)
+    sup2.step(wait=True)
+    assert sup2.bootstrapping is False
+
+    # 3. Turning off remaining P1 via _record_turned_off_locked refreshes bootstrapping
+    store3 = SupervisorStore(isolated_cache / "state" / "sup3.sqlite3")
+    sup3 = FreshnessSupervisor(
+        store=store3,
+        registry=reg,
+        utc_clock=clock.utc,
+        mono_clock=clock.mono,
+        initial_delay_seconds=600.0,
+        bootstrap_timeout_seconds=600.0,
+    )
+    sup3.initialize()
+    assert sup3.bootstrapping is True
+    turned_off_states = {
+        "p1_a": SystemState("p1_a", "dataset", "A", "G", ("/",), "turned_off_manual", False, reason="off"),
+        "p1_b": SystemState("p1_b", "dataset", "B", "G", ("/",), "turned_off_manual", False, reason="off"),
+    }
+    monkeypatch.setattr(sup3, "_system_states", lambda: turned_off_states)
+    with sup3._lock:
+        sup3._record_turned_off_locked(p1_a, turned_off_states["p1_a"], clock.utc())
+    assert sup3.bootstrapping is False
+
+
+def test_dag_propagation_does_not_rerun_derived_every_150s_tick(isolated_cache):
+    store = SupervisorStore()
+    clock = FakeClock(datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc))
+    specs = (
+        DatasetSpec("screener_ohlcv", "screener", "ccxt", "backfillable", "crypto_24x7", 180, 3600, 30, 1),
+        DatasetSpec("htf_evidence", "bitcoin_context", "htf", "backfillable", "macro_lag_2bd", 86400, 259200, 900, 2, upstream_ids=("screener_ohlcv",)),
+    )
+    htf_runs = {"n": 0}
+    sup = FreshnessSupervisor(
+        store=store,
+        registry=DatasetRegistry(specs),
+        utc_clock=clock.utc,
+        mono_clock=clock.mono,
+        priority_stagger_seconds=0.0,
+        handlers={
+            "screener_ohlcv": lambda ctx: DatasetRunResult(status="current", updated=True),
+            "htf_evidence": lambda ctx: htf_runs.__setitem__("n", htf_runs["n"] + 1) or DatasetRunResult(status="current", updated=True),
+        },
+    )
+    sup.step(wait=True)
+    assert htf_runs["n"] == 1
+
+    # Advance 150s -> screener_ohlcv runs with updated=True; htf_evidence MUST NOT re-run (TTL=86400s)
+    clock.advance(150.0)
+    sup.step(wait=True)
+    assert htf_runs["n"] == 1
+
+
+def test_call_handler_does_not_swallow_internal_typeerror(isolated_cache):
+    store = SupervisorStore()
+    spec = REGISTRY.get("btc_1d")
+    ctx = JobContext(dataset_id="btc_1d", spec=spec, store=store, now_utc=datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc))
+
+    calls = {"n": 0}
+
+    def bad_handler(c):
+        calls["n"] += 1
+        raise TypeError("internal bad type")
+
+    with pytest.raises(TypeError, match="internal bad type"):
+        _call_handler(bad_handler, ctx)
+    assert calls["n"] == 1
+    assert _call_handler(lambda: DatasetRunResult(status="current"), ctx).status == "current"
+
+
+def test_pair_is_fresh_rejects_stale_bars_and_adapters_populate_last_bar_utc(isolated_cache, monkeypatch):
+    now = pd.Timestamp("2026-12-06T12:00:00Z")
+    # Write old bars (10 days old) with a brand-new fetched_at -> pair_is_fresh MUST return False!
+    old_ts = pd.Timestamp("2026-11-20T00:00:00Z")
+    df_old = pd.DataFrame([
+        {"timestamp": old_ts, "open": 1.0, "high": 2.0, "low": 0.5, "close": 1.5, "volume": 10.0, "source": "hyperliquid"}
+    ])
+    cache.write_ohlcv("BTC", "15m", df_old, fetched_at=now - pd.Timedelta(seconds=30))
+    assert refresh_worker.pair_is_fresh("BTC", "15m", now) is False
+
+    # run_screener_ohlcv uses live _now() and populates last_bar_utc across current/warning/unavailable
+    monkeypatch.setattr(ccxt_adapter, "_now", lambda: now)
+    monkeypatch.setattr(ccxt_adapter, "retry_markets_if_latched", lambda: False)
+    monkeypatch.setattr(refresh_worker, "_default_symbols", lambda: ["BTC"])
+    monkeypatch.setattr(refresh_worker, "_default_universe", lambda: [])
+    monkeypatch.setattr(refresh_worker, "BENCHMARK_SYMBOLS", ("BTC",))
+    monkeypatch.setattr(refresh_worker, "TICK_TIMEFRAMES", ("15m",))
+    monkeypatch.setattr(refresh_worker, "pair_is_fresh", lambda *a: False)
+    monkeypatch.setattr(
+        refresh_worker,
+        "_default_fetch",
+        lambda sym, tf, exchange=None: type("Res", (), {"status": "unavailable", "df": pd.DataFrame()})(),
+    )
+    ctx = JobContext(dataset_id="screener_ohlcv", spec=REGISTRY.get("screener_ohlcv"), store=SupervisorStore(), now_utc=now.to_pydatetime())
+    res_unavail = supervisor_adapters.run_screener_ohlcv(ctx)
+    assert res_unavail.status == "unavailable"
+    assert res_unavail.last_bar_utc == "2026-11-20T00:00:00Z"
+
+    # run_attention_discovery returns warning when symbols non-empty and total_ok == 0 (fact only)
+    monkeypatch.setattr(spot_volume_refresh, "_default_symbols", lambda: ["BTC"])
+    monkeypatch.setattr(
+        spot_volume_refresh,
+        "refresh_once",
+        lambda *a, **k: {"binance": {"written": 0, "ok": 0, "skipped": 0, "fact": 1, "failed": 0}},
+    )
+    ctx_att = JobContext(dataset_id="attention_discovery", spec=REGISTRY.get("attention_discovery"), store=SupervisorStore(), now_utc=now.to_pydatetime())
+    res_att = supervisor_adapters.run_attention_discovery(ctx_att)
+    assert res_att.status == "warning"
+    assert res_att.reason == "no_venue_data"
+
+
+# ---------------------------------------------------------------------------
+# 3. Notifier & HTF: retry active_unsent, escalation, clamp, quiet-hours flush, bg-etf
+# ---------------------------------------------------------------------------
+
+def test_notifier_active_unsent_retries_warning_to_urgent_escalates_and_clamps(isolated_cache):
+    store = SupervisorStore()
+    sent: list[str] = []
+    fail_mode = {"fail": True}
+
+    def flaky_transport(req: httpx.Request) -> httpx.Response:
+        if fail_mode["fail"]:
+            raise httpx.ConnectError("down", request=req)
+        sent.append(json.loads(req.content.decode("utf-8"))["text"])
+        return httpx.Response(200, json={"ok": True})
+
+    notifier = TelegramNotifier(
+        store,
+        bot_token="123456:TokenXYZ",
+        chat_id="-100123",
+        transport=httpx.MockTransport(flaky_transport),
+        hysteresis_threshold=1,
+    )
+    day_utc = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+    night_utc = datetime(2026, 12, 6, 23, 30, tzinfo=timezone.utc)
+
+    # 1. Failed send -> active_unsent; next record_fault after network heals MUST retry instead of deduping!
+    r1 = notifier.record_fault("dataset:btc_1d", severity="warning", reason="timeout", now_utc=day_utc)
+    assert r1["action"] == "active_unsent"
+    fail_mode["fail"] = False
+    r2 = notifier.record_fault("dataset:btc_1d", severity="warning", reason="timeout", now_utc=day_utc + timedelta(seconds=10))
+    assert r2["action"] == "sent" and r2["sent"] is True
+    assert len(sent) == 1
+
+    # 2. Escalation warning -> urgent sends immediately even during quiet hours!
+    r3 = notifier.record_fault("dataset:btc_1d", severity="urgent", reason="auth_error", action_required="set-api-key", now_utc=night_utc)
+    assert r3["action"] == "sent" and r3["sent"] is True
+    assert len(sent) == 2 and "[URGENT]" in sent[1]
+
+    # 3. >4096 char send_text clamps cleanly to < 4096
+    res_long = notifier.send_text("A" * 5000)
+    assert res_long["sent"] is True
+    assert len(sent[-1]) <= TELEGRAM_MAX_MESSAGE_LEN - 1
+
+    # 4. Digest filters idle 0-used pt:* budgets when needed to stay < 4096 chars
+    for i in range(80):
+        store.upsert_budget_snapshot(
+            budget_key=f"pt:idle_host_{i:02d}_long_name_for_overflow",
+            window_seconds=60,
+            max_units=100,
+            used_units=0,
+            window_started_utc="2026-12-06T11:59:00Z",
+            unlock_at_utc="2026-12-06T12:00:00Z",
+            last_attempt_utc="2026-12-06T11:59:00Z",
+        )
+    store.upsert_budget_snapshot(
+        budget_key="pt:active_host",
+        window_seconds=60,
+        max_units=100,
+        used_units=42,
+        window_started_utc="2026-12-06T11:59:00Z",
+        unlock_at_utc="2026-12-06T12:00:00Z",
+        last_attempt_utc="2026-12-06T12:00:00Z",
+    )
+    digest = notifier.build_digest_message(now_utc=day_utc)
+    assert len(digest) < TELEGRAM_MAX_MESSAGE_LEN
+    assert "pt:active_host:42/100" in digest
+    assert "pt:idle_host_00_long_name_for_overflow" not in digest
+
+
+def test_quiet_hours_flush_after_0700_brussels(isolated_cache):
+    store = SupervisorStore()
+    sent: list[str] = []
+    notifier = TelegramNotifier(
+        store,
+        bot_token="123456:TokenXYZ",
+        chat_id="-100123",
+        transport=_make_tg_transport(sent),
+        hysteresis_threshold=1,
+    )
+    night_utc = datetime(2026, 12, 6, 23, 30, tzinfo=timezone.utc)   # 00:30 Brussels
+    morning_utc = datetime(2026, 12, 7, 6, 5, tzinfo=timezone.utc)  # 07:05 Brussels (CET = UTC+1)
+
+    res = notifier.record_fault("dataset:quiet_item", severity="warning", reason="http_5xx", dataset_id="fred_liquidity", now_utc=night_utc)
+    assert res["action"] == "suppressed_quiet_hours"
+    # Repeat fault calls during quiet hours must NOT emit duplicate alert_suppressed_quiet_hours events
+    res_repeat = notifier.record_fault(
+        "dataset:quiet_item",
+        severity="warning",
+        reason="http_5xx",
+        dataset_id="fred_liquidity",
+        now_utc=night_utc + timedelta(seconds=15),
+    )
+    assert res_repeat["action"] == "suppressed_quiet_hours"
+    assert len(store.list_events(event_type="alert_suppressed_quiet_hours")) == 1
+    assert sent == []
+
+    # Still quiet at 00:35 Brussels -> flush_quiet_hours is a no-op
+    assert notifier.flush_quiet_hours(night_utc + timedelta(minutes=5))["flushed"] == 0
+
+    # At 07:05 Brussels -> flush_quiet_hours replays the suppressed warning once
+    flushed = notifier.flush_quiet_hours(morning_utc)
+    assert flushed == {"flushed": 1, "sent": 1}
+    assert len(sent) == 1
+    assert "dataset:quiet_item" in sent[0]
+    ev_types = [e["event_type"] for e in store.list_events(limit=20)]
+    assert "alert_suppressed_quiet_hours" in ev_types
+    assert "alert_requeued" in ev_types
+    assert "alert_sent" in ev_types
+
+
+def test_persistent_warning_without_action_required_notifies_after_hysteresis_and_recovers(isolated_cache):
+    store = SupervisorStore()
+    clock = FakeClock(datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc))
+    sent: list[str] = []
+    notifier = TelegramNotifier(
+        store,
+        bot_token="123456:TokenXYZ",
+        chat_id="-100123",
+        transport=_make_tg_transport(sent),
+        hysteresis_threshold=2,
+    )
+    spec = DatasetSpec("btc_1d", "screener", "ccxt", "backfillable", "crypto_24x7", 300, 3600, 30, 1)
+    mode = {"status": "warning"}
+
+    from datetime import time as dtime
+
+    sup = FreshnessSupervisor(
+        store=store,
+        registry=DatasetRegistry((spec,)),
+        notifier=notifier,
+        utc_clock=clock.utc,
+        mono_clock=clock.mono,
+        base_retry_backoff_seconds=30.0,
+        digest_time_brussels=dtime(23, 59),
+        handlers={
+            "btc_1d": lambda ctx: DatasetRunResult(
+                status=mode["status"],
+                reason="partial_symbol_failure" if mode["status"] == "warning" else None,
+            )
+        },
+    )
+    # 1st warning -> pending_hysteresis (no Telegram message)
+    sup.step(wait=True)
+    assert sent == []
+    # 2nd warning -> notifies [WARNING]
+    clock.advance(31.0)
+    sup.step(wait=True)
+    assert len(sent) == 1 and "[WARNING] dataset:btc_1d" in sent[0]
+    # Recovery -> notifies [RECOVERED]
+    mode["status"] = "current"
+    clock.advance(61.0)
+    sup.step(wait=True)
+    assert len(sent) == 2 and "[RECOVERED] dataset:btc_1d" in sent[1]
+
+
+def test_bg_etf_budget_migration_on_initialize_and_refresh_htf_reservation(isolated_cache, tmp_path, monkeypatch):
+    legacy_dir = tmp_path / "localapp" / "my_site" / "htf-budget"
+    legacy_dir.mkdir(parents=True)
+    legacy_db = legacy_dir / "budget.sqlite3"
+    t0 = datetime(2026, 12, 6, 10, 0, tzinfo=timezone.utc)
+    with sqlite3.connect(legacy_db) as conn:
+        conn.execute("CREATE TABLE attempts(provider TEXT PRIMARY KEY, attempted REAL NOT NULL)")
+        conn.execute("INSERT INTO attempts VALUES('bg-etf', ?)", (t0.timestamp(),))
+        conn.commit()
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "localapp"))
+
+    store = SupervisorStore()
+    sup = FreshnessSupervisor(
+        store=store,
+        registry=DatasetRegistry((REGISTRY.get("btc_1d"),)),
+        initial_delay_seconds=3600.0,
+        handlers={"btc_1d": lambda ctx: DatasetRunResult(status="current")},
+    )
+    sup.initialize()
+    row = store.get_budget("bg-etf")
+    assert row is not None and row["used_units"] == 1
+
+    # Direct reserve_etf_request with store= reserves in SupervisorStore without touching legacy DB again
+    assert refresh_htf.reserve_etf_request(t0 + timedelta(hours=1), store=store) is False
+    assert refresh_htf.reserve_etf_request(t0 + timedelta(hours=25), store=store) is True
+    row2 = store.get_budget("bg-etf")
+    assert row2["used_units"] == 1
+    assert row2["window_started_utc"] == "2026-12-07T11:00:00Z"
+
+
+def test_sync_pair_trading_telemetry_ignores_zero_errors_message_so_halted_surfaces(isolated_cache):
+    store = SupervisorStore()
+    now = datetime(2026, 12, 6, 22, 30, tzinfo=timezone.utc)
+    pt_root = cache.cache_root() / "pair_trading"
+    (pt_root / "_collector").mkdir(parents=True, exist_ok=True)
+    (pt_root / "_status").mkdir(parents=True, exist_ok=True)
+
+    (pt_root / "_collector" / "heartbeat.json").write_text(
+        json.dumps({
+            "pid": 4321,
+            "started_at": iso_z(now - timedelta(minutes=10)),
+            "last_tick": iso_z(now - timedelta(seconds=10)),
+            "last_error": {
+                "at": iso_z(now - timedelta(seconds=10)),
+                "message": "bars-1m: bars 1m: 0 errors",
+            },
+        }),
+        encoding="utf-8",
+    )
+    (pt_root / "_status" / "bybit-spot.json").write_text(
+        json.dumps({
+            "last_attempt_at": iso_z(now - timedelta(seconds=10)),
+            "last_success_at": iso_z(now - timedelta(minutes=5)),
+            "unavailable_since": iso_z(now - timedelta(minutes=2)),
+            "reason": "host halted by the ledger",
+        }),
+        encoding="utf-8",
+    )
+
+    assert supervisor_adapters.sync_pair_trading_telemetry(store, now_utc=now) is True
+    col = store.get_dataset_state("pair_trading_collector")
+    assert col is not None
+    assert col["status"] == "warning"
+    assert col["reason"] == "halted"
+
+
+def test_cached_only_skips_refresh_hook_for_known_bad_symbols_and_dedups_fallbacks(isolated_cache, monkeypatch):
+    hook_calls: list[tuple[str, str]] = []
+    monkeypatch.setattr(ccxt_adapter, "_known_bad_symbols", {"PIEVERSE"})
+    monkeypatch.setattr(ccxt_adapter, "_refresh_hook", lambda s, tf: hook_calls.append((s, tf)))
+    monkeypatch.setenv("SCREENER_FALLBACK_PROVIDERS", "gate,mexc")
+
+    with ccxt_adapter.cached_reads_only():
+        # Known bad symbol with empty primary & fallback caches -> 0 refresh_hook calls
+        res_bad = ccxt_adapter.fetch_ohlcv("PIEVERSE", "15m")
+        assert res_bad.status == "bad_symbol"
+        assert res_bad.note is None
+        assert hook_calls == []
+
+        # Unknown (not yet in _known_bad_symbols) with empty caches -> hook called at most once across fallbacks
+        res_new = ccxt_adapter.fetch_ohlcv("NEWCOIN", "15m")
+        assert res_new.status == "unavailable"
+        assert hook_calls == [("NEWCOIN", "15m")]
+
+
+def test_enqueue_symbol_coalesces_page_reads_and_btc_1d_no_duplicate_run(isolated_cache):
+    store = SupervisorStore()
+    clock = FakeClock(datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc))
+    specs = (REGISTRY.get("screener_ohlcv"), REGISTRY.get("btc_1d"))
+    runs: list[tuple[str, tuple]] = []
+
+    sup = FreshnessSupervisor(
+        store=store,
+        registry=DatasetRegistry(specs),
+        utc_clock=clock.utc,
+        mono_clock=clock.mono,
+        initial_delay_seconds=30.0,
+        handlers={
+            "screener_ohlcv": lambda ctx: runs.append(("screener_ohlcv", ctx.symbols)) or DatasetRunResult(status="current"),
+            "btc_1d": lambda ctx: runs.append(("btc_1d", ctx.symbols)) or DatasetRunResult(status="current"),
+        },
+    )
+    sup.initialize()
+
+    # Targeted force=False symbol_enqueue before cold boot runs -> coalesces within 0.75s batch window
+    sup.enqueue_symbol("screener", "BTC", timeframe="1d", force=False)
+    sup.enqueue_symbol("screener", "ETH", timeframe="15m", force=False)
+    sup.enqueue_symbol("screener", "SOL", timeframe="15m", force=False)
+    # Before 0.75s elapses, step() does not fire early micro-jobs
+    sup.step(wait=True)
+    assert runs == []
+
+    # At +0.75s: runs one batched screener_ohlcv job AND one btc_1d job
+    clock.advance(0.75)
+    sup.step(wait=True)
+    screener_runs = [r for r in runs if r[0] == "screener_ohlcv"]
+    btc_runs = [r for r in runs if r[0] == "btc_1d"]
+    assert len(screener_runs) == 1
+    assert set(screener_runs[0][1]) == {("BTC", "1d"), ("ETH", "15m"), ("SOL", "15m")}
+    assert len(btc_runs) == 1
+
+    # Advance past cold-boot delay (30s) -> btc_1d MUST NOT run a duplicate back-to-back run!
+    clock.advance(35.0)
+    sup.step(wait=True)
+    btc_runs_after = [r for r in runs if r[0] == "btc_1d"]
+    assert len(btc_runs_after) == 1
+    # And btc_1d's next scheduled run is ~780s in the future (900 - 120), NOT in the past
+    assert sup._scheduled["btc_1d"][1] > clock.mono() + 700.0
+
+
+def test_run_screener_ohlcv_refreshes_soon_to_expire_forming_pairs_on_scheduled_sweep(isolated_cache, monkeypatch):
+    now = pd.Timestamp("2026-12-06T12:04:00Z")
+    # Write FIL 1h fetched 200s ago (FORMING_TTL=300s -> 100s remaining < 150s cadence!)
+    df_fil = pd.DataFrame([
+        {"timestamp": pd.Timestamp("2026-12-06T12:00:00Z"), "open": 1.0, "high": 2.0, "low": 0.5, "close": 1.5, "volume": 10.0, "source": "hyperliquid"}
+    ])
+    cache.write_ohlcv("FIL", "1h", df_fil, fetched_at=now - pd.Timedelta(seconds=200))
+    # Write BTC 1h fetched 10s ago (290s remaining > 150s -> still fresh!)
+    cache.write_ohlcv("BTC", "1h", df_fil, fetched_at=now - pd.Timedelta(seconds=10))
+
+    monkeypatch.setattr(ccxt_adapter, "_now", lambda: now)
+    monkeypatch.setattr(ccxt_adapter, "retry_markets_if_latched", lambda: False)
+    monkeypatch.setattr(refresh_worker, "_default_symbols", lambda: ["FIL", "BTC"])
+    monkeypatch.setattr(refresh_worker, "_default_universe", lambda: [])
+    monkeypatch.setattr(refresh_worker, "BENCHMARK_SYMBOLS", ("BTC",))
+    monkeypatch.setattr(refresh_worker, "TICK_TIMEFRAMES", ("1h",))
+
+    fetched: list[tuple[str, str]] = []
+
+    def fake_fetch(sym, tf, exchange=None):
+        fetched.append((sym, tf))
+        return type("Res", (), {"status": "ok", "df": df_fil})()
+
+    monkeypatch.setattr(refresh_worker, "_default_fetch", fake_fetch)
+
+    ctx = JobContext(
+        dataset_id="screener_ohlcv",
+        spec=REGISTRY.get("screener_ohlcv"),
+        store=SupervisorStore(),
+        now_utc=now.to_pydatetime(),
+        force=False,
+        symbols=(),
+    )
+    res = supervisor_adapters.run_screener_ohlcv(ctx)
+    assert res.status == "current"
+    assert fetched == [("FIL", "1h")]
+
+
+def test_probe_api_survives_single_transient_timeout_and_flags_repeated_timeouts(isolated_cache):
+    from api.scripts import probe_api_health
+
+    assert probe_api_health.DEFAULT_TIMEOUT_SECONDS == 8.0
+    store = SupervisorStore()
+    sent: list[str] = []
+    notifier = TelegramNotifier(
+        store,
+        bot_token="123456:TokenXYZ",
+        chat_id="-100123",
+        transport=_make_tg_transport(sent),
+        hysteresis_threshold=1,
+    )
+    now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+
+    # 1. Single transient TimeoutException -> retried once and succeeds with 0 alerts
+    calls = {"n": 0}
+
+    def flaky_timeout(req: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise httpx.ReadTimeout("slow health", request=req)
+        return httpx.Response(200, json={"status": "ok"})
+
+    r_ok = probe_api_health.probe_once(
+        base_url="http://100.64.0.10:8000",
+        store=store,
+        notifier=notifier,
+        transport=httpx.MockTransport(flaky_timeout),
+        now_utc=now,
+    )
+    assert calls["n"] == 2
+    assert r_ok["ok"] is True and r_ok["exit_code"] == 0
+    assert sent == []
+
+    # 2. Repeated TimeoutException on both attempts -> flags timeout
+    def always_timeout(req: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("hung", request=req)
+
+    r_down = probe_api_health.probe_once(
+        base_url="http://100.64.0.10:8000",
+        store=store,
+        notifier=notifier,
+        transport=httpx.MockTransport(always_timeout),
+        now_utc=now + timedelta(seconds=30),
+    )
+    assert r_down["ok"] is False and r_down["exit_code"] == 1
+    assert r_down["reason"] == "timeout"
+    assert len(sent) == 1 and "reason=timeout" in sent[0]

@@ -23,6 +23,7 @@ from typing import Any
 
 import httpx
 
+from api.data import logging_config
 from api.data.pair_trading.budget import _pid_alive
 from api.data.supervisor_store import SupervisorStore, default_store_path, parse_utc
 from api.data.telegram_notifier import TelegramNotifier
@@ -35,7 +36,7 @@ PAIR_COLLECTOR_ALERT_KEY = "system:pair_collector_down"
 DEFAULT_HEARTBEAT_THRESHOLD_SECONDS = 120.0
 DEFAULT_PAIR_HEARTBEAT_THRESHOLD_SECONDS = 300.0
 DEFAULT_HYSTERESIS = 1
-DEFAULT_TIMEOUT_SECONDS = 5.0
+DEFAULT_TIMEOUT_SECONDS = 8.0
 
 
 def _probe_api(
@@ -48,21 +49,27 @@ def _probe_api(
 ) -> str | None:
     health_url = f"{base_url.rstrip('/')}/api/health"
     reason: str | None = None
-    try:
-        with httpx.Client(**client_kwargs) as client:
-            resp = client.get(health_url)
-        if resp.status_code != 200:
-            reason = f"http_{resp.status_code}"
-        else:
-            doc = resp.json()
-            if not isinstance(doc, dict) or doc.get("status") != "ok":
-                reason = "invalid_health_payload"
-    except httpx.TimeoutException:
-        reason = "timeout"
-    except httpx.HTTPError:
-        reason = "network_error"
-    except ValueError:
-        reason = "invalid_health_payload"
+    for attempt in range(2):
+        try:
+            with httpx.Client(**client_kwargs) as client:
+                resp = client.get(health_url)
+            if resp.status_code != 200:
+                reason = f"http_{resp.status_code}"
+            else:
+                doc = resp.json()
+                if not isinstance(doc, dict) or doc.get("status") != "ok":
+                    reason = "invalid_health_payload"
+            break
+        except httpx.TimeoutException:
+            if attempt == 0:
+                continue
+            reason = "timeout"
+        except httpx.HTTPError:
+            reason = "network_error"
+            break
+        except ValueError:
+            reason = "invalid_health_payload"
+            break
 
     if reason is None and os.environ.get("SCREENER_REFRESH_WORKER") != "0":
         hb = store.get_heartbeat("freshness-supervisor")
@@ -276,6 +283,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)sZ %(levelname)s %(message)s")
+    logging_config.configure_service_logging("watch-api")
     result = probe_once(
         base_url=args.url,
         web_url=args.web_url,

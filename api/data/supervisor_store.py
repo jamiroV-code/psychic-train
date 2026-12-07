@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import random
 import sqlite3
 import time
 from contextlib import contextmanager
@@ -30,6 +31,7 @@ EXPECTED_TABLES: tuple[str, ...] = (
     "job_checkpoints",
     "quarantine_log",
     "rolling_budgets",
+    "supervisor_events",
     "supervisor_heartbeat",
 )
 
@@ -134,6 +136,20 @@ CREATE TABLE IF NOT EXISTS supervisor_heartbeat (
   revision INTEGER NOT NULL DEFAULT 1,
   last_digest_date_brussels TEXT
 );
+
+CREATE TABLE IF NOT EXISTS supervisor_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts_utc TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  dataset_id TEXT,
+  status TEXT,
+  reason TEXT,
+  duration_ms INTEGER,
+  detail TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_supervisor_events_ts_id
+  ON supervisor_events (ts_utc DESC, id DESC);
 """
 
 
@@ -187,11 +203,9 @@ class SupervisorStore:
 
     def _connect(self) -> sqlite3.Connection:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(self.db_path, timeout=5.0, isolation_level=None)
+        conn = sqlite3.connect(self.db_path, timeout=15.0, isolation_level=None)
         conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL;")
-        conn.execute("PRAGMA synchronous=NORMAL;")
-        conn.execute("PRAGMA busy_timeout=5000;")
+        conn.execute("PRAGMA busy_timeout=15000;")
         return conn
 
     @contextmanager
@@ -214,7 +228,7 @@ class SupervisorStore:
                 except sqlite3.OperationalError as exc:
                     msg = str(exc).lower()
                     if ("locked" in msg or "busy" in msg) and attempt < 7:
-                        time.sleep(0.01 * (attempt + 1))
+                        time.sleep(0.01 * (attempt + 1) + random.uniform(0.0, 0.02))
                         continue
                     raise
             yield conn
@@ -222,12 +236,30 @@ class SupervisorStore:
                 conn.execute("COMMIT")
         except BaseException:
             if conn.in_transaction:
-                conn.execute("ROLLBACK")
+                try:
+                    conn.execute("ROLLBACK")
+                except sqlite3.Error:
+                    pass
             raise
         finally:
             conn.close()
 
     def ensure_schema(self) -> None:
+        conn = self._connect()
+        try:
+            for attempt in range(8):
+                try:
+                    conn.execute("PRAGMA journal_mode=WAL;")
+                    conn.execute("PRAGMA synchronous=NORMAL;")
+                    break
+                except sqlite3.OperationalError as exc:
+                    msg = str(exc).lower()
+                    if ("locked" in msg or "busy" in msg) and attempt < 7:
+                        time.sleep(0.01 * (attempt + 1) + random.uniform(0.0, 0.02))
+                        continue
+                    raise
+        finally:
+            conn.close()
         with self.write_tx() as conn:
             version = conn.execute("PRAGMA user_version").fetchone()[0]
             if version > SCHEMA_VERSION:
@@ -671,3 +703,90 @@ class SupervisorStore:
                 d["active_jobs"] = json.loads(d["active_jobs_json"])
                 out.append(d)
             return out
+
+    # ------------------------------------------------------------------- Events
+
+    def record_event(
+        self,
+        event_type: str,
+        *,
+        dataset_id: str | None = None,
+        status: str | None = None,
+        reason: str | None = None,
+        duration_ms: int | None = None,
+        detail: str | None = None,
+        now_utc: datetime | None = None,
+    ) -> int:
+        """Persist a secret-redacted supervisor or notifier event row."""
+        from api.data.telegram_notifier import redact_secrets
+
+        ts_str = iso_z(now_utc)
+        safe_reason = redact_secrets(reason)[:256] if reason is not None else None
+        safe_detail = redact_secrets(detail)[:512] if detail is not None else None
+        dur = int(duration_ms) if duration_ms is not None else None
+        with self.write_tx() as conn:
+            cur = conn.execute(
+                "INSERT INTO supervisor_events "
+                "(ts_utc, event_type, dataset_id, status, reason, duration_ms, detail) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (ts_str, str(event_type), dataset_id, status, safe_reason, dur, safe_detail),
+            )
+            return int(cur.lastrowid)
+
+    def list_events(
+        self,
+        *,
+        limit: int = 100,
+        dataset_id: str | None = None,
+        event_type: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """List recent supervisor events newest first with optional filters."""
+        bounded_limit = max(1, min(int(limit), 1000))
+        clauses: list[str] = []
+        params: list[Any] = []
+        if dataset_id is not None and dataset_id.strip():
+            clauses.append("dataset_id = ?")
+            params.append(dataset_id.strip())
+        if event_type is not None and event_type.strip():
+            clauses.append("event_type = ?")
+            params.append(event_type.strip())
+        where_sql = f"WHERE {' AND '.join(clauses)} " if clauses else ""
+        sql = (
+            "SELECT id, ts_utc, event_type, dataset_id, status, reason, duration_ms, detail "
+            f"FROM supervisor_events {where_sql}"
+            "ORDER BY ts_utc DESC, id DESC LIMIT ?"
+        )
+        params.append(bounded_limit)
+        with self.read_conn() as conn:
+            rows = conn.execute(sql, tuple(params)).fetchall()
+            return [dict(r) for r in rows]
+
+    def prune_events(
+        self,
+        *,
+        now_utc: datetime | None = None,
+        max_rows: int = 5000,
+        retention_days: int = 14,
+    ) -> int:
+        """Delete events older than `retention_days` and keep at most newest `max_rows`."""
+        now = utc_now(now_utc)
+        cutoff_str = iso_z(now - timedelta(days=max(0, int(retention_days))))
+        keep_limit = max(0, int(max_rows))
+        deleted = 0
+        with self.write_tx() as conn:
+            cur1 = conn.execute(
+                "DELETE FROM supervisor_events WHERE ts_utc < ?",
+                (cutoff_str,),
+            )
+            deleted += max(0, cur1.rowcount or 0)
+            if keep_limit == 0:
+                cur2 = conn.execute("DELETE FROM supervisor_events")
+            else:
+                cur2 = conn.execute(
+                    "DELETE FROM supervisor_events WHERE id NOT IN ("
+                    "SELECT id FROM supervisor_events ORDER BY ts_utc DESC, id DESC LIMIT ?"
+                    ")",
+                    (keep_limit,),
+                )
+            deleted += max(0, cur2.rowcount or 0)
+        return deleted

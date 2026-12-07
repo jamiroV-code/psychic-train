@@ -77,7 +77,23 @@ def _default_fetch(ticker, now=None):
     primary = equities_hyperliquid.refresh_ticker(ticker, now=now)
     secondary = _secondary_refresh(ticker, "lse", now)
     reference = _secondary_refresh(ticker, "ecb", now)
-    return {"status": "ok" if primary["status"] == "ok" or any(result is not None and result.status == "ok" for result in (secondary, reference)) else "unavailable", "primary": primary, "secondary": secondary, "reference": reference}
+    fresh_synthetic = (
+        ticker in equities_prices.SYNTHETIC
+        and reference is None
+        and lse_adapter._fetched_at(ticker, "1d", equities_prices.SYNTHETIC_ROOT) is not None
+        and _source_due.get((ticker, "ecb"), {}).get("failures", 0) == 0
+    )
+    ok = (
+        primary["status"] == "ok"
+        or any(result is not None and result.status == "ok" for result in (secondary, reference))
+        or fresh_synthetic
+    )
+    return {
+        "status": "ok" if ok else "unavailable",
+        "primary": primary,
+        "secondary": secondary,
+        "reference": reference,
+    }
 
 
 def refresh_ticker(ticker, fetch=None):

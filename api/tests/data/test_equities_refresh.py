@@ -132,3 +132,56 @@ def test_status_with_key_is_not_started_and_never_shows_the_key(monkeypatch):
     assert body["disabled_reason"] != "missing-key"
     assert body["last_bar_date"] == "2026-10-12"
     assert fx.SYNTHETIC_CREDENTIAL not in json.dumps(body)
+
+
+def test_default_fetch_synthetic_dxy_fresh_cache_is_ok_and_failure_stays_unavailable(monkeypatch):
+    import httpx
+    from api.data import equities_hyperliquid as native, equities_prices
+
+    now = pd.Timestamp("2026-11-27T17:30Z")
+    monkeypatch.setattr(equities_refresh, "_source_due", {})
+    monkeypatch.setattr(lse_adapter, "_now", lambda: now)
+    monkeypatch.setattr(
+        native,
+        "refresh_ticker",
+        lambda ticker, now=None: {"status": "unavailable", "intervals": {}, "reason": "unknown-ticker"},
+    )
+
+    # 1. Missing synthetic cache and failing ECB -> unavailable
+    orig_refresh_synthetic = equities_prices.refresh_synthetic
+    monkeypatch.setattr(
+        equities_prices,
+        "refresh_synthetic",
+        lambda ticker, now=None: lse_adapter.EquityOhlcvResult(
+            ticker, "1d", pd.DataFrame(columns=lse_adapter.OHLCV_COLUMNS), "unavailable", "network-error", source="ecb"
+        ),
+    )
+    res_missing = equities_refresh._default_fetch("DXY", now=now)
+    assert res_missing["status"] == "unavailable"
+
+    # 2. Seed valid synthetic DXY cache via ECB -> ok, then clear failures & re-fetch within fresh window -> ok
+    monkeypatch.setattr(equities_prices, "refresh_synthetic", orig_refresh_synthetic)
+    equities_refresh._source_due.clear()
+    rates = {
+        (pd.Timestamp("2026-06-01") + pd.Timedelta(days=i)).date().isoformat(): {
+            "EUR": 0.895, "JPY": 157.25, "GBP": 0.7463, "CAD": 1.3969, "SEK": 9.8264, "CHF": 0.82295
+        }
+        for i in range(120)
+    }
+    with httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"rates": rates}))) as client:
+        seeded = orig_refresh_synthetic("DXY", now=now, client=client)
+    assert seeded.status == "ok"
+
+    # Simulate fresh restart where _source_due is empty and ECB is not due yet
+    equities_refresh._source_due.clear()
+    res_fresh = equities_refresh._default_fetch("DXY", now=now)
+    assert res_fresh["status"] == "ok"
+    assert res_fresh["reference"] is None
+
+    # 3. Cached file exists, but previous ECB refresh recorded failures > 0 -> still unavailable
+    equities_refresh._source_due[("DXY", "ecb")] = {
+        "next": now + pd.Timedelta(hours=1),
+        "failures": 1,
+    }
+    res_prior_fail = equities_refresh._default_fetch("DXY", now=now)
+    assert res_prior_fail["status"] == "unavailable"

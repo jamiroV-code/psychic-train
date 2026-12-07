@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import type { ChartSeries } from "@/lib/types/screener";
@@ -78,5 +78,39 @@ describe("accessible source-independent chart health", () => {
     expect(note.textContent).toContain("Reason: upstream degraded");
     expect(note.textContent).toContain("Upstream: macro_fred");
     expect(note.textContent).toContain("Next attempt: 2026-10-03 14:30 CEST");
+  });
+
+  it("clamps fixed popover coordinates strictly within viewport bounds on narrow mobile edges", () => {
+    const origW = window.innerWidth;
+    const origH = window.innerHeight;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 667 });
+    try {
+      render(<ChartStatus chart={chart} timeframe="4h" testId="edge-chart-status" />);
+      const details = screen.getByTestId("edge-chart-status") as HTMLDetailsElement;
+      const summary = details.querySelector("summary")!;
+      const note = details.querySelector(".chart-status__detail") as HTMLElement;
+
+      vi.spyOn(note, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 290, 140));
+      // Near right & bottom edge
+      vi.spyOn(summary, "getBoundingClientRect").mockReturnValue(new DOMRect(350, 620, 20, 20));
+      fireEvent.mouseEnter(details);
+
+      const left = parseInt(note.style.left, 10);
+      const top = parseInt(note.style.top, 10);
+      expect(left).toBeGreaterThanOrEqual(8);
+      expect(left + 290).toBeLessThanOrEqual(375 - 8);
+      expect(top).toBeGreaterThanOrEqual(8);
+      expect(top + 140).toBeLessThanOrEqual(667 - 8);
+
+      // Near left & top edge
+      vi.spyOn(summary, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 2, 20, 20));
+      fireEvent.focus(summary);
+      expect(parseInt(note.style.left, 10)).toBeGreaterThanOrEqual(8);
+      expect(parseInt(note.style.top, 10)).toBeGreaterThanOrEqual(8);
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: origW });
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: origH });
+    }
   });
 });

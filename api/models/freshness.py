@@ -187,6 +187,21 @@ class RetentionStats(BaseModel):
     log_bytes: int = 0
 
 
+class SystemEventEntry(BaseModel):
+    id: int
+    ts_utc: str
+    event_type: str
+    dataset_id: str | None = None
+    status: str | None = None
+    reason: str | None = None
+    duration_ms: int | None = None
+    detail: str | None = None
+
+
+class SystemEventsResponse(BaseModel):
+    events: list[SystemEventEntry] = Field(default_factory=list)
+
+
 class SystemStatusResponse(BaseModel):
     server_time: str
     freshness_revision: int
@@ -200,3 +215,4 @@ class SystemStatusResponse(BaseModel):
     quarantine_log: list[QuarantineLogEntry] = Field(default_factory=list)
     auto_healed_count_24h: int = 0
     retention: RetentionStats = Field(default_factory=RetentionStats)
+    recent_events: list[SystemEventEntry] = Field(default_factory=list)

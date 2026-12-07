@@ -1,6 +1,6 @@
 import { dayKey, formatDay, formatTimeZone } from "@/lib/brussels-time";
 import type { LiveStatus } from "@/lib/live-poll";
-import { offReason, stripModel, stripTime, type StripModel } from "@/lib/refresh-strip";
+import { offReason, stripModel, stripTime, type DomainStripContext, type StripModel } from "@/lib/refresh-strip";
 import type { EquitiesStatus } from "@/lib/types/equities";
 
 /** Source-aware worker cadence; all times come from the authoritative server. */
@@ -40,8 +40,8 @@ export function equitiesOffReason(reason: string | null): string {
   return mapped ?? offReason(reason);
 }
 
-export function equitiesStripModel(status: LiveStatus, nowMs: number | null): EquitiesStripModel {
-  const base = stripModel(status, nowMs);
+export function equitiesStripModel(status: LiveStatus, nowMs: number | null, ctx?: DomainStripContext): EquitiesStripModel {
+  const base = stripModel(status, nowMs, ctx);
   const model: EquitiesStripModel = { ...base, help: EQUITIES_STRIP_HELP, lastBar: null, notes: [] };
   const last = status.lastGood;
   if (!last) return model;

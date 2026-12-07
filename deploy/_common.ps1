@@ -16,8 +16,41 @@ function Write-MySiteLog {
     if (-not (Test-Path $script:MySiteLogDir)) {
         New-Item -ItemType Directory -Force -Path $script:MySiteLogDir | Out-Null
     }
+    $logPath = Join-Path $script:MySiteLogDir "$($script:MySiteLogName).log"
+    $maxLogBytes = 5242880
+    if (Test-Path -LiteralPath $logPath) {
+        try {
+            $info = Get-Item -LiteralPath $logPath -ErrorAction Stop
+            if ($info.Length -ge $maxLogBytes) {
+                for ($i = 5; $i -ge 1; $i--) {
+                    $src = if ($i -eq 1) { $logPath } else { "$logPath.$($i - 1)" }
+                    $dst = "$logPath.$i"
+                    if (Test-Path -LiteralPath $src) {
+                        for ($tryIdx = 0; $tryIdx -lt 3; $tryIdx++) {
+                            try {
+                                Move-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop
+                                break
+                            } catch {
+                                Start-Sleep -Milliseconds 50
+                            }
+                        }
+                    }
+                }
+            }
+        } catch {
+            # Best-effort rotation; never fail logging if file handle is transiently held.
+        }
+    }
     $line = '{0} [{1}] {2}' -f (Get-Date -Format 'yyyy-MM-ddTHH:mm:ssK'), $script:MySiteLogName, $Message
-    Add-Content -Path (Join-Path $script:MySiteLogDir "$($script:MySiteLogName).log") -Value $line
+    for ($tryWrite = 0; $tryWrite -lt 3; $tryWrite++) {
+        try {
+            Add-Content -Path $logPath -Value $line -ErrorAction Stop
+            break
+        } catch {
+            if ($tryWrite -eq 2) { break }
+            Start-Sleep -Milliseconds 50
+        }
+    }
     Write-Host $line
 }
 
@@ -93,10 +126,14 @@ function Invoke-StageAPull {
 }
 
 function Get-WebPortListenerIds {
-    # Unique PIDs listening on a local TCP port, selected by port only. Nothing returned means
-    # the port is free. SilentlyContinue keeps a no-match quiet under the global Stop
-    # preference; a real failure (cmdlet missing, CIM error) is thrown to the caller.
-    param([Parameter(Mandatory)][int]$Port)
+    # Unique PIDs listening on a local TCP port, optionally scoped by LocalAddress or excluding
+    # loopback addresses. Nothing returned means the port is free. SilentlyContinue keeps a
+    # no-match quiet under the global Stop preference; a real failure is thrown to the caller.
+    param(
+        [Parameter(Mandatory)][int]$Port,
+        [string]$LocalAddress = '',
+        [switch]$ExcludeLoopback
+    )
     $ids = @()
     try {
         $conns = @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue)
@@ -104,7 +141,16 @@ function Get-WebPortListenerIds {
         throw ('Get-NetTCPConnection failed: ' + $_.Exception.Message)
     }
     foreach ($conn in $conns) {
-        if ($null -ne $conn) { $ids += [int]$conn.OwningProcess }
+        if ($null -eq $conn) { continue }
+        $addr = [string]$conn.LocalAddress
+        if ($LocalAddress -and $addr -ne $LocalAddress) { continue }
+        if ($ExcludeLoopback) {
+            $parsed = $null
+            if ([System.Net.IPAddress]::TryParse($addr, [ref]$parsed) -and [System.Net.IPAddress]::IsLoopback($parsed)) {
+                continue
+            }
+        }
+        $ids += [int]$conn.OwningProcess
     }
     return @($ids | Sort-Object -Unique)
 }
@@ -551,19 +597,27 @@ function Import-TelegramConfig {
 }
 
 function Stop-ApiPortListener {
-    # Port-scoped cleanup for orphan uvicorn/python listeners on ApiPort after Stop-ScheduledTask.
-    # Refuses System/Idle (PID <= 4) and this process ($PID). Never selects by process name.
-    param([Parameter(Mandatory)][hashtable]$Config)
+    # Port-scoped cleanup for orphan uvicorn/python listeners on ApiPort before/after restart.
+    # Scopes to ListenIp when given, otherwise excludes loopback dev servers. Waits up to 10s
+    # for the port to become free. Refuses System/Idle (PID <= 4) and this process ($PID).
+    param(
+        [Parameter(Mandatory)][hashtable]$Config,
+        [string]$ListenIp = ''
+    )
     $port = 0
     $valid = [int]::TryParse([string]$Config.ApiPort, [ref]$port)
     if (-not $valid -or $port -lt 1 -or $port -gt 65535) {
         Write-MySiteLog "ApiPort $($Config.ApiPort) is invalid; skipping port cleanup."
         return
     }
+    $useExcludeLoopback = [string]::IsNullOrWhiteSpace($ListenIp)
     try {
-        $ids = @(Get-WebPortListenerIds -Port $port)
+        $ids = @(Get-WebPortListenerIds -Port $port -LocalAddress $ListenIp -ExcludeLoopback:$useExcludeLoopback)
     } catch {
         Write-MySiteLog "ApiPort ${port}: cannot list listeners: $($_.Exception.Message)"
+        return
+    }
+    if ($ids.Count -eq 0) {
         return
     }
     foreach ($listenerId in $ids) {
@@ -578,7 +632,26 @@ function Stop-ApiPortListener {
         try {
             Stop-Process -Id $listenerId -ErrorAction Stop
         } catch {
-            Write-MySiteLog "ApiPort ${port}: could not stop PID ${listenerId}: $($_.Exception.Message)"
+            $still = Get-Process -Id $listenerId -ErrorAction SilentlyContinue
+            if ($null -ne $still) {
+                Write-MySiteLog "ApiPort ${port}: could not stop PID ${listenerId}: $($_.Exception.Message)"
+            }
         }
     }
+    $deadline = (Get-Date).AddSeconds(10)
+    while ($true) {
+        try {
+            $left = @(Get-WebPortListenerIds -Port $port -LocalAddress $ListenIp -ExcludeLoopback:$useExcludeLoopback)
+        } catch {
+            Write-MySiteLog "ApiPort ${port}: cannot list listeners while waiting: $($_.Exception.Message)"
+            throw
+        }
+        if ($left.Count -eq 0) { break }
+        if ((Get-Date) -ge $deadline) {
+            Write-MySiteLog "ApiPort ${port}: still in use after 10s."
+            throw "ApiPort $port still in use after 10s"
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    Write-MySiteLog "ApiPort ${port}: free."
 }

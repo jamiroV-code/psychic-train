@@ -64,18 +64,18 @@ function OkBody({
   return (
     <>
       <section>
-        <h3>Spread ({formatDirection(pair.spread_direction)})</h3>
-        <p data-testid="pairs-chart-range">
-          Plotted: {first ?? NO_VALUE} → {last ?? NO_VALUE} ({pair.spread.length.toLocaleString("en-US")} points)
-        </p>
         <SpreadChart
           points={pair.spread}
+          title={`Spread (${formatDirection(pair.spread_direction)})`}
           health={chartHealth}
           asOf={pair.sample_end ?? last}
           fetchedAt={computedAt}
           reason={staleReason}
           serverTime={generatedUtc}
         />
+        <p data-testid="pairs-chart-range">
+          Plotted: {first ?? NO_VALUE} → {last ?? NO_VALUE} ({pair.spread.length.toLocaleString("en-US")} points)
+        </p>
         <p data-testid="pairs-detail-z">Latest z-score: {formatZScore(pair.z_score)}</p>
       </section>
 

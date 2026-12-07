@@ -109,28 +109,31 @@ export function PairsTable({ fetchData = fetchPairs }: PairsTableProps) {
 
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <ComputationStatusBanner envelope={data} />
-        <ChartStatus
-          health={
-            data.chart_health ?? {
-              state:
-                data.computation_status === "fresh"
-                  ? "current"
-                  : data.computation_status === "stale"
-                    ? "warning"
-                    : "unavailable",
-              reasons: data.stale_reason ? [data.stale_reason] : [],
+      <div className="chart-head__bar" style={{ marginBottom: 8 }}>
+        <div className="chart-head__title-group">
+          <h2 style={{ margin: 0, fontSize: "var(--fs-md)" }}>Cointegration summary</h2>
+          <ChartStatus
+            health={
+              data.chart_health ?? {
+                state:
+                  data.computation_status === "fresh"
+                    ? "current"
+                    : data.computation_status === "stale"
+                      ? "warning"
+                      : "unavailable",
+                reasons: data.stale_reason ? [data.stale_reason] : [],
+              }
             }
-          }
-          source="pairs-cointegration"
-          asOf={data.computed_at}
-          fetchedAt={data.computed_at}
-          reason={data.stale_reason}
-          serverTime={data.generated_utc}
-          testId="pairs-chart-status"
-        />
+            source="pairs-cointegration"
+            asOf={data.computed_at}
+            fetchedAt={data.computed_at}
+            reason={data.stale_reason}
+            serverTime={data.generated_utc}
+            testId="pairs-chart-status"
+          />
+        </div>
       </div>
+      <ComputationStatusBanner envelope={data} />
       {data.computation_status !== "results_unavailable" && rows.length > 0 && (
         <>
           <p data-testid="pairs-significance-banner" style={{ fontWeight: 600 }}>

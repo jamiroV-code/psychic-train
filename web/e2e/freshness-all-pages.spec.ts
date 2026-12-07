@@ -134,6 +134,13 @@ test.describe("RFC-004 unified freshness strip and ChartStatus across all pages"
         await expect(detail).toContainText("Source:");
         await expect(detail).toContainText("As of:");
         await expect(detail).toContainText("Reason:");
+        const box = await detail.boundingBox();
+        const vp = page.viewportSize()!;
+        expect(box, `detail boundingBox on ${targetPath}`).not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.y).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(vp.width);
+        expect(box!.y + box!.height).toBeLessThanOrEqual(vp.height);
       }
     }
 
@@ -162,8 +169,9 @@ test.describe("RFC-004 unified freshness strip and ChartStatus across all pages"
 
       const strip = page.getByTestId("freshness-strip");
       await expect(strip).toBeVisible();
-      await expect(page.getByTestId("strip-retry")).toBeDisabled();
-      await expect(page.getByTestId("strip-retry-note")).toContainText("Observe-only (managed by external collector)");
+      await expect(page.getByTestId("strip-retry")).toHaveCount(0);
+      await expect(page.getByTestId("strip-retry-note")).toHaveCount(0);
+      await expect(page.getByTestId("strip-overdue")).toHaveCount(0);
       await expect(page.getByTestId("pt-coingecko-attribution")).toHaveCount(1);
 
       const mainText = await page.locator("main").evaluate((el) => {
@@ -190,7 +198,7 @@ test.describe("RFC-004 unified freshness strip and ChartStatus across all pages"
     const external = await enforceLoopbackOnly(context);
     await page.clock.install({ time: new Date(E2E_EPOCH) });
 
-    let mode: "ok" | "unreachable" | "stopped" | "bootstrapping" | "degraded" | "refreshing" = "ok";
+    let mode: "ok" | "unreachable" | "stopped" | "bootstrapping" | "other_degraded" | "degraded" | "refreshing" | "other_in_flight" = "ok";
     let rev = 1;
     let inFlight = false;
     let boardCalls = 0;
@@ -230,16 +238,37 @@ test.describe("RFC-004 unified freshness strip and ChartStatus across all pages"
         });
       }
       if (mode === "bootstrapping") {
+        const base = makeSummaryPayload({ global_banner: "bootstrapping", bootstrapping: true });
+        base.domains.screener.status = "bootstrapping";
         return route.fulfill({
           status: 200,
           contentType: "application/json",
-          body: JSON.stringify(makeSummaryPayload({ global_banner: "bootstrapping", bootstrapping: true })),
+          body: JSON.stringify(base),
         });
+      }
+      if (mode === "other_degraded") {
+        const base = makeSummaryPayload({ global_banner: "upstream_degraded", degraded_count: 1 });
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(base) });
       }
       if (mode === "degraded") {
         const base = makeSummaryPayload({ global_banner: "upstream_degraded", degraded_count: 1 });
+        base.domains.screener.status = "warning";
         base.domains.screener.alerts = ["schema_drift"];
         return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(base) });
+      }
+      if (mode === "other_in_flight") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(
+            makeSummaryPayload({
+              global_banner: "refreshing",
+              in_flight: true,
+              in_flight_datasets: ["onchain_growth"],
+              freshness_revision: rev,
+            }),
+          ),
+        });
       }
       if (mode === "refreshing") {
         return route.fulfill({
@@ -249,6 +278,7 @@ test.describe("RFC-004 unified freshness strip and ChartStatus across all pages"
             makeSummaryPayload({
               global_banner: inFlight ? "refreshing" : "ok",
               in_flight: inFlight,
+              in_flight_datasets: inFlight ? ["screener_ohlcv"] : [],
               freshness_revision: rev,
             }),
           ),
@@ -261,25 +291,17 @@ test.describe("RFC-004 unified freshness strip and ChartStatus across all pages"
       });
     });
 
-    await page.route("**/api/freshness/retry", async (route) => {
-      return route.fulfill({
-        status: 429,
-        contentType: "application/json",
-        body: JSON.stringify({ detail: "Retry cooldown active (30s remaining)" }),
-      });
-    });
-
     await page.goto("/screener");
     await expect(page.getByTestId("spaghetti-legend")).toBeVisible();
+    await expect(page.getByTestId("strip-retry")).toHaveCount(0);
     const initialBoardCalls = boardCalls;
 
-    // 1. Retry cooldown 429 feedback (also triggers immediate checkNow())
-    const cooldownPoll = page.waitForResponse("**/api/freshness/summary");
-    await page.getByTestId("strip-retry").click();
-    await expect(page.getByTestId("strip-retry-error")).toContainText("Retry cooldown active");
-    await cooldownPoll;
+    // 1. Unrelated background dataset in-flight does NOT show Refreshing… on /screener
+    mode = "other_in_flight";
+    await page.clock.runFor(65_000);
+    await expect(page.getByTestId("strip-banner-refreshing")).toHaveCount(0);
 
-    // 2. Refreshing -> revision advances -> board refreshes in place without page reload
+    // 2. Domain dataset in-flight shows Refreshing… -> revision advances -> board refreshes in place
     mode = "refreshing";
     inFlight = true;
     await page.clock.runFor(65_000);
@@ -290,7 +312,12 @@ test.describe("RFC-004 unified freshness strip and ChartStatus across all pages"
     await page.clock.runFor(2_000);
     await expect.poll(() => boardCalls).toBeGreaterThan(initialBoardCalls);
 
-    // 3. Upstream degraded + schema-drift alert
+    // 3a. Unrelated global upstream_degraded does NOT show Upstream provider degraded on healthy /screener
+    mode = "other_degraded";
+    await page.clock.runFor(65_000);
+    await expect(page.getByTestId("strip-banner-degraded")).toHaveCount(0);
+
+    // 3b. Domain-scoped upstream degraded + schema-drift alert
     mode = "degraded";
     await page.clock.runFor(65_000);
     await expect(page.getByTestId("strip-banner-degraded")).toHaveText("Upstream provider degraded");
@@ -305,7 +332,6 @@ test.describe("RFC-004 unified freshness strip and ChartStatus across all pages"
     mode = "stopped";
     await page.clock.runFor(65_000);
     await expect(page.getByTestId("strip-banner-supervisor_stopped")).toHaveText("Supervisor stopped");
-    await expect(page.getByTestId("strip-retry")).toBeDisabled();
 
     // 6. API unreachable keeps rendered screener content visible
     mode = "unreachable";

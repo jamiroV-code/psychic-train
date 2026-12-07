@@ -1,28 +1,32 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useFreshnessState, useOptionalFreshnessPoller } from "@/components/freshness/FreshnessProvider";
+import { useFreshnessState } from "@/components/freshness/FreshnessProvider";
 import { useLiveClock, useLiveStatus } from "@/components/screener/LiveProvider";
-import { FreshnessRetryError, retryFreshness } from "@/lib/api/freshness";
 import { summaryToRefreshStatus, type LiveStatus } from "@/lib/live-poll";
 import {
   announcement,
   stripModel,
   summaryBannerModel,
+  type DomainStripContext,
   type StripModel,
   type StripState,
 } from "@/lib/refresh-strip";
 
 /** A strip model may add the latest bar line (T50 / S9E, equities). */
-export type FreshnessModel = (status: LiveStatus, nowMs: number | null) => StripModel & { lastBar?: string | null };
+export type FreshnessModel = (
+  status: LiveStatus,
+  nowMs: number | null,
+  ctx?: DomainStripContext,
+) => StripModel & { lastBar?: string | null };
 
 /**
  * T43 / S11b + RFC-004: unified top freshness strip across all 11 app pages + `/system`.
  *
- * When mounted under root `<FreshnessProvider>`, reflects both the global supervisor
- * banner (`"API server unreachable (retrying…)"`, `"Supervisor stopped"`,
+ * When mounted under root `<FreshnessProvider>`, reflects domain-scoped or global
+ * supervisor banners (`"API server unreachable (retrying…)"`, `"Supervisor stopped"`,
  * `"Bootstrapping…"`, `"Refreshing…"`, `"Upstream provider degraded"`), live Brussels
- * clock, schema-drift alerts, and rate-limited domain retry controls.
+ * clock, and schema-drift alerts.
  *
  * When mounted under an isolated unit-test `<LiveProvider fetchStatus={...}>`,
  * preserves pure `LiveStatus` rendering (`stripModel` / `equitiesStripModel`).
@@ -34,10 +38,6 @@ export function FreshnessStrip({
   const liveStatus = useLiveStatus();
   const nowMs = useLiveClock();
   const freshnessState = useFreshnessState();
-  const freshnessPoller = useOptionalFreshnessPoller();
-
-  const [retrying, setRetrying] = useState(false);
-  const [retryError, setRetryError] = useState<string | null>(null);
 
   const effectiveStatus: LiveStatus =
     freshnessState !== null && freshnessState.summary !== null
@@ -45,14 +45,31 @@ export function FreshnessStrip({
           phase: freshnessState.phase,
           failures: freshnessState.failures,
           lastGood: {
-            status: summaryToRefreshStatus(freshnessState.summary, domain ?? "screener"),
+            status: summaryToRefreshStatus(freshnessState.summary, domain ?? null),
             serverMs: freshnessState.serverMs,
           },
         }
       : liveStatus;
 
-  const model = buildModel(effectiveStatus, nowMs);
-  const banner = freshnessState !== null ? summaryBannerModel(freshnessState, domain, nowMs, retrying) : null;
+  const summary = freshnessState?.summary ?? null;
+  const dom = domain && summary ? summary.domains[domain] : undefined;
+  const domainInFlight = Boolean(
+    summary &&
+      (domain
+        ? dom?.datasets.some((id) => summary.in_flight_datasets.includes(id))
+        : summary.in_flight),
+  );
+  const stripCtx: DomainStripContext | undefined = summary
+    ? {
+        domain,
+        dom,
+        inFlight: domainInFlight,
+        bootstrapping: domain === undefined ? summary.bootstrapping : dom?.status === "bootstrapping",
+      }
+    : undefined;
+
+  const model = buildModel(effectiveStatus, nowMs, stripCtx);
+  const banner = freshnessState !== null ? summaryBannerModel(freshnessState, domain, nowMs) : null;
 
   const [announced, setAnnounced] = useState("");
   const prevState = useRef<StripState | null>(null);
@@ -61,24 +78,6 @@ export function FreshnessStrip({
     prevState.current = model.state;
     if (message !== null) setAnnounced(message);
   }, [model.state]);
-
-  async function onRetry() {
-    if (!domain || retrying) return;
-    setRetrying(true);
-    setRetryError(null);
-    try {
-      await retryFreshness({ domain });
-    } catch (err) {
-      if (err instanceof FreshnessRetryError) {
-        setRetryError(err.message);
-      } else {
-        setRetryError(err instanceof Error ? err.message : "Retry failed");
-      }
-      freshnessPoller?.checkNow();
-    } finally {
-      setRetrying(false);
-    }
-  }
 
   const stripClass = [
     "freshness-strip",
@@ -101,7 +100,7 @@ export function FreshnessStrip({
       data-banner-kind={banner?.kind}
       className={stripClass}
     >
-      {banner && (banner.text || banner.clock || banner.retry.visible) && (
+      {banner && (banner.text || banner.clock) && (
         <div className="freshness-strip__bar">
           {banner.text && (
             <span
@@ -123,32 +122,11 @@ export function FreshnessStrip({
               {banner.clock}
             </span>
           )}
-          {banner.retry.visible && (
-            <button
-              type="button"
-              className="freshness-strip__retry"
-              data-testid="strip-retry"
-              disabled={banner.retry.disabled}
-              onClick={() => void onRetry()}
-            >
-              {banner.retry.label}
-            </button>
-          )}
-          {banner.retry.note && (
-            <span className="freshness-strip__item" data-testid="strip-retry-note">
-              {banner.retry.note}
-            </span>
-          )}
         </div>
       )}
       {banner?.schemaDriftAlert && (
         <p className="freshness-strip__failed" data-testid="strip-schema-drift" role="alert">
           {banner.schemaDriftAlert}
-        </p>
-      )}
-      {retryError && (
-        <p className="freshness-strip__failed" data-testid="strip-retry-error" role="status">
-          {retryError}
         </p>
       )}
       {banner && banner.alerts.length > 0 && (

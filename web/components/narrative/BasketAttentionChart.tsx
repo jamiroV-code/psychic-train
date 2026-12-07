@@ -52,19 +52,21 @@ export function BasketAttentionChart({ data, window, onWindowChange, error = nul
   return (
     <section data-testid="attention-chart" aria-label="Basket attention" className="spaghetti-chart basket-chart">
       <header className="basket-chart__head">
-        <h2 className="basket-chart__title">Attention by basket</h2>
-        <ChartStatus
-          health={
-            data?.chart_health ?? {
-              state: error ? "unavailable" : rankingOff ? "warning" : data ? "current" : "unavailable",
-              reasons: error ? ["request-failed"] : rankingOff ? ["reference-missing"] : [],
+        <div className="chart-head__title-group">
+          <h2 className="basket-chart__title">Attention by basket</h2>
+          <ChartStatus
+            health={
+              data?.chart_health ?? {
+                state: error ? "unavailable" : rankingOff ? "warning" : data ? "current" : "unavailable",
+                reasons: error ? ["request-failed"] : rankingOff ? ["reference-missing"] : [],
+              }
             }
-          }
-          source="attention"
-          asOf={data?.as_of ?? null}
-          reason={error ? "request-failed" : rankingOff ? "reference-missing" : null}
-          testId="attention-chart-status"
-        />
+            source="attention"
+            asOf={data?.as_of ?? null}
+            reason={error ? "request-failed" : rankingOff ? "reference-missing" : null}
+            testId="attention-chart-status"
+          />
+        </div>
         <span className="basket-seg" role="group" aria-label="Window">
           {WINDOWS.map((w) => (
             <button

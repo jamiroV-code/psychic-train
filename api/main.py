@@ -44,7 +44,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 
 # NOTE (RFC-002/RFC-003 scope): routers/regime.py (item 42) and
 # routers/narrative.py (item 56) are now both wired in.
-from api.data import attention_pc_refresh, equities_refresh, freshness_supervisor, refresh_worker, spot_volume_refresh
+from api.data import attention_pc_refresh, equities_refresh, freshness_supervisor, logging_config, refresh_worker, spot_volume_refresh
 from api.analytics.perp import registry as perp_registry
 from api.routers import attention as attention_router
 from api.routers import discovery as discovery_router
@@ -56,6 +56,7 @@ from api.routers import bitcoin_context, direction
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    logging_config.configure_service_logging("api")
     models = perp_registry.load_models()
     logging.getLogger(__name__).info(
         "Perp model modules loaded: %s", sorted({model.module for model in models}),

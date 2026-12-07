@@ -133,20 +133,22 @@ export function ComparisonOverlay({
 
   return (
     <section data-testid="onchain-comparison" data-mode={mode} data-log-scale={effectiveLog ? "true" : "false"}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <h2 style={{ fontSize: 16, color: INK.primary, margin: "8px 0 4px" }}>Normalised comparison</h2>
-        <ChartStatus
-          health={
-            chartHealth ?? {
-              state: series.length > 0 ? "current" : "unavailable",
-              reasons: [],
+      <div className="chart-head__bar" style={{ margin: "8px 0 4px" }}>
+        <div className="chart-head__title-group">
+          <h2 style={{ fontSize: 16, color: INK.primary, margin: 0 }}>Normalised comparison</h2>
+          <ChartStatus
+            health={
+              chartHealth ?? {
+                state: series.length > 0 ? "current" : "unavailable",
+                reasons: [],
+              }
             }
-          }
-          source="onchain-comparison"
-          asOf={gridDates.at(-1) ?? null}
-          serverTime={generatedUtc}
-          testId="onchain-comparison-chart-status"
-        />
+            source="onchain-comparison"
+            asOf={gridDates.at(-1) ?? null}
+            serverTime={generatedUtc}
+            testId="onchain-comparison-chart-status"
+          />
+        </div>
       </div>
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
         <div role="radiogroup" aria-label="Comparison mode" style={{ display: "inline-flex", gap: 4 }}>

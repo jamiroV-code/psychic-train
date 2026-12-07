@@ -19,6 +19,7 @@ import sys
 import time
 from pathlib import Path
 
+from api.data import logging_config
 from api.data.attention import route_source, x_proxy
 
 MIN_INTERVAL, MAX_INTERVAL, DEFAULT_INTERVAL = 300, 86400, 600
@@ -56,6 +57,7 @@ def main(
     max_runs=None,
     respect_system_toggle: bool | None = None,
 ) -> int:
+    logging_config.configure_service_logging("route-feeder")
     parser = argparse.ArgumentParser(prog="python -m api.scripts.route_feeder")
     parser.add_argument("--queries", type=Path, required=True, help="absolute private owner query file")
     mode = parser.add_mutually_exclusive_group(required=True)

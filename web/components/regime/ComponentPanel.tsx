@@ -134,14 +134,27 @@ function ComponentPanelImpl({
   return (
     <section data-testid={`regime-panel-${panelId}`} className="regime-panel">
       <div className="regime-panel__head-row">
-        <button
-          type="button"
-          data-testid={`regime-panel-header-${panelId}`}
-          aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
-          className="regime-panel__header"
-        >
-          <strong className="regime-panel__title">{title}</strong>{" "}
+        <div className="chart-head__title-group">
+          <button
+            type="button"
+            data-testid={`regime-panel-header-${panelId}`}
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+            className="regime-panel__header"
+          >
+            <strong className="regime-panel__title">{title}</strong>
+          </button>
+          <ChartStatus
+            health={chartHealth}
+            source={chartSource}
+            asOf={chartAsOf}
+            fetchedAt={chartFetchedAt}
+            reason={chartReason}
+            serverTime={chartServerTime}
+            testId={`regime-status-${panelId}`}
+          />
+        </div>
+        <div className="regime-panel__facts">
           {meta.map((m) => (
             <span key={m.label} className="regime-panel__meta">
               {m.label}: {m.value}
@@ -160,16 +173,7 @@ function ComponentPanelImpl({
               ))}
             </span>
           )}
-        </button>
-        <ChartStatus
-          health={chartHealth}
-          source={chartSource}
-          asOf={chartAsOf}
-          fetchedAt={chartFetchedAt}
-          reason={chartReason}
-          serverTime={chartServerTime}
-          testId={`regime-status-${panelId}`}
-        />
+        </div>
       </div>
 
       {notices.map((n) => (

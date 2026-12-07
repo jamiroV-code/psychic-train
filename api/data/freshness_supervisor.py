@@ -8,6 +8,7 @@ bounded quarantine/retention sweeps, and Telegram escalation + Brussels digest.
 from __future__ import annotations
 
 import heapq
+import inspect
 import logging
 import os
 import threading
@@ -21,11 +22,13 @@ from typing import Any, Callable, Iterable, Literal, Mapping
 from api.data.circuit_breaker import CircuitBreaker, normalize_error_code
 from api.data.dataset_registry import DatasetRegistry, DatasetSpec, REGISTRY, SystemState, resolve_system_states
 from api.data.freshness_calendars import detect_series_gaps
+from api.data.logging_config import attach_redacting_filter
 from api.data.staging_quarantine import prune_bounded_artifacts
 from api.data.supervisor_store import SupervisorStore, iso_z, parse_utc, utc_now
 from api.data.telegram_notifier import DEFAULT_DIGEST_TIME, TelegramNotifier
 
 logger = logging.getLogger(__name__)
+attach_redacting_filter(logger)
 
 WORKER_NAME = "freshness-supervisor"
 DEFAULT_MAX_WORKERS = 4
@@ -119,13 +122,18 @@ def _coerce_result(raw: Any) -> DatasetRunResult:
 
 def _call_handler(handler: Callable[..., Any], ctx: JobContext) -> DatasetRunResult:
     try:
-        raw = handler(ctx)
-    except TypeError as exc:
-        # Support simple 0-argument lambdas/callables in unit tests.
-        if "positional" in str(exc) or "argument" in str(exc):
-            raw = handler()
-        else:
-            raise
+        sig = inspect.signature(handler)
+    except (ValueError, TypeError):
+        return _coerce_result(handler(ctx))
+    accepts_positional = any(
+        p.kind in (
+            inspect.Parameter.POSITIONAL_ONLY,
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect.Parameter.VAR_POSITIONAL,
+        )
+        for p in sig.parameters.values()
+    )
+    raw = handler(ctx) if accepts_positional else handler()
     return _coerce_result(raw)
 
 
@@ -153,6 +161,7 @@ class FreshnessSupervisor:
         route_feeder_sync: Callable[[SupervisorStore, float], None] | None = None,
         pair_trading_sync: Callable[..., Any] | None = None,
         digest_time_brussels: dtime = DEFAULT_DIGEST_TIME,
+        bootstrap_timeout_seconds: float = 120.0,
     ) -> None:
         self.store = store if store is not None else SupervisorStore()
         self.registry = registry
@@ -172,6 +181,7 @@ class FreshnessSupervisor:
         self._route_feeder_sync = route_feeder_sync
         self._pair_trading_sync = pair_trading_sync
         self.digest_time_brussels = digest_time_brussels
+        self.bootstrap_timeout_seconds = max(0.0, float(bootstrap_timeout_seconds))
 
         self._lock = threading.RLock()
         self._heap: list[tuple[int, float, str]] = []
@@ -183,12 +193,17 @@ class FreshnessSupervisor:
         self._forced: set[str] = set()
         self._pending_reasons: dict[str, str] = {}
         self._p1_passed: set[str] = set()
+        self._full_refresh_due_mono: dict[str, float] = {}
+        self._job_started_mono: dict[str, float] = {}
+        self._last_reconcile_nudge_mono: dict[str, float] = {}
 
         self._initialized = False
         self._bootstrapping = True
         self._started_at_utc: str | None = None
+        self._started_mono: float | None = None
         self._last_heartbeat_mono: float | None = None
         self._last_retention_mono: float | None = None
+        self._last_pt_sync_mono: float | None = None
 
         self._stopping = threading.Event()
         self._thread: threading.Thread | None = None
@@ -237,6 +252,32 @@ class FreshnessSupervisor:
     def _system_states(self) -> dict[str, SystemState]:
         return resolve_system_states(registry=self.registry)
 
+    def _safe_record_event(
+        self,
+        event_type: str,
+        *,
+        dataset_id: str | None = None,
+        status: str | None = None,
+        reason: str | None = None,
+        duration_ms: int | None = None,
+        detail: str | None = None,
+        now_utc: datetime | None = None,
+    ) -> None:
+        if not hasattr(self.store, "record_event"):
+            return
+        try:
+            self.store.record_event(
+                event_type,
+                dataset_id=dataset_id,
+                status=status,
+                reason=reason,
+                duration_ms=duration_ms,
+                detail=detail,
+                now_utc=now_utc,
+            )
+        except Exception:
+            logger.exception("failed to record supervisor event %s", event_type)
+
     def _record_turned_off_locked(self, spec: DatasetSpec, sys_state: SystemState, now: datetime) -> None:
         existing = self.store.get_dataset_state(spec.dataset_id)
         self.store.upsert_dataset_state(
@@ -260,6 +301,7 @@ class FreshnessSupervisor:
             schema_version=existing.get("schema_version") if existing else None,
             now_utc=now,
         )
+        self._refresh_bootstrapping_locked(now=now, now_mono=float(self._mono_clock()))
 
     def initialize(self) -> None:
         """Initialize SQLite dataset rows, cold-boot schedule, and initial heartbeat."""
@@ -270,6 +312,11 @@ class FreshnessSupervisor:
             now_mono = float(self._mono_clock())
             now_str = iso_z(now)
             self._started_at_utc = now_str
+            self._started_mono = now_mono
+            try:
+                self.store.migrate_legacy_etf_budget()
+            except Exception:
+                logger.exception("legacy ETF budget migration failed")
             self.breaker.release_orphaned_probes(now_utc=now)
             sys_states = self._system_states()
 
@@ -298,13 +345,24 @@ class FreshnessSupervisor:
                         next_refresh_utc=None if spec.recovery_mode == "observe_only" else now_str,
                         now_utc=now,
                     )
-                elif existing["status"] == "current" and spec.priority == 1 and spec.recovery_mode != "observe_only":
+                elif (
+                    (
+                        existing["status"] == "current"
+                        or (
+                            existing["status"] == "warning"
+                            and (existing.get("last_success_utc") or existing.get("last_bar_utc"))
+                        )
+                    )
+                    and spec.priority == 1
+                    and spec.recovery_mode != "observe_only"
+                ):
                     self._p1_passed.add(spec.dataset_id)
 
                 if spec.recovery_mode == "observe_only":
                     continue
                 stagger = self.initial_delay_seconds + max(0.0, (spec.priority - 1) * self.priority_stagger_seconds)
                 due_mono = now_mono + stagger
+                self._full_refresh_due_mono[spec.dataset_id] = due_mono
                 self._push_schedule_locked(spec.dataset_id, spec.priority, due_mono)
 
             self._bootstrapping = bool(p1_ids) and not set(p1_ids).issubset(self._p1_passed)
@@ -316,8 +374,10 @@ class FreshnessSupervisor:
         if self._pair_trading_sync is not None:
             try:
                 self._pair_trading_sync(self.store, now, now_mono, notifier=self.notifier)
-            except Exception as exc:
-                logger.warning("pair_trading initial telemetry sync failed: %s", type(exc).__name__)
+                with self._lock:
+                    self._last_pt_sync_mono = now_mono
+            except Exception:
+                logger.exception("pair_trading initial telemetry sync failed")
 
     def start(self) -> None:
         with self._lock:
@@ -409,24 +469,32 @@ class FreshnessSupervisor:
                 sys_st = sys_states.get(spec.dataset_id)
                 if sys_st is not None and not sys_st.enabled:
                     continue
-                if spec.dataset_id == "btc_1d" and norm != "BTC":
+                if spec.dataset_id == "btc_1d" and (norm != "BTC" or timeframe not in (None, "1d")):
                     continue
-                if spec.dataset_id == "eth_1d" and norm != "ETH":
+                if spec.dataset_id == "eth_1d" and (norm != "ETH" or timeframe not in (None, "1d")):
                     continue
                 self._queued_symbols[spec.dataset_id].add((norm, timeframe))
                 if force:
                     self._forced.add(spec.dataset_id)
                 self._pending_reasons[spec.dataset_id] = "symbol_enqueue"
-                self._push_schedule_locked(spec.dataset_id, 1, float(self._mono_clock()))
+                delay_mono = 0.0 if force else 0.75
+                self._push_schedule_locked(spec.dataset_id, 1, float(self._mono_clock()) + delay_mono)
                 targeted.append(spec.dataset_id)
         self._wake.set()
         return targeted
 
     # --------------------------------------------------------- internal helpers
 
-    def _push_schedule_locked(self, dataset_id: str, priority: int, due_mono: float) -> None:
+    def _push_schedule_locked(
+        self,
+        dataset_id: str,
+        priority: int,
+        due_mono: float,
+        *,
+        force: bool = False,
+    ) -> None:
         current = self._scheduled.get(dataset_id)
-        if current is not None and current[1] <= due_mono and current[0] <= priority:
+        if not force and current is not None and current[1] <= due_mono and current[0] <= priority:
             return
         self._scheduled[dataset_id] = (priority, due_mono)
         heapq.heappush(self._heap, (due_mono, priority, dataset_id))
@@ -444,7 +512,13 @@ class FreshnessSupervisor:
             active_jobs=sorted(self._in_flight),
         )
 
-    def _refresh_bootstrapping_locked(self) -> None:
+    def _refresh_bootstrapping_locked(
+        self,
+        *,
+        now: datetime | None = None,
+        now_mono: float | None = None,
+    ) -> None:
+        prev_boot = self._bootstrapping
         sys_states = self._system_states()
         p1_ids = {
             s.dataset_id
@@ -453,10 +527,21 @@ class FreshnessSupervisor:
             and s.recovery_mode != "observe_only"
             and (sys_states.get(s.dataset_id) is None or sys_states[s.dataset_id].enabled)
         }
-        if not p1_ids:
-            self._bootstrapping = False
-            return
-        self._bootstrapping = not p1_ids.issubset(self._p1_passed)
+        if not p1_ids or p1_ids.issubset(self._p1_passed):
+            new_boot = False
+        elif self._started_mono is not None:
+            cur_mono = float(self._mono_clock()) if now_mono is None else float(now_mono)
+            new_boot = (cur_mono - self._started_mono) < self.bootstrap_timeout_seconds
+        else:
+            new_boot = True
+        self._bootstrapping = new_boot
+        if self._initialized and prev_boot != new_boot:
+            self._safe_record_event(
+                "bootstrapping_change",
+                status="bootstrapping" if new_boot else "ready",
+                detail=f"bootstrapping={new_boot}",
+                now_utc=now,
+            )
 
     def _next_wakeup_delay(self) -> float:
         with self._lock:
@@ -482,7 +567,13 @@ class FreshnessSupervisor:
                 self._wake.wait(delay)
                 self._wake.clear()
             except Exception as exc:  # pragma: no cover - defensive loop boundary
-                logger.warning("freshness supervisor iteration failed: %s", type(exc).__name__)
+                logger.exception("freshness supervisor iteration failed")
+                self._safe_record_event(
+                    "loop_error",
+                    status="error",
+                    reason=type(exc).__name__,
+                    detail=f"loop:{type(exc).__name__}:{exc}",
+                )
                 self._wake.wait(1.0)
 
     # -------------------------------------------------------- step / execution
@@ -536,6 +627,73 @@ class FreshnessSupervisor:
             except Exception:
                 pass
 
+    def _reconcile_schedule_locked(self, now: datetime, now_mono: float) -> None:
+        sys_states = self._system_states()
+        try:
+            states_by_id = {
+                row["dataset_id"]: row
+                for row in self.store.list_dataset_states()
+            }
+        except Exception:
+            logger.exception("heap reconcile failed reading dataset states")
+            return
+
+        for spec in self.registry.topological_order():
+            if spec.recovery_mode == "observe_only":
+                continue
+            ds_id = spec.dataset_id
+            sys_st = sys_states.get(ds_id)
+            if sys_st is not None and not sys_st.enabled:
+                continue
+
+            if ds_id not in self._scheduled and ds_id not in self._in_flight:
+                self._push_schedule_locked(ds_id, spec.priority, now_mono, force=True)
+                self._safe_record_event(
+                    "heap_reconcile",
+                    dataset_id=ds_id,
+                    status="requeued",
+                    reason="missing_from_schedule",
+                    now_utc=now,
+                )
+                continue
+
+            if ds_id in self._scheduled and ds_id not in self._in_flight:
+                row = states_by_id.get(ds_id)
+                next_raw = row.get("next_refresh_utc") if row else None
+                if not next_raw:
+                    continue
+                try:
+                    overdue_s = (now - parse_utc(str(next_raw))).total_seconds()
+                except Exception:
+                    continue
+                if overdue_s <= 60.0:
+                    continue
+                last_nudge = self._last_reconcile_nudge_mono.get(ds_id)
+                if last_nudge is not None and (now_mono - last_nudge) < 30.0:
+                    continue
+                self._last_reconcile_nudge_mono[ds_id] = now_mono
+                self._push_schedule_locked(ds_id, spec.priority, now_mono, force=True)
+                self._safe_record_event(
+                    "heap_reconcile",
+                    dataset_id=ds_id,
+                    status="nudged",
+                    reason="schedule_overdue",
+                    detail=f"overdue_seconds={int(overdue_s)}",
+                    now_utc=now,
+                )
+                fault_threshold = max(float(spec.stale_after_seconds), 2.0 * float(spec.freshness_ttl_seconds))
+                if overdue_s > fault_threshold:
+                    try:
+                        self.notifier.record_fault(
+                            f"dataset:{ds_id}",
+                            severity="warning",
+                            reason="schedule_overdue",
+                            dataset_id=ds_id,
+                            now_utc=now,
+                        )
+                    except Exception:
+                        logger.exception("heap reconcile overdue fault notification failed for %s", ds_id)
+
     def _run_periodic_housekeeping(self) -> None:
         now = utc_now(self._utc_clock())
         now_mono = float(self._mono_clock())
@@ -543,6 +701,8 @@ class FreshnessSupervisor:
         run_retention = False
 
         with self._lock:
+            self._reconcile_schedule_locked(now, now_mono)
+            self._refresh_bootstrapping_locked(now=now, now_mono=now_mono)
             if self._last_heartbeat_mono is None or (now_mono - self._last_heartbeat_mono) >= self.heartbeat_interval_seconds:
                 self._last_heartbeat_mono = now_mono
                 self._write_heartbeat_locked(now, now_mono)
@@ -554,30 +714,36 @@ class FreshnessSupervisor:
         if run_heartbeat and self._route_feeder_sync is not None:
             try:
                 self._route_feeder_sync(self.store, now_mono)
-            except Exception as exc:
-                logger.warning("route_feeder heartbeat sync failed: %s", type(exc).__name__)
+            except Exception:
+                logger.exception("route_feeder heartbeat sync failed")
 
         if run_heartbeat and self._pair_trading_sync is not None:
             try:
                 self._pair_trading_sync(self.store, now, now_mono, notifier=self.notifier)
-            except Exception as exc:
-                logger.warning("pair_trading telemetry sync failed: %s", type(exc).__name__)
+                with self._lock:
+                    self._last_pt_sync_mono = now_mono
+            except Exception:
+                logger.exception("pair_trading telemetry sync failed")
 
         if run_retention:
             try:
                 prune_bounded_artifacts(self.store, now_utc=now)
-            except Exception as exc:
-                logger.warning("retention prune failed: %s", type(exc).__name__)
+            except Exception:
+                logger.exception("retention prune failed")
 
         if run_heartbeat:
+            try:
+                self.notifier.flush_quiet_hours(now_utc=now)
+            except Exception:
+                logger.exception("quiet-hours alert flush failed")
             try:
                 self.notifier.maybe_send_daily_digest(
                     now_utc=now,
                     digest_time_brussels=self.digest_time_brussels,
                     worker_name=WORKER_NAME,
                 )
-            except Exception as exc:
-                logger.warning("daily digest check failed: %s", type(exc).__name__)
+            except Exception:
+                logger.exception("daily digest check failed")
 
     def _pop_due_batch(self) -> list[JobContext]:
         batch: list[JobContext] = []
@@ -615,19 +781,79 @@ class FreshnessSupervisor:
                     continue
                 sys_st = sys_states.get(ds_id)
                 if sys_st is not None and not sys_st.enabled:
-                    self._record_turned_off_locked(spec, sys_st, now)
+                    try:
+                        self._record_turned_off_locked(spec, sys_st, now)
+                        self._safe_record_event(
+                            "skip",
+                            dataset_id=ds_id,
+                            status=sys_st.state,
+                            reason=sys_st.state,
+                            now_utc=now,
+                        )
+                    except Exception as exc:
+                        logger.exception("failed recording turned-off state for %s", ds_id)
+                        self._safe_record_event(
+                            "loop_error",
+                            dataset_id=ds_id,
+                            status="error",
+                            reason=type(exc).__name__,
+                            detail=f"turned_off:{type(exc).__name__}:{exc}",
+                            now_utc=now,
+                        )
+                        self._push_schedule_locked(ds_id, spec.priority, now_mono + 60.0, force=True)
                     continue
 
                 # Check upstream availability for derived datasets before running.
-                if spec.upstream_ids and self._has_blocking_upstream_locked(spec):
-                    self._apply_upstream_inheritance_locked(spec, now, now_mono)
+                try:
+                    if spec.upstream_ids and self._has_blocking_upstream_locked(spec):
+                        changed = self._apply_upstream_inheritance_locked(spec, now, now_mono)
+                        if changed:
+                            self._safe_record_event(
+                                "skip",
+                                dataset_id=ds_id,
+                                status="upstream_blocked",
+                                reason="upstream_blocked",
+                                now_utc=now,
+                            )
+                        continue
+                except Exception as exc:
+                    logger.exception("upstream inheritance check failed for %s", ds_id)
+                    self._safe_record_event(
+                        "loop_error",
+                        dataset_id=ds_id,
+                        status="error",
+                        reason=type(exc).__name__,
+                        detail=f"inheritance:{type(exc).__name__}:{exc}",
+                        now_utc=now,
+                    )
+                    self._push_schedule_locked(ds_id, spec.priority, now_mono + 60.0, force=True)
                     continue
 
                 # Enforce persistent circuit breaker for external providers.
-                if spec.recovery_mode != "derived" and not self.breaker.allow_request(
-                    spec.provider, now_utc=now, now_mono=now_mono
-                ):
-                    self._record_breaker_blocked_locked(spec, now, now_mono)
+                try:
+                    if spec.recovery_mode != "derived" and not self.breaker.allow_request(
+                        spec.provider, now_utc=now, now_mono=now_mono
+                    ):
+                        self._record_breaker_blocked_locked(spec, now, now_mono)
+                        self._safe_record_event(
+                            "skip",
+                            dataset_id=ds_id,
+                            status="breaker_open",
+                            reason="circuit_open",
+                            now_utc=now,
+                        )
+                        continue
+                except Exception as exc:
+                    logger.exception("circuit breaker check failed for %s", ds_id)
+                    self._safe_record_event(
+                        "loop_error",
+                        dataset_id=ds_id,
+                        status="error",
+                        reason=type(exc).__name__,
+                        detail=f"breaker:{type(exc).__name__}:{exc}",
+                        now_utc=now,
+                    )
+                    self._push_schedule_locked(ds_id, spec.priority, now_mono + 60.0, force=True)
                     continue
 
                 symbols = tuple(sorted(self._queued_symbols.pop(ds_id, set())))
@@ -650,13 +876,23 @@ class FreshnessSupervisor:
                 )
 
             for prio, d_mono, ds_id in repush:
-                self._push_schedule_locked(ds_id, prio, d_mono)
+                self._push_schedule_locked(ds_id, prio, d_mono, force=True)
 
             if batch:
                 self._write_heartbeat_locked(now, now_mono)
         return batch
 
     def _dispatch_one(self, ctx: JobContext) -> None:
+        with self._lock:
+            self._job_started_mono[ctx.dataset_id] = float(self._mono_clock())
+        self._safe_record_event(
+            "dispatch",
+            dataset_id=ctx.dataset_id,
+            status="dispatched",
+            reason=ctx.reason,
+            detail=f"symbols={len(ctx.symbols)} force={ctx.force}",
+            now_utc=ctx.now_utc,
+        )
         handler = self._handlers.get(ctx.dataset_id)
         if handler is None:
             result = DatasetRunResult(status="current", updated=False, skip_breaker=True)
@@ -669,6 +905,7 @@ class FreshnessSupervisor:
             try:
                 res = _call_handler(handler, ctx)
             except Exception as exc:
+                logger.exception("dataset job %s failed", ctx.dataset_id)
                 code = normalize_error_code(getattr(exc, "error_code", None))
                 res = DatasetRunResult(status="unavailable", reason=code, error_code=code, updated=True)
             self._finish_job(ctx, res)
@@ -678,6 +915,7 @@ class FreshnessSupervisor:
             try:
                 return _call_handler(handler, ctx)
             except Exception as exc:
+                logger.exception("dataset job %s failed", ctx.dataset_id)
                 code = normalize_error_code(getattr(exc, "error_code", None))
                 return DatasetRunResult(status="unavailable", reason=code, error_code=code, updated=True)
 
@@ -698,6 +936,7 @@ class FreshnessSupervisor:
             try:
                 res = fut.result()
             except Exception as exc:
+                logger.exception("collecting future for %s failed", ctx.dataset_id)
                 code = normalize_error_code(getattr(exc, "error_code", None))
                 res = DatasetRunResult(status="unavailable", reason=code, error_code=code, updated=True)
             self._finish_job(ctx, res)
@@ -748,186 +987,238 @@ class FreshnessSupervisor:
         if spec.recovery_mode == "observe_only":
             with self._lock:
                 self._in_flight.discard(spec.dataset_id)
+                self._job_started_mono.pop(spec.dataset_id, None)
             return
         now = utc_now(self._utc_clock())
         now_mono = float(self._mono_clock())
         now_str = iso_z(now)
         norm_status = _normalize_status(res.status)
+        fallback_due = now_mono + min(
+            max(1.0, float(spec.freshness_ttl_seconds)),
+            self.base_retry_backoff_seconds,
+        )
+        scheduled_in_try = False
 
-        with self._lock:
-            self._in_flight.discard(spec.dataset_id)
-            existing = self.store.get_dataset_state(spec.dataset_id)
-            prev_failures = int(existing.get("consecutive_failures") or 0) if existing else 0
-            prev_healed = int(existing.get("auto_healed_count_24h") or 0) if existing else 0
-            prev_status = existing.get("status") if existing else None
+        try:
+            with self._lock:
+                self._in_flight.discard(spec.dataset_id)
+                started_mono = self._job_started_mono.pop(spec.dataset_id, None)
+                duration_ms = max(0, int(round((now_mono - started_mono) * 1000))) if started_mono is not None else None
+                existing = self.store.get_dataset_state(spec.dataset_id)
+                prev_failures = int(existing.get("consecutive_failures") or 0) if existing else 0
+                prev_healed = int(existing.get("auto_healed_count_24h") or 0) if existing else 0
+                prev_status = existing.get("status") if existing else None
 
-            # Gap detection if observed_dates are supplied.
-            internal_gaps = list(res.internal_gaps) if res.internal_gaps is not None else (
-                list(existing.get("internal_gaps") or []) if existing else []
-            )
-            permanent_gaps = list(res.permanent_gaps) if res.permanent_gaps is not None else (
-                list(existing.get("permanent_gaps") or []) if existing else []
-            )
-            if res.observed_dates is not None and res.gap_window_start and res.gap_window_end:
-                gap_report = detect_series_gaps(
-                    res.observed_dates,
-                    start_date=res.gap_window_start,
-                    end_date=res.gap_window_end,
-                    calendar_profile=spec.calendar_profile,
-                    recovery_mode=spec.recovery_mode,
+                # Gap detection if observed_dates are supplied.
+                internal_gaps = list(res.internal_gaps) if res.internal_gaps is not None else (
+                    list(existing.get("internal_gaps") or []) if existing else []
                 )
+                permanent_gaps = list(res.permanent_gaps) if res.permanent_gaps is not None else (
+                    list(existing.get("permanent_gaps") or []) if existing else []
+                )
+                if res.observed_dates is not None and res.gap_window_start and res.gap_window_end:
+                    gap_report = detect_series_gaps(
+                        res.observed_dates,
+                        start_date=res.gap_window_start,
+                        end_date=res.gap_window_end,
+                        calendar_profile=spec.calendar_profile,
+                        recovery_mode=spec.recovery_mode,
+                    )
+                    if spec.recovery_mode == "forward_only":
+                        internal_gaps = []
+                        merged_perm = sorted(set(permanent_gaps) | set(gap_report.permanent_gaps))
+                        permanent_gaps = merged_perm
+                    else:
+                        internal_gaps = gap_report.internal_gaps
+                        permanent_gaps = gap_report.permanent_gaps
+
+                # For forward_only, never retain backfillable retry loops on historical gaps.
                 if spec.recovery_mode == "forward_only":
                     internal_gaps = []
-                    merged_perm = sorted(set(permanent_gaps) | set(gap_report.permanent_gaps))
-                    permanent_gaps = merged_perm
-                else:
-                    internal_gaps = gap_report.internal_gaps
-                    permanent_gaps = gap_report.permanent_gaps
 
-            # For forward_only, never retain backfillable retry loops on historical gaps.
-            if spec.recovery_mode == "forward_only":
-                internal_gaps = []
+                healed_delta = int(res.auto_healed_count or 0)
+                if norm_status == "current":
+                    if prev_failures > 0:
+                        healed_delta += 1
+                    consecutive_failures = 0
+                    if spec.recovery_mode != "derived" and not res.skip_breaker:
+                        self.breaker.record_success(spec.provider, now_utc=now)
+                    if spec.priority == 1:
+                        self._p1_passed.add(spec.dataset_id)
+                    last_success_utc = now_str
+                    reason = None if not permanent_gaps else (res.reason or "forward_only_gap")
+                    next_attempt_utc = None
+                    action_required = res.action_required
 
-            healed_delta = int(res.auto_healed_count or 0)
-            if norm_status == "current":
-                if prev_failures > 0:
-                    healed_delta += 1
-                consecutive_failures = 0
-                if spec.recovery_mode != "derived" and not res.skip_breaker:
-                    self.breaker.record_success(spec.provider, now_utc=now)
-                if spec.priority == 1:
-                    self._p1_passed.add(spec.dataset_id)
-                last_success_utc = now_str
-                reason = None if not permanent_gaps else (res.reason or "forward_only_gap")
-                next_attempt_utc = None
-                action_required = res.action_required
+                    # Pre-expiry proactive schedule: expiry_utc - proactive_lead_seconds.
+                    if res.expiry_utc is not None:
+                        expiry_dt = parse_utc(iso_z(res.expiry_utc))
+                        total_left = max(1.0, (expiry_dt - now).total_seconds())
+                        lead = min(float(spec.proactive_lead_seconds), max(0.0, total_left - 1.0))
+                        delay_secs = max(1.0, total_left - lead)
+                    else:
+                        delay_secs = max(
+                            1.0,
+                            float(spec.freshness_ttl_seconds) - min(float(spec.proactive_lead_seconds), max(0.0, float(spec.freshness_ttl_seconds) - 1.0)),
+                        )
+                    next_refresh_utc = iso_z(now + timedelta(seconds=delay_secs))
+                    self.notifier.resolve_alert(f"dataset:{spec.dataset_id}", now_utc=now)
+                    if internal_gaps and spec.recovery_mode == "backfillable":
+                        self._queued_gaps[spec.dataset_id].update(internal_gaps)
+                        delay_secs = min(delay_secs, 1.0)
 
-                # Pre-expiry proactive schedule: expiry_utc - proactive_lead_seconds.
-                if res.expiry_utc is not None:
-                    expiry_dt = parse_utc(iso_z(res.expiry_utc))
-                    total_left = max(1.0, (expiry_dt - now).total_seconds())
-                    lead = min(float(spec.proactive_lead_seconds), max(0.0, total_left - 1.0))
-                    delay_secs = max(1.0, total_left - lead)
-                else:
-                    delay_secs = max(
-                        1.0,
-                        float(spec.freshness_ttl_seconds) - min(float(spec.proactive_lead_seconds), max(0.0, float(spec.freshness_ttl_seconds) - 1.0)),
-                    )
-                next_refresh_utc = iso_z(now + timedelta(seconds=delay_secs))
-                self.notifier.resolve_alert(f"dataset:{spec.dataset_id}", now_utc=now)
-                if internal_gaps and spec.recovery_mode == "backfillable":
-                    self._queued_gaps[spec.dataset_id].update(internal_gaps)
-                    delay_secs = min(delay_secs, 1.0)
-
-            elif norm_status == "warning":
-                if spec.priority == 1 and res.action_required in (None, "set-api-key") and existing and existing.get("last_success_utc"):
-                    self._p1_passed.add(spec.dataset_id)
-                elif spec.priority == 1 and res.last_bar_utc is not None:
-                    self._p1_passed.add(spec.dataset_id)
-                consecutive_failures = prev_failures + (0 if res.skip_breaker else 1)
-                last_success_utc = existing.get("last_success_utc") if existing else None
-                reason = res.reason or "degraded"
-                action_required = res.action_required
-                if res.next_attempt_utc is not None:
-                    next_attempt_utc = _opt_iso_z(res.next_attempt_utc)
-                    delay_secs = max(1.0, (parse_utc(next_attempt_utc) - now).total_seconds())
-                else:
-                    delay_secs = min(
-                        float(spec.freshness_ttl_seconds),
-                        self.base_retry_backoff_seconds * (2 ** max(0, consecutive_failures - 1)),
-                    )
-                    delay_secs = max(1.0, min(delay_secs, self.max_retry_backoff_seconds))
-                    next_attempt_utc = iso_z(now + timedelta(seconds=delay_secs))
-                next_refresh_utc = next_attempt_utc
-                if action_required:
+                elif norm_status == "warning":
+                    if spec.priority == 1:
+                        self._p1_passed.add(spec.dataset_id)
+                    consecutive_failures = prev_failures + (0 if res.skip_breaker else 1)
+                    last_success_utc = existing.get("last_success_utc") if existing else None
+                    reason = res.reason or "degraded"
+                    action_required = res.action_required
+                    if res.next_attempt_utc is not None:
+                        next_attempt_utc = _opt_iso_z(res.next_attempt_utc)
+                        delay_secs = max(1.0, (parse_utc(next_attempt_utc) - now).total_seconds())
+                    else:
+                        delay_secs = min(
+                            float(spec.freshness_ttl_seconds),
+                            self.base_retry_backoff_seconds * (2 ** max(0, consecutive_failures - 1)),
+                        )
+                        delay_secs = max(1.0, min(delay_secs, self.max_retry_backoff_seconds))
+                        next_attempt_utc = iso_z(now + timedelta(seconds=delay_secs))
+                    next_refresh_utc = next_attempt_utc
                     self.notifier.record_fault(
                         f"dataset:{spec.dataset_id}",
                         severity="warning",
                         reason=reason,
                         dataset_id=spec.dataset_id,
                         action_required=action_required,
-                        immediate=True,
+                        immediate=bool(action_required),
                         now_utc=now,
                     )
 
-            else:  # unavailable
-                consecutive_failures = prev_failures + 1
-                last_success_utc = existing.get("last_success_utc") if existing else None
-                reason = res.reason or res.error_code or "unavailable"
-                action_required = res.action_required
-                if spec.recovery_mode != "derived" and not res.skip_breaker:
-                    err_code = normalize_error_code(res.error_code or res.reason)
-                    b_state = self.breaker.record_failure(
-                        spec.provider,
-                        err_code,
+                else:  # unavailable
+                    if spec.priority == 1:
+                        self._p1_passed.add(spec.dataset_id)
+                    consecutive_failures = prev_failures + 1
+                    last_success_utc = existing.get("last_success_utc") if existing else None
+                    reason = res.reason or res.error_code or "unavailable"
+                    action_required = res.action_required
+                    if spec.recovery_mode != "derived" and not res.skip_breaker:
+                        err_code = normalize_error_code(res.error_code or res.reason)
+                        b_state = self.breaker.record_failure(
+                            spec.provider,
+                            err_code,
+                            now_utc=now,
+                            now_mono=now_mono,
+                        )
+                        if b_state["state"] == "open" and b_state.get("cooldown_until_utc"):
+                            next_attempt_utc = str(b_state["cooldown_until_utc"])
+                            delay_secs = max(1.0, (parse_utc(next_attempt_utc) - now).total_seconds())
+                        else:
+                            delay_secs = min(
+                                self.base_retry_backoff_seconds * (2 ** max(0, consecutive_failures - 1)),
+                                self.max_retry_backoff_seconds,
+                            )
+                            next_attempt_utc = iso_z(now + timedelta(seconds=delay_secs))
+                    else:
+                        if res.next_attempt_utc is not None:
+                            next_attempt_utc = _opt_iso_z(res.next_attempt_utc)
+                            delay_secs = max(1.0, (parse_utc(next_attempt_utc) - now).total_seconds())
+                        else:
+                            delay_secs = min(
+                                self.base_retry_backoff_seconds * (2 ** max(0, consecutive_failures - 1)),
+                                self.max_retry_backoff_seconds,
+                            )
+                            next_attempt_utc = iso_z(now + timedelta(seconds=delay_secs))
+                    next_refresh_utc = next_attempt_utc
+                    self.notifier.record_fault(
+                        f"dataset:{spec.dataset_id}",
+                        severity="urgent" if action_required else "warning",
+                        reason=reason,
+                        dataset_id=spec.dataset_id,
+                        action_required=action_required,
+                        immediate=bool(action_required),
                         now_utc=now,
-                        now_mono=now_mono,
                     )
-                    if b_state["state"] == "open" and b_state.get("cooldown_until_utc"):
-                        next_attempt_utc = str(b_state["cooldown_until_utc"])
-                        delay_secs = max(1.0, (parse_utc(next_attempt_utc) - now).total_seconds())
+
+                effective_status = norm_status
+                if ctx.symbols:
+                    existing_full_due = self._full_refresh_due_mono.get(spec.dataset_id)
+                    if (
+                        spec.dataset_id not in ("btc_1d", "eth_1d")
+                        and existing_full_due is not None
+                        and existing_full_due > now_mono
+                    ):
+                        effective_due = min(existing_full_due, now_mono + delay_secs)
+                        effective_next_refresh_utc = iso_z(now + timedelta(seconds=max(0.0, effective_due - now_mono)))
                     else:
-                        delay_secs = min(
-                            self.base_retry_backoff_seconds * (2 ** max(0, consecutive_failures - 1)),
-                            self.max_retry_backoff_seconds,
-                        )
-                        next_attempt_utc = iso_z(now + timedelta(seconds=delay_secs))
+                        effective_due = now_mono + delay_secs
+                        self._full_refresh_due_mono[spec.dataset_id] = effective_due
+                        effective_next_refresh_utc = next_refresh_utc
                 else:
-                    if res.next_attempt_utc is not None:
-                        next_attempt_utc = _opt_iso_z(res.next_attempt_utc)
-                        delay_secs = max(1.0, (parse_utc(next_attempt_utc) - now).total_seconds())
-                    else:
-                        delay_secs = min(
-                            self.base_retry_backoff_seconds * (2 ** max(0, consecutive_failures - 1)),
-                            self.max_retry_backoff_seconds,
-                        )
-                        next_attempt_utc = iso_z(now + timedelta(seconds=delay_secs))
-                next_refresh_utc = next_attempt_utc
-                self.notifier.record_fault(
-                    f"dataset:{spec.dataset_id}",
-                    severity="urgent" if action_required else "warning",
-                    reason=reason,
+                    effective_due = now_mono + delay_secs
+                    self._full_refresh_due_mono[spec.dataset_id] = effective_due
+                    effective_next_refresh_utc = next_refresh_utc
+
+                self.store.upsert_dataset_state(
                     dataset_id=spec.dataset_id,
+                    domain=spec.domain,
+                    recovery_mode=spec.recovery_mode,
+                    status=effective_status,
+                    reason=reason,
+                    upstream_dataset_id=None,
+                    last_success_utc=last_success_utc,
+                    last_attempt_utc=now_str,
+                    last_bar_utc=_opt_iso_z(res.last_bar_utc) or (existing.get("last_bar_utc") if existing else None),
+                    next_refresh_utc=effective_next_refresh_utc,
+                    next_attempt_utc=next_attempt_utc,
+                    budget_unlock_utc=_opt_iso_z(res.budget_unlock_utc),
                     action_required=action_required,
-                    immediate=bool(action_required),
+                    auto_healed_count_24h=prev_healed + healed_delta,
+                    consecutive_failures=consecutive_failures,
+                    internal_gaps=internal_gaps,
+                    permanent_gaps=permanent_gaps,
+                    schema_version=res.schema_version or (existing.get("schema_version") if existing else None),
                     now_utc=now,
                 )
 
-            effective_status = norm_status
-            if norm_status == "unavailable" and last_success_utc is not None and spec.recovery_mode != "derived":
-                # Keep honest warning if cached data exists? No — if handler explicitly returned
-                # unavailable and has no usable cache, keep unavailable; if cached data was usable,
-                # adapter returns warning.
-                effective_status = "unavailable"
-
-            self.store.upsert_dataset_state(
+                self._refresh_bootstrapping_locked(now=now, now_mono=now_mono)
+                has_pending_work = bool(
+                    self._queued_symbols.get(spec.dataset_id)
+                    or self._queued_gaps.get(spec.dataset_id)
+                    or (spec.dataset_id in self._forced)
+                )
+                schedule_due = min(effective_due, now_mono + 0.5) if has_pending_work else effective_due
+                self._push_schedule_locked(spec.dataset_id, spec.priority, schedule_due, force=True)
+                scheduled_in_try = True
+                if res.updated or prev_status != effective_status:
+                    self.store.bump_revision(WORKER_NAME, now_utc=now)
+                self._propagate_dependents_locked(spec.dataset_id, now, now_mono, trigger_recompute=res.updated)
+                self._write_heartbeat_locked(now, now_mono)
+                self._safe_record_event(
+                    "finish",
+                    dataset_id=spec.dataset_id,
+                    status=effective_status,
+                    reason=reason,
+                    duration_ms=duration_ms,
+                    detail=f"next_refresh_utc={effective_next_refresh_utc or 'none'}",
+                    now_utc=now,
+                )
+        except Exception as exc:
+            logger.exception("finish_job failed for %s", spec.dataset_id)
+            self._safe_record_event(
+                "loop_error",
                 dataset_id=spec.dataset_id,
-                domain=spec.domain,
-                recovery_mode=spec.recovery_mode,
-                status=effective_status,
-                reason=reason,
-                upstream_dataset_id=None,
-                last_success_utc=last_success_utc,
-                last_attempt_utc=now_str,
-                last_bar_utc=_opt_iso_z(res.last_bar_utc) or (existing.get("last_bar_utc") if existing else None),
-                next_refresh_utc=next_refresh_utc,
-                next_attempt_utc=next_attempt_utc,
-                budget_unlock_utc=_opt_iso_z(res.budget_unlock_utc),
-                action_required=action_required,
-                auto_healed_count_24h=prev_healed + healed_delta,
-                consecutive_failures=consecutive_failures,
-                internal_gaps=internal_gaps,
-                permanent_gaps=permanent_gaps,
-                schema_version=res.schema_version or (existing.get("schema_version") if existing else None),
+                status="error",
+                reason=type(exc).__name__,
+                detail=f"finish_job:{type(exc).__name__}:{exc}",
                 now_utc=now,
             )
-
-            self._refresh_bootstrapping_locked()
-            self._push_schedule_locked(spec.dataset_id, spec.priority, now_mono + delay_secs)
-            if res.updated or prev_status != effective_status:
-                self.store.bump_revision(WORKER_NAME, now_utc=now)
-            self._propagate_dependents_locked(spec.dataset_id, now, now_mono, trigger_recompute=res.updated)
-            self._write_heartbeat_locked(now, now_mono)
+        finally:
+            with self._lock:
+                self._in_flight.discard(spec.dataset_id)
+                self._job_started_mono.pop(spec.dataset_id, None)
+                if not scheduled_in_try:
+                    self._push_schedule_locked(spec.dataset_id, spec.priority, fallback_due, force=True)
 
     # -------------------------------------------------------------- DAG engine
 
@@ -992,6 +1283,8 @@ class FreshnessSupervisor:
         if next_att:
             delay = max(1.0, (parse_utc(next_att) - now).total_seconds())
             self._push_schedule_locked(spec.dataset_id, spec.priority, now_mono + delay)
+        else:
+            self._push_schedule_locked(spec.dataset_id, spec.priority, now_mono + min(300.0, max(15.0, float(spec.freshness_ttl_seconds))))
         return changed
 
     def _propagate_dependents_locked(
@@ -1025,7 +1318,23 @@ class FreshnessSupervisor:
 
             existing = self.store.get_dataset_state(dep_id)
             was_inheriting = bool(existing and existing.get("upstream_dataset_id"))
-            if all_current and (trigger_recompute or was_inheriting):
+            last_att = existing.get("last_attempt_utc") if existing else None
+            dep_due = (
+                existing is None
+                or existing.get("status") == "bootstrapping"
+                or last_att is None
+            )
+            if not dep_due:
+                try:
+                    dep_due = (now - parse_utc(str(last_att))).total_seconds() >= float(dep_spec.freshness_ttl_seconds)
+                except Exception:
+                    dep_due = True
+            if not dep_due and existing and existing.get("next_refresh_utc"):
+                try:
+                    dep_due = parse_utc(str(existing["next_refresh_utc"])) <= now
+                except Exception:
+                    pass
+            if all_current and (was_inheriting or (trigger_recompute and dep_due)):
                 if dep_id in self._handlers:
                     self._pending_reasons[dep_id] = f"upstream:{upstream_id}"
                     self._push_schedule_locked(dep_id, dep_spec.priority, now_mono)

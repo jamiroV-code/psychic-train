@@ -224,7 +224,7 @@ def _exchange():
         if _markets_unavailable:
             return None
         if _exchange_instance is None:
-            ex = ccxt.hyperliquid()
+            ex = ccxt.hyperliquid({"timeout": 15000, "enableRateLimit": True})
             try:
                 ex.load_markets()
             except Exception:
@@ -312,6 +312,8 @@ def _mark_symbol(symbol: str | None, bad: bool) -> None:
 
 
 def _cached_only_result(symbol, timeframe, cached, fetched_at) -> OhlcvResult:
+    if cached.empty and symbol in _known_bad_symbols:
+        return _result(symbol, timeframe, cached, "bad_symbol", None, None)
     note = None
     hook = _refresh_hook if _enqueue_refresh.get() else None
     if hook is not None and not _cache_is_fresh(cached, timeframe, fetched_at):
@@ -424,12 +426,11 @@ def _fetch_with_backoff(
     """
     for attempt in range(MAX_RETRIES):
         try:
-            return (
-                exchange.fetch_ohlcv(
+            with _exchange_lock:
+                raw = exchange.fetch_ohlcv(
                     symbol, timeframe=timeframe, since=since, limit=limit
-                ),
-                None,
-            )
+                )
+            return (raw, None)
         except ccxt.RateLimitExceeded:
             if attempt == MAX_RETRIES - 1:
                 return (None, "unavailable")
@@ -627,10 +628,9 @@ def _fetch_one(
         effective_since = since
         effective_limit = limit or DEFAULT_LIMIT
 
-    with _exchange_lock:
-        raw, failure = _fetch_with_backoff(
-            exchange, market_symbol, timeframe, effective_since, effective_limit
-        )
+    raw, failure = _fetch_with_backoff(
+        exchange, market_symbol, timeframe, effective_since, effective_limit
+    )
 
     if failure is not None:
         # Serve cache, mark the real reason — never a silent stale-reuse
@@ -724,7 +724,7 @@ def _fallback_exchange(name: str):
         if failed is not None and time.monotonic() - failed < FALLBACK_RETRY_SECONDS:
             return None
         try:
-            ex = getattr(ccxt, name)({"enableRateLimit": True})
+            ex = getattr(ccxt, name)({"timeout": 15000, "enableRateLimit": True})
             ex.load_markets()
         except Exception:
             _fallback_failed_at[name] = time.monotonic()
@@ -773,13 +773,21 @@ def _fallback_plan(symbol: str) -> list[tuple[str, object]]:
 
 
 def _fetch_fallback(symbol: str, timeframe: Timeframe, primary: OhlcvResult) -> OhlcvResult:
+    cached_only = _cached_reads_only.get()
+    already_queued = cached_only and primary.note == "refresh-queued"
     for name, resolver in _fallback_plan(symbol):
-        exchange = _CachedOnlyExchange(name) if _cached_reads_only.get() else _fallback_exchange(name)
+        exchange = _CachedOnlyExchange(name) if cached_only else _fallback_exchange(name)
         if exchange is None:
             continue
-        result = _fetch_one(
-            symbol, timeframe, exchange=exchange, cache_key=f"{symbol.upper()}@{name}", resolver=resolver
-        )
+        if already_queued:
+            with cached_reads_only(enqueue_refresh=False):
+                result = _fetch_one(
+                    symbol, timeframe, exchange=exchange, cache_key=f"{symbol.upper()}@{name}", resolver=resolver
+                )
+        else:
+            result = _fetch_one(
+                symbol, timeframe, exchange=exchange, cache_key=f"{symbol.upper()}@{name}", resolver=resolver
+            )
         if not result.df.empty:
             return dataclasses.replace(result, source=name)
     return primary

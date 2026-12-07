@@ -93,17 +93,18 @@ function defaultMono(): number {
   return performance.now();
 }
 
-export function summaryToRefreshStatus(summary: FreshnessSummaryResponse, domain = "screener"): RefreshStatus {
-  const dom = summary.domains[domain];
+export function summaryToRefreshStatus(summary: FreshnessSummaryResponse, domain: string | null = "screener"): RefreshStatus {
+  const dom = domain ? summary.domains[domain] : undefined;
+  const hasDomain = dom !== undefined;
   return {
     running: summary.supervisor.running,
     disabled_reason: summary.supervisor.disabled_reason,
     interval_seconds: 900,
     last_tick_started: summary.supervisor.last_heartbeat_utc,
-    last_tick_finished: dom?.last_refresh_utc ?? summary.supervisor.last_refresh_utc,
+    last_tick_finished: hasDomain ? (dom.last_refresh_utc ?? null) : summary.supervisor.last_refresh_utc,
     last_tick_ok: summary.degraded_count === 0 && summary.unavailable_count === 0 ? 1 : 0,
     last_tick_failed: summary.unavailable_count,
-    next_tick_at: dom?.next_refresh_utc ?? summary.supervisor.next_refresh_utc,
+    next_tick_at: hasDomain ? (dom.next_refresh_utc ?? null) : summary.supervisor.next_refresh_utc,
     queue_depth: summary.in_flight_datasets.length,
     backoff_seconds: 0,
     server_time: summary.server_time,

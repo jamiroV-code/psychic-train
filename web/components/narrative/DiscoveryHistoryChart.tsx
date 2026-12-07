@@ -146,19 +146,21 @@ export function DiscoveryHistoryChart({
 
   const head = (
     <header className="basket-chart__head">
-      <h3 className="basket-chart__title" data-testid="history-title">{`${title} history, ${window}d`}</h3>
-      <ChartStatus
-        health={
-          loaded?.history.chart_health ?? {
-            state: error ? "unavailable" : loaded?.history.status === "ok" ? "current" : "unavailable",
-            reasons: error ? ["request-failed"] : loaded?.history.reason ? [loaded.history.reason] : [],
+      <div className="chart-head__title-group">
+        <h3 className="basket-chart__title" data-testid="history-title">{`${title} history, ${window}d`}</h3>
+        <ChartStatus
+          health={
+            loaded?.history.chart_health ?? {
+              state: error ? "unavailable" : loaded?.history.status === "ok" ? "current" : "unavailable",
+              reasons: error ? ["request-failed"] : loaded?.history.reason ? [loaded.history.reason] : [],
+            }
           }
-        }
-        source="discovery-history"
-        asOf={loaded?.history.as_of ?? null}
-        reason={error ? "request-failed" : loaded?.history.reason || null}
-        testId="discovery-history-chart-status"
-      />
+          source="discovery-history"
+          asOf={loaded?.history.as_of ?? null}
+          reason={error ? "request-failed" : loaded?.history.reason || null}
+          testId="discovery-history-chart-status"
+        />
+      </div>
       <button type="button" className="board-button" data-testid="history-close" onClick={onClose}>
         Close chart
       </button>

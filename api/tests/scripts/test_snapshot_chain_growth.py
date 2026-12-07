@@ -153,3 +153,47 @@ def test_second_run_is_no_change(isolated_cache, fakes):
 def test_window_days_flag_validated(isolated_cache, fakes):
     with pytest.raises(SystemExit):
         snap.main(["--window-days", "-1"])
+
+
+def test_pooled_client_reused_and_wall_budget_guarded(isolated_cache, monkeypatch):
+    seen_clients: list[object] = []
+
+    def fake_gp(chain_key, metric, client=None):
+        seen_clients.append(client)
+        return GrowthepieSeries(chain_key, metric, "ok", points=list(PTS))
+
+    def fake_l2(project, range_="max", client=None):
+        seen_clients.append(client)
+        return L2beatActivity(project, "ok", range_, points=[ActivityPoint(d, v, None) for d, v in PTS])
+
+    monkeypatch.setattr(growthepie_adapter, "fetch_chain_metric", fake_gp)
+    monkeypatch.setattr(l2beat_adapter, "fetch_activity", fake_l2)
+
+    summaries, _ = snap.run_snapshot(now=NOW, sleep=lambda _s: None)
+    assert len(seen_clients) == 16
+    assert seen_clients[0] is not None
+    assert all(c is seen_clients[0] for c in seen_clients)
+    assert all(s.ok for s in summaries)
+
+    # Wall budget exceeded after 2 calls -> remaining series fail fast with wall-budget-exceeded
+    ticks = iter([0.0, 0.5, 1.0, 200.0])
+    summaries_bounded, _ = snap.run_snapshot(
+        now=NOW,
+        sleep=lambda _s: None,
+        max_wall_seconds=10.0,
+        monotonic=lambda: next(ticks, 200.0),
+    )
+    assert any(not s.ok and s.reason == "wall-budget-exceeded" for s in summaries_bounded)
+
+
+def test_verify_report_uses_cache_root(isolated_cache, fakes, monkeypatch, tmp_path):
+    calls, _ = fakes
+    _run(calls, only={"base"})
+    # When SCREENER_DATA_ROOT is used via cache.cache_root(), verify_report reads from cache_root()
+    alt_data = tmp_path / "ext_data"
+    (alt_data / "cache" / "onchain").mkdir(parents=True)
+    monkeypatch.setattr(cache, "CACHE_ROOT", cache.DEFAULT_CACHE_ROOT)
+    monkeypatch.setenv("SCREENER_DATA_ROOT", str(alt_data))
+    monkeypatch.delenv("SCREENER_CACHE_ROOT", raising=False)
+    lines = snap.verify_report()
+    assert lines == ["(no chain-growth archive rows)"]

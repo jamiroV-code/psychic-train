@@ -2,20 +2,24 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import time
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from api.data import cache, freshness_supervisor, supervisor_adapters
 from api.data.circuit_breaker import CircuitBreaker
 from api.data.dataset_registry import REGISTRY, VALID_DOMAINS, DatasetSpec, get_system_state, resolve_system_states
 from api.data.supervisor_store import SupervisorStore, default_store_path, iso_z, parse_utc, utc_now
+from api.data.telegram_notifier import redact_secrets
 from api.models.freshness import (
     DomainFreshnessSummary,
     FreshnessRetryRequest,
     FreshnessRetryResponse,
     FreshnessSummaryResponse,
     SupervisorSummary,
+    SystemEventEntry,
+    SystemEventsResponse,
 )
 
 router = APIRouter(prefix="/api/freshness", tags=["freshness"])
@@ -374,6 +378,28 @@ def _worst_status(statuses: list[str]) -> str:
     return "current"
 
 
+def maybe_sync_pair_trading_telemetry(
+    store: SupervisorStore,
+    sup: freshness_supervisor.FreshnessSupervisor | None,
+    now: datetime,
+) -> bool:
+    """Sync Pair Trading telemetry, throttled to <= 10s when a live supervisor is running."""
+    if sup is not None and sup.running:
+        try:
+            now_mono = float(sup._mono_clock())
+        except Exception:
+            now_mono = time.monotonic()
+        last_mono = getattr(sup, "_last_pt_sync_mono", None)
+        if last_mono is not None and (now_mono - float(last_mono)) <= 10.0:
+            return False
+        synced = supervisor_adapters.sync_pair_trading_telemetry(
+            store, now_utc=now, now_mono=now_mono, notifier=sup.notifier
+        )
+        sup._last_pt_sync_mono = now_mono
+        return synced
+    return supervisor_adapters.sync_pair_trading_telemetry(store, now_utc=now)
+
+
 @router.get("/summary", response_model=FreshnessSummaryResponse)
 def get_summary() -> FreshnessSummaryResponse:
     sup = freshness_supervisor.current_supervisor()
@@ -385,7 +411,7 @@ def get_summary() -> FreshnessSummaryResponse:
     )
     store = SupervisorStore() if (sup is not None or default_store_path().exists() or pt_has_telemetry) else None
     if store is not None:
-        supervisor_adapters.sync_pair_trading_telemetry(store, now_utc=now)
+        maybe_sync_pair_trading_telemetry(store, sup, now)
     states_by_id = {
         row["dataset_id"]: row
         for row in (store.list_dataset_states() if store is not None else ())
@@ -438,7 +464,17 @@ def get_summary() -> FreshnessSummaryResponse:
         domain_status = _worst_status(statuses)
 
         last_candidates = [str(r["last_success_utc"]) for r in ds_rows if r and r.get("last_success_utc")]
+        if domain == "pair_trading":
+            pt_col = states_by_id.get("pair_trading_collector")
+            domain_last_refresh_utc: str | None = (
+                str(pt_col["last_success_utc"])
+                if pt_col and pt_col.get("last_success_utc")
+                else (max(last_candidates) if last_candidates else None)
+            )
+        else:
+            domain_last_refresh_utc = max(last_candidates) if last_candidates else None
         next_candidates = [str(r["next_refresh_utc"]) for r in ds_rows if r and r.get("next_refresh_utc")]
+        all_observe_only = bool(specs) and all(s.recovery_mode == "observe_only" for s in specs)
         alerts: list[str] = []
         action_required: str | None = None
         budget_unlock_utc: str | None = None
@@ -491,8 +527,8 @@ def get_summary() -> FreshnessSummaryResponse:
 
         domains[domain] = DomainFreshnessSummary(
             status=domain_status,  # type: ignore[arg-type]
-            last_refresh_utc=max(last_candidates) if last_candidates else None,
-            next_refresh_utc=min(next_candidates) if next_candidates else None,
+            last_refresh_utc=domain_last_refresh_utc,
+            next_refresh_utc=None if all_observe_only else (min(next_candidates) if next_candidates else None),
             budget_unlock_utc=budget_unlock_utc,
             retry_allowed=retry_allowed,
             retry_cooldown_seconds=cooldown_seconds,
@@ -650,3 +686,30 @@ def post_retry(response: Response, body: FreshnessRetryRequest) -> FreshnessRetr
         in_flight=sup.in_flight or bool(enqueued),
         enqueued=enqueued,
     )
+
+
+@router.get("/events", response_model=SystemEventsResponse)
+def get_events(
+    limit: int = Query(default=50, ge=1, le=200),
+    dataset_id: str | None = Query(default=None),
+    event_type: str | None = Query(default=None),
+) -> SystemEventsResponse:
+    sup = freshness_supervisor.current_supervisor()
+    store = _store_if_present(sup)
+    if store is None:
+        return SystemEventsResponse(events=[])
+    rows = store.list_events(limit=limit, dataset_id=dataset_id, event_type=event_type)
+    entries = [
+        SystemEventEntry(
+            id=int(row["id"]),
+            ts_utc=str(row["ts_utc"]),
+            event_type=str(row["event_type"]),
+            dataset_id=row.get("dataset_id"),
+            status=row.get("status"),
+            reason=redact_secrets(str(row["reason"])) if row.get("reason") else None,
+            duration_ms=int(row["duration_ms"]) if row.get("duration_ms") is not None else None,
+            detail=redact_secrets(str(row["detail"])) if row.get("detail") else None,
+        )
+        for row in rows
+    ]
+    return SystemEventsResponse(events=entries)

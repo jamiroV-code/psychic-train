@@ -81,13 +81,24 @@ def _default_recompute() -> None:
 
 
 def pair_is_fresh(symbol: str, timeframe: str, now: pd.Timestamp) -> bool:
-    """The worker's skip rule: a cached file whose fetch time is fresh (B4).
-    A missing file is never fresh. `1w` has no forming TTL of its own and is
-    judged by the daily rule it is derived from."""
+    """The worker's skip rule: a cached file whose fetch time is fresh (B4) and
+    whose newest bar is not stale (B5). A missing file is never fresh. `1w` has
+    no forming TTL of its own and is judged by the daily rule it is derived from."""
     if not cache.ohlcv_path(symbol, timeframe).exists():
         return False
     rule = "1d" if timeframe == "1w" else timeframe
-    return freshness.cache_is_fresh(cache.read_fetched_at(symbol, timeframe), rule, now)
+    if not freshness.cache_is_fresh(cache.read_fetched_at(symbol, timeframe), rule, now):
+        return False
+    if timeframe == "1w":
+        if cache.ohlcv_path(symbol, "1d").exists():
+            _, last_ts = cache.ohlcv_footer_stats(symbol, "1d")
+            return last_ts is not None and not freshness.is_stale(last_ts, "1d", now)
+        _, last_ts = cache.ohlcv_footer_stats(symbol, "1w")
+        return last_ts is not None
+    _, last_ts = cache.ohlcv_footer_stats(symbol, timeframe)
+    if last_ts is None:
+        return False
+    return not freshness.is_stale(last_ts, timeframe, now)
 
 
 class RefreshWorker:

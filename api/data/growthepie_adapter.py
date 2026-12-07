@@ -33,7 +33,8 @@ import httpx
 BASE_URL = "https://api.growthepie.xyz"
 REDISTRIBUTABLE = True
 ATTRIBUTION = "Source: growthepie, https://www.growthepie.com."
-TIMEOUT_S = 60.0
+TIMEOUT_S = 12.0
+CONNECT_TIMEOUT_S = 5.0
 
 # Our metric name -> growthepie metric key.
 METRIC_KEYS: dict[str, str] = {"active_addresses": "daa", "transactions": "txcount"}
@@ -143,7 +144,9 @@ def _get_json(path: str, client: httpx.Client | None) -> tuple[object | None, st
     url = f"{BASE_URL}{path}"
     try:
         if client is None:
-            with httpx.Client(timeout=TIMEOUT_S, follow_redirects=True) as c:
+            transport = httpx.HTTPTransport(local_address="0.0.0.0")
+            timeout = httpx.Timeout(TIMEOUT_S, connect=CONNECT_TIMEOUT_S)
+            with httpx.Client(transport=transport, timeout=timeout, follow_redirects=True) as c:
                 resp = c.get(url)
         else:
             resp = client.get(url)

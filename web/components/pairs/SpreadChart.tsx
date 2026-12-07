@@ -21,6 +21,7 @@ import { loadIslands } from "@/lib/island-loader";
 export function SpreadChart({
   points,
   height = 260,
+  title,
   health,
   asOf,
   fetchedAt,
@@ -29,6 +30,7 @@ export function SpreadChart({
 }: {
   points: SpreadPoint[];
   height?: number;
+  title?: string;
   health?: ChartHealth | null;
   asOf?: string | null;
   fetchedAt?: string | null;
@@ -67,16 +69,19 @@ export function SpreadChart({
   // The testid stays on the chart host, not the panel.
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "flex-end", padding: "0 0 4px" }}>
-        <ChartStatus
-          health={health ?? { state: points.length > 0 ? "current" : "unavailable", reasons: reason ? [reason] : [] }}
-          source="pairs-spread"
-          asOf={asOf ?? points.at(-1)?.date ?? null}
-          fetchedAt={fetchedAt}
-          reason={reason}
-          serverTime={serverTime}
-          testId="pairs-spread-chart-status"
-        />
+      <div className="chart-head__bar" style={{ padding: "0 0 4px" }}>
+        <div className="chart-head__title-group">
+          <h3 style={{ margin: 0 }}>{title ?? "Spread"}</h3>
+          <ChartStatus
+            health={health ?? { state: points.length > 0 ? "current" : "unavailable", reasons: reason ? [reason] : [] }}
+            source="pairs-spread"
+            asOf={asOf ?? points.at(-1)?.date ?? null}
+            fetchedAt={fetchedAt}
+            reason={reason}
+            serverTime={serverTime}
+            testId="pairs-spread-chart-status"
+          />
+        </div>
       </div>
       <div className="analytic-panel">
         <div data-testid="pairs-spread-chart" ref={containerRef} style={{ width: "100%" }} />

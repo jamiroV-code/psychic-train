@@ -46,6 +46,7 @@ export function RatioChart({
   gaps,
   height,
   testId,
+  title,
   ylabel,
   summary,
   health,
@@ -58,6 +59,7 @@ export function RatioChart({
   gaps: GapSpan[];
   height: number;
   testId: string;
+  title?: string;
   ylabel: string;
   summary: string;
   health?: ChartHealth | null;
@@ -74,7 +76,8 @@ export function RatioChart({
   const validCount = values.filter((v) => v !== null).length;
   return (
     <div style={{ width: "100%" }}>
-      <div style={{ display: "flex", justifyContent: "flex-end", paddingBottom: 4 }}>
+      <div className="pt-chart-head">
+        {title && <h3>{title}</h3>}
         <ChartStatus
           health={health ?? { state: validCount > 0 ? "current" : "unavailable", reasons: reason ? [reason] : [] }}
           source={source ?? "pair-trading"}
@@ -93,7 +96,7 @@ export function RatioChart({
 const LABELS = { long: (s: string) => s, short: (s: string) => s };
 
 /** Each leg's change since the anchor in US dollars, two lines in the leg colours (the Screen's island). */
-export function LegsChart({ data }: { data: PairResponse }) {
+export function LegsChart({ data, title }: { data: PairResponse; title?: string }) {
   const props = useMemo(() => {
     const { long, short } = data.legs;
     const series: ChartSeries[] = [
@@ -112,7 +115,8 @@ export function LegsChart({ data }: { data: PairResponse }) {
   const badSources = (data.sources ?? []).filter((s) => s.state !== "ok");
   return (
     <div style={{ width: "100%" }}>
-      <div style={{ display: "flex", justifyContent: "flex-end", paddingBottom: 4 }}>
+      <div className="pt-chart-head">
+        {title && <h3>{title}</h3>}
         <ChartStatus
           health={{
             state: badSources.length > 0 ? "warning" : "current",

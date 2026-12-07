@@ -91,7 +91,8 @@ $settings = New-ScheduledTaskSettingsSet `
     -ExecutionTimeLimit ([TimeSpan]::Zero) `
     -StartWhenAvailable `
     -AllowStartIfOnBatteries `
-    -DontStopIfGoingOnBatteries
+    -DontStopIfGoingOnBatteries `
+    -MultipleInstances IgnoreNew
 
 foreach ($name in $scripts.Keys) {
     $arguments = "//B //Nologo `"$hiddenWrapper`" `"$($scripts[$name])`"$($extraArgs[$name])"

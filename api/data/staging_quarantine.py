@@ -350,8 +350,11 @@ def prune_bounded_artifacts(
     if removed_ids:
         store.delete_quarantine_entries(removed_ids)
 
+    events_removed = store.prune_events(now_utc=now, max_rows=5000, retention_days=14)
+
     return {
         "removed_count": len(removed_ids),
         "removed_bytes": removed_bytes,
         "remaining_bytes": max(0, total_bytes),
+        "events_removed": events_removed,
     }

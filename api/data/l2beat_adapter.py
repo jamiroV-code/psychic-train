@@ -22,7 +22,8 @@ from api.data.growthepie_adapter import unix_to_utc_date
 
 BASE_URL = "https://l2beat.com/api/scaling/activity"
 REDISTRIBUTABLE = False
-TIMEOUT_S = 60.0
+TIMEOUT_S = 12.0
+CONNECT_TIMEOUT_S = 5.0
 RANGES = frozenset({"7d", "30d", "90d", "180d", "1y", "max"})
 
 ActivityStatus = Literal["ok", "unavailable", "stale"]
@@ -94,7 +95,9 @@ def fetch_activity(project: str, range_: str = "max", client: httpx.Client | Non
     url = f"{BASE_URL}/{project}"
     try:
         if client is None:
-            with httpx.Client(timeout=TIMEOUT_S, follow_redirects=True) as c:
+            transport = httpx.HTTPTransport(local_address="0.0.0.0")
+            timeout = httpx.Timeout(TIMEOUT_S, connect=CONNECT_TIMEOUT_S)
+            with httpx.Client(transport=transport, timeout=timeout, follow_redirects=True) as c:
                 resp = c.get(url, params={"range": range_})
         else:
             resp = client.get(url, params={"range": range_})

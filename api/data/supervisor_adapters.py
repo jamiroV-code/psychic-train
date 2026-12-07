@@ -52,10 +52,15 @@ def _ohlcv_run_symbols(
     *,
     symbols: list[str],
     timeframes: tuple[str, ...],
+    fixed_timeframe: str | None = None,
 ) -> DatasetRunResult:
     ccxt_adapter.retry_markets_if_latched()
-    now_pd = pd.Timestamp(ctx.now_utc)
-    if ctx.symbols:
+    if fixed_timeframe is not None:
+        if ctx.symbols:
+            plan = sorted({(sym, fixed_timeframe) for sym, _ in ctx.symbols})
+        else:
+            plan = [(sym, fixed_timeframe) for sym in symbols]
+    elif ctx.symbols:
         plan = [(sym, tf or "1d") for sym, tf in ctx.symbols]
     else:
         plan = [(sym, tf) for sym in symbols for tf in timeframes]
@@ -63,8 +68,15 @@ def _ohlcv_run_symbols(
     ok = failed = skipped = 0
     latest_ts: pd.Timestamp | None = None
     for sym, tf in plan:
+        now_pd = ccxt_adapter._now()
         if not ctx.force and refresh_worker.pair_is_fresh(sym, tf, now_pd):
             skipped += 1
+            try:
+                _, cached_ts = cache.ohlcv_footer_stats(sym, tf)
+                if cached_ts is not None and (latest_ts is None or cached_ts > latest_ts):
+                    latest_ts = cached_ts
+            except Exception:
+                pass
             continue
         try:
             res = refresh_worker._default_fetch(sym, tf)
@@ -84,8 +96,14 @@ def _ohlcv_run_symbols(
             logger.warning("ohlcv job %s %s failed: %s", sym, tf, type(exc).__name__)
             failed += 1
 
-    if latest_ts is None and symbols:
-        _, latest_ts = cache.ohlcv_footer_stats(symbols[0], "1d")
+    if latest_ts is None:
+        for sym, tf in plan:
+            try:
+                _, cached_ts = cache.ohlcv_footer_stats(sym, tf)
+                if cached_ts is not None and (latest_ts is None or cached_ts > latest_ts):
+                    latest_ts = cached_ts
+            except Exception:
+                pass
     last_bar = legacy_iso_z(latest_ts) if latest_ts is not None else None
     if failed == 0:
         return DatasetRunResult(status="current", last_bar_utc=last_bar, updated=(ok > 0 or ctx.force))
@@ -115,7 +133,6 @@ def run_screener_ohlcv(ctx: JobContext) -> DatasetRunResult:
     except Exception:
         wl = []
     coins = sorted({s.upper() for s in wl} | set(refresh_worker.BENCHMARK_SYMBOLS))
-    now_pd = pd.Timestamp(ctx.now_utc)
     try:
         extra = sorted({c.upper() for c in refresh_worker._default_universe()} - set(coins))
     except Exception:
@@ -126,15 +143,29 @@ def run_screener_ohlcv(ctx: JobContext) -> DatasetRunResult:
     plan.extend((s, "1d") for s in extra)
 
     ok = failed = skipped = 0
+    latest_ts: pd.Timestamp | None = None
     for sym, tf in plan:
-        if not ctx.force and refresh_worker.pair_is_fresh(sym, tf, now_pd):
+        now_pd = ccxt_adapter._now()
+        check_pd = now_pd if ctx.force else (now_pd + pd.Timedelta(seconds=150))
+        if not ctx.force and refresh_worker.pair_is_fresh(sym, tf, check_pd):
             skipped += 1
+            try:
+                _, cached_ts = cache.ohlcv_footer_stats(sym, tf)
+                if cached_ts is not None and (latest_ts is None or cached_ts > latest_ts):
+                    latest_ts = cached_ts
+            except Exception:
+                pass
             continue
         try:
             res = refresh_worker._default_fetch(sym, tf)
             st = str(getattr(res, "status", "unavailable"))
             if st in ("ok", "stale"):
                 ok += 1
+                df = getattr(res, "df", None)
+                if df is not None and not df.empty and "timestamp" in df.columns:
+                    ts = as_utc(df["timestamp"].iloc[-1])
+                    if ts is not None and (latest_ts is None or ts > latest_ts):
+                        latest_ts = ts
                 if tf == "1d":
                     refresh_worker._default_fetch(sym, "1w")
             else:
@@ -143,29 +174,45 @@ def run_screener_ohlcv(ctx: JobContext) -> DatasetRunResult:
             logger.warning("screener_ohlcv %s %s failed: %s", sym, tf, type(exc).__name__)
             failed += 1
 
+    if latest_ts is None:
+        for sym, tf in plan:
+            try:
+                _, cached_ts = cache.ohlcv_footer_stats(sym, tf)
+                if cached_ts is not None and (latest_ts is None or cached_ts > latest_ts):
+                    latest_ts = cached_ts
+            except Exception:
+                pass
+    last_bar = legacy_iso_z(latest_ts) if latest_ts is not None else None
+
     # Update bridged legacy worker stats if installed.
     bridge = refresh_worker.current_worker()
     if bridge is not None and hasattr(bridge, "_record_supervisor_tick"):
         bridge._record_supervisor_tick(ctx.now_utc, ok=ok, failed=failed)
 
     if failed == 0:
-        return DatasetRunResult(status="current", updated=(ok > 0 or ctx.force))
+        return DatasetRunResult(status="current", last_bar_utc=last_bar, updated=(ok > 0 or ctx.force))
     if ok > 0 or skipped > 0:
-        return DatasetRunResult(status="warning", reason="partial_symbol_failure", updated=(ok > 0))
+        return DatasetRunResult(
+            status="warning",
+            reason="partial_symbol_failure",
+            last_bar_utc=last_bar,
+            updated=(ok > 0),
+        )
     return DatasetRunResult(
         status="unavailable",
         reason="network_error",
         error_code="network_error",
+        last_bar_utc=last_bar,
         updated=True,
     )
 
 
 def run_btc_1d(ctx: JobContext) -> DatasetRunResult:
-    return _ohlcv_run_symbols(ctx, symbols=["BTC"], timeframes=("1d",))
+    return _ohlcv_run_symbols(ctx, symbols=["BTC"], timeframes=("1d",), fixed_timeframe="1d")
 
 
 def run_eth_1d(ctx: JobContext) -> DatasetRunResult:
-    return _ohlcv_run_symbols(ctx, symbols=["ETH"], timeframes=("1d",))
+    return _ohlcv_run_symbols(ctx, symbols=["ETH"], timeframes=("1d",), fixed_timeframe="1d")
 
 
 def run_equities_bars(ctx: JobContext) -> DatasetRunResult:
@@ -192,14 +239,33 @@ def run_equities_bars(ctx: JobContext) -> DatasetRunResult:
     if bridge is not None and hasattr(bridge, "_record_supervisor_tick"):
         bridge._record_supervisor_tick(started, finished, ok=ok, failed=failed)
 
+    last_bar: str | None = None
+    if tickers:
+        try:
+            from api.data import equities_prices
+
+            latest_dates = []
+            for ticker in tickers:
+                snap = equities_prices.read_ticker(ticker, ctx.now_utc)
+                df = snap.frames.get("1d")
+                if df is not None and not df.empty and "timestamp" in df.columns:
+                    ts = as_utc(df["timestamp"].iloc[-1])
+                    if ts is not None:
+                        latest_dates.append(ts)
+            if latest_dates:
+                last_bar = legacy_iso_z(max(latest_dates))
+        except Exception:
+            last_bar = None
+
     if not tickers or failed == 0:
-        return DatasetRunResult(status="current", updated=(ok > 0 or ctx.force), skip_breaker=(not tickers))
+        return DatasetRunResult(status="current", last_bar_utc=last_bar, updated=(ok > 0 or ctx.force), skip_breaker=(not tickers))
     if ok > 0:
-        return DatasetRunResult(status="warning", reason="partial_ticker_failure", updated=(ok > 0))
+        return DatasetRunResult(status="warning", reason="partial_ticker_failure", last_bar_utc=last_bar, updated=(ok > 0))
     return DatasetRunResult(
         status="unavailable",
         reason="network_error",
         error_code="network_error",
+        last_bar_utc=last_bar,
         updated=True,
     )
 
@@ -251,7 +317,11 @@ def run_liqtide(ctx: JobContext) -> DatasetRunResult:
     observed = [str(d) for d in history["date"].tolist()] if history is not None and not history.empty else []
     window_start = min(observed) if observed else None
     window_end = (ctx.now_utc.date() - timedelta(days=1)).isoformat()
-    last_bar = f"{payload.date}T00:00:00Z" if payload.date else None
+    last_bar = (
+        f"{payload.date}T00:00:00Z"
+        if payload.date
+        else (f"{max(observed)}T00:00:00Z" if observed else None)
+    )
 
     if payload.status == "ok" and etf_res.status in ("ok", "stale"):
         return DatasetRunResult(
@@ -276,6 +346,7 @@ def run_liqtide(ctx: JobContext) -> DatasetRunResult:
         status="unavailable",
         reason="network_error",
         error_code="network_error",
+        last_bar_utc=last_bar,
         observed_dates=observed,
         gap_window_start=window_start,
         gap_window_end=window_end,
@@ -297,21 +368,33 @@ def run_regime_composite(ctx: JobContext) -> DatasetRunResult:
     return DatasetRunResult(status="unavailable", reason="insufficient_components", skip_breaker=True)
 
 
+def _cached_htf_last_bar() -> str | None:
+    try:
+        ev = htf_store.read_evidence()
+    except Exception:
+        return None
+    if ev and ev.get("data_day"):
+        return f"{ev['data_day']}T00:00:00Z"
+    return None
+
+
 def run_htf_evidence(ctx: JobContext) -> DatasetRunResult:
     from api.scripts import refresh_htf
 
     try:
         out = refresh_htf.refresh(resume_providers=True, store=ctx.store)
         data_day = out.get("data_day")
-        last_bar = f"{data_day}T00:00:00Z" if data_day else None
+        last_bar = f"{data_day}T00:00:00Z" if data_day else _cached_htf_last_bar()
         status = "current" if out.get("status") == "ok" else "warning"
         return DatasetRunResult(status=status, last_bar_utc=last_bar, updated=True)
     except htf_store.StoreError as exc:
         msg = str(exc).lower()
         action = "inspect-schema-drift" if "method changed" in msg or "reconciliation" in msg else None
+        cached_last = _cached_htf_last_bar()
         return DatasetRunResult(
-            status="warning" if htf_store.read_evidence() is not None else "unavailable",
+            status="warning" if cached_last is not None else "unavailable",
             reason="schema_drift" if action else "store_error",
+            last_bar_utc=cached_last,
             action_required=action,
             error_code="schema_drift" if action else "malformed_payload",
             skip_breaker=True,
@@ -319,11 +402,13 @@ def run_htf_evidence(ctx: JobContext) -> DatasetRunResult:
     except Exception as exc:
         msg = str(exc).lower()
         budget = ctx.store.get_budget("bg-etf")
+        cached_last = _cached_htf_last_bar()
         if "budget" in msg or "throttled" in msg or "429" in msg:
             unlock = budget["unlock_at_utc"] if budget else None
             return DatasetRunResult(
-                status="warning" if htf_store.read_evidence() is not None else "unavailable",
+                status="warning" if cached_last is not None else "unavailable",
                 reason="budget_locked",
+                last_bar_utc=cached_last,
                 budget_unlock_utc=unlock,
                 next_attempt_utc=unlock,
                 skip_breaker=True,
@@ -332,6 +417,7 @@ def run_htf_evidence(ctx: JobContext) -> DatasetRunResult:
             status="unavailable",
             reason="network_error",
             error_code="network_error",
+            last_bar_utc=cached_last,
         )
 
 
@@ -347,31 +433,96 @@ def run_pairs_cointegration(ctx: JobContext) -> DatasetRunResult:
     return DatasetRunResult(status="unavailable", reason="results_unavailable", skip_breaker=True)
 
 
+def _latest_narrative_bar_utc() -> str | None:
+    root = cache.cache_root() / "narrative"
+    if not root.is_dir():
+        return None
+    dates: list[str] = []
+    for src in ("pytrends", "pytrends-blended", "reddit", "coingecko-narrative"):
+        src_dir = root / src
+        if not src_dir.is_dir():
+            continue
+        for p in src_dir.glob("*.parquet"):
+            try:
+                df = cache.read_narrative_series(src, p.stem)
+                if not df.empty and "date" in df.columns:
+                    val = str(df["date"].dropna().astype(str).max())[:10]
+                    if _DATE_RE.fullmatch(val):
+                        dates.append(val)
+            except Exception:
+                continue
+    ex_dir = root / "exchange"
+    if ex_dir.is_dir():
+        for p in ex_dir.glob("*.parquet"):
+            try:
+                df = cache.read_exchange_series(p.stem)
+                if not df.empty and "date" in df.columns:
+                    val = str(df["date"].dropna().astype(str).max())[:10]
+                    if _DATE_RE.fullmatch(val):
+                        dates.append(val)
+            except Exception:
+                continue
+    if not dates:
+        return None
+    return f"{max(dates)}T00:00:00Z"
+
+
 def run_narrative_proxies(ctx: JobContext) -> DatasetRunResult:
     from api.scripts import snapshot_narrative
 
     today = ctx.now_utc.date().isoformat()
     summaries = snapshot_narrative.run_snapshot(today=today)
+    last_bar = _latest_narrative_bar_utc()
     if any(s.available for s in summaries):
         all_ok = all(s.failed == 0 for s in summaries)
         return DatasetRunResult(
             status="current" if all_ok else "warning",
             reason=None if all_ok else "partial_narrative_source",
-            last_bar_utc=f"{today}T00:00:00Z",
+            last_bar_utc=last_bar,
             updated=True,
         )
-    return DatasetRunResult(status="unavailable", reason="network_error", error_code="network_error")
+    return DatasetRunResult(
+        status="unavailable",
+        reason="network_error",
+        error_code="network_error",
+        last_bar_utc=last_bar,
+    )
+
+
+def _latest_attention_bar_utc() -> str | None:
+    att_root = cache.cache_root() / "attention"
+    if not att_root.is_dir():
+        return None
+    dates: list[str] = []
+    seen_stores: set[str] = set()
+    for _, store_name, _ in spot_volume_refresh.SOURCES.values():
+        if store_name in seen_stores:
+            continue
+        seen_stores.add(store_name)
+        sdir = att_root / store_name
+        if not sdir.is_dir():
+            continue
+        for p in sdir.glob("*.parquet"):
+            try:
+                pts = spot_volume_refresh.store.read_points(store_name, p.stem)
+                if pts:
+                    dates.append(pts[-1][0].isoformat())
+            except Exception:
+                continue
+    if not dates:
+        return None
+    return f"{max(dates)}T00:00:00Z"
 
 
 def run_attention_discovery(ctx: JobContext) -> DatasetRunResult:
     symbols = spot_volume_refresh._default_symbols()
     today = ctx.now_utc.date()
-    with httpx.Client(follow_redirects=False, timeout=15.0) as client:
+    with httpx.Client(follow_redirects=True, timeout=20.0) as client:
         res = spot_volume_refresh.refresh_once(
             symbols,
             today=today,
             client=client,
-            sleep=lambda _s: None,
+            sleep=lambda pace: time.sleep(min(float(pace), 0.25)) if pace and pace > 0 else None,
         )
     bridge = spot_volume_refresh.current_worker()
     if bridge is not None and hasattr(bridge, "_record_supervisor_pass"):
@@ -379,11 +530,36 @@ def run_attention_discovery(ctx: JobContext) -> DatasetRunResult:
 
     total_failed = sum(int(c.get("failed", 0)) for c in res.values())
     total_ok = sum(int(c.get("ok", 0)) + int(c.get("skipped", 0)) for c in res.values())
+    last_bar = _latest_attention_bar_utc()
+    if symbols and total_ok == 0:
+        if total_failed == 0:
+            return DatasetRunResult(
+                status="warning",
+                reason="no_venue_data",
+                last_bar_utc=last_bar,
+                updated=True,
+            )
+        return DatasetRunResult(
+            status="unavailable",
+            reason="network_error",
+            error_code="network_error",
+            last_bar_utc=last_bar,
+        )
     if total_failed == 0:
-        return DatasetRunResult(status="current", last_bar_utc=f"{today.isoformat()}T00:00:00Z", updated=True)
+        return DatasetRunResult(status="current", last_bar_utc=last_bar, updated=True)
     if total_ok > 0:
-        return DatasetRunResult(status="warning", reason="partial_venue_failure", updated=True)
-    return DatasetRunResult(status="unavailable", reason="network_error", error_code="network_error")
+        return DatasetRunResult(
+            status="warning",
+            reason="partial_venue_failure",
+            last_bar_utc=last_bar,
+            updated=True,
+        )
+    return DatasetRunResult(
+        status="unavailable",
+        reason="network_error",
+        error_code="network_error",
+        last_bar_utc=last_bar,
+    )
 
 
 def run_onchain_growth(ctx: JobContext) -> DatasetRunResult:
@@ -416,6 +592,39 @@ def _read_perp_sidecar_problems(job: str) -> list[str]:
         return []
 
 
+def _latest_perp_bar_utc(now: datetime) -> str | None:
+    from api.data.perp import daily_store
+
+    candidates: list[str] = []
+    for sym in perp_paths.SYMBOLS:
+        for venue, series_id in perp_paths.DAILY_SERIES:
+            try:
+                day = daily_store.last_date(venue, sym, series_id, now)
+                if day is not None:
+                    candidates.append(f"{day.isoformat()}T00:00:00Z")
+            except Exception:
+                continue
+        snap_dir = perp_paths.perp_root() / "hl_snapshot" / sym
+        if snap_dir.is_dir():
+            for jsonl in sorted(snap_dir.glob("*.jsonl"), reverse=True):
+                try:
+                    lines = [ln.strip() for ln in jsonl.read_text(encoding="utf-8", errors="ignore").splitlines() if ln.strip()]
+                    for ln in reversed(lines):
+                        try:
+                            row = json.loads(ln)
+                        except ValueError:
+                            continue
+                        ts = row.get("collected_at_utc") if isinstance(row, dict) else None
+                        if isinstance(ts, str) and ts:
+                            candidates.append(iso_z(ts))
+                            break
+                    if candidates:
+                        break
+                except Exception:
+                    continue
+    return max(candidates) if candidates else None
+
+
 def run_perp_positioning(ctx: JobContext) -> DatasetRunResult:
     """Execute `collect_perp` on the supervisor's worker thread (never FastAPI's event loop)."""
     from api.scripts import collect_perp
@@ -427,16 +636,16 @@ def run_perp_positioning(ctx: JobContext) -> DatasetRunResult:
         codes.append(int(code))
         problems.extend(_read_perp_sidecar_problems(job))
 
-    now_day = f"{ctx.now_utc.date().isoformat()}T00:00:00Z"
+    last_bar = _latest_perp_bar_utc(ctx.now_utc)
     if all(c == collect_perp.EXIT_OK for c in codes):
-        return DatasetRunResult(status="current", last_bar_utc=now_day, updated=True)
+        return DatasetRunResult(status="current", last_bar_utc=last_bar, updated=True)
     if any(c == collect_perp.EXIT_FLAGGED for c in codes) or any(c == collect_perp.EXIT_OK for c in codes):
         has_guard = collect_perp.PROBLEM_GUARD_LEFT in problems
         return DatasetRunResult(
             status="warning",
             reason=collect_perp.PROBLEM_GUARD_LEFT if has_guard else "perp_flagged",
             action_required=collect_perp.PROBLEM_GUARD_LEFT if has_guard else None,
-            last_bar_utc=now_day,
+            last_bar_utc=last_bar,
             updated=True,
             skip_breaker=has_guard,
         )
@@ -444,6 +653,7 @@ def run_perp_positioning(ctx: JobContext) -> DatasetRunResult:
         status="unavailable",
         reason="collection_failed",
         error_code="network_error",
+        last_bar_utc=last_bar,
         updated=True,
     )
 
@@ -811,14 +1021,18 @@ def sync_pair_trading_telemetry(
 
             raw_err = hb_doc.get("last_error")
             if isinstance(raw_err, dict) and raw_err.get("message"):
+                err_msg = str(raw_err.get("message"))
                 err_at = _safe_parse_utc(raw_err.get("at"))
                 err_active = (
-                    tick_dt is None
-                    or err_at is None
-                    or (tick_dt - err_at).total_seconds() <= collector_heartbeat.FRESH_S
+                    not re.search(r"\b0\s+errors?\b", err_msg, re.IGNORECASE)
+                    and (
+                        tick_dt is None
+                        or err_at is None
+                        or (tick_dt - err_at).total_seconds() <= collector_heartbeat.FRESH_S
+                    )
                 )
                 if err_active:
-                    code = sanitize_pair_trading_reason(str(raw_err.get("message")))
+                    code = sanitize_pair_trading_reason(err_msg)
                     fault_reasons.append(code)
                     if code == "missing_api_key":
                         action_required = "set-coingecko-key"

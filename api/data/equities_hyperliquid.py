@@ -44,7 +44,7 @@ def _exchange():
     global _client
     with _client_lock:
         if _client is None:
-            client = ccxt.hyperliquid({"enableRateLimit": True, "options": {"fetchMarkets": {"hip3": {"dexes": ["xyz"]}}}})
+            client = ccxt.hyperliquid({"timeout": 15000, "enableRateLimit": True, "options": {"fetchMarkets": {"hip3": {"dexes": ["xyz"]}}}})
             client.load_markets()
             _client = client
         return _client
