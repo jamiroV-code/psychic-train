@@ -109,6 +109,12 @@ def test_history_due_missing_first_then_older_than_30_days():
     assert mc.history_due(IDS, NOW) == ["nomkt-1", "nomkt-2", "coin-a"]
 
 
+def test_history_due_refreshes_the_oldest_copy_first():
+    for cid, age in (("coin-a", 31), ("coin-b", 45)):
+        st.replace_newest(mc.SOURCE_ID, f"history.{cid}", {"records": []}, fetched_at=NOW - timedelta(days=age))
+    assert mc.history_due(["coin-a", "coin-b"], NOW) == ["coin-b", "coin-a"]
+
+
 def test_latest_due_after_23_hours():
     st.replace_newest(mc.SOURCE_ID, "latest.nomkt-1", {"price_usd": 1}, fetched_at=NOW - timedelta(hours=22))
     st.replace_newest(mc.SOURCE_ID, "latest.nomkt-2", {"price_usd": 1}, fetched_at=NOW - timedelta(hours=23, seconds=1))

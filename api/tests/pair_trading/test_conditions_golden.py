@@ -62,6 +62,18 @@ def test_share_of_the_universe_above_its_own_average():
     assert round(s.share_pct, 3) == 66.667
 
 
+def test_a_close_equal_to_its_average_is_not_above():
+    # closes 100, 100, 100, 100: average 100, close 100 -> computable, not above; share 0 / 1 = 0%
+    s = cd.share_above([cd.average_distance([100.0] * 4, 4)])
+    assert (s.above, s.computable, s.left_out, s.share_pct) == (0, 1, 0, 0.0)
+
+
+def test_one_bar_short_of_the_length_is_not_enough_history():
+    # 4 of 5 closes stored, none missing: never a 4-bar average and never a gap state
+    r = cd.average_distance([100.0, 101.0, 102.0, 103.0], 5)
+    assert (r.state, r.average, r.distance_pct) == ("not-enough-history", None, None)
+
+
 def test_return_dispersion_is_the_population_standard_deviation():
     # window returns +10%, 0%, -10%: mean 0; squares 100 + 0 + 100 = 200; 200 / 3 = 66.667; sqrt = 8.165 pp
     m = cd.dispersion([10.0, 0.0, -10.0])
