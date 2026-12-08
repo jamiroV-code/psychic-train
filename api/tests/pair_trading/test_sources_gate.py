@@ -14,6 +14,7 @@ UNLOCK_STAGE1_IDS = {"coingecko-supply", "coingecko-coin-profile", "curated-unlo
                      "xrpl-escrow"}
 PHASE04_APPROVED_IDS = {"coingecko-tickers", "coingecko-derivatives"}        # Phase 04 CG1 (shared entry R-1)
 PHASE08_APPROVED_IDS = {"coingecko-market-chart", "coingecko-global", "coingecko-categories"}   # Phase 08 CG1 (R-1)
+PHASE06_S2B_APPROVED_IDS = {"bybit-margin", "coingecko-treasury"}       # Phase 06 Stage 2b (R-1, CR-P06-2B)
 
 
 def _row(sid, status="pending", **scope):
@@ -41,6 +42,14 @@ def test_real_file_rows_pending_except_probe_and_internal():
     approved -= PHASE04_APPROVED_IDS                                        # Phase 04 CG1 (R-1)
     assert PHASE08_APPROVED_IDS <= approved                                 # Phase 08 CG1 (R-1)
     approved -= PHASE08_APPROVED_IDS                                        # Phase 08 CG1 (R-1)
+    assert PHASE06_S2B_APPROVED_IDS <= approved                             # Phase 06 Stage 2b (R-1)
+    approved -= PHASE06_S2B_APPROVED_IDS                                    # Phase 06 Stage 2b (R-1)
+    assert rows["bybit-margin"].approval["scope"] == {"collect": True, "retain": True,     # Phase 06 Stage 2b
+                                                      "display": True, "retain_raw": False}
+    assert not rows["bybit-margin"].key_required and rows["coingecko-treasury"].key_required  # Phase 06 Stage 2b
+    assert rows["coingecko-treasury"].stale_after_seconds == 86400                         # Phase 06 Stage 2b
+    assert rows["okx-margin"].approval["status"] == "rejected"                              # Phase 06 Stage 2b
+    assert rows["defillama-exchange-balances"].approval["status"] == "pending"              # Phase 06 Stage 2b
     for sid in PHASE08_APPROVED_IDS:                                        # Phase 08 CG1 (R-1): REF 16.5 record
         assert rows[sid].key_required and rows[sid].approval["date"] == "2026-11-19"                # Phase 08
         assert rows[sid].approval["scope"] == {"collect": True, "retain": True, "display": True,     # Phase 08
