@@ -223,6 +223,8 @@ Pending transfers for Stage 2 (backlog B-l, owner Phase 06 Stage 2 by Main as co
 
 ## Phase 08 - market conditions (strip on Screen and Pair)
 
+Status: built, ✅ VERIFIED 08-12-26 (report `phase-08-conditions_REPORT_16-11-26.md`; PR #267 merged `d5fe50fd`). Holder handoff done: `collector_jobs.py` (row 5, 6, 7 lines) and the R-4 job-list pin pass from Phase 08 to Phase 06 Stage 2 (row 8); Phase 08 released them 08-12-26.
+
 | Path | Purpose |
 |---|---|
 | `api/analytics/pair_trading/conditions.py` | numbers only, from US-dollar bars |
@@ -232,7 +234,7 @@ Pending transfers for Stage 2 (backlog B-l, owner Phase 06 Stage 2 by Main as co
 | `api/scripts/pair_trading_seed/conditions.py` | seed |
 | `api/tests/pair_trading/test_conditions*.py`, `test_coingecko_market_chart.py`, `test_coingecko_global.py`, `test_coingecko_categories.py`, `test_coingecko_market.py`, `fixtures/coingecko_market/**` | golden values, adapters, separation of the aggregate series |
 | `web/components/pair-trading/conditions/**` (incl. the CoinGecko market block and the aggregate-price cell), `web/lib/api/pair-trading/conditions.ts`, `web/lib/types/pair-trading/conditions.ts`, vitest | conditions strip and CoinGecko market block (no page, no tab) |
-| by transfer | router `__init__`, seeder runner, gate lists, `sources.json` rows (`coingecko-market-chart`, `coingecko-global`, `coingecko-categories`), `collector_jobs.py` (row 5, 6, 7 lines), its own lines in the job-list pin `test_collector.py::test_the_committed_job_list_is_explicit_and_ordered` (R-4), `web/app/pair-trading/page.tsx`, `web/components/pair-trading/coins/CoinTable.tsx` (one cell), `web/app/pair-trading/pair/page.tsx`, `pair-trading-screen.spec.ts`, `pair-trading-pair.spec.ts` |
+| by transfer | router `__init__`, seeder runner, gate lists, `sources.json` rows (`coingecko-market-chart`, `coingecko-global`, `coingecko-categories`), `collector_jobs.py` (row 5, 6, 7 lines), its own lines in the job-list pin `test_collector.py::test_the_committed_job_list_is_explicit_and_ordered` (R-4), `web/app/pair-trading/page.tsx`, `web/components/pair-trading/coins/CoinTable.tsx` (one cell), `web/app/pair-trading/pair/page.tsx`, `pair-trading-screen.spec.ts`, `pair-trading-pair.spec.ts`, one line in `api/tests/tooling_guards/test_freshness_coverage_guards.py` and one in `web/lib/__tests__/freshness-coverage-guard.test.ts` (owner Q4, 08-12-26), `api/tests/pair_trading/test_universe_router.py` (PVL-F5) |
 
 ## Phase 09 - integrated proof
 
