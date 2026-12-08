@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CoMoveBlock } from "@/components/pair-trading/co-movement/CoMoveBlock";
 import { useCoMove } from "@/components/pair-trading/co-movement/CoMoveProvider";
+import { SupplyBlock } from "@/components/pair-trading/supply/SupplyBlock";
 import { fetchIdentity } from "@/lib/api/pair-trading/universe";
 import type { CoMoveGridResponse } from "@/lib/types/pair-trading/co-movement";
 import { MARKET_STATUS_PHRASE, VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
@@ -116,6 +117,7 @@ export function CoinDetail({ symbol, onClose, fetchData = fetchIdentity, fetchCo
         </>
       )}
       {fetchGrid && <CoMoveBlock symbol={symbol} fetchGrid={fetchGrid} />}
+      <SupplyBlock symbol={symbol} />
     </aside>
   );
 }
