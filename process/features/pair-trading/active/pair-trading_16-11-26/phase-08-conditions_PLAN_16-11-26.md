@@ -15,8 +15,8 @@ metadata:
 **Umbrella plan:** process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
 **Date**: 16-11-26
 **Complexity**: COMPLEX (one phase of a 9-phase program)
-**Status**: 🧪 IN PROGRESS (RESEARCH + PLAN-SUPPLEMENT + T0 + PVL 08-12-26; awaiting owner "ENTER EXECUTE MODE")
-**Phase status:** 🧪 IN PROGRESS. RESEARCH + PLAN-SUPPLEMENT 08-12-26; owner answered Q1-Q6 08-12-26; T0 measured (R8-10); PVL written (`## Validate Contract (Phase 08, 08-12-26)`, last section).
+**Status**: ✅ VERIFIED (owner preview "works" 2026-12-08; PR #267 merged `d5fe50fd`; report `phase-08-conditions_REPORT_16-11-26.md`)
+**Phase status:** ✅ VERIFIED 08-12-26. EXECUTE `6eb26b04`..`20dd4bb9`; EVL + review PASS at `7ef001aa` (mutation testing 26 of 30 killed, survivors covered `408cdda0`, `f7617b74`); PR #267 merged `d5fe50fd`, CI main green; owner preview "works" 2026-12-08.
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-08-conditions_REPORT_16-11-26.md (flat in the program task folder)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
 **Contracts:** pair-trading-contracts_REF_16-11-26.md (sections 4, 8.3, 8.6, 10, 13, 14). **Ownership:** phase-blast-radius-registry.md (Phase 08 rows)
@@ -284,9 +284,9 @@ Orchestrator reads this before deciding which subagent to spawn next. The canoni
 - [ ] 2. INNOVATE — innovate-agent: parameters and compute approach confirmed; Decision Summary written
 - [x] 3. PLAN-SUPPLEMENT — 08-12-26, same section (proposed parameters for INNOVATE/PVL to confirm; owner Q1-Q6 pending). Step 2 INNOVATE: proposals in R8-6, confirmed at PVL with the owner's answers
 - [x] 4. PVL — 08-12-26 (P08PVL): T0 measured, owner Q1-Q6 recorded, plan errors fixed, `## Validate Contract (Phase 08, 08-12-26)` written (last section); STOP for the owner
-- [ ] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 08; all checklist items done; per-step test gates green
-- [ ] 6. EVL — independent tester: all gates green; regression checked; EVL HANDOFF SUMMARY written
-- [ ] 7. UPDATE PROCESS — phase report written, umbrella state updated, commit done; then STOP for the owner
+- [x] 5. EXECUTE — 08-12-26: 8 commits `6eb26b04`..`20dd4bb9`; deviation: tests after code in T2, T5, T8, T9 (mitigated by EVL mutations)
+- [x] 6. EVL — 08-12-26: independent EVL + review PASS at `7ef001aa` (guards 131, pair_trading 1078/1/8, vitest 952/100, tsc/islands/next build 0, E2E 31; mutations 30/26 killed, 4 survivors covered `408cdda0`, `f7617b74`)
+- [x] 7. UPDATE PROCESS — 08-12-26: report `phase-08-conditions_REPORT_16-11-26.md`, umbrella and registry updated, branch `claude/pair-trading-p08-closeout`
 
 **Validate-contract required before execute.** If step 4 (PVL) is unchecked or `## Validate Contract`
 reads "(placeholder — vc-validate-agent writes this section before EXECUTE)", the orchestrator must
@@ -339,13 +339,13 @@ Manual test for the owner after EVL: open Screen and Pair, read the strip on eac
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-08-conditions_PLAN_16-11-26.md`
-- Last completed step: PVL 08-12-26
-- Validate-contract status: written (`## Validate Contract (Phase 08, 08-12-26)`, last section)
+- Last completed step: UPDATE PROCESS 08-12-26 (Phase 08 ✅ VERIFIED)
+- Validate-contract status: Gate: PASS (08-12-26), used up
 - Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md` (as amended 16-11-26); `phase-blast-radius-registry.md`; the Phase 01 plan; the frozen SPEC. To load at RESEARCH: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `tests/all-tests.md`, the Phase 02-04 reports
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-08-conditions_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-- Contract changes: none requested by this phase
-- Next step: after Phase 04 is VERIFIED and the owner confirms, spawn the research agent for RESEARCH (Step 0). Do not execute without the owner's "ENTER EXECUTE MODE" for Phase 08 (RIPER-5).
+- Contract changes: `collector_jobs.py` holder transferred 08 -> 06 Stage 2 (registry); two Q4 guard lines and `test_universe_router.py` (PVL-F5) by transfer
+- Next step: none for Phase 08 (closed). Next phase is the owner's choice: 06 Stage 2b, B03 curation, 05 or 07.
 
 ---
 
