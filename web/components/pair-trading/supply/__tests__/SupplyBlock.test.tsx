@@ -203,4 +203,13 @@ describe("SupplyBlock", () => {
     expect(screen.getByTestId("pt-supply-recipient-q:team").textContent).toContain("selling");
     expect(forbiddenIn(container)).toEqual([]);
   });
+
+  it("mounts the supply evidence block for the same coin (Phase 06 Stage 2b)", async () => {
+    const asked: string[] = [];
+    render(<SupplyBlock symbol="QZX" fetchUnlocks={() => Promise.resolve(unlocks())}
+                        fetchRevisions={() => Promise.resolve(revisions())}
+                        fetchEvidence={(s) => { asked.push(s); return Promise.reject(new Error("API -> 503")); }} />);
+    expect(await screen.findByTestId("pt-evidence-block")).toBeTruthy();
+    expect(asked).toEqual(["QZX"]);
+  });
 });

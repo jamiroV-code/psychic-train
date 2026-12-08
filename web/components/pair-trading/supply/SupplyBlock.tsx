@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { fetchSupplyRevisions, fetchSupplyUnlocks } from "@/lib/api/pair-trading/supply";
+import { fetchSupplyEvidence, fetchSupplyRevisions, fetchSupplyUnlocks } from "@/lib/api/pair-trading/supply";
+import { EvidenceBlock } from "@/components/pair-trading/supply/EvidenceBlock";
 import { VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
 import type { Sourced } from "@/lib/types/pair-trading/common";
 import type {
@@ -10,6 +11,7 @@ import type {
   Measured,
   RevisionValue,
   SupplyRevisionsResponse,
+  SupplyEvidenceResponse,
   SupplyUnlocksResponse,
   UnlockEvent,
   UnlockRevision,
@@ -146,6 +148,7 @@ export interface SupplyBlockProps {
   symbol: string;
   fetchUnlocks?: (symbol: string) => Promise<SupplyUnlocksResponse>;
   fetchRevisions?: (symbol: string) => Promise<SupplyRevisionsResponse>;
+  fetchEvidence?: (symbol: string) => Promise<SupplyEvidenceResponse>;
   /** Changing it reloads the data (the drawer keeps what it has when a reload fails). */
   reloadKey?: number;
 }
@@ -154,7 +157,7 @@ export interface SupplyBlockProps {
  *  measures, yearly rows, stated rates, revisions and the archive days that are missing. The web app computes
  *  nothing; every missing figure shows its state. */
 export function SupplyBlock({ symbol, fetchUnlocks = fetchSupplyUnlocks, fetchRevisions = fetchSupplyRevisions,
-                              reloadKey = 0 }: SupplyBlockProps) {
+                              fetchEvidence = fetchSupplyEvidence, reloadKey = 0 }: SupplyBlockProps) {
   const [data, setData] = useState<SupplyUnlocksResponse | null>(null);
   const [revs, setRevs] = useState<SupplyRevisionsResponse | null>(null);
   const [failure, setFailure] = useState<{ message: string; at: string } | null>(null);
@@ -296,6 +299,7 @@ export function SupplyBlock({ symbol, fetchUnlocks = fetchSupplyUnlocks, fetchRe
           )}
         </div>
       )}
+      <EvidenceBlock symbol={symbol} fetchEvidence={fetchEvidence} reloadKey={reloadKey} />
     </section>
   );
 }
