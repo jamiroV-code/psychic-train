@@ -15,8 +15,8 @@ metadata:
 **Umbrella plan:** process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
 **Date**: 16-11-26
 **Complexity**: COMPLEX (one phase of a 9-phase program, delivered in two stages)
-**Status**: 🧪 IN PROGRESS (Stage 1 ✅ VERIFIED 28-11-26; Stage 2 ⏳ PLANNED)
-**Phase status:** 🧪 IN PROGRESS. Stage 1 ✅ VERIFIED (Stage 1 accepted): owner confirmation 2026-11-28 ("Confirmed: close Stage 1 (after item 2's fix, if chosen, passes its review)"; item 2 and every later fix passed independent review with no open findings), EVL Run 4 PASS, certified code `31fbc4aa`, report `phase-06-supply_REPORT_16-11-26.md` (Stage 1 section); S1-H7 open (post-merge, owner HARD STOP, B-h). Stage 2 ⏳ PLANNED (its RESEARCH / PVL loop not started; the phase is ✅ VERIFIED only after Stage 2). Earlier: Stage 1 replanned 18-11-26 around the owner-curated unlock-schedule file, see "Stage 1 Replan"; S1-0.7 and S1-0.8 recorded and the Stage 1 Validate Contract written 18-11-26 (CONDITIONAL: S1-0.5 baseline and owner items open); refreshed 27-11-26 (fix cycle F5) for the new base, Phase 03's head on the merged new-UI base: Gate PASS, S1-0.5 recorded, owner pre-authorized Stage 1 EXECUTE on a PASS; Stage 2 adjusted where the source change touches it.
+**Status**: 🧪 IN PROGRESS (Stage 1 ✅ VERIFIED 28-11-26; Stage 2a ✅ VERIFIED 08-12-26; Stage 2b ⏳ OPEN)
+**Phase status:** 🧪 IN PROGRESS. Stage 1 ✅ VERIFIED (Stage 1 accepted): owner confirmation 2026-11-28, EVL Run 4 PASS, certified code `31fbc4aa`, report `phase-06-supply_REPORT_16-11-26.md` (Stage 1 section); S1-H7 done with go-live (B-h closed 08-12-26). Stage 2a ✅ VERIFIED: owner confirmation 2026-12-08 "works" (seed-data and real-data preview with B02 data); PR #265 merged `5155165c`, CI main green; EVL + review PASS (fixes `0b70da4a`, `d9a560ea`; CI fix `cb4bcc91`); report Stage 2a section. Stage 2b ⏳ OPEN (supply families, CoinGecko row 8 after Phase 08 releases `collector_jobs.py`, Bybit/OKX docs-only reading approved (Q2), B-4/B-5 "not built: no approved source"); the phase is ✅ VERIFIED only after Stage 2b. Earlier: Stage 1 replanned 18-11-26 (see "Stage 1 Replan"); Stage 1 Validate Contract 18-11-26, refreshed F2-F5, Gate PASS 27-11-26.
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md (flat in the program task folder; one file with a Stage 1 section and a Stage 2 section)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
 **Contracts:** pair-trading-contracts_REF_16-11-26.md (sections 6, 8.3, 8.6, 9, 10, 11.4, 12, 13, 14). **Ownership:** phase-blast-radius-registry.md (Phase 06 rows, Stage 1 and Stage 2)
@@ -803,13 +803,13 @@ Stage 1 (curated file, archive, watcher, XRPL check, supply snapshot):
 
 Stage 2 (evidence):
 
-- [ ] 1. RESEARCH — research-agent: Step S2-0 done; Phase 02 report and the real archive read; contract answers read; approval requests and any below-minimum question shown to the owner
-- [ ] 2. INNOVATE — innovate-agent: event-identity rule checked on real snapshots, coverage mapping, sampling cadence confirmed; Decision Summary written
-- [ ] 3. PLAN-SUPPLEMENT — plan-agent: this plan updated with the approved sources, the built families and research gaps; Inner Loop Refresh Note if sections changed (or "n/a — research clean")
-- [ ] 4. PVL — vc-validate-agent: full V1-V7 for Stage 2; validate-contract refreshed; then STOP for the owner
-- [ ] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 06 Stage 2; Stage 2 checklist done; per-step test gates green
-- [ ] 6. EVL — independent tester: all gates green; regression checked; EVL HANDOFF SUMMARY written
-- [ ] 7. UPDATE PROCESS — phase report completed, umbrella state updated, commit done; then STOP for the owner
+- [x] 1. RESEARCH — Stage 2 research and plan supplement 07-12-26 (S2R-1..S2R-7)
+- [x] 2. INNOVATE — folded into S2R (owner answers 08-12-26; split 2a / 2b, Q7)
+- [x] 3. PLAN-SUPPLEMENT — `## Stage 2 Research Findings and Plan Supplement (07-12-26)`
+- [x] 4. PVL — Stage 2a Validate Contract 08-12-26 (P06S2aPVL); Stage 2b: placeholder, needs its own PVL
+- [x] 5. EXECUTE — Stage 2a on `claude/pair-trading-p06s2a-drawer`, 08-12-26 (deviation D-P06S2a-1: `playwright.config.ts` testMatch line, granted)
+- [x] 6. EVL — Stage 2a EVL + review PASS 08-12-26 (fixes `0b70da4a`, `d9a560ea`; CI fix `cb4bcc91`, review PASS)
+- [x] 7. UPDATE PROCESS — Stage 2a report section, umbrella updated 08-12-26 (PR #265 merged `5155165c`; owner "works" 2026-12-08). Stage 2b repeats steps 1-7 later.
 
 **Validate-contract required before execute.** If step 4 (PVL) of the current stage is unchecked or `## Validate Contract`
 reads "(placeholder — vc-validate-agent writes this section before EXECUTE)", the orchestrator must
@@ -877,7 +877,7 @@ Manual test for the owner after Stage 1 EVL: open the archive folder, see two da
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
 - Open items a fresh agent must check first: which stage is current (umbrella Current Execution State); that the Stage 1 base is Main's commit closing Phase 03 and that `git diff --stat ffc3ee90..<base> -- api web deploy` is empty (else a fresh baseline, E1); which curation batches are approved (the report's batch records and `pair_trading_unlock_review.py check`); whether another phase has edited `test_real_file_rows_pending_except_probe_and_internal` or the job-list pin since the Stage 1 base (each phase adds only its own lines; rebase, never merge another phase's lines away); for S1-H7, whether backlog B-h's launcher task has given the collector and archive launchers the deployed code and cache root; for Stage 2, the `budget_shares.json` rows for the borrow hosts and the outcome recorded for B-4 and B-5; the REF 13 answer on `kind_text`.
-- Next step: no Phase 06 work is executing. The owner chose Phase 04 - Pair view as the next phase (2026-11-28); Phase 06 Stage 2 follows later in the default order (its RESEARCH starts from Step S2-0 and includes the B-l reason transfers, O-BL-OWNER). Stage 1 leftovers: S1-H7 after the merge (owner HARD STOP, B-h); S1-G3 curation batches B02-B08 (with the manual re-check of `whitebit.com/wbt` and the watcher and XRPL review items). Nothing is fetched by the daily job without approval (RIPER-5).
+- Next step: Stage 2a ✅ VERIFIED 2026-12-08 (PR #265, `5155165c`). The owner chose Phase 08 next (2026-12-08). Stage 2b later: supply families, CoinGecko row 8 (blocked until Phase 08 releases `collector_jobs.py`, registry holder order), Bybit/OKX docs-only reading (Q2 approved), B-4/B-5 "not built: no approved source"; needs its own PVL. Archive gap 2026-11-29..2026-12-06 is permanent. Low open: the supply E2E spec has no off-Windows skip (runs locally on Windows only; backlog note).
 
 ---
 
@@ -1558,3 +1558,5 @@ Findings:
 - R-4 (Info): uvicorn "--- Logging error ---" during E2E is on the access log of non-Pair routes (`/api/freshness/summary`, `/api/pairs`); no logging or server file is in the diff, so it predates this branch [inference from the diff; not re-run on base].
 
 EVL: PASS
+
+Owner confirmation 2026-12-08: "works" (seed-data preview and real-data preview with B02 data). PR #265 merged `5155165c`; CI on main green. Stage 2a ✅ VERIFIED.

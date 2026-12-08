@@ -2,9 +2,9 @@
 
 Plan: `process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md`
 Umbrella: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-Phase status: ⏳ Stage 1 ✅ VERIFIED (Stage 1 accepted; owner confirmation 2026-11-28; code `31fbc4aa`); Stage 2 not started. The phase becomes ✅ VERIFIED only after Stage 2 (plan, Phase Completion Rules).
+Phase status: 🧪 Stage 1 ✅ VERIFIED (owner 2026-11-28; code `31fbc4aa`); Stage 2a ✅ VERIFIED (owner 2026-12-08; PR #265 merged `5155165c`); Stage 2b open. The phase becomes ✅ VERIFIED only after Stage 2b (plan, Phase Completion Rules).
 
-This file has one section per stage (plan, "Report destination"). The Stage 2 section is written at Stage 2's UPDATE PROCESS.
+This file has one section per stage (plan, "Report destination"): Stage 1, Stage 2a; the Stage 2b section is written at Stage 2b's UPDATE PROCESS.
 
 ---
 
@@ -183,3 +183,19 @@ Result: no failure; forbidden-path diff empty; shared entry files changed by own
 6. UPDATE PROCESS: this section is that step; done.
 7. Next: Phase 04 - Pair view (owner 2026-11-28), its own RESEARCH / PLAN-SUPPLEMENT / PVL loop.
 - Model: all Stage 1 work ran on Opus (owner forbids Fable).
+
+---
+
+# Stage 2a - unlock measures, kinds, revisions, coverage, status reason, drawer block (UPDATE PROCESS, 08-12-26)
+
+1. **Task ID:** pair-trading phase-06-supply, Stage 2a. Branch `claude/pair-trading-p06s2a-drawer`, merged by PR #265 as `5155165c`.
+2. **Outcome:** complete. Owner User Confirmation 2026-12-08 "works": seed-data preview and real-data preview with the B02 data.
+3. **Summary:** S2R-5 steps 3-9 + 13 and the granted `SourceStatus.reason` (closed codes via `sanitize_pair_trading_reason`): measures, kinds (`KindCode`), revisions with stated archive gaps and `last_archive_on`, coverage, status reason on the panel (B-l), drawer block, seeder and E2E. Plan sections: Validate Contract (Stage 2a) and EVL + Review (Stage 2a).
+4. **Commits:** Stage 2a commits up to PR #265 merge `5155165c`; review fixes `0b70da4a` (R-1, `last_archive_on` shown), `d9a560ea` (R-2, `gap_days` counts only missing archive days); CI fix `cb4bcc91` (off-Windows skip for the supply seed, DPAPI; review PASS).
+5. **Tests:** EVL gates 1-7 once (plan, EVL + Review): targeted pytest 120, guards + no-verdict 62, `api/tests/pair_trading` 991 passed / 1 skipped / 8 deselected, vitest 36, `tsc`, `build:islands` + `next build`, E2E `pair-trading-supply pair-trading-screen` 28 passed; CI on main green at `5155165c`. Gate 8 owner preview: done 2026-12-08.
+6. **Deviations:** D-P06S2a-1, `web/playwright.config.ts` testMatch line (granted); display pin `SCOPE_CR` -> `SCOPE_CG` (granted Q8).
+7. **Open (Low):** the supply E2E spec has no off-Windows skip, so it runs only locally on Windows (CI skips the seed, not the spec); backlog note `supply-e2e-off-windows-skip_NOTE_08-12-26.md`. R-3 (Low): gate 4 vitest paths need `web/`-relative form.
+8. **Related facts:** batch B02 merged `95672a31` (PR #264): 10 coins; HBAR 3 and ENA 16 events; UNI no schedule published; SUI and ONDO not yet researched; TON symbol now GRAM; review label fix `efc949d3`. PR #263 merged `e87ff03f`. Budget-file fix PR #266 merged `832b1ba5` (`REPLACE_RETRY_S` 10 s atomic, `LOCK_STALE_S` 15 s; cause: an outside process held the `_budget` file > 2.6 s [INFERENCE: scanner/indexer]); collector restarted 2026-12-08 18:16Z on the live checkout at `832b1ba5`. The collector task shows "Ready" by design (the hidden launcher exits); an earlier note that it was not running was wrong. Archive gap 2026-11-29..2026-12-06 is permanent (stated as a gap, never filled).
+9. **Stage 2b (open):** supply families; CoinGecko row 8 (blocked until Phase 08 releases `collector_jobs.py`); Bybit/OKX docs-only reading approved (Q2); B-4/B-5 "not built: no approved source".
+10. **Next:** Phase 08 (owner choice 2026-12-08), RESEARCH.
+- Model: Opus only.
