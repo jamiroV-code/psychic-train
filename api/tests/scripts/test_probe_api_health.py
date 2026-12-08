@@ -6,6 +6,7 @@ import os
 from datetime import datetime, timedelta, timezone
 
 import httpx
+import pytest
 
 from api.data.supervisor_store import SupervisorStore, iso_z
 from api.data.telegram_notifier import TelegramNotifier
@@ -220,7 +221,7 @@ def test_probe_pair_collector_down_and_stale_heartbeat_instant_alert_and_recover
     assert len(sent) == 1
     assert "[URGENT] system:pair_collector_down" in sent[0]
 
-    # 2. Task Ready (stopped) even with fresh heartbeat -> still down, deduped
+    # 2. Task Ready but live heartbeat (orphaned collector) -> healthy, no restart; recovers once
     hb_path.write_text(
         json.dumps({"pid": os.getpid(), "last_tick": iso_z(now - timedelta(seconds=10)), "stopped_at": None}),
         encoding="utf-8",
@@ -234,11 +235,31 @@ def test_probe_pair_collector_down_and_stale_heartbeat_instant_alert_and_recover
         transport=httpx.MockTransport(lambda _r: httpx.Response(200, json={"status": "ok"})),
         now_utc=now + timedelta(seconds=5),
     )
-    assert r_task["ok"] is False and r_task["exit_code"] == 1
-    assert r_task["pair_collector_reason"] == "task_ready"
-    assert len(sent) == 1
+    assert r_task["ok"] is True and r_task["exit_code"] == 0
+    assert r_task["pair_collector_reason"] is None
+    assert len(sent) == 2 and "[RECOVERED] system:pair_collector_down" in sent[1]
 
-    # 3. Healthy task + fresh heartbeat -> recovers once
+    # 2b. Task Ready and stale heartbeat -> still down
+    hb_path.write_text(
+        json.dumps({"pid": os.getpid(), "last_tick": iso_z(now - timedelta(seconds=600)), "stopped_at": None}),
+        encoding="utf-8",
+    )
+    r_dead = probe_api_health.probe_once(
+        base_url="http://100.64.0.10:8000",
+        pair_cache_root=pair_cache,
+        pair_task_state="Ready",
+        store=store,
+        notifier=notifier,
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, json={"status": "ok"})),
+        now_utc=now + timedelta(seconds=7),
+    )
+    assert r_dead["ok"] is False and r_dead["pair_collector_reason"] == "task_ready"
+    hb_path.write_text(
+        json.dumps({"pid": os.getpid(), "last_tick": iso_z(now - timedelta(seconds=10)), "stopped_at": None}),
+        encoding="utf-8",
+    )
+
+    # 3. Healthy task + fresh heartbeat -> stays ok
     r_ok = probe_api_health.probe_once(
         base_url="http://100.64.0.10:8000",
         pair_cache_root=pair_cache,
@@ -251,8 +272,7 @@ def test_probe_pair_collector_down_and_stale_heartbeat_instant_alert_and_recover
     assert r_ok["ok"] is True and r_ok["exit_code"] == 0
     assert r_ok["pair_collector_ok"] is True
     assert r_ok["down_targets"] == []
-    assert len(sent) == 2
-    assert "[RECOVERED] system:pair_collector_down" in sent[1]
+    assert len(sent) == 4 and "[RECOVERED] system:pair_collector_down" in sent[3]
 
 
 def test_probe_cli_main_emits_down_markers(monkeypatch, capsys):
@@ -298,3 +318,26 @@ def test_probe_detects_expired_supervisor_heartbeat(isolated_cache, monkeypatch)
     assert res["ok"] is False
     assert res["exit_code"] == 1
     assert res["reason"] == "supervisor_heartbeat_expired"
+
+
+@pytest.mark.parametrize(
+    "doc",
+    [
+        None,
+        "not json",
+        [],
+        {"pid": 2**30, "last_tick": "2026-12-06T11:59:50Z", "stopped_at": None},
+        {"pid": os.getpid(), "last_tick": "2026-12-06T11:59:50Z", "stopped_at": "2026-12-06T11:59:55Z"},
+        {"pid": os.getpid(), "last_tick": "2026-12-06T11:50:00Z", "stopped_at": None},
+        {"last_tick": "2026-12-06T11:59:50Z", "stopped_at": None},
+        {"pid": "x", "last_tick": "2026-12-06T11:59:50Z", "stopped_at": None},
+    ],
+)
+def test_collector_heartbeat_ok_fails_closed(isolated_cache, doc):
+    now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+    hb = isolated_cache / "pair_trading" / "_collector" / "heartbeat.json"
+    hb.parent.mkdir(parents=True, exist_ok=True)
+    if doc is not None:
+        hb.write_text(doc if isinstance(doc, str) else json.dumps(doc), encoding="utf-8")
+    assert probe_api_health._collector_heartbeat_ok(isolated_cache, 300.0, now) is False
+    assert probe_api_health._collector_heartbeat_ok(None, 300.0, now) is False

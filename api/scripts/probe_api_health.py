@@ -97,6 +97,24 @@ def _probe_web(*, web_url: str, client_kwargs: dict[str, Any]) -> str | None:
         return "network_error"
 
 
+def _collector_heartbeat_ok(pair_cache_root, threshold_seconds: float, now: datetime) -> bool:
+    # Fail-closed: any missing/corrupt/pid-less heartbeat is "not ok". A pid reused within the threshold window
+    # could read as alive; the heartbeat goes stale after the threshold, so that window is short.
+    if pair_cache_root is None or not str(pair_cache_root).strip():
+        return False
+    hb_path = Path(pair_cache_root) / "pair_trading" / "_collector" / "heartbeat.json"
+    try:
+        doc = json.loads(hb_path.read_text(encoding="utf-8"))
+        if not isinstance(doc, dict) or doc.get("stopped_at") or not doc.get("last_tick"):
+            return False
+        if (now - parse_utc(str(doc["last_tick"]))).total_seconds() > threshold_seconds:
+            return False
+        pid = int(doc["pid"])
+    except Exception:
+        return False
+    return pid > 0 and _pid_alive(pid)
+
+
 def _probe_pair_collector(
     *,
     pair_cache_root: str | Path | None,
@@ -113,6 +131,10 @@ def _probe_pair_collector(
         if norm_state == "disabled":
             return None
         if norm_state != "running":
+            # A live collector (fresh heartbeat + alive pid) is healthy even when the Scheduled Task no longer
+            # tracks it (orphaned process): restarting the task only fails with "another collector running".
+            if _collector_heartbeat_ok(pair_cache_root, pair_heartbeat_threshold_seconds, now):
+                return None
             return f"task_{norm_state}"
 
     if pair_cache_root is None or not str(pair_cache_root).strip():
