@@ -60,3 +60,49 @@ def write_supply_day(d: date, records: list[dict], *, codec=None) -> None:
               "records": [{**r, "date": day, "label": coingecko_store.LABEL} for r in records]}
     supply_archive.write_member(SUPPLY, d, "supply_inputs.json", coingecko_store.encode_doc(member, codec), {},
                                 run_date=d)
+
+
+# --- entry builders (fictional projects on `.test` hosts; every amount a string) -------------------------------------
+
+def event(event_id: str, *, kind: str | None = "one-off", date: str = "2026-12-20", precision: str = "day",
+          end: str | None = None, tokens: str | None = "10000000", per_year: str | None = None,
+          rate_basis: str | None = None, kind_text: str | None = None, label: str = "Team and advisors",
+          host: str = "docs.example.test", flag: tuple[str, bool] | None = None, checked_at: str = "2026-11-20",
+          published: str | None = None) -> dict:
+    """One curated event row in schema order. `flag` = ("treasury_transfer" | "relocked", value)."""
+    return {"event_id": event_id, "kind": kind, "kind_text": kind_text, "date": date, "date_precision": precision,
+            "end": end, "tokens": tokens, "tokens_derivation": "stated" if tokens is not None else None,
+            "derivation_inputs": None, "tokens_per_year": per_year, "rate_basis": rate_basis,
+            "recipient_label": label,
+            "treasury_transfer": flag[1] if flag and flag[0] == "treasury_transfer" else None,
+            "relocked": flag[1] if flag and flag[0] == "relocked" else None,
+            "flag_basis": "project-statement" if flag else None,
+            "flag_source_url": f"https://{host}/blog/statement" if flag else None,
+            "source_url": f"https://{host}/tokenomics", "source_published_on": published, "checked_at": checked_at,
+            "reviewer": "fixture-worker"}
+
+
+def rate_row(event_id: str, *, rate: str = "5", host: str = "docs.example.test", valid_from: str = "2026-11-20",
+             base: str = "total-supply", stated_amount: str | None = None) -> dict:
+    stated = None if stated_amount is None else {
+        "amount": stated_amount, "amount_text": f"{stated_amount} staked", "source_url": f"https://{host}/staking",
+        "checked_at": valid_from}
+    return {"event_id": event_id, "kind": unlock_schedules.RATE_KIND, "valid_from": valid_from, "rate_percent": rate,
+            "rate_text": f"Issuance is {rate}% per year", "rate_base": base, "rate_base_text": "of the supply",
+            "rate_base_source_url": None, "stated_rule": None, "stated_base": stated,
+            "recipient_label": "Validators", "recipient_label_source_url": None,
+            "source_url": f"https://{host}/issuance", "source_published_on": None, "checked_at": valid_from,
+            "reviewer": "fixture-worker"}
+
+
+def entry(coin_id: str, symbol: str, status: str, events: list[dict], *, host: str = "docs.example.test",
+          checked_at: str = "2026-11-20") -> dict:
+    outcome = "no-schedule-stated" if status == "no-schedule-published" else "used"
+    return {"format": 1, "coin_id": coin_id, "symbol": symbol, "status": status,
+            "project_domains": [{"host": host, "path_prefix": "/", "evidence_url": f"https://{host}/"}],
+            "checked_sources": [] if status == "not-yet-researched" else [
+                {"url": f"https://{host}/tokenomics", "checked_at": checked_at, "reviewer": "fixture-worker",
+                 "outcome": outcome}],
+            "events": events, "onchain_checks": [],
+            "review": {"status": "proposed", "batch": "B01", "approved_on": None, "approved_by": None,
+                       "content_sha256": None, "record_ref": None}}
