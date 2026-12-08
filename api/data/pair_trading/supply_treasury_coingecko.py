@@ -10,8 +10,8 @@ run at once.
 
 Allow-list (REF 16.1 row 8): top level `total_holdings`; per entry `name`, `symbol`, `country`, `total_holdings`,
 `total_entry_value_usd`, `percentage_of_total_supply` (price-derived fields dropped). Each fetch replaces that
-(coin, entity)'s previous copy, encrypted by `coingecko_store`. A coin the endpoint does not list (a non-2xx answer
-or an empty list) is stored as not covered and read as `not-covered`, never 0.
+(coin, entity)'s previous copy, encrypted by `coingecko_store`. A coin the endpoint does not list (a 4xx answer or
+an empty list) is stored as not covered and read as `not-covered`, never 0.
 """
 from __future__ import annotations
 
@@ -79,6 +79,9 @@ def _run(ctx: collector.Context) -> collector.JobResult:
             ctx.record_status(SOURCE_ID, ok=False, at=at, reason=res.reason)
             return collector.JobResult(ok=False, detail=res.reason, requests=requests,
                                        notice=res.reason == coingecko_client.KEY_MISSING)
+        if not res.ok and not 400 <= res.status < 500:     # 5xx or no answer: due again next hour, not "not covered"
+            errors.append(f"{cid}:{entity}: {res.reason or 'no answer'}")
+            continue
         doc: dict = {"coin_id": cid, "entity": entity, "covered": False}
         if res.ok:
             try:

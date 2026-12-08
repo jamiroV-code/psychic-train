@@ -158,3 +158,20 @@ def test_empty_list_is_not_covered_and_an_unreadable_copy_is_due_again(monkeypat
     assert tr.due(["bitcoin"], NOW + timedelta(hours=1)) == []
     monkeypatch.setattr(st, "DEFAULT_CODEC", RaisingCodec())
     assert tr.due(["bitcoin"], NOW + timedelta(hours=1)) == [("bitcoin", "companies"), ("bitcoin", "governments")]
+
+
+@pytest.mark.parametrize("status", [500, 503])
+def test_server_error_is_not_cached_as_not_covered_and_is_retried_next_hour(status):
+    seen = []
+    res = run(seen, status_for={("governments", "bitcoin"): status})
+    assert not any(h["state"] == "not-covered" for h in tr.holdings("bitcoin", NOW))
+    assert res.ok and res.errors == [f"bitcoin:governments: HTTP {status}"]
+    assert ("bitcoin", "governments") in tr.due(["bitcoin"], NOW + timedelta(hours=1))
+
+
+def test_transport_failure_is_not_cached_as_not_covered():
+    def boom(req: httpx.Request):
+        raise httpx.ConnectError("x", request=req)
+    c = ctx(lambda: NOW.timestamp(), None, fetchers={tr.SOURCE_ID: client(boom)})
+    res = tr.collector_jobs()[0].run(c)
+    assert not res.ok and {h["state"] for h in tr.holdings("bitcoin", NOW)} == {"not-collected-yet"}
