@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CollectionStatus } from "@/components/pair-trading/status/CollectionStatus";
+import { CollectionStatus, reasonPhrase } from "@/components/pair-trading/status/CollectionStatus";
 import { fetchCollection as fetchCollectionDefault } from "@/lib/api/pair-trading/collection";
 import { fetchSection } from "@/lib/api/pair-trading/universe";
 import { SOURCE_STATE_PHRASE, VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
@@ -51,6 +51,7 @@ export function SectionStatus({ fetchData = fetchSection, fetchCollection = fetc
               <th>Last success</th>
               <th>Unavailable since</th>
               <th>Coins covered</th>
+              <th>Reason</th>
             </tr>
           </thead>
           <tbody>
@@ -64,6 +65,7 @@ export function SectionStatus({ fetchData = fetchSection, fetchCollection = fetc
                 <td>
                   {s.covered} of {s.total}
                 </td>
+                <td data-testid={`pt-status-reason-${s.source_id}`} data-reason={s.reason ?? ""}>{reasonPhrase(s.reason)}</td>
               </tr>
             ))}
           </tbody>

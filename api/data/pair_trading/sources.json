@@ -470,7 +470,7 @@
         "scope": {
           "collect": true,
           "retain": true,
-          "display": false,
+          "display": true,
           "retain_raw": false
         },
         "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md#owner-decisions-2026-11-18-through-main"

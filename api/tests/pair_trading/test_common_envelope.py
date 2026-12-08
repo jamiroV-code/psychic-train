@@ -76,3 +76,12 @@ def test_counts_have_no_default():
     with pytest.raises(ValidationError):
         SourceStatus(source_id="a", label="A", family="bars", state="ok", last_success_at=None,
                      unavailable_since=None, total=1)
+
+
+def test_source_status_reason_is_optional_and_defaults_to_none():
+    """CR-P06-REASON: one closed code or None; older callers that pass no reason keep working."""
+    s = SourceStatus(source_id="a", label="A", family="bars", state="ok", last_success_at=None,
+                     unavailable_since=None, covered=0, total=1)
+    assert s.reason is None
+    assert SourceStatus(source_id="a", label="A", family="bars", state="ok", last_success_at=None,
+                        unavailable_since=None, covered=0, total=1, reason="archive_flagged").reason == "archive_flagged"

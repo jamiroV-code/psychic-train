@@ -166,3 +166,20 @@ def test_record_status_for_unknown_source_fails(tmp_path, monkeypatch):
     _write(tmp_path, monkeypatch, [_row("venue-a")])
     with pytest.raises(sources.SourcesError):
         sources.record_status("ghost-id", ok=True, at="2026-11-17T00:00:00Z")
+
+
+def test_status_rows_carry_only_a_closed_reason_code(tmp_path, monkeypatch):
+    """B-l, CR-P06-REASON: the stored free text stays in the status file; the row carries one closed code or None."""
+    from api.data.supervisor_adapters import PAIR_TRADING_CLOSED_CODES
+    _write(tmp_path, monkeypatch, [_row("venue-a", "approved", collect=True), _row("venue-b", "approved", collect=True),
+                                   _row("venue-c", "approved", collect=True)])
+    sources.record_status("venue-a", ok=True, at="2026-11-17T11:00:00Z",
+                          reason="3 cited pages changed: review needed; 1 refused")
+    sources.record_status("venue-b", ok=True, at="2026-11-17T11:00:00Z")
+    sources.record_status("venue-c", ok=False, at="2026-11-17T11:00:00Z",
+                          reason=r"OSError at C:\Users\x\f.json https://h.test/a")
+    rows = {r.source_id: r for r in sources.status_rows(total=1, covered={}, now=NOW)}
+    assert rows["venue-a"].reason == "archive_flagged"
+    assert rows["venue-b"].reason is None
+    assert rows["venue-c"].reason in PAIR_TRADING_CLOSED_CODES and "Users" not in rows["venue-c"].reason
+    assert json.loads(sources.status_path("venue-a").read_text())["reason"].startswith("3 cited pages")

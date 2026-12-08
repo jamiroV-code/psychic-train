@@ -56,6 +56,7 @@ PAGE_ROUTER_CONTRACTS: dict[str, dict[str, object]] = {
     "perp.py": {"domains": ("perp",), "health_files": ("models/perp.py",)},
     "pair_trading/screen.py": {"domains": ("pair_trading",), "observe_only_sources_files": ("models/pair_trading/screen.py",)},
     "pair_trading/pair.py": {"domains": ("pair_trading",), "observe_only_sources_files": ("models/pair_trading/pair.py",)},
+    "pair_trading/supply.py": {"domains": ("pair_trading",), "observe_only_sources_files": ("models/pair_trading/supply.py",)},
 }
 
 # Non-page utility/mutation/status routers explicitly excluded from page chart_health checks

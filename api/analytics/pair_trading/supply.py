@@ -1,0 +1,245 @@
+"""Unlocks, coverage and Timeline events from the curated schedule archive (Phase 06 Stage 2a, S2-C; decisions 6-8,
+11, 12, 17; contracts REF 11.4, 12.3, 12.5).
+
+Everything is read from `supply/archive/curated-unlock-schedules/<date>/` (the daily one-shot's members), never
+from the repo's curated folder: what the drawer shows is what the archive holds for that date. Events come from the
+newest archived snapshot in which the coin's entry was effective; the curation reason comes from the newest archived
+manifest. Nothing here writes.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+
+from api.analytics.pair_trading import unlock_measures, unlock_revisions
+from api.analytics.pair_trading.unlock_revisions import CURATED, RATE_KIND, Snapshot
+from api.data.pair_trading import coingecko_store, sources, supply_archive, unlock_schedules
+from api.models.pair_trading.common import Provenance, SourceStatus, Sourced
+from api.models.pair_trading.events import EventRecord
+from api.models.pair_trading.supply import (CoinCoverage, CurationState, EmissionRate, RateIssuance,
+                                            ScheduleCoverage, SupplyCoverageResponse, SupplyRevisionsResponse,
+                                            SupplyUnlocksResponse,
+                                            UnlockEvent)
+
+SUPPLY = unlock_measures.SUPPLY_SOURCE
+SUPPLY_SOURCES = (CURATED, SUPPLY, "unlock-page-watch", "xrpl-escrow")
+_CURATED_LABEL = unlock_schedules.CURATED_SOURCE[1]
+
+
+def _iso(t: datetime) -> str:
+    return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _today(now: datetime) -> date:
+    return now.astimezone(timezone.utc).date()
+
+
+def _start(ev: dict) -> date | None:
+    return unlock_schedules._period_start(ev.get("date") or "", ev.get("date_precision") or "")
+
+
+def _newest_checked(entry: dict | None) -> str | None:
+    if not entry:
+        return None
+    days = [x.get("checked_at") for x in (entry.get("events") or []) + (entry.get("checked_sources") or [])
+            if isinstance(x, dict) and isinstance(x.get("checked_at"), str)]
+    return max(days) if days else None
+
+
+def _curation(latest: Snapshot | None, used: Snapshot | None) -> CurationState:
+    if not sources.permits(CURATED, "display"):
+        return CurationState(reason="source-not-approved", status=None, review_status=None, approved_on=None,
+                             batch=None, checked_at=None)
+    snap = latest
+    row = snap.row if snap else {}
+    if not row.get("has_file"):
+        reason = "no-file"
+    elif not unlock_revisions.effective(snap):
+        reason = "awaiting-review"
+    else:
+        reason = row.get("status") if row.get("status") in (
+            "has-schedule", "continuous-emission", "no-schedule-published", "not-yet-researched") else "awaiting-review"
+    rv = row.get("review_status")
+    return CurationState(reason=reason, status=row.get("status") if row.get("has_file") else None,
+                         review_status=rv if rv in ("proposed", "approved") else None,
+                         approved_on=row.get("approved_on"), batch=row.get("batch"),
+                         checked_at=_newest_checked(snap.entry if snap else None) or (
+                             _newest_checked(used.entry) if used else None))
+
+
+def _coverage(used: Snapshot | None) -> ScheduleCoverage:
+    prov = Provenance(source_id=CURATED, source_label=_CURATED_LABEL,
+                      observed_at=f"{used.day.isoformat()}T00:00:00Z" if used else None, fetched_at=None)
+    if used is None or not sources.permits(CURATED, "display"):
+        return ScheduleCoverage(state="no-schedule-in-source", covered_from=None, covered_to=None, prov=prov)
+    status = used.entry.get("status")
+    state = {"has-schedule": "has-schedule", "continuous-emission": "zero-events"}.get(status, "no-schedule-in-source")
+    spans = [(s, e.get("end") or s.isoformat()) for e in used.entry.get("events") or []
+             if e.get("kind") != RATE_KIND and (s := _start(e)) is not None]
+    if state == "no-schedule-in-source" or not spans:
+        return ScheduleCoverage(state=state, covered_from=None, covered_to=None, prov=prov)
+    return ScheduleCoverage(state=state, covered_from=min(s for s, _ in spans).isoformat(),
+                            covered_to=max(e for _, e in spans), prov=prov)
+
+
+def _snaps(coin_id: str, now: datetime) -> tuple[Snapshot | None, Snapshot | None, Snapshot | None]:
+    """(latest archived snapshot, newest effective one, first effective one)."""
+    snaps = unlock_revisions.snapshots(coin_id, _today(now))
+    eff = [s for s in snaps if unlock_revisions.effective(s)]
+    return (snaps[-1] if snaps else None, eff[-1] if eff else None, eff[0] if eff else None)
+
+
+def _supply_record(coin_id: str, now: datetime) -> tuple[dict | None, str]:
+    """The coin's record in the newest archived supply snapshot on or before `now` (for rate rows), or a reason."""
+    days = [d for d in supply_archive.dates(SUPPLY) if d <= _today(now)]
+    if not days:
+        return None, ""
+    raw = supply_archive.read_day(SUPPLY, days[-1]).members.get("supply_inputs.json")
+    if raw is None:
+        return None, ""
+    doc = coingecko_store.decode_doc(raw, source_id=SUPPLY)
+    if doc.state != "ok":
+        return None, doc.reason
+    rec = next((r for r in doc.value.get("records") or [] if isinstance(r, dict) and r.get("coin_id") == coin_id),
+               None)
+    return rec, ""
+
+
+def unlocks(coin_id: str, symbol: str, now: datetime, *, window_days: int = unlock_measures.WINDOW_DAYS
+            ) -> SupplyUnlocksResponse:
+    latest, used, first = _snaps(coin_id, now)
+    if not sources.permits(CURATED, "display"):
+        used = None
+    events: list[UnlockEvent] = []
+    rates: list[EmissionRate] = []
+    rate_rows: list[RateIssuance] = []
+    if used is not None:
+        rec_day = used.day.isoformat()
+        first_day = first.day if first else None
+        evs = used.entry.get("events") or []
+        need_measures = any(e.get("kind") != RATE_KIND for e in evs)
+        s_in = unlock_measures.load_supply(coin_id, now) if need_measures else None
+        p_in = unlock_measures.load_price(coin_id, now, window_days=window_days) if need_measures else None
+        for ev in evs:
+            kind = ev.get("kind")
+            if kind == RATE_KIND:
+                rec, why = _supply_record(coin_id, now)
+                fig = unlock_schedules.rate_tokens_per_year(coin_id, ev, rec, now=now, missing_reason=why)
+                figure = Sourced[str](value=fig.value, state=fig.state, reason=fig.reason, prov=Provenance(
+                    source_id=fig.source_id, source_label=fig.source_label, observed_at=fig.observed_at,
+                    fetched_at=fig.fetched_at, unit="tokens per year") if fig.value is not None else None)
+                rate_rows.append(RateIssuance(
+                    id=f"{coin_id}:{ev['event_id']}", coin_id=coin_id, event_id=ev["event_id"],
+                    valid_from=ev["valid_from"], rate_percent=ev.get("rate_percent"), rate_text=ev.get("rate_text"),
+                    rate_base=ev["rate_base"], rate_base_text=ev["rate_base_text"],
+                    recipient_label=ev.get("recipient_label"), source_url=ev["source_url"],
+                    checked_at=ev["checked_at"], schedule_recorded_on=rec_day,
+                    issuance_per_year_calculated=figure, label=fig.label))
+                continue
+            amount = ev.get("tokens") or ev.get("tokens_per_year")
+            m, inputs = unlock_measures.compute(amount, s_in, p_in)
+            if kind == "continuous-emission":
+                rates.append(EmissionRate(
+                    id=f"{coin_id}:{ev['event_id']}", coin_id=coin_id, event_id=ev["event_id"],
+                    tokens_per_year=ev["tokens_per_year"], start=ev.get("date"), end=ev.get("end"),
+                    rate_basis=ev.get("rate_basis"), recipient_label=ev.get("recipient_label"),
+                    source_url=ev["source_url"], checked_at=ev["checked_at"], schedule_recorded_on=rec_day,
+                    inputs=inputs, **m))
+                continue
+            start = _start(ev)
+            events.append(UnlockEvent(
+                id=f"{coin_id}:{ev['event_id']}", coin_id=coin_id, event_id=ev["event_id"], kind=kind,
+                kind_text=kind if kind is not None else "as-published", date=ev["date"],
+                date_precision=ev["date_precision"], end=ev.get("end"), tokens=ev.get("tokens"),
+                tokens_per_year=ev.get("tokens_per_year"), tokens_derivation=ev.get("tokens_derivation"),
+                recipient_label=ev.get("recipient_label"), source_url=ev["source_url"],
+                source_published_on=ev.get("source_published_on"), checked_at=ev["checked_at"],
+                schedule_recorded_on=rec_day,
+                reconstructed_from=first_day.isoformat() if first_day and start and start < first_day else None,
+                treasury_transfer=ev.get("treasury_transfer"), relocked=ev.get("relocked"),
+                flag_basis=ev.get("flag_basis"), flag_source_url=ev.get("flag_source_url"), inputs=inputs, **m))
+    events.sort(key=lambda e: (_start({"date": e.date, "date_precision": e.date_precision}) or date.max, e.id))
+    return SupplyUnlocksResponse(
+        coin_id=coin_id, symbol=symbol, curation=_curation(latest, used), coverage=_coverage(used),
+        schedule_recorded_on=used.day.isoformat() if used else None,
+        reconstructed_from=first.day.isoformat() if used and first else None, events=events, emission_rates=rates,
+        rate_rows=rate_rows, unclassified=sum(1 for e in events if e.kind is None), generated_at=_iso(now),
+        sources=status_rows(now))
+
+
+def revisions(coin_id: str, symbol: str, now: datetime) -> SupplyRevisionsResponse:
+    """Every revision over the coin's effective archived days and the days the comparison could not use."""
+    h = unlock_revisions.history(coin_id, now) if sources.permits(CURATED, "display") else None
+    return SupplyRevisionsResponse(
+        coin_id=coin_id, symbol=symbol,
+        first_effective_on=h.first_effective_on.isoformat() if h and h.first_effective_on else None,
+        last_archive_on=h.last_archive_on.isoformat() if h and h.last_archive_on else None,
+        revisions=h.revisions if h else [], gaps=h.gaps if h else [], generated_at=_iso(now),
+        sources=status_rows(now))
+
+
+def _coins(now: datetime) -> list[str]:
+    days = unlock_revisions.archive_days(_today(now))
+    return sorted(unlock_revisions.manifest(days[-1])) if days else []
+
+
+def schedule_coverage(now: datetime | None = None) -> dict[str, ScheduleCoverage]:
+    """REF 11.4: one `ScheduleCoverage` per coin listed in the newest archived manifest."""
+    now = now or datetime.now(timezone.utc)
+    return {cid: _coverage(_snaps(cid, now)[1]) for cid in _coins(now)}
+
+
+def curation(coin_id: str, now: datetime) -> CurationState:
+    latest, used, _ = _snaps(coin_id, now)
+    return _curation(latest, used)
+
+
+def coverage(now: datetime, symbols: dict[str, str]) -> SupplyCoverageResponse:
+    """Every coin of the newest archived manifest with its coverage state and curation reason, groups by name."""
+    rows = []
+    for cid in _coins(now):
+        latest, used, _ = _snaps(cid, now)
+        rows.append(CoinCoverage(coin_id=cid, symbol=symbols.get(cid), coverage=_coverage(used),
+                                 curation=_curation(latest, used)))
+    days = unlock_revisions.archive_days(_today(now))
+    group = lambda st: [r.coin_id for r in rows if r.coverage.state == st]   # noqa: E731
+    return SupplyCoverageResponse(
+        coins=rows, has_schedule=group("has-schedule"), zero_events=group("zero-events"),
+        no_schedule_in_source=group("no-schedule-in-source"),
+        archive_from=days[0].isoformat() if days else None, archive_to=days[-1].isoformat() if days else None,
+        generated_at=_iso(now), sources=status_rows(now))
+
+
+def unlock_events(coin_ids, start: str, end: str, *, now: datetime | None = None) -> list[EventRecord]:
+    """Dated unlock events overlapping `[start, end]` (REF 11.4): ids equal `/supply/unlocks` ids; size =
+    `pct_circulating` with its named state; `revision` = the newest revision recorded for that id."""
+    now = now or datetime.now(timezone.utc)
+    lo, hi = date.fromisoformat(start), date.fromisoformat(end)
+    out = []
+    for cid in coin_ids:
+        r = unlocks(cid, cid, now)
+        latest_change: dict[str, str] = {}
+        for rev in unlock_revisions.history(cid, now).revisions:      # newest first
+            latest_change.setdefault(rev.id, rev.change)
+        for e in r.events:
+            s = _start({"date": e.date, "date_precision": e.date_precision})
+            last = date.fromisoformat(e.end) if e.end else s
+            if s is None or last < lo or s > hi:
+                continue
+            out.append(EventRecord(
+                id=e.id, kind="unlock", coin_id=cid,
+                date_precision=e.date_precision, start=s.isoformat(), end=e.end,
+                announced_at=e.source_published_on, scheduled_for=s.isoformat(), observed_at=e.checked_at,
+                size=e.pct_circulating, size_measure="pct_circulating", revision=latest_change.get(e.id),
+                prov=Provenance(source_id=CURATED, source_label=_CURATED_LABEL,
+                                observed_at=f"{e.schedule_recorded_on}T00:00:00Z", fetched_at=None)))
+    return out
+
+
+def status_rows(now: datetime) -> list[SourceStatus]:
+    """The four archive sources' status rows; `covered` = coins with an effective entry on the newest day."""
+    days = unlock_revisions.archive_days(_today(now))
+    man = unlock_revisions.manifest(days[-1]) if days else {}
+    rows = {sid: r for sid, r in sources.load().items() if sid in SUPPLY_SOURCES}
+    covered = {CURATED: sum(1 for r in man.values() if r.get("effective"))}
+    return sources.status_rows(total=len(man), covered=covered, now=now, rows=rows)
+

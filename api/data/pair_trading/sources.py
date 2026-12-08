@@ -179,6 +179,14 @@ def _state(row: SourceRow, last_success: str | None, since: str | None, now: dat
     return "ok"
 
 
+def _reason_code(raw) -> str | None:
+    """CR-P06-REASON: the stored reason as one closed code (`sanitize_pair_trading_reason`), None when empty."""
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    from api.data.supervisor_adapters import sanitize_pair_trading_reason   # heavy module: load on first reason
+    return sanitize_pair_trading_reason(raw)
+
+
 def status_rows(*, total: int, covered: dict[str, int], now: datetime,
                 internal_success: dict[str, str | None] | None = None,
                 rows: dict[str, SourceRow] | None = None) -> list[SourceStatus]:
@@ -188,11 +196,12 @@ def status_rows(*, total: int, covered: dict[str, int], now: datetime,
     out = []
     for sid, row in (load() if rows is None else rows).items():
         if sid in internal:
-            last, since = internal[sid], None
+            last, since, st = internal[sid], None, {}
         else:
             st = _read_status(sid) or {}
             last, since = st.get("last_success_at"), st.get("unavailable_since")
         out.append(SourceStatus(source_id=sid, label=row.label, family=row.family,
                                 state=_state(row, last, since, now), last_success_at=last,
-                                unavailable_since=since, covered=covered.get(sid, 0), total=total))
+                                unavailable_since=since, covered=covered.get(sid, 0), total=total,
+                                reason=_reason_code(st.get("reason"))))
     return out

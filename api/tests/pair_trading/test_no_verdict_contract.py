@@ -149,3 +149,40 @@ def test_planted_co_movement_label_turns_gate_red(label, field):
     payload = {"rows": [{"note": f"{label} label"}]}
     found = nv.comove_payload_problems(payload) + nv.payload_problems(payload)
     assert found and all(f"'{label} label'" in p for p in found)
+
+
+# --- Phase 06 supply (REF 12.3, 13; CR-P06-KINDCODE) -------------------------------------------------------------
+
+def _supply_payload():
+    from datetime import date, datetime, timezone
+
+    from api.analytics.pair_trading import supply
+    from api.scripts.pair_trading_seed.supply import approve, entry, event, write_curated_day
+    from api.tests.pair_trading.test_unlock_kinds import allow_display
+
+    allow_display()
+    ev = event("cliff", label="Reserve for selling and buying programs")       # listed words inside source text
+    write_curated_day(date(2026, 11, 27), {"wordy-fixture": approve(entry("wordy-fixture", "WDX", "has-schedule",
+                                                                          [ev]), "2026-11-26")})
+    return supply.unlocks("wordy-fixture", "WDX", datetime(2026, 11, 28, tzinfo=timezone.utc)).model_dump(mode="json")
+
+
+def test_supply_word_inside_recipient_label_stays_green_and_kind_text_is_not_exempt():
+    assert ("UnlockEvent", "kind_text") not in nv.SOURCE_TEXT_FIELDS
+    body = _supply_payload()
+    assert nv.payload_problems(body, "SupplyUnlocksResponse", _schemas()) == []
+
+
+@pytest.mark.parametrize("word", ["selling", "buying", "dumping", "accumulation"])
+def test_supply_planted_word_in_a_reason_or_rate_basis_or_enum_turns_red(word):
+    body = _supply_payload()
+    body["events"][0]["pct_circulating"]["reason"] = f"{word} seen"
+    found = nv.payload_problems(body, "SupplyUnlocksResponse", _schemas())
+    assert found == [f"$.events[0].pct_circulating.reason: '{word} seen' contains ['{word}']"]
+    rate = {"emission_rates": [{"rate_basis": f"{word} schedule"}]}
+    assert nv.payload_problems(rate) and nv.payload_problems({"events": [{"kind_text": word}]})
+
+    class PlantedKind(BaseModel):
+        kind_text: Literal["one-off", f"{word}-phase"]
+
+    assert nv.schema_problems(nv.schemas_of([PlantedKind])) == [f"enum value PlantedKind: '{word}-phase'"]

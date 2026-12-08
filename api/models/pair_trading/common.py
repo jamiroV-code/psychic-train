@@ -85,6 +85,7 @@ class SourceStatus(BaseModel):
     unavailable_since: str | None
     covered: int                 # coins covered
     total: int                   # universe size
+    reason: str | None = None    # CR-P06-REASON: one PAIR_TRADING_CLOSED_CODES code only; None = no reason
 
 
 class Coverage(BaseModel):

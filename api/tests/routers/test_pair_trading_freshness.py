@@ -390,3 +390,9 @@ def test_pair_trading_summary_last_refresh_reflects_collector_and_digest_matches
     digest = notifier.build_digest_message(now_utc=now)
     assert "Pair Trading Daily Supply & Unlock Archive" in digest
     assert "source_stale" in digest
+
+
+def test_watcher_review_needed_maps_to_archive_flagged_without_counts():
+    """CR-P06-REASON (Q4 option a): the closed code only; counts stay in the status file and the log."""
+    for raw in ("3 cited pages changed: review needed", "1 cited pages changed: review needed; 2 refused, 1 failed"):
+        assert supervisor_adapters.sanitize_pair_trading_reason(raw) == "archive_flagged"

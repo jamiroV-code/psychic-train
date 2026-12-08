@@ -1535,3 +1535,26 @@ Independent PVL (worker P06S2aPVL), read-only on branch `claude/pair-trading-rfc
 - Fix cycle 1 (08-12-26, owner answers): PVL-1 closed by CR-P06-KINDCODE (`kind_text` becomes a closed computed code under the word-list checks; drop it from `SOURCE_TEXT_FIELDS` in S2-F4); PVL-2 closed by REF 4 + CR-P06-REASON; PVL-3/4 recorded (executor creates `SectionStatus.test.tsx`; isolation fixture is `api/tests/conftest.py`); PVL-5 added in gate 8; PVL-6 stale: `mysite-pair-archive` is registered on `<DataRoot>\cache` and ran 2026-12-07 12:00 rc 0; collector start is an owner PC step, not a code gate.
 
 Gate: PASS
+
+## EVL + Review (Stage 2a, 08-12-26)
+
+Independent worker P06S2aEVLReview on `claude/pair-trading-p06s2a-drawer`, diff `0d36a2f7..HEAD` (9 commits) plus the two review fixes below. Gates run once:
+
+1. Targeted pytest: 120 passed.
+2. Guards + no-verdict: 62 passed.
+3. Full `api/tests/pair_trading`: 991 passed, 1 skipped, 8 deselected (ran alongside the R-2 edit; `test_unlock_revisions.py`, `test_supply_router.py`, `test_seed_supply.py` re-run after R-2: 20 passed).
+4. Vitest (paths relative to `web/`; the contract's `web/...` paths find no files under `--filter web`): 4 files, 36 passed (after R-1).
+5. `tsc --noEmit`: clean (after R-1).
+6. `build:islands` + `next build`: success.
+7. E2E `COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-supply pair-trading-screen`: 28 passed.
+8. Owner-PC preview: owner step, not run.
+
+Review: F-1..F-8 hold (no new DatasetSpec, no second attribution, no chart). No verdict words; `kind_text` is the closed `KindCode` literal (CR-P06-KINDCODE). `SourceStatus.reason` passes only `sanitize_pair_trading_reason` output (closed codes); the watcher's "review needed" maps to `archive_flagged`, web shows fixed phrases only (CR-P06-REASON). `archive_gap` spans are stated, never 0 or filled; no revision is dated inside a gap. Seed writes go through `supply_archive.write_member` under the test cache root. Changed files LF. Deviations: `playwright.config.ts` testMatch (granted); `test_unlock_schedules_committed.py` display pin `SCOPE_CR`->`SCOPE_CG` matches the granted Q8 `sources.json` change (pin update, not weakening); `test_universe_router.py` adds the three new paths to the closed route list (pin update, guard kept).
+
+Findings:
+- R-1 (Low, fixed `0b70da4a`): revisions block did not say through which day the archive was read; days after the newest archive were silently uncompared. Drawer now states `last_archive_on`.
+- R-2 (Low, fixed `d9a560ea`): `gap_days` counted archived but not-effective days as "without archive". Now counts only missing archive days (test added).
+- R-3 (Low, open): contract gate 4 paths need `web/`-relative form under `pnpm --filter web exec`.
+- R-4 (Info): uvicorn "--- Logging error ---" during E2E is on the access log of non-Pair routes (`/api/freshness/summary`, `/api/pairs`); no logging or server file is in the diff, so it predates this branch [inference from the diff; not re-run on base].
+
+EVL: PASS

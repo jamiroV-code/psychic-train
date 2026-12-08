@@ -808,6 +808,8 @@ def sanitize_pair_trading_reason(raw: str | None) -> str:
         return "unknown_error"
     if low in PAIR_TRADING_CLOSED_CODES:
         return low
+    if "review needed" in low:            # unlock-page watcher (CR-P06-REASON); counts stay in status file and log
+        return "archive_flagged"
     if "corrupt" in low or "jsondecode" in low or "malformed" in low:
         return "corrupt_telemetry"
     if "monthly-budget-reached" in low or "monthly_budget" in low or "monthly budget" in low:
