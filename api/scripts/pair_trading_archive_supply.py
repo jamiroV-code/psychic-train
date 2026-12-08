@@ -10,6 +10,8 @@ One run, dated by the UTC date at its start (a run crossing midnight keeps it):
   3. `xrpl-escrow`: `escrows.json` and `check.json` (only when the XRP entry is effective);
   4. `unlock-page-watch` (last, at most 30 minutes): `pages.json` and `review_needed.json`.
 Every member is written once (`supply_archive.write_member`); a rerun the same day adds only missing members.
+After the archive, one `bybit-margin` borrow sample (Phase 06 Stage 2b, S2-E3) goes to `supply_store` (not the
+archive); its failure is recorded in its status file only and never changes the exit code.
 
 Exit codes (decision 20, first that applies in the order 1, 3, 2, 0): 1 nothing written (curated folder unreadable
 and no other member written); 3 a required source (`curated-unlock-schedules`, `coingecko-supply`) not approved;
@@ -35,6 +37,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 from api.data.pair_trading import (coingecko_store, onchain_xrpl_escrow, sources, supply_archive,  # noqa: E402
                                    supply_inputs_coingecko, unlock_page_watch, unlock_schedules)
+from api.data.pair_trading import supply_borrow_bybit  # noqa: E402  Phase 06 Stage 2b
 
 log = logging.getLogger("pair_trading_archive_supply")
 
@@ -44,6 +47,7 @@ SNAPSHOT_MAX_AGE = timedelta(hours=24)
 XRP_ID = "ripple"
 SKIPPED_CURATED = "skipped: curated step failed"
 BLOCKED_OUTCOMES = ("refused", "failed", "robots-disallowed")     # flagged and counted in the watcher's status
+STEP_FAILED = "step-failed"                                       # closed code: the borrow step raised
 
 
 def _iso(t: datetime) -> str:
@@ -301,6 +305,27 @@ def _watch(r: _Run, cs, transports, clock, sleep) -> None:
         log.info("%s: %s", WATCH, reason)
 
 
+# --- 5. borrow sample (Phase 06 Stage 2b, S2-E3) ---------------------------------------------------------------------
+
+def _borrow(r: _Run, coins: list[tuple[str, str]], transports: dict) -> None:
+    """One Bybit borrow sample; any failure is a status reason (closed code), never a flag or an exit change."""
+    if not sources.permits(supply_borrow_bybit.SOURCE_ID, "collect"):
+        log.info("%s: not approved, no request", supply_borrow_bybit.SOURCE_ID)
+        return
+    tp = transports.get(supply_borrow_bybit.SOURCE_ID)
+    try:
+        res = supply_borrow_bybit.collect(coins, now=r.now, client_factory=(lambda: tp) if tp is not None else None)
+        ok, reason = res.ok, res.reason
+    except Exception:  # noqa: BLE001 - the archive is done; only this sample is missing today
+        log.exception("borrow sample failed")
+        ok, reason = False, STEP_FAILED
+    try:
+        sources.record_status(supply_borrow_bybit.SOURCE_ID, ok=ok, at=r.run_at, reason=reason)
+    except Exception:  # noqa: BLE001 - a locked status file never changes the archive's exit
+        log.exception("status write failed for %s", supply_borrow_bybit.SOURCE_ID)
+    log.info("%s: %s", supply_borrow_bybit.SOURCE_ID, "sample stored" if ok else reason)
+
+
 # --- modes ----------------------------------------------------------------------------------------------------------
 
 def run(*, now: datetime, curated_root: Path | None = None, transports: dict | None = None, clock=None, sleep=None,
@@ -320,9 +345,11 @@ def run(*, now: datetime, curated_root: Path | None = None, transports: dict | N
         r.flags.append(f"step failed: {type(exc).__name__}")
         _record_status(r, CURATED, ok=False, at=r.run_at, reason=f"step failed: {type(exc).__name__}")
     eligible: list[str] = []
+    coins: list[tuple[str, str]] = []
     try:
         _, urows = _universe(r.run_date)
         eligible = [x["coin_id"] for x in urows if x["coin_id"]]
+        coins = [(x["coin_id"], x["symbol"]) for x in urows if x["coin_id"] and x["symbol"]]
     except Exception:  # noqa: BLE001 - the curated run file already names the failure
         pass
     for step in (lambda: _supply(r, eligible, codec), lambda: _xrpl(r, cs, transports, clock, sleep),
@@ -332,6 +359,7 @@ def run(*, now: datetime, curated_root: Path | None = None, transports: dict | N
         except Exception as exc:  # noqa: BLE001 - one source failing never stops the others
             log.exception("archive step failed")
             r.flags.append(f"step failed: {type(exc).__name__}")
+    _borrow(r, coins, transports)
     code = r.exit_code()
     log.info("archive %s: %d members written, exit %d; %s", r.run_date, r.written, code,
              "; ".join(r.not_approved + r.flags) or "no flag")

@@ -94,11 +94,26 @@ def site():
     return client(handler), seen
 
 
-def run(root, now=NOW, clock=None, **kw):
+BYBIT_FIX = Path(__file__).parent / "fixtures" / "supply" / "bybit_vip_margin.json"
+
+
+def bybit(resp=None):
+    seen = []
+
+    def handler(req):
+        seen.append(str(req.url))
+        if isinstance(resp, Exception):
+            raise resp
+        return resp if resp is not None else httpx.Response(200, content=BYBIT_FIX.read_bytes())
+    return client(handler), seen
+
+
+def run(root, now=NOW, clock=None, borrow=None, **kw):
     c = clock or Clock(now)
     tp, seen = site()
-    code = oneshot.run(now=now, curated_root=root, transports={"unlock-page-watch": tp}, clock=c, sleep=c.sleep,
-                       **kw)
+    code = oneshot.run(now=now, curated_root=root,
+                       transports={"unlock-page-watch": tp, "bybit-margin": borrow or bybit()[0]}, clock=c,
+                       sleep=c.sleep, **kw)
     return code, seen
 
 
@@ -448,3 +463,58 @@ def test_review_lists_open_items_without_requests(world, capsys):
     code = oneshot.main(["--review"], transports={"unlock-page-watch": tp}, now=NOW + timedelta(days=1))
     out = capsys.readouterr().out
     assert code == 0 and seen == [] and "content-changed" in out and "quartzine-fixture" in out
+
+
+# --- Phase 06 Stage 2b, S2-E3: one Bybit borrow sample after the schedule archive ---------------------------------
+
+def test_borrow_sample_written_once_after_the_archive_exit_unchanged(world):
+    from api.data.pair_trading import sources, supply_store
+    seed_supply()
+    tp, seen = bybit()
+    code, _ = run(world, borrow=tp)
+    assert code == 0 and len(seen) == 1 and "/v5/spot-margin-trade/data" in seen[0]
+    day, doc = supply_store.latest("bybit-margin")
+    assert day == date(2026, 11, 27) and "rows" in doc and "not_covered" in doc
+    st = json.loads(sources.status_path("bybit-margin").read_text())
+    assert st["last_success_at"] == "2026-11-27T12:00:00Z" and st["reason"] == ""
+    assert "supply" in str(supply_store.root("bybit-margin")) and "archive" not in supply_store.root("bybit-margin").parts
+
+
+@pytest.mark.parametrize("resp,reason", [(httpx.Response(403), "http-403"),
+                                         (httpx.ConnectError("boom"), "request-failed")])
+def test_borrow_failure_records_a_closed_reason_and_keeps_exit_0(world, resp, reason):
+    from api.data.pair_trading import sources, supply_store
+    seed_supply()
+    tp, _ = bybit(resp)
+    code, _ = run(world, borrow=tp)
+    assert code == 0 and supply_store.latest("bybit-margin") is None
+    st = json.loads(sources.status_path("bybit-margin").read_text())
+    assert st["last_success_at"] is None and st["reason"] == reason
+
+
+def test_borrow_adapter_raising_keeps_exit_0_and_records_the_step(world, monkeypatch):
+    from api.data.pair_trading import sources, supply_borrow_bybit
+    seed_supply()
+
+    def boom(*a, **k):
+        raise RuntimeError("C:/secret/path")
+    monkeypatch.setattr(supply_borrow_bybit, "collect", boom)
+    code, _ = run(world)
+    assert code == 0
+    st = json.loads(sources.status_path("bybit-margin").read_text())
+    assert st["reason"] == "step-failed" and "secret" not in json.dumps(st)
+
+
+def test_borrow_pending_sends_nothing(world):
+    from api.data.pair_trading import supply_store
+    set_rows({"bybit-margin": "pending"})
+    seed_supply()
+    tp, seen = bybit()
+    code, _ = run(world, borrow=tp)
+    assert code == 0 and seen == [] and supply_store.latest("bybit-margin") is None
+
+
+def test_borrow_status_is_classed_as_an_archive_source():
+    from api.data import supervisor_adapters
+    assert "bybit-margin" in supervisor_adapters._PAIR_TRADING_ARCHIVE_SOURCES
+    assert "bybit-margin" not in supervisor_adapters._PAIR_TRADING_COLLECTOR_SOURCES

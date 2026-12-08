@@ -32,7 +32,7 @@ ACQUIRE_TIMEOUT_S = 30.0
 
 NOT_APPROVED = "source-not-approved"
 BUDGET_REFUSED = "budget-refused"
-ACCESS_DENIED = "access-too-frequent"            # HTTP 403: stop, the ledger halts the host for 10 minutes
+ACCESS_DENIED = "http-403"                       # "access too frequent": stop, the ledger halts the host for 10 min
 RATE_LIMITED = "rate-limited"
 HTTP_ERROR = "http-error"
 UNREADABLE = "unreadable-body"
