@@ -529,3 +529,30 @@ Budget check (cap 9,500): steady month after Phase 08 8,012 (6,707 + 1,305); + r
 **Accepted by:** pending owner "ENTER EXECUTE MODE" for Phase 08.
 
 Gate: PASS
+
+## EVL + Review (Phase 08, 08-12-26)
+
+Independent tester + reviewer (P08EVLReview), head `20dd4bb9` plus the two EVL test commits below. Run once each, Windows worktree.
+
+| Gate | Result |
+|---|---|
+| 2 Guards + no-verdict | 131 passed |
+| 3 `api/tests/pair_trading` | 1078 passed, 1 skipped, 8 deselected |
+| 4 Full API suite | covered by PR #267 CI (Linux), see the PR checks on the pushed head |
+| 5 vitest | 952 passed in 100 files (baseline 939 + Phase 08) |
+| 6 tsc | exit 0 |
+| 7 `build:islands` | exit 0 |
+| 8 `next build` | exit 0 |
+| 9 E2E (`COMPARISON_E2E=1`) screen, pair, pairs | 31 passed; `pairs.spec.ts` unmodified |
+| 10 Exit Gate diff | forbidden diff empty; transfer/grant files additions only (0 removed lines) |
+
+**Mutation check (tests written after code, T2/T5/T8-T9):** 19 API mutations (T1-T2 numbers, T5 adapters, backfill pacing and stop) and 11 web mutations (strip and aggregate-cell render branches). 26 of 30 went red at first; 4 survived and were closed with tests, after which all 30 go red:
+
+- EVL-F1 (Low, fixed `408cdda0`): aggregate cell rendering any text for a coin with a market survived (the check only looked for the test id); now asserts the cell renders nothing.
+- EVL-F2 (Low, fixed `f7617b74`): `close > average` vs `>=` survived; a close equal to its average now pins "not above".
+- EVL-F3 (Low, fixed `f7617b74`): a length-1 history boundary survived (would read `unavailable-input`); now pins `not-enough-history`.
+- EVL-F4 (Low, fixed `f7617b74`): history refresh order (oldest copy first) survived; now pinned.
+
+**Review notes (no change needed):** the two E2E "not built" pins drop only `pt-conditions`, which the same specs now assert positively; the `test_collector.py` pin adds `PHASE08_JOB_FACTORIES` only. Every CoinGecko call goes through `coingecko_client.get` (ledger, `x-cg-demo-api-key` header only, key never printed); the backfill paces 1.5 s, stops at the first refusal (exit 3), covers the universe (at most 76) and the row-5 job sends at most one call per hourly tick. No verdict word or value-dependent colour; missing states named; storage through `coingecko_store` (DPAPI, atomic, cache root); seed skips the CoinGecko copies off Windows; all changed files LF; no `dataset_registry.py` edit (Q3); `chart_health` optional with client-side `ChartStatus` health, the same pattern as the supply block. The uvicorn access-log `ValueError` in the E2E web-server log also hits `/api/health` and every older route, and Phase 08 touches no logging or server file: pre-existing, not from this phase.
+
+EVL: PASS
