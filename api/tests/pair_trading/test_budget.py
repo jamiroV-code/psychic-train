@@ -206,6 +206,44 @@ def test_a_ledger_write_retries_while_a_reader_holds_the_file(shares, clock, mon
     assert budget.snapshot(clock=clock)["fast.example"].used == 1
 
 
+WINDOWS_ONLY = pytest.mark.skipif(__import__("os").name != "nt", reason="Windows share-mode semantics")
+
+
+@WINDOWS_ONLY
+def test_a_ledger_write_waits_out_a_reader_that_holds_the_file_for_seconds(tmp_path):
+    """Live 2026-12-08: a handle opened without FILE_SHARE_DELETE (any Python `open()`, a scanner) makes `os.replace`
+    fail with WinError 5; one held past the old 2 s window errored the bars job. A holder that lets go within the
+    window must not fail the write, and the write stays atomic."""
+    import os
+    import threading
+    target = tmp_path / "api.bybit.com.json"
+    target.write_text('{"old":1}', encoding="utf-8")
+    fh = open(target, "rb")                                   # Python open(): share read|write, no share-delete
+    probe = tmp_path / ".probe.tmp"
+    probe.write_text("{}")
+    with pytest.raises(PermissionError):
+        os.replace(probe, target)
+    threading.Timer(2.5, fh.close).start()
+    budget.write_json_retrying({"new": 2}, target)
+    assert fh.closed
+    assert json.loads(target.read_text(encoding="utf-8")) == {"new": 2}
+    assert not list(tmp_path.glob(".api.bybit.com.json.*.tmp"))                # no temp file left behind
+
+
+@WINDOWS_ONLY
+def test_a_ledger_write_held_off_past_the_window_grants_nothing_and_counts_stay_exact(shares, clock, monkeypatch):
+    """CoinGecko 9,500/month: a grant is only returned once its count is on disk, so a failed write cannot under-count."""
+    for _ in range(2):
+        assert isinstance(_acq(clock, "monthly.example"), budget.Grant)
+    monkeypatch.setattr(budget, "REPLACE_RETRY_S", 0.05)
+    with open(budget._dir() / "monthly.example.json", "rb"):
+        with pytest.raises(PermissionError):
+            _acq(clock, "monthly.example")
+    assert budget.snapshot(clock=clock)["monthly.example"].month_used == 2
+    assert isinstance(_acq(clock, "monthly.example"), budget.Grant)
+    assert budget.snapshot(clock=clock)["monthly.example"].month_used == 3
+
+
 def test_a_wait_past_the_deadline_is_refused_at_once(shares, clock):
     """L3: no sleeping out the whole timeout when the wait cannot end before the deadline."""
     for _ in range(10):

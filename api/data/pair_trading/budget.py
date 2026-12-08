@@ -45,7 +45,7 @@ SHARES_PATH = DEFAULT_SHARES_PATH
 # 418: https://developers.binance.com/docs/binance-spot-api-docs/rest-api/limits (IP ban "from 2 minutes to 3 days")
 BACKOFF_S = {429: 60.0, 403: 600.0, 418: 3600.0}
 BAN_MAX_S = 3 * 86400.0
-LOCK_STALE_S = 10.0
+LOCK_STALE_S = 15.0                                         # above REPLACE_RETRY_S: a holder still retrying its write is live
 LOCK_SPIN_S = 0.005
 LOCK_WAIT_S = 30.0
 MONTHLY_REASON = "monthly-budget-reached"
@@ -234,13 +234,17 @@ def _read(host: str) -> dict:
         return {}
 
 
-REPLACE_RETRY_S = 2.0
+REPLACE_RETRY_S = 10.0
+REPLACE_PAUSE_MAX_S = 0.5
 
 
 def write_json_retrying(obj: dict, path: Path) -> None:
-    """`cache._atomic_write_json`, retried for up to `REPLACE_RETRY_S`: on Windows `os.replace` fails with
-    `PermissionError` while another process (a `/collection` reader, the snapshot) has the target open for a moment."""
+    """`cache._atomic_write_json`, retried with growing backoff for up to `REPLACE_RETRY_S`: on Windows `os.replace`
+    fails with `PermissionError` while any other handle on the target lacks FILE_SHARE_DELETE (a lockless reader's
+    Python `open()`, a scanner). Past the window the error is raised: the caller, holding the host lock, then grants
+    nothing, so no call goes out without its count on disk."""
     deadline = time.monotonic() + REPLACE_RETRY_S
+    pause = LOCK_SPIN_S
     while True:
         try:
             cache._atomic_write_json(obj, path)
@@ -248,7 +252,8 @@ def write_json_retrying(obj: dict, path: Path) -> None:
         except PermissionError:
             if time.monotonic() > deadline:
                 raise
-            time.sleep(LOCK_SPIN_S)
+            time.sleep(pause)
+            pause = min(pause * 2, REPLACE_PAUSE_MAX_S)
 
 
 def _write(host: str, state: dict) -> None:
