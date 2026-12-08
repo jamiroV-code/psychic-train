@@ -31,7 +31,7 @@
       "derivation_inputs": null,
       "tokens_per_year": null,
       "rate_basis": null,
-      "recipient_label": "Ecosystem/Open Source Dev (Tier 1): Ecosystem Dev Program",
+      "recipient_label": "Ecosystem Dev Program* (Tier 2)",
       "treasury_transfer": null,
       "relocked": null,
       "flag_basis": null,
@@ -75,7 +75,7 @@
       "derivation_inputs": null,
       "tokens_per_year": null,
       "rate_basis": null,
-      "recipient_label": "Purchase Agreements (Tier 1): SAFT Exchange Offer",
+      "recipient_label": "SAFT Exchange Offer (Tier 2)",
       "treasury_transfer": null,
       "relocked": null,
       "flag_basis": null,
@@ -92,7 +92,7 @@
     "batch": "B02",
     "approved_on": "2026-12-08",
     "approved_by": "owner",
-    "content_sha256": "b99868892337f1e161934a33b3dfce8c58710f2b04291904136500181e457ff4",
+    "content_sha256": "f5d3626dd80e474602cd261dde7f8dc24fcbb1ae710bc21002d928a4c055b9a6",
     "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b02 (owner 2026-12-08: \"approve B02 as ticked\")"
   }
 }
