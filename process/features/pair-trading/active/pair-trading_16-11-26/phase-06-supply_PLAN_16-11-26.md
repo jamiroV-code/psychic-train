@@ -1560,3 +1560,133 @@ Findings:
 EVL: PASS
 
 Owner confirmation 2026-12-08: "works" (seed-data preview and real-data preview with B02 data). PR #265 merged `5155165c`; CI on main green. Stage 2a ✅ VERIFIED.
+
+## Stage 2b Research Findings and Plan Supplement (08-12-26)
+
+RESEARCH + PLAN-SUPPLEMENT only (worker P06S2bResearch, Opus; worktree `C:/Users/jamir/Documents/my_site-pair-trading`, branch `claude/pair-trading-p06s2b`, base `origin/main` `48de28cd`). No source edit, no test run, no data or API call. Network use limited to the owner's Q2 grant (08-12-26): documentation and terms pages of Bybit, then OKX. Pages read: Bybit `docs/v5/spot-margin-uta/vip-margin`, `docs/v5/rate-limit`, Bybit "API Terms & Conditions" (PDF `bybit.com/common-static/compliance/legal/BYBIT/df1923006718fbba8ba70d7d762b9866.pdf`, linked from `bybit.com/en/help-center/article/API-Terms`); OKX `docs-v5/en/` (sections "Get interest rate and loan quota", "Rate Limits"), `okx.com/help/terms-of-service`, `okx.com/help/okx-api-agreement`. No DefiLlama, no chain, no CoinGecko page read. Supersedes nothing above; Stage 2b is S2R-5 steps 10-12, 14-15 plus the family parts of S2-F/S2-G/S2-H.
+
+### S2bR-1 Facts since the Stage 2 supplement
+
+| # | Finding | Evidence | Effect |
+|---|---|---|---|
+| E1 | Phase 08 ✅ VERIFIED 08-12-26 (PR #267 `d5fe50fd`, closeout #270 `48de28cd`) | phase-08 plan status line | `collector_jobs.py` holder chain 02 -> 06 S1 -> 04 -> 08 -> **06 S2 now free**; D10/Q6 order block is gone |
+| E2 | `collector_jobs.py` `JOB_FACTORIES` holds CoinGecko rows 1-7 (lines 21-27); pin `test_collector.py::test_the_committed_job_list_is_explicit_and_ordered` (line 297) | code | row 8 adds one line after row 7 + one pin line (R-4 append form) |
+| E3 | 2a shipped `api/routers/pair_trading/supply.py` (`/supply/unlocks`, `/supply/unlocks/revisions`, `/supply/coverage`), `api/analytics/pair_trading/{supply,unlock_measures,unlock_revisions}.py`, `web/components/pair-trading/supply/SupplyBlock.tsx` (+ test) | code | 2b extends these own files; no new router, so no new guard line (D5 already done) |
+| E4 | `sources.json` already holds pending rows `bybit-margin` (`api.bybit.com`), `okx-margin` (`www.okx.com`), `defillama-exchange-balances` (`api.llama.fi`); no staking row; `defillama-emissions` rejected 17-11-26 | sources.json lines 345, 624-690 | approval flips only; staking rows would be new |
+| E5 | `budget_shares.json` has `api.bybit.com` (600 req / 5 s documented, share 50, Phase 02, approved 17-11-26); no `www.okx.com`, no `api.llama.fi` | file | Bybit borrow: **no new row**; OKX: new host = owner HARD STOP |
+| E6 | No `supply_store.py`, no `supply_borrow_*.py`, no `supply_treasury_coingecko.py`, no `coingecko-treasury` row | `ls` | create |
+
+### S2bR-2 Bybit borrow (read 08-12-26)
+
+- Endpoint: `GET https://api.bybit.com/v5/spot-margin-trade/data` ("Get VIP Margin Data", Unified account). Docs: "Does not need authentication." Params `vipLevel` (use `No VIP`), `currency` (optional; omitted = all coins in one call).
+- Fields: `vipCoinList[].vipLevel`, `list[].currency`, `borrowable` (bool), `hourlyBorrowRate` (string, per hour), `maxBorrowingAmount` (string, per-user cap at that VIP level, not a pool size), `marginCollateral`, `liquidationOrder`; `collateralRatio` documented as no longer accurate since 2025-02-19 -> excluded from the allow-list.
+- History: none on this endpoint (B8 holds); `interest-rate-history` needs a key -> out (free, keyless only). Samples are our own forward-only daily snapshots.
+- Limits: IP limit 600 requests / 5 s on `api.bybit.com` (403 "access too frequent" -> stop, wait >= 10 min); per-endpoint UID limits do not apply to keyless calls. Call math: 1 call/day (all coins) = ~31/month; existing share 50 per 5 s is ample, shared with `bybit-spot`/`bybit-linear` through `budget.acquire/report`.
+- Terms (API T&C): licence "to use the APIs to develop, test, and support your Use" (5.1); no repackaging or resale of Service Data (6.7); no commercial exploitation (6.9); no replicating Bybit products (6.5); no monitoring/benchmarking the API (6.6); Bybit owns IP in API output (9.2). No clause on display or retention. Same basis as the approved `bybit-spot` row (collect/retain/display true, `retain_raw` false, 17-11-26).
+- Wording rule (F-8): show as "Bybit hourly borrow rate (No VIP)" and "per-account borrow cap", never as available supply or "short interest"; `borrowable=false` shown as stated, never 0.
+- [INFERENCE] universe coverage of Bybit margin unknown until the owner probe (S2-I1); minimum REF 12.4 = 1 venue, 5 universe coins.
+
+### S2bR-3 OKX borrow (read 08-12-26)
+
+- Endpoint: `GET https://www.okx.com/api/v5/public/interest-rate-loan-quota`, public, rate limit 2 requests / 2 s per IP. Fields `basic[].ccy`, `rate` (daily), `quota` (max borrow); `vip[]`/`regular[]` level coefficients.
+- Terms: OKX API Agreement 9.4 "Market Data — Non-Commercial Use and Redistribution Restrictions": use "solely for your own personal, non-commercial trading", may not "resell, redistribute, publish, **display**, or otherwise make Market Data available to any third party ... without OKX's prior written consent"; applies "equally to Market Data accessed through public endpoints"; 9.4(b) no "analytics platform"; 9.4(c) no ML training. Market Data (1.8) includes "other market information".
+- Effect: `display` cannot be approved for the site without OKX written consent; host `www.okx.com` has no `budget_shares.json` row (HARD STOP). Not needed for the minimum (1 venue). **Recommend reject** (record `okx-margin` as rejected with this clause, like `defillama-emissions`).
+
+### S2bR-4 Families (status after this research)
+
+| Family | Candidate source | Status | Needs |
+|---|---|---|---|
+| B-1 staking (share + queue) | each chain's own documented endpoint (>= 2 chains) | NOT READ: outside the Q2 grant (Bybit/OKX docs only) | owner grant to read docs/terms of named chains (Q9); then per-host approval + `budget_shares.json` rows (new hosts) |
+| B-2 exchange-disclosed balances | DefiLlama `api.llama.fi` (`defillama-exchange-balances`, pending) | NO SOURCE under current rules: DefiLlama excluded (owner grant 08-12-26; emissions rejected for terms 17-11-26) | owner choice Q10 |
+| B-3 borrow | Bybit `/v5/spot-margin-trade/data` | READY TO APPROVE: keyless, existing host row, terms as `bybit-spot` | owner approval of `bybit-margin` (collect/retain/display, `retain_raw` false) Q11 |
+| B-3 borrow (2nd venue) | OKX `/api/v5/public/interest-rate-loan-quota` | REJECT recommended: terms 9.4 forbid display | Q12 |
+| B-4 labelled-wallet transfers | none | not built: no approved source (owner 08-12-26) | REF 12.4 change by contract owner (Q3 (b)) still to be written |
+| B-5 buyback/burn | none | not built: no approved source (owner 08-12-26) | same as B-4 |
+| Row 8 treasury holdings | CoinGecko Demo public-treasury (REF 16 row 8) | buildable: host + key approved, holder free (E1) | S2-CG1 path re-read (CoinGecko docs not in this grant) Q13 |
+
+### S2bR-5 CoinGecko row 8 budget
+
+- Endpoint [INFERENCE, from REF 16.1 wording; paths "re-read at Phase 06 Stage 2 research" not done here because CoinGecko pages are outside this grant]: public-treasury holdings by coin id (`/companies/public_treasury/{coin_id}`-style, Demo lists few coins, e.g. bitcoin, ethereum) and transaction history by entity id. Cadence daily (O-CG-STORE), hourly check, run when older than 23 h; `stale` past 24 h.
+- Calls: REF 16.2 plans ~10 a run = ~310-324/month. Holdings = 1 call per listed coin (expect 2-5). Entity transactions = 1 call per entity; entity count can be tens to hundreds -> **cap**: transactions only for the top 5 entities by holdings per coin, else drop transactions (holdings carry the dated figure). Cap keeps a run <= 10.
+- Math (cap 9,500/month, ledger `_budget/api.coingecko.com.json`): December now `month_used` 1,217 (owner figure; Phase 08 recorded 1,126 at its research). Phase 08 projection 7,147 + drift 91 = ~7,238; row 8 from ~15-12 adds 17 x 10 = 170 -> **~7,408 (2,092 left)**. Steady month after Phase 08 **8,012** + 324 = **8,336 (1,164 left)**; worst case (row 3 at 5 pages) 8,894 + 324 = **9,218 (282 left)**. Q6 rule "weekly if headroom < 500" triggers only in the worst case: weekly ~40 -> 8,934 (566 left). Recommend daily with the run cap, auto-falling to weekly is NOT built; the S2-CG1 count decides once, before code.
+- Per minute: row 8 adds <= 10 once a day to the worst coinciding minute (REF 16.2: 23 -> <= 33 of 50).
+
+### S2bR-6 Step-to-code map (2b only)
+
+| Step | Files / symbols | Status |
+|---|---|---|
+| S2-0.5 record | this section; `sources.json` `bybit-margin` approval, `okx-margin` rejection, `defillama-exchange-balances` per Q10 | after owner answers |
+| S2-E1 | `api/data/pair_trading/supply_store.py` (`append_sample`, `latest`, `series`, `coverage`) under `cache_root()/pair_trading/supply/samples/` | create |
+| S2-E2 | `api/data/pair_trading/supply_borrow_bybit.py` (`sources.permits("bybit-margin")`, `budget.acquire/report("api.bybit.com")`, allow-list `currency, borrowable, hourlyBorrowRate, maxBorrowingAmount, vipLevel`) | create |
+| S2-E3 | `api/scripts/pair_trading_archive_supply.py`: one sampling call after the schedule archive; failure never stops the archive | extend own S1 file |
+| S2-F1 | `api/analytics/pair_trading/supply.py` `evidence(coin_id)`, `coverage()` family lists; `api/models/pair_trading/supply.py` `BorrowSample`, `TreasuryHolding`, `SupplyEvidenceResponse`; `api/routers/pair_trading/supply.py` `/supply/evidence` | extend own 2a files |
+| S2-CG | `api/data/pair_trading/supply_treasury_coingecko.py` via `coingecko_client.get` + `coingecko_store`; `sources.json` `coingecko-treasury`; `collector_jobs.py` one line after row 7; pin line | create + shared lines (holder free) |
+| S2-G | `web/lib/types/pair-trading/supply.ts`, `web/lib/api/pair-trading/supply.ts`, `web/components/pair-trading/supply/EvidenceBlock.tsx` mounted inside `SupplyBlock.tsx` (no new `CoinDetail.tsx` line) | extend own + create |
+| S2-H | `api/scripts/pair_trading_seed/supply.py` adds borrow samples + treasury rows; `web/e2e/pair-trading-supply.spec.ts` evidence assertions | extend own |
+| S2-I | `api/scripts/pair_trading_probe_supply.py` | create (owner-PC) |
+
+### S2bR-7 F-1..F-8 per step
+
+| Step | F-1 registry | F-2 health | F-3 storage | F-4 telemetry | F-5 runtime | F-6 data root | F-7 web | F-8 owner rules |
+|---|---|---|---|---|---|---|---|---|
+| S2-E1 store | under `pair_trading_supply_archive` spec | `not-collected-yet` first | `cache._atomic_write_json`/`_atomic_to_parquet` only; sibling `samples/`, never inside `archive/` | no `_status` schema change | - | `<DataRoot>\cache`, tests `tmp_path` | - | missing = named state |
+| S2-E2 Bybit | same spec; `sources.json` row | `record_status` with closed code | via store | reason sanitized (closed codes) | `budget.acquire/report`, refused grant = no request; runs in archive task, not collector | owner-PC only for real calls | - | free, keyless; no history invented |
+| S2-E3 archive ext. | - | family failure recorded, archive exit 0 | - | `_PAIR_TRADING_ARCHIVE_SOURCES` + `bybit-margin` (granted line, Q5 precedent) | archive task `register-archive-task.ps1` | same | - | - |
+| S2-F1 evidence | `PAGE_ROUTER_CONTRACTS` line exists | `sources`, `generated_at`, `chart_health` | read only | observe-only, no retry | - | read only | - | `no_verdict` lists; no "short", "supply shock" words |
+| S2-CG row 8 | `pair_trading_collector` spec | `stale` > 24 h; decrypt fail = `source-unavailable` | `coingecko_store` DPAPI, 48 h prune | - | single collector, restart after pull; R-4 pin | `<DataRoot>\cache` | "via CoinGecko" text, no 2nd attribution | dated, not-covered never 0 |
+| S2-G web | - | inherits `FreshnessStrip` | - | fixed phrase map | - | - | Paper/Dusk tokens, no chart, LF | plain numbers, no colour scale |
+| S2-H seed/E2E | - | seeded states incl. `not-covered` | seed via store under test root | - | own seeded clock | test root | - | - |
+| S2-I probe | - | report only | dated report under cache root | - | refuses unapproved source; budget | owner PC | - | data, not verdicts |
+
+### S2bR-8 Blast radius (2b)
+
+New: `supply_store.py`, `supply_borrow_bybit.py`, `supply_treasury_coingecko.py`, `api/scripts/pair_trading_probe_supply.py`, tests `test_supply_store.py`, `test_supply_borrow_bybit.py`, `test_supply_treasury_coingecko.py`, `test_supply_evidence.py`, `test_probe_supply.py`, `fixtures/supply/bybit_vip_margin.json`, `fixtures/supply/cg_public_treasury.json`, `web/components/pair-trading/supply/EvidenceBlock.tsx` + `__tests__/EvidenceBlock.test.tsx`.
+
+Own files extended (Phase 06): `api/models/pair_trading/supply.py`, `api/analytics/pair_trading/supply.py`, `api/routers/pair_trading/supply.py`, `SupplyBlock.tsx`, `supply.ts` (types + client), `pair_trading_archive_supply.py`, seed `supply.py`, `pair-trading-supply.spec.ts`, `deploy/pair-trading/README-archive.md`, tests `test_supply_router.py`, `test_supply_archive_script.py`, `test_seed_supply.py`.
+
+| Shared file | Lines | Holder status |
+|---|---|---|
+| `api/data/pair_trading/collector_jobs.py` + `test_collector.py` pin | one row-8 line + one pin line | free: 08 VERIFIED (E1) |
+| `api/data/pair_trading/sources.json` | `bybit-margin` approval, `okx-margin` rejection, `coingecko-treasury` row, `defillama-exchange-balances` per Q10 | own rows |
+| `api/data/supervisor_adapters.py` | `bybit-margin` in `_PAIR_TRADING_ARCHIVE_SOURCES` | needs grant (Q5 precedent) |
+| `api/tests/pair_trading/no_verdict.py`, `test_no_verdict_contract.py` | new models, seeded `/supply/evidence` request | by transfer (row 202) |
+| `api/data/pair_trading/budget_shares.json` | none (Bybit row exists) | untouched unless Q9/Q10 add hosts |
+| `pair-trading-contracts_REF_16-11-26.md` 12.4 | B-4/B-5 "not built" | contract owner |
+
+Not touched: `CoinDetail.tsx`, `layout.tsx`, `dataset_registry.py`, `budget.py`, `coingecko_client.py`, `cache.py`, `supply_archive.py`, guards' contract lists, `playwright.config.ts`.
+
+### S2bR-9 Ordered TDD steps (red first; targeted tests only)
+
+`PT=api/tests/pair_trading`; pytest = `uv run --project api pytest <files> -q`; vitest (from `web/`, R-3) = `pnpm --filter web exec vitest run <paths relative to web/>`.
+
+1. **S2b-0 owner answers + records (no code):** Q9-Q14 answered; `sources.json` approval flips; REF 12.4 note for B-4/B-5 by contract owner. Gate: `uv run --project api pytest $PT/test_sources_gate.py -q`.
+2. **S2-E1 store:** `test_supply_store.py` red (write/read back, idempotent per sample time, forward-only, first read `not-collected-yet`, `isolated_cache`) -> `supply_store.py`. pytest `$PT/test_supply_store.py`.
+3. **S2-E2 Bybit adapter:** `test_supply_borrow_bybit.py` red: fixture shape from the docs example; allow-list drops `collateralRatio`; `permits` false = no request; refused `budget.acquire` = no request; 403 -> `source-unavailable` + closed code, no retry; `borrowable=false` kept; coin not listed -> `not-covered`; opt-in `-m integration` pin. pytest it + `$PT/test_budget.py`.
+4. **S2-E3 archive extension:** sampling after schedules; adapter exception -> archive still exit 0, status reason recorded. pytest `$PT/test_supply_archive_script.py $PT/test_supply_borrow_bybit.py`.
+5. **S2-F1 evidence API:** `test_supply_evidence.py` + router cases (latest per venue, date, `not-covered`, `source-unavailable` with last good date, nothing for unbuilt families); `no_verdict` lists. pytest `$PT/test_supply_evidence.py $PT/test_supply_router.py $PT/test_no_verdict_contract.py api/tests/tooling_guards/test_freshness_coverage_guards.py`.
+6. **S2-CG1 count (owner-PC read, no code):** re-read CoinGecko public-treasury docs (needs Q13), count calls per run; stop if > 10.
+7. **S2-CG2/3 row 8:** `test_supply_treasury_coingecko.py` red (projection; three failure reasons; `not-covered`; 24 h `ok` / 24 h + 1 s `stale`; decrypt fail `source-unavailable`; bytes not plain JSON; entity cap 5) -> adapter, row, job line, pin. pytest it + `$PT/test_collector.py::test_the_committed_job_list_is_explicit_and_ordered $PT/test_coingecko_store.py`.
+8. **S2-G web:** `EvidenceBlock.test.tsx` red (borrow rate label, per-account cap label, `not-covered` text, treasury dated "via CoinGecko", no verdict words) -> types, client, block. vitest `components/pair-trading/supply/__tests__ lib/__tests__/freshness-coverage-guard.test.ts`; `pnpm --filter web exec tsc --noEmit --incremental false`.
+9. **S2-H seed + E2E:** `test_seed_supply.py` (borrow + treasury states) ; `cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-supply`.
+10. **S2-I1 probe script:** `test_probe_supply.py` (refuses unapproved source, budget respected, writes dated report under test root). pytest it.
+11. **S2-I owner-PC probes** (below), then **S2-J close:** full Exit Gate once (contract gates 1-7 of 2a + 2b files), combined EVL + review.
+
+### S2bR-10 Owner-PC probe steps (owner runs; agent reads results)
+
+1. After `sync-main.ps1` pulls 2b: restart the collector (row 8 job loaded), confirm one row-8 run in the log and the ledger month delta <= 10.
+2. `uv run --project api python -m api.scripts.pair_trading_probe_supply --source bybit-margin`: one real call; record universe coins with `borrowable=true` (minimum 5) and shape diff = none.
+3. Same for `coingecko-treasury`: coins listed, entity count, calls used.
+4. Next archive run (`mysite-pair-archive`, 12:00): `samples/bybit-margin/<date>` written, archive exit 0.
+5. Preview `/pair-trading` drawer: borrow rows dated, treasury dated "via CoinGecko", uncovered coins "not covered", one `<CoinGeckoAttribution />`, no verdict words.
+6. S2-I2/I3/I5 records written here (family minimums; curation completeness per coin).
+
+### S2bR-11 Owner questions (each with a recommended option)
+
+- **Q9 Staking (B-1).** Chain docs were outside this grant. (a) Grant docs/terms reading for named chains (candidates [INFERENCE]: Ethereum beacon API via a public node, Solana RPC `getInflationRate`/stake, Cosmos-SDK chains' `/cosmos/staking/v1beta1/pool`), then per-host yes/no with a `budget_shares.json` share each (new hosts = HARD STOP; proposed share 10% of the documented limit, 1 call/day); (b) record "not built: no approved source" like B-4/B-5. **Recommend (a)** for 2 chains only (minimum), else (b).
+- **Q10 Exchange balances (B-2).** Only candidate is DefiLlama (excluded). (a) Grant a terms read of `api.llama.fi` CEX pages (new host, share 10 req/min if approved); (b) "not built: no approved source". **Recommend (b)**: emissions terms already failed 17-11-26 for the same vendor.
+- **Q11 Bybit borrow approval.** Approve `bybit-margin` collect/retain/display true, `retain_raw` false, daily 1 call, existing `api.bybit.com` share 50/5 s unchanged. **Recommend: approve.**
+- **Q12 OKX borrow.** Terms 9.4 forbid display to third parties without written consent; new host. **Recommend: reject** (record rejection; no `budget_shares.json` row).
+- **Q13 Row 8.** Grant reading the CoinGecko public-treasury docs page (existing approved host) for S2-CG1, build daily with a 10-call run cap (top 5 entities per coin). **Recommend: yes**; worst-case month 9,218 < 9,500.
+- **Q14 Scope.** If Q9/Q10 end in (b), Phase 06 closes on B-3 + row 8 + unlocks with B-1/B-2/B-4/B-5 "not built" via a REF 12.4 change. **Recommend: accept**, so Phase 07 is unblocked; otherwise Phase 06 stays BLOCKED (S2-I4).
+
+Blockers: none for steps 2-5 and 7-10 once Q11 (and Q13 for 7) are answered; B-1/B-2 blocked on Q9/Q10; B-4/B-5 need the REF 12.4 entry. Needs its own PVL before EXECUTE.
