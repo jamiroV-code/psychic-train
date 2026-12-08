@@ -171,6 +171,7 @@ describe("SupplyBlock", () => {
     expect(gap.getAttribute("data-kind")).toBe("archive_gap");
     expect(gap.textContent).toBe("archive gap: 2026-11-29 to 2026-12-06 (8 days, not filled)");
     expect(screen.getByTestId("pt-supply-gap-2026-12-08").textContent).toContain("entry not effective");
+    expect(screen.getByTestId("pt-supply-last-archive").textContent).toBe("Archive read through 2026-12-07; later days are not compared.");
     expect(container.textContent).not.toMatch(/countdown|expected move/i);
   });
 

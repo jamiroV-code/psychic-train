@@ -289,6 +289,11 @@ export function SupplyBlock({ symbol, fetchUnlocks = fetchSupplyUnlocks, fetchRe
               ))}
             </ul>
           )}
+          {revs.last_archive_on && (
+            <p data-testid="pt-supply-last-archive">
+              Archive read through {revs.last_archive_on}; later days are not compared.
+            </p>
+          )}
         </div>
       )}
     </section>
