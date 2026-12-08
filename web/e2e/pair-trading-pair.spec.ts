@@ -151,7 +151,7 @@ test.describe("/pair-trading/pair (Phase 04)", () => {
     await expect(events.locator('[data-testid*="marker"]')).toHaveCount(0);
     await expect(page.getByText(/Powered by CoinGecko/)).toBeVisible();
     await expect(page.getByTestId("pt-section-nav").getByText("Timeline")).toHaveCount(0);
-    await expect(page.locator('main [data-testid^="pt-evidence"], main [data-testid^="pt-headline"], main [data-testid^="pt-conditions"]'))
+    await expect(page.locator('main [data-testid^="pt-evidence"], main [data-testid^="pt-headline"]'))   // Phase 08: strip built
       .toHaveCount(0);
     await expect(page.locator("main").getByText(/mockup|real data:|example marker|what is real on this image/i)).toHaveCount(0);
     const text = await visibleText(page);
@@ -163,5 +163,24 @@ test.describe("/pair-trading/pair (Phase 04)", () => {
   test("no legs: the empty state", async ({ page }) => {
     await page.goto("/pair-trading/pair");
     await expect(page.getByTestId("pt-pair-empty")).toHaveText("Choose a long and a short leg on Screen to see the pair.");
+  });
+});
+
+test.describe("/pair-trading/pair market measures (Phase 08)", () => {
+  test("the strip on Pair shows the same numbers as on Screen for the same tf", async ({ page }) => {
+    const c = JSON.parse(fs.readFileSync(path.join(__dirname, ".pair-trading-manifest.json"), "utf-8")).conditions;
+    const ids = ["pt-cond-btc-1h-value", "pt-cond-share-value", "pt-cond-dispersion-value", "pt-cond-co-movement-value",
+      "pt-cond-volume-median", "pt-cond-volatility-median"];
+    await page.goto("/pair-trading?tf=1h");
+    await expect(page.getByTestId("pt-cond-btc-1h-value")).toHaveText(`${c.btc_1h.distance_pct >= 0 ? "+" : ""}${c.btc_1h.distance_pct.toFixed(2)}%`);
+    const onScreen = await Promise.all(ids.map((id) => page.getByTestId(id).textContent()));
+    await page.goto(url(facts().pairs.two_quote));
+    await expect(page.getByTestId("pt-conditions-tf")).toHaveText("Market measures, 1h bars");
+    await expect(page.getByTestId("pt-cond-btc-1h-value")).toHaveText(onScreen[0] ?? "");
+    expect(await Promise.all(ids.map((id) => page.getByTestId(id).textContent()))).toEqual(onScreen);
+    await expect(page.getByTestId("pt-cg-market")).toHaveCount(0);
+    await expect(page.getByTestId("pt-section-nav").locator("a")).toHaveText(["Screen", "Pair"]);
+    const text = (await page.getByTestId("pt-conditions").textContent() ?? "").toLowerCase();
+    expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
   });
 });

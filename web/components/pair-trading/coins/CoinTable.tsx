@@ -5,6 +5,7 @@ import { CoinDetail } from "@/components/pair-trading/coin/CoinDetail";
 import { MarketCell } from "@/components/pair-trading/coins/MarketCell";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { ValueCell } from "@/components/pair-trading/ValueCell";
+import { AggregatePriceCell } from "@/components/pair-trading/conditions/AggregatePriceCell";
 import { SinceAnchorCell, sinceAnchorValues } from "@/components/pair-trading/screen/SinceAnchorCell";
 import { useScreen } from "@/components/pair-trading/screen/ScreenProvider";
 import { btcVolLine, cmColumns, cmFootnotes } from "@/components/pair-trading/co-movement/CoMoveColumns";
@@ -269,6 +270,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
               })()}
               <td className="pt-src">
                 <ValueCell value={c.price_source} testId={`pt-price-source-${c.symbol}`} />
+                <AggregatePriceCell symbol={c.symbol} />
               </td>
               <td>
                 <button

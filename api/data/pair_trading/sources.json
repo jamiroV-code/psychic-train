@@ -457,6 +457,75 @@
       "stale_after_seconds": 172800
     },
     {
+      "id": "coingecko-market-chart",
+      "label": "CoinGecko aggregate",
+      "family": "aggregate-price",
+      "hosts": [
+        "api.coingecko.com"
+      ],
+      "docs_url": "https://docs.coingecko.com/demo/reference/coins-id-market-chart",
+      "key_required": true,
+      "phase": "08",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-19",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "pair-trading-contracts_REF_16-11-26.md section 16 (owner decision 2026-11-19)"
+      },
+      "stale_after_seconds": 172800
+    },
+    {
+      "id": "coingecko-global",
+      "label": "CoinGecko global",
+      "family": "market-conditions",
+      "hosts": [
+        "api.coingecko.com"
+      ],
+      "docs_url": "https://docs.coingecko.com/demo/reference/crypto-global",
+      "key_required": true,
+      "phase": "08",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-19",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "pair-trading-contracts_REF_16-11-26.md section 16 (owner decision 2026-11-19)"
+      },
+      "stale_after_seconds": 172800
+    },
+    {
+      "id": "coingecko-categories",
+      "label": "CoinGecko categories",
+      "family": "market-conditions",
+      "hosts": [
+        "api.coingecko.com"
+      ],
+      "docs_url": "https://docs.coingecko.com/demo/reference/coins-categories",
+      "key_required": true,
+      "phase": "08",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-19",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "pair-trading-contracts_REF_16-11-26.md section 16 (owner decision 2026-11-19)"
+      },
+      "stale_after_seconds": 172800
+    },
+    {
       "id": "curated-unlock-schedules",
       "label": "Curated unlock schedules (project documents)",
       "family": "unlocks",

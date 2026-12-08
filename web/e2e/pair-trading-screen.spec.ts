@@ -130,7 +130,7 @@ test.describe("/pair-trading", () => {
     await expect(page.getByTestId("pt-section-nav").locator("a")).toHaveText(["Screen", "Pair"]);
     await expect(page.getByTestId("pt-section-nav").locator('a[aria-current="page"]')).toHaveText("Screen");
     await expect(page.locator('main [data-testid^="pt-ratio"], main [data-testid^="pt-headline"]')).toHaveCount(0);
-    await expect(page.locator('main [data-testid^="pt-supply"], main [data-testid^="pt-conditions"]')).toHaveCount(0);
+    await expect(page.locator('main [data-testid^="pt-supply"]')).toHaveCount(0);   // Phase 08 builds the conditions strip
     await expect(page.locator("main").getByText(/open in pair view/i)).toHaveCount(0);
     await expect(page.locator("main").getByText(/coming soon/i)).toHaveCount(0);
     await expect(page.locator("main").getByText(/mockup|what is real on this image/i)).toHaveCount(0);
@@ -335,5 +335,68 @@ test.describe("/pair-trading Screen (Phase 03)", () => {
     await expect(page.getByTestId("pt-counts")).toBeVisible();
     const text = await visibleText(page);
     expect([...FORBIDDEN_WORDS, ...COMOVE_WORDS].filter((w) => text.includes(w))).toEqual([]);
+  });
+});
+
+// --- Phase 08: market measures strip and CoinGecko figures ----------------------------------------------------------
+
+interface ConditionsFacts {
+  tf: string;
+  coingecko_seeded: boolean;
+  btc_1h: { distance_pct: number; bar_time: string };
+  short_interval: string;
+  no_market: string;
+  market_coin: string;
+}
+
+function conditionsFacts(): ConditionsFacts {
+  return JSON.parse(fs.readFileSync(path.join(__dirname, ".pair-trading-manifest.json"), "utf-8")).conditions;
+}
+
+// Same formatting as web/components/pair-trading/conditions/ConditionsStrip.tsx (`pct`).
+const condPct = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`;
+// Step 0.4 list (Phase 08): no state name, no good or bad wording, no timeframe suggestion.
+const STATE_WORDS = ["regime", "risk-on", "risk-off", "trending", "choppy", "favourable", "good", "bad", "strong",
+  "weak", "fast", "slow", "recommended", "best timeframe"];
+
+test.describe("/pair-trading market measures (Phase 08)", () => {
+  test("the strip shows the manifest BTC figure, a dated value per number and not enough history at 1d", async ({ page }) => {
+    const f = conditionsFacts();
+    await page.goto("/pair-trading");
+    const strip = page.getByTestId("pt-conditions");
+    await expect(page.getByTestId("pt-cond-btc-1h-value")).toHaveText(condPct(f.btc_1h.distance_pct));
+    await expect(page.getByTestId("pt-cond-btc-1h-date")).toHaveText(f.btc_1h.bar_time.slice(0, 16).replace("T", " ") + " UTC");
+    await expect(page.getByTestId(`pt-cond-btc-${f.short_interval}-value`)).toHaveText("not enough history");
+    for (const id of ["share", "dispersion", "co-movement", "volume", "trades", "volatility"]) {
+      await expect(page.getByTestId(`pt-cond-${id}-date`)).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC$/);
+    }
+    await expect(page.getByTestId("pt-cond-share-counts")).toContainText("left out");
+    await expect(page.getByTestId("pt-cond-trades-counts")).toContainText("without trade count at the source:");
+    await expect(page.getByTestId("pt-section-nav").locator("a")).toHaveText(["Screen", "Pair"]);
+    const text = (await strip.textContent() ?? "").toLowerCase();
+    expect([...FORBIDDEN_WORDS, ...STATE_WORDS].filter((w) => text.includes(w))).toEqual([]);
+  });
+
+  test("the page's tf drives the strip and nothing in the strip changes tf", async ({ page }) => {
+    await page.goto("/pair-trading?tf=4h");
+    await expect(page.getByTestId("pt-conditions-tf")).toHaveText("Market measures, 4h bars");
+    const strip = page.getByTestId("pt-conditions");
+    await expect(strip.getByRole("button")).toHaveCount(0);
+    await expect(strip.getByRole("combobox")).toHaveCount(0);
+    await expect(strip.locator("a")).toHaveCount(0);
+    await page.goto("/pair-trading?tf=1h");
+    await expect(page.getByTestId("pt-conditions-tf")).toHaveText("Market measures, 1h bars");
+  });
+
+  test("CoinGecko figures are dated and the aggregate price is shown for the no-market coin only", async ({ page }) => {
+    const f = conditionsFacts();
+    test.skip(!f.coingecko_seeded, "CoinGecko copies are seeded only where DPAPI exists (Windows)");
+    await page.goto("/pair-trading");
+    await expect(page.getByTestId("pt-cg-global")).toContainText("via CoinGecko");
+    await expect(page.getByTestId(`pt-cg-aggregate-${f.no_market}`)).toContainText("CoinGecko aggregate:");
+    await expect(page.getByTestId(`pt-cg-aggregate-${f.no_market}`)).toContainText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/);
+    await expect(page.getByTestId(`pt-cg-aggregate-${f.market_coin}`)).toHaveCount(0);
+    const text = await visibleText(page);
+    expect([...FORBIDDEN_WORDS, ...COMOVE_WORDS, ...STATE_WORDS].filter((w) => text.includes(w))).toEqual([]);
   });
 });
