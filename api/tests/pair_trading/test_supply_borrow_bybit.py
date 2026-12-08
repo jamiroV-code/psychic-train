@@ -86,7 +86,8 @@ def test_403_is_source_unavailable_no_retry_and_halts_the_host(isolated_cache):
 
 @pytest.mark.parametrize("resp,reason", [
     (httpx.Response(429), "rate-limited"),
-    (httpx.Response(500), "http-error"),
+    (httpx.Response(500), "http_5xx"),
+    (httpx.Response(404), "http_4xx"),
     (httpx.Response(200, content=b"<html>"), "unreadable-body"),
     (httpx.Response(200, json={"retCode": 10001, "retMsg": "bad"}), "api-error"),
 ])
@@ -95,11 +96,29 @@ def test_failures_use_closed_reason_codes(isolated_cache, resp, reason):
     assert (res.ok, res.reason) == (False, reason) and reason in adapter.REASONS
 
 
+@pytest.mark.parametrize("reason,code", [("http-403", "halted"), ("rate-limited", "rate_limited"),
+                                         ("budget-refused", "budget_exhausted"), ("http_5xx", "http_5xx"),
+                                         ("http_4xx", "http_4xx"), ("timeout", "timeout"),
+                                         ("network_error", "network_error"),
+                                         ("source-not-approved", "source_not_approved"),
+                                         ("unreadable-body", "unreadable_store"), ("api-error", "unknown_error")])
+def test_every_reason_maps_to_its_closed_code(reason, code):
+    from api.data.supervisor_adapters import sanitize_pair_trading_reason
+    assert reason in adapter.REASONS and sanitize_pair_trading_reason(reason) == code
+
+
 def test_transport_error_names_the_type_only(isolated_cache):
     def boom(request):
         raise httpx.ConnectError("secret detail", request=request)
     res = adapter.collect(COINS, now=NOW, client_factory=_factory(boom))
-    assert (res.ok, res.reason) == (False, "request-failed") and "secret" not in res.reason
+    assert (res.ok, res.reason) == (False, "network_error") and "secret" not in res.reason
+
+
+def test_timeout_is_named(isolated_cache):
+    def slow(request):
+        raise httpx.ReadTimeout("secret detail", request=request)
+    res = adapter.collect(COINS, now=NOW, client_factory=_factory(slow))
+    assert (res.ok, res.reason) == (False, "timeout")
 
 
 @pytest.mark.integration

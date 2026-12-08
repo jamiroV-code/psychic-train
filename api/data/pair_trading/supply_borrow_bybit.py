@@ -34,12 +34,14 @@ NOT_APPROVED = "source-not-approved"
 BUDGET_REFUSED = "budget-refused"
 ACCESS_DENIED = "http-403"                       # "access too frequent": stop, the ledger halts the host for 10 min
 RATE_LIMITED = "rate-limited"
-HTTP_ERROR = "http-error"
+HTTP_4XX = "http_4xx"
+HTTP_5XX = "http_5xx"
 UNREADABLE = "unreadable-body"
-API_ERROR = "api-error"
-REQUEST_FAILED = "request-failed"
-REASONS = (NOT_APPROVED, BUDGET_REFUSED, ACCESS_DENIED, RATE_LIMITED, HTTP_ERROR, UNREADABLE, API_ERROR,
-           REQUEST_FAILED)
+API_ERROR = "api-error"                          # a non-zero retCode: unknown_error on display
+TIMED_OUT = "timeout"
+NETWORK_ERROR = "network_error"
+REASONS = (NOT_APPROVED, BUDGET_REFUSED, ACCESS_DENIED, RATE_LIMITED, HTTP_4XX, HTTP_5XX, UNREADABLE, API_ERROR,
+           TIMED_OUT, NETWORK_ERROR)
 RATE_CODES = (10006,)
 
 
@@ -98,7 +100,7 @@ def fetch(coins: list[tuple[str, str]], *, client_factory: Callable[[], httpx.Cl
             if status == 429:
                 return _fail(RATE_LIMITED, 1)
             if status >= 400:
-                return _fail(HTTP_ERROR, 1)
+                return _fail(HTTP_5XX if status >= 500 else HTTP_4XX, 1)
             try:
                 body = r.json()
             except ValueError:
@@ -110,8 +112,10 @@ def fetch(coins: list[tuple[str, str]], *, client_factory: Callable[[], httpx.Cl
                 return _fail(RATE_LIMITED, 1)
             if body.get("retCode") != 0:
                 return _fail(API_ERROR, 1)
+        except httpx.TimeoutException:
+            return _fail(TIMED_OUT, 1)
         except httpx.HTTPError:
-            return _fail(REQUEST_FAILED, 1)
+            return _fail(NETWORK_ERROR, 1)
         finally:
             budget.report(HOST, used_weight_header=None, status=status)
     rows, missing = _project(body, coins)

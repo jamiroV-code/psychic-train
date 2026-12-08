@@ -481,7 +481,7 @@ def test_borrow_sample_written_once_after_the_archive_exit_unchanged(world):
 
 
 @pytest.mark.parametrize("resp,reason", [(httpx.Response(403), "http-403"),
-                                         (httpx.ConnectError("boom"), "request-failed")])
+                                         (httpx.ConnectError("boom"), "network_error")])
 def test_borrow_failure_records_a_closed_reason_and_keeps_exit_0(world, resp, reason):
     from api.data.pair_trading import sources, supply_store
     seed_supply()
