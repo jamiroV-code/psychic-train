@@ -1757,4 +1757,6 @@ Phase 08 EVL `7ef001aa`: `api/tests/pair_trading` 1078 passed / 1 skipped / 8 de
 - PVL-2B-5 (Info): treasury coverage beyond `bitcoin`/`ethereum` unknown until the owner-PC probe (step 10); `per_page=250` page 1 shows only the 250 largest holders (stated in the UI as "largest 250").
 - PVL-2B-6 (Info): row 8 has no REF 12.4 minimum; it is a supply-evidence row, not a family; Phase 06 exit = unlocks + Bybit borrow minimum (1 venue, 5 universe coins) + row 8 real data on the owner's PC.
 
-Gate: CONDITIONAL
+- Fix cycle 1 (08-12-26, owner answers): PVL-2B-1 granted (one line `"bybit-margin"` in `_PAIR_TRADING_ARCHIVE_SOURCES`, `supervisor_adapters.py`). Owner-PC probes (Bybit borrow, CoinGecko treasury; one call each, read-only, through the budget ledger, key never printed) delegated to Main during EXECUTE.
+
+Gate: PASS
