@@ -206,43 +206,37 @@ def test_a_ledger_write_retries_while_a_reader_holds_the_file(shares, clock, mon
     assert budget.snapshot(clock=clock)["fast.example"].used == 1
 
 
-@pytest.mark.skipif(__import__("os").name != "nt", reason="Windows share-mode semantics")
-def test_a_ledger_write_survives_a_reader_holding_the_file_past_the_retry_window(tmp_path, monkeypatch):
-    """Live 2026-12-08: a handle opened without FILE_SHARE_DELETE (any Python `open()`, a scanner) held longer than
-    the retry window made `os.replace` fail with WinError 5 and the bars job errored. The write must still land."""
+WINDOWS_ONLY = pytest.mark.skipif(__import__("os").name != "nt", reason="Windows share-mode semantics")
+
+
+@WINDOWS_ONLY
+def test_a_ledger_write_waits_out_a_reader_that_holds_the_file_for_seconds(tmp_path):
+    """Live 2026-12-08: a handle opened without FILE_SHARE_DELETE (any Python `open()`, a scanner) makes `os.replace`
+    fail with WinError 5; one held past the old 2 s window errored the bars job. A holder that lets go within the
+    window must not fail the write, and the write stays atomic."""
     import os
     import threading
     target = tmp_path / "api.bybit.com.json"
     target.write_text('{"old":1}', encoding="utf-8")
-    monkeypatch.setattr(budget, "REPLACE_RETRY_S", 0.05)
-    with open(target, "rb"):                                  # Python open(): share read|write, no share-delete
-        with pytest.raises(PermissionError):
-            os.replace(_tmp(tmp_path), target)
-        done = threading.Event()
-        threading.Thread(target=lambda: (budget.write_json_retrying({"new": 2}, target), done.set())).start()
-        assert done.wait(5)
+    fh = open(target, "rb")                                   # Python open(): share read|write, no share-delete
+    probe = tmp_path / ".probe.tmp"
+    probe.write_text("{}")
+    with pytest.raises(PermissionError):
+        os.replace(probe, target)
+    threading.Timer(2.5, fh.close).start()
+    budget.write_json_retrying({"new": 2}, target)
+    assert fh.closed
     assert json.loads(target.read_text(encoding="utf-8")) == {"new": 2}
     assert not list(tmp_path.glob(".api.bybit.com.json.*.tmp"))                # no temp file left behind
 
 
-def _tmp(d):
-    p = d / ".probe.tmp"
-    p.write_text("{}")
-    return p
-
-
-def test_a_ledger_write_that_cannot_land_grants_nothing_and_counts_stay_exact(shares, clock, monkeypatch):
+@WINDOWS_ONLY
+def test_a_ledger_write_held_off_past_the_window_grants_nothing_and_counts_stay_exact(shares, clock, monkeypatch):
     """CoinGecko 9,500/month: a grant is only returned once its count is on disk, so a failed write cannot under-count."""
     for _ in range(2):
         assert isinstance(_acq(clock, "monthly.example"), budget.Grant)
-
-    def denied(*a, **k):
-        raise PermissionError(5, "Access is denied")
-
-    with monkeypatch.context() as m:
-        m.setattr(budget, "REPLACE_RETRY_S", 0.0)
-        m.setattr(budget.cache, "_atomic_write_json", denied)
-        m.setattr(budget, "_write_in_place", denied)
+    monkeypatch.setattr(budget, "REPLACE_RETRY_S", 0.05)
+    with open(budget._dir() / "monthly.example.json", "rb"):
         with pytest.raises(PermissionError):
             _acq(clock, "monthly.example")
     assert budget.snapshot(clock=clock)["monthly.example"].month_used == 2
