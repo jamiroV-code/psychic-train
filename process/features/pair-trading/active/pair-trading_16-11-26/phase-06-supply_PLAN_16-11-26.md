@@ -1760,3 +1760,33 @@ Phase 08 EVL `7ef001aa`: `api/tests/pair_trading` 1078 passed / 1 skipped / 8 de
 - Fix cycle 1 (08-12-26, owner answers): PVL-2B-1 granted (one line `"bybit-margin"` in `_PAIR_TRADING_ARCHIVE_SOURCES`, `supervisor_adapters.py`). Owner-PC probes (Bybit borrow, CoinGecko treasury; one call each, read-only, through the budget ledger, key never printed) delegated to Main during EXECUTE.
 
 Gate: PASS
+
+## EVL + Review (Stage 2b, 08-12-26)
+
+Independent combined EVL + review (worker P06S2bEVLReview), branch `claude/pair-trading-p06s2b`, executor range `e3078f3e..85996655`, review fixes `12d7c0a9`, `3407e2cf`, `4bcaadbe` (PR #271). No network in tests; no live folders touched.
+
+### Owner-PC probes (Main, 2026-12-08 22:08Z, live cache root, one call each, exit 0)
+- `bybit-margin`: universe 72, listed 51, `borrowable` true 51, allow-list missing [].
+- `coingecko-treasury` `bitcoin/companies`: status 200; top-level fields `companies`, `market_cap_dominance`, `total_holdings`, `total_value_usd`; entry fields `country`, `name`, `percentage_of_total_supply`, `symbol`, `total_current_value_usd`, `total_entry_value_usd`, `total_holdings`; allow-list missing [].
+
+### Gates (on `4bcaadbe`, run once after the fixes)
+1. Targeted: 204 passed, 1 skipped, 1 deselected.
+2. Guards + no-verdict: 72 passed.
+3. Package `api/tests/pair_trading`: 1161 passed, 1 skipped, 9 deselected (baseline 1078/1; the executor's pre-pin-fix run was not repeated, this is the full re-run).
+4. Vitest targeted 47 passed (5 files); full 963 passed in 101 files (baseline 952/100).
+5. tsc rc 0. 6. `build:islands` rc 0, `next build` rc 0.
+7. E2E (`COMPARISON_E2E=1`): 42 passed. A first run under load (gate 3 in parallel) failed `pair-trading-screen` "filter by narrative and list Unassigned coins" (shown 4, expected 1: the narrative toggle-off click raced); passes alone and in the idle full re-run; file not in this diff.
+- Linux CI on `4bcaadbe`: web pass; api first attempt failed `test_budget_processes.py::test_two_processes_never_jointly_exceed_the_share` (two-process timing, file untouched since `2caaee3c`), re-run of the failed job pass (7263-test suite). Both checks green on the head SHA.
+
+### Findings
+- EVL-2B-1 (Medium, fixed `12d7c0a9`): Bybit reasons `http-error`, `request-failed`, (and `api-error`) sanitized to `unknown_error`. Now `http_4xx`/`http_5xx`, `timeout`, `network_error` (closed codes); `api-error` (non-zero `retCode`) stays `unknown_error` by design. Test pins every `REASONS` entry to its closed code.
+- EVL-2B-2 (Medium, fixed `4bcaadbe`): row 8 stored any non-2xx and also a transport failure (status 0) as "not covered" for 23 h, so a transient 5xx/outage hid a covered coin for a day. Now only a 4xx or an empty list is "not covered"; 5xx / no answer is an error, nothing stored, due again next hourly run. Budget: worst extra during a full-day outage 8 pairs x 23 = 184 calls, inside the 606 headroom of S2bR-5 (8,894); `MAX_CALLS` still caps each run.
+- EVL-2B-3 (Low, fixed `3407e2cf`): redundant second `[:MAX_CALLS]` in `_run` removed (`due` caps it; the duplicate masked the cap mutant).
+- Accepted deviations: store key `coin__entity` (no `:` on NTFS; correct); `test_universe_router.py` one line is the shared-entry R-1 route inventory (legit, same pattern as Phase 08); row 8 limited to the 4 documented coins, others "not covered" (S2bR-13, docs list); `sources._read_status` private use matches existing callers (`activity.py`, `bar_store.py`, archive script).
+- Whole-file diffs of the Python-replace edited files (`sources.json`, router, `SupplyBlock.tsx`, `collector_jobs.py`, `test_collector.py`, plan): only intended lines; every changed file LF, no CR.
+- Checked: Bybit via `budget.acquire/report("api.bybit.com")`, refusal sends nothing; row 8 only via `coingecko_client.get`; DPAPI store, seeder skips treasury off Windows; no verdict words (E2E + vitest + schema); one attribution (none added in the block); atomic writes via `cache._atomic_write_json` under `cache_root()`.
+
+### Mutation results
+Backend 23 mutants: 16 killed first pass; 7 survivors (No VIP tier filter, symbol case, both cap slices, unreadable copy re-due, empty list covered, non-bool `borrowable`, coverage count) all killed after added tests. EvidenceBlock 8 mutants (stale suffixes, borrowable text, no-earlier-sample, total/country not stated, stale treasury table branch, HTTP-status error): all killed after 2 added tests.
+
+EVL: PASS
