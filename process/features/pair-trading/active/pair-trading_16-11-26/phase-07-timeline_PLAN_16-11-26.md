@@ -113,6 +113,7 @@ After each phase, document:
 
 ## Entry Gate
 
+- Freshness rules (added 07-12-26): the plan supplement maps every step to umbrella rules F-1..F-8 (`## Global Constraints` > "Freshness and platform rules for Phases 05-09", RFC-004/005; base `main`). The timeline composes existing datasets: its endpoint lists them in `serves_sections` of the specs it reads and carries `chart_health`; its container mounts `<ChartStatus />`. PVL checks this.
 - Phases 04, 05, 06 (both stages) and 08 are ✅ VERIFIED, with their reports in the program folder. Phase 08 has released `web/app/pair-trading/pair/page.tsx` and `web/e2e/pair-trading-pair.spec.ts`; Phase 04 has released `views.ts`, `SectionNav.tsx` and `web/islands/entry.js`.
 - This plan's `## Validate Contract` is written by vc-validate-agent (PVL). Today it is a placeholder, so EXECUTE is blocked.
 - The owner said "ENTER EXECUTE MODE" for Phase 07.

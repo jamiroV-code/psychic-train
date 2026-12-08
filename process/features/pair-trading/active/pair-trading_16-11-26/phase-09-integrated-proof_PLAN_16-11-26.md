@@ -104,6 +104,7 @@ After each phase, document:
 
 ## Entry Gate
 
+- Freshness rules (added 07-12-26): the proof includes umbrella rules F-1..F-8 (`## Global Constraints` > "Freshness and platform rules for Phases 05-09", RFC-004/005): every Pair Trading page/chart appears in `/api/system/status` and `/api/freshness/summary` (`retry_allowed: false`, retry 409), `test_freshness_coverage_guards.py` and `freshness-coverage-guard.test.ts` green, live data root `<DataRoot>\cache`. PVL checks this.
 - Phases 01-08 are ✅ VERIFIED (Phase 06 both stages), each with its report and its owner-PC probe record in the program folder.
 - No supply family is below its real-data minimum without an owner decision on record (umbrella hard stop).
 - This plan's `## Validate Contract` is written by vc-validate-agent (PVL). Today it is a placeholder, so EXECUTE is blocked.

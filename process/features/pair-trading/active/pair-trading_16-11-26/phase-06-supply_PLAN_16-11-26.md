@@ -430,6 +430,8 @@ Stage rule: Stage 1 ends in "Stage 1 accepted" (recorded in the report and in th
 
 ## Entry Gate
 
+All stages (added 07-12-26): the Stage 2 plan supplement maps every step to umbrella rules F-1..F-8 (`## Global Constraints` > "Freshness and platform rules for Phases 05-09", RFC-004/005; base `main`). The drawer reads the existing `pair_trading_supply_archive` `DatasetSpec` (extend `serves_sections`, do not add a second spec for the same files); the B-l status reason is shown from `_status/<source>.json` through `PAIR_TRADING_CLOSED_CODES` wording only; `supply_archive` keeps `os.link`; live archive is under `<DataRoot>\cache\pair_trading\supply\archive`. PVL checks this.
+
 Stage 1:
 
 - Phase 01 is ✅ VERIFIED (17-11-26: source gate, status recorder, universe reader, identity registry, `sources.json`). Phase 02 is ✅ VERIFIED (21-11-26: every CoinGecko call goes through Phase 02's `budget.acquire`, the hourly row-1 and daily row-4 CoinGecko jobs run in Phase 02's collector). Phase 03 is closed before Stage 1 starts (owner O-NEXT-03 2026-11-21: Phase 03 before Stage 1; owner confirmed the Phase 03 preview "works" 2026-11-27) and Stage 1 branches from Phase 03's head, which contains the merged perps branch `claude/perp-rfc002-s2` at `63169177` (merge `e7dd98ed`, O-UI-26). The collector's logon task is **not** required (owner O-18, Phase 02 Decision Summary): no deployed code contains Phase 02 or Stage 1 yet (the live site runs from the perps worktree through the `%LOCALAPPDATA%/my_site/perp-site` launchers, backlog B-h; `deploy.psd1` `RepoRoot` is the owner checkout `C:\Users\jamir\Documents\my_site`), so every scheduled task is registered only after the deployed code contains them (S1-H7); until then owner-PC runs are by hand from the Stage 1 branch worktree on the pilot cache root `C:/Users/jamir/Documents/my_site-pair-trading-cache` (O-17), never the owner checkout, the perps worktree or their caches.
@@ -1382,3 +1384,154 @@ Built in commit `f430a3d9` (decision 18 "Manual re-check list"); `whitebit.json`
 - `sources.json`: `manual_recheck` on the Stage 1 row `unlock-page-watch` with `https://whitebit.com/wbt`, reason, `decided_on` 2026-11-28 and `record_ref` to this section.
 - Tests (red run 19:43:55Z, 4 failed, then green): the list read from the row (absent or empty = none; empty reason, bad date, non-https URL, missing `record_ref` rejected); a listed URL is not planned while another URL of its host is; its record carries no status, hash or time and raises no item; after delisting, a history of [manual-recheck, manual-recheck, older hash] gives `fetched` with no `HEAD` and no item; one-shot over three days (watched, listed, delisted with a changed body): no request and exit 0 with an empty status reason while listed, `fetched` and no item after; the committed list is exactly `https://whitebit.com/wbt` with the owner date, and the URL is still cited by the approved `whitebit` entry. Targeted Stage 1 files: 352 passed, 1 skipped, 3 deselected (19:48:19-19:49:09Z); `git diff --check` clean; files `i/lf`.
 - Review of `f430a3d9` (no Critical, High or Medium), commit `31fbc4aa`: a redirect from another cited URL into a listed URL would have requested the listed URL. `check_host`/`_check_url` take the manual set (`_watch` passes it); a redirect target on the list returns a `manual-recheck` record for the redirecting URL with no request to the target. Test: `https://www.quartzine.test/blog/treasury` 302 -> the listed `https://docs.quartzine.test/tokenomics` (both cited, both hosts approved): the listed URL is never requested, both records are `manual-recheck`, no item, exit 0, empty status reason, no watcher flag in the log. The three-day one-shot test gains a fourth day: after the post-delisting baseline a new body gives `changed` and one `content-changed` item. Red run 19:56:33Z (the redirect test against the unfixed code), green: targeted Stage 1 files 353 passed, 1 skipped, 3 deselected (19:56:43-19:57:08Z); `git diff --check` clean; files `i/lf`.
+
+## Stage 2 Research Findings and Plan Supplement (07-12-26)
+
+RESEARCH + PLAN-SUPPLEMENT only (worker P06S2Research, Opus; worktree `C:/Users/jamir/Documents/my_site-pair-trading`, branch `claude/pair-trading-rfc005-rules`, base `origin/main` `f1512e4c`). Local reads only: no source edit, no test run, no provider or network call. The archive folder was listed (names only), no member opened. Supersedes nothing above; where it says "stale", the step text above is corrected by this section for PVL.
+
+### S2R-1 Drift found on main (facts)
+
+| # | Finding | Evidence | Effect on the plan |
+|---|---|---|---|
+| D1 | The live archive is NOT daily since 28-11-26. All four sources hold exactly 3 days: 2026-11-27, 2026-11-28, 2026-12-07 (gap 11-29..12-06, 8 days), plus a `.staging` folder | `<DataRoot>\cache\pair_trading\supply\archive\{coingecko-supply,curated-unlock-schedules,unlock-page-watch,xrpl-escrow}` | Revisions (S2-D, S2-I3) have 2 consecutive pairs at most; the gap must show as a recorded gap. The scheduled task (S1-H7, B-h) is evidently not running daily. Owner question Q1 |
+| D2 | `SourceStatus` (frozen `api/models/pair_trading/common.py:79`) has no `reason`; `web/lib/types/pair-trading/common.ts` has `reason` only on `Sourced`, not on the source-status type. `sources.record_status(..., reason=)` already stores it in `_status/<source>.json` (T-P06-1) | code | B-l needs a contract-owner change (REF 4, REF 15 entry) before Stage 2 can render it |
+| D3 | `PAIR_TRADING_CLOSED_CODES` (`api/data/supervisor_adapters.py:758`) has `archive_gap`, `archive_flagged`, `source_*`; `sanitize_pair_trading_reason` has no rule for the watcher's "<n> cited pages changed: review needed" (falls through to a generic code) | code | B-l wording needs one mapping rule (shared file outside Phase 06 rows) or the reason recorded as a code at source. Q4 |
+| D4 | `pair_trading_supply_archive` `DatasetSpec` exists (`dataset_registry.py:464`, `observe_only`, `retryable_manually=False`, `serves_sections=("/pair-trading", "/pair-trading/pair")`). The drawer lives on `/pair-trading`, already served | code | Entry-gate "extend `serves_sections`": no edit needed for the drawer; `dataset_registry.py` is NOT touched (stale instruction unless Phase 07 placement) |
+| D5 | `test_freshness_coverage_guards.py::find_unregistered_page_routers` fails any router under `api/routers/` that is not in `PAGE_ROUTER_CONTRACTS` or `UTILITY_ROUTERS` | guard lines 44-75, 183 | New `api/routers/pair_trading/supply.py` REQUIRES one added line in the guard (`"pair_trading/supply.py": {"domains": ("pair_trading",), "observe_only_sources_files": ("models/pair_trading/supply.py",)}`). Step S2-F5 "existing guard files unmodified" is stale. Shared file outside Phase 06 rows: transfer, Q5 |
+| D6 | `freshness-coverage-guard.test.ts` pins chart components in `CHART_COMPONENT_FILES`; the drawer block draws tables only, no chart | guard lines 10-24 | No `<ChartStatus />` and no guard edit, provided no chart is added (keep it so) |
+| D7 | `_PAIR_TRADING_ARCHIVE_SOURCES` in `supervisor_adapters.py` lists the 4 Stage 1 sources; family adapters sampled by the archive one-shot would be new archive sources | code | Supervisor observes only listed sources; adding families needs a line there (shared). Only if a family is built; Q5 bundles it |
+| D8 | No `api/models/pair_trading/supply.py`, no `api/routers/pair_trading/supply.py`, no `api/analytics/pair_trading/{supply,unlock_measures,unlock_revisions}.py`, no `supply_store.py`, no `web/components/pair-trading/supply/**` | `ls` | all "must be created" (expected) |
+| D9 | `CoinDetail.tsx` (121 lines) already mounts Phase 03's `CoMoveBlock`; holder chain 01 -> 03 -> 06 Stage 2: 03 VERIFIED, so 06 Stage 2 is next holder | registry row 69 | free for one mount |
+| D10 | `collector_jobs.py` holder chain 02 -> 06 S1 -> 04 -> 08 -> 06 S2. Phase 08 is ⏳ PLANNED (not VERIFIED); 05 also PLANNED | umbrella status table | Row 8 job line (S2-CG2) and its R-4 pin line cannot be taken in order. Q6 |
+| D11 | `layout.tsx` already mounts the single `<CoinGeckoAttribution />`; F-7 says exactly one | `web/app/pair-trading/layout.tsx` | The drawer must not mount a second component; per-figure "via CoinGecko" as plain source text only (the layout attribution covers "Powered by CoinGecko") |
+| D12 | Curated folder holds 11 coin files (B01, B01b); 70 of 74 coins `not-yet-researched` at S1-H4 | `unlock_schedules/`, report S1-H4 | S2-I5 curation completeness is far off; batches B02-B08 (S1-G3) are the critical path. Q3 |
+| D13 | Every existing Pair Trading response model carries `sources: list[SourceStatus]` + `generated_at` (observe-only contract); none carries `chart_health` yet | `models/pair_trading/screen.py` | Supply responses follow the same; `chart_health: ChartHealth | None = None` added per F-2, vetted by `no_verdict.py` |
+
+### S2R-2 Step map (real files on `main`)
+
+| Step | Files / symbols | Status |
+|---|---|---|
+| S2-0 | archive reader `supply_archive.read_day/dates/gaps/latest/first_date`; `unlock_schedules.py`; `sources.permits` | exists; S2-0.4..0.6 need owner-run documentation reads (Q2) |
+| S2-A | `api/models/pair_trading/supply.py` (`UnlockEvent`, `EmissionRate`, `UnlockRevision`, family rows, responses with `sources`, `generated_at`, `chart_health`) | create |
+| S2-B | `api/analytics/pair_trading/unlock_measures.py`; reads `bar_store.read_usd_bars` (Phase 02, read only) and archived `coingecko-supply` members | create; inputs exist |
+| S2-C | `api/analytics/pair_trading/supply.py` (`unlocks`, `schedule_coverage`, `curation`, `unlock_events`) over `supply_archive` + `unlock_schedules` | create |
+| S2-D | `api/analytics/pair_trading/unlock_revisions.py` | create; real data = 2 day pairs (D1) |
+| S2-E | `supply_store.py`, family adapters, `pair_trading_archive_supply.py` extension | create / extend own S1 file; adapters only per approval (Q2) |
+| S2-F | `api/routers/pair_trading/supply.py`; one import + include in `api/routers/pair_trading/__init__.py`; `no_verdict.py` lists; guard line (D5) | create + transfers |
+| S2-G | `web/lib/types/pair-trading/supply.ts`, `web/lib/api/pair-trading/supply.ts`, `web/components/pair-trading/supply/**`, one mount in `CoinDetail.tsx` | create + one shared line |
+| S2-H | `api/scripts/pair_trading_seed/supply.py`; one call in `seed_e2e_pair_trading.py`; `web/e2e/pair-trading-supply.spec.ts` | create + transfer |
+| S2-I | `api/scripts/pair_trading_probe_supply.py` | create (owner-PC) |
+| S2-CG | `supply_treasury_coingecko.py` via `coingecko_client.get` + `coingecko_store`; `sources.json` row `coingecko-treasury`; `collector_jobs.py` line; R-4 pin line | create; blocked by D10 |
+| S2-L (new, B-l) | contract owner: `reason` on `SourceStatus` (REF 4/15, `common.py`, `common.ts`); `sources.status_rows` fills it (one line, own T-P06-1 file); `SectionStatus.tsx` / `CollectionStatus.tsx` reason lines; web phrase map per closed code | step missing from checklist above; added here |
+
+### S2R-3 F-1..F-8 mapping
+
+- **F-1 Registry:** unlock/revision/evidence endpoints map to the existing `pair_trading_supply_archive` spec (no second spec). Row 8 (collector-driven) maps to the existing `pair_trading_collector` spec. Router registered in `PAGE_ROUTER_CONTRACTS` as observe-only (D5). No new `DatasetSpec`, so `dataset_registry.py` untouched.
+- **F-2 Health:** every supply response has `sources`, `generated_at`, `chart_health: ChartHealth | None = None`; schema vetted by `no_verdict.schema_problems`. Drawer inherits `FreshnessStrip` from `layout.tsx`; no chart, so no `ChartStatus` (D6). Both guards run in S2-F5/S2-G5.
+- **F-3 Storage:** `supply_store.py` paths from `cache.cache_root() / "pair_trading" / "supply" / "samples"`; writes only via `cache._atomic_write_json` / `_atomic_to_parquet`; `supply_archive` untouched (keeps `os.link`); no `cache._connect()`. Readers never write to the archive. Guard `test_no_raw_os_replace_or_to_parquet_outside_cache` + `test_no_unapproved_cache_root_parents_or_db_connect` prove it.
+- **F-4 Telemetry:** no schema change to `_status/<source>.json` or `supply/archive/<source>/<date>/`; family samples live in a new sibling folder, not inside `archive/`. Every displayed reason passes `sanitize_pair_trading_reason` and is rendered from a fixed web phrase map keyed by closed code (B-l). Supervisor stays observe-only; no retry endpoint; no Telegram.
+- **F-5 Runtime:** row 8 runs inside the single collector under the owner's user (DPAPI via `coingecko_store`); every call `budget.acquire/report` through `coingecko_client.get`; collector restart after the `collector_jobs.py` pull; R-4 append form in `test_collector.py`. Borrow adapters also through `budget.acquire/report`.
+- **F-6 Data root:** see S2R-6. Archive task stays in `register-archive-task.ps1`, never `deploy/register-tasks.ps1`.
+- **F-7 Web:** Paper/Dusk tokens from `chart-ink.ts` / `pair-trading.css` only; no new `<CoinGeckoAttribution />` (D11); REF 13 word lists; LF endings; `pair-trading-supply.spec.ts` uses its own seeded clock, not `offline-fixture.ts`.
+- **F-8 Owner rules:** no verdict words, sizes are plain numbers with no colour scale; missing = named state (`not-covered`, `not-collected-yet`, `unavailable-input`, `archive_gap`), never 0; free tiers only; one agent at a time, targeted tests per step, full gates once at S2-J1.
+
+### S2R-4 Blast radius (exact)
+
+New (Phase 06 Stage 2 rows, registry "Phase 06"): `api/models/pair_trading/supply.py`; `api/analytics/pair_trading/supply.py`, `unlock_measures.py`, `unlock_revisions.py`; `api/data/pair_trading/supply_store.py` (+ approved adapters only); `api/routers/pair_trading/supply.py`; `api/scripts/pair_trading_seed/supply.py`, `api/scripts/pair_trading_probe_supply.py`; `api/tests/pair_trading/test_supply_models.py`, `test_unlock_measures.py`, `test_unlock_kinds.py`, `test_unlock_events.py`, `test_unlock_flags.py`, `test_unlock_revisions.py`, `test_supply_store.py`, `test_supply_router.py`, `test_supply_evidence.py`, `test_seed_supply.py`, `fixtures/supply/**`; `web/lib/types/pair-trading/supply.ts`, `web/lib/api/pair-trading/supply.ts`, `web/components/pair-trading/supply/**` (+ `__tests__`), `web/e2e/pair-trading-supply.spec.ts`.
+
+Own Stage 1 files extended: `api/scripts/pair_trading_archive_supply.py`, `deploy/pair-trading/README-archive.md` (only if families are built).
+
+Shared files and holder status:
+
+| File | Lines | Holder status |
+|---|---|---|
+| `web/components/pair-trading/coin/CoinDetail.tsx` | one import + one mount | free: 01 -> 03 (VERIFIED) -> 06 S2 |
+| `api/routers/pair_trading/__init__.py`, `seed_e2e_pair_trading.py` | one import + include; one seed call + check line | by transfer (registry row 202) |
+| `api/tests/pair_trading/no_verdict.py`, `test_no_verdict_contract.py` | own models, seeded requests, `SOURCE_TEXT_FIELDS` (`recipient_label`, `kind_text`, `method_text`) | by transfer; `kind_text` REF 13 listing must be granted first |
+| `api/data/pair_trading/sources.json` | `coingecko-treasury` row; `display` on `curated-unlock-schedules`, `coingecko-supply`; family rows | own rows only |
+| `api/data/pair_trading/sources.py` | `status_rows` fills `reason` (one line) | T-P06-1 precedent; needs grant again for B-l |
+| `api/models/pair_trading/common.py`, `web/lib/types/pair-trading/common.ts` | `reason` on `SourceStatus` | FROZEN, contract owner only (REF 4/15) |
+| `web/components/pair-trading/status/SectionStatus.tsx`, `CollectionStatus.tsx` (+ their tests) | reason lines | pending transfer (registry lines 206-208) |
+| `api/tests/tooling_guards/test_freshness_coverage_guards.py` | one `PAGE_ROUTER_CONTRACTS` line | NOT in any phase row: needs grant (Q5) |
+| `api/data/supervisor_adapters.py` | one sanitize rule (review needed -> `archive_flagged`); family ids in `_PAIR_TRADING_ARCHIVE_SOURCES` | NOT in any phase row (RFC-004 file): needs grant (Q4/Q5) |
+| `api/data/pair_trading/collector_jobs.py`, `test_collector.py` R-4 pin | row 8 line | blocked: 04 done, 08 not VERIFIED (D10, Q6) |
+| `api/data/pair_trading/budget_shares.json` | borrow host rows | only if borrow approved (Q2) |
+
+Not touched: `dataset_registry.py` (D4), `layout.tsx`, `supply_archive.py`, `bar_store.py`, `budget.py`, `coingecko_client.py`, `cache.py`, `freshness-coverage-guard.test.ts`, `playwright.config.ts`, everything forbidden in the registry.
+
+### S2R-5 Revised ordered TDD steps (red first each step; targeted tests only)
+
+`PT=api/tests/pair_trading`; pytest = `uv run --project api pytest <files> -q`; vitest = `pnpm --filter web exec vitest run <files>`.
+
+1. **S2-0 finish (no code):** owner answers Q1-Q8; S2-0.2/0.3 counts from the live archive read-only (a script reading `supply_archive.read_day`, never writing); baseline recorded. Gate: answers recorded here.
+2. **S2-L0 contract change (contract owner):** `reason: str = ""` on `SourceStatus` (+ `.ts`), REF 4/15 entry. Test: `$PT/test_common_envelope.py`.
+3. **S2-A models:** `test_supply_models.py` red -> `models/pair_trading/supply.py`. pytest `$PT/test_supply_models.py`.
+4. **S2-B measures:** `test_unlock_measures.py` (golden values above, S2-B2a cases, store round trip in `tmp_path` cache root). pytest `$PT/test_unlock_measures.py`.
+5. **S2-C kinds/coverage/flags/events:** `test_unlock_kinds.py`, `test_unlock_flags.py`, `test_unlock_events.py` on fixture archive days written by `supply_archive.write_member` under `tmp_path`. pytest those three.
+6. **S2-D revisions:** `test_unlock_revisions.py`, incl. the recorded-gap case modelled on D1 (days 1, 2, then day 11). pytest it.
+7. **S2-F unlock API (families not yet):** `test_supply_router.py` (unlocks, revisions, coverage; 404/422; `sources`, `generated_at`, `chart_health`); guard line (D5); `no_verdict` lists. pytest `$PT/test_supply_router.py $PT/test_no_verdict_contract.py api/tests/tooling_guards/test_freshness_coverage_guards.py`.
+8. **S2-L B-l reason:** `status_rows` fills the sanitized code; sanitize rule; panel lines + phrase map. pytest `$PT/test_sources_gate.py api/tests/routers/test_pair_trading_freshness.py`; vitest `web/components/pair-trading/__tests__/SectionStatus*.test.tsx web/components/pair-trading/__tests__/CollectionStatus.test.tsx`.
+9. **S2-G web block (unlocks part):** types, client, `supply/**`, `CoinDetail.tsx` mount. vitest `web/components/pair-trading/supply/__tests__ web/lib/__tests__/freshness-coverage-guard.test.ts`; `pnpm --filter web exec tsc --noEmit --incremental false`.
+10. **S2-E store + approved adapters (only after Q2 approvals):** `test_supply_store.py`, one test file per adapter, archive-script extension tests. pytest those + `$PT/test_supply_archive_script.py`.
+11. **S2-F evidence:** `test_supply_evidence.py`; router evidence route. pytest it + router test.
+12. **S2-CG row 8 (only after Q6):** `test_supply_treasury_coingecko.py`; job line; R-4 pin. pytest it + `$PT/test_collector.py::test_the_committed_job_list_is_explicit_and_ordered`.
+13. **S2-H seeder + E2E:** `test_seed_supply.py`; `cd web && SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-supply`.
+14. **S2-I owner-PC probes** (owner runs; agent reads results).
+15. **S2-J close:** full Exit Gate once, combined EVL + review.
+
+Steps 3-9 + 13 form a self-contained "unlocks + B-l" slice that needs no new host (see Q7).
+
+### S2R-6 Data-root note
+
+Live archive: `C:/Users/jamir/AppData/Local/my_site/data/cache/pair_trading/supply/archive` (`<DataRoot>\cache`, F-6), status files in `...\pair_trading\_status\`. It is READ-ONLY for agents and tests: tests set the cache root to `tmp_path` (existing isolation fixture in `$PT/conftest.py`) and write fixture days through `supply_archive.write_member`; no test, seeder or probe opens the live path for writing. S2-0.2/0.3/I3 read it only through `supply_archive.read_day`/`dates`/`gaps`. The checkout's `api/data/cache` is not the live cache.
+
+### S2R-7 Owner questions (each with a recommended option)
+
+- **Q1 Archive gap (D1).** The daily archive has 3 days, gap 11-29..12-06. (a) Register the archive task now (S1-H7, B-h) so days accumulate during Stage 2 build; (b) leave it. **Recommend (a)**; the gap stays shown as `archive_gap`, never back-filled.
+- **Q2 Supply-family sources / new hosts (S2-0.4..0.6).** Every family needs a source not yet approved: staking = one documented public endpoint per chain (>= 2 chains, hosts unknown until read); exchange balances = the B8 disclosed-wallet source (likely DefiLlama CEX pages; DefiLlama was rejected 17-11-26 for terms); borrow = `api.bybit.com` (host already used by `bybit-spot`) and `www.okx.com` (NEW host); B-4 transfers and B-5 buyback/burn = no source found. **Recommend:** approve only reading the docs/terms pages of candidate staking chains and Bybit margin docs; no OKX unless Bybit fails; no DefiLlama. Each data host comes back for a yes/no before any adapter.
+- **Q3 B-4 and B-5 families.** No validated free source. (a) Keep the phase BLOCKED until found (REF 12.4); (b) owner records them "not built: no approved source" and lowers REF 12.4 for them. **Recommend (b)**, via contract owner, so Stage 2 can close on real families; curation completeness (S2-I5, 70 coins open) handled the same way per coin.
+- **Q4 B-l wording.** Closed codes lose the counts ("3 pages changed"). (a) Show the closed-code phrase only (`archive_flagged` -> "review needed"), counts stay in log/status file; (b) add a counts field. **Recommend (a)** (entry-gate rule; one sanitize rule mapping "review needed" -> `archive_flagged`).
+- **Q5 Shared files outside Phase 06 rows.** Grant one line each in `test_freshness_coverage_guards.py` (router registration) and `supervisor_adapters.py` (sanitize rule; family ids). **Recommend: grant** (the guard otherwise fails by design).
+- **Q6 Row 8 (CoinGecko treasury) vs order and budget.** `collector_jobs.py` is held for 08 (not started). Budget: REF 16.2 plans 8,150/9,500 incl. row 8 ~324; row 2 paging still unmeasured. **Recommend:** defer S2-CG to after Phase 08 holds and releases `collector_jobs.py`, and count calls per run at S2-CG1 against the live ledger month (`_budget/api.coingecko.com.json`) before building; drop to weekly (~40/month) if headroom < 500.
+- **Q7 Scope cut.** **Recommend:** split Stage 2 into 2a (unlock measures, kinds, revisions, coverage, B-l, drawer block, seeder/E2E; no new host) and 2b (families, row 8, probes, family minimums). 2a can EXECUTE as soon as Q1/Q4/Q5 are answered; the phase is still VERIFIED only after 2b.
+- **Q8 Display approval.** Extend `display` on `curated-unlock-schedules` and `coingecko-supply` (CoinGecko figures labelled "via CoinGecko", layout attribution covers the rest). **Recommend: yes.**
+
+No blocker for PVL of slice 2a; 2b blocked on Q2/Q3/Q6.
+
+## Validate Contract (Stage 2a, 08-12-26)
+
+Independent PVL (worker P06S2aPVL), read-only on branch `claude/pair-trading-rfc005-rules` (base `f1512e4c`). Scope per owner 08-12-26: S2R-5 steps 3-9 + 13, plus the granted `SourceStatus.reason` (step 2 content) as the prerequisite of step 8. Verified on code: `SourceStatus` at `common.py:79` has no `reason`; `sources.record_status(reason=)` (`sources.py:149`) and `status_rows` (`:182`) exist; `supply_archive.write_member/read_day/dates/gaps` exist; `PAIR_TRADING_CLOSED_CODES`/`sanitize_pair_trading_reason` at `supervisor_adapters.py:758/799`; all supply model/analytics/router/web files absent (correctly "create"); guard, no_verdict, `test_common_envelope.py`, `test_sources_gate.py`, `routers/test_pair_trading_freshness.py`, `CollectionStatus.test.tsx`, `pair-trading-screen.spec.ts` exist; `build:islands` script exists.
+
+### Gate commands (EVL, run in this order; targeted per step, all once at 2a close)
+
+`PT=api/tests/pair_trading`
+1. `uv run --project api pytest $PT/test_common_envelope.py $PT/test_supply_models.py $PT/test_unlock_measures.py $PT/test_unlock_kinds.py $PT/test_unlock_flags.py $PT/test_unlock_events.py $PT/test_unlock_revisions.py $PT/test_supply_router.py $PT/test_seed_supply.py $PT/test_sources_gate.py $PT/test_supply_archive_script.py api/tests/routers/test_pair_trading_freshness.py -q`
+2. Guards + no-verdict: `uv run --project api pytest api/tests/tooling_guards/test_freshness_coverage_guards.py $PT/test_no_verdict_contract.py -q`
+3. Pair Trading package regression: `uv run --project api pytest api/tests/pair_trading -q`
+4. `pnpm --filter web exec vitest run web/components/pair-trading/supply/__tests__ web/components/pair-trading/__tests__/CollectionStatus.test.tsx web/components/pair-trading/__tests__/SectionStatus.test.tsx web/lib/__tests__/freshness-coverage-guard.test.ts` (SectionStatus.test.tsx is NEW; S2R-5 step 8 glob `SectionStatus*.test.tsx` matches nothing today)
+5. `pnpm --filter web exec tsc --noEmit --incremental false`
+6. `pnpm --filter web build:islands` then `pnpm --filter web exec next build`
+7. E2E: `cd web && SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-supply pair-trading-screen`
+8. Owner-PC preview (owner runs, agent reads): coin drawer on `/pair-trading` shows the unlock block from the live archive read-only; revisions list only the 11-27->11-28 pair and shows 11-29..12-06 as `archive_gap` (no 0, no back-fill, no interpolated revision across the gap); a source with a recorded watcher reason shows "review needed" (closed code `archive_flagged`) and no counts; no verdict words; one `<CoinGeckoAttribution />` on the page.
+
+### Acceptance (observable)
+- Every supply response has `sources`, `generated_at`, `chart_health` and passes `no_verdict.schema_problems`; missing = named state, never 0.
+- Test `test_unlock_revisions.py` has the D1 gap case (days 1, 2, 11) asserting a recorded gap and no revision across it; E2E seed includes a gap day and the spec asserts the gap label.
+- Tests write only under the `tmp_path` cache root (`isolated_cache` fixture in `api/tests/conftest.py`, not `$PT/conftest.py` as S2R-6 says); live archive never opened for write.
+- Diff touches only S2R-4 "New" files plus granted lines: `common.py`/`common.ts` (`reason`), `sources.py` (one line), guard (one `PAGE_ROUTER_CONTRACTS` line), `supervisor_adapters.py` (one sanitize rule), `__init__.py`, `seed_e2e_pair_trading.py`, `no_verdict.py`/`test_no_verdict_contract.py`, `CoinDetail.tsx` (one import + mount), `SectionStatus.tsx`/`CollectionStatus.tsx` + tests, `sources.json` `display` on 2 sources. Not touched: `dataset_registry.py`, `layout.tsx`, `supply_archive.py`, `collector_jobs.py`, `freshness-coverage-guard.test.ts`, family adapters/`supply_store.py` (2b).
+
+### Baseline
+`f1512e4c`: pytest 7106 passed / 34 skipped / 13 deselected / 2 failed (pre-existing, non-Pair: `test_browser_session.py::test_real_reddit_day_guard_cli_vs_worker_atomic_and_survives_restart`, `test_seed_narrative_fixture.py::test_seed_writes_what_the_manifest_says_via_the_real_readers`); vitest 924 in 97 files. Pass = counts only rise, no new failure.
+
+### Findings
+- PVL-1 (Medium): `kind_text` as `SOURCE_TEXT_FIELDS` needs a REF 13 listing "granted first" (S2R-4); not among the 08-12-26 grants. Owner/contract owner must grant or `kind_text` must be a closed computed code checked by word lists.
+- PVL-2 (Medium): `reason` change requires a REF 4/15 entry by the contract owner; grant covers code files, REF entry not yet written. Must land before step 8.
+- PVL-3 (Low): step 8 vitest target `SectionStatus*.test.tsx` does not exist; marked NEW above.
+- PVL-4 (Low): S2R-6 cites isolation fixture in `$PT/conftest.py`; it is in `api/tests/conftest.py`.
+- PVL-5 (Low): 2a had no owner-PC preview gate nor gap-display acceptance; added above (gate 8).
+- PVL-6 (Info): Q1 (register daily archive task) still open; collector task Ready, not Running. Not a 2a code blocker, but new days will not accrue.
+- F-1..F-8: mapping S2R-3 consistent with code (D4/D5/D6/D11 confirmed); no new DatasetSpec, no second attribution, no chart.
+
+- Fix cycle 1 (08-12-26, owner answers): PVL-1 closed by CR-P06-KINDCODE (`kind_text` becomes a closed computed code under the word-list checks; drop it from `SOURCE_TEXT_FIELDS` in S2-F4); PVL-2 closed by REF 4 + CR-P06-REASON; PVL-3/4 recorded (executor creates `SectionStatus.test.tsx`; isolation fixture is `api/tests/conftest.py`); PVL-5 added in gate 8; PVL-6 stale: `mysite-pair-archive` is registered on `<DataRoot>\cache` and ran 2026-12-07 12:00 rc 0; collector start is an owner PC step, not a code gate.
+
+Gate: PASS
