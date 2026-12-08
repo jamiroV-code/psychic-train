@@ -220,11 +220,12 @@ function aggregate(state: ValueState = "ok"): AggregatePricesResponse {
 describe("AggregatePriceCell", () => {
   it("labels the aggregate price with its date for a no-market coin only", async () => {
     const f = () => Promise.resolve(aggregate());
-    render(<><AggregatePriceCell symbol="XMR" fetchData={f} /><AggregatePriceCell symbol="BTC" fetchData={f} /></>);
+    render(<AggregatePriceCell symbol="XMR" fetchData={f} />);
+    const { container: btc } = render(<AggregatePriceCell symbol="BTC" fetchData={f} />);
     const cell = await screen.findByTestId("pt-cg-aggregate-XMR");
     expect(cell).toHaveTextContent("CoinGecko aggregate: $412.500, 2026-12-09 11:50 UTC");
     expect(cell).toHaveTextContent("365 dated days via CoinGecko");
-    expect(screen.queryByTestId("pt-cg-aggregate-BTC")).toBeNull();
+    expect(btc).toBeEmptyDOMElement();                // a coin with a market gets no aggregate line at all
   });
 
   it("shows the stale state past 24 h and an unreadable file as its phrase", async () => {
