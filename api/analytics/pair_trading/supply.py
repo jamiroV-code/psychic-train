@@ -16,7 +16,8 @@ from api.data.pair_trading import coingecko_store, sources, supply_archive, unlo
 from api.models.pair_trading.common import Provenance, SourceStatus, Sourced
 from api.models.pair_trading.events import EventRecord
 from api.models.pair_trading.supply import (CoinCoverage, CurationState, EmissionRate, RateIssuance,
-                                            ScheduleCoverage, SupplyCoverageResponse, SupplyUnlocksResponse,
+                                            ScheduleCoverage, SupplyCoverageResponse, SupplyRevisionsResponse,
+                                            SupplyUnlocksResponse,
                                             UnlockEvent)
 
 SUPPLY = unlock_measures.SUPPLY_SOURCE
@@ -162,6 +163,17 @@ def unlocks(coin_id: str, symbol: str, now: datetime, *, window_days: int = unlo
         schedule_recorded_on=used.day.isoformat() if used else None,
         reconstructed_from=first.day.isoformat() if used and first else None, events=events, emission_rates=rates,
         rate_rows=rate_rows, unclassified=sum(1 for e in events if e.kind is None), generated_at=_iso(now),
+        sources=status_rows(now))
+
+
+def revisions(coin_id: str, symbol: str, now: datetime) -> SupplyRevisionsResponse:
+    """Every revision over the coin's effective archived days and the days the comparison could not use."""
+    h = unlock_revisions.history(coin_id, now) if sources.permits(CURATED, "display") else None
+    return SupplyRevisionsResponse(
+        coin_id=coin_id, symbol=symbol,
+        first_effective_on=h.first_effective_on.isoformat() if h and h.first_effective_on else None,
+        last_archive_on=h.last_archive_on.isoformat() if h and h.last_archive_on else None,
+        revisions=h.revisions if h else [], gaps=h.gaps if h else [], generated_at=_iso(now),
         sources=status_rows(now))
 
 

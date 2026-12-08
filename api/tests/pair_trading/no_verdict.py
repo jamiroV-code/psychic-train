@@ -16,6 +16,7 @@ from pydantic.json_schema import models_json_schema
 from api.models.pair_trading.collection import CollectionResponse
 from api.models.pair_trading.pair import PairActivityResponse, PairContextResponse, PairResponse
 from api.models.pair_trading.screen import CoMoveGridResponse, CoMoveResponse, CoMoveRow, ScreenResponse
+from api.models.pair_trading.supply import SupplyCoverageResponse, SupplyRevisionsResponse, SupplyUnlocksResponse
 from api.models.pair_trading.universe import IdentityResponse, SectionResponse, UniverseResponse
 
 FIELD_WORDS = ("sentiment", "score", "rank", "signal", "verdict", "rating", "confidence", "bullish", "bearish",
@@ -30,8 +31,13 @@ FACTUAL_EXCEPTIONS: dict[tuple[str, str], str] = {
 }
 
 # Closed list of fields marked json_schema_extra={"source_text": True} (verbatim third-party text only).
-# (schema name, field name). Phase 01 has none.
-SOURCE_TEXT_FIELDS: frozenset[tuple[str, str]] = frozenset()
+# (schema name, field name). Phase 01 has none. Phase 06 (REF 13): recipient labels and the quoted rate texts;
+# `kind_text` is a closed computed code (CR-P06-KINDCODE) and is checked like any other value.
+SOURCE_TEXT_FIELDS: frozenset[tuple[str, str]] = frozenset({
+    ("UnlockEvent", "recipient_label"), ("EmissionRate", "recipient_label"),             # Phase 06
+    ("RateIssuance", "recipient_label"), ("RateIssuance", "rate_text"),                  # Phase 06
+    ("RateIssuance", "rate_base_text"),                                                  # Phase 06
+})
 
 SECTION_PREFIX = "/api/pair-trading/"
 SECTION_MODELS: tuple[type[BaseModel], ...] = (SectionResponse, UniverseResponse, IdentityResponse,
@@ -39,7 +45,9 @@ SECTION_MODELS: tuple[type[BaseModel], ...] = (SectionResponse, UniverseResponse
                                                 ScreenResponse, CoMoveResponse,    # Phase 03
                                                 CoMoveGridResponse,                # Phase 03
                                                 PairResponse, PairActivityResponse,    # Phase 04
-                                                PairContextResponse)               # Phase 04
+                                                PairContextResponse,               # Phase 04
+                                                SupplyUnlocksResponse, SupplyRevisionsResponse,    # Phase 06
+                                                SupplyCoverageResponse)            # Phase 06
 SEEDED_REQUESTS: tuple[tuple[str, dict], ...] = (
     ("/api/pair-trading/section", {}),
     ("/api/pair-trading/universe", {}),
@@ -57,6 +65,9 @@ SEEDED_REQUESTS: tuple[tuple[str, dict], ...] = (
     ("/api/pair-trading/pair", {"long": "SHIB", "short": "PEPE"}),                  # Phase 04
     ("/api/pair-trading/pair/activity", {"long": "SHIB", "short": "PEPE"}),         # Phase 04
     ("/api/pair-trading/pair/context", {"long": "SHIB", "short": "PEPE"}),          # Phase 04
+    ("/api/pair-trading/supply/unlocks", {"coin": "SHIB"}),                         # Phase 06
+    ("/api/pair-trading/supply/unlocks/revisions", {"coin": "SHIB"}),               # Phase 06
+    ("/api/pair-trading/supply/coverage", {}),                                      # Phase 06
 )
 
 # Co-movement word list (REF 13, CR-CM-1): on top of the lists above, for the co-movement models and endpoints.
