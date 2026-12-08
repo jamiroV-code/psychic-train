@@ -13,6 +13,7 @@ PROBE_IDS = {"coingecko-coin-detail", "binance-spot-instruments", "binance-usdm-
 UNLOCK_STAGE1_IDS = {"coingecko-supply", "coingecko-coin-profile", "curated-unlock-schedules", "unlock-page-watch",
                      "xrpl-escrow"}
 PHASE04_APPROVED_IDS = {"coingecko-tickers", "coingecko-derivatives"}        # Phase 04 CG1 (shared entry R-1)
+PHASE08_APPROVED_IDS = {"coingecko-market-chart", "coingecko-global", "coingecko-categories"}   # Phase 08 CG1 (R-1)
 
 
 def _row(sid, status="pending", **scope):
@@ -38,6 +39,12 @@ def test_real_file_rows_pending_except_probe_and_internal():
     approved -= UNLOCK_STAGE1_IDS
     assert PHASE04_APPROVED_IDS <= approved                                 # Phase 04 CG1 (R-1)
     approved -= PHASE04_APPROVED_IDS                                        # Phase 04 CG1 (R-1)
+    assert PHASE08_APPROVED_IDS <= approved                                 # Phase 08 CG1 (R-1)
+    approved -= PHASE08_APPROVED_IDS                                        # Phase 08 CG1 (R-1)
+    for sid in PHASE08_APPROVED_IDS:                                        # Phase 08 CG1 (R-1): REF 16.5 record
+        assert rows[sid].key_required and rows[sid].approval["date"] == "2026-11-19"                # Phase 08
+        assert rows[sid].approval["scope"] == {"collect": True, "retain": True, "display": True,     # Phase 08
+                                               "retain_raw": False}                                 # Phase 08
     assert approved == PROBE_IDS | {"attention-universe", "attention-narratives"} | {
         "binance-spot", "bybit-spot", "bitstamp-spot",                    # Phase 02 D1 (owner 2026-11-17)
         "kraken-spot"}                                                     # Phase 02 D0 result, owner O-12 2026-11-20
