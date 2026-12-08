@@ -18,7 +18,8 @@ from api.models.pair_trading.pair import PairActivityResponse, PairContextRespon
 from api.models.pair_trading.screen import CoMoveGridResponse, CoMoveResponse, CoMoveRow, ScreenResponse
 from api.models.pair_trading.supply import SupplyCoverageResponse, SupplyRevisionsResponse, SupplyUnlocksResponse
 from api.models.pair_trading.universe import IdentityResponse, SectionResponse, UniverseResponse
-from api.models.pair_trading.conditions import ConditionsResponse                    # Phase 08
+from api.models.pair_trading.conditions import (AggregatePricesResponse, ConditionsMarketResponse,   # Phase 08
+                                                ConditionsResponse)                                 # Phase 08
 
 FIELD_WORDS = ("sentiment", "score", "rank", "signal", "verdict", "rating", "confidence", "bullish", "bearish",
                "recommend", "suggest", "pick", "leader", "laggard", "outperform", "importance", "pressure",
@@ -50,7 +51,7 @@ SECTION_MODELS: tuple[type[BaseModel], ...] = (SectionResponse, UniverseResponse
                                                 PairContextResponse,               # Phase 04
                                                 SupplyUnlocksResponse, SupplyRevisionsResponse,    # Phase 06
                                                 SupplyCoverageResponse)            # Phase 06
-SECTION_MODELS += (ConditionsResponse,)                                                # Phase 08
+SECTION_MODELS += (ConditionsResponse, ConditionsMarketResponse, AggregatePricesResponse)            # Phase 08
 SEEDED_REQUESTS: tuple[tuple[str, dict], ...] = (
     ("/api/pair-trading/section", {}),
     ("/api/pair-trading/universe", {}),
@@ -74,6 +75,8 @@ SEEDED_REQUESTS: tuple[tuple[str, dict], ...] = (
 )
 SEEDED_REQUESTS += tuple(("/api/pair-trading/conditions", {"tf": tf})                  # Phase 08
                          for tf in ("1m", "5m", "15m", "1h", "4h", "1d")) + (("/api/pair-trading/conditions", {}),)
+SEEDED_REQUESTS += (("/api/pair-trading/conditions/market", {}),                                    # Phase 08
+                    ("/api/pair-trading/conditions/aggregate-prices", {}))                           # Phase 08
 
 # Co-movement word list (REF 13, CR-CM-1): on top of the lists above, for the co-movement models and endpoints.
 # "Past data only; not a forecast." is rendered copy, never a payload value, so "forecast" is not listed here.
