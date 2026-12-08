@@ -1,0 +1,98 @@
+{
+  "format": 1,
+  "coin_id": "hedera-hashgraph",
+  "symbol": "HBAR",
+  "status": "has-schedule",
+  "project_domains": [
+    {
+      "host": "hederacouncil.org",
+      "path_prefix": "/",
+      "evidence_url": "https://hedera.com/treasury-management-report"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://hederacouncil.org/treasury",
+      "checked_at": "2026-12-08",
+      "reviewer": "CurateB02",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "2026-q4-ecosystem",
+      "kind": "one-off",
+      "kind_text": "release of HBAR (shown in kilobars) ... by calendar quarter showing forecasted releases through the following quarter (Q4 2026 column: Actl/Fcst)",
+      "date": "2026-Q4",
+      "date_precision": "quarter",
+      "end": "2026-12-31",
+      "tokens": "3828000000",
+      "tokens_derivation": "stated",
+      "derivation_inputs": null,
+      "tokens_per_year": null,
+      "rate_basis": null,
+      "recipient_label": "Ecosystem/Open Source Dev (Tier 1): Ecosystem Dev Program",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://hederacouncil.org/treasury",
+      "source_published_on": null,
+      "checked_at": "2026-12-08",
+      "reviewer": "CurateB02"
+    },
+    {
+      "event_id": "2026-q4-governance-ops",
+      "kind": "one-off",
+      "kind_text": "release of HBAR (shown in kilobars) ... by calendar quarter showing forecasted releases through the following quarter (Q4 2026 column: Actl/Fcst)",
+      "date": "2026-Q4",
+      "date_precision": "quarter",
+      "end": "2026-12-31",
+      "tokens": "189504000",
+      "tokens_derivation": "stated",
+      "derivation_inputs": null,
+      "tokens_per_year": null,
+      "rate_basis": null,
+      "recipient_label": "Network Governance/Ops (Tier 1)",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://hederacouncil.org/treasury",
+      "source_published_on": null,
+      "checked_at": "2026-12-08",
+      "reviewer": "CurateB02"
+    },
+    {
+      "event_id": "2026-q4-purchase-agreements",
+      "kind": "one-off",
+      "kind_text": "release of HBAR (shown in kilobars) ... by calendar quarter showing forecasted releases through the following quarter (Q4 2026 column: Actl/Fcst)",
+      "date": "2026-Q4",
+      "date_precision": "quarter",
+      "end": "2026-12-31",
+      "tokens": "260000",
+      "tokens_derivation": "stated",
+      "derivation_inputs": null,
+      "tokens_per_year": null,
+      "rate_basis": null,
+      "recipient_label": "Purchase Agreements (Tier 1): SAFT Exchange Offer",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://hederacouncil.org/treasury",
+      "source_published_on": null,
+      "checked_at": "2026-12-08",
+      "reviewer": "CurateB02"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B02",
+    "approved_on": "2026-12-08",
+    "approved_by": "owner",
+    "content_sha256": "b99868892337f1e161934a33b3dfce8c58710f2b04291904136500181e457ff4",
+    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b02 (owner 2026-12-08: \"approve B02 as ticked\")"
+  }
+}

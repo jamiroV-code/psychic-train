@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "coin_id": "ondo-finance",
+  "symbol": "ONDO",
+  "status": "not-yet-researched",
+  "project_domains": [
+    {
+      "host": "docs.ondo.foundation",
+      "path_prefix": "/",
+      "evidence_url": "https://ondo.foundation/"
+    },
+    {
+      "host": "blog.ondo.foundation",
+      "path_prefix": "/",
+      "evidence_url": "https://ondo.foundation/"
+    }
+  ],
+  "checked_sources": [],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B02",
+    "approved_on": "2026-12-08",
+    "approved_by": "owner",
+    "content_sha256": "5841380a2156c07ef0e55cdebf79b671e94b119d9dc15b5ffbc9792509f30ab5",
+    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b02 (owner 2026-12-08: \"approve B02 as ticked\")"
+  }
+}

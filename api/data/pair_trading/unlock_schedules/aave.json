@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "aave",
+  "symbol": "AAVE",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "aave.com",
+      "path_prefix": "/docs/",
+      "evidence_url": "https://aave.com/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://aave.com/docs/ecosystem/aave",
+      "checked_at": "2026-12-08",
+      "reviewer": "CurateB02",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B02",
+    "approved_on": "2026-12-08",
+    "approved_by": "owner",
+    "content_sha256": "7427d848ec199b428dadf7e150249049255b4537080d56364495125a9a4c681c",
+    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b02 (owner 2026-12-08: \"approve B02 as ticked\")"
+  }
+}
