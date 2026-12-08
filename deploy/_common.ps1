@@ -113,7 +113,10 @@ function Invoke-StageAPull {
     # (no network, local edits, divergence, no upstream) is logged and the app still starts
     # on the code it already has. Never touches any parquet cache.
     param([Parameter(Mandatory)][hashtable]$Config)
+    $prevPref = $ErrorActionPreference
     try {
+        # git writes progress/fetch lines ("From https://...") to stderr; under Stop, 2>&1 turns them into terminating ErrorRecords.
+        $ErrorActionPreference = 'Continue'
         $output = & git -C $Config.RepoRoot pull --ff-only 2>&1
         if ($LASTEXITCODE -eq 0) {
             Write-MySiteLog "Stage A: git pull --ff-only ok. $($output -join ' ')"
@@ -122,6 +125,8 @@ function Invoke-StageAPull {
         }
     } catch {
         Write-MySiteLog "Stage A: git pull --ff-only failed, starting on current code. $($_.Exception.Message)"
+    } finally {
+        $ErrorActionPreference = $prevPref
     }
 }
 
