@@ -17,6 +17,7 @@ from api.tests.pair_trading.fixtures.bars.helpers import install
 from api.data.pair_trading import coingecko_coin_profile, supply_inputs_coingecko
 from api.data.pair_trading import activity_coingecko_derivatives, activity_coingecko_tickers
 from api.data.pair_trading import coingecko_categories, coingecko_global, coingecko_market_chart    # Phase 08
+from api.data.pair_trading import supply_treasury_coingecko                                          # Phase 06 S2
 
 DAY0 = datetime(2026, 11, 21, tzinfo=timezone.utc)
 WEIGHT = {"api.binance.com": 2, "api.bybit.com": 1, "api.kraken.com": 1}
@@ -24,6 +25,7 @@ UNLOCK_STAGE1_JOB_FACTORIES = [supply_inputs_coingecko.collector_jobs, coingecko
 PHASE04_JOB_FACTORIES = [activity_coingecko_tickers.collector_jobs, activity_coingecko_derivatives.collector_jobs]
 PHASE08_JOB_FACTORIES = [coingecko_market_chart.collector_jobs, coingecko_global.collector_jobs,  # Phase 08 (R-4)
                          coingecko_categories.collector_jobs]
+PHASE06_S2_JOB_FACTORIES = [supply_treasury_coingecko.collector_jobs]                     # Phase 06 Stage 2 (R-4)
 
 
 class Clock:
@@ -298,7 +300,7 @@ def test_the_committed_job_list_is_explicit_and_ordered():
     assert collector_jobs.JOB_FACTORIES == [collector.bar_sweep_jobs, collector.conversion_jobs,
                                             collector.backfill_jobs, collector.prune_jobs,
                                             collector.identity_probe_jobs] + UNLOCK_STAGE1_JOB_FACTORIES + PHASE04_JOB_FACTORIES \
-        + PHASE08_JOB_FACTORIES
+        + PHASE08_JOB_FACTORIES + PHASE06_S2_JOB_FACTORIES
 
 
 def test_daily_job_runs_once_after_00_05_utc():
