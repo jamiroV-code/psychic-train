@@ -109,3 +109,12 @@ def test_display_not_approved_shows_nothing_stored():
     r = supply.evidence("bitcoin", "BTC", NOW)
     assert r.borrow[0].state == "not-approved" and r.borrow[0].hourly_borrow_rate is None
     assert {t.state for t in r.treasury} == {"not-approved"} and all(not t.entries for t in r.treasury)
+
+
+def test_borrowable_not_a_bool_is_not_stated_and_coverage_counts_only_dated_rows():
+    _sample(rows=({**ROW, "borrowable": "false"},))
+    r = supply.evidence("bitcoin", "BTC", NOW)
+    assert r.borrow[0].state == "ok" and r.borrow[0].borrowable is None
+    assert next(s for s in r.sources if s.source_id == "bybit-margin").covered == 1
+    r = supply.evidence("dogecoin", "DOGE", NOW)
+    assert next(s for s in r.sources if s.source_id == "bybit-margin").covered == 0

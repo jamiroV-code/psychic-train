@@ -127,3 +127,14 @@ def test_real_shape_pin():
     assert res.ok and res.requests == 1
     assert {"coin_id", "symbol", "vipLevel", "currency", "borrowable", "hourlyBorrowRate",
             "maxBorrowingAmount"} == set(res.rows[0])
+
+
+def test_only_the_no_vip_tier_is_read_and_symbols_match_any_case(isolated_cache):
+    doc = json.loads(FIX.read_bytes())
+    doc["result"]["vipCoinList"].insert(0, {"vipLevel": "VIP 1", "list": [
+        {"currency": "SOL", "borrowable": True, "hourlyBorrowRate": "0.1", "maxBorrowingAmount": "9"},
+        {"currency": "BTC", "borrowable": False, "hourlyBorrowRate": "0.2", "maxBorrowingAmount": "99"}]})
+    res = adapter.fetch([("bitcoin", "btc"), ("solana", "SOL")],
+                        client_factory=_factory(Rec(httpx.Response(200, json=doc))))
+    assert [r["coin_id"] for r in res.rows] == ["bitcoin"] and res.not_covered == ["solana"]
+    assert (res.rows[0]["maxBorrowingAmount"], res.rows[0]["borrowable"]) == ("3", True)

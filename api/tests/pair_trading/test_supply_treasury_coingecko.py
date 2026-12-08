@@ -146,3 +146,15 @@ def test_real_dpapi_round_trip(monkeypatch):
     monkeypatch.setattr(st, "DEFAULT_CODEC", None)
     run([])
     assert {h["state"] for h in tr.holdings("bitcoin", NOW)} == {"ok"}
+
+
+def test_empty_list_is_not_covered_and_an_unreadable_copy_is_due_again(monkeypatch):
+    def empty(req: httpx.Request):
+        entity = req.url.path.split("/")[-3]
+        return httpx.Response(200, json={"total_holdings": 0, entity: []})
+    c = ctx(lambda: NOW.timestamp(), None, fetchers={tr.SOURCE_ID: client(empty)})
+    tr.collector_jobs()[0].run(c)
+    assert {h["state"] for h in tr.holdings("bitcoin", NOW)} == {"not-covered"}
+    assert tr.due(["bitcoin"], NOW + timedelta(hours=1)) == []
+    monkeypatch.setattr(st, "DEFAULT_CODEC", RaisingCodec())
+    assert tr.due(["bitcoin"], NOW + timedelta(hours=1)) == [("bitcoin", "companies"), ("bitcoin", "governments")]

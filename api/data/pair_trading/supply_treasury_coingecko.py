@@ -71,7 +71,7 @@ def _run(ctx: collector.Context) -> collector.JobResult:
     if not todo:
         return collector.JobResult(ok=True, detail="treasury not due")
     requests, errors = 0, []
-    for cid, entity in todo[:MAX_CALLS]:
+    for cid, entity in todo:                     # `due` caps it at MAX_CALLS
         res = coingecko_client.get(SOURCE_ID, f"/{entity}/public_treasury/{cid}", dict(PARAMS), ctx=ctx,
                                    transport=ctx.fetchers.get(SOURCE_ID))
         requests += res.requests

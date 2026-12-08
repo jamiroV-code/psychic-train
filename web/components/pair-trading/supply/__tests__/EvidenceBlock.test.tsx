@@ -93,6 +93,33 @@ describe("EvidenceBlock", () => {
     expect(container.textContent?.toLowerCase()).not.toMatch(/short interest|supply shock|available supply/);
   });
 
+  it("marks stale rows and says not stated for missing values, never 0", async () => {
+    mount(evidence({
+      borrow: [borrow({ state: "stale", hourly_borrow_rate: null, per_account_borrow_cap: null, borrowable: null })],
+      treasury: [holding({ state: "stale", total_holdings: null,
+                           entries: [{ name: "Holder B", symbol: null, country: null, total_holdings: null,
+                                       total_entry_value_usd: null, percentage_of_total_supply: null }] })],
+    }));
+    const row = await screen.findByTestId("pt-evidence-borrow-bybit-margin");
+    expect(row.textContent).toBe(
+      "Bybit hourly borrow rate (No VIP): not stated · per-account borrow cap: not stated · borrowable: not stated" +
+      " · sample of 2026-12-09 · older than the source's update interval");
+    const comp = screen.getByTestId("pt-evidence-treasury-companies");
+    expect(comp.dataset.state).toBe("stale");
+    expect(comp.textContent).toContain("total not stated");
+    expect(comp.textContent).toContain("older than the source's update interval");
+    expect(comp.querySelectorAll("td")[1].textContent).toBe("not stated");
+    expect(comp.querySelectorAll("td")[3].textContent).toBe("not stated");
+    expect(comp.textContent).not.toMatch(/\b0\b/);
+  });
+
+  it("says when an outage has no earlier sample", async () => {
+    mount(evidence({ borrow: [borrow({ state: "source-unavailable", reason: null, sample_date: null,
+                                       hourly_borrow_rate: null, per_account_borrow_cap: null, borrowable: null })] }));
+    const row = await screen.findByTestId("pt-evidence-borrow-bybit-margin");
+    expect(row.textContent).toContain("source unavailable · no earlier sample");
+  });
+
   it("shows only the HTTP status when the request fails", async () => {
     render(<EvidenceBlock symbol="BTC" fetchEvidence={() => Promise.reject(new Error("API -> 503"))} />);
     expect((await screen.findByTestId("pt-evidence-error")).textContent).toContain("HTTP 503");
