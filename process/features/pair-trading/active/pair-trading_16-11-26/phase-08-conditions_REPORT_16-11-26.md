@@ -53,7 +53,7 @@ Phase 08 registry rows only (registry "Phase 08") plus own lines by transfer: ro
 | CI | PR head `7ef001aa` green; main `d5fe50fd` green | PASS |
 
 Live (2026-12-08): `sync-main` fast-forwarded the live checkout to `09a21f70`; collector restarted 20:41Z on the new code (single instance, heartbeat ok). CoinGecko `month_used` before backfill 1,145 of 9,500.
-Backfill: <result>
+Backfill (Main, 2026-12-08, live checkout `09a21f70`, live cache root): dry run exit 0, then real run 72 stored / 0 failed in 146 s, exit 0 (plan cap 76; the script's own coin list held 72). CoinGecko `month_used` 1,145 -> 1,217 of 9,500. Key read from the user env in-process, never printed.
 
 ## 7 Tests NOT run
 
