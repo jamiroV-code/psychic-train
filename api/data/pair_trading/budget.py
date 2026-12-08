@@ -237,9 +237,21 @@ def _read(host: str) -> dict:
 REPLACE_RETRY_S = 2.0
 
 
+def _write_in_place(data: bytes, path: Path) -> None:
+    """Overwrite `path`'s bytes through one handle (truncate, write, fsync). Windows lets this through a handle that
+    shares write but not delete (every Python `open()`), which is exactly what blocks `os.replace`."""
+    with open(path, "r+b") as fh:
+        fh.truncate(0)
+        fh.write(data)
+        fh.flush()
+        os.fsync(fh.fileno())
+
+
 def write_json_retrying(obj: dict, path: Path) -> None:
     """`cache._atomic_write_json`, retried for up to `REPLACE_RETRY_S`: on Windows `os.replace` fails with
-    `PermissionError` while another process (a `/collection` reader, the snapshot) has the target open for a moment."""
+    `PermissionError` while any other handle on the target lacks FILE_SHARE_DELETE (a lockless reader's Python
+    `open()`, a scanner). Past the window the bytes go in place instead; if that too is denied the error is raised and
+    the caller (holding the host lock) grants nothing, so no counted call is ever lost."""
     deadline = time.monotonic() + REPLACE_RETRY_S
     while True:
         try:
@@ -247,8 +259,9 @@ def write_json_retrying(obj: dict, path: Path) -> None:
             return
         except PermissionError:
             if time.monotonic() > deadline:
-                raise
+                break
             time.sleep(LOCK_SPIN_S)
+    _write_in_place(json.dumps(obj, separators=(",", ":")).encode("utf-8"), path)
 
 
 def _write(host: str, state: dict) -> None:

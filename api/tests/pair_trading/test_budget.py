@@ -206,6 +206,50 @@ def test_a_ledger_write_retries_while_a_reader_holds_the_file(shares, clock, mon
     assert budget.snapshot(clock=clock)["fast.example"].used == 1
 
 
+@pytest.mark.skipif(__import__("os").name != "nt", reason="Windows share-mode semantics")
+def test_a_ledger_write_survives_a_reader_holding_the_file_past_the_retry_window(tmp_path, monkeypatch):
+    """Live 2026-12-08: a handle opened without FILE_SHARE_DELETE (any Python `open()`, a scanner) held longer than
+    the retry window made `os.replace` fail with WinError 5 and the bars job errored. The write must still land."""
+    import os
+    import threading
+    target = tmp_path / "api.bybit.com.json"
+    target.write_text('{"old":1}', encoding="utf-8")
+    monkeypatch.setattr(budget, "REPLACE_RETRY_S", 0.05)
+    with open(target, "rb"):                                  # Python open(): share read|write, no share-delete
+        with pytest.raises(PermissionError):
+            os.replace(_tmp(tmp_path), target)
+        done = threading.Event()
+        threading.Thread(target=lambda: (budget.write_json_retrying({"new": 2}, target), done.set())).start()
+        assert done.wait(5)
+    assert json.loads(target.read_text(encoding="utf-8")) == {"new": 2}
+    assert not list(tmp_path.glob(".api.bybit.com.json.*.tmp"))                # no temp file left behind
+
+
+def _tmp(d):
+    p = d / ".probe.tmp"
+    p.write_text("{}")
+    return p
+
+
+def test_a_ledger_write_that_cannot_land_grants_nothing_and_counts_stay_exact(shares, clock, monkeypatch):
+    """CoinGecko 9,500/month: a grant is only returned once its count is on disk, so a failed write cannot under-count."""
+    for _ in range(2):
+        assert isinstance(_acq(clock, "monthly.example"), budget.Grant)
+
+    def denied(*a, **k):
+        raise PermissionError(5, "Access is denied")
+
+    with monkeypatch.context() as m:
+        m.setattr(budget, "REPLACE_RETRY_S", 0.0)
+        m.setattr(budget.cache, "_atomic_write_json", denied)
+        m.setattr(budget, "_write_in_place", denied)
+        with pytest.raises(PermissionError):
+            _acq(clock, "monthly.example")
+    assert budget.snapshot(clock=clock)["monthly.example"].month_used == 2
+    assert isinstance(_acq(clock, "monthly.example"), budget.Grant)
+    assert budget.snapshot(clock=clock)["monthly.example"].month_used == 3
+
+
 def test_a_wait_past_the_deadline_is_refused_at_once(shares, clock):
     """L3: no sleeping out the whole timeout when the wait cannot end before the deadline."""
     for _ in range(10):
