@@ -16,18 +16,27 @@ from api.scripts.pair_trading_seed import supply as supply_seed
 from api.tests.pair_trading.cg_fakes import FakeCodec
 
 
-@pytest.fixture(scope="module")
-def seeded_facts(tmp_path_factory):
+class _NoDpapi(FakeCodec):
+    """The real codec off Windows for the supply member: DPAPI is not there. (The Phase 04 seed's own off-Windows
+    branch reads `os.name`, so its CoinGecko copies keep the fake codec here.)"""
+    def encode(self, data: bytes) -> bytes:
+        if b'"dated-history"' in data:
+            raise OSError("DPAPI is not available")
+        return super().encode(data)
+
+
+def _seed_all(tmp_path_factory, name: str, codec, on_windows: bool):
     mp = pytest.MonkeyPatch()
     from api.data import cache
     from api.data.pair_trading import identity, sources
-    root = tmp_path_factory.mktemp("seed-supply")
+    root = tmp_path_factory.mktemp(name)
     mp.setattr(cache, "CACHE_ROOT", root)
     cache.bootstrap_cache_dirs()
     mp.setenv(identity.ENV, str(root / "identity.json"))
     mp.setenv(sources.ENV, str(root / "sources.json"))
     mp.setattr(budget, "SHARES_PATH", budget.DEFAULT_SHARES_PATH)
-    mp.setattr(coingecko_store, "DEFAULT_CODEC", FakeCodec())
+    mp.setattr(coingecko_store, "DEFAULT_CODEC", codec)
+    mp.setattr(supply_seed, "ON_WINDOWS", on_windows)
     screen.clear_cache()
     today = datetime.now(timezone.utc).date()
     facts = {"universe": universe.seed(today)}
@@ -35,6 +44,13 @@ def seeded_facts(tmp_path_factory):
     facts["screen"] = screen_seed.seed(today, facts)
     facts["pair"] = pair_seed.seed(today, facts)
     facts["supply"] = supply_seed.seed(today, facts)
+    facts["root"] = root
+    return facts, mp
+
+
+@pytest.fixture(scope="module")
+def seeded_facts(tmp_path_factory):
+    facts, mp = _seed_all(tmp_path_factory, "seed-supply", FakeCodec(), True)
     yield facts
     screen.clear_cache()
     mp.undo()
@@ -67,3 +83,17 @@ def test_check_names_a_removed_state(seeded_facts, path, value, name):
         node = node[k]
     node[path[-1]] = value
     assert supply_seed.check(f) == [name]
+
+
+
+def test_off_windows_without_dpapi_the_supply_day_is_skipped_and_check_passes(tmp_path_factory):
+    """CI (Linux): the DPAPI codec raises; no CoinGecko value is written in clear text and the curated, revision and
+    gap states still come out."""
+    facts, mp = _seed_all(tmp_path_factory, "seed-supply-nodpapi", _NoDpapi(), False)
+    try:
+        f = facts["supply"]
+        assert f["supply_seeded"] is False and supply_seed.check(f) == []
+        assert not list((facts["root"] / "pair_trading" / "supply" / "archive" / "coingecko-supply").rglob("*.json"))
+    finally:
+        screen.clear_cache()
+        mp.undo()
