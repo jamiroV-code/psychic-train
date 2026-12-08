@@ -116,6 +116,7 @@ After each phase, document:
 
 ## Entry Gate
 
+- Freshness rules (added 07-12-26): the plan supplement maps every step to umbrella rules F-1..F-8 (`## Global Constraints` > "Freshness and platform rules for Phases 05-09", RFC-004/005; base `main`). The conditions strip on Screen and Pair registers its CoinGecko rows 5-7 data as `DatasetSpec`(s) (`observe_only`), carries `chart_health`, mounts `<ChartStatus />`; new `collector_jobs.py` lines use the R-4 append form and need a collector restart (owner step); every CoinGecko call through `budget.acquire/report` within 9,500/month. PVL checks this.
 - Phases 02, 03 and 04 are ✅ VERIFIED (and therefore 01).
 - This plan's `## Validate Contract` is written by vc-validate-agent (PVL). Today it is a placeholder, so EXECUTE is blocked.
 - The owner said "ENTER EXECUTE MODE" for Phase 08.
