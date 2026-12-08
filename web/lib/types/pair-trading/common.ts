@@ -64,6 +64,8 @@ export interface SourceStatus {
   unavailable_since: string | null;
   covered: number;
   total: number;
+  /** CR-P06-REASON: one closed reason code (PAIR_TRADING_CLOSED_CODES) or null; never free text. */
+  reason?: string | null;
 }
 
 export interface Coverage {
