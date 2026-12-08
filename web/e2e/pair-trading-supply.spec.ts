@@ -16,6 +16,8 @@ interface SupplyFacts {
   };
   ids: { circ_missing: string; missing_day: string };
   gap: { start: string; end: string; days: number };
+  treasury_seeded: boolean;                                            // Phase 06 Stage 2b
+  evidence: { borrow: Record<string, [string, boolean | null, string | null]> };
 }
 
 function facts(): SupplyFacts {
@@ -118,5 +120,34 @@ test.describe("/pair-trading coin drawer: unlocks and supply", () => {
       return (copy.textContent ?? "").toLowerCase();
     });
     expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
+  });
+
+  // --- Phase 06 Stage 2b: borrow and holdings ---------------------------------------------------------------------
+  test("the Bybit borrow sample is dated with its labels; borrowable=false shown as stated", async ({ page }) => {
+    const { fil, evidence } = facts();
+    await openDrawer(page, fil.symbol);
+    const row = page.locator("[data-testid='pt-evidence-borrow-bybit-margin']");
+    await expect(row).toContainText("Bybit hourly borrow rate (No VIP)");
+    await expect(row).toContainText("per hour");
+    await expect(row).toContainText("per-account borrow cap: 20,000");
+    await expect(row).toContainText("borrowable: yes");
+    await expect(row).toContainText(`sample of ${evidence.borrow.FIL[2]}`);
+    await openDrawer(page, "SUI");
+    await expect(page.getByTestId("pt-evidence-borrow-bybit-margin")).toContainText("borrowable: no");
+  });
+
+  test("an unlisted coin reads not covered; treasury names its state; not-built families are named", async ({ page }) => {
+    await openDrawer(page, "QNT");
+    await expect(page.getByTestId("pt-evidence-borrow-bybit-margin")).toContainText("not covered");
+    for (const entity of ["companies", "governments"]) {
+      // no seed coin is a docs-listed treasury coin, seeded on Windows or not (bitcoin rows are checked by the seeder)
+      await expect(page.getByTestId(`pt-evidence-treasury-${entity}`)).toContainText("via CoinGecko: not covered");
+    }
+    await expect(page.getByTestId("pt-evidence-not-built"))
+      .toHaveText("staking, exchange balances, labelled wallet transfers, buyback and burn: not built: no approved source");
+    await expect(page.getByTestId("pt-evidence-block").getByTestId("pt-coingecko-attribution")).toHaveCount(0);
+    const text = (await page.getByTestId("pt-evidence-block").textContent() ?? "").toLowerCase();
+    expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
+    expect(text).not.toMatch(/short interest|supply shock|available supply/);
   });
 });
