@@ -246,4 +246,13 @@ describe("CollectionStatus", () => {
                           fetchCollection={() => Promise.resolve(collection())} />);
     expect(await screen.findByTestId("pt-collection")).toBeTruthy();
   });
+
+  it("names a conversion source's closed reason code with its phrase (B-l)", async () => {
+    const data = collection();
+    data.sources = [{ source_id: "kraken-spot", label: "Kraken", family: "conversion", state: "ok",
+                      last_success_at: "2026-11-20T12:00:00Z", unavailable_since: null, covered: 1, total: 1,
+                      reason: "rate_limited" }];
+    await show(data);
+    expect(screen.getByTestId("pt-coll-fx-USDT").textContent).toContain("· rate limited");
+  });
 });

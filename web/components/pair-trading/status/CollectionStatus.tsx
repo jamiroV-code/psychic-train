@@ -35,6 +35,37 @@ const HEAD_NUM: CSSProperties = { ...NUM, fontWeight: 600, whiteSpace: "nowrap" 
 const FULL_TEXT: CSSProperties = { whiteSpace: "pre-wrap", wordBreak: "break-all", margin: "4px 0 0" };
 const REASON_MAX = 140;
 
+/** B-l (CR-P06-REASON): one fixed phrase per closed reason code (`PAIR_TRADING_CLOSED_CODES`); an unknown code reads
+ *  "unclassified error". Counts and free text stay in the status file and the log. */
+export const REASON_PHRASE: Record<string, string> = {
+  ok: "",
+  not_started: "not started",
+  collector_stopped: "collector stopped",
+  heartbeat_stale: "collector heartbeat late",
+  missing_api_key: "API key missing",
+  rate_limited: "rate limited",
+  monthly_budget_reached: "monthly request budget reached",
+  budget_exhausted: "request share used up",
+  halted: "requests halted",
+  source_unavailable: "source unavailable",
+  source_stale: "source data old",
+  source_not_approved: "source not approved",
+  archive_gap: "archive gap",
+  archive_flagged: "review needed",
+  unreadable_store: "stored file unreadable",
+  timeout: "timed out",
+  network_error: "network error",
+  http_4xx: "request refused (HTTP 4xx)",
+  http_5xx: "source server error (HTTP 5xx)",
+  corrupt_telemetry: "status file unreadable",
+  unknown_error: "unclassified error",
+};
+
+export function reasonPhrase(code: string | null | undefined): string {
+  if (!code) return "";
+  return Object.prototype.hasOwnProperty.call(REASON_PHRASE, code) ? REASON_PHRASE[code] : "unclassified error";
+}
+
 /** A missing figure reads its state phrase, never a bare 0; a carried value names its state only when the source
  *  heading does not already say it. */
 function cell<T>(v: Sourced<T>, heading: ValueState, show: (x: T) => string = String): string {
@@ -180,7 +211,8 @@ export function CollectionStatus({ fetchData = fetchCollection }: CollectionStat
         const heading = `${q.quote} to US dollar: ${q.source_id ? `${q.source_id} ${q.market}` : "conversion unavailable"}`
           + (src ? ` · ${SOURCE_STATE_PHRASE[src.state]}` : "")
           + (src?.unavailable_since ? ` since ${formatWhen(src.unavailable_since)}` : "")
-          + (src?.last_success_at ? ` · last sweep ${formatWhen(src.last_success_at)}` : "");
+          + (src?.last_success_at ? ` · last sweep ${formatWhen(src.last_success_at)}` : "")
+          + (reasonPhrase(src?.reason) ? ` · ${reasonPhrase(src?.reason)}` : "");
         if (allMissing(q.intervals)) {
           return (
             <p key={q.quote} data-testid={`pt-coll-fx-${q.quote}`}>
