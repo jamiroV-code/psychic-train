@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "coin_id": "the-open-network",
+  "symbol": "GRAM",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "docs.ton.org",
+      "path_prefix": "/",
+      "evidence_url": "https://ton.org/"
+    },
+    {
+      "host": "ton.org",
+      "path_prefix": "/en/",
+      "evidence_url": "https://ton.org/"
+    },
+    {
+      "host": "blog.ton.org",
+      "path_prefix": "/",
+      "evidence_url": "https://ton.org/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://docs.ton.org/foundations/config",
+      "checked_at": "2026-12-08",
+      "reviewer": "CurateB02",
+      "outcome": "no-schedule-stated"
+    },
+    {
+      "url": "https://ton.org/en/freezing-inactive-accounts-of-the-first-miners",
+      "checked_at": "2026-12-08",
+      "reviewer": "CurateB02",
+      "outcome": "not-found"
+    },
+    {
+      "url": "https://blog.ton.org/freezing-inactive-accounts-of-the-first-miners",
+      "checked_at": "2026-12-08",
+      "reviewer": "CurateB02",
+      "outcome": "not-found"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B02",
+    "approved_on": "2026-12-08",
+    "approved_by": "owner",
+    "content_sha256": "6dd1a4db615cc9b61cd587addca3bec9d0ff33fb136988947416a39147c38857",
+    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b02 (owner 2026-12-08: \"approve B02 as ticked\")"
+  }
+}

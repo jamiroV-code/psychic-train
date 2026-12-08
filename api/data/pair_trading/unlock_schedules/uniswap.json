@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "uniswap",
+  "symbol": "UNI",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "blog.uniswap.org",
+      "path_prefix": "/",
+      "evidence_url": "https://uniswap.org/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://blog.uniswap.org/uni",
+      "checked_at": "2026-12-08",
+      "reviewer": "CurateB02",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B02",
+    "approved_on": "2026-12-08",
+    "approved_by": "owner",
+    "content_sha256": "ec6ee5c781c60b40c7c7ded565503c34826a7b59eb2d5694b30de7bfb122380a",
+    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b02 (owner 2026-12-08: \"approve B02 as ticked\")"
+  }
+}

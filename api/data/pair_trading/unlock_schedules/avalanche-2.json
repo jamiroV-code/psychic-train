@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "coin_id": "avalanche-2",
+  "symbol": "AVAX",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "build.avax.network",
+      "path_prefix": "/docs/",
+      "evidence_url": "https://www.avax.network/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://build.avax.network/docs/primary-network/avax-token",
+      "checked_at": "2026-12-08",
+      "reviewer": "CurateB02",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "staking-rewards",
+      "kind": "rate-based-issuance",
+      "valid_from": "2026-12-08",
+      "rate_percent": null,
+      "rate_text": null,
+      "rate_base": "as-stated",
+      "rate_base_text": "Reward = (SupplyCap − CurrentSupply) × StakedAmount / CurrentSupply × MintingRate × StakingDuration / MintingPeriod",
+      "rate_base_source_url": null,
+      "stated_rule": {
+        "rule_text": "MintingRate = MinConsumptionRate + (MaxConsumptionRate − MinConsumptionRate) × StakingDuration / MintingPeriod; MaxConsumptionRate 12%, MinConsumptionRate 10%, dropping to 7.5%; SupplyCap 720M AVAX",
+        "initial_rate_percent": null,
+        "yearly_change_percent": null,
+        "floor_rate_percent": null,
+        "source_url": "https://build.avax.network/docs/primary-network/avax-token"
+      },
+      "stated_base": null,
+      "recipient_label": "The protocol rewards validators for good behavior by minting them AVAX rewards at the end of their staking period.",
+      "recipient_label_source_url": "https://build.avax.network/docs/primary-network/avax-token",
+      "source_url": "https://build.avax.network/docs/primary-network/avax-token",
+      "source_published_on": null,
+      "checked_at": "2026-12-08",
+      "reviewer": "CurateB02"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B02",
+    "approved_on": "2026-12-08",
+    "approved_by": "owner",
+    "content_sha256": "3a663e61dd746a441678de744d448844d1f9f96de6b9b6db918af5c972131ea9",
+    "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_REPORT_16-11-26.md#stage-1-b02 (owner 2026-12-08: \"approve B02 as ticked\")"
+  }
+}
