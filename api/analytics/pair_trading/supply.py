@@ -13,12 +13,13 @@ from datetime import date, datetime, timezone
 from api.analytics.pair_trading import unlock_measures, unlock_revisions
 from api.analytics.pair_trading.unlock_revisions import CURATED, RATE_KIND, Snapshot
 from api.data.pair_trading import coingecko_store, sources, supply_archive, unlock_schedules
+from api.data.pair_trading import supply_borrow_bybit, supply_store, supply_treasury_coingecko   # Phase 06 S2b
 from api.models.pair_trading.common import Provenance, SourceStatus, Sourced
 from api.models.pair_trading.events import EventRecord
-from api.models.pair_trading.supply import (CoinCoverage, CurationState, EmissionRate, RateIssuance,
-                                            ScheduleCoverage, SupplyCoverageResponse, SupplyRevisionsResponse,
-                                            SupplyUnlocksResponse,
-                                            UnlockEvent)
+from api.models.pair_trading.supply import (BorrowSample, CoinCoverage, CurationState, EmissionRate,
+                                            NotBuiltFamily, RateIssuance, ScheduleCoverage, SupplyCoverageResponse,
+                                            SupplyEvidenceResponse, SupplyRevisionsResponse, SupplyUnlocksResponse,
+                                            TreasuryEntry, TreasuryHolding, UnlockEvent)
 
 SUPPLY = unlock_measures.SUPPLY_SOURCE
 SUPPLY_SOURCES = (CURATED, SUPPLY, "unlock-page-watch", "xrpl-escrow")
@@ -243,3 +244,81 @@ def status_rows(now: datetime) -> list[SourceStatus]:
     covered = {CURATED: sum(1 for r in man.values() if r.get("effective"))}
     return sources.status_rows(total=len(man), covered=covered, now=now, rows=rows)
 
+
+
+# --- Phase 06 Stage 2b (S2-F1): supply evidence -------------------------------------------------------------------
+
+BORROW_LABEL = "Bybit hourly borrow rate (No VIP)"
+CAP_LABEL = "per-account borrow cap"
+EVIDENCE_SOURCES = (supply_borrow_bybit.SOURCE_ID, supply_treasury_coingecko.SOURCE_ID)
+NOT_BUILT = ("staking", "exchange-balances", "labelled-transfers", "buyback-burn")   # CR-P06-2B: no approved source
+
+
+def _code(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    from api.data.supervisor_adapters import sanitize_pair_trading_reason
+    return sanitize_pair_trading_reason(raw)
+
+
+def _num(v) -> float | None:
+    try:
+        return float(v) if v is not None and not isinstance(v, bool) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _borrow(coin_id: str, now: datetime) -> BorrowSample:
+    sid = supply_borrow_bybit.SOURCE_ID
+    base = dict(venue_id=sid, label=BORROW_LABEL, cap_label=CAP_LABEL, sample_date=None, fetched_at=None,
+                last_good_date=None, borrowable=None, hourly_borrow_rate=None, per_account_borrow_cap=None)
+    if not sources.permits(sid, "display"):
+        return BorrowSample(state="not-approved", reason="source_not_approved", **base)
+    got = supply_store.latest(sid)
+    status = sources._read_status(sid) or {}
+    if status.get("unavailable_since"):
+        return BorrowSample(state="source-unavailable", reason=_code(status.get("reason")) or "source_unavailable",
+                            **{**base, "last_good_date": got[0].isoformat() if got else None})
+    if got is None:
+        return BorrowSample(state="not-collected-yet", **base)
+    day, doc = got
+    dated = {**base, "sample_date": day.isoformat(), "fetched_at": doc.get("fetched_at")}
+    row = next((r for r in doc.get("rows") or [] if isinstance(r, dict) and r.get("coin_id") == coin_id), None)
+    if row is None:
+        return BorrowSample(state="not-covered", **dated)
+    limit = sources.get(sid).stale_after_seconds
+    fetched = doc.get("fetched_at")
+    stale = bool(limit and fetched and (now - coingecko_store.parse_time(fetched)).total_seconds() > limit)
+    return BorrowSample(state="stale" if stale else "ok", reason="source_stale" if stale else None,
+                        **{**dated, "borrowable": row.get("borrowable") if isinstance(row.get("borrowable"), bool)
+                           else None, "hourly_borrow_rate": _num(row.get("hourlyBorrowRate")),
+                           "per_account_borrow_cap": _num(row.get("maxBorrowingAmount"))})
+
+
+def _treasury(coin_id: str, now: datetime) -> list[TreasuryHolding]:
+    tr = supply_treasury_coingecko
+    if not sources.permits(tr.SOURCE_ID, "display"):
+        return [TreasuryHolding(entity=e, state="not-approved", reason="source_not_approved", fetched_at=None,
+                                label=coingecko_store.LABEL, page_limit=tr.PARAMS["per_page"], total_holdings=None,
+                                entries=[]) for e in tr.ENTITIES]
+    out = []
+    for h in tr.holdings(coin_id, now):
+        entries = [TreasuryEntry(**{k: e.get(k) for k in tr.ENTRY_FIELDS}) for e in h["entries"]
+                   if isinstance(e.get("name"), str)]
+        out.append(TreasuryHolding(entity=h["entity"], state=h["state"], reason=_code(h["reason"]),
+                                   fetched_at=h["fetched_at"], label=h["label"], page_limit=tr.PARAMS["per_page"],
+                                   total_holdings=_num(h["total_holdings"]), entries=entries))
+    return out
+
+
+def evidence(coin_id: str, symbol: str, now: datetime) -> SupplyEvidenceResponse:
+    """Borrow (Bybit), treasury (CoinGecko row 8) and the families not built, each dated or a named state."""
+    rows = {sid: r for sid, r in sources.load().items() if sid in EVIDENCE_SOURCES}
+    borrow = _borrow(coin_id, now)
+    treasury = _treasury(coin_id, now)
+    covered = {supply_borrow_bybit.SOURCE_ID: int(borrow.state in ("ok", "stale")),
+               supply_treasury_coingecko.SOURCE_ID: int(any(t.state in ("ok", "stale") for t in treasury))}
+    return SupplyEvidenceResponse(
+        coin_id=coin_id, symbol=symbol, borrow=[borrow], treasury=treasury,
+        not_built=[NotBuiltFamily(family=f, state="not-built", reason="no-approved-source") for f in NOT_BUILT],
+        generated_at=_iso(now), sources=sources.status_rows(total=1, covered=covered, now=now, rows=rows))

@@ -224,3 +224,62 @@ class SupplyCoverageResponse(BaseModel):
     generated_at: str
     sources: list[SourceStatus]
     chart_health: ChartHealth | None = None
+
+
+# --- Phase 06 Stage 2b (S2-F1): `/supply/evidence` ----------------------------------------------------------------
+
+EvidenceState = Literal["ok", "stale", "not-covered", "not-collected-yet", "source-unavailable", "not-approved"]
+
+
+class BorrowSample(BaseModel):
+    """One venue's newest daily sample for one coin. The rate is per hour at the stated VIP level; the cap is a
+    per-account limit, not a pool size. Missing = a named state with `None` values, never 0."""
+    venue_id: str
+    label: str                                 # "Bybit hourly borrow rate (No VIP)"
+    cap_label: str                             # "per-account borrow cap"
+    state: EvidenceState
+    reason: str | None = None                  # one PAIR_TRADING_CLOSED_CODES code
+    sample_date: str | None                    # UTC day of the sample shown (or that named the coin not covered)
+    fetched_at: str | None
+    last_good_date: str | None                 # newest stored sample during an outage
+    borrowable: bool | None                    # as the venue states it
+    hourly_borrow_rate: float | None
+    per_account_borrow_cap: float | None
+
+
+class TreasuryEntry(BaseModel):
+    name: str = Field(json_schema_extra=_SOURCE_TEXT)     # the holder's own name, verbatim via CoinGecko
+    symbol: str | None = None
+    country: str | None = None
+    total_holdings: float | None = None
+    total_entry_value_usd: float | None = None
+    percentage_of_total_supply: float | None = None
+
+
+class TreasuryHolding(BaseModel):
+    """Public treasury holdings of one entity type, dated, "via CoinGecko"; page 1 only (the largest `page_limit`)."""
+    entity: Literal["companies", "governments"]
+    state: EvidenceState
+    reason: str | None = None
+    fetched_at: str | None
+    label: str                                 # "via CoinGecko"
+    page_limit: int
+    total_holdings: float | None
+    entries: list[TreasuryEntry]
+
+
+class NotBuiltFamily(BaseModel):
+    family: Literal["staking", "exchange-balances", "labelled-transfers", "buyback-burn"]
+    state: Literal["not-built"]
+    reason: Literal["no-approved-source"]
+
+
+class SupplyEvidenceResponse(BaseModel):
+    coin_id: str
+    symbol: str
+    borrow: list[BorrowSample]
+    treasury: list[TreasuryHolding]
+    not_built: list[NotBuiltFamily]
+    generated_at: str
+    sources: list[SourceStatus]
+    chart_health: ChartHealth | None = None

@@ -67,3 +67,23 @@ def test_unknown_and_malformed_coin(world, path):
     assert client.get(f"{BASE}{path}", params={"coin": "ZZZZ"}).status_code == 404
     assert client.get(f"{BASE}{path}", params={"coin": "shib!"}).status_code == 422
     assert client.get(f"{BASE}{path}").status_code == 422
+
+
+# --- Phase 06 Stage 2b, S2-F1: /supply/evidence --------------------------------------------------------------------
+
+def test_evidence_shape_and_named_states(world):
+    r = client.get(f"{BASE}/evidence", params={"coin": "SHIB"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["generated_at"] == "2026-11-29T06:00:00Z" and body["chart_health"] is None
+    assert {s["source_id"] for s in body["sources"]} == {"bybit-margin", "coingecko-treasury"}
+    assert body["coin_id"] == "shiba-inu" and body["symbol"] == "SHIB"
+    assert [b["state"] for b in body["borrow"]] == ["not-collected-yet"]
+    assert {t["state"] for t in body["treasury"]} == {"not-covered"}
+    assert {f["family"] for f in body["not_built"]} == {"staking", "exchange-balances", "labelled-transfers",
+                                                        "buyback-burn"}
+
+
+def test_evidence_unknown_and_malformed_coin(world):
+    assert client.get(f"{BASE}/evidence", params={"coin": "ZZZZ"}).status_code == 404
+    assert client.get(f"{BASE}/evidence", params={"coin": "shib!"}).status_code == 422
