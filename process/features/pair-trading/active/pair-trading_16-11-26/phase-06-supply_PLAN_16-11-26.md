@@ -1497,3 +1497,41 @@ Live archive: `C:/Users/jamir/AppData/Local/my_site/data/cache/pair_trading/supp
 - **Q8 Display approval.** Extend `display` on `curated-unlock-schedules` and `coingecko-supply` (CoinGecko figures labelled "via CoinGecko", layout attribution covers the rest). **Recommend: yes.**
 
 No blocker for PVL of slice 2a; 2b blocked on Q2/Q3/Q6.
+
+## Validate Contract (Stage 2a, 08-12-26)
+
+Independent PVL (worker P06S2aPVL), read-only on branch `claude/pair-trading-rfc005-rules` (base `f1512e4c`). Scope per owner 08-12-26: S2R-5 steps 3-9 + 13, plus the granted `SourceStatus.reason` (step 2 content) as the prerequisite of step 8. Verified on code: `SourceStatus` at `common.py:79` has no `reason`; `sources.record_status(reason=)` (`sources.py:149`) and `status_rows` (`:182`) exist; `supply_archive.write_member/read_day/dates/gaps` exist; `PAIR_TRADING_CLOSED_CODES`/`sanitize_pair_trading_reason` at `supervisor_adapters.py:758/799`; all supply model/analytics/router/web files absent (correctly "create"); guard, no_verdict, `test_common_envelope.py`, `test_sources_gate.py`, `routers/test_pair_trading_freshness.py`, `CollectionStatus.test.tsx`, `pair-trading-screen.spec.ts` exist; `build:islands` script exists.
+
+### Gate commands (EVL, run in this order; targeted per step, all once at 2a close)
+
+`PT=api/tests/pair_trading`
+1. `uv run --project api pytest $PT/test_common_envelope.py $PT/test_supply_models.py $PT/test_unlock_measures.py $PT/test_unlock_kinds.py $PT/test_unlock_flags.py $PT/test_unlock_events.py $PT/test_unlock_revisions.py $PT/test_supply_router.py $PT/test_seed_supply.py $PT/test_sources_gate.py $PT/test_supply_archive_script.py api/tests/routers/test_pair_trading_freshness.py -q`
+2. Guards + no-verdict: `uv run --project api pytest api/tests/tooling_guards/test_freshness_coverage_guards.py $PT/test_no_verdict_contract.py -q`
+3. Pair Trading package regression: `uv run --project api pytest api/tests/pair_trading -q`
+4. `pnpm --filter web exec vitest run web/components/pair-trading/supply/__tests__ web/components/pair-trading/__tests__/CollectionStatus.test.tsx web/components/pair-trading/__tests__/SectionStatus.test.tsx web/lib/__tests__/freshness-coverage-guard.test.ts` (SectionStatus.test.tsx is NEW; S2R-5 step 8 glob `SectionStatus*.test.tsx` matches nothing today)
+5. `pnpm --filter web exec tsc --noEmit --incremental false`
+6. `pnpm --filter web build:islands` then `pnpm --filter web exec next build`
+7. E2E: `cd web && SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-supply pair-trading-screen`
+8. Owner-PC preview (owner runs, agent reads): coin drawer on `/pair-trading` shows the unlock block from the live archive read-only; revisions list only the 11-27->11-28 pair and shows 11-29..12-06 as `archive_gap` (no 0, no back-fill, no interpolated revision across the gap); a source with a recorded watcher reason shows "review needed" (closed code `archive_flagged`) and no counts; no verdict words; one `<CoinGeckoAttribution />` on the page.
+
+### Acceptance (observable)
+- Every supply response has `sources`, `generated_at`, `chart_health` and passes `no_verdict.schema_problems`; missing = named state, never 0.
+- Test `test_unlock_revisions.py` has the D1 gap case (days 1, 2, 11) asserting a recorded gap and no revision across it; E2E seed includes a gap day and the spec asserts the gap label.
+- Tests write only under the `tmp_path` cache root (`isolated_cache` fixture in `api/tests/conftest.py`, not `$PT/conftest.py` as S2R-6 says); live archive never opened for write.
+- Diff touches only S2R-4 "New" files plus granted lines: `common.py`/`common.ts` (`reason`), `sources.py` (one line), guard (one `PAGE_ROUTER_CONTRACTS` line), `supervisor_adapters.py` (one sanitize rule), `__init__.py`, `seed_e2e_pair_trading.py`, `no_verdict.py`/`test_no_verdict_contract.py`, `CoinDetail.tsx` (one import + mount), `SectionStatus.tsx`/`CollectionStatus.tsx` + tests, `sources.json` `display` on 2 sources. Not touched: `dataset_registry.py`, `layout.tsx`, `supply_archive.py`, `collector_jobs.py`, `freshness-coverage-guard.test.ts`, family adapters/`supply_store.py` (2b).
+
+### Baseline
+`f1512e4c`: pytest 7106 passed / 34 skipped / 13 deselected / 2 failed (pre-existing, non-Pair: `test_browser_session.py::test_real_reddit_day_guard_cli_vs_worker_atomic_and_survives_restart`, `test_seed_narrative_fixture.py::test_seed_writes_what_the_manifest_says_via_the_real_readers`); vitest 924 in 97 files. Pass = counts only rise, no new failure.
+
+### Findings
+- PVL-1 (Medium): `kind_text` as `SOURCE_TEXT_FIELDS` needs a REF 13 listing "granted first" (S2R-4); not among the 08-12-26 grants. Owner/contract owner must grant or `kind_text` must be a closed computed code checked by word lists.
+- PVL-2 (Medium): `reason` change requires a REF 4/15 entry by the contract owner; grant covers code files, REF entry not yet written. Must land before step 8.
+- PVL-3 (Low): step 8 vitest target `SectionStatus*.test.tsx` does not exist; marked NEW above.
+- PVL-4 (Low): S2R-6 cites isolation fixture in `$PT/conftest.py`; it is in `api/tests/conftest.py`.
+- PVL-5 (Low): 2a had no owner-PC preview gate nor gap-display acceptance; added above (gate 8).
+- PVL-6 (Info): Q1 (register daily archive task) still open; collector task Ready, not Running. Not a 2a code blocker, but new days will not accrue.
+- F-1..F-8: mapping S2R-3 consistent with code (D4/D5/D6/D11 confirmed); no new DatasetSpec, no second attribution, no chart.
+
+- Fix cycle 1 (08-12-26, owner answers): PVL-1 closed by CR-P06-KINDCODE (`kind_text` becomes a closed computed code under the word-list checks; drop it from `SOURCE_TEXT_FIELDS` in S2-F4); PVL-2 closed by REF 4 + CR-P06-REASON; PVL-3/4 recorded (executor creates `SectionStatus.test.tsx`; isolation fixture is `api/tests/conftest.py`); PVL-5 added in gate 8; PVL-6 stale: `mysite-pair-archive` is registered on `<DataRoot>\cache` and ran 2026-12-07 12:00 rc 0; collector start is an owner PC step, not a code gate.
+
+Gate: PASS

@@ -145,6 +145,7 @@ class SourceStatus(BaseModel):
     state: Literal["ok", "stale", "unavailable", "not-approved", "not-collected-yet"]
     last_success_at: str | None; unavailable_since: str | None
     covered: int; total: int     # coins covered / universe size
+    reason: str | None = None    # CR-P06-REASON (08-12-26): one PAIR_TRADING_CLOSED_CODES code only (sanitize_pair_trading_reason); "review needed" -> "archive_flagged"; never raw text, counts, paths or URLs; None = no reason
 
 class Coverage(BaseModel):
     shown: int; hidden: int; unavailable: int; total: int
@@ -782,6 +783,8 @@ Changes from the owner decisions and Main's rulings of 2026-11-29 on the Phase 0
 - CR-P04-3 (29-11-26, Main as contract coordinator, Q-P04-3 = A): section 8.3 adds read_usd_markets_many (Phase 04, by registry transfer of bar_store.py, add only; existing functions unchanged).
 - CR-P04-4 (29-11-26, Main as contract coordinator, Q-P04-4 = C): co_movement.py adds leg_rows (Phase 04, by registry transfer, add only; existing functions unchanged).
 - Phase 04 PVL wording follow-up (29-11-26, contract owner on Main's request): section 8.3 signatures name the `now=` keyword the code has (`read_bars`, `read_usd_bars`; `read_usd_bars_many` and `read_usd_markets_many` already did); section 16.4 row 2 (tickers) keeps only the newest copy per coin, written with `coingecko_store.replace_newest`, with no per-coin prune (rows 3, 6, 7 and 8 unchanged).
+- CR-P06-REASON (08-12-26, owner grant, Phase 06 Stage 2a, backlog B-l): section 4 `SourceStatus` adds `reason: str | None = None` (`api/models/pair_trading/common.py`, `web` `common.ts`), filled only with a `PAIR_TRADING_CLOSED_CODES` code; the watcher's "review needed" maps to `archive_flagged`; counts stay in the status file and the log. Supersedes the "status file and log only" note in 12.1 for the code; the free-text reason stays off the API.
+- CR-P06-KINDCODE (08-12-26, owner choice for PVL-1): `kind_text` is not a source-text field; Stage 2a exposes a closed computed kind code checked by the REF 13 word lists. The REF 13 source-text list is unchanged.
 
 ## 16. CoinGecko free plan (19-11-26)
 
