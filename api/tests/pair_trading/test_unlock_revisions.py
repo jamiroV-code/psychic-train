@@ -78,6 +78,7 @@ def test_not_effective_day_is_stated_and_skipped():
     assert [(g.kind, g.start, g.days) for g in h.gaps] == [("not_effective", "2026-11-28", 1)]
     (r,) = h.revisions
     assert (r.earlier.tokens, r.later.tokens, r.first_seen_on) == ("100", "110", "2026-11-29")
+    assert r.gap_days == 0                     # 11-28 was archived (not effective), not a day without archive
 
 
 def test_events_before_the_first_effective_snapshot_are_reconstructed_and_revision_reaches_the_timeline():

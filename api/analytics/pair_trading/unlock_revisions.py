@@ -76,11 +76,13 @@ def _rate_key(ev: dict) -> tuple:
             None if base is None else base.get("amount"), base is None)
 
 
-def diff(coin_id: str, earlier: dict, later: dict, earlier_on: date, later_on: date) -> list[UnlockRevision]:
-    """Revision records between two effective snapshots of one coin's entry, `event_id` order."""
+def diff(coin_id: str, earlier: dict, later: dict, earlier_on: date, later_on: date,
+         gap_days: int | None = None) -> list[UnlockRevision]:
+    """Revision records between two effective snapshots of one coin's entry, `event_id` order. `gap_days` is the
+    number of days without archive between them; None counts every calendar day between as missing."""
     a = {e["event_id"]: e for e in earlier.get("events") or [] if isinstance(e, dict) and "event_id" in e}
     b = {e["event_id"]: e for e in later.get("events") or [] if isinstance(e, dict) and "event_id" in e}
-    gap = (later_on - earlier_on).days - 1
+    gap = (later_on - earlier_on).days - 1 if gap_days is None else gap_days
     out: list[UnlockRevision] = []
 
     def rec(eid, change, ea, eb):
@@ -129,9 +131,11 @@ def history(coin_id: str, now: datetime) -> History:
     if not eff:
         return History(None, snaps[-1].day if snaps else None, [], [])
     first = eff[0].day
+    archived_days = {s.day for s in snaps}
     revs: list[UnlockRevision] = []
     for x, y in zip(eff, eff[1:]):
-        revs.extend(diff(coin_id, x.entry, y.entry, x.day, y.day))
+        missing = sum(1 for i in range(1, (y.day - x.day).days) if x.day + timedelta(days=i) not in archived_days)
+        revs.extend(diff(coin_id, x.entry, y.entry, x.day, y.day, missing))
     gaps: list[ArchiveGap] = []
     archived = {s.day: s for s in snaps if s.day >= first}
     d, last = first, snaps[-1].day
