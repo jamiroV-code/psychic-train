@@ -21,6 +21,7 @@ const CHART_COMPONENT_FILES = [
   "components/pair-trading/screen/ScreenChart.tsx",
   "components/pair-trading/co-movement/CoMoveBlock.tsx",
   "components/pair-trading/pair/PairCharts.tsx",
+  "components/pair-trading/conditions/ConditionsStrip.tsx",
 ];
 
 function walkFiles(dir: string, suffix: string): string[] {
