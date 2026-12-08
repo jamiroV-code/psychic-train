@@ -17,6 +17,7 @@ from api.models.pair_trading.collection import CollectionResponse
 from api.models.pair_trading.pair import PairActivityResponse, PairContextResponse, PairResponse
 from api.models.pair_trading.screen import CoMoveGridResponse, CoMoveResponse, CoMoveRow, ScreenResponse
 from api.models.pair_trading.supply import SupplyCoverageResponse, SupplyRevisionsResponse, SupplyUnlocksResponse
+from api.models.pair_trading.supply import SupplyEvidenceResponse                                    # Phase 06 S2b
 from api.models.pair_trading.universe import IdentityResponse, SectionResponse, UniverseResponse
 from api.models.pair_trading.conditions import (AggregatePricesResponse, ConditionsMarketResponse,   # Phase 08
                                                 ConditionsResponse)                                 # Phase 08
@@ -41,6 +42,7 @@ SOURCE_TEXT_FIELDS: frozenset[tuple[str, str]] = frozenset({
     ("RateIssuance", "rate_base_text"),                                                  # Phase 06
 })
 SOURCE_TEXT_FIELDS |= {("CategoryFigures", "name")}            # Phase 08: CoinGecko's own category name (row 7)
+SOURCE_TEXT_FIELDS |= {("TreasuryEntry", "name")}              # Phase 06 S2b: holder's own name via CoinGecko (row 8)
 
 SECTION_PREFIX = "/api/pair-trading/"
 SECTION_MODELS: tuple[type[BaseModel], ...] = (SectionResponse, UniverseResponse, IdentityResponse,
@@ -77,6 +79,8 @@ SEEDED_REQUESTS += tuple(("/api/pair-trading/conditions", {"tf": tf})           
                          for tf in ("1m", "5m", "15m", "1h", "4h", "1d")) + (("/api/pair-trading/conditions", {}),)
 SEEDED_REQUESTS += (("/api/pair-trading/conditions/market", {}),                                    # Phase 08
                     ("/api/pair-trading/conditions/aggregate-prices", {}))                           # Phase 08
+SECTION_MODELS += (SupplyEvidenceResponse,)                                                         # Phase 06 S2b
+SEEDED_REQUESTS += (("/api/pair-trading/supply/evidence", {"coin": "SHIB"}),)                         # Phase 06 S2b
 
 # Co-movement word list (REF 13, CR-CM-1): on top of the lists above, for the co-movement models and endpoints.
 # "Past data only; not a forecast." is rendered copy, never a payload value, so "forecast" is not listed here.

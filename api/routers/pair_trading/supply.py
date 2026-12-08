@@ -1,5 +1,5 @@
 """`/supply/unlocks`, `/supply/unlocks/revisions`, `/supply/coverage` (Phase 06 Stage 2a, S2-F2; contracts REF 10
-row 06, 12). Archive reads only; no provider call inside a request.
+row 06, 12) and `/supply/evidence` (Stage 2b, S2-F1). Archive and store reads only; no provider call inside a request.
 
 `coin` is a symbol of the Pair Trading list (the Screen's pattern): 422 when malformed, 404 when not in the list or
 without a CoinGecko id. No prefix here: the section router holds `/api/pair-trading`.
@@ -12,7 +12,8 @@ from fastapi import APIRouter, HTTPException, Query
 
 from api.analytics.pair_trading import supply as supply_analytics
 from api.data.pair_trading import universe as universe_data
-from api.models.pair_trading.supply import SupplyCoverageResponse, SupplyRevisionsResponse, SupplyUnlocksResponse
+from api.models.pair_trading.supply import (SupplyCoverageResponse, SupplyEvidenceResponse, SupplyRevisionsResponse,
+                                            SupplyUnlocksResponse)
 from api.routers.pair_trading.screen import SYMBOL_PATTERN
 
 router = APIRouter()
@@ -50,3 +51,10 @@ def supply_coverage() -> SupplyCoverageResponse:
     now = _now()
     symbols = {c.coin_id: c.symbol for c in universe_data.load(now.date()).coins if c.coin_id}
     return supply_analytics.coverage(now, symbols)
+
+
+@router.get("/supply/evidence", response_model=SupplyEvidenceResponse)
+def supply_evidence(coin: str = Query(..., pattern=SYMBOL_PATTERN)) -> SupplyEvidenceResponse:
+    """Phase 06 Stage 2b: dated borrow sample (Bybit), treasury holdings (via CoinGecko), families not built."""
+    now = _now()
+    return supply_analytics.evidence(_coin(coin, now), coin, now)

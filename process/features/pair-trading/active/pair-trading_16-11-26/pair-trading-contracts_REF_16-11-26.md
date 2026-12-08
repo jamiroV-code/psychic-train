@@ -259,10 +259,10 @@ Candidate sources and owning phase (all `pending`; hosts marked NEW have no call
 | unlocks: cited-page watcher | Once a day, each URL cited by approved entries; only status, `ETag`, `Last-Modified` and a body hash are kept, never the page (row `unlock-page-watch`) | the project domains cited by approved entries (NEW), listed in the row's `hosts` and approved batch by batch | 06 Stage 1 | Section 12.1. Robots respected; a bot check or refusal is never worked around (D-16). |
 | unlocks: on-chain evidence | XRPL `account_objects` with `type: escrow` for Ripple's escrow accounts (row `xrpl-escrow`); another chain only where a schedule is provable on chain, each with its own approval | candidate `xrplcluster.com` (NEW) | 06 Stage 1 | Section 12.1. Evidence check only; never the schedule. |
 | supply inputs: circulating and maximum supply (CR-06-1) | Chosen 17-11-26: B, CoinGecko `GET /coins/markets` by CoinGecko id list, row `coingecko-supply`, with a free Demo key (section 12.1). A (the emissions files' own figures) is dropped with the emissions source | `api.coingecko.com` (EXISTING caller: attention jobs) | 06 Stage 1 | Section 12.1. |
-| supply: exchange balances | DefiLlama `protocol/{exchange}` | `api.llama.fi` (EXISTING caller: `attention/defillama.py`) | 06 | Disclosed wallets only. |
-| supply: staking | Each chain's own public endpoint | per chain (NEW) | 06 | One approval per chain endpoint. |
-| supply: borrow | Bybit and OKX documented margin endpoints | `api.bybit.com`, `www.okx.com` (NEW) | 06 | Venue hosts: section 9 applies. |
-| supply: labelled transfers, buyback/burn | Research unresolved: earlier research did not identify a free structured source; that is not proof none exists | - | 06 | Phase 06 research continues the search and reads terms (read-only); blockers B-4 / B-5 in the umbrella. |
+| supply: exchange balances | DefiLlama `protocol/{exchange}` | `api.llama.fi` (EXISTING caller: `attention/defillama.py`) | 06 | Not built: no approved source (owner 2026-12-08, Q10; CR-P06-2B). Row `defillama-exchange-balances` stays `pending`, never called. |
+| supply: staking | Each chain's own public endpoint | per chain (NEW) | 06 | Not built: no approved source (owner 2026-12-08, Q9/Q14; CR-P06-2B). No row added. |
+| supply: borrow | Bybit documented margin endpoint (`bybit-margin`, approved 2026-12-08); OKX rejected 2026-12-08 (terms 9.4) | `api.bybit.com` (EXISTING row) | 06 | Venue hosts: section 9 applies. CR-P06-2B. |
+| supply: labelled transfers, buyback/burn | Not built: no approved source (owner 2026-12-08; B-4 / B-5 closed as not built; CR-P06-2B) | - | 06 | No adapter, no row. |
 | headlines | Publisher feeds (about a dozen) | per publisher (NEW) | 05 | One approval per publisher; terms not yet read. |
 | announcements | Bybit, OKX, KuCoin, Bitget, Bithumb documented endpoints | per venue (NEW) | 05 | Venue hosts: section 9 applies. |
 | governance | Snapshot GraphQL | `hub.snapshot.org` (NEW) | 07 | Section 11.2. |
@@ -280,6 +280,8 @@ Approval status (owner decisions 2026-11-17; the executing phase writes each row
 | `coingecko-supply` | `api.coingecko.com` | approved | collect, retain; `retain_raw` no; display asked at Phase 06 Stage 2 | 2026-11-17 | `phase-06-supply_REPORT_16-11-26.md` | `/coins/markets` with a free Demo key (`key_required` true; section 14); daily 12:00 local with catch-up |
 | `curated-unlock-schedules` | none (repo file) | approved | collect (read the repo's own folder), retain; the exact bytes of the reviewed file are archived (our own content, so `retain_raw` does not apply); display asked at Phase 06 Stage 2; each coin entry approved by the owner per batch | 2026-11-18 | `phase-06-supply_REPORT_16-11-26.md` | owner's choice of unlock source |
 | `unlock-page-watch` | the cited project domains; `hosts` grow with each approved batch | approved | collect (`HEAD`, or `GET` hashed and discarded), retain (metadata only); `retain_raw` no; display no | 2026-11-18 | `phase-06-supply_REPORT_16-11-26.md` | a host is called only after its batch is approved and only where robots allow |
+| `bybit-margin` | `api.bybit.com` (existing `budget_shares.json` row, share 50 requests / 5 s, unchanged) | approved | collect, retain, display; `retain_raw` no | 2026-12-08 | `phase-06-supply_PLAN_16-11-26.md` Stage 2b supplement (Q11; CR-P06-2B) | keyless `GET /v5/spot-margin-trade/data?vipLevel=No VIP`, 1 call a day from the archive task through `budget.acquire/report`; shown as "Bybit hourly borrow rate (No VIP)" and "per-account borrow cap", never as available supply |
+| `okx-margin` | `www.okx.com` | rejected | - | 2026-12-08 | `phase-06-supply_PLAN_16-11-26.md` Stage 2b supplement (Q12; CR-P06-2B) | OKX API Agreement 9.4 forbids display of Market Data (public endpoints included) to third parties without written consent; no `budget_shares.json` row |
 | `xrpl-escrow` | one XRPL public server (candidate `xrplcluster.com`) | pending | proposed: collect, retain; `retain_raw` no; display no in Stage 1 | decision 2026-11-18 (on-chain checks, XRP first) | `phase-06-supply_REPORT_16-11-26.md` | the server is approved after Phase 06 Step S1-0.7 reads the method page and the server's terms |
 | `defillama-emissions` | `defillama-datasets.llama.fi` | rejected | - | 2026-11-17 | `phase-06-supply_REPORT_16-11-26.md` | undocumented file; replaced by `curated-unlock-schedules` 2026-11-18 |
 | Phase 01 identity-probe rows | the five probe hosts | approved at Phase 01 Step G | collect | Phase 01 report | `phase-01-identity_REPORT_16-11-26.md` | probe v2's added endpoints on the same hosts are covered by the 17-11-26 approval of the probe fix and the perp rule |
@@ -609,11 +611,11 @@ Each family is named for what is measured, shows its coverage list, and a coin o
 
 | Family | Candidate source | Proposed minimum |
 |---|---|---|
-| Share of supply staked, unstaking queue | chain-native public endpoints | 3 universe coins from 2 different chain endpoints; queue shown where the chain exposes one |
-| Exchange-disclosed wallet balances, per exchange | DefiLlama `protocol/{exchange}` | 2 exchanges, 3 universe coins each, never summed across exchanges |
-| Large transfers to or from labelled wallets | research unresolved (blocker B-4): no source identified yet, search continues at Phase 06 research | 1 approved source, 1 universe coin |
-| Borrow rate and availability | Bybit, OKX documented endpoints | 1 venue, 5 universe coins |
-| Buyback or burn amounts with the source's method text | research unresolved (blocker B-5): no structured source identified yet, search continues at Phase 06 research | 1 approved source, 1 universe coin, method text shown verbatim |
+| Share of supply staked, unstaking queue | not built: no approved source (owner 2026-12-08, Q9/Q14; CR-P06-2B) | none (not a Phase 06 exit condition) |
+| Exchange-disclosed wallet balances, per exchange | not built: no approved source (owner 2026-12-08, Q10; CR-P06-2B) | none (not a Phase 06 exit condition) |
+| Large transfers to or from labelled wallets | not built: no approved source (owner 2026-12-08; blocker B-4 closed as not built; CR-P06-2B) | none (not a Phase 06 exit condition) |
+| Borrow rate and availability | Bybit `bybit-margin` (approved 2026-12-08); OKX rejected (terms 9.4) | 1 venue, 5 universe coins |
+| Buyback or burn amounts with the source's method text | not built: no approved source (owner 2026-12-08; blocker B-5 closed as not built; CR-P06-2B) | none (not a Phase 06 exit condition) |
 
 Words never used by the site for these: selling, buying, dumping, accumulation (source text fields excepted).
 
@@ -785,6 +787,7 @@ Changes from the owner decisions and Main's rulings of 2026-11-29 on the Phase 0
 - Phase 04 PVL wording follow-up (29-11-26, contract owner on Main's request): section 8.3 signatures name the `now=` keyword the code has (`read_bars`, `read_usd_bars`; `read_usd_bars_many` and `read_usd_markets_many` already did); section 16.4 row 2 (tickers) keeps only the newest copy per coin, written with `coingecko_store.replace_newest`, with no per-coin prune (rows 3, 6, 7 and 8 unchanged).
 - CR-P06-REASON (08-12-26, owner grant, Phase 06 Stage 2a, backlog B-l): section 4 `SourceStatus` adds `reason: str | None = None` (`api/models/pair_trading/common.py`, `web` `common.ts`), filled only with a `PAIR_TRADING_CLOSED_CODES` code; the watcher's "review needed" maps to `archive_flagged`; counts stay in the status file and the log. Supersedes the "status file and log only" note in 12.1 for the code; the free-text reason stays off the API.
 - CR-P06-KINDCODE (08-12-26, owner choice for PVL-1): `kind_text` is not a source-text field; Stage 2a exposes a closed computed kind code checked by the REF 13 word lists. The REF 13 source-text list is unchanged.
+- CR-P06-2B (08-12-26, owner answers Q9-Q14 to the Stage 2b supplement; written by the Stage 2b PVL as contract owner): section 6 `bybit-margin` approved (collect, retain, display; `retain_raw` no; daily, keyless, existing `api.bybit.com` share), `okx-margin` rejected (OKX API Agreement 9.4); section 12.4 staking (B-1), exchange balances (B-2), labelled transfers (B-4) and buyback/burn (B-5) are "not built: no approved source" and are not Phase 06 exit conditions; Phase 06 closes on unlocks + Bybit borrow + row 8. Section 16.1/16.2 row 8 pinned from the docs page `docs.coingecko.com/demo/reference/companies-public-treasury` (read once 08-12-26): `GET /{entity}/public_treasury/{coin_id}` with `entity` in `companies`, `governments`, `per_page=250`, page 1 only; no transaction-history call; at most 10 calls a run.
 
 ## 16. CoinGecko free plan (19-11-26)
 
@@ -805,7 +808,7 @@ Excluded (not requested, or dropped at projection): `trust_score`, insights and 
 | 5 | `coingecko-market-chart` | `GET /coins/{id}/market_chart?vs_currency=usd&days=365&interval=daily` (history); latest daily aggregate price for `no-market-data-source` coins by the same endpoint with a short `days` window (exact `days` value pinned by Phase 08 at RESEARCH) | 365-day backfill once, then monthly history; latest price daily (O-CG-STORE 20-11-26) | ~529 | `prices`, `market_caps`, `total_volumes` (time, value) | CoinGecko id | 08 |
 | 6 | `coingecko-global` | `GET /global` | hourly | ~744 | `total_market_cap.usd`, `total_volume.usd`, `market_cap_percentage`, `market_cap_change_percentage_24h_usd`, `active_cryptocurrencies`, `markets`, `updated_at` | none (market-wide) | 08 |
 | 7 | `coingecko-categories` | `GET /coins/categories` | daily | ~32 | `id`, `name`, `market_cap`, `market_cap_change_24h`, `volume_24h`, `updated_at` | category id; a coin's categories come from row 4 | 08 |
-| 8 | `coingecko-treasury` | public treasury holdings by coin id (companies, governments) and transaction history by entity id for the entities listed there (paths re-read at Phase 06 Stage 2 research) | daily (O-CG-STORE 20-11-26; was weekly) | ~324 | entity `name`, `symbol`, `country`, `total_holdings`, `total_entry_value_usd`, `percentage_of_total_supply`; transactions: date, type, amount, source link | CoinGecko id | 06 Stage 2 |
+| 8 | `coingecko-treasury` | `GET /{entity}/public_treasury/{coin_id}?per_page=250` (`entity` = `companies` then `governments`; page 1 only = the 250 largest holders by `total_holdings_usd_desc`, the default order; docs `demo/reference/companies-public-treasury` read 08-12-26, CR-P06-2B). Coins: universe coins in the pinned candidate list (docs examples `bitcoin`, `ethereum`, `solana`, `binancecoin`; final list from the owner-PC probe), at most 5 coins, so at most 10 calls a run. No transaction-history call | daily (O-CG-STORE 20-11-26; was weekly) | ≤ 324 | top level `total_holdings`; per entry of `companies[]` / `governments[]`: `name`, `symbol` (nullable), `country`, `total_holdings`, `total_entry_value_usd`, `percentage_of_total_supply`. Dropped: `total_value_usd`, `market_cap_dominance`, `total_current_value_usd` | CoinGecko id | 06 Stage 2 |
 | 9 | identity probe (Phase 01/02 probe rows) | `GET /coins/{id}/tickers?exchange_ids=` per exchange, paged (section 5 rule 12) | weekly (collector job, key only); owner-run script by hand | ≥ ~673 | as Phase 02's probe | section 5 | 02 (already) |
 
 Any field not listed is dropped at the adapter boundary (section 6 rule 5). Row 4's links are curation inputs (Phase 06 Stage 1 batches) and identity evidence candidates; they never make a market `verified` on their own.
@@ -823,7 +826,7 @@ Counting basis: 76 coins (the reviewed `identity.json`, 20-11-26), 14 of them wi
 | 5 | monthly history + daily latest | 529 | 76 monthly + 14 x 32.35 = 453 (the one-time 365-day backfill, 76 calls, falls in its own month and fits that month's headroom) |
 | 6 | hourly | 744 | 24 x 31 |
 | 7 | daily | 32 | 1 x 32.35 |
-| 8 | daily | 324 | ~10 calls a run (holdings for the coins CoinGecko lists plus entity transactions; ~40 a month at weekly) x 32.35 |
+| 8 | daily | 324 | ≤ 10 calls a run (≤ 5 coins x 2 entity types, page 1 only; CR-P06-2B) x 32.35 |
 | 9 | weekly | ≥ 673 | 76 x 2 exchanges x ≥ 1 page x 31 / 7 (P06Validate2: ≥ 655 at 74 coins) |
 | Total | | 8,336 | row 3 measured (F4); was 8,150 |
 | Owner cap (ledger) | | 9,500 per UTC month; 50 per 60 s | |

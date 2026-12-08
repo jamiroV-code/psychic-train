@@ -173,3 +173,56 @@ export interface SupplyCoverageResponse extends Envelope {
   archive_from: string | null;
   archive_to: string | null;
 }
+
+// --- Phase 06 Stage 2b (S2-G): /supply/evidence ---------------------------------------------------------------------
+
+export type EvidenceState =
+  "ok" | "stale" | "not-covered" | "not-collected-yet" | "source-unavailable" | "not-approved";
+
+export interface BorrowSample {
+  venue_id: string;
+  label: string;
+  cap_label: string;
+  state: EvidenceState;
+  reason: string | null;
+  sample_date: string | null;
+  fetched_at: string | null;
+  last_good_date: string | null;
+  borrowable: boolean | null;
+  hourly_borrow_rate: number | null;
+  per_account_borrow_cap: number | null;
+}
+
+export interface TreasuryEntry {
+  name: string;
+  symbol: string | null;
+  country: string | null;
+  total_holdings: number | null;
+  total_entry_value_usd: number | null;
+  percentage_of_total_supply: number | null;
+}
+
+export interface TreasuryHolding {
+  entity: "companies" | "governments";
+  state: EvidenceState;
+  reason: string | null;
+  fetched_at: string | null;
+  label: string;
+  page_limit: number;
+  total_holdings: number | null;
+  entries: TreasuryEntry[];
+}
+
+export interface NotBuiltFamily {
+  family: "staking" | "exchange-balances" | "labelled-transfers" | "buyback-burn";
+  state: "not-built";
+  reason: "no-approved-source";
+}
+
+export interface SupplyEvidenceResponse extends Envelope {
+  coin_id: string;
+  symbol: string;
+  borrow: BorrowSample[];
+  treasury: TreasuryHolding[];
+  not_built: NotBuiltFamily[];
+}

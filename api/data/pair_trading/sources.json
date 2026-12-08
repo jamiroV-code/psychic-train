@@ -650,21 +650,44 @@
       "hosts": [
         "api.bybit.com"
       ],
-      "docs_url": null,
+      "docs_url": "https://bybit-exchange.github.io/docs/v5/spot-margin-uta/vip-margin",
       "key_required": false,
       "phase": "06",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "approved",
+        "date": "2026-12-08",
         "scope": {
-          "collect": false,
-          "retain": false,
-          "display": false,
+          "collect": true,
+          "retain": true,
+          "display": true,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md#stage-2b-research-findings-and-plan-supplement-08-12-26 (owner Q11 2026-12-08, CR-P06-2B)"
       },
-      "stale_after_seconds": null
+      "stale_after_seconds": 172800
+    },
+    {
+      "id": "coingecko-treasury",
+      "label": "CoinGecko public treasury holdings",
+      "family": "supply-treasury",
+      "hosts": [
+        "api.coingecko.com"
+      ],
+      "docs_url": "https://docs.coingecko.com/demo/reference/companies-public-treasury",
+      "key_required": true,
+      "phase": "06",
+      "approval": {
+        "status": "approved",
+        "date": "2026-11-19",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "pair-trading-contracts_REF_16-11-26.md section 16 row 8 (owner decision 2026-11-19, Q13 2026-12-08, CR-P06-2B)"
+      },
+      "stale_after_seconds": 86400
     },
     {
       "id": "okx-margin",
@@ -673,19 +696,19 @@
       "hosts": [
         "www.okx.com"
       ],
-      "docs_url": null,
+      "docs_url": "https://www.okx.com/docs-v5/en/",
       "key_required": false,
       "phase": "06",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "rejected",
+        "date": "2026-12-08",
         "scope": {
           "collect": false,
           "retain": false,
           "display": false,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md#s2br-3-okx-borrow-read-08-12-26 (owner Q12 2026-12-08: OKX API Agreement 9.4 forbids display)"
       },
       "stale_after_seconds": null
     },

@@ -97,3 +97,40 @@ def test_off_windows_without_dpapi_the_supply_day_is_skipped_and_check_passes(tm
     finally:
         screen.clear_cache()
         mp.undo()
+
+
+# --- Phase 06 Stage 2b (S2-H): borrow samples and treasury rows -----------------------------------------------------
+
+def test_borrow_and_treasury_states_come_out(seeded_facts):
+    ev = seeded_facts["supply"]["evidence"]
+    assert ev["borrow"]["FIL"][:2] == ["ok", True] and ev["borrow"]["SUI"][:2] == ["ok", False]
+    assert ev["borrow"]["QNT"][0] == "not-covered"
+    assert ev["treasury"]["bitcoin"] == ["ok", "not-covered"] and ev["treasury"]["FIL"] == ["not-covered"] * 2
+    assert seeded_facts["supply"]["treasury_seeded"] is True
+
+
+@pytest.mark.parametrize("path,value,name", [
+    (("evidence", "borrow", "SUI"), ["ok", True, "2026-01-01"], "borrowable=false kept as stated (SUI)"),
+    (("evidence", "borrow", "QNT"), ["ok", None, None], "borrow not covered (QNT)"),
+    (("evidence", "treasury", "bitcoin"), ["not-collected-yet"] * 2, "treasury dated via CoinGecko"),
+])
+def test_check_names_a_removed_evidence_state(seeded_facts, path, value, name):
+    f = copy.deepcopy(seeded_facts["supply"])
+    node = f
+    for k in path[:-1]:
+        node = node[k]
+    node[path[-1]] = value
+    assert supply_seed.check(f) == [name]
+
+
+def test_off_windows_no_treasury_file_and_the_treasury_reads_not_collected_yet(tmp_path_factory):
+    facts, mp = _seed_all(tmp_path_factory, "seed-supply-nodpapi-2b", _NoDpapi(), False)
+    try:
+        f = facts["supply"]
+        assert f["treasury_seeded"] is False and supply_seed.check(f) == []
+        assert f["evidence"]["treasury"]["bitcoin"] == ["not-collected-yet"] * 2
+        assert f["evidence"]["borrow"]["FIL"][0] == "ok"                     # plain JSON samples on every OS
+        assert not list((facts["root"] / "pair_trading" / "coingecko" / "coingecko-treasury").rglob("*"))
+    finally:
+        screen.clear_cache()
+        mp.undo()

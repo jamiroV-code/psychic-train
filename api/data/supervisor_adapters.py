@@ -793,6 +793,7 @@ _PAIR_TRADING_ARCHIVE_SOURCES: tuple[str, ...] = (
     "coingecko-supply",
     "xrpl-escrow",
     "unlock-page-watch",
+    "bybit-margin",                                 # Phase 06 Stage 2b: written by the archive task (PVL-2B-1)
 )
 
 

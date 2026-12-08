@@ -240,8 +240,16 @@ def seed(today: date, facts: dict) -> dict:
     u = {sym: supply.unlocks(cid(sym), sym, now) for sym in ("FIL", "SUI", "QNT", "LINK", "XLM", "ZRO", "LTC", "BCH")}
     revs = supply.revisions(cid("FIL"), "FIL", now)
     fil = {e.event_id: e for e in u["FIL"].events}
+    treasury_seeded = _evidence_sources(today, now, cid)
+    ev = {sym: supply.evidence(cid(sym), sym, now) for sym in ("FIL", "SUI", "QNT")}
+    btc = supply.evidence("bitcoin", "BTC", now)
     return {
         "now": _iso(now), "supply_seeded": supply_seeded, "guarded_before": before, "guarded_after": after, "roles": ROLES,
+        "treasury_seeded": treasury_seeded,
+        "evidence": {
+            "borrow": {sym: [e.borrow[0].state, e.borrow[0].borrowable, e.borrow[0].sample_date] for sym, e in ev.items()},
+            "treasury": {"bitcoin": [t.state for t in btc.treasury], "FIL": [t.state for t in ev["FIL"].treasury]},
+        },
         "fil": {"symbol": "FIL", "event": f"{cid('FIL')}:team-cliff", **_fil_by_hand(today, now, fil_bars)},
         "ids": {k: f"{cid(sym)}:{sym.lower()}-cliff" for k, sym in (("circ_missing", "SUI"), ("missing_day", "QNT"))},
         "gap": {"start": (d2 + timedelta(days=1)).isoformat(), "end": (today - timedelta(days=1)).isoformat(),
@@ -263,8 +271,30 @@ def seed(today: date, facts: dict) -> dict:
     }
 
 
+def _evidence_sources(today: date, now: datetime, cid) -> bool:
+    """Phase 06 Stage 2b: one Bybit borrow sample (plain JSON, every OS; FIL borrowable, SUI not, QNT not listed)
+    and, on Windows only (DPAPI), CoinGecko treasury rows for `bitcoin` (companies listed, governments not)."""
+    from api.data.pair_trading import supply_store, supply_treasury_coingecko as tr
+    rows = [{"coin_id": cid(sym), "symbol": sym, "vipLevel": "No VIP", "currency": sym, "borrowable": ok,
+             "hourlyBorrowRate": rate, "maxBorrowingAmount": cap}
+            for sym, ok, rate, cap in (("FIL", True, "0.0000045630000000", "20000"),
+                                       ("SUI", False, "0.0000061200000000", "50000"))]
+    supply_store.append_sample("bybit-margin", today, {"rows": rows, "not_covered": [cid("QNT")]}, fetched_at=now)
+    if not ON_WINDOWS:                                  # never in clear text: the treasury reads not-collected-yet
+        return False
+    coingecko_store.replace_newest(tr.SOURCE_ID, "bitcoin__companies", {
+        "coin_id": "bitcoin", "entity": "companies", "covered": True, "total_holdings": 1000000.5,
+        "entries": [{"name": "Fixture Holdings Inc.", "symbol": "FXH", "country": "US", "total_holdings": 600000,
+                     "total_entry_value_usd": 3.3e10, "percentage_of_total_supply": 2.857}]}, fetched_at=now)
+    coingecko_store.replace_newest(tr.SOURCE_ID, "bitcoin__governments",
+                                   {"coin_id": "bitcoin", "entity": "governments", "covered": False}, fetched_at=now)
+    return True
+
+
 def check(facts: dict) -> list[str]:
     a = facts.get("analytics", {})
+    b = facts.get("evidence", {}).get("borrow", {})
+    t = facts.get("evidence", {}).get("treasury", {})
     fil, hand = a.get("fil", {}), facts.get("fil", {})
     gap = facts.get("gap", {})
     want = {
@@ -278,6 +308,12 @@ def check(facts: dict) -> list[str]:
         "circulating supply missing (SUI)": a.get("sui") == ["unavailable-input", "ok"],   # holds seeded or not
         "one window day missing (QNT)": a.get("qnt") == ["1 day missing", "ok"],
         "continuous-emission coin": a.get("link") == ["zero-events", 1],
+        "borrow sample dated (FIL)": b.get("FIL", [None])[0] == "ok" and b["FIL"][1] is True and bool(b["FIL"][2]),
+        "borrowable=false kept as stated (SUI)": b.get("SUI", [None, None])[:2] == ["ok", False],
+        "borrow not covered (QNT)": b.get("QNT", [None])[0] == "not-covered",
+        "treasury dated via CoinGecko": t.get("bitcoin") == (["ok", "not-covered"] if facts.get("treasury_seeded")
+                                                              else ["not-collected-yet"] * 2),
+        "treasury not covered for a coin the docs do not list": t.get("FIL") == ["not-covered"] * 2,
         "one coin per curation reason": a.get("curation") == {"XLM": "no-schedule-published",
                                                               "ZRO": "not-yet-researched", "LTC": "awaiting-review",
                                                               "BCH": "no-file"},
