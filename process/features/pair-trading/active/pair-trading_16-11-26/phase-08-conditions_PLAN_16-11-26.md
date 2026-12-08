@@ -15,8 +15,8 @@ metadata:
 **Umbrella plan:** process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
 **Date**: 16-11-26
 **Complexity**: COMPLEX (one phase of a 9-phase program)
-**Status**: 🧪 IN PROGRESS (RESEARCH + PLAN-SUPPLEMENT 08-12-26; PVL next)
-**Phase status:** 🧪 IN PROGRESS. RESEARCH + PLAN-SUPPLEMENT written 08-12-26 (last section); owner questions Q1-Q6 open; PVL not started.
+**Status**: 🧪 IN PROGRESS (RESEARCH + PLAN-SUPPLEMENT + T0 + PVL 08-12-26; awaiting owner "ENTER EXECUTE MODE")
+**Phase status:** 🧪 IN PROGRESS. RESEARCH + PLAN-SUPPLEMENT 08-12-26; owner answered Q1-Q6 08-12-26; T0 measured (R8-10); PVL written (`## Validate Contract (Phase 08, 08-12-26)`, last section).
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-08-conditions_REPORT_16-11-26.md (flat in the program task folder)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
 **Contracts:** pair-trading-contracts_REF_16-11-26.md (sections 4, 8.3, 8.6, 10, 13, 14). **Ownership:** phase-blast-radius-registry.md (Phase 08 rows)
@@ -60,7 +60,7 @@ Every input is a US-dollar bar from a coin's primary series (REF 8.6). A coin wh
 | Relative volume | Per coin: newest completed bar's `volume_usd` divided by the mean `volume_usd` of the `lookback` bars before it. Shown for `btc-reference` and as the median across universe coins with the coin count. Each coin uses its own single series; volumes of different venues are never added. | `unavailable-input` when a lookback bar or its conversion is missing |
 | Relative trade count | Same, with `trade_count`, only for series whose source provides it; the count of coins whose source has no trade count is shown | `missing` when the source has no trade count |
 | Volatility | At `tf` over the window: sample standard deviation of simple bar returns, per bar and not annualised, for `btc-reference` and as the median across universe coins with the coin count | `not-enough-history`, `unavailable-input` |
-| Typical move next to a stated fee (SPEC outcome 37, "can show") | Median absolute bar return per interval. Built only if the owner states the fee figure and where it comes from at this phase's entry; then the fee is shown beside it as the owner's stated number. Not built otherwise, and recorded as not requested. | - |
+| Typical move next to a stated fee (SPEC outcome 37, "can show") | **Not built** (owner Q1, 08-12-26: no fee figure stated); recorded as not requested. | - |
 
 Defaults for `length`, `window`, `lookback` and the minimum bars are fixed at INNOVATE from the stored history depth (Phase 02 retention) and are part of the response; they are not user-tunable in this phase.
 
@@ -131,9 +131,10 @@ After each phase, document:
 Exact list: `phase-blast-radius-registry.md`, section "Phase 08". Summary:
 
 - New: `api/analytics/pair_trading/conditions.py`; `api/models/pair_trading/conditions.py`; `api/routers/pair_trading/conditions.py`; `api/scripts/pair_trading_seed/conditions.py`; `api/tests/pair_trading/test_conditions*.py`; `web/components/pair-trading/conditions/**`; `web/lib/api/pair-trading/conditions.ts`; `web/lib/types/pair-trading/conditions.ts`; vitest files.
-- By transfer, own lines only: `api/routers/pair_trading/__init__.py` (one import, one include), `api/scripts/seed_e2e_pair_trading.py` (one call), `api/tests/pair_trading/no_verdict.py` and `test_no_verdict_contract.py`, `web/app/pair-trading/page.tsx` and `web/app/pair-trading/pair/page.tsx` (one strip mount each), `web/e2e/pair-trading-screen.spec.ts`, `web/e2e/pair-trading-pair.spec.ts`.
-- Risk tier: RT3 plus Playwright (public API, two shared page files). No provider call, no runtime or deploy change, no island, no new dependency.
-- Not touched: `views.ts` and `SectionNav.tsx` (no view is added), `sources.json`, `collector_jobs.py`, `bar_store.py`, `anchors.py`, `selection.ts`, `common.py`, and the registry's forbidden list (in particular `api/analytics/screener_board.py` and the screener's own indicators).
+- By transfer, own lines only: `api/routers/pair_trading/__init__.py` (one import, one include), `api/scripts/seed_e2e_pair_trading.py` (one call), `api/tests/pair_trading/no_verdict.py` and `test_no_verdict_contract.py`, `test_universe_router.py` (paths), `web/app/pair-trading/page.tsx` and `web/app/pair-trading/pair/page.tsx` (one strip mount each), `web/components/pair-trading/CoinTable.tsx` (one aggregate-price cell), `web/e2e/pair-trading-screen.spec.ts`, `web/e2e/pair-trading-pair.spec.ts`; `api/data/pair_trading/sources.json` (3 rows: `coingecko-market-chart`, `coingecko-global`, `coingecko-categories`) with `test_sources_gate.py` (`PHASE08_APPROVED_IDS`); `api/data/pair_trading/collector_jobs.py` (R-4 append form: imports + 3 factory lines) with `test_collector.py` (`PHASE08_JOB_FACTORIES` pin).
+- Owner grants (Q4, 08-12-26), one line each: `api/tests/tooling_guards/test_freshness_coverage_guards.py::PAGE_ROUTER_CONTRACTS` (`pair_trading/conditions.py`), `web/lib/__tests__/freshness-coverage-guard.test.ts` (conditions chart/strip container list).
+- Risk tier: RT3 plus Playwright (public API, two shared page files, collector job lines). CoinGecko calls only through `coingecko_client.get` (ledger acquire/report). No runtime or deploy change, no island, no new dependency. Owner live steps after merge: collector restart, one-time backfill.
+- Not touched: `views.ts` and `SectionNav.tsx` (no view is added), `bar_store.py`, `anchors.py`, `selection.ts`, `common.py`, `budget.py`, `budget_shares.json`, `coingecko_client.py`, `coingecko_store.py`, `collector.py`, `api/data/dataset_registry.py` (Q3: existing `pair_trading_collector` spec already serves `/pair-trading` and `/pair-trading/pair`), and the registry's forbidden list (in particular `api/analytics/screener_board.py` and the screener's own indicators).
 
 ---
 
@@ -243,11 +244,14 @@ pnpm --filter web exec tsc --noEmit --incremental false
 cd web && pnpm build:islands
 # Expected: exit 0 (no island is added in this phase)
 
-cd web && SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-screen pair-trading-pair pairs
+cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-screen pair-trading-pair pairs
 # Expected: all pass; pairs.spec.ts unmodified
 
-git diff --stat <base>..HEAD -- web/lib/pair-trading/views.ts web/components/pair-trading/SectionNav.tsx api/data/pair_trading/bar_store.py api/data/pair_trading/collector_jobs.py api/data/pair_trading/sources.json api/analytics/pair_trading/anchors.py web/lib/pair-trading/selection.ts api/models/pair_trading/common.py api/analytics/screener_board.py api/routers/pairs.py web/app/pairs .github
+git diff --stat <base>..HEAD -- web/lib/pair-trading/views.ts web/components/pair-trading/SectionNav.tsx api/data/pair_trading/bar_store.py api/analytics/pair_trading/anchors.py web/lib/pair-trading/selection.ts api/models/pair_trading/common.py api/data/pair_trading/budget.py api/data/pair_trading/coingecko_client.py api/data/pair_trading/coingecko_store.py api/data/pair_trading/collector.py api/data/dataset_registry.py api/analytics/screener_board.py api/routers/pairs.py web/app/pairs .github
 # Expected: empty
+
+git diff <base>..HEAD -- api/data/pair_trading/collector_jobs.py api/data/pair_trading/sources.json api/tests/tooling_guards/test_freshness_coverage_guards.py web/lib/__tests__/freshness-coverage-guard.test.ts
+# Expected: additions only, all Phase 08's own lines (R-4 append in collector_jobs.py; 3 sources.json rows; one line in each guard file); no removed line
 ```
 
 - All checklist items checked; hand workings for every golden row are in the test file.
@@ -279,7 +283,7 @@ Orchestrator reads this before deciding which subagent to spawn next. The canoni
 - [x] 1. RESEARCH — 08-12-26 (P06S2aCloseP08Research, Opus): code on `main` `5155165c` read; step map, F-1..F-8, budget, blast radius; findings in `## Phase 08 Research Findings and Plan Supplement (08-12-26)`; Step 0.1 store depth and 0.3 cost timing left to the owner-PC read (T0)
 - [ ] 2. INNOVATE — innovate-agent: parameters and compute approach confirmed; Decision Summary written
 - [x] 3. PLAN-SUPPLEMENT — 08-12-26, same section (proposed parameters for INNOVATE/PVL to confirm; owner Q1-Q6 pending). Step 2 INNOVATE: proposals in R8-6, confirmed at PVL with the owner's answers
-- [ ] 4. PVL — vc-validate-agent: full V1-V7; validate-contract written per `.claude/skills/vc-validate-findings/references/example-validate-output.md` (Status / Gate / Plan updates applied / Execute-agent instructions / Test gates / High-risk pack / Backlog artifacts / Known gaps / Accepted by); then STOP for the owner
+- [x] 4. PVL — 08-12-26 (P08PVL): T0 measured, owner Q1-Q6 recorded, plan errors fixed, `## Validate Contract (Phase 08, 08-12-26)` written (last section); STOP for the owner
 - [ ] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 08; all checklist items done; per-step test gates green
 - [ ] 6. EVL — independent tester: all gates green; regression checked; EVL HANDOFF SUMMARY written
 - [ ] 7. UPDATE PROCESS — phase report written, umbrella state updated, commit done; then STOP for the owner
@@ -335,8 +339,8 @@ Manual test for the owner after EVL: open Screen and Pair, read the strip on eac
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-08-conditions_PLAN_16-11-26.md`
-- Last completed step: not started (plan drafted 16-11-26)
-- Validate-contract status: pending
+- Last completed step: PVL 08-12-26
+- Validate-contract status: written (`## Validate Contract (Phase 08, 08-12-26)`, last section)
 - Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md` (as amended 16-11-26); `phase-blast-radius-registry.md`; the Phase 01 plan; the frozen SPEC. To load at RESEARCH: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `tests/all-tests.md`, the Phase 02-04 reports
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-08-conditions_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
@@ -347,7 +351,7 @@ Manual test for the owner after EVL: open Screen and Pair, read the strip on eac
 
 ## Validate Contract
 
-(placeholder — vc-validate-agent writes this section before EXECUTE)
+Superseded: see `## Validate Contract (Phase 08, 08-12-26)` at the end of this file.
 
 ## Phase 08 Research Findings and Plan Supplement (08-12-26)
 
@@ -450,3 +454,78 @@ Verdict: **rows 5-7 fit** under the 9,500 cap with the measured 8,336 baseline, 
 ### R8-9 Blockers
 
 None for PVL. EXECUTE needs Q1-Q6 answered, PVL Gate PASS and the owner's "ENTER EXECUTE MODE" for Phase 08. Phase 06 Stage 2b row 8 stays blocked until Phase 08 merges its `collector_jobs.py` lines.
+
+### R8-10 Owner answers and T0 measurement (08-12-26)
+
+Owner answers 08-12-26: **Q1** typical move next to a fee: not built (recorded "not requested"). **Q2** row 5 short call `days=2&interval=daily`, confirmed by the owner against a real response on the PC. **Q3** reuse the `pair_trading_collector` DatasetSpec (it already has `serves_sections=("/pair-trading", "/pair-trading/pair")`, so no `dataset_registry.py` edit is needed). **Q4** one line granted in each of `test_freshness_coverage_guards.py` and `freshness-coverage-guard.test.ts`. **Q5** one-time 76-call backfill right after the merge, 1.5 s spacing. **Q6** `length` 200 bars, `window` 30 bars, `lookback` 20 bars (minimum bars = `window`) accepted. T0 approved read-only.
+
+T0 (P08PVL, 08-12-26, read-only on `C:/Users/jamir/AppData/Local/my_site/data/cache/pair_trading`; `_summary.json` files, one parquet schema per source, `_budget/api.coingecko.com.json`; nothing written):
+
+| Item | Result |
+|---|---|
+| Store layout | 64 coin folders with bars; stored intervals `1m`, `15m`, `1h`, `1d`; `4h` (and `5m`) derived at read from `1h` (`bar_store` docstring) |
+| Depth `1h` | binance-spot 103 series: min 1,807 / median 17,537 bars; bybit-spot 100: min 7,852 / median 17,537; kraken-spot 2: 2,597. BTC `BTCUSDC` binance 1h from 2024-12-08 (17,537 bars). 200-bar average computable on every series |
+| Depth `4h` (derived) | min 1h 1,807 -> >= 451 4h bars: computable everywhere |
+| Depth `1d` | binance-spot 103 series median 1,054 (BTC 2,752 from 2018-12-15); 4 series under 200: HYPEUSDC/HYPEUSDT 75, GRAMUSDC/GRAMUSDT 159 (bybit HYPE has 515). bybit-spot min 327; kraken 738. Gaps flagged: 11 binance 1d series, 2 bybit 1d, 2 bybit 1h, 2 kraken 15m/1m. A short or gapped primary series reads `not-enough-history` / is left out and counted (A3), never shortened |
+| Depth `15m` / `1m` | 15m min 7,229 (~90 days); 1m 23,520-45,720 (~31 days) |
+| `trade_count` coverage | binance-spot and kraken-spot: column filled (0 nulls in sample); bybit-spot: column present, all null. 55 of 64 coins have a binance or kraken series; 9 coins are bybit-only (`canton-network`, `htx-dao`, `kaspa`, `kucoin-shares`, `lighter`, `mantle`, `pieverse`, `venice-token`, `xdce-crowd-sale`) -> `missing`, counted as `without_trade_count` [INFERENCE: exact count depends on which series `primary_series` picks per coin] |
+| Cross-coin cost | `numpy.corrcoef` on 76 coins x 30 returns: 3.4 ms. Per-request compute; no memo (R8-6 threshold 1 s not approached; store read time measured at EXECUTE T1) |
+| CoinGecko month | `month` 2026-12, `month_used` **1,126**, `last_status` 200, no halt |
+
+Budget check (cap 9,500): steady month after Phase 08 8,012 (6,707 + 1,305); + row 8 later 8,336; worst case (row 3 at 5 pages) 8,894. December: 1,126 used by 08-12 + 23 remaining days x 216.4 (6,707 / 31) = 6,103; + rows 5-7 from ~09-12 (1,305 x 23 / 31 = 968) + backfill 76 = **7,147** (2,353 left); conservative (full 1,305 for rows 5-7) 7,484. Observed run rate so far (1,126 / ~7.9 days ≈ 143/day) is below the 216/day projection, so the projection is conservative. Budget math confirmed: fits.
+
+## Validate Contract (Phase 08, 08-12-26)
+
+**Status:** written by P08PVL (independent PVL, Opus) against `main` `5155165c` code and this plan at branch head `f3c69225` + this commit. Read-only: no source edit, no network, no test run.
+
+**Plan updates applied (this commit):** Blast Radius now lists Phase 08's own `sources.json` rows (+ `test_sources_gate.py` `PHASE08_APPROVED_IDS`), `collector_jobs.py` R-4 append lines (+ `test_collector.py` pin `PHASE08_JOB_FACTORIES`), `CoinTable.tsx` cell, `test_universe_router.py` paths, and the two Q4 guard lines; Exit Gate forbidden diff no longer lists `collector_jobs.py` / `sources.json` and adds `budget.py`, `coingecko_client.py`, `coingecko_store.py`, `collector.py`, `dataset_registry.py`; an additions-only check covers the four transfer/grant files; E2E runs with `COMPARISON_E2E=1`; typical move marked not built (Q1); T0 and owner answers in R8-10.
+
+**V-checks (concrete per step, against real code):**
+
+| # | Check | Result |
+|---|---|---|
+| V1 | Each R8-7 step T1-T11 names files, a red test and a targeted command; every file is in the corrected Blast Radius | PASS |
+| V2 | F-1: `/conditions` and rows 5-7 served under `pair_trading_collector` (`observe_only`, `retryable_manually=False`, `serves_sections` both pages, `dataset_registry.py:449`); router listed in `PAGE_ROUTER_CONTRACTS` (Q4) | PASS |
+| V3 | F-2: models carry `chart_health: ChartHealth \| None = None` (pattern `models/pair_trading/supply.py`); strip and market block mount `<ChartStatus />`, listed in `freshness-coverage-guard.test.ts` (Q4) | PASS |
+| V4 | F-3/F-4: writes only via `coingecko_store` (DPAPI); no `os.replace(`, `.to_parquet(`, `cache.CACHE_ROOT` (guard test enforces); reasons through `sanitize_pair_trading_reason`; no telemetry schema change | PASS |
+| V5 | F-5 budget: every call through `coingecko_client.get`, which does `ctx.ledger.acquire(HOST, 1, …)` before and `ctx.ledger.report(HOST, …)` after (`coingecko_client.py:86,101`; ledger = `budget` module); `budget.Refused` -> `monthly-budget-reached` tested in T5. Adapters never call the ledger or HTTP directly | PASS |
+| V6 | F-5 runtime: job lines appended in R-4 form after Phase 04's two lines (`collector_jobs.py` tail), pin `test_collector.py:295-297` extended; collector restart and backfill are **owner steps** after merge, same Windows user (DPAPI) | PASS |
+| V7 | F-6/F-7/F-8: tests on `isolated_cache`; live store read-only; neutral colour, no second attribution, word lists; Opus only, free tier | PASS |
+| V8 | No-verdict: `ConditionsResponse` + market/aggregate models in `no_verdict.py`; `test_conditions_no_state.py` planted-label red check; Step 0.4 word list in vitest and E2E copy checks | PASS |
+| V9 | Budget (R8-10): December 7,147 projected, steady 8,012, worst 8,894, all under 9,500 | PASS |
+| V10 | Observable acceptance: golden values (P08-1..3), E2E both views, owner-PC preview (below), D3 hand check | PASS |
+
+**Execute-agent instructions:** follow R8-7 T1-T11 in order, red first, targeted command per step; parameters per Q6 as module constants echoed in the response; no typical-move or fee field (Q1); row 5 short call `days=2&interval=daily` (Q2); no `dataset_registry.py` edit (Q3); exactly one added line in each Q4 guard file; backfill script paces 1.5 s and stops on ledger refusal (Q5). Stop and report if any edit falls outside the Blast Radius.
+
+**Test gates (ordered; run from the worktree root; `PT=api/tests/pair_trading`):**
+
+1. Targeted per step: the R8-7 commands (T1-T10).
+2. Guards + no-verdict: `uv run --project api pytest api/tests/tooling_guards/test_freshness_coverage_guards.py $PT/test_no_verdict_contract.py $PT/test_conditions_no_state.py $PT/test_sources_gate.py $PT/test_collector.py $PT/test_universe_router.py -q` — all passed.
+3. Package: `uv run --project api pytest api/tests/pair_trading -q` — all passed.
+4. Full API once at EVL: `UV_FROZEN=1 uv run --project api pytest api/ -q` — no failure beyond baseline.
+5. `pnpm --filter web test` — no failure beyond baseline.
+6. `pnpm --filter web exec tsc --noEmit --incremental false` — exit 0.
+7. `cd web && pnpm build:islands` — exit 0.
+8. `cd web && pnpm exec next build` — exit 0.
+9. `cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-screen pair-trading-pair pairs` — all pass, `pairs.spec.ts` unmodified.
+10. Exit Gate diff checks (forbidden diff empty; transfer/grant files additions only).
+
+**Baseline (last measured):** pytest on `f1512e4c` 7106 passed / 34 skipped / 13 deselected / 2 failed (pre-existing, not Pair Trading: `test_browser_session.py::test_real_reddit_day_guard_cli_vs_worker_atomic_and_survives_restart`, `test_seed_narrative_fixture.py::test_seed_writes_what_the_manifest_says_via_the_real_readers`); vitest 939 passed in 99 files after Phase 06 Stage 2a; `api/tests/pair_trading` 991 passed at PR #265.
+
+**Owner-PC preview (before User Confirmation, after EVL):** copy the live store to a scratch data root (robocopy `/COPY:DAT /DCOPY:T`, B-i), start the worktree API on port 8150 and web on port 3150 with `SCREENER_REFRESH_WORKER=0` and `PAIR_TRADING_COLLECTOR=0` against the copy (no provider call, no collector); open `/pair-trading` and `/pair-trading/pair`, record each strip number with date, window and counts, hand-check BTC vs 200-bar average on one interval from the exchange chart (D3); confirm no state name, colour meaning or suggestion. Post-merge owner steps: collector restart (Task Scheduler) on the live checkout, then the 76-call backfill (1.5 s spacing), then read `_budget/api.coingecko.com.json` once.
+
+**High-risk pack:** public API (new routes) and provider job lines; evidence = targeted tests, guard tests, budget check above, owner-run restart and backfill. No secrets, no deploy change.
+
+**Findings:**
+
+- PVL-F1 (fixed in plan): Blast Radius and Exit Gate forbade `collector_jobs.py` / `sources.json`, which Step C2 and the registry require; corrected, plus test pin lines and Q4 grants.
+- PVL-F2 (fixed in plan): E2E gate lacked `COMPARISON_E2E=1`; `fixture-config.ts` throws unless exactly one fixture mode is selected.
+- PVL-F3 (note): "budget.acquire/report" is realised as `ctx.ledger.acquire/report` inside `coingecko_client.get`; adapters must not bypass the client.
+- PVL-F4 (note): 4 binance 1d series (HYPE 75, GRAM 159 bars) and 9 bybit-only coins (no `trade_count`) produce named missing states on real data; not a blocker (C-3, Blockers section covers it).
+- PVL-F5 (owner, process): `phase-blast-radius-registry.md` Phase 08 rows should carry the two Q4 grant lines and `test_universe_router.py`; update at UPDATE PROCESS (not a source file).
+
+**Known gaps:** store read time at 76 coins not measured (only compute); `primary_series` choice per coin inferred for trade-count coverage.
+
+**Accepted by:** pending owner "ENTER EXECUTE MODE" for Phase 08.
+
+Gate: PASS
