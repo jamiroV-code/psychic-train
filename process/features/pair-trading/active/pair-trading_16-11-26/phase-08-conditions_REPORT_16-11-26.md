@@ -70,7 +70,7 @@ Backfill (Main, 2026-12-08, live checkout `09a21f70`, live cache root): dry run 
 
 None for Phase 08. Known gaps:
 - Pre-existing uvicorn log `ValueError` on all routes (not Phase 08; backlog note `uvicorn-log-valueerror_NOTE_08-12-26.md`).
-- CoinGecko strip parts read not-collected-yet until the collector's first runs and the backfill land.
+- CoinGecko strip parts read not-collected-yet in the owner preview (data copy taken before Phase 08's jobs ran); on the live site the backfill stored 72 coins 2026-12-08 and the collector runs rows 5-7 from its first sweep after the 20:41Z restart. Not yet seen on the live page.
 
 ## 10 Follow-up
 
@@ -88,6 +88,6 @@ Files loaded: Phase 04 report (format), Phase 08 plan (header, loop, handoff), u
 
 1. Selected phase plan path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-08-conditions_PLAN_16-11-26.md`
 2. Phase status: ✅ VERIFIED (owner preview "works" 2026-12-08).
-3. What green proves: golden values for each condition number; wording gate over the new models; strip shown on Screen and Pair; CoinGecko rows 5-7 adapters and budget path. It does not prove the CoinGecko parts with real collected data (pending first runs and backfill).
+3. What green proves: golden values for each condition number; wording gate over the new models; strip shown on Screen and Pair; CoinGecko rows 5-7 adapters and budget path. It does not prove the CoinGecko parts on the live page (backfill done, collector running; not yet viewed).
 4. Regression status: earlier-phase tests changed only by the listed legitimate lines; CI green on PR head and main.
 5. What remains outside this phase: uvicorn log ValueError (backlog), B-i, B-j, B-m and the other open backlog items.
