@@ -56,6 +56,15 @@ Owner decisions (with dates):
 
 Validation before build: PVL Stage 1 written 18-11-26 (CONDITIONAL); refresh F2 (20-11-26, CoinGecko rows 1 and 4), re-check F3 (20-11-26, O-CG-STORE / O-CG-ENC), correction F4 (20-11-26, O-17 / O-18), refresh F5 (27-11-26, merged base: Gate PASS `2d8734ac`, C1 and C3 closed, owner pre-authorized EXECUTE on a PASS). The rate type had its own pre-build validation (REF 12.5 at `1a6d14fd`), PASS per Main, before S1-A7.
 
+### Stage 1 B02
+
+Batch B02 (S1-G3), curated 2026-12-08 by worker CurateB02 (Opus) from each project's own pages only. Owner 2026-12-08: "approve B02 as ticked". `approve --batch B02 --on 2026-12-08`; `check` 21 entries, 0 problems, 21 effective.
+
+- Membership: all 10 coins are in the universe snapshot of 2026-12-06. TON is now listed as symbol GRAM (`the-open-network`; ton.org: "The coin was also known as Toncoin"); the entry carries `GRAM`.
+- Approved: litecoin (continuous-emission, 1,314,000 LTC/yr), avalanche-2 (rate row, rule only), bittensor (continuous-emission, 1,314,000 TAO/yr), hedera-hashgraph (has-schedule, 2026-Q4 releases 4,017,764,000 HBAR in three events), ethena (has-schedule, 16 monthly core-contributor tranches of 93,750,000 from 2026-12 to 2028-03), the-open-network (no-schedule-published), aave (no-schedule-published), sui and ondo-finance (not-yet-researched: amounts only in charts or a cumulative API), uniswap.
+- Changed by the owner: uniswap from a 2% rate row to `no-schedule-published`. Reason: the 2% is a governance-controlled cap, and no minting is documented. Kind `one-off` confirmed for the HBAR and ENA events. The ENA entry records only the core contributors' share; the investors' share is shown only in the chart (noted in its `recipient_label`).
+- Hosts added to `unlock-page-watch`: aave.com, blog.ton.org, blog.uniswap.org, build.avax.network, docs.ethena.fi, docs.ton.org, ethena.fi, hederacouncil.org, ton.org, www.bittensor.com.
+
 ## 4 Files changed
 
 - Code: Stage 1 registry rows only (forbidden-path `git diff --stat 2d8734ac..31fbc4aa` empty at every EVL run; 51 changed files, all `i/lf`). Shared entry files by own lines only: `sources.json` (six rows; `manual_recheck` on `unlock-page-watch`), `test_sources_gate.py` (R-1), `collector_jobs.py` and `test_collector.py` (R-4), `sources.py` (T-P06-1: the success-branch reason line plus the `record_status` docstring note, comment only).
