@@ -25,7 +25,7 @@ PINS = {
                                "https://docs.coingecko.com/demo/reference/coins-id", True, 691200, "approved",
                                "2026-11-19", SCOPE_CG, REF16),
     "curated-unlock-schedules": ("Curated unlock schedules (project documents)", "unlocks", [], None, False, 172800,
-                                 "approved", "2026-11-18", SCOPE_CR, OWNER_18),
+                                 "approved", "2026-11-18", SCOPE_CG, OWNER_18),      # display: owner Q8, 08-12-26
     "unlock-page-watch": ("Cited unlock page check", "unlocks-watch", None, None, False, 172800, "approved",
                           "2026-11-18", SCOPE_CR, OWNER_18),
     "xrpl-escrow": ("XRPL escrow check (Ripple accounts)", "unlocks-onchain", ["xrplcluster.com"],
