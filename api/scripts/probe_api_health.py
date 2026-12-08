@@ -98,6 +98,8 @@ def _probe_web(*, web_url: str, client_kwargs: dict[str, Any]) -> str | None:
 
 
 def _collector_heartbeat_ok(pair_cache_root, threshold_seconds: float, now: datetime) -> bool:
+    # Fail-closed: any missing/corrupt/pid-less heartbeat is "not ok". A pid reused within the threshold window
+    # could read as alive; the heartbeat goes stale after the threshold, so that window is short.
     if pair_cache_root is None or not str(pair_cache_root).strip():
         return False
     hb_path = Path(pair_cache_root) / "pair_trading" / "_collector" / "heartbeat.json"

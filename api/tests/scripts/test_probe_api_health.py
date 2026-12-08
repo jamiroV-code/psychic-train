@@ -6,6 +6,7 @@ import os
 from datetime import datetime, timedelta, timezone
 
 import httpx
+import pytest
 
 from api.data.supervisor_store import SupervisorStore, iso_z
 from api.data.telegram_notifier import TelegramNotifier
@@ -317,3 +318,26 @@ def test_probe_detects_expired_supervisor_heartbeat(isolated_cache, monkeypatch)
     assert res["ok"] is False
     assert res["exit_code"] == 1
     assert res["reason"] == "supervisor_heartbeat_expired"
+
+
+@pytest.mark.parametrize(
+    "doc",
+    [
+        None,
+        "not json",
+        [],
+        {"pid": 2**30, "last_tick": "2026-12-06T11:59:50Z", "stopped_at": None},
+        {"pid": os.getpid(), "last_tick": "2026-12-06T11:59:50Z", "stopped_at": "2026-12-06T11:59:55Z"},
+        {"pid": os.getpid(), "last_tick": "2026-12-06T11:50:00Z", "stopped_at": None},
+        {"last_tick": "2026-12-06T11:59:50Z", "stopped_at": None},
+        {"pid": "x", "last_tick": "2026-12-06T11:59:50Z", "stopped_at": None},
+    ],
+)
+def test_collector_heartbeat_ok_fails_closed(isolated_cache, doc):
+    now = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+    hb = isolated_cache / "pair_trading" / "_collector" / "heartbeat.json"
+    hb.parent.mkdir(parents=True, exist_ok=True)
+    if doc is not None:
+        hb.write_text(doc if isinstance(doc, str) else json.dumps(doc), encoding="utf-8")
+    assert probe_api_health._collector_heartbeat_ok(isolated_cache, 300.0, now) is False
+    assert probe_api_health._collector_heartbeat_ok(None, 300.0, now) is False
