@@ -189,8 +189,11 @@ monitoring-page module imports research/backtest modules; every backtest data re
   separate **Zone 1 (discovery sandbox), Zone 2 (validation gate), Zone 3 (one-shot holdout vault)**; the worker has no
   network and writes only its own experiment outputs. Approval records (`*.approval.json`) and trial ledgers live
   outside the repository and are git-ignored. Nothing machine-proposed reaches a monitoring page, a hand-over or an
-  owner file without explicit owner approval. `[ROADMAP CHECK]` expression grammar, zone split dates and the
-  sub-budget size come from roadmap §5, not read for this draft.
+  owner file without explicit owner approval. Expression grammar and zone split: resolved by
+  `step-07-ai-firewall-dsl-spec.md` r2 §(a)–(b) (zone split dates are an owner CLI parameter, not fixed here).
+  `[ROADMAP CHECK]` the sub-budget size comes from roadmap §5 and is settled in Step 8. D-41 stays in this draft until
+  Step 8 settles the provider budget, PySR and Romano–Wolf items, and is recorded in `decisions.md` before Step 7
+  EXECUTE (owner, 09-12-26).
 - **Date:** DD-MM-26. **Reason:** discovery is safe only if a proposal cannot touch code, network, holdout data or
   pages by itself; D-38 and architecture pattern 7 already say "the model only drafts; the owner approves".
 - **Alternatives:** model-written Python in a subprocess sandbox (rejected: code-execution surface; conflicts with the
