@@ -806,8 +806,8 @@ Stage 2 (evidence):
 - [x] 1. RESEARCH — Stage 2 research and plan supplement 07-12-26 (S2R-1..S2R-7)
 - [x] 2. INNOVATE — folded into S2R (owner answers 08-12-26; split 2a / 2b, Q7)
 - [x] 3. PLAN-SUPPLEMENT — `## Stage 2 Research Findings and Plan Supplement (07-12-26)`
-- [x] 4. PVL — Stage 2a Validate Contract 08-12-26 (P06S2aPVL); Stage 2b Validate Contract 08-12-26 (Gate CONDITIONAL, PVL-2B-1 grant given before EXECUTE)
-- [x] 5. EXECUTE — Stage 2a on `claude/pair-trading-p06s2a-drawer`, 08-12-26 (deviation D-P06S2a-1: `playwright.config.ts` testMatch line, granted); Stage 2b on `claude/pair-trading-p06s2b`, `7af2a9db`..`85996655` (11 commits, strict TDD)
+- [x] 4. PVL — Stage 2a Validate Contract 08-12-26 (P06S2aPVL); Stage 2b Validate Contract 08-12-26 (Gate CONDITIONAL, then PASS after fix cycle 1 `e3078f3e`: PVL-2B-1 granted before EXECUTE)
+- [x] 5. EXECUTE — Stage 2a on `claude/pair-trading-p06s2a-drawer`, 08-12-26 (deviation D-P06S2a-1: `playwright.config.ts` testMatch line, granted); Stage 2b on `claude/pair-trading-p06s2b`, `7af2a9db`..`85996655` (10 commits, strict TDD)
 - [x] 6. EVL — Stage 2a EVL + review PASS 08-12-26 (fixes `0b70da4a`, `d9a560ea`; CI fix `cb4bcc91`, review PASS); Stage 2b EVL + review PASS (fixes `12d7c0a9`, `4bcaadbe`, `3407e2cf`; 31 mutants all killed)
 - [x] 7. UPDATE PROCESS — Stage 2a report section, umbrella updated 08-12-26 (PR #265 merged `5155165c`; owner "works" 2026-12-08). Stage 2b report section and phase close 09-12-26 (PR #271 merged `5c83316e`, CI main green; owner "works" 2026-12-08/09). Phase 06 ✅ VERIFIED.
 
