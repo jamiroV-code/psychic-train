@@ -12,6 +12,7 @@ from api.data.pair_trading import coingecko_coin_profile, supply_inputs_coingeck
 from api.data.pair_trading import activity_coingecko_derivatives, activity_coingecko_tickers
 from api.data.pair_trading import coingecko_categories, coingecko_global, coingecko_market_chart
 from api.data.pair_trading import supply_treasury_coingecko
+from api.data.pair_trading import headlines_jobs                                    # Phase 05a
 
 JOB_FACTORIES = [
     collector.bar_sweep_jobs,           # Phase 02: forward bar sweeps 1m, 15m, 1h, 1d
@@ -27,6 +28,7 @@ JOB_FACTORIES = [
     coingecko_global.collector_jobs,        # Phase 08: CoinGecko row 6, hourly (REF 16)
     coingecko_categories.collector_jobs,    # Phase 08: CoinGecko row 7, daily by hourly check (REF 16)
     supply_treasury_coingecko.collector_jobs,  # Phase 06 Stage 2: CoinGecko row 8, daily by hourly check (REF 16)
+    headlines_jobs.collector_jobs,          # Phase 05a: Bybit announcements/instruments diff, 6 status hosts, prune
 ]
 
 

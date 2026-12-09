@@ -1,0 +1,895 @@
+{
+ "as_of": "2026-12-09",
+ "status": "proposed",
+ "note": "Phase 05a Step 0.7: one explicit row per identity coin (+ optimism for status-optimism); ordinary_word_* stated per coin, fail closed. Owner review with the 05b accuracy sample.",
+ "roundup_min_coins": 4,
+ "roundup_categories": [],
+ "coins": [
+  {
+   "coin_id": "bitcoin",
+   "symbol": "BTC",
+   "names": [
+    "Bitcoin"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "ethereum",
+   "symbol": "ETH",
+   "names": [
+    "Ethereum"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "binancecoin",
+   "symbol": "BNB",
+   "names": [
+    "BNB"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "ripple",
+   "symbol": "XRP",
+   "names": [
+    "XRP Ledger"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "solana",
+   "symbol": "SOL",
+   "names": [
+    "Solana"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "tron",
+   "symbol": "TRX",
+   "names": [
+    "TRON"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": true,
+   "supporting_phrases": [
+    "TRON network",
+    "TRON (TRC20)"
+   ],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "hyperliquid",
+   "symbol": "HYPE",
+   "names": [
+    "Hyperliquid"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "zcash",
+   "symbol": "ZEC",
+   "names": [
+    "Zcash"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "monero",
+   "symbol": "XMR",
+   "names": [
+    "Monero"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "dogecoin",
+   "symbol": "DOGE",
+   "names": [
+    "Dogecoin"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "leo-token",
+   "symbol": "LEO",
+   "names": [
+    "UNUS SED LEO"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "whitebit",
+   "symbol": "WBT",
+   "names": [
+    "WhiteBIT Coin"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "chainlink",
+   "symbol": "LINK",
+   "names": [
+    "Chainlink"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "cardano",
+   "symbol": "ADA",
+   "names": [
+    "Cardano"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "rain",
+   "symbol": "RAIN",
+   "names": [
+    "Rain"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": true,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "stellar",
+   "symbol": "XLM",
+   "names": [
+    "Stellar"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": true,
+   "supporting_phrases": [
+    "Stellar Lumens",
+    "Stellar network"
+   ],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "bitcoin-cash",
+   "symbol": "BCH",
+   "names": [
+    "Bitcoin Cash"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "near",
+   "symbol": "NEAR",
+   "names": [
+    "NEAR"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": true,
+   "supporting_phrases": [
+    "NEAR Protocol"
+   ],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "litecoin",
+   "symbol": "LTC",
+   "names": [
+    "Litecoin"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "canton-network",
+   "symbol": "CC",
+   "names": [
+    "Canton Network"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "avalanche-2",
+   "symbol": "AVAX",
+   "names": [
+    "Avalanche"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": true,
+   "supporting_phrases": [
+    "Avalanche C-Chain",
+    "Avalanche network"
+   ],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "uniswap",
+   "symbol": "UNI",
+   "names": [
+    "Uniswap"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "the-open-network",
+   "symbol": "GRAM",
+   "names": [
+    "Toncoin"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [
+    "The Open Network"
+   ],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "sui",
+   "symbol": "SUI",
+   "names": [
+    "Sui"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": true,
+   "supporting_phrases": [
+    "Sui Network"
+   ],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "hedera-hashgraph",
+   "symbol": "HBAR",
+   "names": [
+    "Hedera"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "quant-network",
+   "symbol": "QNT",
+   "names": [
+    "Quant"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": true,
+   "supporting_phrases": [
+    "Quant Network"
+   ],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "shiba-inu",
+   "symbol": "SHIB",
+   "names": [
+    "Shiba Inu"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "crypto-com-chain",
+   "symbol": "CRO",
+   "names": [
+    "Cronos"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "bittensor",
+   "symbol": "TAO",
+   "names": [
+    "Bittensor"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "memecore",
+   "symbol": "M",
+   "names": [
+    "MemeCore"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "okb",
+   "symbol": "OKB",
+   "names": [
+    "OKB"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "aave",
+   "symbol": "AAVE",
+   "names": [
+    "Aave"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "pepe",
+   "symbol": "PEPE",
+   "names": [
+    "Pepe"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "ethena",
+   "symbol": "ENA",
+   "names": [
+    "Ethena"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "ondo-finance",
+   "symbol": "ONDO",
+   "names": [
+    "Ondo"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "aster-2",
+   "symbol": "ASTER",
+   "names": [
+    "Aster"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": true,
+   "supporting_phrases": [
+    "Aster DEX"
+   ],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "world-liberty-financial",
+   "symbol": "WLFI",
+   "names": [
+    "World Liberty Financial"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "internet-computer",
+   "symbol": "ICP",
+   "names": [
+    "Internet Computer"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "htx-dao",
+   "symbol": "HTX",
+   "names": [
+    "HTX DAO"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "pump-fun",
+   "symbol": "PUMP",
+   "names": [
+    "Pump.fun"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "polkadot",
+   "symbol": "DOT",
+   "names": [
+    "Polkadot"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "morpho",
+   "symbol": "MORPHO",
+   "names": [
+    "Morpho"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "mantle",
+   "symbol": "MNT",
+   "names": [
+    "Mantle"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": true,
+   "supporting_phrases": [
+    "Mantle Network"
+   ],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "sky",
+   "symbol": "SKY",
+   "names": [
+    "Sky"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": true,
+   "supporting_phrases": [
+    "Sky Protocol"
+   ],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "just",
+   "symbol": "JST",
+   "names": [
+    "JUST"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": true,
+   "supporting_phrases": [
+    "JUST DAO"
+   ],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "bitget-token",
+   "symbol": "BGB",
+   "names": [
+    "Bitget Token"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "worldcoin-wld",
+   "symbol": "WLD",
+   "names": [
+    "Worldcoin"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "venice-token",
+   "symbol": "VVV",
+   "names": [
+    "Venice Token"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "ethereum-classic",
+   "symbol": "ETC",
+   "names": [
+    "Ethereum Classic"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "arbitrum",
+   "symbol": "ARB",
+   "names": [
+    "Arbitrum"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "kucoin-shares",
+   "symbol": "KCS",
+   "names": [
+    "KuCoin Token"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "polygon-ecosystem-token",
+   "symbol": "POL",
+   "names": [
+    "Polygon"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "jupiter-exchange-solana",
+   "symbol": "JUP",
+   "names": [
+    "Jupiter"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": true,
+   "supporting_phrases": [
+    "Jupiter Exchange"
+   ],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "gatechain-token",
+   "symbol": "GT",
+   "names": [
+    "GateToken"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "render-token",
+   "symbol": "RENDER",
+   "names": [
+    "Render"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": true,
+   "supporting_phrases": [
+    "Render Network"
+   ],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "kaspa",
+   "symbol": "KAS",
+   "names": [
+    "Kaspa"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "midnight-3",
+   "symbol": "NIGHT",
+   "names": [
+    "Midnight"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": true,
+   "supporting_phrases": [
+    "Midnight Network"
+   ],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "algorand",
+   "symbol": "ALGO",
+   "names": [
+    "Algorand"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "cosmos",
+   "symbol": "ATOM",
+   "names": [
+    "Cosmos Hub"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "pi-network",
+   "symbol": "PI",
+   "names": [
+    "Pi Network"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "injective-protocol",
+   "symbol": "INJ",
+   "names": [
+    "Injective"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "nexo",
+   "symbol": "NEXO",
+   "names": [
+    "Nexo"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "lighter",
+   "symbol": "LIT",
+   "names": [
+    "Lighter"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": true,
+   "supporting_phrases": [
+    "Lighter DEX"
+   ],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "pearl-2",
+   "symbol": "PEARL",
+   "names": [
+    "Pearl"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": true,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "bitway",
+   "symbol": "BTW",
+   "names": [
+    "Bitway"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "layerzero",
+   "symbol": "ZRO",
+   "names": [
+    "LayerZero"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "xdce-crowd-sale",
+   "symbol": "XDC",
+   "names": [
+    "XDC Network"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "pieverse",
+   "symbol": "PIEVERSE",
+   "names": [
+    "Pieverse"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "beldex",
+   "symbol": "BDX",
+   "names": [
+    "Beldex"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "filecoin",
+   "symbol": "FIL",
+   "names": [
+    "Filecoin"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "euro-coin",
+   "symbol": "EURC",
+   "names": [
+    "EURC"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "pancakeswap-token",
+   "symbol": "CAKE",
+   "names": [
+    "PancakeSwap"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "blockstack",
+   "symbol": "STX",
+   "names": [
+    "Stacks"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": true,
+   "supporting_phrases": [
+    "Stacks network"
+   ],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "ether-fi",
+   "symbol": "ETHFI",
+   "names": [
+    "ether.fi"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "pyth-network",
+   "symbol": "PYTH",
+   "names": [
+    "Pyth Network"
+   ],
+   "ordinary_word_ticker": false,
+   "ordinary_word_name": false,
+   "supporting_phrases": [],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "dash",
+   "symbol": "DASH",
+   "names": [
+    "Dash"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": true,
+   "supporting_phrases": [
+    "Dash network"
+   ],
+   "source_tags": {}
+  },
+  {
+   "coin_id": "optimism",
+   "symbol": "OP",
+   "names": [
+    "Optimism"
+   ],
+   "ordinary_word_ticker": true,
+   "ordinary_word_name": false,
+   "supporting_phrases": [
+    "OP Mainnet"
+   ],
+   "source_tags": {}
+  }
+ ]
+}

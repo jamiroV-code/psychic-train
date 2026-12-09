@@ -24,6 +24,7 @@ PHASE_01_PATHS |= {"/api/pair-trading/conditions",                   # Phase 08 
                    "/api/pair-trading/conditions/market",            # Phase 08 CG3 (shared entry R-1)
                    "/api/pair-trading/conditions/aggregate-prices"}  # Phase 08 CG3 (shared entry R-1)
 PHASE_01_PATHS |= {"/api/pair-trading/supply/evidence"}             # Phase 06 S2b (shared entry R-1)
+PHASE_01_PATHS |= {"/api/pair-trading/headlines"}                   # Phase 05a F2 (CR-P05-7)
 
 
 def _coins():

@@ -404,3 +404,299 @@ Manual test for the owner after EVL: open `/pair-trading` over Tailscale, read t
 ## Validate Contract
 
 (placeholder — vc-validate-agent writes this section before EXECUTE)
+
+## Phase 05 Research Findings and Plan Supplement (09-12-26)
+
+Source: owner research "Pair Trading Headlines Architecture" (09-12-26), translated from Dutch; rows, claims, recommendations and citation numbers `[n]` are kept as written. The local-verification anchors were filled from `main` at `8b406b99` (read-only). Where the research conflicts with the repo or with this plan's rules, the research is left unchanged and the conflict is listed under Repo alignment notes; affected rows and steps carry the marker **[RA-x]**.
+
+### 1. Source table (sources.json and budget_shares.json proposal at a ~10% limit)
+
+Every new host outside the existing api.bybit.com share is an explicit **owner stop** before activation. Paid tiers, bot-check bypasses and DefiLlama are excluded. Retired or legally blocked sources are not included: CoinDesk Data Free (stopped 21-05-2026 [2]), CryptoPanic Free (stopped 01-04-2026 according to 2026 sources [5]), OFAC RSS (stopped 31-01-2025 [117]), Finnhub self-serve (personal use only [102]), Tree News (paid WS [103]), CoinDesk/Cointelegraph/The Block/CryptoSlate RSS [7], DAO Discourse forums [114].
+
+| Host (budget_shares.json) | Lane / endpoint | Key? | Rate limit (documented / estimate) | 10% share (req/min) | Poll (s) | Terms: display and retention | Status |
+| :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+| api.bybit.com **[RA-b] [RA-c]** | Exchange: GET /v5/announcements/index and /v5/market/instruments-info [24] | No [29] | 600 / 5 s per IP (120 req/s) [31] | 720.0 (existing) [23] | 15 | No repackaging/resale; §6.9 no commercial exploitation; no retention clause [19]. | **EXISTING / OWNER REVIEW** |
+| api.okx.com | Exchange: GET /api/v5/support/announcements [32] | No | ~5 / 2 s per IP (CCXT estimate; not directly in docs) [35] | 15.0 (n/a) | — | **§9.4(a) forbids display/distribution to third parties without written consent** [11]. | **NO-GO** |
+| api.kucoin.com **[RA-c]** | Exchange: GET /api/v3/announcements [14] | No | 2000 weight / 30 s (w=20 -> 100 / 30 s) [14] | 20.0 [23] | 15 | Limited licence; full ToS art. 88 blocked for bot reading, check by hand [16]. | **OWNER STOP** |
+| api.bitget.com **[RA-c]** | Exchange: GET /api/v2/public/annoucements (or /v3/...) [18] | No | 20 req/s per IP (V2 docs) [18] | 120.0 [23] | 15 | API Terms §3.1 limits use to the Platform; check full ToS and API terms by hand [15]. | **OWNER STOP** |
+| api.bithumb.com | Exchange: GET /v1/notices (1/s) and /v1/market/virtual_asset_warning (150/s) [49] | No | 1 req/s notices / 150 req/s market [49] | 6.0 / 900.0 [23] | — | Open API terms forbid reproduction, distribution and profit-making use [12]. | **NO-GO (public)** |
+| api.upbit.com | Exchange: /v1/market/all?is_details=true (WS Announcement needs a key) [57] | No / Yes | 10 req/s per IP REST (external docs) [62] | 60.0 [23] | — | Open API terms forbid reproduction, distribution and commercial use [64]. | **NO-GO** |
+| Coinbase Market Data | Exchange public market data | No | ~10 req/s per IP (external guide) [77] | 60.0 [23] | — | Market Data Terms strictly forbid third-party display and Derived Works [78]. | **NO-GO** |
+| data-api.binance.vision **[RA-c]** | Diff: GET /api/v3/exchangeInfo (w=20) [72] | No | 6000 weight/min per IP (300 req/min) [73] | 30.0 [23] | 30 | **CC BY-NC-SA 4.0** (Aug 2026): strictly non-commercial + attribution Binance Vision + share-alike [76]. | **OWNER STOP** |
+| Hyperliquid Info API **[RA-c]** | Diff: POST /info (meta, spotMeta) [93] | No | 1200 weight/min per IP (w=20 -> 60/min, external docs) [95] | 6.0 [23] | 30 | Open L1 metadata; interface terms without an explicit display licence + geo restrictions [99]. | **OWNER STOP** |
+| www.sec.gov + data.sec.gov **[RA-a]** | Reg/filings: browse-edgar 8-K/S-1 Atom, /news/pressreleases.rss, submissions JSON [125] | No (User-Agent required) [131] | 10 req/s shared across all of sec.gov [130] | 60.0 (shared) [23] | 60 | US Gov public domain; free display and retention [10]. | **GO (owner stop)** |
+| www.federalreserve.gov | Macro: /feeds/press_all.xml, /feeds/press_monetary.xml, /feeds/speeches.xml [132] | No | Undocumented (conservative assumption 1 req/s) [23] | 6.0 [23] | 120 | US Gov public domain; free display and retention [10]. | **GO (owner stop)** |
+| www.cftc.gov | Reg: /RSS/RSSGP/rssgp.xml, /RSS/RSSST/rssst.xml [134] | No | Undocumented (conservative assumption 1 req/s) [23] | 6.0 [23] | 300 | US Gov public domain; free display and retention. | **GO (owner stop)** |
+| www.bls.gov | Macro: /feed/bls_latest.rss [135] | No | Undocumented (conservative assumption 1 req/s) [23] | 6.0 [23] | 120 | US Gov public domain; free display and retention. | **GO (owner stop)** |
+| www.ecb.europa.eu | Macro: /rss/press.html [137] | No | Undocumented (conservative assumption 1 req/s) [23] | 6.0 [23] | 300 | Free use allowed with ECB attribution (per AWS audit Oct 2026) [10]. | **GO (owner stop)** |
+| api.gdeltproject.org | Publisher wire: GET /api/v2/doc/doc (mode=artlist&format=json) [118] | No | Fair use (no documented figure; assumption 1 req/s) [23] | 6.0 [23] | 900 | Unrestricted commercial/redistribution licence; attribution + link to gdeltproject.org required [22]. Metadata only. | **GO (owner stop)** |
+| rekt.news | Security publisher: GET /rss/feed.xml [124] | No | Undocumented (conservative assumption 0.5 req/s) [23] | 3.0 [23] | 300 | **Terms explicitly exempt RSS** from the reproduction ban; keep attribution + link, no logo [20]. | **GO (owner stop)** |
+| github.com | Protocol releases: GET /{org}/{repo}/releases.atom [154] | No | Web Atom (ETag/304; assumption 1 req/s) [23] | 6.0 (4.0 rpm for 20 repos) [23] | 300 | Public OSS release metadata + outbound link. | **GO (owner stop)** |
+| api.github.com **[RA-d]** | Security: GET /advisories [159] | Optional free PAT | 60/hour (keyless) or 5000/hour (PAT); 304 = 0 quota [157] | 0.1 (keyless) / 8.33 (PAT) [23] | 600 | GitHub ToS §H API use (no resale of the GitHub service; full §H to be verified locally) [160]. | **GO (owner stop)** |
+| hub.snapshot.org | Governance: POST /graphql (batched proposals) [116] | No (or free key) | 100 req/min keyless (200k/month with key) [115] | 10.0 [23] | 120 | Open governance API; no formal ToS page found, owner checks + proposal link [116]. | **GO / OWNER STOP** |
+| status.kraken.com, status.coinbase.com, status.solana.com, status.base.org | Status (4 hosts): GET /api/v2/incidents.json [139] | No | 1 req/s per IP per host (60 s rolling, v2 reference) [144] | 6.0 per host [23] | 60 | Public service status; factual incident metadata + status link [139]. | **GO (owner stop)** |
+| status.arbitrum.io, status.optimism.io | Status (2 hosts): GET /v3/summary.json [147] | No | Undocumented (conservative assumption 1 req/s) [23] | 6.0 per host [23] | 60 | Public service status; factual incident metadata + status link [147]. | **GO (owner stop)** |
+| dlnews.com | Publisher RSS: GET /rss/ [109] | No | Undocumented (conservative assumption 0.5 req/s) | 3.0 | 300 | **Personal/non-commercial only**: explicit licence for headlines + links + attribution; commercial use forbidden [110]. | **OWNER STOP (NC only)** |
+
+### 2. Step-to-code map and F-1..F-8 verification matrix (verified on main `8b406b99`)
+
+The research could not read github.com/jamiroV-code/psychic-train externally [1]; status and rule mapping below were checked against the local checkout. Umbrella rules F-1..F-8 are under `## Global Constraints` > "Freshness and platform rules for Phases 05-09" (umbrella plan lines 333-340); this plan's Entry Gate line "Freshness rules (added 07-12-26)" (line 126) requires this mapping.
+
+| Phase 05 part | Intended path / module on main | Verified status on main | Contract / rules link |
+| :-- | :-- | :-- | :-- |
+| 1. Source definitions and host metadata | `api/data/pair_trading/sources.json` | **exists**; no headline/announcement rows yet (Bybit is present only as `bybit-instruments`, `bybit-spot`, `bybit-linear`, `bybit-activity`) -> extend with approved Phase 05 hosts (attribution, terms tier, poll). Edited by transfer, own lines only (plan Blast Radius). | REF §6 (source registry) and §15 (change control); F-8 (free tiers only); research: no DefiLlama/paid |
+| 2. Rate-limit shares (10% cap) **[RA-a] [RA-b]** | `api/data/pair_trading/budget_shares.json` | **exists** (`as_of` 2026-11-21; rows for api.binance.com, api.bybit.com, www.bitstamp.net, api.coingecko.com, api.kraken.com, ...) -> one new row per approved host (Entry Gate, Step I); `api.bybit.com` row exists: 50 requests per 5 s = 600 req/min, shared by all Bybit callers | REF §9 (venue budget protocol), REF §15 CR-05-1 (resolved 17-11-26); F-5 (calls via `budget.acquire/report`) |
+| 3. Budget enforcement and 429/403 backoff **[RA-a]** | `api/data/pair_trading/budget.py` | **exists, read-only for this phase** (plan: "This phase never edits `budget.py`"; Exit Gate diff check). Already has `BACKOFF_S = {429: 60.0, 403: 600.0, 418: 3600.0}` (10-min Bybit 403 stop present). Budget is keyed per host; there is no shared-domain key for sec.gov | REF §9; F-5; registry forbidden list |
+| 4. Dataset registration and retention | `api/data/dataset_registry.py` (under `api/data`, not `pair_trading/`) | **exists**; 2 `pair_trading` specs today (`pair_trading_collector`, `pair_trading_supply_archive`, both `observe_only`) -> register headlines / announcements datasets with `observe_only`, `retryable_manually=False` | REF §11; F-1; Entry Gate line "Freshness rules (added 07-12-26)" |
+| 5. Collector jobs (3 speed tiers) **[RA-c]** | `api/data/pair_trading/collector_jobs.py` (+ `collector.py`) | **exists**; `Job(cadence_s: int)`, runner tick `TICK_S = 10.0`; shortest existing job is the 1m bar forward sweep every 5 min. This plan collects headlines through the scheduled one-shot `api/scripts/pair_trading_collect_headlines.py` (task every 5 min, Step K1), not through `collector_jobs.py` | F-5 (restart collector after `collector_jobs.py` changes; CoinGecko only via `coingecko_client`); F-3 storage via `cache.cache_root()` and `_atomic_write_json` / `_atomic_write_bytes` (`api/data/cache.py`) |
+| 6. Ticker disambiguation and dedupe | Plan names: `api/analytics/pair_trading/headline_tagging.py`, `headline_dedupe.py`, `api/data/pair_trading/headline_tag_rules.json` (research suggested `headlines_normalizer.py`) | **new** (none exist) | REF §11.1 (headline item), §11.3/11.4 (market-wide scope, `EventRecord`) |
+| 7. No-verdict filter and attribution guard | `api/tests/pair_trading/no_verdict.py`, `test_no_verdict_contract.py` (edited by transfer, own lines); models in `api/models/pair_trading/headlines.py` | gate lists **exist**; headline models **new** | REF §13 (no-verdict word lists); F-2 (`chart_health` vetted against `no_verdict.py`); F-7 |
+| 8. API routes and timeline composer pins **[RA-f]** | `api/routers/pair_trading/headlines.py` (**new**; router package today: `collection, conditions, pair, screen, supply, universe`); `api/routers/pair_trading/__init__.py` (one import, one include) | No timeline composer exists on main (`web/components/pair-trading/timeline/` absent; Phase 07 not built). Phase 05 delivers `GET /api/pair-trading/headlines`, `announcement_events`, `announcement_coverage` and the side lane; the Timeline draws them in Phase 07. Add `/api/pair-trading/headlines` to `PHASE_01_PATHS` in `api/tests/pair_trading/test_universe_router.py` | REF §11.3/11.4; F-1, F-2; registry Phase 05 and Phase 07 sections |
+
+### 3. Blast radius (Phase 05)
+
+| Scope / layer | Files and systems touched (verified on main) | Risks and hard limits |
+| :-- | :-- | :-- |
+| **Process-only PR (this step)** | Only `process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md`. `phase-blast-radius-registry.md` Phase 05 section already lists every path below; no sync needed. | **Zero** source edits, no live API calls, no writes to live data folders. |
+| **Configuration (implementation PR)** | `api/data/pair_trading/sources.json`, `api/data/pair_trading/budget_shares.json` (by transfer, own rows). | Only owner-approved hosts; never OKX, Coinbase, Upbit, Bithumb (public), DefiLlama or paid tiers. |
+| **Backend and collectors** **[RA-a] [RA-c]** | Research: `budget.py` (if a shared sec.gov key or 10-min backoff is missing), `dataset_registry.py`, `collector_jobs.py`, new normalizer/disambiguator/no-verdict validator, pair-trading router. Repo: `budget.py` and `collector_jobs.py` are not in this plan's blast radius; new files are `headlines_feeds.py`, `announcements_<venue>.py`, `headline_store.py`, `headline_tag_rules.json`, `api/analytics/pair_trading/headlines.py`, `headline_tagging.py`, `headline_dedupe.py`, `api/models/pair_trading/headlines.py`, `api/routers/pair_trading/headlines.py`, `api/scripts/pair_trading_collect_headlines.py` (+ seed and accuracy scripts); `api/data/dataset_registry.py` for F-1. | Every venue call via `budget.acquire/report`; CoinGecko only via `coingecko_client`; no article body stored; no bot-check bypass. |
+| **Secrets and Linux CI** **[RA-d]** | Optional free keys (only if the owner chooses a GitHub PAT) + `SEC_EDGAR_USER_AGENT` env var. DPAPI exists today only in `coingecko_store.py`. | Anything DPAPI-encrypted locally **must** have an off-Windows seed skip so Linux CI does not fail (lesson from Phases 06/08). |
+| **Tests and E2E** **[RA-e]** | `api/tests/pair_trading/test_universe_router.py`, new Phase 05 tests under `api/tests/pair_trading/`, `web/e2e/pair-trading-headlines.spec.ts`. | New routes must be added to `test_universe_router.py`; E2E must run with `COMPARISON_E2E=1` (read by `api/scripts/seed_e2e_cache.py`). |
+
+### 4. Ordered test-first steps with targeted test commands (for implementation after PVL)
+
+Implement only after PVL approval, strictly test-first in this order. Paths below are the research's names, re-rooted to `api/tests/pair_trading/` **[RA-e]**; the plan's own test files are named in brackets.
+
+1. **Schema and budget-share contract tests (CR-05-1)** **[RA-a] [RA-b]**: first verify that every active host in `sources.json` has a ~10%-compliant row in `budget_shares.json`, that api.okx.com, Coinbase, Upbit and DefiLlama are blocked/absent, and that every host has a non-empty attribution and terms tier. `pytest api/tests/pair_trading/test_headlines_sources_budget.py -q` (plan: `test_headline_feeds.py`, `test_announcement_<venue>.py`).
+2. **Budget enforcement and conditional GET (304) tests (fully mocked, zero live calls)**: every source call goes through `budget.acquire` / `budget.report`; on HTTP 304 with If-None-Match/If-Modified-Since no payload is parsed; sec.gov always sends a valid User-Agent; 403/429 backoff is honoured. `pytest api/tests/pair_trading/test_headlines_collectors.py -q` (plan: `test_headline_feeds.py`, `test_headline_collect.py`).
+3. **Instrument diff, ticker disambiguation and dedupe tests**: on a fixed fixture set, ambiguous tickers (LINK, NEAR, GAS, ONE, OP, ARB, SUI) give no false positives in ordinary sentences; Chainlink/$LINK/LINKUSDT do match; instrument diffs emit new or closed contracts; cross-source duplicates merge under the earliest `first_seen_utc`. `pytest api/tests/pair_trading/test_headlines_normalizer.py -q` (plan: `test_headline_tagging.py`, `test_headline_dedupe.py`).
+4. **No-verdict word-list and metadata-only tests (REF §13)**: generated labels and categories contain no forbidden verdict word from section 13 and no body field is stored. `pytest api/tests/pair_trading/test_headlines_no_verdict.py -q` (plan: `test_no_verdict_contract.py`, Step F4).
+5. **DPAPI off-Windows seed-skip test (Linux CI safety)** **[RA-d]**: if an optional free key (such as a GitHub PAT) is configured, the seed step skips cleanly off Windows (`sys.platform != "win32"`). `pytest api/tests/pair_trading/test_headlines_secrets_ci.py -q`.
+6. **Router and timeline-composer pin contract test** **[RA-f]**: register the new headlines/pins route in `test_universe_router.py` and test pin serialisation for LEG_A, LEG_B, BOTH_LEGS and MARKET_MACRO. `pytest api/tests/pair_trading/test_universe_router.py api/tests/pair_trading/test_headlines_routes.py -q` (plan: `test_headline_router.py`, `test_announcement_events.py`, `test_announcement_coverage.py`).
+7. **Full pair-trading regression and E2E run**: `COMPARISON_E2E=1 pytest api/tests/pair_trading/ -q` plus `web/e2e/pair-trading-headlines.spec.ts`.
+
+### 5. Owner questions (one short form for PVL)
+
+1. **Site classification (public/commercial vs strictly personal/non-commercial):** will the pair-trading section be public and possibly commercial (ads, subscriptions, paid services), or stay strictly personal and non-commercial? **Recommended:** assume public/potentially commercial ("commercial-safe default"): in Phase 05 activate only the legally clean GO sources and exclude CC BY-NC-SA 4.0 (Binance Vision) and non-commercial-only (DL News, Bithumb) by default, so later monetisation needs no redesign.
+2. **Existing api.bybit.com share (§6.9 repackaging / non-commercial)** **[RA-b]:** do you agree to use the existing Bybit share for /v5/announcements/index and /v5/market/instruments-info diffing, strictly limited to short title, timestamp and a direct click-through link to Bybit (no repackaging or resale)? **Recommended:** yes, activate with strict link-out attribution as long as the site sells no paid data feeds (if data is sold directly, pause first and ask for written consent).
+3. **Manual browser check for KuCoin and Bitget (OWNER STOP):** do you want to review kucoin.com/legal/terms-of-use (art. 88) and the Bitget API Terms (12560603797947) by hand to add KuCoin (/api/v3/announcements, 10% = 20 rpm) and Bitget (/api/v2|v3/public/annoucements, 10% = 120 rpm), or start without them? **Recommended:** start Phase 05 with the 11 new GO source groups plus Bybit, and keep KuCoin/Bitget at `enabled: false` until you have verified their full ToS in the browser.
+4. **Approval of the new free GO hosts (16 host names in 12 audit groups at ~10% shares)** **[RA-a]:** do you approve www.sec.gov/data.sec.gov, www.federalreserve.gov, www.cftc.gov, www.bls.gov, www.ecb.europa.eu, api.gdeltproject.org, rekt.news, github.com, api.github.com, hub.snapshot.org (after a short check for the missing formal ToS) and the 6 status hosts (status.kraken.com, status.coinbase.com, status.solana.com, status.base.org, status.arbitrum.io, status.optimism.io) with the 10% budget shares of Table 1? **Recommended:** yes, full approval for all 16 hosts (together only 22,704 req/day or ~0.26 req/s, EUR 0 cost, high pair-trading value).
+5. **Optional OWNER STOP sources (Hyperliquid /info, Binance Vision, DL News RSS, GlobeNewswire, Ethereum Foundation Blog):** include one or more now after a manual ToS check? **Recommended:** off by default in Phase 05; consider only Hyperliquid (meta/spotMeta diff at 30 s) in a small follow-up PR once geo restrictions and terms are checked.
+6. **Header and key policy (SEC User-Agent and api.github.com)** **[RA-d]:** which organisation or project name plus contact e-mail may go in the required SEC EDGAR User-Agent (via env var `SEC_EDGAR_USER_AGENT`), and should api.github.com/advisories run keyless (60/hour + free 304) or with a free GitHub PAT (5,000/hour, including the off-Windows DPAPI skip)? **Recommended:** set `SEC_EDGAR_USER_AGENT` via env var (never hard-coded in Git) and start api.github.com/advisories keyless with conditional GET (304), so Phase 05 adds zero API keys and zero DPAPI complexity.
+7. **Data retention TTL for headline metadata:** which rolling retention (TTL) for stored metadata pins on historical spread charts? **Recommended:** 90 days rolling retention for metadata-only pins (title, category, assets, timestamps, outbound URL, attribution), with a per-source TTL override in `sources.json` and automatic clean-up.
+
+### Repo alignment notes
+
+The research above is unchanged; these are the conflicts found against `main` `8b406b99` and this plan's rules.
+
+- **[RA-a] budget.py is off-limits.** Research: verify/extend `budget.py` for a shared sec.gov domain key and 10-min Bybit 403 backoff. Repo: this plan says "This phase never edits `budget.py`" and the Exit Gate diff on `budget.py` must be empty. `BACKOFF_S` already gives 403 a 600 s stop; the budget is keyed per host. Resolution within the rules: sec.gov becomes two `budget_shares.json` rows (`www.sec.gov`, `data.sec.gov`) whose shares sum to at most 60 req/min. A shared cross-host pool or a Bybit-specific 403 cooldown beyond `BACKOFF_S` is an owner question only (Q10), not a Phase 05 edit.
+- **[RA-b] Bybit share.** Research: 720 req/min "existing". Repo: `budget_shares.json` `api.bybit.com` share = 50 requests / 5 s = 600 req/min, already shared by `bybit-spot`, `bybit-linear` bars, `bybit-activity` and the margin/borrow collector (`supply_borrow_bybit.py`). Announcements get no separate 720 rpm; they draw from the 600 rpm pool unless the owner approves a changed share (Entry Gate, Step I).
+- **[RA-c] Poll cadence.** Research: 15 s (exchanges) and 30 s (diffs). Repo: the plan's headline collection is a scheduled one-shot every 5 min (Step K1); the collector runner ticks every 10 s with integer `cadence_s`, but no sub-minute job exists and none is tested. Owner rule: if sub-minute is not supported, use 60 s. Applied reading: every 15 s / 30 s row becomes 60 s at minimum (Q9).
+- **[RA-d] DPAPI.** Research steps 5/6 and the Secrets row assume a DPAPI-stored key. Owner rule: no DPAPI for headlines unless the owner picks a GitHub PAT (Q6). Default keyless means test step 5 is dropped.
+- **[RA-e] Test paths.** Research uses `tests/pair_trading/...`; the real root is `api/tests/pair_trading/...` (applied in section 4). The plan's own test file names (`test_headline_*.py`, `test_announcement_*.py`) win over the research's names at EXECUTE.
+- **[RA-f] Timeline UI.** Research step 8 / test step 6 add "timeline composer pins" (LEG_A/LEG_B/BOTH_LEGS/MARKET_MACRO). Repo: no timeline component exists; the Timeline is Phase 07. Phase 05 delivers data + API only (`/headlines`, `announcement_events`, `announcement_coverage`, side lane); pin drawing and its tests belong to Phase 07. The pin scope labels are not REF 11.4 names (REF uses `coin` / `market-wide` scope).
+- **[RA-g] Phase size.** The research's source list is much larger than this plan's Steps E/I scope. Proposed split as an owner question (Q8): 05a = Bybit announcements + 6 status feeds + the pipeline (models, tagging, dedupe, store, API, side lane); 05b = SEC, Fed, CFTC, BLS, ECB, GitHub (releases + advisories), Snapshot, rekt.news, GDELT.
+
+Added owner questions (same form as section 5):
+
+8. **Split Phase 05 into 05a/05b ([RA-g])?** **Recommended:** yes; 05a proves the full pipeline on one existing venue host plus keyless status feeds, 05b adds the new hosts once Q4 is answered.
+9. **Poll cadence floor ([RA-c])?** **Recommended:** 60 s minimum for every source (15 s / 30 s rows become 60 s); slower rows keep their research value.
+10. **budget.py ([RA-a])?** **Recommended:** no `budget.py` change in Phase 05; sec.gov as two rows <= 60 req/min combined; the existing 600 s 403 backoff is enough for Bybit. A shared cross-host pool only if you explicitly want it later, as its own change request.
+
+### Cited works (entries cited in this supplement)
+
+1. https://github.com/jamiroV-code/psychic-train
+2. https://data.coindesk.com/blogs/changes-to-coindesk-data-indices-api-free-tier-access
+5. https://cryptouniversity.network/guides/cryptopanic-review-2026-best-crypto-news-aggregator-features-filters-alerts
+7. https://cointelegraph.com/terms-and-privacy
+10. https://github.com/aws-samples/sample-agentic-news-investigator-bedrock/blob/main/docs/THIRD_PARTY_NOTICES.md
+11. https://www.okx.com/help/okx-api-agreement
+12. https://apidocs.bithumb.com/v2.1.0
+14. https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-announcements
+15. https://www.bitget.com/support/articles/12560603797947
+16. https://www.kucoin.com/legal/terms-of-use
+18. https://www.bitget.com/legacy-docs/classic/common/notice/Get-All-Notices
+19. https://www.bybit.com/common-static/compliance/legal/BYBIT/df1923006718fbba8ba70d7d762b9866.pdf
+20. https://rekt.news/termAndConditions
+22. https://gdeltproject.org/about.html
+23. unknown_url (unresolved in the source; marks the research's own share/assumption arithmetic)
+24. https://bybit-exchange.github.io/docs/v5/announcement
+29. https://lobehub.com/de/skills/johnnywic-bybit-skills-hub-v5
+31. https://bybit-exchange.github.io/docs/v5/rate-limit
+32. https://github.com/sieblyio/okx-api/blob/master/docs/endpointFunctionList.md
+35. https://github.com/ccxt/ccxt/blob/master/python/ccxt/okx.py
+49. https://apidocs.bithumb.com/reference/%EA%B3%B5%EC%A7%80%EC%82%AC%ED%95%AD-%EC%A1%B0%ED%9A%8C
+57. https://docs.upbit.com/kr/reference/list-trading-pairs
+62. https://ujhin.github.io/upbit-client-docs/
+64. https://docs.upbit.com/kr/changelog/open-api-%EC%9D%B4%EC%9A%A9%EC%95%BD%EA%B4%80-%EA%B0%9C%EC%A0%95-%EC%95%88%EB%82%B4-1015-%EC%A0%81%EC%9A%A9-%EC%98%88%EC%A0%95
+72. https://developers.binance.com/en/docs/products/spot/rest-api
+73. https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/general
+76. https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md
+77. https://rollout.com/integration-guides/coinbase/api-essentials
+78. https://www.coinbase.com/legal/market_data
+93. https://www.skillsdirectory.com/skills/galleonlabs-hyperliquid-api-reference
+95. https://hyperdash.com/learn/hyperliquid-api-explained
+99. https://app.hyperliquid.xyz/terms
+102. https://massive.com/compare/massive-vs-finnhub
+103. https://docs.treeofalpha.com/websockets/news-history
+109. https://www.dlnews.com/rss/
+110. https://www.dlnews.com/privacy-standards/
+114. https://governance.aave.com/tos
+115. https://docs.snapshot.box/tools/api/api-keys
+116. https://docs.snapshot.box/tools/api
+117. https://ofac.treasury.gov/recent-actions/20241122
+118. https://openbenchmarks.com/company-news/gdelt-api
+124. https://awesomesecurityfeeds.com/
+125. https://edgarscout.com/rss-feed/
+130. https://edgarscout.com/edgar-api/
+131. https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data
+132. https://feeder.co/discover/0445a182dc/federalreserve-gov-feeds-feeds-htm
+134. https://feeder.co/discover/993f49da5b/cftc-gov-rss-rssgp-rssgp-xml-all
+135. https://www.bls.gov/help/hlp_rss.htm
+137. https://feeder.co/discover/b40a90c4a4/ecb-europa-eu
+139. https://status.kraken.com/api
+144. https://doers.statuspage.io/api/v2/
+147. https://status.arbitrum.io/public-api
+154. https://github.com/tangency-labs/solidcraft/issues/9233/linked_closing_reference?reference_location=REPO_PULLS_INDEX
+157. https://api-ceilings.github.io/theceiling/github.html
+159. https://docs.github.com/rest/security-advisories/global-advisories
+160. https://docs.github.com/site-policy/github-terms/github-terms-of-service
+
+## Phase 05a Owner Answers, Contract Changes and Reconciled Steps (09-12-26)
+
+Written by the Phase 05a PVL (Opus), acting as contract owner for CR-P05-1..CR-P05-8. Read-only against `main` `8b406b99`; no source edited, no test run, no network call.
+
+### Owner answers 2026-12-09 (short form Q1-Q10)
+
+| Q | Answer |
+|---|---|
+| Q1 | Commercial-safe default: exclude non-commercial-only sources (Binance Vision, DL News, Bithumb). |
+| Q2 | Bybit: title, time and a link to Bybit only (no repackaging, no body text). |
+| Q3 | KuCoin and Bitget stay off (`pending`) until the owner checks their terms by hand. |
+| Q4 | Approved now at ~10%: the 6 status hosts (`status.kraken.com`, `status.coinbase.com`, `status.solana.com`, `status.base.org`, `status.arbitrum.io`, `status.optimism.io`). The 05b hosts are approved now but switched on only in 05b: `www.sec.gov` + `data.sec.gov` (two rows, <= 60 req/min combined), `www.federalreserve.gov`, `www.cftc.gov`, `www.bls.gov`, `www.ecb.europa.eu`, `api.gdeltproject.org`, `rekt.news`, `github.com`, `api.github.com`, `hub.snapshot.org`. |
+| Q5 | Off: Hyperliquid `/info` diff, Binance Vision, DL News, GlobeNewswire, Ethereum Foundation blog. |
+| Q6 | `api.github.com/advisories` keyless (no PAT, no DPAPI). SEC User-Agent: the owner supplied the value; it is set at 05b as Windows user env var `SEC_EDGAR_USER_AGENT`. The value and any e-mail address are never written to the repo, a commit, a prompt or a log. |
+| Q7 | 90-day rolling retention of headline metadata. |
+| Q8 | Split. **05a now:** Bybit announcements + Bybit instruments-info diff inside the existing shared `api.bybit.com` share (50 requests / 5 s), the 6 status hosts, normaliser / disambiguator (tagging) / clustering (dedupe) / `pair_scope`, no-verdict, metadata only. **05b later:** publishers and the Q4 05b hosts, the side lane UI, accuracy evidence. |
+| Q9 | Poll cadence floor 60 s for every source. |
+| Q10 | `budget.py` untouched. |
+
+### Contract changes (CR-P05-1..CR-P05-8; written to the REF section 15, the REF sections named, and the registry)
+
+- **CR-P05-1 (REF 6, sources.json).** `bybit-announcements` approved 2026-12-09 (collect, retain, display; `retain_raw` no; `docs_url` `https://bybit-exchange.github.io/docs/v5/announcement`; `stale_after_seconds` 900). New row `bybit-instrument-changes` (family `announcements`, host `api.bybit.com`, approved collect, retain, display, `retain_raw` no, `stale_after_seconds` 2700): the listing/delisting diff of `GET /v5/market/instruments-info` (`category` `spot` and `linear`); Phase 01's `bybit-instruments` row (identity, `display` false) is not widened. Six new rows family `service-status`, approved collect, retain, display, `retain_raw` no, `stale_after_seconds` 900: `status-kraken`, `status-coinbase`, `status-solana`, `status-base` (`GET /api/v2/incidents.json`), `status-arbitrum`, `status-optimism` (`GET /v3/summary.json`). `okx-announcements` rejected (OKX API Agreement 9.4, same ground as `okx-margin` 2026-12-08); `bithumb-announcements` rejected (Q1). `kucoin-announcements`, `bitget-announcements` stay `pending` (Q3). The 05b sources get their rows in 05b (approved hosts, not switched on). `phase` stays `"05"` for every row.
+- **CR-P05-2 (REF 9, budget_shares.json).** Six rows, `added_by` `"05"`, `approval_ref` this section, `approved_on` 2026-12-09: each status host `documented_limit` 60, `unit` `requests`, `window_seconds` 60, `share` 6 (Statuspage v2: 1 request/s per IP; Arbitrum/Optimism undocumented, same conservative figure). `api.bybit.com` unchanged (50 / 5 s, shared). Load in 05a: Bybit 1 call / 300 s (announcements) + 2 calls / 900 s (instruments spot + linear, one page each at `limit=1000`) = 0.33 requests/min of a 600/min share; each status host 1 call / 300 s of 6/min.
+- **CR-P05-3 (REF 9 last paragraph, REF 11.1 Auto-refresh bullet; supersedes "one-shot script run by the host scheduler" for 05a).** 05a collection runs as collector jobs: one factory line `headlines_jobs.collector_jobs` appended to `collector_jobs.py` (R-4 append form) and `PHASE05A_JOB_FACTORIES` appended to the pin in `test_collector.py`. No new scheduled task, no `deploy/pair-trading/*headlines*` files in 05a. Cadences (Q9 floor 60 s): Bybit announcements 300 s, Bybit instruments 900 s, each status host 300 s, prune daily (`daily_at_s` 600). 05b decides its own runner.
+- **CR-P05-4 (REF 11.1).** `HeadlineItem.lane` adds `"service-status"`; new optional source-text field `source_state: str | None` (the status page's own incident status/impact words, verbatim); `HeadlinesResponse` items carry `pair_scope: Literal["long-leg", "short-leg", "both-legs", "market-wide", "unrelated"] | None` (None unless `long` and `short` are given); `HeadlinesResponse` also carries `chart_health: ChartHealth | None = None` (F-2). Status items: `scope` `coin` with the mapped coin for `status-solana` (SOL), `status-arbitrum` (ARB), `status-optimism` (OP) when that coin is in the universe; `market-wide` for `status-kraken`, `status-coinbase`, `status-base` (no token). `event_type` None for status items.
+- **CR-P05-5 (REF 11.1, Q7).** Retention: 90 days rolling, metadata only (id, lane, source id/label, title, url, published_at, first_seen_at, tags, story_id, other_source_count, is_roundup, event_type, scope, source_state, structured dates). No `description`/body/summary from Bybit or status pages is ever stored (`summary` is None for every 05a source). Daily prune rewrites month files atomically and drops items with `first_seen_at` older than 90 days; the per-run log keeps the same 90 days. This replaces decision 14's "kept from the first collection day".
+- **CR-P05-6 (REF 13, no_verdict.py).** `SOURCE_TEXT_FIELDS |= {("HeadlineItem", "title"), ("HeadlineItem", "summary"), ("HeadlineItem", "source_state"), ("HeadlineTag", "matched_text")}`; `SECTION_MODELS += (HeadlinesResponse,)`; `SEEDED_REQUESTS` += the headlines requests of Step F4 below. `pair_scope`, `event_type`, `scope`, `lane`, the state codes and every reason are checked by the word lists.
+- **CR-P05-7 (registry, test pins).** Phase 05a holds, own lines only: `sources.json`, `budget_shares.json`, `collector_jobs.py` + `test_collector.py` pin, `test_sources_gate.py` (`PHASE05A_APPROVED_IDS`, rejected asserts), `test_budget.py::test_committed_share_file_holds_the_owner_approved_rows` (six host entries added; the `added_by == "02"` assertion narrowed to the Phase 02 hosts), `test_universe_router.py` (`PHASE_01_PATHS |= {"/api/pair-trading/headlines"}`), `api/routers/pair_trading/__init__.py`, `seed_e2e_pair_trading.py`, `no_verdict.py`. **Grant needed (PVL-05a-1):** one line in `api/tests/tooling_guards/test_freshness_coverage_guards.py::PAGE_ROUTER_CONTRACTS` for `pair_trading/headlines.py` (`observe_only_sources_files: ("models/pair_trading/headlines.py",)`), as Phase 08 Q4.
+- **CR-P05-8 (F-1).** No new `DatasetSpec`: 05a reuses `pair_trading_collector` (observe-only, collector-driven; same precedent as Phase 08 Q3); `dataset_registry.py` and `supervisor_adapters.py` (`_PAIR_TRADING_COLLECTOR_SOURCES`) are not edited, so a stale status page never marks the price collector stale; each 05a source's state shows on the status panel through `sources.status_rows`. Recommendation recorded: a separate `pair_trading_headlines` spec only when 05b adds a UI page/lane that needs `serves_sections`.
+
+### Where 05a shows anything
+
+No UI in 05a (no side lane, no `layout.tsx`, no web file). Visible surfaces: `GET /api/pair-trading/headlines` and the existing status panel (`/section`, `/collection` `sources[]`), where the 8 approved rows appear with their state (`not-collected-yet` -> `ok` / `stale` / `unavailable`) and the two rejected rows as `not-approved`. The preview is these endpoints plus the status panel. The side lane (old Step G), E2E (H2/H4 web half), and accuracy evidence (Step J) move to 05b; AC-10 and AC-11 accuracy are proven in 05b, so Phase 05 is VERIFIED only after 05b; 05a closes as "05a VERIFIED".
+
+### Reconciled ordered TDD steps (05a; replaces Steps A-L and supplement section 4 for 05a)
+
+Mapping of the original steps: A -> A; B -> B (dev sample = Bybit titles); C -> C; D -> D (+ prune); E -> dropped in 05a (publishers, XML: 05b; design decision 12 moves with it); F -> F (+ `pair_scope`, status lane); G -> 05b; H -> H (seed only, no E2E); I -> I (Bybit + status); J -> 05b; K -> K (collector restart, probes, preview; no scheduled task); L -> L. Supplement section 4 items 1-4 and 6 fold into the steps below; item 5 (DPAPI) is dropped (Q6 keyless); "timeline composer pins" are Phase 07 (RA-f). `PT=api/tests/pair_trading`.
+
+0. **Step 0 (05a RESEARCH remainder, docs only, no data endpoint).** 0.1 re-read `sources.py`, `budget.py`, `collector.py`, `collector_jobs.py`, `cache.py` atomic helpers, `supply_borrow_bybit.py` (request order precedent), `no_verdict.py`; 0.3 Bybit announcement doc: params (`locale=en-US`, `type`, `page`, `limit`), `type.key` values -> `event_type` map and venue-wide list; instruments-info fields (`status`, `launchTime`, `deliveryTime`); 0.5 guard scope for JSON fixtures; 0.7 ordinary-word flags for every universe coin from Bybit titles (dev sample) + SPEC B7 cases; 0.8 store layout (below) and staleness thresholds (CR-P05-1). Record baseline. No PAUSE needed unless drift is found.
+1. **A - Models** `api/models/pair_trading/headlines.py` (`HeadlineItem`, `HeadlineTag`, `HeadlineCoinState`, `LaneCoverage`, `HeadlinesResponse` incl. `sources`, `generated_at`, `chart_health`, `pair_scope`, `source_state`, lane `service-status`). Test first: `$PT/test_headline_models.py` (validators of A2 + `event_type` only on `exchange-announcement`, `market-wide` only on announcement/status lanes, no score-like field). Gate: `uv run --project api pytest $PT/test_headline_models.py -q`.
+2. **B - Disambiguator** `api/data/pair_trading/headline_tag_rules.json` (one row per universe coin, explicit `ordinary_word_*`, fail closed) + `api/analytics/pair_trading/headline_tagging.py`. Test first `$PT/test_headline_tagging.py` (B3 list + `PEPEUSDT`/`PEPE/USDT` pair-symbol forms via `bracketed-ticker`/`case-sensitive-ticker`; LINK, NEAR, GAS, ONE, OP, ARB, SUI ordinary sentences untagged; Chainlink/$LINK/LINKUSDT tagged). Gate: that file.
+3. **C - Normaliser + clustering** `api/analytics/pair_trading/headline_dedupe.py` (`canonical_link`, `normalise_title`, `item_id`, `assign_stories`, `is_roundup`; named constants). Test first `$PT/test_headline_dedupe.py` (C2 cases restated for 05a: a Bybit "new listing" notice and the instruments-diff listing of the same coin within the window share one `story_id`, earliest shown, `other_source_count == 1`; status incidents never merge with announcements; tracking parameters collapse). Gate: that file.
+4. **D - Store** `api/data/pair_trading/headline_store.py`: `cache.cache_root() / "pair_trading" / "headlines"` (`items-YYYY-MM.json`, `tagging_state.json`, `runs/<source_id>.json`, `instruments/bybit-<category>.json` last symbol snapshot), writes only via `cache._atomic_write_json`; `append`, `read`, `get`, `record_run`, `runs`, `last_collected_at`, `prune(now, keep_days=90)`. Test first `$PT/test_headline_store.py` (module autouse fixture on `isolated_cache`; D2 + prune drops day 91 keeps day 89 and the run log too; interrupted write keeps the old file; no body field on disk). Gate: that file + `--setup-show` isolation check.
+5. **I1 - Bybit adapter** `api/data/pair_trading/announcements_bybit.py`: `sources.gated_client` -> `budget.acquire("api.bybit.com", 1, caller=..., timeout_s=...)` (refusal sends nothing) -> request -> `budget.report(...)` in `finally` (403 halts via `BACKOFF_S`); allow-list projection (title, url, dateTimestamp/publishTime, `type.key`, `tags`, start/end timestamps); `description` dropped before anything is written. Instruments diff: first snapshot is **baseline-only** (no listing items; coverage starts there); later runs emit `listing` (new symbol `Trading`, `published_at` = `launchTime`) and `delisting` (status leaves `Trading` or symbol gone); title = the instrument `symbol` verbatim; url = Bybit trade page; `scheduled_for` only from `deliveryTime`. Test first `$PT/test_announcement_bybit.py` (recorded-shape fixtures; no client when not approved; no request on `Refused`; 403/429 reported; unmapped `type.key` -> `other`; fixture with a body text proves it absent on disk; baseline-only first run; opt-in `-m integration` shape pin). Gate: that file.
+6. **I2 - Status adapter** `api/data/pair_trading/status_incidents.py`: two shapes (Statuspage `incidents.json`; `/v3/summary.json`), one source id per host, same gate/ledger/report order, allow-list (incident name, status, impact words verbatim -> `source_state`, created/updated times, shortlink/page url). Test first `$PT/test_status_incidents.py` (both shapes; no request without approval/budget; unknown shape -> source `unavailable` with a closed reason, nothing written). Gate: that file.
+7. **I3 - Jobs** `api/data/pair_trading/headlines_jobs.py` (`collector_jobs()`: 8 fetch jobs + 1 daily prune; tag with the reviewed rules, cluster, append, `record_run`, `ctx.record_status` with reasons mapped by `sanitize_pair_trading_reason`; one failing source never stops others). Then append one line to `collector_jobs.py` and `PHASE05A_JOB_FACTORIES` to `test_collector.py` (R-4). Test first `$PT/test_headline_jobs.py` (fake clock, injected fetchers: second run adds only new items; one failing host does not stop the run; cadences >= 60 s). Gate: `$PT/test_headline_jobs.py $PT/test_collector.py`.
+8. **Config rows** `sources.json` (CR-P05-1), `budget_shares.json` (CR-P05-2), pins in `test_sources_gate.py` and `test_budget.py` (CR-P05-7). Test first: the pins. Gate: `$PT/test_sources_gate.py $PT/test_budget.py`.
+9. **F - Analytics + API** `api/analytics/pair_trading/headlines.py` (`feed`, `coin_state` with the three named states, `classify_announcement`, `pair_scope`, `announcement_events`, `announcement_coverage`), `api/routers/pair_trading/headlines.py` (`GET /headlines?coin=&lane=&since=&hide_roundups=&long=&short=`; 404 unknown coin, 422 malformed; store reads only), one import + include in `api/routers/pair_trading/__init__.py`, `PHASE_01_PATHS` line, guard line (PVL-05a-1 grant). Test first `$PT/test_headline_states.py`, `$PT/test_headline_router.py`, `$PT/test_announcement_events.py`, `$PT/test_announcement_coverage.py` (F3 list; `pair_scope` golden cases for long-leg, short-leg, both-legs, market-wide, unrelated; coverage gaps from the run log; baseline-only span). Gate: those files + `$PT/test_universe_router.py`.
+10. **F4 - No-verdict** lists per CR-P05-6; seeded requests `("/api/pair-trading/headlines", {})`, `{"coin": "SHIB"}`, `{"lane": "exchange-announcement"}`, `{"lane": "service-status"}`, `{"long": "SHIB", "short": "PEPE"}`. Test: planted word in `title` stays green, in `reason`/enum/`pair_scope` goes red. Gate: `$PT/test_no_verdict_contract.py` + the three existing guards unmodified.
+11. **H - Seeder** `api/scripts/pair_trading_seed/headlines.py` (`seed`, `check`: an item per tag rule, a clustered Bybit story, a round-up, each event type, a market-wide row, each status lane source, a title with a listed word, one coin per empty state, each `pair_scope` value) + one call in `seed_e2e_pair_trading.py`. Test first `$PT/test_seed_headlines.py` (`check()` fails when a designed state is removed). Gate: that file.
+12. **K - Owner-PC** `api/scripts/pair_trading_probe_headlines.py --cache-root <copy>` (one read-only call per 05a host through the ledger of that cache root: 1 Bybit announcements, 1 Bybit instruments `linear` page, 6 status; prints shape keys, status code, item counts; writes nothing outside the copy). Owner runs it on the PC, then preview (Exit Gate), then after merge + `sync-main.ps1` the owner restarts the Pair collector task (F-5) and checks heartbeat + the 8 rows reaching `ok`.
+13. **L - Close**: full gates once (Validate Contract below); proposed `all-data-sources.md` text handed to Main.
+
+### Phase 05a PVL check (against `main` `8b406b99`)
+
+| Check | Result |
+|---|---|
+| Steps concrete, real paths | PASS after this reconciliation (paths above verified against `main`; new files do not exist yet). |
+| F-1 registry | PASS: reuse `pair_trading_collector` (CR-P05-8); router needs the guard line (PVL-05a-1). |
+| F-2 health | PASS: `HeadlinesResponse.chart_health`, `sources`, `generated_at`; no chart container in 05a. |
+| F-3 storage | PASS: `cache.cache_root()`, `_atomic_write_json` only; Exit Gate greps for `CACHE_ROOT`, `os.replace(` in new files. |
+| F-4 telemetry | PASS: `_status/<source>.json` via `record_status`; `_budget/<host>.json` unchanged schema; reasons via `sanitize_pair_trading_reason`. |
+| F-5 runtime | PASS: collector jobs + R-4 append; owner restart step 12; every venue/status call through `budget.acquire/report`. |
+| F-6 data root | PASS: no launcher change; live root unchanged. |
+| F-7 web | N/A in 05a (no web edit; Exit Gate asserts empty `web/` diff). |
+| F-8 owner rules | PASS: free, keyless, metadata only, targeted tests per step, full gates once. |
+| Budget path | PASS: `budget.py` untouched (Q10); shares via rows; `test_budget.py` pin by transfer (CR-P05-7). |
+| No-verdict incl. titles | PASS: title/summary/matched_text/source_state source-text; computed fields checked (CR-P05-6). |
+| Metadata only + 90-day prune | PASS: CR-P05-5, step 4 tests. |
+| Named missing states | PASS: per coin `no-headlines-in-period` / `cannot-be-collected` / `source-unavailable`; per source `not-approved` / `not-collected-yet` / `unavailable` / `stale`; instruments `baseline-only` span. |
+| Collector restart owner step | PASS: step 12. |
+| Owner-PC probes | PASS: step 12, 8 calls total. |
+| Preview | PASS: API + status panel on a data copy (Exit Gate). |
+
+## Validate Contract (Phase 05a, 09-12-26)
+
+Independent PVL (Opus) against `main` `8b406b99` on branch `claude/pair-trading-p05-headlines` (PR #275). Scope: Phase 05a only (owner Q8). The earlier `## Validate Contract` placeholder covers nothing; 05b gets its own contract.
+
+**Ordered gates** (`PT=api/tests/pair_trading`; run in the worktree, never in the live checkout):
+
+1. Targeted (per step, test-first, each green before the next): `uv run --project api pytest $PT/test_headline_models.py $PT/test_headline_tagging.py $PT/test_headline_dedupe.py $PT/test_headline_store.py $PT/test_announcement_bybit.py $PT/test_status_incidents.py $PT/test_headline_jobs.py $PT/test_headline_states.py $PT/test_headline_router.py $PT/test_announcement_events.py $PT/test_announcement_coverage.py $PT/test_seed_headlines.py -q` — all passed; zero network (`-m "not integration"` default).
+2. Guards + no-verdict + pins: `uv run --project api pytest api/tests/tooling_guards/test_freshness_coverage_guards.py $PT/test_no_verdict_contract.py $PT/test_sources_gate.py $PT/test_budget.py $PT/test_collector.py $PT/test_universe_router.py -q` — all passed.
+3. Package: `uv run --project api pytest $PT -q` — no failure beyond baseline.
+4. Full API once at EVL: `UV_FROZEN=1 uv run --project api pytest api/ -q` — no failure beyond the 2 pre-existing failures of the baseline.
+5. `pnpm --filter web test` — no failure beyond baseline (regression only; 05a edits no web file).
+6. `pnpm --filter web exec tsc --noEmit --incremental false` — exit 0.
+7. `cd web && pnpm build:islands` — exit 0.
+8. `cd web && pnpm exec next build` — exit 0.
+9. E2E: not required (no UI in 05a). Regression only if `git diff --stat origin/main -- web` is non-empty, which is itself a failure: `cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-screen pair-trading-pair pairs`.
+10. Diff checks: `git diff origin/main -- api/data/pair_trading/budget.py api/data/pair_trading/collector.py api/data/dataset_registry.py api/data/supervisor_adapters.py web .github deploy` empty; `collector_jobs.py`, `test_collector.py`, `test_sources_gate.py`, `test_budget.py`, `test_universe_router.py`, `__init__.py`, `seed_e2e_pair_trading.py`, `no_verdict.py`, `test_freshness_coverage_guards.py` additions-only except the one narrowed `added_by` assert in `test_budget.py`; `rg -n "CACHE_ROOT|os\.replace\(|\.to_parquet\(" ` over the new 05a files empty; `git ls-files cache` empty; `rg -i "SEC_EDGAR_USER_AGENT=|@" ` over the diff shows no User-Agent value or e-mail.
+11. Owner-PC (Hybrid, after gates 1-8): probe `uv run --project api python -m api.scripts.pair_trading_probe_headlines --cache-root <data copy>` (8 read-only calls); preview on the data copy: API `uvicorn` on `100.112.66.11:8150`, web on `100.112.66.11:3150`, env `SCREENER_REFRESH_WORKER=0`, `PAIR_TRADING_COLLECTOR=0`, `SCREENER_CACHE_ROOT=<copy>`; check `GET /api/pair-trading/headlines`, `?lane=exchange-announcement`, `?lane=service-status`, `?long=..&short=..` (pair_scope), and the status panel rows. After merge: `sync-main.ps1`, owner restarts the Pair collector, heartbeat ok, 8 rows reach `ok` within 15 min.
+
+**Baseline (last measured):** `api/tests/pair_trading` 1161 passed / 1 skipped; vitest 963 passed in 101 files; tooling guards and tsc/islands/next build rc 0 at Phase 08 EVL; full pytest on `f1512e4c` 7106 / 34 / 13 / 2 pre-existing failures (outside Pair Trading). EXECUTE re-records the baseline on its base before step 1.
+
+**Findings:**
+
+- PVL-05a-1 (CONDITION, owner grant): the new router `pair_trading/headlines.py` fails `test_freshness_coverage_guards.py::find_unregistered_page_routers` unless one `PAGE_ROUTER_CONTRACTS` line is added; that guard is not in any Phase 05 registry row. Request: grant that one line (Phase 08 Q4 precedent).
+- PVL-05a-2 (fixed in plan): supplement section 2 row 1 said `sources.json` has no announcement rows; `main` has five `pending` Phase 05 rows (`bybit-`, `okx-`, `kucoin-`, `bitget-`, `bithumb-announcements`, OKX on `www.okx.com`). CR-P05-1 sets each.
+- PVL-05a-3 (fixed in plan): `test_budget.py` pins the exact host set and `added_by == "02"`; adding status rows breaks it. CR-P05-7 hands the pin to 05a by transfer.
+- PVL-05a-4 (fixed in plan): `test_sources_gate.py` pins approved ids per phase; 05a adds `PHASE05A_APPROVED_IDS` and the two rejected asserts.
+- PVL-05a-5 (fixed in plan): research Bybit share 720 rpm vs real 600 rpm (50 / 5 s); 05a load 0.33 rpm.
+- PVL-05a-6 (fixed in plan): runner changed from a scheduled one-shot to collector jobs (CR-P05-3); Step K1 deploy files and the task registration hard stop leave 05a; the collector restart replaces them.
+- PVL-05a-7 (risk, handled): status endpoint shapes are FROM-RESEARCH (Arbitrum/Optimism `/v3/summary.json`, limits undocumented). Step 12 probes pin real shapes; a host whose shape differs from its fixture is not switched on (stop-and-ask, row stays approved but job reports `source_unavailable`).
+- PVL-05a-8 (fixed in plan): first instruments snapshot is baseline-only, otherwise every live symbol would read as a listing.
+- PVL-05a-9 (note): the probe on a data copy uses that copy's ledger, not the live collector's; 8 calls total, inside every share.
+- PVL-05a-10 (scope): no UI; AC-10, AC-11 accuracy and the E2E spec are 05b. Phase 05 stays open after 05a.
+- PVL-05a-11 (note): JSON only in 05a; the untrusted-XML rule (decision 12) and parser question (0.4) move to 05b.
+
+- Fix cycle 1 (09-12-26, owner answers): PVL-05a-1 granted (one `PAGE_ROUTER_CONTRACTS` line in `test_freshness_coverage_guards.py`); Phase 05's own lines in `test_budget.py` (host set) and `test_sources_gate.py` (approved IDs) granted by transfer; 05a confirmed without UI (preview = `/api/pair-trading/headlines` + existing status panel on a data copy); owner-PC probes (8 read-only calls through the ledger) delegated to Main during EXECUTE, a status host whose format does not match stays disabled.
+
+Gate: PASS
+
+## EVL + Review (Phase 05a, 09-12-26)
+
+Independent EVL + review (Opus) of execute commits `3327bd22..c67043fc` plus the EVL fixes `9d7970d9`, `29238502`, `32cbe33d`, on branch `claude/pair-trading-p05-headlines` (PR #275). No network from tests; worktree only.
+
+**Owner-PC probes (Main, 2026-12-09, data copy, exit ok):** `bybit-announcements` 200 ok, 20 records; `bybit-instrument-changes` linear 200 ok, 955 records (limit 1000, one page); `status-kraken`, `status-coinbase`, `status-base` 200 ok, 50 each; `status-solana` 200 ok, 30; `status-arbitrum` 200 `format_ok: false` (body keys `generalNotices`, `page`); `status-optimism` 200 `format_ok: false` (body key `page`). Per the owner rule (PVL-05a-7) Arbitrum and Optimism stay off; owner informed.
+
+**Gates:**
+
+- G1 targeted: 130 passed (pre-fix); new and changed files re-run green after each fix.
+- G2 guards + no-verdict + pins: 161 passed (pre-fix).
+- G3 package (post-fix, with the tooling guard file): 1334 passed, 1 skipped, 9 deselected, 0 failed.
+- G4 full API: PR CI `api — pytest` success on `c67043fc`; CI on the final head is checked before merge.
+- G5 vitest 963 passed / 101 files; G6 tsc rc 0; G7 islands rc 0; G8 next build rc 0.
+- G10: `budget.py`, `collector.py`, `dataset_registry.py`, `supervisor_adapters.py`, `web`, `.github`, `deploy` diff empty; pin files additions-only except the granted `test_budget.py` lines and the `test_collector.py` job-list line (the one pinned list extended by `PHASE05A_JOB_FACTORIES`; same pattern as Phases 04/06/08); `CACHE_ROOT` hits are only the probe's `SCREENER_CACHE_ROOT` env handling (sets the data copy before imports; no constant), no `os.replace`/`to_parquet`; `git ls-files cache` empty; no User-Agent value, e-mail, DPAPI or CoinGecko call in code (plan text only); LF only; writes via `cache._atomic_write_json` under `cache.cache_root()`.
+
+**Findings and fixes:**
+
+- EVL-05a-1 (Medium, fixed `9d7970d9`): instruments read one page only; linear holds 955 of 1000, so growth past the cap would make `complete=False` permanent and delistings silently unseen. Now `fetch_instruments` follows `nextPageCursor` up to `INSTRUMENTS_MAX_PAGES = 3` (each page gated and budgeted; 6 requests per 15 min worst case, inside the Bybit share), and a category still incomplete after the cap makes the run report `source_unavailable` on the status panel (snapshot still merged, no false delisting). Tests: cursor follow, page cap, failed later page, job-level visible failure.
+- EVL-05a-2 (Medium, fixed `9d7970d9`): Arbitrum/Optimism would have spent one call each and then relied on a cache marker. Now `headlines_jobs.FORMAT_DISABLED = {status-arbitrum, status-optimism}`: no request, no exception, status `source_unavailable` with a notice every run. The `sources.json` rows stay `approved` (owner Q-grant; PVL-05a-7 "row stays approved, job reports `source_unavailable`"); they do not read as healthy anywhere.
+- EVL-05a-3 (Low, fixed `29238502`, CR-P05-9): `HeadlineItem.url` (the venue's own link and slug) was a computed field for the no-verdict gate, so a slug such as `...-top-pick-...` on live data would turn the gate red. `url` is now `source_text` (REF 13 list + model marker); `story_id` kept as the planted computed-field check. Bybit `source_tags` are not a response field (used only for tagging; `matched_text` already source text).
+- EVL-05a-4 (Low, accepted): the runtime format-failure marker `headlines/disabled/<id>.json` (under `cache_root`, atomic, F-3/F-4 compliant) latches a host off after one bad body; the panel shows `source_unavailable`, not the latch itself. Clearing it means deleting that file. Owner may ask for an expiry in 05b.
+- Executor deviations reviewed: `test_budget.py`/`test_collector.py`/`test_sources_gate.py`/`test_universe_router.py` edits are pin extensions granted by transfer (CR-P05-7), no assertion weakened (the narrowed `added_by` assert gains an equal-strength assert for the 05a rows); `pair_scope` tagged-leg-first and earliest-of-cluster lead match the module contract (event window 7 days, title window 48 h; no 6 h window exists in the contract).
+
+**Mutation testing (29 mutants over tagging, clustering, pair_scope, diff/baseline, merge, paging, format checks, gate, budget, prune, jobs):** first pass 23 killed, 5 survived, 1 not applied (pattern twice). Survivors: event window, title window, single-coin rule, lane rule, one bad instrument row; plus `gate-permits` (equivalent: `sources.gated_client` repeats the check, test asserts no client and no budget). Tests added in `32cbe33d`; re-run: all 5 killed.
+
+EVL: PASS

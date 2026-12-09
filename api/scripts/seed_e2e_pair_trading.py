@@ -46,6 +46,7 @@ def main() -> int:
     from api.scripts.pair_trading_seed import screen as screen_seed
     from api.scripts.pair_trading_seed import supply as supply_seed
     from api.scripts.pair_trading_seed import conditions as conditions_seed
+    from api.scripts.pair_trading_seed import headlines as headlines_seed                    # Phase 05a
 
     today = datetime.now(timezone.utc).date()
     facts = {"universe": universe.seed(today)}
@@ -60,6 +61,8 @@ def main() -> int:
     problems += [f"supply: {p}" for p in supply_seed.check(facts["supply"])]
     facts["conditions"] = conditions_seed.seed(today, facts)                       # Phase 08
     problems += [f"conditions: {p}" for p in conditions_seed.check(facts["conditions"])]
+    facts["headlines"] = headlines_seed.seed(today, facts)                         # Phase 05a
+    problems += [f"headlines: {p}" for p in headlines_seed.check(facts["headlines"])]
     if problems:
         sys.exit("PAIR TRADING FIXTURE DID NOT COME OUT AS DESIGNED:\n  " + "\n  ".join(problems))
     MANIFEST_PATH.write_text(json.dumps(facts, indent=2), encoding="utf-8")

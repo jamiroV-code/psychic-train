@@ -167,6 +167,16 @@ Status: built, ✅ VERIFIED 06-12-26 (report `phase-04-pair_REPORT_16-11-26.md`;
 | `web/components/pair-trading/headlines/**` (side lane, refresh control, per-coin states), `web/lib/api/pair-trading/headlines.ts`, `web/lib/types/pair-trading/headlines.ts`, `web/e2e/pair-trading-headlines.spec.ts`, vitest | headline side lane (no page, no tab) |
 | by transfer | router `__init__`, seeder runner, `sources.json` rows, gate lists, `web/app/pair-trading/layout.tsx`, `budget_shares.json` (announcement host rows, Step I) |
 
+### Phase 05a (owner split Q8, 09-12-26; CR-P05-7)
+
+| Path | Purpose |
+|---|---|
+| `api/models/pair_trading/headlines.py`, `api/analytics/pair_trading/headline_tagging.py`, `headline_dedupe.py`, `headlines.py`, `api/data/pair_trading/headline_tag_rules.json`, `headline_store.py`, `announcements_bybit.py`, `status_incidents.py`, `headlines_jobs.py`, `api/routers/pair_trading/headlines.py` | models, disambiguator, normaliser + clustering, `pair_scope`, store with 90-day prune, Bybit and status adapters, collector jobs, `/headlines` |
+| `api/scripts/pair_trading_seed/headlines.py`, `api/scripts/pair_trading_probe_headlines.py` | seed, owner-PC probe (one call per host) |
+| `api/tests/pair_trading/test_headline*.py`, `test_announcement*.py`, `test_status_incidents.py`, `test_seed_headlines.py`, `fixtures/headlines/**` | tests |
+| by transfer (own lines only) | `sources.json`, `budget_shares.json`, `collector_jobs.py` + `test_collector.py` pin (R-4), `test_sources_gate.py`, `test_budget.py` share pin, `test_universe_router.py`, router `__init__`, `seed_e2e_pair_trading.py`, `no_verdict.py`; by owner grant only (PVL-05a-1): one `PAGE_ROUTER_CONTRACTS` line in `api/tests/tooling_guards/test_freshness_coverage_guards.py` |
+| not touched in 05a | `budget.py`, `collector.py`, `dataset_registry.py`, `supervisor_adapters.py`, `web/**`, `deploy/**`, `.github/**`; deploy launcher rows above and the web rows move to 05b |
+
 ## Phase 06 - unlock and supply archive and evidence
 
 Stage 1 (right after Phase 01): the curated unlock-schedule file and its daily snapshot (owner 2026-11-18), the cited-page watcher, the XRPL escrow check, and the supply-input snapshot (`coingecko-supply`, approved 17-11-26).

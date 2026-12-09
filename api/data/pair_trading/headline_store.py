@@ -1,0 +1,178 @@
+"""Headline store (Phase 05a Step D; contracts REF 11.1, CR-P05-5). Metadata only, 90 days rolling.
+
+Layout under `cache.cache_root() / "pair_trading" / "headlines"`:
+`items-YYYY-MM.json` (by `first_seen_at` month), `tagging_state.json`, `runs/<source_id>.json` (per-run log, the basis
+of `announcement_coverage`), `instruments/<name>.json` (last instruments snapshot), `disabled/<source_id>.json` (a
+source switched off after its format check failed; the owner deletes the file to switch it on again).
+Every write goes through `cache._atomic_write_json`. Only `FIELDS` reach disk: no body, description or summary.
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from api.data import cache
+
+KEEP_DAYS = 90
+FIELDS = ("id", "lane", "publisher_id", "publisher_label", "title", "source_state", "url", "published_at",
+          "first_seen_at", "coins", "story_id", "other_source_count", "is_roundup", "event_type", "scope",
+          "scheduled_for", "starts_at", "ends_at")
+UPDATABLE = ("story_id", "other_source_count", "is_roundup", "source_state")
+TAG_FIELDS = ("coin_id", "symbol", "rule", "matched_text")
+
+
+def root() -> Path:
+    return cache.cache_root() / "pair_trading" / "headlines"
+
+
+def _read_json(p: Path) -> dict | None:
+    try:
+        doc = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return doc if isinstance(doc, dict) else None
+
+
+def _write_json(doc: dict, p: Path) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    cache._atomic_write_json(doc, p)
+
+
+def _month_files() -> list[Path]:
+    return sorted(root().glob("items-????-??.json"))
+
+
+def _items(p: Path) -> list[dict]:
+    doc = _read_json(p) or {}
+    return [i for i in doc.get("items", []) if isinstance(i, dict)]
+
+
+def _project(item: dict) -> dict:
+    out = {k: item.get(k) for k in FIELDS}
+    out["coins"] = [{k: t.get(k) for k in TAG_FIELDS} for t in item.get("coins") or []]
+    return out
+
+
+def _t(ts: str) -> datetime:
+    return datetime.fromisoformat(ts.replace("Z", "+00:00"))
+
+
+def append(items: list[dict]) -> int:
+    """Idempotent on `id`: a new id is added to its `first_seen_at` month; a known id keeps everything but the
+    `UPDATABLE` fields. Returns the number of new items."""
+    known: dict[str, Path] = {}
+    files: dict[Path, list[dict]] = {}
+    for p in _month_files():
+        files[p] = _items(p)
+        for it in files[p]:
+            known[it["id"]] = p
+    changed: set[Path] = set()
+    new = 0
+    for raw in items:
+        it = _project(raw)
+        p = known.get(it["id"])
+        if p is not None:
+            row = next(r for r in files[p] if r["id"] == it["id"])
+            upd = {k: it[k] for k in UPDATABLE if row.get(k) != it[k]}
+            if upd:
+                row.update(upd)
+                changed.add(p)
+            continue
+        p = root() / f"items-{it['first_seen_at'][:7]}.json"
+        files.setdefault(p, [])
+        files[p].append(it)
+        known[it["id"]] = p
+        changed.add(p)
+        new += 1
+    for p in sorted(changed):
+        _write_json({"items": files[p]}, p)
+    return new
+
+
+def read(since: str | None = None, until: str | None = None, lane: str | None = None,
+         coin_id: str | None = None) -> list[dict]:
+    """Items ordered by `published_at`, UTC; `since`/`until` are inclusive bounds on `published_at`."""
+    lo = _t(since) if since else None
+    hi = _t(until) if until else None
+    out = []
+    for p in _month_files():
+        for it in _items(p):
+            t = _t(it["published_at"])
+            if (lo and t < lo) or (hi and t > hi) or (lane and it.get("lane") != lane):
+                continue
+            if coin_id and coin_id not in {c.get("coin_id") for c in it.get("coins") or []}:
+                continue
+            out.append(it)
+    return sorted(out, key=lambda i: (i["published_at"], i["id"]))
+
+
+def get(item_id: str) -> dict | None:
+    return next((i for p in _month_files() for i in _items(p) if i.get("id") == item_id), None)
+
+
+def write_tagging_state(rules_hash: str, collectable: dict[str, bool]) -> None:
+    _write_json({"rules_hash": rules_hash, "collectable": collectable}, root() / "tagging_state.json")
+
+
+def read_tagging_state() -> dict | None:
+    return _read_json(root() / "tagging_state.json")
+
+
+def _runs_path(source_id: str) -> Path:
+    return root() / "runs" / f"{source_id}.json"
+
+
+def record_run(source_id: str, at: str, *, ok: bool, reason: str = "", items: int = 0,
+               baseline: bool = False) -> None:
+    doc = _read_json(_runs_path(source_id)) or {"runs": []}
+    doc["runs"].append({"at": at, "ok": ok, "reason": reason, "items": items, "baseline": baseline})
+    _write_json(doc, _runs_path(source_id))
+
+
+def runs(source_id: str) -> list[dict]:
+    return list((_read_json(_runs_path(source_id)) or {}).get("runs", []))
+
+
+def last_collected_at() -> str | None:
+    best = None
+    for p in sorted((root() / "runs").glob("*.json")):
+        for r in (_read_json(p) or {}).get("runs", []):
+            if r.get("ok") and (best is None or _t(r["at"]) > _t(best)):
+                best = r["at"]
+    return best
+
+
+def read_snapshot(name: str) -> dict | None:
+    return _read_json(root() / "instruments" / f"{name}.json")
+
+
+def write_snapshot(name: str, doc: dict) -> None:
+    _write_json(doc, root() / "instruments" / f"{name}.json")
+
+
+def disable(source_id: str, at: str, reason: str) -> None:
+    _write_json({"at": at, "reason": reason}, root() / "disabled" / f"{source_id}.json")
+
+
+def disabled(source_id: str) -> dict | None:
+    return _read_json(root() / "disabled" / f"{source_id}.json")
+
+
+def prune(now: datetime, keep_days: int = KEEP_DAYS) -> int:
+    """Drop items whose `first_seen_at` and runs whose `at` are older than `keep_days`; month files are rewritten
+    atomically (an emptied file keeps an empty list). Returns the number of items dropped."""
+    cut = now.astimezone(timezone.utc) - timedelta(days=keep_days)
+    dropped = 0
+    for p in _month_files():
+        items = _items(p)
+        kept = [i for i in items if _t(i["first_seen_at"]) >= cut]
+        if len(kept) != len(items):
+            dropped += len(items) - len(kept)
+            _write_json({"items": kept}, p)
+    for p in sorted((root() / "runs").glob("*.json")):
+        rs = (_read_json(p) or {}).get("runs", [])
+        kept_runs = [r for r in rs if _t(r["at"]) >= cut]
+        if len(kept_runs) != len(rs):
+            _write_json({"runs": kept_runs}, p)
+    return dropped

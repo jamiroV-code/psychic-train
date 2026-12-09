@@ -186,3 +186,55 @@ def test_supply_planted_word_in_a_reason_or_rate_basis_or_enum_turns_red(word):
         kind_text: Literal["one-off", f"{word}-phase"]
 
     assert nv.schema_problems(nv.schemas_of([PlantedKind])) == [f"enum value PlantedKind: '{word}-phase'"]
+
+
+# --- Phase 05a headlines (REF 11.1, 13; CR-P05-6) ------------------------------------------------------------------
+
+def _headline_payload(**item_kw) -> dict:
+    from api.models.pair_trading.headlines import HeadlinesResponse
+    item = {"id": "a", "lane": "exchange-announcement", "publisher_id": "bybit-announcements",
+            "publisher_label": "Bybit announcements", "title": "Bearish traders keep selling the dip",
+            "source_state": None, "url": "https://x.example/a", "published_at": "2026-12-09T10:00:00Z",
+            "first_seen_at": "2026-12-09T10:00:00Z",
+            "coins": [{"coin_id": "pepe", "symbol": "PEPE", "rule": "cashtag", "matched_text": "$PEPE buying"}],
+            "story_id": "a", "other_source_count": 0, "is_roundup": False, "event_type": "listing", "scope": "coin",
+            "pair_scope": "long-leg", **item_kw}
+    return HeadlinesResponse(generated_at="2026-12-09T10:00:00Z", sources=[], items=[item], coin=None,
+                             coin_state=None, last_collected_at=None, hidden_roundups=0).model_dump(mode="json")
+
+
+def test_headline_models_and_source_text_fields_are_on_the_lists():
+    from api.models.pair_trading.headlines import HeadlinesResponse
+    assert HeadlinesResponse in nv.SECTION_MODELS
+    assert {("HeadlineItem", "title"), ("HeadlineItem", "summary"), ("HeadlineItem", "source_state"),
+            ("HeadlineItem", "url"), ("HeadlineTag", "matched_text")} <= nv.SOURCE_TEXT_FIELDS   # url: CR-P05-9
+    assert {"/api/pair-trading/headlines"} == {p for p, _ in nv.SEEDED_REQUESTS if p.endswith("/headlines")}
+
+
+def test_headline_word_inside_title_matched_text_or_source_state_stays_green():
+    body = _headline_payload(source_state="selling pressure, bearish")
+    assert nv.payload_problems(body, "HeadlinesResponse", _schemas()) == []
+
+
+def test_a_venue_link_slug_with_a_listed_word_stays_green():                 # CR-P05-9: the venue's own link
+    body = _headline_payload(url="https://announcements.bybit.com/en/article/top-pick-bullish-campaign")
+    assert nv.payload_problems(body, "HeadlinesResponse", _schemas()) == []
+
+
+@pytest.mark.parametrize("field,value", [("publisher_label", "Bullish desk"), ("story_id", "top-pick")])
+def test_headline_planted_word_in_a_computed_field_turns_red(field, value):
+    problems = nv.payload_problems(_headline_payload(**{field: value}), "HeadlinesResponse", _schemas())
+    assert problems and all(f"items[0].{field}" in p for p in problems)
+
+
+def test_headline_planted_word_in_a_reason_or_pair_scope_enum_turns_red():
+    from api.models.pair_trading.headlines import HeadlineCoinState
+    st = HeadlineCoinState(state="source-unavailable", reason="bearish feed", period_start="x", period_end="y",
+                           healthy_sources=[], unavailable_sources=[]).model_dump(mode="json")
+    assert nv.payload_problems(st, "HeadlineCoinState", _schemas()) == [
+        "$.reason: 'bearish feed' contains ['bearish']"]
+
+    class PlantedScope(BaseModel):
+        pair_scope: Literal["long-leg", "buying-leg"]
+
+    assert nv.schema_problems(nv.schemas_of([PlantedScope])) == ["enum value PlantedScope: 'buying-leg'"]

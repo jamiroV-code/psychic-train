@@ -77,6 +77,66 @@
       "added_by": "02",
       "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_PLAN_16-11-26.md Decision Summary O-19 (owner 2026-11-21): identity-probe verification calls only",
       "approved_on": "2026-11-21"
+    },
+    "status.kraken.com": {
+      "documented_limit": 60,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 6,
+      "limit_ref": "https://doers.statuspage.io/api/v2/ (1 request per second per IP)",
+      "added_by": "05",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-2 (owner Q4 2026-12-09)",
+      "approved_on": "2026-12-09"
+    },
+    "status.coinbase.com": {
+      "documented_limit": 60,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 6,
+      "limit_ref": "https://doers.statuspage.io/api/v2/ (1 request per second per IP)",
+      "added_by": "05",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-2 (owner Q4 2026-12-09)",
+      "approved_on": "2026-12-09"
+    },
+    "status.solana.com": {
+      "documented_limit": 60,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 6,
+      "limit_ref": "https://doers.statuspage.io/api/v2/ (1 request per second per IP)",
+      "added_by": "05",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-2 (owner Q4 2026-12-09)",
+      "approved_on": "2026-12-09"
+    },
+    "status.base.org": {
+      "documented_limit": 60,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 6,
+      "limit_ref": "https://doers.statuspage.io/api/v2/ (1 request per second per IP)",
+      "added_by": "05",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-2 (owner Q4 2026-12-09)",
+      "approved_on": "2026-12-09"
+    },
+    "status.arbitrum.io": {
+      "documented_limit": 60,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 6,
+      "limit_ref": "https://status.arbitrum.io/v3/summary.json (limit undocumented; conservative 1 request per second, CR-P05-2)",
+      "added_by": "05",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-2 (owner Q4 2026-12-09)",
+      "approved_on": "2026-12-09"
+    },
+    "status.optimism.io": {
+      "documented_limit": 60,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 6,
+      "limit_ref": "https://status.optimism.io/v3/summary.json (limit undocumented; conservative 1 request per second, CR-P05-2)",
+      "added_by": "05",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-2 (owner Q4 2026-12-09)",
+      "approved_on": "2026-12-09"
     }
   }
 }

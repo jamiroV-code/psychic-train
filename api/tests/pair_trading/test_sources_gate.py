@@ -15,6 +15,8 @@ UNLOCK_STAGE1_IDS = {"coingecko-supply", "coingecko-coin-profile", "curated-unlo
 PHASE04_APPROVED_IDS = {"coingecko-tickers", "coingecko-derivatives"}        # Phase 04 CG1 (shared entry R-1)
 PHASE08_APPROVED_IDS = {"coingecko-market-chart", "coingecko-global", "coingecko-categories"}   # Phase 08 CG1 (R-1)
 PHASE06_S2B_APPROVED_IDS = {"bybit-margin", "coingecko-treasury"}       # Phase 06 Stage 2b (R-1, CR-P06-2B)
+PHASE05A_APPROVED_IDS = {"bybit-announcements", "bybit-instrument-changes", "status-kraken", "status-coinbase",   # 05a
+                         "status-solana", "status-base", "status-arbitrum", "status-optimism"}   # (CR-P05-1, R-1)
 
 
 def _row(sid, status="pending", **scope):
@@ -44,6 +46,16 @@ def test_real_file_rows_pending_except_probe_and_internal():
     approved -= PHASE08_APPROVED_IDS                                        # Phase 08 CG1 (R-1)
     assert PHASE06_S2B_APPROVED_IDS <= approved                             # Phase 06 Stage 2b (R-1)
     approved -= PHASE06_S2B_APPROVED_IDS                                    # Phase 06 Stage 2b (R-1)
+    assert PHASE05A_APPROVED_IDS <= approved                                # Phase 05a (CR-P05-1)
+    approved -= PHASE05A_APPROVED_IDS                                       # Phase 05a (CR-P05-1)
+    for sid in PHASE05A_APPROVED_IDS:                                       # Phase 05a (CR-P05-1)
+        assert rows[sid].approval["date"] == "2026-12-09" and not rows[sid].key_required      # Phase 05a
+        assert rows[sid].approval["scope"] == {"collect": True, "retain": True, "display": True,     # Phase 05a
+                                               "retain_raw": False}                                 # Phase 05a
+    assert rows["okx-announcements"].approval["status"] == "rejected"                      # Phase 05a (CR-P05-1)
+    assert rows["bithumb-announcements"].approval["status"] == "rejected"                  # Phase 05a (Q1)
+    assert {rows[s].approval["status"] for s in ("kucoin-announcements", "bitget-announcements")} == {"pending"}
+    assert rows["bybit-instruments"].approval["scope"]["display"] is False                 # Phase 05a: not widened
     assert rows["bybit-margin"].approval["scope"] == {"collect": True, "retain": True,     # Phase 06 Stage 2b
                                                       "display": True, "retain_raw": False}
     assert not rows["bybit-margin"].key_required and rows["coingecko-treasury"].key_required  # Phase 06 Stage 2b
