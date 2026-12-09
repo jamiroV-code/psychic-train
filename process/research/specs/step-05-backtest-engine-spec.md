@@ -1,0 +1,409 @@
+---
+name: research:step-05-backtest-engine-spec
+description: "Step 5 SPEC of the quant-platform roadmap: Tier-1 vectorized Polars + NumPy replay engine in mysite-research-worker, exact causal multi-frequency clock alignment with direction.py lane parity, rejection of non-causal inputs, Hyperliquid perp accounting (Tier-0 fees, impact-spread slippage ladder, hourly funding, tiered isolated-margin liquidation, integer 3-way PnL identity), single-asset and BTC-beta-hedged baskets, and the Step 5 hard exit gate."
+keywords: step 5, backtest, tier 1, polars, numpy, research worker, causal clock, t_decision, as_of, staleness, lane parity, direction.py, history.sqlite3, hyperliquid, funding, impact spread, slippage ladder, breakeven, liquidation, maintenance margin, margin tiers, pnl decomposition, beta hedge, basket, canary
+date: 09-12-26
+revision: r1 (09-12-26)
+status: DRAFT (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on Step 1 (VALIDATED-DRAFT, branch claude/quant-step1-specs) and on D-40 approval (governance-d39-d42-draft.md).
+---
+
+# Step 5: Tier-1 backtest engine
+
+**STATUS: DRAFT (PENDING POST-MERGE SYNC).** Every `[POST-MERGE SYNC]` tag must be re-checked against `main` after the
+Narrative and Pair Trading merges, and every `[STEP-1 SYNC]` tag against the merged Step 1 code, before PLAN. Two owner
+questions are open (end of document); the spec is written on the recommended answer to each.
+
+## Summary
+
+Step 5 adds a deterministic, read-only replay engine, `api/analytics/backtest/`, that runs only as a job kind
+(`backtest_run`) inside `mysite-research-worker` (Step 1). It replays an owner `DirectionConfig` (or a basket target
+series) over history at explicit UTC decision instants `t_decision`, reading market knowledge only through Step 1's
+causal reader `catalog_store.as_of`, and evaluates lanes by **calling `api.analytics.direction.evaluate` itself**, so
+live and replay share one aggregation code path. Positions are filled strictly after `t_decision` (next 1h open or a
+post-decision TWAP). A Hyperliquid isolated-margin perp ledger applies Tier-0 fees, impact-spread slippage (1x / 1.5x /
+2x ladder, maker and taker), exact hourly funding and intrabar liquidation against tiered maintenance margin, and keeps
+money in integer micro-USDC so that `Δequity = Price PnL + Funding Carry PnL + Fee/Slippage Drag` holds with integer
+equality. Non-causal transforms and `mutable_warning` series are rejected before any data read. No route, page, UI,
+validation statistics (CPCV/DSR/PBO), trial ledger, AI discovery or execution is in scope.
+
+## Source hierarchy and conflicts resolved
+
+Order: (1) code on `main` @ `916f1a5`; (2) `decisions.md`, `north-star.md`, `architecture.md`,
+`api/tests/tooling_guards/`; (3) roadmap §2.1, §2.4, §6.1, §8.2–8.3 (only these sections were read). The Step 1 spec
+supplies the lake interface. Where sources disagree, the higher one wins:
+
+| # | Roadmap / request says | Higher-ranked source says | Spec follows |
+|---|---|---|---|
+| C1 | Direction "readings" are replayed (§2.1). | `direction.evaluate` aggregates **owner-confirmed** readings; threshold suggestions are optional (`suggestion: null` allowed, `direction.py:39-45`); D-33/D-34: nothing is auto-accepted. | Replay uses an explicit **auto-accept replay policy** (b) that exists only in the worker and is never written to `history.sqlite3`. Every contributing input must carry a suggestion rule, else `missing-suggestion-rule`. |
+| C2 | Tier 1 is "wired to skfolio / purgedcv" (§2.4, §8.3). | Request: no CPCV/DSR/PBO/trial ledger in Step 5. | skfolio and purgedcv are not added. |
+| C3 | Funding includes "a 0.01%/8h interest component paid to shorts" (§2.4). | Hyperliquid docs: the interest component is part of the funding rate (0.00125%/h), and the cap is 0.5%/h. | Archived rates are used as paid; interest is **never added separately** (no double count). |
+| C4 | Funding uses `oracle_price` (§2.4). | `main` archives no hourly oracle price: `perp/hl_snapshot.py` stores daily BTC/ETH `metaAndAssetCtxs` only. | Hourly `oracle_px` proxy = open of the Hyperliquid perp 1h bar at the funding instant, labelled `oracle-proxy` (d2). |
+| C5 | Impact notional $20k for BTC/ETH and $6k for other perps (§2.4). | `hl_impact_spread` exists only for BTC/ETH (`perp/paths.py` `SYMBOLS`, `snapshot_scan.py:32`), one value per closed UTC day, forward-only. | Slippage needs a covered spread; other coins are rejected (`impact-spread-gap`) until data exists. No extrapolation. |
+| C6 | ALFRED knowledge = `realtime_start` (§2.1). | Step 1: `realtime_start + 1 day 00:00 UTC`. | Step 1 rule (it is the interface). |
+| C7 | `htf_evidence` replays at 12:35 UTC (§2.1). | `htf_evidence.score_history` is `modeled_lag` only and documented as "not an as-published performance backtest" (`htf_evidence.py:1-5, 531-535`); Step 1 does not ingest HTF evidence. | `justowling_htf_bottom_evidence` is **unsupported** in Step 5 (`unsupported-source`); `modeled_lag` is a `causal=False` transform. |
+| C8 | Engine computes inside the "research worker" (§2.4). | Step 1 matrix: `mysite-research-worker` **never** opens `direction/history.sqlite3`; `mysite-api` runs FastAPI and `mysite-watch-api` is its watchdog. | Engine runs only in `mysite-research-worker`. Live-vs-history parity runs in a separate manual read-only CLI (Q1). |
+| C9 | Liquidation formula shown as an image (§2.4). | Hyperliquid docs (retrieved 08-12-26). | Formula copied from the docs and extended with the tier deduction (d3). |
+| C10 | Backtests generate directional signals. | North Star non-goal "Signal generation"; D-2; D-40 is still `proposed`. | Step 5 renders nothing and adds no route. EXECUTE requires D-40 approval first. |
+| C11 | (none) | `test_perp_label_scope.py` scans `api/analytics/` for `aggressive`, `delta neutral/delta-neutral`, `passive`, `bullish`, `bearish`. | Backtest identifiers and strings avoid those words (`maker`, `beta_hedged`); the guard needs no allowance. |
+
+## Facts on `main` that shape Step 5
+
+| # | Fact (verified on `main` @ `916f1a5`) | Consequence |
+|---|---|---|
+| F1 | `direction.evaluate(state, catalogue, now)` is pure apart from `store.digest` and `store.HistoryError`; `now` is injectable (`direction.py:70`). | The engine imports and calls it; no re-implementation of lane math. |
+| F2 | Input status: unconfirmed if binding or `source_version` changed; else the source status if not `ok`; else `stale` if `now.date() − confirmed.data_day > staleness_limit_days` (`direction.py:48-68`). Lane: any non-confirmed contributing input ⇒ `stale` (if any stale) else `insufficient`; Cycle `0` ⇒ `conflicted`; horizon Cycle influence > 0 with no Cycle reading ⇒ `cycle-unavailable`; balance clamped to `[−1, 1]` (`direction.py:84-121`). | This is the **lane degradation parity** contract. No re-weighting of surviving inputs. |
+| F3 | `direction_sources.closed_bars` keeps only complete calendar periods (every daily candle present, `end ≤ today`) and truncates at the last discontinuity (`direction_sources.py:43-71`); `_observation` marks a value `unavailable` unless its period is the immediately previous one and `stale` past `PERIODS[p][3]` days (3, 10, 40, 110, 380). | Replay reuses `closed_bars`, `PERIODS` and `_observation` by import. |
+| F4 | Catalogue sources: `btc.{1d,1w,1m,1q,1y}.{close,change,sma12,rsi14}`, `ethbtc.1w.ratio`, `liqtide.{1m,1w}.*`, and `justowling_htf_bottom_evidence` (`staleness_limit_days=2`) (`direction_sources.py:89-161`, `htf_view.py:55-74`). | Data contract table in (e). |
+| F5 | Each `history.sqlite3` event stores `payload.state`, `payload.detail` and `payload.snapshot = evaluate(state, catalogue)` (wall-clock `now`) plus `created_utc`, hash-chained (`direction_store.py`, `direction.py:221-226`). The file is private, machine-local and never committed (D-33). | Lane parity can be re-derived per event from stored data alone (G3/G4). CI fixtures are synthetic. |
+| F6 | Perp history is BTC/ETH only. Funding events `funding_time_utc,rate,source_premium,collected_at_utc,origin` for Binance, Bybit and Hyperliquid; Hyperliquid is hourly from `2023-06-08` and 3/day before (`reduce.HYPERLIQUID_HOURLY_FROM`); daily rows require `as_of_utc ≥ D+1 00:00 UTC` (`daily_store.py:1-17`). | Funding and spread data exist on disk but not in the Step 1 lake (Q2). |
+| F7 | `hl_impact_spread = |p1 − p0| / mid × 10⁴` bps from `impactPxs` (`volatility.py:98-111`). | Per-side slippage is half the spread. |
+| F8 | Pair Trading beta = cov(r_coin, r_btc) / var(r_btc) on log USD returns, pairwise deletion, `n − 1`, 80 % coverage (`co_movement.py:1-12`); pair BTC exposure `wl·β_L − (1 − wl)·β_S` (`pair_context.py:60`). | The basket hedge reuses this definition `[POST-MERGE SYNC]`. |
+| F9 | `api/pyproject.toml` has pandas, numpy and duckdb, but not Polars. | Step 5 adds `polars` (pinned in `uv.lock`). |
+
+## Dependencies (interfaces only)
+
+- **Step 1 `[STEP-1 SYNC]`:** `catalog_store.as_of(series_ids, t0, *, ingest_cutoff, start=None,
+  availability='observed'|'exchange_close')` (the request's abstract signature plus Step 1's `ingest_cutoff`); raises
+  `MutableSeriesError` on `mutable_warning`; `CAUSAL_READERS` / `CAUSAL_MODULES` registry and canary;
+  `experiments_queue` (`jobs`, leases, `ingest_cutoff` column); `research_worker` job dispatch; series grammar
+  `{family}:{source_id}:{instrument}:{interval}:{field}`; `normalize_instrument`.
+- **Governance:** D-40 approved (backtest results allowed on research routes only; Step 5 adds no route).
+- **Data prerequisites (Q2):** lake series for perp funding, impact spread and daily oracle price (data contract in (e)).
+
+---
+
+## (a) Tier-1 engine: `api/analytics/backtest/` in `mysite-research-worker`
+
+### Placement and isolation
+
+- Entry: job kind `backtest_run` in `api/scripts/research_worker.py`; enqueued with
+  `python -m api.scripts.research_worker enqueue backtest_run --spec <file.json>` (Step 1's CLI, insert only).
+- `mysite-api` never imports the engine, Polars or NumPy-heavy modules from it (G1). No router, no endpoint. A later
+  route (Step 6) may import only `backtest/spec.py`, which imports pydantic and `api.models.direction` and nothing else.
+- The worker reads the lake `READ_ONLY` through `catalog_store.as_of`, writes only its job row and write-once result
+  artifacts under `<SCREENER_DATA_ROOT>/research/backtests/<job_id>/` (via `cache.data_root()` and
+  `cache._atomic_to_parquet` / `cache._atomic_write_json`, architecture rule 4). It never opens `history.sqlite3`,
+  `supervisor.sqlite3` or `cache/`, and imports no network module.
+
+### Modules
+
+| Module | Role | Polars/NumPy |
+|---|---|---|
+| `spec.py` | `BacktestSpec` (pydantic `StrictModel`), error codes, pre-read validation (c). | none |
+| `transforms.py` | `TRANSFORMS` registry; every entry declares `causal: bool` and `window='trailing'`. | NumPy |
+| `data.py` | The only lake access: `decision_frame(series_ids, t0, ingest_cutoff, availability)` (registered causal reader) and `outcome_frame(series_ids, start, end, ingest_cutoff)` (realized history, d0). Returns typed `DecisionFrame` / `OutcomeFrame`. | Polars |
+| `clock.py` | Decision grid, period-completeness and knowledge gates, fill schedule, lookahead assertions (b). | Polars |
+| `catalogue.py` | `catalogue_as_of(t_decision)`: rebuilds catalogue entries from `DecisionFrame`s using `direction_sources.closed_bars`, `PERIODS`, `_observation` and `compute_rsi`. | pandas (same calls as live) |
+| `lanes.py` | Auto-accept replay state (b) + `direction.evaluate(state, catalogue, now=t_decision)`. | none |
+| `signals.py` | Lane result → target; basket weights and BTC beta hedge (e). | NumPy |
+| `costs.py` | Fee schedule, slippage, 6-cell ladder, breakeven (d1). | Polars |
+| `funding.py` | Hourly funding replay and fallback (d2). | Polars |
+| `margin.py` + `margin_tiers.json` | Tier table (versioned, `effective_from`, source URL), maintenance margin, liquidation price (d3). | NumPy |
+| `ledger.py` | Integer micro-USDC ledger, identity check (d4). | NumPy int64 |
+| `engine.py` | Orchestration, reference and fast paths (below). | both |
+| `report.py` | `result_json` summary (≤ 256 KB) + Parquet artifacts + `run_digest`. | Polars |
+
+### Spec (`BacktestSpec`, all fields required unless a default is given)
+
+`kind ∈ {direction_single, basket}`; `direction_config: DirectionConfig` (the live pydantic model, ≤ 32 inputs);
+`signal_lane ∈ {cycle, htf, mtf, ltf}`; `short_policy ∈ {flat, short}` (default `flat`); `degraded_policy ∈ {flat,
+hold}` (default `flat`); `instrument` (Hyperliquid name via `normalize_instrument`); basket legs (e);
+`period.start/end` (UTC dates); `ingest_cutoff` (int, required); `clock.decision_time_utc` (default `00:05`);
+`execution.mode ∈ {next_open, twap}`, `execution.twap_bars ∈ [2, 24]`, `execution.latency_bars ≥ 0` (default 0);
+`margin.mode = isolated`; `margin.leverage L`; `sizing.gross_exposure G ≤ L`; `initial_equity_usdc` (default 10 000);
+`liquidation_policy ∈ {backstop_forfeit, market_return}` (default `backstop_forfeit`); `funding.fallback_order`
+(default `[Binance, Bybit]`). One job = one spec. **No parameter grid or sweep API** (that is multiple testing and
+needs the Step 6 trial ledger).
+
+### Reference path and fast path (bit-parity before speed)
+
+- **Reference path:** for every `t_decision`, literally rebuild `catalogue_as_of(t)` from `decision_frame(…, t0=t)`
+  and call `evaluate`. It is the oracle.
+- **Fast path:** reads each series once and partitions decision instants into **knowledge epochs** (maximal runs of
+  `t` in which no already-visible `(series_id, event_ts)` gains a new knowledge row). Within an epoch it computes
+  bookkeeping (availability, period indices, segment starts after a break, fill schedule, ledger) vectorized in
+  Polars/NumPy. **Rule V1:** every number that feeds a lane (close, change, SMA12 mean, RSI14, ratio, liqtide value)
+  is produced by the **same function call on the same input slice** as `direction_sources` (e.g.
+  `bars['close'].iloc[-12:].mean()`, `compute_rsi(segment)`), never by a rolling reimplementation. A revision visible
+  at `τ` starts a new epoch.
+- Gate G7 requires reference ≡ fast byte-for-byte. Lane evaluation is about 6k `evaluate` calls per 15 years of
+  daily decisions with at most 32 inputs, so it is not the bottleneck.
+
+### Determinism
+
+`run_digest = sha256(canonical(spec) ‖ ingest_cutoff ‖ git commit ‖ polars, numpy, pandas versions ‖
+sha256(margin_tiers.json))`. The same digest gives byte-identical artifacts (G15). Every result names its
+`ingest_cutoff`, commit and parameter hash and carries `label = "hypothetical"` (D-40).
+
+---
+
+## (b) Exact causal multi-frequency clock
+
+### Definitions
+
+- `t_k = D_k + decision_time_utc` for each UTC day `D_k ∈ [start, end]` (one cadence: daily; weekly and longer lanes
+  are re-evaluated daily and change only when a new period completes, exactly as live).
+- `today_k = D_k 00:00 UTC` (what `build_catalogue(today)` uses).
+- **Decision read:** `decision_frame(ids, t0=t_k, ingest_cutoff=C, availability=a(id))`, where `a` is
+  `exchange_close` for `raw_exchange` OHLCV with `interval ≠ '-'` (explicit opt-in per Step 1 owner decision 4: only
+  `backfill` rows before `first_live_mirror` use `event_ts + bar_step + 60 s`) and `observed` for everything else.
+  The per-series availability is recorded in the result.
+
+### Rules applied at every `t_k` (mechanical, all hard)
+
+| Rule | Exact condition | Source |
+|---|---|---|
+| R1 Completed periods only | An observation's period satisfies `period_end_utc ≤ today_k` with every daily candle present; series truncated at the last discontinuity; value `unavailable` unless its period is the immediately previous one. | `closed_bars`, `_observation(required_period_end)` by import |
+| R2 Knowledge gate | Every row used has `effective_knowledge_ts ≤ t_k` and `run_seq ≤ C`. | `catalog_store.as_of` |
+| R3 Staleness | Source `stale` if `today_k − data_day > PERIODS[p][3]` (3/10/40/110/380 d); input `stale` if `t_k.date() − confirmed.data_day > staleness_limit_days`. | `_observation`, `direction._input` |
+| R4 Lane degradation parity | Lane status and balance come only from `direction.evaluate(state_k, catalogue_k, now=t_k)`. | F1, F2 |
+| R5 Post-decision entry | Every fill instant `f > t_k` strictly, and `f ≥ max(effective_knowledge_ts)` of every row decision `k` used. | `clock.py` assertion |
+| R6 Clock vs availability | `decision_time_utc` must be ≥ the declared availability clock of every input class (e.g. `00:01` for `exchange_close` daily bars). Otherwise `clock-before-availability`. | spec validation |
+
+Live-mirror rows carry their mirror commit time, so a `00:05` decision can find yesterday's bar not yet known. That
+source is then `unavailable` for that day (true causality, not an error). The result reports the count per source.
+
+### Auto-accept replay policy (rule mode)
+
+At each `t_k`, for each configured input `i` (in config order):
+
+1. `source = catalogue_k[i.source_id]`; `s = direction._suggest(i, source)`.
+2. If `source.status == 'ok'` and `s is not None`, then `confirmed[i] = {reading: s, source, binding:
+   direction._binding(i), confirmed_at_utc: iso(t_k), confirmation_id: digest([iso(t_k), i.id, s,
+   source.token])}`. This replaces any earlier entry, which is what an owner who always accepts the suggestion
+   immediately would hold.
+3. Otherwise the earlier confirmation is kept (if any), so `evaluate` marks it `stale` / unavailable exactly as live.
+4. `rejected = {}`. The state is held in worker memory only.
+
+`reading_mode = recorded` (owner confirmations from history) exists **only** inside the parity CLI (G4), never in a
+worker job.
+
+### Target and fills
+
+- `direction_single`: lane result `L = lanes[signal_lane]`. If `L.status == 'confirmed'`: target notional
+  `N_k = r(L.reading) · G · E_k`, with `r(+1) = +1`, `r(0) = 0`, `r(−1) = −1` if `short_policy = short` else `0`.
+  Otherwise `degraded_policy`: `flat ⇒ N_k = 0`; `hold ⇒ N_k = N_{k−1}`. `E_k` is ledger equity marked at the last
+  1h close with bar end `≤ t_k`.
+- Execution bars: `ohlcv:hyperliquid-perp:<COIN>:1h:{open,high,low,close}` (outcome read).
+  `h₀ = first bar with open_ts > t_k`, shifted by `latency_bars`. `next_open`: one fill at `open(h₀)`. `twap`:
+  `twap_bars` equal slices at the opens of consecutive bars from `h₀`. A new decision cancels unfilled slices and
+  re-targets. Quantity per fill: `Δq = (N_k / open(h₀) − q) / slices`.
+- **Never on the signal-forming close:** the daily bar `D_k − 1` closes at `today_k ≤ t_k < f`. With 1h bars and
+  `00:05` the earliest fill is `01:00`. `clock.assert_post_decision` raises `LookaheadError` (a hard bug, not a 400).
+
+---
+
+## (c) Rejection of non-causal inputs (fail closed, before any data read)
+
+`spec.validate()` raises `BacktestSpecError(code)`. The CLI exits 2, the job ends `failed` with `error_code`, and a
+future route must map it to **HTTP 400** with `{code, detail}`. Validation reads only `series_registry` metadata, never observations: it makes zero `as_of` calls (asserted).
+
+| Code | Condition |
+|---|---|
+| `noncausal-transform` | Any transform with `causal=False`, or with no `causal` attribute. Registered as `causal=False`: centered or two-sided windows, full-sample normalization or ranking, interpolation, forward-fill across a gap, `htf_evidence` `modeled_lag`. |
+| `mutable-series` | Any requested series whose `series_registry.vintage_class = mutable_warning` (pre-checked from the registry; `MutableSeriesError` from `as_of` maps to the same code if it ever fires at runtime). |
+| `unsupported-source` | A configured `source_id` with no lake mapping (data contract in (e)), including `justowling_htf_bottom_evidence`. |
+| `missing-suggestion-rule` | A contributing input with `suggestion: null` (the auto-accept policy cannot form a reading). |
+| `series-not-in-lake` / `no-causal-history` | A mapped series is not registered, or has no row with knowledge `≤` `period.end`. The effective start is reported as `max(first causal observation)` per input. |
+| `clock-before-availability` | R6. |
+| `ingest-cutoff-required` | `ingest_cutoff` missing or greater than the newest committed `run_seq`. |
+| `cross-margin-unsupported`, `leverage-exceeds-tier`, `unknown-instrument` | Margin mode ≠ isolated; `L` greater than the tier-0 max leverage for the instrument at `period.start`; normalization fails. |
+| `funding-gap`, `impact-spread-gap`, `execution-bars-gap` | Raised at run time when an **open position** spans an hour with no funding coverage, no spread, or no bar. Gap ranges are listed. Flat hours need no data. Nothing is zero-filled (North Star invariant 1). |
+
+---
+
+## (d) Hyperliquid perpetual accounting (isolated margin per leg)
+
+### d0. Outcome reads
+
+Funding, impact spread, oracle snapshots and execution bars are **realized outcomes**, read once with
+`outcome_frame` (`as_of(t0 = job start, ingest_cutoff = C)`). They never reach `catalogue.py`, `lanes.py` or the
+target computation in `signals.py`; typed frames plus an AST import guard enforce this (G1). Sizing uses only the
+ledger's own equity.
+
+### d1. Fees, slippage, ladder, breakeven
+
+- Fee rate `φ`: taker `0.00045`, maker `0.00015` (Hyperliquid Tier 0, base 14-day volume, verified 08-12-26). Fee =
+  `|Δq| · p_fill · φ`.
+- Spread `σ_d` = `hl_impact_spread` (bps) of the latest closed UTC day `d < day(f)`. Slippage rate
+  `ψ = m · σ_d / 2 / 10⁴` (half-spread per side). `p_fill = open(h) · (1 + sign(Δq) · ψ)`. Slippage cost =
+  `|Δq| · open(h) · ψ`. A fill notional above the impact notional (20 000 USDC for BTC/ETH) is counted as
+  `exceeds-impact-notional`; it is not extrapolated.
+- Ladder: 6 full replays `{taker, maker} × m ∈ {1, 1.5, 2}`. The headline cell is taker × 1. Maker cells assume the
+  order fills at the reference open (fill risk is Tier 2, not modelled).
+- Breakeven round-trip cost (headline cell): `T = Σ_f |Δq_f| · open(h_f)`;
+  `c*_bps = 10⁴ · (PricePnL + FundingPnL) / (T / 2)`. Undefined when `T = 0`; reported as `≤ 0` when the numerator
+  is `≤ 0`; flagged `path-dependent` if any cell liquidated.
+
+### d2. Hourly funding carry
+
+- Per hour boundary `h` with position `q_{h−1}` held over `(h−1, h]`: `funding_h = −q_{h−1} · ô_h · r_h`, where `ô_h`
+  is the `oracle-proxy` (open of the 1h perp bar at `h`) and `r_h` the hourly rate. Longs pay when `r_h > 0`.
+- Source chain per hour: Hyperliquid event (hourly from `2023-06-08`) → `fallback_order` venues → else
+  `funding-gap`. An event with interval `Δ` hours (derived from consecutive event instants, must be in `{1, 4, 8}`,
+  else `FundingIntegrityError`) is spread evenly: `r_h = rate / Δ` for each hour in `(t − Δ, t]`. This covers
+  Hyperliquid's pre-2023-06-08 3/day schedule and Binance/Bybit 8h events.
+- Cap `|r_h| ≤ 0.005`: an archived **Hyperliquid** rate above it raises `FundingIntegrityError` (paid rates are
+  already capped). Fallback-derived `r_h` is clamped and the clamp count reported. The interest component is never
+  added (C3).
+- Diagnostic only (not a gate): on days with a `perp:hyperliquid:<COIN>:-:oracle_px` snapshot, report
+  `|snapshot / proxy − 1|`.
+- `FundingPnL` is split into `funding_hl` and `funding_fallback` sub-buckets, with hour counts.
+
+### d3. Maintenance margin and liquidation (intrabar)
+
+- Tier table (`margin_tiers.json`, versioned by `effective_from`, source URL): per instrument a list of
+  `(lower_notional, max_leverage)`. Verified 08-12-26: BTC `[0, 150M) → 40x`, `≥150M → 20x`; ETH `[0, 100M) → 25x`,
+  `≥100M → 15x`. `mmr_n = 0.5 / max_leverage_n` (BTC 1.25 %, ETH 2.0 %); `ded_0 = 0`,
+  `ded_n = ded_{n−1} + lower_n · (mmr_n − mmr_{n−1})`; `MM = notional · mmr_n − ded_n`. Periods before the earliest
+  `effective_from` use the earliest table, flagged `tier-table-backdated`.
+- Isolated margin per leg at each fill: `M = |q| · p_fill / L`. Leg equity
+  `E_leg(p) = M − Σ funding − fees − slippage since the fill + q · (p − p_fill)`.
+- Liquidation price (Hyperliquid docs):
+  `liq = price − side · margin_available / position_size / (1 − l · side)`, with `side = +1` long / `−1` short,
+  `l = mmr` of the tier matching the position value **at the liquidation price**, and
+  `margin_available = E_leg(price) − MM(price)`. Equivalent closed form used in code:
+  `liq = (side · P − (E_leg(P) + ded) / n) / (side − l)` with `n = |q|`. The tier is chosen by iterating from tier 0
+  until `n · liq` lies in that tier's band (monotone, at most #tiers steps).
+- Order within each hour `h`: (1) settle funding for `(h−1, h]`; (2) fills at `open(h)`; (3) recompute `liq`;
+  (4) gap check: liquidated at `open(h)` if open is already beyond `liq`; (5) intrabar: long if `low(h) ≤ liq`, short
+  if `high(h) ≥ liq` (inclusive), filled at `liq`. Within a constant-position segment, `liq` depends only on
+  cumulative funding, so it is vectorized with `cumsum`.
+- On liquidation: price PnL to the liquidation fill, taker fee plus `m`-scaled slippage on its notional, then
+  `backstop_forfeit` (default, conservative) books the leg's remaining equity as `liquidation_penalty`
+  (`market_return` returns it). Basket: all legs close at that bar (taker). Then flat until the next `t_k`. The
+  position is fully liquidated even above 100 000 USDC, flagged `partial-liquidation-not-modelled`. Equity `≤ 0`
+  ends the run (`ruined`).
+- Bars are trade-price OHLC from the Hyperliquid perp, used as a mark proxy (`mark-proxy` flag). Wicks usually
+  exceed mark extremes, which is conservative.
+
+### d4. Integer ledger and 3-way decomposition
+
+- Every entry `(ts, leg, kind, amount)` is computed in float64 and rounded once (`rint`, half-even) to **int64
+  micro-USDC**. `kind ∈ {price, funding_hl, funding_fallback, fee, slippage, liquidation_penalty}`. Price entries per
+  leg per hour: `q_h · (open(h+1) − open(h))`, plus fill-to-open and liquidation segments; the terminal mark is the
+  last bar's close.
+- **Price PnL** = Σ price. **Funding Carry PnL** = Σ funding_*. **Fee/Slippage Drag** = −Σ(fee + slippage +
+  liquidation_penalty). Equity is the cumulative sum of the integer ledger. The identity
+  `E_T − E_0 == PricePnL + FundingPnL + Drag` is asserted with **integer equality** per leg and in total at the end of
+  every run (`LedgerIdentityError` otherwise).
+- Summary (descriptive, labelled hypothetical): the three components per ladder cell, turnover, fills, time in
+  market, max drawdown, liquidations, funding hours by source, clamp counts, data coverage, and `c*_bps`. No DSR,
+  PBO or CPCV (Step 6).
+
+---
+
+## (e) Single-asset and basket strategies
+
+- `direction_single`: one leg, BTC or ETH (the coins with funding and spread data on `main`).
+- `basket`: legs `[{instrument, weight w_i}]` with `Σ|w_i| = 1`, plus `hedge ∈ {none, btc_beta}`. The signal is a
+  direction lane (target `= r(reading) · w_i · G · E_k`) or `target_series`, which is registered lake series of
+  per-leg target weights `[POST-MERGE SYNC]` read through `decision_frame`, optionally through a registered causal
+  transform (`log_return`, `rolling_zscore(window)`, `spread(legs, hedge_ratio)`, `rolling_beta(window)`, with a
+  `threshold_band(entry, exit)` rule: target `−sign(z)` when `|z| ≥ entry`, `0` when `|z| ≤ exit`, otherwise hold).
+- `btc_beta` hedge: `β_i` from daily log returns of **completed** bars with knowledge `≤ t_k` over a trailing window,
+  using the Pair Trading definition (F8) `[POST-MERGE SYNC: co_movement.py may change]`. BTC hedge notional
+  `= −Σ_i w_i · β_i · G · E_k`. Any unavailable `β_i` makes the whole basket flat for that decision (no partial
+  hedge).
+- Each leg is its own isolated-margin position (d3). Funding and spread coverage is required per leg (c).
+- Universes: Pair Trading pairs and Narrative baskets (D-4) may be named as basket sources only after their merges
+  `[POST-MERGE SYNC: pair_trading/universe.py, identity.py, bar_store partitions, narrative_config.py, slice A
+  delisted handling]`. Pair Trading bars are Binance/Bybit spot; execution always uses Hyperliquid perp bars mapped
+  by `normalize_instrument` `[POST-MERGE SYNC]`.
+
+### Data contract (series the engine reads)
+
+| Use | series_id (Step 1 grammar) | Class / availability | In Step 1 lake? |
+|---|---|---|---|
+| `btc.*`, `ethbtc.1w.ratio` | `ohlcv:<source_id>:{BTC,ETH}:1d:{open,high,low,close}` `[SPIKE: map the Screener daily cache key and its source column to source_id]` | `raw_exchange` / `exchange_close` (backfill), `observed` (live) | yes (Step 1 b2) |
+| `liqtide.*` | Step 1 b3 snapshot ids `[STEP-1 SYNC]` | `immutable_snapshot` / `observed`; causal history starts at lake go-live (first run `seeded_from_cache`) | yes, forward only |
+| `justowling_htf_bottom_evidence` | none | — | no ⇒ `unsupported-source` |
+| Execution bars, oracle proxy | `ohlcv:hyperliquid-perp:<COIN>:1h:{open,high,low,close}` `[SPIKE: 1h backfill depth]` | `raw_exchange` (outcome read) | yes (Step 1 b2) |
+| Funding events | `funding:{hyperliquid,binance,bybit}:<COIN>:-:rate` (`event_ts` = funding instant) | `raw_exchange` (outcome) | **no** (Q2) |
+| Impact spread | `perp:hyperliquid:<COIN>:1d:impact_spread_bps` | `immutable_snapshot` (outcome) | **no** (Q2) |
+| Oracle snapshot (diagnostic) | `perp:hyperliquid:<COIN>:-:oracle_px` | `immutable_snapshot` (outcome) | **no** (Q2) |
+| Max leverage cross-check | `universe:hyperliquid-perp:<name>:-:max_leverage` | `immutable_snapshot` | yes (Step 1 b4) |
+
+A run's effective start is the latest first-causal-observation among its required series. Liqtide-based configs
+therefore replay only from lake go-live; deep history is available for price-derived inputs only.
+
+---
+
+## (f) Files, non-goals and the Hard Exit Gate
+
+### Touched (Step 5)
+
+New: `api/analytics/backtest/{__init__,spec,transforms,data,clock,catalogue,lanes,signals,costs,funding,margin,ledger,engine,report}.py`,
+`api/analytics/backtest/margin_tiers.json`; `api/scripts/backtest_parity.py` (manual owner CLI, read-only, Q1);
+tests `api/tests/analytics/backtest/test_{spec,clock,catalogue_parity,lane_parity,fast_path,funding,margin,ledger,costs,basket,determinism,perf}.py`,
+`api/tests/tooling_guards/test_backtest_isolation.py`, `api/tests/tooling_guards/test_backtest_canary.py`.
+
+Modified: `api/scripts/research_worker.py` (register `backtest_run`) `[STEP-1 SYNC]`; Step 1's `CAUSAL_MODULES` tuple
+(append `api.analytics.backtest.data`, one line) `[STEP-1 SYNC]`; `api/pyproject.toml` + `api/uv.lock` (`polars`).
+If Q2 is answered "Step 5 owns it": also `api/data/lake_ingest.py`, `dataset_registry.py`, `supervisor_adapters.py`
+`[POST-MERGE SYNC]`. Process docs change only at UPDATE PROCESS after D-40 approval.
+
+### Strictly untouched
+
+`api/analytics/direction.py`, `direction_sources.py`, `htf_evidence.py`, `htf_view.py`, `api/analytics/perp/**`,
+`api/analytics/pair_trading/**`, `api/analytics/narrative/**`, `api/data/direction_store.py`, `api/data/perp/**`,
+`api/data/pair_trading/**`, `api/data/cache.py`, `api/models/**`, `api/routers/**`, `api/main.py`, all of `web/**`
+(including `DirectionConfigEditor.tsx`), `deploy/**`, `.github/**`, `catalog_store.py` apart from the one-line
+`CAUSAL_MODULES` append, every other tooling guard. `history.sqlite3` is never written.
+
+### Step 5 non-goals
+
+CPCV, WalkForward, DSR, PBO, skfolio/purgedcv, trial ledger, parameter sweeps (Step 6); signal diagnostics and
+triple-barrier labels (§2.2); any route, `/backtest` page or UI; AI discovery (Steps 7–8); NautilusTrader Tier 2,
+ALO fill or queue simulation, latency models; cross margin, partial liquidation, ADL, liquidation cooldown; live or
+paper execution (Steps 9–10); sub-hour execution; HIP-3 markets; HTF-evidence replay; changes to the live direction
+engine or its history; any data ingestion (unless Q2 says otherwise).
+
+### Prerequisites before EXECUTE
+
+Step 1 merged with the lake on; D-40 approved; Q1 and Q2 answered; data prerequisites present for the instruments
+under test; clean `main` baseline (D-28).
+
+### Hard Exit Gate (all must pass; numbers are measured)
+
+| Gate | Test | Pass condition |
+|---|---|---|
+| G1 Isolation | `test_backtest_isolation.py` | A subprocess `import api.main` leaves `polars` and every `api.analytics.backtest.*` except `spec` out of `sys.modules`; no module under `api/routers/` or `api/main.py` imports the engine; a `sys.addaudithook` run of a full job opens **no** path matching `history.sqlite3`, `supervisor.sqlite3` or `cache/` and makes no socket; AST: `catalogue.py`, `lanes.py` and the target code in `signals.py` never import `OutcomeFrame` or `outcome_frame`; backtest modules never call `direction_store.read_events/transaction/append/database_path` or any `catalog_store` writer. Each check fails red on a planted violation. |
+| G2 Rejection | `test_spec.py` | One negative test per code in (c) returns that exact code; `causal=False` transform, a transform without `causal`, and a `mutable_warning` series are rejected **with zero `as_of` calls** (spy). |
+| G3 Lane parity (CI) | `test_lane_parity.py` | A synthetic `history.sqlite3` in `tmp_path`, written through `direction.mutate` with a frozen clock and fixture catalogues: ≥ 200 events covering all five event kinds and every lane status (`confirmed`, `stale`, `insufficient`, `cycle-unavailable`, `conflicted`, `unconfigured`), clamping at ±1 and 32 inputs. For **100 %** of events, `canonical(evaluate(state, catalogue_from_snapshot_inputs, now=created_utc))` is byte-identical to `canonical(stored snapshot)`, through both reference and fast paths. |
+| G4 Lane parity (owner PC, manual) | `backtest_parity.py --lanes` | On the real `history.sqlite3` opened via `direction_store.read_events` (`mode=ro`): 100 % of events byte-identical. The only exception is an event within 1 s after 00:00 UTC that matches with `now = created_utc − 1 s` (evaluate-then-append race), which is counted and listed. File sha256 unchanged before and after. The JSON report is kept out of git. |
+| G5 Observation parity (CI) | `test_catalogue_parity.py` | Fixture cache and fixture lake seeded with the same daily bars (as `backfill`, read with `exchange_close`), ≥ 400 consecutive days including week, month, quarter and year ends, one missing day and one revision: for every `btc.*` and `ethbtc` source and every day, `(id, period, lanes, value, data_day, status, staleness_limit_days, reason)` from `catalogue_as_of(D + 00:05)` equals `build_catalogue(today=D)` bit-for-bit. |
+| G6 Observation parity (owner PC, manual) | `backtest_parity.py --sources` | For every history event and every configured `btc.*` / `ethbtc` input whose lake coverage includes `created_utc`: stored `(value, data_day, status)` equals the replay 100 %. Coverage ratio reported; any mismatch fails with its event and source. |
+| G7 Fast ≡ reference | `test_fast_path.py` | ≥ 200 seeded random specs over a fixture with revisions: decisions, lane JSON, targets, fills and ledger byte-identical. |
+| G8 Canaries | `test_backtest_canary.py` | 7 cutoffs `c` (Step 1 selection). **Decision canary:** under Step 1 perturbations P1–P6 (knowledge `> c`), catalogue entries, lane JSON, targets and fill times for every `t_k < c` have **zero diff**. **Future-bar canary:** perturbing every row with `event_ts > c` (×1e6+1, NULL, deleted, duplicated) leaves every ledger row with `ts < c` bit-identical (`max |Δ| == 0`). Non-vacuity, each must fail red: N1 fill at the signal-forming close; N2 a reader that ignores knowledge; N3 `<` instead of `≤` on period end; N4 a centered rolling transform falsely marked `causal=True`. Never skipped; ≤ 90 s. |
+| G9 Entry timing | `test_clock.py` | 10 000 randomized `(decision_time, latency, twap)` cases: every fill `f > t_k` and `f ≥` every used knowledge time; N1 raises `LookaheadError`. |
+| G10 Accounting identity | `test_ledger.py` | ≥ 500 randomized runs (long/short, TWAP, liquidations, fallback funding, baskets): integer `E_T − E_0 == Price + Funding + Drag` per leg and in total, 0 exceptions. Golden: long 1 BTC for 3 h with fixed opens and rates matches hand-computed micro-USDC exactly. |
+| G11 Funding | `test_funding.py` | Golden Hyperliquid hourly replay exact; one 8h event spread over 8 hours sums to the event amount (designed values, integer-exact); a Hyperliquid rate of 0.0051 raises; an interval of 3 h raises; no interest added (golden); an open position across a missing hour ⇒ `funding-gap`; flat across it ⇒ no error. |
+| G12 Liquidation | `test_margin.py` | 10 000 random cases: the docs formula and the closed form agree within relative error ≤ 1e-12 in tier 0 and tier 1 (with deduction); the tier chosen is consistent; trigger is inclusive at `low == liq` / `high == liq`; gap-open liquidation fills at the open; flat after; `backstop_forfeit` books exactly the residual equity. |
+| G13 Ladder and breakeven | `test_costs.py` | All 6 cells present; with no liquidation, net PnL is monotone (taker 1x ≥ 1.5x ≥ 2x; maker ≥ taker at equal `m`); rerunning with a uniform round-trip cost of `c*_bps` gives `|net| ≤` (ledger rows) micro-USDC. |
+| G14 Basket | `test_basket.py` | BTC hedge notional equals `−Σ w_i β_i G E_k` exactly; `β_i` equals the Pair Trading definition on the fixture `[POST-MERGE SYNC]`; any missing `β_i` ⇒ flat; one leg liquidated ⇒ all legs closed in that bar. |
+| G15 Determinism | `test_determinism.py` + PC rerun | Two runs of the same spec give the same `run_digest` and byte-identical artifacts (Linux CI, and twice on the PC). |
+| G16 Performance | `test_perf.py` (marker) + PC timing | BTC 2019-01-01 → 2026-11-30, daily decisions, 1h bars, 6-cell ladder: ≤ 20 s wall time and ≤ 1.5 GB peak RSS on the PC inside the worker (DuckDB `memory_limit` 2 GB); the CI fixture suite ≤ 120 s. |
+| G17 Guards | full `api/tests/tooling_guards/` + `pnpm --filter web test` | All green; `test_perp_label_scope.py` unchanged and passing (no new allowance); zero changed files under `web/`. |
+
+---
+
+## Open questions (owner: j)
+
+| # | Question | Recommended answer (spec is written on it) |
+|---|---|---|
+| Q1 | Step 1 forbids `mysite-research-worker` from opening `history.sqlite3`, but live-vs-replay parity needs the real history. Where does that check run? | A separate manual CLI, `api/scripts/backtest_parity.py`, run by the owner, opens it read-only through `direction_store.read_events` and writes only a local JSON report. The worker stays isolated. |
+| Q2 | Funding events, impact spread and oracle snapshots are on disk (`api/data/perp/**`) but not in the Step 1 lake. Who adds them? | A Step 1 addendum dataset `lake_perp_mirror` (`raw_exchange` funding events with commit-time knowledge, daily `immutable_snapshot` spread and oracle), so all lake writes stay in one spec and Step 5 stays read-only. |
+
+## Sources checked (08–09-12-26)
+
+[Liquidations](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/liquidations), [Funding](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/funding),
+[Margin tiers](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/margin-tiers),
+[Margining](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/margining),
+[Fees](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees).
+
+Hyperliquid docs: liquidations (formula, `l = 1/MAINTENANCE_LEVERAGE`, margin_available, partial liquidation > 100k
+USDC), funding (`position_size · oracle_price · funding_rate`, hourly, cap 0.5 %/h, interest 0.00125 %/h), margin
+tiers (`maintenance_margin = notional · mmr − deduction`, BTC 40x/20x at 150M, ETH 25x/15x at 100M), margining
+(maintenance = half of initial margin at max leverage), fees (Tier 0 perps taker 0.045 %, maker 0.015 %). Re-verify
+`margin_tiers.json` and the fee schedule at PLAN time.
