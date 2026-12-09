@@ -51,6 +51,34 @@ def test_listing_outside_the_window_or_another_coin_stays_apart():
     assert all(i["other_source_count"] == 0 for i in out.values())
 
 
+def test_listing_window_is_seven_days_title_window_48_hours():
+    notice = _item("n1", "bybit-announcements", "2026-12-03T10:00:00Z", title="New Listing: PEPEUSDT")
+    diff = _item("d1", "bybit-instrument-changes", "2026-12-09T10:00:00Z", title="PEPEUSDT")   # 6 days later
+    assert {i["story_id"] for i in hd.assign_stories([notice, diff])} == {"n1"}
+    a = _item("a", "bybit-announcements", "2026-12-06T09:00:00Z", title="Wallet maintenance", event="other", coins=[])
+    b = _item("b", "other-venue", "2026-12-09T10:00:00Z", title="Wallet maintenance", event="other",
+              coins=[])                                                                             # 73 h later
+    c = _item("c", "bybit-instrument-changes", "2026-12-07T08:00:00Z", title="Wallet maintenance", event="other",
+              coins=[])                                                                             # 23 h later
+    out = {i["id"]: i for i in hd.assign_stories([a, b, c])}
+    assert (out["c"]["story_id"], out["b"]["story_id"]) == ("a", "b")
+
+
+def test_a_multi_coin_batch_never_joins_by_event_type():
+    two = [_tag(), _tag("sui", "SUI")]
+    notice = _item("n1", "bybit-announcements", "2026-12-08T08:00:00Z", title="Delisting batch", event="delisting",
+                   coins=two)
+    diff = _item("d1", "bybit-instrument-changes", "2026-12-08T09:00:00Z", title="PEPEUSDT", event="delisting",
+                 coins=two)
+    assert {i["story_id"] for i in hd.assign_stories([notice, diff])} == {"n1", "d1"}
+
+
+def test_same_title_in_another_lane_stays_apart():
+    ann = _item("a1", "bybit-announcements", "2026-12-09T10:00:00Z", title="Pepe news", event="other", coins=[])
+    pub = _item("p1", "some-publisher", "2026-12-09T10:05:00Z", lane="publisher", title="Pepe news", coins=[])
+    assert {i["story_id"] for i in hd.assign_stories([ann, pub])} == {"a1", "p1"}
+
+
 def test_status_incidents_never_merge_with_announcements_or_each_other():
     ann = _item("a1", "bybit-announcements", "2026-12-09T10:00:00Z", title="Degraded performance", event="other",
                 coins=[], scope="market-wide")

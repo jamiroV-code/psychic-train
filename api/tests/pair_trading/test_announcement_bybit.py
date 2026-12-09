@@ -169,6 +169,14 @@ def test_a_failed_later_page_fails_the_category(tmp_path, monkeypatch):
     assert (res.ok, res.reason, res.requests) == (False, "rate_limited", 2)
 
 
+def test_one_unreadable_instrument_row_fails_the_category(tmp_path, monkeypatch):
+    _approve(tmp_path, monkeypatch, ab.DIFF_SOURCE_ID)
+    page = _page(["AAAUSDT"])
+    page["result"]["list"].append({"symbol": "BBBUSDT"})                  # no status: shape changed
+    res = ab.fetch_instruments(_ctx(Ledger()), "linear", client_factory=lambda: _paged([page], []))
+    assert (res.ok, res.reason, res.format_failed) == (False, "source_unavailable", True)
+
+
 def test_first_instruments_snapshot_is_baseline_only():
     cur = {"PEPEUSDT": {"status": "Trading", "base": "PEPE", "quote": "USDT", "launch_ms": 1, "delivery_ms": 0}}
     assert ab.diff(None, cur, "linear", "2026-12-09T12:00:00Z", complete=True) == []
