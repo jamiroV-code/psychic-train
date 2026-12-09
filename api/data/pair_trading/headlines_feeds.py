@@ -168,14 +168,28 @@ def _conditional(v: dict | None) -> dict:
     return out
 
 
+def per_run(feed: Feed) -> int:
+    """Urls one run reads. Rule: a feed whose url count fits its host's main-window share reads every url; a
+    larger one reads `share - 1` (at least 1, one slot left for other callers) in rotation from a persisted
+    cursor, so a run never waits past the acquire timeout and every url is read every ceil(urls / that) runs."""
+    row = budget.load_shares().get(feed.host)
+    share = row.windows[0].share if row else len(feed.urls)
+    return len(feed.urls) if len(feed.urls) <= share else max(1, share - 1)
+
+
 def fetch(ctx, source_id: str, *, client_factory: Callable[[], httpx.Client] | None = None) -> FeedResult:
-    """Every url of the source in order; a halt, rate limit or budget refusal stops the rest. Records of urls read
-    before a failure are kept (the job stores them and still reports the failure)."""
+    """The source's urls in order (a rotating slice for a feed larger than its share, `per_run`); a halt, rate
+    limit or budget refusal stops the rest and the cursor resumes at that url next run. Records of urls read
+    before a failure are kept (the job stores them and still reports the failure); reading the whole slice is ok."""
     feed = FEEDS[source_id]
     validators = headline_store.read_validators(source_id)
+    total, n = len(feed.urls), per_run(feed)
+    start = headline_store.read_cursor(source_id) % total if n < total else 0
     out = FeedResult(True, "", 0)
     changed = False
-    for i, url in enumerate(feed.urls):
+    done = 0
+    for i in ((start + k) % total for k in range(n)):
+        url = feed.urls[i]
         got = gated_fetch(ctx, source_id, feed.host, url, headers=_conditional(validators.get(url)),
                           client_factory=client_factory)
         out.requests += got.requests
@@ -186,7 +200,9 @@ def fetch(ctx, source_id: str, *, client_factory: Callable[[], httpx.Client] | N
             out.retry_after_s = _retry_after(got.headers)
             if got.reason in STOP_REASONS or got.cause == UA_MISSING:
                 break
+            done += 1
             continue
+        done += 1
         if got.body is None:                                   # 304: nothing parsed, validators kept
             continue
         try:
@@ -204,9 +220,10 @@ def fetch(ctx, source_id: str, *, client_factory: Callable[[], httpx.Client] | N
         if v:
             validators[url] = v
             changed = True
-    if changed:
-        headline_store.write_validators(source_id, validators)
+    cursor = (start + done) % total if n < total else 0
+    if changed or cursor != start:
+        headline_store.write_validators(source_id, validators, cursor)
     return out
 
 
-__all__ = ["FEEDS", "REPOS", "UA_ENV", "UA_MISSING", "Feed", "FeedResult", "Got", "fetch", "gated_fetch"]
+__all__ = ["FEEDS", "REPOS", "UA_ENV", "UA_MISSING", "Feed", "FeedResult", "Got", "fetch", "gated_fetch", "per_run"]

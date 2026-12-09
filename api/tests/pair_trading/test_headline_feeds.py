@@ -215,9 +215,9 @@ def test_github_releases_one_budgeted_request_per_repo_with_repo_source_tag(tmp_
     _approve(tmp_path, monkeypatch, "github-releases")
     ledger = Ledger()
     res = hf.fetch(_ctx(ledger), "github-releases", client_factory=_client(body=ATOM))
-    assert res.ok and res.requests == 10 and len(ledger.acquired) == len(ledger.reports) == 10
-    assert res.records[0]["source_tags"] == ["bitcoin/bitcoin"]
-    assert {r["source_tags"][0] for r in res.records} == set(hf.REPOS)
+    n = hf.per_run(hf.FEEDS["github-releases"])
+    assert res.ok and res.requests == n and len(ledger.acquired) == len(ledger.reports) == n
+    assert [r["source_tags"][0] for r in res.records] == list(hf.REPOS[:n])
 
 
 def test_a_rate_limit_stops_the_remaining_repos(tmp_path, monkeypatch):
@@ -225,3 +225,45 @@ def test_a_rate_limit_stops_the_remaining_repos(tmp_path, monkeypatch):
     ledger = Ledger()
     res = hf.fetch(_ctx(ledger), "github-releases", client_factory=_client(429, b""))
     assert (res.ok, res.reason, res.requests) == (False, "rate_limited", 1)
+
+
+def _real_ledger_ctx():
+    t = [NOW]
+
+    def sleep(s):
+        t[0] += s
+    return collector.Context(clock=lambda: t[0], sleep=sleep, ledger=budget), t
+
+
+def test_github_releases_rotate_within_the_real_github_share(tmp_path, monkeypatch):
+    """10 repos against the 6-per-60 s github.com share: one run never waits past the acquire timeout; it reads
+    a slice from a persisted cursor, and two runs 900 s apart cover every repo with the right source tag."""
+    _approve(tmp_path, monkeypatch, "github-releases")
+    share = budget.load_shares()["github.com"].windows[0].share
+    assert len(hf.FEEDS["github-releases"].urls) > share
+    seen = []
+    for run in range(2):
+        ctx, t = _real_ledger_ctx()
+        t[0] = NOW + 900 * run
+        calls = []
+        res = hf.fetch(ctx, "github-releases", client_factory=_client(body=ATOM, calls=calls))
+        assert res.ok and res.reason == "" and 0 < res.requests < share
+        assert [str(c.url) for c in calls] == [u for u in hf.FEEDS["github-releases"].urls if str(u) in
+                                               {str(c.url) for c in calls}]
+        for c, r in zip(calls, res.records):
+            assert r["source_tags"] == [hf.REPOS[hf.FEEDS["github-releases"].urls.index(str(c.url))]]
+        seen += [str(c.url) for c in calls]
+    assert sorted(seen) == sorted(hf.FEEDS["github-releases"].urls)
+
+
+def test_rotation_cursor_resumes_at_the_url_a_stop_interrupted(tmp_path, monkeypatch):
+    _approve(tmp_path, monkeypatch, "github-releases")
+    urls = hf.FEEDS["github-releases"].urls
+    n = hf.per_run(hf.FEEDS["github-releases"])
+    hf.fetch(_ctx(Ledger()), "github-releases", client_factory=_client(body=ATOM))
+    calls = []
+    hf.fetch(_ctx(Ledger()), "github-releases", client_factory=_client(429, b"", calls=calls))
+    assert [str(c.url) for c in calls] == [urls[n]]
+    calls = []
+    hf.fetch(_ctx(Ledger()), "github-releases", client_factory=_client(body=ATOM, calls=calls))
+    assert [str(c.url) for c in calls] == list(urls[n:2 * n])
