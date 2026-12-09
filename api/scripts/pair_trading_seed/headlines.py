@@ -1,21 +1,31 @@
-"""Headline fixture for the Pair Trading E2E (Phase 05a Step H; REF 11.1, 11.3).
+"""Headline fixture for the Pair Trading E2E (Phase 05a Step H, Phase 05b step 12; REF 11.1, 11.3).
 
 `seed()` builds items with the real collection path (`headlines_jobs.announcement_items` / `status_items` /
-`store_items`: real tagging with fixture rules, real classification, real clustering, real store), records a run
-and an `ok` status for the eight 05a sources, then reads everything back through the real analytics. Designed
-states: an item per tag rule, a Bybit notice and an instruments-diff listing in one story, a round-up, each event
-type, an untagged market-wide row, an incident per status source, a title with a listed word (source text), one
-coin per empty state and each `pair_scope` value for the pair PEPE/SHIB. The three event types the Bybit map never
-yields (caution notice, suspension, migration) are set on fixture items after classification.
+`feed_items` / `store_items`: real tagging with fixture rules, real classification, real clustering, real store),
+records a run and a status for every headline source, then reads everything back through the real analytics.
+Designed states: an item per tag rule, a Bybit notice and an instruments-diff listing in one story, a round-up, each
+event type, an untagged market-wide row, an incident per status source, a title with a listed word (source text),
+one coin per empty state and each `pair_scope` value for the pair PEPE/SHIB. 05b: an item in each new lane, an
+untagged market-wide official item, one publisher story across GDELT and rekt.news, and the protocol lane's sources
+recorded as failed (its items stay; one coin reads `source-unavailable` there). The three event types the Bybit map
+never yields (caution notice, suspension, migration) are set on fixture items after classification.
+
+`append_new_item()` (the E2E refresh scenario) adds one official item and a successful run; it refuses unless
+`COMPARISON_E2E=1` and the active cache root is `E2E_CACHE_ROOT`. CLI: `python -m
+api.scripts.pair_trading_seed.headlines append` prints the new title.
 """
 from __future__ import annotations
 
 import hashlib
+import os
+import sys
 from datetime import date, datetime, time, timedelta, timezone
+from pathlib import Path
 from typing import get_args
 
 from api.analytics.pair_trading import headline_tagging
 from api.analytics.pair_trading import headlines as hl
+from api.data import cache
 from api.data.pair_trading import announcements_bybit as ab
 from api.data.pair_trading import headline_store, headlines_jobs, sources
 from api.data.pair_trading import status_incidents as si
@@ -29,33 +39,61 @@ def _row(cid, sym, name, ow_t, ow_n, phrases=(), source_tags=None):
 
 RULES = headline_tagging.parse_rules({"roundup_min_coins": 4, "roundup_categories": [], "coins": [
     _row("shiba-inu", "SHIB", "Shiba Inu", False, False, source_tags={ab.SOURCE_ID: ["SHIB"]}),
-    _row("pepe", "PEPE", "Pepe", False, False),
+    _row("pepe", "PEPE", "Pepe", False, False, source_tags={"github-releases": ["pepe-fixture/node"]}),
     _row("mantle", "MNT", "Mantle", False, True, ["Mantle Network"]),
     _row("blockstack", "STX", "Stacks", False, True),
     _row("pump-fun", "PUMP", "Pump.fun", True, False),
-    _row("sky", "SKY", "Sky", True, True, ["Sky Protocol"]),
+    _row("sky", "SKY", "Sky", True, True, ["Sky Protocol"], source_tags={"snapshot-governance": ["sky.eth"]}),
     _row("polygon-ecosystem-token", "POL", "Polygon", True, False)]})
 LONG, SHORT = "pepe", "shiba-inu"
-EMPTY_STATES = {"quartzine-fixture": None, "mantle": "publisher", "polygon-ecosystem-token": None}
+EMPTY_STATES = {"quartzine-fixture": None, "mantle": "protocol", "polygon-ecosystem-token": None}
+DOWN_LANE = "protocol"
 LISTED_WORD = "selling"
 OVERRIDES = {"Selling restrictions lifted for $STX": "caution-notice",
              "Mantle Network upgrade: deposits paused": "deposit-withdrawal-suspension",
              "Sky Protocol migration notice": "token-migration"}
+LANES = ("exchange-announcement", "service-status", "official", "publisher", "protocol")
 
 
 def _iso(t: datetime) -> str:
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _ref(title: str) -> str:
+    return hashlib.sha256(title.encode("utf-8")).hexdigest()[:8]          # no title words in a computed field
+
+
 def _ann(title, category, at, tags=()):
-    ref = hashlib.sha256(title.encode("utf-8")).hexdigest()[:8]          # no title words in a computed field
-    return {"title": title, "url": f"https://announcements.bybit.com/en/article/seed-{ref}/", "published_at": at,
-            "category": category, "source_tags": list(tags), "starts_at": None, "ends_at": None,
+    return {"title": title, "url": f"https://announcements.bybit.com/en/article/seed-{_ref(title)}/",
+            "published_at": at, "category": category, "source_tags": list(tags), "starts_at": None, "ends_at": None,
             "scheduled_for": None, "event_key": ""}
 
 
+def _rec(title, host, at, tags=(), **extra):
+    return {"title": title, "url": f"https://{host}/seed-{_ref(title)}", "published_at": at,
+            "source_tags": list(tags), **extra}
+
+
+def _05b_items(at: str, earlier: str, story_at: str) -> list[dict]:
+    feeds = {
+        "sec-press": [_rec("SEC announces a market structure roundtable", "www.sec.gov", earlier)],
+        "fed-speeches": [_rec("Speech on payment systems and $PEPE settlement", "www.federalreserve.gov", earlier)],
+        "rekt-news": [_rec("Fixture Bridge drained in overnight exploit", "rekt.news", story_at)],
+        "gdelt-crypto": [_rec("Fixture Bridge Drained in Overnight Exploit", "news.example", earlier,
+                              domain="news.example")],
+        "github-releases": [_rec("node v2.1.0", "github.com", earlier, ["pepe-fixture/node"])],
+        "snapshot-governance": [_rec("Sky Protocol: treasury parameter vote", "snapshot.box", earlier, ["sky.eth"],
+                                     source_state="active")],
+    }
+    out = []
+    for sid, recs in feeds.items():
+        out += headlines_jobs.feed_items(sid, recs, RULES, at)
+    return out
+
+
 def seed(today: date, facts: dict) -> dict:
-    now = datetime.combine(today, time(12, 0), tzinfo=timezone.utc)
+    now = min(datetime.combine(today, time(12, 0), tzinfo=timezone.utc),
+              datetime.now(timezone.utc).replace(second=0, microsecond=0))
     at, earlier = _iso(now), _iso(now - timedelta(hours=2))
     records = [_ann("Campaign notice for holders", "latest_activities", earlier, ["SHIB"]),
                _ann("New Listing: PEPEUSDT Perpetual Contract", "new_crypto", earlier),
@@ -75,11 +113,13 @@ def seed(today: date, facts: dict) -> dict:
         rec = {"title": f"Elevated error rates ({src.host})", "url": f"https://{src.host}/incidents/seed",
                "published_at": earlier, "updated_at": at, "source_state": "investigating, minor"}
         items += headlines_jobs.status_items(sid, [rec], RULES, at)
+    items += _05b_items(at, earlier, _iso(now - timedelta(hours=3)))
     headlines_jobs.store_items(items, now, RULES)
     headline_store.record_run(ab.DIFF_SOURCE_ID, _iso(now - timedelta(minutes=15)), ok=True, baseline=True)
+    down = set(hl.LANE_SOURCES[DOWN_LANE])
     for sid in hl.HEADLINE_SOURCES:
-        headline_store.record_run(sid, at, ok=True)
-        sources.record_status(sid, ok=True, at=at)
+        headline_store.record_run(sid, at, ok=sid not in down, reason="timeout" if sid in down else "")
+        sources.record_status(sid, ok=sid not in down, at=at, **({"reason": "timeout"} if sid in down else {}))
     return _read_back(now)
 
 
@@ -99,7 +139,10 @@ def _read_back(now: datetime) -> dict:
         "roundups": [i.id for i in items if i.is_roundup],
         "market_wide": [i.id for i in items if i.scope == "market-wide" and not i.coins],
         "listed_word_title": [i.id for i in items if LISTED_WORD in i.title.lower()],
-        "clustered_story_count": len(leads),
+        "clustered_story_count": len([i for i in leads if i.lane == "exchange-announcement"]),
+        "lanes": sorted({i.lane for i in items}),                                                   # 05b
+        "publisher_story_count": len([i for i in leads if i.lane == "publisher"]),                  # 05b
+        "official_market_wide": [i.id for i in items if i.lane == "official" and i.scope == "market-wide"],
     }
 
 
@@ -114,11 +157,41 @@ def check(facts: dict) -> list[str]:
     states = set((facts.get("coin_states") or {}).values())
     want.update({f"coin state {s}": s in states
                  for s in ("cannot-be-collected", "source-unavailable", "no-headlines-in-period")})
+    want.update({f"lane {lane}": lane in facts.get("lanes", []) for lane in LANES})
     want.update({
         "an incident per status source": len(facts.get("status_sources", [])) == len(si.SOURCES),
         "a round-up": bool(facts.get("roundups")),
         "an untagged market-wide row": bool(facts.get("market_wide")),
         "a title with a listed word": bool(facts.get("listed_word_title")),
         "a clustered Bybit story": facts.get("clustered_story_count", 0) >= 1,
+        "a publisher story across sources": facts.get("publisher_story_count", 0) >= 1,
+        "an untagged market-wide official item": bool(facts.get("official_market_wide")),
     })
     return [name for name, ok in want.items() if not ok]
+
+
+def _guard_e2e() -> None:
+    raw = os.environ.get("E2E_CACHE_ROOT")
+    root = cache.cache_root()
+    if os.environ.get("COMPARISON_E2E") != "1" or not raw:
+        sys.exit("REFUSING: append_new_item runs only with COMPARISON_E2E=1 and E2E_CACHE_ROOT set.")
+    if Path(raw).resolve() != root.resolve() or root.resolve() == cache.DEFAULT_CACHE_ROOT.resolve():
+        sys.exit("REFUSING: the active cache root is not the E2E cache root.")
+
+
+def append_new_item() -> str:
+    """One new official item now (the refresh scenario), with a successful run; returns its title."""
+    _guard_e2e()
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    at = _iso(now)
+    title = f"Fixture official notice {now.strftime('%H%M%S')}-{len(headline_store.read(lane='official'))}"
+    items = headlines_jobs.feed_items("sec-press", [_rec(title, "www.sec.gov", at)], RULES, at)
+    headlines_jobs.store_items(items, now, RULES)
+    headline_store.record_run("sec-press", at, ok=True, items=1)
+    return title
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] != ["append"]:
+        sys.exit("usage: python -m api.scripts.pair_trading_seed.headlines append")
+    print(append_new_item())

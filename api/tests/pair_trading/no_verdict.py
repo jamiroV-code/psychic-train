@@ -90,6 +90,9 @@ SEEDED_REQUESTS += (("/api/pair-trading/headlines", {}), ("/api/pair-trading/hea
                     ("/api/pair-trading/headlines", {"lane": "exchange-announcement"}),                     # 05a
                     ("/api/pair-trading/headlines", {"lane": "service-status"}),                            # 05a
                     ("/api/pair-trading/headlines", {"long": "SHIB", "short": "PEPE"}))                     # 05a
+SEEDED_REQUESTS += (("/api/pair-trading/headlines", {"lane": "official"}),                                # 05b
+                    ("/api/pair-trading/headlines", {"lane": "protocol"}),                                # 05b
+                    ("/api/pair-trading/headlines", {"lane": "publisher"}))                               # 05b
 
 # Co-movement word list (REF 13, CR-CM-1): on top of the lists above, for the co-movement models and endpoints.
 # "Past data only; not a forecast." is rendered copy, never a payload value, so "forecast" is not listed here.
