@@ -673,3 +673,30 @@ Independent PVL (Opus) against `main` `8b406b99` on branch `claude/pair-trading-
 - Fix cycle 1 (09-12-26, owner answers): PVL-05a-1 granted (one `PAGE_ROUTER_CONTRACTS` line in `test_freshness_coverage_guards.py`); Phase 05's own lines in `test_budget.py` (host set) and `test_sources_gate.py` (approved IDs) granted by transfer; 05a confirmed without UI (preview = `/api/pair-trading/headlines` + existing status panel on a data copy); owner-PC probes (8 read-only calls through the ledger) delegated to Main during EXECUTE, a status host whose format does not match stays disabled.
 
 Gate: PASS
+
+## EVL + Review (Phase 05a, 09-12-26)
+
+Independent EVL + review (Opus) of execute commits `3327bd22..c67043fc` plus the EVL fixes `9d7970d9`, `29238502`, `32cbe33d`, on branch `claude/pair-trading-p05-headlines` (PR #275). No network from tests; worktree only.
+
+**Owner-PC probes (Main, 2026-12-09, data copy, exit ok):** `bybit-announcements` 200 ok, 20 records; `bybit-instrument-changes` linear 200 ok, 955 records (limit 1000, one page); `status-kraken`, `status-coinbase`, `status-base` 200 ok, 50 each; `status-solana` 200 ok, 30; `status-arbitrum` 200 `format_ok: false` (body keys `generalNotices`, `page`); `status-optimism` 200 `format_ok: false` (body key `page`). Per the owner rule (PVL-05a-7) Arbitrum and Optimism stay off; owner informed.
+
+**Gates:**
+
+- G1 targeted: 130 passed (pre-fix); new and changed files re-run green after each fix.
+- G2 guards + no-verdict + pins: 161 passed (pre-fix).
+- G3 package (post-fix, with the tooling guard file): 1334 passed, 1 skipped, 9 deselected, 0 failed.
+- G4 full API: PR CI `api — pytest` success on `c67043fc`; CI on the final head is checked before merge.
+- G5 vitest 963 passed / 101 files; G6 tsc rc 0; G7 islands rc 0; G8 next build rc 0.
+- G10: `budget.py`, `collector.py`, `dataset_registry.py`, `supervisor_adapters.py`, `web`, `.github`, `deploy` diff empty; pin files additions-only except the granted `test_budget.py` lines and the `test_collector.py` job-list line (the one pinned list extended by `PHASE05A_JOB_FACTORIES`; same pattern as Phases 04/06/08); `CACHE_ROOT` hits are only the probe's `SCREENER_CACHE_ROOT` env handling (sets the data copy before imports; no constant), no `os.replace`/`to_parquet`; `git ls-files cache` empty; no User-Agent value, e-mail, DPAPI or CoinGecko call in code (plan text only); LF only; writes via `cache._atomic_write_json` under `cache.cache_root()`.
+
+**Findings and fixes:**
+
+- EVL-05a-1 (Medium, fixed `9d7970d9`): instruments read one page only; linear holds 955 of 1000, so growth past the cap would make `complete=False` permanent and delistings silently unseen. Now `fetch_instruments` follows `nextPageCursor` up to `INSTRUMENTS_MAX_PAGES = 3` (each page gated and budgeted; 6 requests per 15 min worst case, inside the Bybit share), and a category still incomplete after the cap makes the run report `source_unavailable` on the status panel (snapshot still merged, no false delisting). Tests: cursor follow, page cap, failed later page, job-level visible failure.
+- EVL-05a-2 (Medium, fixed `9d7970d9`): Arbitrum/Optimism would have spent one call each and then relied on a cache marker. Now `headlines_jobs.FORMAT_DISABLED = {status-arbitrum, status-optimism}`: no request, no exception, status `source_unavailable` with a notice every run. The `sources.json` rows stay `approved` (owner Q-grant; PVL-05a-7 "row stays approved, job reports `source_unavailable`"); they do not read as healthy anywhere.
+- EVL-05a-3 (Low, fixed `29238502`, CR-P05-9): `HeadlineItem.url` (the venue's own link and slug) was a computed field for the no-verdict gate, so a slug such as `...-top-pick-...` on live data would turn the gate red. `url` is now `source_text` (REF 13 list + model marker); `story_id` kept as the planted computed-field check. Bybit `source_tags` are not a response field (used only for tagging; `matched_text` already source text).
+- EVL-05a-4 (Low, accepted): the runtime format-failure marker `headlines/disabled/<id>.json` (under `cache_root`, atomic, F-3/F-4 compliant) latches a host off after one bad body; the panel shows `source_unavailable`, not the latch itself. Clearing it means deleting that file. Owner may ask for an expiry in 05b.
+- Executor deviations reviewed: `test_budget.py`/`test_collector.py`/`test_sources_gate.py`/`test_universe_router.py` edits are pin extensions granted by transfer (CR-P05-7), no assertion weakened (the narrowed `added_by` assert gains an equal-strength assert for the 05a rows); `pair_scope` tagged-leg-first and earliest-of-cluster lead match the module contract (event window 7 days, title window 48 h; no 6 h window exists in the contract).
+
+**Mutation testing (29 mutants over tagging, clustering, pair_scope, diff/baseline, merge, paging, format checks, gate, budget, prune, jobs):** first pass 23 killed, 5 survived, 1 not applied (pattern twice). Survivors: event window, title window, single-coin rule, lane rule, one bad instrument row; plus `gate-permits` (equivalent: `sources.gated_client` repeats the check, test asserts no client and no budget). Tests added in `32cbe33d`; re-run: all 5 killed.
+
+EVL: PASS
