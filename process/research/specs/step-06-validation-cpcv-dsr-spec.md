@@ -3,14 +3,14 @@ name: research:step-06-validation-cpcv-dsr-spec
 description: "Step 6 SPEC of the quant-platform roadmap: immutable append-only trial ledger in experiments.sqlite3 (returns logged before metrics), job polling and cancellation through mysite-research-worker, signal diagnostics (Rank IC/ICIR, conditional forward returns with Newey-West HAC and block-bootstrap CIs, triple-barrier labels, regime-stratified attribution), the anti-overfitting gate (purged and embargoed CPCV, anchored walk-forward, denoised ONC N_eff, DSR, PBO via CSCV, Low-N Prior Warning), the /backtest router and page, and the Step 6 hard exit gate."
 keywords: step 6, validation, trial ledger, experiments.sqlite3, file drawer, float32 returns, rank ic, icir, newey-west, hac, block bootstrap, triple barrier, regime attribution, cpcv, purge, embargo, walk-forward, onc, n_eff, denoise, dsr, psr, pbo, cscv, low-n prior warning, backtest router, backtest page, freshness strip, chart status
 date: 09-12-26
-revision: r2.1 (09-12-26) — synced to Step 1 r5 (addendum A2, M7 lake gate) and Step 2 r2 (3cad22b). r2: owner review r1 (4 CRITICAL, 6 HIGH, 3 MEDIUM) patched; O1 confirmed, O2 = drop skfolio; see "Review log"
-status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on Steps 1, 2 (schema v2) and 5 and on D-40 approval.
+revision: r2.2 (09-12-26) — validator r2.1 patches (1 HIGH, 2 MEDIUM): lane-based campaign embargo, sequential schema migrations, ONC degenerate-cluster rules and campaign cutoff check. r2.1: synced to Step 1 r5 (addendum A2, M7 lake gate) and Step 2 r2 (3cad22b). r2: owner review r1 (4 CRITICAL, 6 HIGH, 3 MEDIUM) patched; O1 confirmed, O2 = drop skfolio; see "Review log"
+status: VALIDATED-DRAFT, locked at r2.2 (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on Steps 1, 2 (schema v2) and 5 and on D-40 approval.
 ---
 
 # Step 6: Validation, trial ledger and `/backtest`
 
 **STATUS: VALIDATED-DRAFT (PENDING POST-MERGE SYNC)** — owner review r1 PASS WITH PATCHES, all 13 patches applied in
-r2. `[POST-MERGE SYNC]` tags are re-checked against `main` after the Narrative and Pair Trading merges; `[STEP-1 SYNC]`,
+r2; validator r2.1 patches applied in r2.2 (locked). `[POST-MERGE SYNC]` tags are re-checked against `main` after the Narrative and Pair Trading merges; `[STEP-1 SYNC]`,
 `[STEP-2 SYNC]`, `[STEP-4 SYNC]` and `[STEP-5 SYNC]` against those steps' merged code, all before PLAN.
 
 ## Summary
@@ -74,12 +74,14 @@ dependency, pinned in `uv.lock`: `purgedcv` (MIT; plus whatever it pulls transit
 
 ### Tables (added to `experiments.sqlite3`, `user_version` 2 → 3 `[STEP-2 SYNC]`)
 
-- **Schema ownership:** `experiments_queue.ensure_schema(conn)` is idempotent and runs on first open in **either**
-  process (`mysite-api` or the worker): `BEGIN IMMEDIATE`, read `user_version`; `2` ⇒ create the Step 6 tables,
-  triggers and indexes and set `3`; `3` ⇒ nothing; any other value ⇒ `SchemaVersionError`, the file is preserved and
-  the page state is `unavailable`. So `GET /api/backtest` works even if the worker has never started. Step 1's
-  `version 0 → 1` and Step 2's `1 → 2` run first in the same function. The `2 → 3` step also widens Step 1's
-  `jobs.status` set `{queued, claimed, done, failed, cancelled}` with `interrupted` `[STEP-1 SYNC]`.
+- **Schema ownership:** `experiments_queue.ensure_schema(conn)` runs on first open in **either** process
+  (`mysite-api` or the worker) and applies **sequential, idempotent forward migrations** `0 → 1` (Step 1),
+  `1 → 2` (Step 2), `2 → 3` (Step 6). Each step runs in its own `BEGIN IMMEDIATE`, re-reads `user_version`
+  inside the transaction, applies only the step that matches it and sets the next version; so two processes racing
+  never apply a step twice. `3` ⇒ nothing. Only an unknown or future version (`< 0` or `> 3`, e.g. `4`) raises
+  `SchemaVersionError`; the file is preserved and the page state is `unavailable`. So `GET /api/backtest` works
+  even if the worker has never started. The `2 → 3` step also widens Step 1's `jobs.status` set
+  `{queued, claimed, done, failed, cancelled}` with `interrupted` `[STEP-1 SYNC]`.
 - `campaigns(seq PK, campaign_id UNIQUE, created_utc, name, hypothesis, instrument, kind, cadence, period_start,
   period_end, ingest_cutoff, prev_digest, digest UNIQUE)`. `hypothesis` (1–2,000 chars) is **required**: a
   pre-registered statement written before any trial. Trials must match the campaign's instrument, kind, cadence,
@@ -238,9 +240,13 @@ Two separate splitter uses, never mixed:
 1. **Campaign strategy returns** (the gate). Observation = one UTC day in the common window; for every trial the
    same envelope: `prediction_time` = day start, `evaluation_time` = end of the next day (a position decided on day
    `d` is held until the next decision's fill). Embargo, in days, after every test group:
-   `E = max(⌈0.01 · T⌉, P_max)`, where `P_max` is the length in days of the longest source period among any trial's
-   contributing inputs (`1d` 1, `1w` 7, `1m` 31, `1q` 92, `1y` 366), because an input's value persists for one
-   period. If `E` exceeds half of one group's length, the preset is refused (`insufficient-history`).
+   `E = max(⌈0.01 · T⌉, E_lane)`, where `E_lane` follows the persistence of the **traded** `signal_lane` (the lane
+   whose status drives the position): `ltf` (and Perp-instrument campaigns) `1d` ⇒ 7; `mtf` `1w` ⇒ 14; `htf` `1m` ⇒
+   31; `cycle` ⇒ 31 (capped; such campaigns are `not-applicable-low-n` anyway). If trials in one campaign trade
+   different lanes, the largest `E_lane` applies. Slow `1q` / `1y` inputs do **not** set the embargo: they are
+   governed by `low_n_warning` and `cycle_prior_note`, so a config that keeps a fixed `01 Cycle` input enabled still
+   runs the default `CPCV(10,2)`. If `E` exceeds half of one group's length, the preset is refused
+   (`insufficient-history`).
    Splitter: `purgedcv.CombinatorialPurgedCV(n_splits = N, n_test_groups = k, prediction_times, evaluation_times)`
    with the embargo applied `[SPIKE: whether purgedcv 1.0.6's CPCV takes an embargo argument; otherwise a post-filter
    in validation/splits.py, asserted by H4]`.
@@ -272,9 +278,13 @@ Two separate splitter uses, never mixed:
    `≥ ρ_collapse = 0.5` (this also covers identical copies), then `K_onc = 1`. Calibration: H7's one-cluster case
    (`ρ_in = 0.7`) collapses; a case with any pair near `ρ_out = 0` never does.
 4. Otherwise, if `N_completed ≤ 2`, `K_onc = N_completed`. Otherwise ONC (López de Prado): distance `√(½(1 − ρ))`;
-   for `K = 2 … N − 1`, `scipy.cluster.vq.kmeans2` (`minit = '++'`, 10 restarts, fixed seed) with silhouette scores
-   in NumPy; quality `q = mean(s) / max(std(s), 1e-12)`; best `K`; recursive re-clustering of clusters whose quality
-   is below the mean, as in the reference algorithm.
+   for `K = 2 … N − 1`, `scipy.cluster.vq.kmeans2` (`minit = '++'`, `missing = 'raise'`, 10 restarts with seeds
+   `seed + r`) with silhouette scores in NumPy; quality `q = mean(s) / max(std(s), 1e-12)`; best `K`; recursive
+   re-clustering of clusters whose quality is below the mean, as in the reference algorithm.
+   **Degenerate cases:** a restart that raises `ClusterError` (empty cluster) or returns fewer than `K` distinct
+   labels is skipped; a `K` with no valid restart is skipped; if every `K` is skipped, `K_onc = N_completed`
+   (conservative) and the report records `onc_degenerate`. Silhouette uses the standard singleton rule: `s_i = 0`
+   when `|cluster(i)| = 1`.
 5. `N_eff = K_onc + n_unknown + n_excluded`, clamped to `1 ≤ N_eff ≤ N_raw`.
 
 ### Deflated Sharpe Ratio (confidence gate only)
@@ -339,7 +349,7 @@ already loaded on `main` (C11) and stays allowed there, but `backtest.py` and `t
 | Method and path | Effect | Errors |
 |---|---|---|
 | `GET /api/backtest` | Page payload: worker heartbeat and toggle state, campaigns, recent jobs, `chart_health` (from lake and worker status; `unavailable` when the worker is turned off). | — |
-| `POST /api/backtest/campaigns` | Append a campaign row (name, hypothesis, instrument, kind, cadence, period, cutoff) via `experiments_queue` (C8). | 400 validation |
+| `POST /api/backtest/campaigns` | Validates `ingest_cutoff` now, through `catalog_store.latest_committed_run_seq()` under the M7 shared lake gate: the cutoff must be a committed `run_seq` ≤ the latest (the campaign freezes it for every trial). Then appends the campaign row (name, hypothesis, instrument, kind, cadence, period, cutoff) via `experiments_queue` (C8). `POST /jobs` still re-runs `spec.validate()` against the frozen cutoff. | 400 validation, `ingest-cutoff-required`, `ingest-cutoff-ahead`; 503 `lake-maintenance` (nothing appended) |
 | `POST /api/backtest/jobs` | `spec.validate()` for the spec (or every grid point), then enqueue one `backtest_run` or an atomic sweep of ≤ 50 `backtest_run` jobs sharing a `sweep_id`. Returns job ids. | 400 `{code, detail}` (Step 5 codes, incl. `noncausal-transform`, `mutable-series`; `duplicate-grid-point`); 409 `campaign-mismatch`, `duplicate-trial`; 503 `worker-offline`, `lake-maintenance` |
 | `GET /api/backtest/jobs/{id}` | Status, phase, progress; metrics only when the trial row exists. | 404 |
 | `POST /api/backtest/jobs/{id}/cancel` | Sets `cancel_requested_utc`. | 404, 409 if terminal |
@@ -420,10 +430,10 @@ Steps 1, 2 and 5 merged; D-40 approved; clean `main` baseline.
 | H1b Planted edge (positive control) | same | A reading-conditioned drift with true daily Sharpe 0.12 over 4 years: `DSR ≥ 0.95` in ≥ 16 of 20 seeds and `PBO ≤ 0.25` in ≥ 16 of 20. Proves the gate is not vacuous. |
 | H2 Immutable logging | `test_trial_ledger.py`, `test_research_worker.py`, `test_experiments_queue.py` | Every job with `data_read_utc` yields exactly one trial row (completed, failed, cancelled, interrupted), enforced by `UNIQUE(job_id)` (a second insert raises); `trial.recorded_utc < result_json written` for 100 % of jobs (instrumented clock); `GET` before the trial commit returns no metrics; `UPDATE` and `DELETE` on all three tables raise; a planted one-byte edit fails `verify()`; a worker killed after `data_read_utc` is **never re-claimed**: the lease sweep sets `interrupted` and inserts one `interrupted` trial in the same transaction (a crash injected between the two statements leaves neither); a job killed before `data_read_utc` is retried under Step 1's 3-attempt rule and still yields one trial; a 400-rejected spec produces none. |
 | H3 Return vector | `test_trial_ledger.py` | `decode(encode(x))` is bit-identical to `float32(x)` for 1,000 random vectors; NaN and ±inf rejected; `returns_sha256` matches; vectors of 3,000 days ≤ 12 KB; a run ruined on day 100 of 1,000 records `ruined = 1`, `ruined_day` and 900 trailing `0.0` values; a campaign with one ruined trial has the same `common_start_day` / `common_days` as without it. |
-| H4 CPCV splits | `test_splits.py` | (6,2) 15/5, (8,2) 28/7, (10,2) 45/9, (10,3) 120/36 splits/paths; no train observation's `[prediction, evaluation]` interval overlaps any test group's span; campaign embargo `E = max(⌈0.01 T⌉, P_max)` after every test group (a `1q` input gives `E ≥ 92`; `E` above half a group ⇒ `insufficient-history`); per-trial label diagnostics use embargo `max(H or h, ⌈0.01 T⌉)` and never share a splitter call with the campaign envelope; each observation appears in exactly `C(N−1, k−1)` paths; the 25 % late-start rule excludes and counts exactly as specified. |
+| H4 CPCV splits | `test_splits.py` | (6,2) 15/5, (8,2) 28/7, (10,2) 45/9, (10,3) 120/36 splits/paths; no train observation's `[prediction, evaluation]` interval overlaps any test group's span; campaign embargo `E = max(⌈0.01 T⌉, E_lane)` after every test group: an `htf` (`1m`) campaign gets `E ≥ 31`, an `ltf` campaign with a fixed `1q` / `1y` Cycle input enabled gets `E = max(⌈0.01 T⌉, 7)` and `CPCV(10,2)` runs over 4 years; a short sample (`T = 400`, `CPCV(10,2)`, groups of 40 days, `htf` `E = 31 > 20`) ⇒ `insufficient-history`; per-trial label diagnostics use embargo `max(H or h, ⌈0.01 T⌉)` and never share a splitter call with the campaign envelope; each observation appears in exactly `C(N−1, k−1)` paths; the 25 % late-start rule excludes and counts exactly as specified. |
 | H5 Walk-forward | `test_splits.py` | Every train index precedes its test block minus purge; train start fixed (anchored); test blocks chronological and disjoint. |
 | H6 PSR/DSR | `test_dsr.py` | Two independent implementations agree to 1e-12; `N_eff = 1 ⇒ SR₀ = 0` and `DSR = PSR(0)`; for `N_eff > 1`, `V = max(V_clusters, V_null)` (a campaign of one completed cluster plus 3 unknown trials gets `V = V_null > 0` and `SR₀ > 0`); DSR strictly decreasing in `N_eff` for fixed inputs; `T ≤ 1` or `r ≤ 1e-12` ⇒ `not-applicable`, never a number or exception; the §2.3 hurdle table is recomputed and recorded (diagnostic, not pass/fail). |
-| H7 ONC | `test_neff.py` | Block-correlated synthetic returns with `K ∈ {1..8}` true clusters (ρ_in 0.7, ρ_out 0): `N_eff = K` in ≥ 95 % of 50 seeds per `K` (`K = 1` via the collapse rule, min off-diagonal denoised `ρ ≥ 0.5`); an uneven 9 + 1 case (nine at ρ 0.7, one independent) never collapses and gives `N_eff = 2`; 10 identical copies of one trial ⇒ `N_eff = 1`; Marchenko–Pastur denoising matches a hand-computed 4 × 4 golden matrix to 1e-10; silhouette `q` finite when `std(s) = 0`; `N ≤ 2` rule and the `n_unknown` + `n_excluded` additions and clamp exact. |
+| H7 ONC | `test_neff.py` | A fixture forcing an empty cluster in a restart skips that restart; a fixture where every `K` is degenerate gives `K_onc = N_completed` and `onc_degenerate`; a singleton cluster contributes `s_i = 0`; Block-correlated synthetic returns with `K ∈ {1..8}` true clusters (ρ_in 0.7, ρ_out 0): `N_eff = K` in ≥ 95 % of 50 seeds per `K` (`K = 1` via the collapse rule, min off-diagonal denoised `ρ ≥ 0.5`); an uneven 9 + 1 case (nine at ρ 0.7, one independent) never collapses and gives `N_eff = 2`; 10 identical copies of one trial ⇒ `N_eff = 1`; Marchenko–Pastur denoising matches a hand-computed 4 × 4 golden matrix to 1e-10; silhouette `q` finite when `std(s) = 0`; `N ≤ 2` rule and the `n_unknown` + `n_excluded` additions and clamp exact. |
 | H8 PBO | `test_pbo.py` | One config dominating every block ⇒ `PBO = 0`; generator split count `C(S, S/2)` (12,870 for `S = 16`) and equality with the purgedcv CSCV splitter; `S` reduction rule exact. |
 | H9 Diagnostics | `test_diagnostics.py` | IC equals `scipy.stats.spearmanr`; on 500 simulated AR(1) series with overlapping `h = 7` returns, 95 % HAC and stationary-bootstrap CIs cover the true mean in `[0.92, 0.98]` of cases; no forward window starts before `f_k`, which equals `h₀` for both `next_open` and `twap` entries (planted variant raises); a missing `f_k + h` bar excludes the reading as `missing-forward-bar` (never forward-filled); `share_positive` reported for every reading, directional hit rate only for `±1`; `payoff` is `null` when there are no losing outcomes. |
 | H10 Triple barrier | `test_barriers.py` | Golden paths per the side table: long upper first `+1`, long lower first `−1`, short upper first `−1`, short lower first `+1`, both in one bar `−1` + `ambiguous` for either side, vertical `0`; the entry bar is inclusive; a missing bar inside the window ⇒ `unavailable` (no label); perturbing bars after `t_k` never changes `σ_d` or barrier levels. |
@@ -435,7 +445,7 @@ Steps 1, 2 and 5 merged; D-40 approved; clean `main` baseline.
 | H16 Live direction untouched | e2e + unit | Across the e2e run no request hits `POST /api/direction/*`; `history.sqlite3` sha256 unchanged. |
 | H17 Cancel, poll and job control | `test_backtest_router.py`, `test_research_worker.py`, `test_experiments_queue.py` | Cancel while queued ⇒ `cancelled`, no trial; cancel after `data_read_utc` ⇒ `cancelled` trial counted in `n_unknown` and `N_eff`; poll p95 < 50 ms with 10,000 trials in the ledger; `enqueue_sweep` of 50 points is all-or-nothing (a failure injected at point 37 leaves zero jobs); a sweep with two identical grid points ⇒ 400 `duplicate-grid-point`; re-submitting a `spec_hash` with a `completed` trial ⇒ 409 `duplicate-trial`, while one whose earlier trials are all `failed` / `cancelled` / `interrupted` is accepted; worker toggle off or heartbeat older than 60 s ⇒ 503 `worker-offline` for `jobs` and `validate` with no row enqueued; with the M7 lake gate held exclusive, `POST /jobs` returns 503 `lake-maintenance` within 6 s, enqueues nothing and leaves no DuckDB connection open (Step 1 G8 harness). |
 | H18 Performance | `test_perf.py` (marker) + PC timing | Campaign of 50 trials × 4 years daily on a synthetic fixture: diagnostics + CPCV(10,2) + walk-forward + ONC + DSR + PBO (`S = 16`) ≤ 60 s and ≤ 1.5 GB RSS in the worker. |
-| H19 Guards and schema | full `api/tests/tooling_guards/` + web tests, `test_experiments_queue.py` | All green; the only guard-file diffs are those listed under Touched; `ensure_schema()` migrates a v2 fixture to v3 from either process, is idempotent on v3, and raises `SchemaVersionError` on v1 or v4; the API starts and serves `/backtest` reads with the worker never started. |
+| H19 Guards and schema | full `api/tests/tooling_guards/` + web tests, `test_experiments_queue.py` | All green; the only guard-file diffs are those listed under Touched; `ensure_schema()` migrates `v0 → v3`, `v1 → v3` and `v2 → v3` fixtures from either process (each ends schema-identical to a fresh v3 file), is idempotent on `v3` (second call changes nothing), survives two processes racing on a v0 file, and raises `SchemaVersionError` on `v4` (and on a negative version) without modifying the file; the API starts and serves `/backtest` reads with the worker never started. |
 | H20 Dependency gate | `uv lock --check`, lock-diff script (like S2-G14) | `uv lock --check` passes; the `uv.lock` diff adds only `purgedcv` and its transitive dependencies; no existing pin changes; licences recorded in the PR; the lock resolves for the `python ≥ 3.14` fork and has a `cp312-win_amd64` wheel or pure-Python wheel for every added package. |
 
 ---
@@ -457,7 +467,7 @@ Steps 1, 2 and 5 merged; D-40 approved; clean `main` baseline.
 | 4 | CRITICAL | Lease retry could create two trials per job. | `UNIQUE(job_id)`; no re-claim after `data_read_utc`; lease sweep writes `interrupted` job + trial in one transaction (rule 5, H2). |
 | 5 | HIGH | `spec.validate()` needed lake metadata in the API. | `catalog_store.series_meta` and `latest_committed_run_seq` only, read-only, under Step 1's M7 shared lake gate (r2.1); AST ban on `as_of` / `latest` / writers (H13). |
 | 6 | HIGH | Ruined trials shortened the common window. | Zero-padding after ruin; `ruined`, `ruined_day`; reports record `common_start_day`, `common_days` (H3). |
-| 7 | HIGH | One splitter envelope for two uses; embargo too small. | Campaign envelope with `E = max(⌈0.01T⌉, P_max)` vs per-trial label diagnostics with their own embargo (H4). |
+| 7 | HIGH | One splitter envelope for two uses; embargo too small. | Campaign envelope (embargo revised in r2.2-1) vs per-trial label diagnostics with their own embargo (H4). |
 | 8 | HIGH | Triple-barrier side mapping, gaps, twap entry, payoff null, hit-rate naming. | Side table; `f_k = h₀`; `missing-forward-bar`; `unavailable` on gaps; `share_positive` vs directional hit rate; `payoff = null` (H9, H10). |
 | 9 | HIGH | Macro axis unavailable pre-lake (`btc_dom` absent). | Two separate variants: `alfred2` (badged `alfred-only-pre-lake`) and `reduced`; never pooled (H11). |
 | 10 | HIGH | SciPy ban conflicted with `main`. | C11: SciPy allowed in `api`; only `backtest.py` / `trial_ledger.py` are SciPy-free (H13). |
@@ -465,6 +475,9 @@ Steps 1, 2 and 5 merged; D-40 approved; clean `main` baseline.
 | 12 | MEDIUM | Low-N missed `signal_lane == cycle` with `N = 1`. | Rule (i) for the cycle lane; `cycle_prior_note` (H12). |
 | 13 | MEDIUM | No dependency gate; no duplicate `spec_hash` policy. | H20 (like S2-G14); 409 `duplicate-trial`, 400 `duplicate-grid-point` (H17). |
 | r2.1 | SYNC | Step 1 r5 (A2, M7) and Step 2 r2 landed. | Metadata helpers take the shared lake gate; 503 `lake-maintenance`; `job_files` naming; `interrupted` added to `jobs.status`; offline `detail` reasons match Step 2 (H17). |
+| r2.2-1 | HIGH | `P_max` from `1q` / `1y` inputs (92 / 366 days) refused default `CPCV(10,2)` whenever a fixed Cycle input was enabled. | Embargo from the traded lane: `max(⌈0.01T⌉, E_lane)`, `E_lane` 7 / 14 / 31; slow priors stay under `low_n_warning` / `cycle_prior_note` (H4). |
+| r2.2-2 | MEDIUM | `ensure_schema()` text raised on v1 while also claiming to run `0 → 1 → 2`. | Sequential idempotent `0 → 1 → 2 → 3`, one transaction per step; raise only on `< 0` or `> 3` (H19). |
+| r2.2-3 | MEDIUM | `kmeans2` empty clusters and singleton silhouettes unspecified; campaign cutoff check undefined. | `missing = 'raise'` with skipped restarts / `K`, conservative fallback, `s_i = 0` for singletons (H7); `POST /campaigns` validates the cutoff under M7, 503 `lake-maintenance` (d). |
 
 ## Sources checked (09-12-26)
 
