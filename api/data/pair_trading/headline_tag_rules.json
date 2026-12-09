@@ -1,7 +1,7 @@
 {
  "as_of": "2026-12-09",
  "status": "proposed",
- "note": "Phase 05a Step 0.7: one explicit row per identity coin (+ optimism for status-optimism); ordinary_word_* stated per coin, fail closed. Owner review with the 05b accuracy sample.",
+ "note": "Phase 05a Step 0.7: one explicit row per identity coin (+ optimism for status-optimism); ordinary_word_* stated per coin, fail closed. Owner review with the 05b accuracy sample. Phase 05b step 7: source_tags for the owner's final GitHub repo and Snapshot space lists (2026-12-09).",
  "roundup_min_coins": 4,
  "roundup_categories": [],
  "coins": [
@@ -14,7 +14,11 @@
    "ordinary_word_ticker": false,
    "ordinary_word_name": false,
    "supporting_phrases": [],
-   "source_tags": {}
+   "source_tags": {
+    "github-releases": [
+     "bitcoin/bitcoin"
+    ]
+   }
   },
   {
    "coin_id": "ethereum",
@@ -25,7 +29,11 @@
    "ordinary_word_ticker": false,
    "ordinary_word_name": false,
    "supporting_phrases": [],
-   "source_tags": {}
+   "source_tags": {
+    "github-releases": [
+     "ethereum/go-ethereum"
+    ]
+   }
   },
   {
    "coin_id": "binancecoin",
@@ -58,7 +66,11 @@
    "ordinary_word_ticker": false,
    "ordinary_word_name": false,
    "supporting_phrases": [],
-   "source_tags": {}
+   "source_tags": {
+    "github-releases": [
+     "anza-xyz/agave"
+    ]
+   }
   },
   {
    "coin_id": "tron",
@@ -149,7 +161,11 @@
    "ordinary_word_ticker": true,
    "ordinary_word_name": false,
    "supporting_phrases": [],
-   "source_tags": {}
+   "source_tags": {
+    "github-releases": [
+     "smartcontractkit/chainlink"
+    ]
+   }
   },
   {
    "coin_id": "cardano",
@@ -160,7 +176,11 @@
    "ordinary_word_ticker": false,
    "ordinary_word_name": false,
    "supporting_phrases": [],
-   "source_tags": {}
+   "source_tags": {
+    "github-releases": [
+     "IntersectMBO/cardano-node"
+    ]
+   }
   },
   {
    "coin_id": "rain",
@@ -209,7 +229,11 @@
    "supporting_phrases": [
     "NEAR Protocol"
    ],
-   "source_tags": {}
+   "source_tags": {
+    "github-releases": [
+     "near/nearcore"
+    ]
+   }
   },
   {
    "coin_id": "litecoin",
@@ -245,7 +269,11 @@
     "Avalanche C-Chain",
     "Avalanche network"
    ],
-   "source_tags": {}
+   "source_tags": {
+    "github-releases": [
+     "ava-labs/avalanchego"
+    ]
+   }
   },
   {
    "coin_id": "uniswap",
@@ -256,7 +284,11 @@
    "ordinary_word_ticker": true,
    "ordinary_word_name": false,
    "supporting_phrases": [],
-   "source_tags": {}
+   "source_tags": {
+    "snapshot-governance": [
+     "uniswapgovernance.eth"
+    ]
+   }
   },
   {
    "coin_id": "the-open-network",
@@ -282,7 +314,11 @@
    "supporting_phrases": [
     "Sui Network"
    ],
-   "source_tags": {}
+   "source_tags": {
+    "github-releases": [
+     "MystenLabs/sui"
+    ]
+   }
   },
   {
    "coin_id": "hedera-hashgraph",
@@ -372,7 +408,11 @@
    "ordinary_word_ticker": false,
    "ordinary_word_name": false,
    "supporting_phrases": [],
-   "source_tags": {}
+   "source_tags": {
+    "snapshot-governance": [
+     "aave.eth"
+    ]
+   }
   },
   {
    "coin_id": "pepe",
@@ -473,7 +513,11 @@
    "ordinary_word_ticker": true,
    "ordinary_word_name": false,
    "supporting_phrases": [],
-   "source_tags": {}
+   "source_tags": {
+    "github-releases": [
+     "paritytech/polkadot-sdk"
+    ]
+   }
   },
   {
    "coin_id": "morpho",
@@ -578,7 +622,14 @@
    "ordinary_word_ticker": true,
    "ordinary_word_name": false,
    "supporting_phrases": [],
-   "source_tags": {}
+   "source_tags": {
+    "github-releases": [
+     "OffchainLabs/nitro"
+    ],
+    "snapshot-governance": [
+     "arbitrumfoundation.eth"
+    ]
+   }
   },
   {
    "coin_id": "kucoin-shares",

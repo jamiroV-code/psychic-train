@@ -1,5 +1,5 @@
 {"page": {"name": "Arbitrum", "url": "https://status.arbitrum.io", "status": "HASISSUES"},
- "activeIncidents": [
-  {"id": "ai1", "name": "Sequencer delays", "started": "2026-12-09T09:00:00.000Z", "status": "INVESTIGATING", "impact": "MAJOROUTAGE", "url": "https://status.arbitrum.io/incident/ai1", "updatedAt": "2026-12-09T09:30:00.000Z"}
- ],
- "activeMaintenances": []}
+ "generalNotices": [
+  {"id": "gn1", "name": "Sequencer delays", "message": "Long notice text that is never stored", "url": "https://status.arbitrum.io/notice/gn1", "createdAt": "2026-12-09T09:00:00.000Z", "updatedAt": "2026-12-09T09:30:00.000Z"},
+  {"id": "gn2", "name": "Bridge maintenance", "message": "x", "url": null, "createdAt": "2026-12-08T10:00:00Z", "updatedAt": null}
+ ]}

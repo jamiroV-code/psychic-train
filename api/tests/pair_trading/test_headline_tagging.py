@@ -100,3 +100,22 @@ def test_committed_rules_file_loads_with_one_explicit_row_per_coin():
     for sym in ("LINK", "NEAR", "ARB", "SUI", "SKY"):
         assert by[sym].ordinary_word_ticker is True
     assert len(ht.rules_hash(rules)) == 64
+
+
+# Phase 05b step 7 (Q-B3, Q-B4 final lists): repo and space source tags name their coin in the committed rules.
+REPO_COINS = {"bitcoin/bitcoin": "bitcoin", "ethereum/go-ethereum": "ethereum", "anza-xyz/agave": "solana",
+              "OffchainLabs/nitro": "arbitrum", "MystenLabs/sui": "sui", "near/nearcore": "near",
+              "ava-labs/avalanchego": "avalanche-2", "IntersectMBO/cardano-node": "cardano",
+              "paritytech/polkadot-sdk": "polkadot", "smartcontractkit/chainlink": "chainlink"}
+SPACE_COINS = {"aave.eth": "aave", "uniswapgovernance.eth": "uniswap", "arbitrumfoundation.eth": "arbitrum"}
+
+
+def test_every_05b_repo_and_space_tags_its_coin_by_source_tag():
+    from api.data.pair_trading import headlines_feeds, headlines_json
+    rules = ht.load_rules()
+    assert set(REPO_COINS) == set(headlines_feeds.REPOS) and set(SPACE_COINS) == set(headlines_json.SPACES)
+    for sid, table in (("github-releases", REPO_COINS), ("snapshot-governance", SPACE_COINS)):
+        for tag, coin in table.items():
+            got = ht.tag("v1.2.3", [tag], rules, source_id=sid)
+            assert [(t.coin_id, t.rule, t.matched_text) for t in got] == [(coin, "source-tag", tag)]
+    assert ht.tag("v1.2.3", ["bitcoin/bitcoin"], rules, source_id="rekt-news") == []   # only that source
