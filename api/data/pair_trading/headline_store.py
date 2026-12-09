@@ -3,7 +3,8 @@
 Layout under `cache.cache_root() / "pair_trading" / "headlines"`:
 `items-YYYY-MM.json` (by `first_seen_at` month), `tagging_state.json`, `runs/<source_id>.json` (per-run log, the basis
 of `announcement_coverage`), `instruments/<name>.json` (last instruments snapshot), `disabled/<source_id>.json` (a
-source switched off after its format check failed; the owner deletes the file to switch it on again).
+source switched off after its format check failed; 05b: the marker carries `disabled_at` and expires after
+`DISABLED_RETRY_S`, so the source retries once a day), `validators/<source_id>.json` (conditional-GET validators).
 Every write goes through `cache._atomic_write_json`. Only `FIELDS` reach disk: no body, description or summary.
 """
 from __future__ import annotations
@@ -15,6 +16,7 @@ from pathlib import Path
 from api.data import cache
 
 KEEP_DAYS = 90
+DISABLED_RETRY_S = 86400                       # 05b Q-B6: a disabled source retries once a day
 FIELDS = ("id", "lane", "publisher_id", "publisher_label", "title", "source_state", "url", "published_at",
           "first_seen_at", "coins", "story_id", "other_source_count", "is_roundup", "event_type", "scope",
           "scheduled_for", "starts_at", "ends_at")
@@ -152,11 +154,29 @@ def write_snapshot(name: str, doc: dict) -> None:
 
 
 def disable(source_id: str, at: str, reason: str) -> None:
-    _write_json({"at": at, "reason": reason}, root() / "disabled" / f"{source_id}.json")
+    _write_json({"at": at, "disabled_at": at, "reason": reason}, root() / "disabled" / f"{source_id}.json")
 
 
-def disabled(source_id: str) -> dict | None:
-    return _read_json(root() / "disabled" / f"{source_id}.json")
+def disabled(source_id: str, now: datetime | None = None) -> dict | None:
+    """The marker, or None. With `now`, a marker older than `DISABLED_RETRY_S` is expired (one retry request a
+    day; a still-bad body writes a fresh marker; CR-P05-14, Q-B6)."""
+    doc = _read_json(root() / "disabled" / f"{source_id}.json")
+    if doc is None or now is None:
+        return doc
+    try:
+        age = (now.astimezone(timezone.utc) - _t(doc.get("disabled_at") or doc.get("at"))).total_seconds()
+    except (TypeError, ValueError, AttributeError):
+        return doc
+    return None if age >= DISABLED_RETRY_S else doc
+
+
+def read_validators(source_id: str) -> dict:
+    """Conditional-GET validators per url (`etag`, `last_modified`); empty when none stored."""
+    return dict((_read_json(root() / "validators" / f"{source_id}.json") or {}).get("urls", {}))
+
+
+def write_validators(source_id: str, by_url: dict) -> None:
+    _write_json({"urls": by_url}, root() / "validators" / f"{source_id}.json")
 
 
 def prune(now: datetime, keep_days: int = KEEP_DAYS) -> int:
