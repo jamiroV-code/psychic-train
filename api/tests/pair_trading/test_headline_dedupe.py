@@ -102,3 +102,20 @@ def test_roundup_by_coin_count_or_category():
     four = [_tag(c, c.upper()) for c in ("a", "b", "c", "d")]
     assert hd.is_roundup(four, [], rules) and not hd.is_roundup(four[:3], [], rules)
     assert hd.is_roundup([], ["Weekly-Recap"], rules)
+
+
+# Phase 05b step 7: the publisher lane clusters across GDELT and rekt.news; official never joins another lane.
+def test_gdelt_and_rekt_same_story_cluster_earliest_shown():
+    g = _item("g1", "gdelt-crypto", "2026-12-09T10:00:00Z", lane="publisher", title="Protocol X drained for $5m")
+    r = _item("r1", "rekt-news", "2026-12-09T09:00:00Z", lane="publisher", title="Protocol X Drained for $5M!")
+    out = {i["id"]: i for i in hd.assign_stories([g, r])}
+    assert out["g1"]["story_id"] == out["r1"]["story_id"] == "r1"
+    assert out["g1"]["other_source_count"] == out["r1"]["other_source_count"] == 1
+
+
+def test_official_never_merges_with_publisher():
+    o = _item("o1", "sec-press", "2026-12-09T09:00:00Z", lane="official", title="SEC charges crypto firm")
+    p = _item("p1", "gdelt-crypto", "2026-12-09T09:30:00Z", lane="publisher", title="SEC charges crypto firm")
+    out = {i["id"]: i for i in hd.assign_stories([o, p])}
+    assert out["o1"]["story_id"] == "o1" and out["p1"]["story_id"] == "p1"
+    assert out["o1"]["other_source_count"] == out["p1"]["other_source_count"] == 0

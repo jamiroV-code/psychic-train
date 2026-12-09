@@ -471,3 +471,24 @@ Wikipedia, CoinGecko, exchange volume (Binance, Hyperliquid), Google Trends, Red
 Google Trends keywords (D-30): one term or topic per coin in `api/data/trends_keywords.json`; ambiguous coins (`_ambiguous`) are pulled by topic or an owner-approved term only (`approved` equals the term); the daily run file `trends_runs/<date>.json` records the keyword attempted; `probe_trends --report` proposes changes and writes nothing; the Sources response carries the waking-up watch list (`trends_watch`, not scored).
 Coin onboarding (D-31): the daily `ledger` step reads the 120-row CoinGecko snapshot; owner-run or workflow-run `classify`, `resolve_wiki` and `resolve_trends` write sanitized bot overlays, `pending.json` and daily logs under `cache/attention/onboarding/`, stop at the first HTTP 429, and never decide the refresh exit code.
 Collector identity pool (branch `claude/b2-validate`, default off, fixture-proven only): per-account X identities and a Reddit browser/GraphQL method set feed the same attention store through a loopback per-account relay; Reddit browser needs the owner's firewall rule (O-2) and a manual first login. See the finish-final REPORT for gates and owner actions.
+
+## Pair Trading headline sources (Phase 05, 09-12-26)
+
+Side lane on `/pair-trading` (titles, links and times only; no body, rating or score is stored; no verdict). Every request: `sources.json` approval -> `budget.acquire` -> one request -> `budget.report` (403/429 back off the host). Jobs run inside the Pair collector (`headlines_jobs.py`); items, run log, validators and disabled markers live under `<cache_root>/pair_trading/headlines/`, kept 90 days.
+
+| Lane | Source id | Host | Cadence | Notes |
+|---|---|---|---|---|
+| exchange-announcement | `bybit-announcements`, `bybit-instrument-changes` | api.bybit.com | 300 s / 900 s | 05a |
+| service-status | `status-kraken`, `-coinbase`, `-solana`, `-base`, `-arbitrum` | the status pages | 300 s | Arbitrum: `/v3/summary.json` notices (title, link, times, page status; `message` not stored). `status-optimism` pending, off (page-only body) |
+| official | `sec-press`, `sec-filings` (8-K, S-1 Atom) | www.sec.gov | 300 s / 600 s | Declared `User-Agent` from env `SEC_EDGAR_USER_AGENT` (value never stored or logged); missing -> no request. `sec-submissions` (data.sec.gov) approved, no job until CIKs are named |
+| official | `fed-press`, `fed-speeches` | www.federalreserve.gov | 300 s | Cite the Board |
+| official | `cftc-press` | www.cftc.gov | 600 s | Feed live again (probe 09-12-26) |
+| official | `bls-latest` | www.bls.gov | 300 s | Same env User-Agent |
+| official | `ecb-press` | www.ecb.europa.eu | 300 s | Cite the ECB; links open in the full window |
+| publisher | `gdelt-crypto` | api.gdeltproject.org | 900 s | Title, url, seendate, domain; a 429 switches it off for 24 h; cite and link GDELT |
+| publisher | `rekt-news` | rekt.news | 300 s | RSS only; no logo |
+| protocol | `github-releases` | github.com | 900 s | 10 repos (owner list), release body not stored |
+| protocol | `github-advisories` | api.github.com | 1800 s | Keyless 60/h per IP; `severity` dropped |
+| protocol | `snapshot-governance` | hub.snapshot.org | 300 s | Spaces aave.eth, uniswapgovernance.eth, arbitrumfoundation.eth; Phase 07 reuses the row |
+
+XML feeds: stdlib ElementTree only; 2 MB cap (Content-Length and stream); any `<!DOCTYPE`/`<!ENTITY` or a wide (NUL-byte) encoding rejected before parse; RSS/Atom allow-list. A body that fails its format check writes `headlines/disabled/<id>.json`; the marker expires after 24 h (one retry a day). Status reasons stay `PAIR_TRADING_CLOSED_CODES`. Tagging rules: `api/data/pair_trading/headline_tag_rules.json` (ordinary-word coins tag only through supporting phrases).

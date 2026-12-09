@@ -129,7 +129,8 @@ test.describe("/pair-trading", () => {
     await page.getByText(/^Sources \(/).click();
     await expect(page.getByTestId("pt-section-nav").locator("a")).toHaveText(["Screen", "Pair"]);
     await expect(page.getByTestId("pt-section-nav").locator('a[aria-current="page"]')).toHaveText("Screen");
-    await expect(page.locator('main [data-testid^="pt-ratio"], main [data-testid^="pt-headline"]')).toHaveCount(0);
+    await expect(page.locator('main [data-testid^="pt-ratio"]')).toHaveCount(0);
+    await expect(page.getByTestId("pt-headlines")).toHaveCount(1);   // Phase 05b builds the headlines block
     await expect(page.locator('main [data-testid^="pt-supply"]')).toHaveCount(0);   // Phase 08 builds the conditions strip
     await expect(page.locator("main").getByText(/open in pair view/i)).toHaveCount(0);
     await expect(page.locator("main").getByText(/coming soon/i)).toHaveCount(0);

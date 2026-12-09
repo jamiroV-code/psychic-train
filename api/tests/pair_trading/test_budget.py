@@ -181,6 +181,12 @@ def test_ledger_lives_under_the_cache_root_at_call_time(shares, clock, isolated_
 
 PHASE05A_STATUS_HOSTS = ("status.kraken.com", "status.coinbase.com", "status.solana.com", "status.base.org",  # 05a
                          "status.arbitrum.io", "status.optimism.io")                                         # 05a
+PHASE05B_SHARES = {"www.sec.gov": (40, 60, 600), "data.sec.gov": (20, 60, 600),                          # Phase 05b
+                   "www.federalreserve.gov": (6, 60, 60), "www.cftc.gov": (6, 60, 60),                   # CR-P05-12
+                   "www.bls.gov": (6, 60, 60), "www.ecb.europa.eu": (6, 60, 60),                         # Phase 05b
+                   "api.gdeltproject.org": (1, 60, 12), "rekt.news": (3, 60, 30),                        # Phase 05b
+                   "github.com": (6, 60, 60), "api.github.com": (6, 3600, 60),                           # Phase 05b
+                   "hub.snapshot.org": (10, 60, 100)}                                                    # Phase 05b
 
 
 def test_committed_share_file_holds_the_owner_approved_rows():
@@ -189,10 +195,15 @@ def test_committed_share_file_holds_the_owner_approved_rows():
         "api.binance.com": (1200, 60), "api.bybit.com": (50, 5), "www.bitstamp.net": (600, 600),
         "api.coingecko.com": (50, 60), "api.kraken.com": (10, 60),           # Kraken: owner O-12, 2026-11-20
         "fapi.binance.com": (240, 60), "api.hyperliquid.xyz": (120, 60),     # probe verification: O-19, 2026-11-21
-        **{h: (6, 60) for h in PHASE05A_STATUS_HOSTS}}                       # Phase 05a CR-P05-2, owner 2026-12-09
+        **{h: (6, 60) for h in PHASE05A_STATUS_HOSTS},                       # Phase 05a CR-P05-2, owner 2026-12-09
+        **{h: v[:2] for h, v in PHASE05B_SHARES.items()}}                    # Phase 05b CR-P05-12, owner 2026-12-09
     cg = rows["api.coingecko.com"].windows
     assert (cg[1].share, cg[1].calendar) == (9500, "utc-month")
-    assert all(r.added_by == "02" for h, r in rows.items() if h not in PHASE05A_STATUS_HOSTS)
+    assert all(r.added_by == "02" for h, r in rows.items()
+               if h not in PHASE05A_STATUS_HOSTS and h not in PHASE05B_SHARES)                       # + Phase 05b
+    assert all((rows[h].added_by, rows[h].unit, rows[h].windows[0].documented_limit, rows[h].approved_on)  # Phase 05b
+               == ("05", "requests", v[2], "2026-12-09") for h, v in PHASE05B_SHARES.items())          # Phase 05b
+    assert rows["www.sec.gov"].windows[0].share + rows["data.sec.gov"].windows[0].share <= 60            # Phase 05b
     assert all((rows[h].added_by, rows[h].unit, rows[h].windows[0].documented_limit, rows[h].approved_on)  # Phase 05a
                == ("05", "requests", 60, "2026-12-09") for h in PHASE05A_STATUS_HOSTS)                 # Phase 05a
 

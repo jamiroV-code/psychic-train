@@ -13,14 +13,14 @@ from pydantic import BaseModel, Field, model_validator
 from api.models.pair_trading.common import SourceStatus
 from api.models.screener import ChartHealth
 
-Lane = Literal["publisher", "exchange-announcement", "service-status"]
+Lane = Literal["publisher", "exchange-announcement", "service-status", "official", "protocol"]   # 05b CR-P05-10
 TagRule = Literal["source-tag", "bracketed-ticker", "cashtag", "full-name", "case-sensitive-ticker"]
 EventType = Literal["listing", "delisting", "caution-notice", "deposit-withdrawal-suspension", "token-migration",
                     "other"]
 PairScope = Literal["long-leg", "short-leg", "both-legs", "market-wide", "unrelated"]
 CoinStateCode = Literal["no-headlines-in-period", "cannot-be-collected", "source-unavailable"]
 SourceStateCode = Literal["ok", "stale", "unavailable", "not-approved", "not-collected-yet"]
-MARKET_WIDE_LANES = ("exchange-announcement", "service-status")
+MARKET_WIDE_LANES = ("exchange-announcement", "service-status", "official")
 
 
 class HeadlineTag(BaseModel):
@@ -63,7 +63,7 @@ class HeadlineItem(BaseModel):
         if self.event_type is not None and self.lane != "exchange-announcement":
             raise ValueError("event_type is set only on the exchange-announcement lane")
         if self.scope == "market-wide" and self.lane not in MARKET_WIDE_LANES:
-            raise ValueError("market-wide scope only on the announcement and status lanes")
+            raise ValueError("market-wide scope only on the announcement, status and official lanes")
         return self
 
 

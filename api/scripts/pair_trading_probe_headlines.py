@@ -5,10 +5,12 @@ one page) and the six status pages, each through its adapter (source gate, `budg
 of `--cache-root`). Prints per call: source, HTTP status, top-level body keys, whether the body has the recorded
 format, and the record count. Nothing goes to a store: no item, snapshot or status file is written; the only writes
 are the ledger files under the copy. A status host whose `format_ok` is false stays switched off (stop and ask).
+`--phase 05b` (Phase 05b step 17): one request per 05b source instead (`PROBE_05B`, 12 calls); SEC, BLS and CFTC carry the
+`SEC_EDGAR_USER_AGENT` value, which is never printed.
 
 `SCREENER_CACHE_ROOT` is set to the copy before any data module is imported, so the ledger reads the copy.
 
-    uv run --project api python -m api.scripts.pair_trading_probe_headlines --cache-root <data copy>
+    uv run --project api python -m api.scripts.pair_trading_probe_headlines --cache-root <data copy> [--phase 05b]
 """
 from __future__ import annotations
 
@@ -43,6 +45,37 @@ def run(ctx, *, client_factory: Callable | None = None) -> list[dict]:
     return out
 
 
+PROBE_05B = ("sec-press", "sec-filings", "fed-press", "fed-speeches", "cftc-press", "bls-latest", "ecb-press",
+             "rekt-news", "github-releases", "gdelt-crypto", "github-advisories", "snapshot-governance")
+
+
+def run_05b(ctx, *, client_factory: Callable | None = None) -> list[dict]:
+    """One request per 05b source (first url only: SEC 8-K Atom, first GitHub repo); no validators or items are
+    written. The SEC/BLS/CFTC User-Agent value is never part of a row."""
+    from api.data.pair_trading import headlines_feeds as hf
+    from api.data.pair_trading import headlines_json as hj
+    from api.data.pair_trading import headlines_xml as hx
+
+    out = []
+    for sid in PROBE_05B:
+        if sid in hj.SOURCES:
+            r = hj.fetch(ctx, sid, client_factory=client_factory)
+            out.append({"source": sid, "status": r.status, "requests": r.requests, "reason": r.reason,
+                        "cause": r.cause, "format_ok": r.ok, "records": len(r.records)})
+            continue
+        feed = hf.FEEDS[sid]
+        got = hf.gated_fetch(ctx, sid, feed.host, feed.urls[0], client_factory=client_factory)
+        count, cause = 0, got.cause
+        if got.ok and got.body is not None:
+            try:
+                count = len(hx.parse(got.body))
+            except hx.FeedRejected as exc:
+                cause = exc.cause
+        out.append({"source": sid, "status": got.status, "requests": got.requests, "reason": got.reason,
+                    "cause": cause, "format_ok": got.ok and not cause, "records": count})
+    return out
+
+
 def _live_roots() -> set[Path]:
     roots = {(_REPO_ROOT / "api" / "data" / "cache").resolve()}
     if os.environ.get("SCREENER_CACHE_ROOT"):
@@ -55,6 +88,7 @@ def _live_roots() -> set[Path]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--cache-root", required=True, help="a copy of the data cache root (never the live one)")
+    ap.add_argument("--phase", choices=("05a", "05b"), default="05a")
     args = ap.parse_args(argv)
     root = Path(args.cache_root).resolve()
     if root in _live_roots():
@@ -65,7 +99,8 @@ def main(argv: list[str] | None = None) -> int:
     os.environ.pop("SCREENER_DATA_ROOT", None)
     from api.data.pair_trading import collector
 
-    print(json.dumps(run(collector.Context()), indent=2))
+    ctx = collector.Context()
+    print(json.dumps(run_05b(ctx) if args.phase == "05b" else run(ctx), indent=2))
     return 0
 
 

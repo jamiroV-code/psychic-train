@@ -61,3 +61,10 @@ def test_caution_notice_and_other_coins_and_range_yield_no_record_but_stay_in_th
                            _item("o1", published="2026-11-01T00:00:00Z"), _item("u1", coins=())])
     assert hl.announcement_events(["pepe"], START, END) == []
     assert {i["id"] for i in headline_store.read(lane="exchange-announcement")} == {"c1", "x1", "o1", "u1"}
+
+
+@pytest.mark.parametrize("lane,source", [("official", "sec-press"), ("protocol", "github-releases"),
+                                         ("publisher", "gdelt-crypto")])
+def test_05b_lane_items_never_yield_an_event_record(lane, source):
+    headline_store.append([{**_item("x1", event=None, source=source), "lane": lane}])
+    assert hl.announcement_events(["pepe"], START, END) == []

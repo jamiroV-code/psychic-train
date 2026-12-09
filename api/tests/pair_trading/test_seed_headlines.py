@@ -42,3 +42,37 @@ def test_check_fails_when_a_designed_state_is_removed(facts, key):
 def test_check_names_a_removed_rule():
     facts = {"rules_fired": ["cashtag"]}
     assert "tag rule source-tag" in seed_headlines.check(facts)
+
+
+# Phase 05b step 12: each lane, a cross-source publisher story, protocol lane down for one empty state, guarded append.
+def test_05b_lanes_and_publisher_story(facts):
+    assert set(facts["lanes"]) == {"exchange-announcement", "service-status", "official", "publisher", "protocol"}
+    assert facts["publisher_story_count"] == 1 and facts["official_market_wide"]
+    assert facts["coin_states"]["mantle"] == "source-unavailable"
+
+
+@pytest.mark.parametrize("key", ["lanes", "publisher_story_count", "official_market_wide"])
+def test_check_names_a_removed_05b_state(facts, key):
+    broken = {**facts, key: [] if isinstance(facts[key], list) else 0}
+    assert seed_headlines.check(broken) != []
+
+
+def test_append_new_item_refuses_outside_the_e2e_root(isolated_cache, monkeypatch):
+    monkeypatch.delenv("COMPARISON_E2E", raising=False)
+    with pytest.raises(SystemExit):
+        seed_headlines.append_new_item()
+    monkeypatch.setenv("COMPARISON_E2E", "1")
+    monkeypatch.setenv("E2E_CACHE_ROOT", str(isolated_cache / "elsewhere"))
+    with pytest.raises(SystemExit):
+        seed_headlines.append_new_item()
+    assert headline_store.read() == []
+
+
+def test_append_new_item_adds_one_official_item_and_a_run(isolated_cache, monkeypatch):
+    monkeypatch.setenv("COMPARISON_E2E", "1")
+    monkeypatch.setenv("E2E_CACHE_ROOT", str(isolated_cache))
+    title = seed_headlines.append_new_item()
+    (item,) = headline_store.read(lane="official")
+    assert item["title"] == title and item["scope"] == "market-wide"
+    assert headline_store.last_collected_at() == item["first_seen_at"]
+    assert seed_headlines.append_new_item() != title and len(headline_store.read(lane="official")) == 2

@@ -20,12 +20,16 @@ from api.models.pair_trading.headlines import (CoverageGap, HeadlineCoinState, H
                                                LaneCoverage)
 
 LANE_SOURCES: dict[str, tuple[str, ...]] = {
-    "publisher": (),
+    "publisher": ("gdelt-crypto", "rekt-news"),                                                    # 05b
     "exchange-announcement": (announcements_bybit.SOURCE_ID, announcements_bybit.DIFF_SOURCE_ID),
     "service-status": tuple(status_incidents.SOURCES),
+    "official": ("sec-press", "sec-filings", "fed-press", "fed-speeches", "cftc-press", "bls-latest",  # 05b; no
+                 "ecb-press"),                                                                     # sec-submissions job
+    "protocol": ("github-releases", "github-advisories", "snapshot-governance"),                   # 05b
 }
-HEADLINE_SOURCES: tuple[str, ...] = LANE_SOURCES["exchange-announcement"] + LANE_SOURCES["service-status"]
-FAMILIES = ("announcements", "service-status")
+ANNOUNCEMENT_SOURCES: tuple[str, ...] = LANE_SOURCES["exchange-announcement"] + LANE_SOURCES["service-status"]
+HEADLINE_SOURCES: tuple[str, ...] = tuple(s for ids in LANE_SOURCES.values() for s in ids)
+FAMILIES = ("announcements", "service-status", "official", "publisher", "protocol", "governance")
 DEFAULT_PERIOD = timedelta(days=7)
 EVENT_KINDS = ("listing", "delisting")
 
@@ -130,13 +134,13 @@ def announcement_events(coin_ids: list[str], start: str, end: str) -> list[Event
 
 
 def announcement_coverage(now: datetime | None = None) -> dict[str, LaneCoverage]:
-    """Per 05a source: first and last successful collection, the gaps between successful runs longer than the
-    source's staleness threshold, and (instruments diff) the baseline time."""
+    """Per 05a source (`ANNOUNCEMENT_SOURCES`): first and last successful collection, the gaps between successful
+    runs longer than the source's staleness threshold, and (instruments diff) the baseline time."""
     now = now or datetime.now(timezone.utc)
     reg = sources.load()
     states = {r.source_id: r.state for r in source_rows(now, 0)}
     out = {}
-    for sid in HEADLINE_SOURCES:
+    for sid in ANNOUNCEMENT_SOURCES:
         runs = headline_store.runs(sid)
         oks = [r for r in runs if r.get("ok")]
         limit = reg[sid].stale_after_seconds if sid in reg else None

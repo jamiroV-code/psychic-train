@@ -7,6 +7,8 @@ import pytest
 
 from api.data.pair_trading import announcements_bybit as ab
 from api.data.pair_trading import collector, headline_store, headlines_jobs
+from api.data.pair_trading import headlines_feeds as hf
+from api.data.pair_trading import headlines_json as hj
 from api.data.pair_trading import status_incidents as si
 from api.data.supervisor_adapters import PAIR_TRADING_CLOSED_CODES
 
@@ -39,6 +41,7 @@ class Fake:
         self.ann = ab.AnnouncementsResult(True, "", 1, [_ann()])
         self.instruments = {"spot": {}, "linear": {}}
         self.status: dict[str, si.StatusResult] = {}
+        self.feeds: dict[str, hf.FeedResult] = {}                  # 05b sources
         self.calls: list[str] = []
 
     def fetchers(self):
@@ -56,6 +59,11 @@ class Fake:
                 self.calls.append(sid)
                 return self.status.get(sid, si.StatusResult(True, "", 1, []))
             out[sid] = st
+        for sid in headlines_jobs.FEED_SOURCES:                    # 05b
+            def fd(ctx, sid=sid):
+                self.calls.append(sid)
+                return self.feeds.get(sid, hf.FeedResult(True, "", 1, []))
+            out[sid] = fd
         return out
 
 
@@ -68,14 +76,22 @@ def _job(name):
     return next(j for j in headlines_jobs.collector_jobs() if j.name == name)
 
 
-def test_eight_fetch_jobs_and_a_daily_prune_all_at_least_60_s():
+CADENCE_05B = {"sec-press": 300, "sec-filings": 600, "fed-press": 300, "fed-speeches": 300, "cftc-press": 600,
+               "bls-latest": 300, "ecb-press": 300, "rekt-news": 300, "github-releases": 900, "gdelt-crypto": 900,
+               "github-advisories": 1800, "snapshot-governance": 300}
+
+
+def test_fetch_jobs_05a_and_05b_and_a_daily_prune_all_at_least_60_s():
     jobs = headlines_jobs.collector_jobs()
-    assert [j.name for j in jobs] == [ab.SOURCE_ID, ab.DIFF_SOURCE_ID, *si.SOURCES, "headlines-prune"]
+    assert [j.name for j in jobs] == [ab.SOURCE_ID, ab.DIFF_SOURCE_ID, *si.SOURCES, *CADENCE_05B, "headlines-prune"]
     assert all(j.cadence_s >= 60 for j in jobs)
     cad = {j.name: j.cadence_s for j in jobs}
     assert cad[ab.SOURCE_ID] == 300 and cad[ab.DIFF_SOURCE_ID] == 900 and cad["status-kraken"] == 300
+    assert {k: cad[k] for k in CADENCE_05B} == CADENCE_05B                   # 05b section 8; GDELT 15 min (owner)
+    assert "sec-submissions" not in cad                                      # Q-B10: no CIK, no job
     assert _job("headlines-prune").daily_at_s == 600
     assert {j.host for j in jobs[:2]} == {"api.bybit.com"} and _job("status-base").host == "status.base.org"
+    assert _job("sec-filings").host == "www.sec.gov" and _job("gdelt-crypto").host == "api.gdeltproject.org"
 
 
 def test_second_run_adds_only_new_items_and_keeps_first_seen():
@@ -191,8 +207,8 @@ def test_probe_mismatched_status_hosts_never_call_and_report_a_named_state(sid):
     assert st == [(sid, {"ok": False, "at": "2026-12-09T12:00:00Z", "reason": "source_unavailable"})]
 
 
-def test_only_arbitrum_and_optimism_are_off_by_probe():
-    assert headlines_jobs.FORMAT_DISABLED == {"status-arbitrum", "status-optimism"}
+def test_only_optimism_is_off_by_probe():
+    assert headlines_jobs.FORMAT_DISABLED == {"status-optimism"}        # 05b Q-B7: Arbitrum notices shape built
 
 
 def test_prune_job_drops_old_items():
@@ -201,3 +217,89 @@ def test_prune_job_drops_old_items():
     clock.t = T0.timestamp()
     r = _job("headlines-prune").run(_ctx(clock, fake, st))
     assert r.ok and headline_store.read() == []
+
+
+# ---- Phase 05b jobs (step 8) ----
+def _rec(title="SEC charges a crypto firm", url="https://www.sec.gov/n/1", published="2026-12-09T11:00:00Z",
+         tags=None, **kw):
+    return {"title": title, "url": url, "published_at": published, "source_tags": tags or [], **kw}
+
+
+def test_official_item_without_a_coin_is_market_wide_and_metadata_only(isolated_cache):
+    clock, fake, st = Clock(T0), Fake(), []
+    fake.feeds["sec-press"] = hf.FeedResult(True, "", 1, [_rec(), _rec("Bitcoin ETF order", "https://www.sec.gov/n/2")])
+    r = _job("sec-press").run(_ctx(clock, fake, st))
+    assert r.ok and st == [("sec-press", {"ok": True, "at": "2026-12-09T12:00:00Z"})]
+    items = {i["title"]: i for i in headline_store.read(lane="official")}
+    assert items["SEC charges a crypto firm"]["scope"] == "market-wide" and items["SEC charges a crypto firm"]["coins"] == []
+    btc = items["Bitcoin ETF order"]
+    assert btc["scope"] == "coin" and btc["coins"][0]["coin_id"] == "bitcoin" and btc["event_type"] is None
+    assert btc["publisher_label"] == "SEC press releases"
+    raw = "".join(p.read_text() for p in (isolated_cache / "pair_trading" / "headlines").rglob("items-*.json"))
+    assert '"summary"' not in raw
+
+
+def test_protocol_release_tags_its_repo_coin_and_gdelt_label_names_the_domain():
+    clock, fake, st = Clock(T0), Fake(), []
+    fake.feeds["github-releases"] = hf.FeedResult(True, "", 10, [_rec("v28.0", "https://github.com/bitcoin/bitcoin/"
+                                                                         "releases/tag/v28.0", tags=["bitcoin/bitcoin"])])
+    fake.feeds["gdelt-crypto"] = hf.FeedResult(True, "", 1, [_rec("Markets wobble", "https://news.example/a",
+                                                                  domain="news.example")])
+    assert _job("github-releases").run(_ctx(clock, fake, st)).requests == 10
+    assert _job("gdelt-crypto").run(_ctx(clock, fake, st)).ok
+    (rel,) = headline_store.read(lane="protocol")
+    assert (rel["coins"][0]["coin_id"], rel["coins"][0]["rule"], rel["scope"]) == ("bitcoin", "source-tag", "coin")
+    (pub,) = headline_store.read(lane="publisher")
+    assert pub["publisher_label"] == "news.example via GDELT" and pub["scope"] == "coin"
+
+
+def test_gdelt_429_switches_it_off_for_a_day_then_one_retry():
+    clock, fake, st = Clock(T0), Fake(), []
+    fake.feeds["gdelt-crypto"] = hf.FeedResult(False, "rate_limited", 1)
+    r = _job("gdelt-crypto").run(_ctx(clock, fake, st))
+    assert not r.ok and headline_store.disabled("gdelt-crypto")["reason"] == "rate_limited"
+    fake.calls.clear()
+    clock.t += 900
+    r = _job("gdelt-crypto").run(_ctx(clock, fake, st))
+    assert (r.ok, r.requests, r.notice, fake.calls) == (False, 0, True, [])
+    assert st[-1] == ("gdelt-crypto", {"ok": False, "at": "2026-12-09T12:15:00Z", "reason": "source_unavailable"})
+    clock.t = (T0 + timedelta(days=1)).timestamp()
+    fake.feeds["gdelt-crypto"] = hf.FeedResult(True, "", 1, [])
+    assert _job("gdelt-crypto").run(_ctx(clock, fake, st)).ok and fake.calls == ["gdelt-crypto"]
+
+
+def test_feed_format_failure_latches_and_rate_limit_elsewhere_does_not():
+    clock, fake, st = Clock(T0), Fake(), []
+    fake.feeds["ecb-press"] = hf.FeedResult(False, "source_unavailable", 1, format_failed=True, cause="feed-format")
+    fake.feeds["fed-press"] = hf.FeedResult(False, "rate_limited", 1)
+    assert not _job("ecb-press").run(_ctx(clock, fake, st)).ok
+    assert not _job("fed-press").run(_ctx(clock, fake, st)).ok
+    assert headline_store.disabled("ecb-press")["reason"] == "feed-format"
+    assert headline_store.disabled("fed-press") is None
+    assert all(kw["reason"] in PAIR_TRADING_CLOSED_CODES for _, kw in st)
+
+
+def test_missing_user_agent_does_not_latch():
+    clock, fake, st = Clock(T0), Fake(), []
+    # The JSON adapter marks every cause (UA_MISSING included) as `format_failed`; the job must still not latch.
+    fake.feeds["bls-latest"] = hf.FeedResult(False, "source_unavailable", 0, format_failed=True, cause=hf.UA_MISSING)
+    assert not _job("bls-latest").run(_ctx(clock, fake, st)).ok and headline_store.disabled("bls-latest") is None
+
+
+def test_records_read_before_a_failure_are_kept():
+    clock, fake, st = Clock(T0), Fake(), []
+    fake.feeds["github-releases"] = hf.FeedResult(False, "http_5xx", 10, [_rec("v1", "https://github.com/a/b/r/1",
+                                                                              tags=["near/nearcore"])])
+    assert not _job("github-releases").run(_ctx(clock, fake, st)).ok
+    assert [i["coins"][0]["coin_id"] for i in headline_store.read(lane="protocol")] == ["near"]
+
+
+def test_a_status_marker_older_than_a_day_allows_one_retry():
+    clock, fake, st = Clock(T0), Fake(), []
+    headline_store.disable("status-base", "2026-12-08T11:00:00Z", "source_unavailable")
+    assert _job("status-base").run(_ctx(clock, fake, st)).ok and fake.calls == ["status-base"]
+
+
+def test_json_job_defaults_reach_the_json_adapter():
+    assert headlines_jobs.FEED_SOURCES["snapshot-governance"] is hj.SOURCES["snapshot-governance"]
+    assert headlines_jobs.FEED_SOURCES["sec-press"] is hf.FEEDS["sec-press"]

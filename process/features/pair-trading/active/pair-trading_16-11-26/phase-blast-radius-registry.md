@@ -177,6 +177,21 @@ Status: built, ✅ VERIFIED 06-12-26 (report `phase-04-pair_REPORT_16-11-26.md`;
 | by transfer (own lines only) | `sources.json`, `budget_shares.json`, `collector_jobs.py` + `test_collector.py` pin (R-4), `test_sources_gate.py`, `test_budget.py` share pin, `test_universe_router.py`, router `__init__`, `seed_e2e_pair_trading.py`, `no_verdict.py`; by owner grant only (PVL-05a-1): one `PAGE_ROUTER_CONTRACTS` line in `api/tests/tooling_guards/test_freshness_coverage_guards.py` |
 | not touched in 05a | `budget.py`, `collector.py`, `dataset_registry.py`, `supervisor_adapters.py`, `web/**`, `deploy/**`, `.github/**`; deploy launcher rows above and the web rows move to 05b |
 
+**05a final (09-12-26, UPDATE PROCESS):** every 05a row above delivered and merged (PR #275, `916f1a58`, CI main green); `test_freshness_coverage_guards.py` holds exactly the one granted `PAGE_ROUTER_CONTRACTS` line; the "not touched in 05a" diff was empty at EVL (G10). 05a releases its by-transfer holds on `collector_jobs.py` + `test_collector.py`, `test_sources_gate.py`, `test_budget.py`, `test_universe_router.py`, router `__init__`, `seed_e2e_pair_trading.py`, `no_verdict.py`; `sources.json` and `budget_shares.json` stay with Phase 05 for 05b (own rows only). The 05b files and grants are proposed in the phase-05 plan, section "Phase 05b Plan Supplement (09-12-26)", and are written here by the 05b PVL after owner answers.
+
+### Phase 05b (owner answers Q-B1..Q-B12, 09-12-26; PVL 09-12-26)
+
+| Path | Purpose |
+|---|---|
+| `api/data/pair_trading/headlines_xml.py`, `headlines_feeds.py`, `headlines_json.py` | XML safety, XML feed adapters, JSON adapters (GDELT, GitHub advisories, Snapshot, SEC submissions) |
+| 05a files edited (Phase 05 own): `api/models/pair_trading/headlines.py`, `status_incidents.py`, `headline_store.py`, `headlines_jobs.py`, `headline_tag_rules.json`, `headline_dedupe.py`, `api/analytics/pair_trading/headlines.py`, `api/routers/pair_trading/headlines.py`, `api/scripts/pair_trading_seed/headlines.py`, `api/scripts/pair_trading_probe_headlines.py` | lanes, v3 shape, marker expiry, jobs, tagging data, seed, probe |
+| `api/scripts/pair_trading_headline_accuracy.py` | AC-11 measurement |
+| `api/tests/pair_trading/test_headline_xml.py`, `test_headline_feeds.py`, `test_headline_json_sources.py`, `test_headline_accuracy.py`, the 05a headline tests, `fixtures/headlines/**` (incl. `accuracy/`, Q-B8) | tests |
+| `web/lib/types/pair-trading/headlines.ts`, `web/lib/api/pair-trading/headlines.ts`, `web/components/pair-trading/headlines/**`, `web/e2e/pair-trading-headlines.spec.ts` | side lane (AC-10) |
+| by transfer (own lines only) | `sources.json` (05b rows), `budget_shares.json` (05b rows), `test_sources_gate.py`, `test_budget.py`, `no_verdict.py`, `web/app/pair-trading/layout.tsx` (one lane mount) |
+| by owner grant (Q-B12) | G-a `web/app/pair-trading/pair-trading.css` append-only lane styles (Phase 03 holder); G-b `sources.json` row `snapshot-governance` holder 07 -> 05 (Phase 07 reuses the row and the `hub.snapshot.org` share, REF 11.2); G-c one line each in `api/tests/tooling_guards/test_freshness_coverage_guards.py` and `web/lib/__tests__/freshness-coverage-guard.test.ts`, only if tripped |
+| not touched in 05b | `budget.py`, `collector.py`, `collector_jobs.py`, `dataset_registry.py`, `supervisor_adapters.py`, `deploy/**` (the line-166 launcher rows are superseded by collector jobs, CR-P05-3), `.github/**`, `api/pyproject.toml`, `uv.lock`, `views.ts`, `SectionNav.tsx`, earlier E2E specs, `CoinGeckoAttribution` mount |
+
 ## Phase 06 - unlock and supply archive and evidence
 
 Stage 1 (right after Phase 01): the curated unlock-schedule file and its daily snapshot (owner 2026-11-18), the cited-page watcher, the XRPL escrow check, and the supply-input snapshot (`coingecko-supply`, approved 17-11-26).

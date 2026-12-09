@@ -393,3 +393,77 @@
 .pt-attribution a {
   color: inherit;
 }
+
+/* Phase 05b headline lanes (AC-10; grant G-a, append-only). Tokens only; colour never carries a meaning. */
+.pt-headlines {
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--sh-rule);
+}
+.pt-headlines-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: baseline;
+  margin: var(--sp-2) 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.pt-headlines-controls fieldset {
+  display: flex;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pt-headlines-controls select {
+  border: 1px solid var(--control-rule);
+  background: transparent;
+  color: var(--ink-1);
+  font-size: var(--fs-sm);
+}
+.pt-headlines-refresh {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 0;
+}
+.pt-headlines-list {
+  margin-top: var(--sp-3);
+}
+.pt-headlines-head {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: baseline;
+  border-bottom: 1px solid var(--sh-rule);
+}
+.pt-headlines-head h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+  color: var(--ink-1);
+}
+.pt-headlines-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pt-headline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--sh-rule);
+}
+.pt-headline a {
+  color: var(--ink-1);
+}
+.pt-headline-meta,
+.pt-headline-facts {
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+}
+.pt-headline-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}

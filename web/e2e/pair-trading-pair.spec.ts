@@ -151,8 +151,8 @@ test.describe("/pair-trading/pair (Phase 04)", () => {
     await expect(events.locator('[data-testid*="marker"]')).toHaveCount(0);
     await expect(page.getByText(/Powered by CoinGecko/)).toBeVisible();
     await expect(page.getByTestId("pt-section-nav").getByText("Timeline")).toHaveCount(0);
-    await expect(page.locator('main [data-testid^="pt-evidence"], main [data-testid^="pt-headline"]'))   // Phase 08: strip built
-      .toHaveCount(0);
+    await expect(page.locator('main [data-testid^="pt-evidence"]')).toHaveCount(0);   // Phase 08: strip built
+    await expect(page.getByTestId("pt-headlines")).toHaveCount(1);   // Phase 05b builds the headlines block
     await expect(page.locator("main").getByText(/mockup|real data:|example marker|what is real on this image/i)).toHaveCount(0);
     const text = await visibleText(page);
     expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);

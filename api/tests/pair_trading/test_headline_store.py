@@ -106,3 +106,33 @@ def test_runs_last_collected_tagging_state_snapshots_and_disable():
     assert hs.disabled("status-base") is None
     hs.disable("status-base", "2026-12-09T10:00:00Z", "source_unavailable")
     assert hs.disabled("status-base")["reason"] == "source_unavailable"
+
+
+# Phase 05b (CR-P05-14, Q-B6): the disabled marker carries `disabled_at` and expires after 24 h.
+def test_disabled_marker_expires_after_a_day_and_re_latches():
+    hs.disable("gdelt-crypto", _iso(NOW), "rate_limited")
+    assert hs.disabled("gdelt-crypto")["disabled_at"] == _iso(NOW)
+    assert hs.disabled("gdelt-crypto", now=NOW + timedelta(hours=23, minutes=59))
+    assert hs.disabled("gdelt-crypto", now=NOW + timedelta(seconds=hs.DISABLED_RETRY_S)) is None
+    assert hs.DISABLED_RETRY_S == 86400
+    hs.disable("gdelt-crypto", _iso(NOW + timedelta(days=1)), "rate_limited")      # still bad: latched again
+    assert hs.disabled("gdelt-crypto", now=NOW + timedelta(days=1, hours=1))
+
+
+def test_a_05a_marker_without_disabled_at_expires_from_at():
+    p = hs.root() / "disabled" / "status-base.json"
+    p.parent.mkdir(parents=True)
+    p.write_text(json.dumps({"at": _iso(NOW), "reason": "source_unavailable"}))
+    assert hs.disabled("status-base", now=NOW + timedelta(hours=1))
+    assert hs.disabled("status-base", now=NOW + timedelta(days=2)) is None
+
+
+def test_validators_round_trip_atomically_under_the_cache_root(monkeypatch):
+    writes = []
+    real = cache._atomic_write_json
+    monkeypatch.setattr(cache, "_atomic_write_json", lambda doc, p: (writes.append(p), real(doc, p)))
+    assert hs.read_validators("fed-press") == {}
+    hs.write_validators("fed-press", {"https://a.example/f": {"etag": '"e"'}})
+    assert hs.read_validators("fed-press") == {"https://a.example/f": {"etag": '"e"'}}
+    assert writes == [hs.root() / "validators" / "fed-press.json"]
+    assert str(writes[0]).startswith(str(cache.cache_root()))

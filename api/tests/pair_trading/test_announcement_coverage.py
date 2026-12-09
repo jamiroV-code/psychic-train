@@ -18,7 +18,7 @@ def _iso_cache(isolated_cache):
 
 def test_every_05a_source_is_reported_and_a_never_collected_one_has_no_span():
     cov = hl.announcement_coverage(NOW)
-    assert set(cov) == set(hl.HEADLINE_SOURCES) and len(cov) == 8
+    assert set(cov) == set(hl.ANNOUNCEMENT_SOURCES) and len(cov) == 8              # 05a sources only (05b)
     c = cov["status-kraken"]
     assert (c.first_collected_at, c.last_collected_at, c.gaps, c.span, c.state) == (
         None, None, [], "not-covered", "not-collected-yet")

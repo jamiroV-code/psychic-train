@@ -60,8 +60,8 @@ def test_six_sources_two_shapes_one_host_each():
         "status-coinbase": ("status.coinbase.com", "statuspage-v2"),
         "status-solana": ("status.solana.com", "statuspage-v2"),
         "status-base": ("status.base.org", "statuspage-v2"),
-        "status-arbitrum": ("status.arbitrum.io", "summary-v3"),
-        "status-optimism": ("status.optimism.io", "summary-v3")}
+        "status-arbitrum": ("status.arbitrum.io", "summary-v3-notices"),     # 05b Q-B7 probe shape
+        "status-optimism": ("status.optimism.io", "summary-v3-notices")}
     assert si.SOURCES["status-kraken"].url == "https://status.kraken.com/api/v2/incidents.json"
     assert si.SOURCES["status-arbitrum"].url == "https://status.arbitrum.io/v3/summary.json"
     assert {s: v.coin_id for s, v in si.SOURCES.items() if v.coin_id} == {
@@ -83,13 +83,41 @@ def test_statuspage_shape_projects_the_allow_list_only(tmp_path, monkeypatch):
     assert "BODY TEXT" not in json.dumps(res.records) and len(res.records) == 2
 
 
-def test_summary_v3_shape(tmp_path, monkeypatch):
+def test_summary_v3_notices_shape_from_the_05b_probe(tmp_path, monkeypatch):
     _approve(tmp_path, monkeypatch, "status-arbitrum")
     res = si.fetch(_ctx(Ledger()), "status-arbitrum",
                    client_factory=lambda: _client(200, _fx("status_summary_v3.json")))
-    assert res.ok and res.records == [{"title": "Sequencer delays", "url": "https://status.arbitrum.io/incident/ai1",
-                                       "published_at": "2026-12-09T09:00:00Z", "updated_at": "2026-12-09T09:30:00Z",
-                                       "source_state": "INVESTIGATING, MAJOROUTAGE"}]
+    assert res.ok and res.body_keys == ("generalNotices", "page")
+    assert res.records == [
+        {"title": "Sequencer delays", "url": "https://status.arbitrum.io/notice/gn1",
+         "published_at": "2026-12-09T09:00:00Z", "updated_at": "2026-12-09T09:30:00Z", "source_state": "HASISSUES"},
+        {"title": "Bridge maintenance", "url": "https://status.arbitrum.io", "published_at": "2026-12-08T10:00:00Z",
+         "updated_at": None, "source_state": "HASISSUES"}]
+    assert "never stored" not in repr(res.records)
+
+
+def test_notice_link_must_be_http(tmp_path, monkeypatch):
+    # EVL-05b-2: the notice link becomes an outbound href; a non-http link falls back to the page's own link.
+    _approve(tmp_path, monkeypatch, "status-arbitrum")
+    body = {"page": {"url": "https://status.arbitrum.io", "status": "UP"}, "generalNotices": [
+        {"id": "1", "name": "n", "url": "javascript:alert(1)", "createdAt": "2026-12-09T09:00:00Z"}]}
+    res = si.fetch(_ctx(Ledger()), "status-arbitrum", client_factory=lambda: _client(200, body))
+    assert res.ok and res.records[0]["url"] == "https://status.arbitrum.io"
+
+
+def test_the_research_active_incidents_shape_is_no_longer_assumed(tmp_path, monkeypatch):
+    _approve(tmp_path, monkeypatch, "status-arbitrum")
+    body = {"page": {"url": "https://status.arbitrum.io"}, "activeIncidents": [
+        {"name": "x", "started": "2026-12-09T09:00:00Z", "url": "https://status.arbitrum.io/i"}]}
+    res = si.fetch(_ctx(Ledger()), "status-arbitrum", client_factory=lambda: _client(200, body))
+    assert (res.ok, res.format_failed) == (False, True)
+
+
+def test_page_only_body_like_optimism_is_a_format_failure(tmp_path, monkeypatch):
+    _approve(tmp_path, monkeypatch, "status-optimism")
+    body = {"page": {"name": "OP", "url": "https://status.optimism.io", "status": "UP"}}
+    res = si.fetch(_ctx(Ledger()), "status-optimism", client_factory=lambda: _client(200, body))
+    assert (res.ok, res.format_failed) == (False, True)
 
 
 def test_no_request_without_approval_or_budget(tmp_path, monkeypatch):
