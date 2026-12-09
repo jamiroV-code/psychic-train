@@ -342,8 +342,8 @@ Phase 05b:
 
 - [x] 1. RESEARCH — 05b: owner research reused (not redone); public docs/terms pages of the approved 05b hosts read 09-12-26 where marked [unverified] (section "Phase 05b Plan Supplement")
 - [ ] 2. INNOVATE — 05b: optional; the supplement fixes parser, runner and UI defaults as recommended owner options
-- [x] 3. PLAN-SUPPLEMENT — 05b: `## Phase 05b Plan Supplement (09-12-26)` written; STOP for owner answers Q-B1..Q-B12
-- [ ] 4. PVL — 05b: full V1-V7 on the 05b supplement; its own validate-contract section; then STOP for the owner
+- [x] 3. PLAN-SUPPLEMENT — 05b: `## Phase 05b Plan Supplement (09-12-26)` written; owner answers Q-B1..Q-B12 recorded 09-12-26 (section 13)
+- [x] 4. PVL — 05b: `## Validate Contract (Phase 05b, 09-12-26)` written; contract changes CR-P05-10..CR-P05-18 in the REF; STOP for the owner
 - [ ] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 05b
 - [ ] 6. EVL — independent tester + review (mutation testing) on 05b
 - [ ] 7. UPDATE PROCESS — Phase 05 report 05b section; Phase 05 ✅ VERIFIED after owner preview
@@ -404,12 +404,12 @@ Manual test for the owner after EVL: open `/pair-trading` over Tailscale, read t
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md`
 - Last completed step: Phase 05a UPDATE PROCESS 09-12-26 (05a ✅ VERIFIED; PR #275 merged `916f1a58`, CI main green); Phase 05b PLAN-SUPPLEMENT written 09-12-26
-- Validate-contract status: 05a Gate: PASS (used up); 05b pending (PVL writes its own section after owner answers Q-B1..Q-B12)
+- Validate-contract status: 05a Gate: PASS (used up); 05b `## Validate Contract (Phase 05b, 09-12-26)` (see its last line)
 - Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md`; `phase-blast-radius-registry.md`; `phase-01-identity_PLAN_16-11-26.md`; the frozen SPEC. To load at RESEARCH: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`, the Phase 01 and Phase 02 reports.
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-- Open items a fresh agent must check first: owner answers Q-B1..Q-B12 of the 05b supplement; the `SEC_EDGAR_USER_AGENT` Windows user env var is set by the owner (value never in the repo, a prompt or a log); the post-merge API restart step (backlog `api-restart-after-merge_NOTE_09-12-26.md`).
-- Next step: owner answers the 05b questions, then spawn vc-validate-agent (PVL) for 05b. Do not execute without the 05b validate-contract and the owner's "ENTER EXECUTE MODE" for Phase 05b (RIPER-5).
+- Open items a fresh agent must check first: 05b owner items of the validate-contract (final GitHub repo list and Snapshot space list shown to the owner before build; Q-B9 tag-rule table; the `SEC_EDGAR_USER_AGENT` Windows user env var set by the owner, value never in the repo, a prompt or a log); the post-merge API restart step (backlog `api-restart-after-merge_NOTE_09-12-26.md`).
+- Next step: owner "ENTER EXECUTE MODE" for Phase 05b, after Main runs the 13 read-only probes (validate-contract P-steps). Do not execute without it (RIPER-5).
 
 ---
 
@@ -864,3 +864,82 @@ On a data copy after gates: API `uvicorn` on `100.112.66.11:8150`, web on `100.1
 10. **Q-B10 SEC scope.** **Recommended:** `www.sec.gov` press releases RSS + current 8-K and S-1 Atom; `data.sec.gov` row added but no job until you name CIKs (for example crypto ETP trusts).
 11. **Q-B11 DatasetSpec.** **Recommended:** reuse `pair_trading_collector` (CR-P05-16), no `dataset_registry.py` edit.
 12. **Q-B12 grants.** **Recommended:** grant G-a (`pair-trading.css` append), G-b (`snapshot-governance` row 07 -> 05) and G-c (one guard line each if tripped).
+
+### 13. Owner answers (09-12-26) and PVL resolutions
+
+Owner accepted every recommended option on 2026-12-09:
+
+- **Q-B1** CFTC: `cftc-press` approved but off; notice "feed disabled by publisher". PVL resolution: not via `FORMAT_DISABLED` (that never retries); the job writes the runtime disabled marker on a non-feed body and the Q-B6 daily retry picks the feed up when the CFTC re-enables it (1 request/day while off).
+- **Q-B2** BLS: request carries the `SEC_EDGAR_USER_AGENT` value as `User-Agent`; if the probe is still blocked, `bls-latest` stays off (marker, daily retry).
+- **Q-B3** GitHub releases: at most 10 repos, universe coins only; final list shown to the owner before build (step 7).
+- **Q-B4** Snapshot: universe coins only; owner named aave, uniswap, arbitrum, opcollective, lido, ens; final list shown before build. PVL finding PVL-05b-4: Optimism, Lido and ENS are not in the 76-coin universe (`identity.json` 09-12-26), so "universe coins only" leaves `aave.eth`, `uniswapgovernance.eth`, `arbitrumfoundation.eth` plus any other universe coin with a verified space; the owner confirms the final list. Same rule for Q-B3 (the supplement examples Optimism and Aptos are not universe coins).
+- **Q-B5** GDELT: crypto terms query, `sourcelang:english`, `timespan=15min`, `maxrecords=75`; stored fields title, url, seendate, domain only (`language`, `sourcecountry`, `socialimage` and any tone field dropped).
+- **Q-B6** disabled marker: carries `disabled_at`; expires after 24 h; one retry request a day; a still-bad body re-latches.
+- **Q-B7** Arbitrum/Optimism: Main captures the full key tree in the probe; a third shape is built only if incident name, status and times exist; otherwise both stay in `FORMAT_DISABLED` and their `sources.json` rows go to `pending`.
+- **Q-B8** accuracy sample: committed test fixtures under `api/tests/pair_trading/fixtures/headlines/accuracy/` (titles, labels, links only).
+- **Q-B9** tag rules: owner reviews the one-page table (section 6.1).
+- **Q-B10** SEC: press releases RSS + current 8-K and S-1 Atom feeds; `data.sec.gov` row written, no job until the owner names CIKs.
+- **Q-B11** reuse the `pair_trading_collector` DatasetSpec; no `dataset_registry.py` edit.
+- **Q-B12** grants: G-a append-only lane styles in `pair-trading.css`; G-b `snapshot-governance` row `phase` 07 -> 05 (holder transfer); G-c one line each in the two freshness guards only if tripped.
+
+The `SEC_EDGAR_USER_AGENT` value and any e-mail address are never written into the repo, a fixture, a log, a prompt or a report.
+
+## Validate Contract (Phase 05b, 09-12-26)
+
+Independent PVL (Opus) of the 05b supplement + section 13 against `main` `916f1a58` and the 05a code. Process files only; no source edit, no test run, no network.
+
+### V1 Code anchors checked (all exist as the supplement says)
+
+`HeadlineItem.lane` Literal of 3 values and `MARKET_WIDE_LANES = ("exchange-announcement", "service-status")` (models); `headlines_jobs.CADENCE_S`, `FORMAT_DISABLED`, `collector_jobs()` registered through `test_collector.PHASE05A_JOB_FACTORIES`; `headline_store.disabled()` / marker `{"at", "reason"}`, `KEEP_DAYS = 90`, `prune()` + daily `headlines-prune` job; `status_incidents.SHAPES` / `_summary_v3`; `budget.acquire/report`, `BACKOFF_S {429, 403, 418}`; pins `test_sources_gate.PHASE05A_APPROVED_IDS`, `test_budget.test_committed_share_file_holds_the_owner_approved_rows` (exact host set, `added_by` "02" except the 05a hosts); `layout.tsx` (`UniverseProvider` wraps `{children}`, one `<CoinGeckoAttribution />` outside it, pinned by `CoinGeckoAttribution.test.tsx`); `web/components/chart/ChartStatus.tsx`; `@playwright/test ^1.48.0` (has `page.clock`); `api/pyproject.toml` has no lxml/defusedxml/feedparser.
+
+### V2 Findings and resolutions
+
+- **PVL-05b-1 (fixed in contract, CR-P05-17):** the supplement's reasons `feed-too-large`, `feed-has-doctype`, `feed-format`, `user-agent-missing` and "feed disabled by publisher" are not in `PAIR_TRADING_CLOSED_CODES` (`supervisor_adapters.py`, not touched). Rule: the status `reason` stays a closed code (`source_unavailable`, `http_4xx`, `rate_limited`, ...); the cause is a module constant used in the marker file's `reason`, in tests and in a log line (never the UA); the UI notice "feed disabled by publisher" is fixed copy keyed by source id. No new closed code.
+- **PVL-05b-2 (fixed, CR-P05-11 note):** REF 11.2 gives the Snapshot collector to Phase 07 (`governance_adapter.py`, `governance_spaces.json`). After the G-b transfer Phase 05 holds the `snapshot-governance` row and the `hub.snapshot.org` budget row; Phase 07 reuses both (no second row, no second share) and its PVL reconciles 11.2. Recorded in the REF.
+- **PVL-05b-3 (fixed, ordering):** step 0 needs probe shapes before step 17 extends the probe script. Resolution: Main runs the 13 probes by hand before EXECUTE (P-steps below); step 17 extends the script for go-live only.
+- **PVL-05b-4 (owner item):** Snapshot spaces / GitHub repos outside the universe (section 13 Q-B4).
+- **PVL-05b-5 (fixed):** Q-B1 "FORMAT_DISABLED-style" contradicted the daily retry; section 13 Q-B1 settles it on the marker.
+- **PVL-05b-6 (fixed):** `official` must join `MARKET_WIDE_LANES` (step 1 test) or market-wide official items fail validation; `protocol` does not (a protocol item always names its coin via `source-tag`).
+- **PVL-05b-7 (note):** `test_budget` asserts `added_by == "02"` for every non-05a host and the exact host set; step 9 extends both with a `PHASE05B_HOSTS` tuple (own lines). `sources.json` / `budget_shares.json` rows are written at step 9 from REF CR-P05-11/12 (writing them now would break those pins before the tests move).
+- **PVL-05b-8 (note):** GitHub advisories `summary` is the advisory's one-line title and becomes `title`; `description`, `severity`, `cvss`, `cwes` dropped. Snapshot keeps `id, title, space.id, created, start, end, state, link`; no `scores`, `votes`, `body`.
+- Registry line 166 (`deploy/pair-trading/start-pair-headlines.ps1` launcher) is superseded by collector jobs (CR-P05-3); registry updated.
+
+### V3 F-1..F-8
+
+F-1 registry: 05b rows + G-a/G-b/G-c written in `phase-blast-radius-registry.md`; DatasetSpec reused (Q-B11). F-2 chart health: `HeadlinesResponse.chart_health` + `<ChartStatus />` per lane header. F-3 storage: `cache.cache_root()`, atomic writes, validators + markers under the headline store. F-4 telemetry: closed codes only (PVL-05b-1). F-5 runtime: collector jobs, `budget.acquire` before / `budget.report` in `finally`, owner restarts. F-6 data root: preview and probes on a data copy only. F-7 web: tokens only, no colour literal, one CoinGecko attribution unchanged. F-8: free and keyless; targeted tests per step, full gates once.
+
+### V4 Budget path
+
+Every 05b request: `sources.gated_client` (approval) -> `budget.acquire(host, 1, caller=<source id>)` -> request (SEC/BLS UA from env; missing env -> no request) -> `budget.report` in `finally` (403/429 back-off). Rows (CR-P05-12): `www.sec.gov` 40/60 s + `data.sec.gov` 20/60 s = 60 rpm (10% of 600); Fed, CFTC, BLS, ECB, github.com 6/60 s; rekt.news 3/60 s; GDELT 1/60 s; `api.github.com` 6/3600 s; `hub.snapshot.org` 10/60 s. Load about 2.4 requests/min, each host <= its share. `budget.py` untouched.
+
+### V5 Safety and data rules
+
+XML: stdlib `xml.etree.ElementTree` only, 2,000,000-byte cap (stream + Content-Length), DOCTYPE/ENTITY rejected before parse, RSS/Atom allow-list, malformed -> `source_unavailable`. No verdict: titles and urls are source text (CR-P05-9), checked fields, enums, copy and seeded lanes `official`/`protocol`/`publisher` through `no_verdict.py`; no score or severity field anywhere. Metadata only (CR-P05-13). 90-day prune unchanged and covers the new lanes. Missing states named: per coin `no-headlines-in-period` / `cannot-be-collected` / `source-unavailable`; per source `ok` / `stale` / `unavailable` / `not-approved` / `not-collected-yet`. AC-10: section 5 (refresh 60-900 s, default 300 s, `localStorage`, "Updated"/"Collected" times, `<ChartStatus />`, Paper/Dusk tokens, single CoinGecko attribution unaffected: the lane mounts inside `UniverseProvider`, the attribution stays outside, `CoinGeckoAttribution.test.tsx` unchanged). AC-11: section 6 procedure with Q-B8 fixtures and Q-B9 table.
+
+### V6 Ordered gates (EVL runs each once at the end; steps run their targeted file)
+
+- **Baseline (Phase 05a EVL):** G3 `api/tests/pair_trading` 1334 passed / 1 skipped; vitest 963 in 101 files.
+- G1 steps 1-16 targeted files as listed in section 4 (red first, then green).
+- G2 `uv run --project api pytest api/tests/tooling_guards api/tests/pair_trading/test_no_verdict_contract.py api/tests/pair_trading/test_sources_gate.py api/tests/pair_trading/test_budget.py api/tests/pair_trading/test_collector.py -q`: green.
+- G3 `uv run --project api pytest api/tests/pair_trading -q`: >= 1334 + new 05b tests, failures 0, skipped <= 1 (the accuracy test runs in CI: committed fixtures).
+- G4 `pnpm --filter web test`: >= 963 tests, 101 + new files, failures 0.
+- G5 `pnpm --filter web exec tsc --noEmit --incremental false`; G6 `cd web && pnpm build:islands`; G7 `cd web && pnpm build`: rc 0.
+- G8 E2E: `cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-headlines` plus the existing Pair Trading specs (42 at Phase 06 Stage 2b) green. Runs locally on Windows; the headline seed needs no DPAPI, so the spec carries no off-Windows skip (unlike the open backlog `supply-e2e-off-windows-skip_NOTE_08-12-26.md`, not in 05b scope). `page.clock` drives the interval; `append_new_item()` runs only with `COMPARISON_E2E=1` and the E2E cache root; no browser-side API mock.
+- G9 secret scan on the 05b diff: `git diff 916f1a58 -- api web | grep -n -i -E "^\+.*(SEC_EDGAR_USER_AGENT=|[a-z0-9._-]+@[a-z0-9-]+\.[a-z]{2,})"` prints nothing (env name only, no UA value, no e-mail).
+- G10 "not touched" diff empty: `budget.py`, `collector.py`, `collector_jobs.py`, `dataset_registry.py`, `supervisor_adapters.py`, `deploy/**`, `.github/**`, `api/pyproject.toml`, `uv.lock`, `views.ts`, `SectionNav.tsx`, earlier E2E specs; `pair-trading.css` append-only; guard files at most one granted line each.
+- G11 independent review + mutation testing (XML rejection, size cap, allow-list, UA absence, marker expiry, lane rules, budget order).
+
+### V7 Owner-PC steps (Main)
+
+- **P-1 probes (before EXECUTE, 13 read-only calls, data copy ledger; SEC/BLS calls only with `SEC_EDGAR_USER_AGENT` set in Main's shell, value never echoed):** (1) `www.sec.gov` press RSS, (2) `www.sec.gov` current 8-K Atom, (3) Fed `press_all.xml`, (4) CFTC `rssgp.xml` (expect disabled), (5) BLS `bls_latest.rss`, (6) ECB `rss/press.html`, (7) one GDELT artlist (Q-B5 query), (8) `rekt.news/rss/feed.xml`, (9) one `github.com/<universe repo>/releases.atom`, (10) `api.github.com/advisories?per_page=1`, (11) one Snapshot proposals query, (12) `status.arbitrum.io` and (13) `status.optimism.io` `/v3/summary.json` (full key tree, Q-B7). Not probed: Fed `speeches.xml` and the S-1 Atom (same host and format as 3 and 2), `data.sec.gov` (no CIKs). Output kept: status, content type, size, top-level keys / element names; no UA in any output, no stored bodies.
+- **P-2 preview on a data copy:** API `100.112.66.11:8150`, web `100.112.66.11:3150`, `SCREENER_REFRESH_WORKER=0`, `PAIR_TRADING_COLLECTOR=0`, `SCREENER_CACHE_ROOT=<copy>`; owner walks section 10.
+- **P-3 post-merge:** `scripts/pc-sync/sync-main.ps1`; owner-approved restart of the Pair collector and of `mysite-api` (backlog `api-restart-after-merge_NOTE_09-12-26.md`); each 05b row reaches `ok` or its approved `source_unavailable` notice (CFTC, BLS if blocked, Arbitrum/Optimism per Q-B7).
+
+### V8 Owner items before / during EXECUTE
+
+1. Final GitHub repo list (<= 10, universe coins) and Snapshot space list (universe coins; Optimism, Lido, ENS are not in the universe) shown and confirmed at step 7.
+2. Q-B9 tag-rule table review at step 16 (section 6.1).
+3. `SEC_EDGAR_USER_AGENT` set as a Windows user env var before P-1.
+4. Restart approvals at P-3.
+
+Gate: PASS
