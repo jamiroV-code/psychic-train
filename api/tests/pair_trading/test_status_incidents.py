@@ -74,6 +74,7 @@ def test_statuspage_shape_projects_the_allow_list_only(tmp_path, monkeypatch):
     res = si.fetch(_ctx(ledger), "status-kraken", client_factory=lambda: _client(200, _fx("status_incidents_v2.json"),
                                                                                 calls))
     assert res.ok and res.requests == 1 and ledger.acquired == ["status.kraken.com"]
+    assert (res.status, res.body_keys) == (200, ("incidents", "page"))
     assert ledger.reports == [("status.kraken.com", 200)] and str(calls[0].url).endswith("/api/v2/incidents.json")
     first = res.records[0]
     assert first == {"title": "Delayed SOL withdrawals", "url": "https://stspg.io/abc1",

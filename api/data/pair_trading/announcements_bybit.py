@@ -66,6 +66,8 @@ class AnnouncementsResult:
     requests: int
     records: list[dict] = field(default_factory=list)
     format_failed: bool = False
+    status: int = 0                              # HTTP status (probe print)
+    body_keys: tuple[str, ...] = ()              # top-level keys of the body (probe shape print)
 
 
 @dataclass
@@ -76,6 +78,12 @@ class InstrumentsResult:
     snapshot: dict[str, dict] = field(default_factory=dict)
     complete: bool = True
     format_failed: bool = False
+    status: int = 0
+    body_keys: tuple[str, ...] = ()
+
+
+def body_keys(body: dict | None) -> tuple[str, ...]:
+    return tuple(sorted(body)) if isinstance(body, dict) else ()
 
 
 def _new_client() -> httpx.Client:
@@ -180,12 +188,14 @@ def fetch_announcements(ctx, *, client_factory: Callable[[], httpx.Client] | Non
     got = gated_get(ctx, SOURCE_ID, HOST, ANNOUNCEMENTS_URL, {"locale": "en-US", "page": 1, "limit": PAGE_LIMIT},
                     client_factory=client_factory, rate_limited=_bybit_rate)
     if not got.ok:
-        return AnnouncementsResult(False, got.reason, got.requests, format_failed=got.reason == FORMAT)
+        return AnnouncementsResult(False, got.reason, got.requests, format_failed=got.reason == FORMAT,
+                                   status=got.status)
+    meta = {"status": got.status, "body_keys": body_keys(got.body)}
     lst, _ = _result_list(got.body)
     records = [_announcement(r) for r in lst] if lst is not None else None
     if records is None or any(r is None for r in records):
-        return AnnouncementsResult(False, FORMAT, got.requests, format_failed=True)
-    return AnnouncementsResult(True, "", got.requests, records)
+        return AnnouncementsResult(False, FORMAT, got.requests, format_failed=True, **meta)
+    return AnnouncementsResult(True, "", got.requests, records, **meta)
 
 
 def _instrument(raw) -> tuple[str, dict] | None:
@@ -204,12 +214,14 @@ def fetch_instruments(ctx, category: str, *,
     got = gated_get(ctx, DIFF_SOURCE_ID, HOST, INSTRUMENTS_URL, {"category": category, "limit": INSTRUMENTS_LIMIT},
                     client_factory=client_factory, rate_limited=_bybit_rate)
     if not got.ok:
-        return InstrumentsResult(False, got.reason, got.requests, format_failed=got.reason == FORMAT)
+        return InstrumentsResult(False, got.reason, got.requests, format_failed=got.reason == FORMAT,
+                                 status=got.status)
+    meta = {"status": got.status, "body_keys": body_keys(got.body)}
     lst, res = _result_list(got.body)
     rows = [_instrument(r) for r in lst] if lst is not None else None
     if rows is None or any(r is None for r in rows):
-        return InstrumentsResult(False, FORMAT, got.requests, format_failed=True)
-    return InstrumentsResult(True, "", got.requests, dict(rows), complete=not res.get("nextPageCursor"))
+        return InstrumentsResult(False, FORMAT, got.requests, format_failed=True, **meta)
+    return InstrumentsResult(True, "", got.requests, dict(rows), complete=not res.get("nextPageCursor"), **meta)
 
 
 def _trade_url(category: str, symbol: str, row: dict) -> str:

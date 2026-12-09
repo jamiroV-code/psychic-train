@@ -107,7 +107,8 @@ def test_announcements_projection_drops_body_and_maps_categories(tmp_path, monke
     calls = []
     res = ab.fetch_announcements(_ctx(Ledger()),
                                  client_factory=lambda: _transport(200, _fixture("bybit_announcements.json"), calls))
-    assert res.ok and res.requests == 1
+    assert res.ok and res.requests == 1 and res.status == 200
+    assert res.body_keys == ("result", "retCode", "retExtInfo", "retMsg", "time")       # probe shape print
     assert dict(calls[0].url.params) == {"locale": "en-US", "page": "1", "limit": str(ab.PAGE_LIMIT)}
     first = res.records[0]
     assert set(first) == set(ab.RECORD_FIELDS)
@@ -124,7 +125,7 @@ def test_instruments_request_is_one_page_per_category(tmp_path, monkeypatch):
     calls = []
     res = ab.fetch_instruments(_ctx(Ledger()), "linear",
                                client_factory=lambda: _transport(200, _fixture("bybit_instruments_linear.json"), calls))
-    assert res.ok and dict(calls[0].url.params) == {"category": "linear", "limit": "1000"}
+    assert res.ok and dict(calls[0].url.params) == {"category": "linear", "limit": "1000"} and res.status == 200
     assert res.snapshot["PEPEUSDT"] == {"status": "Trading", "base": "PEPE", "quote": "USDT",
                                         "launch_ms": 1765274400000, "delivery_ms": 0}
     assert res.complete

@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 
 import httpx
 
-from api.data.pair_trading.announcements_bybit import FORMAT, REASONS, gated_get
+from api.data.pair_trading.announcements_bybit import FORMAT, REASONS, body_keys, gated_get
 
 
 @dataclass(frozen=True)
@@ -48,6 +48,8 @@ class StatusResult:
     requests: int
     records: list[dict] = field(default_factory=list)
     format_failed: bool = False
+    status: int = 0                              # HTTP status (probe print)
+    body_keys: tuple[str, ...] = ()              # top-level keys of the body (probe shape print)
 
 
 def _iso(ts) -> str | None:
@@ -110,11 +112,12 @@ def fetch(ctx, source_id: str, *, client_factory: Callable[[], httpx.Client] | N
     src = SOURCES[source_id]
     got = gated_get(ctx, source_id, src.host, src.url, client_factory=client_factory)
     if not got.ok:
-        return StatusResult(False, got.reason, got.requests, format_failed=got.reason == FORMAT)
+        return StatusResult(False, got.reason, got.requests, format_failed=got.reason == FORMAT, status=got.status)
+    meta = {"status": got.status, "body_keys": body_keys(got.body)}
     records = SHAPES[src.shape](got.body)
     if records is None:
-        return StatusResult(False, FORMAT, got.requests, format_failed=True)
-    return StatusResult(True, "", got.requests, records)
+        return StatusResult(False, FORMAT, got.requests, format_failed=True, **meta)
+    return StatusResult(True, "", got.requests, records, **meta)
 
 
 __all__ = ["SOURCES", "REASONS", "RECORD_FIELDS", "StatusResult", "StatusSource", "fetch"]
