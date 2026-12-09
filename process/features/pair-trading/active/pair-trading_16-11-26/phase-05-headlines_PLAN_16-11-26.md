@@ -342,7 +342,7 @@ Phase 05b:
 
 - [x] 1. RESEARCH — 05b: owner research reused (not redone); public docs/terms pages of the approved 05b hosts read 09-12-26 where marked [unverified] (section "Phase 05b Plan Supplement")
 - [ ] 2. INNOVATE — 05b: optional; the supplement fixes parser, runner and UI defaults as recommended owner options
-- [x] 3. PLAN-SUPPLEMENT — 05b: `## Phase 05b Plan Supplement (09-12-26)` written; STOP for owner answers Q-B1..Q-B10
+- [x] 3. PLAN-SUPPLEMENT — 05b: `## Phase 05b Plan Supplement (09-12-26)` written; STOP for owner answers Q-B1..Q-B12
 - [ ] 4. PVL — 05b: full V1-V7 on the 05b supplement; its own validate-contract section; then STOP for the owner
 - [ ] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 05b
 - [ ] 6. EVL — independent tester + review (mutation testing) on 05b
@@ -404,11 +404,11 @@ Manual test for the owner after EVL: open `/pair-trading` over Tailscale, read t
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md`
 - Last completed step: Phase 05a UPDATE PROCESS 09-12-26 (05a ✅ VERIFIED; PR #275 merged `916f1a58`, CI main green); Phase 05b PLAN-SUPPLEMENT written 09-12-26
-- Validate-contract status: 05a Gate: PASS (used up); 05b pending (PVL writes its own section after owner answers Q-B1..Q-B10)
+- Validate-contract status: 05a Gate: PASS (used up); 05b pending (PVL writes its own section after owner answers Q-B1..Q-B12)
 - Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md`; `phase-blast-radius-registry.md`; `phase-01-identity_PLAN_16-11-26.md`; the frozen SPEC. To load at RESEARCH: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`, the Phase 01 and Phase 02 reports.
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-- Open items a fresh agent must check first: owner answers Q-B1..Q-B10 of the 05b supplement; the `SEC_EDGAR_USER_AGENT` Windows user env var is set by the owner (value never in the repo, a prompt or a log); the post-merge API restart step (backlog `api-restart-after-merge_NOTE_09-12-26.md`).
+- Open items a fresh agent must check first: owner answers Q-B1..Q-B12 of the 05b supplement; the `SEC_EDGAR_USER_AGENT` Windows user env var is set by the owner (value never in the repo, a prompt or a log); the post-merge API restart step (backlog `api-restart-after-merge_NOTE_09-12-26.md`).
 - Next step: owner answers the 05b questions, then spawn vc-validate-agent (PVL) for 05b. Do not execute without the 05b validate-contract and the owner's "ENTER EXECUTE MODE" for Phase 05b (RIPER-5).
 
 ---
@@ -712,3 +712,155 @@ Independent EVL + review (Opus) of execute commits `3327bd22..c67043fc` plus the
 **Mutation testing (29 mutants over tagging, clustering, pair_scope, diff/baseline, merge, paging, format checks, gate, budget, prune, jobs):** first pass 23 killed, 5 survived, 1 not applied (pattern twice). Survivors: event window, title window, single-coin rule, lane rule, one bad instrument row; plus `gate-permits` (equivalent: `sources.gated_client` repeats the check, test asserts no client and no budget). Tests added in `32cbe33d`; re-run: all 5 killed.
 
 EVL: PASS
+
+## Phase 05b Plan Supplement (09-12-26)
+
+Written by the 05b planner (Opus) on branch `claude/pair-trading-p05b` from `main` `916f1a58` (05a merged). Process file only: no source edited, no test run, no API endpoint called. The owner research ("Pair Trading Headlines Architecture", supplement 09-12-26 above, citation numbers `[n]`) is reused, not redone. Rows whose research citation is a third-party page, or which the research marked as an assumption, were checked on the host's own public docs or terms page on 09-12-26 and are marked **[verified 09-12-26]** with the page; anything still open is marked **[unverified: probe]** and is settled by the one read-only probe per host (section 9). Owner decisions already recorded (09-12-26): commercial-safe; the 05b hosts below approved (collect, retain, display), keyless, poll >= 60 s, `budget.py` untouched, 90-day rolling retention; off: KuCoin, Bitget, Hyperliquid, Binance Vision, DL News, GlobeNewswire, EF blog. `SEC_EDGAR_USER_AGENT` is read from the Windows user environment only; its value and any e-mail address are never written to the repo, a commit, a prompt, a fixture or a log.
+
+### 1. Per-host endpoint, format and terms
+
+| Host (budget row) | 05b source id(s) | Endpoint(s) | Format | Terms (display / retention) | Check |
+|---|---|---|---|---|---|
+| `www.sec.gov` | `sec-press`, `sec-filings` | `GET /news/pressreleases.rss` [125]; `GET /cgi-bin/browse-edgar?action=getcurrent&type=8-K&output=atom` and `type=S-1` [125] | RSS 2.0; Atom | US Gov public domain [10]. Fair access: **max 10 requests/s**, declared `User-Agent` (company name + admin contact) required, no unbounded crawling [131] | Rate + UA **[verified 09-12-26: sec.gov "Accessing EDGAR Data"]**; feed paths **[unverified: probe]** (research source [125] is third-party; sec.gov pages answer 403 to a generic client, so the probe runs with the env UA) |
+| `data.sec.gov` | `sec-submissions` | `GET /submissions/CIK##########.json` [131] | JSON | as above; same 10 req/s pool shared with www.sec.gov [130] | JSON API on data.sec.gov **[verified 09-12-26: same page, "Data APIs"]**; CIK list is owner question Q-B10 |
+| `www.federalreserve.gov` | `fed-press`, `fed-speeches` | `GET /feeds/press_all.xml`, `GET /feeds/speeches.xml` [132] (`press_monetary.xml` is a subset of `press_all.xml`: not fetched) | RSS 2.0 | "Unless otherwise indicated, information on Board's website is in the public domain and may be copied and distributed without permission. Please cite to the Board as the source." | Feed list **[verified 09-12-26: federalreserve.gov/feeds/feeds.htm]**; terms **[verified 09-12-26: federalreserve.gov/disclaimer.htm]**; limit undocumented (research assumption 1 req/s [23]) |
+| `www.cftc.gov` | `cftc-press` | `GET /RSS/RSSGP/rssgp.xml`, `/RSS/RSSST/rssst.xml` [134] | RSS 2.0 | US Gov public domain | **Blocker found [verified 09-12-26: cftc.gov/RSS/index.htm]:** "As of October 2026, the CFTC has temporarily disabled all RSS feeds ... will be re-enabled at a later date." Owner question Q-B1 |
+| `www.bls.gov` | `bls-latest` | `GET /feed/bls_latest.rss` [135] | RSS 2.0 | US Gov public domain | Feed path from the official help page [135]; that page answered "Access Denied" to a generic client on 09-12-26 (BLS screens undeclared automated clients) **[unverified: probe with a declared UA]**; owner question Q-B2 |
+| `www.ecb.europa.eu` | `ecb-press` | `GET /rss/press.html` [137] (press releases, speeches, interviews) | RSS 2.0 served under `.html` **[unverified: probe]** | Free use "subject to ... it must appear accurately and the ECB must be cited as the source"; sold documents must tell buyers the information is free on the ECB site; links must open in the full window (no framing); named-author papers excluded | Feed list **[verified 09-12-26: ecb.europa.eu/home/html/rss.en.html]**; terms **[verified 09-12-26: ecb.europa.eu/services/disclaimer]** |
+| `api.gdeltproject.org` | `gdelt-crypto` | `GET /api/v2/doc/doc?query=<Q-B5>&mode=artlist&format=json&maxrecords=75&timespan=15min&sort=datedesc` [118] | JSON (`articles[]`: `url`, `title`, `seendate`, `domain`, `language`, `sourcecountry`) **[unverified: probe]** | "available for unlimited and unrestricted use for any academic, commercial, or governmental use of any kind without fee"; redistribution "must include a citation to the GDELT Project and a link to" gdeltproject.org | Terms **[verified 09-12-26: gdeltproject.org/about.html, Terms of Use]**; limit: no documented figure [23]; the API's own throttle text ("one request every 5 seconds") is **[unverified: probe]**. Titles are third-party publisher headlines: title + link only (CR-P05-13) |
+| `rekt.news` | `rekt-news` | `GET /rss/feed.xml` [124] | RSS 2.0 | Copyright reproduction ban "does not apply to RSS feeds provided by Rekt News"; marks and logos need written permission (no logo) | Terms **[verified 09-12-26: rekt.news/termAndConditions]**; feed path from third-party [124] **[unverified: probe]** |
+| `github.com` | `github-releases` | `GET /{owner}/{repo}/releases.atom` [154] per repo of Q-B3 | Atom | Public release metadata + outbound link (title, tag, time); release body not stored | Path is GitHub's public web feed; research source [154] is indirect **[unverified: probe]**; no documented web-feed limit (research assumption [23]) |
+| `api.github.com` | `github-advisories` | `GET /advisories?type=reviewed&sort=published&direction=desc&per_page=50` [159] | JSON (`ghsa_id`, `summary`, `html_url`, `published_at`, `severity`, `vulnerabilities[].package`) | GitHub ToS §H [160]; `severity` is a source-supplied rating: dropped before storage (AC-11 "no importance mark, including one supplied by a source") | Unauthenticated **60 requests/hour per IP**; 403/429 on excess, honour `retry-after` / `x-ratelimit-reset`, "continuing ... may result in the banning of your integration" **[verified 09-12-26: docs.github.com rate-limits-for-the-rest-api]** |
+| `hub.snapshot.org` | `snapshot-governance` (existing row, `phase` "07", pending) | `POST /graphql` `proposals(first: 50, where: {space_in: [<Q-B4>]}, orderBy: "created", orderDirection: desc) { id title space { id } created start end state link }` [116] | JSON (GraphQL) | No formal ToS page found [116]; title + proposal link only | **No API key: 100 requests/minute**; key: 200,000/month **[verified 09-12-26: docs.snapshot.box/tools/api/api-keys]** |
+| `status.arbitrum.io`, `status.optimism.io` (05a rows) | `status-arbitrum`, `status-optimism` | `GET /v3/summary.json` [147] | JSON, real top-level keys `generalNotices`, `page` / `page` (05a probe) | unchanged (05a) | Real shape differs from the research shape: Q-B7 |
+
+### 2. XML parsing safety (decision 12, untrusted XML)
+
+Every XML body (SEC, Fed, CFTC, BLS, ECB, rekt.news, GitHub releases) is untrusted input. Rule, in this order, inside one new pure module `api/data/pair_trading/headlines_xml.py` (no network, no I/O):
+
+1. **Size cap before reading:** the adapter reads the body through `httpx` streaming and stops at `MAX_FEED_BYTES = 2_000_000` (named constant); a longer body is rejected as `source_unavailable` with closed reason `feed-too-large`, nothing written. `Content-Length` above the cap rejects without reading.
+2. **Reject before parse:** the raw bytes (after an optional UTF-8 BOM) are searched case-insensitively for `<!DOCTYPE` and `<!ENTITY`; any hit rejects the body (`feed-has-doctype`), so no entity, external entity, DTD or parameter entity reaches a parser. Valid RSS 2.0 and Atom need no DOCTYPE.
+3. **Parser: standard library `xml.etree.ElementTree.fromstring` (expat).** No new dependency: `api/pyproject.toml` has no XML parser; `lxml` is in `api/uv.lock` only as a transitive dependency of `pytrends` (not a direct dependency, and it resolves entities by default: not used); `defusedxml` and `feedparser` are not in the lock. The venv runs Python 3.12.14 with expat 2.8.3 (2.4.1+ carries expat's own billion-laughs and amplification protection), and step 2 removes entity declarations before expat sees them. Adding `defusedxml` would be a stop-and-ask (not recommended; Q-B12 not needed unless the owner wants it).
+4. **Allow-list projection:** RSS `channel/item/{title, link, pubDate, guid, category}`; Atom (`http://www.w3.org/2005/Atom`) `entry/{title, link[@rel="alternate" or no rel]/@href, published, updated, id, category/@term}`. Everything else (description, content, summary, media, any score or rating element) is dropped before anything is written. `category` values go to `source_tags` for tagging only (05a rule), never into the response.
+5. **Malformed or unknown shape** (`ParseError`, no `rss/channel` and no Atom `feed`) -> `source_unavailable`, closed reason `feed-format`, nothing written; the host's runtime disabled marker follows Q-B6.
+6. Text fields: whitespace-normalised, markup removed, title capped at 300 characters; times parsed RFC 822 (RSS) / RFC 3339 (Atom) to UTC; an unparseable time drops that item, not the feed.
+
+### 3. Step-to-code map onto the 05a modules
+
+| 05b part | 05a module (main `916f1a58`) | 05b change |
+|---|---|---|
+| Lanes | `api/models/pair_trading/headlines.py` (`HeadlineItem.lane` = `publisher` / `exchange-announcement` / `service-status`) | add `official` and `protocol` (CR-P05-10); additive only (Phase 07 compatibility rule) |
+| XML feeds | none (05a JSON only) | new `api/data/pair_trading/headlines_xml.py` (section 2) and `api/data/pair_trading/headlines_feeds.py` (gate -> `budget.acquire` -> request -> `budget.report` in `finally`, same order as `announcements_bybit.py`; UA header for SEC/BLS from env, never logged; conditional GET with stored `ETag` / `Last-Modified`, a 304 parses nothing) |
+| JSON sources | `status_incidents.py` (shape table `SHAPES`) as the pattern | new `api/data/pair_trading/headlines_json.py`: GDELT artlist, GitHub advisories, Snapshot GraphQL, SEC submissions; one shape function each, allow-list, unknown shape -> `feed-format` |
+| Status v3 fix | `status_incidents.py` `_summary_v3`, `headlines_jobs.FORMAT_DISABLED` | per Q-B7: new shape from the probe-captured keys, remove the two ids from `FORMAT_DISABLED` |
+| Disabled marker | `headline_store.disabled(sid)`, `headlines/disabled/<id>.json` | per Q-B6: marker carries `disabled_at`; expires after `DISABLED_RETRY_S = 86400` (one retry request a day) |
+| Tagging | `headline_tagging.py`, `headline_tag_rules.json` (`proposed`) | no code change; `source_tags` rows for repo -> coin (GitHub) and space -> coin (Snapshot); owner review -> `status: reviewed` (section 6) |
+| Clustering | `headline_dedupe.py` | publisher-lane cross-source story (GDELT + rekt.news) now real; official/protocol lanes never merge with other lanes |
+| Jobs | `headlines_jobs.py` (`CADENCE_S`, `collector_jobs()` already registered via `PHASE05A_JOB_FACTORIES`) | new fetch jobs per 05b source; no `collector_jobs.py` edit needed |
+| Analytics/API | `api/analytics/pair_trading/headlines.py`, `api/routers/pair_trading/headlines.py` | `lane` filter accepts the new values; `coin_state` covers them; official items with no tagged coin get `scope = market-wide` (CR-P05-10); `announcement_events` unchanged (exchange-announcement only) |
+| Seed | `api/scripts/pair_trading_seed/headlines.py` | items for each new lane; guarded `append_new_item()` for the E2E refresh |
+| Probe | `api/scripts/pair_trading_probe_headlines.py` | add the 05b hosts (section 9) |
+| Accuracy | none | new `api/scripts/pair_trading_headline_accuracy.py`, `fixtures/headlines/accuracy/**` |
+| Web (AC-10) | none (05a no UI) | `web/lib/types/pair-trading/headlines.ts`, `web/lib/api/pair-trading/headlines.ts`, `web/components/pair-trading/headlines/**`, mount in `layout.tsx` |
+
+### 4. Ordered TDD steps (05b; `PT=api/tests/pair_trading`; each test file red first, then green; targeted runs only per step)
+
+F-rules: F-1 registry, F-2 chart health, F-3 storage (`cache.cache_root()`, atomic writes), F-4 telemetry (`_status`, `_budget`, closed reasons), F-5 runtime (collector jobs, `budget.acquire/report`, owner restart), F-6 data root, F-7 web (`<ChartStatus />`, tokens), F-8 owner rules (free, keyless, targeted tests, full gates once).
+
+0. **Step 0 (05b RESEARCH remainder, docs only).** Ingest Main's probe output (section 9) into recorded-shape fixtures (shape keys only, synthetic titles; no UA value); confirm `@playwright/test` (`^1.48.0`) `page.clock` for the refresh scenario; confirm the guard scan scope for XML fixtures under `fixtures/headlines/` (05a 0.5 covered JSON). Record the baseline on the base commit. F-8.
+1. **Models (CR-P05-10).** `api/models/pair_trading/headlines.py`. Test first `$PT/test_headline_models.py`: new lanes accepted; `event_type` still only on `exchange-announcement`; `market-wide` allowed on `official`; no score/severity field. Gate: that file. F-2, F-8.
+2. **XML safety.** `api/data/pair_trading/headlines_xml.py`. Test first `$PT/test_headline_xml.py`: RSS and Atom allow-list; DOCTYPE, ENTITY, billion-laughs and external-entity bodies rejected before parse; oversize rejected; unknown elements and a planted `<score>` dropped; bad time drops one item; malformed -> `feed-format`. Gate: that file. F-4, F-8.
+3. **XML adapters.** `api/data/pair_trading/headlines_feeds.py` (sec-press, sec-filings, fed-press, fed-speeches, cftc-press, bls-latest, ecb-press, rekt-news, github-releases). Test first `$PT/test_headline_feeds.py`: no client for a pending/unapproved source; refusal by `budget.acquire` sends nothing; `budget.report` in `finally`; 304 parses nothing and keeps validators; 403/429 reported (`BACKOFF_S`); SEC/BLS request carries the UA read from env, a missing env var -> `source_unavailable` reason `user-agent-missing` and no request; the UA value never appears in status, logs or stored files (assert on `caplog` and the cache tree). Gate: that file. F-3, F-4, F-5.
+4. **JSON adapters.** `api/data/pair_trading/headlines_json.py` (gdelt-crypto, github-advisories, snapshot-governance, sec-submissions). Test first `$PT/test_headline_json_sources.py`: recorded shapes; `severity` and any score dropped before storage; Snapshot query built from the reviewed space list only; GitHub `retry-after` honoured by reporting it; unknown shape -> `feed-format`. Gate: that file. F-4, F-5.
+5. **Status v3 shape (Q-B7).** `status_incidents.py`, `headlines_jobs.FORMAT_DISABLED`. Test first `$PT/test_status_incidents.py`: the probe-captured key set parses; the old research shape no longer assumed. Gate: that file. F-4.
+6. **Store: disabled-marker expiry + validators (Q-B6).** `headline_store.py`. Test first `$PT/test_headline_store.py`: marker older than 24 h -> one retry allowed; fresh marker blocks; validators stored atomically under `cache_root`. Gate: that file + `--setup-show` isolation. F-3.
+7. **Tagging and clustering data.** `headline_tag_rules.json` (`source_tags` for repos and spaces), `headline_dedupe.py` constants unchanged unless the sample says otherwise. Test first `$PT/test_headline_tagging.py`, `$PT/test_headline_dedupe.py`: repo/space source tag tags its coin; GDELT + rekt.news same story -> one `story_id`, earliest shown; official never merges with publisher. Gate: those files.
+8. **Jobs.** `headlines_jobs.py`: one job per 05b source at the section 8 cadences (>= 60 s; 300-1800 s), one failing source never stops others. Test first `$PT/test_headline_jobs.py` (+ `$PT/test_collector.py` unchanged pin still green). Gate: both. F-5.
+9. **Config rows (CR-P05-11, CR-P05-12).** `sources.json` (new rows; `snapshot-governance` transferred from 07, Q-grant), `budget_shares.json` (section 8 rows, `added_by` "05"). Pins by transfer: `$PT/test_sources_gate.py` (`PHASE05B_APPROVED_IDS`), `$PT/test_budget.py` (host set + sec.gov rows sum <= 60/min). Gate: those files. F-1, F-5, F-8.
+10. **Analytics + API.** `api/analytics/pair_trading/headlines.py`, `api/routers/pair_trading/headlines.py`. Test first `$PT/test_headline_states.py`, `$PT/test_headline_router.py`, `$PT/test_announcement_events.py` (official/protocol items yield no event record), `$PT/test_announcement_coverage.py`. Gate: those files. F-2.
+11. **No-verdict.** `api/tests/pair_trading/no_verdict.py` seeded requests `{"lane": "official"}`, `{"lane": "protocol"}`, `{"lane": "publisher"}`. Gate: `$PT/test_no_verdict_contract.py` + the three existing guards unmodified. F-2.
+12. **Seeder.** `api/scripts/pair_trading_seed/headlines.py` (each lane, a three-source publisher story, a round-up, one coin per empty state; `append_new_item()` guarded by `COMPARISON_E2E=1` and the E2E cache root). Test first `$PT/test_seed_headlines.py`. Gate: that file. F-3, F-6.
+13. **Web types + client + components.** `web/lib/types/pair-trading/headlines.ts`, `web/lib/api/pair-trading/headlines.ts`, `web/components/pair-trading/headlines/{HeadlinesLane,HeadlineList,RefreshControl,CoinStatePhrase}.tsx`. Vitest first under `web/components/pair-trading/headlines/__tests__/` (section 5). Gate: `pnpm --filter web test -- headlines`. F-2, F-7.
+14. **Mount + styles.** `web/app/pair-trading/layout.tsx` (one mount, by transfer), styles appended to `web/app/pair-trading/pair-trading.css` (grant, Phase 03 holder). Gate: `pnpm --filter web exec tsc --noEmit --incremental false`, `cd web && pnpm build:islands`. F-7.
+15. **E2E.** `web/e2e/pair-trading-headlines.spec.ts`. Gate: `cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-headlines` (section 5). F-7.
+16. **Accuracy (AC-11).** Section 6 procedure; `api/scripts/pair_trading_headline_accuracy.py`; test first `$PT/test_headline_accuracy.py`. Gate: that file. F-8.
+17. **Owner-PC.** Probe on a data copy (section 9, run by Main), preview (section 10), merge, `sync-main.ps1`, owner restarts the Pair collector (F-5) **and** `mysite-api` (owner-approved; backlog `api-restart-after-merge_NOTE_09-12-26.md`), checks each 05b row reaches `ok` (or its approved `source_unavailable` with notice). F-5, F-6.
+18. **Close.** Full gates once (the 05b validate-contract lists them); proposed `all-data-sources.md` text handed to Main.
+
+### 5. AC-10 refresh UI and E2E (smallest UI)
+
+- **Where:** one `<HeadlinesLane />` in `web/app/pair-trading/layout.tsx`, after `{children}` inside `UniverseProvider` (reads the leg selection); a `<details open>` block so a narrow screen collapses it. No page, no tab, `views.ts` and `SectionNav.tsx` untouched.
+- **Content:** one named list per lane that has an approved source (Exchange announcements, Official, Publishers, Protocol, Service status); each item: source label, time, title (in a `data-source-text` element), outbound link (full window, no framing: ECB rule), tagged coins with the rule shown, "also reported by N other sources", neutral `event_type`, "market-wide" marker; "all coins / my two legs" filter (`pair_scope`); hide round-ups; the per-coin state phrase when a list is empty. Attribution line naming GDELT (with link), the Fed Board, the ECB and the other sources (terms in section 1).
+- **Refresh:** default 300 s; choices 60, 120, 300, 600, 900 s in `localStorage` key `pt-headlines-refresh-s` (not the URL); shows "Updated <time>" (last successful poll) and "Collected <time>" (`last_collected_at`) separately; a failed poll keeps the data and shows the failure.
+- **ChartStatus (F-2/F-7):** each list header mounts `<ChartStatus health={data.chart_health} source=... fetchedAt=... testId="pt-headlines-status-<lane>" />`.
+- **Paper/Dusk tokens:** `--ink-*` text, `--sh-rule*` rules, `--control-rule` controls, `--sp-*` / `--fs-*` spacing and type, scoped under `.pt-section`; no colour literal; colour never carries a verdict.
+- **Vitest:** fake timers (new item after one interval; interval change applies on the next tick; choice survives reload); three state phrases; dedupe count; round-up hide; failed poll keeps data; copy check (no listed word outside `data-source-text`).
+- **E2E (`COMPARISON_E2E=1`):** lane visible on `/pair-trading` and `/pair-trading/pair`; with `page.clock`, `append_new_item()` run from the spec against the E2E cache root, the new item appears after one interval without reload (no browser-side API mock); interval change; last-update time; three states; one story with its count; round-ups hidden; lanes named separately; no sentiment/importance mark. `pairs.spec.ts` and earlier Pair Trading specs unmodified.
+
+### 6. AC-11 accuracy sample procedure
+
+1. **Rules review (owner):** the planner produces a one-page table from `headline_tag_rules.json` (status `proposed`): every universe coin with `ordinary_word_ticker` / `ordinary_word_name` true, its supporting phrases, and every coin with no rule able to fire. The owner confirms or corrects; the file becomes `status: reviewed`, its hash recorded in the report. Changing it later is the explicit `--retag` path (decision 5).
+2. **Development sample:** 05a live Bybit titles + the first days of 05b titles; used only to set rules (not evaluated).
+3. **Evaluation sample:** real titles collected **after** the reviewed hash, from all approved sources; at least 500 titles; the window is extended until every ordinary-word coin appears in at least one title (as the coin and, where real examples exist, as the ordinary word); date range, size and hash recorded.
+4. **Labels:** drafted by an agent that does not see the tagger output (which coins each title is about), stored next to the sample (Q-B8 decides committed fixtures vs cache root); the owner confirms once; confirmation recorded with the sample hash.
+5. **Measurement:** `api/scripts/pair_trading_headline_accuracy.py` writes share of produced tags correct, share of labelled mentions missed, and the list of wrong tags on ordinary-word coins, with sample date, size, hash and rules hash. `$PT/test_headline_accuracy.py` asserts that list is empty. A wrong tag tightens the rule (hash changes) and repeats on a fresh sample; both runs recorded. No pass mark is invented for the two shares.
+
+### 7. Blast radius and shared files
+
+- **New (05b registry rows, written by PVL):** `api/data/pair_trading/headlines_xml.py`, `headlines_feeds.py`, `headlines_json.py`; `api/scripts/pair_trading_headline_accuracy.py`; `api/tests/pair_trading/test_headline_xml.py`, `test_headline_feeds.py`, `test_headline_json_sources.py`, `test_headline_accuracy.py`, `fixtures/headlines/**`; `web/lib/types/pair-trading/headlines.ts`, `web/lib/api/pair-trading/headlines.ts`, `web/components/pair-trading/headlines/**`, `web/e2e/pair-trading-headlines.spec.ts`.
+- **Phase 05 own files edited:** the 05a modules in section 3, `headline_tag_rules.json`, probe and seed scripts and their tests.
+- **By transfer (own lines):** `sources.json`, `budget_shares.json`, `test_sources_gate.py`, `test_budget.py`, `no_verdict.py`, `web/app/pair-trading/layout.tsx` (registry line 64: 05 mounts the lane).
+- **Grants needed (owner):** G-a `web/app/pair-trading/pair-trading.css` (Phase 03 holder; append-only lane styles); G-b `sources.json` row `snapshot-governance` (`phase` "07" -> "05", approval set); G-c one line each in `api/tests/tooling_guards/test_freshness_coverage_guards.py` / `web/lib/__tests__/freshness-coverage-guard.test.ts` if the new lane container trips the chart-container guard (Phase 08 Q4 precedent).
+- **Not touched:** `budget.py`, `collector.py`, `collector_jobs.py`, `dataset_registry.py`, `supervisor_adapters.py`, `deploy/**`, `.github/**`, `api/pyproject.toml`, `uv.lock`, `views.ts`, `SectionNav.tsx`, earlier E2E specs.
+- **Risks:** UA leakage (tests assert absence); a feed format change disables only that source; GitHub keyless 60/hour shared per IP with any other local GitHub caller (none known [INFERENCE]); BLS/SEC blocking undeclared clients.
+
+### 8. Budget math per host (rows `added_by` "05", ~10% share, cadence >= 60 s)
+
+| Host | Documented limit | Share row | 05b load (calls) | Load / min | Use of share |
+|---|---|---|---|---|---|
+| `www.sec.gov` | 10 req/s = 600/min (pool with data.sec.gov) [131] | 40 / 60 s | press RSS 1 / 300 s + 2 Atom (8-K, S-1) / 600 s | 0.40 | 1.0% |
+| `data.sec.gov` | same pool | 20 / 60 s (sum 60 = 10% of 600) | Q-B10: 0 at start (row only); max 5 CIKs / 1800 s | 0 (max 0.17) | 0-0.8% |
+| `www.federalreserve.gov` | undocumented, 1 req/s assumed [23] | 6 / 60 s | 2 feeds / 300 s | 0.40 | 6.7% |
+| `www.cftc.gov` | same assumption | 6 / 60 s | Q-B1: 0 while feeds are disabled (else 2 / 600 s = 0.20) | 0 | 0% |
+| `www.bls.gov` | same assumption | 6 / 60 s | 1 / 300 s | 0.20 | 3.3% |
+| `www.ecb.europa.eu` | same assumption | 6 / 60 s | 1 / 300 s | 0.20 | 3.3% |
+| `api.gdeltproject.org` | API throttle text 1 / 5 s = 12/min [unverified: probe] | 1 / 60 s | 1 / 900 s | 0.07 | 6.7% |
+| `rekt.news` | undocumented, 0.5 req/s assumed [23] | 3 / 60 s | 1 / 300 s | 0.20 | 6.7% |
+| `github.com` | undocumented web feed, 1 req/s assumed [23] | 6 / 60 s | Q-B3: 10 repos / 900 s | 0.67 | 11.1% |
+| `api.github.com` | 60 / 3600 s keyless [verified] | 6 / 3600 s | 1 / 1800 s = 2 / hour | 0.03 | 33% of the 10% share (3.3% of the documented limit) |
+| `hub.snapshot.org` | 100 / 60 s keyless [verified] | 10 / 60 s | 1 batched query / 300 s | 0.20 | 2.0% |
+
+05b total about 2.4 requests/min (about 3,400/day) across 11 hosts, every host far under its ~10% share; with 05a (Bybit 0.33/min of 600/min including paging worst case 0.4, 4 live status hosts 0.2/min each) the headline lane stays under 4 requests/min. Probes: 13 calls once (section 9).
+
+### 9. Probes (one read-only call per host, run by Main on a data copy, through that copy's ledger)
+
+`uv run --project api python -m api.scripts.pair_trading_probe_headlines --cache-root <data copy> --phase 05b` after step 17's probe extension, or the same calls by hand: `www.sec.gov/news/pressreleases.rss` (env UA), `data.sec.gov/submissions/CIK<one Q-B10 CIK>.json` (only if Q-B10 picks any), `www.federalreserve.gov/feeds/press_all.xml`, `www.cftc.gov/RSS/RSSGP/rssgp.xml` (expect disabled), `www.bls.gov/feed/bls_latest.rss` (env UA per Q-B2), `www.ecb.europa.eu/rss/press.html`, one GDELT artlist with the Q-B5 query, `rekt.news/rss/feed.xml`, one `github.com/<repo>/releases.atom`, `api.github.com/advisories?per_page=1`, one Snapshot proposals query, and `status.arbitrum.io` / `status.optimism.io` `/v3/summary.json` again to capture the full key tree (Q-B7). Output: status code, content type, root element / top-level keys, item count, the presence of DOCTYPE; no body text, no UA value. 13 calls in total. A host whose shape differs from its fixture stays off (05a rule).
+
+### 10. Preview
+
+On a data copy after gates: API `uvicorn` on `100.112.66.11:8150`, web on `100.112.66.11:3150`, env `SCREENER_REFRESH_WORKER=0`, `PAIR_TRADING_COLLECTOR=0`, `SCREENER_CACHE_ROOT=<copy>`; owner opens `/pair-trading` and `/pair-trading/pair`, reads each lane, sets "my two legs", changes the interval and waits one update, opens an ordinary-word coin's state, hides round-ups, opens one official link and one GDELT link, checks the status panel rows for the 05b sources.
+
+### 11. Proposed contract changes (not written into the REF; PVL writes them after owner answers)
+
+- **CR-P05-10 (REF 11.1):** `HeadlineItem.lane` adds `official` (SEC, Fed, CFTC, BLS, ECB) and `protocol` (GitHub releases, GitHub advisories, Snapshot); `publisher` = GDELT, rekt.news. An `official` item tagging no universe coin has `scope = market-wide`; `event_type` stays None outside `exchange-announcement`.
+- **CR-P05-11 (REF 6, sources.json):** rows `sec-press`, `sec-filings`, `sec-submissions`, `fed-press`, `fed-speeches`, `cftc-press`, `bls-latest`, `ecb-press`, `gdelt-crypto`, `rekt-news`, `github-releases`, `github-advisories` approved 2026-12-09 (collect, retain, display; `retain_raw` no); `snapshot-governance` transferred 07 -> 05 and approved; `stale_after_seconds` = 3 x cadence.
+- **CR-P05-12 (REF 9, budget_shares.json):** the 11 rows of section 8; `www.sec.gov` + `data.sec.gov` shares sum to 60 / 60 s; `budget.py` untouched.
+- **CR-P05-13 (REF 11.1, decision 13 superseded for 05b):** metadata only for every 05b source: `summary` None, no description/body/release notes/advisory text stored; source-supplied ratings (`severity`, scores) dropped before storage.
+- **CR-P05-14 (store):** runtime disabled marker carries `disabled_at` and expires after 24 h (Q-B6).
+- **CR-P05-15 (decision 12):** XML rule of section 2 (stdlib ElementTree, size cap, reject-before-parse, allow-list); no new dependency.
+- **CR-P05-16 (F-1):** 05b keeps the `pair_trading_collector` DatasetSpec (CR-P05-8 reuse); the lane's health comes from `HeadlinesResponse.chart_health` + `sources`; no `dataset_registry.py` edit (Q-B11).
+
+### 12. Owner questions (05b short form, each with a recommended option)
+
+1. **Q-B1 CFTC feeds are disabled by the CFTC since October 2026.** **Recommended:** keep the `cftc-press` row approved but build the source off (`FORMAT_DISABLED`-style, notice "feed disabled by publisher"); the daily marker retry (Q-B6) picks it up when the CFTC re-enables. Alternative: drop CFTC from 05b.
+2. **Q-B2 BLS screens undeclared clients.** **Recommended:** send the same declared User-Agent read from `SEC_EDGAR_USER_AGENT` to `www.bls.gov` (no new env name, value never stored); if the probe still gets "Access Denied", BLS stays off. Alternative: drop BLS.
+3. **Q-B3 GitHub releases.atom repo list.** **Recommended:** at most 10 repos, one per universe coin with a canonical node/protocol repo, e.g. `bitcoin/bitcoin`, `ethereum/go-ethereum`, `anza-xyz/agave`, `OffchainLabs/nitro`, `ethereum-optimism/optimism`, `MystenLabs/sui`, `aptos-labs/aptos-core`, `near/nearcore`; the planner derives the final list from the universe at step 7 and you confirm it.
+4. **Q-B4 Snapshot spaces.** **Recommended:** only spaces of universe coins, e.g. `aave.eth`, `uniswapgovernance.eth`, `arbitrumfoundation.eth`, `opcollective.eth`, `lido-snapshot.eth`, `ens.eth`; final list from the universe at step 7, you confirm.
+5. **Q-B5 GDELT query.** **Recommended:** `(bitcoin OR ethereum OR crypto OR cryptocurrency OR stablecoin OR "crypto exchange") sourcelang:english`, `timespan=15min`, `maxrecords=75`, title + link + time + domain only.
+6. **Q-B6 disabled-marker expiry.** **Recommended:** 24 h expiry, one retry request a day per disabled host; a still-bad body re-latches. Alternative: keep the permanent latch (clear by deleting the file).
+7. **Q-B7 Arbitrum/Optimism format.** **Recommended:** Main captures the full key tree in the 05b probe; 05b adds a third shape only if the body carries incident name, status and times; otherwise both stay off and the rows are set `pending`.
+8. **Q-B8 labelled sample location.** **Recommended:** commit titles + labels + links (no body) under `api/tests/pair_trading/fixtures/headlines/accuracy/` so `test_headline_accuracy.py` runs in CI. Alternative: keep under the cache root; the test then skips off the PC.
+9. **Q-B9 `headline_tag_rules.json` review.** **Recommended:** review only the one-page table of section 6.1 (ordinary-word coins, supporting phrases, uncollectable coins); answer "approve" or list corrections.
+10. **Q-B10 SEC scope.** **Recommended:** `www.sec.gov` press releases RSS + current 8-K and S-1 Atom; `data.sec.gov` row added but no job until you name CIKs (for example crypto ETP trusts).
+11. **Q-B11 DatasetSpec.** **Recommended:** reuse `pair_trading_collector` (CR-P05-16), no `dataset_registry.py` edit.
+12. **Q-B12 grants.** **Recommended:** grant G-a (`pair-trading.css` append), G-b (`snapshot-governance` row 07 -> 05) and G-c (one guard line each if tripped).
