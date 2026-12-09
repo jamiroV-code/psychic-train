@@ -175,8 +175,14 @@ def read_validators(source_id: str) -> dict:
     return dict((_read_json(root() / "validators" / f"{source_id}.json") or {}).get("urls", {}))
 
 
-def write_validators(source_id: str, by_url: dict) -> None:
-    _write_json({"urls": by_url}, root() / "validators" / f"{source_id}.json")
+def read_cursor(source_id: str) -> int:
+    """Index of the next url a rotating multi-url feed reads (stored with its validators); 0 when none."""
+    c = (_read_json(root() / "validators" / f"{source_id}.json") or {}).get("cursor", 0)
+    return c if isinstance(c, int) and c >= 0 else 0
+
+
+def write_validators(source_id: str, by_url: dict, cursor: int = 0) -> None:
+    _write_json({"urls": by_url, "cursor": cursor}, root() / "validators" / f"{source_id}.json")
 
 
 def prune(now: datetime, keep_days: int = KEEP_DAYS) -> int:
