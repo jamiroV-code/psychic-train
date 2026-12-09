@@ -3,15 +3,15 @@ name: research:step-01-bitemporal-lakehouse-spec
 description: "Step 1 SPEC of the quant-platform roadmap: canonical bitemporal lakehouse (DuckDB + DuckLake, SQLite WAL catalog, immutable partitioned Parquet), deep retention and ingestion upgrades (ALFRED, deep OHLCV, immutable snapshots + first_seen_audit, Hyperliquid universe incl. delisted), research-worker process isolation with Windows/DuckDB rules, a zero-lookahead CI canary, and the Step 1 hard exit gate."
 keywords: step 1, lakehouse, bitemporal, ducklake, duckdb, parquet, sqlite wal, alfred, fred vintages, ohlcv retention, gap-kept, first_seen_audit, snapshots, hyperliquid universe, isDelisted, survivorship, research worker, experiments.sqlite3, ntfs, causal canary, lookahead
 date: 09-12-26
-revision: r4 (09-12-26) — addendum A1: sixth lake dataset `lake_perp_mirror` (b5, G6b), so every lake write stays in Step 1 (Step 5 Q2 = A). r3: owner decisions 1–6 after validator r2 PASS
+revision: r5 (09-12-26) — addendum A2: in-process lake gate so Step 2's catalog `READ_ONLY` reads in `mysite-api` never overlap maintenance's Python `sqlite3` window (M7, G8). r4: addendum A1: sixth lake dataset `lake_perp_mirror` (b5, G6b), so every lake write stays in Step 1 (Step 5 Q2 = A). r3: owner decisions 1–6 after validator r2 PASS
 status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on D-39 approval (governance-d39-d42-draft.md).
 ---
 
 # Step 1: Canonical bitemporal lakehouse
 
 **STATUS: VALIDATED-DRAFT (PENDING POST-MERGE SYNC)** — validator r2 PASS (0 CRITICAL, 0 HIGH); owner decisions
-1–6 applied (09-12-26). Addendum A1 (r4) adds `lake_perp_mirror` (b5, gate G6b); it re-checks no earlier gate and
-weakens no invariant. Every `[POST-MERGE SYNC]` tag must be re-checked against main after the Narrative and Pair
+1–6 applied (09-12-26). Addendum A1 (r4) adds `lake_perp_mirror` (b5, gate G6b); addendum A2 (r5) adds the
+in-process lake gate (M7) for Step 2's catalog reads. Neither re-checks an earlier gate nor weakens an invariant. Every `[POST-MERGE SYNC]` tag must be re-checked against main after the Narrative and Pair
 Trading merges, before PLAN.
 
 ## Summary
@@ -437,12 +437,14 @@ reports lake size; above 5 GB it returns a `warning`.
 Daily, in this order, under `lake/.writer.lock`:
 1. With the DuckDB lake connection: `ducklake_merge_adjacent_files`, `ducklake_expire_snapshots` older than 30 days,
    `ducklake_cleanup_old_files` older than 7 days. (No inlined-data flush: inlining is off.)
-2. **Detach and close every DuckDB lake connection in the process.** Only then open `catalog.sqlite3` with Python
-   `sqlite3` (two SQLite libraries never touch the file at once inside one process):
+2. **Detach and close every DuckDB lake connection in the process**, readers included: maintenance takes the
+   in-process lake gate exclusively (M7), which stops new attaches and waits for every open `READ_ONLY` connection
+   in `mysite-api` (Step 2 catalog reads) to close. Only then open `catalog.sqlite3` with Python `sqlite3` (two SQLite
+   libraries never touch the file at once inside one process):
    `PRAGMA wal_checkpoint(PASSIVE)` (a busy result is logged, never fatal; `TRUNCATE`/`RESTART` are not used because
    reader processes may hold read marks), then an online backup with the SQLite backup API to
    `backups/lake/catalog-<YYYYMMDD>.sqlite3` (keep 14).
-3. Re-attach on the next job.
+3. Release the gate; re-attach on the next job or read.
 
 Compaction changes files, never rows: the row-multiset hash of each table is equal before and after (gate G2). Causal
 reproducibility relies on in-row `knowledge_ts_utc` and `run_seq`, not on retained DuckLake snapshots.
@@ -455,7 +457,7 @@ reproducibility relies on in-row `knowledge_ts_utc` and `run_seq`, not on retain
 
 | Process | lake catalog / data | `archive/` | `experiments.sqlite3` | `supervisor.sqlite3` | `direction/history.sqlite3` | `cache/` |
 |---|---|---|---|---|---|---|
-| `mysite-api` HTTP routes | none | none | none | existing use | existing use | existing use |
+| `mysite-api` HTTP routes | none (Step 1); **Step 2 catalog router only: `READ_ONLY` through `catalog_store`, under the shared lake gate (M7, addendum A2)** | none | none in Step 1; Step 2 catalog router: enqueue/read jobs through `experiments_queue.py` (Step 2 A2) | existing use | existing use | existing use |
 | `mysite-api` FreshnessSupervisor lake jobs | writer (holds `.writer.lock` per job) | write-once | none | existing store + `first_seen_audit` | none | read only (`lake_perp_mirror` also reads `perp_root()` through the perp readers only; never writes there) |
 | `lake_backfill_ohlcv.py` (manual CLI) | writer (holds `.writer.lock`; fails fast if busy) | none | none | **never** | never | **never** (instrument list from `watchlist.json` + `BENCHMARK_SYMBOLS` + `pairs_universe.json`; no list, read or write of `cache/ohlcv/`) |
 | `install_duckdb_extensions.py` (one-time CLI) | none | none | none | never | never | never |
@@ -522,6 +524,15 @@ installed only by `install_duckdb_extensions.py` (machine bootstrap) and the CI 
 M6. `[SPIKE]` before PLAN freezes: two processes (writer appending every 1 s, worker reading every 0.2 s) for 10 min
 on Windows: zero failed commits after DuckLake's retries, zero reader errors, catalog WAL < 64 MB. This is a one-off
 spike, not a CI test (CI runs the short burst in G7).
+M7. **In-process lake gate (addendum A2).** Every DuckDB lake connection in a process (writer or `READ_ONLY`) is
+created only through `catalog_store` context managers that hold a reference-counted reader/writer gate
+(`catalog_store._LAKE_GATE`, one per process). Normal use holds it **shared**; `lake_maintenance` step 2 takes it
+**exclusive**: new attaches wait, in-flight connections drain. Bounds: maintenance waits at most 30 s for the drain,
+otherwise it skips that day's checkpoint and backup, logs `maintenance_readers_busy` and returns `warning` (never
+opens Python `sqlite3` with a DuckDB lake connection open); a reader that finds the gate exclusive waits at most 5 s,
+then raises `LakeBusy` (the Step 2 catalog reports `state="unavailable"`, reason `lake_maintenance`). The exclusive
+window holds only the `PASSIVE` checkpoint and the backup. Different processes are not gated (SQLite handles
+multi-process access; the hazard is two SQLite libraries inside one process).
 
 ---
 
@@ -634,7 +645,7 @@ Clean baseline on `main`: the nine residual pytest failures and the Windows `bas
 | G6 Universe | `test_hl_universe_adapter.py` (recorded fixture with ≥ 2 `isDelisted: true` entries incl. a `k`-prefixed name) | Every entry, delisted included, appears with `listed` 1.0/0.0; a name removed next day ⇒ `absent`; raw archive write-once; `ohlcv:` and `universe:` series of the same coin share the normalised instrument; `hyperliquid_narrative_adapter.parse_tickers` on the same fixture still excludes delisted `[POST-MERGE SYNC]`. |
 | G6b Perp mirror | `test_lake_perp_mirror.py` (fixture perp root via `SCREENER_PERP_ROOT`, `deny_network`) | Exactly 10 series (6 funding, 2 impact spread, 2 oracle) with the classes above; re-run with unchanged stores inserts 0 rows; one appended forward event ⇒ exactly 1 new `ok` row with commit-time knowledge; `backfill` rows only before `first_live_mirror`, a late store backfill after it is a live row; a conflicting-rate instant ⇒ one `provider_flagged` `NULL`; torn/malformed lines never become values; each `impact_spread_bps` equals `scan_snapshots` for that day exactly and an open day has no row; `as_of(…, availability='exchange_close')` on funding or oracle raises `ValueError`; a `StoreIntegrityError` fixture ⇒ run `error`, 0 rows; `perp_root()` tree hash (bytes + mtimes) unchanged. |
 | G7 Isolation | `test_research_worker.py` (fast) + static guard; `lake_soak.py` (manual) | Static: worker and queue modules reference no `supervisor.sqlite3`, `SupervisorStore`, `direction_store`, `history.sqlite3`, network module or `INSTALL` (fails red on a planted reference). Fast CI burst (≤ 15 s, fixed seed): writer + worker processes, 0 failed commits, 0 reader errors, 0 surfaced `database is locked`, every queued `lake_probe` done exactly once, lease takeover after a killed worker (fake clock). The 120 s–10 min contention run is `lake_soak.py`, run by hand (and by the M6 spike), not by `pytest api/`. |
-| G8 NTFS | `test_catalog_store.py` (Windows marker on the PC; injected `PermissionError` on Linux CI) | A file held open by a reader is not deleted by cleanup, no exception escapes, it is deleted on the next run after release; maintenance never opens the catalog with Python `sqlite3` while a DuckDB lake connection is open in-process (asserted by instrumentation); `wal_checkpoint` is `PASSIVE`; the writer lock is released by process death (child process killed ⇒ next writer acquires immediately). |
+| G8 NTFS | `test_catalog_store.py` (Windows marker on the PC; injected `PermissionError` on Linux CI) | A file held open by a reader is not deleted by cleanup, no exception escapes, it is deleted on the next run after release; maintenance never opens the catalog with Python `sqlite3` while a DuckDB lake connection is open in-process (asserted by instrumentation), **including under 8 concurrent `READ_ONLY` reader threads looping through `catalog_store` during maintenance: zero overlap recorded, readers during the window either wait or get `LakeBusy`, a reader held open past 30 s makes maintenance skip with `maintenance_readers_busy` (M7)**; `wal_checkpoint` is `PASSIVE`; the writer lock is released by process death (child process killed ⇒ next writer acquires immediately). |
 | G9 Canary | `test_causal_canary.py` | All assertions in (d) pass with max diff exactly `0.0`; N1–N5 each fail red as specified; never skipped; ≤ 60 s. |
 | G10 Guards | full `api/tests/tooling_guards/` + `pnpm --filter web test -- freshness-coverage-guard` | All green; the only diff in `test_freshness_coverage_guards.py` is the D-39 allowlist entries and the new lake guard; `LEGACY_*` allowlists unchanged; `VALID_DOMAINS` gains exactly `research_lake`; web guard file unchanged. |
 | G11 Rollback | `test_lake_rollback.py` | With every lake system turned off (default), and again with `lake/` deleted: JSON responses of every page router in `PAGE_ROUTER_CONTRACTS` (seeded E2E cache) are byte-identical to a pre-Step-1 baseline; `/api/freshness/summary` differs only by the `research_lake` domain entry, whose datasets report the existing turned-off state (`turned_off_manual`, not degraded, not overdue, no alert); no lake, archive or queue file is created. |
@@ -654,6 +665,7 @@ All five r2 open questions are resolved; none remain for Step 1.
 | 3 | Raw payloads | Parsed-cache snapshots accepted for Step 1; adapters untouched; on-chain drift > 14 days is an accepted gap. | b3 |
 | 4 | `exchange_close` | Kept as explicit opt-in, only for `quality_flag='backfill'` rows earlier than `first_live_mirror` with `interval ≠ '-'`. | Read rules |
 | 5 | `experiments_queue.py` | Approved as a separate named `SQLITE_CONNECT_ALLOWLIST` entry. | (c), governance D-39 |
+| A2 | Step 2 review CRITICAL 1: same-process dual-SQLite hazard | Matrix row for Step 2 catalog reads, M7 lake gate, maintenance step 2, G8 extended. | (b) Maintenance, (c) |
 | A1 | Step 5 Q2 = A: every lake write stays in Step 1 | Added `lake_perp_mirror` (b5), F13, budget line, process-matrix note, G6b. | b5, (e) |
 | 6 | Backfill instrument source (validator r2 MEDIUM) | `lake_backfill_ohlcv.py` reads `watchlist.json` + benchmarks + pairs extras config; never touches `cache/ohlcv/`. | b2, (c) matrix, G4b |
 
