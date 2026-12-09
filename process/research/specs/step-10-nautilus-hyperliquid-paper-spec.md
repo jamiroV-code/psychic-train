@@ -3,15 +3,15 @@ name: research:step-10-nautilus-hyperliquid-paper-spec
 description: "Step 10 SPEC of the quant-platform roadmap: NautilusHyperliquidGateway (NautilusTrader 1.231.0 Hyperliquid adapter, optional uv group `execution`) implementing Step 9's VenueGateway contract, exact meta/market/account/rate-limit/submit/cancel/fill mappings, Tier 3 scheduleCancel and resting reduceOnly stops, agent-wallet key isolation (testnet slot only, mainnet unreachable, DPAPI), armed modes dry_run -> testnet -> shadow_paper, the Phase 1 testnet drill harness and the Phase 2 six-week mainnet-data shadow soak, and the Step 10 hard exit gate."
 keywords: step 10, nautilustrader, nautilus_trader 1.231.0, hyperliquid, venue gateway, agent wallet, api wallet, eip-712, testnet, shadow paper, soak, schedulecancel, dead man's switch, reduceonly stop, cloid, alo, ioc, rate limit, userratelimit, dpapi, key isolation, uv group execution, lgpl, fault injection
 date: 09-12-26
-revision: r1 (09-12-26)
-status: DRAFT (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on D-42 approval and Step 9 r2 (VALIDATED-DRAFT, e6b69cb); one owner decision open (Q1, scheduleCancel availability).
+revision: r2 (09-12-26) — validator r1 (3 CRITICAL, 5 HIGH, 3 MEDIUM) patched; Q1 = A confirmed with IOC downgrade; see "Review log"
+status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on D-42 approval and Step 9 r2 (VALIDATED-DRAFT, e6b69cb) plus the `[STEP-9 SYNC]` amendments listed here.
 ---
 
 # Step 10: NautilusTrader Hyperliquid gateway, testnet drills and shadow soak
 
-**STATUS: DRAFT (PENDING POST-MERGE SYNC)**. `[STEP-9 SYNC]` marks an amendment to Step 9 r2 that must land with or
-before Step 10; `[SPIKE]` marks a fact that the PLAN must prove on the pinned version before code; `[STEP-11]` marks a
-hand-off. Nothing here places a mainnet order.
+**STATUS: VALIDATED-DRAFT (PENDING POST-MERGE SYNC)** — validator r1 PASS WITH PATCHES; all 11 patches applied in r2. `[STEP-9 SYNC]` marks an amendment to Step 9 r2 that must land with or
+before Step 10; `[SPIKE]` marks a fact that the PLAN must prove on the pinned version before code; `[PLAN VERIFY]` marks a guard
+re-check at PLAN; `[STEP-11]` marks a hand-off. Nothing here places a mainnet order.
 
 ## Summary
 
@@ -32,7 +32,7 @@ Step 1 r5, Step 5 r3, Step 9 r2; (4) roadmap §6.1–§6.3 and §8.2 (the upload
 | # | Lower source says | Higher source / verified fact says | Used |
 |---|---|---|---|
 | X1 | Request: roadmap "§6.4 Phases 1–2". | The roadmap has no §6.4; the rollout is §6.3 "Stage 1 Live Shadow Paper (30–60 d)", "Stage 2 Testnet (14–30 d)". | Request order kept: **Phase 1 testnet** (proves signing, failsafes and drills first), **Phase 2 shadow** (6 weeks = 42 d, inside §6.3's 30–60 d). |
-| X2 | §6.1: `scheduleCancel` "auto-refreshed … 15 s floor"; Step 9 r2: a refused Tier 3 call ⇒ Tier 2. | NautilusTrader docs: the venue requires **$1,000,000 traded volume** before `scheduleCancel` can be set, caps triggers at **10 per UTC day**, Nautilus "shutdown leaves the last deadline armed", and live arming is "unverified" (mainnet requests were rejected for volume). Hyperliquid's own docs state the 5 s minimum and 10/day cap but not the volume rule. | A fresh account cannot satisfy Step 9's Tier 3 as written. Capability-gated Tier 3 (a5) `[STEP-9 SYNC]`, **owner decision Q1**. |
+| X2 | §6.1: `scheduleCancel` "auto-refreshed … 15 s floor"; Step 9 r2: a refused Tier 3 call ⇒ Tier 2. | NautilusTrader docs: the venue requires **$1,000,000 traded volume** before `scheduleCancel` can be set, caps triggers at **10 per UTC day**, Nautilus "shutdown leaves the last deadline armed", and live arming is "unverified" (mainnet requests were rejected for volume). Hyperliquid's own docs state the 5 s minimum and 10/day cap but not the volume rule. | A fresh account cannot satisfy Step 9's Tier 3 as written. Capability-gated Tier 3 (a5) `[STEP-9 SYNC]`; **owner decision Q1 = A**. |
 | X3 | Request: key slots `HL_TESTNET_AGENT_KEY`, `HL_MAINNET_AGENT_KEY`. | Nautilus 1.231 Python `HyperliquidExecutionClientConfig` has **no private-key field**; the Rust client reads `HYPERLIQUID_TESTNET_PK` / `HYPERLIQUID_PK` from the environment. Nautilus docs recommend a **separate API wallet for manual scheduled-cancel calls** (nonce collisions). | Our slot names are the stored secrets; `keys.py` moves the testnet value into `HYPERLIQUID_TESTNET_PK` only around client construction (b). A second slot `HL_TESTNET_CONTROL_KEY` signs only `scheduleCancel` set/clear. |
 | X4 | §6.1: ALO maker-first, IOC on urgency, native TWAP. | Nautilus maps `post_only` → `Alo`, supports `GTC` / `IOC` only (no `FOK`/`GTD`); `MARKET` is an IOC limit from the cached quote + `market_order_slippage_bps` (default 50). | Step 9 urgency → `patient` = `LIMIT post_only` (ALO), `normal` / `urgent` = `LIMIT IOC` at the collar-bounded price; never `MARKET`; native TWAP is a non-goal. |
 | X5 | Step 9 "leverage cap" assumes the gateway sets leverage. | Nautilus: "Leverage must be set on Hyperliquid directly, not through the adapter." | Leverage and isolated margin are set once by the owner; the gateway **verifies** them at arm (a2). |
@@ -65,8 +65,9 @@ thread-safe command queue and 5 s call timeouts]`. Exec starts no subprocess (AS
 Execution client config (testnet): `environment = TESTNET`, `account_address` = the (sub)account address from the rule
 set (never the agent address, which returns empty state), `vault_address` when trading a subaccount,
 `product_types = [PERP]`, `normalize_prices = True`, `include_builder_attribution = False`,
-`reconciliation_instrument_ids = rules.instruments`, `scheduled_cancel_timeout_secs = 90` only when Q1 allows it (a5).
-Data client: `book_feed = "l2Book"`, stale-stream recovery enabled.
+`reconciliation_instrument_ids = rules.instruments`, **`scheduled_cancel_timeout_secs = None` always** (Nautilus never
+touches the dead-man's switch; `ExecDriverActor` owns it, a5). Data client: subscriptions to `l2Book` (book), **`trades`
+(`TradeTick`)**, quote ticks and `activeAssetCtx` (mark, index, funding); stale-stream recovery enabled.
 
 ### a2. Method mapping (Step 9 r2 `VenueGateway`)
 
@@ -74,26 +75,52 @@ Data client: `book_feed = "l2Book"`, stale-stream recovery enabled.
 |---|---|---|
 | `mode` | `testnet` or `shadow_paper` | `live` raises `ModeUnavailable` in Step 10. |
 | `meta()` | Nautilus instrument (`size_increment` → `sz_decimals`, price precision); `meta` info `maxLeverage` and margin tiers | `min_order_usd = 10` (V3) with the Step 9 reduce-only full-close exemption `[SPIKE: confirm on testnet, drill D9]`; tiered max leverage cross-checked against `hl_params` (Step 5 tiers); a mismatch ⇒ arm rejected `venue-meta-mismatch`. |
-| `market_snapshot(instruments)` | quote ticks (best bid/ask), L2 book top, `activeAssetCtx` stream (mark, index = oracle `[SPIKE: confirm index price == oraclePx]`, funding) | `staleness_class = live`: snapshot `ts_utc` = the oldest field's `ts_event`; older than **60 s ⇒ `unavailable`** (fail closed, feeds Step 9's 300 s Tier 2 timer); crossed or one-sided book ⇒ `unavailable`. |
+| `market_snapshot(instruments)` | quote ticks (best bid/ask), L2 book top, `activeAssetCtx` stream (mark, index = oracle `[SPIKE: confirm index price == oraclePx]`, funding) | `staleness_class = live`: snapshot `ts_utc` = the oldest field's `ts_event`; older than **60 s ⇒ `unavailable`** (fail closed, feeds Step 9's 300 s Tier 2 timer); crossed or one-sided book ⇒ `unavailable`. Shadow and testnet both append a `market_sample` row (mark, oracle) once a minute for the Phase 2 cross-check. |
 | `account_snapshot()` | `clearinghouseState` / Nautilus account + positions for `account_address`; open orders incl. triggers | Equity = account value in integer micro-USDC; per-instrument `szi`, entry price, leverage mode and value. **At arm**: every instrument's leverage mode is `isolated` and leverage `≤ rules.venue_leverage` (default 3) or arm is rejected `leverage-mismatch` (X5). |
-| `rate_limit_headroom()` | `userRateLimit` info every 60 s (weight 20) `[SPIKE: field names, e.g. cumVlm / nRequestsUsed / nRequestsCap]`; local IP-weight token bucket (1,200 / min, V2 weights, counted for our own calls) | `remaining = min(address_cap − address_used − in_flight, ip_budget_left)`; address cap reported as `10_000 + floor(cum_volume_usd)`. |
-| `submit(intent)` | `LIMIT` with `post_only` (ALO) or `IOC`; `reduce_only` passed through; never `MARKET` | **Idempotency:** Nautilus `ClientOrderId = "S9" + sha256(client_id)[:32]`; Nautilus derives the venue `cloid` (128-bit) from it deterministically (V4), recorded with the ack. Before sending, the gateway checks the ledger for an ack, then `orderStatus` by `cloid` (weight 2) for an un-acked prior send; found ⇒ return the existing ack, never resend. Prices are rounded by a pure `hl_params.round_px(px, sz_decimals, side)` (5 significant figures, perp max decimals, buys rounded down, sells up) **before** Step 9's firewall, so normalization can never push a price outside the collar `[STEP-9 SYNC]`. ALO and IOC intents are never batched together (V4, §6.1). |
+| `rate_limit_headroom()` | `userRateLimit` info every 60 s (weight 20) through the info binding (spike in (b)) `[SPIKE: field names, e.g. cumVlm / nRequestsUsed / nRequestsCap]`; local IP-weight token bucket (1,200 / min, V2 weights, counted for our own calls) | `remaining = min(address_cap − address_used − in_flight, ip_budget_left)`; address cap reported as `10_000 + floor(cum_volume_usd)`. `ShadowGateway` returns the local IP bucket only and makes **no** `userRateLimit` call. |
+| `submit(intent)` | `LIMIT` with `post_only` (ALO) or `IOC`; `reduce_only` passed through; never `MARKET` | **Idempotency:** Nautilus `ClientOrderId = "S9" + sha256(client_id)[:32]`; the venue `cloid` (128-bit) is `hl_params.cloid_for(client_order_id)`, either Nautilus's own helper if its Python API exposes it, or a pure re-implementation golden-tested against Nautilus on the pinned version, or an explicit `cloid` passed in order params if supported `[SPIKE]`; recorded with the ack. Before sending, the gateway checks the ledger for an ack, then `orderStatus` by that `cloid` (weight 2) for an un-acked prior send; found ⇒ return the existing ack, never resend. **Prices are set before the firewall** by the pure `hl_params.price_intent` (below) `[STEP-9 SYNC]`; `submit` rejects any price that is not a valid tick (`invalid-tick`) and never changes it. ALO and IOC intents are never batched together (V4, §6.1). |
 | `cancel_working(include_protective)` | `cancelByCloid` per known working order (batched) | `false`: every known non-protective order only; resting stops survive (Step 9 flatten loop). `true`: every open order incl. stops. |
-| `fills_since(cursor)` | Nautilus `OrderFilled` events, persisted as `gateway_events` fills on receipt; after restart, startup reconciliation fills | A reconciled fill without commission is recorded `fee_unknown` and its fee is filled from `userFillsByTime` `[SPIKE]`. |
+| `fills_since(cursor)` | Nautilus `OrderFilled` events, persisted as `gateway_events` `fill` rows on receipt | **Startup reconciliation** first queries `userFillsByTime` for the gap window and appends reconciled `fill` rows **with** their fees. A fee still unknown is appended as `fee_micro = null` and later corrected by a separate immutable `fill_fee_adjustment` row, folded into equity; no row is ever updated (Step 9 triggers). |
 | `schedule_cancel(deadline)`, `clear_schedule_cancel()` | (a5) | |
-| `place_protective_stop(...)`, `cancel_protective_stop(id)` | `STOP_MARKET` `reduce_only`, trigger on mark (native trigger, `isMarket = true`, `tpsl = "sl"`) | One per open position; resized by cancel-and-replace under a new client id (Nautilus modify can leave the original cancelled, V4). Active stops are in Step 9's known-order set. |
+| `place_protective_stop(...)`, `cancel_protective_stop(id)` | `STOP_MARKET` `reduce_only`, trigger on mark (native trigger, `isMarket = true`, `tpsl = "sl"`) | One per open position; resized by cancel-and-replace under a new client id (Nautilus modify can leave the original cancelled, V4). A rejected or failed placement or replace ⇒ **Tier 2 immediately**. A known stop found missing at reconciliation (for example after a fired switch) is re-placed at once, not treated as drift. Active stops are in Step 9's known-order set. |
 
 Errors: Nautilus `OrderDenied` / `OrderRejected` ⇒ `GatewayRejected(code)`; WS disconnect or HTTP failure ⇒
 `GatewayUnavailable`; every reconnect triggers Step 9 reconciliation.
 
+### a2b. Price rule and collar-safe placement (`hl_params.price_intent`, pure) `[STEP-9 SYNC]`
+
+- **Valid perp price** (Hyperliquid): any **integer** price is valid; a non-integer price is valid iff it has `≤ 5`
+  significant figures and `≤ 6 − sz_decimals` decimals. So BTC at `100,001` is valid (`$1` steps above `100,000`),
+  never forced to `$10` steps. `hl_params.is_valid_px`, `floor_tick(x)` (largest valid price `≤ x`) and
+  `ceil_tick(x)` (smallest valid price `≥ x`) use exact `decimal.Decimal` arithmetic (Step 9 purity rule 4 is
+  widened to allow `decimal` in `hl_params.py` only).
+- **Placement:** the collar interval `[lo, hi]` is F4's interval for the intent (risk-increasing: intersection of the
+  ±2 % oracle and mark bands; risk-reducing: the protective collar). The valid interval is
+  `[ceil_tick(lo), floor_tick(hi)]`; empty ⇒ the intent is not sent (`no-valid-tick`). The desired price from urgency
+  (`patient`: near-side best; `normal` / `urgent`: collar edge on the far side) is snapped to a valid tick and then
+  clamped into the valid interval: buys `min(floor_tick(desired), floor_tick(hi))`, sells
+  `max(ceil_tick(desired), ceil_tick(lo))`, both then checked `≥ ceil_tick(lo)` and `≤ floor_tick(hi)`. Every placed
+  price is therefore a valid tick inside the collar by construction, and F4 runs on that final price.
+
 ### a3. Shadow gateway (`api/execution/gateway_shadow.py`)
 
-Same data client on **mainnet public data**, **no execution client and no key**. Fills are simulated by
-`sim_fills.py` from live data: `IOC` walks the L2 book from the touch, VWAP over consumed levels, partial fill when
-depth is short; `ALO` fills only after trade prints at or through the limit exceed `queue_ahead + size`, with
-`queue_ahead` = displayed size at that price when placed. Fees: Tier-0 from `hl_params`; funding accrues hourly from
-the funding stream on the simulated position. Simulated account starts at `rules.shadow_equity_usd`. Reconciliation runs
-against the simulated account (same code path). The gateway makes no `exchange` request (E8).
+Same data client on **mainnet public data** (`l2Book`, `trades`, quotes, `activeAssetCtx`), **no execution client
+and no key**. Fills are simulated by `sim_fills.py` from live data and appended as `sim_fill` rows:
+- `IOC`: walks the L2 book from the touch, VWAP over consumed levels within the limit, partial fill when depth is
+  short, remainder cancelled.
+- `ALO`: fills only after `TradeTick` prints at or through the limit exceed `queue_ahead + size`, with `queue_ahead`
+  = displayed size at that price when placed (conservative; no queue improvement assumed).
+- **Protective stops:** a resting simulated `reduce_only` stop triggers when the mainnet **mark** crosses its trigger
+  (long: `mark ≤ trigger`; short: `mark ≥ trigger`), then fills as an IOC limit at `trigger ∓ 50 bps`
+  (Nautilus's stop-to-limit buffer) by walking the L2 book; any remainder is cancelled and the position stays, and
+  Tier 3 re-places a stop for it. Each trigger is a `sim_stop_trigger` row.
+- Fees: Tier-0 from `hl_params`; funding accrues hourly from the funding stream on the simulated position. The simulated
+  account starts at `rules.shadow_equity_usd`.
+- **Ledger fold `[STEP-9 SYNC]`:** in a ledger whose recorded mode is `shadow_paper`, Step 9's position fold reads
+  `sim_fill` rows instead of `fill` rows; a `fill` row in a shadow ledger (or a `sim_fill` row in any other) breaks an
+  invariant checked by `ledger.verify()` ⇒ `LOCKED` (`mode-ledger-mismatch`). Reconciliation then compares the
+  simulated account with the same fold, so a shadow trade never looks like drift.
+- `rate_limit_headroom()` is the local IP bucket only (no account). The gateway makes no `exchange` request (E8).
 
 ### a4. Contract suite
 
@@ -103,21 +130,34 @@ Step 9's `test_gateway_contract.py` is parametrised over `DryRunGateway`, `FakeG
 `base_url_ws`, `base_url_exchange`, with outbound network denied. No pytest test ever calls Hyperliquid (CLAUDE.md);
 real testnet runs are the manual drills in (c).
 
-### a5. Tier 3 on Hyperliquid (capability-gated, Q1) `[STEP-9 SYNC]`
+### a5. Tier 3 on Hyperliquid (capability-gated, Q1 = A) `[STEP-9 SYNC]`
 
-- **Capability probe at arm:** the control wallet sends one `scheduleCancel(now + 90 s)` and then clears it. Accepted ⇒
-  `dms = available`; rejected for volume ⇒ `dms = unavailable-volume`. Recorded as a `gateway_events` row.
-- **`dms = available`:** `scheduled_cancel_timeout_secs = 90` (Nautilus refreshes every 30 s ⇒ deadline 60–90 s ahead,
-  inside Step 9's `[now + 60, now + 120]`); the refresh pauses while the exec WS is down, so the switch fires on real
-  loss. Clean `disarm` / SIGTERM: `cancel_working(false)`, then `clear_schedule_cancel()` (control wallet, omit `time`)
-  so resting stops on kept positions survive. A fired switch cancels **every** open order on the account, stops
-  included, and never closes positions (V4): after a hard crash, protection is Step 9's restart path (stops re-placed,
-  `restart-with-positions` alert). Trigger budget: drills may fire it at most 2 times per UTC day (cap 10).
-- **`dms = unavailable-volume` (default per Q1):** arm is allowed only if the rule set says
-  `dms_policy = no_resting_entries`: `patient` (ALO) entries are disabled (the intent waits for the next decision),
-  every entry is `IOC`, so no entry order can rest while the process is down; protective `reduce_only` stops still rest
-  and still count as Tier 3. Step 9's "refused Tier 3 call ⇒ Tier 2" then applies to the stops only. With
-  `dms_policy = require_dms`, arm is rejected `dms-unavailable`.
+- **Ownership:** only `ExecDriverActor` sets, refreshes and clears `scheduleCancel`, through the dedicated **control
+  client** (`HL_TESTNET_CONTROL_KEY`); Nautilus's own timer is disabled (a1). The switch is set only while
+  `state ∈ {ARMED, THROTTLED}` and `dms = available`; in `DISARMED` and `LOCKED` it is always clear (a `LOCKED` account
+  has no entry orders; its stops must survive while the flatten loop runs).
+- **Capability probe at arm:** the control client sends `scheduleCancel(now + 90 s)` and clears it at once (no trigger
+  consumed). Accepted ⇒ `dms = available`; rejected for volume ⇒ `dms = unavailable-volume`; no Python binding or no
+  explicit-key path (spike in (b)) ⇒ `dms = unavailable-binding`. Recorded as a `dms_probe` row.
+- **`dms = available`:** on arm, set `now + 90 s`; a 30 s actor timer refreshes to `now + 90 s` (deadline 60–90 s
+  ahead, inside Step 9's `[now + 60, now + 120]`), and **skips the refresh while the exec WS is down or the market
+  snapshot is unavailable**, so the switch fires on genuine loss. Clean `disarm` / SIGTERM: cancel the refresh timer
+  **first**, then `cancel_working(false)`, then `clear_schedule_cancel()` (omit `time`), so nothing re-arms it and the
+  stops on kept positions survive. Entering `LOCKED`: cancel the timer and clear. On every `process_start` with
+  `dms = available`: clear any leftover schedule **before** re-placing stops, so an old deadline cannot wipe them.
+- **WS-drop window:** a fired switch cancels **every** open order, stops included, and never closes positions (V4). With
+  the exec WS down, the switch fires 60–90 s after the last refresh while Step 9's Tier 2 outage trigger waits 300 s.
+  Therefore: exec WS down `> 45 s` with open positions ⇒ `urgent` alert `exec-ws-down`; on reconnect, reconciliation
+  finds the known stops missing and re-places them immediately (a2); at 300 s Tier 2 runs as specified. After a hard
+  crash, protection is Step 9's restart path (clear, stops re-placed, `restart-with-positions` alert).
+- **Trigger budget:** the venue allows 10 fires per UTC day; `drills.py` refuses D7 when the ledger already holds 2 D7
+  `drill` rows for the current UTC day.
+- **`dms = unavailable-*` (Q1 = A):** arm is allowed only with `dms_policy = no_resting_entries`. Every intent with
+  `urgency = patient` is **downgraded deterministically** to `normal` (`LIMIT IOC` at the collar-bounded price, a2b)
+  before the firewall; the `intents` row keeps `urgency = normal`, `tif = IOC` and `note = dms-downgraded-to-ioc`
+  (new nullable column in the `1 → 2` migration). Every approved target still executes and no entry order ever rests;
+  protective `reduce_only` stops still rest and still count as Tier 3, so Step 9's "refused Tier 3 call ⇒ Tier 2"
+  applies to the stops only. With `dms_policy = require_dms`, arm is rejected `dms-unavailable`.
 - Agent wallets: `valid_until` of both wallets read from `extraAgents` at arm; `< 3 days` ⇒ arm rejected; `< 14 days` ⇒
   daily `info` alert.
 
@@ -135,14 +175,29 @@ real testnet runs are the manual drills in (c).
 - **Storage:** Windows: `deploy/set-hl-agent-key.ps1` (same shape as `set-telegram-key.ps1`: clipboard or hidden
   prompt, `-Status`, `-Remove`) writes DPAPI blobs `%LOCALAPPDATA%\my_site\hl-testnet-agent.dat` and
   `hl-testnet-control.dat`; `-Mainnet` exits with "not available in Step 10". `deploy/start-exec.ps1` decrypts them into
-  the **exec child process environment only**. Linux: `0600 EnvironmentFile=` `[STEP-11]`. `start-api.ps1`,
+  the **exec child process environment only**, and **only when `-Testnet` is passed**; `dry_run` and `shadow_paper`
+  launches decrypt nothing. At startup `mysite-exec` exits 4 (`unexpected-key-env`) if any `HL_*` or `HYPERLIQUID_*`
+  variable is set in `dry_run` or `shadow_paper`. Linux: `0600 EnvironmentFile=` `[STEP-11]`. `start-api.ps1`,
   `start-collector.ps1` and every other launcher never reference `HL_` names (text guard).
 - **In process:** `keys.load(TESTNET)` pops both variables from `os.environ` on startup, validates 32-byte hex, wraps
-  them in `Secret` objects whose `repr`/`str` are `Secret(****)`; `host_nautilus` sets `HYPERLIQUID_TESTNET_PK` only for
-  the exec-client construction and deletes it immediately after `[SPIKE: confirm the Rust client reads it only at
-  construction]`; the control key signs through a separate `HyperliquidHttpClient` instance. A `RedactingFilter` (exact
-  key values and any 64-hex string) is attached to the root and Nautilus Python loggers, and every alert text passes
-  `redact_secrets` plus that filter.
+  them in `Secret` objects whose `repr`/`str` are `Secret(****)`.
+- **`[SPIKE]` before PLAN freezes, on Nautilus 1.231.0:** (i) whether `HyperliquidHttpClient` (Python) accepts an
+  explicit private key; whether the Rust exec and HTTP clients read `HYPERLIQUID_TESTNET_PK` **only once at
+  construction** (never on reconnect); (ii) whether the Python bindings expose `userRateLimit`, `extraAgents`,
+  `orderStatus`, `userFillsByTime` and `scheduleCancel` (set and clear); (iii) a Nautilus logging configuration (Rust
+  log level, no request-payload debug logging, file output off) under which no key or signed payload is printed.
+- **Key hand-off:** if (i) allows explicit keys, both clients get them directly and the environment is never used. If
+  not, and only if read-once is confirmed: in one startup sequence, set `HYPERLIQUID_TESTNET_PK` = control key, build
+  the control client, delete; set it = agent key, build the exec client, delete; reconnects never rebuild clients. If
+  read-once is **not** confirmed, the control client is not built and `dms = unavailable-binding` (a5).
+- **Missing bindings fallback:** an info endpoint absent from the Python bindings is served by **one** allowlisted
+  module, `api/execution/hl_info.py`: `httpx`, unsigned `POST /info` only, hosts pinned to the Hyperliquid testnet and
+  mainnet API hosts, no `/exchange` string and no key import (Step 9 boundary rule 2 gets this single named exception,
+  guarded by AST and text checks). Signed actions are never hand-rolled (§6.1): a missing `scheduleCancel` binding ⇒
+  `dms = unavailable-binding`.
+- A `RedactingFilter` (exact key values and any 64-hex string) is attached to the root and Nautilus Python loggers;
+  Rust stdout/stderr is captured by `start-exec.ps1` into the exec log; every alert text passes `redact_secrets` plus
+  that filter; E6 scans all of these for key material.
 - **Boundary (extends Step 9 `test_execution_boundary.py`):** `nautilus_trader` may be imported only by
   `api/execution/{host_nautilus,gateway_nautilus,gateway_shadow}.py`; `api.execution.keys` only by `host_nautilus.py`;
   nothing outside `api/execution/` imports either (Step 9 rule 1 already bans `api.execution` there). Subprocess
@@ -155,10 +210,14 @@ real testnet runs are the manual drills in (c).
 
 Step 9's `mode` enum becomes `{dry_run, testnet, shadow_paper, live}`; `live` is rejected (`live-not-available`).
 Signed `arm(mode)` preconditions add: `testnet` ⇒ Step 9's Hard Exit Gate passed, keys present, agent check, leverage
-check, Tier 3 capability per a5; `shadow_paper` ⇒ the command's `target` names a Phase 1 report whose recorded status is
-`pass` (digest checked). The ledger gains `gateway_events` kinds `ws_disconnect`, `ws_reconnect`, `dms_probe`,
-`dms_refresh`, `sim_fill`, `market_stale`, `drill` through a sequential `user_version 1 → 2` migration (Step 6 r2.2
-pattern). One process, one mode, one data root; `testnet` and `shadow_paper` use separate data roots so their ledgers
+check, Tier 3 capability per a5; `shadow_paper` ⇒ a passing Phase 1 report. Signed commands gain an optional field
+**`gate_report: {phase, report_sha256, report_path}`**; `target` stays the `rule_version`. `arm(shadow_paper)`
+requires `gate_report.phase = 1`; the shadow process reads the JSON at `report_path` (copied by the owner into the
+shadow data root's `state/exec_reports/`), checks its SHA-256 equals `report_sha256`, `status == "pass"` and
+`phase == 1`, and records the digest in `control_events`. The ledger gains `gateway_events` kinds `ws_disconnect`,
+`ws_reconnect`, `dms_probe`, `dms_refresh`, `dms_clear`, `sim_fill`, `sim_stop_trigger`, `market_sample`,
+`market_stale`, `fill_fee_adjustment`, `drill`, plus `intents.note` and the ledger's recorded mode, through a
+sequential `user_version 1 → 2` migration (Step 6 r2.2 pattern). One process, one mode, one data root; `testnet` and `shadow_paper` use separate data roots so their ledgers
 never mix.
 
 Owner prerequisites (not code): a mainnet deposit so the testnet faucet works (V4), testnet USDC, an isolated-margin
@@ -178,7 +237,7 @@ Daily Step 9 decisions trade testnet BTC (and ETH if in the rule set) through `N
 | D4 Tier 2 | `POST /api/system/exec/kill` tier 2 with open positions | `cancel_working(false)`, chunked IOC `reduce_only` closes, flat within the loop's schedule, `LOCKED`, stops cancelled once flat. |
 | D5 Process kill | `taskkill /F` the exec process with an open position | Restart: `DISARMED`, stops re-placed, `restart-with-positions` alert, reconciliation clean. |
 | D6 Clean disarm | Signed `disarm` with an open position | Working orders cancelled, schedule cleared (if `dms = available`), stop still resting (`openOrders`). |
-| D7 DMS fire | Only if `dms = available`: block the exec WS until the deadline passes | Every open order incl. the stop is cancelled at the deadline; `restart-with-positions` path re-places the stop; at most 2 fires that day. |
+| D7 DMS fire | Only if `dms = available` and fewer than 2 D7 rows today: block the exec WS until the deadline passes | `exec-ws-down` alert at 45 s; every open order incl. the stop is cancelled at the deadline; on reconnect the stop is re-placed; `drills.py` refuses a third D7 the same UTC day. |
 | D8 Idempotency | Resubmit an intent with a used `client_id` after a simulated crash between send and ack | One venue order (`orderStatus` by `cloid`), one ack row. |
 | D9 Dust close | Leave a 1-lot position worth < $10 and target 0 | `reduce_only` full close accepted, or the exemption is recorded as false and Step 9's dust rule is amended `[STEP-9 SYNC]`. |
 
@@ -196,8 +255,8 @@ timestamps by `soak_report --phase 2`:
 |---|---|---|
 | Uptime | Minutes with a live (≤ 60 s) snapshot / minutes in the window | ≥ 95 %; every gap > 5 min explained in the report (reboot, network, venue). |
 | Decision-to-simulated-fill latency | `sim_fill.ts − decision.ts` for `normal` / `urgent` intents | p95 ≤ 5 s. |
-| Slippage parity vs Step 5 | Per fill, simulated slippage (bps vs mid at decision) ÷ Step 5's model slippage for the same order (impact-spread ladder `[STEP-5 SYNC]`) | ≥ 20 fills; median ratio in `[0.5, 2.0]`, p90 ≤ 3.0. Fewer fills ⇒ `insufficient-sample`, the soak extends by 14 days. |
-| Mark / oracle cross-check | Nautilus mark and oracle vs `lake_perp_mirror` `oracle_px` (from `hl_snapshot.py`) at matched minutes | Median abs deviation ≤ 5 bps, p99 ≤ 25 bps. |
+| Slippage parity vs Step 5 | Per fill: simulated slippage `sim_bps` (vs mid at decision) and Step 5's model slippage `model_bps` for the same order (impact-spread ladder `[STEP-5 SYNC]`); ratio `= sim_bps / model_bps`, and a fill with `sim_bps ≤ max(2 bps, model_bps)` counts as ratio `≤ 1` | **Upper-bound (degradation) gate only:** median ratio `≤ 2.0` and p90 `≤ 3.0`; better-than-model fills never fail and the lower tail is reported descriptively. Minimum **10 fills**; fewer after 42 days ⇒ extend 14 days, **at most twice** (70 days); still fewer ⇒ status `pass-insufficient-slippage-sample` (other metrics must pass), which Step 11 treats as not validated for TCA. |
+| Mark / oracle cross-check | For each `lake_perp_mirror` `oracle_px` point (from `hl_snapshot.py`, whatever its cadence; at least one per UTC day), the nearest Nautilus `market_sample` within **±60 s** | **≥ 35 matched days**; median abs deviation ≤ 5 bps; p95 ≤ 25 bps; max reported. |
 | Reconciliation | Simulated account vs ledger fold | 0 unexplained drifts. |
 | Kill switches | Tier 1 / Tier 2 events | Every event has a recorded trigger; no `flatten-not-converged`. |
 | Live-path isolation | Exchange actions sent | **0** `exchange` requests and 0 key loads (network capture of the exec process, E8). |
@@ -208,15 +267,22 @@ The Phase 2 report is the input to Step 11; nothing in Step 10 consumes it autom
 
 ### Touched (Step 10)
 
-New `api/execution/{host_nautilus, gateway_nautilus, gateway_shadow, sim_fills, keys, drills, soak_report}.py`;
-`[STEP-9 SYNC]` edits to `api/execution/{state_machine, commands, ledger (1 → 2), hl_params (round_px), main}.py`;
+New `api/execution/{host_nautilus, gateway_nautilus, gateway_shadow, sim_fills, keys, drills, soak_report}.py` and,
+only if the spike in (b) requires it, `api/execution/hl_info.py`; `[STEP-9 SYNC]` edits to `state_machine.py`, `commands.py`
+(`gate_report`, modes), `ledger.py` (`1 → 2`, shadow fold), `hl_params.py` (`price_intent`, tick rules, `cloid_for`),
+`main.py` and to Step 9's boundary guard (rule 2 `hl_info.py` exception, rule 4 `decimal` in `hl_params.py`);
 tests `api/tests/execution/nautilus/` (contract cases, `fake_hl_venue.py`, fixtures) and
 `api/tests/execution/test_{keys, sim_fills, soak_report, drills_dry}.py`; guards: `test_execution_boundary.py`
 (nautilus/keys rules), new `test_exec_dependency_group.py`; `api/pyproject.toml` (group `execution` only);
 `api/uv.lock` (V1 additions only); `deploy/set-hl-agent-key.ps1`, `deploy/start-exec.ps1`,
 `deploy/register-exec-task.ps1` (new); `.github/workflows/ci.yml` (one new job `exec-gateway`: `uv sync --project api
 --group execution`, runs only `api/tests/execution/nautilus/`, network denied; the existing `api` job unchanged and
-asserted by guard not to install the group).
+asserted by guard not to install the group). `[PLAN VERIFY]` (checked on `main` 09-12-26, re-run at PLAN):
+`test_no_github_data_jobs.py` allows only `ci.yml`, no `schedule:` / `cron:`, no `git add|commit|push` or
+`contents: write`, so the new job must live inside `ci.yml` with none of those; `test_tooling_isolation.py`'s
+`FORBIDDEN` set (`scrapling`, `playwright`, `patchright`, `rea-agents`) is unchanged and does not cover
+`nautilus-trader`; `find_unlisted_loader_workflows` only flags `python -m api.scripts.*` loader scripts, which the job
+does not run. No guard is loosened.
 
 ### Strictly untouched
 
@@ -238,13 +304,13 @@ backtesting inside Nautilus, any page showing size, leverage or levels (D-33).
 |---|---|---|
 | E1 Contract parity | `test_gateway_contract.py` (CI, `fake_hl_venue`) | All Step 9 contract cases pass for `NautilusHyperliquidGateway` and `ShadowGateway` with the same expectations as `DryRunGateway`. |
 | E2 Mapping goldens | `api/tests/execution/nautilus/test_mapping.py` | `meta`, `market_snapshot`, `account_snapshot`, `rate_limit_headroom` decode recorded testnet fixtures exactly; a 61 s-old field ⇒ `unavailable`; crossed book ⇒ `unavailable`; leverage not isolated ⇒ arm rejected. |
-| E3 Idempotent submit | same | `client_id → ClientOrderId → cloid` matches a golden table for 1,000 ids on the pinned version; a crash between send and ack never yields a second order; ALO and IOC never share a batch. |
-| E4 Price rounding | `test_hl_params.py` | `round_px` output always has ≤ 5 significant figures and valid decimals, rounds buys down and sells up, and a rounded price never fails F4 when the unrounded one passed. |
-| E5 Tier 3 | contract + `fake_hl_venue` | `dms = available`: deadlines in `[now + 60, now + 90]`, refresh every 30 s, paused during WS loss, cleared on clean disarm with stops still resting; `dms = unavailable-volume` + `no_resting_entries`: no ALO entry ever submitted, stops placed, arm accepted; + `require_dms`: arm rejected. |
-| E6 Keys | `test_keys.py` | Secrets popped from the environment, `repr` redacted; `HYPERLIQUID_TESTNET_PK` absent after client construction; `MAINNET_ENABLED is False` and `load(MAINNET)` raises; signer == account ⇒ `master-key-detected`; a log record and an alert containing a planted key come out redacted. |
+| E3 Idempotent submit | same | `client_id → ClientOrderId → cloid` (`hl_params.cloid_for`) matches Nautilus on a golden table of 1,000 ids on the pinned version; a crash between send and ack never yields a second order; ALO and IOC never share a batch; reconciled fills carry fees or a later `fill_fee_adjustment` row, never an update. |
+| E4 Price rounding | `test_hl_params.py` (property, 100,000 cases incl. prices around `100,000` and both collar edges) | Every placed price `is_valid_px` (integers always valid; otherwise ≤ 5 significant figures and ≤ `6 − sz_decimals` decimals) and lies in `[ceil_tick(lo), floor_tick(hi)]`, hence passes F4 by construction; `100,001` is accepted; an interval with no valid tick ⇒ `no-valid-tick`; `submit` rejects any non-tick price. |
+| E5 Tier 3 | contract + `fake_hl_venue` | `scheduled_cancel_timeout_secs is None` in every built config. `dms = available`: the actor sets the switch only in `ARMED` / `THROTTLED`, deadlines in `[now + 60, now + 90]`, refresh every 30 s, skipped during WS loss; clean disarm cancels the timer before `clear_schedule_cancel()` and no refresh follows (stub sees zero set calls after the clear); `LOCKED` clears; `process_start` clears before re-placing stops; `exec-ws-down` alert at 45 s. `dms = unavailable-*` + `no_resting_entries`: every `patient` intent is submitted as `IOC` with `note = dms-downgraded-to-ioc`, none dropped, no ALO ever sent, stops placed; + `require_dms`: arm rejected. A rejected stop replace ⇒ Tier 2. |
+| E6 Keys | `test_keys.py`, Phase 1 log scan | Secrets popped from the environment, `repr` redacted; `HYPERLIQUID_TESTNET_PK` absent after client construction; `MAINNET_ENABLED is False` and `load(MAINNET)` raises; signer == account ⇒ `master-key-detected`; startup in `dry_run` / `shadow_paper` with any `HL_*` or `HYPERLIQUID_*` variable exits 4; `start-exec.ps1` decrypts only with `-Testnet` (text guard); a log record and an alert containing a planted key come out redacted; the Phase 1 exec log (Python and captured Rust output), ledger and alerts contain zero key or signature material. |
 | E7 Isolation | `test_execution_boundary.py` | Nautilus/keys import rules pass; planted `import nautilus_trader` in `api/routers/system.py`, `api/analytics/direction.py` or `api/scripts/research_worker.py`, and `from api.execution import keys` in `gateway_shadow.py` each fail red; subprocess checks of `api.main` and `research_worker` are clean; no launcher other than the exec scripts names an `HL_` variable. |
-| E8 Shadow never trades | `test_sim_fills.py`, Phase 2 capture | In CI with a patched transport: zero `exchange` requests and zero `keys.load` calls in `shadow_paper`; simulated IOC VWAP and ALO queue rules match goldens. |
-| E9 Mode progression | `test_state_machine.py` | `live` rejected; `testnet` arm rejected without Step 9 gate evidence, keys or capability; `shadow_paper` arm rejected without a passing Phase 1 report digest; ledger `1 → 2` migration sequential and idempotent. |
+| E8 Shadow never trades | `test_sim_fills.py`, Phase 2 capture | In CI with a patched transport: zero `exchange` and zero `userRateLimit` requests and zero `keys.load` calls in `shadow_paper`; simulated IOC VWAP, ALO queue (from `TradeTick`) and mark-triggered stop rules match goldens; a shadow ledger folds `sim_fill` rows, a planted `fill` row ⇒ `mode-ledger-mismatch`; a shadow trade followed by reconciliation raises no drift. |
+| E9 Mode progression | `test_state_machine.py`, `test_commands.py` | `live` rejected; `testnet` arm rejected without Step 9 gate evidence, keys or capability; `arm(shadow_paper)` rejected without `gate_report`, with a wrong SHA-256, a `status` other than `pass` or `phase ≠ 1`, and `target` remains the `rule_version`; ledger `1 → 2` migration sequential and idempotent. |
 | E10 Phase 1 | Phase 1 report (owner PC, manual) | Status `pass` per (c), all nine drills recorded. |
 | E11 Phase 2 | Phase 2 report (owner PC, manual) | Status `pass` per the Phase 2 table over 42 days. |
 | E12 Cross-check | Phase 2 report | Mark/oracle agreement with `lake_perp_mirror` within the table's bounds. |
@@ -254,10 +320,26 @@ backtesting inside Nautilus, any page showing size, leverage or levels (D-33).
 
 ## Owner decisions
 
-| # | Question | Default in this spec |
+| # | Question | Decision / default |
 |---|---|---|
-| Q1 | `scheduleCancel` needs $1M traded volume (V4/X2), so a new account has no dead-man's switch. Arm without it under `no_resting_entries`, or refuse to arm until it is available? | `dms_policy = no_resting_entries` (IOC-only entries, resting stops kept); the probe records the capability so the switch is used automatically once the account qualifies. |
+| Q1 | `scheduleCancel` needs $1M traded volume (V4/X2). | **Decided (owner, 09-12-26): A** — `dms_policy = no_resting_entries` with `patient` intents downgraded to `IOC`; the switch is used automatically once the probe reports `available`. |
 | Q2 | Testnet needs a prior mainnet deposit for the faucet (V4). | Owner prerequisite; Step 10 code never touches mainnet funds. |
+
+## Review log (r1 → r2)
+
+| # | Sev | Finding | Fix in r2 |
+|---|---|---|---|
+| 1 | CRITICAL | Nautilus's own `scheduleCancel` timer would run while `DISARMED` and re-arm after a clean clear. | `scheduled_cancel_timeout_secs = None`; the actor owns set / refresh / clear through the control client only in `ARMED` / `THROTTLED`; timer cancelled before clear; clear on `LOCKED` and at start (a5, E5). |
+| 2 | CRITICAL | "Buys down, sells up" could leave the collar; integer prices were forced to 5 significant figures. | Exact Hyperliquid price rule and collar-safe placement in `[ceil_tick(lo), floor_tick(hi)]`, `no-valid-tick` (a2b, E4). |
+| 3 | CRITICAL | Shadow `sim_fill` rows not folded (instant drift); no `trades` stream; no stop simulation. | Shadow ledger folds `sim_fill`, mode invariant; `TradeTick` subscription; mark-triggered stop simulation (a1, a3, E8). |
+| 4 | HIGH | `patient` entries were dropped under `no_resting_entries`. | Deterministic downgrade to `IOC` with `note = dms-downgraded-to-ioc` (a5, E5). |
+| 5 | HIGH | Env-var key swap and missing bindings unverified. | Spike items (i)–(iii); explicit-key or read-once hand-off; single `hl_info.py` info-only fallback; signed actions never hand-rolled (b). |
+| 6 | HIGH | Fee backfill would update rows; `cloid` pre-computation unverified. | Fees fetched before reconciled rows, else `fill_fee_adjustment` rows; `cloid_for` spike and golden (a2, E3). |
+| 7 | HIGH | Slippage lower bound failed better fills; cross-check ignored the snapshot cadence. | Upper-bound gate, 10-fill minimum, at most two 14-day extensions; ±60 s matching on `oracle_px` points, ≥ 35 days (Phase 2). |
+| 8 | HIGH | `target` overloaded for the Phase 1 report; CI/guard effects unverified. | `gate_report` field; report file checked by SHA-256; guards checked on `main`, `[PLAN VERIFY]` (c, d). |
+| 9 | MEDIUM | Launcher decrypted keys in every mode. | Decrypt only with `-Testnet`; exit 4 on key variables in other modes (b, E6). |
+| 10 | MEDIUM | 90–300 s unprotected window; drill budget unenforced; failed replace unspecified. | `exec-ws-down` alert at 45 s and stop re-placement on reconnect; ledger-enforced D7 cap; failed replace ⇒ Tier 2 (a2, a5, D7). |
+| 11 | MEDIUM | Shadow `userRateLimit` undefined. | Local IP bucket only, zero calls (a2, a3, E8). |
 
 ## Sources checked (09-12-26)
 
