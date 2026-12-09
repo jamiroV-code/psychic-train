@@ -10,6 +10,7 @@ yields (caution notice, suspension, migration) are set on fixture items after cl
 """
 from __future__ import annotations
 
+import hashlib
 from datetime import date, datetime, time, timedelta, timezone
 from typing import get_args
 
@@ -47,8 +48,8 @@ def _iso(t: datetime) -> str:
 
 
 def _ann(title, category, at, tags=()):
-    slug = "".join(c if c.isalnum() else "-" for c in title.lower())
-    return {"title": title, "url": f"https://announcements.bybit.com/en/article/{slug}/", "published_at": at,
+    ref = hashlib.sha256(title.encode("utf-8")).hexdigest()[:8]          # no title words in a computed field
+    return {"title": title, "url": f"https://announcements.bybit.com/en/article/seed-{ref}/", "published_at": at,
             "category": category, "source_tags": list(tags), "starts_at": None, "ends_at": None,
             "scheduled_for": None, "event_key": ""}
 
