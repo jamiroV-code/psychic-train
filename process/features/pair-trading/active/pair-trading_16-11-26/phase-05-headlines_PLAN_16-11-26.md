@@ -15,8 +15,8 @@ metadata:
 **Umbrella plan:** process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
 **Date**: 16-11-26
 **Complexity**: COMPLEX (one phase of a 9-phase program)
-**Status**: ⏳ PLANNED
-**Phase status:** ⏳ PLANNED
+**Status**: 🧪 IN PROGRESS (05a ✅ VERIFIED 09-12-26, PR #275 merged `916f1a58`; 05b RESEARCH / PLAN-SUPPLEMENT 09-12-26)
+**Phase status:** 🧪 IN PROGRESS (Phase 05 is VERIFIED only after 05b proves AC-10 and AC-11 accuracy)
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_REPORT_16-11-26.md (flat in the program task folder)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
 **Contracts:** pair-trading-contracts_REF_16-11-26.md (sections 6, 9, 10, 11.1, 11.3, 11.4, 13, 14). **Ownership:** phase-blast-radius-registry.md (Phase 05 rows)
@@ -328,13 +328,25 @@ What green proves: AC-10, AC-11, AC-12 and this phase's part of AC-19 and AC-20;
 Orchestrator reads this before deciding which subagent to spawn next. The canonical 7-step inner loop
 `R → I → P → PVL → E → EVL → UP` SKIPS SPEC (SPEC ran once in the outer program loop).
 
-- [ ] 1. RESEARCH — research-agent: Step 0 done; upstream reports read; test context loaded; plan drift checked; approval requests shown to the owner
-- [ ] 2. INNOVATE — innovate-agent: store layout, dedupe parameters and E2E refresh mechanics confirmed against the contracts REF; Decision Summary written
-- [ ] 3. PLAN-SUPPLEMENT — plan-agent: this plan updated with research gaps; Inner Loop Refresh Note if sections changed (or "n/a — research clean")
-- [ ] 4. PVL — vc-validate-agent: full V1-V7; validate-contract written per `.claude/skills/vc-validate-findings/references/example-validate-output.md` (Status / Gate / Plan updates applied / Execute-agent instructions / Test gates / High-risk pack / Backlog artifacts / Known gaps / Accepted by); then STOP for the owner
-- [ ] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 05; all checklist items done; per-step test gates green
-- [ ] 6. EVL — independent tester: all gates green; regression checked; EVL HANDOFF SUMMARY written
-- [ ] 7. UPDATE PROCESS — phase report written, umbrella state updated, commit done; then STOP for the owner
+Phase 05a (owner split Q8): all seven steps done 09-12-26.
+
+- [x] 1. RESEARCH — 05a: owner research translated, repo alignment notes (supplement 09-12-26)
+- [x] 2. INNOVATE — 05a: skipped by owner answers Q1-Q10 (decisions recorded in the 05a section)
+- [x] 3. PLAN-SUPPLEMENT — 05a: reconciled steps 0-13
+- [x] 4. PVL — 05a: Gate PASS after fix cycle 1 (09-12-26)
+- [x] 5. EXECUTE — 05a: `f2fba868`..`c67043fc` (owner "ENTER EXECUTE MODE" for 05a)
+- [x] 6. EVL — 05a: EVL + review PASS (fixes `9d7970d9`, `29238502`, `32cbe33d`; 29 mutants, survivors killed)
+- [x] 7. UPDATE PROCESS — 05a: report `phase-05-headlines_REPORT_16-11-26.md` (05a section), umbrella and registry updated 09-12-26
+
+Phase 05b:
+
+- [x] 1. RESEARCH — 05b: owner research reused (not redone); public docs/terms pages of the approved 05b hosts read 09-12-26 where marked [unverified] (section "Phase 05b Plan Supplement")
+- [ ] 2. INNOVATE — 05b: optional; the supplement fixes parser, runner and UI defaults as recommended owner options
+- [x] 3. PLAN-SUPPLEMENT — 05b: `## Phase 05b Plan Supplement (09-12-26)` written; STOP for owner answers Q-B1..Q-B10
+- [ ] 4. PVL — 05b: full V1-V7 on the 05b supplement; its own validate-contract section; then STOP for the owner
+- [ ] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 05b
+- [ ] 6. EVL — independent tester + review (mutation testing) on 05b
+- [ ] 7. UPDATE PROCESS — Phase 05 report 05b section; Phase 05 ✅ VERIFIED after owner preview
 
 **Validate-contract required before execute.** If step 4 (PVL) is unchecked or `## Validate Contract`
 reads "(placeholder — vc-validate-agent writes this section before EXECUTE)", the orchestrator must
@@ -391,13 +403,13 @@ Manual test for the owner after EVL: open `/pair-trading` over Tailscale, read t
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md`
-- Last completed step: not started (plan drafted 16-11-26)
-- Validate-contract status: pending
+- Last completed step: Phase 05a UPDATE PROCESS 09-12-26 (05a ✅ VERIFIED; PR #275 merged `916f1a58`, CI main green); Phase 05b PLAN-SUPPLEMENT written 09-12-26
+- Validate-contract status: 05a Gate: PASS (used up); 05b pending (PVL writes its own section after owner answers Q-B1..Q-B10)
 - Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md`; `phase-blast-radius-registry.md`; `phase-01-identity_PLAN_16-11-26.md`; the frozen SPEC. To load at RESEARCH: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`, the Phase 01 and Phase 02 reports.
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-- Open items a fresh agent must check first: the approved `budget_shares.json` rows for the announcement hosts (REF 9); the owner's answer on committing the labelled sample; which sources are approved.
-- Next step: when the umbrella's default order reaches Phase 05 (or the owner starts it earlier, after Phase 02), spawn the research agent for RESEARCH (Step 0). Do not execute without PVL and the owner's "ENTER EXECUTE MODE" for Phase 05 (RIPER-5).
+- Open items a fresh agent must check first: owner answers Q-B1..Q-B10 of the 05b supplement; the `SEC_EDGAR_USER_AGENT` Windows user env var is set by the owner (value never in the repo, a prompt or a log); the post-merge API restart step (backlog `api-restart-after-merge_NOTE_09-12-26.md`).
+- Next step: owner answers the 05b questions, then spawn vc-validate-agent (PVL) for 05b. Do not execute without the 05b validate-contract and the owner's "ENTER EXECUTE MODE" for Phase 05b (RIPER-5).
 
 ---
 

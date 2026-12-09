@@ -177,6 +177,8 @@ Status: built, ✅ VERIFIED 06-12-26 (report `phase-04-pair_REPORT_16-11-26.md`;
 | by transfer (own lines only) | `sources.json`, `budget_shares.json`, `collector_jobs.py` + `test_collector.py` pin (R-4), `test_sources_gate.py`, `test_budget.py` share pin, `test_universe_router.py`, router `__init__`, `seed_e2e_pair_trading.py`, `no_verdict.py`; by owner grant only (PVL-05a-1): one `PAGE_ROUTER_CONTRACTS` line in `api/tests/tooling_guards/test_freshness_coverage_guards.py` |
 | not touched in 05a | `budget.py`, `collector.py`, `dataset_registry.py`, `supervisor_adapters.py`, `web/**`, `deploy/**`, `.github/**`; deploy launcher rows above and the web rows move to 05b |
 
+**05a final (09-12-26, UPDATE PROCESS):** every 05a row above delivered and merged (PR #275, `916f1a58`, CI main green); `test_freshness_coverage_guards.py` holds exactly the one granted `PAGE_ROUTER_CONTRACTS` line; the "not touched in 05a" diff was empty at EVL (G10). 05a releases its by-transfer holds on `collector_jobs.py` + `test_collector.py`, `test_sources_gate.py`, `test_budget.py`, `test_universe_router.py`, router `__init__`, `seed_e2e_pair_trading.py`, `no_verdict.py`; `sources.json` and `budget_shares.json` stay with Phase 05 for 05b (own rows only). The 05b files and grants are proposed in the phase-05 plan, section "Phase 05b Plan Supplement (09-12-26)", and are written here by the 05b PVL after owner answers.
+
 ## Phase 06 - unlock and supply archive and evidence
 
 Stage 1 (right after Phase 01): the curated unlock-schedule file and its daily snapshot (owner 2026-11-18), the cited-page watcher, the XRPL escrow check, and the supply-input snapshot (`coingecko-supply`, approved 17-11-26).
