@@ -943,3 +943,13 @@ XML: stdlib `xml.etree.ElementTree` only, 2,000,000-byte cap (stream + Content-L
 4. Restart approvals at P-3.
 
 Gate: PASS
+
+### Owner decisions after P-1 probes (09-12-26; override the 05b supplement where they differ)
+
+- **P-1 results (Main, one call each):** SEC press RSS 200 (RSS, 25 items); SEC current 8-K Atom 200 (40 entries); Fed `press_all.xml` 200 (20); CFTC `rssgp.xml` 200 (10 items, newest 2026-12-07: the "disabled since October 2026" note is wrong); BLS `bls_latest.rss` 200 with the declared UA (1 item); ECB `rss/press.html` 200 (RSS, 15); GDELT 429 on the first call; rekt.news 200 (7); `github.com/bitcoin/bitcoin/releases.atom` 200 (10); `api.github.com/advisories` 200 JSON; Snapshot 200 (3 proposals); `status.arbitrum.io/v3/summary.json` keys `page{name,url,status}`, `generalNotices[{id,name,message,url,createdAt,updatedAt}]`; `status.optimism.io` `page{name,url,status}` only.
+- **Q-B1 replaced:** `cftc-press` is switched on like the other government feeds (no disabled marker, no fixed notice).
+- **GDELT:** built; cadence 900 s; a 429 writes the runtime disabled marker, so the source is off for 24 h (Q-B6 expiry); Main re-probes once before merge.
+- **Q-B7 resolved:** Arbitrum gets a third shape `summary-v3-notices`: each `generalNotices[]` entry -> title `name`, link `url` (else `page.url`), times `createdAt`/`updatedAt`, `source_state` = `page.status` (the `message` text is not stored); `status-arbitrum` leaves `FORMAT_DISABLED`. Optimism: `sources.json` row -> `pending`, job stays off.
+- **Q-B3 final repos (10):** bitcoin/bitcoin, ethereum/go-ethereum, anza-xyz/agave, OffchainLabs/nitro, MystenLabs/sui, near/nearcore, ava-labs/avalanchego, IntersectMBO/cardano-node, paritytech/polkadot-sdk, smartcontractkit/chainlink.
+- **Q-B4 final spaces (3):** aave.eth, uniswapgovernance.eth, arbitrumfoundation.eth.
+- `SEC_EDGAR_USER_AGENT` is a Windows user env var; its value and any e-mail never enter the repo, logs or outputs; tests use a fake value.
