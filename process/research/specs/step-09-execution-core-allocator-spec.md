@@ -221,7 +221,7 @@ re-violates the net bound. Tier 1 overlay: all aims × 0.5 after the clamp.
 ### 5. Perp urgency (never bounds, sizes or signs)
 
 Perp applies only to `BTC` intents. A risk-increasing intent of sign `d`: Perp confirmed reading `== −d` ⇒ `patient`
-(post-only `ALO` at the passive best; if unfilled by the next decision it is cancelled, not chased); otherwise
+(post-only `ALO` at the near-side best quote; if unfilled by the next decision it is cancelled, not chased); otherwise
 `normal`. Risk-reducing intents are `normal`; Tier 2 and `breach` intents are `urgent`. Urgency maps to `tif` and limit
 price in the gateway within the collar (c). Changing the Perp input changes only `urgency` / `tif` (E4).
 
