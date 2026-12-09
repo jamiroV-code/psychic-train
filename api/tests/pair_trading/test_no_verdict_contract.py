@@ -207,7 +207,7 @@ def test_headline_models_and_source_text_fields_are_on_the_lists():
     from api.models.pair_trading.headlines import HeadlinesResponse
     assert HeadlinesResponse in nv.SECTION_MODELS
     assert {("HeadlineItem", "title"), ("HeadlineItem", "summary"), ("HeadlineItem", "source_state"),
-            ("HeadlineTag", "matched_text")} <= nv.SOURCE_TEXT_FIELDS
+            ("HeadlineItem", "url"), ("HeadlineTag", "matched_text")} <= nv.SOURCE_TEXT_FIELDS   # url: CR-P05-9
     assert {"/api/pair-trading/headlines"} == {p for p, _ in nv.SEEDED_REQUESTS if p.endswith("/headlines")}
 
 
@@ -216,7 +216,12 @@ def test_headline_word_inside_title_matched_text_or_source_state_stays_green():
     assert nv.payload_problems(body, "HeadlinesResponse", _schemas()) == []
 
 
-@pytest.mark.parametrize("field,value", [("publisher_label", "Bullish desk"), ("url", "https://x.example/top-pick")])
+def test_a_venue_link_slug_with_a_listed_word_stays_green():                 # CR-P05-9: the venue's own link
+    body = _headline_payload(url="https://announcements.bybit.com/en/article/top-pick-bullish-campaign")
+    assert nv.payload_problems(body, "HeadlinesResponse", _schemas()) == []
+
+
+@pytest.mark.parametrize("field,value", [("publisher_label", "Bullish desk"), ("story_id", "top-pick")])
 def test_headline_planted_word_in_a_computed_field_turns_red(field, value):
     problems = nv.payload_problems(_headline_payload(**{field: value}), "HeadlinesResponse", _schemas())
     assert problems and all(f"items[0].{field}" in p for p in problems)

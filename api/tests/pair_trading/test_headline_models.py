@@ -85,5 +85,5 @@ def test_no_score_like_field_or_verdict_enum_on_any_headline_model():
     schemas = nv.schemas_of([HeadlinesResponse, LaneCoverage])
     assert {"HeadlineItem", "HeadlineTag", "HeadlineCoinState"} <= set(schemas)
     src = frozenset({("HeadlineItem", "title"), ("HeadlineItem", "summary"), ("HeadlineItem", "source_state"),
-                     ("HeadlineTag", "matched_text")})
+                     ("HeadlineItem", "url"), ("HeadlineTag", "matched_text")})
     assert nv.schema_problems(schemas, source_text=src) == []

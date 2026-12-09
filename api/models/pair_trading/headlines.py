@@ -1,6 +1,7 @@
 """Headline and announcement models (Phase 05a; contracts REF 11.1, 11.4; CR-P05-4, CR-P05-5).
 
-`title`, `summary`, `matched_text` and `source_state` are the source's own words (`source_text`, REF 13); every other
+`title`, `summary`, `matched_text`, `source_state` and `url` are the source's own words (`source_text`, REF 13;
+`url` by CR-P05-9); every other
 string is computed and checked by the no-verdict gate. No sentiment, importance or score field exists.
 """
 from __future__ import annotations
@@ -43,7 +44,7 @@ class HeadlineItem(BaseModel):
     title: str = Field(json_schema_extra={"source_text": True})
     summary: str | None = Field(default=None, json_schema_extra={"source_text": True})   # None for every 05a source
     source_state: str | None = Field(default=None, json_schema_extra={"source_text": True})  # status page words
-    url: str
+    url: str = Field(json_schema_extra={"source_text": True})   # the venue's own link and slug (CR-P05-9)
     published_at: str
     first_seen_at: str
     coins: list[HeadlineTag]

@@ -46,6 +46,7 @@ SOURCE_TEXT_FIELDS |= {("CategoryFigures", "name")}            # Phase 08: CoinG
 SOURCE_TEXT_FIELDS |= {("TreasuryEntry", "name")}              # Phase 06 S2b: holder's own name via CoinGecko (row 8)
 SOURCE_TEXT_FIELDS |= {("HeadlineItem", "title"), ("HeadlineItem", "summary"),                   # Phase 05a CR-P05-6:
                        ("HeadlineItem", "source_state"), ("HeadlineTag", "matched_text")}        # source's own words
+SOURCE_TEXT_FIELDS |= {("HeadlineItem", "url")}               # Phase 05a CR-P05-9: the venue's own link (slug)
 
 SECTION_PREFIX = "/api/pair-trading/"
 SECTION_MODELS: tuple[type[BaseModel], ...] = (SectionResponse, UniverseResponse, IdentityResponse,
