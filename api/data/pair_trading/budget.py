@@ -376,6 +376,8 @@ def acquire(host: str, weight: int, *, caller: str, timeout_s: float,
                     q.append({"id": me, "pid": os.getpid(), "weight": weight, "until": deadline + LOCK_WAIT_S})
                     _write(host, state)
             sleep(wait)
+    except TimeoutError:                          # the lock is out of reach: a cleanup would only wait it out again
+        raise
     except BaseException:
         _dequeue(host, row, me, clock)
         raise

@@ -343,3 +343,20 @@ def test_a_waiter_that_raises_after_queueing_removes_its_entry(shares, clock):
     assert budget._read("fast.example")["queue"] == []
     clock.t = T0 + 5.01
     assert isinstance(_acq(clock, "fast.example"), budget.Grant)  # a second caller is not held up
+
+
+def test_a_lock_timeout_after_queueing_raises_without_a_second_lock_wait(shares, clock, monkeypatch):
+    for _ in range(10):
+        assert isinstance(_acq(clock, "fast.example"), budget.Grant)
+    clock.t = T0 + 4.9
+    locked = []
+
+    def lock_times_out(self):
+        locked.append(self.path)
+        raise TimeoutError("budget: lock held")
+
+    def sleep(s):                                                  # queued; the next lock attempt times out
+        monkeypatch.setattr(budget._Lock, "__enter__", lock_times_out)
+    with pytest.raises(TimeoutError):
+        budget.acquire("fast.example", 1, caller="a", timeout_s=1.0, clock=clock, sleep=sleep)
+    assert len(locked) == 1                                        # no cleanup lock wait delays the error
