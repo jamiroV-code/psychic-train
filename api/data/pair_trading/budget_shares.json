@@ -137,6 +137,116 @@
       "added_by": "05",
       "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-2 (owner Q4 2026-12-09)",
       "approved_on": "2026-12-09"
+    },
+    "www.sec.gov": {
+      "documented_limit": 600,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 40,
+      "limit_ref": "https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data (10 requests per second, shared with data.sec.gov)",
+      "added_by": "05",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-12 (owner 2026-12-09)",
+      "approved_on": "2026-12-09"
+    },
+    "data.sec.gov": {
+      "documented_limit": 600,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 20,
+      "limit_ref": "https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data (10 requests per second, shared with www.sec.gov)",
+      "added_by": "05",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-12 (owner 2026-12-09)",
+      "approved_on": "2026-12-09"
+    },
+    "www.federalreserve.gov": {
+      "documented_limit": 60,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 6,
+      "limit_ref": "https://www.federalreserve.gov/feeds/feeds.htm (limit undocumented; conservative 1 request per second)",
+      "added_by": "05",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-12 (owner 2026-12-09)",
+      "approved_on": "2026-12-09"
+    },
+    "www.cftc.gov": {
+      "documented_limit": 60,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 6,
+      "limit_ref": "https://www.cftc.gov/RSS/index.htm (limit undocumented; conservative 1 request per second)",
+      "added_by": "05",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-12 (owner 2026-12-09)",
+      "approved_on": "2026-12-09"
+    },
+    "www.bls.gov": {
+      "documented_limit": 60,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 6,
+      "limit_ref": "https://www.bls.gov/feed/ (limit undocumented; conservative 1 request per second)",
+      "added_by": "05",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-12 (owner 2026-12-09)",
+      "approved_on": "2026-12-09"
+    },
+    "www.ecb.europa.eu": {
+      "documented_limit": 60,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 6,
+      "limit_ref": "https://www.ecb.europa.eu/home/html/rss.en.html (limit undocumented; conservative 1 request per second)",
+      "added_by": "05",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-12 (owner 2026-12-09)",
+      "approved_on": "2026-12-09"
+    },
+    "api.gdeltproject.org": {
+      "documented_limit": 12,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 1,
+      "limit_ref": "https://api.gdeltproject.org/api/v2/doc/doc (API throttle text: one request every 5 seconds)",
+      "added_by": "05",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-12 (owner 2026-12-09)",
+      "approved_on": "2026-12-09"
+    },
+    "rekt.news": {
+      "documented_limit": 30,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 3,
+      "limit_ref": "https://rekt.news/rss/feed.xml (limit undocumented; conservative 0.5 request per second)",
+      "added_by": "05",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-12 (owner 2026-12-09)",
+      "approved_on": "2026-12-09"
+    },
+    "github.com": {
+      "documented_limit": 60,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 6,
+      "limit_ref": "https://github.com (web feed limit undocumented; conservative 1 request per second)",
+      "added_by": "05",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-12 (owner 2026-12-09)",
+      "approved_on": "2026-12-09"
+    },
+    "api.github.com": {
+      "documented_limit": 60,
+      "unit": "requests",
+      "window_seconds": 3600,
+      "share": 6,
+      "limit_ref": "https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api (60 per hour unauthenticated)",
+      "added_by": "05",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-12 (owner 2026-12-09)",
+      "approved_on": "2026-12-09"
+    },
+    "hub.snapshot.org": {
+      "documented_limit": 100,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 10,
+      "limit_ref": "https://docs.snapshot.box/tools/api/api-keys (100 requests per minute without a key)",
+      "added_by": "05",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-12 (owner 2026-12-09)",
+      "approved_on": "2026-12-09"
     }
   }
 }

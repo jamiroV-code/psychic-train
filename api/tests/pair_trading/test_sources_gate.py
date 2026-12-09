@@ -16,7 +16,10 @@ PHASE04_APPROVED_IDS = {"coingecko-tickers", "coingecko-derivatives"}        # P
 PHASE08_APPROVED_IDS = {"coingecko-market-chart", "coingecko-global", "coingecko-categories"}   # Phase 08 CG1 (R-1)
 PHASE06_S2B_APPROVED_IDS = {"bybit-margin", "coingecko-treasury"}       # Phase 06 Stage 2b (R-1, CR-P06-2B)
 PHASE05A_APPROVED_IDS = {"bybit-announcements", "bybit-instrument-changes", "status-kraken", "status-coinbase",   # 05a
-                         "status-solana", "status-base", "status-arbitrum", "status-optimism"}   # (CR-P05-1, R-1)
+                         "status-solana", "status-base", "status-arbitrum"}   # (CR-P05-1, R-1; optimism: 05b Q-B7)
+PHASE05B_APPROVED_IDS = {"sec-press", "sec-filings", "sec-submissions", "fed-press", "fed-speeches",   # Phase 05b
+                         "cftc-press", "bls-latest", "ecb-press", "gdelt-crypto", "rekt-news",          # (CR-P05-11)
+                         "github-releases", "github-advisories", "snapshot-governance"}               # (R-1, G-b)
 
 
 def _row(sid, status="pending", **scope):
@@ -52,6 +55,14 @@ def test_real_file_rows_pending_except_probe_and_internal():
         assert rows[sid].approval["date"] == "2026-12-09" and not rows[sid].key_required      # Phase 05a
         assert rows[sid].approval["scope"] == {"collect": True, "retain": True, "display": True,     # Phase 05a
                                                "retain_raw": False}                                 # Phase 05a
+    assert PHASE05B_APPROVED_IDS <= approved                                # Phase 05b (CR-P05-11)
+    approved -= PHASE05B_APPROVED_IDS                                       # Phase 05b (CR-P05-11)
+    for sid in PHASE05B_APPROVED_IDS:                                       # Phase 05b (CR-P05-11)
+        r = rows[sid]                                                       # Phase 05b
+        assert (r.phase, r.approval["date"], r.key_required) == ("05", "2026-12-09", False)      # Phase 05b
+        assert r.approval["scope"] == {"collect": True, "retain": True, "display": True,          # Phase 05b
+                                       "retain_raw": False}                                      # Phase 05b
+    assert rows["status-optimism"].approval["status"] == "pending"                         # Phase 05b (Q-B7)
     assert rows["okx-announcements"].approval["status"] == "rejected"                      # Phase 05a (CR-P05-1)
     assert rows["bithumb-announcements"].approval["status"] == "rejected"                  # Phase 05a (Q1)
     assert {rows[s].approval["status"] for s in ("kucoin-announcements", "bitget-announcements")} == {"pending"}

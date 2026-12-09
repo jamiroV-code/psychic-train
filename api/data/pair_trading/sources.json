@@ -884,17 +884,17 @@
       "key_required": false,
       "phase": "05",
       "approval": {
-        "status": "approved",
-        "date": "2026-12-09",
+        "status": "pending",
+        "date": null,
         "scope": {
-          "collect": true,
-          "retain": true,
-          "display": true,
+          "collect": false,
+          "retain": false,
+          "display": false,
           "retain_raw": false
         },
-        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05a-owner-answers-contract-changes-and-reconciled-steps-09-12-26 (owner Q1-Q10 2026-12-09, CR-P05-1)"
+        "record_ref": null
       },
-      "stale_after_seconds": 900
+      "stale_after_seconds": null
     },
     {
       "id": "okx-announcements",
@@ -995,21 +995,21 @@
       "hosts": [
         "hub.snapshot.org"
       ],
-      "docs_url": null,
+      "docs_url": "https://docs.snapshot.box/tools/api",
       "key_required": false,
-      "phase": "07",
+      "phase": "05",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "approved",
+        "date": "2026-12-09",
         "scope": {
-          "collect": false,
-          "retain": false,
-          "display": false,
+          "collect": true,
+          "retain": true,
+          "display": true,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05b-plan-supplement-09-12-26 (owner answers 2026-12-09, CR-P05-11) G-b transfer from 07"
       },
-      "stale_after_seconds": null
+      "stale_after_seconds": 900
     },
     {
       "id": "bitstamp-spot",
@@ -1056,6 +1056,282 @@
         "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_REPORT_16-11-26.md"
       },
       "stale_after_seconds": 7200
+    },
+    {
+      "id": "sec-press",
+      "label": "SEC press releases",
+      "family": "official",
+      "hosts": [
+        "www.sec.gov"
+      ],
+      "docs_url": "https://www.sec.gov/news/pressreleases.rss",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05b-plan-supplement-09-12-26 (owner answers 2026-12-09, CR-P05-11)"
+      },
+      "stale_after_seconds": 900
+    },
+    {
+      "id": "sec-filings",
+      "label": "SEC filings (8-K, S-1)",
+      "family": "official",
+      "hosts": [
+        "www.sec.gov"
+      ],
+      "docs_url": "https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05b-plan-supplement-09-12-26 (owner answers 2026-12-09, CR-P05-11)"
+      },
+      "stale_after_seconds": 1800
+    },
+    {
+      "id": "sec-submissions",
+      "label": "SEC submissions",
+      "family": "official",
+      "hosts": [
+        "data.sec.gov"
+      ],
+      "docs_url": "https://www.sec.gov/search-filings/edgar-application-programming-interfaces",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05b-plan-supplement-09-12-26 (owner answers 2026-12-09, CR-P05-11)"
+      },
+      "stale_after_seconds": 5400
+    },
+    {
+      "id": "fed-press",
+      "label": "Federal Reserve Board press releases",
+      "family": "official",
+      "hosts": [
+        "www.federalreserve.gov"
+      ],
+      "docs_url": "https://www.federalreserve.gov/feeds/feeds.htm",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05b-plan-supplement-09-12-26 (owner answers 2026-12-09, CR-P05-11)"
+      },
+      "stale_after_seconds": 900
+    },
+    {
+      "id": "fed-speeches",
+      "label": "Federal Reserve Board speeches",
+      "family": "official",
+      "hosts": [
+        "www.federalreserve.gov"
+      ],
+      "docs_url": "https://www.federalreserve.gov/feeds/feeds.htm",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05b-plan-supplement-09-12-26 (owner answers 2026-12-09, CR-P05-11)"
+      },
+      "stale_after_seconds": 900
+    },
+    {
+      "id": "cftc-press",
+      "label": "CFTC press releases",
+      "family": "official",
+      "hosts": [
+        "www.cftc.gov"
+      ],
+      "docs_url": "https://www.cftc.gov/RSS/index.htm",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05b-plan-supplement-09-12-26 (owner answers 2026-12-09, CR-P05-11)"
+      },
+      "stale_after_seconds": 1800
+    },
+    {
+      "id": "bls-latest",
+      "label": "BLS latest releases",
+      "family": "official",
+      "hosts": [
+        "www.bls.gov"
+      ],
+      "docs_url": "https://www.bls.gov/feed/",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05b-plan-supplement-09-12-26 (owner answers 2026-12-09, CR-P05-11)"
+      },
+      "stale_after_seconds": 900
+    },
+    {
+      "id": "ecb-press",
+      "label": "ECB press",
+      "family": "official",
+      "hosts": [
+        "www.ecb.europa.eu"
+      ],
+      "docs_url": "https://www.ecb.europa.eu/home/html/rss.en.html",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05b-plan-supplement-09-12-26 (owner answers 2026-12-09, CR-P05-11)"
+      },
+      "stale_after_seconds": 900
+    },
+    {
+      "id": "gdelt-crypto",
+      "label": "GDELT crypto news",
+      "family": "publisher",
+      "hosts": [
+        "api.gdeltproject.org"
+      ],
+      "docs_url": "https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05b-plan-supplement-09-12-26 (owner answers 2026-12-09, CR-P05-11)"
+      },
+      "stale_after_seconds": 2700
+    },
+    {
+      "id": "rekt-news",
+      "label": "rekt.news",
+      "family": "publisher",
+      "hosts": [
+        "rekt.news"
+      ],
+      "docs_url": "https://rekt.news/termAndConditions",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05b-plan-supplement-09-12-26 (owner answers 2026-12-09, CR-P05-11)"
+      },
+      "stale_after_seconds": 900
+    },
+    {
+      "id": "github-releases",
+      "label": "GitHub releases",
+      "family": "protocol",
+      "hosts": [
+        "github.com"
+      ],
+      "docs_url": "https://docs.github.com/en/repositories/releasing-projects-on-github",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05b-plan-supplement-09-12-26 (owner answers 2026-12-09, CR-P05-11)"
+      },
+      "stale_after_seconds": 2700
+    },
+    {
+      "id": "github-advisories",
+      "label": "GitHub security advisories",
+      "family": "protocol",
+      "hosts": [
+        "api.github.com"
+      ],
+      "docs_url": "https://docs.github.com/en/rest/security-advisories/global-advisories",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05b-plan-supplement-09-12-26 (owner answers 2026-12-09, CR-P05-11)"
+      },
+      "stale_after_seconds": 5400
     }
   ]
 }
