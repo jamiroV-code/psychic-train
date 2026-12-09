@@ -3,14 +3,14 @@ name: research:step-02-catalog-transforms-spec
 description: "Step 2 SPEC of the quant-platform roadmap: a unified cross-module Series Catalog API (GET /api/catalog/series, POST /api/catalog/query with typed transform inputs and viewport-aware OHLC / Min-Max / optional LTTB decimation) and a composable Python transform library (api/analytics/transforms/) with a hard feature / study / diagnostic split, exact window and gap rules, a Polars/Arrow execution path, dependency pins and the Step 2 hard exit gate."
 keywords: step 2, series catalog, catalog api, page router contracts, chart health, decimation, min-max envelope, lttb, ohlc buckets, transforms, causal, retrospective, robust z-score, mad, percentile mid-rank, kalman beta, fisher z, page-hinkley, adwin, cusum, garman-klass, parkinson, yang-zhang, drawdown, event study, ccf, pre-whitening, block bootstrap, regime heatmap, distance correlation, ksg mutual information, pelt, matrix profile, polars, arrow, river, ruptures, stumpy, dcor, lake gate
 date: 09-12-26
-revision: r2 (09-12-26) — owner review r1 (3 CRITICAL, 6 HIGH, 2 MEDIUM) patched and owner decisions 1–5 recorded; see "Owner decisions" and "Review log"
-status: DRAFT SPEC (PENDING VALIDATE r2 AND POST-MERGE SYNC). No PLAN, no code. Depends on Step 1 (step-01-bitemporal-lakehouse-spec.md r5, VALIDATED-DRAFT, incl. addendum A2) and D-39.
+revision: r3 (09-12-26) — validator r2 PASS; 2 MEDIUM cleanups (event_composite warm-up per role, A2 hash-before-write). r2: owner review r1 (3 CRITICAL, 6 HIGH, 2 MEDIUM) patched and owner decisions 1–5 recorded; see "Owner decisions" and "Review log"
+status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on Step 1 (step-01-bitemporal-lakehouse-spec.md r5, VALIDATED-DRAFT, incl. addendum A2) and D-39.
 ---
 
 # Step 2: Series Catalog API and composable transform library
 
-**STATUS: DRAFT SPEC (PENDING VALIDATE r2 AND POST-MERGE SYNC).** r2 applies all 11 review patches. No PLAN, no
-code. Every `[POST-MERGE SYNC]` tag is re-read on `main` after the Narrative and Pair Trading merges, before PLAN.
+**STATUS: VALIDATED-DRAFT (PENDING POST-MERGE SYNC)** — validator r2 PASS (0 CRITICAL, 0 HIGH); r3 applies its two
+MEDIUM cleanups. No PLAN, no code. Every `[POST-MERGE SYNC]` tag is re-read on `main` after the Narrative and Pair Trading merges, before PLAN.
 
 ## Summary
 
@@ -243,14 +243,19 @@ stalls that trip `mysite-watch-api`. They run only in the worker:
 1. **Liveness first.** Before enqueuing, the catalog checks that the worker system is active in `system_toggles`
    and that `worker_heartbeat.beat_utc` is ≤ 60 s old; otherwise the series returns `state="unavailable"`, reason
    `research_worker_off` or `research_worker_offline`. Nothing is enqueued.
-2. **Blobs as files, not rows.** The API writes the materialised native inputs as one Arrow IPC file, write-once, to
-   `<SCREENER_DATA_ROOT>/state/job_blobs/<job_id>/in.arrow` through `cache._atomic_write_bytes`; the worker writes
-   `out.arrow` the same way. `experiments.sqlite3` stores only `job_files(job_id, role ∈ {in, out}, rel_path, bytes,
-   sha256)` (schema v1 → v2, additive). Caps: 8 MiB per file; when `job_blobs/` exceeds 2 GiB the catalog returns
-   `state="unavailable"`, reason `job_storage_full`. The worker verifies `sha256` before computing.
-3. **Dedup including in-flight.** `params_sha256` = SHA-256 of op, `version`, params and input `sha256`. In one
-   `BEGIN IMMEDIATE`, an existing `queued`, `claimed` or `done` job with that hash is returned instead of a new one; a
-   `failed` job may be retried once per hour.
+2. **Hash before write.** The API serialises the inputs to Arrow IPC **in memory**, computes `input_sha256` on those
+   bytes and `params_sha256` = SHA-256 of op, `version`, params and `input_sha256`. Nothing is written to disk yet.
+3. **Dedup including in-flight, then write.** In one `BEGIN IMMEDIATE`, an existing `queued`, `claimed` or `done` job
+   with that `params_sha256` is returned and no file is written (a `failed` job may be retried once per hour). Only
+   when a new job row is actually inserted does the API write `<SCREENER_DATA_ROOT>/state/job_blobs/<job_id>/in.arrow`
+   (write-once, `cache._atomic_write_bytes`); the row stays `pending_input` (new `jobs.status` value, schema v2) until the file is written and its
+   `sha256` re-checked, then becomes `queued` in a second short transaction. If the write fails or the insert loses a
+   race (unique `params_sha256` among non-failed jobs), the row is rolled back or marked `failed` and the folder is
+   unlinked, so repeated requests never leave orphan files. The worker writes `out.arrow` the same way and verifies
+   `in.arrow`'s `sha256` before computing. `experiments.sqlite3` stores only `job_files(job_id, role ∈ {in, out},
+   rel_path, bytes, sha256)` (schema v1 → v2, additive). Caps: 8 MiB per file; when `job_blobs/` exceeds 2 GiB the
+   catalog returns `state="unavailable"`, reason `job_storage_full`. Worker housekeeping also deletes any
+   `job_blobs/<job_id>/` folder with no `queued`/`claimed`/`done` row older than 1 hour.
 4. **Polling.** The query returns `state="queued"` + `job_id` (canonical UUID4); `GET /api/catalog/jobs/{job_id}`
    validates the id with `^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$` (else 422) and
    returns status and, when done, the same series object.
@@ -353,7 +358,10 @@ Invalid OHLC bars (see Reading) are null for every `vol_*`. `annualize=true` mul
   (crossing from below; at most one trigger per `L + H` bars); (b) user markers by id; (c) explicit timestamps. (b) and
   (c) are hindsight inputs: any request using them returns `causal=false` and the badge.
 - **Search window:** triggers are searched in `[from_ms, to_ms]` only (the visible window, so the sample is what the
-  user sees); the `L` bars before `from_ms` are read as warm-up.
+  user sees).
+- **Warm-up per role:** `y` reads `L` bars before `from_ms` (pre-event path); the trigger series `x` reads
+  `L + trigger_op.warmup_points(params)` bars before `from_ms`, so the causal trigger expression is fully warmed up
+  at the first bar where a path could start.
 - **Evaluation time:** `t_eval = to_ms` (or `t0` in tests). Only triggers whose whole path `[τ−L, τ+H]` lies at or
   before `t_eval` are used; incomplete paths are excluded and counted.
 - **Output:** per `h ∈ [−L, H]`, path `r_h = y_{τ+h}/y_τ − 1` (or log); quantiles 10/25/50/75/90 and `n_h`; static.
@@ -389,7 +397,7 @@ Every diagnostic payload has `causal=false`, the badge, `cost_class=worker` and 
 | `vol_parkinson`, `vol_garman_klass` | `w` | `w − 1` |
 | `vol_yang_zhang` | `w` + 1 lead-in | `w` |
 | `drawdown` | 1 | series start (cap 500,000 points) or `w − 1` |
-| `event_composite` | 1 complete event | `L` bars |
+| `event_composite` | 1 complete event | `y`: `L` bars; trigger series `x`: `L + trigger_op.warmup_points(params)` bars |
 | chained ops | sum of the chain | sum of the chain |
 
 **Anchor for path-dependent ops** (`kalman_beta`, detectors): start at the later of the series start and
@@ -476,7 +484,7 @@ on bound inputs; WebSockets or streaming; auth or any public endpoint.
 | S2-G8 Parity | `test_parity.py` | `pct_rank(scale="signed", w=1460, m=365)` equals `htf_evidence.normalized` bit for bit; `fisher_corr` equals `co_movement` rolling history bit for bit and `co_movement_stats` `r`/CI within 1e-12 `[POST-MERGE SYNC]`; `robust_z` on a fully flat window ⇒ `0.0`; `kalman_beta` with `δ = 1e-12` tracks expanding OLS β within 1e-6 after 500 pairs; no smoother symbol in the Kalman module (AST). |
 | S2-G9 Formulas and guards | `test_feature_ops.py` | Parkinson, Garman-Klass, Yang-Zhang (incl. `k`) and drawdown equal closed-form references within 1e-12, outputs are `σ` (not `σ²`); `vol_yang_zhang` with `w = 1` ⇒ 422; invalid bars (`H < L`, non-positive) ⇒ null; **179 flat points then a breakout ⇒ `robust_z ≠ 0.0`** (std fallback, reason `robust-scale-fallback`) and a flat window with zero std and `x_t ≠ med` cannot occur without a null; `kalman_beta` with constant `y` (R = 0) ⇒ nulls, no exception, and with a forced `S_t = 0` ⇒ skipped update; drawdown over 500,000 points ⇒ `budget-exceeded`; CUSUM alarms at the hand-computed index; Page-Hinkley and ADWIN detect a planted shift within 200 points with ≤ 1 alarm on 10,000 seeded stationary points. |
 | S2-G10 Separation | `test_transform_separation.py` | `feature_pipeline` raises for every `study` and `diagnostic` op; import guard fails red on a planted `causal/` → `retrospective/` or `stumpy`/`dcor`/`numba`/`ruptures` import, on a router importing `retrospective/`, and on `catalog_store.py` importing `api.analytics`; a subprocess `import api.main` leaves `polars`, `numba`, `stumpy`, `dcor`, `ruptures` and `api.analytics.transforms` out of `sys.modules` (Step 5 G1 compatible); every diagnostic payload has `causal=false` + badge; heatmap cells with `n < 15` masked. |
-| S2-G11 Diagnostics | `test_retrospective_ops.py`, `test_jobs.py` | CCF: y = x lagged 3 + noise ⇒ peak at `k = +3` outside the CI; a fixture with gaps never forms a lag row across a gap (asserted on the design matrix); `p = 0` and flat inputs handled; two independent AR(1) φ = 0.9 series over 100 seeds ⇒ pre-whitened false-positive rate at `k = 0` ≤ 10%; KSG (`k = 5`) on a bivariate Gaussian ρ = 0.6 (n = 2,000) within 0.03 nats of `−½ ln(1−ρ²)`, and on a heavily tied fixture deterministic and finite; dCor equals `dcor`'s reference call; PELT σ̂ ignores cross-gap differences and recovers 2 planted breaks within ±2 points; `matrix_profile` finds a planted motif. Jobs: worker off or heartbeat > 60 s ⇒ `unavailable` and nothing enqueued; two identical requests while the first is `queued` ⇒ one job; blobs exist only as files with matching `sha256`, never as SQLite BLOBs; a non-UUID4 `job_id` ⇒ 422; the API never runs a diagnostic in-process. |
+| S2-G11 Diagnostics | `test_retrospective_ops.py`, `test_jobs.py` | CCF: y = x lagged 3 + noise ⇒ peak at `k = +3` outside the CI; a fixture with gaps never forms a lag row across a gap (asserted on the design matrix); `p = 0` and flat inputs handled; two independent AR(1) φ = 0.9 series over 100 seeds ⇒ pre-whitened false-positive rate at `k = 0` ≤ 10%; KSG (`k = 5`) on a bivariate Gaussian ρ = 0.6 (n = 2,000) within 0.03 nats of `−½ ln(1−ρ²)`, and on a heavily tied fixture deterministic and finite; dCor equals `dcor`'s reference call; PELT σ̂ ignores cross-gap differences and recovers 2 planted breaks within ±2 points; `matrix_profile` finds a planted motif. Jobs: worker off or heartbeat > 60 s ⇒ `unavailable` and nothing enqueued; two identical requests while the first is `queued` ⇒ one job and exactly one `in.arrow` (the second writes no file); a forced write failure or lost insert race leaves no folder under `job_blobs/`; blobs exist only as files with matching `sha256`, never as SQLite BLOBs; a non-UUID4 `job_id` ⇒ 422; the API never runs a diagnostic in-process. |
 | S2-G12 Performance and lake gate | `test_catalog.py` (CI) + Step 1 G8 + PC soak | 6 series × 100,000 native points with `robust_z` + Min-Max at 1,600 px: p95 ≤ 1.5 s on CI; the point cap returns `budget-exceeded`, not a timeout; 8 concurrent catalog queries running while `lake_maintenance` executes ⇒ zero overlap between any open DuckDB lake connection and the Python `sqlite3` window (Step 1 G8 instrumentation), blocked queries return `lake_maintenance` within 5 s; PC: 30 min of mixed queries and diagnostic jobs ⇒ 0 `mysite-watch-api` restarts of `mysite-api`, `supervisor_heartbeat` max gap < 60 s. |
 | S2-G13 No page change | Step 1 `test_lake_rollback.py` extended + Playwright baseline | Every existing page router's JSON byte-identical to the pre-Step-2 baseline; zero files changed under `web/`; Playwright pass counts unchanged. |
 | S2-G14 Dependencies | `uv lock --check`, `test_tooling_isolation.py`, licence check | Lock diff adds only the packages above and their transitive deps; no existing locked version changes; licences recorded in the PR. |
@@ -511,4 +519,6 @@ No open questions remain for Step 2.
 | 8 | `availability`, extras decimation, bucket `as_of_dates` (HIGH) | (a) | Per-series `availability` with validation; `extras.aligned` sampled at the chosen indices; `as_of_dates` rule (running max; bucket max; original point); S2-G4–G6. |
 | 9 | Six math/gap defects (HIGH) | (b) tables | `vol_*` output `σ = √max(0, ·)`, `w ≥ 2` for YZ, bar validity; CCF gap-free lag rows, `p = 0`, flat; Kalman `R`/`S_t` guards; KSG jitter + strict ball, `k = 5`; PELT σ̂ without cross-gap differences; drawdown `budget-exceeded`. |
 | 10 | Two transform registries (MEDIUM) | Step 5 r3 (`3c3cee94`) | `[STEP-5 SYNC]`: one canonical registry; Step 5 ops register as `feature` ops at Step 5 PLAN; lazy Polars import keeps Step 5 G1 green (F11). |
+| r3-1 | `event_composite` warm-up per role (validator r2 MEDIUM) | (b) study, (c) | `y`: `L` bars; trigger `x`: `L + trigger_op.warmup_points`. |
+| r3-2 | Orphan `in.arrow` on dedup (validator r2 MEDIUM) | A2 | Hash in memory, dedup in `BEGIN IMMEDIATE` before any write, `pending_input` state, unlink on failure/race; S2-G11. |
 | 11 | S2-G1 scope (MEDIUM) | `test_tooling_isolation.py`, `test_perp_label_scope.py` | S2-G1 requires the full `tooling_guards/` suite, naming both. |
