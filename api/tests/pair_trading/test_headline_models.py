@@ -87,3 +87,21 @@ def test_no_score_like_field_or_verdict_enum_on_any_headline_model():
     src = frozenset({("HeadlineItem", "title"), ("HeadlineItem", "summary"), ("HeadlineItem", "source_state"),
                      ("HeadlineItem", "url"), ("HeadlineTag", "matched_text")})
     assert nv.schema_problems(schemas, source_text=src) == []
+
+
+# Phase 05b (CR-P05-10): `official` and `protocol` lanes; `official` may be market-wide, `protocol` may not.
+@pytest.mark.parametrize("lane", ["official", "protocol"])
+def test_05b_lanes_build_and_refuse_event_type(lane):
+    assert HeadlineItem(**_item(lane=lane, event_type=None)).lane == lane
+    with pytest.raises(ValidationError, match="event_type"):
+        HeadlineItem(**_item(lane=lane))
+
+
+def test_official_lane_may_be_market_wide_protocol_may_not():
+    assert HeadlineItem(**_item(lane="official", event_type=None, scope="market-wide", coins=[])).scope == "market-wide"
+    with pytest.raises(ValidationError, match="market-wide"):
+        HeadlineItem(**_item(lane="protocol", event_type=None, scope="market-wide"))
+
+
+def test_05b_lanes_add_no_severity_or_score_field():
+    assert not {"severity", "score", "importance", "sentiment"} & set(HeadlineItem.model_fields)
