@@ -21,6 +21,7 @@ from api.models.pair_trading.supply import SupplyEvidenceResponse               
 from api.models.pair_trading.universe import IdentityResponse, SectionResponse, UniverseResponse
 from api.models.pair_trading.conditions import (AggregatePricesResponse, ConditionsMarketResponse,   # Phase 08
                                                 ConditionsResponse)                                 # Phase 08
+from api.models.pair_trading.headlines import HeadlinesResponse                                     # Phase 05a
 
 FIELD_WORDS = ("sentiment", "score", "rank", "signal", "verdict", "rating", "confidence", "bullish", "bearish",
                "recommend", "suggest", "pick", "leader", "laggard", "outperform", "importance", "pressure",
@@ -43,6 +44,8 @@ SOURCE_TEXT_FIELDS: frozenset[tuple[str, str]] = frozenset({
 })
 SOURCE_TEXT_FIELDS |= {("CategoryFigures", "name")}            # Phase 08: CoinGecko's own category name (row 7)
 SOURCE_TEXT_FIELDS |= {("TreasuryEntry", "name")}              # Phase 06 S2b: holder's own name via CoinGecko (row 8)
+SOURCE_TEXT_FIELDS |= {("HeadlineItem", "title"), ("HeadlineItem", "summary"),                   # Phase 05a CR-P05-6:
+                       ("HeadlineItem", "source_state"), ("HeadlineTag", "matched_text")}        # source's own words
 
 SECTION_PREFIX = "/api/pair-trading/"
 SECTION_MODELS: tuple[type[BaseModel], ...] = (SectionResponse, UniverseResponse, IdentityResponse,
@@ -81,6 +84,11 @@ SEEDED_REQUESTS += (("/api/pair-trading/conditions/market", {}),                
                     ("/api/pair-trading/conditions/aggregate-prices", {}))                           # Phase 08
 SECTION_MODELS += (SupplyEvidenceResponse,)                                                         # Phase 06 S2b
 SEEDED_REQUESTS += (("/api/pair-trading/supply/evidence", {"coin": "SHIB"}),)                         # Phase 06 S2b
+SECTION_MODELS += (HeadlinesResponse,)                                                              # Phase 05a
+SEEDED_REQUESTS += (("/api/pair-trading/headlines", {}), ("/api/pair-trading/headlines", {"coin": "SHIB"}),  # 05a
+                    ("/api/pair-trading/headlines", {"lane": "exchange-announcement"}),                     # 05a
+                    ("/api/pair-trading/headlines", {"lane": "service-status"}),                            # 05a
+                    ("/api/pair-trading/headlines", {"long": "SHIB", "short": "PEPE"}))                     # 05a
 
 # Co-movement word list (REF 13, CR-CM-1): on top of the lists above, for the co-movement models and endpoints.
 # "Past data only; not a forecast." is rendered copy, never a payload value, so "forecast" is not listed here.
