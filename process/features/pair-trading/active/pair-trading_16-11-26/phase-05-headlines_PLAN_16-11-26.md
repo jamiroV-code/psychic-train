@@ -404,3 +404,160 @@ Manual test for the owner after EVL: open `/pair-trading` over Tailscale, read t
 ## Validate Contract
 
 (placeholder — vc-validate-agent writes this section before EXECUTE)
+
+## Phase 05 Research Findings and Plan Supplement (09-12-26)
+
+Source: owner research "Pair Trading Headlines Architecture" (09-12-26), translated from Dutch; rows, claims, recommendations and citation numbers `[n]` are kept as written. The local-verification anchors were filled from `main` at `8b406b99` (read-only). Where the research conflicts with the repo or with this plan's rules, the research is left unchanged and the conflict is listed under Repo alignment notes; affected rows and steps carry the marker **[RA-x]**.
+
+### 1. Source table (sources.json and budget_shares.json proposal at a ~10% limit)
+
+Every new host outside the existing api.bybit.com share is an explicit **owner stop** before activation. Paid tiers, bot-check bypasses and DefiLlama are excluded. Retired or legally blocked sources are not included: CoinDesk Data Free (stopped 21-05-2026 [2]), CryptoPanic Free (stopped 01-04-2026 according to 2026 sources [5]), OFAC RSS (stopped 31-01-2025 [117]), Finnhub self-serve (personal use only [102]), Tree News (paid WS [103]), CoinDesk/Cointelegraph/The Block/CryptoSlate RSS [7], DAO Discourse forums [114].
+
+| Host (budget_shares.json) | Lane / endpoint | Key? | Rate limit (documented / estimate) | 10% share (req/min) | Poll (s) | Terms: display and retention | Status |
+| :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+| api.bybit.com **[RA-b] [RA-c]** | Exchange: GET /v5/announcements/index and /v5/market/instruments-info [24] | No [29] | 600 / 5 s per IP (120 req/s) [31] | 720.0 (existing) [23] | 15 | No repackaging/resale; §6.9 no commercial exploitation; no retention clause [19]. | **EXISTING / OWNER REVIEW** |
+| api.okx.com | Exchange: GET /api/v5/support/announcements [32] | No | ~5 / 2 s per IP (CCXT estimate; not directly in docs) [35] | 15.0 (n/a) | — | **§9.4(a) forbids display/distribution to third parties without written consent** [11]. | **NO-GO** |
+| api.kucoin.com **[RA-c]** | Exchange: GET /api/v3/announcements [14] | No | 2000 weight / 30 s (w=20 -> 100 / 30 s) [14] | 20.0 [23] | 15 | Limited licence; full ToS art. 88 blocked for bot reading, check by hand [16]. | **OWNER STOP** |
+| api.bitget.com **[RA-c]** | Exchange: GET /api/v2/public/annoucements (or /v3/...) [18] | No | 20 req/s per IP (V2 docs) [18] | 120.0 [23] | 15 | API Terms §3.1 limits use to the Platform; check full ToS and API terms by hand [15]. | **OWNER STOP** |
+| api.bithumb.com | Exchange: GET /v1/notices (1/s) and /v1/market/virtual_asset_warning (150/s) [49] | No | 1 req/s notices / 150 req/s market [49] | 6.0 / 900.0 [23] | — | Open API terms forbid reproduction, distribution and profit-making use [12]. | **NO-GO (public)** |
+| api.upbit.com | Exchange: /v1/market/all?is_details=true (WS Announcement needs a key) [57] | No / Yes | 10 req/s per IP REST (external docs) [62] | 60.0 [23] | — | Open API terms forbid reproduction, distribution and commercial use [64]. | **NO-GO** |
+| Coinbase Market Data | Exchange public market data | No | ~10 req/s per IP (external guide) [77] | 60.0 [23] | — | Market Data Terms strictly forbid third-party display and Derived Works [78]. | **NO-GO** |
+| data-api.binance.vision **[RA-c]** | Diff: GET /api/v3/exchangeInfo (w=20) [72] | No | 6000 weight/min per IP (300 req/min) [73] | 30.0 [23] | 30 | **CC BY-NC-SA 4.0** (Aug 2026): strictly non-commercial + attribution Binance Vision + share-alike [76]. | **OWNER STOP** |
+| Hyperliquid Info API **[RA-c]** | Diff: POST /info (meta, spotMeta) [93] | No | 1200 weight/min per IP (w=20 -> 60/min, external docs) [95] | 6.0 [23] | 30 | Open L1 metadata; interface terms without an explicit display licence + geo restrictions [99]. | **OWNER STOP** |
+| www.sec.gov + data.sec.gov **[RA-a]** | Reg/filings: browse-edgar 8-K/S-1 Atom, /news/pressreleases.rss, submissions JSON [125] | No (User-Agent required) [131] | 10 req/s shared across all of sec.gov [130] | 60.0 (shared) [23] | 60 | US Gov public domain; free display and retention [10]. | **GO (owner stop)** |
+| www.federalreserve.gov | Macro: /feeds/press_all.xml, /feeds/press_monetary.xml, /feeds/speeches.xml [132] | No | Undocumented (conservative assumption 1 req/s) [23] | 6.0 [23] | 120 | US Gov public domain; free display and retention [10]. | **GO (owner stop)** |
+| www.cftc.gov | Reg: /RSS/RSSGP/rssgp.xml, /RSS/RSSST/rssst.xml [134] | No | Undocumented (conservative assumption 1 req/s) [23] | 6.0 [23] | 300 | US Gov public domain; free display and retention. | **GO (owner stop)** |
+| www.bls.gov | Macro: /feed/bls_latest.rss [135] | No | Undocumented (conservative assumption 1 req/s) [23] | 6.0 [23] | 120 | US Gov public domain; free display and retention. | **GO (owner stop)** |
+| www.ecb.europa.eu | Macro: /rss/press.html [137] | No | Undocumented (conservative assumption 1 req/s) [23] | 6.0 [23] | 300 | Free use allowed with ECB attribution (per AWS audit Oct 2026) [10]. | **GO (owner stop)** |
+| api.gdeltproject.org | Publisher wire: GET /api/v2/doc/doc (mode=artlist&format=json) [118] | No | Fair use (no documented figure; assumption 1 req/s) [23] | 6.0 [23] | 900 | Unrestricted commercial/redistribution licence; attribution + link to gdeltproject.org required [22]. Metadata only. | **GO (owner stop)** |
+| rekt.news | Security publisher: GET /rss/feed.xml [124] | No | Undocumented (conservative assumption 0.5 req/s) [23] | 3.0 [23] | 300 | **Terms explicitly exempt RSS** from the reproduction ban; keep attribution + link, no logo [20]. | **GO (owner stop)** |
+| github.com | Protocol releases: GET /{org}/{repo}/releases.atom [154] | No | Web Atom (ETag/304; assumption 1 req/s) [23] | 6.0 (4.0 rpm for 20 repos) [23] | 300 | Public OSS release metadata + outbound link. | **GO (owner stop)** |
+| api.github.com **[RA-d]** | Security: GET /advisories [159] | Optional free PAT | 60/hour (keyless) or 5000/hour (PAT); 304 = 0 quota [157] | 0.1 (keyless) / 8.33 (PAT) [23] | 600 | GitHub ToS §H API use (no resale of the GitHub service; full §H to be verified locally) [160]. | **GO (owner stop)** |
+| hub.snapshot.org | Governance: POST /graphql (batched proposals) [116] | No (or free key) | 100 req/min keyless (200k/month with key) [115] | 10.0 [23] | 120 | Open governance API; no formal ToS page found, owner checks + proposal link [116]. | **GO / OWNER STOP** |
+| status.kraken.com, status.coinbase.com, status.solana.com, status.base.org | Status (4 hosts): GET /api/v2/incidents.json [139] | No | 1 req/s per IP per host (60 s rolling, v2 reference) [144] | 6.0 per host [23] | 60 | Public service status; factual incident metadata + status link [139]. | **GO (owner stop)** |
+| status.arbitrum.io, status.optimism.io | Status (2 hosts): GET /v3/summary.json [147] | No | Undocumented (conservative assumption 1 req/s) [23] | 6.0 per host [23] | 60 | Public service status; factual incident metadata + status link [147]. | **GO (owner stop)** |
+| dlnews.com | Publisher RSS: GET /rss/ [109] | No | Undocumented (conservative assumption 0.5 req/s) | 3.0 | 300 | **Personal/non-commercial only**: explicit licence for headlines + links + attribution; commercial use forbidden [110]. | **OWNER STOP (NC only)** |
+
+### 2. Step-to-code map and F-1..F-8 verification matrix (verified on main `8b406b99`)
+
+The research could not read github.com/jamiroV-code/psychic-train externally [1]; status and rule mapping below were checked against the local checkout. Umbrella rules F-1..F-8 are under `## Global Constraints` > "Freshness and platform rules for Phases 05-09" (umbrella plan lines 333-340); this plan's Entry Gate line "Freshness rules (added 07-12-26)" (line 126) requires this mapping.
+
+| Phase 05 part | Intended path / module on main | Verified status on main | Contract / rules link |
+| :-- | :-- | :-- | :-- |
+| 1. Source definitions and host metadata | `api/data/pair_trading/sources.json` | **exists**; no headline/announcement rows yet (Bybit is present only as `bybit-instruments`, `bybit-spot`, `bybit-linear`, `bybit-activity`) -> extend with approved Phase 05 hosts (attribution, terms tier, poll). Edited by transfer, own lines only (plan Blast Radius). | REF §6 (source registry) and §15 (change control); F-8 (free tiers only); research: no DefiLlama/paid |
+| 2. Rate-limit shares (10% cap) **[RA-a] [RA-b]** | `api/data/pair_trading/budget_shares.json` | **exists** (`as_of` 2026-11-21; rows for api.binance.com, api.bybit.com, www.bitstamp.net, api.coingecko.com, api.kraken.com, ...) -> one new row per approved host (Entry Gate, Step I); `api.bybit.com` row exists: 50 requests per 5 s = 600 req/min, shared by all Bybit callers | REF §9 (venue budget protocol), REF §15 CR-05-1 (resolved 17-11-26); F-5 (calls via `budget.acquire/report`) |
+| 3. Budget enforcement and 429/403 backoff **[RA-a]** | `api/data/pair_trading/budget.py` | **exists, read-only for this phase** (plan: "This phase never edits `budget.py`"; Exit Gate diff check). Already has `BACKOFF_S = {429: 60.0, 403: 600.0, 418: 3600.0}` (10-min Bybit 403 stop present). Budget is keyed per host; there is no shared-domain key for sec.gov | REF §9; F-5; registry forbidden list |
+| 4. Dataset registration and retention | `api/data/dataset_registry.py` (under `api/data`, not `pair_trading/`) | **exists**; 2 `pair_trading` specs today (`pair_trading_collector`, `pair_trading_supply_archive`, both `observe_only`) -> register headlines / announcements datasets with `observe_only`, `retryable_manually=False` | REF §11; F-1; Entry Gate line "Freshness rules (added 07-12-26)" |
+| 5. Collector jobs (3 speed tiers) **[RA-c]** | `api/data/pair_trading/collector_jobs.py` (+ `collector.py`) | **exists**; `Job(cadence_s: int)`, runner tick `TICK_S = 10.0`; shortest existing job is the 1m bar forward sweep every 5 min. This plan collects headlines through the scheduled one-shot `api/scripts/pair_trading_collect_headlines.py` (task every 5 min, Step K1), not through `collector_jobs.py` | F-5 (restart collector after `collector_jobs.py` changes; CoinGecko only via `coingecko_client`); F-3 storage via `cache.cache_root()` and `_atomic_write_json` / `_atomic_write_bytes` (`api/data/cache.py`) |
+| 6. Ticker disambiguation and dedupe | Plan names: `api/analytics/pair_trading/headline_tagging.py`, `headline_dedupe.py`, `api/data/pair_trading/headline_tag_rules.json` (research suggested `headlines_normalizer.py`) | **new** (none exist) | REF §11.1 (headline item), §11.3/11.4 (market-wide scope, `EventRecord`) |
+| 7. No-verdict filter and attribution guard | `api/tests/pair_trading/no_verdict.py`, `test_no_verdict_contract.py` (edited by transfer, own lines); models in `api/models/pair_trading/headlines.py` | gate lists **exist**; headline models **new** | REF §13 (no-verdict word lists); F-2 (`chart_health` vetted against `no_verdict.py`); F-7 |
+| 8. API routes and timeline composer pins **[RA-f]** | `api/routers/pair_trading/headlines.py` (**new**; router package today: `collection, conditions, pair, screen, supply, universe`); `api/routers/pair_trading/__init__.py` (one import, one include) | No timeline composer exists on main (`web/components/pair-trading/timeline/` absent; Phase 07 not built). Phase 05 delivers `GET /api/pair-trading/headlines`, `announcement_events`, `announcement_coverage` and the side lane; the Timeline draws them in Phase 07. Add `/api/pair-trading/headlines` to `PHASE_01_PATHS` in `api/tests/pair_trading/test_universe_router.py` | REF §11.3/11.4; F-1, F-2; registry Phase 05 and Phase 07 sections |
+
+### 3. Blast radius (Phase 05)
+
+| Scope / layer | Files and systems touched (verified on main) | Risks and hard limits |
+| :-- | :-- | :-- |
+| **Process-only PR (this step)** | Only `process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md`. `phase-blast-radius-registry.md` Phase 05 section already lists every path below; no sync needed. | **Zero** source edits, no live API calls, no writes to live data folders. |
+| **Configuration (implementation PR)** | `api/data/pair_trading/sources.json`, `api/data/pair_trading/budget_shares.json` (by transfer, own rows). | Only owner-approved hosts; never OKX, Coinbase, Upbit, Bithumb (public), DefiLlama or paid tiers. |
+| **Backend and collectors** **[RA-a] [RA-c]** | Research: `budget.py` (if a shared sec.gov key or 10-min backoff is missing), `dataset_registry.py`, `collector_jobs.py`, new normalizer/disambiguator/no-verdict validator, pair-trading router. Repo: `budget.py` and `collector_jobs.py` are not in this plan's blast radius; new files are `headlines_feeds.py`, `announcements_<venue>.py`, `headline_store.py`, `headline_tag_rules.json`, `api/analytics/pair_trading/headlines.py`, `headline_tagging.py`, `headline_dedupe.py`, `api/models/pair_trading/headlines.py`, `api/routers/pair_trading/headlines.py`, `api/scripts/pair_trading_collect_headlines.py` (+ seed and accuracy scripts); `api/data/dataset_registry.py` for F-1. | Every venue call via `budget.acquire/report`; CoinGecko only via `coingecko_client`; no article body stored; no bot-check bypass. |
+| **Secrets and Linux CI** **[RA-d]** | Optional free keys (only if the owner chooses a GitHub PAT) + `SEC_EDGAR_USER_AGENT` env var. DPAPI exists today only in `coingecko_store.py`. | Anything DPAPI-encrypted locally **must** have an off-Windows seed skip so Linux CI does not fail (lesson from Phases 06/08). |
+| **Tests and E2E** **[RA-e]** | `api/tests/pair_trading/test_universe_router.py`, new Phase 05 tests under `api/tests/pair_trading/`, `web/e2e/pair-trading-headlines.spec.ts`. | New routes must be added to `test_universe_router.py`; E2E must run with `COMPARISON_E2E=1` (read by `api/scripts/seed_e2e_cache.py`). |
+
+### 4. Ordered test-first steps with targeted test commands (for implementation after PVL)
+
+Implement only after PVL approval, strictly test-first in this order. Paths below are the research's names, re-rooted to `api/tests/pair_trading/` **[RA-e]**; the plan's own test files are named in brackets.
+
+1. **Schema and budget-share contract tests (CR-05-1)** **[RA-a] [RA-b]**: first verify that every active host in `sources.json` has a ~10%-compliant row in `budget_shares.json`, that api.okx.com, Coinbase, Upbit and DefiLlama are blocked/absent, and that every host has a non-empty attribution and terms tier. `pytest api/tests/pair_trading/test_headlines_sources_budget.py -q` (plan: `test_headline_feeds.py`, `test_announcement_<venue>.py`).
+2. **Budget enforcement and conditional GET (304) tests (fully mocked, zero live calls)**: every source call goes through `budget.acquire` / `budget.report`; on HTTP 304 with If-None-Match/If-Modified-Since no payload is parsed; sec.gov always sends a valid User-Agent; 403/429 backoff is honoured. `pytest api/tests/pair_trading/test_headlines_collectors.py -q` (plan: `test_headline_feeds.py`, `test_headline_collect.py`).
+3. **Instrument diff, ticker disambiguation and dedupe tests**: on a fixed fixture set, ambiguous tickers (LINK, NEAR, GAS, ONE, OP, ARB, SUI) give no false positives in ordinary sentences; Chainlink/$LINK/LINKUSDT do match; instrument diffs emit new or closed contracts; cross-source duplicates merge under the earliest `first_seen_utc`. `pytest api/tests/pair_trading/test_headlines_normalizer.py -q` (plan: `test_headline_tagging.py`, `test_headline_dedupe.py`).
+4. **No-verdict word-list and metadata-only tests (REF §13)**: generated labels and categories contain no forbidden verdict word from section 13 and no body field is stored. `pytest api/tests/pair_trading/test_headlines_no_verdict.py -q` (plan: `test_no_verdict_contract.py`, Step F4).
+5. **DPAPI off-Windows seed-skip test (Linux CI safety)** **[RA-d]**: if an optional free key (such as a GitHub PAT) is configured, the seed step skips cleanly off Windows (`sys.platform != "win32"`). `pytest api/tests/pair_trading/test_headlines_secrets_ci.py -q`.
+6. **Router and timeline-composer pin contract test** **[RA-f]**: register the new headlines/pins route in `test_universe_router.py` and test pin serialisation for LEG_A, LEG_B, BOTH_LEGS and MARKET_MACRO. `pytest api/tests/pair_trading/test_universe_router.py api/tests/pair_trading/test_headlines_routes.py -q` (plan: `test_headline_router.py`, `test_announcement_events.py`, `test_announcement_coverage.py`).
+7. **Full pair-trading regression and E2E run**: `COMPARISON_E2E=1 pytest api/tests/pair_trading/ -q` plus `web/e2e/pair-trading-headlines.spec.ts`.
+
+### 5. Owner questions (one short form for PVL)
+
+1. **Site classification (public/commercial vs strictly personal/non-commercial):** will the pair-trading section be public and possibly commercial (ads, subscriptions, paid services), or stay strictly personal and non-commercial? **Recommended:** assume public/potentially commercial ("commercial-safe default"): in Phase 05 activate only the legally clean GO sources and exclude CC BY-NC-SA 4.0 (Binance Vision) and non-commercial-only (DL News, Bithumb) by default, so later monetisation needs no redesign.
+2. **Existing api.bybit.com share (§6.9 repackaging / non-commercial)** **[RA-b]:** do you agree to use the existing Bybit share for /v5/announcements/index and /v5/market/instruments-info diffing, strictly limited to short title, timestamp and a direct click-through link to Bybit (no repackaging or resale)? **Recommended:** yes, activate with strict link-out attribution as long as the site sells no paid data feeds (if data is sold directly, pause first and ask for written consent).
+3. **Manual browser check for KuCoin and Bitget (OWNER STOP):** do you want to review kucoin.com/legal/terms-of-use (art. 88) and the Bitget API Terms (12560603797947) by hand to add KuCoin (/api/v3/announcements, 10% = 20 rpm) and Bitget (/api/v2|v3/public/annoucements, 10% = 120 rpm), or start without them? **Recommended:** start Phase 05 with the 11 new GO source groups plus Bybit, and keep KuCoin/Bitget at `enabled: false` until you have verified their full ToS in the browser.
+4. **Approval of the new free GO hosts (16 host names in 12 audit groups at ~10% shares)** **[RA-a]:** do you approve www.sec.gov/data.sec.gov, www.federalreserve.gov, www.cftc.gov, www.bls.gov, www.ecb.europa.eu, api.gdeltproject.org, rekt.news, github.com, api.github.com, hub.snapshot.org (after a short check for the missing formal ToS) and the 6 status hosts (status.kraken.com, status.coinbase.com, status.solana.com, status.base.org, status.arbitrum.io, status.optimism.io) with the 10% budget shares of Table 1? **Recommended:** yes, full approval for all 16 hosts (together only 22,704 req/day or ~0.26 req/s, EUR 0 cost, high pair-trading value).
+5. **Optional OWNER STOP sources (Hyperliquid /info, Binance Vision, DL News RSS, GlobeNewswire, Ethereum Foundation Blog):** include one or more now after a manual ToS check? **Recommended:** off by default in Phase 05; consider only Hyperliquid (meta/spotMeta diff at 30 s) in a small follow-up PR once geo restrictions and terms are checked.
+6. **Header and key policy (SEC User-Agent and api.github.com)** **[RA-d]:** which organisation or project name plus contact e-mail may go in the required SEC EDGAR User-Agent (via env var `SEC_EDGAR_USER_AGENT`), and should api.github.com/advisories run keyless (60/hour + free 304) or with a free GitHub PAT (5,000/hour, including the off-Windows DPAPI skip)? **Recommended:** set `SEC_EDGAR_USER_AGENT` via env var (never hard-coded in Git) and start api.github.com/advisories keyless with conditional GET (304), so Phase 05 adds zero API keys and zero DPAPI complexity.
+7. **Data retention TTL for headline metadata:** which rolling retention (TTL) for stored metadata pins on historical spread charts? **Recommended:** 90 days rolling retention for metadata-only pins (title, category, assets, timestamps, outbound URL, attribution), with a per-source TTL override in `sources.json` and automatic clean-up.
+
+### Repo alignment notes
+
+The research above is unchanged; these are the conflicts found against `main` `8b406b99` and this plan's rules.
+
+- **[RA-a] budget.py is off-limits.** Research: verify/extend `budget.py` for a shared sec.gov domain key and 10-min Bybit 403 backoff. Repo: this plan says "This phase never edits `budget.py`" and the Exit Gate diff on `budget.py` must be empty. `BACKOFF_S` already gives 403 a 600 s stop; the budget is keyed per host. Resolution within the rules: sec.gov becomes two `budget_shares.json` rows (`www.sec.gov`, `data.sec.gov`) whose shares sum to at most 60 req/min. A shared cross-host pool or a Bybit-specific 403 cooldown beyond `BACKOFF_S` is an owner question only (Q10), not a Phase 05 edit.
+- **[RA-b] Bybit share.** Research: 720 req/min "existing". Repo: `budget_shares.json` `api.bybit.com` share = 50 requests / 5 s = 600 req/min, already shared by `bybit-spot`, `bybit-linear` bars, `bybit-activity` and the margin/borrow collector (`supply_borrow_bybit.py`). Announcements get no separate 720 rpm; they draw from the 600 rpm pool unless the owner approves a changed share (Entry Gate, Step I).
+- **[RA-c] Poll cadence.** Research: 15 s (exchanges) and 30 s (diffs). Repo: the plan's headline collection is a scheduled one-shot every 5 min (Step K1); the collector runner ticks every 10 s with integer `cadence_s`, but no sub-minute job exists and none is tested. Owner rule: if sub-minute is not supported, use 60 s. Applied reading: every 15 s / 30 s row becomes 60 s at minimum (Q9).
+- **[RA-d] DPAPI.** Research steps 5/6 and the Secrets row assume a DPAPI-stored key. Owner rule: no DPAPI for headlines unless the owner picks a GitHub PAT (Q6). Default keyless means test step 5 is dropped.
+- **[RA-e] Test paths.** Research uses `tests/pair_trading/...`; the real root is `api/tests/pair_trading/...` (applied in section 4). The plan's own test file names (`test_headline_*.py`, `test_announcement_*.py`) win over the research's names at EXECUTE.
+- **[RA-f] Timeline UI.** Research step 8 / test step 6 add "timeline composer pins" (LEG_A/LEG_B/BOTH_LEGS/MARKET_MACRO). Repo: no timeline component exists; the Timeline is Phase 07. Phase 05 delivers data + API only (`/headlines`, `announcement_events`, `announcement_coverage`, side lane); pin drawing and its tests belong to Phase 07. The pin scope labels are not REF 11.4 names (REF uses `coin` / `market-wide` scope).
+- **[RA-g] Phase size.** The research's source list is much larger than this plan's Steps E/I scope. Proposed split as an owner question (Q8): 05a = Bybit announcements + 6 status feeds + the pipeline (models, tagging, dedupe, store, API, side lane); 05b = SEC, Fed, CFTC, BLS, ECB, GitHub (releases + advisories), Snapshot, rekt.news, GDELT.
+
+Added owner questions (same form as section 5):
+
+8. **Split Phase 05 into 05a/05b ([RA-g])?** **Recommended:** yes; 05a proves the full pipeline on one existing venue host plus keyless status feeds, 05b adds the new hosts once Q4 is answered.
+9. **Poll cadence floor ([RA-c])?** **Recommended:** 60 s minimum for every source (15 s / 30 s rows become 60 s); slower rows keep their research value.
+10. **budget.py ([RA-a])?** **Recommended:** no `budget.py` change in Phase 05; sec.gov as two rows <= 60 req/min combined; the existing 600 s 403 backoff is enough for Bybit. A shared cross-host pool only if you explicitly want it later, as its own change request.
+
+### Cited works (entries cited in this supplement)
+
+1. https://github.com/jamiroV-code/psychic-train
+2. https://data.coindesk.com/blogs/changes-to-coindesk-data-indices-api-free-tier-access
+5. https://cryptouniversity.network/guides/cryptopanic-review-2026-best-crypto-news-aggregator-features-filters-alerts
+7. https://cointelegraph.com/terms-and-privacy
+10. https://github.com/aws-samples/sample-agentic-news-investigator-bedrock/blob/main/docs/THIRD_PARTY_NOTICES.md
+11. https://www.okx.com/help/okx-api-agreement
+12. https://apidocs.bithumb.com/v2.1.0
+14. https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-announcements
+15. https://www.bitget.com/support/articles/12560603797947
+16. https://www.kucoin.com/legal/terms-of-use
+18. https://www.bitget.com/legacy-docs/classic/common/notice/Get-All-Notices
+19. https://www.bybit.com/common-static/compliance/legal/BYBIT/df1923006718fbba8ba70d7d762b9866.pdf
+20. https://rekt.news/termAndConditions
+22. https://gdeltproject.org/about.html
+23. unknown_url (unresolved in the source; marks the research's own share/assumption arithmetic)
+24. https://bybit-exchange.github.io/docs/v5/announcement
+29. https://lobehub.com/de/skills/johnnywic-bybit-skills-hub-v5
+31. https://bybit-exchange.github.io/docs/v5/rate-limit
+32. https://github.com/sieblyio/okx-api/blob/master/docs/endpointFunctionList.md
+35. https://github.com/ccxt/ccxt/blob/master/python/ccxt/okx.py
+49. https://apidocs.bithumb.com/reference/%EA%B3%B5%EC%A7%80%EC%82%AC%ED%95%AD-%EC%A1%B0%ED%9A%8C
+57. https://docs.upbit.com/kr/reference/list-trading-pairs
+62. https://ujhin.github.io/upbit-client-docs/
+64. https://docs.upbit.com/kr/changelog/open-api-%EC%9D%B4%EC%9A%A9%EC%95%BD%EA%B4%80-%EA%B0%9C%EC%A0%95-%EC%95%88%EB%82%B4-1015-%EC%A0%81%EC%9A%A9-%EC%98%88%EC%A0%95
+72. https://developers.binance.com/en/docs/products/spot/rest-api
+73. https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/general
+76. https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md
+77. https://rollout.com/integration-guides/coinbase/api-essentials
+78. https://www.coinbase.com/legal/market_data
+93. https://www.skillsdirectory.com/skills/galleonlabs-hyperliquid-api-reference
+95. https://hyperdash.com/learn/hyperliquid-api-explained
+99. https://app.hyperliquid.xyz/terms
+102. https://massive.com/compare/massive-vs-finnhub
+103. https://docs.treeofalpha.com/websockets/news-history
+109. https://www.dlnews.com/rss/
+110. https://www.dlnews.com/privacy-standards/
+114. https://governance.aave.com/tos
+115. https://docs.snapshot.box/tools/api/api-keys
+116. https://docs.snapshot.box/tools/api
+117. https://ofac.treasury.gov/recent-actions/20241122
+118. https://openbenchmarks.com/company-news/gdelt-api
+124. https://awesomesecurityfeeds.com/
+125. https://edgarscout.com/rss-feed/
+130. https://edgarscout.com/edgar-api/
+131. https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data
+132. https://feeder.co/discover/0445a182dc/federalreserve-gov-feeds-feeds-htm
+134. https://feeder.co/discover/993f49da5b/cftc-gov-rss-rssgp-rssgp-xml-all
+135. https://www.bls.gov/help/hlp_rss.htm
+137. https://feeder.co/discover/b40a90c4a4/ecb-europa-eu
+139. https://status.kraken.com/api
+144. https://doers.statuspage.io/api/v2/
+147. https://status.arbitrum.io/public-api
+154. https://github.com/tangency-labs/solidcraft/issues/9233/linked_closing_reference?reference_location=REPO_PULLS_INDEX
+157. https://api-ceilings.github.io/theceiling/github.html
+159. https://docs.github.com/rest/security-advisories/global-advisories
+160. https://docs.github.com/site-policy/github-terms/github-terms-of-service
