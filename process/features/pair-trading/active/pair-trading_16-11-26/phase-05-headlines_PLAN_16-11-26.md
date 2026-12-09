@@ -670,4 +670,6 @@ Independent PVL (Opus) against `main` `8b406b99` on branch `claude/pair-trading-
 - PVL-05a-10 (scope): no UI; AC-10, AC-11 accuracy and the E2E spec are 05b. Phase 05 stays open after 05a.
 - PVL-05a-11 (note): JSON only in 05a; the untrusted-XML rule (decision 12) and parser question (0.4) move to 05b.
 
-Gate: CONDITIONAL
+- Fix cycle 1 (09-12-26, owner answers): PVL-05a-1 granted (one `PAGE_ROUTER_CONTRACTS` line in `test_freshness_coverage_guards.py`); Phase 05's own lines in `test_budget.py` (host set) and `test_sources_gate.py` (approved IDs) granted by transfer; 05a confirmed without UI (preview = `/api/pair-trading/headlines` + existing status panel on a data copy); owner-PC probes (8 read-only calls through the ledger) delegated to Main during EXECUTE, a status host whose format does not match stays disabled.
+
+Gate: PASS
