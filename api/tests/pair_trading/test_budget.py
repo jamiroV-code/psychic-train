@@ -328,3 +328,18 @@ def test_a_waiter_that_wakes_just_past_its_deadline_keeps_its_reserved_slot(shar
     assert isinstance(seen[0], budget.Refused)                     # the newcomer did not jump the waiter
     assert isinstance(g, budget.Grant)
     assert budget._read("fast.example")["queue"] == []
+
+
+def test_a_waiter_that_raises_after_queueing_removes_its_entry(shares, clock):
+    for i in range(10):                                            # one slot frees at T0 + 5, nine at T0 + 6
+        clock.t = T0 + (0 if i == 0 else 1)
+        assert isinstance(_acq(clock, "fast.example"), budget.Grant)
+    clock.t = T0 + 4.9
+
+    def boom(s):
+        raise RuntimeError("interrupted while waiting")
+    with pytest.raises(RuntimeError, match="interrupted"):
+        budget.acquire("fast.example", 1, caller="a", timeout_s=1.0, clock=clock, sleep=boom)
+    assert budget._read("fast.example")["queue"] == []
+    clock.t = T0 + 5.01
+    assert isinstance(_acq(clock, "fast.example"), budget.Grant)  # a second caller is not held up

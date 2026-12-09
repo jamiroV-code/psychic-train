@@ -332,49 +332,67 @@ def acquire(host: str, weight: int, *, caller: str, timeout_s: float,
         return Refused(host, "share-exhausted", None)
     deadline = clock() + timeout_s
     me = f"{os.getpid()}-{id(object())}-{time.monotonic_ns()}"
-    while True:
-        with _Lock(host):
-            now = clock()
-            state = _norm(_read(host), row, now)
-            q = _queue(state, now)
-            mine = next((i for i, e in enumerate(q) if e["id"] == me), len(q))
-            halted = state.get("halt_until")
-            if halted and halted > now:
-                wait, reason, retry = halted - now, "halted", halted
-            else:
-                wait, reason, retry = 0.0, "share-exhausted", None
-                for i, w in enumerate(row.windows):
-                    if w.calendar == "utc-month":
-                        if state["month_used"] + weight > w.share:
-                            state["queue"] = [e for e in q if e["id"] != me]
-                            _write(host, state)
-                            return Refused(host, MONTHLY_REASON, _next_month(now))
-                    else:
-                        wait = max(wait, _wait(state, w, weight, now, i == 0))
-                if not wait and mine:                         # earlier waiters must fit first
-                    ahead = {**state, "events": state["events"] + [[now, e["weight"]] for e in q[:mine]]}
-                    if any(w.window_seconds and _wait(ahead, w, weight, now, i == 0)
-                           for i, w in enumerate(row.windows)):
-                        wait = QUEUE_POLL_S
-                retry = now + wait if wait else None
-            if not wait:
-                state["events"].append([now, weight])
-                state["month_used"] += weight
-                state["queue"] = [e for e in q if e["id"] != me]
-                _write(host, state)
-                return Grant(host, weight, caller, now)
-            if now + wait > deadline:             # the wait cannot end before the deadline: refuse at once
-                if mine < len(q):
+    try:
+        while True:
+            with _Lock(host):
+                now = clock()
+                state = _norm(_read(host), row, now)
+                q = _queue(state, now)
+                mine = next((i for i, e in enumerate(q) if e["id"] == me), len(q))
+                halted = state.get("halt_until")
+                if halted and halted > now:
+                    wait, reason, retry = halted - now, "halted", halted
+                else:
+                    wait, reason, retry = 0.0, "share-exhausted", None
+                    for i, w in enumerate(row.windows):
+                        if w.calendar == "utc-month":
+                            if state["month_used"] + weight > w.share:
+                                state["queue"] = [e for e in q if e["id"] != me]
+                                _write(host, state)
+                                return Refused(host, MONTHLY_REASON, _next_month(now))
+                        else:
+                            wait = max(wait, _wait(state, w, weight, now, i == 0))
+                    if not wait and mine:                         # earlier waiters must fit first
+                        ahead = {**state, "events": state["events"] + [[now, e["weight"]] for e in q[:mine]]}
+                        if any(w.window_seconds and _wait(ahead, w, weight, now, i == 0)
+                               for i, w in enumerate(row.windows)):
+                            wait = QUEUE_POLL_S
+                    retry = now + wait if wait else None
+                if not wait:
+                    state["events"].append([now, weight])
+                    state["month_used"] += weight
                     state["queue"] = [e for e in q if e["id"] != me]
                     _write(host, state)
-                return Refused(host, reason, retry)
-            if mine == len(q):
-                # kept past the deadline: a live waiter removes its own entry on return, and its sleep often ends a
-                # moment after the deadline (it queued for a slot freeing right then); expiring the entry at the
-                # deadline gave that slot to a process re-acquiring in a tight loop, every window (Linux CI)
-                q.append({"id": me, "pid": os.getpid(), "weight": weight, "until": deadline + LOCK_WAIT_S})
+                    return Grant(host, weight, caller, now)
+                if now + wait > deadline:             # the wait cannot end before the deadline: refuse at once
+                    if mine < len(q):
+                        state["queue"] = [e for e in q if e["id"] != me]
+                        _write(host, state)
+                    return Refused(host, reason, retry)
+                if mine == len(q):
+                    # kept past the deadline: a live waiter removes its own entry on return, and its sleep often ends a
+                    # moment after the deadline (it queued for a slot freeing right then); expiring the entry at the
+                    # deadline gave that slot to a process re-acquiring in a tight loop, every window (Linux CI)
+                    q.append({"id": me, "pid": os.getpid(), "weight": weight, "until": deadline + LOCK_WAIT_S})
+                    _write(host, state)
+            sleep(wait)
+    except BaseException:
+        _dequeue(host, row, me, clock)
+        raise
+
+
+def _dequeue(host: str, row: ShareRow, me: str, clock: Callable[[], float]) -> None:
+    """Best effort after `acquire` raised: drop the caller's own queue entry so it does not hold others up until it
+    expires. A lock or write failure here leaves it to expiry; the original exception is what propagates."""
+    try:
+        with _Lock(host):
+            state = _norm(_read(host), row, clock())
+            q = state.get("queue", [])
+            if any(e["id"] == me for e in q):
+                state["queue"] = [e for e in q if e["id"] != me]
                 _write(host, state)
-        sleep(wait)
+    except Exception:
+        pass
 
 
 def report(host: str, *, used_weight_header: int | None, status: int,
