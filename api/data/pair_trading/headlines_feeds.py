@@ -4,7 +4,7 @@ Nine sources: SEC press releases and current 8-K/S-1 filings, Fed press releases
 latest, ECB press (lane `official`), rekt.news (`publisher`) and GitHub releases of the owner's 10 repos
 (`protocol`). Every request (`gated_fetch`, shared with `headlines_json`): `ctx.permits` -> `sources.gated_client`
 -> `ctx.ledger.acquire` (a refusal sends nothing) -> one streamed request capped at `MAX_FEED_BYTES` ->
-`ctx.ledger.report` in a `finally` (403/429 halt the host). SEC and BLS screen undeclared clients: the request
+`ctx.ledger.report` in a `finally` (403/429 halt the host). SEC, BLS and CFTC screen undeclared clients: the request
 carries the `SEC_EDGAR_USER_AGENT` value, read at call time and never stored, logged or returned; a missing value
 sends nothing. Conditional GET with the stored `ETag` / `Last-Modified` (a 304 parses nothing). Metadata only
 (CR-P05-13): title, link, time and the feed's own categories (`source_tags`, tagging only).
@@ -25,7 +25,7 @@ from api.data.pair_trading import headlines_xml as hx
 log = logging.getLogger(__name__)
 UA_ENV = "SEC_EDGAR_USER_AGENT"
 UA_MISSING = "user-agent-missing"
-UA_HOSTS = frozenset({"www.sec.gov", "data.sec.gov", "www.bls.gov"})
+UA_HOSTS = frozenset({"www.sec.gov", "data.sec.gov", "www.bls.gov", "www.cftc.gov"})   # CFTC: D-P05b-3
 STOP_REASONS = (ab.HALTED, ab.RATE_LIMITED, ab.BUDGET_EXHAUSTED)
 REPOS = ("bitcoin/bitcoin", "ethereum/go-ethereum", "anza-xyz/agave", "OffchainLabs/nitro", "MystenLabs/sui",
          "near/nearcore", "ava-labs/avalanchego", "IntersectMBO/cardano-node", "paritytech/polkadot-sdk",

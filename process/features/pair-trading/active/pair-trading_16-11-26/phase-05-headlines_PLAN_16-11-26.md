@@ -962,6 +962,7 @@ Independent EVL + review (Opus) of `e1c77c38..3f2c7a62` on branch `claude/pair-t
 
 - D-P05b-1: the stale "no `pt-headline*` element" assertions in `web/e2e/pair-trading-screen.spec.ts` (line 132) and `pair-trading-pair.spec.ts` (line 154) are narrowed to the still-unbuilt elements (`pt-ratio`, `pt-evidence`), and both specs now assert the headlines block exists (`pt-headlines` count 1). Same pattern as Phases 04/08.
 - D-P05b-2: `web/playwright.config.ts` `testMatch` gains `pair-trading-headlines.spec.ts` (one line).
+- D-P05b-3 (Main re-probe on `698d99e5`): `cftc-press` answered 403 to the default httpx User-Agent (200 earlier with a declared one), so `www.cftc.gov` joins `UA_HOSTS` (same `SEC_EDGAR_USER_AGENT` rule as BLS, Q-B2 precedent; value from env only, never stored or printed); the probe follows through `headlines_feeds.fetch`. GDELT 429 unchanged (24 h marker).
 - Numeric E2E diffs from EXECUTE (spread 2.09 vs 2.10, BTC 1 h -17.26 vs -17.37): in the EVL both the head and the base `916f1a58` (temporary worktree, same command) passed `pair-trading-pair` + `pair-trading-screen`; the drift follows the seed's run time, not 05b. Not fixed here; backlog `backlog/e2e-seed-time-of-day-drift_NOTE_09-12-26.md`.
 
 **Gates:**

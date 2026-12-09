@@ -75,7 +75,7 @@ def test_feed_table_hosts_lanes_and_final_repo_list():
                         "MystenLabs/sui", "near/nearcore", "ava-labs/avalanchego", "IntersectMBO/cardano-node",
                         "paritytech/polkadot-sdk", "smartcontractkit/chainlink")
     assert len(hf.FEEDS["github-releases"].urls) == 10
-    assert {s for s, f in hf.FEEDS.items() if f.needs_ua} == {"sec-press", "sec-filings", "bls-latest"}
+    assert {s for s, f in hf.FEEDS.items() if f.needs_ua} == {"sec-press", "sec-filings", "cftc-press", "bls-latest"}
     assert all(u.startswith("https://") for f in hf.FEEDS.values() for u in f.urls)
 
 

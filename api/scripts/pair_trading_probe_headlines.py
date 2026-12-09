@@ -5,7 +5,7 @@ one page) and the six status pages, each through its adapter (source gate, `budg
 of `--cache-root`). Prints per call: source, HTTP status, top-level body keys, whether the body has the recorded
 format, and the record count. Nothing goes to a store: no item, snapshot or status file is written; the only writes
 are the ledger files under the copy. A status host whose `format_ok` is false stays switched off (stop and ask).
-`--phase 05b` (Phase 05b step 17): one request per 05b source instead (`PROBE_05B`, 12 calls); SEC and BLS carry the
+`--phase 05b` (Phase 05b step 17): one request per 05b source instead (`PROBE_05B`, 12 calls); SEC, BLS and CFTC carry the
 `SEC_EDGAR_USER_AGENT` value, which is never printed.
 
 `SCREENER_CACHE_ROOT` is set to the copy before any data module is imported, so the ledger reads the copy.
@@ -51,7 +51,7 @@ PROBE_05B = ("sec-press", "sec-filings", "fed-press", "fed-speeches", "cftc-pres
 
 def run_05b(ctx, *, client_factory: Callable | None = None) -> list[dict]:
     """One request per 05b source (first url only: SEC 8-K Atom, first GitHub repo); no validators or items are
-    written. The SEC/BLS User-Agent value is never part of a row."""
+    written. The SEC/BLS/CFTC User-Agent value is never part of a row."""
     from api.data.pair_trading import headlines_feeds as hf
     from api.data.pair_trading import headlines_json as hj
     from api.data.pair_trading import headlines_xml as hx
