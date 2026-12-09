@@ -3,13 +3,13 @@ name: research:step-07-ai-firewall-dsl-spec
 description: "Step 7 SPEC of the quant-platform roadmap: a physical 3-zone data firewall (api/data/research/zone_gateway.py) with immutable zone plans, a zone-invariant candidate_hash and a single-use Zone-3 seal in experiments.sqlite3 (schema 3 -> 4), a constrained typed causal expression AST DSL (api/analytics/research/dsl.py) with explicit daily leaf alignment (reduce for exchange series, bounded carry for release-calendar series), compiled onto Step 2 feature ops with complexity caps, canonical serialization and a leaf-grounded anti-homogenization gate, a Zone-2 validation contract that carries the Zone-1 N_eff penalty, a deterministic Zone-1 feature pre-screener (Rank IC, dcor, KSG MI, ONC), isolation guards and the Step 7 hard exit gate."
 keywords: step 7, ai firewall, zone gateway, zone 1, zone 2, zone 3, holdout vault, single-use seal, shared seal, candidate_hash, experiments.sqlite3, schema v4, dsl, expression ast, causal operators, rob_z, pct_rank, ema, delta, ratio, kalman_resid, corr, if_regime, clip, daily_align, carry_within_calendar, release calendar, window grid, complexity cap, ast_canonical, leaf-grounded similarity, anti-homogenization, compiler, feature_pipeline, as_of_dag, backtestspec, polarity, causal canary, zone-2 validation, n_eff_source, prescreen, rank ic, dcor, ksg, onc, isolation guards
 date: 09-12-26
-revision: r2 (09-12-26) — validator r1 review (PASS WITH PATCHES; 5 CRITICAL, 6 HIGH, 1 MEDIUM) applied and owner answers to open questions 1–5 recorded; review log at the end. r1 (09-12-26) first draft.
-status: DRAFT SPEC r2 (no PLAN, no code), pending re-validation. Depends on D-41 approval and Steps 1 (r5), 2 (r3), 5 (r3), 6 (r2.2).
+revision: r2.1 (09-12-26) — validator r2 review (PASS WITH PATCHES; 0 CRITICAL, 1 HIGH, 2 MEDIUM) applied: diagonal point-in-time panels (`panel_dag`), complete `LEAF_CALENDARS`, shared-seal minimums; owner answers 6–7 recorded. r2 (09-12-26) — validator r1 review (PASS WITH PATCHES; 5 CRITICAL, 6 HIGH, 1 MEDIUM) applied and owner answers to open questions 1–5 recorded; review log at the end. r1 (09-12-26) first draft.
+status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on D-41 approval and Steps 1 (r5), 2 (r3), 5 (r3), 6 (r2.2).
 ---
 
 # Step 7: AI data firewall and causal expression DSL
 
-**STATUS: DRAFT SPEC r2 (PENDING RE-VALIDATE AND POST-MERGE SYNC).** No PLAN, no code. `[POST-MERGE SYNC]` tags are
+**STATUS: VALIDATED-DRAFT (PENDING POST-MERGE SYNC).** No PLAN, no code. `[POST-MERGE SYNC]` tags are
 re-read on `main` after the Narrative and Pair Trading merges; `[STEP-n SYNC]` tags against that step's merged code;
 `[PLAN VERIFY]` items are checked on `main` during PLAN, all before EXECUTE.
 
@@ -17,7 +17,7 @@ re-read on `main` after the Narrative and Pair Trading merges; `[STEP-n SYNC]` t
 
 Step 7 builds the safety rails that AI discovery (Step 8) will run inside, and nothing that calls a model. (a) A
 **zone gateway** splits one calendar timeline into an immutable Zone 1 (discovery, 60%), Zone 2 (validation, the
-rest) and Zone 3 (sealed holdout, 15–20%) and is the only way research code can read the lake; the limits are checked
+rest) and Zone 3 (sealed holdout, 15–20%, or the shared global seal for a later-start plan) and is the only way research code can read the lake; the limits are checked
 in code on every read, never in a prompt. A candidate keeps one zone-invariant identity, `candidate_hash`, from Zone 1
 to Zone 3. Zone 2 validates a frozen candidate while carrying the whole Zone-1 multiple-testing penalty (`N_eff`).
 Zone 3 opens exactly once per candidate, after an owner unlock made at the PC's terminal. (b) A **typed causal
@@ -40,7 +40,7 @@ Order: (1) `main` @ `916f1a58`; (2) `process/context/{decisions,north-star,archi
 |---|---|---|---|
 | C1 | `ema`, `delta`, `ratio`, `if_regime`, `clip` are DSL operators (§5.2). | Step 2 r3 has no such feature ops; the brief says DSL operators map onto Step 2 primitives and never duplicate transform math. | Step 7 adds them, plus the leaf stage `daily_align`, as **Step 2 `feature` ops** in `api/analytics/transforms/causal/` (same registry, M1–M7, S2-G7, canary). `dsl.py` holds no arithmetic on data. `[STEP-2 SYNC]` |
 | C2 | `corr` on any two series (§5.2). | Step 2 `fisher_corr` works on paired log returns only. | `fisher_corr` gains `on ∈ {log_returns, levels}` (version bump); the DSL picks `log_returns` only when both inputs are positive price-like series. `[STEP-2 SYNC]` |
-| C3 | DSL compiles into `feature_pipeline`. | Step 2's chain is linear (one primary input, raw bound inputs). | Step 7 adds `feature_pipeline.run_dag(dag)` and the causal reader `feature_pipeline.as_of_dag(dag, t0, *, as_of_fn, ingest_cutoff)` in `api/analytics/transforms/pipeline.py`: nodes are the same registered feature-op calls in topological order; still `feature`-only. `[STEP-2 SYNC]` |
+| C3 | DSL compiles into `feature_pipeline`. | Step 2's chain is linear (one primary input, raw bound inputs). | Step 7 adds `feature_pipeline.run_dag(dag)` and the causal readers `feature_pipeline.as_of_dag(dag, t0, *, as_of_fn, ingest_cutoff)` and `feature_pipeline.panel_dag(dag, instants, *, as_of_fn, ingest_cutoff)` in `api/analytics/transforms/pipeline.py`: nodes are the same registered feature-op calls in topological order; still `feature`-only. `[STEP-2 SYNC]` |
 | C4 | DSL compiles into a `BacktestSpec`. | Step 5 r3 `basket` signals are a direction lane or a `target_series` of lake weights through a registered causal transform with `threshold_band` (target `−sign(z)`, mean-reverting only). | New `basket` signal source `dsl` (`{ast_canonical, ast_hash, polarity}`), evaluated by `run_dag` over `decision_frame`, then Step 5's `threshold_band(entry, exit)`; `polarity = momentum` flips the sign of the band's target. `[STEP-5 SYNC]` |
 | C5 | Step 5 `data.py` reads `catalog_store.as_of` directly. | Brief: zone limits must be enforced in code for every automated read. | `decision_frame` / `outcome_frame` take a required `gateway` argument for jobs whose `zone` is not `research`; reads then go through `ZoneGateway` only. Step 6 human campaigns (`zone='research'`) are unchanged. `[STEP-5 SYNC]` |
 | C6 | Step 6 `ensure_schema` raises on `user_version > 3`; `trials` stores `zone` only; `campaigns` has one period. | Brief: Step 7 migrates `3 → 4`; zone trials must be linkable across zones. | Sequential migration `3 → 4` adds tables and nullable columns (`jobs.plan_id`, `jobs.zone`, `trials.plan_id`, `trials.candidate_hash`, `campaigns.plan_id`, `campaigns.zone`, `validation_reports.n_eff_source`, `validation_reports.n_eff_ref_json`); the raise moves to `> 4`. `trials.zone` gains `zone1`, `zone2`, `zone3`. `[STEP-6 SYNC]` |
@@ -78,7 +78,7 @@ Order: (1) `main` @ `916f1a58`; (2) `process/context/{decisions,north-star,archi
   required; the spec fixes no date (owner answer 1).
 - **Boundaries (integer arithmetic only).** `D` = number of days in `[start, end]`; `--z3` is an integer percent
   `p ∈ [15, 20]` (default 15). `z1_days = ⌊60·D / 100⌋`, `z3_days = ⌈p·D / 100⌉`, `z2_days = D − z1_days − z3_days`;
-  the CLI refuses unless `D ≥ 730` and `z2_days ≥ ⌊20·D / 100⌋`. Then `z1_end_day = start + z1_days`, `z2_end_day =
+  a plan without `--shared-seal` is refused unless `D ≥ 730` and `z2_days ≥ ⌊20·D / 100⌋`. Then `z1_end_day = start + z1_days`, `z2_end_day =
   end + 1d − z3_days`. Zone 2 absorbs the rounding and `p` is honoured exactly (`z3_days / D ∈ [p/100, p/100 + 1/D)`).
   Zones are half-open: Zone 1 = `[start, z1_end_day)`, Zone 2 = `[z1_end_day, z2_end_day)`, Zone 3 = `[z2_end_day,
   end + 1d)`. Each zone has an exclusive end `E_z` (its end day at 00:00 UTC) and a **knowledge horizon** `H_z = E_z`.
@@ -93,8 +93,11 @@ Order: (1) `main` @ `916f1a58`; (2) `process/context/{decisions,north-star,archi
 - **Shared seal (for a later timeline start, e.g. a Hyperliquid perp plan).** With `--shared-seal`, the new plan uses
   `z2_end_day = S3` and `timeline_end_day` = the latest earlier plan's end, and splits only `[start, S3)`: `z1_days =
   ⌊60·D'/85⌋` with `D'` = days in `[start, S3)`, Zone 2 the rest; Zone 3 is the existing sealed range, so its share of
-  the new plan may exceed 20% (recorded, not refused). Without earlier plans `--shared-seal` is refused. `[OWNER
-  CONFIRM: open question 6]`
+  the new plan may exceed 20% (recorded, not refused). The `D ≥ 730` and `20%` checks do not apply; instead the CLI
+  refuses unless `z1_days ≥ 365` and `z2_days ≥ 180`. `--z3` is refused with `--shared-seal`; the row stores
+  `shared_seal = 1` and `z3_percent = round(100·z3_days / D)` (actual share, informational). Without earlier plans
+  `--shared-seal` is refused (owner answer 6). Example: start `2023-06-08` with `S3 = 2025-11-23` gives `D' = 899`,
+  `z1_days = 634`, `z2_days = 265`.
 - **Storage** (`experiments.sqlite3`, `user_version` 3 → 4 by `experiments_queue.ensure_schema`, sequential and
   idempotent per Step 6; the raise moves to `> 4`; `SQLITE_CONNECT_ALLOWLIST` unchanged): `zone_plans(seq PK, plan_id
   UNIQUE, created_utc, timeline_start_day, timeline_end_day, z1_end_day, z2_end_day, z3_percent, shared_seal,
@@ -216,25 +219,46 @@ Node kinds: `{"op": <name>, "args": [<node>, …], "params": {…}}` or leaf `{"
 Every leaf passes through exactly one alignment stage before any operator. Value for UTC day `D` is visible from
 `D+1 00:00 UTC` (and never before the rows' own effective knowledge, which the gateway already enforces). The mode is
 fixed by a static `LEAF_CALENDARS` table in `dsl.py`, keyed by series-id prefix; a leaf whose series matches no entry
-is rejected at parse time (`unknown-calendar`). Initial entries `[PLAN VERIFY: every registered series on main is
-covered or deliberately refused]`:
+is rejected at parse time (`unknown-calendar`). Entries cover every family Step 1 r5 registers (`ohlcv`, `funding`,
+`perp`, `universe`, `onchain`, `stablecoins`, `flows`, `macro`); the FRED list is Step 1's `fred_alfred_adapter` set
+`[PLAN VERIFY: re-check against the registry on main; a new series needs an entry before it can be a leaf]`:
 
 | Calendar class | Prefixes (Step 1 registry) | Mode | Rule |
 |---|---|---|---|
-| `exchange_24x7` | `ohlcv:*:*:1d:*` | `native` | One bar per UTC day; a missing day stays **null** (never carried: an exchange outage is a gap). |
-| `exchange_24x7` sub-daily | `ohlcv:*:*:{15m,1h,4h}:*`, `perp:*` (regular interval) | `reduce(how)` | Bars with `event_ts ∈ [D, D+1)`. `how="sum"` requires **100%** of the expected bars for the interval (96 / 24 / 6), else null. `how="mean"` requires **≥ 80%**, else null. `how="last"` takes the last bar that closes at or before `D+1 00:00 UTC` and lies inside `[D, D+1)`, else null. Zero bars ⇒ null. |
-| `exchange_events` | `funding:*`, `perp:*:*:-:*` (`interval='-'`) | `reduce(how)` | `how ∈ {"mean", "last"}` with ≥ 1 event in `[D, D+1)`, else null. `how="sum"` is refused at parse time (`daily-sum-unsupported`): the expected event count is not registered, so a partial day could not be detected. |
-| `release_business_daily` | `flows:farside:*`, daily FRED series `[PLAN VERIFY: list]` | `carry(limit=5)` | See carry rule. |
-| `release_weekly` | weekly FRED series, e.g. `macro:fred:WALCL:-:value` | `carry(limit=10)` | See carry rule. |
-| `release_monthly` / `release_quarterly` | monthly / quarterly FRED series `[PLAN VERIFY: list]` | `carry(limit=40)` / `carry(limit=110)` | See carry rule. |
+| `daily_native` | `ohlcv:*:*:1d:*`, `perp:*:*:1d:*` (e.g. `impact_spread_bps`), `stablecoins:*:*:1d:*`, `onchain:*:*:1d:*` | `native` | One value per UTC day; a missing day stays **null** (never carried: an exchange outage or a missed snapshot is a gap). |
+| `exchange_24x7` sub-daily | `ohlcv:*:*:{15m,1h,4h}:*`, `perp:*:*:{15m,1h,4h}:*` | `reduce(how)` | Bars with `event_ts ∈ [D, D+1)`. `how="sum"` requires **100%** of the expected bars for the interval (96 / 24 / 6), else null. `how="mean"` requires **≥ 80%**, else null. `how="last"` takes the last bar that closes at or before `D+1 00:00 UTC` and lies inside `[D, D+1)`, else null. Zero bars ⇒ null. |
+| `exchange_events` | `funding:*:*:-:*`, `perp:*:*:-:*` (e.g. `oracle_px`) | `reduce(how)` | `how ∈ {"mean", "last"}` with ≥ 1 event in `[D, D+1)`, else null. `how="sum"` is refused at parse time (`daily-sum-unsupported`): the expected event count is not registered, so a partial day could not be detected. |
+| `release_business_daily` | `flows:farside:*`, `macro:fred:RRPONTSYD:-:value` | `carry(limit=5)` | See carry rule. |
+| `release_weekly` | `macro:fred:{WALCL,WDTGAL,WTREGEN,WRESBAL}:-:value`, and `macro:fred:DTWEXBGS:-:value` (daily observation dates, published weekly on Mondays with a 3–10 day lag) | `carry(limit=10)` | See carry rule. |
+| `release_monthly` / `release_quarterly` | none registered today | `carry(limit=40)` / `carry(limit=110)` | See carry rule. |
+| excluded | `universe:*` (listing membership flags) | — | Refused as a leaf (`non-feature-series`): universe membership belongs to Step 5 universes, not to signals. |
 
-**Carry rule (release calendars only).** Day `D`'s value is the newest observation returned by `as_of(t0 = D+1 00:00
-UTC)` (so a revision or first release counts from its effective knowledge time, ALFRED-correct), provided `D −
-event_day ≤ limit` days; otherwise null. A carried value is tagged `quality_flag = 'carry_within_calendar'` in the
-flattened output, distinct from exchange gaps. Limits for weekly/monthly/quarterly mirror Step 5's `PERIODS`
-staleness (10/40/110 d); business-daily uses 5 d to cover a weekend, a holiday and a one-day publication lag. Carry
-never applies to an `exchange_*` class. Effect: business-day and weekly series reach full daily density inside their
-limit, so `robust_z` (`f = 0.8`), `pct_rank` (90%) and `ema` behave as on a 24×7 series instead of going null.
+**Carry rule (release calendars only).** Inside one evaluation at decision cutoff `t0` (one `as_of(t0)` frame, see
+below), `daily_align` takes for each day `D ∈ [start, floor_day(t0))` the observation with the newest `event_day ≤ D`
+in that frame and carries it while `D − event_day ≤ limit` days; otherwise null. The frame holds the `t0` vintage of
+every event day, so the aligned series is strictly causal **for the instant `t0`** (same-vintage lookback); it is not
+the history of what was known on each earlier day. A carried value is tagged `quality_flag = 'carry_within_calendar'`
+in the flattened output, distinct from exchange gaps. Limits (owner answer 7): business-daily 5 d (a weekend, a
+holiday and a one-day publication lag), weekly 10, monthly 40, quarterly 110 (the last three mirror Step 5's `PERIODS`
+staleness). Carry never applies to a `daily_native`, `exchange_*` or excluded class. Effect: business-day and weekly
+series reach full daily density inside their limit, so `robust_z` (`f = 0.8`), `pct_rank` (90%) and `ema` behave as
+on a 24×7 series instead of going null.
+
+**Evaluation semantics: terminal value vs. point-in-time panel.**
+
+- `as_of_dag(dag, t0, …)` reads one `as_of(t0)` frame and runs `run_dag`; only its **terminal** value (the last day
+  before `t0`) is a point-in-time signal. Earlier days of that output are `t0`-vintage values and must never be used
+  as historical signals.
+- `panel_dag(dag, instants, …)` returns the **diagonal** panel: entry `i` is the terminal value of
+  `as_of_dag(dag, instants[i], …)`. Reference path: literally that call per instant (the oracle). Fast path: Step 5's
+  knowledge-epoch evaluator, generalised: an epoch ends at any instant at which a row becomes visible for an event
+  day earlier than the previous instant's day (a revision of a visible key, **or** a lagged first release such as a
+  weekly FRED print or a late snapshot); within an epoch one `as_of` pass at the epoch's last instant, restricted per
+  instant by `event_ts`, gives the same terminal values by prefix invariance (S2-G7). Fast ≡ reference byte for byte
+  (S7-G9). Every multi-day use of a DSL or leaf series goes through `panel_dag`: the Step 5 `dsl` signal source
+  (instants = Step 5 decision times) and the prescreen panel (instants = `D + 1d 00:00 UTC`). A single `as_of(H_Z)`
+  read used as a multi-day panel is a defect (guard: `prescreen.py` and the `dsl` signal path never call `as_of_dag`
+  or `gateway.as_of` directly, AST check in `test_dsl_compile.py`).
 
 ### Operators
 
@@ -305,7 +329,7 @@ mode check types at parse time. Leaves must be lake series readable through the 
 - **Causality coverage without a lake import in `dsl.py`:** `dsl.py` imports no `catalog_store` (guard check 3).
   `dsl.as_of_dsl(ast, t0, *, as_of_fn, ingest_cutoff)` compiles and delegates to `feature_pipeline.as_of_dag(dag, t0,
   *, as_of_fn, ingest_cutoff)` in `api/analytics/transforms/pipeline.py`, whose module is already in Step 1's
-  `CAUSAL_MODULES`; `as_of_dag` is registered in `CAUSAL_READERS`. The canary injects `catalog_store.as_of` as
+  `CAUSAL_MODULES`; `as_of_dag` and `panel_dag` are registered in `CAUSAL_READERS`. The canary injects `catalog_store.as_of` as
   `as_of_fn`; in jobs the worker injects the gateway's `as_of`. The canary runs every single-operator AST (each leaf
   calendar class included) and 200 seeded random valid ASTs with Step 1's P1–P6 perturbations (flattened Step 2
   schema, `max diff == 0.0`). Each new feature op (C1) is also in Step 2's registry-driven S2-G7.
@@ -319,8 +343,10 @@ target instrument and horizons `h ∈ {1, 7, 30}` days, and ≤ 200 candidate fe
 leaves, and/or DSL ASTs that pass (b)). Domains: every lake domain readable through the gateway; Narrative and Pair
 Trading factors `[POST-MERGE SYNC]`.
 
-1. **Panel.** Daily values per feature from the Zone-1 gateway's `as_of` (leaves aligned as in (b)); forward log
-   returns `R_h(t)` of the target from `outcome_frame` (no window crosses `z1_end_day`). Features with fewer than 250
+1. **Panel (diagonal, point-in-time).** Each feature's Zone-1 daily panel is `panel_dag(feature_dag, instants = [D +
+   1d 00:00 UTC for D in Zone 1], as_of_fn = gateway.as_of, …)` (a raw series is a one-leaf DAG), so day `D` uses only
+   what was known at `D + 1d`, for every vintage class (`bitemporal_alfred` and `immutable_snapshot` revisions
+   included); never one `as_of(H_1)` read reused across days. Forward log returns `R_h(t)` of the target from `outcome_frame` (no window crosses `z1_end_day`). Features with fewer than 250
    non-null Zone-1 days are excluded (listed). Pairwise deletion per statistic.
 2. **Scores per feature and horizon:** Rank IC (Spearman, average ranks for ties; Step 6's IC function), ICIR (Step 6
    monthly rule), unbiased distance correlation and KSG MI (`k = 5`) through Step 2's `dependence` functions (C8)
@@ -407,30 +433,30 @@ outputs beyond the 9 operators and `daily_align`; an override for the similarity
 
 | Gate | Test | Pass condition |
 |---|---|---|
-| S7-G1 Zone plans | `test_zone_gateway.py`, script tests | For 20 timeline lengths (`D` from 730 to 4,000) and both `p = 15` and `p = 20`: `z1_days = ⌊60·D/100⌋`, `z3_days = ⌈p·D/100⌉`, `z3_days/D ∈ [p/100, p/100 + 1/D)`, Zone 2 takes the remainder and is `≥ ⌊20·D/100⌋`, zones tile `[start, end]` with no gap or overlap; `--z3 14`, `21` or `D < 730` refused; `UPDATE`/`DELETE` on `zone_plans` abort; chain verifies and a tampered row fails; a later plan whose Zone 1/2 would reach past the global seal start `S3` is refused; `--shared-seal` puts `z2_end_day = S3` and splits `[start, S3)` 60/25; the plan pins `ingest_cutoff`; `zone_plan.py` opens the lake `READ_ONLY` and leaves no lake connection open (Step 1 G8 instrumentation), and exits cleanly on `LakeBusy`. |
+| S7-G1 Zone plans | `test_zone_gateway.py`, script tests | For 20 timeline lengths (`D` from 730 to 4,000) and both `p = 15` and `p = 20`: `z1_days = ⌊60·D/100⌋`, `z3_days = ⌈p·D/100⌉`, `z3_days/D ∈ [p/100, p/100 + 1/D)`, Zone 2 takes the remainder and is `≥ ⌊20·D/100⌋`, zones tile `[start, end]` with no gap or overlap; `--z3 14`, `21` or `D < 730` refused; `UPDATE`/`DELETE` on `zone_plans` abort; chain verifies and a tampered row fails; a later plan whose Zone 1/2 would reach past the global seal start `S3` is refused; `--shared-seal` puts `z2_end_day = S3`, splits `[start, S3)` 60/25, stores `shared_seal = 1` and the actual `z3_percent`, succeeds for a plan with `z3_days / D > 0.30` (e.g. the `2023-06-08` example), and is refused when `z1_days < 365` or `z2_days < 180` or with `--z3`; the plan pins `ingest_cutoff`; `zone_plan.py` opens the lake `READ_ONLY` and leaves no lake connection open (Step 1 G8 instrumentation), and exits cleanly on `LakeBusy`. |
 | S7-G2 Zone 1 cannot read Zones 2/3 | `test_zone_gateway.py` (seeded lake fixture spanning all zones, incl. ALFRED revisions published in later zones, `exchange_close` backfill rows, and backfilled `ohlcv`/`funding`/`perp` rows whose knowledge time is after every zone) | 10,000 seeded crafted calls (t0 / start / end at, ±1 µs around and beyond `H_1`/`E_1`; huge, negative, naive and non-UTC times; extra `ingest_cutoff`; `availability='exchange_close'`; unknown series): every call either returns rows with `event_ts < E_1` **and** (for `as_of`) `effective_knowledge_ts ≤ H_1`, or raises `ZoneViolation`; zero rows from Zone 2/3 in total; a Zone-1 revision first published in Zone 2 is invisible to `as_of`. `outcome_frame`: backfilled Zone-1 execution bars, funding and spreads are **all** returned (row count equals the fixture's), rows with `event_ts ≥ E_1` never appear, a `macro:*`/`flows:*`/feature id raises `outcome-family`, an `end ≥ E_1` raises. Same matrix for a Zone-2 gateway against Zone 3. |
 | S7-G3 Warm-up direction | `test_zone_gateway.py` | A Zone-2 `rob_z(w=365)` at `z1_end_day` uses Zone-1 rows and equals the full-history value; a Zone-1 label whose window crosses `z1_end_day` is `missing-forward-bar`; CPCV fold construction around `z1_end_day` applies the extra embargo. |
 | S7-G4 Candidate identity and Zone 3 seal | `test_zone_gateway.py`, script tests | The same strategy replayed in Zones 1, 2 and 3 has three `spec_hash` values and one `candidate_hash`; changing `polarity`, a threshold or any AST param changes `candidate_hash`. No unlock ⇒ `ZoneViolation`, no read; `zone3_unlock` without a TTY or with a wrong retyped prefix refuses; an unlock for a candidate without a completed Zone-2 trial refuses; first consumption succeeds, the second raises `Zone3SealConsumed` with zero reads; a job killed after consumption is `interrupted` and never retried; triggers block `UPDATE`/`DELETE` on both tables; Zone-1 and Zone-2 trials of the plan sit in their own zone campaigns with no `campaign-mismatch`. |
 | S7-G5 DSL is data | `test_dsl_parse.py` | Each rule (unknown key/op, nodes > 7, depth > 4, AST params > 3, off-grid window/constant/clip/threshold, `entry ≤ exit`, `generic` root traded, wrong type, `mutable_warning` leaf, unknown calendar, `how` missing or not allowed, `sum` on an event series, > 4 KiB, NaN/inf) has a negative case with its code; `rob_z(ema(x, 14), 180)` and `rob_z(delta(x, 7), 90)` compile with default thresholds (2 AST params); 100,000 seeded random JSON documents raise only `DslError`; guard check 2 green. |
-| S7-G6 Leaf alignment | `test_dsl_align.py` | A business-day fixture (no weekends) with `carry(5)`: `ema(w)`, `rob_z(w)`, `pct_rank(w)`, `delta(w)` are non-null on ≥ 99% of days after warm-up for every `w ∈ WINDOWS`; a weekly fixture with `carry(10)` likewise; a release gap longer than the limit gives nulls from day `limit + 1` and `ema` resets there; a revision is used from its effective knowledge time only; carried values carry `carry_within_calendar`. A 24×7 daily series with a 2-day outage stays null on those days and `ema` resets (equal to `htf_evidence.ema`). Hourly `reduce`: 23 of 24 bars ⇒ `sum` null, `mean` value; 18 of 24 ⇒ `mean` null (75% < 80%); `last` takes the 23:00 bar. |
+| S7-G6 Leaf alignment | `test_dsl_align.py` | A business-day fixture (no weekends) with `carry(5)`: `ema(w)`, `rob_z(w)`, `pct_rank(w)`, `delta(w)` are non-null on ≥ 99% of days after warm-up for every `w ∈ WINDOWS`; a weekly fixture with `carry(10)` likewise; a release gap longer than the limit gives nulls from day `limit + 1` and `ema` resets there; within one `as_of(t0)` frame the carry uses the `t0` vintage of each event day; carried values carry `carry_within_calendar`; every registered Step 1 family resolves to a `LEAF_CALENDARS` class or to `non-feature-series` (`universe:*`), `perp:*:*:1d:*` is `daily_native`, and `DTWEXBGS` is `release_weekly` (a Monday-published week stays non-null through Sunday). A 24×7 daily series with a 2-day outage stays null on those days and `ema` resets (equal to `htf_evidence.ema`). Hourly `reduce`: 23 of 24 bars ⇒ `sum` null, `mean` value; 18 of 24 ⇒ `mean` null (75% < 80%); `last` takes the 23:00 bar. |
 | S7-G7 Canonical form | `test_dsl_canonical.py` | Key order, whitespace and symmetric-argument order never change `ast_canonical`/`ast_hash`; canonicalisation is idempotent and round-trips; stored value equals `trials.ast_canonical`. |
 | S7-G8 Originality | `test_dsl_similarity.py` | Identical ⇒ 1.0; `clip(rob_z(ema(S₁)))` vs `clip(rob_z(ema(S₂)))`, `S₁ ≠ S₂` ⇒ `≤ 0.50` (0.0) and accepted; the same on `S₁` with only window/clip params changed ⇒ 1.0 and rejected; 12 hand-computed pairs (incl. the (b) examples) match exactly; `sim = 0.70` passes and `> 0.70` fails; comparison covers every prior DSL trial in the plan, across campaigns and zones; each rejection appends one `dsl_rejections` row and reads no data. |
-| S7-G9 Compiler and causality | `test_dsl_compile.py`, `test_causal_canary.py`, Step 2 S2-G7 | Every DSL op and `daily_align` mode maps to a registered `feature` op (registry check); compiled DAG output equals hand-composed Step 2 op calls bit for bit; `ema` equals `htf_evidence.ema` bit for bit; `pct_rank` output lies in `[−1, 1]` and a `momentum` and a `mean_revert` spec on the same AST produce both `+1` and `−1` targets on a fixture; new ops pass prefix invariance; `as_of_dag` passes the canary on every single-op AST (each calendar class) and 200 seeded ASTs with max diff `0.0`; `dsl.py` imports no `catalog_store` (guard check 3); `compile_backtest` output passes Step 5 `spec.validate()` and a planted non-feature node fails with `noncausal-transform`. |
+| S7-G9 Compiler and causality | `test_dsl_compile.py`, `test_causal_canary.py`, Step 2 S2-G7 | Every DSL op and `daily_align` mode maps to a registered `feature` op (registry check); compiled DAG output equals hand-composed Step 2 op calls bit for bit; `ema` equals `htf_evidence.ema` bit for bit; `pct_rank` output lies in `[−1, 1]` and a `momentum` and a `mean_revert` spec on the same AST produce both `+1` and `−1` targets on a fixture; new ops pass prefix invariance; `as_of_dag` and `panel_dag` pass the canary on every single-op AST (each calendar class) and 200 seeded ASTs with max diff `0.0`; `panel_dag` fast path ≡ reference path byte for byte on a fixture with ALFRED revisions, a lagged weekly release and a late snapshot; AST check: `prescreen.py` and the Step 5 `dsl` signal path call `panel_dag`, never `as_of_dag` or `gateway.as_of` for multi-day series; `dsl.py` imports no `catalog_store` (guard check 3); `compile_backtest` output passes Step 5 `spec.validate()` and a planted non-feature node fails with `noncausal-transform`. |
 | S7-G10 Isolation | `test_research_firewall.py` | Checks 1–6 green, each with a planted violation failing red (check 2 incl. a planted `git` mention and a planted `import subprocess`). |
 | S7-G11 Schema | `test_experiments_queue.py`, `test_trial_ledger.py` | `ensure_schema` migrates `v0 → v4` … `v3 → v4` from either process, ends schema-identical to a fresh v4 file (incl. the v4 columns and indexes), is idempotent on v4, survives two racing processes, and raises `SchemaVersionError` on v5 or negative without touching the file; a v3 ledger with 1,000 rows per table still passes `verify()` after migration (digests unchanged); a zone trial without `plan_id` or `candidate_hash` is refused. |
 | S7-G12 Zone-2 contract | `test_zone_validation.py` | A plan with 44 Zone-1 trials (40 completed in 6 planted return clusters, 3 cancelled after data read, 1 excluded): the Zone-2 report has `n_eff = N_eff_z1 = 6 + 3 + 1 = 10`, `n_eff_source = 'zone1_plan'`, and `n_eff_ref_json` lists all 44 trial ids; DSR uses that `N_eff` and `V = max(V_clusters_z1, 1/(T_z2 − 1))` (matches a hand computation to 1e-12); OOS metrics use only `[z1_end_day, z2_end_day)` returns; PBO is `not-applicable` and cites the Zone-1 PBO report; the `zone2` trial row exists before the report; a Zone-1 job cannot read the report (reader API). |
-| S7-G13 Prescreen | `test_prescreen.py` | Synthetic panel with 3 proxies (ρ ≈ 0.9, one sign-flipped) and 2 independent features ⇒ 3 clusters, leaders deterministic over 20 seeds; IC equals `scipy.stats.spearmanr`; dCor/MI come from Step 2's functions called with `K = 0` (call spy) and ONC from `denoise_and_onc_from_corr` (call spy); a `prescreen` job with `zone='zone2'` is refused; the `prescreen_runs` row exists before the result is readable; 200 features × 4 years ≤ 10 min, ≤ 2 GB RSS. |
+| S7-G13 Prescreen | `test_prescreen.py` | Synthetic panel with 3 proxies (ρ ≈ 0.9, one sign-flipped) and 2 independent features ⇒ 3 clusters, leaders deterministic over 20 seeds; IC equals `scipy.stats.spearmanr`; dCor/MI come from Step 2's functions called with `K = 0` (call spy) and ONC from `denoise_and_onc_from_corr` (call spy); **a late-Zone-1 ALFRED revision (and a late `immutable_snapshot` row) planted for an early-Zone-1 date leaves that date's panel entry and every score computed only from earlier days bit-identical**, while the revised value appears from its knowledge day on; a `prescreen` job with `zone='zone2'` is refused; the `prescreen_runs` row exists before the result is readable; 200 features × 4 years ≤ 10 min, ≤ 2 GB RSS. |
 | S7-G14 No regression | full `api/tests/tooling_guards/`, Steps 1, 2, 5, 6 suites, web tests | All green (incl. `test_transform_separation.py` with the C8 allowance and `test_freshness_coverage_guards.py` unchanged); no file under `api/routers/`, `api/models/`, `web/` changed; `SQLITE_CONNECT_ALLOWLIST` and `DUCKDB_CONNECT_ALLOWLIST` unchanged. |
 
 ---
 
-## Owner answers (r2, j, 09-12-26)
+## Owner answers (j, 09-12-26; 1–5 in r2, 6–7 in r2.1)
 
 1. **Timeline and Zone-3 share.** `--start` is a required CLI parameter, not fixed in the spec; `--z3` defaults to 15
    and `[15, 20]` is honoured exactly ((a) Boundaries). Guidance for the first plan: `2020-01-01` suits BTC/ETH/macro
    daily discovery (about 4.2 y Zone 1, 1.75 y Zone 2, 1.05 y Zone 3); a Hyperliquid perp-execution plan starts at the
    earliest causal Hyperliquid history (`2023-06-08` or the backfill start) and, because of the never-recycled rule,
-   is created with `--shared-seal` (open question 6).
+   is created with `--shared-seal` (answer 6).
 2. **New data after the plan.** Confirmed: data after `timeline_end_day` stays unreadable to research code until a new
    plan covers it, and Zone-3 days are never recycled into Zone 1 or Zone 2.
 3. **Daily-only DSL.** Confirmed: Step 7 evaluates on the UTC daily grid only; sub-daily (`4h`/`1h`) DSL evaluation is
@@ -441,15 +467,13 @@ outputs beyond the 9 operators and `daily_align`; an override for the similarity
    this r2, until Step 8 settles the LLM provider budget, PySR and Romano–Wolf items; it is then recorded in
    `decisions.md` before Step 7 EXECUTE.
 
-## Open questions (owner: j)
+6. **Shared seal.** Approved, with pre-seal minimums `z1_days ≥ 365` and `z2_days ≥ 180` instead of the 20%-of-`D`
+   check. Never recycling Zone 3 across plans is non-negotiable; `--shared-seal` covers the `2023-06-08` Hyperliquid
+   start.
+7. **Carry limits.** Approved: business-daily 5, weekly 10, monthly 40, quarterly 110 days, with
+   `macro:fred:DTWEXBGS:-:value` in `release_weekly` (weekly Monday publication).
 
-6. **Shared seal for a later-start plan.** Under the never-recycled rule, a Hyperliquid plan starting `2023-06-08`
-   with its own 60/25/15 split would put part of its Zone 2 inside the first plan's Zone 3, so `create` would refuse
-   it. Recommended: `--shared-seal` ((a) Zone plans), which keeps the global Zone-3 start, splits only the days before
-   it 60/25, and accepts a Zone-3 share above 20% for that plan. Alternative: one plan only, so Hyperliquid series get
-   a short Zone 1. Confirm.
-7. **Carry limits.** Recommended defaults: business-daily 5 days, weekly 10, monthly 40, quarterly 110 ((b) Leaves).
-   Confirm, or name tighter limits.
+No open questions remain.
 
 ## Review log
 
@@ -467,3 +491,6 @@ outputs beyond the 9 operators and `daily_align`; an override for the similarity
 | 10 | HIGH | `daily_reduce` lacks completeness rules. | `daily_align` reduce rules: `sum` 100%, `mean` ≥ 80%, `last` inside the day, zero ⇒ null, `sum` refused on event series (S7-G6). |
 | 11 | HIGH | Separation guard missing; `onc.py` vs `neff.py`; `K` unpinned. | `test_transform_separation.py` in Touched (C8); `validation/neff.py` + `denoise_and_onc_from_corr` (C11); `K = 0` and budget arithmetic in (c); S7-G13. |
 | 12 | MEDIUM | `zone_plan.py` read mode; git not banned. | `READ_ONLY` attach, no writer lock, `LakeBusy` exit; guard check 2 adds F9's subprocess/git detector (C12, S7-G1, S7-G10). |
+| r2-1 | HIGH | Validator r2: a single `as_of(H_1)` read reused as the prescreen panel leaks late-Zone-1 revisions backward; the carry rule mixed one-cutoff and per-day semantics. | Carry defined inside one `as_of(t0)` frame (same-vintage, causal for `t0` only); new `panel_dag` diagonal evaluator (reference per instant, epoch fast path with lagged-release boundaries, fast ≡ reference); prescreen and the Step 5 `dsl` signal use it; S7-G9 and S7-G13 planted-revision assertions. |
+| r2-2 | MEDIUM | `LEAF_CALENDARS` missed `stablecoins`, `onchain`, `universe`; misclassified `perp:*:*:1d:*`; `DTWEXBGS` under-capped. | Table covers all 8 Step 1 families: `daily_native` for `ohlcv`/`perp`/`stablecoins`/`onchain` `1d`, `universe:*` excluded, FRED list explicit with `DTWEXBGS` weekly (S7-G6). |
+| r2-3 | MEDIUM | `--shared-seal` failed the 20%-of-`D` check; `z3_percent` unspecified. | Shared-seal minimums `z1_days ≥ 365`, `z2_days ≥ 180`; `--z3` refused; `z3_percent` = actual share, `shared_seal = 1`; S7-G1 case with `z3_days / D > 0.30`. |
