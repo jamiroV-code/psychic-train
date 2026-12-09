@@ -3,7 +3,7 @@ name: research:step-06-validation-cpcv-dsr-spec
 description: "Step 6 SPEC of the quant-platform roadmap: immutable append-only trial ledger in experiments.sqlite3 (returns logged before metrics), job polling and cancellation through mysite-research-worker, signal diagnostics (Rank IC/ICIR, conditional forward returns with Newey-West HAC and block-bootstrap CIs, triple-barrier labels, regime-stratified attribution), the anti-overfitting gate (purged and embargoed CPCV, anchored walk-forward, denoised ONC N_eff, DSR, PBO via CSCV, Low-N Prior Warning), the /backtest router and page, and the Step 6 hard exit gate."
 keywords: step 6, validation, trial ledger, experiments.sqlite3, file drawer, float32 returns, rank ic, icir, newey-west, hac, block bootstrap, triple barrier, regime attribution, cpcv, purge, embargo, walk-forward, onc, n_eff, denoise, dsr, psr, pbo, cscv, low-n prior warning, backtest router, backtest page, freshness strip, chart status
 date: 09-12-26
-revision: r2 (09-12-26) — owner review r1 (4 CRITICAL, 6 HIGH, 3 MEDIUM) patched; O1 confirmed, O2 = drop skfolio; see "Review log"
+revision: r2.1 (09-12-26) — synced to Step 1 r5 (addendum A2, M7 lake gate) and Step 2 r2 (3cad22b). r2: owner review r1 (4 CRITICAL, 6 HIGH, 3 MEDIUM) patched; O1 confirmed, O2 = drop skfolio; see "Review log"
 status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on Steps 1, 2 (schema v2) and 5 and on D-40 approval.
 ---
 
@@ -45,7 +45,7 @@ branch `claude/quant-step2-catalog-spec`); (4) roadmap §2.2, §2.3, §5.3, §8.
 | C7 | Quant Mode `T` shortcut. | No Quant Mode or global shortcut registry exists on `main`. | `T` is wired only through Step 4's registry when merged `[STEP-4 SYNC]`; otherwise Step 6 ships no global shortcut. |
 | C8 | Step 1 matrix: `mysite-api` HTTP routes open `experiments.sqlite3` "none". | Request (d): the page polls and cancels jobs. | Amendment `[STEP-1 SYNC]` (same shape as Step 2's A2): through `experiments_queue.py` only, `mysite-api` may insert and read jobs, set `cancel_requested_utc`, **append `campaigns` rows**, and read `trials` / `validation_reports`. It **never** writes `trials` or `validation_reports` (worker only). It also reads lake **metadata** (`series_registry`, newest committed `run_seq`) for spec validation, never observations `[STEP-2 SYNC]`. |
 | C9 | Step 5: "no parameter grid or sweep API (needs the Step 6 trial ledger)". | — | Step 6 adds a bounded sweep (≤ 50 variants per request), every variant one trial. |
-| C10 | Schema version `1 → 2` for the ledger. | Step 2 already takes `experiments.sqlite3` `1 → 2` (`job_blobs`). | Step 6 migrates `2 → 3` `[STEP-2 SYNC]`. |
+| C10 | Schema version `1 → 2` for the ledger. | Step 2 r2 (3cad22b) takes `experiments.sqlite3` `1 → 2`, additive: a `job_files` metadata table, blobs as files under `state/job_blobs/`. | Step 6 migrates `2 → 3`, additive; numbering confirmed against Step 2 r2, re-checked on merge `[STEP-2 SYNC]`. |
 | C11 | `scipy` must not load in `mysite-api`. | `main` locks `statsmodels>=0.14` (which needs SciPy), imported by `api/analytics/cointegration/`. | The import ban covers only the research packages (H13); SciPy stays allowed. |
 
 ## Facts on `main` that shape Step 6
@@ -64,7 +64,7 @@ branch `claude/quant-step2-catalog-spec`); (4) roadmap §2.2, §2.3, §5.3, §8.
 
 Step 1: `experiments.sqlite3` + `experiments_queue.py` + `research_worker` + lake `as_of` `[STEP-1 SYNC]`. Step 5:
 `BacktestSpec`, `spec.validate()` error codes, the run's daily equity, lane results per `t_k`, fills, `run_digest`
-`[STEP-5 SYNC]`. Step 2: `experiments.sqlite3` schema v2 (`job_blobs`) and its amendment A2 `[STEP-2 SYNC]`. D-40 approved. One new Python
+`[STEP-5 SYNC]`. Step 2 r2: `experiments.sqlite3` schema v2 (`job_files`) and its amendment A2; Step 1 r5 addendum A2 (M7 lake gate) `[STEP-2 SYNC]`. D-40 approved. One new Python
 dependency, pinned in `uv.lock`: `purgedcv` (MIT; plus whatever it pulls transitively, recorded by H20), imported
 **only** in the worker. SciPy and NumPy are already locked.
 
@@ -78,7 +78,8 @@ dependency, pinned in `uv.lock`: `purgedcv` (MIT; plus whatever it pulls transit
   process (`mysite-api` or the worker): `BEGIN IMMEDIATE`, read `user_version`; `2` ⇒ create the Step 6 tables,
   triggers and indexes and set `3`; `3` ⇒ nothing; any other value ⇒ `SchemaVersionError`, the file is preserved and
   the page state is `unavailable`. So `GET /api/backtest` works even if the worker has never started. Step 1's
-  `version 0 → 1` and Step 2's `1 → 2` run first in the same function.
+  `version 0 → 1` and Step 2's `1 → 2` run first in the same function. The `2 → 3` step also widens Step 1's
+  `jobs.status` set `{queued, claimed, done, failed, cancelled}` with `interrupted` `[STEP-1 SYNC]`.
 - `campaigns(seq PK, campaign_id UNIQUE, created_utc, name, hypothesis, instrument, kind, cadence, period_start,
   period_end, ingest_cutoff, prev_digest, digest UNIQUE)`. `hypothesis` (1–2,000 chars) is **required**: a
   pre-registered statement written before any trial. Trials must match the campaign's instrument, kind, cadence,
@@ -141,7 +142,8 @@ dependency, pinned in `uv.lock`: `purgedcv` (MIT; plus whatever it pulls transit
   Cancellation is cooperative: the worker checks between phases and at least every 2 s inside the replay loop, then
   applies rule 5. A queued job cancelled before claim ends `cancelled` with no trial.
 - **Worker availability:** `POST /api/backtest/jobs` and `/validate` return **503 `worker-offline`** and enqueue
-  nothing when `mysite_research_worker` is turned off or its `worker_heartbeat.beat_utc` is older than 60 s.
+  nothing when `mysite_research_worker` is turned off or its `worker_heartbeat.beat_utc` is older than 60 s; `detail`
+  is `research_worker_off` or `research_worker_offline`, the same reasons Step 2 r2 uses.
 - Polling: `GET /api/backtest/jobs/{id}` (client interval 2 s, backing off to 10 s, stopping on a terminal status).
   No websockets. The API decodes return vectors with `array('f')`.
 
@@ -325,9 +327,11 @@ Registered in `PAGE_ROUTER_CONTRACTS` as `"backtest.py": {"domains": ("research_
 ("models/backtest.py",)}`. Imports allowed: FastAPI, pydantic, `api.analytics.backtest.spec`,
 `api.data.experiments_queue`, `api.data.trial_ledger`, `api.analytics.chart_health`, and **`api.data.catalog_store`
 metadata helpers only**: `series_meta(series_ids)` (`series_registry` rows: class, interval, first knowledge) and
-`latest_committed_run_seq()`, both `READ_ONLY`, one short-lived connection per call, following Step 1's read rules
-`[STEP-1 SYNC]` (no reader/maintenance lock is specified in Step 2 r1; if one is added, these helpers take it
-`[STEP-2 SYNC]`). They let `spec.validate()` decide `mutable-series`, `series-not-in-lake`, `no-causal-history` and
+`latest_committed_run_seq()`, both `READ_ONLY`, one short-lived connection per call, opened only through the
+`catalog_store` context manager that holds Step 1's **shared in-process lake gate** (r5 addendum A2, M7), exactly as
+Step 2 r2's catalog router does. `LakeBusy` (gate exclusive for more than 5 s during maintenance) ⇒ `POST` routes
+return **503 `lake-maintenance`** and enqueue nothing (no data read, so no trial). `GET` routes never touch the lake.
+The worker is a separate process and is not gated by M7 `[STEP-1 SYNC]`. They let `spec.validate()` decide `mutable-series`, `series-not-in-lake`, `no-causal-history` and
 `ingest-cutoff-required` synchronously. `backtest.py` never calls `catalog_store.as_of`, `latest`, or any writer (AST,
 H13). Polars, the engine and validation modules and purgedcv are **never** loaded by `mysite-api` (H13); SciPy is
 already loaded on `main` (C11) and stays allowed there, but `backtest.py` and `trial_ledger.py` do not import it.
@@ -336,7 +340,7 @@ already loaded on `main` (C11) and stays allowed there, but `backtest.py` and `t
 |---|---|---|
 | `GET /api/backtest` | Page payload: worker heartbeat and toggle state, campaigns, recent jobs, `chart_health` (from lake and worker status; `unavailable` when the worker is turned off). | — |
 | `POST /api/backtest/campaigns` | Append a campaign row (name, hypothesis, instrument, kind, cadence, period, cutoff) via `experiments_queue` (C8). | 400 validation |
-| `POST /api/backtest/jobs` | `spec.validate()` for the spec (or every grid point), then enqueue one `backtest_run` or an atomic sweep of ≤ 50 `backtest_run` jobs sharing a `sweep_id`. Returns job ids. | 400 `{code, detail}` (Step 5 codes, incl. `noncausal-transform`, `mutable-series`; `duplicate-grid-point`); 409 `campaign-mismatch`, `duplicate-trial`; 503 `worker-offline` |
+| `POST /api/backtest/jobs` | `spec.validate()` for the spec (or every grid point), then enqueue one `backtest_run` or an atomic sweep of ≤ 50 `backtest_run` jobs sharing a `sweep_id`. Returns job ids. | 400 `{code, detail}` (Step 5 codes, incl. `noncausal-transform`, `mutable-series`; `duplicate-grid-point`); 409 `campaign-mismatch`, `duplicate-trial`; 503 `worker-offline`, `lake-maintenance` |
 | `GET /api/backtest/jobs/{id}` | Status, phase, progress; metrics only when the trial row exists. | 404 |
 | `POST /api/backtest/jobs/{id}/cancel` | Sets `cancel_requested_utc`. | 404, 409 if terminal |
 | `POST /api/backtest/campaigns/{id}/validate` | Enqueue `validation_run`. | 409 if a run is active; 503 `worker-offline` |
@@ -429,7 +433,7 @@ Steps 1, 2 and 5 merged; D-40 approved; clean `main` baseline.
 | H14 No DSR objective | `test_backtest_router.py`, AST guard | No request model has a sort or filter field naming `dsr`, `pbo`, `sharpe`; `splits.py` selection keys only on train-fold Sharpe (a planted DSR-based selector fails red). |
 | H15 Web guards | `pnpm --filter web test`, Playwright | `freshness-coverage-guard.test.ts` green with the `/backtest` page and three new charts; `test_perp_label_scope.py` green with unchanged allowance lists and a new planted `"bullish"` in `web/app/backtest/page.tsx` still flagged; `DirectionConfigEditor` existing tests unchanged and green, default render identical; Playwright `backtest.spec.ts` (seeded fixtures): create campaign → submit from the editor → poll to done → report renders with `FreshnessStrip` and `ChartStatus` visible; `freshness-all-pages.spec.ts` pass count +1 page. |
 | H16 Live direction untouched | e2e + unit | Across the e2e run no request hits `POST /api/direction/*`; `history.sqlite3` sha256 unchanged. |
-| H17 Cancel, poll and job control | `test_backtest_router.py`, `test_research_worker.py`, `test_experiments_queue.py` | Cancel while queued ⇒ `cancelled`, no trial; cancel after `data_read_utc` ⇒ `cancelled` trial counted in `n_unknown` and `N_eff`; poll p95 < 50 ms with 10,000 trials in the ledger; `enqueue_sweep` of 50 points is all-or-nothing (a failure injected at point 37 leaves zero jobs); a sweep with two identical grid points ⇒ 400 `duplicate-grid-point`; re-submitting a `spec_hash` with a `completed` trial ⇒ 409 `duplicate-trial`, while one whose earlier trials are all `failed` / `cancelled` / `interrupted` is accepted; worker toggle off or heartbeat older than 60 s ⇒ 503 `worker-offline` for `jobs` and `validate` with no row enqueued. |
+| H17 Cancel, poll and job control | `test_backtest_router.py`, `test_research_worker.py`, `test_experiments_queue.py` | Cancel while queued ⇒ `cancelled`, no trial; cancel after `data_read_utc` ⇒ `cancelled` trial counted in `n_unknown` and `N_eff`; poll p95 < 50 ms with 10,000 trials in the ledger; `enqueue_sweep` of 50 points is all-or-nothing (a failure injected at point 37 leaves zero jobs); a sweep with two identical grid points ⇒ 400 `duplicate-grid-point`; re-submitting a `spec_hash` with a `completed` trial ⇒ 409 `duplicate-trial`, while one whose earlier trials are all `failed` / `cancelled` / `interrupted` is accepted; worker toggle off or heartbeat older than 60 s ⇒ 503 `worker-offline` for `jobs` and `validate` with no row enqueued; with the M7 lake gate held exclusive, `POST /jobs` returns 503 `lake-maintenance` within 6 s, enqueues nothing and leaves no DuckDB connection open (Step 1 G8 harness). |
 | H18 Performance | `test_perf.py` (marker) + PC timing | Campaign of 50 trials × 4 years daily on a synthetic fixture: diagnostics + CPCV(10,2) + walk-forward + ONC + DSR + PBO (`S = 16`) ≤ 60 s and ≤ 1.5 GB RSS in the worker. |
 | H19 Guards and schema | full `api/tests/tooling_guards/` + web tests, `test_experiments_queue.py` | All green; the only guard-file diffs are those listed under Touched; `ensure_schema()` migrates a v2 fixture to v3 from either process, is idempotent on v3, and raises `SchemaVersionError` on v1 or v4; the API starts and serves `/backtest` reads with the worker never started. |
 | H20 Dependency gate | `uv lock --check`, lock-diff script (like S2-G14) | `uv lock --check` passes; the `uv.lock` diff adds only `purgedcv` and its transitive dependencies; no existing pin changes; licences recorded in the PR; the lock resolves for the `python ≥ 3.14` fork and has a `cp312-win_amd64` wheel or pure-Python wheel for every added package. |
@@ -451,7 +455,7 @@ Steps 1, 2 and 5 merged; D-40 approved; clean `main` baseline.
 | 2 | CRITICAL | Schema `1 → 2` collided with Step 2's v2; API wrote campaigns; worker-only migration. | C10: `2 → 3` `[STEP-2 SYNC]`; `ensure_schema` idempotent in either process; C8 lists the API's writes (jobs, cancel, campaigns only) (H19). |
 | 3 | CRITICAL | ONC could not return `K = 1`; `V` could collapse to 0; PSR had no guard. | Collapse rule `ρ ≥ 0.5`; `V = max(V_clusters, V_null)` when `N_eff > 1`; `T ≤ 1` / `r ≤ 1e-12` ⇒ `not-applicable` (H6, H7). |
 | 4 | CRITICAL | Lease retry could create two trials per job. | `UNIQUE(job_id)`; no re-claim after `data_read_utc`; lease sweep writes `interrupted` job + trial in one transaction (rule 5, H2). |
-| 5 | HIGH | `spec.validate()` needed lake metadata in the API. | `catalog_store.series_meta` and `latest_committed_run_seq` only, read-only `[STEP-2 SYNC]` (no RWLock in Step 2 r1); AST ban on `as_of` / `latest` / writers (H13). |
+| 5 | HIGH | `spec.validate()` needed lake metadata in the API. | `catalog_store.series_meta` and `latest_committed_run_seq` only, read-only, under Step 1's M7 shared lake gate (r2.1); AST ban on `as_of` / `latest` / writers (H13). |
 | 6 | HIGH | Ruined trials shortened the common window. | Zero-padding after ruin; `ruined`, `ruined_day`; reports record `common_start_day`, `common_days` (H3). |
 | 7 | HIGH | One splitter envelope for two uses; embargo too small. | Campaign envelope with `E = max(⌈0.01T⌉, P_max)` vs per-trial label diagnostics with their own embargo (H4). |
 | 8 | HIGH | Triple-barrier side mapping, gaps, twap entry, payoff null, hit-rate naming. | Side table; `f_k = h₀`; `missing-forward-bar`; `unavailable` on gaps; `share_positive` vs directional hit rate; `payoff = null` (H9, H10). |
@@ -460,6 +464,7 @@ Steps 1, 2 and 5 merged; D-40 approved; clean `main` baseline.
 | 11 | MEDIUM | Sweep was a job kind; no worker-offline path. | `enqueue_sweep` expands atomically into `backtest_run` jobs; 503 `worker-offline` (H17). |
 | 12 | MEDIUM | Low-N missed `signal_lane == cycle` with `N = 1`. | Rule (i) for the cycle lane; `cycle_prior_note` (H12). |
 | 13 | MEDIUM | No dependency gate; no duplicate `spec_hash` policy. | H20 (like S2-G14); 409 `duplicate-trial`, 400 `duplicate-grid-point` (H17). |
+| r2.1 | SYNC | Step 1 r5 (A2, M7) and Step 2 r2 landed. | Metadata helpers take the shared lake gate; 503 `lake-maintenance`; `job_files` naming; `interrupted` added to `jobs.status`; offline `detail` reasons match Step 2 (H17). |
 
 ## Sources checked (09-12-26)
 
