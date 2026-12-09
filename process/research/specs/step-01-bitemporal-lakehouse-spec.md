@@ -3,14 +3,15 @@ name: research:step-01-bitemporal-lakehouse-spec
 description: "Step 1 SPEC of the quant-platform roadmap: canonical bitemporal lakehouse (DuckDB + DuckLake, SQLite WAL catalog, immutable partitioned Parquet), deep retention and ingestion upgrades (ALFRED, deep OHLCV, immutable snapshots + first_seen_audit, Hyperliquid universe incl. delisted), research-worker process isolation with Windows/DuckDB rules, a zero-lookahead CI canary, and the Step 1 hard exit gate."
 keywords: step 1, lakehouse, bitemporal, ducklake, duckdb, parquet, sqlite wal, alfred, fred vintages, ohlcv retention, gap-kept, first_seen_audit, snapshots, hyperliquid universe, isDelisted, survivorship, research worker, experiments.sqlite3, ntfs, causal canary, lookahead
 date: 09-12-26
-revision: r3 (09-12-26) — owner decisions 1–6 applied after validator r2 PASS; see "Owner decisions" and "Review log" at the end
+revision: r4 (09-12-26) — addendum A1: sixth lake dataset `lake_perp_mirror` (b5, G6b), so every lake write stays in Step 1 (Step 5 Q2 = A). r3: owner decisions 1–6 after validator r2 PASS
 status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on D-39 approval (governance-d39-d42-draft.md).
 ---
 
 # Step 1: Canonical bitemporal lakehouse
 
 **STATUS: VALIDATED-DRAFT (PENDING POST-MERGE SYNC)** — validator r2 PASS (0 CRITICAL, 0 HIGH); owner decisions
-1–6 applied (09-12-26). Every `[POST-MERGE SYNC]` tag must be re-checked against main after the Narrative and Pair
+1–6 applied (09-12-26). Addendum A1 (r4) adds `lake_perp_mirror` (b5, gate G6b); it re-checks no earlier gate and
+weakens no invariant. Every `[POST-MERGE SYNC]` tag must be re-checked against main after the Narrative and Pair
 Trading merges, before PLAN.
 
 ## Summary
@@ -20,10 +21,11 @@ stores every observation as `(series_id, event_ts_utc, knowledge_ts_utc, value, 
 reader can ask "what was known at time t" and get exactly that, never a later revision. Four ingestion upgrades fill
 it: full FRED/ALFRED vintages, every closed OHLCV bar the Screener ever sees (the 200-bar UI cache is untouched), an
 immutable daily snapshot of each revisable feed with `first_seen_audit` wiring, and daily Hyperliquid universe
-membership including delisted contracts. A separate `mysite-research-worker` process and its own SQLite queue are
+membership including delisted contracts, plus a read-only mirror of the existing `/perp` stores (funding events,
+Hyperliquid impact spread and oracle price). A separate `mysite-research-worker` process and its own SQLite queue are
 created now (with probe jobs only) so heavy research never runs inside FastAPI. A CI canary proves zero lookahead.
 
-**Sources, in conflict order:** (1) `main` at `8b406b99` (09-12-26); (2) `process/context/{current-state,decisions,
+**Sources, in conflict order:** (1) `main` at `8b406b99` (09-12-26; addendum A1 read `api/data/perp/` at `916f1a58`); (2) `process/context/{current-state,decisions,
 north-star,architecture}.md`, `api/tests/tooling_guards/test_freshness_coverage_guards.py` and the other guards;
 (3) roadmap §1.1–1.3, §1.5, §8.2. Code read: `api/data/cache.py`, `ccxt_adapter.py`, `supervisor_store.py`,
 `pair_trading/bar_store.py`, plus the callers they lead to (`fred_adapter.py`, `staging_quarantine.py`,
@@ -52,6 +54,7 @@ with a throwaway test before relying on it (the documented fallback applies if t
 | F9 | `uv.lock` pins `duckdb==1.5.5`. DuckLake release calendar (read 09-12-26): DuckDB 1.5.2+ → DuckLake extension 1.0 / spec 1.0; spec 1.1 ships with DuckDB 2.0. | Step 1 targets DuckLake spec 1.0 on DuckDB 1.5.x; no DuckDB upgrade. |
 | F10 | DuckLake docs: SQLite catalog is the choice for "multiple local clients"; "SQLite allows only one writer at a time. DuckLake retries lock conflicts". ATTACH options include `DATA_PATH`, `DATA_INLINING_ROW_LIMIT` (default **10**, inlining on by default), `DUCKLAKE_VERSION`, `META_<param>` (passed to the catalog), `OVERRIDE_DATA_PATH`, `SNAPSHOT_VERSION`/`SNAPSHOT_TIME`. | Pin every option explicitly (section a). |
 | F11 | Guards: `DUCKDB_CONNECT_ALLOWLIST` = `cache.py`, `pair_trading/bar_store.py`; `SQLITE_CONNECT_ALLOWLIST` = `cache.py`, `direction_store.py`, `htf_checkpoint.py`, `htf_store.py`, `supervisor_store.py`, `scripts/refresh_htf.py`; scans cover `api/{data,analytics,routers,scripts}`; wheel packages pinned to `analytics, data, models, routers`. `DatasetSpec.domain` must be in `VALID_DOMAINS` (`dataset_registry.py`, 11 domains); the web types the freshness summary's domains as `Record<string, DomainFreshnessSummary>` (`web/lib/types/freshness.ts:64`). | A new domain is a one-line `dataset_registry.py` change and needs no web type change. |
+| F13 | (addendum A1, read on `main` at `916f1a58`) `api/data/perp/` stores BTC and ETH only (`paths.SYMBOLS`). Funding events: append-only header-less CSV `events/<venue>/<SYMBOL>/funding/<YYYY>.csv` (`funding_time_utc,rate,source_premium,collected_at_utc,origin`), venues `Binance`, `Bybit`, `Hyperliquid`, `origin ∈ {backfill, forward}` (forward = collected ≤ 48 h after the event); read with `daily_store.read_events`, which never parses torn or malformed lines and reports `conflict_times`. Hyperliquid snapshots: monthly JSONL `hl_snapshot/<COIN>/<YYYY-MM>.jsonl`, one verbatim `metaAndAssetCtxs` context per collection (`ctx.oraclePx`, `ctx.impactPxs`, …), collected by `perp_positioning` (TTL 1 h); `snapshot_scan.scan_snapshots` gives the strict per-day close-window value (latest record in `(23:00, 24:00]` UTC), with impact spread via `analytics.perp.volatility.impact_price_spread` (bps). Root: `perp.paths.perp_root()`. | The lake can mirror these stores through their own readers without touching `api/data/perp/**` or calling any provider. |
 | F12 | `DatasetSpec.enabled` / `disabled_reason` and `<SCREENER_DATA_ROOT>/state/system_toggles.json` (`resolve_system_states`) turn systems off; turned-off systems are never scheduled, tripped or paged and show as turned off on `/system`. `DatasetRunResult.internal_gaps` (`freshness_supervisor.py:54`) is persisted to `dataset_state.internal_gaps_json` by the supervisor (`freshness_supervisor.py:1021`). | The lake's on/off switch is the existing toggle mechanism (no new config file); gap telemetry uses the existing result field. |
 
 ---
@@ -147,13 +150,14 @@ it comes only from `catalog_store.normalize_instrument(raw, source_id)`:
 | Hyperliquid `metaAndAssetCtxs` `universe[i].name` | Used verbatim (case kept). | `kPEPE`, `LOOM` |
 | ccxt unified symbol (`BASE/QUOTE:SETTLE`) | Never stored; resolved to the venue's native name first. | `BTC/USDC:USDC` → `BTC` |
 | FRED series id | Verbatim. | `WALCL` |
+| Perp store symbol (`perp.paths.SYMBOLS`) | Verbatim (already the Hyperliquid universe name and the Binance/Bybit base coin). | `BTC`, `ETH` |
 | Pair Trading ids | `[POST-MERGE SYNC]` (not ingested in Step 1). | — |
 
 An unresolvable instrument is skipped and logged in `ingest_runs.meta_json`, never guessed. This makes
 `ohlcv:hyperliquid-perp:<name>:…` and `universe:hyperliquid-perp:<name>:…` join on the same token. Examples:
 `ohlcv:hyperliquid-perp:BTC:15m:close`, `macro:fred:WALCL:-:value`, `flows:farside:btc_spot:1d:net_flow_usd_m`,
 `stablecoins:defillama:all:1d:circulating_usd`, `onchain:growthepie:arbitrum:1d:active_addresses`,
-`universe:hyperliquid-perp:LOOM:-:listed`.
+`universe:hyperliquid-perp:LOOM:-:listed`, `funding:binance:BTC:-:rate`, `perp:hyperliquid:ETH:1d:impact_spread_bps`.
 
 ### Write rules (append-only, batched)
 
@@ -232,7 +236,7 @@ Rollback: nothing under `cache/` is moved, renamed, rewritten or opened for writ
 
 ### On/off switch
 
-No new config file. All five lake datasets and the research worker ship with `enabled=False`,
+No new config file. All six lake datasets and the research worker ship with `enabled=False`,
 `disabled_reason="research lake off until D-39 approval"` in `dataset_registry.py`. The owner turns them on through the
 existing `<SCREENER_DATA_ROOT>/state/system_toggles.json` (or `SCREENER_DISABLED_SYSTEMS`), which
 `resolve_system_states` already merges. Turned-off systems are never scheduled, tripped or paged and show as
@@ -256,6 +260,7 @@ run_attention_discovery in the same file]`.
 | `lake_ohlcv_mirror` | `raw_exchange` | forward_only | `crypto_24x7`, 15 min | `screener_ohlcv` | none (reads cache) |
 | `lake_snapshot_archive` | `immutable_snapshot` | forward_only | `daily_utc_window`, 6 h | `liqtide`, `defillama_stablecoins`, `onchain_growth` | none (reads caches) |
 | `lake_hl_universe` | `immutable_snapshot` | forward_only | `daily_utc_window`, 6 h | — | Hyperliquid `info` (new) |
+| `lake_perp_mirror` | `raw_exchange` (funding) + `immutable_snapshot` (impact spread, oracle) | forward_only | `crypto_24x7`, 1 h | `perp_positioning` | none (reads `perp_root()` stores) |
 | `lake_maintenance` | — | derived | `daily_utc_window`, 24 h | all above | none |
 
 ### b1. Full ALFRED vintages for FRED
@@ -385,10 +390,46 @@ This is a documented, accepted gap for Step 1, recorded in every on-chain run's 
 - Untouched: `hyperliquid_narrative_adapter.py`, `cache.write_exchange_market_snapshot`, `perp/hl_snapshot.py`,
   `pair_trading/identity.py` `[POST-MERGE SYNC: their delisted handling may change in slice A / Pair Trading]`.
 
+### b5. Perp store mirror (`lake_perp_mirror`, addendum A1)
+
+Runs after each `perp_positioning` cycle. It only **reads** the existing perp stores through their own public readers
+(`daily_store.read_events`, `snapshot_scan.scan_snapshots`, `hl_snapshot.read_snapshots`), never takes or breaks a
+`textlog` lock, never writes under `perp_root()` and makes no provider call. A `StoreIntegrityError` from a reader fails
+the run (`error`, nothing appended for that run, W1). Coins: `perp.paths.SYMBOLS` (BTC, ETH) `[POST-MERGE SYNC: if
+the perp scope widens, the coin list follows SYMBOLS, no lake change]`.
+
+| series_id | Class / table | Reader → row | Interval |
+|---|---|---|---|
+| `funding:{hyperliquid,binance,bybit}:<COIN>:-:rate` | `raw_exchange` / `obs_raw_exchange` | `read_events(venue, COIN)`: `event_ts_utc = event.time` (exchange instant as received), `value = float(rate)` | `-` (event-sampled) |
+| `perp:hyperliquid:<COIN>:1d:impact_spread_bps` | `immutable_snapshot` / `obs_immutable_snapshot` | `scan_snapshots(COIN, closed_through = yesterday UTC, …).series["hl_impact_spread"].points[day]`: `event_ts_utc = day 00:00 UTC`, `value` = bps exactly as the scanner computes it; `None` ⇒ `NULL` + `missing` | `1d` |
+| `perp:hyperliquid:<COIN>:-:oracle_px` | `immutable_snapshot` / `obs_immutable_snapshot` | each record of `read_snapshots(COIN, start, end)`: `event_ts_utc = collected_at_utc`, `value = ctx.oraclePx` parsed with `daily_store.parse_number`; non-positive or unparseable ⇒ `NULL` + `missing` | `-` |
+
+Rules (all W1–W6 and the read rules apply unchanged):
+- **Knowledge time** is the run's commit time for every row (W4/W6), never `collected_at_utc`, `as_of_utc` or a file
+  mtime; those go to `ingest_runs.meta_json` (min/max per series). The first run seeds pre-existing store rows (W5).
+- **Funding backfill, matching b2:** per funding series, `first_live_mirror.first_live_event_ts_utc` = the earliest
+  `event.time` with store `origin = forward` that the mirror sees (set on the first run that sees one, never moved).
+  Rows strictly earlier get `quality_flag = 'backfill'` (still commit-time knowledge); rows at or after it are live
+  (`seeded_from_cache` on the first run, then `ok`). A store row with `origin = backfill` at or after the boundary (a
+  later gap fill by `collect_perp --job backfill`) is written as a live row at commit time and counted
+  (`late_store_backfill`) in `meta_json`; `backfill` rows therefore stay strictly before `first_live_mirror`. Because
+  funding is `interval = '-'`, `availability='exchange_close'` raises `ValueError` (read rule 4 unchanged), so no
+  funding row ever gets an assumed knowledge time.
+- **Conflicts and bad lines:** if every stored row at one `event.time` has the same rate, that rate is written once
+  (differing `source_premium` alone is not a value conflict); if rates differ, the key gets `value = NULL`,
+  `quality_flag = 'provider_flagged'`, never a chosen rate. Torn, malformed and duplicate lines are never values;
+  their counts go to `meta_json`.
+- **Gaps:** a closed day with no close-window snapshot gets no `impact_spread_bps` row and is recorded in
+  `series_gaps` and `internal_gaps` (b2 convention). Event-sampled (`-`) series record no gaps.
+- **Change-only:** a re-run with unchanged stores inserts 0 rows (W2); one new funding event or snapshot inserts
+  exactly one row per affected series.
+
 ### Storage budget
 
 ≤ 1 GB/year estimated (OHLCV mirror ≈ 30–60 instruments × 4 tf × 5 fields ≈ 7–14 M rows/yr; ALFRED ≈ 6 series ×
-≤ 200 k rows once; snapshots change-only; universe ≈ 250 contracts × 6 fields daily, change-only). `lake_maintenance`
+≤ 200 k rows once; snapshots change-only; universe ≈ 250 contracts × 6 fields daily, change-only; perp mirror ≈ 2 coins × (24 Hyperliquid + 2 × 3 Binance/Bybit
+funding events + ~24 oracle snapshots) per day ≈ 40 k rows/yr plus a one-off seed of the existing perp history,
+< 10 MB/yr). `lake_maintenance`
 reports lake size; above 5 GB it returns a `warning`.
 
 ### Maintenance (`lake_maintenance`, writer process only)
@@ -415,7 +456,7 @@ reproducibility relies on in-row `knowledge_ts_utc` and `run_seq`, not on retain
 | Process | lake catalog / data | `archive/` | `experiments.sqlite3` | `supervisor.sqlite3` | `direction/history.sqlite3` | `cache/` |
 |---|---|---|---|---|---|---|
 | `mysite-api` HTTP routes | none | none | none | existing use | existing use | existing use |
-| `mysite-api` FreshnessSupervisor lake jobs | writer (holds `.writer.lock` per job) | write-once | none | existing store + `first_seen_audit` | none | read only |
+| `mysite-api` FreshnessSupervisor lake jobs | writer (holds `.writer.lock` per job) | write-once | none | existing store + `first_seen_audit` | none | read only (`lake_perp_mirror` also reads `perp_root()` through the perp readers only; never writes there) |
 | `lake_backfill_ohlcv.py` (manual CLI) | writer (holds `.writer.lock`; fails fast if busy) | none | none | **never** | never | **never** (instrument list from `watchlist.json` + `BENCHMARK_SYMBOLS` + `pairs_universe.json`; no list, read or write of `cache/ohlcv/`) |
 | `install_duckdb_extensions.py` (one-time CLI) | none | none | none | never | never | never |
 | `mysite-research-worker` (new) | `READ_ONLY` | read | **sole consumer** | **never** | **never** | **never** |
@@ -494,7 +535,8 @@ function in `api/data/catalog_store.py` (and later modules named in a `CAUSAL_MO
 **Fixture.** One base lake (real DuckLake + SQLite catalog under `tmp_path`, no network), seeded deterministically
 (fixed seed) with, per class `bitemporal_alfred`, `immutable_snapshot`, `raw_exchange` (live and `backfill` rows):
 ≥ 3 series, ≥ 200 events, revisions (2–4 knowledge rows per some events), `missing` and `absent` rows, an ALFRED
-retraction, and knowledge timestamps exactly on the grid. A fixed `ingest_cutoff = C` covers all base rows.
+retraction, one event-sampled (`-`) `raw_exchange` series shaped like perp funding, and knowledge timestamps exactly
+on the grid. A fixed `ingest_cutoff = C` covers all base rows.
 
 **Grid.** 25 `t0` instants (first and last knowledge timestamps, every exact knowledge timestamp used, and ±1 µs around
 three of them) are evaluated **against the base lake** for assertions 1–4 below.
@@ -537,13 +579,13 @@ New:
 `api/scripts/install_duckdb_extensions.py`, `deploy/set-fred-key.ps1`, `deploy/start-research-worker.ps1`,
 `deploy/register-research-worker-task.ps1`, `deploy/systemd/mysite-research-worker.service`; tests
 `api/tests/data/test_catalog_store.py`, `test_fred_alfred_adapter.py`, `test_hl_universe_adapter.py`,
-`test_lake_ingest.py`, `test_lake_backfill.py`, `test_experiments_queue.py`, `test_research_worker.py`,
+`test_lake_ingest.py`, `test_lake_backfill.py`, `test_lake_perp_mirror.py`, `test_experiments_queue.py`, `test_research_worker.py`,
 `test_lake_rollback.py`, and `api/tests/tooling_guards/test_causal_canary.py`; a standalone soak script
 `api/scripts/lake_soak.py` (manual, not collected by pytest).
 
 Modified:
-`api/data/dataset_registry.py` (`VALID_DOMAINS` += `research_lake`; five `DatasetSpec`s and one `WorkerSpec`, all
-`enabled=False`) `[POST-MERGE SYNC]`; `api/data/supervisor_adapters.py` (five handlers + `build_default_handlers`
+`api/data/dataset_registry.py` (`VALID_DOMAINS` += `research_lake`; six `DatasetSpec`s and one `WorkerSpec`, all
+`enabled=False`) `[POST-MERGE SYNC]`; `api/data/supervisor_adapters.py` (six handlers + `build_default_handlers`
 entries) `[POST-MERGE SYNC]`; `api/tests/tooling_guards/test_freshness_coverage_guards.py` (D-39 allowlist entries and
 the new lake guard only) `[POST-MERGE SYNC]`; `deploy/start-api.ps1` (load `FRED_API_KEY`); `deploy/README.md`,
 `api/scripts/BOOTSTRAP.md` (runbook: extension install, key, toggles, backfill); `.github/workflows/ci.yml` (exactly one explicit
@@ -558,7 +600,8 @@ change only at UPDATE PROCESS after D-39 is approved.
 `[POST-MERGE SYNC: slice A edits lines 1078-1094]`; `api/data/fred_adapter.py`; `api/data/etf_flows_adapter.py`;
 `api/data/defillama_adapter.py`; `api/data/growthepie_adapter.py`; `api/data/l2beat_adapter.py`;
 `api/scripts/snapshot_chain_growth.py`; `api/data/hyperliquid_narrative_adapter.py`; `api/data/attention/**`;
-`api/data/pair_trading/**`; `api/data/perp/**`; `api/data/direction_store.py`; `api/data/htf_*`; all
+`api/data/pair_trading/**`; `api/data/perp/**` and `api/scripts/collect_perp.py` (read through their readers only,
+A1); `api/data/direction_store.py`; `api/data/htf_*`; all
 `api/routers/**`, `api/models/**`, `api/analytics/**`; all of `web/**`; `deploy/register-tasks.ps1`,
 `deploy/watch-api.ps1`, `api/scripts/probe_api_health.py`; every other tooling guard.
 
@@ -568,7 +611,8 @@ Series Catalog API or any lake router/endpoint; Polars or any transform; chartin
 `/backtest`, `/research`; backtesting, CPCV/DSR, trial ledger; AI discovery; execution (`mysite-exec`); DuckDB 2.0 /
 DuckLake 1.1; PostgreSQL catalog; migrating or rewriting any existing store or cache; changing the Screener's 200-bar
 cache, `gap-replaced` behaviour or refresh path; Pair Trading deep storage, pruning or a `legacy_pair_trading_bars`
-view; 1m bars, tick or L2 data; HIP-3 DEX universes; backfilling delisted coins' OHLCV; raw-payload archiving for
+view; 1m bars, tick or L2 data; perp coins beyond `perp.paths.SYMBOLS`, perp daily series (premium, open interest,
+long/short) and any new perp collection; HIP-3 DEX universes; backfilling delisted coins' OHLCV; raw-payload archiving for
 ETF/DefiLlama/on-chain (parsed-cache snapshots only); watchdog probing of the research worker; any web change; recording
 D-39..D-42 before owner approval.
 
@@ -588,6 +632,7 @@ Clean baseline on `main`: the nine residual pytest failures and the Windows `bas
 | G4b Backfill | `test_lake_backfill.py` | Interrupted after N windows and re-run ⇒ resumes from `ingest_runs.meta_json`, final row set identical to an uninterrupted run; second full run inserts 0 rows; all rows `backfill`; the instrument set equals watchlist ∪ benchmarks (+ pairs extras on `1d`) from config with `cache/ohlcv/` absent; a request for bars at or after `first_live_mirror` writes nothing and raises; with the writer lock held by another process it exits `LakeWriterBusy` without writing; `cache/ohlcv/` tree hash and `supervisor.sqlite3` bytes unchanged. |
 | G5 Snapshots + audit | `test_lake_ingest.py` | First run: every row `seeded_from_cache`; second run on the same UTC day writes nothing (mtime and sha256 unchanged); manifest sha256 matches; each feed gets `first_seen_audit` rows; a revised value next day ⇒ `revision_count` +1 and one new `ok` row whose `knowledge_ts_utc` ≥ the run's commit time (never the cache mtime); an on-chain file that disappears ⇒ no `absent` rows, `series_missing` recorded, `warning`. |
 | G6 Universe | `test_hl_universe_adapter.py` (recorded fixture with ≥ 2 `isDelisted: true` entries incl. a `k`-prefixed name) | Every entry, delisted included, appears with `listed` 1.0/0.0; a name removed next day ⇒ `absent`; raw archive write-once; `ohlcv:` and `universe:` series of the same coin share the normalised instrument; `hyperliquid_narrative_adapter.parse_tickers` on the same fixture still excludes delisted `[POST-MERGE SYNC]`. |
+| G6b Perp mirror | `test_lake_perp_mirror.py` (fixture perp root via `SCREENER_PERP_ROOT`, `deny_network`) | Exactly 10 series (6 funding, 2 impact spread, 2 oracle) with the classes above; re-run with unchanged stores inserts 0 rows; one appended forward event ⇒ exactly 1 new `ok` row with commit-time knowledge; `backfill` rows only before `first_live_mirror`, a late store backfill after it is a live row; a conflicting-rate instant ⇒ one `provider_flagged` `NULL`; torn/malformed lines never become values; each `impact_spread_bps` equals `scan_snapshots` for that day exactly and an open day has no row; `as_of(…, availability='exchange_close')` on funding or oracle raises `ValueError`; a `StoreIntegrityError` fixture ⇒ run `error`, 0 rows; `perp_root()` tree hash (bytes + mtimes) unchanged. |
 | G7 Isolation | `test_research_worker.py` (fast) + static guard; `lake_soak.py` (manual) | Static: worker and queue modules reference no `supervisor.sqlite3`, `SupervisorStore`, `direction_store`, `history.sqlite3`, network module or `INSTALL` (fails red on a planted reference). Fast CI burst (≤ 15 s, fixed seed): writer + worker processes, 0 failed commits, 0 reader errors, 0 surfaced `database is locked`, every queued `lake_probe` done exactly once, lease takeover after a killed worker (fake clock). The 120 s–10 min contention run is `lake_soak.py`, run by hand (and by the M6 spike), not by `pytest api/`. |
 | G8 NTFS | `test_catalog_store.py` (Windows marker on the PC; injected `PermissionError` on Linux CI) | A file held open by a reader is not deleted by cleanup, no exception escapes, it is deleted on the next run after release; maintenance never opens the catalog with Python `sqlite3` while a DuckDB lake connection is open in-process (asserted by instrumentation); `wal_checkpoint` is `PASSIVE`; the writer lock is released by process death (child process killed ⇒ next writer acquires immediately). |
 | G9 Canary | `test_causal_canary.py` | All assertions in (d) pass with max diff exactly `0.0`; N1–N5 each fail red as specified; never skipped; ≤ 60 s. |
@@ -609,6 +654,7 @@ All five r2 open questions are resolved; none remain for Step 1.
 | 3 | Raw payloads | Parsed-cache snapshots accepted for Step 1; adapters untouched; on-chain drift > 14 days is an accepted gap. | b3 |
 | 4 | `exchange_close` | Kept as explicit opt-in, only for `quality_flag='backfill'` rows earlier than `first_live_mirror` with `interval ≠ '-'`. | Read rules |
 | 5 | `experiments_queue.py` | Approved as a separate named `SQLITE_CONNECT_ALLOWLIST` entry. | (c), governance D-39 |
+| A1 | Step 5 Q2 = A: every lake write stays in Step 1 | Added `lake_perp_mirror` (b5), F13, budget line, process-matrix note, G6b. | b5, (e) |
 | 6 | Backfill instrument source (validator r2 MEDIUM) | `lake_backfill_ohlcv.py` reads `watchlist.json` + benchmarks + pairs extras config; never touches `cache/ohlcv/`. | b2, (c) matrix, G4b |
 
 ---
