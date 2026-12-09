@@ -1,11 +1,12 @@
 """Headline collector jobs (Phase 05a Step I3; CR-P05-3). Appended to `collector_jobs.JOB_FACTORIES` (R-4).
 
-Eight fetch jobs (Bybit announcements 300 s, Bybit instruments diff 900 s, six status hosts 300 s each; Q9 floor
-60 s) and one daily prune (`daily_at_s` 600). A run: fetch through the adapter (gate, ledger, report), tag with the
-rules file, classify, cluster against recent stored items, append, `record_run`, `ctx.record_status` with a
-`PAIR_TRADING_CLOSED_CODES` reason. A status source whose body fails its format check is switched off
-(`headline_store.disable`) and makes no further request until the owner removes the marker (PVL-05a-7). Each job is
-separate, so one failing source never stops the others. Tests inject fetchers through `ctx.fetchers[source_id]`.
+Fetch jobs (05a: Bybit announcements 300 s, Bybit instruments diff 900 s, six status hosts 300 s each; 05b: the
+`FEED_CADENCE_S` sources, 300-1800 s; Q9 floor 60 s) and one daily prune (`daily_at_s` 600). A run: fetch through
+the adapter (gate, ledger, report), tag with the rules file, classify, cluster against recent stored items, append,
+`record_run`, `ctx.record_status` with a `PAIR_TRADING_CLOSED_CODES` reason. A source whose body fails its format
+check (and GDELT on a 429) is switched off (`headline_store.disable`); the marker expires after 24 h, so a disabled
+source makes one retry request a day (05b Q-B6). Each job is separate, so one failing source never stops the
+others. Tests inject fetchers through `ctx.fetchers[source_id]`.
 """
 from __future__ import annotations
 
@@ -15,19 +16,27 @@ from api.analytics.pair_trading import headline_dedupe, headline_tagging
 from api.analytics.pair_trading.headlines import classify_announcement
 from api.data.pair_trading import announcements_bybit as ab
 from api.data.pair_trading import collector, headline_store
+from api.data.pair_trading import headlines_feeds as hf
+from api.data.pair_trading import headlines_json as hj
 from api.data.pair_trading import status_incidents as si
 from api.models.pair_trading.headlines import HeadlineItem, HeadlineTag
 
 PRIORITY = 12                                       # after the bar sweeps and the CoinGecko rows
-CADENCE_S = {ab.SOURCE_ID: 300, ab.DIFF_SOURCE_ID: 900, **{sid: 300 for sid in si.SOURCES}}
+FEED_SOURCES = {**hf.FEEDS, **hj.SOURCES}           # 05b: XML feeds + JSON sources (lane, host, label)
+FEED_CADENCE_S = {"sec-press": 300, "sec-filings": 600, "fed-press": 300, "fed-speeches": 300, "cftc-press": 600,
+                  "bls-latest": 300, "ecb-press": 300, "rekt-news": 300, "github-releases": 900,
+                  "gdelt-crypto": 900, "github-advisories": 1800, "snapshot-governance": 300}   # 05b section 8
+CADENCE_S = {ab.SOURCE_ID: 300, ab.DIFF_SOURCE_ID: 900, **{sid: 300 for sid in si.SOURCES}, **FEED_CADENCE_S}
 PRUNE_DAILY_AT_S = 600
 LABELS = {ab.SOURCE_ID: "Bybit announcements", ab.DIFF_SOURCE_ID: "Bybit instrument changes",
           "status-kraken": "Kraken status", "status-coinbase": "Coinbase status", "status-solana": "Solana status",
-          "status-base": "Base status", "status-arbitrum": "Arbitrum status", "status-optimism": "Optimism status"}
+          "status-base": "Base status", "status-arbitrum": "Arbitrum status", "status-optimism": "Optimism status",
+          **{sid: src.label for sid, src in FEED_SOURCES.items()}}
 RECENT = 2 * headline_dedupe.EVENT_WINDOW
-# Owner-PC probe 2026-12-09: these hosts answered 200 without the recorded `summary-v3` shape (PVL-05a-7: a host
-# whose shape differs stays off). The job sends nothing and reports `source_unavailable`; no cache marker needed.
-FORMAT_DISABLED = frozenset({"status-arbitrum", "status-optimism"})
+# Owner-PC probe 2026-12-09 (05b P-1): Optimism's `/v3/summary.json` carries `page` only, no notices or incidents
+# (Q-B7); its row is `pending` and the job sends nothing. Arbitrum's notices shape is built (`summary-v3-notices`).
+FORMAT_DISABLED = frozenset({"status-optimism"})
+LATCH_ON_429 = frozenset({"gdelt-crypto"})          # owner 2026-12-09: a GDELT 429 switches it off for 24 h
 
 
 def _iso(t: datetime) -> str:
@@ -133,7 +142,7 @@ def _status(sid: str):
     def run(ctx: collector.Context) -> collector.JobResult:
         now = ctx.now()
         at = _iso(now)
-        if sid in FORMAT_DISABLED or headline_store.disabled(sid):
+        if sid in FORMAT_DISABLED or headline_store.disabled(sid, now=now):
             return _fail(ctx, sid, at, ab.FORMAT, 0, notice=True)
         res = ctx.fetchers.get(sid, lambda c: si.fetch(c, sid))(ctx)
         if not res.ok:
@@ -150,9 +159,49 @@ def _prune(ctx: collector.Context) -> collector.JobResult:
     return collector.JobResult(ok=True, detail=f"{dropped} item(s) past {headline_store.KEEP_DAYS} days dropped")
 
 
+def feed_items(sid: str, records: list[dict], rules, seen: str) -> list[dict]:
+    """05b sources: lane from the source table; an `official` item naming no universe coin is market-wide
+    (CR-P05-10); a GDELT item is labelled by its publisher domain."""
+    lane = FEED_SOURCES[sid].lane
+    out = []
+    for rec in records:
+        tags = headline_tagging.tag(rec["title"], rec.get("source_tags") or [], rules, source_id=sid)
+        scope = "market-wide" if lane == "official" and not tags else "coin"
+        item = _item(sid=sid, lane=lane, rec=rec, tags=tags, event_type=None, scope=scope, rules=rules, seen=seen)
+        if rec.get("domain"):
+            item["publisher_label"] = f"{rec['domain']} via GDELT"
+        out.append(item)
+    return out
+
+
+def _feed(sid: str):
+    default = (lambda c: hj.fetch(c, sid)) if sid in hj.SOURCES else (lambda c: hf.fetch(c, sid))
+
+    def run(ctx: collector.Context) -> collector.JobResult:
+        now = ctx.now()
+        at = _iso(now)
+        if headline_store.disabled(sid, now=now):
+            return _fail(ctx, sid, at, ab.FORMAT, 0, notice=True)
+        res = ctx.fetchers.get(sid, default)(ctx)
+        new = 0
+        if res.records:
+            rules = headline_tagging.load_rules()
+            new = store_items(feed_items(sid, res.records, rules, at), now, rules)
+        if res.ok:
+            return _done(ctx, sid, at, new, res.requests)
+        if res.format_failed and res.cause != hf.UA_MISSING:
+            headline_store.disable(sid, at, res.cause or ab.FORMAT)
+        elif sid in LATCH_ON_429 and res.reason == ab.RATE_LIMITED:
+            headline_store.disable(sid, at, res.reason)
+        return _fail(ctx, sid, at, res.reason, res.requests)
+    return run
+
+
 def collector_jobs() -> list[collector.Job]:
     jobs = [collector.Job(ab.SOURCE_ID, ab.HOST, CADENCE_S[ab.SOURCE_ID], PRIORITY, _announcements),
             collector.Job(ab.DIFF_SOURCE_ID, ab.HOST, CADENCE_S[ab.DIFF_SOURCE_ID], PRIORITY, _instruments)]
     jobs += [collector.Job(sid, src.host, CADENCE_S[sid], PRIORITY, _status(sid)) for sid, src in si.SOURCES.items()]
+    jobs += [collector.Job(sid, FEED_SOURCES[sid].host, cad, PRIORITY, _feed(sid))
+             for sid, cad in FEED_CADENCE_S.items()]
     jobs.append(collector.Job("headlines-prune", None, 86400, PRIORITY, _prune, daily_at_s=PRUNE_DAILY_AT_S))
     return jobs
