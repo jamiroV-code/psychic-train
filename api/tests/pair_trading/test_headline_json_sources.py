@@ -1,0 +1,141 @@
+"""JSON headline sources (Phase 05b step 4; CR-P05-11, -13, PVL-05b-8): recorded shapes, ratings dropped."""
+from __future__ import annotations
+
+import json
+
+import httpx
+import pytest
+
+from api.data.pair_trading import budget, collector
+from api.data.pair_trading import headlines_json as hj
+
+NOW = 1796817600.0
+
+GDELT = {"articles": [
+    {"url": "https://news.example/a", "url_mobile": "", "title": "Bitcoin ETF flows rise", "seendate": "20261209T114500Z",
+     "socialimage": "https://news.example/i.png", "domain": "news.example", "language": "English",
+     "sourcecountry": "United States", "tone": -2.5},
+    {"url": "javascript:x", "title": "bad link", "seendate": "20261209T114500Z", "domain": "x"}]}
+ADVISORIES = [{"ghsa_id": "GHSA-aaaa-bbbb-cccc", "summary": "Overflow in go-ethereum p2p",
+               "description": "long text", "html_url": "https://github.com/advisories/GHSA-aaaa-bbbb-cccc",
+               "published_at": "2026-12-08T10:00:00Z", "severity": "critical", "cvss": {"score": 9.8},
+               "cwes": [{"cwe_id": "CWE-190"}],
+               "vulnerabilities": [{"package": {"ecosystem": "go", "name": "github.com/ethereum/go-ethereum"}}]}]
+SNAPSHOT = {"data": {"proposals": [
+    {"id": "0xabc", "title": "Aave: risk parameter update", "space": {"id": "aave.eth"}, "created": 1796810000,
+     "start": 1796810000, "end": 1797000000, "state": "active", "link": "https://snapshot.box/#/aave.eth/proposal/0xabc",
+     "scores": [1, 2], "votes": 99, "body": "long"}]}}
+
+
+class Ledger:
+    def __init__(self):
+        self.acquired, self.reports = [], []
+
+    def acquire(self, host, weight, *, caller, timeout_s, clock=None, sleep=None):
+        self.acquired.append(host)
+        return budget.Grant(host, weight, caller, NOW)
+
+    def report(self, host, *, used_weight_header, status, clock=None):
+        self.reports.append((host, status))
+
+
+@pytest.fixture
+def approve(tmp_path, monkeypatch):
+    def go(*ids):
+        rows = [{"id": sid, "label": sid, "family": "headlines", "hosts": [hj.SOURCES[sid].host], "docs_url": None,
+                 "key_required": False, "phase": "05",
+                 "approval": {"status": "approved", "date": "2026-12-09", "record_ref": "test",
+                              "scope": {"collect": True, "retain": True, "display": True, "retain_raw": False}},
+                 "stale_after_seconds": 900} for sid in ids]
+        p = tmp_path / "sources-json.json"
+        p.write_text(json.dumps({"sources": rows}))
+        monkeypatch.setenv("PAIR_TRADING_SOURCES_PATH", str(p))
+    return go
+
+
+def _client(status=200, body=None, calls=None, headers=None):
+    def handler(request):
+        if calls is not None:
+            calls.append(request)
+        return httpx.Response(status, content=json.dumps(body).encode() if body is not None else b"",
+                              headers=headers or {})
+    return lambda: httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def _ctx(ledger):
+    return collector.Context(clock=lambda: NOW, sleep=lambda s: None, ledger=ledger)
+
+
+def test_source_table():
+    assert {s: (v.host, v.lane) for s, v in hj.SOURCES.items()} == {
+        "gdelt-crypto": ("api.gdeltproject.org", "publisher"),
+        "github-advisories": ("api.github.com", "protocol"),
+        "snapshot-governance": ("hub.snapshot.org", "protocol"),
+        "sec-submissions": ("data.sec.gov", "official")}
+    assert hj.SPACES == ("aave.eth", "uniswapgovernance.eth", "arbitrumfoundation.eth")
+    assert hj.CIKS == ()                                                     # Q-B10: no CIK named, no job
+
+
+def test_gdelt_keeps_title_url_time_domain_only(approve):
+    approve("gdelt-crypto")
+    ledger, calls = Ledger(), []
+    res = hj.fetch(_ctx(ledger), "gdelt-crypto", client_factory=_client(body=GDELT, calls=calls))
+    assert res.ok and res.records == [{"title": "Bitcoin ETF flows rise", "url": "https://news.example/a",
+                                       "published_at": "2026-12-09T11:45:00Z", "source_tags": [],
+                                       "domain": "news.example"}]
+    q = calls[0].url.params
+    assert q["mode"] == "artlist" and q["format"] == "json" and q["maxrecords"] == "75" and q["timespan"] == "15min"
+    assert "sourcelang:english" in q["query"] and "cryptocurrency" in q["query"]
+    assert ledger.reports == [("api.gdeltproject.org", 200)]
+
+
+def test_advisory_rating_and_text_dropped_before_storage(approve):
+    approve("github-advisories")
+    res = hj.fetch(_ctx(Ledger()), "github-advisories", client_factory=_client(body=ADVISORIES))
+    (rec,) = res.records
+    assert rec == {"title": "Overflow in go-ethereum p2p", "url": "https://github.com/advisories/GHSA-aaaa-bbbb-cccc",
+                   "published_at": "2026-12-08T10:00:00Z", "source_tags": ["github.com/ethereum/go-ethereum"]}
+    for word in ("critical", "9.8", "CWE", "long text"):
+        assert word not in json.dumps(res.records)
+
+
+def test_github_retry_after_is_reported(approve):
+    approve("github-advisories")
+    ledger = Ledger()
+    res = hj.fetch(_ctx(ledger), "github-advisories",
+                   client_factory=_client(429, headers={"Retry-After": "120"}))
+    assert (res.ok, res.reason, res.retry_after_s) == (False, "rate_limited", 120)
+    assert ledger.reports == [("api.github.com", 429)]
+
+
+def test_snapshot_query_from_reviewed_spaces_and_allow_list(approve):
+    approve("snapshot-governance")
+    calls = []
+    res = hj.fetch(_ctx(Ledger()), "snapshot-governance", client_factory=_client(body=SNAPSHOT, calls=calls))
+    assert calls[0].method == "POST" and str(calls[0].url) == "https://hub.snapshot.org/graphql"
+    sent = json.loads(calls[0].content)
+    assert sent["variables"]["spaces"] == list(hj.SPACES)
+    assert "scores" not in sent["query"] and "votes" not in sent["query"] and "body" not in sent["query"]
+    (rec,) = res.records
+    assert rec["source_tags"] == ["aave.eth"] and rec["source_state"] == "active"
+    assert rec["published_at"] == "2026-12-09T09:53:20Z" and rec["ends_at"]
+    assert "scores" not in rec and "votes" not in rec and "body" not in rec
+
+
+@pytest.mark.parametrize("sid,body", [("gdelt-crypto", {"nope": []}), ("github-advisories", {"message": "x"}),
+                                      ("snapshot-governance", {"errors": [{"message": "x"}]}),
+                                      ("gdelt-crypto", "Please limit requests")])
+def test_unknown_shape_is_format_failure(approve, sid, body):
+    approve(sid)
+    res = hj.fetch(_ctx(Ledger()), sid, client_factory=_client(body=body))
+    assert (res.ok, res.reason, res.format_failed, res.cause) == (False, "source_unavailable", True, hj.FORMAT)
+
+
+def test_sec_submissions_shape():
+    body = {"cik": "1", "name": "Trust", "filings": {"recent": {
+        "accessionNumber": ["0001-26-000001"], "form": ["8-K"], "filingDate": ["2026-12-08"],
+        "primaryDocument": ["d.htm"]}}}
+    (rec,) = hj.SHAPES["sec-submissions"](body)
+    assert rec["title"] == "Trust: 8-K" and rec["published_at"] == "2026-12-08T00:00:00Z"
+    assert rec["url"] == "https://www.sec.gov/Archives/edgar/data/1/000126000001/d.htm"
+    assert hj.SHAPES["sec-submissions"]({"filings": {}}) is None
