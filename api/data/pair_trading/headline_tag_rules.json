@@ -1,7 +1,7 @@
 {
  "as_of": "2026-12-09",
  "status": "proposed",
- "note": "Phase 05a Step 0.7: one explicit row per identity coin (+ optimism for status-optimism); ordinary_word_* stated per coin, fail closed. Owner review with the 05b accuracy sample. Phase 05b step 7: source_tags for the owner's final GitHub repo and Snapshot space lists (2026-12-09).",
+ "note": "Phase 05a Step 0.7: one explicit row per identity coin (+ optimism for status-optimism); ordinary_word_* stated per coin, fail closed. Owner review with the 05b accuracy sample. Phase 05b step 7: source_tags for the owner's final GitHub repo and Snapshot space lists (2026-12-09). Step 16 development sample: 'Optimism' is an ordinary word (optimism about markets), so the name fires only through its supporting phrases.",
  "roundup_min_coins": 4,
  "roundup_categories": [],
  "coins": [
@@ -936,9 +936,12 @@
     "Optimism"
    ],
    "ordinary_word_ticker": true,
-   "ordinary_word_name": false,
+   "ordinary_word_name": true,
    "supporting_phrases": [
-    "OP Mainnet"
+    "OP Mainnet",
+    "Optimism Collective",
+    "Optimism network",
+    "Optimism Superchain"
    ],
    "source_tags": {}
   }

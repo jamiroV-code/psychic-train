@@ -1,0 +1,320 @@
+{
+ "kind": "development",
+ "note": "Phase 05b step 16 development sample: synthetic titles written to exercise the ordinary-word coins as the coin and as the ordinary word; labels drafted without the tagger output. Used to check the rules, not as the AC-11 evaluation sample (that needs >= 500 real titles collected after the reviewed rules hash).",
+ "items": [
+  {
+   "title": "Chainlink launches new oracle staking pool",
+   "url": "https://example.invalid/dev/0",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "chainlink"
+   ]
+  },
+  {
+   "title": "Bybit lists $LINK perpetual with 50x leverage",
+   "url": "https://example.invalid/dev/1",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "chainlink"
+   ]
+  },
+  {
+   "title": "Click the link in your inbox to verify your account",
+   "url": "https://example.invalid/dev/2",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "Rain delays crypto conference in Dubai",
+   "url": "https://example.invalid/dev/3",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "New listing: RAINUSDT perpetual contract",
+   "url": "https://example.invalid/dev/4",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "rain"
+   ]
+  },
+  {
+   "title": "Near-term outlook for ETF flows remains mixed",
+   "url": "https://example.invalid/dev/5",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "NEAR Protocol ships sharding upgrade",
+   "url": "https://example.invalid/dev/6",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "near"
+   ]
+  },
+  {
+   "title": "Sui Network mainnet upgrade scheduled",
+   "url": "https://example.invalid/dev/7",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "sui"
+   ]
+  },
+  {
+   "title": "Sky Protocol votes on treasury parameters",
+   "url": "https://example.invalid/dev/8",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "sky"
+   ]
+  },
+  {
+   "title": "Blue sky thinking at the Fed's payments conference",
+   "url": "https://example.invalid/dev/9",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "Polkadot parachain auction results announced",
+   "url": "https://example.invalid/dev/10",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "polkadot"
+   ]
+  },
+  {
+   "title": "Dot plot shows two cuts in 2027",
+   "url": "https://example.invalid/dev/11",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "Uniswap governance approves fee switch",
+   "url": "https://example.invalid/dev/12",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "uniswap"
+   ]
+  },
+  {
+   "title": "UNI holders vote on fee switch",
+   "url": "https://example.invalid/dev/13",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "uniswap"
+   ]
+  },
+  {
+   "title": "Render Network adds AI compute partners",
+   "url": "https://example.invalid/dev/14",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "render-token"
+   ]
+  },
+  {
+   "title": "Exchange to render tax statements by March",
+   "url": "https://example.invalid/dev/15",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "Midnight Network opens developer testnet",
+   "url": "https://example.invalid/dev/16",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "midnight-3"
+   ]
+  },
+  {
+   "title": "Markets rally after midnight announcement",
+   "url": "https://example.invalid/dev/17",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "Pearl harbor memorial event draws crowds",
+   "url": "https://example.invalid/dev/18",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "Dash network activates new masternode rules",
+   "url": "https://example.invalid/dev/19",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "dash"
+   ]
+  },
+  {
+   "title": "Dash to safety as stocks slide",
+   "url": "https://example.invalid/dev/20",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "Avalanche C-Chain fees fall after upgrade",
+   "url": "https://example.invalid/dev/21",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "avalanche-2"
+   ]
+  },
+  {
+   "title": "Avalanche of liquidations hits leveraged traders",
+   "url": "https://example.invalid/dev/22",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "Stellar Lumens anchors expand in Latin America",
+   "url": "https://example.invalid/dev/23",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "stellar"
+   ]
+  },
+  {
+   "title": "Stellar quarter for bank earnings",
+   "url": "https://example.invalid/dev/24",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "Mantle Network launches restaking",
+   "url": "https://example.invalid/dev/25",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "mantle"
+   ]
+  },
+  {
+   "title": "Mantle of leadership passes to new CEO",
+   "url": "https://example.invalid/dev/26",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "Jupiter Exchange adds limit orders",
+   "url": "https://example.invalid/dev/27",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "jupiter-exchange-solana"
+   ]
+  },
+  {
+   "title": "Jupiter mission data released by NASA",
+   "url": "https://example.invalid/dev/28",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "Quant Network signs bank pilot",
+   "url": "https://example.invalid/dev/29",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "quant-network"
+   ]
+  },
+  {
+   "title": "Quant funds cut crypto exposure",
+   "url": "https://example.invalid/dev/30",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "Arbitrum DAO funds new grants",
+   "url": "https://example.invalid/dev/31",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "arbitrum"
+   ]
+  },
+  {
+   "title": "Arbitrage desks widen spreads",
+   "url": "https://example.invalid/dev/32",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "Hyperliquid volumes hit record",
+   "url": "https://example.invalid/dev/33",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "hyperliquid"
+   ]
+  },
+  {
+   "title": "Hype fades as volumes drop",
+   "url": "https://example.invalid/dev/34",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "Cosmos Hub passes ATOM 2.0 proposal",
+   "url": "https://example.invalid/dev/35",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "cosmos"
+   ]
+  },
+  {
+   "title": "Bitcoin tops $100,000 as ETF inflows grow",
+   "url": "https://example.invalid/dev/36",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "bitcoin"
+   ]
+  },
+  {
+   "title": "Ethereum developers set Pectra date",
+   "url": "https://example.invalid/dev/37",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "ethereum"
+   ]
+  },
+  {
+   "title": "Lighter DEX opens to all users",
+   "url": "https://example.invalid/dev/38",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "lighter"
+   ]
+  },
+  {
+   "title": "A lighter regulatory touch for stablecoins",
+   "url": "https://example.invalid/dev/39",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "Optimism grows as inflation cools",
+   "url": "https://example.invalid/dev/40",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  },
+  {
+   "title": "OP Mainnet sequencer upgrade completed",
+   "url": "https://example.invalid/dev/41",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "optimism"
+   ]
+  },
+  {
+   "title": "Stacks network activates Nakamoto",
+   "url": "https://example.invalid/dev/42",
+   "source_id": "gdelt-crypto",
+   "labels": [
+    "blockstack"
+   ]
+  },
+  {
+   "title": "Stacks of cash: retail inflows rise",
+   "url": "https://example.invalid/dev/43",
+   "source_id": "gdelt-crypto",
+   "labels": []
+  }
+ ]
+}
