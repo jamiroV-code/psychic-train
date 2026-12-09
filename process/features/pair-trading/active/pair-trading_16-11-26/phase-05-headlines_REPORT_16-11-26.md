@@ -1,6 +1,6 @@
 ---
 name: report:pair-trading-phase-05-headlines
-description: "Pair Trading Phase 05 phase report: 05a section (UPDATE PROCESS 09-12-26, 05a VERIFIED): Bybit announcements + instruments diff, 6 status feeds, tagging, clustering, pair_scope, /headlines; Phase 05 stays IN PROGRESS until 05b"
+description: "Pair Trading Phase 05 phase report: 05a (Bybit announcements + instruments diff, 6 status feeds, tagging, clustering, pair_scope, /headlines) and 05b (publishers, governance, side lane, tag rules, E2E); Phase 05 VERIFIED 09-12-26"
 date: 16-11-26
 metadata:
   node_type: memory
@@ -13,7 +13,7 @@ metadata:
 
 Plan: `process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md`
 Umbrella: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-Phase status: 🧪 IN PROGRESS (05a ✅ VERIFIED 09-12-26; 05b plan supplement written, PVL pending). Phase 05 is VERIFIED only after 05b proves AC-10 and AC-11 accuracy.
+Phase status: ✅ VERIFIED 09-12-26 (05a + 05b; owner preview "works" for both; PR #275 `916f1a58`, PR #276 `8c12a093`, live fix PR #277 `5c60ce53`).
 
 ## Phase 05a (UPDATE PROCESS, 09-12-26)
 
@@ -92,3 +92,71 @@ Files loaded: Phase 08 report (format), Phase 05 plan (header, loop, handoff, su
 3. What green proves: tagging rule ladder and fail-closed rows, clustering windows, `pair_scope`, baseline-only instruments diff with paging, status shapes, gate/budget order, 90-day prune, no-verdict over the new models; real records from 6 hosts on the live collector. It does not prove AC-10 (no UI), AC-11 accuracy (no labelled sample) or the Arbitrum/Optimism feeds.
 4. Regression status: earlier-phase tests changed only by the granted pin lines; CI green on PR head and main.
 5. What remains: 05b (publishers, side lane, accuracy, E2E), the API restart process gap, B-i, B-j, B-m and the other open backlog items.
+
+---
+
+## Phase 05b (UPDATE PROCESS, 09-12-26)
+
+### 1 Task ID
+
+Pair Trading Phase 05b - publishers, governance, side lane, tag rules, E2E. Branch `claude/pair-trading-p05b`, PR #276.
+
+### 2 Outcome
+
+✅ VERIFIED. Owner preview "works" 2026-12-09; owner approved the tag rules (Q-B9; `headline_tag_rules.json` status `reviewed`, `a8028040`, rules hash `8de3da87`). PR #276 merged `8c12a093` (head `a8028040` CI green), CI main green.
+
+### 3 Summary
+
+Publisher lanes (SEC, Fed, CFTC, BLS, ECB, GDELT, rekt.news, GitHub releases/advisories, Snapshot governance), XML safety layer, Arbitrum notices, disabled-marker 24 h expiry, side lane UI (AC-10), accuracy script and committed sample (AC-11), E2E.
+
+### 4 Files changed
+
+As in registry section "Phase 05b"; no file outside the granted rows (G-a used; G-b `snapshot-governance` 07 -> 05).
+
+### 5 Commits
+
+EXECUTE on PR #276; CFTC UA fix `ddcd7fcc` (D-P05b-3); EVL + review fixes to `698d99e5`; tag rules reviewed `a8028040`; merge `8c12a093`. Live fix: github-releases rotation PR #277 merged `5c60ce53` (review found CRLF, renormalized `74ba309a`).
+
+### 6 Tests run
+
+- G2 guards + no-verdict + pins 416; G3 `api/tests/pair_trading` 1605 passed / 1 skipped.
+- vitest 976 in 102 files; tsc, islands, next build rc 0.
+- E2E: all 46 Pair Trading tests passed; `chart-comparison.spec.ts:51` equities hydration timeout, outside the diff.
+- EVL + review PASS `698d99e5`: EVL-05b-1 Medium (UTF-16/32 NUL-byte bypass of the DOCTYPE/ENTITY check) fixed; EVL-05b-2 Low (Arbitrum notice url http(s) check) fixed; mutation 31 mutants, 5 of 6 survivors killed, the 6th equivalent.
+- Probes (Main): P-1 13 calls (CFTC 200 with a descriptive UA, contradicting research "disabled Oct 2026"; BLS ok with UA; GDELT 429; Arbitrum notices ok; Optimism page only); re-probe on `698d99e5` (CFTC 403 with the default httpx UA -> fixed `ddcd7fcc`; GDELT 429).
+
+### 7 Tests NOT run
+
+AC-11 on a real 500-title sample (collected now, evaluated later). No live provider calls from tests.
+
+### 8 Deviations
+
+- D-P05b-1: two stale `pt-headline*` assertions narrowed.
+- D-P05b-2: one Playwright `testMatch` line.
+- D-P05b-3: CFTC blocks the default httpx UA; descriptive UA used (`ddcd7fcc`).
+
+### 9 Blockers
+
+None. Live bug found and fixed after merge: github-releases read 10 repos per run against the `github.com` share 6 / 60 s with a 30 s acquire timeout -> `budget_exhausted`; fixed by rotation (max(1, share-1) urls per run, persisted cursor), PR #277; lesson in backlog `per-run-burst-vs-share_NOTE_09-12-26.md`.
+
+### 10 Follow-up
+
+- AC-11 real 500-title accuracy sample: collect now, evaluate later.
+- `sec-submissions` job off until CIKs are chosen; Optimism status pending (page only); GDELT may stay rate-limited (shared IP?).
+- Backlog: `e2e-seed-time-of-day-drift_NOTE_09-12-26.md`, `api-restart-after-merge_NOTE_09-12-26.md`, `per-run-burst-vs-share_NOTE_09-12-26.md`.
+- Live (Main 2026-12-09): sync-main to `8c12a093` 12:56; collector + `mysite-api` restarted with owner approval 12:11Z; after ~17 min all sources ok except gdelt-crypto `rate_limited` (24 h marker, owner rule) and github-releases `budget_exhausted` (fixed, PR #277; collector restarted; `last_success_at` 2026-12-09T13:19:23Z). Live `/headlines` 178 items. `SEC_EDGAR_USER_AGENT` set as a Windows user env var by Main (value never in the repo).
+- Phase 06 live data confirmed 2026-12-09: bybit-margin first sample (BTC borrowable, hourly 5.52e-7); treasury BTC companies 181 / governments 13; archive task 12:00 LastTaskResult 2 (cause not checked by Main).
+
+### 11 Context cost
+
+Files loaded: Phase 05 report, plan (header, loop, handoff), umbrella (status, handoff, state), registry (Phase 05), Phase 07 entry gate, `sources.json` row `snapshot-governance`, one backlog note. Approximate tokens: unmeasured (about 25k).
+
+---
+
+### Closeout Packet (Phase 05)
+
+1. Selected phase plan path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md`
+2. Status: Phase 05 ✅ VERIFIED 09-12-26 (05a + 05b).
+3. What green proves: publisher, governance and announcement lanes with XML safety and marker expiry; side lane refresh and missing states (AC-10, AC-12); owner-approved tag rules on the committed sample (AC-11 Hybrid); real records on the live collector. It does not prove accuracy on a real 500-title sample.
+4. Regression status: earlier-phase tests changed only by granted lines (D-P05b-1, D-P05b-2); CI green on PR head and main.
+5. What remains: AC-11 real sample evaluation, SEC submissions CIKs, Optimism, GDELT rate limit, the three backlog notes. Next for the program: Phase 07 Timeline (entry gate: phases met, governance source approved) or curation batches B03-B08; 09 last.

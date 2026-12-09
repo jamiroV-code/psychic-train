@@ -15,8 +15,8 @@ metadata:
 **Umbrella plan:** process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
 **Date**: 16-11-26
 **Complexity**: COMPLEX (one phase of a 9-phase program)
-**Status**: 🧪 IN PROGRESS (05a ✅ VERIFIED 09-12-26, PR #275 merged `916f1a58`; 05b RESEARCH / PLAN-SUPPLEMENT 09-12-26)
-**Phase status:** 🧪 IN PROGRESS (Phase 05 is VERIFIED only after 05b proves AC-10 and AC-11 accuracy)
+**Status**: ✅ VERIFIED 09-12-26 (05a PR #275 merged `916f1a58`; 05b PR #276 merged `8c12a093`, owner preview "works" 2026-12-09; live fix PR #277 merged `5c60ce53`)
+**Phase status:** ✅ VERIFIED (05a + 05b; AC-10 proven by E2E and owner preview; AC-11 rules approved by the owner (Q-B9, rules hash `8de3da87`) on the committed sample; the real 500-title sample is collected now and evaluated later)
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_REPORT_16-11-26.md (flat in the program task folder)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
 **Contracts:** pair-trading-contracts_REF_16-11-26.md (sections 6, 9, 10, 11.1, 11.3, 11.4, 13, 14). **Ownership:** phase-blast-radius-registry.md (Phase 05 rows)
@@ -341,12 +341,12 @@ Phase 05a (owner split Q8): all seven steps done 09-12-26.
 Phase 05b:
 
 - [x] 1. RESEARCH — 05b: owner research reused (not redone); public docs/terms pages of the approved 05b hosts read 09-12-26 where marked [unverified] (section "Phase 05b Plan Supplement")
-- [ ] 2. INNOVATE — 05b: optional; the supplement fixes parser, runner and UI defaults as recommended owner options
+- [x] 2. INNOVATE — 05b: skipped (the supplement fixed parser, runner and UI defaults as recommended owner options)
 - [x] 3. PLAN-SUPPLEMENT — 05b: `## Phase 05b Plan Supplement (09-12-26)` written; owner answers Q-B1..Q-B12 recorded 09-12-26 (section 13)
 - [x] 4. PVL — 05b: `## Validate Contract (Phase 05b, 09-12-26)` written; contract changes CR-P05-10..CR-P05-18 in the REF; STOP for the owner
-- [ ] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 05b
-- [ ] 6. EVL — independent tester + review (mutation testing) on 05b
-- [ ] 7. UPDATE PROCESS — Phase 05 report 05b section; Phase 05 ✅ VERIFIED after owner preview
+- [x] 5. EXECUTE — 05b: owner "ENTER EXECUTE MODE" after Main's 13 probes P-1; PR #276 (deviations D-P05b-1..3; CFTC UA fix `ddcd7fcc`)
+- [x] 6. EVL — 05b: EVL + review PASS `698d99e5` (EVL-05b-1 Medium, EVL-05b-2 Low fixed; 31 mutants, 5 of 6 survivors killed, 6th equivalent)
+- [x] 7. UPDATE PROCESS — 05b: report 05b section + phase close 09-12-26; Phase 05 ✅ VERIFIED (owner preview "works" 2026-12-09; PR #276 merged `8c12a093`; live fix PR #277 merged `5c60ce53`)
 
 **Validate-contract required before execute.** If step 4 (PVL) is unchecked or `## Validate Contract`
 reads "(placeholder — vc-validate-agent writes this section before EXECUTE)", the orchestrator must
@@ -403,13 +403,13 @@ Manual test for the owner after EVL: open `/pair-trading` over Tailscale, read t
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md`
-- Last completed step: Phase 05a UPDATE PROCESS 09-12-26 (05a ✅ VERIFIED; PR #275 merged `916f1a58`, CI main green); Phase 05b PLAN-SUPPLEMENT written 09-12-26
-- Validate-contract status: 05a Gate: PASS (used up); 05b `## Validate Contract (Phase 05b, 09-12-26)` (see its last line)
+- Last completed step: Phase 05 UPDATE PROCESS 09-12-26 (Phase 05 ✅ VERIFIED: 05a PR #275 `916f1a58`; 05b PR #276 merged `8c12a093`, live fix PR #277 merged `5c60ce53`, CI main green)
+- Validate-contract status: 05a Gate: PASS (used up); 05b Gate: PASS (used up)
 - Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md`; `phase-blast-radius-registry.md`; `phase-01-identity_PLAN_16-11-26.md`; the frozen SPEC. To load at RESEARCH: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`, the Phase 01 and Phase 02 reports.
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-- Open items a fresh agent must check first: 05b owner items of the validate-contract (final GitHub repo list and Snapshot space list shown to the owner before build; Q-B9 tag-rule table; the `SEC_EDGAR_USER_AGENT` Windows user env var set by the owner, value never in the repo, a prompt or a log); the post-merge API restart step (backlog `api-restart-after-merge_NOTE_09-12-26.md`).
-- Next step: owner "ENTER EXECUTE MODE" for Phase 05b, after Main runs the 13 read-only probes (validate-contract P-steps). Do not execute without it (RIPER-5).
+- Open items after close (not blocking): AC-11 real 500-title accuracy sample (collect now, evaluate later); `sec-submissions` job off until CIKs; optimism status pending (page format only); GDELT may stay rate-limited (shared IP?); backlog `e2e-seed-time-of-day-drift_NOTE_09-12-26.md`, `api-restart-after-merge_NOTE_09-12-26.md`, `per-run-burst-vs-share_NOTE_09-12-26.md`.
+- Next step: none for Phase 05 (closed). Program next: see the umbrella Current Execution State (Phase 07 Timeline or curation batches B03-B08).
 
 ---
 
