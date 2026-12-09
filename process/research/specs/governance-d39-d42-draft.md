@@ -3,11 +3,14 @@ name: research:governance-d39-d42-draft
 description: "DRAFT decision text for D-39..D-42 (deep bitemporal retention + DuckLake allowlist, Backtesting/Quant Mode exception, sandboxed AI Discovery, isolated deterministic execution + Tailscale-only Linux host), with the North Star non-goals and CI guards each one touches and the invariants that must not be weakened."
 keywords: governance, decisions, d-39, d-40, d-41, d-42, ducklake, bitemporal, retention, quant mode, backtesting, ai discovery, execution, tailscale, linux host, guards, north star
 date: 09-12-26
-revision: r2 (09-12-26) — review patches 6, 10, 14, 16 applied
-status: DRAFT (nothing recorded in decisions.md or north-star.md; each decision needs the owner's explicit approval)
+revision: r3 (09-12-26) — owner decisions on FRED key, extension install and experiments_queue applied after validator r2 PASS
+status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). Nothing recorded in decisions.md or north-star.md yet; each decision still needs the owner's explicit approval at UPDATE PROCESS.
 ---
 
 # Governance draft: D-39 .. D-42
+
+**STATUS: VALIDATED-DRAFT (PENDING POST-MERGE SYNC)** — validator r2 PASS; owner decisions of 09-12-26 applied.
+Every `[POST-MERGE SYNC]` tag must be re-checked against main after the Narrative and Pair Trading merges.
 
 ## Summary
 
@@ -58,7 +61,8 @@ draft do not settle the point; the owner or a later roadmap section must.
   lake connection and the only DuckLake `ATTACH`); `SQLITE_CONNECT_ALLOWLIST` += `api/data/catalog_store.py`
   (catalog bootstrap `journal_mode=WAL`, daily `wal_checkpoint(PASSIVE)` and online backup via the SQLite backup
   API, each only while the writer lock is held and every DuckDB lake connection in that process is closed) and
-  += `api/data/experiments_queue.py` (the only connection to `<SCREENER_DATA_ROOT>/state/experiments.sqlite3`).
+  += `api/data/experiments_queue.py` (the only connection to `<SCREENER_DATA_ROOT>/state/experiments.sqlite3`; a
+  separate named entry, approved by the owner 09-12-26).
 - **Date:** DD-MM-26. **Reason:** research is valid only on data as it was knowable at the time (roadmap §1.1).
   Today FRED is cached latest-vintage only (keyless `fredgraph.csv`, overwrite per refresh), sub-daily OHLCV is trimmed
   to 200 bars and gap-replaced, `onchain` keeps one `previous_value` per date inside a 14-day window, DefiLlama and
@@ -72,8 +76,10 @@ draft do not settle the point; the owner or a later roadmap section must.
 - **Consequences:** `<SCREENER_DATA_ROOT>` grows monotonically (sized in the Step 1 SPEC); the lake is outside the
   checkout, never committed, and written only by PC supervisor jobs (D-36). It is additive and rollback-safe:
   the lake systems ship turned off (existing `system_toggles.json` mechanism) and, off or with `lake/` deleted, every
-  page and endpoint stays byte-identical. DuckDB extensions (`ducklake`, `sqlite`) are installed by a one-time
-  bootstrap script and a CI step, never at runtime. Archived history is never
+  page and endpoint stays byte-identical. DuckDB extensions (`ducklake`, `sqlite`) are installed only by
+  `api/scripts/install_duckdb_extensions.py`, run once per machine and by one explicit `ci.yml` step; runtime code
+  only `LOAD`s them. ALFRED uses a free FRED API key stored with DPAPI by `deploy/set-fred-key.ps1` and loaded only
+  by `start-api.ps1` (`0600 EnvironmentFile=` on Linux). Archived history is never
   corrected retroactively (North Star non-goal kept and generalised). The catalog file is backed up with the SQLite
   backup API, never by copying a live WAL file (§8.2 "must back up the SQL catalog database"). Step 1 SPEC:
   `process/research/specs/step-01-bitemporal-lakehouse-spec.md`.
@@ -260,9 +266,9 @@ module; `api/routers/` and `api/analytics/` import no signing key/client. Packag
 
 ## Open questions (owner: j)
 
-1. D-39: approve a free FRED API key for ALFRED (DPAPI-stored via a new `deploy/set-fred-key.ps1`, like the other keys)?
-2. D-39: Step 1 also allowlists `experiments_queue.py` (the brief's research-worker queue), so the lake is not the
-   *single* new allowlist entry roadmap §1.5 describes. Recommended: keep it as a separate named entry.
-3. D-42: execution package at `api/data/execution/` (no guard-scope change) or `api/execution/` (roadmap; wheel list
+Resolved 09-12-26 and removed: the FRED API key (approved, DPAPI) and the separate `experiments_queue.py` allowlist
+entry (approved). Still open, neither blocks Step 1:
+
+1. D-42: execution package at `api/data/execution/` (no guard-scope change) or `api/execution/` (roadmap; wheel list
    and guard scopes must be extended)? Does "private Linux host" allow a rented (paid) machine?
-4. D-40: roadmap counts "10 monitoring pages"; this draft enumerates 11 routes + `/system`. Confirm the list.
+2. D-40: roadmap counts "10 monitoring pages"; this draft enumerates 11 routes + `/system`. Confirm the list.
