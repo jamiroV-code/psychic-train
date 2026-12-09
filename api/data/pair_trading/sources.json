@@ -719,21 +719,182 @@
       "hosts": [
         "api.bybit.com"
       ],
-      "docs_url": null,
+      "docs_url": "https://bybit-exchange.github.io/docs/v5/announcement",
       "key_required": false,
       "phase": "05",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "approved",
+        "date": "2026-12-09",
         "scope": {
-          "collect": false,
-          "retain": false,
-          "display": false,
+          "collect": true,
+          "retain": true,
+          "display": true,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05a-owner-answers-contract-changes-and-reconciled-steps-09-12-26 (owner Q1-Q10 2026-12-09, CR-P05-1)"
       },
-      "stale_after_seconds": null
+      "stale_after_seconds": 900
+    },
+    {
+      "id": "bybit-instrument-changes",
+      "label": "Bybit instrument changes",
+      "family": "announcements",
+      "hosts": [
+        "api.bybit.com"
+      ],
+      "docs_url": "https://bybit-exchange.github.io/docs/v5/market/instrument",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05a-owner-answers-contract-changes-and-reconciled-steps-09-12-26 (owner Q1-Q10 2026-12-09, CR-P05-1)"
+      },
+      "stale_after_seconds": 2700
+    },
+    {
+      "id": "status-kraken",
+      "label": "Kraken status",
+      "family": "service-status",
+      "hosts": [
+        "status.kraken.com"
+      ],
+      "docs_url": "https://status.kraken.com/api/v2/incidents.json",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05a-owner-answers-contract-changes-and-reconciled-steps-09-12-26 (owner Q1-Q10 2026-12-09, CR-P05-1)"
+      },
+      "stale_after_seconds": 900
+    },
+    {
+      "id": "status-coinbase",
+      "label": "Coinbase status",
+      "family": "service-status",
+      "hosts": [
+        "status.coinbase.com"
+      ],
+      "docs_url": "https://status.coinbase.com/api/v2/incidents.json",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05a-owner-answers-contract-changes-and-reconciled-steps-09-12-26 (owner Q1-Q10 2026-12-09, CR-P05-1)"
+      },
+      "stale_after_seconds": 900
+    },
+    {
+      "id": "status-solana",
+      "label": "Solana status",
+      "family": "service-status",
+      "hosts": [
+        "status.solana.com"
+      ],
+      "docs_url": "https://status.solana.com/api/v2/incidents.json",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05a-owner-answers-contract-changes-and-reconciled-steps-09-12-26 (owner Q1-Q10 2026-12-09, CR-P05-1)"
+      },
+      "stale_after_seconds": 900
+    },
+    {
+      "id": "status-base",
+      "label": "Base status",
+      "family": "service-status",
+      "hosts": [
+        "status.base.org"
+      ],
+      "docs_url": "https://status.base.org/api/v2/incidents.json",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05a-owner-answers-contract-changes-and-reconciled-steps-09-12-26 (owner Q1-Q10 2026-12-09, CR-P05-1)"
+      },
+      "stale_after_seconds": 900
+    },
+    {
+      "id": "status-arbitrum",
+      "label": "Arbitrum status",
+      "family": "service-status",
+      "hosts": [
+        "status.arbitrum.io"
+      ],
+      "docs_url": "https://status.arbitrum.io/v3/summary.json",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05a-owner-answers-contract-changes-and-reconciled-steps-09-12-26 (owner Q1-Q10 2026-12-09, CR-P05-1)"
+      },
+      "stale_after_seconds": 900
+    },
+    {
+      "id": "status-optimism",
+      "label": "Optimism status",
+      "family": "service-status",
+      "hosts": [
+        "status.optimism.io"
+      ],
+      "docs_url": "https://status.optimism.io/v3/summary.json",
+      "key_required": false,
+      "phase": "05",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-09",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": true,
+          "retain_raw": false
+        },
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05a-owner-answers-contract-changes-and-reconciled-steps-09-12-26 (owner Q1-Q10 2026-12-09, CR-P05-1)"
+      },
+      "stale_after_seconds": 900
     },
     {
       "id": "okx-announcements",
@@ -746,15 +907,15 @@
       "key_required": false,
       "phase": "05",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "rejected",
+        "date": "2026-12-09",
         "scope": {
           "collect": false,
           "retain": false,
           "display": false,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05a-owner-answers-contract-changes-and-reconciled-steps-09-12-26 (owner Q1-Q10 2026-12-09, CR-P05-1) OKX API Agreement 9.4"
       },
       "stale_after_seconds": null
     },
@@ -815,15 +976,15 @@
       "key_required": false,
       "phase": "05",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "rejected",
+        "date": "2026-12-09",
         "scope": {
           "collect": false,
           "retain": false,
           "display": false,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05a-owner-answers-contract-changes-and-reconciled-steps-09-12-26 (owner Q1-Q10 2026-12-09, CR-P05-1) Q1 non-commercial"
       },
       "stale_after_seconds": null
     },

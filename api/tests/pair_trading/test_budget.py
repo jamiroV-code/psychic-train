@@ -179,15 +179,22 @@ def test_ledger_lives_under_the_cache_root_at_call_time(shares, clock, isolated_
     assert (isolated_cache / "pair_trading" / "_budget" / "fast.example.json").exists()
 
 
+PHASE05A_STATUS_HOSTS = ("status.kraken.com", "status.coinbase.com", "status.solana.com", "status.base.org",  # 05a
+                         "status.arbitrum.io", "status.optimism.io")                                         # 05a
+
+
 def test_committed_share_file_holds_the_owner_approved_rows():
     rows = budget.load_shares(budget.DEFAULT_SHARES_PATH)
     assert {h: (r.windows[0].share, r.windows[0].window_seconds) for h, r in rows.items()} == {
         "api.binance.com": (1200, 60), "api.bybit.com": (50, 5), "www.bitstamp.net": (600, 600),
         "api.coingecko.com": (50, 60), "api.kraken.com": (10, 60),           # Kraken: owner O-12, 2026-11-20
-        "fapi.binance.com": (240, 60), "api.hyperliquid.xyz": (120, 60)}     # probe verification: O-19, 2026-11-21
+        "fapi.binance.com": (240, 60), "api.hyperliquid.xyz": (120, 60),     # probe verification: O-19, 2026-11-21
+        **{h: (6, 60) for h in PHASE05A_STATUS_HOSTS}}                       # Phase 05a CR-P05-2, owner 2026-12-09
     cg = rows["api.coingecko.com"].windows
     assert (cg[1].share, cg[1].calendar) == (9500, "utc-month")
-    assert all(r.added_by == "02" for r in rows.values())
+    assert all(r.added_by == "02" for h, r in rows.items() if h not in PHASE05A_STATUS_HOSTS)
+    assert all((rows[h].added_by, rows[h].unit, rows[h].windows[0].documented_limit, rows[h].approved_on)  # Phase 05a
+               == ("05", "requests", 60, "2026-12-09") for h in PHASE05A_STATUS_HOSTS)                 # Phase 05a
 
 
 def test_a_ledger_write_retries_while_a_reader_holds_the_file(shares, clock, monkeypatch):
