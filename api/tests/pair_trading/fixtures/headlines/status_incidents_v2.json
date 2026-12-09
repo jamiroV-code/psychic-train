@@ -1,0 +1,5 @@
+{"page": {"id": "p1", "name": "Kraken", "url": "https://status.kraken.com", "time_zone": "Etc/UTC", "updated_at": "2026-12-09T10:10:00.000Z"},
+ "incidents": [
+  {"id": "inc1", "name": "Delayed SOL withdrawals", "status": "investigating", "impact": "minor", "created_at": "2026-12-09T10:00:00.000Z", "updated_at": "2026-12-09T10:10:00.000Z", "started_at": "2026-12-09T09:58:00.000Z", "shortlink": "https://stspg.io/abc1", "incident_updates": [{"body": "BODY TEXT never stored"}], "components": []},
+  {"id": "inc2", "name": "API latency", "status": "resolved", "impact": "none", "created_at": "2026-12-01T08:00:00.000Z", "updated_at": "2026-12-01T09:00:00.000Z", "started_at": "2026-12-01T08:00:00.000Z", "shortlink": "https://stspg.io/abc2", "incident_updates": []}
+ ]}

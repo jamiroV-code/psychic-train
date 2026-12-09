@@ -1,0 +1,5 @@
+{"retCode": 0, "retMsg": "OK", "result": {"category": "linear", "nextPageCursor": "", "list": [
+ {"symbol": "BTCUSDT", "contractType": "LinearPerpetual", "status": "Trading", "baseCoin": "BTC", "quoteCoin": "USDT", "launchTime": "1585526400000", "deliveryTime": "0"},
+ {"symbol": "PEPEUSDT", "contractType": "LinearPerpetual", "status": "Trading", "baseCoin": "PEPE", "quoteCoin": "USDT", "launchTime": "1765274400000", "deliveryTime": "0"},
+ {"symbol": "SUIUSDT", "contractType": "LinearPerpetual", "status": "Closed", "baseCoin": "SUI", "quoteCoin": "USDT", "launchTime": "1683100800000", "deliveryTime": "1765360800000"}
+]}, "retExtInfo": {}, "time": 1765270900000}

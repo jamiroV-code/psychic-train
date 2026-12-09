@@ -1,0 +1,5 @@
+{"page": {"name": "Arbitrum", "url": "https://status.arbitrum.io", "status": "HASISSUES"},
+ "activeIncidents": [
+  {"id": "ai1", "name": "Sequencer delays", "started": "2026-12-09T09:00:00.000Z", "status": "INVESTIGATING", "impact": "MAJOROUTAGE", "url": "https://status.arbitrum.io/incident/ai1", "updatedAt": "2026-12-09T09:30:00.000Z"}
+ ],
+ "activeMaintenances": []}
