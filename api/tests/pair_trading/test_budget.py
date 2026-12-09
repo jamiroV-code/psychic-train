@@ -267,3 +267,46 @@ def test_probe_verification_hosts_have_owner_approved_rows():
     rows = budget.load_shares(budget.DEFAULT_SHARES_PATH)
     assert (rows["fapi.binance.com"].windows[0].share, rows["fapi.binance.com"].windows[0].window_seconds) == (240, 60)
     assert (rows["api.hyperliquid.xyz"].windows[0].share, rows["api.hyperliquid.xyz"].unit) == (120, "weight")
+
+
+def _queue_ahead(clock, host, pid, weight=1, until_s=60.0):
+    budget._dir().mkdir(parents=True, exist_ok=True)
+    events = [[clock.t - 1.0, 1]] * 9                              # fast.example: 9 of 10 used, one slot free
+    (budget._dir() / f"{host}.json").write_text(json.dumps({"events": events, "queue": [
+        {"id": "other-waiter", "pid": pid, "weight": weight, "until": clock.t + until_s}]}))
+
+
+def test_a_free_slot_goes_to_the_waiter_queued_first_not_a_newcomer(shares, clock):
+    import os
+    _queue_ahead(clock, "fast.example", os.getpid())
+    r = _acq(clock, "fast.example", timeout_s=0.0)                 # a newcomer cannot jump the queue
+    assert isinstance(r, budget.Refused)
+    assert budget._read("fast.example")["queue"][0]["id"] == "other-waiter"
+
+
+def test_a_queued_waiter_whose_process_died_or_expired_does_not_block(shares, clock):
+    import subprocess
+    import sys
+    dead = subprocess.Popen([sys.executable, "-c", "pass"])
+    dead.wait()
+    _queue_ahead(clock, "fast.example", dead.pid)
+    assert isinstance(_acq(clock, "fast.example"), budget.Grant)
+    _queue_ahead(clock, "fast.example", __import__("os").getpid(), until_s=-1.0)
+    assert isinstance(_acq(clock, "fast.example"), budget.Grant)
+    assert budget._read("fast.example")["queue"] == []
+
+
+def test_waiters_take_freed_slots_in_arrival_order(shares, clock):
+    for _ in range(10):
+        assert isinstance(_acq(clock, "fast.example"), budget.Grant)
+    order = []
+    real_sleep = clock.sleep
+
+    def sleep(s):                                                  # while the first waiter sleeps, a second queues
+        if not order:
+            order.append("second")
+            assert isinstance(budget.acquire("fast.example", 1, caller="b", timeout_s=0.0, clock=clock,
+                                             sleep=real_sleep), budget.Refused)
+        real_sleep(s)
+    g = budget.acquire("fast.example", 1, caller="a", timeout_s=10.0, clock=clock, sleep=sleep)
+    assert isinstance(g, budget.Grant) and budget._read("fast.example")["queue"] == []
