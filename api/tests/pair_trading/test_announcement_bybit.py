@@ -131,6 +131,44 @@ def test_instruments_request_is_one_page_per_category(tmp_path, monkeypatch):
     assert res.complete
 
 
+def _paged(pages, calls):
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json=pages[min(len(calls), len(pages)) - 1])
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def _page(symbols, cursor=""):
+    rows = [{"symbol": s, "status": "Trading", "baseCoin": s[:-4], "quoteCoin": "USDT"} for s in symbols]
+    return {"retCode": 0, "result": {"list": rows, "nextPageCursor": cursor}}
+
+
+def test_instruments_follow_the_cursor_until_the_last_page(tmp_path, monkeypatch):
+    _approve(tmp_path, monkeypatch, ab.DIFF_SOURCE_ID)
+    calls, ledger = [], Ledger()
+    pages = [_page(["AAAUSDT"], "c1"), _page(["BBBUSDT"])]
+    res = ab.fetch_instruments(_ctx(ledger), "linear", client_factory=lambda: _paged(pages, calls))
+    assert res.ok and res.complete and res.requests == 2 and set(res.snapshot) == {"AAAUSDT", "BBBUSDT"}
+    assert dict(calls[1].url.params) == {"category": "linear", "limit": "1000", "cursor": "c1"}
+    assert len(ledger.acquired) == 2 == len(ledger.reports)
+
+
+def test_instruments_paging_stops_at_the_page_cap_as_incomplete(tmp_path, monkeypatch):
+    _approve(tmp_path, monkeypatch, ab.DIFF_SOURCE_ID)
+    calls = []
+    pages = [_page([f"S{i}USDT"], f"c{i}") for i in range(ab.INSTRUMENTS_MAX_PAGES + 2)]
+    res = ab.fetch_instruments(_ctx(Ledger()), "linear", client_factory=lambda: _paged(pages, calls))
+    assert res.ok and not res.complete and res.requests == ab.INSTRUMENTS_MAX_PAGES == len(calls)
+
+
+def test_a_failed_later_page_fails_the_category(tmp_path, monkeypatch):
+    _approve(tmp_path, monkeypatch, ab.DIFF_SOURCE_ID)
+    calls = []
+    pages = [_page(["AAAUSDT"], "c1"), {"retCode": 10006}]
+    res = ab.fetch_instruments(_ctx(Ledger()), "linear", client_factory=lambda: _paged(pages, calls))
+    assert (res.ok, res.reason, res.requests) == (False, "rate_limited", 2)
+
+
 def test_first_instruments_snapshot_is_baseline_only():
     cur = {"PEPEUSDT": {"status": "Trading", "base": "PEPE", "quote": "USDT", "launch_ms": 1, "delivery_ms": 0}}
     assert ab.diff(None, cur, "linear", "2026-12-09T12:00:00Z", complete=True) == []

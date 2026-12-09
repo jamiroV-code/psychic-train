@@ -25,6 +25,9 @@ LABELS = {ab.SOURCE_ID: "Bybit announcements", ab.DIFF_SOURCE_ID: "Bybit instrum
           "status-kraken": "Kraken status", "status-coinbase": "Coinbase status", "status-solana": "Solana status",
           "status-base": "Base status", "status-arbitrum": "Arbitrum status", "status-optimism": "Optimism status"}
 RECENT = 2 * headline_dedupe.EVENT_WINDOW
+# Owner-PC probe 2026-12-09: these hosts answered 200 without the recorded `summary-v3` shape (PVL-05a-7: a host
+# whose shape differs stays off). The job sends nothing and reports `source_unavailable`; no cache marker needed.
+FORMAT_DISABLED = frozenset({"status-arbitrum", "status-optimism"})
 
 
 def _iso(t: datetime) -> str:
@@ -110,6 +113,8 @@ def _instruments(ctx: collector.Context) -> collector.JobResult:
         if not res.ok:
             failed = failed or res.reason
             continue
+        if not res.complete:                       # past the page cap: delistings unreadable, shown as a failure
+            failed = failed or ab.FORMAT
         name = f"bybit-{category}"
         prev = headline_store.read_snapshot(name)
         prev_symbols = prev.get("symbols") if isinstance(prev, dict) else None
@@ -128,7 +133,7 @@ def _status(sid: str):
     def run(ctx: collector.Context) -> collector.JobResult:
         now = ctx.now()
         at = _iso(now)
-        if headline_store.disabled(sid):
+        if sid in FORMAT_DISABLED or headline_store.disabled(sid):
             return _fail(ctx, sid, at, ab.FORMAT, 0, notice=True)
         res = ctx.fetchers.get(sid, lambda c: si.fetch(c, sid))(ctx)
         if not res.ok:

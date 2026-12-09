@@ -168,7 +168,31 @@ def test_one_failing_source_does_not_stop_the_run():
     ctx.fetchers["status-kraken"] = broken
     out = dict(collector.run_once(clock(), headlines_jobs.collector_jobs(), {}, ctx))
     assert not out["status-kraken"].ok
-    assert out[ab.SOURCE_ID].ok and out["status-optimism"].ok and len(headline_store.read()) == 1
+    assert out[ab.SOURCE_ID].ok and out["status-solana"].ok and not out["status-optimism"].ok  # probe 2026-12-09
+    assert len(headline_store.read()) == 1
+
+
+def test_an_incomplete_instruments_snapshot_is_a_visible_failure_not_silence():
+    clock, fake, st = Clock(T0), Fake(), []
+    ctx = _ctx(clock, fake, st)
+    ctx.fetchers[ab.DIFF_SOURCE_ID] = lambda c, category: ab.InstrumentsResult(
+        True, "", ab.INSTRUMENTS_MAX_PAGES, {"PEPEUSDT": {"status": "Trading"}}, complete=category == "spot")
+    r = _job(ab.DIFF_SOURCE_ID).run(ctx)
+    assert not r.ok and st[-1][1]["reason"] == "source_unavailable" and st[-1][1]["ok"] is False
+    assert r.requests == 2 * ab.INSTRUMENTS_MAX_PAGES
+    assert headline_store.read_snapshot("bybit-linear")["symbols"] == {"PEPEUSDT": {"status": "Trading"}}
+
+
+@pytest.mark.parametrize("sid", sorted(headlines_jobs.FORMAT_DISABLED))
+def test_probe_mismatched_status_hosts_never_call_and_report_a_named_state(sid):
+    clock, fake, st = Clock(T0), Fake(), []
+    r = _job(sid).run(_ctx(clock, fake, st))
+    assert (r.ok, r.requests, r.notice, fake.calls) == (False, 0, True, [])
+    assert st == [(sid, {"ok": False, "at": "2026-12-09T12:00:00Z", "reason": "source_unavailable"})]
+
+
+def test_only_arbitrum_and_optimism_are_off_by_probe():
+    assert headlines_jobs.FORMAT_DISABLED == {"status-arbitrum", "status-optimism"}
 
 
 def test_prune_job_drops_old_items():

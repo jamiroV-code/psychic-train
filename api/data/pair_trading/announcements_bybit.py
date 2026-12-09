@@ -26,6 +26,7 @@ INSTRUMENTS_URL = "https://api.bybit.com/v5/market/instruments-info"
 CATEGORIES = ("spot", "linear")
 PAGE_LIMIT = 20
 INSTRUMENTS_LIMIT = 1000
+INSTRUMENTS_MAX_PAGES = 3                           # 3 x 1000 symbols per category; probe 2026-12-09: linear 955
 TIMEOUT_S = 20.0
 ACQUIRE_TIMEOUT_S = 30.0
 RATE_CODES = (10006,)
@@ -211,17 +212,26 @@ def _instrument(raw) -> tuple[str, dict] | None:
 
 def fetch_instruments(ctx, category: str, *,
                       client_factory: Callable[[], httpx.Client] | None = None) -> InstrumentsResult:
-    got = gated_get(ctx, DIFF_SOURCE_ID, HOST, INSTRUMENTS_URL, {"category": category, "limit": INSTRUMENTS_LIMIT},
-                    client_factory=client_factory, rate_limited=_bybit_rate)
-    if not got.ok:
-        return InstrumentsResult(False, got.reason, got.requests, format_failed=got.reason == FORMAT,
-                                 status=got.status)
-    meta = {"status": got.status, "body_keys": body_keys(got.body)}
-    lst, res = _result_list(got.body)
-    rows = [_instrument(r) for r in lst] if lst is not None else None
-    if rows is None or any(r is None for r in rows):
-        return InstrumentsResult(False, FORMAT, got.requests, format_failed=True, **meta)
-    return InstrumentsResult(True, "", got.requests, dict(rows), complete=not res.get("nextPageCursor"), **meta)
+    """Follows `nextPageCursor` up to INSTRUMENTS_MAX_PAGES pages; a cursor left after the cap is `complete=False`."""
+    params, rows, requests, meta = {"category": category, "limit": INSTRUMENTS_LIMIT}, [], 0, {}
+    for _ in range(INSTRUMENTS_MAX_PAGES):
+        got = gated_get(ctx, DIFF_SOURCE_ID, HOST, INSTRUMENTS_URL, params, client_factory=client_factory,
+                        rate_limited=_bybit_rate)
+        requests += got.requests
+        if not got.ok:
+            return InstrumentsResult(False, got.reason, requests, format_failed=got.reason == FORMAT,
+                                     status=got.status)
+        meta = {"status": got.status, "body_keys": body_keys(got.body)}
+        lst, res = _result_list(got.body)
+        page = [_instrument(r) for r in lst] if lst is not None else None
+        if page is None or any(r is None for r in page):
+            return InstrumentsResult(False, FORMAT, requests, format_failed=True, **meta)
+        rows += page
+        cursor = res.get("nextPageCursor")
+        if not cursor:
+            return InstrumentsResult(True, "", requests, dict(rows), complete=True, **meta)
+        params = {**params, "cursor": cursor}
+    return InstrumentsResult(True, "", requests, dict(rows), complete=False, **meta)
 
 
 def _trade_url(category: str, symbol: str, row: dict) -> str:
