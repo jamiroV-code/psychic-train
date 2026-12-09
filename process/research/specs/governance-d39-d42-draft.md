@@ -3,6 +3,7 @@ name: research:governance-d39-d42-draft
 description: "DRAFT decision text for D-39..D-42 (deep bitemporal retention + DuckLake allowlist, Backtesting/Quant Mode exception, sandboxed AI Discovery, isolated deterministic execution + Tailscale-only Linux host), with the North Star non-goals and CI guards each one touches and the invariants that must not be weakened."
 keywords: governance, decisions, d-39, d-40, d-41, d-42, ducklake, bitemporal, retention, quant mode, backtesting, ai discovery, execution, tailscale, linux host, guards, north star
 date: 09-12-26
+revision: r2 (09-12-26) — review patches 6, 10, 14, 16 applied
 status: DRAFT (nothing recorded in decisions.md or north-star.md; each decision needs the owner's explicit approval)
 ---
 
@@ -55,7 +56,8 @@ draft do not settle the point; the owner or a later roadmap section must.
   cache keep their current behaviour.
   **Allowlist (by file name, nothing else):** `DUCKDB_CONNECT_ALLOWLIST` += `api/data/catalog_store.py` (the only
   lake connection and the only DuckLake `ATTACH`); `SQLITE_CONNECT_ALLOWLIST` += `api/data/catalog_store.py`
-  (catalog bootstrap only: `journal_mode=WAL` and online backup via the SQLite backup API) and
+  (catalog bootstrap `journal_mode=WAL`, daily `wal_checkpoint(PASSIVE)` and online backup via the SQLite backup
+  API, each only while the writer lock is held and every DuckDB lake connection in that process is closed) and
   += `api/data/experiments_queue.py` (the only connection to `<SCREENER_DATA_ROOT>/state/experiments.sqlite3`).
 - **Date:** DD-MM-26. **Reason:** research is valid only on data as it was knowable at the time (roadmap §1.1).
   Today FRED is cached latest-vintage only (keyless `fredgraph.csv`, overwrite per refresh), sub-daily OHLCV is trimmed
@@ -69,7 +71,9 @@ draft do not settle the point; the owner or a later roadmap section must.
   existing stores (rejected: migration risk, §1.2).
 - **Consequences:** `<SCREENER_DATA_ROOT>` grows monotonically (sized in the Step 1 SPEC); the lake is outside the
   checkout, never committed, and written only by PC supervisor jobs (D-36). It is additive and rollback-safe:
-  `catalog_mode = off` or deleting `lake/` leaves every page and endpoint byte-identical. Archived history is never
+  the lake systems ship turned off (existing `system_toggles.json` mechanism) and, off or with `lake/` deleted, every
+  page and endpoint stays byte-identical. DuckDB extensions (`ducklake`, `sqlite`) are installed by a one-time
+  bootstrap script and a CI step, never at runtime. Archived history is never
   corrected retroactively (North Star non-goal kept and generalised). The catalog file is backed up with the SQLite
   backup API, never by copying a live WAL file (§8.2 "must back up the SQL catalog database"). Step 1 SPEC:
   `process/research/specs/step-01-bitemporal-lakehouse-spec.md`.
@@ -101,9 +105,9 @@ D-36: lake jobs are PC supervisor datasets only. D-37: the lake lives under `<SC
 | Guard (file) | Change | Invariant that must NOT be weakened |
 |---|---|---|
 | `DUCKDB_CONNECT_ALLOWLIST` (`test_freshness_coverage_guards.py`) | +`api/data/catalog_store.py`. | Frozen set otherwise. `pair_trading/bar_store.py` keeps its own per-call connection and never calls `cache._connect()`; `cache._connect()` never attaches the lake. |
-| `SQLITE_CONNECT_ALLOWLIST` (same) | +`api/data/catalog_store.py`, +`api/data/experiments_queue.py`. | No other new `sqlite3.connect(`; `supervisor_store.py` stays the only opener of `supervisor.sqlite3`, `direction_store.py` the only opener of `direction/history.sqlite3`. |
+| `SQLITE_CONNECT_ALLOWLIST` (same) | +`api/data/catalog_store.py` (bootstrap WAL pragma, `PASSIVE` checkpoint, backup API; never while a DuckDB lake connection is open in-process), +`api/data/experiments_queue.py`. | No other new `sqlite3.connect(`; `supervisor_store.py` stays the only opener of `supervisor.sqlite3`, `direction_store.py` the only opener of `direction/history.sqlite3`. |
 | `find_raw_atomic_write_violations` (same) | None. Lake Parquet is written by DuckDB inside a catalog commit (new file, then metadata swap). | Zero raw `os.replace(`/`.to_parquet(` outside `cache.py`; every non-lake mutable file still uses `cache._atomic_*`. |
-| New guard (same file) | **Added:** no `ducklake:` ATTACH, `COPY … TO`, `write_parquet(` or lake `INSERT` outside `catalog_store.py`; no `UPDATE`/`DELETE` against lake tables anywhere. | Strengthens the atomic-write rule for the new storage type. |
+| New guard (same file) | **Added:** no `ducklake:` ATTACH, `COPY … TO`, `write_parquet(` or lake `INSERT` outside `catalog_store.py`; no `UPDATE`/`DELETE` against lake tables anywhere; no DuckDB `INSTALL` in runtime modules (only `api/scripts/install_duckdb_extensions.py`). | Strengthens the atomic-write rule for the new storage type. |
 | `LEGACY_CACHE_ROOT_ALLOWLIST`, `LEGACY_PARENTS_ALLOWLIST` | None. | Never grow; new modules use `cache.data_root()` / `cache.cache_root()`. |
 | Guard scan scope (`data, analytics, routers, scripts`) and `test_api_wheel_packages_unchanged` | None (new modules live in `api/data/` and `api/scripts/`). | No new top-level package under `api/` without extending every scan and the wheel list in the same change. |
 | `find_registry_metadata_violations` | New lake `DatasetSpec`s must pass. | Plain-English `display_name`/`report_group`/`serves_sections`, no banned tokens, acyclic. |
@@ -117,37 +121,46 @@ D-36: lake jobs are PC supervisor datasets only. D-37: the lake lives under `<SC
 ## D-40 Empirical backtesting and Quant Mode (D-2 kept on monitoring pages)
 
 ### D-40 Backtesting and Quant Mode exception to D-2, confined to research routes
-- **Decision:** (owner, DD-MM-26) two research routes, **`/backtest`** and **`/research`**, may show backtest results
-  and statistics of owner-defined rules and directional labels (including `bullish`/`bearish`), computed in Python
-  only from **point-in-time lake reads** that pass the causal canary. Each result names its lake knowledge cut-off,
-  code commit and parameter hash and is labelled hypothetical. For these research routes only, the North Star
-  non-goals "A standalone charts/indicators page" and "Signal generation, scoring…" are lifted. The site-wide **Quant
-  Mode** is a display mode: on monitoring routes it changes layout only and gains no label or statistic. **D-2 stays in
-  full force on every monitoring page:** `/`, `/screener`, `/equities`, `/regime`, `/bitcoin-context`, `/narrative`,
-  `/pairs` (+`/pairs/[a]/[b]`), `/onchain`, `/perp`, `/pair-trading` (+`/pair-trading/pair`) and `/system`, apart from
-  the label areas already approved (D-14, D-32, D-33 `/perp`, D-34 `DirectionWorkbench.tsx`/`DirectionDial.tsx`).
-  Nothing from `/backtest` or `/research` feeds the D-33 Perp hand-over or the D-34 direction engine except through
-  those flows' existing owner confirmation. Quant Mode collapses chrome visually but never unmounts
-  `<FreshnessStrip />` or `<ChartStatus />`. `perp/registry.py`'s ban on unverified probability and leverage claims stays.
+- **Decision:** (owner, DD-MM-26) three research routes, **`/backtest`**, **`/research`** and **`/workbench`**
+  (the cross-domain stacker) `[ROADMAP CHECK §4.3: route names and the workbench's scope]`, are research workspaces:
+  for them only, the North Star non-goals "A standalone charts/indicators page" and "Signal generation, scoring…" are
+  lifted. **Directional labels (including `bullish`/`bearish`) and strategy backtest results/statistics** are allowed
+  on `/backtest` and `/research` only (not `/workbench`), computed in Python only from **point-in-time lake reads**
+  that pass the causal canary; each result names its lake ingest cutoff, code commit and parameter hash and is
+  labelled hypothetical. The site-wide **Quant Mode** may add **verdict-free descriptive/statistical transforms** on
+  monitoring routes (the same class as `/onchain`'s existing `rolling-180d-z-ema28`, e.g. robust z-score, percentile,
+  rolling beta, cross-correlation, structural-break markers `[ROADMAP CHECK §3, §4.3: final transform list]`),
+  computed in Python and shown as data with units; it never adds a directional label, signal score, ranking or
+  backtest statistic there. **D-2 stays in full force on every monitoring page:** `/`, `/screener`, `/equities`,
+  `/regime`, `/bitcoin-context`, `/narrative`, `/pairs` (+`/pairs/[a]/[b]`), `/onchain`, `/perp`, `/pair-trading`
+  (+`/pair-trading/pair`) and `/system` `[POST-MERGE SYNC: new sub-routes under /narrative or /pair-trading from the
+  in-flight branches join this list]`, apart from the label areas already approved (D-14, D-32, D-33 `/perp`, D-34
+  `DirectionWorkbench.tsx`/`DirectionDial.tsx`). Nothing from the research routes feeds the D-33 Perp hand-over or the
+  D-34 direction engine except through those flows' existing owner confirmation. Quant Mode collapses chrome visually
+  but never unmounts `<FreshnessStrip />` or `<ChartStatus />`. `perp/registry.py`'s ban on unverified probability and
+  leverage claims stays.
 - **Date:** DD-MM-26. **Reason:** the owner wants to test ideas against history (roadmap §2) without test output
   nudging the monitoring pages; confinement is the same mechanism as D-14/D-32/D-33/D-34.
 - **Alternatives:** backtests on monitoring pages (rejected: widens D-2); a hide-toggle (rejected for D-2's reason:
   hidden logic survives); no backtesting (rejected by the roadmap).
-- **Consequences:** `test_perp_label_scope.py` gains a route-scoped allowance for `/backtest` and `/research` files
-  only; Quant Mode chrome on monitoring routes gets **no** label allowance. Backtests run in `mysite-research-worker`,
+- **Consequences:** `test_perp_label_scope.py` gains a route-scoped label allowance for `/backtest` and `/research`
+  files only; `/workbench` and Quant Mode on monitoring routes get **no** label allowance (transforms are numbers, not
+  words). Backtests run in `mysite-research-worker`,
   never in `mysite-api`. Removing the routes removes the exception (guard-tested like D-33 S5).
 - **Status:** proposed (needed at the backtesting step, not Step 1).
 
 | Touched rule | Effect | Must NOT be weakened |
 |---|---|---|
-| D-2 | Exception on `/backtest`, `/research` only. | All D-2 banned outputs stay deleted on monitoring pages; D-14/D-32/D-33/D-34/D-35 keep their exact scopes. |
-| Non-goals "standalone charts/indicators page", "signal generation, scoring" | Lifted for research routes only. | Still non-goals for every monitoring page. |
+| D-2 | Labels and backtest statistics on `/backtest`, `/research` only; verdict-free transforms allowed in Quant Mode everywhere. | All D-2 banned outputs stay deleted on monitoring pages; D-14/D-32/D-33/D-34/D-35 keep their exact scopes. |
+| Non-goal "standalone charts/indicators page" | Lifted for `/backtest`, `/research`, `/workbench`. | Still a non-goal for every monitoring page (Quant Mode transforms overlay existing charts; they add no standalone page). |
+| Non-goal "signal generation, scoring" | Lifted for `/backtest`, `/research` only. | Never on `/workbench` or monitoring pages. |
 | Non-goal "computed 'outperforming' label, rank text or 'rising/hottest' verdict on any chart" | Kept on monitoring pages. | No such label leaks into monitoring routes. |
 | D-32 ("no strategy statistics" on BTC legs) | Kept. | The dormant BTC legs strip (D-35) gains no backtest statistic. |
 | D-33 (no confidence/probability, sizing, leverage, levels in PERP) | Kept. | `/perp` gains no backtest number. |
 
 **Guards:** `test_perp_label_scope.py` (`LABEL_PATTERN`, `PERP_LABEL_ALLOWED`, `DIRECTION_LABEL_ALLOWED`,
-`SOURCE_ROOTS`, route inventory `web/e2e/route-inventory.ts`): add exactly the `/backtest` and `/research` file scopes;
+`SOURCE_ROOTS`, route inventory `web/e2e/route-inventory.ts`): add exactly the `/backtest` and `/research` file scopes
+(not `/workbench`, not Quant Mode transform modules);
 scan roots and the planted-label negative tests stay. `PAGE_ROUTER_CONTRACTS` / `find_unregistered_page_routers`:
 research routers registered with a domain and `chart_health` like any page (no `UTILITY_ROUTERS` shortcut).
 `BANNED_COPY_RE`: unchanged (dataset metadata stays verdict-free). `freshness-coverage-guard.test.ts`: no exemption;
@@ -161,8 +174,12 @@ monitoring-page module imports research/backtest modules; every backtest data re
 ### D-41 Sandboxed AI hypothesis discovery, extending D-38
 - **Decision:** (owner, DD-MM-26) an LLM may **propose** hypotheses only as constrained, schema-validated causal
   expressions (data, not code). Discovery LLM HTTP traffic is confined to **`api/data/research/llm_discovery_client.py`**;
-  provider, models and free-plan cap follow D-38, with a separate daily sub-budget that cannot spend the narrative
-  onboarding reserve. Proposals run only in `mysite-research-worker` against read-only lake data split into physically
+  provider, models and free-plan cap follow D-38 by default, with a separate daily sub-budget that cannot spend the
+  narrative onboarding reserve `[ROADMAP CHECK §5.2–5.3, §8.3: whether iterative search fits the D-38 free-plan
+  ceiling, or needs another owner-approved provider]`. An optional **offline symbolic-regression worker** (e.g.
+  PySR in a separate dependency group) is within this boundary when it runs inside the research worker with no
+  network `[ROADMAP CHECK §5.2, §8.3]`. Every tried hypothesis is recorded in an append-only, hash-chained **trial
+  ledger** (SQLite, outside the repository) used for multiple-testing accounting `[ROADMAP CHECK §5.3]`. Proposals run only in `mysite-research-worker` against read-only lake data split into physically
   separate **Zone 1 (discovery sandbox), Zone 2 (validation gate), Zone 3 (one-shot holdout vault)**; the worker has no
   network and writes only its own experiment outputs. Approval records (`*.approval.json`) and trial ledgers live
   outside the repository and are git-ignored. Nothing machine-proposed reaches a monitoring page, a hand-over or an
