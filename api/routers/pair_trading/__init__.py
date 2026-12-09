@@ -5,6 +5,7 @@ from fastapi import APIRouter
 
 from api.routers.pair_trading import collection, pair, screen, supply, universe
 from api.routers.pair_trading import conditions                               # Phase 08
+from api.routers.pair_trading import headlines                                # Phase 05a
 
 router = APIRouter(prefix="/api/pair-trading")
 router.include_router(universe.router)
@@ -13,3 +14,4 @@ router.include_router(screen.router)                        # Phase 03
 router.include_router(pair.router)                          # Phase 04
 router.include_router(supply.router)                        # Phase 06 Stage 2a
 router.include_router(conditions.router)                    # Phase 08
+router.include_router(headlines.router)                     # Phase 05a

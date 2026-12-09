@@ -1,15 +1,151 @@
 """Headline analytics (Phase 05a Step F; contracts REF 11.1, 11.3, 11.4; CR-P05-4).
 
-Pure readers over `headline_store`; no source is called. `classify_announcement` is the collection-time rule
-(design decisions 8-9): the venue's own category key gives the event type (unmapped: `other`); an announcement is
-`market-wide` when its category is venue-wide or it names two or more coins.
+Pure readers over `headline_store` and the source status files; no source is called. `classify_announcement` is the
+collection-time rule (design decisions 8-9): the venue's own category key gives the event type (unmapped: `other`);
+an announcement is `market-wide` when its category is venue-wide or it names two or more coins.
+
+Per-coin state when a coin's list is empty, in this order: the coin is not in the last collection's collectable list
+-> `cannot-be-collected`; no source of the lane is `ok` -> `source-unavailable`; otherwise `no-headlines-in-period`,
+naming the healthy sources the claim covers and the unavailable ones.
 """
 from __future__ import annotations
 
-from api.data.pair_trading import announcements_bybit
+from datetime import datetime, timedelta, timezone
+
+from api.data.pair_trading import announcements_bybit, headline_store, sources
+from api.data.pair_trading import status_incidents
+from api.models.pair_trading.common import Provenance, SourceStatus
+from api.models.pair_trading.events import EventRecord
+from api.models.pair_trading.headlines import (CoverageGap, HeadlineCoinState, HeadlineItem, HeadlinesResponse,
+                                               LaneCoverage)
+
+LANE_SOURCES: dict[str, tuple[str, ...]] = {
+    "publisher": (),
+    "exchange-announcement": (announcements_bybit.SOURCE_ID, announcements_bybit.DIFF_SOURCE_ID),
+    "service-status": tuple(status_incidents.SOURCES),
+}
+HEADLINE_SOURCES: tuple[str, ...] = LANE_SOURCES["exchange-announcement"] + LANE_SOURCES["service-status"]
+FAMILIES = ("announcements", "service-status")
+DEFAULT_PERIOD = timedelta(days=7)
+EVENT_KINDS = ("listing", "delisting")
+
+
+def iso(t: datetime) -> str:
+    return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _t(ts: str) -> datetime:
+    return datetime.fromisoformat(ts.replace("Z", "+00:00"))
 
 
 def classify_announcement(category: str | None, coin_ids: list[str]) -> tuple[str, str]:
     """-> (event_type, scope)."""
     wide = announcements_bybit.venue_wide(category) or len(set(coin_ids)) >= 2
     return announcements_bybit.event_type(category), "market-wide" if wide else "coin"
+
+
+def source_rows(now: datetime, total: int) -> list[SourceStatus]:
+    """The announcement and service-status rows of the registry (approved or not), file order."""
+    rows = {sid: r for sid, r in sources.load().items() if r.family in FAMILIES}
+    return sources.status_rows(total=total, covered={}, now=now, rows=rows)
+
+
+def coin_state(coin_id: str, lane: str | None, since: str, until: str,
+               rows: list[SourceStatus]) -> HeadlineCoinState:
+    lane_ids = LANE_SOURCES[lane] if lane else HEADLINE_SOURCES
+    states = {r.source_id: r.state for r in rows if r.source_id in lane_ids}
+    healthy = [s for s in lane_ids if states.get(s) == "ok"]
+    down = [s for s in lane_ids if states.get(s) != "ok"]
+    tagging = headline_store.read_tagging_state()
+    if tagging is not None and not (tagging.get("collectable") or {}).get(coin_id):
+        return HeadlineCoinState(state="cannot-be-collected", reason="", period_start=since, period_end=until,
+                                 healthy_sources=healthy, unavailable_sources=down)
+    if not healthy:
+        return HeadlineCoinState(state="source-unavailable", reason="source_unavailable", period_start=since,
+                                 period_end=until, healthy_sources=[], unavailable_sources=down)
+    return HeadlineCoinState(state="no-headlines-in-period", reason="", period_start=since, period_end=until,
+                             healthy_sources=healthy, unavailable_sources=down)
+
+
+def pair_scope(item: HeadlineItem, long_id: str, short_id: str) -> str:
+    if item.scope == "market-wide":
+        return "market-wide"
+    coins = {t.coin_id for t in item.coins}
+    if long_id in coins and short_id in coins:
+        return "both-legs"
+    if long_id in coins:
+        return "long-leg"
+    if short_id in coins:
+        return "short-leg"
+    return "unrelated"
+
+
+def feed(coin_id: str | None, lane: str | None, since: str, until: str,
+         hide_roundups: bool) -> tuple[list[HeadlineItem], int]:
+    items = [HeadlineItem(**i) for i in headline_store.read(since=since, until=until, lane=lane, coin_id=coin_id)]
+    if not hide_roundups:
+        return items, 0
+    kept = [i for i in items if not i.is_roundup]
+    return kept, len(items) - len(kept)
+
+
+def headlines(now: datetime, *, total: int, coin: tuple[str, str] | None = None, lane: str | None = None,
+              since: str | None = None, hide_roundups: bool = False,
+              legs: tuple[str, str] | None = None) -> HeadlinesResponse:
+    """`coin` is (symbol, coin_id); `legs` is (long coin_id, short coin_id)."""
+    until = iso(now)
+    since = since or iso(now - DEFAULT_PERIOD)
+    rows = source_rows(now, total)
+    items, hidden = feed(coin[1] if coin else None, lane, since, until, hide_roundups)
+    if legs is not None:
+        items = [i.model_copy(update={"pair_scope": pair_scope(i, *legs)}) for i in items]
+    state = coin_state(coin[1], lane, since, until, rows) if coin and not items else None
+    return HeadlinesResponse(generated_at=until, sources=rows, items=items, coin=coin[0] if coin else None,
+                             coin_state=state, last_collected_at=headline_store.last_collected_at(),
+                             hidden_roundups=hidden)
+
+
+def announcement_events(coin_ids: list[str], start: str, end: str) -> list[EventRecord]:
+    """One record per announcement story lead in [start, end]: `listing`/`delisting` for a single-coin item of one
+    of `coin_ids`, `market-wide` (coin_id None) for a market-wide item. `id` == the item's id (REF 11.4)."""
+    wanted = set(coin_ids)
+    out = []
+    for raw in headline_store.read(since=start, until=end, lane="exchange-announcement"):
+        it = HeadlineItem(**raw)
+        if it.story_id != it.id:
+            continue
+        if it.scope == "market-wide":
+            kind, coin = "market-wide", None
+        elif it.event_type in EVENT_KINDS and len(it.coins) == 1 and it.coins[0].coin_id in wanted:
+            kind, coin = it.event_type, it.coins[0].coin_id
+        else:
+            continue
+        out.append(EventRecord(
+            id=it.id, kind=kind, coin_id=coin, date_precision="instant", start=it.published_at, end=None,
+            announced_at=it.published_at, scheduled_for=it.scheduled_for, observed_at=it.first_seen_at, size=None,
+            size_measure=None, revision=None,
+            prov=Provenance(source_id=it.publisher_id, source_label=it.publisher_label, venue="Bybit",
+                            observed_at=it.published_at, fetched_at=it.first_seen_at)))
+    return out
+
+
+def announcement_coverage(now: datetime | None = None) -> dict[str, LaneCoverage]:
+    """Per 05a source: first and last successful collection, the gaps between successful runs longer than the
+    source's staleness threshold, and (instruments diff) the baseline time."""
+    now = now or datetime.now(timezone.utc)
+    reg = sources.load()
+    states = {r.source_id: r.state for r in source_rows(now, 0)}
+    out = {}
+    for sid in HEADLINE_SOURCES:
+        runs = headline_store.runs(sid)
+        oks = [r for r in runs if r.get("ok")]
+        limit = reg[sid].stale_after_seconds if sid in reg else None
+        gaps = [CoverageGap(start=a["at"], end=b["at"]) for a, b in zip(oks, oks[1:])
+                if limit is not None and (_t(b["at"]) - _t(a["at"])).total_seconds() > limit]
+        baseline = next((r["at"] for r in oks if r.get("baseline")), None)
+        span = "not-covered" if not oks else "baseline-only" if all(r.get("baseline") for r in oks) else "covered"
+        out[sid] = LaneCoverage(source_id=sid, state=states.get(sid, "not-approved"),
+                                first_collected_at=oks[0]["at"] if oks else None,
+                                last_collected_at=oks[-1]["at"] if oks else None, gaps=gaps, baseline_at=baseline,
+                                span=span)
+    return out
