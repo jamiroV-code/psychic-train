@@ -310,3 +310,21 @@ def test_waiters_take_freed_slots_in_arrival_order(shares, clock):
         real_sleep(s)
     g = budget.acquire("fast.example", 1, caller="a", timeout_s=10.0, clock=clock, sleep=sleep)
     assert isinstance(g, budget.Grant) and budget._read("fast.example")["queue"] == []
+
+
+def test_a_waiter_that_wakes_just_past_its_deadline_keeps_its_reserved_slot(shares, clock):
+    """A waiter whose sleep ends a moment after its deadline (scheduler overshoot) must not lose the slot it queued
+    for to a process that re-acquires in a tight loop (Linux CI: one child got no grant in 5 s)."""
+    for i in range(10):                                            # one slot frees at T0 + 5, nine at T0 + 6
+        clock.t = T0 + (0 if i == 0 else 1)
+        assert isinstance(_acq(clock, "fast.example"), budget.Grant)
+    clock.t = T0 + 4.9
+    seen = []
+
+    def overshoot(s):
+        clock.t += s + 0.002                                       # woke 2 ms late, past its own deadline
+        seen.append(budget.acquire("fast.example", 1, caller="b", timeout_s=0.0, clock=clock, sleep=clock.sleep))
+    g = budget.acquire("fast.example", 1, caller="a", timeout_s=0.1 + 1e-3, clock=clock, sleep=overshoot)
+    assert isinstance(seen[0], budget.Refused)                     # the newcomer did not jump the waiter
+    assert isinstance(g, budget.Grant)
+    assert budget._read("fast.example")["queue"] == []

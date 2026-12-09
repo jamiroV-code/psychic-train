@@ -369,7 +369,10 @@ def acquire(host: str, weight: int, *, caller: str, timeout_s: float,
                     _write(host, state)
                 return Refused(host, reason, retry)
             if mine == len(q):
-                q.append({"id": me, "pid": os.getpid(), "weight": weight, "until": deadline})
+                # kept past the deadline: a live waiter removes its own entry on return, and its sleep often ends a
+                # moment after the deadline (it queued for a slot freeing right then); expiring the entry at the
+                # deadline gave that slot to a process re-acquiring in a tight loop, every window (Linux CI)
+                q.append({"id": me, "pid": os.getpid(), "weight": weight, "until": deadline + LOCK_WAIT_S})
                 _write(host, state)
         sleep(wait)
 
