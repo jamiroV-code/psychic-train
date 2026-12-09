@@ -309,8 +309,21 @@ def _wait(state: dict, w: Window, weight: int, now: float, main: bool) -> float:
     return float(w.window_seconds)
 
 
+QUEUE_POLL_S = 0.01                         # a waiter behind another re-checks this often once its slot is free
+
+
+def _queue(state: dict, now: float) -> list[dict]:
+    """Waiters in arrival order; one whose deadline passed or whose process is gone is dropped."""
+    q = [e for e in state.get("queue", []) if e["until"] >= now and _pid_alive(int(e["pid"]))]
+    state["queue"] = q
+    return q
+
+
 def acquire(host: str, weight: int, *, caller: str, timeout_s: float,
             clock: Callable[[], float] = time.time, sleep: Callable[[float], None] = time.sleep) -> Grant | Refused:
+    """Grant `weight` on `host`, waiting up to `timeout_s`. Waiting callers queue in the ledger in arrival order and
+    a freed slot goes to the earliest live waiter, so a caller that re-acquires right after its grant cannot take
+    every slot from another process that is waiting (lock wins alone are not fair)."""
     rows = load_shares()
     row = rows.get(host)
     if row is None:
@@ -318,10 +331,13 @@ def acquire(host: str, weight: int, *, caller: str, timeout_s: float,
     if any(weight > w.share for w in row.windows):
         return Refused(host, "share-exhausted", None)
     deadline = clock() + timeout_s
+    me = f"{os.getpid()}-{id(object())}-{time.monotonic_ns()}"
     while True:
         with _Lock(host):
             now = clock()
             state = _norm(_read(host), row, now)
+            q = _queue(state, now)
+            mine = next((i for i, e in enumerate(q) if e["id"] == me), len(q))
             halted = state.get("halt_until")
             if halted and halted > now:
                 wait, reason, retry = halted - now, "halted", halted
@@ -330,18 +346,31 @@ def acquire(host: str, weight: int, *, caller: str, timeout_s: float,
                 for i, w in enumerate(row.windows):
                     if w.calendar == "utc-month":
                         if state["month_used"] + weight > w.share:
+                            state["queue"] = [e for e in q if e["id"] != me]
                             _write(host, state)
                             return Refused(host, MONTHLY_REASON, _next_month(now))
                     else:
                         wait = max(wait, _wait(state, w, weight, now, i == 0))
+                if not wait and mine:                         # earlier waiters must fit first
+                    ahead = {**state, "events": state["events"] + [[now, e["weight"]] for e in q[:mine]]}
+                    if any(w.window_seconds and _wait(ahead, w, weight, now, i == 0)
+                           for i, w in enumerate(row.windows)):
+                        wait = QUEUE_POLL_S
                 retry = now + wait if wait else None
             if not wait:
                 state["events"].append([now, weight])
                 state["month_used"] += weight
+                state["queue"] = [e for e in q if e["id"] != me]
                 _write(host, state)
                 return Grant(host, weight, caller, now)
-        if now + wait > deadline:                 # the wait cannot end before the deadline: refuse at once
-            return Refused(host, reason, retry)
+            if now + wait > deadline:             # the wait cannot end before the deadline: refuse at once
+                if mine < len(q):
+                    state["queue"] = [e for e in q if e["id"] != me]
+                    _write(host, state)
+                return Refused(host, reason, retry)
+            if mine == len(q):
+                q.append({"id": me, "pid": os.getpid(), "weight": weight, "until": deadline})
+                _write(host, state)
         sleep(wait)
 
 
