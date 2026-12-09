@@ -2,9 +2,9 @@
 
 Plan: `process/features/pair-trading/active/pair-trading_16-11-26/phase-06-supply_PLAN_16-11-26.md`
 Umbrella: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-Phase status: 🧪 Stage 1 ✅ VERIFIED (owner 2026-11-28; code `31fbc4aa`); Stage 2a ✅ VERIFIED (owner 2026-12-08; PR #265 merged `5155165c`); Stage 2b open. The phase becomes ✅ VERIFIED only after Stage 2b (plan, Phase Completion Rules).
+Phase status: ✅ VERIFIED 09-12-26. Stage 1 ✅ VERIFIED (owner 2026-11-28; code `31fbc4aa`); Stage 2a ✅ VERIFIED (owner 2026-12-08; PR #265 merged `5155165c`); Stage 2b ✅ VERIFIED (owner preview "works" 2026-12-08/09; PR #271 merged `5c83316e`).
 
-This file has one section per stage (plan, "Report destination"): Stage 1, Stage 2a; the Stage 2b section is written at Stage 2b's UPDATE PROCESS.
+This file has one section per stage (plan, "Report destination"): Stage 1, Stage 2a, Stage 2b, then the phase close.
 
 ---
 
@@ -196,6 +196,30 @@ Result: no failure; forbidden-path diff empty; shared entry files changed by own
 6. **Deviations:** D-P06S2a-1, `web/playwright.config.ts` testMatch line (granted); display pin `SCOPE_CR` -> `SCOPE_CG` (granted Q8).
 7. **Open (Low):** the supply E2E spec has no off-Windows skip, so it runs only locally on Windows (CI skips the seed, not the spec); backlog note `supply-e2e-off-windows-skip_NOTE_08-12-26.md`. R-3 (Low): gate 4 vitest paths need `web/`-relative form.
 8. **Related facts:** batch B02 merged `95672a31` (PR #264): 10 coins; HBAR 3 and ENA 16 events; UNI no schedule published; SUI and ONDO not yet researched; TON symbol now GRAM; review label fix `efc949d3`. PR #263 merged `e87ff03f`. Budget-file fix PR #266 merged `832b1ba5` (`REPLACE_RETRY_S` 10 s atomic, `LOCK_STALE_S` 15 s; cause: an outside process held the `_budget` file > 2.6 s [INFERENCE: scanner/indexer]); collector restarted 2026-12-08 18:16Z on the live checkout at `832b1ba5`. The collector task shows "Ready" by design (the hidden launcher exits); an earlier note that it was not running was wrong. Archive gap 2026-11-29..2026-12-06 is permanent (stated as a gap, never filled).
-9. **Stage 2b (open):** supply families; CoinGecko row 8 (blocked until Phase 08 releases `collector_jobs.py`); Bybit/OKX docs-only reading approved (Q2); B-4/B-5 "not built: no approved source".
-10. **Next:** Phase 08 (owner choice 2026-12-08), RESEARCH.
+9. **Stage 2b:** closed 09-12-26 (section below).
+10. **Next (at the time):** Phase 08 (owner choice 2026-12-08), RESEARCH.
 - Model: Opus only.
+
+---
+
+# Stage 2b - Bybit borrow, CoinGecko public treasury (row 8), evidence block (UPDATE PROCESS, 09-12-26)
+
+1. **Task ID:** pair-trading phase-06-supply, Stage 2b (CR-P06-2B). Branch `claude/pair-trading-p06s2b`, PR #271 merged as `5c83316e`; PR head `995acebd` CI green; CI on main green.
+2. **Outcome:** complete. Owner User Confirmation 2026-12-08/09 "works" (preview on a data copy; borrow and treasury read "not collected yet", as expected before the first real run).
+3. **Summary:** `bybit-margin` borrow adapter (daily, keyless, existing `api.bybit.com` share) and forward sample store; CoinGecko row 8 public treasury (`/{entity}/public_treasury/{coin_id}`, companies and governments) as a collector job; evidence block in the coin drawer; seeder and E2E. `okx-margin` rejected (OKX API Agreement 9.4). Plan sections: Validate Contract (Stage 2b), EVL + Review (Stage 2b).
+4. **Commits:** execute `7af2a9db`..`85996655` (11 commits, strict TDD, red first each step); EVL + review fixes `12d7c0a9` (Bybit reasons mapped to closed codes), `4bcaadbe` (row 8: only a 4xx or an empty list = "not covered"; 5xx / no answer retried next run), `3407e2cf` (mutation tests).
+5. **Tests:** targeted 204 passed / 1 skipped; guards + no-verdict 72; `api/tests/pair_trading` 1161 passed / 1 skipped; vitest 963 in 101 files; `tsc`, `build:islands`, `next build` rc 0; E2E 42 passed. Mutation testing: 31 mutants, all killed after the fixes. EVL + review: PASS.
+6. **Flakes outside the diff:** `pair-trading-screen` "filter by narrative" E2E failed once under load (passes alone and on re-run). Linux CI `test_budget_processes.py::test_two_processes_never_jointly_exceed_the_share` failed once, passed on re-run (budget code changed in PR #266; backlog note `budget-processes-flake_NOTE_09-12-26.md`).
+7. **Owner-PC probes (Main, 2026-12-08 22:08Z, live cache root, one call each):** `bybit-margin` universe 72, listed 51, borrowable 51, allow-list missing []. `coingecko-treasury` `bitcoin/companies` 200, fields as pinned (plus `total_current_value_usd`, `market_cap_dominance`).
+8. **Deviations (accepted at review):** store key `coin__entity` (no `:` on NTFS); one `test_universe_router.py` line (R-1 route inventory, shared entry); two files edited by string replace, whole-file diffs verified. Row 8 covers only bitcoin, ethereum, solana, binancecoin (the documented coins); others read "not covered".
+9. **Live:** sync-main to `5c83316e` 2026-12-09 00:44; collector restarted 2026-12-09 00:00Z (single instance, heartbeat ok). First real borrow archive expected 2026-12-09 12:00.
+First live data: <pending>
+10. **Not built (no approved source):** B-1 staking, B-2 exchange balances, B-4 labelled transfers, B-5 buyback/burn. `okx-margin` rejected.
+11. **Open (Low):** supply E2E spec has no off-Windows skip (`supply-e2e-off-windows-skip_NOTE_08-12-26.md`, still open); budget-processes flake note (investigate if it recurs).
+- Model: Opus only.
+
+---
+
+# Phase 06 close (09-12-26)
+
+Phase 06 ✅ VERIFIED: Stage 1 (28-11-26), Stage 2a (08-12-26), Stage 2b (08/09-12-26), each with owner User Confirmation, EVL PASS and CI green on main. AC-13 to AC-16 proven at the decided scope (unlocks, Bybit borrow, row 8 treasury; families without an approved source stated "not built"). Holder transfers released: `collector_jobs.py`, the R-4 job-list pin, the R-1 assertions, `CoinDetail.tsx` and `sources.json` rows carry only Phase 06's own lines; nothing is held by Phase 06 any more. Curation batches (B03 onward) continue outside the phase loop. Next phase: owner choice (07 Timeline is not yet enterable: its entry gate needs 05 VERIFIED; candidates 05 Headlines, B03 curation; 09 last).
