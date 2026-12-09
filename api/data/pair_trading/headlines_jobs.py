@@ -43,7 +43,7 @@ def _item(*, sid: str, lane: str, rec: dict, tags: list[HeadlineTag], event_type
         ends_at=rec.get("ends_at")).model_dump()
 
 
-def _announcement_items(sid: str, records: list[dict], rules, seen: str) -> list[dict]:
+def announcement_items(sid: str, records: list[dict], rules, seen: str) -> list[dict]:
     out = []
     for rec in records:
         tags = headline_tagging.tag(rec["title"], rec.get("source_tags") or [], rules, source_id=sid)
@@ -56,7 +56,7 @@ def _announcement_items(sid: str, records: list[dict], rules, seen: str) -> list
     return out
 
 
-def _status_items(sid: str, records: list[dict], rules, seen: str) -> list[dict]:
+def status_items(sid: str, records: list[dict], rules, seen: str) -> list[dict]:
     src = si.SOURCES[sid]
     coin = next((r for r in rules.coins if r.coin_id == src.coin_id), None)
     tags = [HeadlineTag(coin_id=coin.coin_id, symbol=coin.symbol, rule="source-tag",
@@ -65,7 +65,8 @@ def _status_items(sid: str, records: list[dict], rules, seen: str) -> list[dict]
                   scope="coin" if src.coin_id else "market-wide", rules=rules, seen=seen) for rec in records]
 
 
-def _store(items: list[dict], now: datetime, rules) -> int:
+def store_items(items: list[dict], now: datetime, rules) -> int:
+    """Cluster `items` against recent stored items, append, and write the tagging state; returns new items."""
     recent = headline_store.read(since=_iso(now - RECENT))
     batch = headline_dedupe.assign_stories(recent + items)
     new = headline_store.append(batch)
@@ -94,7 +95,8 @@ def _announcements(ctx: collector.Context) -> collector.JobResult:
     if not res.ok:
         return _fail(ctx, sid, at, res.reason, res.requests)
     rules = headline_tagging.load_rules()
-    return _done(ctx, sid, at, _store(_announcement_items(sid, res.records, rules, at), now, rules), res.requests)
+    return _done(ctx, sid, at, store_items(announcement_items(sid, res.records, rules, at), now, rules),
+                 res.requests)
 
 
 def _instruments(ctx: collector.Context) -> collector.JobResult:
@@ -116,7 +118,7 @@ def _instruments(ctx: collector.Context) -> collector.JobResult:
         headline_store.write_snapshot(name, {"at": at, "symbols": ab.merge_snapshot(prev_symbols, res.snapshot,
                                                                                     complete=res.complete)})
     rules = headline_tagging.load_rules()
-    new = _store(_announcement_items(sid, records, rules, at), now, rules) if records else 0
+    new = store_items(announcement_items(sid, records, rules, at), now, rules) if records else 0
     if failed:
         return _fail(ctx, sid, at, failed, requests)
     return _done(ctx, sid, at, new, requests, baseline=baseline)
@@ -134,7 +136,7 @@ def _status(sid: str):
                 headline_store.disable(sid, at, ab.FORMAT)
             return _fail(ctx, sid, at, res.reason, res.requests)
         rules = headline_tagging.load_rules()
-        return _done(ctx, sid, at, _store(_status_items(sid, res.records, rules, at), now, rules), res.requests)
+        return _done(ctx, sid, at, store_items(status_items(sid, res.records, rules, at), now, rules), res.requests)
     return run
 
 

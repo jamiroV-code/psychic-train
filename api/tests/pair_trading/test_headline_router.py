@@ -76,7 +76,7 @@ def test_coin_filter_and_empty_coin_carries_its_state(store):
 def test_pair_scope_when_long_and_short_are_given(store):
     body = client.get(URL, params={"long": "PEPE", "short": "SHIB"}).json()
     got = {i["id"]: i["pair_scope"] for i in body["items"]}
-    assert got == {"k1": "market-wide", "p1": "long-leg", "r1": "market-wide", "s1": "short-leg"}
+    assert got == {"k1": "market-wide", "p1": "long-leg", "r1": "both-legs", "s1": "short-leg"}
 
 
 @pytest.mark.parametrize("params,code", [({"coin": "QQQQ"}, 404), ({"coin": "bad coin!"}, 422),

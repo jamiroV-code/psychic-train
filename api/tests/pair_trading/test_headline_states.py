@@ -73,7 +73,8 @@ def _item(scope="coin", coins=("pepe",)):
 
 @pytest.mark.parametrize("scope,coins,want", [
     ("coin", ("pepe",), "long-leg"), ("coin", ("shiba-inu",), "short-leg"),
-    ("market-wide", ("pepe", "shiba-inu"), "market-wide"), ("coin", ("pepe", "shiba-inu"), "both-legs"),
+    ("market-wide", ("pepe", "shiba-inu"), "both-legs"), ("market-wide", ("pepe", "sui"), "long-leg"),
+    ("market-wide", ("sui", "aave"), "market-wide"), ("coin", ("pepe", "shiba-inu"), "both-legs"),
     ("coin", ("sui",), "unrelated"), ("coin", (), "unrelated"), ("market-wide", (), "market-wide")])
 def test_pair_scope_golden_cases(scope, coins, want):
     assert hl.pair_scope(_item(scope, coins), "pepe", "shiba-inu") == want

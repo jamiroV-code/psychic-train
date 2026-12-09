@@ -68,8 +68,8 @@ def coin_state(coin_id: str, lane: str | None, since: str, until: str,
 
 
 def pair_scope(item: HeadlineItem, long_id: str, short_id: str) -> str:
-    if item.scope == "market-wide":
-        return "market-wide"
+    """A tagged leg wins (a delisting batch naming the long leg reads `long-leg`); an untagged market-wide item
+    reads `market-wide`; anything else `unrelated`."""
     coins = {t.coin_id for t in item.coins}
     if long_id in coins and short_id in coins:
         return "both-legs"
@@ -77,7 +77,7 @@ def pair_scope(item: HeadlineItem, long_id: str, short_id: str) -> str:
         return "long-leg"
     if short_id in coins:
         return "short-leg"
-    return "unrelated"
+    return "market-wide" if item.scope == "market-wide" else "unrelated"
 
 
 def feed(coin_id: str | None, lane: str | None, since: str, until: str,
