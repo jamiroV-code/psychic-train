@@ -85,3 +85,27 @@ def test_classify_announcement():
     assert hl.classify_announcement("delistings", ["pepe", "sui"]) == ("delisting", "market-wide")
     assert hl.classify_announcement("maintenance_updates", []) == ("other", "market-wide")
     assert hl.classify_announcement("brand_new", []) == ("other", "coin")
+
+
+# Phase 05b step 10 (CR-P05-10): the official, publisher and protocol lanes have their own sources.
+def test_05b_lane_sources():
+    assert hl.LANE_SOURCES["official"] == ("sec-press", "sec-filings", "fed-press", "fed-speeches", "cftc-press",
+                                           "bls-latest", "ecb-press")
+    assert hl.LANE_SOURCES["publisher"] == ("gdelt-crypto", "rekt-news")
+    assert hl.LANE_SOURCES["protocol"] == ("github-releases", "github-advisories", "snapshot-governance")
+    assert set(hl.HEADLINE_SOURCES) == {s for ids in hl.LANE_SOURCES.values() for s in ids}
+    assert "sec-submissions" not in hl.HEADLINE_SOURCES                         # Q-B10: no job
+
+
+def test_official_lane_down_reads_source_unavailable_naming_only_its_sources():
+    headline_store.write_tagging_state("h", {"bitcoin": True})
+    _down(*hl.LANE_SOURCES["official"])
+    _ok(*hl.LANE_SOURCES["publisher"])
+    st = _state("bitcoin", "official")
+    assert st.state == "source-unavailable" and set(st.unavailable_sources) == set(hl.LANE_SOURCES["official"])
+    assert _state("bitcoin", "publisher").state == "no-headlines-in-period"
+
+
+def test_source_rows_cover_the_05b_families():
+    fams = {r.family for r in hl.source_rows(NOW, 10)}
+    assert {"official", "publisher", "protocol", "governance"} <= fams

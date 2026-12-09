@@ -51,7 +51,7 @@ def test_shape_sources_generated_at_and_default_period(store):
     assert body["generated_at"] == "2026-11-16T23:00:00Z" and body["refresh_default_seconds"] == 300
     assert {s["source_id"] for s in body["sources"]} >= {"bybit-announcements", "status-kraken",
                                                          "okx-announcements"}
-    assert {s["family"] for s in body["sources"]} == {"announcements", "service-status"}
+    assert {"announcements", "service-status"} <= {s["family"] for s in body["sources"]}          # + 05b families
     assert [i["id"] for i in body["items"]] == ["k1", "p1", "r1", "s1"]          # `old` is outside 7 days
     assert body["last_collected_at"] == AT and body["coin"] is None and body["chart_health"] is None
     assert all(i["pair_scope"] is None for i in body["items"])
@@ -90,3 +90,18 @@ def test_the_request_calls_no_source(store, monkeypatch):
     from api.data.pair_trading import announcements_bybit
     monkeypatch.setattr(announcements_bybit, "gated_get", lambda *a, **k: pytest.fail("a request called a source"))
     assert client.get(URL).status_code == 200
+
+
+# Phase 05b step 10: the new lanes filter; an official market-wide item reads `market-wide` for a pair.
+def test_05b_lanes_filter_and_official_market_wide_pair_scope(store):
+    headline_store.append([{**_item("o1", lane="exchange-announcement", scope="market-wide"), "lane": "official",
+                            "publisher_id": "sec-press", "event_type": None},
+                           {**_item("g1", coins=[("pepe", "PEPE")]), "lane": "protocol",
+                            "publisher_id": "github-releases", "event_type": None}])
+    assert [i["id"] for i in client.get(URL, params={"lane": "official"}).json()["items"]] == ["o1"]
+    assert [i["id"] for i in client.get(URL, params={"lane": "protocol"}).json()["items"]] == ["g1"]
+    assert client.get(URL, params={"lane": "publisher"}).json()["items"] == []
+    got = {i["id"]: i["pair_scope"] for i in client.get(URL, params={"long": "PEPE", "short": "SHIB"}).json()["items"]}
+    assert got["o1"] == "market-wide" and got["g1"] == "long-leg"
+    fams = {s["family"] for s in client.get(URL).json()["sources"]}
+    assert {"official", "publisher", "protocol"} <= fams
