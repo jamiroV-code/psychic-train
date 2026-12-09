@@ -1,10 +1,11 @@
 """Owner-PC probe (Phase 05a Step K): one read-only call per 05a host on a data copy, 8 in total; zero network here."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import httpx
 import pytest
 
-from api.data import cache
 from api.data.pair_trading import budget, collector
 from api.scripts import pair_trading_probe_headlines as probe
 
@@ -39,6 +40,6 @@ def test_eight_calls_one_per_host_through_the_ledger():
 
 def test_refuses_the_real_cache_root_and_a_missing_copy(tmp_path):
     with pytest.raises(SystemExit, match="REFUSING"):
-        probe.main(["--cache-root", str(cache.DEFAULT_CACHE_ROOT)])
+        probe.main(["--cache-root", str(Path(probe.__file__).resolve().parents[2] / "api" / "data" / "cache")])
     with pytest.raises(SystemExit, match="REFUSING"):
         probe.main(["--cache-root", str(tmp_path / "missing")])
