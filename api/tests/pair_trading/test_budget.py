@@ -317,3 +317,53 @@ def test_waiters_take_freed_slots_in_arrival_order(shares, clock):
         real_sleep(s)
     g = budget.acquire("fast.example", 1, caller="a", timeout_s=10.0, clock=clock, sleep=sleep)
     assert isinstance(g, budget.Grant) and budget._read("fast.example")["queue"] == []
+
+
+def test_a_waiter_that_wakes_just_past_its_deadline_keeps_its_reserved_slot(shares, clock):
+    """A waiter whose sleep ends a moment after its deadline (scheduler overshoot) must not lose the slot it queued
+    for to a process that re-acquires in a tight loop (Linux CI: one child got no grant in 5 s)."""
+    for i in range(10):                                            # one slot frees at T0 + 5, nine at T0 + 6
+        clock.t = T0 + (0 if i == 0 else 1)
+        assert isinstance(_acq(clock, "fast.example"), budget.Grant)
+    clock.t = T0 + 4.9
+    seen = []
+
+    def overshoot(s):
+        clock.t += s + 0.002                                       # woke 2 ms late, past its own deadline
+        seen.append(budget.acquire("fast.example", 1, caller="b", timeout_s=0.0, clock=clock, sleep=clock.sleep))
+    g = budget.acquire("fast.example", 1, caller="a", timeout_s=0.1 + 1e-3, clock=clock, sleep=overshoot)
+    assert isinstance(seen[0], budget.Refused)                     # the newcomer did not jump the waiter
+    assert isinstance(g, budget.Grant)
+    assert budget._read("fast.example")["queue"] == []
+
+
+def test_a_waiter_that_raises_after_queueing_removes_its_entry(shares, clock):
+    for i in range(10):                                            # one slot frees at T0 + 5, nine at T0 + 6
+        clock.t = T0 + (0 if i == 0 else 1)
+        assert isinstance(_acq(clock, "fast.example"), budget.Grant)
+    clock.t = T0 + 4.9
+
+    def boom(s):
+        raise RuntimeError("interrupted while waiting")
+    with pytest.raises(RuntimeError, match="interrupted"):
+        budget.acquire("fast.example", 1, caller="a", timeout_s=1.0, clock=clock, sleep=boom)
+    assert budget._read("fast.example")["queue"] == []
+    clock.t = T0 + 5.01
+    assert isinstance(_acq(clock, "fast.example"), budget.Grant)  # a second caller is not held up
+
+
+def test_a_lock_timeout_after_queueing_raises_without_a_second_lock_wait(shares, clock, monkeypatch):
+    for _ in range(10):
+        assert isinstance(_acq(clock, "fast.example"), budget.Grant)
+    clock.t = T0 + 4.9
+    locked = []
+
+    def lock_times_out(self):
+        locked.append(self.path)
+        raise TimeoutError("budget: lock held")
+
+    def sleep(s):                                                  # queued; the next lock attempt times out
+        monkeypatch.setattr(budget._Lock, "__enter__", lock_times_out)
+    with pytest.raises(TimeoutError):
+        budget.acquire("fast.example", 1, caller="a", timeout_s=1.0, clock=clock, sleep=sleep)
+    assert len(locked) == 1                                        # no cleanup lock wait delays the error
