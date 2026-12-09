@@ -3,7 +3,7 @@ name: research:step-05-backtest-engine-spec
 description: "Step 5 SPEC of the quant-platform roadmap: Tier-1 vectorized Polars + NumPy replay engine in mysite-research-worker, exact causal multi-frequency clock alignment with direction.py lane parity, rejection of non-causal inputs, Hyperliquid perp accounting (Tier-0 fees, impact-spread slippage ladder, hourly funding, tiered isolated-margin liquidation, integer 3-way PnL identity), single-asset and BTC-beta-hedged baskets, and the Step 5 hard exit gate."
 keywords: step 5, backtest, tier 1, polars, numpy, research worker, causal clock, t_decision, as_of, staleness, lane parity, direction.py, history.sqlite3, hyperliquid, funding, impact spread, slippage ladder, breakeven, liquidation, maintenance margin, margin tiers, pnl decomposition, beta hedge, basket, canary
 date: 09-12-26
-revision: r2 (09-12-26) — owner review r1 (2 CRITICAL, 3 HIGH, 1 MEDIUM) patched; Q1 = A and Q2 = A decided; see "Review log"
+revision: r3 (09-12-26) — liquidation clamp (`max(0, ·)`, `bankruptcy_credit`) added; r2: owner review r1 (2 CRITICAL, 3 HIGH, 1 MEDIUM) patched; Q1 = A and Q2 = A decided; see "Review log"
 status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). Owner review r1 PASS WITH PATCHES; all six patches applied in r2. No PLAN, no code. Depends on Step 1 (VALIDATED-DRAFT, branch claude/quant-step1-specs) and on D-40 approval (governance-d39-d42-draft.md).
 ---
 
@@ -293,9 +293,12 @@ ledger's own equity.
   if `high(h) ≥ liq` (inclusive), filled at `liq`. Within a constant-position segment `p_avg` is fixed and `M` changes
   only by funding, so `liq` is vectorized with a `cumsum` of `funding_h`.
 - On liquidation: price PnL to the liquidation fill, taker fee plus `m`-scaled slippage on its notional, then
-  the close follows transition (ii) with `ρ = 1` at reference `liq` (or the gap open). Under `backstop_forfeit`
-  (default, conservative) the amount that close would return to `F`, the leg's residual equity `M + R` after fee and
-  slippage, is booked as `liquidation_penalty` instead; `market_return` returns it to `F`. Basket: all legs close at that bar (taker). Then flat until the next `t_k`. The
+  the close follows transition (ii) with `ρ = 1` at reference `liq` (or the gap open). Let `X = M + R` be the leg's
+  residual equity after the liquidation fill, fee and slippage. **Isolated loss is capped at the leg:**
+  `liquidation_penalty = max(0, X)` under `backstop_forfeit` (default, conservative; nothing returns to `F`);
+  `market_return` returns `max(0, X)` to `F` instead. If `X < 0` (a gap open beyond the bankruptcy price), the
+  shortfall `bankruptcy_credit = −X > 0` is booked so that `F` and every other leg are untouched (the venue's
+  insurance fund / ADL absorbs it), flagged `beyond-bankruptcy`. Neither amount is ever negative. Basket: all legs close at that bar (taker). Then flat until the next `t_k`. The
   position is fully liquidated even above 100 000 USDC, flagged `partial-liquidation-not-modelled`. Equity `≤ 0`
   ends the run (`ruined`).
 - Bars are trade-price OHLC from the Hyperliquid perp, used as a mark proxy (`mark-proxy` flag). Wicks usually
@@ -304,14 +307,15 @@ ledger's own equity.
 ### d4. Integer ledger and 3-way decomposition
 
 - Every entry `(ts, leg, kind, amount)` is computed in float64 and rounded once (`rint`, half-even) to **int64
-  micro-USDC**. `kind ∈ {price, funding_hl, funding_fallback, fee, slippage, liquidation_penalty}`. Price entries per
+  micro-USDC**. `kind ∈ {price, funding_hl, funding_fallback, fee, slippage, liquidation_penalty, bankruptcy_credit}`. Price entries per
   leg per hour: `q_h · (open(h+1) − open(h))`, where `q_h` is the position after the fills at `open(h)`. **Every `price`
   entry is marked against reference prices** (`open(h)`, the liquidation fill `liq` or gap open, and the last bar's
   close as terminal mark), never against `p_fill`; a liquidation bar books `q_h · (liq − open(h))` and nothing after.
   Slippage appears only as `kind = 'slippage'` = `|Δq|·open(h)·ψ`, fees only as `kind = 'fee'` = `|Δq|·p_fill·φ`, so
   Price PnL is pure zero-slippage mark-to-market.
 - **Price PnL** = Σ price. **Funding Carry PnL** = Σ funding_*. **Fee/Slippage Drag** = −Σ(fee + slippage +
-  liquidation_penalty). Equity is the cumulative sum of the integer ledger. The identity
+  liquidation_penalty) + Σ bankruptcy_credit (both `≥ 0` per entry; the credit only offsets a price loss beyond the
+  isolated margin). Equity is the cumulative sum of the integer ledger. The identity
   `E_T − E_0 == PricePnL + FundingPnL + Drag` is asserted with **integer equality** per leg and in total at the end of
   every run (`LedgerIdentityError` otherwise). At every hour the float margin state is cross-checked against the
   ledger: `|(F + Σ E_leg(open(h))) − E_ledger(h)| ≤ 1 micro-USDC × ledger rows so far` (`MarginStateError`
@@ -412,7 +416,7 @@ under test; clean `main` baseline (D-28).
 | G9 Entry timing | `test_clock.py` | 10 000 randomized `(decision_time, latency, twap)` cases: every fill `f > t_k` and `f ≥` every used knowledge time; N1 raises `LookaheadError`. |
 | G10 Accounting identity | `test_ledger.py` | ≥ 500 randomized runs (long/short, TWAP, liquidations, fallback funding, baskets): integer `E_T − E_0 == Price + Funding + Drag` per leg and in total, 0 exceptions. Golden: long 1 BTC for 3 h with fixed opens and rates matches hand-computed micro-USDC exactly. Golden slippage: one round trip with `ψ > 0` books slippage exactly once (Price PnL equals the zero-slippage reference run; Drag grows by exactly `Σ|Δq|·open·ψ` plus the fee difference). Margin-state cross-check holds at every hour of every run. Golden TWAP: 4 slices from `q_start = 0` to `N` give 4 equal `Δq` and final `q = N / open(h₀)`; scale-in, partial reduce and flip each match hand-computed `(q, p_avg, M, F)`. |
 | G11 Funding | `test_funding.py` | Golden Hyperliquid hourly replay exact; one 8h event spread over 8 hours sums to the event amount (designed values, integer-exact); a Hyperliquid rate of 0.0051 raises; an interval of 3 h raises; no interest added (golden); an open position across a missing hour ⇒ `funding-gap`; flat across it ⇒ no error. |
-| G12 Liquidation | `test_margin.py` | 10 000 random cases: the docs formula and the closed form agree within relative error ≤ 1e-12 in tier 0 and tier 1 (with deduction); the tier chosen is consistent; trigger is inclusive at `low == liq` / `high == liq`; gap-open liquidation fills at the open; flat after; `backstop_forfeit` books exactly the residual `M + R`. Golden funding sign: a long paying positive funding over 24 h has `M` lowered by exactly `Σ q·ô·r` and its `liq` strictly **higher** (closer to the market) than with zero funding; a short paying negative funding moves its `liq` strictly lower. |
+| G12 Liquidation | `test_margin.py` | 10 000 random cases: the docs formula and the closed form agree within relative error ≤ 1e-12 in tier 0 and tier 1 (with deduction); the tier chosen is consistent; trigger is inclusive at `low == liq` / `high == liq`; gap-open liquidation fills at the open; flat after; `backstop_forfeit` books exactly `max(0, M + R)`. Golden beyond-bankruptcy: a gap open past the bankruptcy price gives `liquidation_penalty = 0`, `bankruptcy_credit = −(M + R) > 0`, `F` and other legs bit-identical to the pre-liquidation state, account equity loss exactly the leg's `M` before the bar plus nothing more, and the integer identity still holds; a planted unclamped variant fails red. Golden funding sign: a long paying positive funding over 24 h has `M` lowered by exactly `Σ q·ô·r` and its `liq` strictly **higher** (closer to the market) than with zero funding; a short paying negative funding moves its `liq` strictly lower. |
 | G13 Ladder and breakeven | `test_costs.py` | All 6 cells present; with no liquidation, net PnL is monotone (taker 1x ≥ 1.5x ≥ 2x; maker ≥ taker at equal `m`); breakeven is tested on a **`fixed_notional`, no-liquidation** fixture: rerunning with `ψ = 0` and `φ = c*_bps / 2 / 10⁴` per side gives `|net| ≤` (ledger rows) micro-USDC; a `compounding` run reports `c*_bps` flagged `first-order`. |
 | G14 Basket | `test_basket.py` | BTC hedge notional equals `−b · G_eff · E_k` with `G_eff = G/(1+|b|)`; total gross notional equals `G · E_k` and total isolated margin `≤ E_k` at `G = L` with `|b| > 0` (no `margin-capped` fills); `β_i` equals the Pair Trading definition on the fixture `[POST-MERGE SYNC]`; any missing `β_i` ⇒ flat; one leg liquidated ⇒ all legs closed in that bar. |
 | G15 Determinism | `test_determinism.py` + PC rerun | Two runs of the same spec give the same `run_digest` and byte-identical artifacts (Linux CI, and twice on the PC). |
@@ -452,3 +456,4 @@ tiers (`maintenance_margin = notional · mmr − deduction`, BTC 40x/20x at 150M
 | 5 | G13 breakeven rerun fails under compounding (HIGH) | (d1) `c*_bps` labelled first-order uncompounded; `sizing.mode = fixed_notional` added; G13 tested on a fixed-notional, no-liquidation fixture. |
 | 6 | G16 2019–2026 1h benchmark impossible on real Hyperliquid data (MEDIUM) | G16 runs on a synthetic seeded lake fixture; data contract notes the ≈ 208-day 1h depth and the 2023 start. |
 | — | Q1, Q2 | Both A: manual read-only `backtest_parity.py`; `lake_perp_mirror` as a Step 1 addendum. |
+| r3 | Edge case (owner, 09-12-26): gap beyond bankruptcy could make `liquidation_penalty` negative or drain `F` | (d3) `liquidation_penalty = max(0, X)`, new `bankruptcy_credit = max(0, −X)` kind in Drag; G12 golden + planted unclamped variant. |
