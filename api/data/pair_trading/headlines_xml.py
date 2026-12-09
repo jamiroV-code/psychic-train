@@ -115,7 +115,8 @@ def _atom(feed: ET.Element) -> list[dict]:
 def parse(body: bytes) -> list[dict]:
     """RSS 2.0 or Atom bytes -> allow-listed records; raises `FeedRejected`."""
     check_size(len(body))
-    if _FORBIDDEN.search(body):
+    # A NUL byte means a wide encoding (UTF-16/32), where the byte search cannot see `<!DOCTYPE`: rejected too.
+    if b"\x00" in body or _FORBIDDEN.search(body):
         raise FeedRejected(HAS_DOCTYPE)
     try:
         root = ET.fromstring(body)

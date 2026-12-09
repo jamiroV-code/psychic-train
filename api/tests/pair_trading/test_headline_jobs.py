@@ -281,7 +281,8 @@ def test_feed_format_failure_latches_and_rate_limit_elsewhere_does_not():
 
 def test_missing_user_agent_does_not_latch():
     clock, fake, st = Clock(T0), Fake(), []
-    fake.feeds["bls-latest"] = hf.FeedResult(False, "source_unavailable", 0, cause=hf.UA_MISSING)
+    # The JSON adapter marks every cause (UA_MISSING included) as `format_failed`; the job must still not latch.
+    fake.feeds["bls-latest"] = hf.FeedResult(False, "source_unavailable", 0, format_failed=True, cause=hf.UA_MISSING)
     assert not _job("bls-latest").run(_ctx(clock, fake, st)).ok and headline_store.disabled("bls-latest") is None
 
 

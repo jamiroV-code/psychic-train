@@ -953,3 +953,33 @@ Gate: PASS
 - **Q-B3 final repos (10):** bitcoin/bitcoin, ethereum/go-ethereum, anza-xyz/agave, OffchainLabs/nitro, MystenLabs/sui, near/nearcore, ava-labs/avalanchego, IntersectMBO/cardano-node, paritytech/polkadot-sdk, smartcontractkit/chainlink.
 - **Q-B4 final spaces (3):** aave.eth, uniswapgovernance.eth, arbitrumfoundation.eth.
 - `SEC_EDGAR_USER_AGENT` is a Windows user env var; its value and any e-mail never enter the repo, logs or outputs; tests use a fake value.
+
+## EVL + Review (Phase 05b, 09-12-26)
+
+Independent EVL + review (Opus) of `e1c77c38..3f2c7a62` on branch `claude/pair-trading-p05b` (PR #276), plus the EVL commit below. No network from tests; worktree only; the `SEC_EDGAR_USER_AGENT` value was never read or printed.
+
+**Deviations (Main rulings):**
+
+- D-P05b-1: the stale "no `pt-headline*` element" assertions in `web/e2e/pair-trading-screen.spec.ts` (line 132) and `pair-trading-pair.spec.ts` (line 154) are narrowed to the still-unbuilt elements (`pt-ratio`, `pt-evidence`), and both specs now assert the headlines block exists (`pt-headlines` count 1). Same pattern as Phases 04/08.
+- D-P05b-2: `web/playwright.config.ts` `testMatch` gains `pair-trading-headlines.spec.ts` (one line).
+- Numeric E2E diffs from EXECUTE (spread 2.09 vs 2.10, BTC 1 h -17.26 vs -17.37): in the EVL both the head and the base `916f1a58` (temporary worktree, same command) passed `pair-trading-pair` + `pair-trading-screen`; the drift follows the seed's run time, not 05b. Not fixed here; backlog `backlog/e2e-seed-time-of-day-drift_NOTE_09-12-26.md`.
+
+**Gates:**
+
+- G2 (guards, no-verdict, sources gate, budget, collector) + the 05b files touched by the fixes: 416 passed.
+- G3 `api/tests/tooling_guards` + `api/tests/pair_trading`: 1605 passed, 1 skipped, 9 deselected, 0 failed (run started before the two fixes; the fix files and G2 re-ran green after them).
+- G4 full API: PR CI `api — pytest` on the final head, checked before merge.
+- G5 vitest 976 passed / 102 files; G6 tsc rc 0; G7 islands rc 0; next build rc 0.
+- G8 E2E `COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0`: the full suite ran (164); all 46 Pair Trading tests passed (headlines 4, screen 22, pair 9, supply 11) including the narrowed ones; 1 failure outside Pair Trading (`chart-comparison.spec.ts:51` /equities Paper toggle hydration timeout; not in the 05b diff).
+- G9 secret scan on `git diff 916f1a58 -- api web`: nothing (env name only; tests use a fake UA). G10: `budget.py`, `collector.py`, `collector_jobs.py`, `dataset_registry.py`, `supervisor_adapters.py`, `.github`, `deploy`, `pyproject.toml`, `uv.lock`, guard files, `pairs.spec.ts` diff empty; `pair-trading.css` additions only, no colour literal; every 05b-touched file LF.
+
+**Review:**
+
+- XML: size cap (Content-Length + stream, 2 MB), DOCTYPE/ENTITY rejected before parse, stdlib expat, RSS/Atom allow-list: as contracted, except EVL-05b-1. Budget path every call: `ctx.permits` -> UA check -> `gated_client` -> `acquire` -> request -> `report` in `finally`. GDELT 900 s, 429 -> 24 h marker; CFTC on; Arbitrum notices shape keeps name/url/times/page status (`message` not read); Optimism `pending` + `FORMAT_DISABLED`. Status reasons are closed codes only (CR-P05-17); causes go to marker/log/tests. UI: per-lane `<ChartStatus />`, tokens only, one CoinGecko attribution (layout unchanged), guard files untouched (not tripped). AC-11 fixture is a synthetic development sample (the real 500-title evaluation sample is post-merge, section 6). The `optimism` ordinary-word change (name fires only through its supporting phrases) is correct and killed by mutation.
+- EVL-05b-1 (Medium, fixed): a UTF-16/32 body spells `<!DOCTYPE` with NUL bytes, so the byte search missed it and expat expanded a declared entity (reproduced). `headlines_xml.parse` now rejects any body with a NUL byte (`feed-has-doctype`). Test: `test_wide_encoding_cannot_hide_a_doctype` (3 encodings).
+- EVL-05b-2 (Low, fixed): the Arbitrum notice `url` became an outbound `href` with no http(s) check; now `http_url(notice)` or the page link. Test: `test_notice_link_must_be_http`.
+- `all-data-sources.md`: the step-18 section "Pair Trading headline sources (Phase 05)" written.
+
+**Mutation testing (31 mutants: XML guard, size cap, allow-list, UA, 304, stop reasons, budget refusal, validators, GDELT latch/cadence, UA-missing latch, marker expiry, Optimism off, market-wide rule, message/severity drop, Snapshot spaces, GDELT timespan, ordinary-word rules):** 25 killed, 6 survived: size boundary, Atom link without `rel`, Content-Length check, stream cap (the parser's own cap still rejected, so reading was unbounded in memory), UA-missing latch (JSON path), `ctx.permits` (equivalent: `sources.gated_client` repeats the check). Tests added; re-run: 5 killed, 1 equivalent.
+
+EVL: PASS

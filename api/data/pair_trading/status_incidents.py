@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 
 import httpx
 
+from api.data.pair_trading import headlines_xml as hx
 from api.data.pair_trading.announcements_bybit import FORMAT, REASONS, body_keys, gated_get
 
 
@@ -99,7 +100,7 @@ def _summary_v3_notices(body: dict) -> list[dict] | None:
         if not isinstance(n, dict):
             return None
         name, created = n.get("name"), _iso(n.get("createdAt"))
-        url = n.get("url") or page.get("url")
+        url = hx.http_url(n.get("url")) or hx.http_url(page.get("url"))
         if not (isinstance(name, str) and name.strip() and created and isinstance(url, str) and url):
             return None
         out.append({"title": name, "url": url, "published_at": created, "updated_at": _iso(n.get("updatedAt")),

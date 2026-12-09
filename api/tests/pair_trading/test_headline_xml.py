@@ -63,6 +63,14 @@ def test_oversize_rejected():
         hx.parse(b"<rss>" + b" " * hx.MAX_FEED_BYTES + b"</rss>")
     assert e.value.cause == hx.TOO_LARGE
     assert hx.MAX_FEED_BYTES == 2_000_000
+    hx.check_size(hx.MAX_FEED_BYTES)                       # exactly at the cap is accepted
+
+
+def test_atom_link_without_rel_is_the_alternate_link():
+    body = (b"<feed xmlns='http://www.w3.org/2005/Atom'><entry><id>i</id><title>t</title>"
+            b"<link rel='self' href='https://a.example/self'/><link href='https://a.example/page'/>"
+            b"<updated>2026-12-01T10:00:00Z</updated></entry></feed>")
+    assert hx.parse(body)[0]["url"] == "https://a.example/page"
 
 
 @pytest.mark.parametrize("body", [b"<rss><channel>", b"<html><body/></html>", b"", b"{\"a\": 1}"])
@@ -87,3 +95,15 @@ def test_title_capped_and_non_http_link_dropped():
             "</item></channel></rss>").encode()
     recs = hx.parse(body)
     assert len(recs) == 1 and len(recs[0]["title"]) == hx.TITLE_MAX == 300
+
+
+@pytest.mark.parametrize("enc", ["utf-16", "utf-16-be", "utf-32"])
+def test_wide_encoding_cannot_hide_a_doctype(enc):
+    # EVL-05b-1: a UTF-16/32 body spells `<!DOCTYPE` with NUL bytes between the letters, so the byte search
+    # missed it and expat expanded the declared entity. Wide encodings are rejected before parse.
+    body = (f'<?xml version="1.0" encoding="{enc.upper()}"?><!DOCTYPE r [<!ENTITY a "PLANTED">]>'
+            "<rss><channel><item><title>&a;</title><link>https://a.example/1</link>"
+            "<pubDate>Mon, 07 Dec 2026 14:30:00 GMT</pubDate></item></channel></rss>").encode(enc)
+    with pytest.raises(hx.FeedRejected) as exc:
+        hx.parse(body)
+    assert exc.value.cause == hx.HAS_DOCTYPE

@@ -191,6 +191,26 @@ def test_oversize_by_content_length_or_stream_is_rejected(tmp_path, monkeypatch)
     assert (res.ok, res.cause) == (False, hx.TOO_LARGE)
 
 
+def test_oversize_stops_reading_at_the_cap():
+    # EVL-05b mutation survivors: the adapter must stop at Content-Length or at the cap, not read everything.
+    pulled = []
+
+    class Endless(httpx.SyncByteStream):
+        def __iter__(self):
+            for _ in range(hx.MAX_FEED_BYTES // 65536 + 50):
+                pulled.append(1)
+                yield b" " * 65536
+
+    with pytest.raises(hx.FeedRejected):
+        hf._read_capped(httpx.Response(200, stream=Endless()))
+    assert len(pulled) <= hx.MAX_FEED_BYTES // 65536 + 1
+    pulled.clear()
+    with pytest.raises(hx.FeedRejected):
+        hf._read_capped(httpx.Response(200, headers={"content-length": str(hx.MAX_FEED_BYTES + 1)},
+                                       stream=Endless()))
+    assert pulled == []
+
+
 def test_github_releases_one_budgeted_request_per_repo_with_repo_source_tag(tmp_path, monkeypatch):
     _approve(tmp_path, monkeypatch, "github-releases")
     ledger = Ledger()

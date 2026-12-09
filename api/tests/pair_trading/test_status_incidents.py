@@ -96,6 +96,15 @@ def test_summary_v3_notices_shape_from_the_05b_probe(tmp_path, monkeypatch):
     assert "never stored" not in repr(res.records)
 
 
+def test_notice_link_must_be_http(tmp_path, monkeypatch):
+    # EVL-05b-2: the notice link becomes an outbound href; a non-http link falls back to the page's own link.
+    _approve(tmp_path, monkeypatch, "status-arbitrum")
+    body = {"page": {"url": "https://status.arbitrum.io", "status": "UP"}, "generalNotices": [
+        {"id": "1", "name": "n", "url": "javascript:alert(1)", "createdAt": "2026-12-09T09:00:00Z"}]}
+    res = si.fetch(_ctx(Ledger()), "status-arbitrum", client_factory=lambda: _client(200, body))
+    assert res.ok and res.records[0]["url"] == "https://status.arbitrum.io"
+
+
 def test_the_research_active_incidents_shape_is_no_longer_assumed(tmp_path, monkeypatch):
     _approve(tmp_path, monkeypatch, "status-arbitrum")
     body = {"page": {"url": "https://status.arbitrum.io"}, "activeIncidents": [
