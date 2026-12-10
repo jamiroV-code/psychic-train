@@ -72,13 +72,29 @@ def _validate(doc, known: dict[str, sources.SourceRow] | None = None) -> Registr
     return reg
 
 
+_LOADED: dict[tuple[Path, bytes], tuple[frozenset[str], Registry]] = {}
+
+
 def load_registry(rows: dict[str, sources.SourceRow] | None = None) -> Registry:
+    """The validated registry, kept per path, file bytes and the known source ids it was checked against."""
     p = path()
     try:
-        doc = json.loads(p.read_text(encoding="utf-8"))
+        raw = p.read_bytes()
+        key = (p, raw)
+        doc = None if key in _LOADED else json.loads(raw.decode("utf-8"))
     except (OSError, ValueError) as exc:
         raise IdentityError(f"identity: cannot read {p}: {exc}") from exc
-    return _validate(doc, rows)
+    known = sources.load() if rows is None else rows
+    hit = _LOADED.get(key)
+    if hit is not None and hit[0] == frozenset(known):
+        return hit[1]
+    if doc is None:
+        doc = json.loads(raw.decode("utf-8"))
+    if len(_LOADED) > 8:
+        _LOADED.clear()
+    reg = _validate(doc, known)
+    _LOADED[key] = (frozenset(known), reg)
+    return reg
 
 
 def _entry(reg: Registry, coin_id: str | None) -> CoinIdentity | None:

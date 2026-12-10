@@ -86,7 +86,8 @@ describe("LegEvidencePanel", () => {
     expect(within(long).getByTestId("pt-leg-evidence-long-unlocks")).toHaveTextContent("0.42% of circulating supply");
     expect(within(long).getByTestId("pt-leg-evidence-long-headlines")).toHaveTextContent("Bybit · 2026-12-08 10:00 UTC");
     expect(within(long).getByTestId("pt-leg-evidence-long-narrative")).toHaveTextContent("Memes (primary)");
-    expect(within(long).getByTestId("pt-evidence-borrow-bybit-margin")).toHaveTextContent("per-account borrow cap");
+    // The supply block loads its document in an effect (a resolved promise), after the leg itself is on screen.
+    expect(await within(long).findByTestId("pt-evidence-borrow-bybit-margin")).toHaveTextContent("per-account borrow cap");
   });
 
   it("the uncovered leg states every block's reason, never an empty box", async () => {

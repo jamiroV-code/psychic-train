@@ -10,8 +10,10 @@ found across a gap is dated on the later archive day, never on a day inside the 
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+from types import MappingProxyType
 
 from api.data.pair_trading import supply_archive, unlock_schedules
 from api.models.pair_trading.supply import ArchiveGap, RevisionValue, UnlockRevision
@@ -24,7 +26,7 @@ _RULE_NUMBERS = ("initial_rate_percent", "yearly_change_percent", "floor_rate_pe
 @dataclass(frozen=True)
 class Snapshot:
     day: date
-    row: dict                      # the manifest row of the coin that day ({} when the coin is not listed)
+    row: Mapping                   # the manifest row of the coin that day ({} when the coin is not listed); read-only
     entry: dict | None             # parsed schedule member, None without a member
 
 
@@ -32,24 +34,44 @@ def archive_days(until: date) -> list[date]:
     return [d for d in supply_archive.dates(CURATED) if d <= until]
 
 
+_PARSED: dict[bytes, Mapping] = {}     # archived member bytes -> parsed coins map; members never change once written
+_EMPTY: Mapping = MappingProxyType({})
+
+
+def _frozen(v):
+    """A read-only view of parsed JSON (mappings as `MappingProxyType`, lists as tuples): the cached manifest is
+    shared by every caller, so none can change it."""
+    if isinstance(v, dict):
+        return MappingProxyType({k: _frozen(x) for k, x in v.items()})
+    if isinstance(v, list):
+        return tuple(_frozen(x) for x in v)
+    return v
+
+
+def _coins(raw: bytes) -> Mapping:
+    hit = _PARSED.get(raw)
+    if hit is None:
+        try:
+            hit = _frozen(json.loads(raw).get("coins") or {})
+        except ValueError:
+            hit = _EMPTY
+        if len(_PARSED) > 256:
+            _PARSED.clear()
+        _PARSED[raw] = hit
+    return hit
+
+
 def snapshot(coin_id: str, d: date) -> Snapshot:
     day = supply_archive.read_day(CURATED, d)
-    try:
-        manifest = json.loads(day.members.get("manifest.json", b"{}"))
-    except ValueError:
-        manifest = {}
-    row = (manifest.get("coins") or {}).get(coin_id) or {}
+    row = _coins(day.members.get("manifest.json", b"{}")).get(coin_id) or _EMPTY
     raw = day.members.get(f"schedules/{coin_id}.json")
     entry = unlock_schedules.parse_bytes(raw)[0] if raw is not None else None
     return Snapshot(d, row, entry)
 
 
-def manifest(d: date) -> dict[str, dict]:
-    try:
-        doc = json.loads(supply_archive.read_day(CURATED, d).members.get("manifest.json", b"{}"))
-    except ValueError:
-        return {}
-    return doc.get("coins") or {}
+def manifest(d: date) -> Mapping[str, Mapping]:
+    """The coins map of the day's manifest, read-only."""
+    return _coins(supply_archive.read_day(CURATED, d).members.get("manifest.json", b"{}"))
 
 
 def effective(s: Snapshot) -> bool:

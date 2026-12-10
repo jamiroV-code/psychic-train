@@ -18,7 +18,7 @@ from datetime import date, datetime, timedelta, timezone
 from api.analytics.chart_health import chart_health_for_status
 from api.analytics.pair_trading import conditions, governance, headlines, supply
 from api.analytics.pair_trading.screen import narrative_filter
-from api.data.pair_trading import headline_store, sources
+from api.data.pair_trading import headline_store, sources, supply_archive
 from api.data.pair_trading import universe as universe_data
 from api.models.pair_trading.common import Sourced
 from api.models.pair_trading.headlines import CoverageGap, LaneCoverage
@@ -166,6 +166,7 @@ def _sources(now: datetime, total: int):
     return sources.status_rows(total=total, covered={}, now=now, rows=rows)
 
 
+@supply_archive.read_scope()
 def compose(start: str, end: str, long: str | None, short: str | None, narr: list[str], kinds: list[str] | None,
             *, now: datetime, universe: universe_data.PairUniverse | None = None,
             range_default: bool = False) -> TimelineResponse:

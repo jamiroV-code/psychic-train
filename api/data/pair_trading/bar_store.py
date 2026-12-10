@@ -169,13 +169,21 @@ def _normalize(rows) -> pd.DataFrame:
     return f
 
 
-def _read_files(files: list[Path], where: str = "", params: list | None = None) -> pd.DataFrame:
+def _query_files(conn, files: list[Path], where: str, params: list | None) -> pd.DataFrame:
+    return conn.execute("SELECT * REPLACE (ts_open::TIMESTAMP AS ts_open, fetched_at::TIMESTAMP AS fetched_at) "
+                        f"FROM read_parquet(?) {where} ORDER BY ts_open",
+                        [[str(p) for p in files], *(params or [])]).df()
+
+
+def _read_files(files: list[Path], where: str = "", params: list | None = None, conn=None) -> pd.DataFrame:
+    """`conn`: a caller's open connection to reuse (one connect per read, not per query)."""
     if not files:
         return pd.DataFrame(columns=COLUMNS)
-    with _connect() as conn:
-        f = conn.execute("SELECT * REPLACE (ts_open::TIMESTAMP AS ts_open, fetched_at::TIMESTAMP AS fetched_at) "
-                         f"FROM read_parquet(?) {where} ORDER BY ts_open",
-                         [[str(p) for p in files], *(params or [])]).df()
+    if conn is None:
+        with _connect() as own:
+            f = _query_files(own, files, where, params)
+    else:
+        f = _query_files(conn, files, where, params)
     for c in ("ts_open", "fetched_at"):
         f[c] = pd.to_datetime(f[c], utc=True)
     f["trade_count"] = f["trade_count"].astype("Int64")
@@ -441,14 +449,15 @@ def read_bars(coin_id: str, interval: str, start, end, *, source_id: str | None 
     with _connect() as conn:
         first, = conn.execute("SELECT min(ts_open)::TIMESTAMP FROM read_parquet(?)",
                               [[str(p) for p in files]]).fetchone()
-    step = STEP_S[interval]
-    first_bar = pd.Timestamp(first, tz="UTC")
-    if interval != base:
-        first_bar = first_bar.ceil(f"{step}s")
-        lo_read = start.floor(f"{step}s")
-    else:
-        lo_read = start
-    frame = _read_files(files, "WHERE ts_open::TIMESTAMP >= ? AND ts_open::TIMESTAMP < ?", [_naive(lo_read), _naive(end)])
+        step = STEP_S[interval]
+        first_bar = pd.Timestamp(first, tz="UTC")
+        if interval != base:
+            first_bar = first_bar.ceil(f"{step}s")
+            lo_read = start.floor(f"{step}s")
+        else:
+            lo_read = start
+        frame = _read_files(files, "WHERE ts_open::TIMESTAMP >= ? AND ts_open::TIMESTAMP < ?",
+                            [_naive(lo_read), _naive(end)], conn)
     newest = frame["ts_open"].iloc[-1] if not frame.empty else None
     if interval != base:
         if newest is not None:                              # the last derived slot the base bars have closed
