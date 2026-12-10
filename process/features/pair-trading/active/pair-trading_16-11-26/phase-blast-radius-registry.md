@@ -271,11 +271,15 @@ Status: built, ✅ VERIFIED 08-12-26 (report `phase-08-conditions_REPORT_16-11-2
 
 ## Phase 09 - integrated proof
 
+Updated 10-12-26 by Main as contract owner (Phase 09 PVL step S0, PVL-09-1; owner Q1 = A): `pair_trading_probe_all.py` and `test_probe_all.py` dropped (probes run from the runbook); AC-11 tooling, sample fixture, owner table and runbook added.
+
 | Path | Purpose |
 |---|---|
-| `api/tests/pair_trading/test_section_source_failure.py`, `test_section_staleness.py`, `test_section_payload_no_verdict.py`, `test_probe_all.py`, `test_seed_section.py` | each source failed in turn (incl. the conversion source), stale case, full payload gate, tests of the two Phase 09 modules |
+| `api/tests/pair_trading/test_section_source_failure.py`, `test_section_staleness.py`, `test_section_payload_no_verdict.py`, `test_seed_section.py` | each source failed in turn (incl. the conversion source), stale case, full payload gate, test of the section seed |
 | `api/scripts/pair_trading_seed/section.py` | failure-injection seeds; one explicit call added to the seeder runner |
-| `api/scripts/pair_trading_probe_all.py` | runs the recorded owner-PC probes of phases 01, 02, 04, 05, 06 and Phase 07's governance real-shape pin, and collects their outputs |
+| `api/scripts/pair_trading_headline_sample.py`, `api/tests/pair_trading/test_headline_sample.py` | AC-11 offline tooling: draw (seed 20261210, n 500) from an owner-made copy of the headline store (refuses the live cache), merge owner + agent labels |
+| `api/tests/pair_trading/fixtures/headlines/accuracy/real_sample_2026-12.json` | the real 500-title AC-11 sample (titles, urls, source, stored tags, labels; no bodies) |
+| `process/features/pair-trading/active/pair-trading_16-11-26/phase-09-ac11-owner-table_10-12-26.md`, `phase-09-owner-pc-runbook_10-12-26.md` | 50-row owner label table; owner-PC runbook R1-R9 (probes on a copy root) |
 | `web/e2e/pair-trading-section.spec.ts` | whole-section E2E: exactly three views, side lane, status panel, `/pairs` unchanged |
 | proposed text for `deploy/README.md`, `process/context/**` and the registry row | handed to the Master Planner; not edited by the phase |
 
