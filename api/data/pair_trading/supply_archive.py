@@ -20,6 +20,7 @@ import os
 import re
 import stat
 import uuid
+from collections import OrderedDict
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -197,8 +198,10 @@ def _listing(root: Path) -> tuple:
 
 # Read-once caches, keyed on the folder path and its listing (path, size): a day is parsed again only when a file is
 # added to it, and then only the new file is read. Files are immutable (first write wins), so an equal (path, size)
-# means equal bytes.
-_DAYS: dict[Path, tuple[tuple, Day, dict[tuple[str, int], bytes]]] = {}
+# means equal bytes. `files` and `Day.members` share the same bytes objects (no second copy). At most `MAX_DAYS`
+# days are kept, least recently used evicted first.
+MAX_DAYS = 64
+_DAYS: OrderedDict[Path, tuple[tuple, Day, dict[tuple[str, int], bytes]]] = OrderedDict()
 _HAS_MEMBER: set[Path] = set()      # a day folder with a member keeps it (nothing is deleted or replaced)
 
 
@@ -225,6 +228,9 @@ def read_day(source_id: str, d: date) -> Day:
             else:
                 members[rel] = raw
         hit = _DAYS[root] = (listing, Day(members, runs), files)
+    _DAYS.move_to_end(root)
+    while len(_DAYS) > MAX_DAYS:
+        _DAYS.popitem(last=False)
     return Day(dict(hit[1].members), list(hit[1].runs))
 
 

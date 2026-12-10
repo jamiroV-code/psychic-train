@@ -9,6 +9,7 @@ found across a gap is dated on the later archive day, never on a day inside the 
 """
 from __future__ import annotations
 
+import copy
 import json
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -50,14 +51,14 @@ def _coins(raw: bytes) -> dict:
 
 def snapshot(coin_id: str, d: date) -> Snapshot:
     day = supply_archive.read_day(CURATED, d)
-    row = _coins(day.members.get("manifest.json", b"{}")).get(coin_id) or {}
+    row = copy.deepcopy(_coins(day.members.get("manifest.json", b"{}")).get(coin_id) or {})
     raw = day.members.get(f"schedules/{coin_id}.json")
     entry = unlock_schedules.parse_bytes(raw)[0] if raw is not None else None
     return Snapshot(d, row, entry)
 
 
 def manifest(d: date) -> dict[str, dict]:
-    return dict(_coins(supply_archive.read_day(CURATED, d).members.get("manifest.json", b"{}")))
+    return copy.deepcopy(_coins(supply_archive.read_day(CURATED, d).members.get("manifest.json", b"{}")))
 
 
 def effective(s: Snapshot) -> bool:

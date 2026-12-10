@@ -154,3 +154,17 @@ def test_one_request_lists_every_archive_folder_once(seeded, monkeypatch):
         evidence.leg_evidence(long, short, now=now, universe=pu)
     archive = str(sa.archive_root())
     assert max(n for p, n in scans.items() if p.startswith(archive)) == 1
+
+
+def test_the_day_cache_stays_at_its_cap_and_evicts_the_oldest(isolated_cache, monkeypatch):
+    monkeypatch.setattr(sa, "MAX_DAYS", 3)
+    sa.clear_cache()
+    days = [date(2026, 11, 20 + i) for i in range(5)]
+    for d in days:
+        sa.write_member("xrpl-escrow", d, "escrows.json", f"day {d}".encode(), {}, run_date=d)
+        assert sa.read_day("xrpl-escrow", d).members["escrows.json"] == f"day {d}".encode()
+        assert len(sa._DAYS) <= 3
+    assert [p.name for p in sa._DAYS] == [d.isoformat() for d in days[-3:]]
+    assert sa.read_day("xrpl-escrow", days[0]).members["escrows.json"] == f"day {days[0]}".encode()   # re-read
+    assert len(sa._DAYS) == 3 and next(iter(sa._DAYS)).name == days[3].isoformat()
+    sa.clear_cache()
