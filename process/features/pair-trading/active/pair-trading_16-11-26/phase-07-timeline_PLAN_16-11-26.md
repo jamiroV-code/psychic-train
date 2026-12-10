@@ -373,7 +373,7 @@ Manual test for the owner after EVL: open `/pair-trading/timeline` over Tailscal
 
 ## Validate Contract
 
-(placeholder — vc-validate-agent writes this section before EXECUTE)
+Written: see `## Validate Contract (Phase 07, 09-12-26)` at the end of this file. It supersedes Steps A, B, C, H and the Exit Gate above where they differ (CR-P07-1..5).
 
 ## Phase 07 Research Findings and Plan Supplement (09-12-26)
 
@@ -514,3 +514,110 @@ New owner questions from the repo alignment:
 - CoinGecko API terms: https://www.coingecko.com/en/api_terms
 - CoinGecko commercial vs custom licenses: https://support.coingecko.com/articles/1043089972-what-are-the-differences-between-commercial-and-custom-licenses
 - GitHub REST rate limits: https://docs.github.com/rest/using-the-rest-api/rate-limits-for-the-rest-api
+
+## Phase 07 Owner Answers, Contract Changes and Reconciled Steps (09-12-26)
+
+### Owner answers (2026-12-09)
+
+- Q1 A: composite endpoints as pinned in REF 10 / 11.4; CR-P07-1/2 of the research reconciled to the pinned shape, extended only by `kinds=` and `chart_health`.
+- Q2 A: custom SVG swim lanes with installed packages only (`d3-scale`, `layerchart`); no new dependency.
+- Q3 A: compose in memory from existing caches; no DatasetSpec or cache of its own.
+- Q4 A: grants for the Pair page, router `__init__`, and narrowing the stale "not built yet" assertions to what stays unbuilt (the same spec asserts the new element exists).
+- Q5 A: window and lane filters in the URL as Timeline view params (`tl_from`, `tl_to`, `tl_lanes`; CR-P07-6); `selection.ts` not edited.
+- Q6 A: synthetic non-DPAPI fixtures; live API restart after merge by Main with owner approval (through `scripts/pc-sync/sync-main.ps1`).
+- Q7 A: Timeline is its own third view; the Pair page gets only the two-leg `dated_events` strip inside its evidence panel.
+- Q8 A: governance from Phase 05b stored Snapshot metadata (title, state, start, end, link, created) + reviewed coin-to-space map `aave`, `uniswap`, `arbitrum`; no choices, quorum or totals.
+- Q9 A: grants for the `testMatch` line in `web/playwright.config.ts`, the `serves_sections` edit in `api/data/dataset_registry.py`, and one freshness-guard line per guard only if tripped.
+- Q10 A: no axe package; keyboard and role checks.
+
+### Contract changes (Phase 07 PVL as contract owner)
+
+CR-P07-1..CR-P07-5 written to REF 10, 11.2 and 15 and to the registry "Phase 07" section (see REF 15 for the text). Supplement section 6's research CR-P07-1..5 are superseded by these numbers. Consequences for the original checklist: Step A reduced to the reviewed map (no Snapshot data call, no PAUSE for approval); Step B dropped; Step C reads `headline_store`; Step H reduced to owner-PC verification (no launcher, no scheduled task, no H3 hard stop); C3 `vote_detail` keeps title, link, state word and period only; `TimelineEvent.detail` carries no choices or totals.
+
+### Owner decision 2026-12-10: research UI design adopted in full (CR-P07-6)
+
+The Timeline view uses the research's interaction design entirely; placement stays Q7 (own third view `/pair-trading/timeline`), no new dependency (React SVG with `d3-scale` only; `layerchart` stays available, the Svelte island of checklist F2 is dropped).
+
+- Four swim lanes on one shared time axis with a shared crosshair: **conditions context** (Phase 08 figures from `conditions.build_conditions("1d", now)` embedded unchanged as `TimelineResponse.conditions_context`; dated values at their own times; anything the producer does not carry is "not covered", never drawn as 0), **headlines** (kinds `listing`, `delisting`, `market-wide`), **governance** (`governance-vote`, drawn as its open period), **supply** (`unlock`). Inside each lane one sub-row per coin, pinned long then short first (AC-17 "one row per coin" holds per lane); kind and date basis by shape and outline as checklist F2.
+- Anchor-bounded 1D clustering (26 px, no single-linkage chaining) and sweep-line interval packing (0 overlaps) in `layout.ts` (display geometry only, C-10).
+- Brush minimap with click-to-move; window presets 7D / 30D / 90D / 180D / All; `<` / `>` pan, `+` / `−` zoom and Reset buttons (WCAG 2.5.7 single-click alternatives to dragging).
+- Inspector drawer on click: title (source text), source link, provenance (`source_id`, `observed_at`, `fetched_at`), date basis, size with measure; dismissable by Escape, focus returns to the mark.
+- Linked event ledger table (the data oracle, replaces the plain Agenda of F4 and keeps its role as the accessible twin): same event ids as the marks, date order, row <-> mark selection sync both ways.
+- Roving tabindex across marks (Arrow/Home/End), Escape, `prefers-reduced-motion`, focus visible, 24 px targets.
+- Gaps: dashed line + neutral shaded band with the closed-code label (`PAIR_TRADING_CLOSED_CODES` / `ValueState` wording), never 0.
+- Paper/Dusk neutral tokens only, no verdict colours; `<ChartStatus />` on the container; window + lane filters in the URL as Timeline params `tl_from`, `tl_to`, `tl_lanes` (Q5; mapped to API `start`, `end`, `kinds`).
+- Components (`web/components/pair-trading/timeline/`): `types.ts`, `layout.ts`, `TimelineSection.tsx` (the research's `PairTimelineSection`, renamed for the view), `TimelineSwimlanesSvg.tsx`, `TimelineBrushMinimap.tsx`, `TimelineInspectorDrawer.tsx`, `TimelineEventLedger.tsx`.
+- Pair page: the evidence panel's two-leg `dated_events` strip reuses `TimelineSwimlanesSvg` in a compact prop mode (legs only, no minimap, no presets) plus its ledger rows.
+
+### Reconciled ordered steps (TDD: failing test first; one list, supersedes supplement section 3 and checklist A-H)
+
+Commands from repo root of the task worktree. `PT=api/tests/pair_trading`.
+
+1. **Baseline (Step 0.7).** Record on the branch base: `UV_FROZEN=1 uv run --project api pytest api/tests/pair_trading -q` (expect 1605 passed / 1 known as of 05b EVL), `pnpm --filter web test` (expect 976 passed / 102 files), `pnpm --filter web exec tsc --noEmit --incremental false`, `cd web && pnpm build:islands`. Save counts in the report before any edit.
+2. **Space map.** Test `$PT/test_governance_spaces.py` first: map space set == `headlines_json.SPACES` == `snapshot-governance` source tags in `headline_tag_rules.json`; keys are `identity.json` coin ids; unverified or missing coin -> no space + "no governance source for this coin"; malformed row fails naming the coin; duplicate space id fails; `PAIR_TRADING_GOVERNANCE_SPACES_PATH` honoured when set after import. Then `api/data/pair_trading/governance_spaces.json` (status `reviewed`, method `owner-check`, ref "owner Q-B4 + Q8 2026-12-09"; three rows) and the reader in `api/analytics/pair_trading/governance.py` (`load_spaces`, `space_for`, `governance_state`). Fixture `$PT/fixtures/governance/spaces.json` (verified, unverified, two-space, no-row). Run `uv run --project api pytest $PT/test_governance_spaces.py -q`.
+3. **`vote_events` + `vote_coverage`.** Test `$PT/test_governance_events.py` first with synthetic `headline_store` items written through `headline_store.append` under `isolated_cache` (no DPAPI, no network): period edges, a vote straddling `start`, an open vote (`observed_at` null), a moved period across two fetches, unmapped coin -> no event + stated coverage, covered span = max(first ok run, now-90 d)..last ok run, a failed last run -> last good events + `source-unavailable` with its date, a non-Snapshot `protocol` item ignored. Then implement in `governance.py` reading `headline_store.read(lane="protocol")` and `headline_store.runs("snapshot-governance")`. Run that file.
+4. **Compose.** Test `$PT/test_timeline_compose.py` first (all D7 cases, plus `kinds=` filter changes rows and counts but never drops legs, one producer raising -> that kind `source-unavailable` and others intact, `chart_health` aggregate + per kind, `conditions_context` equal to `conditions.build_conditions("1d", now)` output and its failure marking only the context lane). Implement `api/analytics/pair_trading/timeline.py :: compose(start, end, long, short, narr, kinds)` reading only `headlines.announcement_events`, `announcement_coverage`, `supply.unlock_events`, `schedule_coverage`, `governance.vote_events`, `vote_coverage`, `conditions.build_conditions`. Reason codes only from `PAIR_TRADING_CLOSED_CODES` / `ValueState`; never 0. Run.
+5. **Evidence.** Test `$PT/test_evidence.py` first (D7 evidence cases, equality with `supply.unlocks/evidence` and `headlines.feed` output). Implement `evidence.py :: leg_evidence`. Run.
+6. **Models, router, gates.** Tests first: `$PT/test_timeline_router.py`, `$PT/test_evidence_router.py` (E5 list + `kinds` 422 on unknown kind + `chart_health` present), additions in `no_verdict.py` / `test_no_verdict_contract.py` (models, seeded requests, `title` and `source_state` as source text; planted-word red check), R-1 path line in `test_universe_router.py`. Then `api/models/pair_trading/timeline.py`, `api/routers/pair_trading/timeline.py`, one import + include in `api/routers/pair_trading/__init__.py`, `serves_sections += "/pair-trading/timeline"` on the two specs in `api/data/dataset_registry.py`. Run `uv run --project api pytest $PT/test_timeline_router.py $PT/test_evidence_router.py $PT/test_no_verdict_contract.py $PT/test_universe_router.py api/tests/tooling_guards -q`; add one guard line only if it fails on the new router.
+7. **Web types, client, layout geometry.** Vitest first: `web/components/pair-trading/timeline/__tests__/layout.test.ts` (anchor-bounded 26 px clustering without chaining on a chain of marks 20 px apart, sweep-line packing with 0 overlaps on a dense interval set, gap segments from `KindCoverage`, preset windows 7D/30D/90D/180D/All, pan/zoom step math, clamping at the data span); display geometry only, no counts/coverage/`draw_scale` computed (C-10). Then `web/lib/types/pair-trading/timeline.ts`, `web/lib/api/pair-trading/timeline.ts`, `web/components/pair-trading/timeline/{types.ts,layout.ts}` (scales via installed `d3-scale`). Run `pnpm --filter web test -- components/pair-trading/timeline`.
+8. **Timeline view (CR-P07-6).** Vitest first in `web/components/pair-trading/timeline/__tests__/`: four lanes in order with sub-rows per coin, legs pinned; shared crosshair; each shape/outline branch; month/quarter spans; cluster badge opens inspector listing members; brush click-to-move; preset, pan, zoom and Reset buttons change the window with single clicks; inspector shows title (`data-source-text`), source link, provenance; ledger ids == mark ids, date order, row click selects mark and mark click highlights row; gap band with closed-code label and no 0; `<ChartStatus />` on the container; zero `CoinGeckoAttribution` inside timeline/evidence components; every mark a `<button>` with accessible name (kind in words, date, coin), roving tabindex + Arrow/Home/End, Escape closes the drawer and returns focus, `prefers-reduced-motion` disables transitions, 24x24 px targets, no colour-only meaning; rendered-copy forbidden-word check. Then `TimelineSection.tsx`, `TimelineSwimlanesSvg.tsx` (with `compact` mode), `TimelineBrushMinimap.tsx`, `TimelineInspectorDrawer.tsx`, `TimelineEventLedger.tsx`, `web/app/pair-trading/timeline/page.tsx`, `views.ts` + `SectionNav.tsx` third link; `tl_from`/`tl_to`/`tl_lanes` read/written by the page with `history.replaceState`, legs via `usePairSelection()` read-only. Styles append-only in `pair-trading.css` with Paper/Dusk tokens. No Svelte island, no `entry.js` edit. Run vitest for the folder and `pnpm --filter web exec tsc --noEmit --incremental false`.
+9. **Evidence panel on Pair.** Vitest first (five blocks per leg, each empty reason, `dated_events` rendered by `TimelineSwimlanesSvg compact` + ledger rows for the two legs, link to Timeline keeps selection; test ids `pt-leg-evidence-*`, not the Phase 06 `pt-evidence-block` prefix). Then `web/components/pair-trading/evidence/**` and one mount in `web/app/pair-trading/pair/page.tsx`. Run vitest for the folder.
+10. **Seed + E2E.** `$PT/test_timeline_seed.py` first (`check()` fails when each designed state is removed). Then `api/scripts/pair_trading_seed/timeline.py` (writes synthetic 05b-shaped Snapshot items via `headline_store.append` and the fixture map; relies on the Phase 05/06/08 seeds; real `compose`/`leg_evidence`; manifest includes a dense cluster and an overlapping-interval set) + one call in `api/scripts/seed_e2e_pair_trading.py`. `web/playwright.config.ts`: env `PAIR_TRADING_GOVERNANCE_SPACES_PATH` in `apiEnv` + `"pair-trading-timeline.spec.ts"` in `testMatch`. `web/e2e/pair-trading-timeline.spec.ts` (G3 + four lanes; presets, brush click, pan/zoom/Reset buttons; cluster inspection; ledger <-> mark sync; lane filter and window survive reload via `tl_*` params; keyboard: Tab reaches the first mark, Arrow moves, Enter opens drawer, Escape closes and returns focus; `getByRole` checks; gap band label present; `Powered by CoinGecko` count 1; no forbidden word). `web/e2e/pair-trading-pair.spec.ts`: lines 153-154 narrowed (nav "Timeline" count 1; `pt-leg-evidence` panel present with the compact strip; the `pt-events` placeholder assertion kept only if still unbuilt) + G4 scenarios. Run `cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-timeline pair-trading-pair`.
+11. **Exit gates** (below), preview, owner check, owner-PC real minimums (REF 11.2, 11.3).
+
+## Validate Contract (Phase 07, 09-12-26)
+
+Status: written by the Phase 07 PVL (independent, against `main` `96121ac8`, branch `claude/pair-trading-p07-timeline`). Plan updates applied: owner answers Q1-Q10 (09-12-26) and the owner UI decision (10-12-26), CR-P07-1..6 (REF 10, 11.2, 15; registry Phase 07), reconciled step list above.
+
+Acceptance added by CR-P07-6 (on top of P07-1..P07-12): P07-13 four lanes (conditions context, headlines, governance, supply) on one axis with shared crosshair; P07-14 clustering 26 px without chaining and 0 interval overlaps (layout vitest); P07-15 brush click-to-move, presets 7D/30D/90D/180D/All, pan/zoom/Reset as single clicks (vitest + E2E); P07-16 inspector drawer with source link and provenance, Escape returns focus; P07-17 ledger ids == mark ids with two-way sync; P07-18 gaps as dashed line + neutral band with closed-code label, never 0; P07-19 `tl_from`/`tl_to`/`tl_lanes` survive reload; P07-20 Pair evidence strip uses the same `TimelineSwimlanesSvg` in compact mode.
+
+### Checks
+
+- Steps concrete: every step names files, the failing test and the command. PASS.
+- F-1 (registry): no own DatasetSpec; `serves_sections` += `/pair-trading/timeline` on `pair_trading_collector` and `pair_trading_supply_archive` (granted Q9). PASS.
+- F-2 (health): `chart_health` on `/timeline` and `/evidence`; `<ChartStatus />` (`web/components/chart/ChartStatus.tsx`) on the Timeline container; guard tests run at step 6. PASS.
+- F-3 (storage): no write by Phase 07 outside tests/seed; seed writes through `headline_store.append` (existing atomic writer). No raw `os.replace(`/`.to_parquet(`. PASS.
+- F-4 (telemetry): reasons only `PAIR_TRADING_CLOSED_CODES`/`ValueState`; no new status file. PASS.
+- F-5 (runtime): no collector, job, source row or budget row change; no DPAPI in tests (synthetic fixtures). Burst-per-run check not needed; gate 9 proves the job files are unchanged. PASS.
+- F-6 (data root): reads via `cache.cache_root()` through existing stores; preview on a data copy. PASS.
+- F-7 (web): Paper/Dusk tokens only; one `CoinGeckoAttribution` (in `layout.tsx`, none in Phase 07 components, E2E count 1); REF 13 word lists; LF. PASS.
+- F-8 (owner rules): no new dependency (Q2, Q10); grants Q4/Q9 recorded; no push to `main`. PASS.
+- No-verdict: no outcome/score/position field; `source_state` and proposal titles shown verbatim as source text (excluded from the word check, included in the planted-label red test); lane labels are plain category names (`conditions context`, `headlines`, `governance`, `supply`) and kind names in words; conditions context shows Phase 08 numbers only (no state name, as REF 10 row 08); one neutral colour, shape and outline carry kind and date basis, never red/green or a colour scale on size or state; gap bands neutral grey. PASS.
+- Named missing states: "no governance source for this coin", "no unlock schedule in the source", "not covered" with span, collection gap with dates, `source-unavailable` with date, "size unavailable", per-block evidence reasons. Never 0 or blank. PASS.
+- WCAG 2.2 AA (research): 2.1.1 keyboard, 2.4.7/2.4.11 focus visible, 2.5.7 dragging alternative (buttons for zoom/pan), 2.5.8 target 24 px, 1.4.1 no colour only, 1.4.11 non-text contrast, 1.4.13 inspector dismissable by Escape, 2.3.3 reduced motion, 1.1.1 Agenda text twin. Checked by vitest + E2E keyboard/role assertions (no axe, Q10). PASS.
+- E2E switch: `web/e2e/fixture-config.ts` requires exactly one of `COMPARISON_E2E=1` / `D18_E2E=1` and throws otherwise; `test-e2e.mjs` sets neither for the standard run. So the Pair Trading E2E switch IS `COMPARISON_E2E=1` (as Phase 05 ran it); supplement RA-c was wrong and the Exit Gate E2E command above lacked it. Fixed in the gates below.
+- Universe minimum (REF 11.2): exactly 3 mapped coins, so all three must be in the live universe and have a stored proposal; verified only on the owner PC.
+
+### Findings
+
+- PVL7-1 (Medium, fixed here): E2E commands lacked `COMPARISON_E2E=1`.
+- PVL7-2 (Medium, fixed here): plan Steps A/B/H built a second Snapshot collector; dropped (CR-P07-3), registry rows reduced.
+- PVL7-3 (Medium, fixed here): research endpoint/envelope differed from REF 10/11.4; reconciled (CR-P07-1/2), `kinds=` and `chart_health` added.
+- PVL7-4 (Low, fixed here): governance coverage must be bounded by 05b retention (90 d) and the 50-newest query page; stated in REF 11.2 and step 3.
+- PVL7-5 (Low, fixed here): new evidence test ids must not reuse Phase 06's `pt-evidence-block` prefix; use `pt-leg-evidence-*`.
+- PVL7-6 (Low, owner item): REF 11.2 minimum of 3 coins has zero slack; if any of aave/uniswap/arbitrum leaves the universe or has no stored proposal, Phase 07 stays 🧪 TESTING.
+- PVL7-7 (Info, owner 10-12-26): conditions context lane added as lane, not as an `EventRecord` kind: `conditions_context` embeds `build_conditions("1d")` unchanged (CR-P07-6); it cannot show history the producer does not carry (stated "not covered").
+- PVL7-8 (Low, fixed here): the UI needs `web/app/pair-trading/pair-trading.css` append-only lane styles; added to the registry grant row (05 released the file 09-12-26). The Svelte island and `entry.js` edit are dropped (React SVG components per research).
+
+### Execute-agent instructions
+
+Follow the reconciled step list in order, failing test first; touch only the registry "Phase 07" rows and grants; do not edit `selection.ts`, `common.py`, `events.py`, Phase 05/06 analytics/stores/components, `headlines_json.py`, `headlines_jobs.py`, `collector_jobs.py`, `sources.json`, `budget_shares.json`, `package.json` or lockfiles. Stop and report on any needed file outside the list.
+
+### Ordered gates (run once after the last edit, from the worktree root)
+
+1. `UV_FROZEN=1 uv run --project api pytest api/tests/pair_trading -q` - no failure beyond baseline 1605 passed / 1 known (05b EVL); new tests added.
+2. `UV_FROZEN=1 uv run --project api pytest api/tests/tooling_guards -q` - green.
+3. `UV_FROZEN=1 uv run --project api pytest api/ -q` - no failure beyond the saved baseline.
+4. `pnpm --filter web test` - no failure beyond baseline 976 passed / 102 files; new tests added.
+5. `pnpm --filter web exec tsc --noEmit --incremental false` - exit 0.
+6. `cd web && pnpm build:islands` - exit 0 (no new island; proves existing islands unaffected).
+7. `cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-timeline pair-trading-pair pair-trading-screen pair-trading-headlines pair-trading-supply pairs` - all pass; `pairs.spec.ts` unmodified.
+8. `git diff --stat 96121ac8..HEAD -- api/routers/pairs.py web/app/pairs web/components/pairs api/analytics/attention api/data/attention api/models/pair_trading/common.py api/models/pair_trading/events.py web/lib/pair-trading/selection.ts api/data/cache/perp .github web/package.json pnpm-lock.yaml` - empty.
+9. `git diff --stat 96121ac8..HEAD -- api/data/pair_trading/collector_jobs.py api/data/pair_trading/headlines_jobs.py api/data/pair_trading/headlines_json.py api/data/pair_trading/sources.json api/data/pair_trading/budget_shares.json api/analytics/pair_trading/headlines.py api/analytics/pair_trading/supply.py` - empty (no collector change; else a burst-per-run check is required before merge).
+10. `git ls-files --eol <changed files>` - all `i/lf`.
+11. Preview on a data copy: copy `C:\Users\jamir\AppData\Local\my_site\data` to a temp folder, set `SCREENER_DATA_ROOT` to it, start API on `100.112.66.11:8150` with `SCREENER_REFRESH_WORKER=0` and `PAIR_TRADING_COLLECTOR=0`, web on `100.112.66.11:3150` against it; owner opens `/pair-trading/timeline` and `/pair-trading/pair` (User Confirmation) and the report names the coins meeting REF 11.2 (3 coins) and 11.3.
+12. After merge: CI green on the merge SHA; live API restart by Main with owner approval through `scripts/pc-sync/sync-main.ps1` only.
+
+High-risk pack: not required (no schema, auth, billing, migration or collector change). Backlog: none. Known gaps: PVL7-6, PVL7-7. Accepted by: owner answers Q1-Q10 (2026-12-09) and UI decision (2026-12-10).
+
+Gate: PASS

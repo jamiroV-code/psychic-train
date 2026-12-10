@@ -241,14 +241,16 @@ Transfers for Stage 2 (backlog B-l; granted at the Stage 2a PVL and used by Stag
 
 | Path | Purpose |
 |---|---|
-| `api/data/pair_trading/governance_adapter.py`, `governance_store.py`, `governance_spaces.json` | governance collector and reviewed space map |
-| `api/analytics/pair_trading/governance.py`, `timeline.py`, `evidence.py` | `vote_events`, event composition and coverage counts, per-leg evidence with stated reasons |
+| `api/data/pair_trading/governance_spaces.json` | reviewed coin-to-space map (owner Q8 09-12-26; CR-P07-3) |
+| `api/analytics/pair_trading/governance.py`, `timeline.py`, `evidence.py` | `vote_events` read from the Phase 05b stored Snapshot items, event composition and coverage counts, per-leg evidence with stated reasons |
 | `api/models/pair_trading/timeline.py`, `api/routers/pair_trading/timeline.py` | `/timeline`, `/evidence` |
-| `api/scripts/pair_trading_collect_governance.py`, `api/scripts/pair_trading_seed/timeline.py` | one-shot collection, seed |
+| `api/scripts/pair_trading_seed/timeline.py` | seed |
 | `api/tests/pair_trading/test_governance*.py`, `test_timeline*.py`, `test_evidence*.py`, `fixtures/governance/**` | tests |
-| `deploy/pair-trading/start-pair-governance.ps1`, `register-governance-task.ps1`, `README-governance.md` | scheduler launcher |
-| `web/app/pair-trading/timeline/page.tsx`, `web/components/pair-trading/timeline/**`, `web/components/pair-trading/evidence/**`, `web/islands/pair-trading-timeline.svelte`, `web/lib/api/pair-trading/timeline.ts`, `web/lib/types/pair-trading/timeline.ts`, `web/e2e/pair-trading-timeline.spec.ts`, vitest | Timeline view and the evidence panel (uses Phase 05 and 06 components) |
-| by transfer | router `__init__`, seeder runner, `sources.json` rows, gate lists, `views.ts` + `SectionNav.tsx`, `web/app/pair-trading/pair/page.tsx`, `web/islands/entry.js`, `pair-trading-pair.spec.ts`, `web/playwright.config.ts` (one env name, `PAIR_TRADING_GOVERNANCE_SPACES_PATH`) |
+| `web/app/pair-trading/timeline/page.tsx`, `web/components/pair-trading/timeline/**` (`types.ts`, `layout.ts`, `TimelineSection.tsx`, `TimelineSwimlanesSvg.tsx`, `TimelineBrushMinimap.tsx`, `TimelineInspectorDrawer.tsx`, `TimelineEventLedger.tsx`, `__tests__/**`), `web/components/pair-trading/evidence/**`, `web/lib/api/pair-trading/timeline.ts`, `web/lib/types/pair-trading/timeline.ts`, `web/e2e/pair-trading-timeline.spec.ts`, vitest | Timeline view (research UI, CR-P07-6) and the evidence panel (uses Phase 05 and 06 components; compact swim-lane strip) |
+| by transfer | router `__init__` (one import, one include; owner Q4), seeder runner (one call), gate lists (`no_verdict.py`, `test_no_verdict_contract.py`, own lines), `views.ts` + `SectionNav.tsx`, `web/app/pair-trading/pair/page.tsx` (evidence panel mount; owner Q4), `pair-trading-pair.spec.ts` (own scenarios; narrowing the two "not built yet" lines 153-154 to what stays unbuilt, the same spec asserting the new nav link and evidence panel exist; owner Q4), `web/playwright.config.ts` (env `PAIR_TRADING_GOVERNANCE_SPACES_PATH` + one `testMatch` entry `pair-trading-timeline.spec.ts`; owner Q9), `api/tests/pair_trading/test_universe_router.py` (R-1 path-list line for `/timeline`, `/evidence`) |
+| by owner grant (Q9, 09-12-26; CR-P07-6, 10-12-26) | `api/data/dataset_registry.py`: `"/pair-trading/timeline"` added to `serves_sections` of `pair_trading_collector` and `pair_trading_supply_archive` only; one line each in `api/tests/tooling_guards/test_freshness_coverage_guards.py` and `web/lib/__tests__/freshness-coverage-guard.test.ts`, only if tripped; `web/app/pair-trading/pair-trading.css` append-only timeline styles (Paper/Dusk tokens) |
+
+Dropped by CR-P07-3 (owner Q8, 09-12-26) and CR-P07-6 (10-12-26): `governance_adapter.py`, `governance_store.py`, `api/scripts/pair_trading_collect_governance.py`, `deploy/pair-trading/*governance*`, the `sources.json` edit, the `cache/pair_trading/governance/` subtree, `web/islands/pair-trading-timeline.svelte` and the `web/islands/entry.js` mount. Phase 07 changes no collector job, source row or budget row.
 
 ## Phase 08 - market conditions (strip on Screen and Pair)
 
