@@ -15,7 +15,7 @@ metadata:
 **Umbrella plan:** process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
 **Date**: 16-11-26
 **Complexity**: COMPLEX (one phase of a 9-phase program)
-**Status**: ✅ VERIFIED (10-12-26; owner preview "works" 2026-12-10; PR #279 merged `8d275deb`)
+**Status**: ✅ VERIFIED (10-12-26; owner preview "works" 2026-12-10; PR #279 merged `8d275deb`) post-merge live latency defect (/timeline, /evidence > 10 s web timeout) fixed by PR #282 merged `5c971d66`; live checked 10-12-26 (Timeline visible 2.8 s).
 **Phase status:** ✅ VERIFIED (report `phase-07-timeline_REPORT_16-11-26.md`)
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-07-timeline_REPORT_16-11-26.md (flat in the program task folder)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md

@@ -50,7 +50,7 @@ What exists by this phase (all PROPOSED in the REF on 16-11-26; re-checked at St
 
 How a source fails in this section (design basis for the injection, confirmed at Step 0.3): no request handler calls a provider (REF 10), so a failed source shows up in exactly two ways: its collection run recorded a failure through `sources.record_status` while its last good data stays in the store; or its store file is absent or unreadable. A stale source is one whose newest `observed_at` or `fetched_at` is older than its row's `stale_after_seconds`. The injection therefore writes status records and aged or removed store files under the seeded cache root, through the real writers, and never patches analytics or routers.
 
-Registry rows this plan relies on (requested by this plan on 16-11-26, accepted by the contract owner and now in the registry): the tests `api/tests/pair_trading/test_probe_all.py` and `test_seed_section.py` for this phase's two modules, and the probe roll-up covering Phase 07's governance real-shape pin (REF 11.2 minimum) beside the probes of phases 01, 02, 04, 05 and 06.
+Registry rows this plan relies on (requested by this plan on 16-11-26, accepted by the contract owner and now in the registry): the tests `api/tests/pair_trading/test_probe_all.py` and `test_seed_section.py` for this phase's two modules, and the probe roll-up covering Phase 07's governance real-shape pin (REF 11.2 minimum) beside the probes of phases 01, 02, 04, 05 and 06. (superseded by Q1 = A, §11-12: no probe_all)
 
 ### Execution strategy (vc-agent-strategy-compare, Simple Mode, recorded 16-11-26)
 
@@ -120,7 +120,7 @@ After each phase, document:
 
 Exact list: `phase-blast-radius-registry.md`, section "Phase 09". Summary:
 
-- New: `api/tests/pair_trading/test_section_source_failure.py`, `test_section_staleness.py`, `test_section_payload_no_verdict.py`, `test_probe_all.py`, `test_seed_section.py`; `api/scripts/pair_trading_seed/section.py`; `api/scripts/pair_trading_probe_all.py`; `web/e2e/pair-trading-section.spec.ts`.
+- New: `api/tests/pair_trading/test_section_source_failure.py`, `test_section_staleness.py`, `test_section_payload_no_verdict.py`, `test_probe_all.py`, `test_seed_section.py`; `api/scripts/pair_trading_seed/section.py`; `api/scripts/pair_trading_probe_all.py`; `web/e2e/pair-trading-section.spec.ts`. (superseded by Q1 = A, §11-12: no probe_all)
 - Edited by transfer: `api/scripts/seed_e2e_pair_trading.py` (one explicit call, last in the chain).
 - Phase-owned document in the program folder: `phase-09-proposed-context-text_REF_16-11-26.md` (proposed text only).
 - Risk tier: RT3 plus Playwright for the automated part (tests and a seed over the shared seeded stack). The probe roll-up is an owner-PC step with real provider calls inside approved scopes and the venue budget; it registers no task and deploys nothing.
@@ -173,7 +173,7 @@ Each step ends with its own test gate. A red result caused by another phase's co
 
 ### Step D - Owner-PC probe roll-up (re-proves AC-3, AC-8, AC-11, AC-14, AC-16)
 
-- [ ] D1. `api/scripts/pair_trading_probe_all.py`: runs the recorded probes in order, each as its own invocation with its own approval checks left intact, and writes one dated roll-up under `cache/pair_trading/probe_all/<YYYY-MM-DD>/` (`rollup.json` and `rollup.md`): per probe the command, exit code, output path, sources called, request count and budget use, and per criterion the facts listed in D2. It edits no reviewed file (`identity.json`, `sources.json`, `budget_shares.json`, tag rules, space map, `unlock_schedules/**`), refuses any probe whose source is not approved, stops at the first rate-limit response of a host, and supports `--dry-run` (lists what would be called, no network).
+- [ ] D1. `api/scripts/pair_trading_probe_all.py`: runs the recorded probes in order, each as its own invocation with its own approval checks left intact, and writes one dated roll-up under `cache/pair_trading/probe_all/<YYYY-MM-DD>/` (`rollup.json` and `rollup.md`): per probe the command, exit code, output path, sources called, request count and budget use, and per criterion the facts listed in D2. It edits no reviewed file (`identity.json`, `sources.json`, `budget_shares.json`, tag rules, space map, `unlock_schedules/**`), refuses any probe whose source is not approved, stops at the first rate-limit response of a host, and supports `--dry-run` (lists what would be called, no network). (superseded by Q1 = A, §11-12: no probe_all)
 - [ ] D2. What the roll-up records per criterion:
 
 | Criterion | Probe | Recorded facts |
@@ -186,8 +186,8 @@ Each step ends with its own test gate. A red result caused by another phase's co
 | AC-17 real minimum (REF 11.2) | Phase 07 governance `-m integration` shape pin | real proposals present for at least 3 universe coins with reviewed spaces; the real response shape matches the pinned fixture |
 
 - [ ] D3. Real-stack read, same day, from the owner's running API (store reads only): `/section` source statuses, the universe parity figure, and for each of the three views one response, recorded with their `generated_at`. Any source that is unavailable or stale at that moment is recorded with the exact wording shown. No failure is induced on the real stack.
-- [ ] D4. `test_probe_all.py`: with fake probe commands, order, per-probe isolation (one probe failing does not hide the others' results), refusal for an unapproved source, stop on a rate-limit result, `--dry-run` making no call, and the roll-up never writing outside its dated folder.
-- [ ] D5. HARD STOP: the owner runs `pair_trading_probe_all.py` on the PC (real provider calls). The worker does not run it. The roll-up path is recorded in the report. A criterion whose live leg fails keeps this phase 🚧 BLOCKED and returns to its owning phase.
+- [ ] D4. `test_probe_all.py`: with fake probe commands, order, per-probe isolation (one probe failing does not hide the others' results), refusal for an unapproved source, stop on a rate-limit result, `--dry-run` making no call, and the roll-up never writing outside its dated folder. (superseded by Q1 = A, §11-12: no probe_all)
+- [ ] D5. HARD STOP: the owner runs `pair_trading_probe_all.py` on the PC (real provider calls). The worker does not run it. The roll-up path is recorded in the report. A criterion whose live leg fails keeps this phase 🚧 BLOCKED and returns to its owning phase. (superseded by Q1 = A, §11-12: no probe_all)
 
 ### Step E - Whole-section E2E
 
@@ -228,7 +228,7 @@ Each step ends with its own test gate. A red result caused by another phase's co
 | P09-2 (AC-20) | A stale source reads "stale" with its date; others unaffected | `test_section_staleness.py`; E2E stale walk |
 | P09-3 (AC-20, REF 8.6) | With the conversion source failed or missing, US-dollar figures read "conversion unavailable"; no peg or substitute rate is used | B3 conversion case; E3 `--drop` case |
 | P09-4 (AC-19) | No verdict field name, enum value, payload value, third-party verdict field or rendered word anywhere in the section, in the baseline or in any failure or stale state; the gate covers every endpoint and model by construction and goes red on a planted label | `test_section_payload_no_verdict.py`; E5; three existing guards unchanged |
-| P09-5 (AC-3, AC-8, AC-11, AC-14, AC-16 re-proved) | The live legs of the five Hybrid criteria pass on the owner's PC on one recorded day | `pair_trading_probe_all.py` roll-up (D5), reviewed by the owner |
+| P09-5 (AC-3, AC-8, AC-11, AC-14, AC-16 re-proved) | The live legs of the five Hybrid criteria pass on the owner's PC on one recorded day | `pair_trading_probe_all.py` roll-up (D5), reviewed by the owner (superseded by Q1 = A, §11-12: no probe_all) |
 | P09-6 (AC-1, SPEC Out Of Scope) | `/pairs` keeps its name, address and content; no forbidden file changed since the program base | `pairs.spec.ts` unchanged and green; E6; `git diff --stat` on the forbidden list |
 | P09-7 (program rule) | The workspace has exactly three views plus the headline side lane; one selection is shared by all three | E2; page-file count gate |
 | P09-8 (charter) | Real approved-source data flows for every criterion: no area of the real stack is a blanket "unavailable" panel on the roll-up day, or the exception is named with its owner decision | D3 real-stack read; D2 minimum checks |
@@ -262,7 +262,7 @@ cd web && SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-section
 cd web && SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-screen pair-trading-pair pair-trading-timeline pair-trading-headlines pair-trading-supply pairs narrative
 # Expected: all pass; pairs.spec.ts and narrative.spec.ts unmodified
 
-uv run --project api python -m api.scripts.pair_trading_probe_all --dry-run
+uv run --project api python -m api.scripts.pair_trading_probe_all --dry-run  # superseded by Q1 = A, §11-12: no probe_all
 # Expected: exit 0; lists each probe and its approved sources; no network call
 
 git ls-files "web/app/pair-trading/**/page.tsx" "web/app/pair-trading/page.tsx"
@@ -345,14 +345,14 @@ is still not permission to execute.
 | `test_section_payload_no_verdict.py`: completeness of the gate lists, schema pass, payload pass in every state, third-party fields, planted-label check, word-list parity | Fully-Automated | AC-19 |
 | `pair-trading-section.spec.ts` rendered-copy check over all views and shared surfaces, in every injected state | Fully-Automated | AC-19 |
 | Three existing guard tests unmodified and green | Fully-Automated | AC-19 (existing checks extended, not lowered) |
-| Owner-PC `pair_trading_probe_all.py` roll-up: identity matrix | Hybrid | AC-3 (re-proved) |
+| Owner-PC `pair_trading_probe_all.py` roll-up: identity matrix | Hybrid | AC-3 (re-proved) (superseded by Q1 = A, §11-12: no probe_all) |
 | Roll-up: per-venue activity shapes | Hybrid | AC-8 (re-proved) |
 | Roll-up: headline accuracy on the stored labelled sample, ambiguous-coin coverage re-checked | Hybrid | AC-11 (re-proved) |
 | Roll-up: current schedule shape, kinds, coins without a schedule | Hybrid | AC-14 (re-proved) |
 | Roll-up: supply families against their real minimums | Hybrid | AC-16 (re-proved) |
 | `pairs.spec.ts` unchanged and green; `/pairs` assertion in the section spec; forbidden-list diff empty | Fully-Automated | AC-1; SPEC Out Of Scope |
 | Section spec structure scenario; page-file count | Fully-Automated | three-view rule (umbrella definition of done 4) |
-| `test_seed_section.py`, `test_probe_all.py` | Fully-Automated | AC-20 and Hybrid legs (the proof tools themselves are tested) |
+| `test_seed_section.py`, `test_probe_all.py` | Fully-Automated | AC-20 and Hybrid legs (the proof tools themselves are tested) (superseded by Q1 = A, §11-12: no probe_all) |
 
 Manual test for the owner after EVL: open the three views over Tailscale with two legs chosen; read the status panel; pick three figures of your choice and read each one's source and date; open `/pairs` and confirm it is as before; read the roll-up summary and the proposed context text.
 
@@ -402,7 +402,7 @@ Loop steps 1 (RESEARCH) and 3 (PLAN-SUPPLEMENT); INNOVATE n/a (the proof is fixe
 | R9-1 | Probe for AC-14 = `pair_trading_probe_supply.py` (schedule part) | That script probes only `bybit-margin` and `coingecko-treasury`; schedules are proven by `pair_trading_unlock_review.py check` and the daily archive | AC-14 live leg = curated-file check + newest archive day, not a probe |
 | R9-2 | Phase 07 governance `-m integration` real-shape pin | Dropped by CR-P07-3: governance reads Phase 05b stored Snapshot items, no adapter, no pin; REF 11.2 minimum was proven on real data in the 2026-12-10 owner preview (ARB, AAVE, UNI) | AC-17 live leg = live `/timeline` read, not a probe |
 | R9-3 | Universe 74 coins | Phase 07 preview shows 72 coins | AC-2 parity is snapshot-relative; re-read live parity (R5) |
-| R9-4 | `pair_trading_probe_all.py` roll-up wraps five probes | Probes exist with differing CLIs (`--cg0/--cg6`, `--source`, `--cache-root`); some need a data copy, not the live root | See Q1: run them from a runbook instead of building a wrapper |
+| R9-4 | `pair_trading_probe_all.py` roll-up wraps five probes | Probes exist with differing CLIs (`--cg0/--cg6`, `--source`, `--cache-root`); some need a data copy, not the live root | See Q1: run them from a runbook instead of building a wrapper (superseded by Q1 = A, §11-12: no probe_all) |
 | R9-5 | Program base for the `/pairs` diff recorded by Phase 01 | Phase 01 baseline commit `149a6c91` (report) | Use as `<program-base>` |
 | R9-6 | Seeded E2E deterministic | Backlog `e2e-seed-time-of-day-drift_NOTE_09-12-26.md`: seed windows drift with the clock | Run E2E away from UTC day edges; a drift failure is a known gap, not a Phase 09 fix |
 
