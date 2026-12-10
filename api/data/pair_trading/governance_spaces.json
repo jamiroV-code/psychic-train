@@ -1,0 +1,22 @@
+{
+  "as_of": "2026-12-09",
+  "status": "reviewed",
+  "note": "Reviewed coin-to-Snapshot-space map (Phase 07, REF 11.2, CR-P07-3). The space set equals headlines_json.SPACES and the snapshot-governance source tags in headline_tag_rules.json (test-pinned). A coin with no verified row reads 'no governance source for this coin'.",
+  "spaces": {
+    "aave": [
+      {"space_id": "aave.eth", "status": "verified",
+       "evidence": {"method": "owner-check", "ref": "owner Q-B4 + Q8 2026-12-09", "checked_at": "2026-12-09"},
+       "valid_from": null, "valid_to": null, "note": ""}
+    ],
+    "uniswap": [
+      {"space_id": "uniswapgovernance.eth", "status": "verified",
+       "evidence": {"method": "owner-check", "ref": "owner Q-B4 + Q8 2026-12-09", "checked_at": "2026-12-09"},
+       "valid_from": null, "valid_to": null, "note": ""}
+    ],
+    "arbitrum": [
+      {"space_id": "arbitrumfoundation.eth", "status": "verified",
+       "evidence": {"method": "owner-check", "ref": "owner Q-B4 + Q8 2026-12-09", "checked_at": "2026-12-09"},
+       "valid_from": null, "valid_to": null, "note": ""}
+    ]
+  }
+}

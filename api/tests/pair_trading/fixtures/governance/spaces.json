@@ -1,0 +1,24 @@
+{
+  "as_of": "2026-12-09",
+  "status": "reviewed",
+  "spaces": {
+    "aave": [
+      {"space_id": "aave.eth", "status": "verified",
+       "evidence": {"method": "project-docs", "ref": "fixture: project docs name aave.eth", "checked_at": "2026-12-09"},
+       "valid_from": null, "valid_to": null, "note": "verified fixture row"}
+    ],
+    "uniswap": [
+      {"space_id": "uniswapgovernance.eth", "status": "unverified",
+       "evidence": {"method": "project-site", "ref": "fixture: name match only", "checked_at": "2026-12-09"},
+       "valid_from": null, "valid_to": null, "note": "unverified fixture row"}
+    ],
+    "arbitrum": [
+      {"space_id": "arbitrumfoundation.eth", "status": "verified",
+       "evidence": {"method": "governance-forum", "ref": "fixture: forum names the space", "checked_at": "2026-12-09"},
+       "valid_from": null, "valid_to": null, "note": "first of two spaces"},
+      {"space_id": "arbitrum-fixture.eth", "status": "verified",
+       "evidence": {"method": "owner-check", "ref": "fixture: owner check", "checked_at": "2026-12-09"},
+       "valid_from": null, "valid_to": null, "note": "second of two spaces"}
+    ]
+  }
+}
