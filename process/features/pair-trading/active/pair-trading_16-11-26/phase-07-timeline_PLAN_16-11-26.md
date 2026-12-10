@@ -15,8 +15,8 @@ metadata:
 **Umbrella plan:** process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md
 **Date**: 16-11-26
 **Complexity**: COMPLEX (one phase of a 9-phase program)
-**Status**: ⏳ PLANNED
-**Phase status:** ⏳ PLANNED
+**Status**: ✅ VERIFIED (10-12-26; owner preview "works" 2026-12-10; PR #279 merged `8d275deb`) post-merge live latency defect (/timeline, /evidence > 10 s web timeout) fixed by PR #282 merged `5c971d66`; live checked 10-12-26 (Timeline visible 2.8 s).
+**Phase status:** ✅ VERIFIED (report `phase-07-timeline_REPORT_16-11-26.md`)
 **Report destination:** process/features/pair-trading/active/pair-trading_16-11-26/phase-07-timeline_REPORT_16-11-26.md (flat in the program task folder)
 **SPEC (frozen):** process/general-plans/active/pair-trading_16-11-26/pair-trading_SPEC_16-11-26.md
 **Contracts:** pair-trading-contracts_REF_16-11-26.md. **Ownership:** phase-blast-radius-registry.md (Phase 07 rows)
@@ -300,13 +300,13 @@ What green proves: the Timeline and its list show the same composed events with 
 Orchestrator reads this before deciding which subagent to spawn next. The canonical 7-step inner loop
 `R → I → P → PVL → E → EVL → UP` SKIPS SPEC (SPEC ran once in the outer program loop).
 
-- [ ] 1. RESEARCH — research-agent: Step 0 done; upstream reports read; test context loaded; plan drift checked; findings shown to the owner
-- [ ] 2. INNOVATE — innovate-agent: approach confirmed against the contracts REF (size scale limits, default range, cadence); Decision Summary written
-- [ ] 3. PLAN-SUPPLEMENT — plan-agent: this plan updated with research gaps; Inner Loop Refresh Note if sections changed (or "n/a — research clean")
-- [ ] 4. PVL — vc-validate-agent: full V1-V7; validate-contract written per `.claude/skills/vc-validate-findings/references/example-validate-output.md` (Status / Gate / Plan updates applied / Execute-agent instructions / Test gates / High-risk pack / Backlog artifacts / Known gaps / Accepted by); then STOP for the owner
-- [ ] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 07; all checklist items done; per-step test gates green
-- [ ] 6. EVL — independent tester: all gates green; regression checked; EVL HANDOFF SUMMARY written
-- [ ] 7. UPDATE PROCESS — phase report written, umbrella state updated, commit done; then STOP for the owner
+- [x] 1. RESEARCH — research-agent: Step 0 done; upstream reports read; test context loaded; plan drift checked; findings shown to the owner (09-12-26)
+- [x] 2. INNOVATE — n/a: approach fixed by the contracts REF and owner answers Q1-Q10 (09-12-26)
+- [x] 3. PLAN-SUPPLEMENT — "Phase 07 Research Findings and Plan Supplement (09-12-26)" and "Owner Answers, Contract Changes and Reconciled Steps"
+- [x] 4. PVL — Gate: PASS (09/10-12-26), section "Validate Contract (Phase 07, 09-12-26)"
+- [x] 5. EXECUTE — owner "ENTER EXECUTE MODE"; `5f22c438`..`e27ba98f` (10 commits)
+- [x] 6. EVL — independent EVL + review PASS `59b9414c` (section "EVL + Review (Phase 07, 10-12-26)")
+- [x] 7. UPDATE PROCESS — report `phase-07-timeline_REPORT_16-11-26.md`, umbrella updated 10-12-26
 
 **Validate-contract required before execute.** If step 4 (PVL) is unchecked or `## Validate Contract`
 reads "(placeholder — vc-validate-agent writes this section before EXECUTE)", the orchestrator must
@@ -361,13 +361,13 @@ Manual test for the owner after EVL: open `/pair-trading/timeline` over Tailscal
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-07-timeline_PLAN_16-11-26.md`
-- Last completed step: not started (plan drafted 16-11-26)
-- Validate-contract status: pending
-- Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md`; `phase-blast-radius-registry.md`; `phase-01-identity_PLAN_16-11-26.md` (format); the frozen SPEC. To load at RESEARCH: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`, and the reports of phases 04, 05, 06, 08.
-- Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-07-timeline_PLAN_16-11-26.md`
+- Last completed step: 7 UPDATE PROCESS (10-12-26); Phase 07 ✅ VERIFIED (owner preview "works" 2026-12-10; PR #279 merged `8d275deb`; main CI green)
+- Validate-contract status: Gate: PASS (09/10-12-26), used up
+- Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md`; `phase-blast-radius-registry.md`; the frozen SPEC; the reports of phases 04, 05, 06, 08.
+- Execute anchor: none (phase closed)
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
-- Open items a fresh agent must check first: that phases 05 and 06 built the ids and coverage readers pinned in REF 11.4; the Snapshot approval; the map review.
-- Next step: when phases 04, 05, 06 and 08 are VERIFIED and the owner opens Phase 07, spawn the research agent for RESEARCH (Step 0). Do not skip PVL; do not execute without the owner's "ENTER EXECUTE MODE" for Phase 07 (RIPER-5).
+- Open items: none for Phase 07. Live since 2026-12-10 14:19 (sync to `bf6ac2f6`, owner-approved `mysite-api` restart; `/timeline`, `/evidence`, `/pair-trading/timeline` 200).
+- Next step: none in this phase. Program next: Phase 09 (see its plan's 10-12-26 supplement).
 
 ---
 

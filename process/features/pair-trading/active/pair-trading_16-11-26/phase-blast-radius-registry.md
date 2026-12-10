@@ -239,6 +239,8 @@ Transfers for Stage 2 (backlog B-l; granted at the Stage 2a PVL and used by Stag
 
 ## Phase 07 - Timeline and leg evidence
 
+Status: built, ✅ VERIFIED 10-12-26 (report `phase-07-timeline_REPORT_16-11-26.md`; PR #279 merged `8d275deb`; EVL + review PASS `59b9414c`). Rows below final as delivered. Deviations: D-P07-1 (screen spec nav pins for the third view), D-P07-2 (SectionShell/PairView view-count pins), the one granted freshness guard line. Holder releases: Phase 07 releases its by-transfer holds on router `__init__`, the seeder runner, the gate lists (`no_verdict.py`, `test_no_verdict_contract.py`), `views.ts` + `SectionNav.tsx` (view list closed at three: Screen, Pair, Timeline), `web/app/pair-trading/pair/page.tsx`, `pair-trading-pair.spec.ts`, `web/playwright.config.ts` (env + `testMatch` lines), `test_universe_router.py` (R-1 line), and the owner grants (`dataset_registry.py` `serves_sections`, guard lines, `pair-trading.css`). Phase 07 holds no shared entry file. Next holder: Phase 09 only for its own rows (one line in `seed_e2e_pair_trading.py`); no further view link is added. post-merge live latency defect (/timeline, /evidence > 10 s web timeout) fixed by PR #282 merged `5c971d66`; live checked 10-12-26 (Timeline visible 2.8 s).
+
 | Path | Purpose |
 |---|---|
 | `api/data/pair_trading/governance_spaces.json` | reviewed coin-to-space map (owner Q8 09-12-26; CR-P07-3) |
@@ -269,11 +271,15 @@ Status: built, ✅ VERIFIED 08-12-26 (report `phase-08-conditions_REPORT_16-11-2
 
 ## Phase 09 - integrated proof
 
+Updated 10-12-26 by Main as contract owner (Phase 09 PVL step S0, PVL-09-1; owner Q1 = A): `pair_trading_probe_all.py` and `test_probe_all.py` dropped (probes run from the runbook); AC-11 tooling, sample fixture, owner table and runbook added.
+
 | Path | Purpose |
 |---|---|
-| `api/tests/pair_trading/test_section_source_failure.py`, `test_section_staleness.py`, `test_section_payload_no_verdict.py`, `test_probe_all.py`, `test_seed_section.py` | each source failed in turn (incl. the conversion source), stale case, full payload gate, tests of the two Phase 09 modules |
+| `api/tests/pair_trading/test_section_source_failure.py`, `test_section_staleness.py`, `test_section_payload_no_verdict.py`, `test_seed_section.py` | each source failed in turn (incl. the conversion source), stale case, full payload gate, test of the section seed |
 | `api/scripts/pair_trading_seed/section.py` | failure-injection seeds; one explicit call added to the seeder runner |
-| `api/scripts/pair_trading_probe_all.py` | runs the recorded owner-PC probes of phases 01, 02, 04, 05, 06 and Phase 07's governance real-shape pin, and collects their outputs |
+| `api/scripts/pair_trading_headline_sample.py`, `api/tests/pair_trading/test_headline_sample.py` | AC-11 offline tooling: draw (seed 20261210, n 500) from an owner-made copy of the headline store (refuses the live cache), merge owner + agent labels |
+| `api/tests/pair_trading/fixtures/headlines/accuracy/real_sample_2026-12.json` | the real 500-title AC-11 sample (titles, urls, source, stored tags, labels; no bodies) |
+| `process/features/pair-trading/active/pair-trading_16-11-26/phase-09-ac11-owner-table_10-12-26.md`, `phase-09-owner-pc-runbook_10-12-26.md` | 50-row owner label table; owner-PC runbook R1-R9 (probes on a copy root) |
 | `web/e2e/pair-trading-section.spec.ts` | whole-section E2E: exactly three views, side lane, status panel, `/pairs` unchanged |
 | proposed text for `deploy/README.md`, `process/context/**` and the registry row | handed to the Master Planner; not edited by the phase |
 
