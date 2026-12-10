@@ -10,6 +10,7 @@ const apiEnv = {
   SPOT_VOLUME_REFRESH: "0",
   D18_API_PORT: String(API_PORT),
   SCREENER_CORS_ORIGINS: `http://localhost:${WEB_PORT}`,
+  PAIR_TRADING_GOVERNANCE_SPACES_PATH: `${E2E_CACHE_ROOT}/pair_trading_governance_spaces.json`,   // Phase 07 seed map
 };
 
 export default defineConfig({
@@ -22,6 +23,7 @@ export default defineConfig({
     "layout.spec.ts", "live-refresh.spec.ts", "equities-live.spec.ts", "brussels-time.spec.ts",
     "pair-trading-screen.spec.ts", "pair-trading-pair.spec.ts",
     "pair-trading-supply.spec.ts", "pair-trading-headlines.spec.ts",
+    "pair-trading-timeline.spec.ts",
     "freshness-all-pages.spec.ts", "system-status.spec.ts", "onchain.spec.ts",
   ],
   // These specs drive two real servers; a flaky-retry would hide a genuine
