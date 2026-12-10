@@ -305,7 +305,7 @@ Orchestrator reads this before deciding which subagent to spawn next. The canoni
 - [x] 1. RESEARCH — reports 01-08, umbrella, SPEC, registry, backlog and `main` `bf6ac2f6` read; findings in "Phase 09 Research Findings and Plan Supplement (10-12-26)" (full source inventory from a seeded run stays Step 0 at EXECUTE)
 - [x] 2. INNOVATE — n/a: approach fixed by AC-19, AC-20, REF 13; open choices are owner questions Q1-Q7
 - [x] 3. PLAN-SUPPLEMENT — section "Phase 09 Research Findings and Plan Supplement (10-12-26)" (10-12-26); next: owner answers, then PVL
-- [ ] 4. PVL — vc-validate-agent: full V1-V7; validate-contract written per `.claude/skills/vc-validate-findings/references/example-validate-output.md` (Status / Gate / Plan updates applied / Execute-agent instructions / Test gates / High-risk pack / Backlog artifacts / Known gaps / Accepted by); then STOP for the owner
+- [x] 4. PVL — independent Opus validator 10-12-26 against `main` `bf6ac2f6`: `## Validate Contract (Phase 09, 10-12-26)` at the end of this plan, Gate: PASS (owner answers Q1-Q7 in supplement section 11); STOP for the owner
 - [ ] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 09; all checklist items done; per-step test gates green
 - [ ] 6. EVL — independent tester: all gates green; regression checked; EVL HANDOFF SUMMARY written
 - [ ] 7. UPDATE PROCESS — phase report written, umbrella state updated, proposed text handed to the Master Planner, commit done; then STOP for the owner
@@ -367,8 +367,8 @@ Manual test for the owner after EVL: open the three views over Tailscale with tw
 ## Resume and Execution Handoff
 
 - Selected plan file path: `process/features/pair-trading/active/pair-trading_16-11-26/phase-09-integrated-proof_PLAN_16-11-26.md`
-- Last completed step: not started (plan drafted 16-11-26)
-- Validate-contract status: pending
+- Last completed step: PVL (10-12-26)
+- Validate-contract status: written — `## Validate Contract (Phase 09, 10-12-26)` (end of plan), Gate: PASS
 - Supporting context files loaded: the umbrella plan; `pair-trading-contracts_REF_16-11-26.md`; `phase-blast-radius-registry.md`; `phase-01-identity_PLAN_16-11-26.md` (format); the frozen SPEC. To load at RESEARCH: `process/context/all-context.md`, `architecture.md`, `operating-instructions.md`, `north-star.md`, `decisions.md`, `data-sources/all-data-sources.md`, `tests/all-tests.md`, and the reports of phases 01-08.
 - Execute anchor: `process/features/pair-trading/active/pair-trading_16-11-26/phase-09-integrated-proof_PLAN_16-11-26.md`
 - Supporting phase files: `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-contracts_REF_16-11-26.md`, `process/features/pair-trading/active/pair-trading_16-11-26/phase-blast-radius-registry.md`, `process/features/pair-trading/active/pair-trading_16-11-26/pair-trading-umbrella_PLAN_16-11-26.md`
@@ -379,7 +379,7 @@ Manual test for the owner after EVL: open the three views over Tailscale with tw
 
 ## Validate Contract
 
-(placeholder — vc-validate-agent writes this section before EXECUTE)
+Superseded: see `## Validate Contract (Phase 09, 10-12-26)` at the end of this plan.
 
 ---
 
@@ -495,3 +495,110 @@ Phase 09 registry rows only: 5 test files, 1 seed module, 1 E2E spec, one line i
 - **Q5 CoinGecko budget during probes.** A (recommended): read `month_used` first (R8); run R6 CoinGecko probes only if `month_used` + their calls <= 9,000 of 9,500, else move them to the next month's first days. B: run regardless.
 - **Q6 Proposed context text (Step F).** A (recommended): keep, proposal only, handed to the Master Planner. B: drop it.
 - **Q7 Execution strategy.** A (recommended): sequential, one agent per loop step, Opus for EXECUTE (owner rule: Opus only), independent EVL tester. B: parallel subagents for Steps B/C (shared seed module makes this risky).
+
+### 11. Owner answers (2026-12-10)
+
+- **Q1 = A.** No `pair_trading_probe_all.py` and no `test_probe_all.py`; the existing probes run from a written runbook (`phase-09-owner-pc-runbook_10-12-26.md`, process folder).
+- **Q2/Q3 = A.** VERIFIED is blocked only by: AC-11 evaluated on the real sample; AC-19 and AC-20 tests green; no live source `unavailable` on the run day without a named reason. Every other gap in section 3 and the operational list is accepted and recorded as a known gap.
+- **AC-11 procedure (owner).** Population: the 827 real headlines in the live store on 2026-12-10, read from a read-only copy of `items-2026-12.json`; 500 drawn at random with a fixed seed. The owner checks a table of 50 random rows (title + tags); the agent labels the other 450 against the reviewed rules (hash `8de3da87`); report correct/missed shares per the SPEC threshold.
+- **Q4 = A.** Full `pytest api/` once, against a baseline saved at branch start.
+- **Q5 = A.** CoinGecko probes only while `month_used` + probe calls <= 9,000 of 9,500.
+- **Q6 = A.** Context text as a proposal only. **Q7 = A.** One agent per step, Opus only, independent EVL.
+
+### 12. Reconciled ordered steps (supersedes section 8; Steps A-C, E, F above stand; Step D and `probe_all` are replaced by S7/S9)
+
+| # | Step | Writes | Gate |
+|---|---|---|---|
+| S0 | Main (contract owner) updates the Phase 09 registry rows: drop `pair_trading_probe_all.py`, `test_probe_all.py`; add the AC-11 rows of S6 and the runbook. HARD STOP until done | registry (Main) | rows read back |
+| S1 | Branch `claude/pair-trading-p09-proof` from `main`; save baseline B9 (section V2 of the contract) | `phase-09-baseline_10-12-26.md` | numbers recorded |
+| S2 | Step 0 inventory from source (sources, endpoints, seeded requests, stores; 0.1-0.6) | report draft | findings recorded |
+| S3 | Step A seed module + one runner line (TDD: `test_seed_section.py` first) | `pair_trading_seed/section.py`, `seed_e2e_pair_trading.py` (1 line), `test_seed_section.py` | file green |
+| S4 | Step B failure + staleness | `test_section_source_failure.py`, `test_section_staleness.py` | files green; a red case stops (owning phase) |
+| S5 | Step C payload no-verdict | `test_section_payload_no_verdict.py` | green with the 3 guards unmodified |
+| S6 | AC-11 tooling (offline, TDD): `api/scripts/pair_trading_headline_sample.py` + `api/tests/pair_trading/test_headline_sample.py` | 2 files | file green |
+| S7 | Step E section E2E (serial, own invocation) | `web/e2e/pair-trading-section.spec.ts` | spec green |
+| S8 | Full gate run once (contract V4); push; PR; CI green | - | all gates |
+| S9 | Owner-PC runbook R1-R9 (read-only live reads; owner-run probes on a copy) + AC-11 draw, owner table, agent labels, measure | runbook, records, sample fixture, owner table | HARD STOP (owner) |
+| S10 | Independent EVL (Opus, not the implementer); Step F proposed text; report with 20-row AC roll-up; owner User Confirmation | report, proposed-text REF | EVL PASS |
+
+**AC-11 script (S6), exact reads and writes.**
+- Reads only `--copy <path>`: a file the owner copies first (`Copy-Item <DataRoot>\cache\pair_trading\headlines\items-2026-12.json <worktree>\..\p09-ac11\items-2026-12.json`). It refuses any path under the live cache root (`cache.cache_root()` resolved and `<DataRoot>\cache`), opens it read-only, and keeps per item only `id`, `title`, `url`, `publisher_id` (as `source_id`), `published_at`, `first_seen_at` and `coins[].coin_id/rule/matched_text` (the stored tags). The store keeps no body (`headline_store.FIELDS`); none is read.
+- `draw --seed 20261210 --n 500`: `random.Random(seed).sample` over items sorted by `id`; writes `api/tests/pair_trading/fixtures/headlines/accuracy/real_sample_2026-12.json` (`kind: "real"`, `note` with copy sha256, population size, seed, date, rules hash; `items` with `title`, `url`, `source_id`, `stored_tags`, `labels: null`) and the owner table `process/features/pair-trading/active/pair-trading_16-11-26/phase-09-ac11-owner-table_10-12-26.md`: 50 rows drawn from the 500 with `Random(seed+1)`, columns # / title / publisher / tags (rule, matched text) / "about these coins (owner)". If the 500 miss an ordinary-word coin with titles in the population, the gap is printed and recorded (SPEC: the sample "includes every universe coin whose ticker or name is an ordinary word"); those titles are added as a named stratum, not silently.
+- `merge`: reads the owner-filled table and the agent label file into `labels`; the agent labels the 450 from the title alone (which coins the title is about, per the reviewed rules' coin names/tickers), without looking at the stored or produced tags (05b Q-B8 "labels drafted without the tagger output"); the owner's 50 are compared with the agent's own blind labels for the same 50 and the agreement is reported.
+- Measure: existing `pair_trading_headline_accuracy --sample-dir <dir with the real sample only>`; no live write; the only outputs are the committed fixture, the owner table and the report.
+- Threshold (SPEC AC-11): the SPEC sets **no pass mark** for the correct/missed shares; they are recorded with date and size. The pass condition is `wrong_on_ordinary_word_coins == []`. Stored `coins` vs re-tagged titles differences (source-tag rules need tags the store does not keep) are listed, not hidden.
+
+---
+
+## Validate Contract (Phase 09, 10-12-26)
+
+**Status:** written by PVL (independent Opus validator, 10-12-26) against `main` `bf6ac2f6` + this plan incl. sections 1-12. Read-only: no source edit, no test, no network.
+
+### V1. AC proof steps (remaining)
+
+| AC | Proof step | Command |
+|---|---|---|
+| AC-20 | S3-S4: every `sources.load()` row failed (recorded + missing-store) and aged per family | `uv run --project api pytest api/tests/pair_trading/test_section_source_failure.py api/tests/pair_trading/test_section_staleness.py api/tests/pair_trading/test_seed_section.py -q` |
+| AC-20 (screen) | S7 | `cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-section` |
+| AC-19 | S5 + S7 rendered copy | `uv run --project api pytest api/tests/pair_trading/test_section_payload_no_verdict.py api/tests/analytics/test_no_verdict_symbols.py api/tests/routers/test_screener_no_verdict_contract.py api/tests/analytics/test_no_narrative_verdict_fields.py -q`; `git diff --quiet bf6ac2f6 -- <the 3 guard files>` |
+| AC-11 | S6 + S9 | `uv run --project api pytest api/tests/pair_trading/test_headline_sample.py api/tests/pair_trading/test_headline_accuracy.py -q`; `uv run --project api python -m api.scripts.pair_trading_headline_sample draw --copy <copy> --seed 20261210 --n 500`; `... merge ...`; `uv run --project api python -m api.scripts.pair_trading_headline_accuracy --sample-dir <real-only dir>` -> `wrong_on_ordinary_word_coins: []`, shares + size + date in the report |
+| AC-1 | `/pairs` unchanged | `git diff --stat 149a6c91..HEAD -- <Exit Gate forbidden list>` empty; `pairs.spec.ts` in V4 E2E |
+| AC-2, 3, 8, 14, 16, 17 live legs | S9 R5, R6, R7, R3 | runbook commands (V5) |
+| Proven / proven-with-gap ACs | no new proof; section 3 rows carried into the report with evidence paths | - |
+
+### V2. Baseline to save (S1, on the branch-start commit; file `phase-09-baseline_10-12-26.md`)
+
+`uv run --project api pytest api/tests/pair_trading api/tests/tooling_guards -q`; `pnpm --filter web test`; `pnpm --filter web exec tsc --noEmit --incremental false`; Pair Trading E2E set (V4 line 7 minus `pair-trading-section`); full `UV_FROZEN=1 uv run --project api pytest api/ -q` once (single process, ~57 min; last known `f1512e4c` 7106 / 34 / 13 / 2 pre-existing failures `test_browser_session.py::test_real_reddit_day_guard_cli_vs_worker_atomic_and_survives_restart`, `test_seed_narrative_fixture.py::test_seed_writes_what_the_manifest_says_via_the_real_readers`). Phase 07 EVL reference: pair_trading+guards 1732/1, vitest 1037, E2E 53.
+
+### V3. F-1..F-8 and scope checks
+
+- F-rules: every Pair Trading page/chart in `/api/system/status` and `/api/freshness/summary` with `retry_allowed: false`, retry -> 409; `test_freshness_coverage_guards.py` and `freshness-coverage-guard.test.ts` green and unmodified; live data root `<DataRoot>\cache` (`C:/Users/jamir/AppData/Local/my_site/data/cache`). Phase 09 adds no page, chart, dataset or job, so no guard line is needed.
+- No new feature: no endpoint, model, view, source/budget row, collector job, scheduled task, UI change; `git diff --stat <branch-base>..HEAD -- api/data/pair_trading api/analytics/pair_trading api/models/pair_trading api/routers/pair_trading web/app web/components web/lib process/context deploy process/MASTER-PLAN.md .github` empty.
+- No call to a `pending`/`rejected` source; no work, pull, restart or write in the live checkout or live cache.
+
+### V4. Ordered gates (once, after the last edit; S8)
+
+1. `uv run --project api pytest api/tests/pair_trading api/tests/tooling_guards -q` - no failure beyond B9
+2. `UV_FROZEN=1 uv run --project api pytest api/ -q` - once; no failure beyond B9 (Q4)
+3. `pnpm --filter web test` - no failure beyond B9 (incl. `freshness-coverage-guard`)
+4. `pnpm --filter web exec tsc --noEmit --incremental false` - 0
+5. `cd web && pnpm build:islands` and `cd web && pnpm build` - 0
+6. `cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-section` - pass (own invocation, serial)
+7. `cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-screen pair-trading-pair pair-trading-timeline pair-trading-headlines pair-trading-supply pairs` - no failure beyond B9 (run away from UTC day edges, R9-6)
+8. `git ls-files "web/app/pair-trading/**/page.tsx" "web/app/pair-trading/page.tsx"` - exactly 3
+9. Both `git diff --stat` checks of the Exit Gate (`<program-base>` = `149a6c91`) and V3 - empty
+10. Plan validators: `validate-plan-artifact.mjs`, `validate-phase-stub.mjs` (this plan); `validate-umbrella-artifact.mjs`, `validate-umbrella-state.mjs` (umbrella)
+11. PR CI green on the exact head SHA
+
+### V5. Owner-PC integrated run (S9; live data read-only; exact commands in the runbook)
+
+Setup (owner, PowerShell): worktree on the merged `main`; `$copy = "C:\Users\jamir\Documents\p09-copy\cache"`; `robocopy C:\Users\jamir\AppData\Local\my_site\data\cache $copy /E /COPY:DAT /DCOPY:T`; `$env:SCREENER_CACHE_ROOT = $copy` for every probe (identity, activity, supply, bars write reports under the cache root, so they must point at the copy); `$API`/`$WEB` = live bases.
+- R1 `git -C C:\Users\jamir\Documents\my_site log -1 --format=%h` + last `sync-main` log line = `main` head, no "skipped".
+- R2-R3 `curl.exe -s $API/api/pair-trading/section`; `/universe`, `/screen`, `/pair?...`, `/pair/activity`, `/pair/context`, `/timeline`, `/evidence`, `/headlines`, `/conditions`, `/conditions/market`, `/supply/unlocks`, `/supply/coverage`, `/supply/evidence`, `/collection` with two real legs: HTTP 200, `generated_at`, every `unavailable` source with its named reason (Q3 blocker otherwise).
+- R4 `curl.exe -s $API/api/system/status`; `curl.exe -s $API/api/freshness/summary`; one guarded retry POST on a Pair Trading dataset -> 409.
+- R5 `/universe` parity `match: true` (count vs narrative snapshot).
+- R8 first: `/collection` CoinGecko `month_used`; CoinGecko probes (`probe_activity --cg0/--cg6`, `probe_supply --source coingecko-treasury`) only if `month_used` + their calls <= 9,000 (Q5), else deferred and recorded.
+- R6 `uv run --project api python -m api.scripts.pair_trading_identity_probe --sleep 15`; `... pair_trading_probe_activity --cg0` / `--cg6`; `... pair_trading_probe_supply --source bybit-margin` / `--source coingecko-treasury`; `... pair_trading_probe_headlines --cache-root $copy --phase 05b`; `uv run --project api pytest api/tests/pair_trading -m integration -q`.
+- R7 `uv run --project api python -m api.scripts.pair_trading_unlock_review check`; newest archive day under the live `pair_trading` folder (list only).
+- AC-11: `Copy-Item` of `items-2026-12.json` into `..\p09-ac11\`, then the S6 commands; owner fills the 50-row table.
+- R9 owner walk of `$WEB/pair-trading`, `/pair-trading/pair`, `/pair-trading/timeline`, `/pairs`: User Confirmation.
+
+### V6. Post-steps
+
+PR merge only under the standing merge gates; test/process-only change, so no `mysite-api`/collector restart; after merge CI on the merge SHA; `sync-main` brings the live checkout forward (no agent action there); umbrella Current Execution State + Program Net Gate updated at UPDATE PROCESS; Step F proposed text handed to Main; known gaps (section 3 + operational list) recorded in the report.
+
+### Findings
+
+| # | Sev | Finding | Resolution in this contract |
+|---|---|---|---|
+| PVL-09-1 | High | The AC-11 tooling and runbook are outside the Phase 09 registry rows (Q1 also drops `probe_all`/`test_probe_all`) | S0: Main updates the rows before EXECUTE (HARD STOP) |
+| PVL-09-2 | Medium | Owner asked for precision/recall "per the SPEC threshold": SPEC AC-11 sets none for the shares; the only pass mark is zero wrong tags on ordinary-word coins | Shares recorded with size/date; gate = `wrong_on_ordinary_word_coins == []` (section 12) |
+| PVL-09-3 | Medium | A random 500 may miss an ordinary-word coin the SPEC requires in the sample | Named stratum added and reported (section 12) |
+| PVL-09-4 | Medium | Agent labels "against the rules" could copy the tagger output (circular) | Blind labels from the title; owner-vs-agent agreement on the 50 reported |
+| PVL-09-5 | Medium | Identity/activity/supply/bars probes write reports under `cache.CACHE_ROOT`; run with the default env they would write into the live cache | Every probe runs with `SCREENER_CACHE_ROOT` = the copy (V5) |
+| PVL-09-6 | Low | The store keeps no source tags, so re-tagging cannot reproduce source-tag rules | Stored tags are the measured output; re-tag differences listed |
+| PVL-09-7 | Low | Section 6 E2E list omitted `pair-trading-section`'s serial own run in one line; `narrative` dropped vs Exit Gate | V4 lines 6-7 govern; `narrative.spec.ts` is outside the section and not in the gate |
+
+**Plan updates applied:** sections 11-12, this contract. **Execute-agent instructions:** steps S0-S10 in order, one Opus agent per step, TDD, stop on any red case caused by another phase; no edit outside the (updated) registry rows. **High-risk pack:** owner-PC probes = trust boundary + venue budget: runbook + R8 budget check + copy-root rule. **Known gaps:** section 3 proven-with-gap rows and the operational list (Q3 = A). **Accepted by:** pending owner "ENTER EXECUTE MODE" for Phase 09.
+
+Gate: PASS
