@@ -167,7 +167,7 @@
   --sev-bad: #ffc2af;
 }
 
-/* Scoped Dusk dark plots strictly for Screener and Equities comparison boards.
+/* Scoped Dusk dark plots for the Screener and Equities comparison boards and the Pair Trading timeline stages.
    Unrelated routes lack data-board-surface="comparison" and keep light plots. */
 :root[data-palette="dusk"] [data-board-surface="comparison"] {
   --an-bg: #1d1b18;

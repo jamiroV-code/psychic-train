@@ -183,3 +183,70 @@ export function gapSegments(c: KindCoverage, range: Win): GapSegment[] {
   }
   return out;
 }
+
+/** Merge segments with the same phrase and tone that overlap or touch, so each contiguous stretch is named once. */
+export function mergeGapSegments(segs: readonly GapSegment[]): GapSegment[] {
+  const sorted = [...segs].sort((a, b) => a.from - b.from || a.to - b.to);
+  const out: GapSegment[] = [];
+  for (const s of sorted) {
+    const prev = out.findLast((o) => o.label === s.label && o.tone === s.tone);
+    if (prev && s.from <= prev.to) prev.to = Math.max(prev.to, s.to);
+    else out.push({ ...s });
+  }
+  return out.sort((a, b) => a.from - b.from || a.to - b.to);
+}
+
+/** A pixel box: [x0, x1) by [y0, y1). */
+export interface Box {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+const LABEL_CHAR_PX = 6.2;
+const LABEL_PAD_PX = 10;
+const LABEL_GAP_PX = 4;
+
+/** Rendered width estimate of an 11 px label (padding included); generous so a label never runs past its box. */
+export function textWidth(text: string): number {
+  return Math.ceil(text.length * LABEL_CHAR_PX) + LABEL_PAD_PX;
+}
+
+function hits(a: Box, b: Box): boolean {
+  return a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+}
+
+export type LabelSide = "right" | "left" | "hidden";
+
+/** Greedy left-to-right placement of mark labels: right of the mark, else left, else hidden (shown on hover/focus).
+ *  A placed label stays inside [0, width] and overlaps no mark (its own excepted) and no other placed label. */
+export function placeMarkLabels(asks: readonly { key: string; anchor: Box; w: number }[], marks: readonly Box[], width: number):
+  { side: Record<string, LabelSide>; boxes: Box[] } {
+  const side: Record<string, LabelSide> = {};
+  const boxes: Box[] = [];
+  for (const a of [...asks].sort((p, q) => p.anchor.x0 - q.anchor.x0)) {
+    const { y0, y1 } = a.anchor;
+    const right = { x0: a.anchor.x1 + LABEL_GAP_PX, x1: a.anchor.x1 + LABEL_GAP_PX + a.w, y0, y1 };
+    const left = { x0: a.anchor.x0 - LABEL_GAP_PX - a.w, x1: a.anchor.x0 - LABEL_GAP_PX, y0, y1 };
+    const free = (b: Box) => b.x0 >= 0 && b.x1 <= width && !marks.some((m) => m !== a.anchor && hits(m, b))
+      && !boxes.some((o) => hits(o, b));
+    const pick = free(right) ? "right" : free(left) ? "left" : "hidden";
+    side[a.key] = pick;
+    if (pick !== "hidden") boxes.push(pick === "right" ? right : left);
+  }
+  return { side, boxes };
+}
+
+/** The left edge of the first free stretch of a gap segment that fits a `w` px label at rows y0..y1, or null. */
+export function placeGapLabel(seg: { x0: number; x1: number }, w: number, y0: number, y1: number, taken: readonly Box[]):
+  number | null {
+  const inBand = taken.filter((t) => t.y0 < y1 && y0 < t.y1);
+  const starts = [seg.x0 + LABEL_GAP_PX, ...inBand.map((t) => t.x1 + LABEL_GAP_PX)].sort((a, b) => a - b);
+  for (const x of starts) {
+    if (x < seg.x0 + LABEL_GAP_PX || x + w > seg.x1 - LABEL_GAP_PX) continue;
+    const b = { x0: x, x1: x + w, y0, y1 };
+    if (!inBand.some((t) => hits(t, b))) return x;
+  }
+  return null;
+}

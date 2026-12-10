@@ -171,6 +171,17 @@ describe("Timeline view", () => {
     expect(calls[0].kinds).toEqual(["unlock", "listing", "delisting", "market-wide"]);
   });
 
+  it.each([
+    ["outside the data span", "tl_from=2031-01-01&tl_to=2031-02-01"],
+    ["reversed", "tl_from=2026-12-20&tl_to=2026-12-01"],
+    ["not a date", "tl_from=2026-12-01&tl_to=soon"],
+  ])("a URL window %s falls back to the default window", async (_, q) => {
+    nav.query = `long=PEPE&short=SHIB&${q}`;
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    expect(windowText()).toBe("2026-10-25 to 2027-01-23");
+  });
+
   it("a lane toggle hides the lane, refetches with its kinds removed and keeps the URL in step", async () => {
     mount();
     await screen.findByTestId("pt-tl-lanes");
@@ -191,6 +202,22 @@ describe("Timeline view", () => {
     expect(within(screen.getByTestId("pt-tl-row-supply:shiba-inu")).getByTestId("pt-tl-row-note"))
       .toHaveTextContent("schedule has no events");
     expect(screen.getByTestId("pt-tl-lanes").textContent).not.toMatch(/(^|\s)0(\s|$)/);
+  });
+
+  it("draws a repeated phrase once per row; the other stretches keep it for assistive tech", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    const gaps = within(screen.getByTestId("pt-tl-row-headlines:shiba-inu")).getAllByTestId("pt-tl-gap")
+      .filter((g) => g.textContent === "not covered");
+    expect(gaps).toHaveLength(2);
+    expect(gaps.filter((g) => g.dataset.drawn === "true")).toHaveLength(1);
+    expect(gaps.filter((g) => g.classList.contains("visually-hidden"))).toHaveLength(1);
+  });
+
+  it("the stage sits on the comparison plot ground, so Dusk turns it dark", async () => {
+    mount();
+    const lanes = await screen.findByTestId("pt-tl-lanes");
+    expect(lanes.closest("[data-board-surface]")).toHaveAttribute("data-board-surface", "comparison");
   });
 
   it("the conditions lane shows Phase 08 numbers at their own time and names what it does not carry", async () => {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   CLUSTER_PX, DAY_MS, PRESETS, centerOn, clampWindow, clusterPoints, coverageLabel, gapSegments, makeScale,
-  packIntervals, panWindow, presetWindow, toMs, zoomWindow,
+  mergeGapSegments, packIntervals, panWindow, placeGapLabel, placeMarkLabels, presetWindow, textWidth, toMs, zoomWindow,
+  type Box,
 } from "@/components/pair-trading/timeline/layout";
 import type { KindCoverage } from "@/lib/types/pair-trading/timeline";
 
@@ -120,6 +121,13 @@ describe("gap segments from KindCoverage (never 0)", () => {
     ]);
   });
 
+  it("a covered span wholly outside the range leaves the whole range not covered", () => {
+    for (const [from, to] of [["2027-02-01", "2027-03-01"], ["2026-10-01", "2026-11-01"]]) {
+      expect(gapSegments(cov({ note: "partly-covered", covered_from: from, covered_to: to }), range))
+        .toEqual([{ from: range.from, to: range.to, label: "not covered", tone: "uncovered" }]);
+    }
+  });
+
   it("collection gaps are named with their dates", () => {
     const segs = gapSegments(cov({ note: "collection-gap", covered_from: "2026-11-01", covered_to: "2027-01-31",
                                    gaps: [{ start: "2026-12-02T00:00:00Z", end: "2026-12-03T12:00:00Z" }] }), range);
@@ -151,5 +159,63 @@ describe("gap segments from KindCoverage (never 0)", () => {
     expect(gapSegments(cov({ covered_from: "2026-01-01", covered_to: "2027-12-31" }), range)).toEqual([]);
     expect(coverageLabel(cov({ note: "no-event-in-range" }))).toBe("no event in range");
     expect(coverageLabel(cov({ note: "schedule-has-no-events" }))).toBe("schedule has no events");
+  });
+});
+
+describe("label placement (no overlap, no clipping)", () => {
+  const box = (x0: number, x1: number, y0 = 0, y1 = 20) => ({ x0, x1, y0, y1 });
+  const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+  it("puts a label right of its mark when free, left when the right edge would clip it, else hides it", () => {
+    const marks = [box(10, 34), box(470, 494), box(200, 224), box(240, 264), box(150, 174)];
+    const asks = [
+      { key: "a", anchor: marks[0], w: 60 },
+      { key: "edge", anchor: marks[1], w: 60 },
+      { key: "boxed", anchor: marks[2], w: 60 },
+    ];
+    const { side, boxes } = placeMarkLabels(asks, marks, 500);
+    expect(side).toEqual({ a: "right", edge: "left", boxed: "hidden" });
+    for (const b of boxes) {
+      expect(b.x0).toBeGreaterThanOrEqual(0);
+      expect(b.x1).toBeLessThanOrEqual(500);
+      expect(marks.filter((m) => overlaps(m, b))).toEqual([]);
+    }
+  });
+
+  it("two labels never overlap each other", () => {
+    const marks = [box(0, 24), box(30, 54, 30, 50)];
+    const { side, boxes } = placeMarkLabels([{ key: "a", anchor: marks[0], w: 100 }, { key: "b", anchor: marks[1], w: 100 }],
+                                            marks, 400);
+    expect(side).toEqual({ a: "right", b: "right" });
+    expect(overlaps(boxes[0], boxes[1])).toBe(false);
+  });
+
+  it("a label is not placed over another placed label", () => {
+    const marks = [box(0, 24, 0, 20), box(200, 224, 15, 35)];
+    const { side } = placeMarkLabels([{ key: "a", anchor: marks[0], w: 100 }, { key: "b", anchor: marks[1], w: 100 }],
+                                     marks, 300);
+    expect(side).toEqual({ a: "right", b: "hidden" });
+  });
+
+  it("a gap label takes the first free stretch of its segment, or none", () => {
+    const taken = [box(40, 64, 0, 20)];
+    expect(placeGapLabel({ x0: 0, x1: 300 }, 50, 0, 20, taken)).toBe(68);
+    expect(placeGapLabel({ x0: 0, x1: 300 }, 30, 0, 20, taken)).toBe(4);
+    expect(placeGapLabel({ x0: 0, x1: 300 }, 50, 30, 50, taken)).toBe(4);
+    expect(placeGapLabel({ x0: 0, x1: 100 }, 50, 0, 20, taken)).toBeNull();
+  });
+
+  it("estimates a label's width from its text", () => {
+    expect(textWidth("not covered")).toBeGreaterThan(textWidth("gap"));
+  });
+});
+
+describe("gap segments merge per contiguous stretch", () => {
+  it("merges overlapping or touching segments with the same phrase, keeps others apart", () => {
+    const s = (from: number, to: number, label = "not covered", tone: "uncovered" | "gap" = "uncovered") => ({ from, to, label, tone });
+    expect(mergeGapSegments([s(50, 90), s(0, 40), s(10, 50), s(100, 120), s(30, 60, "collection gap", "gap")])).toEqual([
+      s(0, 90), s(30, 60, "collection gap", "gap"), s(100, 120),
+    ]);
+    expect(mergeGapSegments([s(0, 100), s(20, 40)])).toEqual([s(0, 100)]);
   });
 });

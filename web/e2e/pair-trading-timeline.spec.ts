@@ -135,7 +135,7 @@ test.describe("/pair-trading/timeline (Phase 07)", () => {
     expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
     for (const palette of ["paper", "dusk"]) {
       await page.evaluate((p) => document.documentElement.setAttribute("data-palette", p), palette);
-      await page.getByTestId("pt-timeline").screenshot({ path: path.join(__dirname, "artifacts", `p07-timeline-${palette}.png`) });
+      await page.getByTestId("pt-timeline").screenshot({ path: path.join(__dirname, "artifacts", `p07-timeline-${palette}-v2.png`) });
     }
   });
 });

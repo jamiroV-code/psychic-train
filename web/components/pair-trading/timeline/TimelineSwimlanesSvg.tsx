@@ -6,7 +6,8 @@
 // One neutral ink: kind is told by shape, date basis by outline. Colour carries no verdict.
 import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import {
-  CLUSTER_PX, clusterPoints, coverageLabel, gapSegments, isoDate, makeScale, packIntervals, toMs, type GapSegment, type Win,
+  CLUSTER_PX, clusterPoints, coverageLabel, gapSegments, isoDate, makeScale, textWidth, mergeGapSegments, packIntervals,
+  placeGapLabel, placeMarkLabels, toMs, type Box, type GapSegment, type LabelSide, type Win,
 } from "@/components/pair-trading/timeline/layout";
 import {
   KIND_PHRASE, LANE_LABEL, basisStyle, dateText, isSpan, markName, sizeText, type LaneModel, type SubRow,
@@ -19,7 +20,10 @@ const HEAD_H = 26;
 const TRACK_H = 30;
 const PAD = 6;
 const TARGET = 28;
-const LABEL_ROOM = 150;
+const FOOT_H = 18;            // room under the last row for the "today" label, so it never sits on a row
+const ROW_MIN = 42;
+const ROW_MIN_COMPACT = 34;
+const GAP_LABEL_H = 16;
 const NOTE_ONLY: readonly CoverageNote[] = ["no-event-in-range", "schedule-has-no-events"];
 const SHAPE = { unlock: "diamond", listing: "circle", delisting: "square", "market-wide": "tick", "governance-vote": "bar" } as const;
 
@@ -50,7 +54,15 @@ interface PlacedMark {
   width: number;
   span: boolean;
   track: number;
-  crowded?: boolean;          // a neighbour sits where the size label would go: the label shows on hover/focus
+  label: string;
+  side: LabelSide;            // where the label sits; hidden: shown on hover/focus on `hoverSide`
+  hoverSide: "right" | "left";
+}
+
+interface PlacedGap extends GapSegment {
+  a: number;
+  b: number;
+  labelLeft: number | null;   // null: the phrase is kept for assistive tech and the band's tooltip, not drawn
 }
 
 interface PlacedRow {
@@ -58,7 +70,7 @@ interface PlacedRow {
   top: number;
   height: number;
   marks: PlacedMark[];
-  gaps: GapSegment[];
+  gaps: PlacedGap[];
   note: string | null;
 }
 
@@ -67,6 +79,40 @@ interface PlacedLane {
   top: number;
   height: number;
   rows: PlacedRow[];
+}
+
+/** The conditions numbers on one line, positioned in the lane (top relative to the lane). Its rule marks their time:
+ *  on the left edge when the line runs right of it, on the right edge when it runs left (`end`). */
+interface Readout {
+  left: number;
+  top: number;
+  width: number;
+  text: string;
+  anchor: "start" | "end";
+}
+
+function markLabel(ev: TimelineEvent): string {
+  const r = ev.record;
+  return [r.date_precision === "month" || r.date_precision === "quarter" ? `date: ${r.date_precision}` : null,
+          sizeText(ev), r.revision ? `revised: ${r.revision}` : null].filter(Boolean).join(" · ");
+}
+
+/** Each phrase is drawn once per row, in the first free stretch of its segment wide enough for it; a segment whose
+ *  phrase is already drawn, or that has no free stretch, keeps it for assistive tech and the band's tooltip. */
+function placeGaps(gaps: readonly GapSegment[], x: (ms: number) => number, width: number, centre: number,
+                   taken: readonly Box[]): PlacedGap[] {
+  const shown = new Set<string>();
+  const out: PlacedGap[] = [];
+  for (const g of gaps) {
+    const a = Math.max(0, Math.min(width, x(g.from)));
+    const b = Math.max(0, Math.min(width, x(g.to)));
+    if (b - a <= 0) continue;
+    const left = shown.has(g.label) ? null
+      : placeGapLabel({ x0: a, x1: b }, textWidth(g.label), centre - GAP_LABEL_H / 2, centre + GAP_LABEL_H / 2, taken);
+    if (left !== null) shown.add(g.label);
+    out.push({ ...g, a, b, labelLeft: left });
+  }
+  return out;
 }
 
 function placeRow(row: SubRow, top: number, scale: (d: Date) => number, width: number, range: Win, compact: boolean): PlacedRow {
@@ -81,27 +127,31 @@ function placeRow(row: SubRow, top: number, scale: (d: Date) => number, width: n
   const pointTracks = points.length ? 1 : 0;
   const clipped = spans.map((s) => ({ ...s, x0: Math.max(s.x0, 0), x1: Math.min(Math.max(s.x1, s.x0 + TARGET), width) }));
   const { track, tracks } = packIntervals(clipped.map((s) => ({ id: s.id, x0: s.x0, x1: s.x1 })));
-  const height = Math.max(compact ? 34 : 42, PAD * 2 + (pointTracks + tracks) * TRACK_H);
+  const height = Math.max(compact ? ROW_MIN_COMPACT : ROW_MIN, PAD * 2 + (pointTracks + tracks) * TRACK_H);
   const byId = new Map(points.map((p) => [p.id, p.ev]));
   const marks: PlacedMark[] = [];
   for (const c of clusterPoints(points.map((p) => ({ id: p.id, x: p.x })), CLUSTER_PX)) {
-    marks.push({ key: c.ids.length > 1 ? `cluster:${c.ids[0]}` : c.ids[0], ids: c.ids, events: c.ids.map((id) => byId.get(id)!),
-                 left: c.x - TARGET / 2, top: top + PAD, width: TARGET, span: false, track: 0 });
+    const events = c.ids.map((id) => byId.get(id)!);
+    marks.push({ key: c.ids.length > 1 ? `cluster:${c.ids[0]}` : c.ids[0], ids: c.ids, events,
+                 left: c.x - TARGET / 2, top: top + PAD, width: TARGET, span: false, track: 0,
+                 label: c.ids.length > 1 ? "" : markLabel(events[0]), side: "hidden", hoverSide: "right" });
   }
-  const pointMarks = [...marks];
-  pointMarks.forEach((m, i) => { m.crowded = i + 1 < pointMarks.length && pointMarks[i + 1].left - m.left < LABEL_ROOM; });
   for (const s of clipped) {
     const t = track[s.id] + pointTracks;
     marks.push({ key: s.id, ids: [s.id], events: [s.ev], left: s.x0, top: top + PAD + t * TRACK_H, width: Math.max(TARGET - 4, s.x1 - s.x0),
-                 span: true, track: track[s.id] });
+                 span: true, track: track[s.id], label: markLabel(s.ev), side: "hidden", hoverSide: "right" });
   }
-  const seen = new Set<string>();
-  const gaps = row.coverage.flatMap((c) => gapSegments(c, range)).filter((g) => {
-    const k = `${g.from}|${g.to}|${g.label}`;
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
+  const boxes = new Map(marks.map((m) => [m.key, { x0: m.left, x1: m.left + m.width, y0: m.top, y1: m.top + TARGET - 4 }]));
+  const all = [...boxes.values()];
+  const asks = marks.filter((m) => m.label).map((m) => ({ key: m.key, anchor: boxes.get(m.key)!, w: textWidth(m.label) }));
+  const placed = placeMarkLabels(asks, all, width);
+  for (const m of marks) {
+    if (!m.label) continue;
+    m.side = placed.side[m.key];
+    m.hoverSide = m.left + m.width + 4 + textWidth(m.label) <= width ? "right" : "left";
+  }
+  const gaps = placeGaps(mergeGapSegments(row.coverage.flatMap((c) => gapSegments(c, range))),
+                         (ms) => scale(new Date(ms)), width, top + height / 2, [...all, ...placed.boxes]);
   const multi = new Set(row.coverage.map((c) => c.kind)).size > 1;
   const notes = row.events.length ? [] : [...new Set(row.coverage.filter((c) => NOTE_ONLY.includes(c.note))
     .map((c) => (multi ? `${KIND_PHRASE[c.kind]}: ${coverageLabel(c)}` : coverageLabel(c))))];
@@ -160,13 +210,12 @@ function Mark({ m, selectedId, active, who, onOpen, onKey, register }: {
   const r = ev.record;
   const basis = basisStyle(ev);
   const shape = r.date_precision === "month" || r.date_precision === "quarter" ? "bracket" : SHAPE[r.kind];
-  const size = sizeText(ev);
-  const extra = [r.date_precision === "month" || r.date_precision === "quarter" ? `date: ${r.date_precision}` : null,
-                 size, r.revision ? `revised: ${r.revision}` : null].filter(Boolean).join(" · ");
+  const extra = m.label;
   return (
     <button type="button" {...common} className={`pt-tl-mark pt-tl-mark--${shape}`} data-testid={`pt-tl-mark-${r.id}`}
             data-id={r.id} data-kind={r.kind} data-shape={shape} data-basis={basis} data-precision={r.date_precision}
-            data-track={m.span ? m.track : undefined} data-label={m.crowded ? "hidden" : undefined} aria-label={markName(ev, who(ev))}
+            data-track={m.span ? m.track : undefined} data-label={m.side === "right" ? undefined : m.side}
+            data-hover-side={m.side === "hidden" ? m.hoverSide : undefined} aria-label={markName(ev, who(ev))}
             style={{ left: m.left, top: m.top, width: m.span ? m.width : TARGET, height: TARGET - 4 }}>
       {m.span ? (
         shape === "bracket"
@@ -204,17 +253,39 @@ export function TimelineSwimlanesSvg({
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const els = useRef(new Map<string, HTMLButtonElement>());
 
+  const ctx = useMemo(() => (conditions ? conditionsReadout(conditions) : null), [conditions]);
   const placed = useMemo(() => {
+    const healthGap = (h: LaneHealth | null) => (h && h.state !== "ok"
+      ? `${h.state.replace(/-/g, " ")}${h.as_of ? ` since ${h.as_of.slice(0, 10)}` : ""}` : null);
     let y = AXIS_H;
     const out: PlacedLane[] = [];
+    let readout: Readout | null = null;
     for (const lane of lanes) {
       const top = y;
       y += HEAD_H;
       const rows: PlacedRow[] = [];
       if (lane.id === "conditions") {
+        // One lane row like the others: the Phase 08 numbers sit at their own time on one line, the rest of the row
+        // reads its named state (no history carried, or the source state), never a blank or 0.
+        const height = compact ? ROW_MIN_COMPACT : ROW_MIN;
+        const health = healthGap(lane.health);
+        const taken: Box[] = [];
+        if (ctx && ctx.at >= win.from && ctx.at <= win.to) {
+          const text = [isoDate(ctx.at), ...ctx.lines].join(" · ");
+          const at = scale(new Date(ctx.at));
+          const end = width - at < textWidth(text) + 12 && at > width - at;
+          const w = Math.min(end ? at : width - at, textWidth(text) + 12);
+          const left = end ? at - w : at;
+          readout = { left, top: y + (height - 20) / 2 - top, width: w, text, anchor: end ? "end" : "start" };
+          taken.push({ x0: left, x1: left + w, y0: y, y1: y + height });
+        }
+        const seg: GapSegment = ctx && !health
+          ? { from: win.from, to: win.to, label: "not covered: no history carried", tone: "uncovered" }
+          : { from: win.from, to: win.to, label: health ?? "source unavailable", tone: "unavailable" };
         rows.push({ row: { key: "conditions:context", lane: "conditions", label: "BTC and universe", pinned: null, events: [], coverage: [] },
-                    top: y, height: 46, marks: [], gaps: [], note: null });
-        y += 46;
+                    top: y, height, marks: [], note: null,
+                    gaps: placeGaps([seg], (ms) => scale(new Date(ms)), width, y + height / 2, taken) });
+        y += height;
       } else {
         for (const r of lane.rows) {
           const p = placeRow(r, y, (d) => scale(d), width, range, compact);
@@ -224,8 +295,8 @@ export function TimelineSwimlanesSvg({
       }
       out.push({ lane, top, height: y - top, rows });
     }
-    return { lanes: out, height: y + 4 };
-  }, [lanes, scale, width, range, compact]);
+    return { lanes: out, height: y + FOOT_H, readout };
+  }, [lanes, scale, width, range, compact, ctx, win]);
 
   const order = placed.lanes.flatMap((l) => l.rows.flatMap((r) => [...r.marks].sort((a, b) => a.left - b.left).map((m) => m.key)));
   const current = activeKey && order.includes(activeKey) ? activeKey : order[0] ?? null;
@@ -251,10 +322,6 @@ export function TimelineSwimlanesSvg({
   const ticks = scale.ticks(Math.max(2, Math.floor(width / 120)));
   const fmt = scale.tickFormat(Math.max(2, Math.floor(width / 120)));
   const x = (ms: number) => scale(new Date(ms));
-  const clampX = (v: number) => Math.max(0, Math.min(width, v));
-  const healthGap = (h: LaneHealth | null) => (h && h.state !== "ok"
-    ? `${h.state.replace(/-/g, " ")}${h.as_of ? ` since ${h.as_of.slice(0, 10)}` : ""}` : null);
-  const ctx = conditions ? conditionsReadout(conditions) : null;
   const onMove = (e: MouseEvent<HTMLDivElement>) => {
     const left = e.currentTarget.getBoundingClientRect().left;
     const px = e.clientX - left;
@@ -294,16 +361,13 @@ export function TimelineSwimlanesSvg({
               {pl.rows.map((r) => (
                 <g key={r.row.key}>
                   <line className="pt-tl-row-rule" x1={0} x2={width} y1={r.top} y2={r.top} />
-                  {r.gaps.map((g) => {
-                    const a = clampX(x(g.from));
-                    const b = clampX(x(g.to));
-                    return b - a > 0 ? (
-                      <g key={`${g.from}-${g.label}`} className={`pt-tl-gapband pt-tl-gapband--${g.tone}`}>
-                        <rect x={a} y={r.top + 3} width={b - a} height={r.height - 6} />
-                        <line x1={a} x2={b} y1={r.top + r.height / 2} y2={r.top + r.height / 2} />
-                      </g>
-                    ) : null;
-                  })}
+                  {r.gaps.map((g) => (
+                    <g key={`${g.from}-${g.label}`} className={`pt-tl-gapband pt-tl-gapband--${g.tone}`}>
+                      <title>{g.label}</title>
+                      <rect x={g.a} y={r.top + 3} width={g.b - g.a} height={r.height - 6} />
+                      <line x1={g.a} x2={g.b} y1={r.top + r.height / 2} y2={r.top + r.height / 2} />
+                    </g>
+                  ))}
                 </g>
               ))}
             </g>
@@ -322,32 +386,24 @@ export function TimelineSwimlanesSvg({
         {placed.lanes.map((pl) => (
           <div key={pl.lane.id} className="pt-tl-lane" data-testid={`pt-tl-lane-${pl.lane.id}`} data-lane={pl.lane.id}
                style={{ top: pl.top, height: pl.height }}>
-            {pl.rows.map((r) => {
-              const laneGap = pl.lane.id === "conditions"
-                ? (ctx && !healthGap(pl.lane.health) ? "not covered: no history carried" : healthGap(pl.lane.health) ?? "source unavailable")
-                : null;
-              const gaps = laneGap ? [{ from: win.from, to: win.to, label: laneGap, tone: ctx && !healthGap(pl.lane.health) ? "uncovered" : "unavailable" }] : r.gaps;
-              return (
-                <div key={r.row.key} className="pt-tl-row" data-testid={`pt-tl-row-${r.row.key}`} data-label={r.row.label}
-                     data-pinned={r.row.pinned ?? undefined} style={{ top: r.top - pl.top, height: r.height }}>
-                  {gaps.map((g) => {
-                    const a = clampX(x(g.from));
-                    const b = clampX(x(g.to));
-                    return b - a > 0 ? (
-                      <span key={`${g.from}-${g.label}`} className="pt-tl-gap" data-testid="pt-tl-gap" data-tone={g.tone}
-                            style={{ left: a + 4, maxWidth: Math.max(60, b - a - 8) }}>{g.label}</span>
-                    ) : null;
-                  })}
-                  {r.note && <span className="pt-tl-row-note" data-testid="pt-tl-row-note">{r.note}</span>}
-                </div>
-              );
-            })}
-            {pl.lane.id === "conditions" && ctx && ctx.at >= win.from && ctx.at <= win.to && (
-              <div className="pt-tl-readout" data-testid="pt-tl-conditions-readout"
-                   style={{ left: Math.min(Math.max(0, x(ctx.at) - 8), Math.max(0, width - 260)), top: HEAD_H + 4 }}>
-                <span className="pt-tl-readout__tick" aria-hidden="true" />
+            {pl.rows.map((r) => (
+              <div key={r.row.key} className="pt-tl-row" data-testid={`pt-tl-row-${r.row.key}`} data-label={r.row.label}
+                   data-pinned={r.row.pinned ?? undefined} style={{ top: r.top - pl.top, height: r.height }}>
+                {r.gaps.map((g) => (
+                  // A phrase without a free stretch (or already drawn on this row) stays in the DOM for assistive tech.
+                  <span key={`${g.from}-${g.label}`} className={g.labelLeft === null ? "pt-tl-gap visually-hidden" : "pt-tl-gap"}
+                        data-testid="pt-tl-gap" data-tone={g.tone} data-drawn={g.labelLeft !== null}
+                        style={g.labelLeft === null ? undefined : { left: g.labelLeft }}>{g.label}</span>
+                ))}
+                {r.note && <span className="pt-tl-row-note" data-testid="pt-tl-row-note">{r.note}</span>}
+              </div>
+            ))}
+            {pl.lane.id === "conditions" && ctx && placed.readout && (
+              <div className="pt-tl-readout" data-testid="pt-tl-conditions-readout" title={placed.readout.text}
+                   data-anchor={placed.readout.anchor}
+                   style={{ left: placed.readout.left, top: placed.readout.top, width: placed.readout.width }}>
                 <span className="pt-tl-readout__date">{isoDate(ctx.at)}</span>
-                {ctx.lines.map((l) => <span key={l} className="pt-tl-readout__line">{l}</span>)}
+                {ctx.lines.map((l) => <span key={l} className="pt-tl-readout__line"> · {l}</span>)}
               </div>
             )}
           </div>

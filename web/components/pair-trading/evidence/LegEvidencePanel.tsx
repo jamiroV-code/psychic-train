@@ -154,7 +154,7 @@ function Strip({ data }: { data: EvidenceResponse }) {
   return (
     <div className="pt-leg-evidence__strip" data-testid="pt-leg-evidence-strip">
       <p className="pt-meta">Dated events of both legs from {first.window_start} to {first.window_end}</p>
-      <div className="pt-tl-stage pt-tl-stage--compact" ref={setStage}>
+      <div className="pt-tl-stage pt-tl-stage--compact" data-board-surface="comparison" ref={setStage}>
         <TimelineSwimlanesSvg lanes={lanes} window={win} range={span} width={width} today={today} compact
                               labelWidth={LABEL_W} selectedId={selectedId}
                               onOpen={(t, el) => { trigger.current = el; setSelectedId(t.focusId); setOpen(t); }} />

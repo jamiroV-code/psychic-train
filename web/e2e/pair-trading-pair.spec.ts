@@ -38,7 +38,7 @@ const SHORT_REASON: Record<string, (code: string) => string> = {
 async function snap(page: Page, name: string) {
   for (const palette of ["paper", "dusk"]) {
     await page.evaluate((p) => document.documentElement.setAttribute("data-palette", p), palette);
-    await page.getByTestId("pt-leg-evidence").screenshot({ path: path.join(__dirname, "artifacts", `p07-${name}-${palette}.png`) });
+    await page.getByTestId("pt-leg-evidence").screenshot({ path: path.join(__dirname, "artifacts", `p07-${name}-${palette}-v2.png`) });
   }
   await page.evaluate(() => document.documentElement.setAttribute("data-palette", "paper"));
 }
