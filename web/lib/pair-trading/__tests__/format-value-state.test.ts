@@ -42,7 +42,7 @@ describe("state wording", () => {
     expect(formatWhen(null)).toBe("never");
   });
 
-  it("lists the two built views, Screen and Pair", () => {
-    expect(VIEWS.map((v) => v.label)).toEqual(["Screen", "Pair"]);
+  it("lists the three built views, Screen, Pair and Timeline", () => {
+    expect(VIEWS.map((v) => v.label)).toEqual(["Screen", "Pair", "Timeline"]);
   });
 });

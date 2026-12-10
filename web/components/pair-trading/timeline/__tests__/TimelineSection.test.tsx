@@ -1,0 +1,277 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { TimelineSection } from "@/components/pair-trading/timeline/TimelineSection";
+import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
+import { timeline, LISTING } from "./fixtures";
+import type { TimelineQuery, TimelineResponse } from "@/lib/types/pair-trading/timeline";
+import type { ConditionsResponse } from "@/lib/types/pair-trading/conditions";
+
+const nav = vi.hoisted(() => ({ query: "long=PEPE&short=SHIB" }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(nav.query),
+  usePathname: () => "/pair-trading/timeline",
+  useRouter: () => ({ replace: vi.fn() }),
+}));
+
+let calls: TimelineQuery[] = [];
+let replace: MockInstance<History["replaceState"]>;
+
+function mount(data: TimelineResponse = timeline(), reduced = false) {
+  calls = [];
+  window.matchMedia = vi.fn().mockImplementation((q: string) => ({
+    matches: reduced && q.includes("reduce"), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    addListener: vi.fn(), removeListener: vi.fn(), onchange: null, dispatchEvent: vi.fn(),
+  }));
+  return render(<TimelineSection fetchTimeline={(q) => { calls.push(q); return Promise.resolve(data); }} />);
+}
+
+const windowText = () => screen.getByTestId("pt-tl-window").textContent;
+const mark = (id: string) => screen.getByTestId(`pt-tl-mark-${id}`);
+
+beforeEach(() => {
+  nav.query = "long=PEPE&short=SHIB";
+  window.history.replaceState(null, "", "/pair-trading/timeline?long=PEPE&short=SHIB");
+  replace = vi.spyOn(window.history, "replaceState");
+});
+
+afterEach(() => {
+  replace.mockRestore();
+});
+
+describe("Timeline view", () => {
+  it("draws four lanes in order, legs pinned first in each, one sub-row per coin", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    const lanes = screen.getAllByTestId(/^pt-tl-lane-(conditions|headlines|governance|supply)$/);
+    expect(lanes.map((l) => l.dataset.lane)).toEqual(["conditions", "headlines", "governance", "supply"]);
+    const head = within(screen.getByTestId("pt-tl-lane-headlines")).getAllByTestId(/^pt-tl-row-[a-z]+:/);
+    expect(head.map((r) => r.dataset.label)).toEqual(["PEPE", "SHIB", "AAVE", "market-wide · Bybit announcements"]);
+    expect(head.slice(0, 2).map((r) => r.dataset.pinned)).toEqual(["long", "short"]);
+    const supply = within(screen.getByTestId("pt-tl-lane-supply")).getAllByTestId(/^pt-tl-row-[a-z]+:/);
+    expect(supply.map((r) => r.dataset.label)).toEqual(["PEPE", "SHIB", "AAVE", "SUI"]);
+    expect(calls[0]).toMatchObject({ long: "PEPE", short: "SHIB" });
+  });
+
+  it("tells kinds apart by shape and date basis by outline, prints sizes, spans and revisions", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    expect(mark("l-pepe").dataset).toMatchObject({ kind: "listing", shape: "circle", basis: "filled" });
+    expect(mark("d-aave").dataset).toMatchObject({ kind: "delisting", shape: "square", basis: "solid" });
+    expect(mark("m-1").dataset).toMatchObject({ kind: "market-wide", shape: "tick", basis: "dashed" });
+    expect(mark("v1").dataset).toMatchObject({ kind: "governance-vote", shape: "bar" });
+    expect(mark("sui:e1").dataset).toMatchObject({ kind: "unlock", shape: "diamond", basis: "solid" });
+    expect(mark("sui:e1")).toHaveTextContent("0.50% of circulating supply");
+    expect(mark("sui:e2").dataset.shape).toBe("bracket");
+    expect(mark("sui:e2")).toHaveTextContent("date: month");
+    expect(mark("sui:e2")).toHaveTextContent("size unavailable");
+    expect(mark("aave:q4")).toHaveTextContent("date: quarter");
+    expect(mark("aave:q4")).toHaveTextContent("revised: moved");
+    expect(mark("v1").dataset.track).not.toBe(mark("v2").dataset.track);   // overlapping periods never overlap
+  });
+
+  it("every mark is a button with its kind in words, date and coin, at least 24 px", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    expect(mark("l-pepe").tagName).toBe("BUTTON");
+    expect(mark("l-pepe")).toHaveAccessibleName("listing, 2026-12-05 10:00 UTC, PEPE, observed");
+    for (const b of screen.getAllByTestId(/^pt-tl-(mark|cluster)-/)) {
+      expect(parseFloat(b.style.width)).toBeGreaterThanOrEqual(24);
+      expect(parseFloat(b.style.height)).toBeGreaterThanOrEqual(24);
+    }
+  });
+
+  it("groups close marks into a cluster badge that opens the inspector with its members", async () => {
+    mount();
+    const badge = await screen.findByTestId("pt-tl-cluster-c1");
+    expect(badge).toHaveTextContent("3");
+    expect(badge.dataset.ids).toBe("c1 c2 c3");
+    fireEvent.click(badge);
+    const drawer = screen.getByTestId("pt-tl-inspector");
+    expect(within(drawer).getAllByRole("button", { name: /^listing/ }).length).toBe(3);
+    fireEvent.click(within(drawer).getByRole("button", { name: /2026-12-07 02:00/ }));
+    expect(within(screen.getByTestId("pt-tl-inspector")).getByTestId("pt-tl-inspector-title")).toHaveTextContent("Notice c2");
+  });
+
+  it("inspector shows source text, link and provenance; Escape closes it and returns focus to the mark", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    const m = mark("l-pepe");
+    m.focus();
+    fireEvent.click(m);
+    const drawer = screen.getByTestId("pt-tl-inspector");
+    const title = within(drawer).getByTestId("pt-tl-inspector-title");
+    expect(title).toHaveTextContent("New Listing: PEPEUSDT perpetual");
+    expect(title).toHaveAttribute("data-source-text");
+    expect(within(drawer).getByTestId("pt-tl-inspector-link")).toHaveAttribute("href", "https://b.example/l-pepe");
+    expect(within(drawer).getByTestId("pt-tl-inspector-prov")).toHaveTextContent("bybit-announcements");
+    expect(within(drawer).getByTestId("pt-tl-inspector-prov")).toHaveTextContent("2026-12-05 11:00 UTC");
+    fireEvent.keyDown(drawer, { key: "Escape" });
+    expect(screen.queryByTestId("pt-tl-inspector")).toBeNull();
+    expect(document.activeElement).toBe(mark("l-pepe"));
+  });
+
+  it("ledger lists exactly the mark ids in date order and syncs selection both ways", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    const ledger = screen.getAllByTestId(/^pt-tl-ledger-row-/).map((r) => r.dataset.id);
+    expect(ledger).toEqual(timeline().agenda);
+    const markIds = screen.getAllByTestId(/^pt-tl-(mark|cluster)-/).flatMap((b) => (b.dataset.ids ?? b.dataset.id ?? "").split(" "));
+    expect([...markIds].sort()).toEqual([...ledger].sort());
+    fireEvent.click(screen.getByTestId("pt-tl-ledger-row-d-aave"));
+    expect(mark("d-aave")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(mark("sui:e1"));
+    expect(screen.getByTestId("pt-tl-ledger-row-sui:e1")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("pt-tl-ledger-row-d-aave")).toHaveAttribute("aria-selected", "false");
+    fireEvent.click(screen.getByTestId("pt-tl-ledger-row-c2"));
+    expect(screen.getByTestId("pt-tl-cluster-c1")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("presets, pan, zoom and Reset change the window with single clicks and write tl_from/tl_to", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    expect(windowText()).toBe("2026-10-25 to 2027-01-23");
+    fireEvent.click(screen.getByRole("button", { name: "30D" }));
+    expect(windowText()).toBe("2026-11-24 to 2026-12-24");
+    expect(screen.getByRole("button", { name: "30D" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    expect(windowText()).toBe("2026-12-01 to 2026-12-31");
+    fireEvent.click(screen.getByRole("button", { name: "Earlier" }));
+    expect(windowText()).toBe("2026-11-24 to 2026-12-24");
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(windowText()).toBe("2026-12-01 to 2026-12-16");
+    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    expect(windowText()).toBe("2026-11-24 to 2026-12-24");
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(windowText()).toBe("2026-09-10 to 2027-03-09");
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(windowText()).toBe("2026-10-25 to 2027-01-23");
+    const last = String(replace.mock.calls.at(-1)?.[2]);
+    expect(last).toContain("tl_from=2026-10-25");
+    expect(last).toContain("tl_to=2027-01-23");
+    expect(last).toContain("long=PEPE");
+  });
+
+  it("brush click moves the window to the clicked time", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    const mini = screen.getByTestId("pt-tl-minimap");
+    fireEvent.click(mini, { clientX: 0 });
+    expect(windowText()).toBe("2026-09-10 to 2026-12-09");
+    fireEvent.keyDown(screen.getByTestId("pt-tl-minimap-window"), { key: "ArrowRight" });
+    expect(windowText()).not.toBe("2026-09-10 to 2026-12-09");
+  });
+
+  it("reads tl_from, tl_to and tl_lanes from the URL and sends the lanes' kinds to the server", async () => {
+    nav.query = "long=PEPE&short=SHIB&tl_from=2026-12-01&tl_to=2026-12-20&tl_lanes=headlines,supply";
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    expect(windowText()).toBe("2026-12-01 to 2026-12-20");
+    expect(screen.queryByTestId("pt-tl-lane-governance")).toBeNull();
+    expect(screen.queryByTestId("pt-tl-lane-conditions")).toBeNull();
+    expect(calls[0].kinds).toEqual(["unlock", "listing", "delisting", "market-wide"]);
+  });
+
+  it("a lane toggle hides the lane, refetches with its kinds removed and keeps the URL in step", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    fireEvent.click(screen.getByRole("button", { name: "governance" }));
+    await waitFor(() => expect(calls.at(-1)?.kinds).toEqual(["unlock", "listing", "delisting", "market-wide"]));
+    expect(String(replace.mock.calls.at(-1)?.[2])).toContain("tl_lanes=conditions%2Cheadlines%2Csupply");
+  });
+
+  it("names missing coverage as a dashed band with its phrase, never 0", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    const shibGov = screen.getByTestId("pt-tl-row-governance:shiba-inu");
+    const gap = within(shibGov).getByTestId("pt-tl-gap");
+    expect(gap).toHaveTextContent("no governance source for this coin");
+    expect(gap.dataset.tone).toBe("uncovered");
+    expect(within(screen.getByTestId("pt-tl-row-supply:pepe")).getByTestId("pt-tl-gap"))
+      .toHaveTextContent("no unlock schedule in the source");
+    expect(within(screen.getByTestId("pt-tl-row-supply:shiba-inu")).getByTestId("pt-tl-row-note"))
+      .toHaveTextContent("schedule has no events");
+    expect(screen.getByTestId("pt-tl-lanes").textContent).not.toMatch(/(^|\s)0(\s|$)/);
+  });
+
+  it("the conditions lane shows Phase 08 numbers at their own time and names what it does not carry", async () => {
+    const ctx = {
+      tf: "1d", btc_vs_average: [{ interval: "1d", length: 200, bars_used: 200,
+        close: { value: 1, state: "ok", reason: "", prov: null, unavailable_since: null },
+        average: { value: 1, state: "ok", reason: "", prov: null, unavailable_since: null },
+        distance_pct: { value: 3.85, state: "ok", reason: "", prov: null, unavailable_since: null },
+        bar_time: "2026-12-09T00:00:00Z", window: { interval: "1d", bars: 200, start: "2026-05-23T00:00:00Z", end: "2026-12-09T00:00:00Z" } }],
+      share_above_average: { share: { value: 54.5, state: "ok", reason: "", prov: null, unavailable_since: null }, above: 6,
+        computable: 11, left_out: 0, length: 200, coins: { used: 11, left_out: 0, left_out_states: {}, total: 11 },
+        window: { interval: "1d", bars: 200, start: "2026-05-23T00:00:00Z", end: "2026-12-09T00:00:00Z" } },
+      generated_at: "2026-12-09T12:00:00Z",
+    } as unknown as ConditionsResponse;
+    mount(timeline({ conditions_context: ctx }));
+    const lane = await screen.findByTestId("pt-tl-lane-conditions");
+    expect(within(lane).getByTestId("pt-tl-conditions-readout")).toHaveTextContent("BTC vs 200-bar average (1d): +3.85%");
+    expect(within(lane).getByTestId("pt-tl-conditions-readout")).toHaveTextContent("share above own average: 54.5%");
+    expect(within(lane).getByTestId("pt-tl-gap")).toHaveTextContent("not covered: no history carried");
+  });
+
+  it("the conditions lane without its figures reads source unavailable", async () => {
+    const data = timeline();
+    data.lanes[0] = { ...data.lanes[0], state: "source-unavailable", reason: "source_unavailable" };
+    mount(data);
+    const lane = await screen.findByTestId("pt-tl-lane-conditions");
+    expect(within(lane).getByTestId("pt-tl-gap")).toHaveTextContent("source unavailable");
+  });
+
+  it("roving tabindex: one mark in the tab order, arrows, Home and End move focus", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    const marks = screen.getAllByTestId(/^pt-tl-(mark|cluster)-/);
+    expect(marks.filter((m) => m.tabIndex === 0)).toHaveLength(1);
+    const first = marks.find((m) => m.tabIndex === 0)!;
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(document.activeElement).not.toBe(first);
+    expect((document.activeElement as HTMLElement).tabIndex).toBe(0);
+    fireEvent.keyDown(document.activeElement!, { key: "End" });
+    const end = document.activeElement as HTMLElement;
+    fireEvent.keyDown(end, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(end);
+    fireEvent.keyDown(end, { key: "Home" });
+    expect(document.activeElement).toBe(first);
+  });
+
+  it("shows the shared crosshair with its date under the pointer", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    fireEvent.mouseMove(screen.getByTestId("pt-tl-plot"), { clientX: 480 });
+    expect(screen.getByTestId("pt-tl-crosshair-label").textContent).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    fireEvent.mouseLeave(screen.getByTestId("pt-tl-plot"));
+    expect(screen.queryByTestId("pt-tl-crosshair-label")).toBeNull();
+  });
+
+  it("prefers-reduced-motion switches transitions off", async () => {
+    mount(timeline(), true);
+    expect((await screen.findByTestId("pt-timeline")).dataset.motion).toBe("reduced");
+  });
+
+  it("has ChartStatus, the counts line, no CoinGecko attribution and no listed word outside source text", async () => {
+    const { container } = mount();
+    await screen.findByTestId("pt-tl-lanes");
+    expect(screen.getByTestId("pt-timeline-status")).toBeInTheDocument();
+    expect(screen.getByTestId("pt-tl-counts")).toHaveTextContent(
+      "4 coins shown, 3 with a schedule but nothing in range, 2 with no schedule source, 1 hidden by the narrative filter, of 10");
+    expect(screen.queryByText(/Powered by CoinGecko/)).toBeNull();
+    expect(forbiddenIn(container)).toEqual([]);
+  });
+
+  it("a failed request keeps a stated note, never an empty chart", async () => {
+    render(<TimelineSection fetchTimeline={() => Promise.reject(new Error("API request failed"))} />);
+    expect(await screen.findByTestId("pt-tl-error")).toHaveTextContent("Timeline unavailable");
+  });
+
+  it("selecting from the ledger brings an event outside the window into view", async () => {
+    nav.query = "long=PEPE&short=SHIB&tl_from=2027-01-01&tl_to=2027-01-20";
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    fireEvent.click(screen.getByTestId(`pt-tl-ledger-row-${LISTING.record.id}`));
+    expect(mark(LISTING.record.id)).toHaveAttribute("aria-pressed", "true");
+  });
+});
