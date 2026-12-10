@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from api.analytics.chart_health import chart_health_for_status
 from api.analytics.pair_trading import governance, headlines, supply
 from api.analytics.pair_trading import timeline
-from api.data.pair_trading import sources
+from api.data.pair_trading import sources, supply_archive
 from api.data.pair_trading import universe as universe_data
 from api.models.pair_trading.timeline import (DatedEventsBlock, EvidenceResponse, HeadlinesBlock, LegEvidence,
                                               NarrativeBlock, NarrativeMembership, SupplyBlock, UnlocksBlock)
@@ -86,6 +86,7 @@ def _narrative(symbol: str, pu: universe_data.PairUniverse) -> NarrativeBlock:
     return NarrativeBlock(items=items, state="ok", reason=None if items else "unassigned", sources=src)
 
 
+@supply_archive.read_scope()
 def leg_evidence(long: str, short: str, *, now: datetime,
                  universe: universe_data.PairUniverse | None = None) -> EvidenceResponse:
     """`long`/`short` are coin ids of the universe."""

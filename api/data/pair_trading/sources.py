@@ -94,11 +94,19 @@ def _check(raw, index: int) -> SourceRow:
                      approval=ap, stale_after_seconds=stale)
 
 
+_LOADED: dict[Path, tuple[bytes, dict[str, SourceRow]]] = {}
+
+
 def load() -> dict[str, SourceRow]:
-    """Every row, file order. Raises `SourcesError` naming the row on any defect."""
+    """Every row, file order. Raises `SourcesError` naming the row on any defect. The rows are kept per path and file
+    bytes: a request that checks many rows parses and validates the file once (a changed file is read again)."""
     p = path()
     try:
-        doc = json.loads(p.read_text(encoding="utf-8"))
+        data = p.read_bytes()
+        hit = _LOADED.get(p)
+        if hit is not None and hit[0] == data:
+            return dict(hit[1])
+        doc = json.loads(data.decode("utf-8"))
     except (OSError, ValueError) as exc:
         raise SourcesError(f"sources: cannot read {p}: {exc}") from exc
     rows = doc.get("sources") if isinstance(doc, dict) else None
@@ -110,7 +118,8 @@ def load() -> dict[str, SourceRow]:
         if row.id in out:
             raise SourcesError(f"sources: duplicate id {row.id!r}")
         out[row.id] = row
-    return out
+    _LOADED[p] = (data, out)
+    return dict(out)
 
 
 def get(source_id: str) -> SourceRow:

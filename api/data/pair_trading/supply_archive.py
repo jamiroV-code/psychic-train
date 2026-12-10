@@ -20,6 +20,9 @@ import os
 import re
 import stat
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path, PurePosixPath
@@ -150,35 +153,102 @@ def _day_dir(source_id: str, d: date) -> Path:
     return archive_root() / source_id / d.isoformat()
 
 
+_SCOPE: ContextVar[dict | None] = ContextVar("supply_archive_read_scope", default=None)
+
+
+@contextmanager
+def read_scope() -> Iterator[None]:
+    """Within one request, list each archive folder once: later reads in the scope reuse that listing (a file written
+    meanwhile shows on the next request). Nested scopes share the outer one."""
+    if _SCOPE.get() is not None:
+        yield
+        return
+    token = _SCOPE.set({})
+    try:
+        yield
+    finally:
+        _SCOPE.reset(token)
+
+
+def _listing(root: Path) -> tuple:
+    """Every file under `root` as (relative posix path, size), sorted; one `scandir` per folder, no per-file stat
+    call on NTFS. Members are written once and never replaced, so this listing changes exactly when the day does."""
+    scope = _SCOPE.get()
+    if scope is not None and root in scope:
+        return scope[root]
+    out, todo = [], [(root, "")]
+    while todo:
+        folder, prefix = todo.pop()
+        try:
+            with os.scandir(folder) as it:
+                for e in it:
+                    rel = prefix + e.name
+                    if e.is_dir():
+                        todo.append((Path(e.path), rel + "/"))
+                    elif e.is_file():
+                        out.append((rel, e.stat().st_size))
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+    listing = tuple(sorted(out))
+    if scope is not None:
+        scope[root] = listing
+    return listing
+
+
+# Read-once caches, keyed on the folder path and its listing (path, size): a day is parsed again only when a file is
+# added to it, and then only the new file is read. Files are immutable (first write wins), so an equal (path, size)
+# means equal bytes.
+_DAYS: dict[Path, tuple[tuple, Day, dict[tuple[str, int], bytes]]] = {}
+_HAS_MEMBER: set[Path] = set()      # a day folder with a member keeps it (nothing is deleted or replaced)
+
+
+def clear_cache() -> None:
+    _DAYS.clear()
+    _HAS_MEMBER.clear()
+
+
 def read_day(source_id: str, d: date) -> Day:
     root = _day_dir(source_id, d)
-    members: dict[str, bytes] = {}
-    runs: list[dict] = []
-    if root.is_dir():
-        for p in sorted(root.rglob("*")):
-            if not p.is_file():
-                continue
-            rel = p.relative_to(root).as_posix()
+    listing = _listing(root)
+    hit = _DAYS.get(root)
+    if hit is None or hit[0] != listing:
+        known = hit[2] if hit is not None else {}
+        files = {f: known[f] if f in known else (root / f[0]).read_bytes() for f in listing}
+        members: dict[str, bytes] = {}
+        runs: list[dict] = []
+        for (rel, _), raw in files.items():
             if rel.startswith(RUNS + "/"):
                 try:
-                    runs.append(json.loads(p.read_bytes()))
+                    runs.append(json.loads(raw))
                 except ValueError:
                     runs.append({"unreadable": rel})
             else:
-                members[rel] = p.read_bytes()
-    return Day(members, runs)
+                members[rel] = raw
+        hit = _DAYS[root] = (listing, Day(members, runs), files)
+    return Day(dict(hit[1].members), list(hit[1].runs))
 
 
 def dates(source_id: str) -> list[date]:
     """Dates with at least one member file (a run file alone is a gap)."""
     base = archive_root() / source_id
+    scope = _SCOPE.get()
+    if scope is not None and ("dates", base) in scope:
+        return list(scope["dates", base])
     out = []
-    if base.is_dir():
-        for p in base.iterdir():
-            if p.is_dir() and DATE_RE.fullmatch(p.name) and any(
-                    f.is_file() and f.relative_to(p).parts[0] != RUNS for f in p.rglob("*")):
-                out.append(date.fromisoformat(p.name))
-    return sorted(out)
+    try:
+        with os.scandir(base) as it:
+            days = [Path(e.path) for e in it if e.is_dir() and DATE_RE.fullmatch(e.name)]
+    except (FileNotFoundError, NotADirectoryError):
+        days = []
+    for p in days:
+        if p not in _HAS_MEMBER and any(not rel.startswith(RUNS + "/") for rel, _ in _listing(p)):
+            _HAS_MEMBER.add(p)
+        if p in _HAS_MEMBER:
+            out.append(date.fromisoformat(p.name))
+    out.sort()
+    if scope is not None:
+        scope["dates", base] = tuple(out)
+    return out
 
 
 def latest(source_id: str) -> date | None:

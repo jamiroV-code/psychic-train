@@ -32,24 +32,32 @@ def archive_days(until: date) -> list[date]:
     return [d for d in supply_archive.dates(CURATED) if d <= until]
 
 
+_PARSED: dict[bytes, dict] = {}        # archived member bytes -> parsed coins map; members never change once written
+
+
+def _coins(raw: bytes) -> dict:
+    hit = _PARSED.get(raw)
+    if hit is None:
+        try:
+            hit = json.loads(raw).get("coins") or {}
+        except ValueError:
+            hit = {}
+        if len(_PARSED) > 256:
+            _PARSED.clear()
+        _PARSED[raw] = hit
+    return hit
+
+
 def snapshot(coin_id: str, d: date) -> Snapshot:
     day = supply_archive.read_day(CURATED, d)
-    try:
-        manifest = json.loads(day.members.get("manifest.json", b"{}"))
-    except ValueError:
-        manifest = {}
-    row = (manifest.get("coins") or {}).get(coin_id) or {}
+    row = _coins(day.members.get("manifest.json", b"{}")).get(coin_id) or {}
     raw = day.members.get(f"schedules/{coin_id}.json")
     entry = unlock_schedules.parse_bytes(raw)[0] if raw is not None else None
     return Snapshot(d, row, entry)
 
 
 def manifest(d: date) -> dict[str, dict]:
-    try:
-        doc = json.loads(supply_archive.read_day(CURATED, d).members.get("manifest.json", b"{}"))
-    except ValueError:
-        return {}
-    return doc.get("coins") or {}
+    return dict(_coins(supply_archive.read_day(CURATED, d).members.get("manifest.json", b"{}")))
 
 
 def effective(s: Snapshot) -> bool:
