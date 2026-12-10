@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { Suspense } from "react";
 import { AggregatePriceCell } from "@/components/pair-trading/conditions/AggregatePriceCell";
-import { ConditionsMarketBlock, ConditionsStrip } from "@/components/pair-trading/conditions/ConditionsStrip";
+import { ConditionsMarketBlock, ConditionsStrip, Num, usd } from "@/components/pair-trading/conditions/ConditionsStrip";
 import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
 import type { Provenance, Sourced, ValueState } from "@/lib/types/pair-trading/common";
 import type {
@@ -235,5 +235,29 @@ describe("AggregatePriceCell", () => {
     const gone_ = () => Promise.resolve(aggregate("source-unavailable"));
     render(<AggregatePriceCell symbol="XMR" fetchData={gone_} />);
     await waitFor(() => expect(screen.getAllByTestId("pt-cg-aggregate-XMR").at(-1)).toHaveTextContent("source unavailable"));
+  });
+});
+
+describe("a value of a failed source (REF 4, AC-20)", () => {
+  const SINCE = "2026-12-10T09:00:00Z";
+
+  it("a strip number shows its last good value with the dated source-unavailable note", () => {
+    const v: Sourced<number> = { value: 3.1e12, state: "source-unavailable", reason: "source failed", prov: PROV,
+      unavailable_since: SINCE };
+    render(<Num v={v} fmt={usd} testId="pt-num" />);
+    const cell = screen.getByTestId("pt-num");
+    expect(cell).toHaveTextContent("$3.1T");
+    expect(cell).toHaveTextContent("source unavailable since 2026-12-10 09:00 UTC");
+    expect(forbiddenIn(cell)).toEqual([]);
+  });
+
+  it("the aggregate price shows its last good value with the dated source-unavailable note", async () => {
+    const body = aggregate();
+    body.coins[0].price_usd = { ...body.coins[0].price_usd, state: "source-unavailable", reason: "source failed",
+      unavailable_since: SINCE };
+    render(<AggregatePriceCell symbol="XMR" fetchData={() => Promise.resolve(body)} />);
+    await waitFor(() => expect(screen.getAllByTestId("pt-cg-aggregate-XMR").at(-1))
+      .toHaveTextContent("$412.500 (source unavailable since 2026-12-10 09:00 UTC)"));
+    expect(forbiddenIn(screen.getAllByTestId("pt-cg-aggregate-XMR").at(-1)!)).toEqual([]);
   });
 });
