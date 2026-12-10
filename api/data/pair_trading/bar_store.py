@@ -483,6 +483,14 @@ def read_usd_bars(coin_id: str, interval: str, start, end, *, source_id: str | N
                   now: datetime | None = None) -> UsdBarSeries:
     """`read_bars` plus US-dollar values by the REF 8.6 rule (`usd_conversion`)."""
     s = read_bars(coin_id, interval, start, end, source_id=source_id, now=now)
+    ref = usd_conversion.REFERENCE_FOR_QUOTE.get(s.market.quote) if s.market and s.market.quote != "USD" else None
+    return _usd_tail(s, read_bars(ref, interval, start, end, now=now) if ref else None, interval)
+
+
+def _usd_tail(s: BarSeries, conv: BarSeries | None, interval: str) -> UsdBarSeries:
+    """US-dollar values of `s` from its conversion series `conv` (REF 8.6). The conversion series is a source like
+    any other (REF 4): when its source has failed, every converted value reads `source-unavailable` with that
+    `unavailable_since`, keeping the last good values."""
     base = {k: getattr(s, k) for k in ("state", "interval", "source_id", "market", "prov", "gaps", "first_bar",
                                        "unavailable_since", "reason")}
     if s.market is None:
@@ -493,13 +501,14 @@ def read_usd_bars(coin_id: str, interval: str, start, end, *, source_id: str | N
     quote, fx, fx_prov, reason = s.market.quote, None, None, ""
     if quote != "USD":
         ref = usd_conversion.REFERENCE_FOR_QUOTE.get(quote)
-        conv = read_bars(ref, interval, start, end, now=now) if ref else None
         if conv is None:
             reason = f"no conversion series for quote {quote}"
         elif conv.market is None or conv.frame.empty:
             reason = f"conversion {ref} for quote {quote}: {conv.state}"
         else:
             fx, fx_prov = conv.frame, conv.prov
+            if conv.state == "source-unavailable" and base["state"] in ("ok", "stale"):
+                base.update(state="source-unavailable", unavailable_since=conv.unavailable_since)
     frame = usd_conversion.convert(s.frame, quote, fx)
     step = pd.Timedelta(seconds=STEP_S[interval])
     cgaps: list[tuple[pd.Timestamp, pd.Timestamp]] = []
@@ -660,41 +669,8 @@ def read_usd_bars_many(coin_ids: list[str], interval: str, start, end, *,
     out: dict[str, UsdBarSeries] = {}
     for cid in dict.fromkeys(coin_ids):
         s = read[cid]
-        base = {k: getattr(s, k) for k in ("state", "interval", "source_id", "market", "prov", "gaps", "first_bar",
-                                           "unavailable_since", "reason")}
-        if s.market is None:
-            frame = s.frame.copy()
-            for c in usd_conversion.USD_COLUMNS:
-                frame[c] = pd.Series(dtype="float64" if c != "usd_state" else "object")
-            out[cid] = UsdBarSeries(frame=frame, **base)
-            continue
-        quote, fx, fx_prov, reason = s.market.quote, None, None, ""
-        if quote != "USD":
-            ref = usd_conversion.REFERENCE_FOR_QUOTE.get(quote)
-            conv = (read.get(f"\0{ref}") or read.get(ref)) if ref else None
-            if conv is None:
-                reason = f"no conversion series for quote {quote}"
-            elif conv.market is None or conv.frame.empty:
-                reason = f"conversion {ref} for quote {quote}: {conv.state}"
-            else:
-                fx, fx_prov = conv.frame, conv.prov
-        frame = usd_conversion.convert(s.frame, quote, fx)
-        step = pd.Timedelta(seconds=STEP_S[interval])
-        cgaps: list[tuple[pd.Timestamp, pd.Timestamp]] = []
-        run: list[pd.Timestamp] = []
-        for t, st in zip(frame["ts_open"], frame["usd_state"]):
-            if st == "conversion-unavailable":
-                run.append(t)
-                continue
-            if run:
-                cgaps.append((run[0], run[-1] + step))
-                run = []
-        if run:
-            cgaps.append((run[0], run[-1] + step))
-        prov = s.prov.model_copy(update={"fx_source_id": fx_prov.source_id if fx_prov else None,
-                                         "fx_observed_at": fx_prov.observed_at if fx_prov else None}) if s.prov else None
-        base.update(prov=prov, reason=reason or s.reason)
-        out[cid] = UsdBarSeries(frame=frame, conversion_gaps=cgaps, **base)
+        ref = usd_conversion.REFERENCE_FOR_QUOTE.get(s.market.quote) if s.market and s.market.quote != "USD" else None
+        out[cid] = _usd_tail(s, (read.get(f"\0{ref}") or read.get(ref)) if ref else None, interval)
     return out
 
 
@@ -723,40 +699,8 @@ def _plan_market(coin_id: str, source_id: str, market: str, interval: str, reg: 
 
 def _usd_from(s: BarSeries, read: dict, interval: str) -> UsdBarSeries:
     """The `read_usd_bars` tail on a series whose conversion series sit in `read` under `"\\0<reference id>"`."""
-    base = {k: getattr(s, k) for k in ("state", "interval", "source_id", "market", "prov", "gaps", "first_bar",
-                                       "unavailable_since", "reason")}
-    if s.market is None:
-        frame = s.frame.copy()
-        for c in usd_conversion.USD_COLUMNS:
-            frame[c] = pd.Series(dtype="float64" if c != "usd_state" else "object")
-        return UsdBarSeries(frame=frame, **base)
-    quote, fx, fx_prov, reason = s.market.quote, None, None, ""
-    if quote != "USD":
-        ref = usd_conversion.REFERENCE_FOR_QUOTE.get(quote)
-        conv = read.get(f"\0{ref}") if ref else None
-        if conv is None:
-            reason = f"no conversion series for quote {quote}"
-        elif conv.market is None or conv.frame.empty:
-            reason = f"conversion {ref} for quote {quote}: {conv.state}"
-        else:
-            fx, fx_prov = conv.frame, conv.prov
-    frame = usd_conversion.convert(s.frame, quote, fx)
-    step = pd.Timedelta(seconds=STEP_S[interval])
-    cgaps: list[tuple[pd.Timestamp, pd.Timestamp]] = []
-    run: list[pd.Timestamp] = []
-    for t, st in zip(frame["ts_open"], frame["usd_state"]):
-        if st == "conversion-unavailable":
-            run.append(t)
-            continue
-        if run:
-            cgaps.append((run[0], run[-1] + step))
-            run = []
-    if run:
-        cgaps.append((run[0], run[-1] + step))
-    prov = s.prov.model_copy(update={"fx_source_id": fx_prov.source_id if fx_prov else None,
-                                     "fx_observed_at": fx_prov.observed_at if fx_prov else None}) if s.prov else None
-    base.update(prov=prov, reason=reason or s.reason)
-    return UsdBarSeries(frame=frame, conversion_gaps=cgaps, **base)
+    ref = usd_conversion.REFERENCE_FOR_QUOTE.get(s.market.quote) if s.market and s.market.quote != "USD" else None
+    return _usd_tail(s, read.get(f"\0{ref}") if ref else None, interval)
 
 
 def read_usd_markets_many(keys: list[tuple[str, str, str]], interval: str, start, end, *,

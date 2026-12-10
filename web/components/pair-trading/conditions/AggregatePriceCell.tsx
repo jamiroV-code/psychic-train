@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ValueCell } from "@/components/pair-trading/ValueCell";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { fetchAggregatePrices } from "@/lib/api/pair-trading/conditions";
-import { formatWhen } from "@/lib/pair-trading/format-value-state";
+import { formatWhen, unavailableSince } from "@/lib/pair-trading/format-value-state";
 import type { AggregatePricesResponse } from "@/lib/types/pair-trading/conditions";
 
 type Fetch = () => Promise<AggregatePricesResponse>;
@@ -47,12 +47,13 @@ export function AggregatePriceCell({ symbol, fetchData = fetchAggregatePrices }:
   const row = data?.coins.find((c) => c.symbol === symbol);
   if (!row) return null;
   const p = row.price_usd;
+  const note = p.value === null ? "" : unavailableSince(p);
   return (
     <span data-testid={`pt-cg-aggregate-${symbol}`} data-state={p.state} className="pt-muted"
       style={{ display: "block", fontSize: 12 }}>
       CoinGecko aggregate:{" "}
       {p.value === null ? <ValueCell value={p} /> : <span className="pt-cond-value">${p.value.toPrecision(6)}</span>}
-      {p.state === "stale" ? " (stale)" : ""}
+      {p.state === "stale" ? " (stale)" : note ? ` (${note})` : ""}
       {p.prov?.observed_at ? `, ${formatWhen(p.prov.observed_at)}` : ""}
       {row.history_days ? ` · ${row.history_days} dated days via CoinGecko` : ""}
     </span>

@@ -40,3 +40,9 @@ export function formatWhen(iso: string | null): string {
   if (!m) return iso;
   return m[2] ? `${m[1]} ${m[2]} UTC` : m[1];
 }
+
+/** A carried value of a failed source: "source unavailable since 2026-12-10 09:00 UTC"; "" for any other state. */
+export function unavailableSince(v: { state: ValueState; unavailable_since: string | null }): string {
+  return v.state === "source-unavailable" && v.unavailable_since
+    ? `${VALUE_STATE_PHRASE["source-unavailable"]} since ${formatWhen(v.unavailable_since)}` : "";
+}
