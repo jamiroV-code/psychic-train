@@ -66,6 +66,9 @@ def main() -> int:
     problems += [f"headlines: {p}" for p in headlines_seed.check(facts["headlines"])]
     facts["timeline"] = timeline_seed.seed(today, facts)                           # Phase 07
     problems += [f"timeline: {p}" for p in timeline_seed.check(facts["timeline"])]
+    from api.scripts.pair_trading_seed import section as section_seed                       # Phase 09 (last)
+    facts["section"] = section_seed.seed(today, facts)
+    problems += [f"section: {p}" for p in section_seed.check(facts["section"])]
     if problems:
         sys.exit("PAIR TRADING FIXTURE DID NOT COME OUT AS DESIGNED:\n  " + "\n  ".join(problems))
     MANIFEST_PATH.write_text(json.dumps(facts, indent=2), encoding="utf-8")
