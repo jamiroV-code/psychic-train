@@ -168,3 +168,20 @@ def test_the_day_cache_stays_at_its_cap_and_evicts_the_oldest(isolated_cache, mo
     assert sa.read_day("xrpl-escrow", days[0]).members["escrows.json"] == f"day {days[0]}".encode()   # re-read
     assert len(sa._DAYS) == 3 and next(iter(sa._DAYS)).name == days[3].isoformat()
     sa.clear_cache()
+
+
+def test_a_caller_cannot_change_the_cached_manifest(isolated_cache):
+    unlock_revisions._PARSED.clear()
+    d = datetime.now(timezone.utc).date()
+    doc = {"coins": {"x-coin": {"effective": True, "status": "has-schedule", "batch": ["b1"]}}}
+    sa.write_member(unlock_revisions.CURATED, d, "manifest.json", sa.json_bytes(doc), {}, run_date=d)
+    row = unlock_revisions.snapshot("x-coin", d).row
+    with pytest.raises(TypeError):
+        row["effective"] = False                                   # type: ignore[index]
+    with pytest.raises(AttributeError):
+        row["batch"].append("b2")
+    with pytest.raises(TypeError):
+        unlock_revisions.manifest(d)["y-coin"] = {}               # type: ignore[index]
+    again = unlock_revisions.manifest(d)
+    assert list(again) == ["x-coin"] and again["x-coin"]["effective"] is True and again["x-coin"]["batch"] == ("b1",)
+    unlock_revisions._PARSED.clear()
