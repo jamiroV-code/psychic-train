@@ -205,7 +205,8 @@ describe("SectionNav and SelectionBar", () => {
     render(<SectionNav />);
     const links = [...screen.getByTestId("pt-section-nav").querySelectorAll("a")];
     expect(links.map((a) => a.getAttribute("href"))).toEqual(
-      ["/pair-trading?long=SOL&short=ETH", "/pair-trading/pair?long=SOL&short=ETH"]);
+      ["/pair-trading?long=SOL&short=ETH", "/pair-trading/pair?long=SOL&short=ETH",
+       "/pair-trading/timeline?long=SOL&short=ETH"]);
     expect(links[1].getAttribute("aria-current")).toBe("page");
   });
 

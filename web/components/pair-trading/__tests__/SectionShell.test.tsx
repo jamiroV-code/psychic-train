@@ -42,7 +42,7 @@ describe("SectionNav", () => {
   it("renders the built views (Screen and Pair)", () => {
     render(<SectionNav />);
     const links = screen.getByTestId("pt-section-nav").querySelectorAll("a");
-    expect([...links].map((a) => a.textContent)).toEqual(["Screen", "Pair"]);
+    expect([...links].map((a) => a.textContent)).toEqual(["Screen", "Pair", "Timeline"]);
     expect(links[0].getAttribute("aria-current")).toBe("page");
   });
 
