@@ -74,6 +74,7 @@ None for Phase 07. Known gaps:
 - Untracked files in the live checkout block `sync-main` silently (no alert); new backlog note `live-checkout-untracked-blocks-sync_NOTE_10-12-26.md`.
 - `mysite-api` still needs an owner-approved restart after an API-code merge (existing note `api-restart-after-merge_NOTE_09-12-26.md`).
 - Unlock-schedule curation covers 21 of about 74 coins, so most Timeline rows read "no schedule source" (curation batches B03-B08).
+- **Post-merge live defect, fixed (10-12-26):** on real data `/timeline` took 14.5-19.3 s and `/evidence` 14.4-16.0 s, past the web client's 10 s timeout, so the live Timeline view and the Pair evidence panel never loaded. Main's first live check only tested HTTP 200 with a 90 s curl timeout; EVL measured the seed only. Cause: `supply_archive.read_day` re-read every archive file per coin snapshot (1,397 calls). Fix PR #282 merged `5c971d66` (archive-day cache, LRU 64 days, read-only manifest views, sources/identity cached by file bytes, one DuckDB connection per `read_bars`; responses byte-identical; review PASS; flaky `LegEvidencePanel` test made to await the borrow row). Live after `mysite-api` restart: first `/timeline` 6.1 s, warm 1.6-2.4 s, `/evidence` 1.7-3.4 s; headless browser: Timeline visible after 2.8 s, Pair leg evidence after 0.8 s. Lesson recorded: live checks time the request and confirm the page renders, not just HTTP 200.
 
 ## 10 Follow-up
 
