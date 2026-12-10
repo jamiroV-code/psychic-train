@@ -153,7 +153,7 @@ def vote_events(coin_ids, start: str, end: str, *, m: SpaceMap | None = None) ->
 
 
 def _runs() -> tuple[list[dict], list[dict]]:
-    runs = headline_store.runs(SOURCE_ID)
+    runs = sorted(headline_store.runs(SOURCE_ID), key=lambda r: _t(r["at"]))
     return runs, [r for r in runs if r.get("ok")]
 
 

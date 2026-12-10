@@ -16,6 +16,33 @@ interface PairFacts {
   context: { beta_long: number; beta_short: number; spread: { value: number; bars_used: number } };
 }
 
+interface TimelineFacts {
+  long: string;
+  short: string;
+  evidence_uncovered_reasons: Record<string, string>;
+}
+
+function timelineFacts(): TimelineFacts {
+  return JSON.parse(fs.readFileSync(path.join(__dirname, ".pair-trading-manifest.json"), "utf-8")).timeline;
+}
+
+const SHORT_REASON: Record<string, (code: string) => string> = {
+  unlocks: (c) => ({ "no-unlock-schedule-in-source": "no unlock schedule in the source",
+                     "schedule-has-no-upcoming-unlock": "the schedule has no upcoming unlock" } as Record<string, string>)[c] ?? c,
+  headlines: (c) => ({ "no-headlines-in-period": "no headlines in this period",
+                       "cannot-be-collected": "headlines cannot be collected" } as Record<string, string>)[c] ?? c,
+  narrative: (c) => (c === "unassigned" ? "no narrative assigned" : "narrative list unavailable"),
+};
+
+/** Paper and Dusk screenshots for the owner's check, under e2e/artifacts (not committed). */
+async function snap(page: Page, name: string) {
+  for (const palette of ["paper", "dusk"]) {
+    await page.evaluate((p) => document.documentElement.setAttribute("data-palette", p), palette);
+    await page.getByTestId("pt-leg-evidence").screenshot({ path: path.join(__dirname, "artifacts", `p07-${name}-${palette}.png`) });
+  }
+  await page.evaluate(() => document.documentElement.setAttribute("data-palette", "paper"));
+}
+
 function facts(): PairFacts {
   return JSON.parse(fs.readFileSync(path.join(__dirname, ".pair-trading-manifest.json"), "utf-8")).pair;
 }
@@ -55,7 +82,7 @@ test.describe("/pair-trading/pair (Phase 04)", () => {
     const open = page.getByTestId("pt-open-pair");
     await expect(open).toHaveText("Open in Pair view");
     const nav = page.getByTestId("pt-section-nav");
-    await expect(nav.locator("a")).toHaveText(["Screen", "Pair"]);
+    await expect(nav.locator("a")).toHaveText(["Screen", "Pair", "Timeline"]);           // Phase 07: third view
     await expect(nav.getByRole("link", { name: "Pair" })).toHaveAttribute("href", `/pair-trading/pair?long=${p.long}&short=${p.short}`);
     await open.click();
     await expect(page).toHaveURL(new RegExp(`/pair-trading/pair\\?long=${p.long}&short=${p.short}$`));
@@ -150,8 +177,11 @@ test.describe("/pair-trading/pair (Phase 04)", () => {
     await expect(events).toContainText("Placeholder");
     await expect(events.locator('[data-testid*="marker"]')).toHaveCount(0);
     await expect(page.getByText(/Powered by CoinGecko/)).toBeVisible();
-    await expect(page.getByTestId("pt-section-nav").getByText("Timeline")).toHaveCount(0);
-    await expect(page.locator('main [data-testid^="pt-evidence"]')).toHaveCount(0);   // Phase 08: strip built
+    await expect(page.getByTestId("pt-section-nav").getByText("Timeline")).toHaveCount(1);   // Phase 07: built
+    await expect(page.getByTestId("pt-leg-evidence")).toHaveCount(1);                       // Phase 07: built
+    await expect(page.getByTestId("pt-leg-evidence-strip").getByTestId("pt-tl-lanes")).toHaveCount(1);
+    // The Phase 06 supply block appears on Pair only inside the leg evidence panel.
+    await expect(page.locator('main [data-testid^="pt-evidence"]:not([data-testid="pt-leg-evidence"] *)')).toHaveCount(0);
     await expect(page.getByTestId("pt-headlines")).toHaveCount(1);   // Phase 05b builds the headlines block
     await expect(page.locator("main").getByText(/mockup|real data:|example marker|what is real on this image/i)).toHaveCount(0);
     const text = await visibleText(page);
@@ -179,8 +209,37 @@ test.describe("/pair-trading/pair market measures (Phase 08)", () => {
     await expect(page.getByTestId("pt-cond-btc-1h-value")).toHaveText(onScreen[0] ?? "");
     expect(await Promise.all(ids.map((id) => page.getByTestId(id).textContent()))).toEqual(onScreen);
     await expect(page.getByTestId("pt-cg-market")).toHaveCount(0);
-    await expect(page.getByTestId("pt-section-nav").locator("a")).toHaveText(["Screen", "Pair"]);
+    await expect(page.getByTestId("pt-section-nav").locator("a")).toHaveText(["Screen", "Pair", "Timeline"]);
     const text = (await page.getByTestId("pt-conditions").textContent() ?? "").toLowerCase();
     expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
+  });
+
+  // Phase 07 G4: per-leg evidence with source and date, stated reasons for the uncovered leg, no empty box.
+  test("leg evidence: covered leg in all five blocks, uncovered leg names each reason", async ({ page }) => {
+    const t = timelineFacts();
+    await page.goto(`/pair-trading/pair?long=${t.long}&short=${t.short}`);
+    const long = page.getByTestId("pt-leg-evidence-long");
+    await expect(long).toBeVisible();
+    for (const b of ["unlocks", "headlines", "supply", "narrative", "dated"]) {
+      await expect(long.getByTestId(`pt-leg-evidence-long-${b}`)).toContainText("Source:");
+      await expect(long.getByTestId(`pt-leg-evidence-long-${b}-reason`)).toHaveCount(0);
+    }
+    await expect(long.getByTestId("pt-leg-evidence-long-headlines")).toContainText("UTC");
+    await expect(page.getByTestId("pt-evidence-borrow-bybit-margin").first()).toContainText("2026");
+    const short = page.getByTestId("pt-leg-evidence-short");
+    for (const [b, phrase] of Object.entries(SHORT_REASON)) {
+      if (t.evidence_uncovered_reasons[b]) {
+        await expect(short.getByTestId(`pt-leg-evidence-short-${b}-reason`)).toContainText(phrase(t.evidence_uncovered_reasons[b]));
+      }
+    }
+    await expect(short.getByTestId("pt-leg-evidence-short-dated-reason")).toContainText("no dated event in the window");
+    const strip = page.getByTestId("pt-leg-evidence-strip");
+    await expect(strip.getByTestId(/^pt-tl-row-/).first()).toBeVisible();
+    await expect(strip.getByTestId("pt-tl-ledger").locator("tbody tr")).not.toHaveCount(0);
+    await expect(page.getByTestId("pt-leg-evidence-timeline-link")).toHaveAttribute(
+      "href", `/pair-trading/timeline?long=${t.long}&short=${t.short}`);
+    const text = await visibleText(page);
+    expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
+    await snap(page, "pair-evidence");
   });
 });

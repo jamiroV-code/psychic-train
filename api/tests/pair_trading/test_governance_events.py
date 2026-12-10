@@ -111,3 +111,13 @@ def test_failed_last_run_keeps_the_last_good_events_and_states_unavailable_with_
     c = governance.vote_coverage(["aave"], now=NOW)["aave"]
     assert (c.state, c.last_collected_at) == ("unavailable", "2026-12-08T00:00:00Z")
     assert governance.unavailable_since() == "2026-12-09T00:00:00Z"
+
+
+def test_runs_are_read_in_time_order_whatever_order_they_were_recorded_in():
+    headline_store.record_run("snapshot-governance", "2026-12-09T06:00:00Z", ok=False, reason="timeout")
+    headline_store.record_run("snapshot-governance", "2026-10-01T00:00:00Z", ok=True)
+    headline_store.record_run("snapshot-governance", "2026-12-08T00:00:00Z", ok=True)
+    c = governance.vote_coverage(["aave"], now=NOW)["aave"]
+    assert (c.state, c.first_collected_at, c.last_collected_at) == ("unavailable", "2026-10-01T00:00:00Z",
+                                                                    "2026-12-08T00:00:00Z")
+    assert governance.unavailable_since() == "2026-12-09T06:00:00Z"

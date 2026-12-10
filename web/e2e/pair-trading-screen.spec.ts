@@ -127,7 +127,7 @@ test.describe("/pair-trading", () => {
     await page.goto("/pair-trading");
     await expect(page.getByTestId("pt-coin-table")).toBeVisible();
     await page.getByText(/^Sources \(/).click();
-    await expect(page.getByTestId("pt-section-nav").locator("a")).toHaveText(["Screen", "Pair"]);
+    await expect(page.getByTestId("pt-section-nav").locator("a")).toHaveText(["Screen", "Pair", "Timeline"]);
     await expect(page.getByTestId("pt-section-nav").locator('a[aria-current="page"]')).toHaveText("Screen");
     await expect(page.locator('main [data-testid^="pt-ratio"]')).toHaveCount(0);
     await expect(page.getByTestId("pt-headlines")).toHaveCount(1);   // Phase 05b builds the headlines block
@@ -373,7 +373,7 @@ test.describe("/pair-trading market measures (Phase 08)", () => {
     }
     await expect(page.getByTestId("pt-cond-share-counts")).toContainText("left out");
     await expect(page.getByTestId("pt-cond-trades-counts")).toContainText("without trade count at the source:");
-    await expect(page.getByTestId("pt-section-nav").locator("a")).toHaveText(["Screen", "Pair"]);
+    await expect(page.getByTestId("pt-section-nav").locator("a")).toHaveText(["Screen", "Pair", "Timeline"]);
     const text = (await strip.textContent() ?? "").toLowerCase();
     expect([...FORBIDDEN_WORDS, ...STATE_WORDS].filter((w) => text.includes(w))).toEqual([]);
   });
