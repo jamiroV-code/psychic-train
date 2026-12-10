@@ -39,10 +39,11 @@ def _time(v) -> str | None:
 
 
 class _Doc:
-    """The newest stored copy of one row: its value, or the missing state every figure of it reads."""
+    """The newest stored copy of one row: its value, or the missing state every figure of it reads. `since` is the
+    source's recorded failure time: a stored figure then reads `source-unavailable`, keeping its dated value (REF 4)."""
 
-    def __init__(self, source_id: str, got, rows):
-        self.source_id = source_id
+    def __init__(self, source_id: str, got, rows, since: str | None = None):
+        self.source_id, self.since = source_id, since
         self.label = rows[source_id].label if source_id in rows else source_id
         self.doc, self.state, self.reason = None, "not-collected-yet", "no CoinGecko copy stored yet"
         if got is not None:
@@ -61,18 +62,24 @@ class _Doc:
         fetched = self.doc.get("fetched_at")
         prov = {"observed_at": observed_at, "fetched_at": fetched}
         state, reason = coingecko_store.age_state(prov, now)
-        return Sourced(value=v, state=state, reason=reason,
+        if self.since:
+            state, reason = "source-unavailable", "source failed"
+        return Sourced(value=v, state=state, reason=reason, unavailable_since=self.since,
                        prov=Provenance(source_id=self.source_id, source_label=self.label,
                                        observed_at=observed_at or fetched, fetched_at=fetched, unit=unit))
 
 
-def _status(now: datetime, rows) -> list:
-    return sources.status_rows(total=0, covered={}, now=now, rows=rows)
+def _status(now: datetime, rows) -> tuple[list, dict[str, str]]:
+    """The status rows (read once per request) and each failed source's `unavailable_since`."""
+    st = sources.status_rows(total=0, covered={}, now=now, rows=rows)
+    return st, {x.source_id: x.unavailable_since for x in st if x.state == "unavailable" and x.unavailable_since}
 
 
 def market(now: datetime) -> ConditionsMarketResponse:
     rows = sources.load()
-    g = _Doc(coingecko_global.SOURCE_ID, coingecko_store.newest(coingecko_global.SOURCE_ID), rows)
+    st, since = _status(now, rows)
+    g = _Doc(coingecko_global.SOURCE_ID, coingecko_store.newest(coingecko_global.SOURCE_ID), rows,
+             since.get(coingecko_global.SOURCE_ID))
     d = g.doc or {}
     at = _time(d.get("updated_at"))
     shares = d.get("market_cap_percentage") if isinstance(d.get("market_cap_percentage"), dict) else {}
@@ -84,7 +91,8 @@ def market(now: datetime) -> ConditionsMarketResponse:
         markets=g.figure(d.get("markets"), at, "markets", now),
         market_cap_shares=[MarketShare(coin_id=k, share_pct=g.figure(v, at, "percent", now))
                            for k, v in shares.items() if isinstance(k, str)])
-    c = _Doc(coingecko_categories.SOURCE_ID, coingecko_store.newest(coingecko_categories.SOURCE_ID), rows)
+    c = _Doc(coingecko_categories.SOURCE_ID, coingecko_store.newest(coingecko_categories.SOURCE_ID), rows,
+             since.get(coingecko_categories.SOURCE_ID))
     cats = []
     for r in (c.doc or {}).get("rows") or []:
         if not isinstance(r, dict) or not isinstance(r.get("id"), str):
@@ -97,18 +105,21 @@ def market(now: datetime) -> ConditionsMarketResponse:
             volume_24h_usd=c.figure(r.get("volume_24h"), rat, "USD", now)))
     count = c.figure(len(cats), None, "categories", now) if c.doc is not None else c.figure(None, None, "", now)
     return ConditionsMarketResponse(global_figures=figures, categories=cats, categories_state=count,
-                                    generated_at=coingecko_store.iso(now), sources=_status(now, rows))
+                                    generated_at=coingecko_store.iso(now), sources=st)
 
 
 def aggregate_prices(now: datetime, *, universe: universe_data.PairUniverse | None = None) -> AggregatePricesResponse:
     rows = sources.load()
+    st, since = _status(now, rows)
     pu = universe if universe is not None else universe_data.load(now.date())
     sid = coingecko_market_chart.SOURCE_ID
+    failed = since.get(sid)
     out = []
     for coin in pu.coins:
         if not coin.coin_id or not coingecko_market_chart.no_market(coin.coin_id):
             continue
-        latest = _Doc(sid, coingecko_store.newest_key(sid, coingecko_market_chart.LATEST_KEY + coin.coin_id), rows)
+        latest = _Doc(sid, coingecko_store.newest_key(sid, coingecko_market_chart.LATEST_KEY + coin.coin_id), rows,
+                      failed)
         doc = latest.doc or {}
         price = latest.figure(doc.get("price_usd"), _time(doc.get("observed_at")), "USD", now)
         hist = _Doc(sid, coingecko_store.newest_key(sid, coingecko_market_chart.HISTORY_KEY + coin.coin_id), rows)
@@ -117,4 +128,4 @@ def aggregate_prices(now: datetime, *, universe: universe_data.PairUniverse | No
                                   history_days=len(recs), history_first=recs[0]["date"] if recs else None,
                                   history_last=recs[-1]["date"] if recs else None))
     return AggregatePricesResponse(series_kind=coingecko_market_chart.SERIES_KIND, coins=out,
-                                   generated_at=coingecko_store.iso(now), sources=_status(now, rows))
+                                   generated_at=coingecko_store.iso(now), sources=st)
