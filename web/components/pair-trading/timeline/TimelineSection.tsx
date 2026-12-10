@@ -112,8 +112,11 @@ export function TimelineSection({ fetchTimeline = getTimeline }: TimelineSection
   useEffect(() => {
     if (!span || win) return;
     const { from, to } = initial.current;
-    if (from && to && DATE_RE.test(from) && DATE_RE.test(to) && toMs(from) < toMs(to, true)) {
-      setWin({ from: Math.max(span.from, toMs(from)), to: Math.min(span.to, toMs(to, true)) });
+    // A URL window is clamped to the data span; one that does not overlap it (or is not a date pair) is ignored.
+    const asked = from && to && DATE_RE.test(from) && DATE_RE.test(to)
+      ? { from: Math.max(span.from, toMs(from)), to: Math.min(span.to, toMs(to, true)) } : null;
+    if (asked && asked.from < asked.to) {
+      setWin(asked);
       setPreset(null);
     } else {
       setWin(presetWindow(DEFAULT_PRESET, today, span));
@@ -231,7 +234,7 @@ export function TimelineSection({ fetchTimeline = getTimeline }: TimelineSection
             <li><span className="pt-tl-key pt-tl-key--filled" aria-hidden="true" />observed · <span className="pt-tl-key pt-tl-key--solid" aria-hidden="true" />scheduled · <span className="pt-tl-key pt-tl-key--dashed" aria-hidden="true" />announced</li>
             <li><span className="pt-tl-key pt-tl-key--gap" aria-hidden="true" />not covered (named, never 0)</li>
           </ul>
-          <div className="pt-tl-stage" ref={setPlot}>
+          <div className="pt-tl-stage" data-board-surface="comparison" ref={setPlot}>
             <TimelineSwimlanesSvg lanes={laneModels} window={win} range={span} width={plotWidth} today={today}
                                   selectedId={selectedId} conditions={data.conditions_context}
                                   onOpen={(t, el) => { trigger.current = el; setSelectedId(t.focusId); setOpen(t); }} />
