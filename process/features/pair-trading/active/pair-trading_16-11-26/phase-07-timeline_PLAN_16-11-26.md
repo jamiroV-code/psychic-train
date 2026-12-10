@@ -621,3 +621,27 @@ Follow the reconciled step list in order, failing test first; touch only the reg
 High-risk pack: not required (no schema, auth, billing, migration or collector change). Backlog: none. Known gaps: PVL7-6, PVL7-7. Accepted by: owner answers Q1-Q10 (2026-12-09) and UI decision (2026-12-10).
 
 Gate: PASS
+
+## EVL + Review (Phase 07, 10-12-26)
+
+Independent EVL + review + UI polish on PR #279 (execute 2932a035..e27ba98f; fixes 2f618c12, 21f84ef3, 7d4bc058).
+
+Gates (run once after the last edit):
+- pytest `api/tests/pair_trading` + `api/tests/tooling_guards` + `test_daily_gap_e2e.py` (incl. seed tests, after e27ba98f): 1732 passed, 1 skipped.
+- vitest 1037 passed / 105 files; tsc exit 0; `build:islands` + `next build` exit 0.
+- E2E `COMPARISON_E2E=1` timeline, pair, screen, supply, headlines: 53 passed; timeline + pair re-run after the last UI edit: 16 passed.
+- Forbidden-path diffs (gates 8, 9) empty; all changed files `i/lf`; no new dependency; no collector change. Full API suite: PR CI `api — pytest` pass.
+
+Fixes (owner priority CR-P07-6):
+- High: Dusk did not reach the swim lanes (stage sat on the light `--an-*` ground). Stages opt into `data-board-surface="comparison"`; Dusk verified dark in both views.
+- Medium: label collisions/clipping. Mark labels placed right/left/hidden (hover, focus) with no overlap or edge clip; gap phrases placed only in free stretches; `today` label in its own footer.
+- Medium: noise. Gap segments merged per contiguous stretch, each phrase drawn once per row, quieter bands; undrawn phrases stay in the DOM (assistive tech) and as band tooltips, never 0.
+- Medium: conditions lane now one lane row, numbers on one line at their time (full text on hover), named states kept.
+- Medium: a URL window outside the data span gave an inverted window; now clamped or falls back to the default (tests added).
+- Screenshots: `web/e2e/artifacts/p07-{timeline,pair-evidence}-{paper,dusk}-v2.png` (not committed).
+
+Review: D-P07-1/2 (third view in nav pins) consistent with P07-11; freshness guard line is the single allowed tripped line; the 4th count (`coins_schedule_source_unavailable`) keeps the partition exact; moved votes shown as first stored, never twice (CR-P07-3, no `prior` column: Info); announced-only = dashed outline; governance seed uses the fixture map. No verdict words or colours; one CoinGecko attribution (layout.tsx); single-click alternatives, roving tabindex, Escape, reduced motion present.
+
+Mutation testing: clustering (26 px, no chaining), sweep-line packing, gap segmentation, merge, label placement, composer partition/counts, URL parsing. Survivors (out-of-range covered span, contained merge, label-on-label, schedule partition, legs outside the universe) killed by new tests.
+
+EVL: PASS
