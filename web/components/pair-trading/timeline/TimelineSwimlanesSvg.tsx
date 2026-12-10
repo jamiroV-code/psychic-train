@@ -19,6 +19,7 @@ const HEAD_H = 26;
 const TRACK_H = 30;
 const PAD = 6;
 const TARGET = 28;
+const LABEL_ROOM = 150;
 const NOTE_ONLY: readonly CoverageNote[] = ["no-event-in-range", "schedule-has-no-events"];
 const SHAPE = { unlock: "diamond", listing: "circle", delisting: "square", "market-wide": "tick", "governance-vote": "bar" } as const;
 
@@ -49,6 +50,7 @@ interface PlacedMark {
   width: number;
   span: boolean;
   track: number;
+  crowded?: boolean;          // a neighbour sits where the size label would go: the label shows on hover/focus
 }
 
 interface PlacedRow {
@@ -86,6 +88,8 @@ function placeRow(row: SubRow, top: number, scale: (d: Date) => number, width: n
     marks.push({ key: c.ids.length > 1 ? `cluster:${c.ids[0]}` : c.ids[0], ids: c.ids, events: c.ids.map((id) => byId.get(id)!),
                  left: c.x - TARGET / 2, top: top + PAD, width: TARGET, span: false, track: 0 });
   }
+  const pointMarks = [...marks];
+  pointMarks.forEach((m, i) => { m.crowded = i + 1 < pointMarks.length && pointMarks[i + 1].left - m.left < LABEL_ROOM; });
   for (const s of clipped) {
     const t = track[s.id] + pointTracks;
     marks.push({ key: s.id, ids: [s.id], events: [s.ev], left: s.x0, top: top + PAD + t * TRACK_H, width: Math.max(TARGET - 4, s.x1 - s.x0),
@@ -162,7 +166,7 @@ function Mark({ m, selectedId, active, who, onOpen, onKey, register }: {
   return (
     <button type="button" {...common} className={`pt-tl-mark pt-tl-mark--${shape}`} data-testid={`pt-tl-mark-${r.id}`}
             data-id={r.id} data-kind={r.kind} data-shape={shape} data-basis={basis} data-precision={r.date_precision}
-            data-track={m.span ? m.track : undefined} aria-label={markName(ev, who(ev))}
+            data-track={m.span ? m.track : undefined} data-label={m.crowded ? "hidden" : undefined} aria-label={markName(ev, who(ev))}
             style={{ left: m.left, top: m.top, width: m.span ? m.width : TARGET, height: TARGET - 4 }}>
       {m.span ? (
         shape === "bracket"

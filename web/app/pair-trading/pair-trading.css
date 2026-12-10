@@ -721,7 +721,7 @@
 }
 .pt-tl-today-label {
   position: absolute;
-  top: 2px;
+  bottom: 2px;
   font-size: 11px;
   color: var(--an-ink-2);
   pointer-events: none;
@@ -794,8 +794,8 @@
   inset: 0;
   pointer-events: none;
 }
-.app-main .pt-section .pt-tl-mark,
-.app-main .pt-section .pt-tl-cluster {
+.app-main .pt-section .pt-tl-marks button.pt-tl-mark.pt-tl-mark,
+.app-main .pt-section .pt-tl-marks button.pt-tl-cluster.pt-tl-cluster {
   all: unset;
   box-sizing: border-box;
   position: absolute;
@@ -807,18 +807,18 @@
   border-radius: var(--radius-sm);
   color: var(--an-ink-1);
 }
-.app-main .pt-section .pt-tl-mark:hover,
-.app-main .pt-section .pt-tl-cluster:hover {
+.app-main .pt-section .pt-tl-marks button.pt-tl-mark.pt-tl-mark:hover,
+.app-main .pt-section .pt-tl-marks button.pt-tl-cluster.pt-tl-cluster:hover {
   background: var(--an-grid);
 }
-.app-main .pt-section .pt-tl-mark:focus-visible,
-.app-main .pt-section .pt-tl-cluster:focus-visible {
+.app-main .pt-section .pt-tl-marks button.pt-tl-mark.pt-tl-mark:focus-visible,
+.app-main .pt-section .pt-tl-marks button.pt-tl-cluster.pt-tl-cluster:focus-visible {
   outline: 2px solid var(--an-ink-1);
   outline-offset: 2px;
   z-index: 3;
 }
-.app-main .pt-section .pt-tl-mark[aria-pressed="true"],
-.app-main .pt-section .pt-tl-cluster[aria-pressed="true"] {
+.app-main .pt-section .pt-tl-marks button.pt-tl-mark.pt-tl-mark[aria-pressed="true"],
+.app-main .pt-section .pt-tl-marks button.pt-tl-cluster.pt-tl-cluster[aria-pressed="true"] {
   background: var(--an-grid);
   box-shadow: 0 0 0 2px var(--an-ink-1);
   font-weight: inherit;
@@ -882,17 +882,29 @@
   left: calc(100% + 4px);
   top: 50%;
   transform: translateY(-50%);
+  padding: 0 3px;
+  border-radius: 2px;
+  background: var(--an-bg);
   color: var(--an-ink-2);
   font-size: 11px;
   white-space: nowrap;
   pointer-events: none;
+}
+.pt-tl-mark[data-label="hidden"] .pt-tl-mark__label {
+  display: none;
+}
+.pt-tl-mark[data-label="hidden"]:hover .pt-tl-mark__label,
+.pt-tl-mark[data-label="hidden"]:focus-visible .pt-tl-mark__label,
+.pt-tl-mark[data-label="hidden"][aria-pressed="true"] .pt-tl-mark__label {
+  display: block;
+  z-index: 4;
 }
 .pt-tl-mark--bracket .pt-tl-mark__label {
   left: 8px;
   padding: 0 4px;
   background: var(--an-bg);
 }
-.app-main .pt-section .pt-tl-cluster {
+.app-main .pt-section .pt-tl-marks button.pt-tl-cluster.pt-tl-cluster {
   border: 1.5px solid var(--an-ink-1);
   border-radius: 50%;
   background: var(--an-bg);
@@ -1096,7 +1108,7 @@
 .pt-tl-ledger a {
   color: var(--ink-1);
 }
-.app-main .pt-section .pt-tl-ledger__pick {
+.app-main .pt-section .pt-tl-ledger button.pt-tl-ledger__pick.pt-tl-ledger__pick {
   all: unset;
   box-sizing: border-box;
   display: inline-flex;
@@ -1110,7 +1122,7 @@
   text-decoration-color: var(--sh-rule);
   text-underline-offset: 3px;
 }
-.app-main .pt-section .pt-tl-ledger__pick:focus-visible {
+.app-main .pt-section .pt-tl-ledger button.pt-tl-ledger__pick.pt-tl-ledger__pick:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
