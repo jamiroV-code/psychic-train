@@ -3,7 +3,7 @@ name: research:governance-d39-d42-draft
 description: "DRAFT decision text for D-39..D-42 (deep bitemporal retention + DuckLake allowlist, Backtesting/Quant Mode exception, sandboxed AI Discovery, isolated deterministic execution + Tailscale-only Linux host), with the North Star non-goals and CI guards each one touches and the invariants that must not be weakened."
 keywords: governance, decisions, d-39, d-40, d-41, d-42, ducklake, bitemporal, retention, quant mode, backtesting, ai discovery, execution, tailscale, linux host, guards, north star
 date: 09-12-26
-revision: r3 (09-12-26) — owner decisions on FRED key, extension install and experiments_queue applied after validator r2 PASS
+revision: r3 (09-12-26) — owner decisions on FRED key, extension install and experiments_queue applied after validator r2 PASS; syncs 10-12-26: D-40/D-41 with Step 8 r2.1, D-42 with Step 9 r2, Step 10 r2 and Step 11 r2.1
 status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). Nothing recorded in decisions.md or north-star.md yet; each decision still needs the owner's explicit approval at UPDATE PROCESS.
 ---
 
@@ -38,7 +38,7 @@ draft do not settle the point; the owner or a later roadmap section must.
 | D-39 "amends D-3's ~200-bar 15m storage cap" | D-3 is the **30-coin screener cap** (`decisions.md`). The ~200-bar retention is the North Star "Data choices → Storage: Lean retention" line, implemented by `freshness.RETAIN_BARS` and `cache.write_ohlcv(retain_bars=…)`. | D-39 amends the North Star data-choice line; **D-3 is untouched**. |
 | D-40 "D-2 intact on all 10 monitoring pages" | `architecture.md` lists 11 app pages + `/system` (plus `/pairs/[a]/[b]` and `/pair-trading/pair`); the web guard expects ≥12 `page.tsx`. | Monitoring pages are enumerated by route below, not counted. |
 | D-41 client at `api/data/research/llm_discovery_client.py` | `test_provider_hosts_only_in_llm_client` allows provider hosts **only** in `api/data/attention/llm_client.py`. | The guard is extended by name to the new client (one added path), not loosened. |
-| D-42 code under `api/execution/` | `test_tooling_isolation.py::test_api_wheel_packages_unchanged` pins wheel packages to `analytics, data, models, routers`; every storage/DB guard scans only `data, analytics, routers, scripts`. | Either place execution under `api/data/execution/` (already scanned) or add `execution` to the wheel list and every guard scan scope in the same change. Owner/PLAN choice; flagged. |
+| D-42 code under `api/execution/` | `test_tooling_isolation.py::test_api_wheel_packages_unchanged` pins wheel packages to `analytics, data, models, routers`; every storage/DB guard scans only `data, analytics, routers, scripts`. | **Resolved (Step 9 r2 X1): `api/execution/`.** The wheel list and both scan tuples (`find_storage_and_db_violations`, `find_raw_atomic_write_violations`) gain `execution` in the same change. |
 | "supervisor.sqlite3 … 8 tables" (`architecture.md`) vs "9 tables" (roadmap §1.2) | `supervisor_store.EXPECTED_TABLES` has 9 (adds `supervisor_events`). | 9 (code wins; `architecture.md` is stale on this line). |
 
 ---
@@ -252,11 +252,15 @@ and zone modules import none of them. New: Zone 3 path never readable by Zone 1 
      import Hyperliquid signing keys or the signing client. Keys encrypted at rest (DPAPI / `0600`
      `EnvironmentFile=`), never committed, unreadable by the API process. Off by default, armed only by an explicit
      owner action, dry-run first, with kill switches the API can trigger but not bypass. Venues, wallets, sleeves,
-     limits and rollout phases follow roadmap §6 `[ROADMAP CHECK]` and need their own owner approval.
+     limits and rollout phases are fixed by the Step 9–11 SPECs (execution scope table below); each still needs its
+     own owner approval.
   4. **Host option:** the `deploy/README.md` hard stop "Do NOT move this to a cloud host or anything paid" is relaxed
      **only** for a private Linux execution host reachable solely over Tailscale, using `deploy/systemd/` units. The
      other hard stops stay: no Tailscale Funnel, no port forwarding/dynamic DNS/subnet router/exit node, no bind to
-     `0.0.0.0`. D-1 and "no public endpoint" unchanged.
+     `0.0.0.0`. D-1 and "no public endpoint" unchanged. The host runs only the `mysite-exec*` units, binds no IP
+     socket, and reaches only Hyperliquid, Telegram and the PC's tailnet address. Default host: a home Linux
+     mini-PC on UPS; a rented Tailscale-only VPS only with the owner's spend approval, same units and preflight gate.
+     The Windows PC may run `live` for the Phase 3 tranche only (Step 11 r2.1, Q1–Q2).
 - **Date:** DD-MM-26. **Reason:** roadmap §1.3/§6; isolation keeps a fault in research or display from reaching an
   order; determinism makes every order auditable.
 - **Alternatives:** execution inside the API (rejected: blast radius; "CORS is not authentication", Perp S3 note);
@@ -274,11 +278,26 @@ and zone modules import none of them. New: Zone 3 path never readable by Zone 1 
 | D-33 | Kept for pages. | Pages never show size, leverage or levels. |
 | D-28, D-36, D-37 | Kept. | No execution job on GitHub; nothing runs from the live checkout. |
 
+**Execution scope (synced 10-12-26 from `step-09-execution-core-allocator-spec.md` r2, `step-10-nautilus-hyperliquid-paper-spec.md` r2 and `step-11-live-rollout-tca-decay-spec.md` r2.1; resolves this entry's `[ROADMAP CHECK]`):**
+
+| Item | Resolution |
+|---|---|
+| Venues | Hyperliquid perps only, BTC and ETH. HIP-3, spot and other venues need a new decision. |
+| Wallets | One isolated subaccount; two agent wallets per environment (trading; `scheduleCancel` control); the master key never on a my_site machine; agents cannot withdraw. |
+| Sleeves | `htf` / `mtf` / `ltf`, long-only (`allow_short = false`, D-33). A live sleeve needs a Step 6 `clears` report or a Step 8 `approved_for_paper` dossier, carried into a signed `approve_rule_set` by hand (never automatic), plus a passing 42-day Phase 2 shadow report for the same strategy. |
+| Limits | Firewall F1–F7; kill switches at 2 % / 4 % daily loss and 10 % drawdown on flow-neutral NAV units; capital tranches hard-coded in code: Phase 3 $500–$2,000 equity, $2,000 gross notional cap, 1.0×; Phase 4 $5k → $12.5k → $25k at 1.0×, one signed step at a time after ≥ 30 days, ≥ 20 fills, zero incidents and a passing 30-day TCA. Raising a ceiling is a code PR. |
+| Rollout phases | Dry run (Step 9) → Phase 1 testnet ≥ 14 days + drills → Phase 2 mainnet-data shadow 42 days (Step 10) → Phase 3 micro-live → Phase 4 tranches (Step 11). |
+| Package location (open question 1) | `api/execution/` (Step 9 r2 X1). |
+| Paid host (open question 1) | Home mini-PC by default; a Tailscale-only VPS only with the owner's spend approval. |
+| Feedback loops | TCA and alpha-decay reports are read-only; nothing changes rule sets, Step 5 constants or the lake automatically. A decay breach only throttles (Tier 1). |
+
 **Guards:** new AST import-boundary guard modelled on `test_import_boundary.py`: the execution package imports no LLM
-module; `api/routers/` and `api/analytics/` import no signing key/client. Package location must satisfy
-`test_api_wheel_packages_unchanged` and every guard scan scope (see corrections table). Unchanged and must stay green:
+module; `api/routers/` and `api/analytics/` import no signing key/client (`test_execution_boundary.py`, Step 9 r2,
+with Step 10/11 named exceptions `hl_info.py` and `feed_client.py` and no `bind` / `listen` in `api/execution/`).
+`execution` is added to `test_api_wheel_packages_unchanged` and both scan tuples (corrections table). Unchanged and must stay green:
 `test_git_flow_guard.py`, `test_no_github_data_jobs.py`, `test_cloud_guard.py`, `test_resource_host_guard.py`,
-`test_perp_label_scope.py`, `test_perp_local_guards.py`. New at that step: systemd units carry no `0.0.0.0` bind;
+`test_perp_label_scope.py`, `test_perp_local_guards.py`. New at those steps: `api/tests/deploy/test_systemd_units_guard.py` (Step 11: per-unit profiles, no `0.0.0.0`
+bind, no Funnel or exposure words, keys only in `0600 EnvironmentFile=`, `SocketBindDeny=any`);
 `exec_ledger.sqlite3`'s single opener added to `SQLITE_CONNECT_ALLOWLIST` by name.
 
 ---
@@ -286,8 +305,7 @@ module; `api/routers/` and `api/analytics/` import no signing key/client. Packag
 ## Open questions (owner: j)
 
 Resolved 09-12-26 and removed: the FRED API key (approved, DPAPI) and the separate `experiments_queue.py` allowlist
-entry (approved). Still open, neither blocks Step 1:
+entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/execution/`) and paid host (home mini-PC
+default; VPS only with spend approval), see the D-42 execution scope table. Still open, does not block Step 1:
 
-1. D-42: execution package at `api/data/execution/` (no guard-scope change) or `api/execution/` (roadmap; wheel list
-   and guard scopes must be extended)? Does "private Linux host" allow a rented (paid) machine?
-2. D-40: roadmap counts "10 monitoring pages"; this draft enumerates 11 routes + `/system`. Confirm the list.
+1. D-40: roadmap counts "10 monitoring pages"; this draft enumerates 11 routes + `/system`. Confirm the list.
