@@ -312,3 +312,17 @@ def test_no_leg_gives_no_pinned_rows(producers):
     r = _compose(long=None, short=None)
     assert [row.coin_id for row in r.rows] == ["pepe", "aave", "sui"]
     assert all(row.pinned is None for row in r.rows)
+
+
+def test_a_coin_stated_without_a_schedule_counts_as_no_schedule_source(producers):
+    producers.sched = lambda now=None: {**SCHEDULES, "monero": _sched("no-schedule-in-source")}
+    c = _compose().counts
+    assert (c.coins_with_schedule_nothing_in_range, c.coins_without_schedule_source) == (1, 1)
+
+
+def test_a_leg_outside_the_universe_is_pinned_but_not_counted_as_shown(producers):
+    out = _compose(long="not-in-universe")
+    assert out.rows[0].coin_id == "not-in-universe"
+    c = out.counts
+    assert c.coins_shown == 4
+    assert c.coins_shown + c.coins_with_schedule_nothing_in_range + c.coins_without_schedule_source == c.total
