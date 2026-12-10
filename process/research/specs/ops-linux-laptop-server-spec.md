@@ -3,13 +3,13 @@ name: research:ops-linux-laptop-server-spec
 description: "Ops SPEC: move the justowling production stack from the owner's Windows PC to a 24/7 headless Debian 13 business laptop on mains power (battery capped at 45-55 % as a built-in DC UPS), reachable only over Tailscale. Covers the host role and topology against D-42 and Step 11, hardware requirements and purchase acceptance tests, the OS and power baseline, the systemd unit set with cgroup v2 slices (prod-core, research-batch, exec-isolated), per-service 0600 secrets, the nftables + Tailscale boundary, Linux ports of sync-main and watch-api, storage and backups, the zero-data-loss Windows-to-Linux cutover with a 48 h rollback, the [STEP-n SYNC] and [POST-MERGE SYNC] amendments, and the hard exit gate."
 keywords: linux, laptop, server, 24/7, headless, debian 13, trixie, ubuntu 24.04, systemd, cgroup v2, slice, memorymax, tlp, charge threshold, battery, dc ups, power-watch, ac power on, ac recovery, rj45, nvme, tbw, ext4, noatime, tailscale, nftables, magicdns, environmentfile 0600, systemd-creds, unattended-upgrades, chrony, sync-main, watch-api, live checkout, d-37, d-42, step 11, exec host, host_role, migration, cutover, sqlite backup, sha256 manifest, rollback
 date: 10-12-26
-revision: r2 (10-12-26) — owner review r1 (3 CRITICAL, 4 HIGH, 2 MEDIUM) patched; Q1–Q5 decided; owner router added; see "Review log"
-status: DRAFT r2 (PENDING SPIKES AND POST-MERGE SYNC). No PLAN, no code. Q1 = A (laptop runs P3 only, dedicated exec host from P4a); Q2–Q5 decided 10-12-26.
+revision: r2.1 (10-12-26) — owner review r2 (1 CRITICAL, 1 HIGH, 1 MEDIUM) patched on top of r2; see "Review log"
+status: VALIDATED-DRAFT (PENDING SPIKES AND POST-MERGE SYNC). No PLAN, no code. Q1 = A (laptop runs P3 only, dedicated exec host from P4a); Q2–Q5 decided 10-12-26.
 ---
 
 # Ops: 24/7 Linux laptop server for the site and the quant platform
 
-**STATUS: DRAFT r2 (OWNER REVIEW r1 PATCHED; Q1–Q5 DECIDED; PENDING SPIKES AND POST-MERGE SYNC).** Spec only: requirements, contracts and acceptance
+**STATUS: VALIDATED-DRAFT (PENDING SPIKES AND POST-MERGE SYNC)** — owner reviews r1 and r2 PASS WITH PATCHES; all 12 patches applied (r2, r2.1); Q1–Q5 decided. Spec only: requirements, contracts and acceptance
 gates; no implementation plan, no production code. Tags: `[STEP-n SYNC]` an amendment to an earlier quant spec that
 must land with or before the step that needs it; `[POST-MERGE SYNC]` depends on the Narrative or Pair Trading work
 still being merged and must be re-read against `main` after those merges; `[SPIKE]` a fact the PLAN must prove on the
@@ -182,7 +182,7 @@ compared because cloud hosting stays forbidden for the site (`deploy/README.md`,
 |---|---|
 | LTE Cat 4 cellular uplink, unlimited data | Data volume is not a constraint; no traffic budget needed for collectors, `uv`/`pnpm` installs or backups (the backup pull stays on the LAN). Latency adds roughly 20–60 ms on top of the ≈ 230–260 ms to Tokyo and varies with the cell; still irrelevant for Step 11's daily and 4-hourly cadences. Mobile networks normally sit behind carrier-grade NAT: inbound connections are impossible anyway (good, matches the hard stops), and Tailscale reaches the laptop through NAT traversal or a DERP relay. The owner's phone on mobile data may go through DERP: slower, still encrypted, still Tailscale-only. |
 | Mobile towers keep running in a house outage (usually with their own backup) | With the router on a DC UPS the uplink survives a house power cut, which a fixed line in a street cabinet often does not. This makes Q3 effective: the d7 alerts get out. |
-| 9–30 VDC input, < 6.5 W max, 4-pin industrial socket | A **12 V DC mini-UPS** fits directly (within range). At ≈ 2–4 W typical and 6.5 W max, a mini-UPS of ≈ 20–30 Wh bridges several hours, longer than the laptop's 89–147 min. The mini-UPS output is usually a 5.5 × 2.1 mm barrel: the owner needs a barrel-to-4-pin cable (or splices the UPS output onto the original PSU's 4-pin lead), polarity checked with a meter before connecting; the input is reverse-polarity protected `[OWNER]`. Read the voltage on the included PSU's label and pick a mini-UPS with the same output voltage. |
+| 9–30 VDC input, < 6.5 W max, 4-pin industrial socket | A **12 V DC mini-UPS** fits directly (within range). At ≈ 2–4 W typical and 6.5 W max, a mini-UPS of ≈ 20–30 Wh bridges several hours, longer than the laptop's 89–147 min. The mini-UPS output is usually a 5.5 × 2.1 mm barrel: the owner needs a barrel-to-4-pin cable (or splices the UPS output onto the original PSU's 4-pin lead), polarity checked with a meter before connecting; the input is reverse-polarity protected `[OWNER]`. The stock wall adapter is 9 V, but there is no need to match it: any **regulated 12 V** mini-UPS output sits safely inside the 9–30 VDC input range. Pinout as reported in the owner review: pin 1 `+` (red), pin 2 `−` (black) `[OWNER: confirm against the RUT241 manual's power-socket pinout before wiring]`. |
 | **2 × RJ45 at 10/100 Mbit/s** (1 WAN, 1 LAN) | LAN traffic between the PC and the laptop is capped at ≈ 94 Mbit/s: the h5 transfer of the data root runs at ≈ 10–11 MB/s (≈ 30 min per 20 GB) and the weekly backup pull likewise; acceptable. With cellular as the WAN, the WAN port can be reassigned as a second LAN port in RutOS, so the laptop and the Windows PC each get a cable `[OWNER: RutOS Network → WAN/LAN port setting]`. If more wired devices are needed, add a small gigabit switch powered from the **same** DC UPS (otherwise the laptop loses the router in an outage). The laptop must **not** fall back to Wi-Fi (c3 keeps Wi-Fi off). |
 | RutOS router with its own firewall, Wi-Fi AP, remote management and a Tailscale package | Owner settings `[OWNER]`: no port forwarding, no DMZ, UPnP off, router web UI and SSH reachable from LAN only, Teltonika RMS cloud management off unless the owner explicitly wants it, change the default admin password, keep RutOS firmware updated. Do **not** install Tailscale on the router as a subnet router or exit node (hard stop). A DHCP reservation for the laptop's MAC keeps its LAN address stable. |
 
@@ -201,11 +201,23 @@ compared because cloud hosting stays forbidden for the site (`deploy/README.md`,
 
 ### c2. Disk layout
 
-| Mount | FS | Options | Notes |
+The whole NVMe is one LVM volume group (`vg0`) after the EFI partition, so every `/var/lib/my_site*` root lives on
+the large data space and `/` holds only the OS, `/opt/my_site`, the venvs, `node_modules`, `/var/cache` and the journal
+(review r2 #2). Logical volumes grow online (`lvextend -r`); about 15 % of the group stays unallocated for that.
+
+| Logical volume → mount | Size on 2 TB (1 TB: halve the data and backup volumes) | FS, options | Holds |
 |---|---|---|---|
-| `/` (≈ 80 GB) | ext4 | defaults, `noatime` | OS, `/opt/my_site` (live checkout), venvs, `node_modules`. |
-| `/var/lib/my_site` (rest of the disk) | ext4 | `noatime`, `tune2fs -m 1` | `SCREENER_DATA_ROOT`. ext4 over XFS because XFS cannot shrink and the workload is SQLite-heavy; no Btrfs (copy-on-write amplification under WAL). |
-| swap | file on `/` | 8 GiB, `vm.swappiness=10` | Headroom against a burst OOM kill of `mysite-api`; slices still cap each tenant (d1) `[SPIKE: confirm no thrash in A7]`. |
+| `root` → `/` | 80 GB | ext4, `noatime` | OS, `/opt/my_site`, venvs, `node_modules`, `/var/cache/my_site-deploy`, journal (`SystemMaxUse=2G`), swap file. |
+| `data` → `/var/lib/my_site` | 1.1 TB | ext4, `noatime`, `tune2fs -m 1` | `SCREENER_DATA_ROOT`: cache, state, direction, htf, lake, archive, research. |
+| `exec` → `/var/lib/my_site_exec` | 16 GB | ext4, `noatime` | Step 11 live state (c4). |
+| `execpaper` → `/var/lib/my_site_exec_paper` | 16 GB | ext4, `noatime` | Step 10 paper state (c4). |
+| `backup` → `/var/lib/my_site_backup` | 450 GB | ext4, `noatime` | Two local backup sets (g2). Sized ≥ 2 × the data volume's used space; the daily digest warns at 80 % full. |
+| swap file on `/` | 8 GiB | `vm.swappiness=10` | Headroom against a burst OOM kill of `mysite-api`; slices still cap each tenant (d1) `[SPIKE: confirm no thrash in A7]`. |
+
+Each root is a real mount point, not a symlink, so `cache._validate_external_root()` accepts the data root. A full
+volume stops only its own tenant: the lake or a backup can no longer fill `/` and stop `journald`, sync-main or the OS.
+ext4 over XFS because XFS cannot shrink and the workload is SQLite-heavy; no Btrfs (copy-on-write amplification under
+WAL). The preflight (f4) checks each root is its own mount with `noatime`.
 
 `fstrim.timer` weekly (Debian default), no `discard` mount option. No full-disk encryption in r1 (unattended reboot
 after A3 would need TPM unlock; revisit with e3).
@@ -300,23 +312,30 @@ laptop the PLAN scales `CPUQuota` to `(threads − 6) × 100 %` `[PLAN VERIFY]`.
 **Base hardening set B** (every unit below): `NoNewPrivileges=yes`, `ProtectSystem=strict`, `ProtectHome=yes`,
 `PrivateTmp=yes`, `PrivateDevices=yes`, `ProtectKernelTunables=yes`, `ProtectControlGroups=yes`, `LockPersonality=yes`,
 `RestrictRealtime=yes`, `UMask=0027`, a `MemoryMax=`, and `InaccessiblePaths=/var/lib/my_site_exec
-/var/lib/my_site_exec_paper /var/lib/my_site_backup` (backup excepted for its own staging root). **B has no write path**;
-each unit gets only the paths in its row (review r1 #5).
+/var/lib/my_site_exec_paper /var/lib/my_site_backup`. **B has no write path**; each unit gets only the paths in its row
+(review r1 #5).
+
+**Nesting rule (systemd.exec(5), checked 10-12-26):** nothing may be nested under a path in `InaccessiblePaths=` (no
+`ReadWritePaths=`, `ReadOnlyPaths=`, `BindPaths=` or `BindReadOnlyPaths=` beneath it). A unit that needs one child of a
+hidden root instead **drops that root from `InaccessiblePaths=`** and uses `TemporaryFileSystem=<root>:ro` (an empty
+read-only tmpfs over the root) plus `BindPaths=` / `BindReadOnlyPaths=` for exactly the child it needs; a `-` prefix on
+the bind makes a not-yet-created child (for example before Step 11 exists) a no-op instead of a start failure. Nesting
+`ReadWritePaths=` inside `ReadOnlyPaths=` stays allowed (review r2 #1).
 
 | Unit | `User=` | `EnvironmentFile=` | `ExecStart=` (venv interpreter, never `uv run`) | Writable (`ReadWritePaths=`) | Other paths | Memory |
 |---|---|---|---|---|---|---|
 | `mysite-api` | `mysite` | `-/etc/my_site/api.env` | `/opt/my_site/api/.venv/bin/python -m uvicorn api.main:app --host 100.x.y.z --port 8000 --workers 1` | `/var/lib/my_site` (every prod subdirectory it owns; the c4 modes keep it out of `state/sync`) | — | `MemoryHigh=4G`, `MemoryMax=6G` |
 | `mysite-web` | `mysite` | `-/etc/my_site/web.env` (nothing secret) | `/usr/bin/node /opt/my_site/web/node_modules/next/dist/bin/next start -H 100.x.y.z -p 3000` (cwd `web/`) `[PLAN VERIFY: same as start-web.ps1]` | `-/opt/my_site/web/.next/cache` (the `-` prefix: a missing path never fails start with `EXIT_NAMESPACE`) | `InaccessiblePaths=/var/lib/my_site` `[PLAN VERIFY: the web server reads nothing under the data root, including the build marker]` | `MemoryHigh=1536M`, `MemoryMax=2G` |
 | `mysite-watch-api` (+ timer) | `mysite-watch` | `-/etc/my_site/watch.env` | d6 | none | `ReadOnlyPaths=/var/lib/my_site/state /var/lib/my_site/cache/pair_trading/_collector` | `MemoryMax=256M` |
-| `mysite-sync-main` (+ timer) | `mysite-deploy` | `-/etc/my_site/watch.env` (Telegram alert only) | d5 | `/opt/my_site /var/lib/my_site/state/sync`; `CacheDirectory=my_site-deploy` | `Environment=UV_CACHE_DIR=/var/cache/my_site-deploy/uv XDG_CACHE_HOME=/var/cache/my_site-deploy/xdg npm_config_cache=/var/cache/my_site-deploy/npm npm_config_store_dir=/var/cache/my_site-deploy/pnpm-store HOME=/var/cache/my_site-deploy`; `InaccessiblePaths=/var/lib/my_site` apart from `state/sync` `[SPIKE: pnpm hard-links from the store need the store and /opt on the same filesystem (both on `/`)]` | `MemoryMax=3G` (web build) |
+| `mysite-sync-main` (+ timer) | `mysite-deploy` | `-/etc/my_site/watch.env` (Telegram alert only) | d5 | `/opt/my_site`; `BindPaths=/var/lib/my_site/state/sync`; `CacheDirectory=my_site-deploy` | `TemporaryFileSystem=/var/lib/my_site:ro` (hides the rest of the data root); `Environment=UV_CACHE_DIR=/var/cache/my_site-deploy/uv XDG_CACHE_HOME=/var/cache/my_site-deploy/xdg npm_config_cache=/var/cache/my_site-deploy/npm npm_config_store_dir=/var/cache/my_site-deploy/pnpm-store HOME=/var/cache/my_site-deploy` `[SPIKE: pnpm hard-links from the store need the store and /opt on the same filesystem (both on `/`)]` | `MemoryMax=3G` (web build) |
 | `mysite-pair-collector` | `mysite` | `-/etc/my_site/pair-trading.env` | as `start-pair-collector.ps1` `[POST-MERGE SYNC]` | `/var/lib/my_site/cache/pair_trading` (+ its log path) `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryHigh=1G`, `MemoryMax=2G` |
 | `mysite-pair-archive` (+ timer) | `mysite` | `-/etc/my_site/pair-trading.env` | as `start-pair-archive.ps1` `[POST-MERGE SYNC]` | `/var/lib/my_site/cache/pair_trading` `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryMax=2G` |
 | `mysite-narrative-bot` | `mysite` | `-/etc/my_site/narrative.env` | `… -m api.data.attention.llm_onboarding_bot` with `SCREENER_NARRATIVE_BOT=1` `[POST-MERGE SYNC]` | `/var/lib/my_site/llm_onboarding` + the bot's state/budget paths `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryHigh=512M`, `MemoryMax=1G` |
 | `mysite-attention-refresh` (+ timer) | `mysite` | `-/etc/my_site/attention.env` | the step list of `run-attention-refresh.ps1`, same order, fatal/non-fatal rules and `attention_refresh_failed` alert `[POST-MERGE SYNC]` `[INNOVATE: shell wrapper vs Python driver]` | `/var/lib/my_site/attention /var/lib/my_site/cache/attention /var/lib/my_site/logs` `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryMax=2G` |
 | `mysite-collector` (+ doctor) | `mysite` | `-/etc/my_site/collector.env` | existing unit's module, `--group xreader` venv | `/var/lib/my_site/attention` (+ `_pc_state`) `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryMax=2G` |
-| `mysite-research-worker` | `mysite-research` | none (no keys, no network) | `… -m api.scripts.research_worker run` | `/var/lib/my_site/lake/tmp/research-worker /var/lib/my_site/state/research` | `ReadOnlyPaths=/var/lib/my_site/lake /var/lib/my_site/archive`; `InaccessiblePaths=` every other data-root subdirectory (Step 1: never `supervisor.sqlite3`, `direction/`, `cache/`); `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `Nice=10`, `Environment=TMPDIR=/var/lib/my_site/lake/tmp/research-worker` | `MemoryMax=` from the Step 1 soak (≥ DuckDB `memory_limit` + 2 GB) `[SPIKE]` |
-| `mysite-power-watch` | `mysite-power` | `-/etc/my_site/watch.env` | d7 | none | `ReadOnlyPaths=/var/lib/my_site_exec/state/hb` (overrides the B entry); `InaccessiblePaths=/var/lib/my_site` | `MemoryMax=128M` |
-| `mysite-backup` (+ timer) | `mysite-backup` | none | g2 | `/var/lib/my_site_backup` | `ReadOnlyPaths=/var/lib/my_site`; `IPAddressDeny=any` | `MemoryMax=1G` |
+| `mysite-research-worker` | `mysite-research` | none (no keys, no network) | `… -m api.scripts.research_worker run` | `BindPaths=/var/lib/my_site/lake/tmp/research-worker /var/lib/my_site/state/research` | `TemporaryFileSystem=/var/lib/my_site:ro` + `BindReadOnlyPaths=/var/lib/my_site/lake -/var/lib/my_site/archive` (everything else in the data root, including `supervisor.sqlite3`, `direction/` and `cache/`, is simply absent, Step 1); `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `Nice=10`, `Environment=TMPDIR=/var/lib/my_site/lake/tmp/research-worker` | `MemoryMax=` from the Step 1 soak (≥ DuckDB `memory_limit` + 2 GB) `[SPIKE]` |
+| `mysite-power-watch` | `mysite-power` | `-/etc/my_site/watch.env` | d7 | none | B **without** `/var/lib/my_site_exec` in `InaccessiblePaths=`; `TemporaryFileSystem=/var/lib/my_site_exec:ro` + `BindReadOnlyPaths=-/var/lib/my_site_exec/state/hb`; `InaccessiblePaths=/var/lib/my_site` | `MemoryMax=128M` |
+| `mysite-backup` (+ timer) | `mysite-backup` | none | g2 | `/var/lib/my_site_backup` | B **without** `/var/lib/my_site_exec` and `/var/lib/my_site_backup` in `InaccessiblePaths=`; `ReadOnlyPaths=/var/lib/my_site`; `TemporaryFileSystem=/var/lib/my_site_exec:ro` + `BindReadOnlyPaths=-/var/lib/my_site_exec/state/exec_reports/backup`; `IPAddressDeny=any` | `MemoryMax=1G` |
 
 Every prod and batch unit: `Environment=SCREENER_DATA_ROOT=/var/lib/my_site`, `Environment=PYTHONUNBUFFERED=1`,
 `WorkingDirectory=/opt/my_site`, `After=`/`Wants=network-online.target tailscaled.service` where it uses the network,
@@ -535,9 +554,11 @@ firmware updates only in that window.
 ### g1. Data root layout
 
 `/var/lib/my_site` mirrors the Windows `DataRoot` (`C:\Users\jamir\AppData\Local\my_site\data`) one-to-one:
-`cache/` (including `pair_trading/`, `perp/` if under cache), `state/` (`supervisor.sqlite3`, later `experiments.sqlite3`,
-`exec_ledger.sqlite3`), `direction/`, `htf/`, `quarantine/`, `llm_onboarding/approved/`, `attention/`, `logs/`, and
-later `lake/`, `archive/`, `research/`. Rules:
+`cache/` (including `pair_trading/`, `perp/` if under cache), `state/` (`supervisor.sqlite3`, the API side of the exec
+link `exec_inbox/`, `exec_heartbeat.json`, `exec_host_pubkey.pem`, `sync/`, and later `research/experiments.sqlite3`),
+`direction/`, `htf/`, `htf-budget/`, `quarantine/`, `llm_onboarding/approved/`, `attention/`, `logs/`, and later
+`lake/`, `archive/`, `research/`. The exec ledgers are **not** here: `exec_ledger.sqlite3` and the rest of Step 11's
+state live under `/var/lib/my_site_exec/state/`, Step 10's under `/var/lib/my_site_exec_paper/` (c4). Rules:
 
 - Real directory, never a symlink (V5). Never a network share or USB disk.
 - Every store that today falls back to `LOCALAPPDATA`/`$HOME` must resolve under the data root on the server. Known:
@@ -628,7 +649,7 @@ the internet up unless the router has its own UPS (b2), and it does not replace 
 | `test_linux_host_files_guard.py` | `deploy/linux/*` LF-only ASCII; `nftables.conf` has no `flush ruleset`, has `policy drop`, opens only 3000/8000 on `tailscale0`; no exposure words (`PUBLIC_EXPOSURE_WORDS`), no `0.0.0.0`; `unattended-upgrades` drop-in has `Automatic-Reboot "false"`; no secret-looking assignments. |
 | `test_linux_sync_main.py` | d5 behaviours 1–8 against a temp repo and a fake `systemctl`. |
 | `test_linux_polkit_rules.py` | The polkit rules file grants exactly the d8 table: no rule names `mysite`, `mysite-research`, `mysite-backup` or an exec user; only `mysite-power` gets `power-off` and any verb on `mysite-exec*`; `mysite-deploy` and `mysite-watch` lists contain no `mysite-exec`. |
-| Unit paths (in `test_systemd_units_guard.py`) | No unit has `ReadWritePaths=/var/lib/my_site` except `mysite-api`; `mysite-web` has `InaccessiblePaths=/var/lib/my_site`; the research worker writes only `lake/tmp/research-worker` and `state/research`; every prod and batch unit has the exec roots in `InaccessiblePaths=`; exec units use `/var/lib/my_site_exec*` and `InaccessiblePaths=/var/lib/my_site`. |
+| Unit paths (in `test_systemd_units_guard.py`) | No unit has `ReadWritePaths=/var/lib/my_site` except `mysite-api`; `mysite-web` has `InaccessiblePaths=/var/lib/my_site`; the research worker writes only `lake/tmp/research-worker` and `state/research`; every prod and batch unit hides each exec root either with `InaccessiblePaths=` or with `TemporaryFileSystem=<root>:ro` plus exactly the `Bind*Paths=` that d2 lists for it (power watch: `state/hb`; backup: `state/exec_reports/backup`; sync-main and research worker over the data root as in d2); exec units use `/var/lib/my_site_exec*` and `InaccessiblePaths=/var/lib/my_site`. **Nesting check:** in any unit, no `ReadWritePaths=`, `ReadOnlyPaths=`, `BindPaths=` or `BindReadOnlyPaths=` path lies under one of that unit's `InaccessiblePaths=` (planted violation: the r2 power-watch line fails red). |
 | `test_no_home_store_paths.py` | No new `LOCALAPPDATA` / `Path.home()` store default in `api/` outside an allowlist that names each existing one with its data-root override. |
 | Unchanged and green | `test_deploy_config_shape.py`, `test_cloud_guard.py`, `test_resource_host_guard.py`, `test_git_flow_guard.py`, `test_no_github_data_jobs.py`, `test_live_checkout_safeguards_shape.py` (the Windows script stays until h8 + cleanup). |
 
@@ -680,6 +701,14 @@ worktrees onto the server.
 | 8 | MEDIUM | Only `mysite-api` restarted after an `api/` change; exec not explicitly excluded. | d5 step 4 restarts every enabled non-exec Python daemon; step 8 and d8 exclude `mysite-exec*`. |
 | 9 | MEDIUM | Cutover did not verify Pair Trading and Narrative state. | h5 read checks for `cache/pair_trading/` and `llm_onboarding/` `[POST-MERGE SYNC]`. |
 | 10 | — | Owner's router identified (Teltonika RUT241, 4G, unlimited data). | b5, K18, V10; A4 threshold 90 Mbit/s; Q3 specifics. |
+
+## Review log (r2 → r2.1, owner review 10-12-26)
+
+| # | Sev | Finding | Fix in r2.1 |
+|---|---|---|---|
+| 1 | CRITICAL | `ReadOnlyPaths=` / `ReadWritePaths=` nested under `InaccessiblePaths=` (power watch, sync-main, backup; also the research worker's `state/research`) is refused by systemd. | Confirmed in systemd.exec(5). Nesting rule under the B set; those four units use `TemporaryFileSystem=<root>:ro` + exact `Bind*Paths=` (`-` prefix where Step 11 may not exist yet); guard nesting check. |
+| 2 | HIGH | Exec, paper and backup roots fell on the 80 GB `/`. | c2: one LVM group, a logical volume per root (`data`, `exec`, `execpaper`, `backup`), `/` only for OS, checkout, caches and journal; preflight checks each mount. |
+| 3 | MEDIUM | g1 still placed `experiments.sqlite3` and `exec_ledger.sqlite3` in `state/`; b5 implied matching the 9 V stock adapter. | g1 matches c4; b5 says any regulated 12 V mini-UPS fits the 9–30 VDC input, pinout to confirm against the manual. |
 
 ## Sources checked (10-12-26)
 
