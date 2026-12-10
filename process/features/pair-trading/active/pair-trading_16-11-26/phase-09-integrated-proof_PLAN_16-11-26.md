@@ -302,9 +302,9 @@ What green proves: on the seeded stack no single source failure or stale source 
 Orchestrator reads this before deciding which subagent to spawn next. The canonical 7-step inner loop
 `R → I → P → PVL → E → EVL → UP` SKIPS SPEC (SPEC ran once in the outer program loop).
 
-- [ ] 1. RESEARCH — research-agent: Step 0 done; eight upstream reports read; section inventory built from source; test context loaded; findings shown to the owner
-- [ ] 2. INNOVATE — innovate-agent: injection approach confirmed against what phases 01-08 actually built; Decision Summary written
-- [ ] 3. PLAN-SUPPLEMENT — plan-agent: this plan updated with research gaps; Inner Loop Refresh Note if sections changed (or "n/a — research clean")
+- [x] 1. RESEARCH — reports 01-08, umbrella, SPEC, registry, backlog and `main` `bf6ac2f6` read; findings in "Phase 09 Research Findings and Plan Supplement (10-12-26)" (full source inventory from a seeded run stays Step 0 at EXECUTE)
+- [x] 2. INNOVATE — n/a: approach fixed by AC-19, AC-20, REF 13; open choices are owner questions Q1-Q7
+- [x] 3. PLAN-SUPPLEMENT — section "Phase 09 Research Findings and Plan Supplement (10-12-26)" (10-12-26); next: owner answers, then PVL
 - [ ] 4. PVL — vc-validate-agent: full V1-V7; validate-contract written per `.claude/skills/vc-validate-findings/references/example-validate-output.md` (Status / Gate / Plan updates applied / Execute-agent instructions / Test gates / High-risk pack / Backlog artifacts / Known gaps / Accepted by); then STOP for the owner
 - [ ] 5. EXECUTE — only after the owner's "ENTER EXECUTE MODE" for Phase 09; all checklist items done; per-step test gates green
 - [ ] 6. EVL — independent tester: all gates green; regression checked; EVL HANDOFF SUMMARY written
@@ -380,3 +380,118 @@ Manual test for the owner after EVL: open the three views over Tailscale with tw
 ## Validate Contract
 
 (placeholder — vc-validate-agent writes this section before EXECUTE)
+
+---
+
+## Phase 09 Research Findings and Plan Supplement (10-12-26)
+
+Loop steps 1 (RESEARCH) and 3 (PLAN-SUPPLEMENT); INNOVATE n/a (the proof is fixed by AC-19, AC-20, REF 13 and the owner questions below). Read: this plan incl. the 07-12-26 Entry Gate freshness line (F-1..F-8), the umbrella (Global Constraints F-1..F-8, Program Goal Charter, Acceptance Criteria Coverage), the frozen SPEC (AC-1..AC-20), the reports of phases 01-08, the registry (Phase 09 rows, Dependencies), the backlog notes, and `main` `bf6ac2f6` (scripts, specs, `sources.json`, `pyproject.toml`). No code, test or network call was run for this section. This section adds to the plan; where it differs from Steps A-G above, this section governs after the owner's answers.
+
+### 1. Entry gate status (10-12-26)
+
+- Phases 01-08 ✅ VERIFIED (07 on 10-12-26), each with a report in the program folder: **met**.
+- Freshness line (F-1..F-8): every Pair Trading page is registered (`serves_sections` incl. `/pair-trading/timeline` since Phase 07); guard tests green at Phase 07 EVL. To re-check live in step R4 below.
+- Supply families below minimum: B-1, B-2, B-4, B-5 not built with owner decision on record (Phase 06, no approved source): **met by decision**.
+- Validate Contract: placeholder (PVL pending). Owner "ENTER EXECUTE MODE" for Phase 09: not given.
+- Probe approvals: every probed source still `approved` in `sources.json` on `bf6ac2f6`; perp bar and perp activity rows (`binance-usdm`, `bybit-linear`, `hyperliquid-perp`, `*-activity`) remain `pending`, so no probe may call them.
+
+### 2. Drift from this plan (found at RESEARCH)
+
+| # | Plan assumption | Reality on `main` `bf6ac2f6` | Effect |
+|---|---|---|---|
+| R9-1 | Probe for AC-14 = `pair_trading_probe_supply.py` (schedule part) | That script probes only `bybit-margin` and `coingecko-treasury`; schedules are proven by `pair_trading_unlock_review.py check` and the daily archive | AC-14 live leg = curated-file check + newest archive day, not a probe |
+| R9-2 | Phase 07 governance `-m integration` real-shape pin | Dropped by CR-P07-3: governance reads Phase 05b stored Snapshot items, no adapter, no pin; REF 11.2 minimum was proven on real data in the 2026-12-10 owner preview (ARB, AAVE, UNI) | AC-17 live leg = live `/timeline` read, not a probe |
+| R9-3 | Universe 74 coins | Phase 07 preview shows 72 coins | AC-2 parity is snapshot-relative; re-read live parity (R5) |
+| R9-4 | `pair_trading_probe_all.py` roll-up wraps five probes | Probes exist with differing CLIs (`--cg0/--cg6`, `--source`, `--cache-root`); some need a data copy, not the live root | See Q1: run them from a runbook instead of building a wrapper |
+| R9-5 | Program base for the `/pairs` diff recorded by Phase 01 | Phase 01 baseline commit `149a6c91` (report) | Use as `<program-base>` |
+| R9-6 | Seeded E2E deterministic | Backlog `e2e-seed-time-of-day-drift_NOTE_09-12-26.md`: seed windows drift with the clock | Run E2E away from UTC day edges; a drift failure is a known gap, not a Phase 09 fix |
+
+### 3. AC-by-AC proof table
+
+Status: **proven** = automated proof + owner confirmation, no open item; **proven-with-gap** = proven at the decided scope, a recorded limitation remains; **open** = Phase 09 must still produce the proof.
+
+| AC | Phase / evidence | Status | Gap or what 09 adds |
+|---|---|---|---|
+| AC-1 nav + `/pairs` untouched | 01 nav scenario, `pairs.spec.ts` unchanged; every phase E2E | proven | 09: forbidden-path diff from `149a6c91`, `pairs.spec.ts` in the final E2E run |
+| AC-2 coin list = narrative eligible | 01 G7 parity 74 = 74 `match: true` | proven | 09 R5: re-read live parity (universe now 72, R9-3) |
+| AC-3 checked identity | 01 identity matrix, 02 probe v2, G6 registry review | proven-with-gap | every perp market `unverified` (perp sources pending, B-e); live re-run in R6 |
+| AC-4 anchors 0%, hand values | 03 golden tests, E2E | proven | — |
+| AC-5 late start, gaps, counts | 03 golden tests, E2E | proven | — |
+| AC-6 ratio only on joint bars | 04 golden tests, E2E | proven-with-gap | K7 two-quote US-dollar case proven on the seed only (no real cross-quote pair) |
+| AC-7 three separate figures | 04 golden tests, E2E | proven | — |
+| AC-8 activity per exchange | 04 CG0/CG6 owner-PC probes, shape pins | proven-with-gap | perp activity sources pending; CoinGecko activity has no history; `basis` unit not pinned; live re-run in R6 |
+| AC-9 per-leg evidence panel | 07 `test_evidence*`, pair E2E, owner preview 2026-12-10 | proven-with-gap | curation 21 of ~74 coins: most legs read "no unlock schedule in the source" (correct state, thin coverage) |
+| AC-10 feed refresh | 05b side lane, E2E, owner preview | proven | — |
+| AC-11 tagging accuracy on a real sample | 05b rules approved (rules hash `8de3da87`), committed sample | **open** | real 500-title sample collected, not evaluated (owner: collect now, evaluate later); see Q2 |
+| AC-12 three empty states | 05a/05b tests, E2E | proven-with-gap | `sec-submissions` off until CIKs; `status-optimism` pending; `gdelt-crypto` rate-limited (24 h marker): shown as named states, by design |
+| AC-13 unlock size measures | 06 golden tests, E2E | proven | — |
+| AC-14 kinds, no-schedule list | 06 Stage 1/2a, curated file `check` 21 effective | proven-with-gap | coverage 21 of ~74 coins (B03-B08 open); XRP current statements later (B-k) |
+| AC-15 revisions, reconstructed | 06 Stage 1/2a tests | proven | archive days only from 2026-11-27 (B01b from 2026-11-29) |
+| AC-16 supply families named | 06 Stage 2b (Bybit borrow, CoinGecko row 8), owner-PC probes | proven-with-gap | staking, exchange balances, labelled wallets, buyback/burn not built (no approved source, owner decision) |
+| AC-17 timeline | 07 tests, E2E, owner preview (governance ARB/AAVE/UNI; HBAR 3, ENA 4 events) | proven | REF 11.2 minimum met on real data |
+| AC-18 conditions numbers | 08 golden tests, E2E, owner preview | proven-with-gap | CoinGecko strip parts not yet viewed on the live page; HYPE/GRAM 1d too short for the 200-bar average; ~9 Bybit-only coins lack trade count |
+| AC-19 no verdict anywhere | per-phase gate lists and guards (01-08) | **open** | whole-section proof (all endpoints, all states, rendered copy, planted-label) is Phase 09's |
+| AC-20 one source failed or stale | per-phase failure cases (each phase's own sources) | **open** | every registry source failed in turn + stale per family over the whole section is Phase 09's |
+
+Counts: **9 proven**, **8 proven-with-gap**, **3 open** (AC-11, AC-19, AC-20).
+
+Operational gaps outside the ACs (recorded, not Phase 09 work): B-i cold `/collection` (~8-10 s vs 10 s web timeout); B-m screener reads Pair Trading bars; e2e seed time-of-day drift; `api-restart-after-merge` (sync-main does not restart `mysite-api`); `live-checkout-untracked-blocks-sync` (new 10-12-26); `budget-processes-flake`; `uvicorn-log-valueerror`; `supply-e2e-off-windows-skip`.
+
+### 4. What Phase 09 must still produce
+
+1. **AC-20 and AC-19 whole-section tests** (Steps A-C, E as written; registry rows unchanged): `pair_trading_seed/section.py` + one seeder-runner line, `test_section_source_failure.py`, `test_section_staleness.py`, `test_section_payload_no_verdict.py`, `test_seed_section.py`, `pair-trading-section.spec.ts`. Parameter sets come from `sources.load()` and `app.openapi()`; pending/rejected rows are included as "never collected" cases, not skipped.
+2. **AC-11 evaluation** on the real 500-title sample (owner labels; `pair_trading_headline_accuracy.py` reports correct/missed shares and zero wrong tags on ambiguous coins), per Q2.
+3. **Integrated owner-PC run on live data** (section 5) with its record in the report.
+4. **Full gate run once** incl. full `pytest api/` against the saved baseline, and all Pair Trading E2E specs.
+5. **Phase report** with the 20-row AC roll-up (section 3 updated with evidence paths) and the proposed context text (Step F, proposal only).
+
+### 5. Integrated owner-PC run (live data; read-only except owner-run probes)
+
+`$API` = the live API base the owner uses on the PC; `$WEB` = the live web base. Agents never run anything in the live checkout; read-only HTTP reads are fine, probes are owner-run (HARD STOP) from a worktree on `main` with `--cache-root` pointing at a copy where the script requires it.
+
+| Step | Command / action | Records |
+|---|---|---|
+| R1 sync state | `git -C <live checkout> log -1 --format=%h` (owner) and the last `sync-main` log line | live commit = `main` head; no "skipped: not clean" |
+| R2 section status | `curl -s $API/api/pair-trading/section` | every source status; any `unavailable`/`stale` with exact wording |
+| R3 views | `curl -s "$API/api/pair-trading/screen?..."`, `/pair?...`, `/timeline?...`, `/evidence?...`, `/headlines`, `/conditions` (one seeded-like request each, two real legs) | `generated_at`, HTTP 200, no blanket unavailable panel (P09-8) |
+| R4 freshness (F-1..F-8) | `curl -s $API/api/system/status`; `curl -s $API/api/freshness/summary`; one `POST` retry on a Pair Trading dataset expecting 409 | every Pair Trading page present, `retry_allowed: false`, retry 409 |
+| R5 parity | `curl -s $API/api/pair-trading/universe` | count and `match: true` vs the narrative snapshot (AC-2) |
+| R6 probes (owner) | `uv run --project api python -m api.scripts.pair_trading_identity_probe --sleep 15`; `... pair_trading_probe_activity --cg0` and `--cg6`; `... pair_trading_probe_supply --source bybit-margin` and `--source coingecko-treasury`; `... pair_trading_probe_headlines --cache-root <copy> --phase 05b`; `uv run --project api pytest api/tests/pair_trading -m integration -q` | AC-3, AC-8, AC-16 live legs; report paths |
+| R7 schedules | `uv run --project api python -m api.scripts.pair_trading_unlock_review check`; list newest archive day under `<DataRoot>\cache\pair_trading\` | AC-14: effective entries, no-schedule coins by name, archive gaps |
+| R8 budget | `curl -s $API/api/pair-trading/collection` -> CoinGecko `month_used` (December) | `month_used` vs 9,500 cap; projected month at the steady 8,336 rate; probes in R6 run only if `month_used` + probe calls stays <= 9,000 |
+| R9 owner walk | open `$WEB/pair-trading`, `/pair-trading/pair`, `/pair-trading/timeline`, `/pairs` over Tailscale, two legs chosen | User Confirmation |
+
+### 6. Full gate run (once, after the last edit, worktree on `main` + Phase 09 commits)
+
+Exit Gate above, plus: `UV_FROZEN=1 uv run --project api pytest api/ -q` once (about 57 min single process; baseline `f1512e4c` 7106 / 34 / 13 / 2 pre-existing failures, refreshed at the Phase 09 branch start); `cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-screen pair-trading-pair pair-trading-timeline pair-trading-headlines pair-trading-supply pair-trading-section pairs` (Phase 07 base: 53 passed without the section spec). Freshness guards: `uv run --project api pytest api/tests/tooling_guards -q`; `pnpm --filter web test -- freshness-coverage-guard`.
+
+### 7. What Phase 09 must NOT build
+
+No new feature, endpoint, model, view, view link, source row, budget row, collector job, scheduled task or UI change; no fix in another phase's files (a red case goes back to its owning phase); no edit to `process/context/**`, `deploy/**`, `MASTER-PLAN.md`, REF or registry (proposed text only); no change to `sync-main.ps1` (backlog only); no call to a `pending` or `rejected` source; no work in the live checkout.
+
+### 8. Ordered steps
+
+1. Owner answers Q1-Q7; PVL writes the Validate Contract.
+2. Branch `claude/pair-trading-p09-proof` from `main`; save baseline (pair_trading + guards; vitest; E2E Pair Trading set).
+3. Step 0 inventory from source (sources, endpoints, seeded requests, stores) recorded in the report.
+4. Step A seed module + runner line (TDD: `test_seed_section.py` first).
+5. Step B failure and staleness tests; a red case stops and goes to the owning phase.
+6. Step C payload no-verdict gate.
+7. Step E section E2E (serial, own invocation).
+8. Full gate run (section 6); push; PR; CI green.
+9. Owner-PC integrated run R1-R9 and AC-11 evaluation (HARD STOP, owner).
+10. EVL by an independent tester; Step F proposed text; report with the AC roll-up; owner User Confirmation.
+
+### 9. Blast radius (expected tiny)
+
+Phase 09 registry rows only: 5 test files, 1 seed module, 1 E2E spec, one line in `seed_e2e_pair_trading.py`, the proposed-text file and the report. If Q1 = A, `pair_trading_probe_all.py` and `test_probe_all.py` are dropped from the rows (registry change by the contract owner at PVL). No production module, no live restart needed after merge (test-only change: no `mysite-api` restart, no collector restart).
+
+### 10. Owner questions (recommended option first)
+
+- **Q1 Probe roll-up script.** A (recommended): no `pair_trading_probe_all.py`; run the existing probes from the R6 runbook and record paths in the report (less new code, no wrapper over scripts with differing CLIs). B: build the roll-up as planned.
+- **Q2 AC-11 (real 500-title sample).** A (recommended): evaluate it inside Phase 09 (owner labels the ambiguous-coin titles; script records correct/missed shares, zero wrong tags required); **blocks VERIFIED** because the SPEC makes it required evidence. B: accept as a dated known gap and close the program without it.
+- **Q3 Gaps accepted as known (do not block VERIFIED).** A (recommended): accept and record: `sec-submissions` CIKs, `status-optimism` pending, GDELT rate limit, two-quote US-dollar case seed-only, curation 21 of ~74 coins (B03-B08 continue outside the program), perp sources pending, supply families without a source, B-i, B-m, e2e seed drift, api-restart and untracked-sync process gaps. **Blocking**: AC-11 (Q2), AC-19 and AC-20 tests green, a live source `unavailable` on the run day without a named reason. B: make curation coverage a blocker (would hold the program for B03-B08).
+- **Q4 Full pytest.** A (recommended): run `pytest api/` once at EVL on the owner PC against a baseline saved at branch start; only failures beyond the baseline block. B: rely on PR CI `api — pytest` only.
+- **Q5 CoinGecko budget during probes.** A (recommended): read `month_used` first (R8); run R6 CoinGecko probes only if `month_used` + their calls <= 9,000 of 9,500, else move them to the next month's first days. B: run regardless.
+- **Q6 Proposed context text (Step F).** A (recommended): keep, proposal only, handed to the Master Planner. B: drop it.
+- **Q7 Execution strategy.** A (recommended): sequential, one agent per loop step, Opus for EXECUTE (owner rule: Opus only), independent EVL tester. B: parallel subagents for Steps B/C (shared seed module makes this risky).
