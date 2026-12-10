@@ -3,13 +3,13 @@ name: research:step-11-live-rollout-tca-decay-spec
 description: "Step 11 SPEC of the quant-platform roadmap: a private Tailscale-only Linux exec host with hardened systemd units (mysite-exec, mysite-exec-watch, mysite-exec-tca) and a new systemd CI guard, a pull-only feed and signed heartbeat over Tailscale from the Windows PC, a 90 s heartbeat watchdog, micro-live mode = live behind a signed arm(live) that verifies a passing 42-day Step 10 Phase 2 report, mainnet agent/control keys, hard-coded capital tranches with a Phase 3 $500-$2,000 ceiling and signed Phase 4 upgrades, flow-neutral unit accounting with a capital_flows table (exec ledger 2 -> 3), the Step 8 dossier to approve_rule_set hand-off, read-only live TCA reports, CUSUM/SPRT alpha-decay monitors behind DriftSignal.active(), the meta-labeling boundary, the D-42 governance sync and the Step 11 hard exit gate."
 keywords: step 11, live, micro-live, mainnet, arm live, gate_report phase 2, linux, systemd, mysite-exec.service, environmentfile 0600, memorymax, socketbinddeny, tailscale only, no listener, exec feed, remote snapshot provider, signed heartbeat, watchdog, telegram, capital tranche, hard notional cap, capital_flows, userNonFundingLedgerUpdates, nav units, daily loss, drawdown, deposit, withdrawal, approve_rule_set, approved_for_paper, dossier, tca, implementation shortfall, markout, adverse selection, alo fill rate, funding drag, cusum, page-hinkley, sprt, alpha decay, driftsignal, meta-labeling, d-42
 date: 09-12-26
-revision: r2 (10-12-26) — validator r1 (2 CRITICAL, 3 HIGH, 3 MEDIUM) patched; Q1–Q5 decided; see "Review log"
-status: DRAFT r2 for re-validation. No PLAN, no code. Depends on D-42 approval, Step 9 r2 (VALIDATED-DRAFT, e6b69cb) and Step 10 r2 (VALIDATED-DRAFT, ae95f90) plus the sync amendments listed here.
+revision: r2.1 (10-12-26) — validator r2 (1 CRITICAL, 1 HIGH, 1 MEDIUM) patched on top of r2; see "Review log"
+status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on D-42 approval, Step 9 r2 (VALIDATED-DRAFT, e6b69cb) and Step 10 r2 (VALIDATED-DRAFT, ae95f90) plus the sync amendments listed here.
 ---
 
 # Step 11: Linux exec host, micro-live rollout, live TCA and alpha-decay monitors
 
-**STATUS: DRAFT r2** (validator r1: PASS WITH PATCHES; all 8 patches applied). `[STEP-n SYNC]` marks an amendment to an earlier validated spec that must land with or before
+**STATUS: VALIDATED-DRAFT (PENDING POST-MERGE SYNC)** — validator r1 and r2 PASS WITH PATCHES; all 11 patches applied (r2, r2.1); D-42 synced into `governance-d39-d42-draft.md` (`claude/quant-step1-specs` 13ee958). `[STEP-n SYNC]` marks an amendment to an earlier validated spec that must land with or before
 Step 11; `[SPIKE]` marks a fact the PLAN must prove on the pinned versions before code; `[PLAN VERIFY]` marks a re-check
 on `main` at PLAN. This step is the first that can place a **mainnet** order; every such path is behind a signed owner
 command and the hard-coded capital ceilings in (b).
@@ -143,7 +143,7 @@ New PC-side module `api/data/exec_feed.py` (imports `direction`, `confirmation_l
 | Route | Body | Notes |
 |---|---|---|
 | `GET /api/system/exec/feed?part=fast` | `{schema, built_utc, health: read_health_snapshot(), supervisor_heartbeat_age_s, direction: direction.snapshot(), perp: confirmation_log.read() head, sha256}` | Pulled every 15 s. No lake read. |
-| `GET /api/system/exec/feed?part=decision&t=…&instruments=…[&ingest_cutoff=…]` | fast part + `ingest_cutoff` (resolved) + lake rows `catalog_store.as_of(t, ingest_cutoff)` per requested instrument: the last 61 closed daily bars, 49 closed Hyperliquid 1 h bars, `data_day`s, and `sigma_d_bps` = the latest closed-day `perp:hyperliquid:<COIN>:1d:impact_spread_bps` (Step 5 d1) | Pulled at each decision time. `instruments` must be a non-empty subset of the allowlist `{BTC, ETH}` (else 422); the exec sends the rule set's list, so the PC never reads the exec ledger. `ingest_cutoff` is optional: absent ⇒ the PC resolves the latest committed `run_seq` (`[STEP-1 SYNC: catalog_store helper, name fixed at PLAN]`) and embeds it in the hashed bundle; a replay or retry passes the recorded value. `READ_ONLY` under M7 (new row in Step 1's "who opens what": `mysite-api` exec-feed route, `READ_ONLY`, bounded window) `[STEP-1 SYNC]`, same pattern as Step 2's catalog router; `LakeBusy` ⇒ `503 lake-maintenance`, retried by the exec under the decision retry rule below. |
+| `GET /api/system/exec/feed?part=decision&t=…&instruments=…[&ingest_cutoff=…]` | fast part + `ingest_cutoff` (resolved) + lake rows `catalog_store.as_of(t, ingest_cutoff)` per requested instrument: the last 61 closed daily bars, 49 closed Hyperliquid 1 h bars, `data_day`s, and `sigma_d_bps` = the latest closed-day `perp:hyperliquid:<COIN>:1d:impact_spread_bps` (Step 5 d1) | Pulled at each decision time. `instruments` must be a non-empty subset of the allowlist `{BTC, ETH}` (else 422); the exec sends the rule set's list, so the PC never reads the exec ledger. `ingest_cutoff` is optional: absent ⇒ the PC resolves the latest committed `run_seq` through `catalog_store.latest_committed_run_seq()` (already used by Step 6 r2.2's `POST /api/backtest/campaigns`, `[STEP-1/6 SYNC]`) and embeds it in the hashed bundle; a replay or retry passes the recorded value. `READ_ONLY` under M7 (new row in Step 1's "who opens what": `mysite-api` exec-feed route, `READ_ONLY`, bounded window) `[STEP-1 SYNC]`, same pattern as Step 2's catalog router; `LakeBusy` ⇒ `503 lake-maintenance`, retried by the exec under the decision retry rule below. |
 | `GET /api/system/exec/inbox` | pending files of the PC's `state/exec_inbox/` (`name`, base64 bytes, `sha256`) | Kill requests (Step 9 `request_kill`) and owner-signed commands (`owner_cli sign` on the PC). |
 | `POST /api/system/exec/inbox/ack`, `POST /api/system/exec/heartbeat` | signed by the **exec host key** | See a5. |
 
@@ -293,13 +293,21 @@ the live data root is never used by another mode. A signed `arm(mode = live, tar
   + if `toPerp`, else −; `spotTransfer`, `spotGenesis`, `cStakingTransfer` neutral; `liquidation` is **not** a flow ⇒
   Tier 2 `venue-liquidation`; any other type ⇒ `capital-flow-unknown` (Tier 1 + urgent). Sign conventions are proved
   on recorded fixtures `[PLAN VERIFY]`.
-- **NAV units:** `equity_marks` gains `units_micro` (and `flow_row_id NULL`). At first arm `units = E`. A flow `F`
-  applied at paired equity `E` (which includes it) adds `ΔU = round_half_even(F · U / (E − F))`. **Fail-closed
-  guard:** if `U ≤ 0`, `E − F ≤ 0` or `U + ΔU ≤ 0`, nothing is divided or stored; the flow stays unapplied, a Tier 1
-  `capital-flow-anomaly` row and an `urgent` alert are written, and loss checks fall back to the `E_eval` rule below
-  until a signed `reset`. While `DISARMED`, units are re-initialised to `E` at the next `arm` (`reason = arm`), so an
-  emptied and refilled account never divides by zero. NAV `= E / U`. Daily loss
-  `= 1 − NAV_now / NAV_day_start`; drawdown `= 1 − NAV_now / max NAV` since reset or first arm. Comparisons are done by
+- **NAV units:** `equity_marks` gains `units_micro`, `flow_row_id NULL`, and `last_nav_e_micro` / `last_nav_u_micro`
+  (NULL except on an emptying flow). NAV `= E / U`.
+  - **Initialisation, only twice:** `U = E` (NAV 1.0, fresh HWM) at the **first-ever** `arm` of the live ledger and
+    after a signed `reset(lock_digest)` from `LOCKED` (`reason = reset`). Never on a routine `DISARMED → arm`, a clean
+    disarm, or a restart: `U`, `max NAV` and `NAV_day_start` are folded from `equity_marks` and carried continuously.
+    Flows that happen while `DISARMED` (process running or down) are fetched and applied by the same pairing rule
+    before the next `arm` is evaluated.
+  - **Flow:** a flow `F` applied at paired equity `E` (which includes it) adds `ΔU = round_half_even(F · U / (E − F))`.
+  - **Emptied account:** a flow that takes `E` to 0 while flat and `DISARMED` sets `U = 0` and records the NAV just
+    before it as the pair `(last_nav_e_micro, last_nav_u_micro)`. The next inflow then re-seeds
+    `U = round_half_even(E · last_nav_u / last_nav_e)`, so NAV continues at `last_nav` with no division by `E − F`.
+  - **Fail-closed guard:** `U ≤ 0` without a recorded `last_nav` pair, `E − F ≤ 0`, or `U + ΔU ≤ 0` while armed or with
+    open positions ⇒ nothing is divided or stored; the flow stays unapplied, a Tier 1 `capital-flow-anomaly` row and an
+    `urgent` alert are written, and loss checks fall back to the `E_eval` rule below until a signed `reset`.
+  - Daily loss `= 1 − NAV_now / NAV_day_start`; drawdown `= 1 − NAV_now / max NAV` since the last initialisation. Comparisons are done by
   integer cross-multiplication, so they are exact and platform-independent. A pure flow leaves NAV unchanged, so it can
   neither trip nor mask. Step 9's thresholds (2 % / 4 % / 10 %), `day_roll` and restart rules are unchanged.
 - If the ledger-update fetch fails, loss checks use `E_eval = min(E_now, E_eval_prev)` (gains are not trusted, so
@@ -307,7 +315,10 @@ the live data root is never used by another mode. A signed `arm(mode = live, tar
 - **Ledger `user_version 2 → 3`** (sequential, idempotent; raise only `< 0` or `> 3`; Step 6 r2.2 pattern; `decay_state` keyed by interval as in (d)):
   `capital_flows(row_id, gseq, venue_hash, venue_time_ms, delta_type, direction ∈ {in, out, neutral}, usdc_micro
   (signed), fee_micro, raw_json, UNIQUE(venue_hash, delta_type, usdc_micro))`; `decay_state` (d); `equity_marks.units_micro`,
-  `equity_marks.flow_row_id`; new `gateway_events` kinds `funding_payment` (from `userFunding`), `funding_rate` (the
+  `equity_marks.flow_row_id`, `equity_marks.last_nav_e_micro`, `equity_marks.last_nav_u_micro`; `market_sample` (kind
+  already added by Step 10's `1 → 2`) gets a **required live payload** `{ts_utc, instrument, mark_micro,
+  oracle_micro, mid_micro}`, validated in `ledger.py`, and a live **recording schedule**: at every UTC hour `:00`, at
+  every fill, at every decision, and once a minute (Step 10 cadence); new `gateway_events` kinds `funding_payment` (from `userFunding`), `funding_rate` (the
   venue's hourly rate per instrument at each funding hour, from the market stream), `markout_sample`,
   `feed_unreachable`, `feed_recovered`, `ledger_snapshot`; new `kill_events` triggers `decay-cusum-lo`, `decay-cusum-hi`,
   `decay-sprt`, `control-plane-unreachable`, `venue-liquidation`, `capital-flow-unknown`, `capital-flow-anomaly`; new `control_events` cmd
@@ -342,8 +353,8 @@ the live data root is never used by another mode. A signed `arm(mode = live, tar
   `state/exec_reports/tca/tca-<day>-v1.json` (canonical JSON, `cache._atomic_write_bytes`) and
   `tca-fills-<day>-v1.parquet` (one row per fill, `cache._atomic_to_parquet`), each written only after a
   `not path.exists()` check (write-once by name, no raw `os.replace` / `.to_parquet`), plus a manifest with both
-  SHA-256s. `find_raw_atomic_write_violations` scans `data/analytics/routers/scripts` on `main`; Step 11 adds
-  `execution` to its scan list (a tightening) `[PLAN VERIFY]`. Header:
+  SHA-256s. `find_raw_atomic_write_violations` covers `api/execution/` through Step 9 r2's `"execution"` addition to
+  both scan tuples (X1) `[STEP-9 SYNC]`; Step 11 adds nothing to that guard. Header:
   `tca_version`, `ledger_snapshot_sha256`, `ledger_head_gseq`, `step5_constants_digest`. Same snapshot ⇒
   byte-identical JSON. Reports are files on the exec host; no route serves them (D-33).
 - Per intent (parent), with side `s = +1` buy / `−1` sell, decision mid `m_d` (from the decision's recorded book),
@@ -373,9 +384,12 @@ the live data root is never used by another mode. A signed `arm(mode = live, tar
 - **Observation** per sleeve `s` and **decision interval** `k = [t_k, t_{k+1})` (consecutive Step 9 decision times;
   one day at the daily cadence): `x_k = PnL_{s,k} / Σ_i (N̄_{s,i,k} · σ̂_{i,k} · √(Δt_k / 365))`, where `PnL` is the
   sleeve's attributed price, fee, slippage and funding PnL over the interval, `N̄` the **time-weighted** absolute
-  notional of the sleeve's book over the interval (hourly marks from `market_sample`, so an entry at `t_k + 5 min`
+  notional of the sleeve's book over the interval (piecewise constant, below; an entry at `t_k + 5 min`
   counts for 23 h 55 min and an exit at `t_k + 5 min` for 5 min), `σ̂` Step 9's `max(rv10, rv30)` from decision `k`'s
-  bundle, and `Δt_k` the interval length in days. Entry intervals are scored and exit intervals are not divided by a
+  bundle, and `Δt_k` the interval length in days. **Weighting:** split `[t_k, t_{k+1})` at every fill of the sleeve
+  and every hourly `market_sample` (b4); inside each segment the sleeve position `q` (from the fill fold) and the mark
+  (latest `market_sample` at or before the segment start) are constant, so `N̄ = Σ_seg |q_seg| · mark_seg ·
+  duration_seg / Δt_k`. Entry intervals are scored and exit intervals are not divided by a
   full day's risk. `Σ N̄ < $1` ⇒ `skip_flat`; a missing input ⇒ `skip_missing`. `x_k` is clipped to `[−5, 5]`. Under
   the validated edge `E[x] ≈ θ0`, variance ≈ 1. ARL and delay figures are in intervals (= days at the daily cadence).
 - **Reference** (in the signed rule set, from the sleeve proposal or Step 6 report): `θ0 = min(CPCV median path daily
@@ -436,8 +450,7 @@ the live data root is never used by another mode. A signed `arm(mode = live, tar
   `test_ledger_v3`).
 - Edited `[STEP-9 SYNC]` / `[STEP-10 SYNC]`: `api/execution/{keys, state_machine, commands, ledger, firewall, rules,
   killswitch, inputs, allocator, main, hl_info, host_nautilus, gateway_nautilus, owner_cli}.py`;
-  `api/tests/tooling_guards/test_freshness_coverage_guards.py` (`execution` added to the
-  `find_raw_atomic_write_violations` scan list, c); `api/tests/tooling_guards/test_execution_boundary.py` (named exceptions `feed_client.py`, `watch.py` imports; no
+  `api/tests/tooling_guards/test_execution_boundary.py` (named exceptions `feed_client.py`, `watch.py` imports; no
   `bind` / `listen` / `start_server` / `http.server` / `uvicorn` in `api/execution/`); `api/routers/system.py` (four
   routes, a4); `api/scripts/probe_api_health.py` (exec target); `api/scripts/research_worker.py` (`export-sleeve`,
   `[STEP-8 SYNC]`); `deploy/set-hl-agent-key.ps1` and `deploy/start-exec.ps1` (`-Mainnet`); `deploy/README.md` (Linux
@@ -462,7 +475,7 @@ leverage or levels, HIP-3 / spot / other venues, cloud object storage, a public 
 | Gate | Test | Pass condition |
 |---|---|---|
 | L1 systemd static guards | `test_systemd_units_guard.py` | Every file in `deploy/systemd/` matches exactly one a3 profile (Legacy, EXEC, WATCH, TCA, TIMER) and passes it; each planted violation fails red. A path-constant test asserts `watch.py` writes only under `state/watch_hb/` and the exec heartbeat writer only under `state/hb/`, matching the units' `ReadWritePaths=` / `ReadOnlyPaths=`. |
-| L2 Flow invariance | `test_capital_flows.py` (golden + property, 5,000 random paths) | Golden: E 1,000 → loss 15 (1.5 %) → withdraw 500 ⇒ daily loss stays 1.5 %, no trip; loss 30 (3 %, Tier 1) → deposit 1,000 ⇒ loss stays 3 %, Tier 1 stays; deposit 1,000 at zero PnL ⇒ 0 %. Property: inserting any pure flow into any path changes no kill decision; `liquidation` ⇒ Tier 2; unknown delta ⇒ Tier 1; fixtures of every W1 delta type classify as specified. **Mid-tick skew:** a 1,000 deposit at `S.venue_ms + 100 ms` is pending with `S`, applied only with a later `S'` that contains it; NAV never jumps and no tier trips. **Anomaly:** a flow with `E − F ≤ 0`, or one that would make `U ≤ 0` while armed, ⇒ `capital-flow-anomaly` (Tier 1 + alert), no division, no `units_micro ≤ 0` stored; a disarmed empty-then-refilled account re-initialises units at arm. |
+| L2 Flow invariance | `test_capital_flows.py` (golden + property, 5,000 random paths) | Golden: E 1,000 → loss 15 (1.5 %) → withdraw 500 ⇒ daily loss stays 1.5 %, no trip; loss 30 (3 %, Tier 1) → deposit 1,000 ⇒ loss stays 3 %, Tier 1 stays; deposit 1,000 at zero PnL ⇒ 0 %. Property: inserting any pure flow into any path changes no kill decision; `liquidation` ⇒ Tier 2; unknown delta ⇒ Tier 1; fixtures of every W1 delta type classify as specified. **Mid-tick skew:** a 1,000 deposit at `S.venue_ms + 100 ms` is pending with `S`, applied only with a later `S'` that contains it; NAV never jumps and no tier trips. **Anomaly:** a flow with `E − F ≤ 0`, or one that would make `U ≤ 0` while armed, ⇒ `capital-flow-anomaly` (Tier 1 + alert), no division, no `units_micro ≤ 0` stored. **Restarts:** `U = 1,000`, `E = 1,200` (NAV 1.20 = HWM), clean disarm, restart, `arm` ⇒ `U` stays 1,000, NAV 1.20, drawdown 0 %, no trip; `E = 930` (NAV 0.93, HWM 1.00), restart, `arm` ⇒ drawdown stays 7 %, a further fall to NAV 0.899 trips Tier 2 (10.1 %); a mid-day restart keeps `NAV_day_start`. **Empty and refill:** `U = 800`, `E = 1,000` (NAV 1.25), full withdrawal while flat and `DISARMED` ⇒ `U = 0` with the pair recorded; a 600 deposit re-seeds `U = 480`, NAV 1.25. Only first-ever arm and `reset(lock_digest)` from `LOCKED` set `U = E`. |
 | L3 Phase 3 hard cap | `test_tranches.py`, `test_firewall.py` | Under `P3` a risk-increasing intent taking gross notional to $2,000.01 is blocked `capital-hard-cap`; an order of $1,000.01 is blocked; $2,000.00 passes; equity $5,000 sizes on `E_alloc = 2,000`; `arm(live)` with equity $2,500 or $400 is rejected and with $2,250 is applied (`E_alloc = 2,000`); a live rule set keeping Step 9's `2.0` Bull gross cap is rejected `cycle-bounds-exceed-tranche`; with a 1.0× rule set and $2,000 equity the allocator's own intents never exceed $2,000 gross or $1,000 per order, so F7 blocks nothing in 10,000 random decisions; a rule set with `capital_tranche = P4a` is rejected without the scaling gate, and with each single incident type in the window; a price move to 1.11 × cap emits one `reduce_only` trim; reducing intents always pass. |
 | L4 Decay → Tier 1 | `test_decay.py` | With `θ0 = 1.5 / √365`, `arl0 = 3,650` (`h = 33.2873 ± 1e−4`): constant `x = −0.5` breaches CUSUM-lo on interval 62 and SPRT on interval 107; constant `x = +1.0` breaches CUSUM-hi on interval 38; an entry at `t_k + 5 min` is scored (not `skip_flat`) with `N̄` weighted 23 h 55 min / 24 h, and an exit at `t_k + 5 min` uses `N̄` weighted 5 min / 24 h; each breach appends one Tier 1 row and one `urgent` alert, `DriftSignal.active()` is true until a signed `reset`; a restart at any point yields byte-identical `decay_state` rows; 200 seeded `N(θ0, 1)` paths of 365 days give a CUSUM-lo false-alarm share within the Siegmund prediction ± 5 points. |
 | L5 TCA golden math | `test_tca_golden.py` | Buy 0.03 BTC, `m_d = 100,000`, `m_s = 100,010`, fills 0.01 @ 100,030 and 0.01 @ 100,050 (taker, fee 4.5 bps), 0.01 cancelled at `m_c = 100,100`: delay 1.0 bps, execution 3.0 bps, slippage vs decision 4.0 bps, fees 4.5 bps = fees $0.90036, opportunity $1.00, `IS_usd = 2.70036`, `IS_bps = 9.0012`; with `σ_d = 6` bps the ratio is 1.333; a maker sell at 100,050 with 5 m mid 100,020 has markout +2.9985 bps; a long 0.02 BTC at funding 0.0000125/h for 24 h costs 3.0 bps/day; `σ_d` comes from the fill's decision bundle with no lake access; a fill at 23:59 UTC has its 1 h markout in the 01:10 snapshot; same snapshot ⇒ byte-identical JSON; outputs go through `cache._atomic_write_bytes` / `_atomic_to_parquet` after a `not path.exists()` check and an existing file is never overwritten; the TCA process has no network and no write outside `exec_reports/tca/`. |
@@ -497,6 +510,14 @@ leverage or levels, HIP-3 / spot / other venues, cloud object storage, a public 
 | 6 | MEDIUM | TCA at 00:20 lost 1 h markouts for the last hour's fills. | Ledger snapshot at 01:10 UTC, timer at 01:20 UTC (a2, b4, c). |
 | 7 | MEDIUM | Start-of-day notional skipped entry days and biased exit days. | Decision-interval observations with time-weighted notional, recorded before each allocation (d, L4). |
 | 8 | MEDIUM | Cycle caps above 1.0× made F7 block intents; a profitable `P3` account could not re-arm. | `rules.py` rejects bounds above the tranche; allocator clamps to the hard cap before emission; `max_arm_equity = 1.15 × max_equity` ($2,300 for `P3`) with `E_alloc` still capped (b1, b3, L3). |
+
+## Review log (r2 → r2.1)
+
+| # | Sev | Finding | Fix in r2.1 |
+|---|---|---|---|
+| 1 | CRITICAL | Re-initialising `U = E` on every `DISARMED → arm` tripped Tier 2 after a profitable restart and erased drawdown after a losing one. | `U` carried across restarts and disarms; `U = E` only at first-ever arm and after `reset(lock_digest)` from `LOCKED`; emptied accounts re-seed from the recorded `last_nav` pair (b4, L2). |
+| 2 | HIGH | `decay.py` used `market_sample` marks without a live payload or schedule. | Kind exists since Step 10 `1 → 2`; `2 → 3` makes `{ts_utc, instrument, mark_micro, oracle_micro, mid_micro}` required and fixes the schedule (hourly `:00`, fills, decisions, each minute); piecewise-constant `N̄` (b4, d). |
+| 3 | MEDIUM | Duplicate sync items. | `catalog_store.latest_committed_run_seq()` cited from Step 6 r2.2 (a4); the `"execution"` scan addition referenced to Step 9 X1 and removed from Touched (c, e). |
 
 ## Sources checked (09-12-26; r2 re-checked 10-12-26)
 
