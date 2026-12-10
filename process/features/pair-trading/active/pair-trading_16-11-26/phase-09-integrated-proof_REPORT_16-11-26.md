@@ -85,3 +85,23 @@ missing module, then 12 passed with `test_headline_accuracy.py`). Reads only `--
 active cache root, the checkout default root and the OS default data root; keeps only the listed fields; fixed-seed
 draw with a named ordinary-word stratum (PVL-09-3); owner table round trip; owner-vs-agent agreement (PVL-09-4);
 stored-vs-retagged differences (PVL-09-6).
+
+## Resume after PR #283 (owner decision 2026-12-10)
+
+Owner: `coingecko-supply` timeline record `size` (REF 16.3, dated history) and `/universe` `price_source` (routing
+label naming the pricing venue) are contract-conform; the kraken conversion and CoinGecko rows 5-7 groups are fixed by
+PR #283. S3 done: `pair_trading_seed/section.py`, one runner call, `test_seed_section.py` (12 passed, red first).
+`STATUS_ONLY` holds 18 rows: the 11 named above plus 7 named only in an `/evidence` lane source list
+(`coingecko-treasury`, `sec-filings`, `fed-press`, `cftc-press`, `bls-latest`, `ecb-press`, `github-advisories`).
+Test-side: the seeders' screen result cache is cleared before the baseline read (cache keyed without the clock).
+
+### New red cases (S4/S5 written, not committed; stop per plan B7)
+
+| # | Case | Owning phase | Evidence |
+|---|---|---|---|
+| R-5 | Status rows for `attention-universe` and `attention-narratives` read `not-collected-yet` on `/screen`, `/screen/co-movement`, `/grid`, `/pair`, `/pair/activity`, `/pair/context`, `/conditions`, `/conditions/market`, `/conditions/aggregate-prices`, while `/section`, `/universe`, `/identity` read `ok` from the snapshot date (`internal_success` passed only by the universe analytics). A status file for them (recorded failure) turns those rows `unavailable`; `/section` ignores it. | 03, 04, 08 (status-row call sites); 01 owns `status_rows` | `test_recorded_failure[attention-universe]`, `[attention-narratives]` |
+| R-6 | Universe snapshot store missing: 17 coin-specific requests (`/identity`, `/pair*`, `/screen/co-movement?with=`, `/grid`, `/supply/*?coin=`, `/headlines?coin=`, `/timeline?long=`, `/evidence`) return 404 "X is not in the Pair Trading list" instead of 200 with a named missing state. `/section`, `/universe`, `/screen` stay 200. | 01 (list lookup used by every phase); owner decision whether 404 for an unknown coin is conform when the list itself is missing | `test_missing_store[attention-universe]`, `test_payload_pass_every_store_dropped` |
+
+Everything else in S4 and S5 is green on the current code: every other source in the recorded-failure and missing-store
+forms (115 cases), staleness per family (under/over) and the stale + failed case, the AC-19 completeness, schema,
+payload (baseline, all failed, all stale), store-field scan, planted-label and word-parity checks.
