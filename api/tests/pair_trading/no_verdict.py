@@ -22,6 +22,7 @@ from api.models.pair_trading.universe import IdentityResponse, SectionResponse, 
 from api.models.pair_trading.conditions import (AggregatePricesResponse, ConditionsMarketResponse,   # Phase 08
                                                 ConditionsResponse)                                 # Phase 08
 from api.models.pair_trading.headlines import HeadlinesResponse                                     # Phase 05a
+from api.models.pair_trading.timeline import EvidenceResponse, TimelineResponse                    # Phase 07
 
 FIELD_WORDS = ("sentiment", "score", "rank", "signal", "verdict", "rating", "confidence", "bullish", "bearish",
                "recommend", "suggest", "pick", "leader", "laggard", "outperform", "importance", "pressure",
@@ -93,6 +94,12 @@ SEEDED_REQUESTS += (("/api/pair-trading/headlines", {}), ("/api/pair-trading/hea
 SEEDED_REQUESTS += (("/api/pair-trading/headlines", {"lane": "official"}),                                # 05b
                     ("/api/pair-trading/headlines", {"lane": "protocol"}),                                # 05b
                     ("/api/pair-trading/headlines", {"lane": "publisher"}))                               # 05b
+SECTION_MODELS += (TimelineResponse, EvidenceResponse)                                              # Phase 07
+SEEDED_REQUESTS += (("/api/pair-trading/timeline", {}),                                                      # Phase 07
+                    ("/api/pair-trading/timeline", {"long": "SHIB", "short": "PEPE"}),                     # Phase 07
+                    ("/api/pair-trading/evidence", {"long": "SHIB", "short": "PEPE"}))                     # Phase 07
+SOURCE_TEXT_FIELDS |= {("TimelineEvent", "title"), ("TimelineEvent", "url"),                  # Phase 07: proposal and
+                       ("EventDetail", "source_state"), ("EventDetail", "recipient_label")}   # headline words, links
 
 # Co-movement word list (REF 13, CR-CM-1): on top of the lists above, for the co-movement models and endpoints.
 # "Past data only; not a forecast." is rendered copy, never a payload value, so "forecast" is not listed here.

@@ -459,7 +459,7 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         handler_id="",
         display_name="Pair Trading Price & Conversion Collector",
         report_group="Pair Trading",
-        serves_sections=("/pair-trading", "/pair-trading/pair"),
+        serves_sections=("/pair-trading", "/pair-trading/pair", "/pair-trading/timeline"),
     ),
     DatasetSpec(
         dataset_id="pair_trading_supply_archive",
@@ -475,7 +475,7 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         handler_id="",
         display_name="Pair Trading Daily Supply & Unlock Archive",
         report_group="Pair Trading",
-        serves_sections=("/pair-trading", "/pair-trading/pair"),
+        serves_sections=("/pair-trading", "/pair-trading/pair", "/pair-trading/timeline"),
     ),
 )
 

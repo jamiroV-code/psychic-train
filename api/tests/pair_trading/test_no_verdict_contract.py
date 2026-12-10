@@ -238,3 +238,59 @@ def test_headline_planted_word_in_a_reason_or_pair_scope_enum_turns_red():
         pair_scope: Literal["long-leg", "buying-leg"]
 
     assert nv.schema_problems(nv.schemas_of([PlantedScope])) == ["enum value PlantedScope: 'buying-leg'"]
+
+
+# --- Phase 07 timeline and evidence (REF 10 row 07, 11.2, 13; CR-P07-1, CR-P07-6) ---------------------------------
+
+def _timeline_payload(title="Raise the bearish buffer", source_state="closed", reason=None, recipient="Team"):
+    from api.models.pair_trading.common import Provenance
+    from api.models.pair_trading.events import EventRecord
+    from api.models.pair_trading.timeline import (DrawScaleLimits, EventDetail, KindCoverage, TimelineCounts,
+                                                  TimelineEvent, TimelineRange, TimelineResponse, TimelineRow)
+    rec = EventRecord(id="v1", kind="governance-vote", coin_id="aave", date_precision="instant",
+                      start="2026-12-02T00:00:00Z", end="2026-12-06T00:00:00Z", announced_at=None,
+                      scheduled_for=None, observed_at=None, size=None, size_measure=None, revision=None,
+                      prov=Provenance(source_id="snapshot-governance", source_label="Snapshot", observed_at=None,
+                                      fetched_at=None))
+    ev = TimelineEvent(record=rec, date_basis=[], draw_scale=None, title=title, url="https://snapshot.box/selling",
+                       detail=EventDetail(source_state=source_state, recipient_label=recipient))
+    cov = KindCoverage(kind="governance-vote", state="ok", note="events-in-range", reason=reason, covered_from=None,
+                       covered_to=None)
+    row = TimelineRow(row_id="aave", coin_id="aave", symbol="AAVE", pinned="long", events=[ev], coverage=[cov])
+    return TimelineResponse(
+        range=TimelineRange(start="2026-12-01", end="2026-12-31", default=False, max_days=731),
+        kinds=["governance-vote"], rows=[row], market_wide_rows=[], agenda=["v1"],
+        counts=TimelineCounts(coins_shown=1, coins_with_schedule_nothing_in_range=0, coins_without_schedule_source=0,
+                              coins_schedule_source_unavailable=0, hidden_by_filter=0, total=1),
+        lanes=[], draw_scale_limits=DrawScaleLimits(lower_pct=0.05, upper_pct=50.0), conditions_context=None,
+        generated_at="2026-12-09T00:00:00Z", sources=[]).model_dump(mode="json")
+
+
+def test_timeline_models_paths_and_source_text_fields_are_on_the_lists():
+    from api.models.pair_trading.timeline import EvidenceResponse, TimelineResponse
+    assert {TimelineResponse, EvidenceResponse} <= set(nv.SECTION_MODELS)
+    assert {("TimelineEvent", "title"), ("TimelineEvent", "url"), ("EventDetail", "source_state"),
+            ("EventDetail", "recipient_label")} <= nv.SOURCE_TEXT_FIELDS
+    paths = {p for p, _ in nv.SEEDED_REQUESTS}
+    assert {"/api/pair-trading/timeline", "/api/pair-trading/evidence"} <= paths
+
+
+def test_proposal_title_state_word_and_recipient_with_a_listed_word_stay_green():
+    body = _timeline_payload(title="Bearish selling pressure proposal", source_state="selling",
+                             recipient="Top pick fund")
+    assert nv.payload_problems(body, "TimelineResponse", _schemas()) == []
+
+
+def test_timeline_planted_word_in_a_computed_field_or_enum_turns_red():
+    problems = nv.payload_problems(_timeline_payload(reason="bearish_feed"), "TimelineResponse", _schemas())
+    assert problems == ["$.rows[0].coverage[0].reason: 'bearish_feed' contains ['bearish']"]
+
+    class PlantedNote(BaseModel):
+        note: Literal["no-event-in-range", "selling-window"]
+
+    assert nv.schema_problems(nv.schemas_of([PlantedNote])) == ["enum value PlantedNote: 'selling-window'"]
+
+    class PlantedField(BaseModel):
+        impact_score: float
+
+    assert nv.schema_problems(nv.schemas_of([PlantedField])) == ["field name PlantedField.impact_score"]
