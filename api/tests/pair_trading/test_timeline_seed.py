@@ -50,10 +50,14 @@ def test_counts_need_both_schedule_conditions():
         assert seed_timeline.check(broken) != []
 
 
-def test_seed_refuses_without_a_map_path_or_with_the_real_one(isolated_cache, monkeypatch):
+def test_seed_without_a_map_path_writes_the_map_under_the_cache_root(isolated_cache, monkeypatch):
     monkeypatch.delenv(governance.ENV, raising=False)
-    with pytest.raises(SystemExit, match="REFUSING"):
-        seed_timeline.seed(TODAY, {})
+    seed_timeline.seed(TODAY, {})
+    p = isolated_cache / "pair_trading_governance_spaces.json"
+    assert governance.path() == p and governance.space_for("filecoin", governance.load_spaces(p))
+
+
+def test_seed_refuses_the_committed_map(isolated_cache, monkeypatch):
     monkeypatch.setenv(governance.ENV, str(governance.DEFAULT_PATH))
     with pytest.raises(SystemExit, match="REFUSING"):
         seed_timeline.seed(TODAY, {})

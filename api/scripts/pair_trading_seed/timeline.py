@@ -3,7 +3,8 @@
 Runs after the Phase 05, 06 and 08 seeds and relies on them for the universe, the curated unlock archive (FIL's
 month-precision, revised and flagged unlocks), the Bybit borrow sample, the market-wide announcements and the
 protocol lane recorded as failed. It writes, through the real writers only: a fixture coin-to-space map at
-`PAIR_TRADING_GOVERNANCE_SPACES_PATH` (refused when unset or pointing at the committed map), synthetic 05b-shaped
+`PAIR_TRADING_GOVERNANCE_SPACES_PATH` (default: under the active cache root; refused when it points at the committed
+map), synthetic 05b-shaped
 Snapshot items (four FIL proposals, two pairs of overlapping periods, closed and active) via `headline_store.append`,
 a dense cluster of FIL listing notices and one delisting notice, and earlier successful runs so the covered spans
 start 60 days back. Then it runs the real `timeline.compose` and `evidence.leg_evidence` for FIL/POL and `check()`
@@ -47,8 +48,9 @@ def _iso(t: datetime) -> str:
 
 def _guard() -> Path:
     raw = os.environ.get(governance.ENV)
-    if not raw:
-        sys.exit(f"REFUSING: {governance.ENV} is not set; the seeder would read the committed space map.")
+    if not raw:                       # a run without the env (e.g. the D18 fixture) keeps the map in its cache root
+        raw = str(cache.cache_root() / "pair_trading_governance_spaces.json")
+        os.environ[governance.ENV] = raw
     p = Path(raw)
     if p.resolve() == governance.DEFAULT_PATH.resolve():
         sys.exit(f"REFUSING: {governance.ENV} points at the committed {governance.DEFAULT_PATH.name}.")
