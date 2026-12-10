@@ -122,7 +122,8 @@ def aggregate_prices(now: datetime, *, universe: universe_data.PairUniverse | No
                       failed)
         doc = latest.doc or {}
         price = latest.figure(doc.get("price_usd"), _time(doc.get("observed_at")), "USD", now)
-        hist = _Doc(sid, coingecko_store.newest_key(sid, coingecko_market_chart.HISTORY_KEY + coin.coin_id), rows)
+        hist = _Doc(sid, coingecko_store.newest_key(sid, coingecko_market_chart.HISTORY_KEY + coin.coin_id), rows,
+                    failed)
         recs = [r for r in (hist.doc or {}).get("records") or [] if isinstance(r, dict) and r.get("date")]
         out.append(AggregatePrice(coin_id=coin.coin_id, symbol=coin.symbol, price_usd=price,
                                   history_days=len(recs), history_first=recs[0]["date"] if recs else None,

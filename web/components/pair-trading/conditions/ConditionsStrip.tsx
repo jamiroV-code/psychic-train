@@ -5,7 +5,7 @@ import { ChartStatus } from "@/components/chart/ChartStatus";
 import { ValueCell } from "@/components/pair-trading/ValueCell";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { fetchConditions, fetchConditionsMarket } from "@/lib/api/pair-trading/conditions";
-import { formatWhen } from "@/lib/pair-trading/format-value-state";
+import { formatWhen, unavailableSince } from "@/lib/pair-trading/format-value-state";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import type { SourceStatus, Sourced } from "@/lib/types/pair-trading/common";
 import type { ChartHealth } from "@/lib/types/screener";
@@ -32,9 +32,11 @@ export function Num({ v, fmt, testId }: { v: Sourced<number>; fmt: (x: number) =
   if (v.value === null) return <ValueCell value={v} testId={testId} />;
   const title = [v.reason, v.prov ? `${v.prov.source_label}, ${v.prov.observed_at ?? "undated"}` : ""]
     .filter(Boolean).join(" · ");
+  const note = unavailableSince(v);
   return (
     <span className="pt-cond-value" data-testid={testId} data-state={v.state} title={title || undefined}>
       {fmt(v.value)}
+      {note ? <span className="pt-muted"> ({note})</span> : null}
     </span>
   );
 }
