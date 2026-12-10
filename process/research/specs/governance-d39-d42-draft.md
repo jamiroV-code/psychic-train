@@ -128,14 +128,16 @@ D-36: lake jobs are PC supervisor datasets only. D-37: the lake lives under `<SC
 
 ### D-40 Backtesting and Quant Mode exception to D-2, confined to research routes
 - **Decision:** (owner, DD-MM-26) three research routes, **`/backtest`**, **`/research`** and **`/workbench`**
-  (the cross-domain stacker) `[ROADMAP CHECK §4.3: route names and the workbench's scope]`, are research workspaces:
+  (the cross-domain stacker) (`/backtest` and `/research` confirmed by the Step 6 and Step 8 SPECs; `[ROADMAP CHECK
+  §4.3: /workbench name and scope, Steps 3–4]`), are research workspaces:
   for them only, the North Star non-goals "A standalone charts/indicators page" and "Signal generation, scoring…" are
   lifted. **Directional labels (including `bullish`/`bearish`) and strategy backtest results/statistics** are allowed
   on `/backtest` and `/research` only (not `/workbench`), computed in Python only from **point-in-time lake reads**
   that pass the causal canary; each result names its lake ingest cutoff, code commit and parameter hash and is
   labelled hypothetical. The site-wide **Quant Mode** may add **verdict-free descriptive/statistical transforms** on
   monitoring routes (the same class as `/onchain`'s existing `rolling-180d-z-ema28`, e.g. robust z-score, percentile,
-  rolling beta, cross-correlation, structural-break markers `[ROADMAP CHECK §3, §4.3: final transform list]`),
+  rolling beta, cross-correlation, structural-break markers; for research routes the list is Step 2 r3's feature-op
+  registry plus Step 7's C1 ops; `[ROADMAP CHECK §3, §4.3: Quant Mode subset, Step 4]`),
   computed in Python and shown as data with units; it never adds a directional label, signal score, ranking or
   backtest statistic there. **D-2 stays in full force on every monitoring page:** `/`, `/screener`, `/equities`,
   `/regime`, `/bitcoin-context`, `/narrative`, `/pairs` (+`/pairs/[a]/[b]`), `/onchain`, `/perp`, `/pair-trading`
@@ -149,7 +151,8 @@ D-36: lake jobs are PC supervisor datasets only. D-37: the lake lives under `<SC
   nudging the monitoring pages; confinement is the same mechanism as D-14/D-32/D-33/D-34.
 - **Alternatives:** backtests on monitoring pages (rejected: widens D-2); a hide-toggle (rejected for D-2's reason:
   hidden logic survives); no backtesting (rejected by the roadmap).
-- **Consequences:** `test_perp_label_scope.py` gains a route-scoped label allowance for `/backtest` and `/research`
+- **Consequences:** `test_perp_label_scope.py` may gain a route-scoped label allowance for `/backtest` and `/research`
+  (the Step 6 and Step 8 SPECs take none: their pages use positive / negative and long / short wording)
   files only; `/workbench` and Quant Mode on monitoring routes get **no** label allowance (transforms are numbers, not
   words). Backtests run in `mysite-research-worker`,
   never in `mysite-api`. Removing the routes removes the exception (guard-tested like D-33 S5).
@@ -165,7 +168,8 @@ D-36: lake jobs are PC supervisor datasets only. D-37: the lake lives under `<SC
 | D-33 (no confidence/probability, sizing, leverage, levels in PERP) | Kept. | `/perp` gains no backtest number. |
 
 **Guards:** `test_perp_label_scope.py` (`LABEL_PATTERN`, `PERP_LABEL_ALLOWED`, `DIRECTION_LABEL_ALLOWED`,
-`SOURCE_ROOTS`, route inventory `web/e2e/route-inventory.ts`): add exactly the `/backtest` and `/research` file scopes
+`SOURCE_ROOTS`, route inventory `web/e2e/route-inventory.ts`): at most the `/backtest` and `/research` file scopes, and
+only if a later step needs them (Steps 6 and 8 need none)
 (not `/workbench`, not Quant Mode transform modules);
 scan roots and the planted-label negative tests stay. `PAGE_ROUTER_CONTRACTS` / `find_unregistered_page_routers`:
 research routers registered with a domain and `chart_health` like any page (no `UTILITY_ROUTERS` shortcut).
@@ -179,38 +183,50 @@ monitoring-page module imports research/backtest modules; every backtest data re
 
 ### D-41 Sandboxed AI hypothesis discovery, extending D-38
 - **Decision:** (owner, DD-MM-26) an LLM may **propose** hypotheses only as constrained, schema-validated causal
-  expressions (data, not code). Discovery LLM HTTP traffic is confined to **`api/data/research/llm_discovery_client.py`**;
-  provider, models and free-plan cap follow D-38 by default, with a separate daily sub-budget that cannot spend the
-  narrative onboarding reserve `[ROADMAP CHECK §5.2–5.3, §8.3: whether iterative search fits the D-38 free-plan
-  ceiling, or needs another owner-approved provider]`. An optional **offline symbolic-regression worker** (e.g.
-  PySR in a separate dependency group) is within this boundary when it runs inside the research worker with no
-  network `[ROADMAP CHECK §5.2, §8.3]`. Every tried hypothesis is recorded in an append-only, hash-chained **trial
-  ledger** (SQLite, outside the repository) used for multiple-testing accounting `[ROADMAP CHECK §5.3]`. Proposals run only in `mysite-research-worker` against read-only lake data split into physically
-  separate **Zone 1 (discovery sandbox), Zone 2 (validation gate), Zone 3 (one-shot holdout vault)**; the worker has no
-  network and writes only its own experiment outputs. Approval records (`*.approval.json`) and trial ledgers live
-  outside the repository and are git-ignored. Nothing machine-proposed reaches a monitoring page, a hand-over or an
-  owner file without explicit owner approval. Expression grammar and zone split: resolved by
-  `step-07-ai-firewall-dsl-spec.md` r2 §(a)–(b) (zone split dates are an owner CLI parameter, not fixed here).
-  `[ROADMAP CHECK]` the sub-budget size comes from roadmap §5 and is settled in Step 8. D-41 stays in this draft until
-  Step 8 settles the provider budget, PySR and Romano–Wolf items, and is recorded in `decisions.md` before Step 7
-  EXECUTE (owner, 09-12-26).
+  expressions (data, not code), with a mechanism statement and falsification criteria. Discovery LLM calls happen only
+  in a short-lived, owner-started **proposer process** (`api/scripts/discover_propose.py`, launched by
+  `deploy/run-discover-propose.ps1`, which loads only `GROQ_API_KEY`); it sends through
+  **`api/data/research/llm_discovery_client.py`**, which sends through the existing `llm_client.py`, so
+  `llm_client.py` stays the single provider-host home. The proposer never reads the lake and sees only Zone-1
+  results, prior expressions and the zone plan's series-metadata snapshot. **Provider:** the D-38 Cloudflare free
+  plan does not fit iterative search (about 500 neurons/day of headroom next to narrative's 9,000, below
+  `llm_client`'s 1,600-neuron default reserve), so discovery uses the **Groq free plan** (`openai/gpt-oss-120b`,
+  already in `PROVIDER_HOSTS`; ≤ 20 calls/day, ≤ 40 if narrative also uses Groq, ≤ ~4K tokens per call, ≥ 60 s
+  apart); Cloudflare is refused for discovery, so narrative onboarding's neurons and 14-call reserve are never
+  touched. An optional **offline symbolic-regression runner** (PySR 2.7.x in `--group discovery`, Julia
+  pre-provisioned and run offline) is a separate owner-started CLI (`api/scripts/run_pysr.py`) on Zone 1 only, never
+  inside the research worker; installation is deferred until the LLM loop has Zone-2 candidates. Every tried
+  hypothesis is recorded in the append-only, hash-chained trial ledger (`experiments.sqlite3`, outside the
+  repository); multiple-testing accounting uses ONC `N_eff` (prescreen runs count as one look each) and Romano–Wolf
+  stepdown on the Zone-1 and Zone-2 families. Evaluation runs only in `mysite-research-worker`, which has no network,
+  against read-only lake data split into physically separate **Zone 1 (discovery sandbox), Zone 2 (validation gate),
+  Zone 3 (one-shot holdout vault)**. Expression grammar and zone split: `step-07-ai-firewall-dsl-spec.md` r2.1
+  (zone split dates are an owner CLI parameter). Candidates clearing Zone 2 become immutable promotion dossiers; the
+  owner's decisions (`approve_zone3`, then `approved_for_paper | rejected | archived`) are hash-chained and change
+  nothing else (`step-08-ai-discovery-dossiers-spec.md` r2.1). Approval records, ledgers and dossiers live outside the
+  repository and are git-ignored. Nothing machine-proposed reaches a monitoring page, a hand-over or an owner file
+  without explicit owner approval. Recorded in `decisions.md` before Step 7 EXECUTE (owner, 09-12-26 and 10-12-26).
 - **Date:** DD-MM-26. **Reason:** discovery is safe only if a proposal cannot touch code, network, holdout data or
   pages by itself; D-38 and architecture pattern 7 already say "the model only drafts; the owner approves".
 - **Alternatives:** model-written Python in a subprocess sandbox (rejected: code-execution surface; conflicts with the
-  `llm_*` no-subprocess guard); paid provider (rejected: D-38); auto-promotion (rejected: D-2, D-31).
-- **Consequences:** two provider-host homes exist by name (`llm_client.py`, `llm_discovery_client.py`); zone
-  separation is enforced in CI.
+  `llm_*` no-subprocess guard); paid provider (rejected: D-38); Cloudflare sub-budget (rejected: does not fit the free
+  plan next to narrative); a second provider-host home (rejected: weaker than routing through `llm_client.py`);
+  PySR inside the worker (rejected: Julia memory and native sockets in a long-lived service); auto-promotion
+  (rejected: D-2, D-31).
+- **Consequences:** one provider-host home (`llm_client.py`); `llm_discovery_client.py` is the one added importer of
+  it; Groq is the second provider use after D-38; zone separation is enforced in CI.
 - **Status:** proposed (needed at the AI-discovery step, not Step 1).
 
 | Touched rule | Effect | Must NOT be weakened |
 |---|---|---|
-| D-38 | Second use of the same provider. | Cloudflare free plan; OpenRouter dropped; narrative onboarding keeps its 14-call reserve. |
+| D-38 | Discovery uses Groq free, not narrative's Cloudflare neurons. | Narrative's Cloudflare free plan, 9,000 cap and 14-call reserve untouched; OpenRouter dropped. |
 | D-2, D-40 | Proposals and results are research-route only. | Nothing machine-proposed on monitoring pages. |
 | D-31 / architecture pattern 7 | Applied to discovery. | Owner files in `api/data/` never edited by software. |
 
-**Guards:** `test_provider_hosts_only_in_llm_client` / `LLM_CLIENT` / `PROVIDER_HOSTS`: allow exactly one added path;
-`openrouter.ai` stays banned everywhere. `test_llm_modules_no_subprocess_no_git` (today globs
-`api/data/attention/llm_*.py` only): extended to `api/data/research/**` and the research worker.
+**Guards:** `test_provider_hosts_only_in_llm_client` / `LLM_CLIENT` / `PROVIDER_HOSTS`: unchanged; a new importer
+guard allows exactly one added importer of `llm_client` (`llm_discovery_client.py`); `openrouter.ai` stays banned
+everywhere. `test_llm_modules_no_subprocess_no_git` (today globs `api/data/attention/llm_*.py` only): extended to
+`api/data/research/**`, `discover_propose.py` and `run_pysr.py`.
 `test_llm_test_modules_apply_deny_network`: extended to discovery tests. `test_approval_store_guard.py`
 (`*.approval.json` and `**/approvals/` ignored, none tracked): extended to trial ledgers.
 `test_overlay_location_outside_checkout_and_git_add_paths`: discovery outputs also outside the checkout.
