@@ -3,13 +3,13 @@ name: research:ops-linux-laptop-server-spec
 description: "Ops SPEC: move the justowling production stack from the owner's Windows PC to a 24/7 headless Debian 13 business laptop on mains power (battery capped at 45-55 % as a built-in DC UPS), reachable only over Tailscale. Covers the host role and topology against D-42 and Step 11, hardware requirements and purchase acceptance tests, the OS and power baseline, the systemd unit set with cgroup v2 slices (prod-core, research-batch, exec-isolated), per-service 0600 secrets, the nftables + Tailscale boundary, Linux ports of sync-main and watch-api, storage and backups, the zero-data-loss Windows-to-Linux cutover with a 48 h rollback, the [STEP-n SYNC] and [POST-MERGE SYNC] amendments, and the hard exit gate."
 keywords: linux, laptop, server, 24/7, headless, debian 13, trixie, ubuntu 24.04, systemd, cgroup v2, slice, memorymax, tlp, charge threshold, battery, dc ups, power-watch, ac power on, ac recovery, rj45, nvme, tbw, ext4, noatime, tailscale, nftables, magicdns, environmentfile 0600, systemd-creds, unattended-upgrades, chrony, sync-main, watch-api, live checkout, d-37, d-42, step 11, exec host, host_role, migration, cutover, sqlite backup, sha256 manifest, rollback
 date: 10-12-26
-revision: r1 (10-12-26)
-status: DRAFT. No PLAN, no code. Owner Q1 decided 10-12-26 (option A, laptop runs P3 only, dedicated exec host from P4a).
+revision: r2 (10-12-26) — owner review r1 (3 CRITICAL, 4 HIGH, 2 MEDIUM) patched; Q1–Q5 decided; owner router added; see "Review log"
+status: DRAFT r2 (PENDING SPIKES AND POST-MERGE SYNC). No PLAN, no code. Q1 = A (laptop runs P3 only, dedicated exec host from P4a); Q2–Q5 decided 10-12-26.
 ---
 
 # Ops: 24/7 Linux laptop server for the site and the quant platform
 
-**STATUS: DRAFT r1 (Q1 DECIDED: A; PENDING POST-MERGE SYNC).** Spec only: requirements, contracts and acceptance
+**STATUS: DRAFT r2 (OWNER REVIEW r1 PATCHED; Q1–Q5 DECIDED; PENDING SPIKES AND POST-MERGE SYNC).** Spec only: requirements, contracts and acceptance
 gates; no implementation plan, no production code. Tags: `[STEP-n SYNC]` an amendment to an earlier quant spec that
 must land with or before the step that needs it; `[POST-MERGE SYNC]` depends on the Narrative or Pair Trading work
 still being merged and must be re-read against `main` after those merges; `[SPIKE]` a fact the PLAN must prove on the
@@ -59,6 +59,9 @@ disagrees with a higher source, the higher source wins and the row below says so
 | K12 | Groq key belongs to the narrative env. | `deploy/_common.ps1` loads an **optional** `groq_api_key` for the narrative bot; D-41 draft gives discovery its own Groq budget through `llm_client.py`. | Narrative env may hold an optional Groq key `[POST-MERGE SYNC]`; the discovery CLI gets a separate env file `[STEP-8 SYNC]` (e1). |
 | K13 | Existing units are ready to copy. | `deploy/systemd/mysite-{api,web,collector}.service` have **no `User=`** (they would run as root), use `uv run` (writes caches), bind `100.x.y.z` with no wait for the Tailscale address, and the web unit has no writable `.next/cache`. | The three units are hardened in place (d4) `[STEP-11 SYNC: Y9 and "strictly untouched" lifted for this spec]`; `test_deploy_config_shape.py`'s existing assertions stay true. |
 | K14 | Several POSIX defaults "just work". | `refresh_htf.py` and `supervisor_store.migrate_legacy_etf_budget()` resolve the ETF budget ledger under `LOCALAPPDATA` or **`~/.local/share/my_site/htf-budget`**; with `ProtectHome=yes` and a system user that path is wrong or unreadable, and the README says never reset that ledger. | No store may resolve under `$HOME` on the server: a new guard and an explicit data-root path for the budget ledger (g1, i3). |
+| K16 | Every service writes under one `SCREENER_DATA_ROOT`; co-hosted exec shares it. | Step 11 a2 gives `mysite-exec` `ReadWritePaths=/var/lib/my_site/state` and a local `state/exec_inbox/`, while the API keeps its own `state/exec_inbox/` and `state/exec_heartbeat.json` there: on one host the paths collide and exec could write prod databases. | Separate roots `/var/lib/my_site_exec` and `/var/lib/my_site_exec_paper`; exec talks to the API only over HTTP (c4) `[STEP-10/11 SYNC]`. |
+| K17 | One `mysite` user for every prod service, polkit rights for it. | Polkit authorises by UID; whatever `mysite` may do, a compromised API, web or bot process may do. | Separate users for unit control (`mysite-power`, `mysite-deploy`, `mysite-watch`) and the d8 table; `mysite` may control nothing. |
+| K18 | Wired gigabit to "the router"; A4 expects ≥ 900 Mbit/s. | The owner's router is a Teltonika RUT241: LTE Cat 4 uplink, **2 × 10/100 Mbit/s** RJ45 (1 WAN, 1 LAN), 9–30 VDC on a 4-pin socket, < 6.5 W max (Teltonika datasheet). | b5 network section; A4 rewritten for a 100 Mbit/s link. |
 | K15 | Cost numbers (kWh tariffs, TCO, Hetzner prices, idle watts). | The research cites an unrecoverable source (`unknown_url`) for its own model and dates several prices to late 2026. | Kept as **estimates** in b4 only; the acceptance gate measures watts at the wall instead (b3). Hetzner is out of scope anyway (`deploy/README.md` hard stop, D-1). |
 
 ## Facts verified for this spec (10-12-26)
@@ -72,6 +75,8 @@ disagrees with a higher source, the higher source wins and the row below says so
 | V5 | `cache.py`: data root order is `SCREENER_DATA_ROOT`, then `%LOCALAPPDATA%\my_site\data` on Windows, `/var/lib/my_site` on POSIX when writable, else `~/.local/share/my_site/data`; `_validate_external_root()` refuses symlinks, junctions and the checkout. | Units set `SCREENER_DATA_ROOT=/var/lib/my_site` explicitly; the data root is a real directory, never a symlink (g1). |
 | V6 | `direction_store.database_path()` and `htf_store.private_root()` follow `SCREENER_DATA_ROOT` when it is set (`<root>/direction/history.sqlite3`, `<root>/htf`); `SCREENER_DIRECTION_DB_PATH` / `SCREENER_HTF_ROOT` override. | Linux keeps the overrides unset and lets both follow the data root; the cutover maps the Windows files there (h4). |
 | V7 | `current-state.md`: one Windows-only test failure from `bash` missing on PATH (`test_trends_step_propagates_the_fetcher_exit_code`); CI already runs on `ubuntu-latest`. | That test is expected green on the laptop (gate X9). |
+| V9 | `test_deploy_config_shape.py` (read 10-12-26): the systemd test asserts substrings only (`api.main:app`, `next start`, `api.data.attention_collector`, the `SCREENER_DATA_ROOT` and `EnvironmentFile=-/etc/my_site/` lines, no `0.0.0.0`, no `TELEGRAM_BOT_TOKEN=`); the `python -m uvicorn` module-form test reads `start-api.ps1` only. | d4's `ExecStart=` and `User=` changes keep it green; re-run at PLAN. |
+| V10 | Teltonika RUT241 datasheet v1.60 / flyer 2025: LTE Cat 4 (150 Mbit/s down), 2 × RJ45 10/100 Mbit/s (1 WAN, 1 LAN), passive PoE input on LAN1, 9–30 VDC with reverse-polarity protection, 4-pin industrial DC socket, < 6.5 W max, 9 W PSU in the box, −40 to 75 °C. | b5. |
 | V8 | Existing systemd units: `User=` absent, `ExecStart=/usr/local/bin/uv run --project api --frozen …`, `--host 100.x.y.z`; guard `test_systemd_units_syntax_and_environment_file_isolation` requires LF-only ASCII, the three sections, `SCREENER_DATA_ROOT=/var/lib/my_site`, `EnvironmentFile=-/etc/my_site/`, no `0.0.0.0`, no `TELEGRAM_BOT_TOKEN=`. | d4 keeps every asserted line. |
 
 ## (a) Host role and topology
@@ -158,7 +163,7 @@ keeps connectivity (a1, g3).
 | A1 | Wall-meter idle after c3 tuning, lid half-closed, panel off, all prod units running and idle, 30 min average. | ≤ 8 W (target 5–8 W). Record the number; it replaces every estimate in b4. |
 | A2 | Battery thresholds via TLP survive a reboot and a full power cycle. | `tlp-stat -b` shows the configured start/stop; charge stays inside the band over 24 h on AC. |
 | A3 | Pull AC with the power watch armed at a test threshold. | Telegram alert within 60 s; orderly shutdown at the threshold (g3); on AC return the laptop boots **without a key press** and every enabled unit is `active` within 5 min. Repeat 3 times (some ThinkPads need a BIOS update or NVRAM reset first). |
-| A4 | NIC under `pcie_aspm.policy=powersupersave` + TLP runtime PM: `iperf3` 10 min each way, then 72 h soak. | ≥ 900 Mbit/s; zero `NETDEV WATCHDOG` / link resets in `journalctl -k`; package C-states reached (`powertop` or `turbostat`). |
+| A4 | NIC under `pcie_aspm.policy=powersupersave` + TLP runtime PM, through the owner's RUT241 (100 Mbit/s ports, b5): `iperf3` 10 min each way to the Windows PC, then 72 h soak. | ≥ 90 Mbit/s each way (the router port is the ceiling; ≥ 900 Mbit/s only if a gigabit switch sits between the two machines); zero `NETDEV WATCHDOG` / link resets in `journalctl -k`; link negotiates 100 Mb/s full duplex (`ethtool`), never half duplex; package C-states reached (`powertop` or `turbostat`). |
 | A5 | Thermal: 2 h all-core load (`stress-ng --cpu 0`) on the stand. | No thermal shutdown; sustained clocks within 15 % of the first 5 min; NVMe ≤ 70 °C (`nvme smart-log`). |
 | A6 | NVMe health. | `nvme smart-log`: 0 media errors, ≥ 99 % spare; drive model is TLC + DRAM as ordered. |
 | A7 | 7-day burn-in with the full prod set pointed at a **copy** of the data (h2), never the live stores. | No unit restart loop, no OOM kill, A1 still holds. |
@@ -170,6 +175,16 @@ At a marginal €0.39–€0.49/kWh (ORES Namur, 2026) each continuous watt cost
 ≈ 51 W desktop running 24/7. Scheduling batch jobs in the ORES off-peak windows (11:00–17:00, 22:00–07:00) saves only
 a few euros a year; idle watts dominate. A1 replaces these numbers with a measurement. Cloud VPS pricing is not
 compared because cloud hosting stays forbidden for the site (`deploy/README.md`, D-1).
+
+### b5. Network uplink: the owner's Teltonika RUT241 (4G, unlimited-data SIM)
+
+| Fact (V10) | Consequence for this host |
+|---|---|
+| LTE Cat 4 cellular uplink, unlimited data | Data volume is not a constraint; no traffic budget needed for collectors, `uv`/`pnpm` installs or backups (the backup pull stays on the LAN). Latency adds roughly 20–60 ms on top of the ≈ 230–260 ms to Tokyo and varies with the cell; still irrelevant for Step 11's daily and 4-hourly cadences. Mobile networks normally sit behind carrier-grade NAT: inbound connections are impossible anyway (good, matches the hard stops), and Tailscale reaches the laptop through NAT traversal or a DERP relay. The owner's phone on mobile data may go through DERP: slower, still encrypted, still Tailscale-only. |
+| Mobile towers keep running in a house outage (usually with their own backup) | With the router on a DC UPS the uplink survives a house power cut, which a fixed line in a street cabinet often does not. This makes Q3 effective: the d7 alerts get out. |
+| 9–30 VDC input, < 6.5 W max, 4-pin industrial socket | A **12 V DC mini-UPS** fits directly (within range). At ≈ 2–4 W typical and 6.5 W max, a mini-UPS of ≈ 20–30 Wh bridges several hours, longer than the laptop's 89–147 min. The mini-UPS output is usually a 5.5 × 2.1 mm barrel: the owner needs a barrel-to-4-pin cable (or splices the UPS output onto the original PSU's 4-pin lead), polarity checked with a meter before connecting; the input is reverse-polarity protected `[OWNER]`. Read the voltage on the included PSU's label and pick a mini-UPS with the same output voltage. |
+| **2 × RJ45 at 10/100 Mbit/s** (1 WAN, 1 LAN) | LAN traffic between the PC and the laptop is capped at ≈ 94 Mbit/s: the h5 transfer of the data root runs at ≈ 10–11 MB/s (≈ 30 min per 20 GB) and the weekly backup pull likewise; acceptable. With cellular as the WAN, the WAN port can be reassigned as a second LAN port in RutOS, so the laptop and the Windows PC each get a cable `[OWNER: RutOS Network → WAN/LAN port setting]`. If more wired devices are needed, add a small gigabit switch powered from the **same** DC UPS (otherwise the laptop loses the router in an outage). The laptop must **not** fall back to Wi-Fi (c3 keeps Wi-Fi off). |
+| RutOS router with its own firewall, Wi-Fi AP, remote management and a Tailscale package | Owner settings `[OWNER]`: no port forwarding, no DMZ, UPnP off, router web UI and SSH reachable from LAN only, Teltonika RMS cloud management off unless the owner explicitly wants it, change the default admin password, keep RutOS firmware updated. Do **not** install Tailscale on the router as a subnet router or exit node (hard stop). A DHCP reservation for the laptop's MAC keeps its LAN address stable. |
 
 ## (c) OS, power and filesystem baseline
 
@@ -209,22 +224,63 @@ after A3 would need TPM unlock; revisit with e3).
 
 These files are templates under `deploy/linux/` (i2) applied by the owner; nothing in the repo runs them.
 
-### c4. Users and directories
+### c4. Users, groups, directories and permissions (r2)
 
-| Path / user | Owner, mode | Purpose |
+Three data roots, so no mutable directory is shared between the prod side and an exec process (review r1 #3):
+
+| Root | Holds | Used by |
 |---|---|---|
-| `/opt/my_site` | `mysite-deploy:mysite-deploy`, `0755` | Live checkout (D-37 equivalent). Written **only** by `mysite-sync-main.service`. Services read it. |
-| `/var/lib/my_site` | `mysite:mysite`, `0750` | Data root, same relative layout as the Windows `DataRoot` (g1). |
-| `/var/lib/my_site/state/exec*` | per Step 11 a2 | Exec users and heartbeat groups exactly as Step 11 defines. |
-| `/etc/my_site/*.env` | `root:root 0600` | One file per service (e1). |
-| `mysite` | system user, no login shell, home `/nonexistent` | api, web, pair collector, narrative bot, attention refresh, watch, power watch. |
-| `mysite-research` | system user | research worker (reads lake `READ_ONLY`, writes `state/experiments.sqlite3` and `lake/tmp/research-worker/`). |
-| `mysite-deploy` | system user | sync-main: owns the checkout, the venv and `web/.next*`; may restart named units through a polkit rule (d5). |
-| `mysite-exec`, `mysite-exec-watch`, groups `mysite-exec-hb` | Step 11 a2 | Unchanged. |
+| `/var/lib/my_site` | site and research data (`SCREENER_DATA_ROOT` of every prod and batch unit) | prod units, research worker, backup |
+| `/var/lib/my_site_exec` | Step 11 `live` state: `state/exec_ledger.sqlite3`, `state/exec_inbox/` (local fallback), `state/hb/`, `state/watch_hb/`, `state/exec_reports/`, `state/exec_host_key` | `mysite-exec*` only (`P3` here; same path on a dedicated host) `[STEP-11 SYNC]` |
+| `/var/lib/my_site_exec_paper` | Step 10 testnet / shadow ledger and state | `mysite-exec-paper` only `[STEP-10 SYNC]` |
 
-No unit runs as root except the power watch's final `systemctl poweroff` (through polkit, d7) and the owner's install
-steps. Logs go to the journal (`journalctl -u mysite-*`), persistent, `SystemMaxUse=2G`; the existing file logs under
-`<DataRoot>/logs/` stay where the code writes them.
+The exec side reaches the prod side **only over HTTP**, exactly as it would from a remote box (Step 11 a4–a5): it pulls
+the feed and the PC inbox from `mysite-api` at the laptop's own `100.x` address and posts signed heartbeats and acks
+back. The API keeps its side (`state/exec_inbox/`, received `state/exec_heartbeat.json`, `state/exec_host_pubkey.pem`)
+under `/var/lib/my_site/state/`. No exec unit can see `/var/lib/my_site` (`InaccessiblePaths=`), and no prod unit can
+see the exec roots. On a shared host Step 10's exec paper mode therefore also uses Step 11's `RemoteSnapshotProvider`
+instead of in-process reads `[STEP-10 SYNC]`.
+
+**Users** (all system users, no login shell, home `/nonexistent`):
+
+| User | Groups | Runs |
+|---|---|---|
+| `mysite` | `mysite` | api, web, pair collector and archive, narrative bot, attention refresh, collector(s) |
+| `mysite-research` | `mysite-research` | research worker |
+| `mysite-watch` | `mysite` (read only, via group bits) | watch-api |
+| `mysite-deploy` | `mysite-deploy` | sync-main; owns the checkout and the venvs |
+| `mysite-power` | `mysite-exec-hb` | power watch (reads the exec heartbeat, writes nothing) |
+| `mysite-backup` | `mysite`, `mysite-research` | weekly backup (reads, writes only the backup staging root) |
+| `mysite-exec`, `mysite-exec-watch`, group `mysite-exec-hb` | Step 11 a2 | Step 11 units |
+| `mysite-exec-paper` | `mysite-exec-paper` | Step 10 paper exec |
+
+**Directories** (created by the owner's install step; a path a unit needs that the install step did not create is a
+startup failure, never a silent `mkdir` by a more privileged user):
+
+| Path | Owner:group, mode | Why |
+|---|---|---|
+| `/var/lib/my_site` | `root:root 0751` | Traverse only. No user can create, rename or delete a top-level entry. |
+| `/var/lib/my_site/{cache,direction,htf,htf-budget,quarantine,llm_onboarding,attention,logs,archive,research}` | `mysite:mysite 2750` | Prod-owned; setgid so new files stay group `mysite` for the watch and backup readers. The exact top-level list is enumerated from every `data_root() / …` call site `[PLAN VERIFY]`; a preflight check fails on a missing one. |
+| `/var/lib/my_site/state` | `mysite:mysite 2751` | **Not** `root:root`: SQLite creates `-wal` / `-shm` beside `supervisor.sqlite3`, so the owner of the database must be able to create files in this directory. Other users only traverse into their own subdirectories. Residual: `mysite` could rename those subdirectories; it cannot read or write inside them. |
+| `/var/lib/my_site/state/sync` | `mysite-deploy:mysite-deploy 0750` | sync-main progress files, back-off state and its `flock` file. |
+| `/var/lib/my_site/state/research` | `mysite:mysite-research 2770` | `experiments.sqlite3` (+ `-wal`/`-shm`): the API enqueues (Step 2), the worker claims and writes results; both must write the WAL. Moves the queue from `state/experiments.sqlite3` to `state/research/experiments.sqlite3` `[STEP-1 SYNC]`. |
+| `/var/lib/my_site/lake` | `mysite:mysite-research 2750` | API supervisor jobs are the only lake writer (Step 1 M2); the worker reads through the group. |
+| `/var/lib/my_site/lake/tmp/research-worker` | `mysite-research:mysite-research 0750` | Worker DuckDB `temp_directory` and `TMPDIR`. |
+| `/var/lib/my_site_exec`, `/var/lib/my_site_exec_paper` | `root:root 0751`, subdirectories per Step 11 a2 (owner `mysite-exec` / `mysite-exec-paper`, heartbeat dirs `0750 …:mysite-exec-hb`) | |
+| `/var/lib/my_site_backup` | `mysite-backup:mysite-backup 0750` | Backup staging (g2). |
+| `/opt/my_site` | `mysite-deploy:mysite-deploy 0755` | Live checkout (D-37 equivalent), written only by sync-main. |
+| `/opt/my_site/web/.next/cache` (and `web/.next-staging/cache` during a build) | `mysite-deploy:mysite 2775` | The only checkout path the web server writes (d5 step 5). |
+| `/var/cache/my_site-deploy` | `CacheDirectory=` of sync-main (`mysite-deploy`, `0700`) | `uv`, `pnpm`, npm and XDG caches (d2). |
+| `/etc/my_site/*.env` | `root:root 0600` | One file per consumer (e1); read by PID 1 before privileges drop. |
+
+Every prod unit runs with `UMask=0027`. No unit runs as root. Logs go to the persistent journal (`SystemMaxUse=2G`);
+the existing file logs under `<DataRoot>/logs/` stay where the code writes them.
+
+**SQLite read-only access `[SPIKE]`.** Several readers open a WAL database they may not write (watch-api reading
+`supervisor.sqlite3`, the research worker reading the DuckLake catalog, backup). SQLite can read a WAL database
+read-only only when the `-wal` and `-shm` files already exist; the spike proves each reader on Debian 13 with the
+pinned SQLite/DuckDB versions while the writer is live, and the fallback for a failing reader is group write on that
+one database's directory, never write on the whole data root.
 
 ## (d) Systemd units, slices and the Linux ports
 
@@ -239,33 +295,39 @@ steps. Logs go to the journal (`journalctl -u mysite-*`), persistent, `SystemMax
 A batch job can never take more than 10 threads or 16 GB, and the API and exec keep CPU and I/O priority. On a 6-core
 laptop the PLAN scales `CPUQuota` to `(threads − 6) × 100 %` `[PLAN VERIFY]`.
 
-### d2. Unit contract (prod-core and batch; exec per Step 11)
+### d2. Unit contract (prod-core and batch; exec per Step 11 with the c4 roots)
 
-| Unit | `User=` | `EnvironmentFile=` | `ExecStart=` (venv interpreter, never `uv run`) | Memory | Hardening class |
-|---|---|---|---|---|---|
-| `mysite-api` | `mysite` | `-/etc/my_site/api.env` | `/opt/my_site/api/.venv/bin/python -m uvicorn api.main:app --host 100.x.y.z --port 8000 --workers 1` | `MemoryHigh=4G`, `MemoryMax=6G` | P |
-| `mysite-web` | `mysite` | `-/etc/my_site/web.env` (holds nothing secret) | `/usr/bin/node /opt/my_site/web/node_modules/next/dist/bin/next start -H 100.x.y.z -p 3000` (cwd `web/`) `[PLAN VERIFY: same as start-web.ps1]` | `MemoryHigh=1536M`, `MemoryMax=2G` | P + `ReadWritePaths=/opt/my_site/web/.next/cache` `[SPIKE]` |
-| `mysite-watch-api` | `mysite` | `-/etc/my_site/watch.env` | `… -m api.scripts.probe_api_health …` via the d6 wrapper | `MemoryMax=256M` | P |
-| `mysite-sync-main` | `mysite-deploy` | `-/etc/my_site/watch.env` (Telegram alert only) | the d5 port | `MemoryMax=3G` (web build) | P − `ReadWritePaths=/opt/my_site` |
-| `mysite-pair-collector` | `mysite` | `-/etc/my_site/pair-trading.env` | as `start-pair-collector.ps1` `[POST-MERGE SYNC]` | `MemoryHigh=1G`, `MemoryMax=2G` | P |
-| `mysite-pair-archive` | `mysite` | `-/etc/my_site/pair-trading.env` | as `start-pair-archive.ps1` `[POST-MERGE SYNC]` | `MemoryMax=2G` | P |
-| `mysite-narrative-bot` | `mysite` | `-/etc/my_site/narrative.env` | `… -m api.data.attention.llm_onboarding_bot` with `SCREENER_NARRATIVE_BOT=1` `[POST-MERGE SYNC]` | `MemoryHigh=512M`, `MemoryMax=1G` | P |
-| `mysite-attention-refresh` | `mysite` | `-/etc/my_site/attention.env` | the step list of `run-attention-refresh.ps1`, same order, fatal/non-fatal rules and `attention_refresh_failed` alert `[POST-MERGE SYNC]` `[INNOVATE: shell wrapper vs a Python driver]` | `MemoryMax=2G` | P |
-| `mysite-collector` (+ doctor) | `mysite` | `-/etc/my_site/collector.env` | existing unit's module, `--group xreader` venv | `MemoryMax=2G` | P |
-| `mysite-research-worker` | `mysite-research` | none (no keys, no network) | `… -m api.scripts.research_worker run` | `MemoryMax=` from the Step 1 soak (≥ DuckDB `memory_limit` + 2 GB) `[SPIKE]` | P + `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `Nice=10`, `Environment=TMPDIR=/var/lib/my_site/lake/tmp/research-worker` |
-| `mysite-power-watch` | `mysite` | `-/etc/my_site/watch.env` | d7 | `MemoryMax=128M` | P |
-| `mysite-backup` | `mysite` | none | g2 | `MemoryMax=1G` | P + `ReadWritePaths=` the backup target only |
+**Base hardening set B** (every unit below): `NoNewPrivileges=yes`, `ProtectSystem=strict`, `ProtectHome=yes`,
+`PrivateTmp=yes`, `PrivateDevices=yes`, `ProtectKernelTunables=yes`, `ProtectControlGroups=yes`, `LockPersonality=yes`,
+`RestrictRealtime=yes`, `UMask=0027`, a `MemoryMax=`, and `InaccessiblePaths=/var/lib/my_site_exec
+/var/lib/my_site_exec_paper /var/lib/my_site_backup` (backup excepted for its own staging root). **B has no write path**;
+each unit gets only the paths in its row (review r1 #5).
 
-Every unit: `Environment=SCREENER_DATA_ROOT=/var/lib/my_site`, `Environment=PYTHONUNBUFFERED=1`, `WorkingDirectory=/opt/my_site`,
-`After=`/`Wants=network-online.target tailscaled.service` where it uses the network, `Slice=` per d1.
-Every timer: `Persistent=true`, local-time schedules written with the `Europe/Brussels` zone suffix so DST is explicit.
+| Unit | `User=` | `EnvironmentFile=` | `ExecStart=` (venv interpreter, never `uv run`) | Writable (`ReadWritePaths=`) | Other paths | Memory |
+|---|---|---|---|---|---|---|
+| `mysite-api` | `mysite` | `-/etc/my_site/api.env` | `/opt/my_site/api/.venv/bin/python -m uvicorn api.main:app --host 100.x.y.z --port 8000 --workers 1` | `/var/lib/my_site` (every prod subdirectory it owns; the c4 modes keep it out of `state/sync`) | — | `MemoryHigh=4G`, `MemoryMax=6G` |
+| `mysite-web` | `mysite` | `-/etc/my_site/web.env` (nothing secret) | `/usr/bin/node /opt/my_site/web/node_modules/next/dist/bin/next start -H 100.x.y.z -p 3000` (cwd `web/`) `[PLAN VERIFY: same as start-web.ps1]` | `-/opt/my_site/web/.next/cache` (the `-` prefix: a missing path never fails start with `EXIT_NAMESPACE`) | `InaccessiblePaths=/var/lib/my_site` `[PLAN VERIFY: the web server reads nothing under the data root, including the build marker]` | `MemoryHigh=1536M`, `MemoryMax=2G` |
+| `mysite-watch-api` (+ timer) | `mysite-watch` | `-/etc/my_site/watch.env` | d6 | none | `ReadOnlyPaths=/var/lib/my_site/state /var/lib/my_site/cache/pair_trading/_collector` | `MemoryMax=256M` |
+| `mysite-sync-main` (+ timer) | `mysite-deploy` | `-/etc/my_site/watch.env` (Telegram alert only) | d5 | `/opt/my_site /var/lib/my_site/state/sync`; `CacheDirectory=my_site-deploy` | `Environment=UV_CACHE_DIR=/var/cache/my_site-deploy/uv XDG_CACHE_HOME=/var/cache/my_site-deploy/xdg npm_config_cache=/var/cache/my_site-deploy/npm npm_config_store_dir=/var/cache/my_site-deploy/pnpm-store HOME=/var/cache/my_site-deploy`; `InaccessiblePaths=/var/lib/my_site` apart from `state/sync` `[SPIKE: pnpm hard-links from the store need the store and /opt on the same filesystem (both on `/`)]` | `MemoryMax=3G` (web build) |
+| `mysite-pair-collector` | `mysite` | `-/etc/my_site/pair-trading.env` | as `start-pair-collector.ps1` `[POST-MERGE SYNC]` | `/var/lib/my_site/cache/pair_trading` (+ its log path) `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryHigh=1G`, `MemoryMax=2G` |
+| `mysite-pair-archive` (+ timer) | `mysite` | `-/etc/my_site/pair-trading.env` | as `start-pair-archive.ps1` `[POST-MERGE SYNC]` | `/var/lib/my_site/cache/pair_trading` `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryMax=2G` |
+| `mysite-narrative-bot` | `mysite` | `-/etc/my_site/narrative.env` | `… -m api.data.attention.llm_onboarding_bot` with `SCREENER_NARRATIVE_BOT=1` `[POST-MERGE SYNC]` | `/var/lib/my_site/llm_onboarding` + the bot's state/budget paths `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryHigh=512M`, `MemoryMax=1G` |
+| `mysite-attention-refresh` (+ timer) | `mysite` | `-/etc/my_site/attention.env` | the step list of `run-attention-refresh.ps1`, same order, fatal/non-fatal rules and `attention_refresh_failed` alert `[POST-MERGE SYNC]` `[INNOVATE: shell wrapper vs Python driver]` | `/var/lib/my_site/attention /var/lib/my_site/cache/attention /var/lib/my_site/logs` `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryMax=2G` |
+| `mysite-collector` (+ doctor) | `mysite` | `-/etc/my_site/collector.env` | existing unit's module, `--group xreader` venv | `/var/lib/my_site/attention` (+ `_pc_state`) `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryMax=2G` |
+| `mysite-research-worker` | `mysite-research` | none (no keys, no network) | `… -m api.scripts.research_worker run` | `/var/lib/my_site/lake/tmp/research-worker /var/lib/my_site/state/research` | `ReadOnlyPaths=/var/lib/my_site/lake /var/lib/my_site/archive`; `InaccessiblePaths=` every other data-root subdirectory (Step 1: never `supervisor.sqlite3`, `direction/`, `cache/`); `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `Nice=10`, `Environment=TMPDIR=/var/lib/my_site/lake/tmp/research-worker` | `MemoryMax=` from the Step 1 soak (≥ DuckDB `memory_limit` + 2 GB) `[SPIKE]` |
+| `mysite-power-watch` | `mysite-power` | `-/etc/my_site/watch.env` | d7 | none | `ReadOnlyPaths=/var/lib/my_site_exec/state/hb` (overrides the B entry); `InaccessiblePaths=/var/lib/my_site` | `MemoryMax=128M` |
+| `mysite-backup` (+ timer) | `mysite-backup` | none | g2 | `/var/lib/my_site_backup` | `ReadOnlyPaths=/var/lib/my_site`; `IPAddressDeny=any` | `MemoryMax=1G` |
 
-**Hardening class P** (prod): `NoNewPrivileges=yes`, `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`,
-`PrivateDevices=yes`, `ProtectKernelTunables=yes`, `ProtectControlGroups=yes`, `LockPersonality=yes`,
-`RestrictRealtime=yes`, `UMask=0027`, `ReadWritePaths=/var/lib/my_site`, a `MemoryMax=`. Not `SocketBindDeny=any`
-for api/web (they listen); `SocketBindDeny=any` for every other prod unit, which never listens. The venv is built by
-sync-main (`uv sync --project api --frozen --group xreader`, plus `--group execution` only into the separate exec venv
-Step 10 defines), so `ProtectSystem=strict` never meets a `uv` cache write (Step 11 Y9).
+Every prod and batch unit: `Environment=SCREENER_DATA_ROOT=/var/lib/my_site`, `Environment=PYTHONUNBUFFERED=1`,
+`WorkingDirectory=/opt/my_site`, `After=`/`Wants=network-online.target tailscaled.service` where it uses the network,
+`Slice=` per d1. Every timer: `Persistent=true`, local-time schedules written with the `Europe/Brussels` zone suffix so
+DST is explicit.
+
+`SocketBindDeny=any` on every unit that does not listen (all except api and web) `[SPIKE: on Debian 13 / systemd 257,
+under SocketBindDeny=any, prove that git fetch over HTTPS, uv sync, pnpm install, httpx calls, DNS resolution and a
+Telegram send all succeed; drop the directive only from the specific unit whose tool needs a local bind, and record
+why]`. The venvs are built by sync-main (`uv sync --project api --frozen --group xreader`; the exec venv with
+`--group execution` is separate, Step 10), so `ProtectSystem=strict` never meets a `uv` write at runtime (Step 11 Y9).
 
 ### d3. Binding to the Tailscale address
 
@@ -278,11 +340,13 @@ drop-in files]`. CORS and the web build use the same address (h6).
 
 ### d4. Changes to the three existing units `[STEP-11 SYNC]`
 
-Add `User=mysite`, `Slice=prod-core.slice`, the P hardening set, `MemoryMax=`, the d3 `ExecStartPre=`, and switch
-`ExecStart=` from `uv run` to the venv interpreter (api, collector) or `node … next start` (web). Keep every line
-`test_systemd_units_syntax_and_environment_file_isolation` asserts (V8). Step 11 a3's Legacy profile (common checks only)
-still matches them. Step 11 r2.1 listed these three files as "strictly untouched" **for Step 11**; this spec owns the
-change and lands before Step 11.
+Add `User=mysite`, `Slice=prod-core.slice`, the B set and the d2 row's paths, `MemoryMax=`, the d3 `ExecStartPre=`, and
+switch `ExecStart=` from `uv run` to the venv interpreter (api, collector) or `node … next start` (web).
+`test_systemd_units_syntax_and_environment_file_isolation` stays green unchanged (V9: it checks substrings
+`api.main:app`, `next start`, `api.data.attention_collector`, the env-file and data-root lines, and no `0.0.0.0`; it
+does not check `uv run` or `User=`) `[PLAN VERIFY: re-run it on the edited units, and grep every other test under
+api/tests/ for assertions on these three files]`. Step 11 a3's Legacy profile still matches them. Step 11 r2.1 listed
+these files as "strictly untouched" **for Step 11**; this spec owns the change and lands before Step 11.
 
 ### d5. `sync-main` Linux port (same contract as `sync-main.ps1`)
 
@@ -290,46 +354,66 @@ Language `[INNOVATE: POSIX shell vs stdlib-only Python]`; behaviour is fixed her
 `api/tests/deploy/test_linux_sync_main.py` that runs it in CI (`ubuntu-latest`) against a temporary bare repo and a fake
 `systemctl`:
 
-1. Runs as `mysite-deploy` in `/opt/my_site`; takes `flock` on a lock file under `/var/lib/my_site/state/`.
+1. Runs as `mysite-deploy` in `/opt/my_site`; takes `flock` on `/var/lib/my_site/state/sync/sync.lock`.
 2. `git fetch`; fast-forward only, only when on `main`, clean and fast-forwardable; else logs one `skipped:` line and
    exits 0 (never merge, rebase, reset, stash, clean or force; never uploads).
 3. Per-step progress files (`sync-applied-web.txt`, `sync-applied-api.txt`) under `/var/lib/my_site/state/sync/`; each
    step diffs from its own last good HEAD, so a failed step retries later without re-running the other.
-4. `api/pyproject.toml` or `api/uv.lock` changed ⇒ `uv sync --project api --frozen --group xreader`; only on success
-   `systemctl restart mysite-api` (and the other Python prod units whose code changed `[PLAN VERIFY: the ps1 restarts
-   only mysite-api]`).
+4. `api/pyproject.toml` or `api/uv.lock` changed ⇒ `uv sync --project api --frozen --group xreader` first; then, when
+   anything under `api/` changed and every earlier step succeeded, restart **every enabled long-running non-exec Python
+   daemon**: `mysite-api`, `mysite-pair-collector`, `mysite-narrative-bot`, `mysite-collector` (if enabled) and, once
+   Step 1 lands, `mysite-research-worker` (SIGTERM; Step 1's lease expiry re-queues an interrupted job) (review r1
+   #8). Timers pick up new code on their next run. A failed sync restarts nothing.
 5. `web/` changed ⇒ build into `web/.next-staging` under the shared build lock with
-   `NEXT_PUBLIC_API_BASE_URL=http://<tailscale-ip>:8000` (islands then `next build`); only on success stop
-   `mysite-web`, swap, start, verify the served build id; swap back on failure. A swap that leaves no `web/.next` is
-   rebuilt once in the same run.
+   `NEXT_PUBLIC_API_BASE_URL=http://<tailscale-ip>:8000` (islands then `next build`); before the swap, create
+   `web/.next-staging/cache` as `mysite-deploy:mysite 2775`; only on success stop `mysite-web`, swap, start, verify
+   the served build id; swap back on failure. A swap that leaves no `web/.next` is rebuilt once in the same run.
 6. Web-step back-off 15 min → 1 h → 4 h → daily for the same HEAD; a new HEAD resets it.
 7. One Telegram alert per failing step per day; exit 1 on a real failure so `systemctl --failed` shows it.
-8. Unit restarts go through a polkit rule that allows `mysite-deploy` to `restart`/`stop`/`start` exactly the listed
-   `mysite-*.service` names and nothing else `[SPIKE: Debian 13 polkit JS rules]`.
+8. Unit control goes through polkit (d8). `mysite-deploy` may `start` / `stop` / `restart` exactly the prod units in
+   step 4 plus `mysite-web`. **No `mysite-exec*` unit is ever in its allowlist**: exec units are started, stopped and
+   armed only by the owner (signed commands, Step 9–11).
 
 ### d6. `watch-api` Linux port
 
 `api/scripts/probe_api_health.py` is reused unchanged (API, web, pair collector targets; `DOWN: <target>` markers;
-Telegram escalation in Python). A thin wrapper restarts only the down unit(s) through the d5 polkit rule (granted to
-`mysite` for `mysite-api`, `mysite-web`, `mysite-pair-collector` only) and re-probes once, exactly as `watch-api.ps1`
-does. The Step 11 `exec` target (a6) is added to the same probe when Step 11 lands.
+Telegram escalation in Python). A thin wrapper running as `mysite-watch` restarts only the down unit(s) through polkit
+(d8: `mysite-api`, `mysite-web`, `mysite-pair-collector`, nothing else) and re-probes once, exactly as `watch-api.ps1`
+does. The Step 11 `exec` target (a6) is added to the same probe when Step 11 lands; it only alerts, it never restarts or
+stops an exec unit.
 
-### d7. Power watch (`mysite-power-watch.service`)
+### d7. Power watch (`mysite-power-watch.service`, `User=mysite-power`)
 
 Reads `/sys/class/power_supply/BAT*/{status,capacity}` and the AC adapter's `online` every 30 s
-`[INNOVATE: loop vs udev + timer]`:
+`[INNOVATE: loop vs udev + timer]`; reads `positions_open` from `/var/lib/my_site_exec/state/hb/exec_heartbeat.json`
+(read-only, group `mysite-exec-hb`); writes nothing to disk.
 
 | Condition | Action |
 |---|---|
-| AC lost (status `Discharging`) for ≥ 60 s | `urgent` Telegram `host-on-battery` (with `positions_open` when an exec heartbeat says so); `systemctl stop mysite-research-worker`. |
+| AC lost (status `Discharging`) for ≥ 60 s | `urgent` Telegram `host-on-battery` (with `positions_open` from the exec heartbeat); stop `mysite-research-worker`. |
 | AC back | `info` `host-on-ac`; start the research worker again only if it was running before. |
-| Capacity ≤ 20 % while discharging, or ≤ 15 min estimated left | `urgent` `host-shutting-down`; stop in order: `mysite-exec` (Step 9 clean disarm, `TimeoutStopSec=60`), `mysite-exec-paper`, `mysite-pair-collector`, `mysite-narrative-bot`, timers, `mysite-api` (supervisor stop + WAL checkpoint), `mysite-web`; `sync`; `systemctl poweroff`. |
+| Capacity ≤ 20 % while discharging, or ≤ 15 min estimated left | `urgent` `host-shutting-down` (says `positions_open = true` explicitly when so); stop in order: `mysite-exec` (Step 9 clean disarm, `TimeoutStopSec=60`), `mysite-exec-paper`, `mysite-pair-collector`, `mysite-narrative-bot`, timers, `mysite-api` (supervisor stop + WAL checkpoint), `mysite-web`; `sync`; power off. |
 | Battery `energy_full` below 70 % of `energy_full_design` | monthly `info` reminder to replace the cell. |
 
-`[STEP-11 SYNC]` with an exec in `live` and positions open, the shutdown alert must say so and must not wait for the
-exec's own watchdog (which is going down too). `[PLAN VERIFY]` that Step 9's clean disarm leaves the venue-side
-reduce-only protective stops in place (Step 10 Q1 = A already forbids resting entries). The 6–12-monthly visual check
-for a swollen cell is an owner task in the runbook.
+`[STEP-11 SYNC]` the shutdown alert must not wait for the exec's own watchdog (which is going down too).
+`[PLAN VERIFY]` that Step 9's clean disarm leaves the venue-side reduce-only protective stops in place (Step 10 Q1 = A
+already forbids resting entries). The 6–12-monthly visual check for a swollen cell is an owner task in the runbook.
+
+### d8. Unit-control authority (polkit, by UID) `[SPIKE: Debian 13 polkit JS rules for org.freedesktop.systemd1.manage-units with the unit and verb, and org.freedesktop.login1.power-off]`
+
+Polkit authorises by the calling **user**, not by the unit, so each power is given to a user that runs exactly one
+kind of job (review r1 #2):
+
+| User | May | May not |
+|---|---|---|
+| `mysite-power` | `stop` the units in the d7 shutdown order, including `mysite-exec` and `mysite-exec-paper`; `start`/`stop` `mysite-research-worker`; `org.freedesktop.login1.power-off` | anything else |
+| `mysite-deploy` | `start`/`stop`/`restart` the d5 step 4 units and `mysite-web` | any `mysite-exec*`, power-off, reboot |
+| `mysite-watch` | `restart` `mysite-api`, `mysite-web`, `mysite-pair-collector` | any `mysite-exec*`, power-off, reboot |
+| `mysite`, `mysite-research`, `mysite-backup`, exec users | nothing | every unit verb, power-off, reboot |
+
+So a compromised API, web, collector or bot process (all `mysite`) cannot stop or disarm `mysite-exec` or power the host
+off; its only route to exec stays the D-42 one, a kill request in `state/exec_inbox/` that the exec pulls (Step 11 a5).
+A guard checks the polkit rules file against this table (i3).
 
 ## (e) Secrets
 
@@ -338,7 +422,7 @@ for a swollen cell is an owner task in the runbook.
 | File | Keys | Read by | Windows source (re-entered by hand, never copied) | Tag |
 |---|---|---|---|---|
 | `api.env` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `LSE_API_KEY`; later `FRED_API_KEY` | `mysite-api` | `telegram.dat`, LSE DPAPI file | `[STEP-1 SYNC]` FRED |
-| `watch.env` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | watch, sync-main, power watch | `telegram.dat` | |
+| `watch.env` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | watch-api (`mysite-watch`), sync-main (`mysite-deploy`), power watch (`mysite-power`) | `telegram.dat` | |
 | `web.env` | none (file may be empty or absent) | `mysite-web` | — | |
 | `pair-trading.env` | `PAIR_TRADING_COINGECKO_DEMO_KEY` | pair collector, pair archive only | pair-trading key store | `[POST-MERGE SYNC]` |
 | `narrative.env` | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`, optional `GROQ_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | narrative bot only | `llm_keys.dat`, `telegram.dat` | `[POST-MERGE SYNC]` |
@@ -377,28 +461,36 @@ reset; the code reads environment variables. Revisit as its own decision after `
   `tag:mysite-exec` (future dedicated host, Step 11) may reach `tag:mysite-prod:8000` only.
 - No Funnel, no `tailscale serve`, no subnet router, no exit node, no advertised routes, no port forwarding, no dynamic
   DNS. Tailscale SSH replaces `sshd` (K9).
-- Keep the phone working: `NEXT_PUBLIC_API_BASE_URL` is baked into the web build and the phone bookmark uses the
-  address. Preferred `[SPIKE]`: after the old PC releases it, assign the laptop the old address `100.112.66.11` in the
-  admin console; fallback: new address, rebuild (h6) and update the bookmark.
+- Keep the phone working (Q5 decided): `NEXT_PUBLIC_API_BASE_URL` is baked into the web build and the phone bookmark
+  uses the address. At h6, after the old PC releases it, the laptop takes the old address `100.112.66.11` (edited in
+  the Tailscale admin console; the h6 exit check confirms `tailscale ip -4` shows it), so the build, CORS and the
+  bookmark stay valid. Fallback if the console refuses: new address, rebuild and new bookmark.
+- MagicDNS bookmark (Q5, optional later): `http://justowling:3000` only works if `SCREENER_CORS_ORIGINS` lists that
+  origin too (the browser's origin changes, the baked API URL does not); add it at the same time as the bookmark.
 
 ### f2. Listeners allowed
 
-Exactly: `100.x.y.z:8000` (api), `100.x.y.z:3000` (web), and `tailscaled`'s own sockets. Nothing on `0.0.0.0`, `[::]`,
-the LAN address or loopback ports other than what `tailscaled` opens. Checked by `ss -ltnup` in the preflight (f4).
+At most: `100.x.y.z:8000` (api), `100.x.y.z:3000` (web), and sockets owned by the `tailscaled` process (its WireGuard
+UDP port, and `:22` **if** Tailscale SSH shows up as a host socket at all; it may be handled inside `tailscaled`'s
+netstack and not appear in `ss`). Never an `sshd` process. Nothing on `0.0.0.0`, `[::]`, the LAN address or loopback
+ports other than what `tailscaled` opens. Checked by `ss -ltnup` in the preflight (f4).
 
 ### f3. Host firewall (nftables)
 
 - `TS_DEBUG_FIREWALL_MODE=nftables` in `/etc/default/tailscaled` so both live in nftables (V4) `[SPIKE]`.
 - One own table `inet host_fw`, `input` hook, `policy drop`: accept `iif lo`; `ct state established,related`;
   `ct state invalid` drop; ICMPv6 neighbour discovery and router advertisement (or IPv6 breaks); DHCPv4 replies on the
-  wired NIC; on `iifname "tailscale0"` TCP 3000 and 8000 and ICMP echo. Nothing else from the LAN. Whether Tailscale SSH
-  (`:22`, served by `tailscaled`) also needs an accept rule in kernel-TUN mode is a `[SPIKE]`; if it does, TCP 22 on
-  `tailscale0` only.
+  wired NIC; UDP to `tailscaled`'s WireGuard port (default 41641) on the wired NIC, so LAN peers connect directly
+  instead of through a DERP relay (WireGuard packets are authenticated); on `iifname "tailscale0"` TCP 3000 and 8000 and
+  ICMP echo. Nothing else from the LAN. Whether Tailscale SSH also needs a TCP 22 accept on `tailscale0` in kernel-TUN
+  mode is part of the spike below; if it does, TCP 22 on `tailscale0` only.
+- `[SPIKE]` under the final `inet host_fw`: (1) `tailscale ping` from the Windows PC to the laptop reports a **direct**
+  path, not `via DERP`; (2) Tailscale SSH from the PC and the phone works; (3) the exec self-pull (K10) works; (4) a LAN
+  device without Tailscale gets no answer on 22, 3000 and 8000.
 - `/etc/nftables.conf` never contains `flush ruleset` (it would wipe Tailscale's tables); it deletes and recreates only
   `inet host_fw`.
 - Every remote firewall change runs behind a 5-minute rollback timer (`systemd-run --on-active=5min … nft delete
   table inet host_fw`) that the owner cancels after confirming access.
-- Self-pull of the exec feed (K10) to the laptop's own `100.x` address must work under this table `[SPIKE]`.
 - Outbound is not filtered in r1 (the providers are many and already allow-listed in code by `PROVIDER_HOSTS` and the
   resource-host guard); exec outbound is restricted per Step 11 a1.
 
@@ -411,7 +503,8 @@ Checks: `tailscale funnel status` and `serve status` empty; no advertised routes
 `inet host_fw` present with policy drop; every `/etc/my_site/*.env` `root:root 0600`; every installed `mysite-*` unit
 matches its repo template apart from the rendered address; no unit runs as root; `Unattended-Upgrade::Automatic-Reboot
 "false"`; chrony synchronised with offset < 50 ms; battery thresholds active; sleep targets masked; data root is a real
-directory on ext4 with `noatime`; no `mysite-*` store path under `/home` or `/root` (K14).
+directory on ext4 with `noatime`; no `mysite-*` store path under `/home` or `/root` (K14); every c4 directory exists
+with exactly its owner, group and mode; the polkit rules file matches d8.
 
 **Listener check per role `[STEP-11 SYNC]`.** Step 11 a1's `exec_host_preflight.py` requires no listener on a
 non-loopback address except `tailscaled`; that assumes an exec-only box. The generalised preflight applies one of two
@@ -419,7 +512,7 @@ rules, chosen by `host_role`:
 
 | `host_role` | When | Allowed non-loopback listeners (`ss -ltnup`) | `P` tranches it can arm |
 |---|---|---|---|
-| `cohosted_p3` | any non-exec `mysite-*` unit enabled (this laptop) | only on the `tailscale0` address: `:3000` owned by `mysite-web`, `:8000` owned by `mysite-api`, `:22` owned by `tailscaled` (Tailscale SSH); plus `tailscaled`'s own sockets. Anything else, or any of these on another address, fails. | `P3` only |
+| `cohosted_p3` | any non-exec `mysite-*` unit enabled (this laptop) | at most `100.x:3000` owned by `mysite-web`, `100.x:8000` owned by `mysite-api`, and sockets owned by `tailscaled` (a `:22` socket is allowed only if `tailscaled` owns it, and is never required, since Tailscale SSH may live in its netstack). Any `sshd`, any other owner, or any of these on another address fails. | `P3` only |
 | `dedicated_exec` | only `mysite-exec*` units enabled | none except `tailscaled` (Step 11 a1 unchanged) | `P3`, `P4*` |
 
 In both roles every exec unit keeps `SocketBindDeny=any` and the preflight checks the running exec processes own no
@@ -457,16 +550,23 @@ later `lake/`, `archive/`, `research/`. Rules:
   `perp` confirmations, the watchlist path) are read from the running launchers with `-DryRun` on cutover day (h1),
   not from this spec.
 
-### g2. Backups (`mysite-backup.timer`, weekly, Sunday 03:30 Europe/Brussels)
+### g2. Backups (`mysite-backup.timer`, weekly, Sunday 03:30 Europe/Brussels; off-host pull by the Windows PC)
 
-- Each SQLite database through the online backup API (never a file copy of a live `-wal`/`-shm`), then
-  `PRAGMA integrity_check` must return `ok`. Covered: `state/supervisor.sqlite3`, `direction/history.sqlite3`, the ETF
-  budget ledger, `htf` checkpoints, later `lake/catalog.sqlite3` (Step 1 keeps its own 14 daily catalog backups) and
-  `exec_ledger.sqlite3`.
-- Append-only files (`perp` confirmations and CSV/JSONL history, `llm_onboarding/approved/`, `htf/`) by `rsync`
-  with a SHA-256 manifest.
-- Target `[OWNER]`: an encrypted external drive on the laptop, or a pull from the Windows PC over Tailscale; keep 8
-  weekly sets. No cloud target (hard stop).
+- **On the laptop** (`mysite-backup`, read-only on the data root, writes only `/var/lib/my_site_backup/<date>/`): each
+  SQLite database through the online backup API (never a file copy of a live `-wal`/`-shm`; read-only open per the c4
+  spike), then `PRAGMA integrity_check` must return `ok`. Covered: `state/supervisor.sqlite3`,
+  `direction/history.sqlite3`, the ETF budget ledger, `htf` checkpoints, `state/research/experiments.sqlite3`, later
+  `lake/catalog.sqlite3` (Step 1 keeps its own 14 daily catalog backups). Append-only files (`perp` confirmations and
+  CSV/JSONL history, `llm_onboarding/approved/`, `htf/`, `cache/pair_trading/` archive) copied with a SHA-256
+  manifest. Keep the 2 newest sets locally.
+- **Exec ledger:** `mysite-backup` cannot read `/var/lib/my_site_exec`. Step 11's daily ledger snapshot is written
+  group-readable to a `state/exec_reports/backup/` directory for a `mysite-exec-backup` group that `mysite-backup` joins
+  `[STEP-11 SYNC]`.
+- **Off-host copy (Q4 decided):** the Windows PC pulls the newest set over Tailscale SSH as a read-only account
+  (`mysite-backup` login restricted by the tailnet SSH ACL to the owner's PC) into a dated folder, keeps 8 weekly sets
+  and verifies the manifest after the copy `[INNOVATE: Windows pull tool, e.g. scp or rsync from WSL-free tooling]`.
+  The PC is not always on: the laptop's daily digest reports the age of the last confirmed pull and alerts once it is
+  older than 14 days. An encrypted USB drive can be added later. No cloud target (hard stop).
 - A restore drill runs once in h7 and then quarterly: restore into a scratch root and verify the direction hash chain
   and the confirmations chain read `ok`.
 
@@ -484,8 +584,8 @@ the internet up unless the router has its own UPS (b2), and it does not replace 
 | **h2 Burn-in on a copy** | Copy a snapshot of the data (online backups + robocopy) to the laptop; run A7 with every prod unit on the copy and **Telegram tokens absent** (no duplicate alerts, no `409` from two bot pollers). | A7 passes; full backend and web tests green on the laptop (X9). |
 | **h3 Secrets** | Re-enter each key into its e1 file from the owner's source; nothing copied from `*.dat`. | `host_preflight.py` env-file checks pass. |
 | **h4 Stop the PC (zero-write window)** | No `sync-main.ps1` or archive run in progress; disable every `mysite-*` task and `my_site sync-main`; stop leftover `uvicorn`/`python`/`node`; ports 8000/3000 free; no `.lock`/`.lock.takeover`/`.takeover` under `perp/` and `cache/pair_trading/`. | `Get-ScheduledTask mysite-*` all `Disabled`; no listener. |
-| **h5 Export and transfer** | Every SQLite DB via `sqlite3 <db> ".backup '<dst>'"` + `PRAGMA integrity_check`; every other file tree to a staging folder with timestamps; SHA-256 manifest on the PC; `rsync -a` over Tailscale; `sha256sum -c` on the laptop; integrity check again; `chown -R mysite:mysite`; verify the direction hash chain and confirmations chain (`LogState == ok`) with the app's own readers. | 0 manifest mismatches; every check `ok`. |
-| **h6 Identity and build** | Rename the PC in Tailscale first, then the laptop to `justowling` (no `-1` suffix); take over the old address if possible (f1); render units with the address; `SCREENER_CORS_ORIGINS=http://<ip>:3000`; production web build with the baked API URL. | `tailscale status` shows `justowling` once. |
+| **h5 Export and transfer** | Every SQLite DB via `sqlite3 <db> ".backup '<dst>'"` + `PRAGMA integrity_check`; every other file tree to a staging folder with timestamps; SHA-256 manifest on the PC; `rsync -a` over Tailscale; `sha256sum -c` on the laptop; integrity check again. Ownership and modes set **per directory exactly as c4** (no blanket `chown -R`; `state/experiments.sqlite3` moves to `state/research/` if Step 1 already created it). Read checks with the app's own readers: the direction hash chain; the confirmations chain (`LogState == ok`); **Pair Trading** `cache/pair_trading/`: every bar partition opens, `_summary.json` and `_budget/` parse, the collector heartbeat parses, row counts per pair equal the PC's export `[POST-MERGE SYNC]`; **Narrative** `llm_onboarding/approved/*.json`, the onboarding `ledger.json` and the bot's budget file parse and match the PC's hashes `[POST-MERGE SYNC]`. | 0 manifest mismatches; every check `ok`. |
+| **h6 Identity and build** | Rename the PC in Tailscale first, then the laptop to `justowling` (no `-1` suffix); move the old address `100.112.66.11` to the laptop (f1, Q5); render units with the address; `SCREENER_CORS_ORIGINS=http://<ip>:3000`; production web build with the baked API URL. | `tailscale status` shows `justowling` once and `tailscale ip -4` shows `100.112.66.11` (or the fallback in f1). |
 | **h7 Staged start** | Start api → `/api/health` ok, `/api/system/status` all datasets known, supervisor heartbeat fresh, zero quarantines, `/api/direction` history intact, `/api/perp/handover` as before; start web → every route from the PC and from the owner's phone over Tailscale; then enable pair collector, archive, narrative bot, attention refresh, watch, sync-main, power watch, backup (restore drill once). From a non-Tailscale LAN device, ports 22/3000/8000 refuse. | X1–X8 pass. |
 | **h8 Hold and fall back** | Windows `DataRoot` and private folders stay untouched as a cold copy for **14 days**; Windows tasks stay disabled. **Rollback** within 48 h on a blocking hardware, NIC or permission fault: `systemctl stop 'mysite-*'` on the laptop, give the Tailscale name/address back, re-enable the Windows tasks with `deploy\register-tasks.ps1` and the pair/narrative/attention registrars. The supervisor backfills the gap. Any owner decision written on the laptop during those hours (direction, approvals, confirmations) is copied back by hand before the PC restarts, never overwritten. | Owner signs off after 14 days; D-37/D-28 text switches (i1). |
 
@@ -510,7 +610,7 @@ the internet up unless the router has its own UPS (b2), and it does not replace 
   `research-batch.slice`, `exec-isolated.slice`; `deploy/linux/` templates (`tlp.conf.d` drop-in, `logind.conf.d`
   drop-in, `nftables.conf`, `wait-tailscale-ip`, polkit rule, `chrony` drop-in, `unattended-upgrades` drop-in, power
   watch, install/render script); the d5 sync port under `scripts/pc-sync/`; `api/scripts/host_preflight.py`;
-  `api/tests/deploy/test_linux_sync_main.py`, `test_linux_host_files_guard.py`; `api/tests/tooling_guards/test_no_home_store_paths.py`.
+  `api/tests/deploy/test_linux_sync_main.py`, `test_linux_host_files_guard.py`, `test_linux_polkit_rules.py`; `api/tests/tooling_guards/test_no_home_store_paths.py`.
 - Edited: `deploy/systemd/mysite-{api,web,collector}.service` (d4); `api/tests/deploy/test_systemd_units_guard.py`
   (Step 11 a3) gains profiles PROD, BATCH, SLICE, PAPER, POWER `[STEP-11 SYNC]`; `refresh_htf.py` /
   `supervisor_store.py` budget-ledger default (K14); `deploy/README.md`; `scripts/pc-sync/README.md`;
@@ -524,9 +624,11 @@ the internet up unless the router has its own UPS (b2), and it does not replace 
 
 | Guard | Rule |
 |---|---|
-| `test_systemd_units_guard.py` (Step 11, extended) | Every file in `deploy/systemd/` matches exactly one profile. New PROD profile: `User=mysite` (or `mysite-deploy` for sync), `Slice=prod-core.slice`, the P set, a `MemoryMax=`, `ExecStart=` not `uv run`, `EnvironmentFile=` under `/etc/my_site/`; api/web bind only `100.x.y.z`; every non-listening unit has `SocketBindDeny=any`. BATCH: `Slice=research-batch.slice`, `IPAddressDeny=any` for the worker. PAPER: Step 10 mode flags, `exec-paper.env`, Step 11 H set. Retired names (`mysite-htf-refresh`, `mysite-perp-collector`, `mysite-route-feeder`) and any unknown name fail. |
+| `test_systemd_units_guard.py` (Step 11, extended) | Every file in `deploy/systemd/` matches exactly one profile. New PROD profile: `User=` one of `mysite`, `mysite-deploy`, `mysite-watch`, `mysite-power`, `mysite-backup` as d2 assigns, `Slice=prod-core.slice` (backup: research-batch), the B set, a `MemoryMax=`, `ExecStart=` not `uv run`, `EnvironmentFile=` under `/etc/my_site/`; api/web bind only `100.x.y.z`; every non-listening unit has `SocketBindDeny=any`. BATCH: `Slice=research-batch.slice`, `IPAddressDeny=any` for the worker. PAPER: Step 10 mode flags, `exec-paper.env`, Step 11 H set. Retired names (`mysite-htf-refresh`, `mysite-perp-collector`, `mysite-route-feeder`) and any unknown name fail. |
 | `test_linux_host_files_guard.py` | `deploy/linux/*` LF-only ASCII; `nftables.conf` has no `flush ruleset`, has `policy drop`, opens only 3000/8000 on `tailscale0`; no exposure words (`PUBLIC_EXPOSURE_WORDS`), no `0.0.0.0`; `unattended-upgrades` drop-in has `Automatic-Reboot "false"`; no secret-looking assignments. |
 | `test_linux_sync_main.py` | d5 behaviours 1–8 against a temp repo and a fake `systemctl`. |
+| `test_linux_polkit_rules.py` | The polkit rules file grants exactly the d8 table: no rule names `mysite`, `mysite-research`, `mysite-backup` or an exec user; only `mysite-power` gets `power-off` and any verb on `mysite-exec*`; `mysite-deploy` and `mysite-watch` lists contain no `mysite-exec`. |
+| Unit paths (in `test_systemd_units_guard.py`) | No unit has `ReadWritePaths=/var/lib/my_site` except `mysite-api`; `mysite-web` has `InaccessiblePaths=/var/lib/my_site`; the research worker writes only `lake/tmp/research-worker` and `state/research`; every prod and batch unit has the exec roots in `InaccessiblePaths=`; exec units use `/var/lib/my_site_exec*` and `InaccessiblePaths=/var/lib/my_site`. |
 | `test_no_home_store_paths.py` | No new `LOCALAPPDATA` / `Path.home()` store default in `api/` outside an allowlist that names each existing one with its data-root override. |
 | Unchanged and green | `test_deploy_config_shape.py`, `test_cloud_guard.py`, `test_resource_host_guard.py`, `test_git_flow_guard.py`, `test_no_github_data_jobs.py`, `test_live_checkout_safeguards_shape.py` (the Windows script stays until h8 + cleanup). |
 
@@ -543,8 +645,8 @@ worktrees onto the server.
 
 | Gate | Test | Pass condition |
 |---|---|---|
-| X1 Static guards | i3 guards in CI | Green; each planted violation (a `0.0.0.0` bind, `flush ruleset`, a unit with no `User=`, `uv run` in `ExecStart=`, `mysite-htf-refresh.service`, `Automatic-Reboot "true"`, a `Path.home()` store default) fails red. |
-| X2 Preflight | `host_preflight.py` on the laptop | Exit 0, `host_role = cohosted_p3`; listener check passes under the `cohosted_p3` rule (f4). |
+| X1 Static guards | i3 guards in CI | Green; each planted violation (a `0.0.0.0` bind, `flush ruleset`, a unit with no `User=`, `uv run` in `ExecStart=`, `mysite-htf-refresh.service`, `Automatic-Reboot "true"`, a `Path.home()` store default, `ReadWritePaths=/var/lib/my_site` on `mysite-web` or the research worker, a polkit rule letting `mysite` or `mysite-deploy` stop `mysite-exec`, an exec unit with `ReadWritePaths=/var/lib/my_site/state`) fails red. |
+| X2 Preflight | `host_preflight.py` on the laptop | Exit 0, `host_role = cohosted_p3`; listener check passes under the `cohosted_p3` rule (f4); every c4 directory has its owner, group and mode; f3 spike items 1–4 pass. |
 | X3 Exposure | from a LAN device without Tailscale; from the phone with Tailscale on and off | LAN: 22/3000/8000 refused or dropped; phone on: site works; phone off: unreachable. |
 | X4 Hardware | b3 A1–A7 | All pass; A1 watts recorded in `current-state.md`. |
 | X5 Power loss | A3 with the real units | Alert, orderly stop in d7 order, WAL checkpoint, auto power-on, all units `active` ≤ 5 min, `PRAGMA integrity_check` `ok` on every DB. |
@@ -559,10 +661,25 @@ worktrees onto the server.
 | # | Question | Status |
 |---|---|---|
 | Q1 | Where live trading runs once the laptop is the server: (A) laptop for `P3`, dedicated box for `P4*`; (B) laptop for all tranches, amending D-42 and Step 11; (C) no live on the laptop. | **Decided 10-12-26: A.** D-42 and Step 11 stay as written; the laptop replaces the Windows PC as the allowed co-hosted `P3` host; the second box is bought only when a strategy reaches `P4a`. Preflight roles `cohosted_p3` / `dedicated_exec` (f4) and the `P3` watchdog limit (a1) added at the owner's request. |
-| Q2 | Which laptop (b2). Default recommendation: refurbished Dell Latitude 5450, 32 GB, 2 TB TLC+DRAM. | Open `[OWNER]`; purchase is owner spend. |
-| Q3 | Router UPS (b2, g3). | Open, recommended. |
-| Q4 | Backup target (g2): external encrypted drive vs pull to the Windows PC. | Open. |
-| Q5 | Keep the old Tailscale address `100.112.66.11` for the laptop (f1). | Open, recommended if the admin console allows it `[SPIKE]`. |
+| Q2 | Which laptop (b2). | **Decided 10-12-26:** refurbished Dell Latitude 5450 (Core Ultra 5 135U, 32 GB DDR5, 2 TB Kingston KC3000 or Samsung 990 PRO TLC+DRAM): Intel I219 NIC, Dell AC Recovery, 50/55 % via `dell_laptop`. Backup choice: refurbished ThinkPad T14 Gen 5 AMD (Ryzen 7 PRO 8840U) for a better EU deal or more 16-thread headroom. Purchase is `[OWNER]`; b1 R7 checks apply to either. |
+| Q3 | Router UPS (b2, b5, g3). | **Decided: yes.** A 12 V DC mini-UPS (≈ €35–€50) for the RUT241 (9–30 VDC, < 6.5 W), with a barrel-to-4-pin cable, so Tailscale and the d7 Telegram alerts still get out during an outage (b5). `[OWNER]` purchase; A3 is repeated with the house power off to prove the alert arrives. |
+| Q4 | Backup target (g2). | **Decided:** weekly pull to the Windows PC over Tailscale as the primary off-host copy, 8 weekly sets; an encrypted USB drive may be added later (g2). |
+| Q5 | Keep the old Tailscale address `100.112.66.11` for the laptop (f1). | **Decided: yes**, moved at h6 so the phone bookmark keeps working; later the owner may also bookmark `http://justowling:3000`, which needs that origin in `SCREENER_CORS_ORIGINS` (f1). |
+
+## Review log (r1 → r2, owner review 10-12-26)
+
+| # | Sev | Finding | Fix in r2 |
+|---|---|---|---|
+| 1 | CRITICAL | `/var/lib/my_site` `0750 mysite:mysite` locked every other user out of their subdirectories, while class P gave the research worker write on the whole root. | c4 permission table: data root `root:root 0751`, per-owner subdirectories, `state/research/` for the queue, read-only lake for the worker; h5 sets ownership per directory. Deviation from the proposed patch: `state/` is `mysite:mysite 2751`, not `root:root`, because SQLite must create `-wal`/`-shm` beside `supervisor.sqlite3`. |
+| 2 | CRITICAL | Power watch as `mysite` meant polkit rights for every `mysite` process to stop exec and power off. | Users `mysite-power`, `mysite-watch`, `mysite-deploy`; d8 authority table; `mysite` controls nothing; new polkit guard. |
+| 3 | CRITICAL | Co-hosted exec shared `state/` with the API (inbox and heartbeat collisions, exec write on prod DBs). | Separate roots `/var/lib/my_site_exec` and `/var/lib/my_site_exec_paper`; HTTP-only link; `InaccessiblePaths=` both ways (c4, K16). |
+| 4 | HIGH | sync-main had no writable caches under `ProtectHome`/`ProtectSystem`; `.next/cache` could fail web start. | `CacheDirectory=my_site-deploy` with `UV_CACHE_DIR`, `XDG_CACHE_HOME`, npm and pnpm store paths; `-` prefix on the web's cache path; sync-main creates `.next-staging/cache` `2775` before the swap (d2, d5). |
+| 5 | HIGH | Class P gave every unit write on the whole data root, web included. | Base set B has no write path; per-unit write/read-only/inaccessible paths (d2); guard row in i3. |
+| 6 | HIGH | Listener rule assumed a host `:22` socket; inbound WireGuard not considered. | f2/f4 allow `:22` only if owned by `tailscaled` and never require it; f3 accepts UDP 41641 on the wired NIC and spikes a direct (non-DERP) path. |
+| 7 | HIGH | Legacy guard assertions unchecked; `SocketBindDeny=any` unspiked for outbound tools. | Checked (V9: substrings only); `[PLAN VERIFY]` re-run kept; `SocketBindDeny=any` spike against git, uv, pnpm, httpx, DNS and Telegram (d2). |
+| 8 | MEDIUM | Only `mysite-api` restarted after an `api/` change; exec not explicitly excluded. | d5 step 4 restarts every enabled non-exec Python daemon; step 8 and d8 exclude `mysite-exec*`. |
+| 9 | MEDIUM | Cutover did not verify Pair Trading and Narrative state. | h5 read checks for `cache/pair_trading/` and `llm_onboarding/` `[POST-MERGE SYNC]`. |
+| 10 | — | Owner's router identified (Teltonika RUT241, 4G, unlimited data). | b5, K18, V10; A4 threshold 90 Mbit/s; Q3 specifics. |
 
 ## Sources checked (10-12-26)
 
@@ -580,6 +697,8 @@ follow-up RESEARCH (project copies) for new tasks. External:
 [Debian 13 "trixie" release notice](https://www.debian.org/News/2025/20250809),
 [Ubuntu 26.04 LTS release notes](https://documentation.ubuntu.com/release-notes/26.04/changes-since-previous-interim),
 [Tailscale firewall mode](https://tailscale.com/docs/features/firewall-mode),
-[NautilusTrader on PyPI](https://pypi.org/project/nautilus-trader/); everything else (tariffs, TCO, idle watts,
+[NautilusTrader on PyPI](https://pypi.org/project/nautilus-trader/),
+[Teltonika RUT241 datasheet v1.60](https://www.assetworks.com/eam/wp-content/uploads/sites/8/2026/06/Datasheet_RUT241_1.60_compressed.pdf),
+[Teltonika RUT241 flyer 2025](https://teltonika-networks.com/cdn/products/2024/06/667aa67385e600-84379338/data-and-flyer/rut241-flyer-2025-v15.pdf); everything else (tariffs, TCO, idle watts,
 battery ageing figures, laptop prices, Namur–Tokyo RTT) is taken from the owner's research document and marked as an
 estimate.
