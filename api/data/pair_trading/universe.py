@@ -13,7 +13,7 @@ no snapshot date).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 from functools import lru_cache
 
 from api.analytics.attention import narratives
@@ -106,3 +106,26 @@ def _read_internal_success() -> dict[str, str | None]:
     except (OSError, ValueError):
         narr = None
     return {UNIVERSE_SOURCE: as_of, NARRATIVES_SOURCE: narr}
+
+
+UNREADABLE = "unreadable_store"     # closed reason codes (status row and values alike)
+EMPTY = "source_unavailable"
+
+
+def list_failure(today: date) -> tuple[str, str] | None:
+    """(since, reason code) when a snapshot file exists but gives no list: unreadable or no row (`UNREADABLE`), or no
+    coin kept by the list rules (`EMPTY`); since = the file's write time. None otherwise (no file: not collected)."""
+    marks = tuple(_mtime(p) for p in (attention_universe.UNIVERSE_PATH, universe_store._path(),
+                                      narratives.NARRATIVES_PATH))
+    return _list_failure(today, marks)
+
+
+@lru_cache(maxsize=4)
+def _list_failure(today: date, marks: tuple[int, ...]) -> tuple[str, str] | None:
+    if not marks[1]:
+        return None
+    since = datetime.fromtimestamp(marks[1] / 1e9, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rows, _ = load_universe_rows()
+    if not rows:
+        return since, UNREADABLE
+    return (since, EMPTY) if not load(today).coins else None

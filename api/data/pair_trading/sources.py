@@ -218,10 +218,16 @@ def status_rows(*, total: int, covered: dict[str, int], now: datetime,
     for sid, row in rows.items():
         st = _read_status(sid) or {}
         last, since = st.get("last_success_at"), st.get("unavailable_since")
+        reason = _reason_code(st.get("reason"))
         if sid in internal:
             last = internal[sid] or last
+        if sid == INTERNAL_SOURCES[0] and not since:   # a snapshot file that gives no list (R-5/R-6)
+            from api.data.pair_trading import universe as universe_data
+            failed = universe_data.list_failure(now.date())
+            if failed:
+                since, reason = failed
         out.append(SourceStatus(source_id=sid, label=row.label, family=row.family,
                                 state=_state(row, last, since, now), last_success_at=last,
                                 unavailable_since=since, covered=covered.get(sid, 0), total=total,
-                                reason=_reason_code(st.get("reason"))))
+                                reason=reason))
     return out

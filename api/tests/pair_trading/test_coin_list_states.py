@@ -65,12 +65,26 @@ def _rows(url: str) -> dict[str, dict]:
     return {s["source_id"]: {k: s[k] for k in ROW_KEYS} for s in r.json()["sources"] if s["source_id"] in INTERNAL}
 
 
-@pytest.mark.parametrize("case", ["ok", "recorded-failure", "nothing"])
+def _break_list(case: str) -> str:
+    """An existing snapshot file that gives no list; returns its write time (the expected `unavailable_since`)."""
+    path = universe_store._path()
+    if case == "unreadable":
+        path.write_text("{not json", encoding="utf-8")
+    else:                                          # a stablecoin and a zero-volume coin: the list rules keep none
+        path.unlink()
+        universe_store.write_snapshot(SNAPSHOT_DATE, [r for r in ROWS if r["symbol"] in ("USDC", "IDLX")])
+    return datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+@pytest.mark.parametrize("case", ["ok", "recorded-failure", "nothing", "unreadable", "no-eligible-coin"])
 def test_coin_list_rows_are_the_same_on_every_route(fixed_now, case):
+    broken_since = None
     if case == "recorded-failure":
         _fail_list()
     elif case == "nothing":
         _drop_list()
+    elif case in ("unreadable", "no-eligible-coin"):
+        broken_since = _break_list(case)
     per_route = {url: _rows(url) for url in ROUTES}
     for url, rows in per_route.items():
         assert set(rows) == set(INTERNAL), url
@@ -85,8 +99,11 @@ def test_coin_list_rows_are_the_same_on_every_route(fixed_now, case):
             assert first[sid]["state"] == "unavailable" and first[sid]["unavailable_since"] == FAILED_AT
             assert first[sid]["reason"]
         assert uni["last_success_at"] == SNAPSHOT_DATE
-    else:
+    elif case == "nothing":
         assert {sid: first[sid]["state"] for sid in INTERNAL} == dict.fromkeys(INTERNAL, "not-collected-yet")
+    else:
+        want = coin_list.UNREADABLE if case == "unreadable" else coin_list.EMPTY
+        assert (uni["state"], uni["unavailable_since"], uni["reason"]) == ("unavailable", broken_since, want)
 
 
 def _named(node) -> bool:
@@ -135,19 +152,19 @@ def test_unknown_coin_in_an_existing_list_stays_404(fixed_now, url):
                                  f"{P}/pair/context?long=SHIB&short=PEPE", f"{P}/evidence?long=SHIB&short=PEPE"])
 def test_a_snapshot_file_that_gives_no_list_is_source_unavailable_not_not_collected(fixed_now, url, case):
     """A store that exists but gives no list is a failure, never `not-collected-yet` (that is: no file at all)."""
-    path = universe_store._path()
-    if case == "unreadable":
-        path.write_text("{not json", encoding="utf-8")
-    else:                                          # a stablecoin and a zero-volume coin: the list rules keep none
-        path.unlink()
-        universe_store.write_snapshot(SNAPSHOT_DATE, [r for r in ROWS if r["symbol"] in ("USDC", "IDLX")])
+    since = _break_list(case)
     body = client.get(url).json()
+    uni = next(s for s in body["sources"] if s["source_id"] == "attention-universe")
+    want = coin_list.UNREADABLE if case == "unreadable" else coin_list.EMPTY
+    assert (uni["state"], uni["unavailable_since"], uni["reason"]) == ("unavailable", since, want)
     states = set()
 
     def walk(node):
         if isinstance(node, dict):
             if node.get("state") in ("not-collected-yet", "source-unavailable") and "source_id" not in node:
                 states.add((node["state"], node.get("reason")))
+                if "unavailable_since" in node:
+                    assert node["unavailable_since"] == since, node
             for k, v in node.items():
                 if k != "sources":
                     walk(v)
@@ -155,7 +172,6 @@ def test_a_snapshot_file_that_gives_no_list_is_source_unavailable_not_not_collec
             for v in node:
                 walk(v)
     walk(body)
-    want = coin_list.UNREADABLE if case == "unreadable" else coin_list.EMPTY
     assert states and all(s == "source-unavailable" for s, _ in states), states
     if "/evidence" not in url:                     # evidence blocks carry closed reason codes
         assert ("source-unavailable", want) in states
