@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from api.analytics.attention.discovery import eligible_discovery_symbols
+from api.analytics.pair_trading import coin_list
 from api.data.pair_trading import identity, sources
 from api.data.pair_trading import universe as universe_data
 from api.models.pair_trading.common import Provenance, SourceStatus, Sourced
@@ -137,9 +138,8 @@ def _statuses(ctx: _Ctx, now: datetime) -> list[SourceStatus]:
     covered = {sid: sum(ctx.state(r.coin_id, sid) == "ok" for r in pu.coins) for sid in ctx.price_ids}
     covered[UNIVERSE_SOURCE] = total if pu.as_of else 0
     covered[NARRATIVES_SOURCE] = total if pu.memberships else 0
-    internal = {UNIVERSE_SOURCE: pu.as_of,
-                NARRATIVES_SOURCE: pu.memberships.as_of if pu.memberships is not None else None}
-    return sources.status_rows(total=total, covered=covered, now=now, internal_success=internal, rows=ctx.rows)
+    return sources.status_rows(total=total, covered=covered, now=now,
+                               internal_success=universe_data.internal_success(pu), rows=ctx.rows)
 
 
 def _parity(ctx: _Ctx) -> Parity:
@@ -194,8 +194,13 @@ def _identity_market(ctx: _Ctx, coin_id: str | None, m: Market) -> IdentityMarke
 
 
 def build_identity(symbol: str, today: date, now: datetime) -> IdentityResponse | None:
-    """None when the symbol is not in the list (the router answers 404)."""
+    """None when the symbol is not in an existing list (the router answers 404). Without a list the response names
+    the missing list (`coin_list`): no CoinGecko id, the name in the named state, no market rows."""
     ctx = _context(today)
+    if coin_list.missing(ctx.pu):
+        return IdentityResponse(generated_at=_iso(now), sources=_statuses(ctx, now), coin_id=None, symbol=symbol,
+                                name=coin_list.named(now, Sourced[str]), alt_ids=[],
+                                identity_status=ctx.reg.status, markets=[], lineage=[])
     row = next((r for r in ctx.pu.coins if r.symbol == symbol), None)
     if row is None:
         return None

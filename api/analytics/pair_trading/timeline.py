@@ -160,10 +160,13 @@ def _lane_state(reads: list[_Read], state: str | None, as_of: str | None = None)
     return st, STATE_CODE.get(st), as_of
 
 
-def _sources(now: datetime, total: int):
-    ids = set(ANNOUNCEMENT_SOURCES) | {governance.SOURCE_ID} | set(supply.SUPPLY_SOURCES)
+def _sources(now: datetime, total: int, pu: universe_data.PairUniverse | None = None):
+    """The event sources' rows and the two coin-list rows (the rows are the list's coins; R-6 names a missing list)."""
+    ids = (set(ANNOUNCEMENT_SOURCES) | {governance.SOURCE_ID} | set(supply.SUPPLY_SOURCES)
+           | set(sources.INTERNAL_SOURCES))
     rows = {sid: r for sid, r in sources.load().items() if sid in ids}
-    return sources.status_rows(total=total, covered={}, now=now, rows=rows)
+    return sources.status_rows(total=total, covered={}, now=now, rows=rows,
+                               internal_success=universe_data.internal_success(pu) if pu is not None else None)
 
 
 @supply_archive.read_scope()
@@ -296,4 +299,4 @@ def compose(start: str, end: str, long: str | None, short: str | None, narr: lis
         rows=rows, market_wide_rows=wide_rows, agenda=agenda, counts=counts, lanes=lanes,
         draw_scale_limits=DrawScaleLimits(lower_pct=LOWER_PCT, upper_pct=UPPER_PCT),
         conditions_context=cond.value if cond.ok else None, generated_at=_iso(now),
-        sources=_sources(now, len(coins)), chart_health=health)
+        sources=_sources(now, len(coins), pu), chart_health=health)

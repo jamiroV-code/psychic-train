@@ -22,7 +22,7 @@ from datetime import datetime
 
 import pandas as pd
 
-from api.analytics.pair_trading import anchors
+from api.analytics.pair_trading import anchors, coin_list
 from api.analytics.pair_trading.anchors import AnchorError
 from api.analytics.pair_trading.co_movement import LegNotFound
 from api.analytics.pair_trading.screen import cached
@@ -52,8 +52,11 @@ def check_split(wl: float, n: float | None = None) -> None:
 
 
 def resolve_legs(long: str, short: str, pu: universe_data.PairUniverse):
+    """The two list rows; placeholders without a CoinGecko id when the list itself is missing (`coin_list`)."""
     if long == short:
         raise AnchorError("bad", "The long and the short leg must differ.")
+    if coin_list.missing(pu):
+        return [coin_list.placeholder(long), coin_list.placeholder(short)]
     out = []
     for sym in (long, short):
         row = next((c for c in pu.coins if c.symbol == sym), None)
@@ -104,8 +107,9 @@ def build_pair(long: str, short: str, anchor: str | None, tf: str | None, wl: fl
                               prov=core.prov.model_copy(update={"unit": "fraction of the amount"}))
         usd = Sourced[float](value=n * f, state=core.state, reason=core.reason, unavailable_since=core.since,
                              prov=core.prov.model_copy(update={"unit": "US dollars"}))
-    return PairResponse(**core.fields, wl=wl, n=n, fixed_amount_result_fraction=frac, fixed_amount_result_usd=usd,
-                        fixed_amount_label_key=LABEL_KEY)
+    out = PairResponse(**core.fields, wl=wl, n=n, fixed_amount_result_fraction=frac, fixed_amount_result_usd=usd,
+                       fixed_amount_label_key=LABEL_KEY)
+    return coin_list.relabel(out, now) if coin_list.missing(pu) else out
 
 
 def _leg(role: str, row, s: bar_store.UsdBarSeries | None, resolved) -> _Leg:

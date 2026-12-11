@@ -5,7 +5,7 @@ import { ChartStatus } from "@/components/chart/ChartStatus";
 import { ValueCell } from "@/components/pair-trading/ValueCell";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { fetchConditions, fetchConditionsMarket } from "@/lib/api/pair-trading/conditions";
-import { formatWhen, unavailableSince } from "@/lib/pair-trading/format-value-state";
+import { formatWhen, unavailableSince, valueReason } from "@/lib/pair-trading/format-value-state";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import type { SourceStatus, Sourced } from "@/lib/types/pair-trading/common";
 import type { ChartHealth } from "@/lib/types/screener";
@@ -30,7 +30,7 @@ export const usd = (x: number) => `$${COMPACT.format(x)}`;
 /** The value when there is one (formatted), otherwise the missing state's phrase through `ValueCell`. */
 export function Num({ v, fmt, testId }: { v: Sourced<number>; fmt: (x: number) => string; testId?: string }) {
   if (v.value === null) return <ValueCell value={v} testId={testId} />;
-  const title = [v.reason, v.prov ? `${v.prov.source_label}, ${v.prov.observed_at ?? "undated"}` : ""]
+  const title = [valueReason(v.reason), v.prov ? `${v.prov.source_label}, ${v.prov.observed_at ?? "undated"}` : ""]
     .filter(Boolean).join(" · ");
   const note = unavailableSince(v);
   return (

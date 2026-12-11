@@ -18,6 +18,7 @@ import {
 import { LANE_LABEL, buildLanes } from "@/components/pair-trading/timeline/types";
 import { getTimeline } from "@/lib/api/pair-trading/timeline";
 import { usePairSelection } from "@/lib/pair-trading/selection";
+import { SOURCE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
 import {
   EVENT_KINDS, LANES, LANE_KINDS, type EventKind, type LaneId, type TimelineEvent, type TimelineQuery, type TimelineResponse,
 } from "@/lib/types/pair-trading/timeline";
@@ -128,6 +129,7 @@ export function TimelineSection({ fetchTimeline = getTimeline }: TimelineSection
   }, [win, lanes]);
 
   const sourceLabel = useCallback((id: string) => data?.sources.find((s) => s.source_id === id)?.label ?? id, [data]);
+  const coinList = data?.sources.find((s) => s.source_id === "attention-universe");
   const laneModels = useMemo(() => (data
     ? buildLanes(data.rows, data.market_wide_rows, data.lanes, lanes, data.kinds, sourceLabel) : []),
   [data, lanes, sourceLabel]);
@@ -200,6 +202,12 @@ export function TimelineSection({ fetchTimeline = getTimeline }: TimelineSection
               range, {c.coins_without_schedule_source} with no schedule source
               {c.coins_schedule_source_unavailable ? `, ${c.coins_schedule_source_unavailable} with the schedule source unavailable` : ""}
               {c.hidden_by_filter ? `, ${c.hidden_by_filter} hidden by the narrative filter` : ""}, of {c.total}
+            </p>
+          )}
+          {coinList && coinList.state !== "ok" && coinList.state !== "stale" && (
+            <p className="pt-meta" data-testid="pt-tl-coin-list">
+              Coin list {SOURCE_STATE_PHRASE[coinList.state]}
+              {coinList.unavailable_since ? ` since ${formatWhen(coinList.unavailable_since)}` : ""}: no coin rows.
             </p>
           )}
           <div className="pt-tl-toolbar" role="toolbar" aria-label="Timeline window">

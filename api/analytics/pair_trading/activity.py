@@ -25,7 +25,7 @@ from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 
-from api.analytics.pair_trading import anchors, pair
+from api.analytics.pair_trading import anchors, coin_list, pair
 from api.analytics.pair_trading.screen import cached
 from api.data import cache
 from api.data.pair_trading import (activity_coingecko_derivatives, activity_coingecko_tickers, bar_store,
@@ -86,7 +86,8 @@ def build_activity(long: str, short: str, now: datetime, *,
     key = ("pair-activity", long, short, lrow.coin_id, srow.coin_id, anchors.newest_close("1h", now), marks,
            _newest_name(coingecko_store.root(DERIVATIVES)), str(cache.cache_root()), str(identity.path()),
            str(sources.path()))
-    return cached(key, ("1h",), lambda: _compute(lrow, srow, now))
+    out = cached(key, ("1h",), lambda: _compute(lrow, srow, now))
+    return coin_list.relabel(out, now) if coin_list.missing(pu) else out
 
 
 # --- own bars -------------------------------------------------------------------------------------------------------

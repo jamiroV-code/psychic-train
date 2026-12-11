@@ -1,8 +1,9 @@
 """`/headlines` (Phase 05a Step F2; contracts REF 10, 11.1; CR-P05-4). Store reads only; no source call in a request.
 
 `coin`, `long`, `short` are symbols of the Pair Trading list (the Screen's pattern): 422 when malformed, 404 when not
-in the list. `long` and `short` come together (422 otherwise) and set each item's `pair_scope`. `since` is an ISO
-date or date-time (422 when unreadable); default: the last 7 days. No prefix here: the section router holds it.
+in an existing list; while the list itself is missing, 200 with the named state (R-6). `long` and `short` come
+together (422 otherwise) and set each item's `pair_scope`. `since` is an ISO date or date-time (422 when
+unreadable); default: the last 7 days. No prefix here: the section router holds it.
 """
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query
 
+from api.analytics.pair_trading import coin_list
 from api.analytics.pair_trading import headlines as headlines_analytics
 from api.data.pair_trading import universe as universe_data
 from api.models.pair_trading.headlines import HeadlinesResponse, Lane
@@ -46,7 +48,10 @@ def headlines(coin: str | None = Query(None, pattern=SYMBOL_PATTERN),
         raise HTTPException(status_code=422, detail="long and short are given together")
     start = _since(since)
     now = _now()
-    ids = {c.symbol: c.coin_id for c in universe_data.load(now.date()).coins if c.coin_id}
+    pu = universe_data.load(now.date())
+    ids = {c.symbol: c.coin_id for c in pu.coins if c.coin_id}
+    if coin_list.missing(pu) and (coin or long):
+        return headlines_analytics.list_missing(now, coin=coin, lane=lane, since=start, hide_roundups=hide_roundups)
 
     def coin_id(symbol: str) -> str:
         if symbol not in ids:

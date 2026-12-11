@@ -180,7 +180,7 @@ class ArchiveGap(BaseModel):
 
 
 class SupplyUnlocksResponse(BaseModel):
-    coin_id: str
+    coin_id: str | None                        # None only while the coin list itself is missing (R-6)
     symbol: str
     curation: CurationState
     coverage: ScheduleCoverage
@@ -196,7 +196,7 @@ class SupplyUnlocksResponse(BaseModel):
 
 
 class SupplyRevisionsResponse(BaseModel):
-    coin_id: str
+    coin_id: str | None                        # None only while the coin list itself is missing (R-6)
     symbol: str
     first_effective_on: str | None
     last_archive_on: str | None
@@ -275,7 +275,7 @@ class NotBuiltFamily(BaseModel):
 
 
 class SupplyEvidenceResponse(BaseModel):
-    coin_id: str
+    coin_id: str | None                        # None only while the coin list itself is missing (R-6)
     symbol: str
     borrow: list[BorrowSample]
     treasury: list[TreasuryHolding]

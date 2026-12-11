@@ -228,7 +228,7 @@ class DatedEventsBlock(_Block):
 
 class LegEvidence(BaseModel):
     side: Literal["long", "short"]
-    coin_id: str
+    coin_id: str | None          # None only while the coin list itself is missing (R-6)
     symbol: str
     unlocks: UnlocksBlock
     headlines: HeadlinesBlock

@@ -1,3 +1,4 @@
+import { valueReason } from "@/lib/pair-trading/format-value-state";
 import { useEffect, useState } from "react";
 import { fetchSupplyEvidence } from "@/lib/api/pair-trading/supply";
 import type {
@@ -36,7 +37,7 @@ const plain = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 
 
 function borrowText(b: BorrowSample): string {
   if (b.state === "source-unavailable") {
-    return `${STATE_PHRASE[b.state]}${b.reason ? ` (${b.reason})` : ""} · ${
+    return `${STATE_PHRASE[b.state]}${b.reason ? ` (${valueReason(b.reason)})` : ""} · ${
       b.last_good_date ? `last sample ${b.last_good_date}` : "no earlier sample"}`;
   }
   if (b.state !== "ok" && b.state !== "stale") {

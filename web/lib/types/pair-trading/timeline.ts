@@ -160,7 +160,7 @@ export interface DatedEventsBlock extends Block {
 
 export interface LegEvidence {
   side: "long" | "short";
-  coin_id: string;
+  coin_id: string | null; // null only while the coin list itself is missing
   symbol: string;
   unlocks: UnlocksBlock;
   headlines: HeadlinesBlock;
