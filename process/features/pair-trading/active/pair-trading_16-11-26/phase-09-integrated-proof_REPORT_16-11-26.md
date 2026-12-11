@@ -105,3 +105,17 @@ Test-side: the seeders' screen result cache is cleared before the baseline read 
 Everything else in S4 and S5 is green on the current code: every other source in the recorded-failure and missing-store
 forms (115 cases), staleness per family (under/over) and the stale + failed case, the AC-19 completeness, schema,
 payload (baseline, all failed, all stale), store-field scan, planted-label and word-parity checks.
+
+## Resume after PR #284 (11-12-26)
+
+R-1..R-4 closed by PR #283 (R-1, R-2 fixed; R-3, R-4 contract-conform by owner decision); R-5 and R-6 fixed by PR #284
+and asserted as fixed (`test_status_rows_are_identical_on_every_route`, `test_missing_coin_list_keeps_every_route_open_with_a_named_state`,
+and every route 200 with every store dropped). Test-side: the clock is fixed after the seeder chain (rows are stamped
+at the real minute). Finding F-9-1: `covered`/`total` of a status row count the route's own scope and differ between
+routes; every other field is identical.
+
+S3-S5 run 11-12-26: 186 passed, 2 failed (new red case R-7). S7 spec written, not run; S8 not started.
+
+| # | Case | Owning phase | Evidence |
+|---|---|---|---|
+| R-7 | A recorded failure of `attention-universe` / `attention-narratives` (status file) now turns their status row `unavailable` on every route (PR #284), but the values they feed stay `ok`: `/section` `universe_as_of`, `eligible_count`, `/universe` `as_of`, `narratives_as_of`, coin names. Status row and values contradict each other (REF 4 `source-unavailable`, AC-20). In production these two sources get no status file from the attention jobs, so the case only arises if one is written. | 01 (universe analytics; PR #284 status-row change) | `test_recorded_failure[attention-universe]`, `[attention-narratives]` |
