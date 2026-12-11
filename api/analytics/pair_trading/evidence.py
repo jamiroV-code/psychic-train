@@ -76,9 +76,9 @@ def _supply(cid: str, symbol: str, now: datetime) -> SupplyBlock:
                        sources=src)
 
 
-def _narrative(symbol: str, pu: universe_data.PairUniverse, down: bool) -> NarrativeBlock:
-    """`down`: the narratives status row reads `unavailable` (a recorded failure); the block keeps the last good
-    memberships in state `source-unavailable` (REF 4; the row carries `unavailable_since`)."""
+def _narrative(symbol: str, pu: universe_data.PairUniverse, since: str | None) -> NarrativeBlock:
+    """`since`: the narratives status row reads `unavailable` from then (a recorded failure); the block keeps the last
+    good memberships in state `source-unavailable` with that `unavailable_since` and the closed reason (REF 4)."""
     nm = pu.memberships
     src = ["attention-narratives"]
     if nm is None:
@@ -86,8 +86,10 @@ def _narrative(symbol: str, pu: universe_data.PairUniverse, down: bool) -> Narra
     primary = nm.primary.get(symbol)
     items = [NarrativeMembership(id=nid, name=nm.names[nid], primary=nid == primary)
              for nid, members in nm.visible.items() if symbol in members]
-    return NarrativeBlock(items=items, state="source-unavailable" if down else "ok",
-                          reason=None if items else "unassigned", sources=src)
+    if since:
+        return NarrativeBlock(items=items, state="source-unavailable", reason="narrative-list-unavailable",
+                              unavailable_since=since, sources=src)
+    return NarrativeBlock(items=items, state="ok", reason=None if items else "unassigned", sources=src)
 
 
 @supply_archive.read_scope()
@@ -100,7 +102,8 @@ def leg_evidence(long: str, short: str, *, now: datetime,
     w_end = (now.date() + timedelta(days=WINDOW_DAYS)).isoformat()
     tl = timeline.compose(w_start, w_end, long, short, [], None, now=now, universe=pu)
     row = {r.coin_id: r for r in tl.rows}
-    narr_down = any(s.source_id == "attention-narratives" and s.state == "unavailable" for s in tl.sources)
+    narr_since = next((s.unavailable_since for s in tl.sources
+                       if s.source_id == "attention-narratives" and s.state == "unavailable"), None)
     legs = []
     for cid, side in ((long, "long"), (short, "short")):
         sym = symbol.get(cid, cid)
@@ -108,7 +111,7 @@ def leg_evidence(long: str, short: str, *, now: datetime,
         legs.append(LegEvidence(
             side=side, coin_id=cid, symbol=sym, unlocks=_unlocks(cid, sym, now),
             headlines=_headlines(cid, now, len(symbol)), supply=_supply(cid, sym, now),
-            narrative=_narrative(sym, pu, narr_down),
+            narrative=_narrative(sym, pu, narr_since),
             dated_events=DatedEventsBlock(row=r, window_start=w_start, window_end=w_end, state="ok",
                                           reason=None if r.events else "no-dated-event-in-window",
                                           sources=DATED_SOURCES)))
@@ -124,7 +127,7 @@ def list_missing(long: str, short: str, *, now: datetime) -> EvidenceResponse:
     """The coin list itself is missing (`coin_list`): `long`/`short` are the requested symbols; every block of both
     legs is in the named state (the closed block reasons: the list it depends on is unavailable) and no store is read
     for a leg."""
-    st, _ = coin_list.state(now)
+    st, list_since = coin_list.state(now)
     down = st == "source-unavailable"
     since, until = _iso(now - headlines.DEFAULT_PERIOD), _iso(now)
     w_start = now.date().isoformat()
@@ -138,7 +141,7 @@ def list_missing(long: str, short: str, *, now: datetime) -> EvidenceResponse:
                            reason="source-unavailable" if down else "not-collected-yet",
                            sources=list(supply.EVIDENCE_SOURCES)),
         narrative=NarrativeBlock(items=[], state=st, reason="narrative-list-unavailable",
-                                 sources=["attention-narratives"]),
+                                 unavailable_since=list_since, sources=["attention-narratives"]),
         dated_events=DatedEventsBlock(
             row=TimelineRow(row_id=sym, coin_id=None, symbol=sym, pinned=side, events=[], coverage=[]),
             window_start=w_start, window_end=w_end, state=st, reason="no-dated-event-in-window",

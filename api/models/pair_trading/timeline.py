@@ -211,6 +211,7 @@ class NarrativeMembership(BaseModel):
 class NarrativeBlock(_Block):
     items: list[NarrativeMembership]
     reason: NarrativeReason | None = None
+    unavailable_since: str | None = None   # R-7: set when the narratives row reads `unavailable` (REF 4); optional
 
     def _empty(self) -> bool:
         return not self.items

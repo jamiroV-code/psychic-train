@@ -6,7 +6,7 @@ import { ValueCell } from "@/components/pair-trading/ValueCell";
 import { reasonPhrase } from "@/lib/pair-trading/format-value-state";
 import { fetchCollection as fetchCollectionDefault } from "@/lib/api/pair-trading/collection";
 import { fetchSection } from "@/lib/api/pair-trading/universe";
-import { SOURCE_STATE_PHRASE, VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
+import { SOURCE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
 import type { CollectionResponse } from "@/lib/types/pair-trading/collection";
 import type { SectionResponse } from "@/lib/types/pair-trading/universe";
 

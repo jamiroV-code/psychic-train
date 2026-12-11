@@ -226,6 +226,7 @@ def test_values_of_a_list_source_follow_its_status_row(fixed_now, sid):
         assert v["prov"]["observed_at"] == b["prov"]["observed_at"] and v["reason"], k
     if sid == "attention-narratives":
         ev = client.get(f"{P}/evidence?long=SHIB&short=PEPE").json()
-        assert {leg["narrative"]["state"] for leg in ev["legs"]} == {"source-unavailable"}
+        assert {(leg["narrative"]["state"], leg["narrative"]["unavailable_since"], leg["narrative"]["reason"])
+                for leg in ev["legs"]} == {("source-unavailable", FAILED_AT, "narrative-list-unavailable")}
     sources.record_status(sid, ok=True, at="2026-11-16T22:00:00Z")
     assert all(v["state"] == "ok" and v["unavailable_since"] is None for _, v in _fed_values(sid))
