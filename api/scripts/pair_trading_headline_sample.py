@@ -59,15 +59,21 @@ def live_roots() -> list[Path]:
         roots.append((Path(base) if base else Path.home() / ".local" / "share") / "my_site" / "data" / "cache")
     else:
         roots += [Path("/var/lib/my_site/cache"), Path.home() / ".local" / "share" / "my_site" / "data" / "cache"]
-    return [Path(os.path.abspath(r)) for r in roots]
+    return [Path(r).resolve() for r in roots]
+
+
+def inside(path: Path, root: Path) -> bool:
+    """`path` is `root` or below it, after resolving links and junctions on both sides (case-insensitive on
+    Windows)."""
+    p, r = os.path.normcase(str(Path(path).resolve())), os.path.normcase(str(Path(root).resolve()))
+    return p == r or p.startswith(r.rstrip(os.sep) + os.sep)
 
 
 def _guard(path: Path) -> Path:
-    p = Path(os.path.abspath(path))
+    p = Path(path).resolve()
     for root in live_roots():
-        if os.path.normcase(str(p)).startswith(os.path.normcase(str(root)) + os.sep) or \
-                os.path.normcase(str(p)) == os.path.normcase(str(root)):
-            raise LiveRootError(f"REFUSING: {p} is under the live cache root {root}; copy the file out first")
+        if inside(p, root):
+            raise LiveRootError(f"REFUSING: {path} resolves under the live cache root {root}; copy the file out first")
     return p
 
 

@@ -196,3 +196,31 @@ def test_cli_refuses_without_a_fixture_root(monkeypatch):
     monkeypatch.delenv("SCREENER_CACHE_ROOT", raising=False)
     with pytest.raises(SystemExit, match="REFUSING"):
         section.main(["--restore"])
+
+
+def test_off_windows_the_skipped_coingecko_rows_are_named_not_failed(stack):
+    """No DPAPI off Windows: the seeds skip the encrypted CoinGecko copies, so those rows serve nothing there; the
+    check accepts exactly the CoinGecko-host rows then, and still names any other row without a served value."""
+    facts = copy.deepcopy(stack.manifest["section"])
+    assert facts["coingecko_skipped"] is False
+    for sid in ("coingecko-global", "binance-usdm"):
+        facts["sources"][sid]["kind"] = "status-only"
+    facts["coingecko_skipped"] = True
+    assert section.check(facts) == ["approved source with no served value: binance-usdm"]
+    facts["coingecko_skipped"] = False
+    assert "approved source with no served value: coingecko-global" in section.check(facts)
+
+
+def test_a_cache_root_inside_a_live_root_is_refused(stack, monkeypatch):
+    monkeypatch.setattr(cache, "CACHE_ROOT", cache.DEFAULT_CACHE_ROOT / "nested" / "fixture")
+    with pytest.raises(section.SectionGuardError, match="inside"):
+        section.restore()
+
+
+def test_the_data_root_counts_as_live_without_a_fixture_cache_root(stack, monkeypatch, tmp_path):
+    live = tmp_path / "data"
+    monkeypatch.setenv("SCREENER_DATA_ROOT", str(live))
+    monkeypatch.delenv("SCREENER_CACHE_ROOT", raising=False)
+    monkeypatch.setattr(cache, "CACHE_ROOT", live / "cache")
+    with pytest.raises(section.SectionGuardError, match="live root"):
+        section.drop_store("binance-usdm")

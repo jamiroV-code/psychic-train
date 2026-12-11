@@ -148,3 +148,22 @@ def test_retag_differences_lists_stored_vs_produced(tmp_path):
     d = hs.draw(items, seed=1, n=2, rules=_rules(), copy_sha="z" * 64, on="2026-12-10")
     diffs = hs.retag_differences(d["sample"], _rules())
     assert diffs == [{"title": "BTC falls", "stored": [], "retagged": ["bitcoin"]}]
+
+
+def test_a_link_to_a_live_file_is_refused(isolated_cache, tmp_path):
+    import os
+    import subprocess
+    live = cache.cache_root() / "pair_trading" / "headlines"
+    live.mkdir(parents=True)
+    (live / "items-2026-12.json").write_text('{"items": []}', encoding="utf-8")
+    link = tmp_path / "outside"
+    try:
+        os.symlink(live, link, target_is_directory=True)
+    except OSError:
+        if os.name != "nt":
+            pytest.skip("cannot create a directory symlink here")
+        made = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(live)], capture_output=True)
+        if made.returncode != 0:
+            pytest.skip("cannot create a symlink or junction here")
+    with pytest.raises(hs.LiveRootError):
+        hs.read_copy(link / "items-2026-12.json")

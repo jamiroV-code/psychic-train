@@ -53,6 +53,7 @@ STATUS_ONLY |= {sid: "named only in the evidence lane source list; no seeded ite
 # this helper may move.
 EXTERNAL_STORES = {"attention-universe": ("attention", "universe.json")}
 NO_STORE = {"attention-narratives": "committed narratives config file, not a cache store"}
+COINGECKO_HOST = "api.coingecko.com"
 REF_KEYS = ("source_id", "fx_source_id", "publisher_id", "venue_id")
 ASIDE = "_section_aside"
 DEFAULT_AGE_S = 3 * 86400
@@ -63,20 +64,26 @@ class SectionGuardError(RuntimeError):
 
 
 def _live_roots() -> list[Path]:
+    """The checkout default, the OS default data root and, unless an explicit fixture `SCREENER_CACHE_ROOT` is set,
+    `SCREENER_DATA_ROOT`: the seeded stack sets both to its own folder (`comparison_e2e config`), so the data root
+    counts as live only when no fixture cache root names the tree."""
     roots = [cache.DEFAULT_CACHE_ROOT]
+    if os.environ.get("SCREENER_DATA_ROOT") and not os.environ.get("SCREENER_CACHE_ROOT"):
+        roots.append(Path(os.environ["SCREENER_DATA_ROOT"]) / "cache")
     if os.name == "nt":
         base = os.environ.get("LOCALAPPDATA")
         roots.append((Path(base) if base else Path.home() / ".local" / "share") / "my_site" / "data" / "cache")
     else:
         roots += [Path("/var/lib/my_site/cache"), Path.home() / ".local" / "share" / "my_site" / "data" / "cache"]
-    return [Path(os.path.abspath(r)) for r in roots]
+    return [Path(r).resolve() for r in roots]
 
 
 def _guard() -> Path:
-    root = Path(os.path.abspath(cache.cache_root()))
+    from api.scripts.pair_trading_headline_sample import inside
+    root = Path(cache.cache_root()).resolve()
     for live in _live_roots():
-        if os.path.normcase(str(root)) == os.path.normcase(str(live)):
-            raise SectionGuardError(f"REFUSING: the cache root is a live root ({root})")
+        if inside(root, live):
+            raise SectionGuardError(f"REFUSING: the cache root is a live root or inside one ({root} in {live})")
     for current, real in ((identity.path(), identity.DEFAULT_PATH), (sources.path(), sources.DEFAULT_PATH)):
         if Path(current).resolve() == real.resolve():
             raise SectionGuardError(f"REFUSING: {real.name} is the committed file ({real})")
@@ -194,7 +201,7 @@ def inventory(responses: dict[str, object]) -> dict:
         hl = headline_rows(sid)
         approved = row.approval["status"] == "approved"
         kind = ("served" if feeds.get(sid) else "status-only") if approved else "never-collected"
-        out[sid] = {"family": row.family, "approval": row.approval["status"],
+        out[sid] = {"family": row.family, "approval": row.approval["status"], "hosts": list(row.hosts),
                     "stale_after_seconds": row.stale_after_seconds, "kind": kind,
                     "endpoints": sorted({e.split("?")[0] for e in feeds.get(sid, [])}),
                     "store": [str(p.relative_to(cache.cache_root())).replace("\\", "/") for p in files],
@@ -202,10 +209,19 @@ def inventory(responses: dict[str, object]) -> dict:
     return out
 
 
+def _coingecko_skipped(facts: dict) -> bool:
+    """Off Windows (no DPAPI) the earlier seeds skip every encrypted CoinGecko copy, never writing it in clear text
+    (pair and conditions report `coingecko_seeded`, supply follows its `ON_WINDOWS`); those rows then serve no value
+    by design."""
+    from api.scripts.pair_trading_seed import supply
+    return (not supply.ON_WINDOWS
+            or any((facts.get(k) or {}).get("coingecko_seeded") is False for k in ("pair", "conditions")))
+
+
 def seed(today, facts: dict) -> dict:
     _guard()
     responses = read_all()
-    return {"sources": inventory(responses),
+    return {"sources": inventory(responses), "coingecko_skipped": _coingecko_skipped(facts),
             "non_200": sorted(k for k, v in responses.items() if isinstance(v, dict) and "_status_code" in v),
             "requests": sorted(responses)}
 
@@ -216,7 +232,8 @@ def check(facts: dict) -> list[str]:
     if not inv:
         return problems + ["no source inventory"]
     for sid, s in inv.items():
-        if s["kind"] == "status-only" and sid not in STATUS_ONLY:
+        skipped = facts.get("coingecko_skipped") and COINGECKO_HOST in s.get("hosts", ())
+        if s["kind"] == "status-only" and sid not in STATUS_ONLY and not skipped:
             problems.append(f"approved source with no served value: {sid}")
         if s["kind"] == "served" and sid in STATUS_ONLY:
             problems.append(f"STATUS_ONLY source now served (remove it from the list): {sid}")
