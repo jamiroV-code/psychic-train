@@ -20,7 +20,7 @@ from api.data.pair_trading import sources
 from api.main import app
 from api.routers.pair_trading import conditions, headlines, pair, screen, supply, timeline
 from api.routers.pair_trading import universe as universe_router
-from api.tests.pair_trading.conftest import SNAPSHOT_DATE
+from api.tests.pair_trading.conftest import ROWS, SNAPSHOT_DATE
 
 client = TestClient(app)
 NOW = datetime.combine(date.fromisoformat(SNAPSHOT_DATE), time(23, 0), tzinfo=timezone.utc)
@@ -128,3 +128,34 @@ def test_unknown_coin_in_an_existing_list_stays_404(fixed_now, url):
     r = client.get(url)
     assert r.status_code == 404, (url, r.status_code, r.text[:200])
     assert "is not in the Pair Trading list" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("case", ["unreadable", "no-eligible-coin"])
+@pytest.mark.parametrize("url", [f"{P}/identity?symbol=SHIB", f"{P}/pair?long=SHIB&short=PEPE",
+                                 f"{P}/pair/context?long=SHIB&short=PEPE", f"{P}/evidence?long=SHIB&short=PEPE"])
+def test_a_snapshot_file_that_gives_no_list_is_source_unavailable_not_not_collected(fixed_now, url, case):
+    """A store that exists but gives no list is a failure, never `not-collected-yet` (that is: no file at all)."""
+    path = universe_store._path()
+    if case == "unreadable":
+        path.write_text("{not json", encoding="utf-8")
+    else:                                          # a stablecoin and a zero-volume coin: the list rules keep none
+        path.unlink()
+        universe_store.write_snapshot(SNAPSHOT_DATE, [r for r in ROWS if r["symbol"] in ("USDC", "IDLX")])
+    body = client.get(url).json()
+    states = set()
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("state") in ("not-collected-yet", "source-unavailable") and "source_id" not in node:
+                states.add((node["state"], node.get("reason")))
+            for k, v in node.items():
+                if k != "sources":
+                    walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+    walk(body)
+    want = coin_list.UNREADABLE if case == "unreadable" else coin_list.EMPTY
+    assert states and all(s == "source-unavailable" for s, _ in states), states
+    if "/evidence" not in url:                     # evidence blocks carry closed reason codes
+        assert ("source-unavailable", want) in states

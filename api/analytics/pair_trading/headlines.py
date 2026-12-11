@@ -124,9 +124,9 @@ def list_missing(now: datetime, *, coin: str | None, lane: str | None = None, si
     items = [i.model_copy(update={"pair_scope": "market-wide"}) for i in items if i.scope == "market-wide"]
     state = None
     if coin:
-        st, _ = coin_list.state(now)
+        st, _, why = coin_list.resolve(now)
         state = HeadlineCoinState(state="source-unavailable" if st == "source-unavailable" else "cannot-be-collected",
-                                  reason=coin_list.REASON, period_start=since, period_end=until, healthy_sources=[],
+                                  reason=why, period_start=since, period_end=until, healthy_sources=[],
                                   unavailable_sources=[])
     return HeadlinesResponse(generated_at=until, sources=rows, items=items, coin=coin, coin_state=state,
                              last_collected_at=headline_store.last_collected_at(), hidden_roundups=hidden)

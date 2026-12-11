@@ -153,13 +153,13 @@ def _list_missing(lrow, srow, tf: str, window: str, wl: float, now: datetime) ->
     btc = bar_store.read_usd_bars_many([BTC_SERIES], tf, start, cap, now=now)[BTC_SERIES]
     rows = sources.load()
     ctx = cm._Ctx(None, btc, tf, now, rows)
-    st, since = coin_list.state(now)
+    st, since, why = coin_list.resolve(now)
 
     def none() -> Sourced:
-        return Sourced(value=None, state=st, reason=coin_list.REASON, unavailable_since=since)
+        return Sourced(value=None, state=st, reason=why, unavailable_since=since)
 
     def leg(row) -> ContextLeg:
-        return ContextLeg(symbol=row.symbol, coin_id=None, state=st, reason=coin_list.REASON, corr_btc=none(),
+        return ContextLeg(symbol=row.symbol, coin_id=None, state=st, reason=why, corr_btc=none(),
                           corr_btc_7d=none(), corr_btc_90d=none(), beta_btc=none(), residual_vol_per_day=none(),
                           span=ctx.span(window, 0), quote=None, source_id=None, market=None, fx_source_id=None)
 

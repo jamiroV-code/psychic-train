@@ -14,9 +14,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from functools import lru_cache
 
 from api.analytics.attention import narratives
 from api.analytics.attention.discovery import eligibility, load_config, min_narrative_coins
+from api.analytics.attention import universe as attention_universe
 from api.analytics.attention.universe import load_universe_rows
 from api.data.attention import universe_store
 
@@ -76,6 +78,24 @@ def internal_success(pu: PairUniverse | None = None) -> dict[str, str | None]:
     if pu is not None:
         return {UNIVERSE_SOURCE: pu.as_of,
                 NARRATIVES_SOURCE: pu.memberships.as_of if pu.memberships is not None else None}
+    return dict(_internal_success(tuple(_mtime(p) for p in (attention_universe.UNIVERSE_PATH, universe_store._path(),
+                                                            narratives.NARRATIVES_PATH))))
+
+
+def _mtime(p) -> int:
+    try:
+        return p.stat().st_mtime_ns
+    except OSError:
+        return 0
+
+
+@lru_cache(maxsize=4)
+def _internal_success(marks: tuple[int, ...]) -> tuple[tuple[str, str | None], ...]:
+    """Read once per state of the three files (list config, snapshot store, narratives file)."""
+    return tuple(_read_internal_success().items())
+
+
+def _read_internal_success() -> dict[str, str | None]:
     rows, reason = load_universe_rows()
     if not rows:
         return {UNIVERSE_SOURCE: None, NARRATIVES_SOURCE: None}
