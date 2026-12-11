@@ -23,7 +23,8 @@ export default defineConfig({
     "layout.spec.ts", "live-refresh.spec.ts", "equities-live.spec.ts", "brussels-time.spec.ts",
     "pair-trading-screen.spec.ts", "pair-trading-pair.spec.ts",
     "pair-trading-supply.spec.ts", "pair-trading-headlines.spec.ts",
-    "pair-trading-timeline.spec.ts",
+    "pair-trading-timeline.spec.ts", "pair-trading-section.spec.ts",
+    "pairs.spec.ts",
     "freshness-all-pages.spec.ts", "system-status.spec.ts", "onchain.spec.ts",
   ],
   // These specs drive two real servers; a flaky-retry would hide a genuine
