@@ -6,7 +6,7 @@ so one response reads one file state.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 
 from api.analytics.attention.discovery import eligible_discovery_symbols
@@ -32,6 +32,7 @@ class _Ctx:
     rows: dict[str, sources.SourceRow]
     labels: dict[str, str]
     price_ids: list[str]
+    down: dict[str, SourceStatus] = field(default_factory=dict)   # status rows reading `unavailable`, by source
 
     def state(self, coin_id: str | None, source_id: str):
         return identity.state_for(coin_id, source_id, self.reg, rows=self.rows)
@@ -52,11 +53,21 @@ def _prov(source_id: str, label: str, observed_at: str | None, **extra) -> Prove
     return Provenance(source_id=source_id, source_label=label, observed_at=observed_at, fetched_at=None, **extra)
 
 
+def _fed(ctx: _Ctx, source_id: str, v: Sourced) -> Sourced:
+    """A value fed by `source_id`, following its status row (REF 4): after a recorded failure a carried value reads
+    `source-unavailable` with the row's `unavailable_since` and reason, keeping its last good value and date."""
+    row = ctx.down.get(source_id)
+    if row is None or v.state != "ok":
+        return v
+    return v.model_copy(update={"state": "source-unavailable", "unavailable_since": row.unavailable_since,
+                                "reason": row.reason or "source failed"})
+
+
 def _as_of(ctx: _Ctx) -> Sourced[str]:
     pu = ctx.pu
     if pu.as_of:
-        return Sourced[str](value=pu.as_of, state="ok",
-                            prov=_prov(UNIVERSE_SOURCE, ctx.labels[UNIVERSE_SOURCE], pu.as_of))
+        return _fed(ctx, UNIVERSE_SOURCE, Sourced[str](value=pu.as_of, state="ok", prov=_prov(
+            UNIVERSE_SOURCE, ctx.labels[UNIVERSE_SOURCE], pu.as_of)))
     if pu.reason == "override":
         return Sourced[str](value=None, state="missing", reason="the list comes from a reference override "
                                                                 "with no snapshot date")
@@ -65,16 +76,16 @@ def _as_of(ctx: _Ctx) -> Sourced[str]:
 
 def _eligible_count(ctx: _Ctx) -> Sourced[int]:
     if ctx.pu.as_of and ctx.pu.coins:
-        return Sourced[int](value=len(ctx.pu.coins), state="ok",
-                            prov=_prov(UNIVERSE_SOURCE, ctx.labels[UNIVERSE_SOURCE], ctx.pu.as_of))
+        return _fed(ctx, UNIVERSE_SOURCE, Sourced[int](value=len(ctx.pu.coins), state="ok", prov=_prov(
+            UNIVERSE_SOURCE, ctx.labels[UNIVERSE_SOURCE], ctx.pu.as_of)))
     return Sourced[int](value=None, state="missing", reason=_as_of(ctx).reason or "the snapshot list is empty")
 
 
 def _narratives_as_of(ctx: _Ctx) -> Sourced[str]:
     pu = ctx.pu
     if pu.memberships is not None:
-        return Sourced[str](value=pu.memberships.as_of, state="ok",
-                            prov=_prov(NARRATIVES_SOURCE, ctx.labels[NARRATIVES_SOURCE], pu.memberships.as_of))
+        return _fed(ctx, NARRATIVES_SOURCE, Sourced[str](value=pu.memberships.as_of, state="ok", prov=_prov(
+            NARRATIVES_SOURCE, ctx.labels[NARRATIVES_SOURCE], pu.memberships.as_of)))
     if pu.narratives_error:
         return Sourced[str](value=None, state="source-unavailable",
                             reason=f"narratives file could not be read ({pu.narratives_error})")
@@ -83,8 +94,8 @@ def _narratives_as_of(ctx: _Ctx) -> Sourced[str]:
 
 def _name(row: universe_data.UniverseRow, ctx: _Ctx) -> Sourced[str]:
     if row.name and ctx.pu.as_of:
-        return Sourced[str](value=row.name, state="ok",
-                            prov=_prov(UNIVERSE_SOURCE, ctx.labels[UNIVERSE_SOURCE], ctx.pu.as_of))
+        return _fed(ctx, UNIVERSE_SOURCE, Sourced[str](value=row.name, state="ok", prov=_prov(
+            UNIVERSE_SOURCE, ctx.labels[UNIVERSE_SOURCE], ctx.pu.as_of)))
     return Sourced[str](value=None, state="missing", reason="the snapshot row has no name")
 
 
@@ -132,14 +143,17 @@ def _registry_coverage(ctx: _Ctx) -> list[SourceCoverage]:
 
 def _statuses(ctx: _Ctx, now: datetime) -> list[SourceStatus]:
     """`covered` for a price source is the number of coins whose cell is shown (state ok: approved for display and a
-    current verified market), the same count in every response."""
+    current verified market), the same count in every response. Read once per request; the rows reading
+    `unavailable` are kept on `ctx` for the values the two list sources feed (`_fed`), so build them first."""
     pu = ctx.pu
     total = len(pu.coins)
     covered = {sid: sum(ctx.state(r.coin_id, sid) == "ok" for r in pu.coins) for sid in ctx.price_ids}
     covered[UNIVERSE_SOURCE] = total if pu.as_of else 0
     covered[NARRATIVES_SOURCE] = total if pu.memberships else 0
-    return sources.status_rows(total=total, covered=covered, now=now,
-                               internal_success=universe_data.internal_success(pu), rows=ctx.rows)
+    out = sources.status_rows(total=total, covered=covered, now=now,
+                              internal_success=universe_data.internal_success(pu), rows=ctx.rows)
+    ctx.down = {r.source_id: r for r in out if r.state == "unavailable" and r.unavailable_since}
+    return out
 
 
 def _parity(ctx: _Ctx) -> Parity:
@@ -153,6 +167,7 @@ def _parity(ctx: _Ctx) -> Parity:
 
 def build_universe(today: date, now: datetime) -> UniverseResponse:
     ctx = _context(today)
+    statuses = _statuses(ctx, now)
     nm = ctx.pu.memberships
     coins = []
     for row in ctx.pu.coins:
@@ -169,14 +184,15 @@ def build_universe(today: date, now: datetime) -> UniverseResponse:
     narr = ([UniverseNarrative(id=nid, name=nm.names[nid], count=len(members)) for nid, members in nm.visible.items()]
             if nm else [])
     return UniverseResponse(
-        generated_at=_iso(now), sources=_statuses(ctx, now), as_of=_as_of(ctx),
+        generated_at=_iso(now), sources=statuses, as_of=_as_of(ctx),
         narratives_as_of=_narratives_as_of(ctx), count=len(coins), coins=coins, narratives=narr,
         coverage_by_source=_registry_coverage(ctx), parity=_parity(ctx))
 
 
 def build_section(today: date, now: datetime) -> SectionResponse:
     ctx = _context(today)
-    return SectionResponse(generated_at=_iso(now), sources=_statuses(ctx, now), universe_as_of=_as_of(ctx),
+    statuses = _statuses(ctx, now)
+    return SectionResponse(generated_at=_iso(now), sources=statuses, universe_as_of=_as_of(ctx),
                            eligible_count=_eligible_count(ctx), identity_status=ctx.reg.status)
 
 
@@ -205,7 +221,8 @@ def build_identity(symbol: str, today: date, now: datetime) -> IdentityResponse 
     if row is None:
         return None
     entry = identity.entry(row.coin_id, ctx.reg)
-    return IdentityResponse(generated_at=_iso(now), sources=_statuses(ctx, now), coin_id=row.coin_id,
+    statuses = _statuses(ctx, now)
+    return IdentityResponse(generated_at=_iso(now), sources=statuses, coin_id=row.coin_id,
                             symbol=row.symbol, name=_name(row, ctx), alt_ids=entry.alt_ids if entry else [],
                             identity_status=ctx.reg.status,
                             markets=[_identity_market(ctx, row.coin_id, m) for m in (entry.markets if entry else [])],

@@ -76,7 +76,9 @@ def _supply(cid: str, symbol: str, now: datetime) -> SupplyBlock:
                        sources=src)
 
 
-def _narrative(symbol: str, pu: universe_data.PairUniverse) -> NarrativeBlock:
+def _narrative(symbol: str, pu: universe_data.PairUniverse, down: bool) -> NarrativeBlock:
+    """`down`: the narratives status row reads `unavailable` (a recorded failure); the block keeps the last good
+    memberships in state `source-unavailable` (REF 4; the row carries `unavailable_since`)."""
     nm = pu.memberships
     src = ["attention-narratives"]
     if nm is None:
@@ -84,7 +86,8 @@ def _narrative(symbol: str, pu: universe_data.PairUniverse) -> NarrativeBlock:
     primary = nm.primary.get(symbol)
     items = [NarrativeMembership(id=nid, name=nm.names[nid], primary=nid == primary)
              for nid, members in nm.visible.items() if symbol in members]
-    return NarrativeBlock(items=items, state="ok", reason=None if items else "unassigned", sources=src)
+    return NarrativeBlock(items=items, state="source-unavailable" if down else "ok",
+                          reason=None if items else "unassigned", sources=src)
 
 
 @supply_archive.read_scope()
@@ -97,6 +100,7 @@ def leg_evidence(long: str, short: str, *, now: datetime,
     w_end = (now.date() + timedelta(days=WINDOW_DAYS)).isoformat()
     tl = timeline.compose(w_start, w_end, long, short, [], None, now=now, universe=pu)
     row = {r.coin_id: r for r in tl.rows}
+    narr_down = any(s.source_id == "attention-narratives" and s.state == "unavailable" for s in tl.sources)
     legs = []
     for cid, side in ((long, "long"), (short, "short")):
         sym = symbol.get(cid, cid)
@@ -104,7 +108,7 @@ def leg_evidence(long: str, short: str, *, now: datetime,
         legs.append(LegEvidence(
             side=side, coin_id=cid, symbol=sym, unlocks=_unlocks(cid, sym, now),
             headlines=_headlines(cid, now, len(symbol)), supply=_supply(cid, sym, now),
-            narrative=_narrative(sym, pu),
+            narrative=_narrative(sym, pu, narr_down),
             dated_events=DatedEventsBlock(row=r, window_start=w_start, window_end=w_end, state="ok",
                                           reason=None if r.events else "no-dated-event-in-window",
                                           sources=DATED_SOURCES)))

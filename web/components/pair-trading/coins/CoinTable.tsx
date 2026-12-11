@@ -13,7 +13,7 @@ import { useCoMove } from "@/components/pair-trading/co-movement/CoMoveProvider"
 import { brushFilter, cmCaption } from "@/lib/pair-trading/co-movement";
 import { sortByValue } from "@/lib/pair-trading/screen-lines";
 import { PT_INK, PT_ON_INK } from "@/lib/pair-trading/chart-ink";
-import { VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
+import { VALUE_STATE_PHRASE, formatWhen, unavailableSince } from "@/lib/pair-trading/format-value-state";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import type { UniverseCoin, UniverseResponse } from "@/lib/types/pair-trading/universe";
 
@@ -45,7 +45,7 @@ function Coverage({ data }: { data: UniverseResponse }) {
 /** The narrative ids from the URL that can apply: known ids (plus Unassigned) while narratives are available. */
 function narrativeFilter(data: UniverseResponse | null, narr: string[]) {
   if (!data) return { active: [] as string[], notes: [] as string[] };
-  const available = data.narratives_as_of.state === "ok";
+  const available = data.narratives_as_of.value !== null;  // a failed source keeps its last list
   const known = new Set([...data.narratives.map((n) => n.id), UNASSIGNED]);
   const active = available ? narr.filter((id) => known.has(id)) : [];
   const notes = narr
@@ -113,7 +113,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
       <div className="pt-narratives">
         <span className="pt-narratives__label">Narratives:</span>
         <div role="group" aria-label="Narrative filter" data-testid="pt-narr-filter" className="pt-chips">
-        {data.narratives_as_of.state !== "ok" ? (
+        {data.narratives_as_of.value === null ? (
           <span data-testid="pt-narratives-unavailable">
             narratives unavailable ({VALUE_STATE_PHRASE[data.narratives_as_of.state]})
           </span>
@@ -138,6 +138,11 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
             >
               Unassigned ({unassignedCount})
             </button>
+            {unavailableSince(data.narratives_as_of) ? (
+              <span data-testid="pt-narratives-since" className="pt-muted">
+                ({unavailableSince(data.narratives_as_of)})
+              </span>
+            ) : null}
           </>
         )}
         </div>
@@ -239,7 +244,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
               </td>
               <td className="pt-src">{c.market_cap_rank}</td>
               <td>
-                {data.narratives_as_of.state !== "ok"
+                {data.narratives_as_of.value === null
                   ? "narratives unavailable"
                   : c.unassigned
                     ? "Unassigned"
