@@ -66,10 +66,11 @@ def build_stack(tmp_path_factory, name: str) -> Stack:
     mp.setattr(supply_seed, "ON_WINDOWS", True)
     mp.setattr(conditions_seed, "ON_WINDOWS", True)
     mp.setattr(runner, "MANIFEST_PATH", base / "manifest.json")
+    assert runner.main() == 0
+    # The clock is fixed after the chain: seeds stamp rows at the real minute, which may be later than any instant
+    # taken before them.
     now = datetime.now(timezone.utc).replace(microsecond=0)
     _fix_clock(mp, now)
-    section.restore() if (root / section.ASIDE).exists() else None
-    assert runner.main() == 0
     section._clear_caches()                  # the seeders' reads cached results at their own clock
     stack = Stack(root=root, base=base, now=now, client=TestClient(app), mp=mp,
                   manifest=json.loads((base / "manifest.json").read_text(encoding="utf-8")))

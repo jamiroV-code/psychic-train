@@ -119,3 +119,23 @@ S3-S5 run 11-12-26: 186 passed, 2 failed (new red case R-7). S7 spec written, no
 | # | Case | Owning phase | Evidence |
 |---|---|---|---|
 | R-7 | A recorded failure of `attention-universe` / `attention-narratives` (status file) now turns their status row `unavailable` on every route (PR #284), but the values they feed stay `ok`: `/section` `universe_as_of`, `eligible_count`, `/universe` `as_of`, `narratives_as_of`, coin names. Status row and values contradict each other (REF 4 `source-unavailable`, AC-20). In production these two sources get no status file from the attention jobs, so the case only arises if one is written. | 01 (universe analytics; PR #284 status-row change) | `test_recorded_failure[attention-universe]`, `[attention-narratives]` |
+
+## Resume after PR #285 and S8 gates (11-12-26)
+
+R-7 fixed by PR #285 (both R-7 cases green). F-9-1 accepted by the owner as a note: `covered`/`total` of a status
+row count each route's own scope. S7: the seed reads the app through its ASGI callable in process (the E2E offline
+guard blocks every httpx send, `TestClient` included); the section spec has a 15 min timeout (the family walk takes
+about 3.5 min). Deviation: `web/playwright.config.ts` `testMatch` gains `pair-trading-section.spec.ts` and
+`pairs.spec.ts` (owner instruction).
+
+S8 gates on `31429292` (branch = `main` `88e4aeeb` + Phase 09 commits), against B9:
+
+| Gate | Result | vs B9 |
+|---|---|---|
+| Full `pytest api/` (single process, 1:29:09) | 7967 passed, 1 failed, 34 skipped | the one failure is B9's `test_browser_session.py::test_real_reddit_day_guard...`; no new failure |
+| Vitest | 106 files, 1046 passed | B9 1037 (tests added on `main` since) |
+| tsc / `build:islands` / `next build` | 0 / 0 / 0 | - |
+| E2E `pair-trading-section` (own run, serial) | 6 passed | new |
+| E2E screen, pair, timeline, headlines, supply, pairs | 61 passed, 1 failed | the failure: `pairs.spec.ts` "cointegrated pair detail" expects sample window `2024-06-20 → 2026-12-06`, receives `2024-06-11 → 2026-11-27`. `pairs.spec.ts` was never collected under COMPARISON before (no B9 number); the received end equals the COMPARISON fixture epoch `2026-11-27`, the expected one the pairs manifest's date. Phase 09 changes no `/pairs` file (own diff vs `main`: 13 files, tests/scripts/process only) |
+| Plan validators (plan, phase stub, umbrella artifact, umbrella state) | all exit 0 | - |
+| Scope: own diff vs `main` touches no production, context, deploy or `.github` file; 3 Pair Trading pages | met | - |
