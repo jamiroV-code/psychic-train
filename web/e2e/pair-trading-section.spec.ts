@@ -72,7 +72,8 @@ function representatives(): string[] {
   return [...out.values()];
 }
 
-test.describe.configure({ mode: "serial" });
+// Each injection is one `uv run` and every state is read on all three views: minutes, not the 30 s default.
+test.describe.configure({ mode: "serial", timeout: 900_000 });
 
 test.describe("Pair Trading section (Phase 09)", () => {
   test.afterEach(() => {

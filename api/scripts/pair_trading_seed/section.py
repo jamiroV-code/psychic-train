@@ -132,16 +132,51 @@ def served(responses: dict[str, object]) -> dict[str, list[str]]:
     return {k: sorted(v) for k, v in out.items()}
 
 
+class _Reply:
+    def __init__(self, status_code: int, body: bytes) -> None:
+        self.status_code, self._body = status_code, body
+
+    def json(self):
+        return json.loads(self._body)
+
+
+class AsgiClient:
+    """GET through the app's ASGI callable in process, with no HTTP client: the E2E seed runs under the offline
+    guard, which blocks every httpx send (TestClient included)."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    def get(self, path: str, params: dict | None = None) -> _Reply:
+        import asyncio
+        from urllib.parse import urlencode
+        scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET",
+                 "scheme": "http", "path": path, "raw_path": path.encode(), "root_path": "",
+                 "query_string": urlencode(params or {}).encode(), "headers": [(b"host", b"localhost")],
+                 "client": ("127.0.0.1", 0), "server": ("localhost", 80)}
+        status, chunks = [500], []
+
+        async def receive():
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def send(message):
+            if message["type"] == "http.response.start":
+                status[0] = message["status"]
+            elif message["type"] == "http.response.body":
+                chunks.append(message.get("body", b""))
+
+        asyncio.run(self.app(scope, receive, send))
+        return _Reply(status[0], b"".join(chunks))
+
+
 def read_all(client=None) -> dict[str, object]:
     """Every seeded request through the real app; key `path?query`."""
     from urllib.parse import urlencode
 
     from api.tests.pair_trading.no_verdict import SEEDED_REQUESTS
     if client is None:
-        from fastapi.testclient import TestClient
-
         from api.main import app
-        client = TestClient(app)
+        client = AsgiClient(app)
     out = {}
     for path, params in SEEDED_REQUESTS:
         r = client.get(path, params=params)
