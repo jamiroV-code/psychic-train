@@ -90,6 +90,17 @@ describe("LegEvidencePanel", () => {
     expect(await within(long).findByTestId("pt-evidence-borrow-bybit-margin")).toHaveTextContent("per-account borrow cap");
   });
 
+  it("a failed narratives source keeps the last memberships, read source unavailable since <date>", async () => {
+    const down = leg("long", { narrative: { items: [{ id: "memes", name: "Memes", primary: true }],
+      state: "source-unavailable", reason: "narrative-list-unavailable", unavailable_since: "2026-11-16T20:00:00Z",
+      sources: ["attention-narratives"] } });
+    mount({ ...DATA, legs: [down, leg("short")] });
+    const long = await screen.findByTestId("pt-leg-evidence-long");
+    expect(within(long).getByTestId("pt-leg-evidence-long-narrative")).toHaveTextContent("Memes (primary)");
+    expect(within(long).getByTestId("pt-leg-evidence-long-narrative-since").textContent)
+      .toBe(" (source unavailable since 2026-11-16 20:00 UTC)");
+  });
+
   it("the uncovered leg states every block's reason, never an empty box", async () => {
     mount();
     const short = await screen.findByTestId("pt-leg-evidence-short");

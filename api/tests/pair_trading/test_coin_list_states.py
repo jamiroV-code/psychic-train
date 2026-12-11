@@ -194,3 +194,39 @@ def test_an_eligibility_config_change_is_not_served_from_the_cache(seeded, tmp_p
     st = cfg.stat()
     os.utime(cfg, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
     assert universe_data.list_failure(today)[1] == coin_list.EMPTY
+
+
+def _fed_values(sid: str) -> list[tuple[str, dict]]:
+    """Every value the source feeds on the routes that serve it (R-7)."""
+    sec, uni = client.get(f"{P}/section").json(), client.get(f"{P}/universe").json()
+    ident = client.get(f"{P}/identity?symbol=SHIB").json()
+    if sid == "attention-narratives":
+        return [("universe.narratives_as_of", uni["narratives_as_of"])]
+    return ([("section.universe_as_of", sec["universe_as_of"]), ("section.eligible_count", sec["eligible_count"]),
+             ("universe.as_of", uni["as_of"]), ("identity.name", ident["name"])]
+            + [(f"universe.coins[{c['symbol']}].name", c["name"]) for c in uni["coins"]])
+
+
+@pytest.mark.parametrize("sid", INTERNAL)
+def test_values_of_a_list_source_follow_its_status_row(fixed_now, sid):
+    """R-7 (REF 4, AC-20): after success then a recorded failure every value the source feeds reads
+    `source-unavailable` with the row's `unavailable_since`, keeping its last good value and date; a new success
+    returns them to `ok`."""
+    sources.record_status(sid, ok=True, at="2026-11-16T10:00:00Z")
+    good = _fed_values(sid)
+    assert good and all(v["state"] == "ok" and v["value"] is not None for _, v in good), good
+    sources.record_status(sid, ok=False, at=FAILED_AT, reason="OSError reading the snapshot")
+    for url in (f"{P}/section", f"{P}/universe", f"{P}/identity?symbol=SHIB"):
+        row = _rows(url)[sid]
+        assert (row["state"], row["unavailable_since"]) == ("unavailable", FAILED_AT), (url, row)
+    down = _fed_values(sid)
+    assert [k for k, _ in down] == [k for k, _ in good]
+    for (k, b), (_, v) in zip(good, down):
+        assert (v["state"], v["unavailable_since"], v["value"]) == ("source-unavailable", FAILED_AT, b["value"]), k
+        assert v["prov"]["observed_at"] == b["prov"]["observed_at"] and v["reason"], k
+    if sid == "attention-narratives":
+        ev = client.get(f"{P}/evidence?long=SHIB&short=PEPE").json()
+        assert {(leg["narrative"]["state"], leg["narrative"]["unavailable_since"], leg["narrative"]["reason"])
+                for leg in ev["legs"]} == {("source-unavailable", FAILED_AT, "narrative-list-unavailable")}
+    sources.record_status(sid, ok=True, at="2026-11-16T22:00:00Z")
+    assert all(v["state"] == "ok" and v["unavailable_since"] is None for _, v in _fed_values(sid))

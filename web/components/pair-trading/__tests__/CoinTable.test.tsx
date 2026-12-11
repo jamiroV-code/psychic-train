@@ -103,6 +103,20 @@ describe("CoinTable", () => {
     expect(within(screen.getByTestId("pt-coin-row-SHIB")).getByText("narratives unavailable")).toBeInTheDocument();
   });
 
+  it("a failed narratives or list source keeps its last values, read source unavailable since <date>", async () => {
+    const data = universeResponse();
+    const since = "2026-11-16T20:00:00Z";
+    data.narratives_as_of = { ...data.narratives_as_of, state: "source-unavailable", unavailable_since: since };
+    data.coins = data.coins.map((c) => ({ ...c, name: { ...c.name, state: "source-unavailable", unavailable_since: since } }));
+    renderWith(() => Promise.resolve(data));
+    expect((await screen.findByTestId("pt-narratives-since")).textContent).toBe(
+      "(source unavailable since 2026-11-16 20:00 UTC)");
+    expect(screen.getByTestId("pt-narr-unassigned")).toBeInTheDocument();
+    expect(screen.queryByTestId("pt-narratives-unavailable")).toBeNull();
+    expect(within(screen.getByTestId("pt-coin-row-SHIB")).getByText(/source unavailable since 2026-11-16 20:00 UTC/))
+      .toBeInTheDocument();
+  });
+
   it("an API error keeps the last data with a dated note", async () => {
     const fetchData = vi.fn().mockResolvedValueOnce(universeResponse()).mockRejectedValueOnce(
       new Error("API request failed: /api/pair-trading/universe -> 503"));

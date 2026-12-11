@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { CollectionStatus } from "@/components/pair-trading/status/CollectionStatus";
+import { ValueCell } from "@/components/pair-trading/ValueCell";
 import { reasonPhrase } from "@/lib/pair-trading/format-value-state";
 import { fetchCollection as fetchCollectionDefault } from "@/lib/api/pair-trading/collection";
 import { fetchSection } from "@/lib/api/pair-trading/universe";
-import { SOURCE_STATE_PHRASE, VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
+import { SOURCE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
 import type { CollectionResponse } from "@/lib/types/pair-trading/collection";
 import type { SectionResponse } from "@/lib/types/pair-trading/universe";
 
@@ -31,13 +32,8 @@ export function SectionStatus({ fetchData = fetchSection, fetchCollection = fetc
   return (
     <section aria-label="Section status" data-testid="pt-section-status" className="pt-status">
       <p>
-        <span data-testid="pt-count" data-state={data.eligible_count.state}>
-          {data.eligible_count.value ?? VALUE_STATE_PHRASE[data.eligible_count.state]}
-        </span>{" "}
-        coins · list date{" "}
-        <span data-testid="pt-list-date" data-state={asOf.state}>
-          {asOf.value ?? VALUE_STATE_PHRASE[asOf.state]}
-        </span>{" "}
+        <ValueCell value={data.eligible_count} testId="pt-count" />{" "}
+        coins · list date <ValueCell value={asOf} testId="pt-list-date" />{" "}
         · identity registry {data.identity_status}
       </p>
       <details>

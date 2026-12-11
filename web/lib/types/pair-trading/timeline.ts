@@ -149,6 +149,8 @@ export interface SupplyBlock extends Block {
 export interface NarrativeBlock extends Block {
   items: { id: string; name: string; primary: boolean }[];
   reason: "unassigned" | "narrative-list-unavailable" | null;
+  /** R-7: the narratives status row's outage start while the block carries the last good list (REF 4). */
+  unavailable_since?: string | null;
 }
 
 export interface DatedEventsBlock extends Block {
