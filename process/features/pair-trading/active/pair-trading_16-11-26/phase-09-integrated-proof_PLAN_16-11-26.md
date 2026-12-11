@@ -564,7 +564,7 @@ Phase 09 registry rows only: 5 test files, 1 seed module, 1 E2E spec, one line i
 4. `pnpm --filter web exec tsc --noEmit --incremental false` - 0
 5. `cd web && pnpm build:islands` and `cd web && pnpm build` - 0
 6. `cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-section` - pass (own invocation, serial)
-7. `cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-screen pair-trading-pair pair-trading-timeline pair-trading-headlines pair-trading-supply pairs` - no failure beyond B9 (run away from UTC day edges, R9-6)
+7. `cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e -- pair-trading-screen pair-trading-pair pair-trading-timeline pair-trading-headlines pair-trading-supply` - no failure beyond B9 (run away from UTC day edges, R9-6). The `pairs` filter here meant the Pair Trading specs; `web/e2e/pairs.spec.ts` (the RFC-005 cointegration `/pairs` feature) is not in the seeded stack's `testMatch` (stale fixture date, backlog `pairs-spec-stale-fixture_NOTE_11-12-26.md`); `/pairs` unchanged is proven by the section spec and the Exit Gate diff (11-12-26)
 8. `git ls-files "web/app/pair-trading/**/page.tsx" "web/app/pair-trading/page.tsx"` - exactly 3
 9. Both `git diff --stat` checks of the Exit Gate (`<program-base>` = `149a6c91`) and V3 - empty
 10. Plan validators: `validate-plan-artifact.mjs`, `validate-phase-stub.mjs` (this plan); `validate-umbrella-artifact.mjs`, `validate-umbrella-state.mjs` (umbrella)

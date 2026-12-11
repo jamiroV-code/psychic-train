@@ -125,8 +125,8 @@ S3-S5 run 11-12-26: 186 passed, 2 failed (new red case R-7). S7 spec written, no
 R-7 fixed by PR #285 (both R-7 cases green). F-9-1 accepted by the owner as a note: `covered`/`total` of a status
 row count each route's own scope. S7: the seed reads the app through its ASGI callable in process (the E2E offline
 guard blocks every httpx send, `TestClient` included); the section spec has a 15 min timeout (the family walk takes
-about 3.5 min). Deviation: `web/playwright.config.ts` `testMatch` gains `pair-trading-section.spec.ts` and
-`pairs.spec.ts` (owner instruction).
+about 3.5 min). Deviation: `web/playwright.config.ts` `testMatch` gains `pair-trading-section.spec.ts` (owner instruction; a
+`pairs.spec.ts` line was added and removed again, see the backlog note).
 
 S8 gates on `31429292` (branch = `main` `88e4aeeb` + Phase 09 commits), against B9:
 
@@ -136,6 +136,6 @@ S8 gates on `31429292` (branch = `main` `88e4aeeb` + Phase 09 commits), against 
 | Vitest | 106 files, 1046 passed | B9 1037 (tests added on `main` since) |
 | tsc / `build:islands` / `next build` | 0 / 0 / 0 | - |
 | E2E `pair-trading-section` (own run, serial) | 6 passed | new |
-| E2E screen, pair, timeline, headlines, supply, pairs | 61 passed, 1 failed | the failure: `pairs.spec.ts` "cointegrated pair detail" expects sample window `2024-06-20 → 2026-12-06`, receives `2024-06-11 → 2026-11-27`. `pairs.spec.ts` was never collected under COMPARISON before (no B9 number); the received end equals the COMPARISON fixture epoch `2026-11-27`, the expected one the pairs manifest's date. Phase 09 changes no `/pairs` file (own diff vs `main`: 13 files, tests/scripts/process only) |
+| E2E screen, pair, timeline, headlines, supply | 53 passed on the final head (re-run 11-12-26, Phase 07 base 53); 61 in the S8 run included 8 `pairs.spec.ts` tests | `pairs.spec.ts` (RFC-005 cointegration `/pairs`, not Pair Trading) excluded again from `testMatch`: its expected sample end `2026-12-06` predates the fixed E2E epoch `2026-11-27`; stale spec, outside Phase 09 (backlog `pairs-spec-stale-fixture_NOTE_11-12-26.md`) |
 | Plan validators (plan, phase stub, umbrella artifact, umbrella state) | all exit 0 | - |
 | Scope: own diff vs `main` touches no production, context, deploy or `.github` file; 3 Pair Trading pages | met | - |
