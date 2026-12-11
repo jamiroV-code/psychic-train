@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from functools import lru_cache
 
-from api.analytics.attention import narratives
+from api.analytics.attention import discovery, narratives
 from api.analytics.attention.discovery import eligibility, load_config, min_narrative_coins
 from api.analytics.attention import universe as attention_universe
 from api.analytics.attention.universe import load_universe_rows
@@ -78,8 +78,14 @@ def internal_success(pu: PairUniverse | None = None) -> dict[str, str | None]:
     if pu is not None:
         return {UNIVERSE_SOURCE: pu.as_of,
                 NARRATIVES_SOURCE: pu.memberships.as_of if pu.memberships is not None else None}
-    return dict(_internal_success(tuple(_mtime(p) for p in (attention_universe.UNIVERSE_PATH, universe_store._path(),
-                                                            narratives.NARRATIVES_PATH))))
+    return dict(_internal_success(_marks()))
+
+
+def _marks() -> tuple[int, ...]:
+    """Write times of the files the list is built from: snapshot store (index 0), list config, eligibility config
+    (`discovery.json`) and narratives file; a change to any of them invalidates the cached reads."""
+    return tuple(_mtime(p) for p in (universe_store._path(), attention_universe.UNIVERSE_PATH, discovery.CONFIG_PATH,
+                                     narratives.NARRATIVES_PATH))
 
 
 def _mtime(p) -> int:
@@ -115,16 +121,14 @@ EMPTY = "source_unavailable"
 def list_failure(today: date) -> tuple[str, str] | None:
     """(since, reason code) when a snapshot file exists but gives no list: unreadable or no row (`UNREADABLE`), or no
     coin kept by the list rules (`EMPTY`); since = the file's write time. None otherwise (no file: not collected)."""
-    marks = tuple(_mtime(p) for p in (attention_universe.UNIVERSE_PATH, universe_store._path(),
-                                      narratives.NARRATIVES_PATH))
-    return _list_failure(today, marks)
+    return _list_failure(today, _marks())
 
 
 @lru_cache(maxsize=4)
 def _list_failure(today: date, marks: tuple[int, ...]) -> tuple[str, str] | None:
-    if not marks[1]:
+    if not marks[0]:
         return None
-    since = datetime.fromtimestamp(marks[1] / 1e9, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    since = datetime.fromtimestamp(marks[0] / 1e9, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     rows, _ = load_universe_rows()
     if not rows:
         return since, UNREADABLE

@@ -9,6 +9,10 @@ import { PairView, type PairFetchers } from "@/components/pair-trading/pair/Pair
 import { TimelineSection } from "@/components/pair-trading/timeline/TimelineSection";
 import type { PairActivityResponse, PairContextResponse, PairResponse } from "@/lib/types/pair-trading/pair";
 import type { EvidenceResponse, TimelineResponse } from "@/lib/types/pair-trading/timeline";
+import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
+import { ActivityTable } from "@/components/pair-trading/pair/ActivityTable";
+import { Figure } from "@/components/pair-trading/pair/Figure";
+import type { Sourced } from "@/lib/types/pair-trading/common";
 import missing from "./list-missing.json";
 
 vi.mock("next/navigation", () => ({
@@ -50,5 +54,24 @@ describe("coin list missing (R-6)", () => {
     const { container } = render(<LegEvidencePanel fetchEvidence={() => Promise.resolve(data.evidence)} />);
     await screen.findAllByText(/not collected yet/i);
     expect(container.textContent).toContain("SHIB");
+  });
+});
+
+describe("a value whose reason is a closed code reads its phrase (R-5 unreadable or emptied list)", () => {
+  it.each([
+    ["unreadable_store", "stored file unreadable"],
+    ["source_unavailable", "source unavailable"],
+  ])("%s", (code, phrase) => {
+    const legs = { long: { ...data.activity.legs.long, state: "source-unavailable" as const, reason: code },
+      short: { ...data.activity.legs.short, state: "source-unavailable" as const, reason: code } };
+    const { container } = render(<ActivityTable data={{ ...data.activity, legs }} />);
+    const value: Sourced<number> = { value: null, state: "source-unavailable", reason: code, prov: null,
+      unavailable_since: "2026-12-11T06:00:00Z" };
+    render(<Figure value={value} format={String} testId="pt-code-figure" />);
+    expect(container.textContent).toContain(phrase);
+    expect(container.textContent).not.toContain(code);
+    expect(screen.getByTestId("pt-code-figure").getAttribute("title")).toContain(phrase);
+    expect(screen.getByTestId("pt-code-figure").getAttribute("title")).not.toContain(code);
+    expect(forbiddenIn(container)).toEqual([]);
   });
 });

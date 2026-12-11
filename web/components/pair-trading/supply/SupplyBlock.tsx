@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fetchSupplyEvidence, fetchSupplyRevisions, fetchSupplyUnlocks } from "@/lib/api/pair-trading/supply";
 import { EvidenceBlock } from "@/components/pair-trading/supply/EvidenceBlock";
-import { VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
+import { VALUE_STATE_PHRASE, formatWhen, valueReason } from "@/lib/pair-trading/format-value-state";
 import type { Sourced } from "@/lib/types/pair-trading/common";
 import type {
   CurationState,
@@ -75,9 +75,9 @@ function curationLine(c: CurationState, recordedOn: string | null): string {
 /** One measure: value with its source and date, or its state phrase with the reason. */
 function measureText(key: MeasureKey, m: Measured, perYear: boolean): string {
   const v: Sourced<number> = m[key];
-  if (v.value === null) return `${VALUE_STATE_PHRASE[v.state]}${v.reason ? `: ${v.reason}` : ""}`;
+  if (v.value === null) return `${VALUE_STATE_PHRASE[v.state]}${v.reason ? `: ${valueReason(v.reason)}` : ""}`;
   const suffix = perYear ? " per year" : "";
-  const flag = v.state === "ok" ? "" : ` (${VALUE_STATE_PHRASE[v.state]}${v.reason ? `: ${v.reason}` : ""})`;
+  const flag = v.state === "ok" ? "" : ` (${VALUE_STATE_PHRASE[v.state]}${v.reason ? `: ${valueReason(v.reason)}` : ""})`;
   if (key === "pct_circulating" || key === "pct_max_supply") {
     return `${v.value.toFixed(3)}%${suffix} · via CoinGecko ${m.inputs.supply_date ?? ""}${flag}`;
   }
@@ -264,7 +264,7 @@ export function SupplyBlock({ symbol, fetchUnlocks = fetchSupplyUnlocks, fetchRe
               <q data-source-text="">{r.rate_text ?? ""}</q>{" · "}
               {r.issuance_per_year_calculated.value !== null
                 ? `${tokens(r.issuance_per_year_calculated.value)} per year, ${r.label ?? ""}`
-                : `${VALUE_STATE_PHRASE[r.issuance_per_year_calculated.state]}: ${r.issuance_per_year_calculated.reason}`}
+                : `${VALUE_STATE_PHRASE[r.issuance_per_year_calculated.state]}: ${valueReason(r.issuance_per_year_calculated.reason)}`}
               {" · "}<a href={r.source_url} rel="noreferrer" target="_blank">source</a> · checked {r.checked_at}
             </p>
           ))}

@@ -1,3 +1,4 @@
+import { valueReason } from "@/lib/pair-trading/format-value-state";
 import { Figure } from "@/components/pair-trading/pair/Figure";
 import { fmtCoins, fmtUsd, fmtUsdCompact } from "@/components/pair-trading/pair/pair-format";
 import type { ActivityLeg, ActivityRow, PairActivityResponse } from "@/lib/types/pair-trading/pair";
@@ -47,7 +48,7 @@ function LegTable({ leg, role }: { leg: ActivityLeg; role: "long" | "short" }) {
       <h4><span className={`pt-leg__swatch pt-leg__swatch--${role}`} aria-hidden="true" />
         {role === "long" ? "Long" : "Short"} {leg.symbol}</h4>
       {leg.rows.length === 0 ? (
-        <p className="pt-meta" data-testid={`pt-activity-${role}-none`}>{leg.reason || "No venue market."}</p>
+        <p className="pt-meta" data-testid={`pt-activity-${role}-none`}>{valueReason(leg.reason) || "No venue market."}</p>
       ) : (
         <table className="pt-pair-table">
           {HEAD}

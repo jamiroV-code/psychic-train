@@ -175,3 +175,22 @@ def test_a_snapshot_file_that_gives_no_list_is_source_unavailable_not_not_collec
     assert states and all(s == "source-unavailable" for s, _ in states), states
     if "/evidence" not in url:                     # evidence blocks carry closed reason codes
         assert ("source-unavailable", want) in states
+
+
+def test_an_eligibility_config_change_is_not_served_from_the_cache(seeded, tmp_path, monkeypatch):
+    """The list-failure read is cached on its files; the eligibility config (`discovery.json`) is one of them."""
+    import os
+    import shutil
+
+    from api.analytics.attention import discovery
+    from api.data.pair_trading import universe as universe_data
+    cfg = tmp_path / "discovery.json"
+    shutil.copyfile(discovery.CONFIG_PATH, cfg)
+    monkeypatch.setattr(discovery, "CONFIG_PATH", cfg)
+    today = NOW.date()
+    assert universe_data.list_failure(today) is None
+    empty = universe_data.PairUniverse(reason="snapshot", as_of=SNAPSHOT_DATE, coins=[], memberships=None)
+    monkeypatch.setattr(universe_data, "load", lambda _today: empty)   # the new rules keep no coin
+    st = cfg.stat()
+    os.utime(cfg, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
+    assert universe_data.list_failure(today)[1] == coin_list.EMPTY

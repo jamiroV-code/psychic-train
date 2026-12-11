@@ -1,7 +1,7 @@
 "use client";
 
 import type { ScreenState } from "@/components/pair-trading/screen/ScreenProvider";
-import { VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
+import { VALUE_STATE_PHRASE, formatWhen, valueReason } from "@/lib/pair-trading/format-value-state";
 import { fmtPct, isDrawn, lineKey, sinceNote, stateNote } from "@/lib/pair-trading/screen-lines";
 import type { ScreenResponse } from "@/lib/types/pair-trading/screen";
 
@@ -30,7 +30,7 @@ export function SinceAnchorCell({ symbol, screen }: { symbol: string; screen: Sc
     line.quote && line.quote !== "USD" ? `${line.quote} → USD via ${labels.get(line.fx_source_id ?? "") ?? line.fx_source_id ?? "no conversion"}` : "",
     line.observed_at ? `newest bar closes ${formatWhen(line.observed_at)}` : "",
     line.unavailable_since ? `source unavailable since ${formatWhen(line.unavailable_since)}` : "",
-    line.reason,
+    valueReason(line.reason),
   ].filter(Boolean).join(" · ");
   if (!isDrawn(line) || !row || row.change.value === null) {
     return (
