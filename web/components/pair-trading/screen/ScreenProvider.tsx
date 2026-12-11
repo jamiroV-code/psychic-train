@@ -43,7 +43,7 @@ export function ScreenProvider({ children, fetchData = fetchScreen }: ScreenProv
   const ready = universe.data !== null || universe.error !== null;
   const narr = useMemo(() => {
     const u = universe.data;
-    if (!u || u.narratives_as_of.state !== "ok") return [];
+    if (!u || u.narratives_as_of.value === null) return [];  // a failed source keeps its last list
     const known = new Set([...u.narratives.map((n) => n.id), "unassigned"]);
     return selection.narr.filter((id) => known.has(id));
   }, [universe.data, selection.narr]);

@@ -17,7 +17,7 @@ import { useElementWidth } from "@/components/pair-trading/timeline/TimelineSect
 import { centerOn, coverageLabel, toMs, type Win } from "@/components/pair-trading/timeline/layout";
 import { KIND_PHRASE, buildLanes } from "@/components/pair-trading/timeline/types";
 import { getEvidence } from "@/lib/api/pair-trading/timeline";
-import { formatWhen } from "@/lib/pair-trading/format-value-state";
+import { formatWhen, unavailableSince } from "@/lib/pair-trading/format-value-state";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import { EVENT_KINDS, type EvidenceResponse, type LegEvidence, type TimelineEvent } from "@/lib/types/pair-trading/timeline";
 import type { SupplyEvidenceResponse } from "@/lib/types/pair-trading/supply";
@@ -106,7 +106,13 @@ function LegColumn({ leg }: { leg: LegEvidence }) {
       </Block>
       <Block id={`${p}-narrative`} title="Narrative" sources={leg.narrative.sources}>
         {leg.narrative.items.length ? (
-          <p>{leg.narrative.items.map((n) => `${n.name}${n.primary ? " (primary)" : ""}`).join(", ")}</p>
+          <p>
+            {leg.narrative.items.map((n) => `${n.name}${n.primary ? " (primary)" : ""}`).join(", ")}
+            {unavailableSince({ state: leg.narrative.state, unavailable_since: leg.narrative.unavailable_since ?? null })
+              ? <span data-testid={`${p}-narrative-since`} className="pt-muted"> ({unavailableSince(
+                { state: leg.narrative.state, unavailable_since: leg.narrative.unavailable_since ?? null })})</span>
+              : null}
+          </p>
         ) : <Reason id={`${p}-narrative-reason`}>{REASON[leg.narrative.reason ?? ""]}</Reason>}
       </Block>
       <Block id={`${p}-dated`} title="Dated events" sources={[...new Set(d.row.events.map((e) => e.record.prov.source_label))]}>
