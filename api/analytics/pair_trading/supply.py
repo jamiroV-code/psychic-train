@@ -10,10 +10,11 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 
-from api.analytics.pair_trading import unlock_measures, unlock_revisions
+from api.analytics.pair_trading import coin_list, unlock_measures, unlock_revisions
 from api.analytics.pair_trading.unlock_revisions import CURATED, RATE_KIND, Snapshot
 from api.data.pair_trading import coingecko_store, sources, supply_archive, unlock_schedules
 from api.data.pair_trading import supply_borrow_bybit, supply_store, supply_treasury_coingecko   # Phase 06 S2b
+from api.data.pair_trading import universe as universe_data
 from api.models.pair_trading.common import Provenance, SourceStatus, Sourced
 from api.models.pair_trading.events import EventRecord
 from api.models.pair_trading.supply import (BorrowSample, CoinCoverage, CurationState, EmissionRate,
@@ -105,9 +106,10 @@ def _supply_record(coin_id: str, now: datetime) -> tuple[dict | None, str]:
     return rec, ""
 
 
-def unlocks(coin_id: str, symbol: str, now: datetime, *, window_days: int = unlock_measures.WINDOW_DAYS
+def unlocks(coin_id: str | None, symbol: str, now: datetime, *, window_days: int = unlock_measures.WINDOW_DAYS
             ) -> SupplyUnlocksResponse:
-    latest, used, first = _snaps(coin_id, now)
+    """`coin_id` is None only while the coin list itself is missing: no archived schedule is read."""
+    latest, used, first = _snaps(coin_id, now) if coin_id else (None, None, None)
     if not sources.permits(CURATED, "display"):
         used = None
     events: list[UnlockEvent] = []
@@ -164,18 +166,19 @@ def unlocks(coin_id: str, symbol: str, now: datetime, *, window_days: int = unlo
         schedule_recorded_on=used.day.isoformat() if used else None,
         reconstructed_from=first.day.isoformat() if used and first else None, events=events, emission_rates=rates,
         rate_rows=rate_rows, unclassified=sum(1 for e in events if e.kind is None), generated_at=_iso(now),
-        sources=status_rows(now))
+        sources=status_rows(now, list_missing=coin_id is None))
 
 
-def revisions(coin_id: str, symbol: str, now: datetime) -> SupplyRevisionsResponse:
-    """Every revision over the coin's effective archived days and the days the comparison could not use."""
-    h = unlock_revisions.history(coin_id, now) if sources.permits(CURATED, "display") else None
+def revisions(coin_id: str | None, symbol: str, now: datetime) -> SupplyRevisionsResponse:
+    """Every revision over the coin's effective archived days and the days the comparison could not use (none while
+    the coin list is missing: `coin_id` None)."""
+    h = unlock_revisions.history(coin_id, now) if coin_id and sources.permits(CURATED, "display") else None
     return SupplyRevisionsResponse(
         coin_id=coin_id, symbol=symbol,
         first_effective_on=h.first_effective_on.isoformat() if h and h.first_effective_on else None,
         last_archive_on=h.last_archive_on.isoformat() if h and h.last_archive_on else None,
         revisions=h.revisions if h else [], gaps=h.gaps if h else [], generated_at=_iso(now),
-        sources=status_rows(now))
+        sources=status_rows(now, list_missing=coin_id is None))
 
 
 def _coins(now: datetime) -> list[str]:
@@ -236,11 +239,13 @@ def unlock_events(coin_ids, start: str, end: str, *, now: datetime | None = None
     return out
 
 
-def status_rows(now: datetime) -> list[SourceStatus]:
-    """The four archive sources' status rows; `covered` = coins with an effective entry on the newest day."""
+def status_rows(now: datetime, *, list_missing: bool = False) -> list[SourceStatus]:
+    """The four archive sources' status rows; `covered` = coins with an effective entry on the newest day. While the
+    coin list itself is missing the universe source's row is listed too (the named state, `coin_list`)."""
     days = unlock_revisions.archive_days(_today(now))
     man = unlock_revisions.manifest(days[-1]) if days else {}
-    rows = {sid: r for sid, r in sources.load().items() if sid in SUPPLY_SOURCES}
+    wanted = (*SUPPLY_SOURCES, universe_data.UNIVERSE_SOURCE) if list_missing else SUPPLY_SOURCES
+    rows = {sid: r for sid, r in sources.load().items() if sid in wanted}
     covered = {CURATED: sum(1 for r in man.values() if r.get("effective"))}
     return sources.status_rows(total=len(man), covered=covered, now=now, rows=rows)
 
@@ -268,12 +273,21 @@ def _num(v) -> float | None:
         return None
 
 
-def _borrow(coin_id: str, now: datetime) -> BorrowSample:
+def _list_state(now: datetime) -> tuple[str, str | None]:
+    """A family's state while the coin list itself is missing (`coin_list`): the coin cannot be looked up."""
+    state, _ = coin_list.state(now)
+    return state, "source_unavailable" if state == "source-unavailable" else None
+
+
+def _borrow(coin_id: str | None, now: datetime) -> BorrowSample:
     sid = supply_borrow_bybit.SOURCE_ID
     base = dict(venue_id=sid, label=BORROW_LABEL, cap_label=CAP_LABEL, sample_date=None, fetched_at=None,
                 last_good_date=None, borrowable=None, hourly_borrow_rate=None, per_account_borrow_cap=None)
     if not sources.permits(sid, "display"):
         return BorrowSample(state="not-approved", reason="source_not_approved", **base)
+    if coin_id is None:
+        state, reason = _list_state(now)
+        return BorrowSample(state=state, reason=reason, **base)
     got = supply_store.latest(sid)
     status = sources._read_status(sid) or {}
     if status.get("unavailable_since"):
@@ -295,12 +309,17 @@ def _borrow(coin_id: str, now: datetime) -> BorrowSample:
                            "per_account_borrow_cap": _num(row.get("maxBorrowingAmount"))})
 
 
-def _treasury(coin_id: str, now: datetime) -> list[TreasuryHolding]:
+def _treasury(coin_id: str | None, now: datetime) -> list[TreasuryHolding]:
     tr = supply_treasury_coingecko
     if not sources.permits(tr.SOURCE_ID, "display"):
         return [TreasuryHolding(entity=e, state="not-approved", reason="source_not_approved", fetched_at=None,
                                 label=coingecko_store.LABEL, page_limit=tr.PARAMS["per_page"], total_holdings=None,
                                 entries=[]) for e in tr.ENTITIES]
+    if coin_id is None:
+        state, reason = _list_state(now)
+        return [TreasuryHolding(entity=e, state=state, reason=reason, fetched_at=None, label=coingecko_store.LABEL,
+                                page_limit=tr.PARAMS["per_page"], total_holdings=None, entries=[])
+                for e in tr.ENTITIES]
     out = []
     for h in tr.holdings(coin_id, now):
         entries = [TreasuryEntry(**{k: e.get(k) for k in tr.ENTRY_FIELDS}) for e in h["entries"]
@@ -311,9 +330,11 @@ def _treasury(coin_id: str, now: datetime) -> list[TreasuryHolding]:
     return out
 
 
-def evidence(coin_id: str, symbol: str, now: datetime) -> SupplyEvidenceResponse:
-    """Borrow (Bybit), treasury (CoinGecko row 8) and the families not built, each dated or a named state."""
-    rows = {sid: r for sid, r in sources.load().items() if sid in EVIDENCE_SOURCES}
+def evidence(coin_id: str | None, symbol: str, now: datetime) -> SupplyEvidenceResponse:
+    """Borrow (Bybit), treasury (CoinGecko row 8) and the families not built, each dated or a named state. `coin_id`
+    is None only while the coin list itself is missing."""
+    wanted = (*EVIDENCE_SOURCES, universe_data.UNIVERSE_SOURCE) if coin_id is None else EVIDENCE_SOURCES
+    rows = {sid: r for sid, r in sources.load().items() if sid in wanted}
     borrow = _borrow(coin_id, now)
     treasury = _treasury(coin_id, now)
     covered = {supply_borrow_bybit.SOURCE_ID: int(borrow.state in ("ok", "stale")),

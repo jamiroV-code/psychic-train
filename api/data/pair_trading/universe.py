@@ -63,3 +63,26 @@ def load(today: date) -> PairUniverse:
     except (OSError, ValueError) as exc:
         nm, err = None, f"{type(exc).__name__}"
     return PairUniverse(reason=reason, as_of=as_of, coins=coins, memberships=nm, narratives_error=err)
+
+
+UNIVERSE_SOURCE = "attention-universe"
+NARRATIVES_SOURCE = "attention-narratives"
+
+
+def internal_success(pu: PairUniverse | None = None) -> dict[str, str | None]:
+    """Last success of the two sources this site does not fetch, as `load` dates them: the snapshot date (None
+    without snapshot rows or under an override) and the narratives file date (None without a list or when the file
+    fails to load). From `pu` when the caller loaded the list; else read here without the eligibility pass."""
+    if pu is not None:
+        return {UNIVERSE_SOURCE: pu.as_of,
+                NARRATIVES_SOURCE: pu.memberships.as_of if pu.memberships is not None else None}
+    rows, reason = load_universe_rows()
+    if not rows:
+        return {UNIVERSE_SOURCE: None, NARRATIVES_SOURCE: None}
+    snap = universe_store.read_latest() if reason == "snapshot" else None
+    as_of = snap.get("date") if isinstance(snap, dict) and isinstance(snap.get("date"), str) else None
+    try:
+        narr = narratives.load_narratives()["as_of"]
+    except (OSError, ValueError):
+        narr = None
+    return {UNIVERSE_SOURCE: as_of, NARRATIVES_SOURCE: narr}

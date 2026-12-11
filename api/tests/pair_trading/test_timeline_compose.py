@@ -30,7 +30,7 @@ PU = PairUniverse(reason="snapshot", as_of="2026-12-01",
                          enumerate(COINS, 1)],
                   memberships=SimpleNamespace(visible={"memes": {"PEPE", "SHIB"}, "defi": {"AAVE"}},
                                               unassigned={"XMR"}, names={"memes": "Memes", "defi": "DeFi"},
-                                              primary={}))
+                                              primary={}, as_of="2026-12-01"))
 PROV = Provenance(source_id="x", source_label="X", observed_at="2026-12-01T00:00:00Z", fetched_at=None)
 
 

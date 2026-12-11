@@ -12,8 +12,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+from api.analytics.pair_trading import coin_list
 from api.data.pair_trading import announcements_bybit, headline_store, sources
 from api.data.pair_trading import status_incidents
+from api.data.pair_trading import universe as universe_data
 from api.models.pair_trading.common import Provenance, SourceStatus
 from api.models.pair_trading.events import EventRecord
 from api.models.pair_trading.headlines import (CoverageGap, HeadlineCoinState, HeadlineItem, HeadlinesResponse,
@@ -107,6 +109,27 @@ def headlines(now: datetime, *, total: int, coin: tuple[str, str] | None = None,
     return HeadlinesResponse(generated_at=until, sources=rows, items=items, coin=coin[0] if coin else None,
                              coin_state=state, last_collected_at=headline_store.last_collected_at(),
                              hidden_roundups=hidden)
+
+
+def list_missing(now: datetime, *, coin: str | None, lane: str | None = None, since: str | None = None,
+                 hide_roundups: bool = False) -> HeadlinesResponse:
+    """The coin list itself is missing (`coin_list`), so no coin can be looked up: a `coin` request lists nothing
+    and names the missing list in `coin_state`; a `long`/`short` request keeps the market-wide items (scope
+    `market-wide`). The universe source's row joins the status rows."""
+    until = iso(now)
+    since = since or iso(now - DEFAULT_PERIOD)
+    rows = sources.status_rows(total=0, covered={}, now=now, rows={
+        sid: r for sid, r in sources.load().items() if r.family in FAMILIES or sid == universe_data.UNIVERSE_SOURCE})
+    items, hidden = ([], 0) if coin else feed(None, lane, since, until, hide_roundups)
+    items = [i.model_copy(update={"pair_scope": "market-wide"}) for i in items if i.scope == "market-wide"]
+    state = None
+    if coin:
+        st, _ = coin_list.state(now)
+        state = HeadlineCoinState(state="source-unavailable" if st == "source-unavailable" else "cannot-be-collected",
+                                  reason=coin_list.REASON, period_start=since, period_end=until, healthy_sources=[],
+                                  unavailable_sources=[])
+    return HeadlinesResponse(generated_at=until, sources=rows, items=items, coin=coin, coin_state=state,
+                             last_collected_at=headline_store.last_collected_at(), hidden_roundups=hidden)
 
 
 def announcement_events(coin_ids: list[str], start: str, end: str) -> list[EventRecord]:

@@ -11,12 +11,13 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from api.analytics.chart_health import chart_health_for_status
-from api.analytics.pair_trading import governance, headlines, supply
+from api.analytics.pair_trading import coin_list, governance, headlines, supply
 from api.analytics.pair_trading import timeline
 from api.data.pair_trading import sources, supply_archive
 from api.data.pair_trading import universe as universe_data
 from api.models.pair_trading.timeline import (DatedEventsBlock, EvidenceResponse, HeadlinesBlock, LegEvidence,
-                                              NarrativeBlock, NarrativeMembership, SupplyBlock, UnlocksBlock)
+                                              NarrativeBlock, NarrativeMembership, SupplyBlock, TimelineRow,
+                                              UnlocksBlock)
 
 WINDOW_DAYS = 90
 DATED_SOURCES = [*timeline.ANNOUNCEMENT_SOURCES, governance.SOURCE_ID, supply.CURATED]
@@ -113,3 +114,33 @@ def leg_evidence(long: str, short: str, *, now: datetime,
     health = chart_health_for_status(status, source="pair_trading_evidence", as_of=_iso(now),
                                      reasons=["source_unavailable"] if down else [])
     return EvidenceResponse(legs=legs, generated_at=_iso(now), sources=tl.sources, chart_health=health)
+
+
+def list_missing(long: str, short: str, *, now: datetime) -> EvidenceResponse:
+    """The coin list itself is missing (`coin_list`): `long`/`short` are the requested symbols; every block of both
+    legs is in the named state (the closed block reasons: the list it depends on is unavailable) and no store is read
+    for a leg."""
+    st, _ = coin_list.state(now)
+    down = st == "source-unavailable"
+    since, until = _iso(now - headlines.DEFAULT_PERIOD), _iso(now)
+    w_start = now.date().isoformat()
+    w_end = (now.date() + timedelta(days=WINDOW_DAYS)).isoformat()
+    legs = [LegEvidence(
+        side=side, coin_id=None, symbol=sym,
+        unlocks=UnlocksBlock(items=[], state=st, reason="source-unavailable", sources=[supply.CURATED]),
+        headlines=HeadlinesBlock(items=[], state=st, reason="source-unavailable" if down else "cannot-be-collected",
+                                 period_start=since, period_end=until, sources=list(headlines.HEADLINE_SOURCES)),
+        supply=SupplyBlock(borrow=[], treasury=[], not_built=[], state=st,
+                           reason="source-unavailable" if down else "not-collected-yet",
+                           sources=list(supply.EVIDENCE_SOURCES)),
+        narrative=NarrativeBlock(items=[], state=st, reason="narrative-list-unavailable",
+                                 sources=["attention-narratives"]),
+        dated_events=DatedEventsBlock(
+            row=TimelineRow(row_id=sym, coin_id=None, symbol=sym, pinned=side, events=[], coverage=[]),
+            window_start=w_start, window_end=w_end, state=st, reason="no-dated-event-in-window",
+            sources=DATED_SOURCES))
+        for sym, side in ((long, "long"), (short, "short"))]
+    health = chart_health_for_status("unavailable" if down else "warning", source="pair_trading_evidence",
+                                     as_of=_iso(now), reasons=["source_unavailable"] if down else [])
+    return EvidenceResponse(legs=legs, generated_at=_iso(now), sources=timeline._sources(now, 0),
+                            chart_health=health)
