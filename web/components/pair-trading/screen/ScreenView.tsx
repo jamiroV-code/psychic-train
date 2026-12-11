@@ -6,7 +6,7 @@ import { CoMoveView } from "@/components/pair-trading/co-movement/CoMoveView";
 import { Group, SegButton } from "@/components/pair-trading/screen/Segmented";
 import { ScreenChart } from "@/components/pair-trading/screen/ScreenChart";
 import { useScreen } from "@/components/pair-trading/screen/ScreenProvider";
-import { VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
+import { VALUE_STATE_PHRASE, formatWhen, valueReason } from "@/lib/pair-trading/format-value-state";
 import {
   captionFor,
   countsLine,
@@ -146,7 +146,7 @@ function Lists({ data }: { data: ScreenResponse }) {
               {g ? "; " : " — "}{VALUE_STATE_PHRASE[st]} {group.length}:{" "}
               {group.map((l, k) => (
                 <span key={lineKey(l)} data-testid={`pt-unavailable-${l.symbol}`} data-state={l.state}>
-                  {k ? ", " : ""}{l.symbol}{l.reason && st !== "no-market-data-source" ? ` (${l.reason})` : ""}
+                  {k ? ", " : ""}{l.symbol}{l.reason && st !== "no-market-data-source" ? ` (${valueReason(l.reason)})` : ""}
                 </span>
               ))}
             </span>

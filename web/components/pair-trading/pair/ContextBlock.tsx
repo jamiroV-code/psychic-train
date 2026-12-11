@@ -1,3 +1,4 @@
+import { valueReason } from "@/lib/pair-trading/format-value-state";
 import { Figure } from "@/components/pair-trading/pair/Figure";
 import { PAST_ONLY, scalingLine } from "@/components/pair-trading/pair/pair-format";
 import type { CorrValue } from "@/lib/types/pair-trading/co-movement";
@@ -18,7 +19,7 @@ function corrText(c: CorrValue): string {
 function Corr({ value, testId, range = false }: { value: Sourced<CorrValue>; testId: string; range?: boolean }) {
   const text = value.value && range ? corrText(value.value) : null;
   if (value.state === "not-covered" && value.reason) {
-    return <span data-testid={testId} data-state={value.state} className="pt-muted">{value.reason}</span>;
+    return <span data-testid={testId} data-state={value.state} className="pt-muted">{valueReason(value.reason)}</span>;
   }
   return <Figure value={asNumber(value)} format={(r) => text ?? two(r)} testId={testId} />;
 }

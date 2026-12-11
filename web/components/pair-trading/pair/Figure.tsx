@@ -1,4 +1,4 @@
-import { VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
+import { VALUE_STATE_PHRASE, formatWhen, valueReason } from "@/lib/pair-trading/format-value-state";
 import type { Sourced } from "@/lib/types/pair-trading/common";
 
 /** One figure: its formatted value, or the plain phrase of its missing state; reason, unit, source and time in the
@@ -8,7 +8,7 @@ export function Figure({ value, format, testId }: {
 }) {
   const shown = value.value !== null ? format(value.value) : VALUE_STATE_PHRASE[value.state];
   const p = value.prov;
-  const title = [value.reason, p?.unit ?? "", p ? `${p.source_label}, ${formatWhen(p.observed_at)}` : "",
+  const title = [valueReason(value.reason), p?.unit ?? "", p ? `${p.source_label}, ${formatWhen(p.observed_at)}` : "",
                  value.unavailable_since ? `unavailable since ${formatWhen(value.unavailable_since)}` : ""]
     .filter(Boolean).join(" · ");
   return (

@@ -13,10 +13,12 @@ no snapshot date).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
+from functools import lru_cache
 
-from api.analytics.attention import narratives
+from api.analytics.attention import discovery, narratives
 from api.analytics.attention.discovery import eligibility, load_config, min_narrative_coins
+from api.analytics.attention import universe as attention_universe
 from api.analytics.attention.universe import load_universe_rows
 from api.data.attention import universe_store
 
@@ -63,3 +65,71 @@ def load(today: date) -> PairUniverse:
     except (OSError, ValueError) as exc:
         nm, err = None, f"{type(exc).__name__}"
     return PairUniverse(reason=reason, as_of=as_of, coins=coins, memberships=nm, narratives_error=err)
+
+
+UNIVERSE_SOURCE = "attention-universe"
+NARRATIVES_SOURCE = "attention-narratives"
+
+
+def internal_success(pu: PairUniverse | None = None) -> dict[str, str | None]:
+    """Last success of the two sources this site does not fetch, as `load` dates them: the snapshot date (None
+    without snapshot rows or under an override) and the narratives file date (None without a list or when the file
+    fails to load). From `pu` when the caller loaded the list; else read here without the eligibility pass."""
+    if pu is not None:
+        return {UNIVERSE_SOURCE: pu.as_of,
+                NARRATIVES_SOURCE: pu.memberships.as_of if pu.memberships is not None else None}
+    return dict(_internal_success(_marks()))
+
+
+def _marks() -> tuple[int, ...]:
+    """Write times of the files the list is built from: snapshot store (index 0), list config, eligibility config
+    (`discovery.json`) and narratives file; a change to any of them invalidates the cached reads."""
+    return tuple(_mtime(p) for p in (universe_store._path(), attention_universe.UNIVERSE_PATH, discovery.CONFIG_PATH,
+                                     narratives.NARRATIVES_PATH))
+
+
+def _mtime(p) -> int:
+    try:
+        return p.stat().st_mtime_ns
+    except OSError:
+        return 0
+
+
+@lru_cache(maxsize=4)
+def _internal_success(marks: tuple[int, ...]) -> tuple[tuple[str, str | None], ...]:
+    """Read once per state of the three files (list config, snapshot store, narratives file)."""
+    return tuple(_read_internal_success().items())
+
+
+def _read_internal_success() -> dict[str, str | None]:
+    rows, reason = load_universe_rows()
+    if not rows:
+        return {UNIVERSE_SOURCE: None, NARRATIVES_SOURCE: None}
+    snap = universe_store.read_latest() if reason == "snapshot" else None
+    as_of = snap.get("date") if isinstance(snap, dict) and isinstance(snap.get("date"), str) else None
+    try:
+        narr = narratives.load_narratives()["as_of"]
+    except (OSError, ValueError):
+        narr = None
+    return {UNIVERSE_SOURCE: as_of, NARRATIVES_SOURCE: narr}
+
+
+UNREADABLE = "unreadable_store"     # closed reason codes (status row and values alike)
+EMPTY = "source_unavailable"
+
+
+def list_failure(today: date) -> tuple[str, str] | None:
+    """(since, reason code) when a snapshot file exists but gives no list: unreadable or no row (`UNREADABLE`), or no
+    coin kept by the list rules (`EMPTY`); since = the file's write time. None otherwise (no file: not collected)."""
+    return _list_failure(today, _marks())
+
+
+@lru_cache(maxsize=4)
+def _list_failure(today: date, marks: tuple[int, ...]) -> tuple[str, str] | None:
+    if not marks[0]:
+        return None
+    since = datetime.fromtimestamp(marks[0] / 1e9, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rows, _ = load_universe_rows()
+    if not rows:
+        return since, UNREADABLE
+    return (since, EMPTY) if not load(today).coins else None

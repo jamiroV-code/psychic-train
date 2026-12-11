@@ -1,0 +1,196 @@
+"""Phase 09 R-5 and R-6 (contracts REF 4, REF 6, AC-20) through the real app.
+
+R-5: the two coin-list sources (`attention-universe`, `attention-narratives`) read the same status row on every route
+that lists them: `ok` with the snapshot date, `unavailable` with `unavailable_since`, the last success and the reason
+after a recorded failure, `not-collected-yet` only when nothing exists.
+R-6: with the universe snapshot store missing, every coin-specific request answers 200 in its own shape and names the
+missing list; a symbol absent from an existing list stays a 404.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, time, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api.analytics.pair_trading import coin_list
+from api.analytics.pair_trading import screen as screen_analytics
+from api.data.attention import universe_store
+from api.data.pair_trading import sources
+from api.main import app
+from api.routers.pair_trading import conditions, headlines, pair, screen, supply, timeline
+from api.routers.pair_trading import universe as universe_router
+from api.tests.pair_trading.conftest import ROWS, SNAPSHOT_DATE
+
+client = TestClient(app)
+NOW = datetime.combine(date.fromisoformat(SNAPSHOT_DATE), time(23, 0), tzinfo=timezone.utc)
+FAILED_AT = "2026-11-16T20:00:00Z"
+INTERNAL = ("attention-universe", "attention-narratives")
+P = "/api/pair-trading"
+ROUTES = [f"{P}/section", f"{P}/universe", f"{P}/identity?symbol=SHIB", f"{P}/screen", f"{P}/screen/co-movement",
+          f"{P}/screen/co-movement/grid?symbol=SHIB", f"{P}/pair?long=SHIB&short=PEPE",
+          f"{P}/pair/activity?long=SHIB&short=PEPE", f"{P}/pair/context?long=SHIB&short=PEPE", f"{P}/conditions",
+          f"{P}/conditions/market", f"{P}/conditions/aggregate-prices", f"{P}/timeline",
+          f"{P}/evidence?long=SHIB&short=PEPE"]
+COIN_ROUTES = [f"{P}/identity?symbol=SHIB", f"{P}/pair?long=SHIB&short=PEPE", f"{P}/pair/activity?long=SHIB&short=PEPE",
+               f"{P}/pair/context?long=SHIB&short=PEPE", f"{P}/screen/co-movement?with=SHIB",
+               f"{P}/screen/co-movement/grid?symbol=SHIB", f"{P}/supply/unlocks?coin=SHIB",
+               f"{P}/supply/unlocks/revisions?coin=SHIB", f"{P}/supply/evidence?coin=SHIB",
+               f"{P}/headlines?coin=SHIB", f"{P}/headlines?long=SHIB&short=PEPE",
+               f"{P}/timeline?long=SHIB&short=PEPE", f"{P}/evidence?long=SHIB&short=PEPE"]
+ROW_KEYS = ("state", "last_success_at", "unavailable_since", "reason")
+
+
+@pytest.fixture
+def fixed_now(seeded, monkeypatch):
+    for mod in (conditions, headlines, pair, screen, supply, timeline, universe_router):
+        monkeypatch.setattr(mod, "_now", lambda: NOW)
+    screen_analytics.clear_cache()
+    yield
+    screen_analytics.clear_cache()
+
+
+def _drop_list():
+    universe_store._path().unlink()
+
+
+def _fail_list():
+    for sid in INTERNAL:
+        sources.record_status(sid, ok=False, at=FAILED_AT, reason="OSError reading the snapshot")
+
+
+def _rows(url: str) -> dict[str, dict]:
+    r = client.get(url)
+    assert r.status_code == 200, (url, r.status_code, r.text[:300])
+    return {s["source_id"]: {k: s[k] for k in ROW_KEYS} for s in r.json()["sources"] if s["source_id"] in INTERNAL}
+
+
+def _break_list(case: str) -> str:
+    """An existing snapshot file that gives no list; returns its write time (the expected `unavailable_since`)."""
+    path = universe_store._path()
+    if case == "unreadable":
+        path.write_text("{not json", encoding="utf-8")
+    else:                                          # a stablecoin and a zero-volume coin: the list rules keep none
+        path.unlink()
+        universe_store.write_snapshot(SNAPSHOT_DATE, [r for r in ROWS if r["symbol"] in ("USDC", "IDLX")])
+    return datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+@pytest.mark.parametrize("case", ["ok", "recorded-failure", "nothing", "unreadable", "no-eligible-coin"])
+def test_coin_list_rows_are_the_same_on_every_route(fixed_now, case):
+    broken_since = None
+    if case == "recorded-failure":
+        _fail_list()
+    elif case == "nothing":
+        _drop_list()
+    elif case in ("unreadable", "no-eligible-coin"):
+        broken_since = _break_list(case)
+    per_route = {url: _rows(url) for url in ROUTES}
+    for url, rows in per_route.items():
+        assert set(rows) == set(INTERNAL), url
+    first = per_route[ROUTES[0]]
+    assert {url: rows for url, rows in per_route.items() if rows != first} == {}, first
+    uni = first["attention-universe"]
+    if case == "ok":
+        assert (uni["state"], uni["last_success_at"], uni["unavailable_since"]) == ("ok", SNAPSHOT_DATE, None)
+        assert first["attention-narratives"]["state"] == "ok"
+    elif case == "recorded-failure":
+        for sid in INTERNAL:
+            assert first[sid]["state"] == "unavailable" and first[sid]["unavailable_since"] == FAILED_AT
+            assert first[sid]["reason"]
+        assert uni["last_success_at"] == SNAPSHOT_DATE
+    elif case == "nothing":
+        assert {sid: first[sid]["state"] for sid in INTERNAL} == dict.fromkeys(INTERNAL, "not-collected-yet")
+    else:
+        want = coin_list.UNREADABLE if case == "unreadable" else coin_list.EMPTY
+        assert (uni["state"], uni["unavailable_since"], uni["reason"]) == ("unavailable", broken_since, want)
+
+
+def _named(node) -> bool:
+    """Some value-state field of the payload (outside `sources`) names the missing list."""
+    if isinstance(node, dict):
+        if node.get("reason") == coin_list.REASON or node.get("reason") == "narrative-list-unavailable":
+            return True
+        return any(_named(v) for k, v in node.items() if k != "sources")
+    if isinstance(node, list):
+        return any(_named(v) for v in node)
+    return False
+
+
+@pytest.mark.parametrize("failed", [False, True], ids=["nothing", "recorded-failure"])
+@pytest.mark.parametrize("url", COIN_ROUTES)
+def test_missing_coin_list_is_a_named_state(fixed_now, url, failed):
+    _drop_list()
+    if failed:
+        _fail_list()
+    r = client.get(url)
+    assert r.status_code == 200, (url, r.text[:300])
+    body = r.json()
+    uni = next(s for s in body["sources"] if s["source_id"] == "attention-universe")
+    if failed:
+        assert (uni["state"], uni["unavailable_since"]) == ("unavailable", FAILED_AT)
+    else:
+        assert (uni["state"], uni["unavailable_since"]) == ("not-collected-yet", None)
+    if "/supply/evidence" in url:                  # closed reason codes: the families carry the named state
+        want = "source-unavailable" if failed else "not-collected-yet"
+        assert {f["state"] for f in body["borrow"] + body["treasury"]} == {want}
+        return
+    no_value_field = ("/supply/unlocks" in url or "/timeline" in url or "/headlines?long" in url
+                      or "co-movement?with" in url)
+    assert no_value_field or _named(body), body
+
+
+@pytest.mark.parametrize("url", [u.replace("SHIB", "NOTALISTEDCOIN") for u in COIN_ROUTES])
+def test_unknown_coin_in_an_existing_list_stays_404(fixed_now, url):
+    r = client.get(url)
+    assert r.status_code == 404, (url, r.status_code, r.text[:200])
+    assert "is not in the Pair Trading list" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("case", ["unreadable", "no-eligible-coin"])
+@pytest.mark.parametrize("url", [f"{P}/identity?symbol=SHIB", f"{P}/pair?long=SHIB&short=PEPE",
+                                 f"{P}/pair/context?long=SHIB&short=PEPE", f"{P}/evidence?long=SHIB&short=PEPE"])
+def test_a_snapshot_file_that_gives_no_list_is_source_unavailable_not_not_collected(fixed_now, url, case):
+    """A store that exists but gives no list is a failure, never `not-collected-yet` (that is: no file at all)."""
+    since = _break_list(case)
+    body = client.get(url).json()
+    uni = next(s for s in body["sources"] if s["source_id"] == "attention-universe")
+    want = coin_list.UNREADABLE if case == "unreadable" else coin_list.EMPTY
+    assert (uni["state"], uni["unavailable_since"], uni["reason"]) == ("unavailable", since, want)
+    states = set()
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("state") in ("not-collected-yet", "source-unavailable") and "source_id" not in node:
+                states.add((node["state"], node.get("reason")))
+                if "unavailable_since" in node:
+                    assert node["unavailable_since"] == since, node
+            for k, v in node.items():
+                if k != "sources":
+                    walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+    walk(body)
+    assert states and all(s == "source-unavailable" for s, _ in states), states
+    if "/evidence" not in url:                     # evidence blocks carry closed reason codes
+        assert ("source-unavailable", want) in states
+
+
+def test_an_eligibility_config_change_is_not_served_from_the_cache(seeded, tmp_path, monkeypatch):
+    """The list-failure read is cached on its files; the eligibility config (`discovery.json`) is one of them."""
+    import os
+    import shutil
+
+    from api.analytics.attention import discovery
+    from api.data.pair_trading import universe as universe_data
+    cfg = tmp_path / "discovery.json"
+    shutil.copyfile(discovery.CONFIG_PATH, cfg)
+    monkeypatch.setattr(discovery, "CONFIG_PATH", cfg)
+    today = NOW.date()
+    assert universe_data.list_failure(today) is None
+    empty = universe_data.PairUniverse(reason="snapshot", as_of=SNAPSHOT_DATE, coins=[], memberships=None)
+    monkeypatch.setattr(universe_data, "load", lambda _today: empty)   # the new rules keep no coin
+    st = cfg.stat()
+    os.utime(cfg, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
+    assert universe_data.list_failure(today)[1] == coin_list.EMPTY

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CollectionStatus, reasonPhrase } from "@/components/pair-trading/status/CollectionStatus";
+import { CollectionStatus } from "@/components/pair-trading/status/CollectionStatus";
+import { reasonPhrase } from "@/lib/pair-trading/format-value-state";
 import { fetchCollection as fetchCollectionDefault } from "@/lib/api/pair-trading/collection";
 import { fetchSection } from "@/lib/api/pair-trading/universe";
 import { SOURCE_STATE_PHRASE, VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";

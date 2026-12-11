@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from api.analytics.pair_trading import co_movement as cm
-from api.analytics.pair_trading import anchors, pair
+from api.analytics.pair_trading import anchors, coin_list, pair
 from api.analytics.pair_trading.anchors import AnchorError
 from api.analytics.pair_trading.screen import BTC_SERIES, cached
 from api.data import cache
@@ -76,6 +76,8 @@ def build_context(long: str, short: str, tf: str | None, window: str | None, wl:
     pair.check_split(wl)
     pu = universe if universe is not None else universe_data.load(pd.Timestamp(now).date())
     lrow, srow = pair.resolve_legs(long, short, pu)
+    if coin_list.missing(pu):
+        return _list_missing(lrow, srow, tf, window, wl, now)
     for row in (lrow, srow):
         if not row.coin_id:
             raise AnchorError("bad", f"{row.symbol} has no CoinGecko id, so it has no stored bars.")
@@ -123,14 +125,7 @@ def _compute(lrow, srow, tf: str, window: str, now: datetime, pu) -> _Core:
         corr_legs = Sourced(value=None, state="unavailable-input", reason=f"leg {srow.symbol}: no returns")
         corr_span = lctx.span(window, 0)
     spread, spread_span = _spread(lrow.symbol, srow.symbol, sl, ss, tf, end, step, rows)
-    ref = cm._Ctx(btc if btc.market is not None else None, btc, tf, now, rows,
-                  missing_reason=f"BTC series ({BTC_SERIES}): {btc.state}")
-    if btc.market is not None and btc.state in CARRIES_VALUE and not btc.frame.empty:
-        n = len(_window(cm.log_returns(btc), ref.end, cm.bars_expected(tf, window), ref.step))
-        reference = Sourced(value=ref.span(window, n), state=btc.state, prov=_prov(btc, ref.end, rows, "window"),
-                            unavailable_since=btc.unavailable_since)
-    else:
-        reference = Sourced(value=None, state="unavailable-input", reason=f"BTC series ({BTC_SERIES}): {btc.state}")
+    reference = _reference(btc, tf, window, now, rows)
     fields = dict(
         generated_at=_iso(now), sources=sources.status_rows(total=2, covered={}, now=now, rows=rows), tf=tf,
         window=window, coverage_rule=cm.COVERAGE_RULE, reference=reference,
@@ -138,6 +133,42 @@ def _compute(lrow, srow, tf: str, window: str, now: datetime, pu) -> _Core:
         pair_spread_vol_per_day=spread, spread_span=spread_span, beta_long=lr.beta_btc.value,
         beta_short=sr.beta_btc.value)
     return _Core(fields, (lr, sr), (lrow.symbol, srow.symbol))
+
+
+def _reference(btc: bar_store.UsdBarSeries, tf: str, window: str, now: datetime, rows) -> Sourced[WindowSpan]:
+    ref = cm._Ctx(btc if btc.market is not None else None, btc, tf, now, rows,
+                  missing_reason=f"BTC series ({BTC_SERIES}): {btc.state}")
+    if btc.market is not None and btc.state in CARRIES_VALUE and not btc.frame.empty:
+        n = len(_window(cm.log_returns(btc), ref.end, cm.bars_expected(tf, window), ref.step))
+        return Sourced(value=ref.span(window, n), state=btc.state, prov=_prov(btc, ref.end, rows, "window"),
+                       unavailable_since=btc.unavailable_since)
+    return Sourced(value=None, state="unavailable-input", reason=f"BTC series ({BTC_SERIES}): {btc.state}")
+
+
+def _list_missing(lrow, srow, tf: str, window: str, wl: float, now: datetime) -> PairContextResponse:
+    """The coin list itself is missing (`coin_list`): the BTC reference as usual, every leg and pair figure in the
+    named state. Only the BTC series is read."""
+    cap = anchors.newest_close(tf, now)
+    start = cap - pd.Timedelta(days=cm.READ_DAYS + 1) - pd.Timedelta(seconds=bar_store.STEP_S[tf])
+    btc = bar_store.read_usd_bars_many([BTC_SERIES], tf, start, cap, now=now)[BTC_SERIES]
+    rows = sources.load()
+    ctx = cm._Ctx(None, btc, tf, now, rows)
+    st, since, why = coin_list.resolve(now)
+
+    def none() -> Sourced:
+        return Sourced(value=None, state=st, reason=why, unavailable_since=since)
+
+    def leg(row) -> ContextLeg:
+        return ContextLeg(symbol=row.symbol, coin_id=None, state=st, reason=why, corr_btc=none(),
+                          corr_btc_7d=none(), corr_btc_90d=none(), beta_btc=none(), residual_vol_per_day=none(),
+                          span=ctx.span(window, 0), quote=None, source_id=None, market=None, fx_source_id=None)
+
+    return PairContextResponse(
+        generated_at=_iso(now), sources=sources.status_rows(total=2, covered={}, now=now, rows=rows), tf=tf,
+        window=window, coverage_rule=cm.COVERAGE_RULE, reference=_reference(btc, tf, window, now, rows),
+        legs=PairContextLegs(long=leg(lrow), short=leg(srow)), corr_legs=none(), corr_legs_span=ctx.span(window, 0),
+        pair_spread_vol_per_day=none(), spread_span=ctx.span(SPREAD_WINDOW, 0), btc_exposure_at_split=none(), wl=wl,
+        beta_long=None, beta_short=None)
 
 
 def _spread(lsym: str, ssym: str, sl: bar_store.UsdBarSeries, ss: bar_store.UsdBarSeries, tf: str,

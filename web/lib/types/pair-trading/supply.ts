@@ -137,7 +137,7 @@ interface Envelope {
 }
 
 export interface SupplyUnlocksResponse extends Envelope {
-  coin_id: string;
+  coin_id: string | null; // null only while the coin list itself is missing
   symbol: string;
   curation: CurationState;
   coverage: ScheduleCoverage;
@@ -150,7 +150,7 @@ export interface SupplyUnlocksResponse extends Envelope {
 }
 
 export interface SupplyRevisionsResponse extends Envelope {
-  coin_id: string;
+  coin_id: string | null; // null only while the coin list itself is missing
   symbol: string;
   first_effective_on: string | null;
   last_archive_on: string | null;
@@ -220,7 +220,7 @@ export interface NotBuiltFamily {
 }
 
 export interface SupplyEvidenceResponse extends Envelope {
-  coin_id: string;
+  coin_id: string | null; // null only while the coin list itself is missing
   symbol: string;
   borrow: BorrowSample[];
   treasury: TreasuryHolding[];

@@ -4,7 +4,7 @@
 // cluster to choose from. Dismissed by Escape or the close button; the caller returns focus to the mark.
 import { useEffect, useRef, type ReactNode } from "react";
 import { BASIS_PHRASE, KIND_PHRASE, basisStyle, dateText, markName, sizeText } from "@/components/pair-trading/timeline/types";
-import { formatWhen } from "@/lib/pair-trading/format-value-state";
+import { formatWhen, valueReason } from "@/lib/pair-trading/format-value-state";
 import type { TimelineEvent } from "@/lib/types/pair-trading/timeline";
 
 export interface TimelineInspectorDrawerProps {
@@ -73,7 +73,7 @@ export function TimelineInspectorDrawer({ events, focusId, who, onPick, onClose 
             <Fact term="Size">
               {sizeText(picked)}
               {picked.record.size && picked.record.size.value === null && picked.record.size.reason && (
-                <span className="pt-muted"> ({picked.record.size.reason})</span>
+                <span className="pt-muted"> ({valueReason(picked.record.size.reason)})</span>
               )}
             </Fact>
           )}

@@ -196,21 +196,38 @@ def _reason_code(raw) -> str | None:
     return sanitize_pair_trading_reason(raw)
 
 
+INTERNAL_SOURCES = ("attention-universe", "attention-narratives")
+
+
 def status_rows(*, total: int, covered: dict[str, int], now: datetime,
                 internal_success: dict[str, str | None] | None = None,
                 rows: dict[str, SourceRow] | None = None) -> list[SourceStatus]:
-    """One `SourceStatus` per registry row, file order. `internal_success` gives the last success of a source this
-    site does not fetch itself (the universe snapshot date)."""
-    internal = internal_success or {}
+    """One `SourceStatus` per registry row, file order; the one status-row builder of every route (R-5).
+
+    A source this site does not fetch itself (`INTERNAL_SOURCES`) takes its last success from the coin list (the
+    universe snapshot date, the narratives file date), resolved here by `universe.internal_success` unless the caller
+    passes `internal_success` from a list it already loaded. A recorded failure of such a source still turns its row
+    `unavailable` with `unavailable_since` and the reason, as for every other source."""
+    rows = load() if rows is None else rows
+    internal = internal_success
+    if internal is None and any(sid in rows for sid in INTERNAL_SOURCES):
+        from api.data.pair_trading import universe as universe_data   # imports the attention stack: load on use
+        internal = universe_data.internal_success()
+    internal = internal or {}
     out = []
-    for sid, row in (load() if rows is None else rows).items():
+    for sid, row in rows.items():
+        st = _read_status(sid) or {}
+        last, since = st.get("last_success_at"), st.get("unavailable_since")
+        reason = _reason_code(st.get("reason"))
         if sid in internal:
-            last, since, st = internal[sid], None, {}
-        else:
-            st = _read_status(sid) or {}
-            last, since = st.get("last_success_at"), st.get("unavailable_since")
+            last = internal[sid] or last
+        if sid == INTERNAL_SOURCES[0] and not since:   # a snapshot file that gives no list (R-5/R-6)
+            from api.data.pair_trading import universe as universe_data
+            failed = universe_data.list_failure(now.date())
+            if failed:
+                since, reason = failed
         out.append(SourceStatus(source_id=sid, label=row.label, family=row.family,
                                 state=_state(row, last, since, now), last_success_at=last,
                                 unavailable_since=since, covered=covered.get(sid, 0), total=total,
-                                reason=_reason_code(st.get("reason"))))
+                                reason=reason))
     return out

@@ -1,0 +1,690 @@
+{
+ "pair": {
+  "generated_at": "2026-11-16T23:00:00Z",
+  "sources": [
+   {
+    "source_id": "attention-universe",
+    "label": "Narrative universe snapshot",
+    "family": "universe",
+    "state": "not-collected-yet",
+    "last_success_at": null,
+    "unavailable_since": null,
+    "covered": 0,
+    "total": 2,
+    "reason": null
+   },
+   {
+    "source_id": "attention-narratives",
+    "label": "Narrative memberships file",
+    "family": "narratives",
+    "state": "not-collected-yet",
+    "last_success_at": null,
+    "unavailable_since": null,
+    "covered": 0,
+    "total": 2,
+    "reason": null
+   }
+  ],
+  "anchor_resolved": {
+   "instant": "2026-11-01T00:00:00Z",
+   "kind": "month",
+   "requested": "month",
+   "rounded": false,
+   "tf": "1h"
+  },
+  "tf": "1h",
+  "wl": 0.5,
+  "n": 1000.0,
+  "ratio": {
+   "times": [
+    "2026-11-01T00:00:00Z",
+    "2026-11-01T01:00:00Z",
+    "2026-11-01T02:00:00Z"
+   ],
+   "values": [
+    null,
+    null,
+    null
+   ],
+   "gaps": []
+  },
+  "inset": {
+   "times": [
+    "2026-11-14T23:15:00Z",
+    "2026-11-14T23:30:00Z",
+    "2026-11-14T23:45:00Z"
+   ],
+   "values": [
+    null,
+    null,
+    null
+   ],
+   "gaps": [],
+   "tf": "15m"
+  },
+  "legs": {
+   "long": {
+    "symbol": "SHIB",
+    "coin_id": null,
+    "state": "not-collected-yet",
+    "reason": "coin list unavailable",
+    "source_id": null,
+    "source_label": null,
+    "market": null,
+    "quote": null,
+    "fx_source_id": null,
+    "fx_observed_at": null,
+    "first_bar": null,
+    "observed_at": null,
+    "unavailable_since": null,
+    "baseline_state": "none",
+    "p0_usd": null,
+    "last_usd": null,
+    "last_at": null,
+    "changes": [
+     null,
+     null,
+     null
+    ]
+   },
+   "short": {
+    "symbol": "PEPE",
+    "coin_id": null,
+    "state": "not-collected-yet",
+    "reason": "coin list unavailable",
+    "source_id": null,
+    "source_label": null,
+    "market": null,
+    "quote": null,
+    "fx_source_id": null,
+    "fx_observed_at": null,
+    "first_bar": null,
+    "observed_at": null,
+    "unavailable_since": null,
+    "baseline_state": "none",
+    "p0_usd": null,
+    "last_usd": null,
+    "last_at": null,
+    "changes": [
+     null,
+     null,
+     null
+    ]
+   }
+  },
+  "ratio_change": {
+   "value": null,
+   "state": "not-collected-yet",
+   "reason": "coin list unavailable",
+   "prov": null,
+   "unavailable_since": null
+  },
+  "fixed_amount_result_usd": {
+   "value": null,
+   "state": "not-collected-yet",
+   "reason": "coin list unavailable",
+   "prov": null,
+   "unavailable_since": null
+  },
+  "fixed_amount_result_fraction": {
+   "value": null,
+   "state": "not-collected-yet",
+   "reason": "coin list unavailable",
+   "prov": null,
+   "unavailable_since": null
+  },
+  "fixed_amount_label_key": "before-costs",
+  "long_change": {
+   "value": null,
+   "state": "not-collected-yet",
+   "reason": "coin list unavailable",
+   "prov": null,
+   "unavailable_since": null
+  },
+  "short_change": {
+   "value": null,
+   "state": "not-collected-yet",
+   "reason": "coin list unavailable",
+   "prov": null,
+   "unavailable_since": null
+  }
+ },
+ "activity": {
+  "generated_at": "2026-11-16T23:00:00Z",
+  "sources": [
+   {
+    "source_id": "attention-universe",
+    "label": "Narrative universe snapshot",
+    "family": "universe",
+    "state": "not-collected-yet",
+    "last_success_at": null,
+    "unavailable_since": null,
+    "covered": 0,
+    "total": 2,
+    "reason": null
+   },
+   {
+    "source_id": "attention-narratives",
+    "label": "Narrative memberships file",
+    "family": "narratives",
+    "state": "not-collected-yet",
+    "last_success_at": null,
+    "unavailable_since": null,
+    "covered": 0,
+    "total": 2,
+    "reason": null
+   }
+  ],
+  "legs": {
+   "long": {
+    "symbol": "SHIB",
+    "coin_id": null,
+    "state": "not-collected-yet",
+    "reason": "coin list unavailable",
+    "rows": [],
+    "other_coingecko_tickers": []
+   },
+   "short": {
+    "symbol": "PEPE",
+    "coin_id": null,
+    "state": "not-collected-yet",
+    "reason": "coin list unavailable",
+    "rows": [],
+    "other_coingecko_tickers": []
+   }
+  }
+ },
+ "context": {
+  "generated_at": "2026-11-16T23:00:00Z",
+  "sources": [
+   {
+    "source_id": "attention-universe",
+    "label": "Narrative universe snapshot",
+    "family": "universe",
+    "state": "not-collected-yet",
+    "last_success_at": null,
+    "unavailable_since": null,
+    "covered": 0,
+    "total": 2,
+    "reason": null
+   },
+   {
+    "source_id": "attention-narratives",
+    "label": "Narrative memberships file",
+    "family": "narratives",
+    "state": "not-collected-yet",
+    "last_success_at": null,
+    "unavailable_since": null,
+    "covered": 0,
+    "total": 2,
+    "reason": null
+   }
+  ],
+  "tf": "1h",
+  "window": "30d",
+  "coverage_rule": "80% of expected returns",
+  "reference": {
+   "value": null,
+   "state": "unavailable-input",
+   "reason": "BTC series (btc-reference): no-market-data-source",
+   "prov": null,
+   "unavailable_since": null
+  },
+  "legs": {
+   "long": {
+    "symbol": "SHIB",
+    "coin_id": null,
+    "state": "not-collected-yet",
+    "reason": "coin list unavailable",
+    "corr_btc": {
+     "value": null,
+     "state": "not-collected-yet",
+     "reason": "coin list unavailable",
+     "prov": null,
+     "unavailable_since": null
+    },
+    "corr_btc_7d": {
+     "value": null,
+     "state": "not-collected-yet",
+     "reason": "coin list unavailable",
+     "prov": null,
+     "unavailable_since": null
+    },
+    "corr_btc_90d": {
+     "value": null,
+     "state": "not-collected-yet",
+     "reason": "coin list unavailable",
+     "prov": null,
+     "unavailable_since": null
+    },
+    "beta_btc": {
+     "value": null,
+     "state": "not-collected-yet",
+     "reason": "coin list unavailable",
+     "prov": null,
+     "unavailable_since": null
+    },
+    "residual_vol_per_day": {
+     "value": null,
+     "state": "not-collected-yet",
+     "reason": "coin list unavailable",
+     "prov": null,
+     "unavailable_since": null
+    },
+    "span": {
+     "start": "2026-10-17T22:00:00Z",
+     "end": "2026-11-16T23:00:00Z",
+     "bars_expected": 720,
+     "bars_used": 0,
+     "first_bar": null
+    },
+    "quote": null,
+    "source_id": null,
+    "market": null,
+    "fx_source_id": null
+   },
+   "short": {
+    "symbol": "PEPE",
+    "coin_id": null,
+    "state": "not-collected-yet",
+    "reason": "coin list unavailable",
+    "corr_btc": {
+     "value": null,
+     "state": "not-collected-yet",
+     "reason": "coin list unavailable",
+     "prov": null,
+     "unavailable_since": null
+    },
+    "corr_btc_7d": {
+     "value": null,
+     "state": "not-collected-yet",
+     "reason": "coin list unavailable",
+     "prov": null,
+     "unavailable_since": null
+    },
+    "corr_btc_90d": {
+     "value": null,
+     "state": "not-collected-yet",
+     "reason": "coin list unavailable",
+     "prov": null,
+     "unavailable_since": null
+    },
+    "beta_btc": {
+     "value": null,
+     "state": "not-collected-yet",
+     "reason": "coin list unavailable",
+     "prov": null,
+     "unavailable_since": null
+    },
+    "residual_vol_per_day": {
+     "value": null,
+     "state": "not-collected-yet",
+     "reason": "coin list unavailable",
+     "prov": null,
+     "unavailable_since": null
+    },
+    "span": {
+     "start": "2026-10-17T22:00:00Z",
+     "end": "2026-11-16T23:00:00Z",
+     "bars_expected": 720,
+     "bars_used": 0,
+     "first_bar": null
+    },
+    "quote": null,
+    "source_id": null,
+    "market": null,
+    "fx_source_id": null
+   }
+  },
+  "corr_legs": {
+   "value": null,
+   "state": "not-collected-yet",
+   "reason": "coin list unavailable",
+   "prov": null,
+   "unavailable_since": null
+  },
+  "corr_legs_span": {
+   "start": "2026-10-17T22:00:00Z",
+   "end": "2026-11-16T23:00:00Z",
+   "bars_expected": 720,
+   "bars_used": 0,
+   "first_bar": null
+  },
+  "pair_spread_vol_per_day": {
+   "value": null,
+   "state": "not-collected-yet",
+   "reason": "coin list unavailable",
+   "prov": null,
+   "unavailable_since": null
+  },
+  "spread_span": {
+   "start": "2026-10-17T22:00:00Z",
+   "end": "2026-11-16T23:00:00Z",
+   "bars_expected": 720,
+   "bars_used": 0,
+   "first_bar": null
+  },
+  "btc_exposure_at_split": {
+   "value": null,
+   "state": "not-collected-yet",
+   "reason": "coin list unavailable",
+   "prov": null,
+   "unavailable_since": null
+  },
+  "wl": 0.5,
+  "beta_long": null,
+  "beta_short": null
+ },
+ "timeline": {
+  "range": {
+   "start": "2026-08-18",
+   "end": "2027-02-14",
+   "default": true,
+   "max_days": 731
+  },
+  "kinds": [
+   "unlock",
+   "listing",
+   "delisting",
+   "governance-vote",
+   "market-wide"
+  ],
+  "rows": [],
+  "market_wide_rows": [],
+  "agenda": [],
+  "counts": {
+   "coins_shown": 0,
+   "coins_with_schedule_nothing_in_range": 0,
+   "coins_without_schedule_source": 0,
+   "coins_schedule_source_unavailable": 0,
+   "hidden_by_filter": 0,
+   "total": 0
+  },
+  "lanes": [
+   {
+    "lane": "conditions",
+    "kinds": [],
+    "state": "ok",
+    "reason": null,
+    "as_of": "2026-11-16T23:00:00Z"
+   },
+   {
+    "lane": "headlines",
+    "kinds": [
+     "listing",
+     "delisting",
+     "market-wide"
+    ],
+    "state": "not-collected-yet",
+    "reason": "not_started",
+    "as_of": null
+   },
+   {
+    "lane": "governance",
+    "kinds": [
+     "governance-vote"
+    ],
+    "state": "ok",
+    "reason": null,
+    "as_of": null
+   },
+   {
+    "lane": "supply",
+    "kinds": [
+     "unlock"
+    ],
+    "state": "ok",
+    "reason": null,
+    "as_of": null
+   }
+  ],
+  "draw_scale_limits": {
+   "measure": "pct_circulating",
+   "lower_pct": 0.05,
+   "upper_pct": 50.0
+  },
+  "conditions_context": null,
+  "generated_at": "2026-11-16T23:00:00Z",
+  "sources": [
+   {
+    "source_id": "attention-universe",
+    "label": "Narrative universe snapshot",
+    "family": "universe",
+    "state": "not-collected-yet",
+    "last_success_at": null,
+    "unavailable_since": null,
+    "covered": 0,
+    "total": 0,
+    "reason": null
+   },
+   {
+    "source_id": "attention-narratives",
+    "label": "Narrative memberships file",
+    "family": "narratives",
+    "state": "not-collected-yet",
+    "last_success_at": null,
+    "unavailable_since": null,
+    "covered": 0,
+    "total": 0,
+    "reason": null
+   }
+  ],
+  "chart_health": {
+   "state": "warning",
+   "reasons": [
+    "not_started"
+   ],
+   "source": "pair_trading_timeline",
+   "as_of": "2026-11-16T23:00:00Z",
+   "fetched_at": null,
+   "reason": "not_started",
+   "upstream_dataset": null,
+   "next_attempt_utc": null
+  }
+ },
+ "evidence": {
+  "legs": [
+   {
+    "side": "long",
+    "coin_id": null,
+    "symbol": "SHIB",
+    "unlocks": {
+     "state": "not-collected-yet",
+     "sources": [
+      "curated-unlock-schedules"
+     ],
+     "items": [],
+     "reason": "source-unavailable"
+    },
+    "headlines": {
+     "state": "not-collected-yet",
+     "sources": [
+      "gdelt-crypto",
+      "rekt-news",
+      "bybit-announcements",
+      "bybit-instrument-changes",
+      "status-kraken",
+      "status-coinbase",
+      "status-solana",
+      "status-base",
+      "status-arbitrum",
+      "status-optimism",
+      "sec-press",
+      "sec-filings",
+      "fed-press",
+      "fed-speeches",
+      "cftc-press",
+      "bls-latest",
+      "ecb-press",
+      "github-releases",
+      "github-advisories",
+      "snapshot-governance"
+     ],
+     "items": [],
+     "period_start": "2026-11-09T23:00:00Z",
+     "period_end": "2026-11-16T23:00:00Z",
+     "reason": "cannot-be-collected"
+    },
+    "supply": {
+     "state": "not-collected-yet",
+     "sources": [
+      "bybit-margin",
+      "coingecko-treasury"
+     ],
+     "borrow": [],
+     "treasury": [],
+     "not_built": [],
+     "reason": "not-collected-yet"
+    },
+    "narrative": {
+     "state": "not-collected-yet",
+     "sources": [
+      "attention-narratives"
+     ],
+     "items": [],
+     "reason": "narrative-list-unavailable"
+    },
+    "dated_events": {
+     "state": "not-collected-yet",
+     "sources": [
+      "bybit-announcements",
+      "bybit-instrument-changes",
+      "snapshot-governance",
+      "curated-unlock-schedules"
+     ],
+     "row": {
+      "row_id": "SHIB",
+      "coin_id": null,
+      "symbol": "SHIB",
+      "source_id": null,
+      "pinned": "long",
+      "events": [],
+      "coverage": []
+     },
+     "window_start": "2026-11-16",
+     "window_end": "2027-02-14",
+     "reason": "no-dated-event-in-window"
+    }
+   },
+   {
+    "side": "short",
+    "coin_id": null,
+    "symbol": "PEPE",
+    "unlocks": {
+     "state": "not-collected-yet",
+     "sources": [
+      "curated-unlock-schedules"
+     ],
+     "items": [],
+     "reason": "source-unavailable"
+    },
+    "headlines": {
+     "state": "not-collected-yet",
+     "sources": [
+      "gdelt-crypto",
+      "rekt-news",
+      "bybit-announcements",
+      "bybit-instrument-changes",
+      "status-kraken",
+      "status-coinbase",
+      "status-solana",
+      "status-base",
+      "status-arbitrum",
+      "status-optimism",
+      "sec-press",
+      "sec-filings",
+      "fed-press",
+      "fed-speeches",
+      "cftc-press",
+      "bls-latest",
+      "ecb-press",
+      "github-releases",
+      "github-advisories",
+      "snapshot-governance"
+     ],
+     "items": [],
+     "period_start": "2026-11-09T23:00:00Z",
+     "period_end": "2026-11-16T23:00:00Z",
+     "reason": "cannot-be-collected"
+    },
+    "supply": {
+     "state": "not-collected-yet",
+     "sources": [
+      "bybit-margin",
+      "coingecko-treasury"
+     ],
+     "borrow": [],
+     "treasury": [],
+     "not_built": [],
+     "reason": "not-collected-yet"
+    },
+    "narrative": {
+     "state": "not-collected-yet",
+     "sources": [
+      "attention-narratives"
+     ],
+     "items": [],
+     "reason": "narrative-list-unavailable"
+    },
+    "dated_events": {
+     "state": "not-collected-yet",
+     "sources": [
+      "bybit-announcements",
+      "bybit-instrument-changes",
+      "snapshot-governance",
+      "curated-unlock-schedules"
+     ],
+     "row": {
+      "row_id": "PEPE",
+      "coin_id": null,
+      "symbol": "PEPE",
+      "source_id": null,
+      "pinned": "short",
+      "events": [],
+      "coverage": []
+     },
+     "window_start": "2026-11-16",
+     "window_end": "2027-02-14",
+     "reason": "no-dated-event-in-window"
+    }
+   }
+  ],
+  "generated_at": "2026-11-16T23:00:00Z",
+  "sources": [
+   {
+    "source_id": "attention-universe",
+    "label": "Narrative universe snapshot",
+    "family": "universe",
+    "state": "not-collected-yet",
+    "last_success_at": null,
+    "unavailable_since": null,
+    "covered": 0,
+    "total": 0,
+    "reason": null
+   },
+   {
+    "source_id": "attention-narratives",
+    "label": "Narrative memberships file",
+    "family": "narratives",
+    "state": "not-collected-yet",
+    "last_success_at": null,
+    "unavailable_since": null,
+    "covered": 0,
+    "total": 0,
+    "reason": null
+   }
+  ],
+  "chart_health": {
+   "state": "warning",
+   "reasons": [
+    "stale-data"
+   ],
+   "source": "pair_trading_evidence",
+   "as_of": "2026-11-16T23:00:00Z",
+   "fetched_at": null,
+   "reason": "stale-data",
+   "upstream_dataset": null,
+   "next_attempt_utc": null
+  }
+ }
+}

@@ -1,6 +1,6 @@
 // Pure helpers for the co-movement tab, columns and drawer (Phase 03 Step CM7; REF 17.3). Every figure is the
 // server's; this file sorts on server numbers, filters by a rectangle in data space and lays out the sparkline.
-import { VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
+import { VALUE_STATE_PHRASE, formatWhen, valueReason } from "@/lib/pair-trading/format-value-state";
 import type { Sourced } from "@/lib/types/pair-trading/common";
 import type { CoMoveRow, CorrValue, WindowSpan } from "@/lib/types/pair-trading/co-movement";
 
@@ -30,7 +30,7 @@ export function fmtVol(v: number): string {
 
 /** The phrase of a missing value with its reason, ISO times in plain UTC. */
 export function statePhrase(v: Sourced<unknown>): string {
-  const reason = v.reason.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z/g, (iso) => formatWhen(iso));
+  const reason = valueReason(v.reason).replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z/g, (iso) => formatWhen(iso));
   return reason ? `${VALUE_STATE_PHRASE[v.state]}, ${reason}` : VALUE_STATE_PHRASE[v.state];
 }
 

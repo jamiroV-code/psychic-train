@@ -19,7 +19,7 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 
-from api.analytics.pair_trading import anchors
+from api.analytics.pair_trading import anchors, coin_list
 from api.analytics.pair_trading.anchors import AnchorError
 from api.analytics.pair_trading.screen import BTC_SERIES, cached, narrative_filter
 from api.data import cache
@@ -290,7 +290,7 @@ def build_co_movement(tf: str | None, window: str | None, narr: list[str], with_
     _validate(tf, window)
     pu = universe if universe is not None else universe_data.load(pd.Timestamp(now).date())
     shown = narrative_filter(pu, narr)
-    if with_symbol is not None and not any(c.symbol == with_symbol for c in pu.coins):
+    if with_symbol is not None and not coin_list.missing(pu) and not any(c.symbol == with_symbol for c in pu.coins):
         raise LegNotFound(f"{with_symbol} is not in the Pair Trading list")
     key = ("co-movement", tf, window, tuple(sorted(narr)), with_symbol, anchors.newest_close(tf, now),
            tuple((c.symbol, c.coin_id) for c in pu.coins), str(cache.cache_root()), str(identity.path()),
@@ -375,6 +375,9 @@ def _compute(tf, window, pu, shown, with_symbol, now) -> CoMoveResponse:
 def build_co_movement_grid(symbol: str, now: datetime, *,
                            universe: universe_data.PairUniverse | None = None) -> CoMoveGridResponse:
     pu = universe if universe is not None else universe_data.load(pd.Timestamp(now).date())
+    if coin_list.missing(pu):
+        coin = coin_list.placeholder(symbol)
+        return coin_list.relabel(_grid(coin, pu, now), now, skip=("btc_vol_per_day",))
     coin = next((c for c in pu.coins if c.symbol == symbol), None)
     if coin is None:
         raise LegNotFound(f"{symbol} is not in the Pair Trading list")

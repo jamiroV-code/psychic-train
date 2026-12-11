@@ -28,6 +28,7 @@ from datetime import datetime
 
 import pandas as pd
 
+from api.analytics.attention import narratives
 from api.analytics.pair_trading import anchors
 from api.analytics.pair_trading.anchors import AnchorError
 from api.data import cache
@@ -66,8 +67,9 @@ def _mtime(p) -> int:
 
 
 def store_token(intervals: tuple[str, ...]) -> tuple:
-    """Changes whenever a bar file of these intervals, a source status, a registry or the universe snapshot is
-    written (newest partition file per series folder: the collector writes there)."""
+    """Changes whenever a bar file of these intervals, a source status, a registry, the universe snapshot or the
+    narratives file (the date on the two coin-list status rows) is written (newest partition file per series folder:
+    the collector writes there)."""
     root = cache.cache_root() / "pair_trading"
     marks: list[int] = []
     for base in {bar_store._base(i) for i in intervals}:
@@ -76,7 +78,8 @@ def store_token(intervals: tuple[str, ...]) -> tuple:
             if files:
                 marks.append(_mtime(files[-1]))
     marks += [_mtime(p) for p in (root / "_status").glob("*.json")]
-    marks += [_mtime(identity.path()), _mtime(sources.path()), _mtime(universe_store._path())]
+    marks += [_mtime(identity.path()), _mtime(sources.path()), _mtime(universe_store._path()),
+              _mtime(narratives.NARRATIVES_PATH)]
     return len(marks), sum(marks), max(marks, default=0)
 
 
