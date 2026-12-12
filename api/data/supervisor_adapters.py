@@ -775,6 +775,7 @@ PAIR_TRADING_CLOSED_CODES: frozenset[str] = frozenset({
     "network_error",
     "http_4xx",
     "http_5xx",
+    "unexpected_format",
     "corrupt_telemetry",
     "unknown_error",
 })

@@ -69,6 +69,7 @@ export const REASON_PHRASE: Record<string, string> = {
   network_error: "network error",
   http_4xx: "request refused (HTTP 4xx)",
   http_5xx: "source server error (HTTP 5xx)",
+  unexpected_format: "unexpected response format",
   corrupt_telemetry: "status file unreadable",
   unknown_error: "unclassified error",
 };

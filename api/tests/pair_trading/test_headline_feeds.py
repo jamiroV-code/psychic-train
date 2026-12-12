@@ -175,7 +175,7 @@ def test_non_sec_host_carries_no_declared_ua(tmp_path, monkeypatch):
 def test_bad_body_is_format_failure_with_a_closed_reason(tmp_path, monkeypatch, body, cause):
     _approve(tmp_path, monkeypatch, "ecb-press")
     res = hf.fetch(_ctx(Ledger()), "ecb-press", client_factory=_client(body=body))
-    assert (res.ok, res.reason, res.format_failed, res.cause) == (False, "source_unavailable", True, cause)
+    assert (res.ok, res.reason, res.format_failed, res.cause) == (False, "unexpected_format", True, cause)
 
 
 def test_oversize_by_content_length_or_stream_is_rejected(tmp_path, monkeypatch):

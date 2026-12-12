@@ -19,8 +19,9 @@ def clock():
 
 
 @pytest.fixture(autouse=True)
-def _setup(monkeypatch):
-    monkeypatch.setenv(cg.KEY_ENV, FAKE_KEY)
+def _setup(request, monkeypatch):
+    if not request.node.get_closest_marker("integration"):     # the owner-run live pin keeps the real Demo key
+        monkeypatch.setenv(cg.KEY_ENV, FAKE_KEY)
     monkeypatch.setattr(st, "DEFAULT_CODEC", FakeCodec())
     monkeypatch.setattr(cp, "_eligible_ids", lambda today: list(IDS))
     approve("coingecko-coin-profile")

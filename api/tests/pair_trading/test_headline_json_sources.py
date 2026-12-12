@@ -53,12 +53,12 @@ def approve(tmp_path, monkeypatch):
     return go
 
 
-def _client(status=200, body=None, calls=None, headers=None):
+def _client(status=200, body=None, calls=None, headers=None, raw=None):
     def handler(request):
         if calls is not None:
             calls.append(request)
-        return httpx.Response(status, content=json.dumps(body).encode() if body is not None else b"",
-                              headers=headers or {})
+        content = raw if raw is not None else json.dumps(body).encode() if body is not None else b""
+        return httpx.Response(status, content=content, headers=headers or {})
     return lambda: httpx.Client(transport=httpx.MockTransport(handler))
 
 
@@ -87,6 +87,22 @@ def test_gdelt_keeps_title_url_time_domain_only(approve):
     assert q["mode"] == "artlist" and q["format"] == "json" and q["maxrecords"] == "75" and q["timespan"] == "15min"
     assert "sourcelang:english" in q["query"] and "cryptocurrency" in q["query"]
     assert ledger.reports == [("api.gdeltproject.org", 200)]
+
+
+# S9 (2026-12-12): GDELT answers a window with no matching article with HTTP 200 and `{}` (no `articles` key);
+# that is an empty result, not a rejected body.
+def test_gdelt_empty_window_is_ok_with_no_records(approve):
+    approve("gdelt-crypto")
+    res = hj.fetch(_ctx(Ledger()), "gdelt-crypto", client_factory=_client(raw=b"{}\n"))
+    assert (res.ok, res.records, res.format_failed) == (True, [], False)
+
+
+def test_gdelt_raw_control_character_in_a_title_is_read(approve):
+    approve("gdelt-crypto")
+    raw = (b'{"articles": [{"url": "https://news.example/a", "title": "Bitcoin\tETF flows rise", '
+           b'"seendate": "20261209T114500Z", "domain": "news.example"}]}')
+    res = hj.fetch(_ctx(Ledger()), "gdelt-crypto", client_factory=_client(raw=raw))
+    assert res.ok and [r["url"] for r in res.records] == ["https://news.example/a"]
 
 
 def test_advisory_rating_and_text_dropped_before_storage(approve):
@@ -124,11 +140,44 @@ def test_snapshot_query_from_reviewed_spaces_and_allow_list(approve):
 
 @pytest.mark.parametrize("sid,body", [("gdelt-crypto", {"nope": []}), ("github-advisories", {"message": "x"}),
                                       ("snapshot-governance", {"errors": [{"message": "x"}]}),
-                                      ("gdelt-crypto", "Please limit requests")])
+                                      ("gdelt-crypto", "Unexpected error")])
 def test_unknown_shape_is_format_failure(approve, sid, body):
     approve(sid)
     res = hj.fetch(_ctx(Ledger()), sid, client_factory=_client(body=body))
-    assert (res.ok, res.reason, res.format_failed, res.cause) == (False, "source_unavailable", True, hj.FORMAT)
+    assert (res.ok, res.reason, res.format_failed, res.cause) == (False, "unexpected_format", True, hj.FORMAT)
+
+
+# S9 review: GDELT throttles with HTTP 200 and a plain-text notice; that is a rate limit (429 handling), not a format.
+@pytest.mark.parametrize("raw", [b"Please limit requests to one every 5 seconds.\n", b"PLEASE LIMIT REQUESTS"])
+def test_gdelt_rate_limit_text_on_200_is_rate_limited(approve, raw):
+    approve("gdelt-crypto")
+    res = hj.fetch(_ctx(Ledger()), "gdelt-crypto", client_factory=_client(raw=raw))
+    assert (res.ok, res.reason, res.format_failed, res.cause, res.status) == (False, "rate_limited", False, "", 200)
+
+
+def test_gdelt_title_quoting_the_notice_is_an_item_not_a_rate_limit(approve):
+    approve("gdelt-crypto")
+    body = {"articles": [{**GDELT["articles"][0], "title": "Exchange says: please limit requests"}]}
+    res = hj.fetch(_ctx(Ledger()), "gdelt-crypto", client_factory=_client(body=body))
+    assert res.ok and [r["title"] for r in res.records] == ["Exchange says: please limit requests"]
+
+
+def test_gdelt_200_notice_switches_it_off_for_a_day_then_recovers(approve):
+    from api.data.pair_trading import headline_store, headlines_jobs
+
+    approve("gdelt-crypto")
+    t, bodies, calls, st = [NOW], [b"Please limit requests to one every 5 seconds."], [], []
+    fetch = lambda c: hj.fetch(c, "gdelt-crypto", client_factory=_client(raw=bodies[-1], calls=calls))  # noqa: E731
+    ctx = collector.Context(clock=lambda: t[0], sleep=lambda s: None, ledger=Ledger(),
+                            record_status=lambda sid, **kw: st.append(kw["reason"] if not kw["ok"] else "ok"),
+                            fetchers={"gdelt-crypto": fetch})
+    job = next(j for j in headlines_jobs.collector_jobs() if j.name == "gdelt-crypto")
+    assert not job.run(ctx).ok and headline_store.disabled("gdelt-crypto")["reason"] == "rate_limited"
+    t[0] = NOW + headline_store.DISABLED_RETRY_S - 1
+    assert job.run(ctx).notice and len(calls) == 1
+    t[0], bodies[-1] = NOW + headline_store.DISABLED_RETRY_S, json.dumps(GDELT).encode()
+    assert job.run(ctx).ok and len(calls) == 2
+    assert st == ["rate_limited", "rate_limited", "ok"]
 
 
 def test_sec_submissions_shape():

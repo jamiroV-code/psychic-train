@@ -32,9 +32,10 @@ def clock():
 
 
 @pytest.fixture(autouse=True)
-def _setup(monkeypatch, isolated_cache):
+def _setup(request, monkeypatch, isolated_cache):
     screen.clear_cache()
-    monkeypatch.setenv(cg.KEY_ENV, FAKE_KEY)
+    if not request.node.get_closest_marker("integration"):     # the owner-run live pin keeps the real Demo key
+        monkeypatch.setenv(cg.KEY_ENV, FAKE_KEY)
     monkeypatch.setattr(st, "DEFAULT_CODEC", FakeCodec())
     monkeypatch.setattr(row2, "_eligible_ids", lambda today: list(IDS))
     yield

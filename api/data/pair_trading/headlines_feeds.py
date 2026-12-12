@@ -25,6 +25,7 @@ from api.data.pair_trading import headlines_xml as hx
 log = logging.getLogger(__name__)
 UA_ENV = "SEC_EDGAR_USER_AGENT"
 UA_MISSING = "user-agent-missing"
+REJECTED = "unexpected_format"                  # closed reason of a body without the recorded shape (S9)
 UA_HOSTS = frozenset({"www.sec.gov", "data.sec.gov", "www.bls.gov", "www.cftc.gov"})   # CFTC: D-P05b-3
 STOP_REASONS = (ab.HALTED, ab.RATE_LIMITED, ab.BUDGET_EXHAUSTED)
 REPOS = ("bitcoin/bitcoin", "ethereum/go-ethereum", "anza-xyz/agave", "OffchainLabs/nitro", "MystenLabs/sui",
@@ -148,7 +149,7 @@ def gated_fetch(ctx, source_id: str, host: str, url: str, *, method: str = "GET"
                     body = _read_capped(r)
                 except hx.FeedRejected as exc:
                     log.warning("headlines: %s body rejected (%s)", source_id, exc.cause)
-                    return Got(False, ab.FORMAT, 1, status, None, kept, exc.cause)
+                    return Got(False, REJECTED, 1, status, None, kept, exc.cause)
                 return Got(True, "", 1, status, body, kept)
         except httpx.TimeoutException:
             return Got(False, ab.TIMED_OUT, 1)
@@ -209,7 +210,7 @@ def fetch(ctx, source_id: str, *, client_factory: Callable[[], httpx.Client] | N
             recs = hx.parse(got.body)
         except hx.FeedRejected as exc:
             log.warning("headlines: %s body rejected (%s)", source_id, exc.cause)
-            out.ok, out.reason, out.format_failed = False, out.reason or ab.FORMAT, True
+            out.ok, out.reason, out.format_failed = False, out.reason or REJECTED, True
             out.cause = out.cause or exc.cause
             continue
         tag = [feed.tags[i]] if feed.tags else None
