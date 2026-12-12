@@ -8,6 +8,7 @@ manifest. Nothing here writes.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import date, datetime, timezone
 
 from api.analytics.pair_trading import coin_list, unlock_measures, unlock_revisions
@@ -69,9 +70,15 @@ def _curation(latest: Snapshot | None, used: Snapshot | None) -> CurationState:
 
 
 def _coverage(used: Snapshot | None) -> ScheduleCoverage:
+    return coverage_of(used, used is not None and sources.permits(CURATED, "display"))
+
+
+def coverage_of(used: Snapshot | None, permitted: bool) -> ScheduleCoverage:
+    """Pure mapper (PVL PV-1): the coverage of the newest effective snapshot, given whether the curated source may
+    be displayed."""
     prov = Provenance(source_id=CURATED, source_label=_CURATED_LABEL,
                       observed_at=f"{used.day.isoformat()}T00:00:00Z" if used else None, fetched_at=None)
-    if used is None or not sources.permits(CURATED, "display"):
+    if used is None or not permitted:
         return ScheduleCoverage(state="no-schedule-in-source", covered_from=None, covered_to=None, prov=prov)
     status = used.entry.get("status")
     state = {"has-schedule": "has-schedule", "continuous-emission": "zero-events"}.get(status, "no-schedule-in-source")
@@ -138,7 +145,7 @@ def unlocks(coin_id: str | None, symbol: str, now: datetime, *, window_days: int
                     checked_at=ev["checked_at"], schedule_recorded_on=rec_day,
                     issuance_per_year_calculated=figure, label=fig.label))
                 continue
-            amount = ev.get("tokens") or ev.get("tokens_per_year")
+            amount = unlock_amount(ev)
             m, inputs = unlock_measures.compute(amount, s_in, p_in)
             if kind == "continuous-emission":
                 rates.append(EmissionRate(
@@ -213,6 +220,34 @@ def coverage(now: datetime, symbols: dict[str, str]) -> SupplyCoverageResponse:
         generated_at=_iso(now), sources=status_rows(now))
 
 
+def dated_unlock(ev: Mapping) -> bool:
+    """A curated row the Timeline draws as a dated unlock: not a rate row, not a continuous emission."""
+    return ev.get("kind") not in (RATE_KIND, "continuous-emission")
+
+
+def unlock_amount(ev: Mapping) -> str | None:
+    """The amount the size measures use: the stated tokens, else the yearly amount."""
+    return ev.get("tokens") or ev.get("tokens_per_year")
+
+
+def unlock_record(coin_id: str, ev: Mapping, *, size: Sourced[float] | None, revision: str | None,
+                  recorded_on: str) -> EventRecord | None:
+    """Pure mapper (PVL PV-1): one curated event row to its Timeline `EventRecord`, None when its date does not parse.
+    `ev` holds the curated fields `event_id`, `date`, `date_precision`, `end`, `source_published_on` and
+    `checked_at`; `recorded_on` is the archive day of the snapshot used. `unlock_events` and the Timetable v2 read
+    model (which reads each archive file once) both build their records here."""
+    s = _start(ev)
+    if s is None:
+        return None
+    return EventRecord(
+        id=f"{coin_id}:{ev['event_id']}", kind="unlock", coin_id=coin_id,
+        date_precision=ev["date_precision"], start=s.isoformat(), end=ev.get("end"),
+        announced_at=ev.get("source_published_on"), scheduled_for=s.isoformat(), observed_at=ev["checked_at"],
+        size=size, size_measure="pct_circulating", revision=revision,
+        prov=Provenance(source_id=CURATED, source_label=_CURATED_LABEL, observed_at=f"{recorded_on}T00:00:00Z",
+                        fetched_at=None))
+
+
 def unlock_events(coin_ids, start: str, end: str, *, now: datetime | None = None) -> list[EventRecord]:
     """Dated unlock events overlapping `[start, end]` (REF 11.4): ids equal `/supply/unlocks` ids; size =
     `pct_circulating` with its named state; `revision` = the newest revision recorded for that id."""
@@ -221,21 +256,17 @@ def unlock_events(coin_ids, start: str, end: str, *, now: datetime | None = None
     out = []
     for cid in coin_ids:
         r = unlocks(cid, cid, now)
-        latest_change: dict[str, str] = {}
-        for rev in unlock_revisions.history(cid, now).revisions:      # newest first
-            latest_change.setdefault(rev.id, rev.change)
+        latest_change = unlock_revisions.newest_changes(unlock_revisions.history(cid, now).revisions)
         for e in r.events:
             s = _start({"date": e.date, "date_precision": e.date_precision})
             last = date.fromisoformat(e.end) if e.end else s
             if s is None or last < lo or s > hi:
                 continue
-            out.append(EventRecord(
-                id=e.id, kind="unlock", coin_id=cid,
-                date_precision=e.date_precision, start=s.isoformat(), end=e.end,
-                announced_at=e.source_published_on, scheduled_for=s.isoformat(), observed_at=e.checked_at,
-                size=e.pct_circulating, size_measure="pct_circulating", revision=latest_change.get(e.id),
-                prov=Provenance(source_id=CURATED, source_label=_CURATED_LABEL,
-                                observed_at=f"{e.schedule_recorded_on}T00:00:00Z", fetched_at=None)))
+            out.append(unlock_record(cid, {"event_id": e.event_id, "date": e.date, "date_precision": e.date_precision,
+                                           "end": e.end, "source_published_on": e.source_published_on,
+                                           "checked_at": e.checked_at},
+                                     size=e.pct_circulating, revision=latest_change.get(e.id),
+                                     recorded_on=e.schedule_recorded_on))
     return out
 
 

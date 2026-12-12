@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -71,7 +72,11 @@ def _space(coin_id: str, raw) -> Space:
 
 
 def load_spaces(p: Path | None = None) -> SpaceMap:
-    doc = json.loads((p or path()).read_text(encoding="utf-8"))
+    return spaces_from(json.loads((p or path()).read_text(encoding="utf-8")))
+
+
+def spaces_from(doc) -> SpaceMap:
+    """Pure parser (PVL PV-1): the parsed map file to a `SpaceMap`; `SpaceMapError` names the defect."""
     if not isinstance(doc, dict) or doc.get("status") not in ("proposed", "reviewed") \
             or not isinstance(doc.get("spaces"), dict):
         raise SpaceMapError("governance space map needs status proposed|reviewed and a spaces object")
@@ -126,6 +131,27 @@ def _space_owner(coin_ids, m: SpaceMap) -> dict[str, str]:
     return {s.space_id: cid for cid in coin_ids for s in space_for(cid, m)}
 
 
+def vote_space(it: Mapping) -> str | None:
+    """Pure mapper: the Snapshot space of a stored proposal item (its source tag), None when it is not a dated
+    Snapshot proposal (another source, or no period)."""
+    if it.get("publisher_id") != SOURCE_ID or not it.get("starts_at") or not it.get("ends_at"):
+        return None
+    return next((str(t.get("matched_text") or "").strip().lower() for t in it.get("coins") or []
+                 if t.get("rule") == "source-tag"), None)
+
+
+def vote_record(it: Mapping, coin: str) -> EventRecord:
+    """Pure mapper (PVL PV-1): a stored Snapshot proposal of `coin`'s verified space to its Timeline record.
+    `vote_events` and the Timetable v2 read model both build their records here."""
+    return EventRecord(
+        id=it["id"], kind="governance-vote", coin_id=coin, date_precision="instant", start=it["starts_at"],
+        end=it["ends_at"], announced_at=it["published_at"], scheduled_for=it["starts_at"],
+        observed_at=it["ends_at"] if it.get("source_state") == "closed" else None, size=None,
+        size_measure=None, revision=None,
+        prov=Provenance(source_id=SOURCE_ID, source_label=it.get("publisher_label") or "Snapshot",
+                        observed_at=it["published_at"], fetched_at=it.get("first_seen_at")))
+
+
 def vote_events(coin_ids, start: str, end: str, *, m: SpaceMap | None = None) -> list[EventRecord]:
     """One record per stored Snapshot proposal of a verified space whose open period overlaps `[start, end]` by any
     part. `id` == the stored item id (title and link are looked up by it). `observed_at` = period end once the
@@ -135,20 +161,11 @@ def vote_events(coin_ids, start: str, end: str, *, m: SpaceMap | None = None) ->
     lo, hi = _bound(start, end=False), _bound(end, end=True)
     out = []
     for it in headline_store.read(lane="protocol"):
-        if it.get("publisher_id") != SOURCE_ID or not it.get("starts_at") or not it.get("ends_at"):
-            continue
-        space = next((str(t.get("matched_text") or "").strip().lower() for t in it.get("coins") or []
-                      if t.get("rule") == "source-tag"), None)
-        coin = owner.get(space or "")
+        space = vote_space(it)
+        coin = owner.get(space or "") if space is not None else None
         if coin is None or _t(it["starts_at"]) > hi or _t(it["ends_at"]) < lo:
             continue
-        out.append(EventRecord(
-            id=it["id"], kind="governance-vote", coin_id=coin, date_precision="instant", start=it["starts_at"],
-            end=it["ends_at"], announced_at=it["published_at"], scheduled_for=it["starts_at"],
-            observed_at=it["ends_at"] if it.get("source_state") == "closed" else None, size=None,
-            size_measure=None, revision=None,
-            prov=Provenance(source_id=SOURCE_ID, source_label=it.get("publisher_label") or "Snapshot",
-                            observed_at=it["published_at"], fetched_at=it.get("first_seen_at"))))
+        out.append(vote_record(it, coin))
     return sorted(out, key=lambda r: (r.start, r.id))
 
 
