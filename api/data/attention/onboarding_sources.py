@@ -127,13 +127,19 @@ def identity(points: list, volume, *, min_days: int = trends_groups.IDENTITY_MIN
             if count >= min_days else None), count
 
 
-def fetch_wiki_page(title: str, *, client: httpx.Client) -> tuple[dict | None, str]:
+def fetch_wiki_page(title: str, *, client: httpx.Client, sleep=time.sleep) -> tuple[dict | None, str]:
     """REST summary of `title`, redirects followed: ({canonical, type, description, extract}, "ok"),
     (None, "none") on 404, (None, "capped") on 429, (None, "unavailable") otherwise."""
+    from api.data.attention import http_retry
+
     url = WIKI_SUMMARY_URL.format(title=quote(title.replace(" ", "_"), safe=""))
     try:
-        resp = client.get(url, headers={"User-Agent": wikipedia.USER_AGENT}, timeout=WIKI_TIMEOUT_S,
-                          follow_redirects=True)
+        resp = http_retry.get_with_retry(
+            client, url, sleep=sleep, retries=getattr(wikipedia.PACER, "retries", 0),
+            base=wikipedia.BACKOFF_BASE_SECONDS, timeout=WIKI_TIMEOUT_S, pacer=wikipedia.PACER,
+            headers={"User-Agent": wikipedia.USER_AGENT}, retry_after_cap=wikipedia.RETRY_AFTER_CAP_SECONDS,
+            retry_statuses=getattr(wikipedia.PACER, "retry_statuses", (429,)), follow_redirects=True,
+        )
         if resp.status_code == 404:
             return None, "none"
         if resp.status_code == 429:
@@ -141,18 +147,30 @@ def fetch_wiki_page(title: str, *, client: httpx.Client) -> tuple[dict | None, s
         if resp.status_code != 200:
             return None, "unavailable"
         body = resp.json()
-        titles = body.get("titles") if isinstance(body.get("titles"), dict) else {}
-        canonical = titles.get("normalized") or titles.get("canonical") or body.get("title") or ""
-        return {"canonical": str(canonical).replace("_", " ")[:200], "type": str(body.get("type") or "other"),
+        if not isinstance(body, dict):
+            return None, "unavailable"
+        page_type = body.get("type")
+        titles = body.get("titles")
+        if not isinstance(page_type, str) or not page_type.strip() or not isinstance(titles, dict):
+            return None, "unavailable"
+        canonical = titles.get("normalized") or titles.get("canonical") or ""
+        if not isinstance(canonical, str) or not canonical.strip():
+            return None, "unavailable"
+        return {"canonical": canonical.replace("_", " ")[:200], "type": page_type,
                 "description": str(body.get("description") or "")[:TEXT_MAX],
                 "extract": str(body.get("extract") or "")[:TEXT_MAX]}, "ok"
     except Exception:  # noqa: BLE001 - fail closed
         return None, "unavailable"
 
 
-def fetch_pageview_days(symbol: str, title: str, *, client: httpx.Client, today: date, sleep=time.sleep) -> tuple[int, str]:
-    """How many daily pageview points the article has (0 when none): (days, state)."""
+def fetch_pageview_days(symbol: str, title: str, *, client: httpx.Client, today: date,
+                        sleep=time.sleep) -> tuple[int | None, str]:
+    """How many daily pageview points the article has (`None` when unavailable): (days, state)."""
     s = wikipedia.fetch_series(symbol, title, client=client, today=today, sleep=sleep)
     if s.state == "capped":
         return 0, "capped"
-    return len(s.points), "ok" if s.points else s.state
+    if s.points:
+        return len(s.points), "ok"
+    if s.state == "unavailable":
+        return None, "unavailable"
+    return 0, s.state

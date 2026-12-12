@@ -230,3 +230,25 @@ def test_migration_crash_part_way_keeps_three_a_day():
     all_recs = first_two + rest
     days = [st.parse_iso(st.load(x["id"])["telegram"]["deliver_after"]).astimezone(BXL).date().isoformat() for x in all_recs]
     assert days == ["2026-12-08", "2026-12-08", "2026-12-08", "2026-12-09", "2026-12-09"]
+
+
+def test_migrated_record_wikipedia_title_uses_fixed_rule():
+    clock = f.Clock(_bxl(2026, 12, 8, 7, 50))
+    aptos_page = {
+        "canonical": "Aptos (blockchain)",
+        "type": "standard",
+        "description": "Layer 1 blockchain",
+        "extract": "Aptos is a Layer 1 proof-of-stake blockchain.",
+    }
+    r = f.runner("live", api=f.FakeApi(), clock=clock)
+    r.d.fetch_wiki = lambda t: aptos_page if t == "Aptos (blockchain)" else None
+    prop = f.coin_proposal()
+    prop["wikipedia_title"] = "Aptos (blockchain)"
+    rec = f.legacy_record("held", symbol="APT", coingecko_id="aptos", name="Aptos",
+                          created=_bxl(2026, 12, 1, 8, 0), proposal=prop)
+    r.sweep(PassResult())
+    loaded = st.load(rec["id"])
+    assert loaded["state"] == "proposed"
+    assert loaded["proposal"]["wikipedia_title"] == "Aptos (blockchain)"
+    assert "wikipedia-ok" in loaded["validation"]["flags"]
+

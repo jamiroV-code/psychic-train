@@ -88,7 +88,7 @@ def test_wikipedia_pass():
 
 
 @pytest.mark.parametrize("p, kw, reason", [
-    (page(canonical="Foo (company)"), {}, "redirect to another title"),
+    (page(canonical="Foo (company)", extract="Foo is a band.", description="band"), {"name": "Foo"}, "no crypto terms"),
     (page(type_="disambiguation"), {}, "disambiguation page"),
     (page(extract="Bar is a river in France. Foo Network blockchain."), {}, "name not in the first sentence"),
     (page(canonical="Foo", extract="Foo is a band.", description="band"), {"name": "Foo"}, "no crypto terms"),

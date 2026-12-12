@@ -48,6 +48,7 @@ class Deps:
     alert: Callable[[str], None] = lambda text: None
     fetch_detail: Callable[[str], dict | None] = lambda coin_id: None
     fetch_wiki: Callable[[str], dict | None] = lambda title: None
+    fetch_wiki_state: Callable[[str], str] = lambda title: "ok"
     trends_verdict: Callable[[str, str, str], str] = lambda symbol, kind, value: "untested"
     clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
     # Re-reads the settings file when it changes (the bot passes llm_onboarding_settings.current); None = fixed.
@@ -199,7 +200,8 @@ class Runner:
             placed=set(web_queries.placed_symbols()), site_class=self.site_class(symbol, coingecko_id),
             hint_ids={h for h in hint_ids if h}, keywords=km, owner_trends=set(owner_km.entries) if owner_km else set(),
             wiki_titles={k: v for k, v in wiki.items() if v}, owner_wiki=set(owner_wiki),
-            wiki_page=self.d.fetch_wiki, trends_verdict=self.d.trends_verdict)
+            wiki_page=self.d.fetch_wiki, trends_verdict=self.d.trends_verdict,
+            wiki_state=self.d.fetch_wiki_state)
 
     def site_class(self, symbol: str, coingecko_id: str) -> str:
         led, _ = onboarding_store.read_ledger()
@@ -308,6 +310,8 @@ class Runner:
         res = PassResult()
         started_at = st.now_iso(self.now())
         try:
+            from api.data.attention import wikipedia
+            wikipedia.set_hourly_cap(self.s.wikimedia_hourly_cap)
             if self.s.mode == "off":
                 res.reason = "mode off"
                 res.outcome = "mode_off"
@@ -663,6 +667,7 @@ class Runner:
         return out[:slots]
 
     def coins(self, res: PassResult) -> str | None:
+        gate_noted = False
         for cid, sym, entry in self.eligible(res=res):
             self.beat()
             detail = self.d.fetch_detail(cid)
@@ -676,6 +681,9 @@ class Runner:
                 continue
             wiki_title = ctx.wiki_titles.get(sym) or name
             page = self.d.fetch_wiki(wiki_title)
+            if not gate_noted and self.d.fetch_wiki_state(wiki_title) == "gate_closed":
+                res.note_key(K.stop_gate_closed)
+                gate_noted = True
             km = ctx.keywords
             from api.data.attention import trends_candidates
             groups = trends_candidates.candidate_groups(sym, (km.entries.get(sym) if km else None),

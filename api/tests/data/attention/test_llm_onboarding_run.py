@@ -561,6 +561,46 @@ def test_record_carries_ledger_day_and_attempt():
     assert doc["last"]["attempt"] == 2
 
 
+# --- Wikimedia gate integration in pass (WP4 step 38, AC-A9, AC-A1) -----------------------------------------------
+
+def test_whole_pass_runs_under_pacer_zero(monkeypatch):
+    from api.data.attention import llm_onboarding_bot as bot
+    from api.data.attention import llm_onboarding_telegram as tg
+    from api.data.attention import wikipedia
+
+    seen = []
+    monkeypatch.setattr(wikipedia, "set_hourly_cap", lambda n: seen.append(n), raising=True)
+    r = f.runner("live", client=f.FakeClient(), api=f.FakeApi(), wikimedia_hourly_cap=250)
+    r.run_daily()
+    assert seen == [250]
+
+    b = bot.Bot(runner=r, ctx=tg.Ctx(runner=r, api=r.d.api, chat_id=f.CHAT, owner_user_id=f.OWNER), pid=111)
+    b.tick()
+    assert seen[-1] == 250
+
+
+def test_stop_gate_closed_is_noted_once_per_pass():
+    from api.data.attention import llm_onboarding_record as rec_mod
+
+    f.approve_definitions("layer-1", "defi")
+    f.write_ledger({
+        "c1": f.ledger_entry("C1XX", first_seen="2026-10-01"),
+        "c2": f.ledger_entry("C2XX", first_seen="2026-10-02"),
+    })
+    p1 = {**f.coin_proposal(), "symbol": "C1XX", "coingecko_id": "c1", "wikipedia_title": "C1"}
+    p2 = {**f.coin_proposal(), "symbol": "C2XX", "coingecko_id": "c2", "wikipedia_title": "C2"}
+    r = f.runner("live", client=f.FakeClient([p1, p2]), api=f.FakeApi())
+    r.d.fetch_detail = lambda cid: {"name": cid.upper(), "description": "Qqqx is a Layer 1 blockchain for apps", "categories": []}
+    r.d.fetch_wiki = lambda title: None
+    r.d.fetch_wiki_state = lambda title: "gate_closed"
+    res = PassResult()
+    r.coins(res)
+    assert res.skip_counts.get("stop:gate_closed") == 1
+    assert "stop:gate_closed" not in res.stops
+    assert rec_mod.K.is_valid("stop:gate_closed")
+
+
+
 
 
 

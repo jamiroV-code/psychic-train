@@ -296,7 +296,7 @@ def build(env=None) -> Bot:
     """Wire the real dependencies from the environment (keys come from the launcher, never from files here)."""
     import httpx
 
-    from api.data.attention import coingecko_attention, llm_client, llm_onboarding_settings, onboarding_sources
+    from api.data.attention import coingecko_attention, llm_client, llm_onboarding_settings, onboarding_sources, wikipedia
     from api.data.attention.llm_onboarding_run import Deps, Runner
     from api.data.telegram_notifier import TelegramBotApi
 
@@ -307,6 +307,7 @@ def build(env=None) -> Bot:
         raise SystemExit("narrative bot: TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set")
     owner = (env.get("TELEGRAM_OWNER_USER_ID") or "").strip() or chat
     settings, alert_flag = llm_onboarding_settings.safe_load()
+    wikipedia.set_hourly_cap(settings.wikimedia_hourly_cap)
     api = TelegramBotApi(token)
 
     def alert(text: str) -> None:
@@ -319,13 +320,20 @@ def build(env=None) -> Bot:
         with httpx.Client(timeout=20.0, follow_redirects=False) as c:
             return coingecko_attention.fetch_coin_detail(coin_id, client=c)[0]
 
+    wiki_states: dict[str, str] = {}
+
     def fetch_wiki(title: str) -> dict | None:
         with httpx.Client(timeout=20.0, follow_redirects=True) as c:
-            return onboarding_sources.fetch_wiki_page(title, client=c)[0]
+            page, state = onboarding_sources.fetch_wiki_page(title, client=c)
+            if state == "unavailable" and getattr(wikipedia.PACER, "closed", False):
+                state = "gate_closed"
+            wiki_states[title] = state
+            return page
 
     deps = Deps(settings=settings, settings_loader=llm_onboarding_settings.current,
                 client=llm_client.LlmClient(settings, env=env), api=api, chat_id=chat,
                 alert=alert, fetch_detail=fetch_detail, fetch_wiki=fetch_wiki,
+                fetch_wiki_state=lambda title: wiki_states.get(title, "ok"),
                 trends_verdict=campaign_trends_verdict())
     runner = Runner(deps)
     return Bot(runner=runner, ctx=tg.Ctx(runner=runner, api=api, chat_id=chat, owner_user_id=owner))

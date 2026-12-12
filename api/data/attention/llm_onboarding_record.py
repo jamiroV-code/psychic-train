@@ -122,6 +122,8 @@ class K:
     stop_neuron_cap = "stop:neuron_cap"
     stop_provider_limit = "stop:provider_limit"
     stop_no_provider = "stop:no_provider"
+    # Step 39: Wikimedia gate closed note key
+    stop_gate_closed = "stop:gate_closed"
 
     STOP_REASONS = {
         "budget-exhausted": stop_budget,

@@ -238,3 +238,21 @@ def test_keyword_rules():
     assert not va.validate_keyword(bad, kpack, owner_keywords=[], other_keywords=set()).ok
     bad["keywords"] = []
     assert not va.validate_keyword(bad, kpack, owner_keywords=[], other_keywords=set()).ok
+
+
+# --- V7 fetch_state (WP4 step 35, AC-A8) --------------------------------------------------------------------------
+
+def test_v7_unavailable_fetch_reads_request_failed_not_no_article():
+    c = ctx(wiki_page=lambda t: None, wiki_state=lambda t: "unavailable")
+    v = va.validate_coin(answer(), pack(), c)
+    assert v.ok and v.proposal["wikipedia_title"] is None
+    assert any("request failed" in d for d in v.dropped_parts)
+    assert not any("no article" in d for d in v.dropped_parts)
+
+
+def test_v7_capped_fetch_reads_rate_limited():
+    c = ctx(wiki_page=lambda t: None, wiki_state=lambda t: "capped")
+    v = va.validate_coin(answer(), pack(), c)
+    assert v.ok and v.proposal["wikipedia_title"] is None
+    assert any("rate limited" in d for d in v.dropped_parts)
+

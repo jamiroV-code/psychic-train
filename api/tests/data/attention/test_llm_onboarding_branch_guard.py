@@ -183,3 +183,9 @@ def test_negative_fixture_silent_skip_fails():
     violations = scan_function_source(bad_fn, "bad_stage")
     assert len(violations) == 1
     assert "continue without adjacent key call" in violations[0]
+
+
+def test_registry_cross_check_includes_stop_gate_closed():
+    assert K.stop_gate_closed == "stop:gate_closed"
+    assert K.is_valid("stop:gate_closed")
+

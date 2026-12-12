@@ -58,6 +58,7 @@ class CoinContext:
     owner_wiki: set[str]                   # symbols the owner wiki file lists
     wiki_page: Callable[[str], dict | None] = lambda title: None
     trends_verdict: Callable[[str, str, str], str] = lambda symbol, kind, value: "untested"
+    wiki_state: Callable[[str], str] = lambda title: "ok"
 
 
 def _norm(text: str) -> str:
@@ -225,7 +226,8 @@ def validate_coin(answer, pack: dict, ctx: CoinContext) -> Validation:
             v.dropped_parts.append("wikipedia: already decided")
         else:
             taken = {title_key(t): s for s, t in ctx.wiki_titles.items() if t}
-            verdict = wiki_verdict(ctx.symbol, title, ctx.wiki_page(title), taken=taken, pageview_days=0, min_days=0)
+            verdict = wiki_verdict(ctx.symbol, ctx.name or title, ctx.wiki_page(title), taken=taken,
+                                   pageview_days=0, min_days=0, fetch_state=ctx.wiki_state(title))
             if verdict.action == "applied":
                 wiki = verdict.value["title"]
                 v.flags.append("wikipedia-ok")
@@ -274,7 +276,8 @@ def recheck_wiki(symbol: str, name: str, title: str | None, ctx: CoinContext) ->
     if symbol in ctx.owner_wiki or symbol in ctx.wiki_titles:
         return None, "wikipedia: already decided", []
     taken = {title_key(t): s for s, t in ctx.wiki_titles.items() if t}
-    verdict = wiki_verdict(symbol, name or title, ctx.wiki_page(title), taken=taken, pageview_days=0, min_days=0)
+    verdict = wiki_verdict(symbol, name or title, ctx.wiki_page(title), taken=taken,
+                           pageview_days=0, min_days=0, fetch_state=ctx.wiki_state(title))
     if verdict.action == "applied":
         return verdict.value["title"], None, ["wikipedia-ok"]
     return None, f"wikipedia: {verdict.reason or verdict.action}", []

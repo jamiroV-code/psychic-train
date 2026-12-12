@@ -538,7 +538,7 @@ Execute start: not started; it starts when the owner sends the envelope as a wor
 
 ## Resume and Execution Handoff
 
-- **Last completed step:** step 34 (WP3 complete).
+- **Last completed step:** step 41 (WP4 complete).
 - **PVL done:** the owner chose option 3, two independent validators (09-12-26, 02:55 UTC). Four cycles ran (`results.tsv`; reports `narrative-onboarding-followup-a-pvl-iteration-001` to `-004_REPORT_09-12-26.md` in this folder): 35, 25, 15 and 8 items, FAIL-level 5, 5, 5 and 1, all applied (r4 to r7). Last verdicts: both CONDITIONAL, every item fixed in r7.
 - **Accepted:** the owner accepted this plan on 12-12-26 (V5); the Validate Contract above is written (V6, Gate CONDITIONAL).
 - **Next:** EXECUTE by a WORKER. The owner chose a Gemini agent for it on 12-12-26 (the repo default for EXECUTE is opus); the envelope tells that agent to read AGENTS.md first, because its harness may not load the repo rules. The owner sends `narrative-onboarding-followup-a_REF_12-12-26.md` (this folder; first line `ROLE: WORKER`) as a session's first message; that envelope is the worker's EXECUTE approval. The PLANNER route stays valid: "ENTER EXECUTE MODE for process/features/narrative-mindshare/active/narrative-onboarding-followup_08-12-26/narrative-onboarding-followup-a_PLAN_09-12-26.md" starts `vc-execute-agent` on opus.
