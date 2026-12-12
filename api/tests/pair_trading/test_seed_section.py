@@ -37,13 +37,38 @@ class Stack(types.SimpleNamespace):
         return section.read_all(self.client)
 
 
+def _real_now():
+    return datetime.now(timezone.utc)
+
+
+def _unpin_clock(mp: pytest.MonkeyPatch) -> None:
+    import importlib
+    for m in ROUTERS:
+        mp.setattr(importlib.import_module(f"api.routers.pair_trading.{m}"), "_now", _real_now)
+    mp.setattr(importlib.import_module("api.routers.pair_trading.collection"), "collection_analytics",
+               importlib.import_module("api.analytics.pair_trading.collection"))
+
+
 def _fix_clock(mp: pytest.MonkeyPatch, now: datetime) -> None:
     import importlib
     for m in ROUTERS:
         mp.setattr(importlib.import_module(f"api.routers.pair_trading.{m}"), "_now", lambda: now)
     cr = importlib.import_module("api.routers.pair_trading.collection")
-    real = cr.collection_analytics
+    real = importlib.import_module("api.analytics.pair_trading.collection")     # never an earlier stack's wrapper
     mp.setattr(cr, "collection_analytics", types.SimpleNamespace(build_collection=lambda: real.build_collection(now)))
+
+
+def _fresh_at(now: datetime) -> None:
+    """Every source the seeds left healthy gets its last success at the pinned clock, so no source is stale in the
+    baseline by the time of day. The seeds stamp at their own clocks (headlines and timeline cap at 12:00 UTC, others
+    use the real minute); with the pinned clock taken after the chain, a 900 s source turned stale whenever the run
+    started after 12:15 UTC, and failing its merged partner (`bybit-instrument-changes`) then moved the shared
+    announcement lane from ok to stale. Seeded failures (unavailable_since set) and never-collected rows stay."""
+    at = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    for sid in sources.load():
+        st = sources._read_status(sid)
+        if st and st.get("last_success_at") and not st.get("unavailable_since"):
+            sources.record_status(sid, ok=True, at=at, reason=st.get("reason") or "")
 
 
 def build_stack(tmp_path_factory, name: str) -> Stack:
@@ -66,11 +91,13 @@ def build_stack(tmp_path_factory, name: str) -> Stack:
     mp.setattr(supply_seed, "ON_WINDOWS", True)
     mp.setattr(conditions_seed, "ON_WINDOWS", True)
     mp.setattr(runner, "MANIFEST_PATH", base / "manifest.json")
+    _unpin_clock(mp)                         # an earlier stack's pinned clock must not reach this seed's reads
     assert runner.main() == 0
     # The clock is fixed after the chain: seeds stamp rows at the real minute, which may be later than any instant
     # taken before them.
     now = datetime.now(timezone.utc).replace(microsecond=0)
     _fix_clock(mp, now)
+    _fresh_at(now)
     section._clear_caches()                  # the seeders' reads cached results at their own clock
     stack = Stack(root=root, base=base, now=now, client=TestClient(app), mp=mp,
                   manifest=json.loads((base / "manifest.json").read_text(encoding="utf-8")))
@@ -224,3 +251,32 @@ def test_the_data_root_counts_as_live_without_a_fixture_cache_root(stack, monkey
     monkeypatch.setattr(cache, "CACHE_ROOT", live / "cache")
     with pytest.raises(section.SectionGuardError, match="live root"):
         section.drop_store("binance-usdm")
+
+
+@pytest.fixture(scope="module")
+def late_stack(tmp_path_factory):
+    """The stack with its pinned clock 20 minutes after the seeds stamped (CI after 12:15 UTC: the seeds cap at
+    12:00): a 900 s source is past its threshold unless the baseline is made fresh at the pinned clock."""
+    real = globals()["datetime"]
+
+    class Late(real):
+        @classmethod
+        def now(cls, tz=None):
+            return real.now(tz) + timedelta(minutes=20)
+
+    globals()["datetime"] = Late
+    try:
+        s = build_stack(tmp_path_factory, "section-late")
+    finally:
+        globals()["datetime"] = real
+    yield s
+    s.mp.undo()
+
+
+def test_the_failure_walk_does_not_depend_on_the_time_of_day(stack, late_stack, monkeypatch):
+    from api.tests.pair_trading.test_section_source_failure import unexplained
+    late_stack.point(monkeypatch)
+    assert late_stack.read() == late_stack.baseline
+    section.fail_source("bybit-instrument-changes", since=late_stack.now - timedelta(hours=1))
+    assert unexplained(late_stack.baseline, late_stack.read(), "bybit-instrument-changes") == []
+    section.restore()
