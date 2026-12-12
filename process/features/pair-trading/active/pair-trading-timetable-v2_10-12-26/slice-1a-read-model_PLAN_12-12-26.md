@@ -243,8 +243,8 @@ No question is open. Decided 12-12-26 13:22:
 | RESEARCH: Step Zero run on owner data | Done 12-12-26 12:27 UTC (ARB/POL) | `slice-1a-step-zero_REPORT_12-12-26.md` and `.json` |
 | PLAN | Done; owner fixes of 12-12-26 13:22 and the PVL amendments applied (this file) | |
 | PVL | Pass, iteration 001 (12-12-26) | `slice-1a-read-model-pvl-iteration-001_REPORT_12-12-26.md` |
-| EXECUTE | Not started: waits for "ENTER EXECUTE MODE" | |
-| EVL and review | Not started | |
+| EXECUTE | Steps 1 to 11 done 12-12-26 (worker TTv2-1a, branch `claude/timetable-v2-slice-1a`, draft PR); at review for D-8 (section-wide gates) | [REPORT](slice-1a-read-model_REPORT_12-12-26.md) headings 5, 6, 8 |
+| EVL and review | Not started: independent review and the EVL gate run | |
 | Owner preview, merge, live check | Not started | |
 
 ## Touchpoints
@@ -263,7 +263,17 @@ No question is open. Decided 12-12-26 13:22:
 
 ## Verification evidence
 
-To be filled at EXECUTE and EVL: test counts per step, Step Zero numbers, TT-1 and T1a-18 records from the owner data copy.
+Filled at EXECUTE (12-12-26, worker TTv2-1a); full detail in the [REPORT](slice-1a-read-model_REPORT_12-12-26.md) heading 6.
+
+| Evidence | Value |
+|---|---|
+| Tests per step | T1a-21 4; models 7; TT-5/T1a-9 7; T1a-15 5 (incl. a Hypothesis property); index and writer 17 (incl. TT-3 state machine, TT-67, T1a-14, T1a-22); TT-2 4; wire 9; Server-Timing 7; router 84 with the existing router tests (incl. T1a-1, T1a-18, TT-6 over 60 sort/facet/asof cases); section-wide gates 171 of 171 after D-8 |
+| Owner data copy, cold build | 1.887 s first process (cold OS cache), 0.62 to 0.72 s after; 1,334 rows, 22 partitions, 0 anomalies |
+| TT-1 | `Server-Timing` `tot` p95 4.70 ms over 200 random windows (p50 3.02 ms) |
+| T1a-18 | 731-day all-coins: loop side p95 0.08 ms, payload work p95 2.04 ms (worker thread, D-6) |
+| Discovery check (PV-5) | p95 6.24 ms > 5 ms: check interval widened to 2 s (D-10) |
+| Two-year synthetic archive (PV-2) | 15 to 16.6 s cold on Windows, 14.4 s of it `open()`; recorded, not a gate |
+| Exit gate | REPORT heading 6 |
 
 ## Resume and execution handoff
 
