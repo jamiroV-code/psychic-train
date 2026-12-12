@@ -1,7 +1,7 @@
 # Phase 09 - Integrated Proof - REPORT (16-11-26, final 12-12-26)
 
-Status: 🧪 evidence complete 12-12-26 (S1-S10 done, AC-11 PASS, R1-R9 PASS); ✅ VERIFIED pending owner User
-Confirmation after the R9 screenshots. History below: blocked at S4 on 10-12-26, resumed after PRs #283-#285.
+Status: ✅ VERIFIED 12-12-26 (S1-S10 done, AC-11 PASS, R1-R9 PASS; owner User Confirmation 2026-12-12). Program
+complete. History below: blocked at S4 on 10-12-26, resumed after PRs #283-#285.
 
 Branch `claude/pair-trading-p09-proof` from `main` `aafcca1c`. Baseline: `phase-09-baseline_10-12-26.md`.
 Runbook: `phase-09-owner-pc-runbook_10-12-26.md`.
@@ -158,7 +158,7 @@ PR #287 (GDELT named reasons instead of the bare `source_unavailable`, integrati
 | R7 unlock schedules (AC-14) | PASS, gap noted | review check 21 entries, 0 problems; archive missed 2026-11-29..12-06 in all 4 streams |
 | R8 CoinGecko budget | PASS | month_used 1941 -> 2172 on the copy ledger (<= 9000) |
 | AC-11 draw | PASS | population 1361, sample 505 (500 + 5 ordinary-word strata), refusal on the live path proven |
-| R9 walk | PASS, owner confirmation pending | below |
+| R9 walk | PASS, owner confirmed 2026-12-12 | below |
 
 Timings (finding **F-9-2**, for the Pair Trading UI program): cold first requests are slow: `/collection` 114 s,
 pair ARB/AAVE 62 s, screen 13.5 s cold (11.8 s in the table run) against 0.5-3 s warm; timeline 14.5 s, evidence
@@ -183,7 +183,8 @@ universe coins without rules: `hash-2`, `sofiusd`) and relabelled against the ru
 Main's headless walk 2026-12-12 (screenshots `p09-ac11\walk\`): Screen 8.8 s, Pair SOL/ETH 4.5 s, Pair ARB/AAVE 4.4 s,
 Timeline 4.2 s to visible; 0 JS errors. Flagged words appear only inside headline titles (source text, REF 13 exempt).
 
-Owner User Confirmation: **pending** (owner to confirm after the screenshots).
+Owner User Confirmation: **given 2026-12-12**. Basis: Main's headless walk; the owner viewed the screenshots (Screen,
+Pair ARB/AAVE, Timeline ARB/AAVE). Owner words: "close the program; rest to known gaps; UI upgrade next".
 
 ## AC roll-up (AC-1..AC-20)
 

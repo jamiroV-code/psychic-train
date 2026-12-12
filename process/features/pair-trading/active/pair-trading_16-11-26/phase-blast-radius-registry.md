@@ -273,7 +273,7 @@ Status: built, ✅ VERIFIED 08-12-26 (report `phase-08-conditions_REPORT_16-11-2
 
 Updated 10-12-26 by Main as contract owner (Phase 09 PVL step S0, PVL-09-1; owner Q1 = A): `pair_trading_probe_all.py` and `test_probe_all.py` dropped (probes run from the runbook); AC-11 tooling, sample fixture, owner table and runbook added.
 
-Status 12-12-26: built; evidence complete (report `phase-09-integrated-proof_REPORT_16-11-26.md`), ✅ VERIFIED pending owner User Confirmation. The labelled sample `real_sample_2026-12.json` and the filled owner table are committed; follow-up PRs #287 (GDELT named reasons, integration key, runbook) and #288 (clock) merged. Program closed out; no further rows claimed.
+Status 12-12-26: built, ✅ VERIFIED (owner User Confirmation 2026-12-12 after Main's headless walk screenshots; report `phase-09-integrated-proof_REPORT_16-11-26.md`). The labelled sample `real_sample_2026-12.json` and the filled owner table are committed; follow-up PRs #287 (GDELT named reasons, integration key, runbook) and #288 (clock) merged. Program complete; no further rows claimed.
 
 | Path | Purpose |
 |---|---|
