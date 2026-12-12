@@ -107,10 +107,10 @@ def test_stale_updates_dropped_but_open_proposal_button_handled():
 
 
 def test_daily_tick_runs_once_per_brussels_day():
+    from api.data.attention.llm_onboarding_run import PassResult
     b, _, _ = make("live")
     calls = []
-    b.runner.run_daily = lambda: calls.append(1) or type("R", (), {"ran": True, "reason": "", "created": [],
-                                                                   "sent": []})()
+    b.runner.run_daily = lambda **kw: calls.append(1) or PassResult(ran=True)
     b.tick()
     b.tick()
     assert calls == [1]
@@ -157,7 +157,7 @@ def test_heartbeat_advances_during_multi_coin_pass():
         return None
     b.runner.definitions = lambda res: None
     b.runner.keywords = lambda res: None
-    b.runner.eligible = lambda: [(f"c{i}", f"C{i}XX", {}) for i in range(3)]
+    b.runner.eligible = lambda res=None: [(f"c{i}", f"C{i}XX", {}) for i in range(3)]
     b.runner.d.fetch_detail = detail
     b.runner.run_daily()
     assert len(set(seen)) == 3

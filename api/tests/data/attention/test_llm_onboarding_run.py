@@ -8,6 +8,7 @@ import pytest
 
 from api.data.attention import llm_onboarding_store as st
 from api.data.attention.llm_client import LlmResult
+from api.data.attention.llm_onboarding_run import PassResult
 from api.tests.data.attention import llm_onboarding_fakes as f
 from api.tests.network_guard import deny_network
 
@@ -180,10 +181,10 @@ def test_held_recheck_then_needs_naming():
     rec = st.create("coin", f.SYM, now=r.now(), mode="live", name=f.NAME, coingecko_id=f.CID)
     st.update(rec, proposal=f.coin_proposal(), validation={"passed": [], "flags": []})
     st.transition(rec, "held", actor="system", reason="trends", now=r.now(), held_since=st.now_iso(r.now()))
-    r.sweep(type("R", (), {"sent": []})())
+    r.sweep(PassResult())
     assert st.load(rec["id"])["state"] == "held"
     clock.t = f.NOON + timedelta(days=r.s.trends_hold_days)
-    r.sweep(type("R", (), {"sent": []})())
+    r.sweep(PassResult())
     assert st.load(rec["id"])["state"] == "needs_naming" and any("Needs naming" in a for a in alerts)
 
 
@@ -193,5 +194,281 @@ def test_held_recheck_confirmed_is_delivered():
     rec = st.create("coin", f.SYM, now=r.now(), mode="live", name=f.NAME, coingecko_id=f.CID)
     st.update(rec, proposal=f.coin_proposal(), validation={"passed": [], "flags": []})
     st.transition(rec, "held", actor="system", reason="trends", now=r.now(), held_since=st.now_iso(r.now()))
-    r.sweep(type("R", (), {"sent": []})())
+    r.sweep(PassResult())
     assert st.load(rec["id"])["state"] == "sent" and len(api.sent) == 1
+
+
+# --- pass result, run outcomes, no_client (WP1 step 7, AC-A1) -----------------------------------------------------
+
+def test_pass_result_skip_stop_note_derive_counts():
+    from api.data.attention.llm_onboarding_record import K
+    from api.data.attention.llm_onboarding_run import PassResult
+    res = PassResult()
+    res.stop(K.run_no_client)
+    assert res.stops == ["run:no_client"]
+    assert res.counts == {"checked": 0, "created": 0, "sent": 0, "queued": 0, "held": 0, "invalid": 0}
+    assert res.skip_counts == {}
+
+
+def test_run_outcome_keys_for_mode_off_paused_no_provider():
+    r_off = f.runner("off", client=f.FakeClient())
+    res_off = r_off.run_daily()
+    assert res_off.outcome == "mode_off" and "run:mode_off" in res_off.stops
+
+    st.set_paused(True, f.NOON)
+    res_paused = f.runner("live", client=f.FakeClient()).run_daily()
+    assert res_paused.outcome == "paused" and "run:paused" in res_paused.stops
+    st.set_paused(False, f.NOON)
+
+    res_no_prov = f.runner("shadow", client=f.FakeClient(availability="missing")).run_daily()
+    assert res_no_prov.outcome == "no_provider" and "run:no_provider" in res_no_prov.stops
+
+
+def test_run_no_client_is_recorded_not_silent():
+    r = f.runner("live", client=None)
+    res = r.run_daily()
+    assert res.ran
+    assert "run:no_client" in res.stops
+
+
+def test_pass_result_reason_strings_are_kept():
+    assert f.runner("off", client=f.FakeClient()).run_daily().reason == "mode off"
+    st.set_paused(True, f.NOON)
+    assert f.runner("live", client=f.FakeClient()).run_daily().reason == "paused"
+    st.set_paused(False, f.NOON)
+    assert f.runner("shadow", client=f.FakeClient(availability="missing")).run_daily().reason == "no provider"
+
+
+def test_bare_run_daily_runs_a_normal_pass_without_a_ledger_day():
+    r = f.runner("live", client=f.FakeClient())
+    res = r.run_daily()
+    assert res.ran
+
+
+# --- skip branch map, delivery key mapping, note_key with rec_id (WP1 step 9, AC-A1) ------------------------------
+
+def test_note_key_with_rec_id_fills_delivery():
+    from api.data.attention.llm_onboarding_record import K
+    from api.data.attention.llm_onboarding_run import PassResult
+    res = PassResult()
+    res.note_key(K.deliver_new, rec_id="r1")
+    assert res.delivery == {"r1": "deliver:new"}
+    res2 = PassResult()
+    res2.note_key(K.deliver_new)
+    assert res2.delivery == {}
+
+
+def test_coin_delivery_outcome_follows_the_deliver_key():
+    from api.data.attention.llm_onboarding_record import K
+    from api.data.attention.llm_onboarding_run import PassResult
+
+    assert K.COIN_DELIVERY == {
+        "deliver:new": "coin:sent",
+        "deliver:queued_quiet": "coin:queued_quiet",
+        "deliver:not_due": "coin:not_due",
+        "deliver:no_telegram": "coin:no_telegram",
+        "deliver:send_failed": "coin:send_failed",
+    }
+    assert "deliver:not_proposed" not in K.COIN_DELIVERY
+
+    def _run_one_coin(r, *, due_future: bool = False):
+        f.approve_definitions("layer-1", "defi")
+        f.write_ledger({f.CID: f.ledger_entry(f.SYM)})
+        r.d.fetch_detail = lambda cid: {"name": f.NAME, "description": "Qqqx is a Layer 1 blockchain for apps",
+                                        "categories": ["Layer 1 (L1)"]}
+        res = PassResult()
+        if due_future:
+            orig_deliver = r.deliver
+
+            def _pre_due(rec, res=None):
+                st.update(rec, telegram={**rec["telegram"], "deliver_after": st.now_iso(r.now() + timedelta(hours=2))})
+                return orig_deliver(rec, res=res)
+
+            r.deliver = _pre_due
+        r.coins(res)
+        return res
+
+    # 1. deliver:new -> coin:sent
+    r1 = f.runner("live", client=f.FakeClient([f.coin_proposal()]), api=f.FakeApi())
+    res1 = _run_one_coin(r1)
+    assert any(v == "deliver:new" for v in res1.delivery.values())
+    assert any(c["outcome"] == "coin:sent" for c in res1.candidates)
+
+    # 2. deliver:queued_quiet -> coin:queued_quiet
+    st.all_records()
+    quiet_clock = f.Clock(datetime(2026, 12, 8, 23, 30, tzinfo=timezone.utc))
+    r2 = f.runner("live", client=f.FakeClient([f.coin_proposal()]), api=f.FakeApi(), clock=quiet_clock)
+    rec_q = st.create("coin", "Q2", now=quiet_clock(), mode="live", name="Q2")
+    st.update(rec_q, proposal=f.coin_proposal(), validation={"passed": [], "flags": []})
+    res2 = PassResult()
+    assert not r2.deliver(rec_q, res=res2)
+    assert res2.delivery[rec_q["id"]] == "deliver:queued_quiet"
+    assert K.COIN_DELIVERY[res2.delivery[rec_q["id"]]] == "coin:queued_quiet"
+
+    # 3. deliver:not_due -> coin:not_due
+    res3 = PassResult()
+    assert not r2.deliver(st.load(rec_q["id"]), res=res3)
+    assert res3.delivery[rec_q["id"]] == "deliver:not_due"
+    assert K.COIN_DELIVERY[res3.delivery[rec_q["id"]]] == "coin:not_due"
+
+    # 4. deliver:no_telegram -> coin:no_telegram
+    r4 = f.runner("live", api=None)
+    r4.d.api = None
+    rec4 = st.create("coin", "Q4", now=r4.now(), mode="live", name="Q4")
+    st.update(rec4, proposal=f.coin_proposal(), validation={"passed": [], "flags": []})
+    res4 = PassResult()
+    assert not r4.deliver(rec4, res=res4)
+    assert res4.delivery[rec4["id"]] == "deliver:no_telegram"
+    assert K.COIN_DELIVERY[res4.delivery[rec4["id"]]] == "coin:no_telegram"
+
+    # 5. deliver:send_failed -> coin:send_failed
+    bad_api = f.FakeApi()
+    bad_api.fail_send = True
+    r5 = f.runner("live", api=bad_api)
+    rec5 = st.create("coin", "Q5", now=r5.now(), mode="live", name="Q5")
+    st.update(rec5, proposal=f.coin_proposal(), validation={"passed": [], "flags": []})
+    res5 = PassResult()
+    assert not r5.deliver(rec5, res=res5)
+    assert res5.delivery[rec5["id"]] == "deliver:send_failed"
+    assert K.COIN_DELIVERY[res5.delivery[rec5["id"]]] == "coin:send_failed"
+
+    # 6. deliver:not_proposed is noted in delivery, never mapped in K.COIN_DELIVERY
+    st.transition(rec5, "invalid", actor="system", reason="x", now=r5.now())
+    res6 = PassResult()
+    assert not r5.deliver(st.load(rec5["id"]), res=res6)
+    assert res6.delivery[rec5["id"]] == "deliver:not_proposed"
+
+
+def test_skip_branch_map_each_branch_forced_once(monkeypatch):
+    from api.data.attention.llm_onboarding_run import PassResult
+
+    # 1. coin:no_allowed_narratives
+    r = f.runner("live")
+    res = PassResult()
+    assert r.eligible(res=res) == []
+    assert res.skip_counts.get("coin:no_allowed_narratives") == 1
+
+    # 2. coin:ledger_missing
+    f.approve_definitions("layer-1", "defi")
+    res = PassResult()
+    assert r.eligible(res=res) == []
+    assert res.skip_counts.get("coin:ledger_missing") == 1
+
+    # 3. eligibility per-coin rules
+    f.write_ledger({
+        "c-watch": f.ledger_entry("WCH", state="watching"),
+        "c-unk": f.ledger_entry("UNK", cls="unknown"),
+        "c-stab": f.ledger_entry("STB", cls="stablecoin"),
+        "c-btc": f.ledger_entry("BTC"),
+        "c-held": f.ledger_entry("HLD"),
+        "c-today": f.ledger_entry("TDY"),
+        "c-exp": f.ledger_entry("EXP"),
+        "c-ok1": f.ledger_entry("OK1", first_seen="2026-10-01"),
+        "c-ok2": f.ledger_entry("OK2", first_seen="2026-10-02"),
+    })
+    rec_h = st.create("coin", "HLD", now=r.now() - timedelta(days=2), mode="live")
+    st.transition(rec_h, "held", actor="system", reason="t", now=r.now() - timedelta(days=2))
+    rec_t = st.create("coin", "TDY", now=r.now(), mode="live")
+    st.transition(rec_t, "invalid", actor="system", reason="V1", now=r.now())
+    for d in (4, 3):
+        rec_e = st.create("coin", "EXP", now=r.now() - timedelta(days=d), mode="live")
+        st.transition(rec_e, "sent", actor="system", reason="s", now=r.now() - timedelta(days=d))
+        st.transition(rec_e, "expired", actor="system", reason="e", now=r.now() - timedelta(days=d))
+
+    r_cap = f.runner("live", max_coins_per_day=2)  # 1 already created today (TDY) -> 1 slot left -> OK2 hits daily_cap
+    res = PassResult()
+    got = r_cap.eligible(res=res)
+    assert [s for _, s, _ in got] == ["OK1"]
+    assert res.skip_counts.get("coin:not_member:watching") == 1
+    assert res.skip_counts.get("coin:class_unknown") == 1
+    assert res.skip_counts.get("coin:class_stablecoin") == 1
+    assert res.skip_counts.get("coin:already_placed") == 1
+    assert res.skip_counts.get("coin:blocking_held") == 1
+    assert res.skip_counts.get("coin:attempted_today") == 1
+    assert res.skip_counts.get("coin:expired_twice") == 1
+    assert res.skip_counts.get("coin:daily_cap") == 1
+
+    # 4. stage stop key
+    client = f.FakeClient([LlmResult(ok=False, error="budget-exhausted")])
+    r_stop = f.runner("live", client=client)
+    monkeypatch.setattr(r_stop, "_members", lambda nid: [{"symbol": "SOL", "description": "Solana is fast.", "categories": []}])
+    monkeypatch.setattr(r_stop, "names", lambda: {"ai": "AI"})
+    res_stop = PassResult()
+    stop = r_stop.definitions(res_stop)
+    assert stop == "budget-exhausted"
+    assert "stop:budget" in res_stop.stops
+
+
+# --- central error conversion (WP1 step 11, AC-A1, AC-A14) --------------------------------------------------------
+
+def test_run_error_writes_record_and_one_alert(monkeypatch):
+    from api.data.attention import llm_onboarding_record as rec_mod
+
+    alerts = []
+    r = f.runner("live", client=f.FakeClient(), alerts=alerts)
+
+    def boom(res):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(r, "definitions", boom)
+    res = r.run_daily()
+    assert res.outcome == "error"
+    assert "run:error:RuntimeError" in res.stops
+    assert len([a for a in alerts if "RuntimeError" in a]) == 1
+    doc = rec_mod.read_record()
+    assert doc["last"] is not None
+    assert doc["last"]["outcome"] == "error"
+    assert "run:error:RuntimeError" in doc["last"]["stops"]
+
+
+# --- record written for every pass outcome & sweep outcomes (WP1 step 13, AC-A1) ----------------------------------
+
+def test_every_run_outcome_writes_exactly_one_record(monkeypatch):
+    from api.data.attention import llm_onboarding_record as rec_mod
+
+    # 1. mode_off
+    f.runner("off", client=f.FakeClient()).run_daily()
+    doc = rec_mod.read_record()
+    assert len(doc["history"]) == 1 and doc["last"]["outcome"] == "mode_off"
+
+    # 2. paused
+    st.set_paused(True, f.NOON)
+    f.runner("live", client=f.FakeClient()).run_daily()
+    st.set_paused(False, f.NOON)
+    doc = rec_mod.read_record()
+    assert len(doc["history"]) == 2 and doc["last"]["outcome"] == "paused"
+
+    # 3. no_provider
+    f.runner("shadow", client=f.FakeClient(availability="missing")).run_daily()
+    doc = rec_mod.read_record()
+    assert len(doc["history"]) == 3 and doc["last"]["outcome"] == "no_provider"
+
+    # 4. ran (even on a day with no work)
+    f.runner("live", client=f.FakeClient()).run_daily()
+    doc = rec_mod.read_record()
+    assert len(doc["history"]) == 4 and doc["last"]["outcome"] == "ran"
+
+    # 5. error
+    r_err = f.runner("live", client=f.FakeClient())
+    monkeypatch.setattr(r_err, "definitions", lambda res: (_ for _ in ()).throw(ValueError("bad")))
+    r_err.run_daily()
+    doc = rec_mod.read_record()
+    assert len(doc["history"]) == 5 and doc["last"]["outcome"] == "error"
+
+
+def test_pass_sweep_outcomes_are_in_the_pass_record():
+    from api.data.attention import llm_onboarding_record as rec_mod
+
+    api = f.FakeApi()
+    clock = f.Clock()
+    r = f.runner("live", api=api, clock=clock)
+    rec = f.sent_coin(r)
+    clock.t = f.NOON + timedelta(days=r.s.expiry_days, minutes=1)
+    r.run_daily()
+    doc = rec_mod.read_record()
+    assert doc["last"] is not None
+    assert doc["last"]["skip_counts"].get("sweep:expired") == 1
+
+
+
+

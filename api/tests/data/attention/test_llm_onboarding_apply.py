@@ -187,14 +187,16 @@ def test_stranded_approved_is_finished_once_by_sweep():
     st.transition(rec, "approved", actor="owner", reason="approve", now=r.now(),
                   decision={"action": "approve", "at": st.now_iso(r.now()), "reason_code": None,
                             "reason_text": None, "rejected_choice": None, "picked": None})
-    r.sweep(type("R", (), {"sent": []})())                # crash happened before apply
+    from api.data.attention.llm_onboarding_run import PassResult
+    r.sweep(PassResult())                # crash happened before apply
     done = st.load(rec["id"])
     assert done["state"] == "applied"
-    r.sweep(type("R", (), {"sent": []})())
+    r.sweep(PassResult())
     assert st.load(rec["id"])["history"] == done["history"]   # applied exactly once
 
 
 def test_apply_exception_ends_failed_with_one_alert(monkeypatch):
+    from api.data.attention.llm_onboarding_run import PassResult
     alerts = []
     r = f.runner("live", api=f.FakeApi(), alerts=alerts)
     rec = f.sent_coin(r)
@@ -204,6 +206,6 @@ def test_apply_exception_ends_failed_with_one_alert(monkeypatch):
     monkeypatch.setattr(r, "apply_decision", boom)
     assert f.press(r, rec, "a") == "approved"
     assert st.load(rec["id"])["state"] == "failed"
-    r.sweep(type("R", (), {"sent": []})())
+    r.sweep(PassResult())
     assert st.load(rec["id"])["state"] == "failed"
     assert len([a for a in alerts if "Apply failed" in a]) == 1
