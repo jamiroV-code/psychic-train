@@ -192,33 +192,48 @@ Pair ARB/AAVE, Timeline ARB/AAVE). Owner words: "close the program; rest to know
 |---|---|---|
 | AC-1 | PASS | `pair-trading-section.spec.ts` (S8, 6 passed); `/pairs` unchanged |
 | AC-2 | PASS | R5 parity 72 = 72 |
-| AC-3 | PASS | R6 identity probe on the copy, 351 requests, no 429 |
+| AC-3 | PASS (gap) | R6 identity probe on the copy, 351 requests, no 429. Gap: every perp market `unverified` (perp sources pending, B-e) |
 | AC-4 | PASS | Phase 03 tests; S8 pytest; R2-R3 screen 200 |
 | AC-5 | PASS | Phase 03 tests; S8 gates |
-| AC-6 | PASS | Phase 04 tests (REF 8.5); S8 gates |
+| AC-6 | PASS (gap) | Phase 04 tests (REF 8.5); S8 gates. Gap: K7 two-quote US-dollar case proven on the seed only |
 | AC-7 | PASS | Phase 04 tests; R2-R3 pair ARB/AAVE, SOL/ETH 200 |
-| AC-8 | PASS | R6 activity cg0/cg6 on the copy; shapes pinned |
-| AC-9 | PASS | Phase 07 tests; R2-R3 timeline 200 |
+| AC-8 | PASS (gap) | R6 activity cg0/cg6 on the copy; shapes pinned. Gap: perp activity sources pending; CoinGecko activity has no history; `basis` unit not pinned |
+| AC-9 | PASS (gap) | Phase 07 tests; R2-R3 timeline 200. Gap: unlock curation 21 of ~74 coins, most legs read "no unlock schedule in the source" |
 | AC-10 | PASS | Phase 05 tests; R2-R3 headlines 200 |
 | AC-11 | PASS | above; `real_sample_2026-12.json`, `accuracy_12-12-26.json` |
-| AC-12 | PASS | Phase 05 tests; R6 05b 12 sources |
+| AC-12 | PASS (gap) | Phase 05 tests; R6 05b 12 sources. Gap: `sec-submissions` off until CIKs; `status-optimism` pending; `gdelt-crypto` unavailable with a named reason (confirmed live after the 2026-12-12 API restart: `/section` shows `gdelt-crypto` unavailable, reason `rate_limited`) |
 | AC-13 | PASS | Phase 06 tests; R2-R3 supply routes 200 |
-| AC-14 | PASS (gap) | R7: 21 schedules, 0 problems; archive gap 2026-11-29..12-06 |
+| AC-14 | PASS (gap) | R7: 21 schedules, 0 problems. Gap: coverage 21 of ~74 coins (B03-B08 open); XRP current statements later (B-k); archive gap 2026-11-29..12-06 |
 | AC-15 | PASS | Phase 06 tests; S8 gates |
-| AC-16 | PASS | R6 supply probes; `/supply/coverage` 2 has-schedule, 10 zero-events, 60 no-schedule |
+| AC-16 | PASS (gap) | R6 supply probes; `/supply/coverage` 2 has-schedule, 10 zero-events, 60 no-schedule. Gap: staking, exchange balances, labelled wallets, buyback/burn families not built (no approved source) |
 | AC-17 | PASS | Phase 07 owner preview (ARB, AAVE, UNI governance); R2-R3 evidence 200 |
-| AC-18 | PASS | Phase 08 tests; R2-R3 conditions 200 |
+| AC-18 | PASS (gap) | Phase 08 tests; R2-R3 conditions 200. Gap: CoinGecko strip parts not viewed on the live page; HYPE/GRAM 1d too short for the 200-bar average; ~9 Bybit-only coins lack trade count |
 | AC-19 | PASS | `test_section_payload_no_verdict.py` (S8); R9 words only in source titles |
 | AC-20 | PASS | `test_section_source_failure.py`, R-5..R-7 fixed (PRs #284, #285); named GDELT reason (PR #287) |
 
+Counts: 12 PASS, 8 PASS (gap) (AC-3, 6, 8, 9, 12, 14, 16, 18), as classified in plan §3.
+
+Validators at close-out: plan-artifact (umbrella, Phase 09 plan), umbrella-state and phase-plan-completeness exit 0.
+`validate-phase-reports.mjs` exits 1 on the Phase 07, 08 and 09 reports: a pre-existing validator mismatch (it expects
+program-report sections that these phase reports do not use), not a content defect. `validate-backlog-notes.mjs
+process/features/pair-trading/backlog` exits 1 with 14 findings on the existing notes (missing `reason` field, or
+`status` values `open`/`closed` instead of `BLOCKED`/`done-with-gap`): pre-existing note format, not changed here.
+
 ## Known gaps (accepted at close-out)
 
-- SEC CIKs not mapped; Optimism pending; GDELT rate limits.
-- K7 two-quote case proven on the seed only.
-- Unlock curation 21 of ~74 coins; perp bar sources pending; supply families not built.
-- F-9-2: slow `/collection` and cold first requests (UI program).
-- Unlock archive gap 2026-11-29..12-06.
+- AC-3: perp markets unverified (perp sources pending, B-e).
+- AC-6: K7 two-quote case proven on the seed only.
+- AC-8: perp activity sources pending; CoinGecko activity has no history; `basis` unit not pinned.
+- AC-9 / AC-14: unlock curation 21 of ~74 coins (B03-B08 open); XRP current statements later (B-k).
+- AC-12: SEC CIKs not mapped (`sec-submissions` off); Optimism pending; GDELT rate limits (`gdelt-crypto` confirmed
+  live after the 2026-12-12 restart: unavailable, reason `rate_limited`).
+- AC-15: archive days only from 2026-11-27 (B01b from 2026-11-29); unlock archive gap 2026-11-29..12-06.
+- AC-16: supply families (staking, exchange balances, labelled wallets, buyback/burn) not built.
+- AC-18: CoinGecko strip not viewed live; HYPE/GRAM 1d too short for the 200-bar average; ~9 Bybit-only coins lack
+  trade count.
+- F-9-2 with B-i (`collection-cold-load-watch_NOTE_21-11-26.md`): slow `/collection` and cold first requests (UI program).
 - Rule set vs universe drift: `hash-2`, `sofiusd` untagged; 7 rule coins outside the universe.
 - Headline miss share 0.47.
-- B-m (backlog); E2E seed drift; API restart needed after merge; untracked files blocking `sync-main`;
-  `pairs.spec.ts` stale fixture (`pairs-spec-stale-fixture_NOTE_11-12-26.md`).
+- Operational: B-m (screener reads Pair Trading bars); E2E seed time-of-day drift; API restart needed after merge;
+  untracked files blocking `sync-main`; `pairs.spec.ts` stale fixture (`pairs-spec-stale-fixture_NOTE_11-12-26.md`);
+  `budget-processes-flake`; `uvicorn-log-valueerror`; `supply-e2e-off-windows-skip`.
