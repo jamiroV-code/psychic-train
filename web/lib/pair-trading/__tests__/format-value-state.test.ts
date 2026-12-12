@@ -5,6 +5,7 @@ import {
   SOURCE_STATE_PHRASE,
   VALUE_STATE_PHRASE,
   formatWhen,
+  reasonPhrase,
 } from "@/lib/pair-trading/format-value-state";
 import { VALUE_STATES } from "@/lib/types/pair-trading/common";
 import { VIEWS } from "@/lib/pair-trading/views";
@@ -44,5 +45,11 @@ describe("state wording", () => {
 
   it("lists the three built views, Screen, Pair and Timeline", () => {
     expect(VIEWS.map((v) => v.label)).toEqual(["Screen", "Pair", "Timeline"]);
+  });
+});
+
+describe("closed reason phrases", () => {
+  it("names a rejected response body instead of falling back to unclassified (S9)", () => {
+    expect(reasonPhrase("unexpected_format")).toBe("unexpected response format");
   });
 });

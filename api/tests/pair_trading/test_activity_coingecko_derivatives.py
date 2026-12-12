@@ -41,10 +41,11 @@ def clock():
 
 
 @pytest.fixture(autouse=True)
-def _setup(tmp_path, monkeypatch, isolated_cache):
+def _setup(request, tmp_path, monkeypatch, isolated_cache):
     screen.clear_cache()
     monkeypatch.setattr(row3, "_universe_ids", lambda today: {"solana", "ethereum", "bitcoin"})
-    monkeypatch.setenv(cg.KEY_ENV, FAKE_KEY)
+    if not request.node.get_closest_marker("integration"):     # the owner-run live pin keeps the real Demo key
+        monkeypatch.setenv(cg.KEY_ENV, FAKE_KEY)
     monkeypatch.setattr(st, "DEFAULT_CODEC", FakeCodec())
     install(tmp_path, monkeypatch, registry=registry())
     yield

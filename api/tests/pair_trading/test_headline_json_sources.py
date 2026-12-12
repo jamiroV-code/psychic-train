@@ -53,12 +53,12 @@ def approve(tmp_path, monkeypatch):
     return go
 
 
-def _client(status=200, body=None, calls=None, headers=None):
+def _client(status=200, body=None, calls=None, headers=None, raw=None):
     def handler(request):
         if calls is not None:
             calls.append(request)
-        return httpx.Response(status, content=json.dumps(body).encode() if body is not None else b"",
-                              headers=headers or {})
+        content = raw if raw is not None else json.dumps(body).encode() if body is not None else b""
+        return httpx.Response(status, content=content, headers=headers or {})
     return lambda: httpx.Client(transport=httpx.MockTransport(handler))
 
 
@@ -87,6 +87,22 @@ def test_gdelt_keeps_title_url_time_domain_only(approve):
     assert q["mode"] == "artlist" and q["format"] == "json" and q["maxrecords"] == "75" and q["timespan"] == "15min"
     assert "sourcelang:english" in q["query"] and "cryptocurrency" in q["query"]
     assert ledger.reports == [("api.gdeltproject.org", 200)]
+
+
+# S9 (2026-12-12): GDELT answers a window with no matching article with HTTP 200 and `{}` (no `articles` key);
+# that is an empty result, not a rejected body.
+def test_gdelt_empty_window_is_ok_with_no_records(approve):
+    approve("gdelt-crypto")
+    res = hj.fetch(_ctx(Ledger()), "gdelt-crypto", client_factory=_client(raw=b"{}\n"))
+    assert (res.ok, res.records, res.format_failed) == (True, [], False)
+
+
+def test_gdelt_raw_control_character_in_a_title_is_read(approve):
+    approve("gdelt-crypto")
+    raw = (b'{"articles": [{"url": "https://news.example/a", "title": "Bitcoin\tETF flows rise", '
+           b'"seendate": "20261209T114500Z", "domain": "news.example"}]}')
+    res = hj.fetch(_ctx(Ledger()), "gdelt-crypto", client_factory=_client(raw=raw))
+    assert res.ok and [r["url"] for r in res.records] == ["https://news.example/a"]
 
 
 def test_advisory_rating_and_text_dropped_before_storage(approve):
@@ -128,7 +144,7 @@ def test_snapshot_query_from_reviewed_spaces_and_allow_list(approve):
 def test_unknown_shape_is_format_failure(approve, sid, body):
     approve(sid)
     res = hj.fetch(_ctx(Ledger()), sid, client_factory=_client(body=body))
-    assert (res.ok, res.reason, res.format_failed, res.cause) == (False, "source_unavailable", True, hj.FORMAT)
+    assert (res.ok, res.reason, res.format_failed, res.cause) == (False, "unexpected_format", True, hj.FORMAT)
 
 
 def test_sec_submissions_shape():

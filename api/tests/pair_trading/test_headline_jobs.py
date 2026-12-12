@@ -262,7 +262,7 @@ def test_gdelt_429_switches_it_off_for_a_day_then_one_retry():
     clock.t += 900
     r = _job("gdelt-crypto").run(_ctx(clock, fake, st))
     assert (r.ok, r.requests, r.notice, fake.calls) == (False, 0, True, [])
-    assert st[-1] == ("gdelt-crypto", {"ok": False, "at": "2026-12-09T12:15:00Z", "reason": "source_unavailable"})
+    assert st[-1] == ("gdelt-crypto", {"ok": False, "at": "2026-12-09T12:15:00Z", "reason": "rate_limited"})
     clock.t = (T0 + timedelta(days=1)).timestamp()
     fake.feeds["gdelt-crypto"] = hf.FeedResult(True, "", 1, [])
     assert _job("gdelt-crypto").run(_ctx(clock, fake, st)).ok and fake.calls == ["gdelt-crypto"]
@@ -276,6 +276,18 @@ def test_feed_format_failure_latches_and_rate_limit_elsewhere_does_not():
     assert not _job("fed-press").run(_ctx(clock, fake, st)).ok
     assert headline_store.disabled("ecb-press")["reason"] == "feed-format"
     assert headline_store.disabled("fed-press") is None
+    assert all(kw["reason"] in PAIR_TRADING_CLOSED_CODES for _, kw in st)
+
+
+def test_a_latched_feed_keeps_naming_why_it_is_off():
+    # S9: a source switched off for its body read a bare `source_unavailable` for the whole day.
+    clock, fake, st = Clock(T0), Fake(), []
+    fake.feeds["gdelt-crypto"] = hf.FeedResult(False, "unexpected_format", 1, format_failed=True, cause=hj.FORMAT)
+    assert not _job("gdelt-crypto").run(_ctx(clock, fake, st)).ok
+    clock.t += 900
+    r = _job("gdelt-crypto").run(_ctx(clock, fake, st))
+    assert (r.ok, r.requests, r.notice) == (False, 0, True)
+    assert [kw["reason"] for _, kw in st] == ["unexpected_format", "unexpected_format"]
     assert all(kw["reason"] in PAIR_TRADING_CLOSED_CODES for _, kw in st)
 
 

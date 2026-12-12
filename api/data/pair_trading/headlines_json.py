@@ -6,7 +6,8 @@
 through `headlines_feeds.gated_fetch` (gate, ledger, size cap, report in `finally`). One shape function per source
 projects an allow-list: title, link, time, the source's own tag (package, space, domain) and, for Snapshot, its
 state and voting window. Ratings (`severity`, `cvss`, `scores`, tone), descriptions and bodies are never read. A body
-without the recorded shape is `source_unavailable` with cause `feed-format`.
+without the recorded shape is `unexpected_format` with cause `feed-format`. GDELT answers a window without a match
+with `{}` (an empty result) and may carry raw control characters inside titles (read, not rejected).
 """
 from __future__ import annotations
 
@@ -67,6 +68,8 @@ def _rec(title, url, published, tags, **extra) -> dict | None:
 
 
 def _gdelt(body) -> list[dict] | None:
+    if body == {}:                                  # GDELT's answer for a window without a match
+        return []
     arts = body.get("articles") if isinstance(body, dict) else None
     if not isinstance(arts, list):
         return None
@@ -161,12 +164,12 @@ def fetch(ctx, source_id: str, *, client_factory: Callable[[], httpx.Client] | N
         return hf.FeedResult(False, got.reason, got.requests, cause=got.cause, format_failed=bool(got.cause),
                              status=got.status, retry_after_s=hf._retry_after(got.headers))
     try:
-        records = SHAPES[source_id](json.loads(got.body or b""))
+        records = SHAPES[source_id](json.loads(got.body or b"", strict=False))
     except ValueError:
         records = None
     if records is None:
         log.warning("headlines: %s body rejected (%s)", source_id, FORMAT)
-        return hf.FeedResult(False, ab.FORMAT, got.requests, format_failed=True, cause=FORMAT, status=got.status)
+        return hf.FeedResult(False, hf.REJECTED, got.requests, format_failed=True, cause=FORMAT, status=got.status)
     return hf.FeedResult(True, "", got.requests, records, status=got.status)
 
 

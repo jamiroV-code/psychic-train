@@ -180,8 +180,10 @@ def _feed(sid: str):
     def run(ctx: collector.Context) -> collector.JobResult:
         now = ctx.now()
         at = _iso(now)
-        if headline_store.disabled(sid, now=now):
-            return _fail(ctx, sid, at, ab.FORMAT, 0, notice=True)
+        marker = headline_store.disabled(sid, now=now)
+        if marker:                                 # the latch keeps naming why: rate limit or a rejected body (S9)
+            reason = marker.get("reason")
+            return _fail(ctx, sid, at, reason if reason in ab.REASONS else hf.REJECTED, 0, notice=True)
         res = ctx.fetchers.get(sid, default)(ctx)
         new = 0
         if res.records:
