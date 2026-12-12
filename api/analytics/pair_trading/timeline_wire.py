@@ -456,4 +456,3 @@ def ledger_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewPar
             "page_size": timeline_select.PAGE_SIZE, "pages": pages, "total": int(len(kept)),
             "in_window": int(len(pos)), "ids": [snap.id[k] for k in rows.tolist()], "facet_counts": counts,
             "generated_at": _iso(now), "sources": srcs})
-
