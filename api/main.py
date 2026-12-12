@@ -23,6 +23,11 @@ T35 / S8: the `lifespan` starts the in-process OHLCV refresh worker
 `SCREENER_REFRESH_WORKER=0`. Lifespan runs under uvicorn and under
 `with TestClient(app)`; the test conftest defaults the variable to `0`.
 
+Timetable v2 Slice 1a: the lifespan starts the Pair Trading timeline index
+prewarm on a daemon thread (`timeline_index.manager().prewarm()`); requests
+that arrive before the first snapshot share that one build. `Server-Timing` is
+pure ASGI middleware added last, so it is the outermost layer.
+
 T50 / S9E: the equities market-hours worker (`api/data/equities_refresh.py`)
 starts after the crypto one and stops after it. It stays off when
 `SCREENER_REFRESH_WORKER=0`; native Hyperliquid acquisition is keyless, and
@@ -52,6 +57,8 @@ from api.routers import equities
 from api.routers import pair_trading
 from api.routers import baskets, chart_markers, freshness, layout, narrative, onchain_activity, pairs, perp, refresh, regime, screener, symbols, system, watchlist
 from api.routers import bitcoin_context, direction
+from api.analytics.pair_trading import timeline_index
+from api.middleware.server_timing import ServerTimingMiddleware
 
 
 @asynccontextmanager
@@ -72,11 +79,13 @@ async def lifespan(_app: FastAPI):
         refresh_worker.mark_disabled_from_env()
         equities_refresh.mark_disabled_from_env()
     attention_pc_refresh.start_from_env()
+    timeline_index.manager().prewarm()
     try:
         yield
     finally:
         try:
             freshness_supervisor.stop_supervisor()
+            timeline_index.reset_manager(None)
         finally:
             try:
                 refresh_worker.stop_worker()
@@ -131,6 +140,10 @@ app.add_middleware(CORSMiddleware, **_cors_options(CORS_ORIGINS))
 # RFC-004 decision 5: /api/regime/components returns decades of daily points;
 # gzip is transparent to clients (no shape change).
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+# Timetable v2 Slice 1a (slice spec 4.11): outermost, so it also sees CORS preflight responses;
+# `Timing-Allow-Origin` echoes a configured origin only.
+app.add_middleware(ServerTimingMiddleware, origins=CORS_ORIGINS)
 
 app.include_router(screener.router)
 app.include_router(watchlist.router)
