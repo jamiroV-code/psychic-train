@@ -6,13 +6,13 @@ metadata:
   type: spec
   feature: pair-trading
   parent: pair-trading-timetable-v2_SPEC_10-12-26.md (FROZEN rev 2.1)
-  status: VALIDATED-DRAFT revision 2.2 (12-12-26); Step Zero tool built, owner run pending; PLAN drafted
+  status: VALIDATED-DRAFT revision 2.3 (12-12-26 13:22, CR-1a-12 locked); Step Zero tool built, owner run pending; PLAN drafted
 ---
 
 # Timetable v2, Slice 1a: server read model (SPEC)
 
 - **Date:** 12-12-26 (Europe/Brussels).
-- **Status:** revision 2, ready for PLAN. The owner's audit (12-12-26 07:10) is applied and every change request and question is decided (section 10). Child of the frozen spec [`pair-trading-timetable-v2_SPEC_10-12-26.md`](pair-trading-timetable-v2_SPEC_10-12-26.md) (rev 2.1, frozen 10-12-26 22:05). It changes nothing in the frozen spec by itself; section 9 lists the change requests (CR-1a-1 to CR-1a-11).
+- **Status:** VALIDATED-DRAFT revision 2.3. The owner's audit (12-12-26 07:10), validation (11:43) and decisions of 13:22 are applied; every change request and question is decided (section 10). Child of the frozen spec [`pair-trading-timetable-v2_SPEC_10-12-26.md`](pair-trading-timetable-v2_SPEC_10-12-26.md) (rev 2.1, frozen 10-12-26 22:05). It changes nothing in the frozen spec by itself; section 9 lists the change requests (CR-1a-1 to CR-1a-12).
 - **Inputs:** the owner's research "Pair Trading Timetable v2 Slice 1a: Server Read Model, Lock-Free IndexSnapshot, Bitemporal Architecture and Engineering Blueprint" (12-12-26, 1,201 lines; called "the research" below); the frozen spec; `jamiroV-code/psychic-train` `main` at `ce42f49` (12-12-26, PR #286, Phase 09 merged; re-checked at `545e24d`, PR #288, which changes one test only); the ops spec `ops-linux-laptop-server-spec.md` r2.1 (production moves to a Debian 13 laptop).
 - **Companion:** the section-wide UI spec [`../pair-trading-ui-upgrade_12-12-26/pair-trading-ui-upgrade_SPEC_12-12-26.md`](../pair-trading-ui-upgrade_12-12-26/pair-trading-ui-upgrade_SPEC_12-12-26.md) reuses this slice's read-model pattern, Server-Timing middleware and wire rules (its section 9).
 - **Scope:** frozen Slice 1a only: TT-1 to TT-6 and TT-67, the Step Zero profile (frozen 10.1) and the FZ-4 supply-archive audit (frozen R.0).
@@ -21,6 +21,7 @@ metadata:
 
 | Rev | When | What |
 |---|---|---|
+| 2.3 | 12-12-26 13:22, owner decisions | CR-1a-12 approved: size at `asof` mirrors Phase 06 `load_supply` exactly, `unavailable-input` "no archived supply snapshot" before the archive's first day and `missing` "the source did not return this coin on <day>" after it but before the coin's first day; `SupplyArchive` holds the shared day list (4.6.1, 5.2 item 5, T1a-15). The v1 branch of the shared `/timeline` route runs through `anyio.to_thread.run_sync`, encoding included, so it never blocks the event loop before Slice 1b removes it (4.10, T1a-1, 7). `ingest_anomalies` leaves the `Server-Timing` `desc`, which carries only `g<gen>` (4.3, 4.11, T1a-12) |
 | 2.2 | 12-12-26, Step Zero build | Step Zero tool built (path follows the repo's flat `api/scripts/pair_trading_*` names; 4.1, 5.4). Building the audit found that 5.2 item 5 and T1a-15 assume "no archived supply snapshot" before every coin's first day, while Phase 06 `load_supply` returns `missing` "the source did not return this coin on <day>" for a coin first archived after the archive began: proposed CR-1a-12 in the PLAN, not applied here |
 | 2.1 | 12-12-26 11:43, owner validation | VALIDATED-DRAFT. `seg_part` widened to `uint16` (daily partitions pass 255 within about 9 months); T1a-21 reworded to "no runtime package"; `orjson==3.11.9` resolution checked on Windows and Linux (4.9) |
 | 2 | 12-12-26 07:10, owner audit | Two critical gaps closed: the snapshot now holds the event-detail store (4.8.2), so `/timeline/events` needs no disk; unlock size is computed at `asof` from an in-memory supply history (4.6.1), never baked at build time. Query-dependent `row` and flag bits move out of the snapshot into a per-request projection (4.8.1). `orjson` declared now as the encoder (4.9) with a 10 ms CPU cap per request (4.10). The refresh check discovers new files by `scandir` and debounces only hot-only changes (4.4). `Timing-Allow-Origin` echoes a matching origin only (4.11). Hypothesis added as a dev dependency (6). Decisions locked (10); CR-1a-9 to CR-1a-11 added |
@@ -112,7 +113,7 @@ metadata:
 | Headline store prunes items whose `first_seen_at` is older than 90 days | `api/data/pair_trading/headline_store.py:18, 188-194` |
 | Governance votes are headline-store items (protocol lane) | `api/analytics/pair_trading/governance.py:137` |
 | CoinGecko values are DPAPI-encrypted per user; tests use a fake codec | `api/data/pair_trading/coingecko_store.py:6-46` |
-| `load_supply` takes the newest archived snapshot on or before `now`; before the first it returns `unavailable-input` "no archived supply snapshot" | `api/analytics/pair_trading/unlock_measures.py:145-158` |
+| `load_supply` checks the source approval and the redenomination rule first, then takes the newest archived snapshot on or before `now`; before the first it returns `unavailable-input` "no archived supply snapshot"; an unreadable member gives `source-unavailable`; a snapshot without the coin gives `missing` "the source did not return this coin on <day>", with no fallback to an older day | `api/analytics/pair_trading/unlock_measures.py:145-165` |
 | Unlock revisions are dated on the archive day first seen; a change across a gap is dated on the later day | `api/analytics/pair_trading/unlock_revisions.py:1-8` |
 | The supply archive is immutable: first write wins (`os.link`), members are read-only, and only the run's own UTC date is ever written, so an earlier day's folder never changes | `api/data/pair_trading/supply_archive.py:1-12` |
 | Supply inputs live in `supply/archive/coingecko-supply/<day>/supply_inputs.json`, DPAPI-encoded; unlock size is `pct_circulating(tokens, load_supply(coin, now))` with Decimal arithmetic | `unlock_measures.py:21-28, 76-90, 145-175`; `supply.py:217-236` |
@@ -129,7 +130,7 @@ metadata:
 - `api/analytics/pair_trading/timeline_index.py`: `PartitionColumns`, `IndexSnapshot`, `IndexManager` (build, refresh, readiness).
 - `api/analytics/pair_trading/timeline_select.py`: `TimelineQuery`, `select(snap, q) -> np.ndarray`, `facets`, `order`.
 - `api/analytics/pair_trading/timeline_wire.py`: per-request projection (4.8.1), detail assembly (4.8.2) and encoding (4.9).
-- `api/analytics/pair_trading/timeline_supply.py`: `SupplyHistory` ingest through the codec and the vectorised size at `asof` (4.6.1).
+- `api/analytics/pair_trading/timeline_supply.py`: `SupplyArchive` and `SupplyHistory` ingest through the codec and the vectorised size at `asof` (4.6.1).
 - `api/middleware/__init__.py`, `api/middleware/server_timing.py`: pure ASGI middleware and the timing holder.
 - `api/scripts/pair_trading_timeline_step_zero.py`: read-only profile and FZ-4 audit tool (5.4), with `api/tests/pair_trading/test_timeline_step_zero.py`. Flat name, as the repo's other 12 `api/scripts/pair_trading_*` scripts.
 - Tests: `api/tests/pair_trading/{test_timeline_index.py, test_timeline_select.py, test_timeline_stubs.py, test_timeline_time_semantics.py, test_timeline_supply_asof.py, test_timeline_wire.py, test_server_timing.py}`, with a shared Hypothesis profile in `api/tests/pair_trading/conftest.py`.
@@ -152,7 +153,7 @@ metadata:
 | `headline-runs` | `headlines/runs/*.json` | Coverage spans per lane and source | Yes |
 | `gov-spaces` | `governance_spaces.json` | Space → coin map | No |
 | `unlocks:<day>` | Curated `supply_archive` days (manifest and entries) | Unlock events, revision rows, tombstones (4.6) | Newest day |
-| `supply-inputs:<day>` | `supply/archive/coingecko-supply/<day>/supply_inputs.json`, decoded through the codec | One `SupplyHistory` entry per coin and day (4.6.1); values in memory only | Newest day |
+| `supply-inputs:<day>` | `supply/archive/coingecko-supply/<day>/supply_inputs.json`, decoded through the codec | One `SupplyArchive` day and one `SupplyHistory` entry per coin for that day (4.6.1); values in memory only | Newest day |
 | `identity`, `universe` | `identity.json`, the universe snapshot | Row keys, symbols, coin dictionary | No |
 | (overlay) | `_status/*.json` | `chart_health`, `lane_health`; never in the index. The writer keeps them in a separate immutable `StatusOverlay`, replaced by one reference assignment when a status file's fingerprint changes, without an index rebuild; handlers read `manager.status` from memory | Yes (checked every second, no debounce) |
 
@@ -189,7 +190,8 @@ IndexSnapshot
   # live size (asof = live): Phase 06 pct_circulating and Phase 07 draw_scale at build, NaN = absent
   live_size_pct: float64; live_scale: float64
   # supply history for "as known on" (4.6.1), values in memory only (F-3)
-  supply: Mapping[int, SupplyHistory]         # coin code -> history
+  supply_archive: SupplyArchive               # the archive's day list, shared by every coin (CR-1a-12)
+  supply: Mapping[int, SupplyHistory]         # coin code -> history, aligned to supply_archive
 
   # interval index (4.5)
   short_pos: int32[ns]; short_start_ms: int64[ns]; short_prefix_max_end: int64[ns]; long_pos: int32[nl]
@@ -222,7 +224,7 @@ Hard rules (A-8):
 3. **Refresh** on the writer thread, under `refresh_lock.acquire(blocking=False)`; if a refresh is already running, the poke is dropped. Only changed partitions are re-read. **Debounce rule:** when every change is to a hot partition (current month, runs, today's unlock and supply days), the rebuild waits until 15 s (monotonic clock) have passed since the last hot rebuild. When any change is a new or removed partition, or a change to a cold partition, the rebuild starts at once and takes any pending hot change with it. Unchanged partitions are reused by reference. The global columns are re-concatenated and re-sorted, `superseded_ms` and the interval index are recomputed, and the snapshot is published with one reference assignment. New fingerprints are committed only inside the published snapshot, so a write between check and publish is seen at the next check.
 4. **Stale-while-revalidate.** Responses always come from the current snapshot and state `index_as_of` and `snapshot_gen`. Freshness lag is at most 1 s plus build time, plus up to 15 s when only hot files changed. `force_refresh=True` (tests only) builds synchronously.
 5. **Errors.** On Windows, `PermissionError` (WinError 5 and 32) gets three retries at 10, 20 and 40 ms. A file that still fails, or JSON that does not parse, keeps the previous partition with `partition_state = stale` and the reason "file unreadable since <time>; showing the version read at <time>". Lane health shows the existing `source-unavailable` state with that reason. With no previous copy, the partition is `unreadable` and its family and coin coverage reads `source-unavailable`. A bad partition never fails the build.
-6. **Ingest validation.** A record with `end < start` is stored with `end = start` and counted (`ingest_anomalies` in the snapshot, shown in Server-Timing `desc`). A missing `known_at` is never filled from `effective_at`: the event is dropped and counted, because a time the site cannot prove is not invented.
+6. **Ingest validation.** A record with `end < start` is stored with `end = start` and counted (`ingest_anomalies` in the snapshot, logged as a count at each swap). A missing `known_at` is never filled from `effective_at`: the event is dropped and counted, because a time the site cannot prove is not invented.
 
 ### 4.5 Interval index (CR-1a-1)
 
@@ -242,27 +244,34 @@ An event overlaps the window `[q0, q1]` when `start ≤ q1` and `end ≥ q0`.
 - **Mask at `asof`:** `(known_ms ≤ asof) & (asof < superseded_ms) & ~tombstone`. One vectorised expression on the slice. Equal `known_ms` within a `logical_id` gives the earlier row an empty interval, so only the highest `rev_seq` matches. Live mode uses `asof = +∞`.
 - **Derived values:** `publish_lag_s = (known_ms − ann_ms) // 1000` where `ann_ms` is stated, else null with `instant_not_stated`; `known_after_event = known_ms > start_ms`; `notice_s = (start_ms − known_ms) // 1000` (CR-1a-6). Floor division keeps sub-second signs.
 
-### 4.6.1 Unlock size as known on (frozen 4.5, FZ-4, CR-1a-9)
+### 4.6.1 Unlock size as known on (frozen 4.5, FZ-4, CR-1a-9, CR-1a-12)
 
-Frozen 4.5 computes unlock size measures with `now = asof`. A size baked at build time would put today's circulating supply into every past view, so the snapshot keeps the inputs and the request computes the value.
+Frozen 4.5 computes unlock size measures with `now = asof`. A size baked at build time would put today's circulating supply into every past view, so the snapshot keeps the inputs and the request computes the value. The rules mirror Phase 06 `load_supply` exactly, in its order (CR-1a-12), so the timetable and the coin drawer never disagree.
 
 ```text
-SupplyHistory (frozen, slots), one per coin, arrays read-only, sorted by day
-  day_end_ms: int64[k]      # archive day D -> D+1 00:00 UTC (the frozen end-of-day rule, C-3)
-  circulating: float64[k]   # NaN when absent or not positive
-  observed_ms: int64[k]     # observed_at, else fetched_at, else the day start (Phase 06's basis)
-  state: uint8[k]           # ok | missing (coin not returned that day) | source-unavailable (member unreadable)
-  coin_rule: uint8          # constant rules: source not approved, redenominated without a ratio
+SupplyArchive (frozen, slots), one per snapshot, arrays read-only, sorted by day
+  day: int32[k]                # archive days holding a `supply_inputs.json` member (a day without it is skipped, as Phase 06)
+  day_end_ms: int64[k]         # archive day D -> D+1 00:00 UTC (the frozen end-of-day rule, C-3)
+  day_state: uint8[k]          # ok | source-unavailable (member unreadable; Phase 06 stops at that day, no fallback)
+  day_reason: tuple[str, ...]  # the codec's reason when unreadable, else ""
+
+SupplyHistory (frozen, slots), one per coin, arrays read-only, aligned to SupplyArchive.day (length k)
+  returned: bool[k]            # the day's records include the coin (matched by `coin_id`, as Phase 06's callers do)
+  circulating: float64[k]      # NaN when absent or not positive
+  observed_ms: int64[k]        # observed_at, else fetched_at, else the day start (Phase 06's basis)
+  coin_rule: uint8             # constant rules: source not approved, redenominated without a ratio
 ```
 
-- **Ingest** (writer thread): each `supply-inputs:<day>` member is decoded once through `coingecko_store.decode_doc` with the codec, reduced to the four arrays above, and the decoded document is dropped. Nothing is written anywhere (F-3).
+- **Ingest** (writer thread): each `supply-inputs:<day>` member is decoded once through `coingecko_store.decode_doc` with the codec, reduced to the arrays above, and the decoded document is dropped. Every coin's arrays cover every archive day, so the archive days before a coin's first record hold `returned = false`. Nothing is written anywhere (F-3).
 - **Live** (`asof` absent): the stub uses `live_size_pct` and `live_scale`, computed at build with Phase 06 `pct_circulating(tokens, load_supply(coin, now))` and Phase 07 `draw_scale`. The newest snapshot only changes with a new day folder, which triggers a rebuild, so these are exact for the snapshot's lifetime.
-- **At `asof`**, per unlock row in the slice, vectorised by coin: `k = searchsorted(day_end_ms, asof, "right") − 1`.
-  - `k < 0`: `null`, state `unavailable-input`, phrase "no archived supply snapshot" (frozen R.0 FZ-4).
-  - `state[k]` not ok, or `coin_rule` set: `null` with that state and reason, as Phase 06.
-  - `circulating[k]` NaN: `null`, `unavailable-input`, "circulating supply missing".
-  - Otherwise `size = tokens / circulating[k] × 100` and `scale` from the Phase 07 limits; the detail's `Sourced` state is `stale` when `asof − observed_ms[k]` exceeds the source's `stale_after_seconds`, as Phase 06 does against `now`.
-- **Faithfulness:** the float formula is checked against Phase 06's Decimal arithmetic (T1a-15): equal to 1e-12 relative for every (unlock row, supply day) pair of the fixture, with equal states and reasons. The reference for the day chosen at `asof` is `load_supply(coin, now = start of asof's UTC day − 1 ms)`, which picks the same day under the D+1 00:00 rule.
+- **At `asof`**, per unlock row in the slice, vectorised by coin, in Phase 06's order:
+  1. `coin_rule` set: `null` with that rule's state and reason (Phase 06 checks these before reading the archive).
+  2. `k = searchsorted(day_end_ms, asof, "right") − 1`. `k < 0` (no archive day known yet at `asof`): `null`, `unavailable-input`, "no archived supply snapshot" (Phase 06 `NO_SNAPSHOT`; frozen R.0 FZ-4).
+  3. `day_state[k]` is `source-unavailable`: `null`, `source-unavailable`, `day_reason[k]`.
+  4. `returned[k]` false, which covers every archive day before the coin's first record: `null`, `missing`, "the source did not return this coin on <day[k]>" (Phase 06 `NOT_RETURNED`; CR-1a-12). Never an older day's figure.
+  5. `circulating[k]` NaN: `null`, `unavailable-input`, "circulating supply missing".
+  6. Otherwise `size = tokens / circulating[k] × 100` and `scale` from the Phase 07 limits; the detail's `Sourced` state is `stale` when `asof − observed_ms[k]` exceeds the source's `stale_after_seconds`, as Phase 06 does against `now`.
+- **Faithfulness:** the float formula is checked against Phase 06's Decimal arithmetic (T1a-15): equal to 1e-12 relative for every (unlock row, supply day) pair of the fixture, with equal states and reasons, including a coin first archived after the archive began and a day with an unreadable member. The reference for the day chosen at `asof` is `load_supply(coin, now = start of asof's UTC day − 1 ms)`, which picks the same day under the D+1 00:00 rule.
 - **No look-ahead:** changing or adding any supply day with `day_end_ms > asof` leaves every value at `asof` unchanged (property test, T1a-15).
 - **Cost:** one `searchsorted` per coin present in the slice, plus a vector division. The 731-day all-coins slice stays inside the 10 ms CPU cap (4.10).
 
@@ -331,6 +340,7 @@ seg0 + <record.size: Sourced JSON> + seg1 + <draw_scale JSON> + seg2 + ',"revisi
 
 - `/timeline`, `/timeline/events` and `/timeline/ledger` become `async def` (owner decision Q-1a-1). They do no I/O (4.4 step 2); their CPU work is a slice, masks, facets, projection and encoding. A test asserts the handlers never call `open`, `os.stat` or `os.scandir`, by patching those to raise during the call (T1a-1).
 - **CPU cap:** each handler's synchronous work is at most 10 ms p95 on the 20,000-event fixture for the 731-day all-coins query (`time.thread_time_ns` around the handler body, T1a-18). Over the cap, the work moves to `anyio.to_thread.run_sync` for that route; it never stays on the loop.
+- **v1 on the same route, until Slice 1b (owner fix 12-12-26 13:22):** `/timeline` is one `async def` route. `?v=2` takes the snapshot path above; the default v1 branch runs as one function through `await anyio.to_thread.run_sync(...)`: universe load, leg, range and kind checks, `compose()` (store reads and DuckDB), and the encoding, `TypeAdapter(TimelineResponse)` validate then `dump_json(by_alias=True)`, returned as a `Response`. That is the same worker pool and 40-token limiter FastAPI uses for today's sync route, and the same bytes FastAPI 0.141 emits for it. The encoding goes in the thread too because, for an `async def` route, FastAPI validates and serializes a returned model on the event loop. `HTTPException` and `AnchorError` keep their status codes and details. T1a-1 checks it; Slice 1b removes the branch.
 - `/evidence` and every bar-reading route stay sync `def`.
 - **Why:** under 50 concurrent requests, sync handlers queue for the 40 AnyIO tokens and contend for the GIL. The research measured p99 108 ms with threads, against a 19.5 ms wave on the loop.
 
@@ -341,7 +351,7 @@ seg0 + <record.size: Sourced JSON> + seg1 + <draw_scale JSON> + seg2 + ',"revisi
   - On each `http` scope it puts a fresh mutable holder into a `ContextVar` before calling the app.
   - Handlers record phases into that holder. A mutable holder is needed because a sync handler runs in a copied context, where a plain `ContextVar.set` would not reach back.
   - On `http.response.start` it appends the headers through `MutableHeaders(scope=message)`.
-- **Header:** `Server-Timing: snap;dur=…;desc="g<gen>", slice;dur=…, facets;dur=…, ser;dur=…, tot;dur=…`. Metric names avoid every no-verdict word (checked by the gate, T1a-12).
+- **Header:** `Server-Timing: snap;dur=…;desc="g<gen>", slice;dur=…, facets;dur=…, ser;dur=…, tot;dur=…`, exactly these five names in this order; `desc` carries only the snapshot generation. Metric names avoid every no-verdict word (checked by the gate, T1a-12). The frozen 10.2 names `compute` and `serialize` are replaced (CR-1a-7).
 - **`Timing-Allow-Origin`:** echoes the request's `Origin` only when it exactly matches an entry of `SCREENER_CORS_ORIGINS`, with `Vary: Origin`; otherwise the header is absent. Never `*`, never the whole list.
 - **Reading the header in the browser:** `PerformanceResourceTiming.serverTiming` needs `Timing-Allow-Origin` (above). If the client ever reads `Server-Timing` through `fetch().headers`, `CORSMiddleware` also needs `expose_headers=["Server-Timing"]`; the perf record (frozen 10.6) uses Resource Timing, so this slice does not add it.
 - **Order:** added after GZip in `main.py`, so it is the outermost layer and also sees CORS preflight responses. A test sends a preflight `OPTIONS` from `http://localhost:3000` and checks it is unchanged apart from the timing headers, then a cross-origin `GET` from a configured origin (both headers present) and from an unknown origin (no `Timing-Allow-Origin`) (T1a-12).
@@ -350,7 +360,7 @@ seg0 + <record.size: Sourced JSON> + seg1 + <draw_scale JSON> + seg2 + ',"revisi
 ### 4.12 Memory and limits
 
 - At most two snapshots live at once (old pinned by in-flight readers, new one published). Cold partitions are shared, so the second copy is the global columns and the hot partitions only.
-- Step Zero records RSS; on the 20,000-event fixture the whole snapshot (NumPy columns, the detail segments and revision fragments of 4.8.2, and the supply histories of 4.6.1) must stay under 64 MB (`tracemalloc` with the NumPy domain plus RSS, measured side by side, as the research advises). Estimate: columns about 2 MB, details about 15 MB, supply histories under 1 MB (T1a-14).
+- Step Zero records RSS; on the 20,000-event fixture the whole snapshot (NumPy columns, the detail segments and revision fragments of 4.8.2, and the supply archive and histories of 4.6.1) must stay under 64 MB (`tracemalloc` with the NumPy domain plus RSS, measured side by side, as the research advises). Estimate: columns about 2 MB, details about 15 MB, supply histories under 1 MB (T1a-14).
 
 ---
 
@@ -375,9 +385,9 @@ Run as the owner's Windows user, so DPAPI decrypts, through `supply_archive.date
 2. Whether members carry an intraday write time (`fetched_at` or `observed_at`), or the day only. If a time exists, frozen 4.3 uses it for `known_at` (frozen R.0 FZ-4).
 3. Archive days whose file `mtime` is more than 24 h after the day (possible backfill), listed.
 4. Records missing `observed_at` or `fetched_at`, and non-positive or missing circulating supply, as counts only.
-5. `load_supply(coin, now = first_date − 1 d)` returns `unavailable-input` "no archived supply snapshot" for every coin, never a later snapshot and never 0.
+5. For each coin, `load_supply(coin, now = coin's first archive date − 1 d)` returns no value, never a later snapshot's and never 0: `unavailable-input` "no archived supply snapshot" when that date is before the archive's first day, `missing` "the source did not return this coin on <day>" when the archive already held days without the coin (CR-1a-12). Report the count of each state.
 
-**Outcome rule:** the archive is point-in-time by construction (first write wins, own UTC date only; Facts), so `asof` size measures use it through the supply history (4.6.1). Before a coin's first archive day, `size_pct` under `asof` is `null` with `unavailable-input` and its phrase, never today's figure (frozen R.0 FZ-4). The audit confirms this on the owner's data and records each coin's first day; item 3 (days written more than 24 h late) is expected to be empty, and any entry found is reported to the owner before PLAN closes.
+**Outcome rule:** the archive is point-in-time by construction (first write wins, own UTC date only; Facts), so `asof` size measures use it through the supply history (4.6.1). Before a coin's first archive day, `size_pct` under `asof` is `null`, never today's figure (frozen R.0 FZ-4): `unavailable-input` "no archived supply snapshot" before the archive's first day, `missing` "the source did not return this coin on <day>" after it (CR-1a-12, as Phase 06). The audit confirms this on the owner's data and records each coin's first day; item 3 (days written more than 24 h late) is expected to be empty, and any entry found is reported to the owner before PLAN closes.
 
 ### 5.3 Decisions Step Zero feeds
 
@@ -416,7 +426,7 @@ It writes only reports (to `--out-dir`) and reads the data folder, but it execut
 
 | # | Check |
 |---|---|
-| T1a-1 | Handlers do no I/O: `open`, `os.stat` and `os.scandir` patched to raise during the three handlers, with `chart_health` and `lane_health` still present (served from `StatusOverlay`) |
+| T1a-1 | Handlers do no I/O: `open`, `os.stat` and `os.scandir` patched to raise during the three handlers (`/timeline` with `?v=2`), with `chart_health` and `lane_health` still present (served from `StatusOverlay`). Until Slice 1b, the v1 branch runs off the loop (4.10): `compose` and its encoding run on a worker thread, never the loop's thread; while a v1 request is held inside a patched `compose`, a `?v=2` request and `/api/health` complete; the v1 body is byte-identical to the sync route it replaces on the seeded fixture, and its 422 cases are unchanged |
 | T1a-2 | Cold-start barrier: 50 requests before snapshot 1 share one build and all return 200 |
 | T1a-3 | Refresh is single flight: concurrent pokes start one rebuild |
 | T1a-4 | A fingerprint is committed only with its snapshot: a write during a build is picked up by the next check |
@@ -427,10 +437,10 @@ It writes only reports (to `--out-dir`) and reads the data folder, but it execut
 | T1a-9 | End-of-day rule: an archive day D is hidden at `asof` = D 23:59:59.999Z and shown at D+1 00:00Z |
 | T1a-10 | `/timeline/events`: order-preserving dedupe, `missing_ids`, 422 above 200, ≤ 20 ms for 200 ids on the fixture |
 | T1a-11 | No `jsonable_encoder` or `ORJSONResponse` in the timeline modules (source guard) |
-| T1a-12 | `Server-Timing` grammar (W3C); metric names pass the no-verdict lists; `Timing-Allow-Origin` equals the request's origin only when configured, with `Vary: Origin`, and is absent for an unknown origin; CORS preflight unchanged apart from the timing headers |
+| T1a-12 | `Server-Timing` grammar (W3C); exactly `snap` (with `desc="g<gen>"`), `slice`, `facets`, `ser`, `tot` in that order; metric names pass the no-verdict lists; `Timing-Allow-Origin` equals the request's origin only when configured, with `Vary: Origin`, and is absent for an unknown origin; CORS preflight unchanged apart from the timing headers |
 | T1a-13 | No-verdict gate over the new models, seeded requests and response headers |
 | T1a-14 | Snapshot memory on the 20,000-event fixture under 64 MB, counting columns, detail segments, revision fragments and supply histories; RSS flat over 10,000 reads with swaps |
-| T1a-15 | Size at `asof`: equals Phase 06 `pct_circulating` (1e-12 relative, same state and reason) and Phase 07 `draw_scale` for every (unlock row, supply day) pair of the fake-codec fixture; `null` with "no archived supply snapshot" before a coin's first day; Hypothesis property: changing or adding any supply day after `asof` changes no value at `asof` |
+| T1a-15 | Size at `asof`: equals Phase 06 `pct_circulating` (1e-12 relative, same state and reason) and Phase 07 `draw_scale` for every (unlock row, supply day) pair of the fake-codec fixture; `null` before a coin's first day with Phase 06's state and reason: `unavailable-input` "no archived supply snapshot" before the archive's first day, `missing` "the source did not return this coin on <day>" after it (CR-1a-12; the fixture holds a coin of each kind and a day with an unreadable member); Hypothesis property: changing or adding any supply day after `asof` changes no value at `asof` |
 | T1a-16 | Projection: on one pinned snapshot, changing only `scope`, the legs, the tier or `span_h` changes only `row` and the dependent flag bits; `iflags` bits never change with the query |
 | T1a-17 | Encoder equivalence: `orjson` bytes decode equal to Pydantic `dump_json` of the same model for every fixture response; `_refuse` raises on an unknown type |
 | T1a-18 | CPU cap: handler body ≤ 10 ms p95 thread time on the fixture's 731-day all-coins query, live and with `asof` |
@@ -448,7 +458,7 @@ DPAPI-dependent seeds are skipped off Windows (`sys.platform != "win32"`), as to
 
 1. Step Zero report filed (profile, FZ-4 audit, real counts) and the three section 5.3 decisions recorded in PLAN.
 2. TT-1 to TT-6, TT-67 and T1a-1 to T1a-21 green; TT-1 and T1a-18 recorded on the owner's data copy.
-3. v1 `/timeline` consumers keep working until Slice 1b switches the client. The v2 response is served at the same path behind `?v=2`, and the v1 shape stays the default until Slice 1b merges. This keeps `main` releasable between the two PRs.
+3. v1 `/timeline` consumers keep working until Slice 1b switches the client. The v2 response is served at the same path behind `?v=2`, and the v1 shape stays the default until Slice 1b merges, its branch running off the event loop (4.10). This keeps `main` releasable between the two PRs.
 4. All existing gates green (pytest, guards, no-verdict, tsc, vitest, E2E).
 
 ---
@@ -481,15 +491,16 @@ All are additive or replace an implementation detail; none changes a decided own
 | CR-1a-4 | (routes unspecified) | `/timeline`, `/timeline/events`, `/timeline/ledger` are `async def` | Avoids the 40-token pool under concurrency (A-9) |
 | CR-1a-5 | 7.1, 7.2 | `snapshot_gen` on all three responses; `/timeline/events` returns `{items, missing_ids}` | Paging across swaps; a stale id never fails a batch (A-12) |
 | CR-1a-6 | 4.3 | Add `notice_s = effective − known` in detail, ledger and export (not in stubs) | Advance notice of scheduled events is a measured, useful quantity; frozen `publish_lag_s` unchanged (C-2) |
-| CR-1a-7 | 10.2 serialization | `orjson` declared now (3.11.9, already locked) and used with `OPT_SERIALIZE_NUMPY` on the three snapshot routes; 10 ms CPU cap per request | Owner decision Q-1a-2; 4.7x faster than Pydantic with `.tolist()` here, and no Python object per value on the loop |
+| CR-1a-7 | 10.2 serialization | `orjson` declared now (3.11.9, already locked) and used with `OPT_SERIALIZE_NUMPY` on the three snapshot routes; 10 ms CPU cap per request; `Server-Timing` phases `snap` (with `desc="g<gen>"`), `slice`, `facets`, `ser`, `tot` in place of `compute`, `serialize` (4.11) | Owner decision Q-1a-2; 4.7x faster than Pydantic with `.tolist()` here, and no Python object per value on the loop |
 | CR-1a-8 | 4.5 "unlock values … newest revision with `known_at ≤ asof`" | Implemented by `rev_seq`, tombstones and `superseded_ms` (4.6); a removed event disappears at its tombstone | Exact and vectorised (A-7) |
 | CR-1a-9 | 10.2 index columns include `size_pct` | `size_pct` and `scale` are not index columns for a finite `asof`: the snapshot keeps `tokens` and a per-coin supply history and computes them at `asof` (4.6.1); live values are precomputed | A size baked at build time leaks today's circulating supply into past views (frozen 4.5, FZ-4) |
 | CR-1a-10 | 7.2 `/timeline/events?ids=…` | Adds `asof`, with the same rules as `/timeline` | Without it the inspector would show revisions and sizes known after the "as known on" date |
 | CR-1a-11 | 10.2 index columns include `flags`; 7.1 `row` | The index keeps only intrinsic bits (`revised`, `known_after_event`, `open_end`); `row`, `inside_bar`, `both_legs` and `in_span` are projected per request (4.8.1). Wire columns unchanged | Those values depend on `scope`, the legs, the tier and `span_h` |
+| CR-1a-12 | R.0 FZ-4 (note for RESEARCH): `unavailable-input` "no archived supply snapshot" before the first archived snapshot | Per coin, mirror Phase 06 `load_supply`: `unavailable-input` before the archive's first day; `missing` "the source did not return this coin on <day>" after it but before the coin's first day (4.6.1, 5.2 item 5, T1a-15) | Found building Step Zero: the earlier wording assumed `unavailable-input` before every coin's first day, which conflicts with T1a-15's equality with Phase 06 state and reason; the value is `null` either way |
 
 ---
 
-## 10. Owner decisions (locked 12-12-26, 07:10)
+## 10. Owner decisions (locked 12-12-26, 07:10; CR-1a-12 and the v1 dispatch 13:22)
 
 | # | Question | Decision | Applied in |
 |---|---|---|---|
@@ -503,6 +514,8 @@ All are additive or replace an implementation detail; none changes a decided own
 | CR-1a-8 | `rev_seq`, tombstones, `superseded_ms` | Approved, paired with the point-in-time supply lookup | 4.6, 4.6.1 |
 | Q-1a-3 | Property-test library | Hypothesis in the `dev` group | 6 |
 | CR-1a-9 to CR-1a-11 | Added from the owner's audit (size at `asof`, `asof` on `/timeline/events`, per-request projection) | Required by the audit's patches | 4.6.1, 4.8, 4.8.1 |
+| CR-1a-12 | Size "as known on" a date before a coin's first archive day | Approved 12-12-26 13:22: mirror Phase 06 `load_supply` exactly (`unavailable-input` before the archive's first day, `missing` after it) | 4.6.1, 5.2, T1a-15 |
+| v1 dispatch | v1 branch of the shared `async def /timeline` route until Slice 1b | Owner fix 12-12-26 13:22: through `await anyio.to_thread.run_sync(...)`, encoding included | 4.10, T1a-1, 7 |
 
 ---
 

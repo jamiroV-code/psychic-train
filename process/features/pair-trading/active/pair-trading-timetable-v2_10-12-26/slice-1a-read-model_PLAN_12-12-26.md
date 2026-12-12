@@ -14,15 +14,15 @@ metadata:
 **Program:** pair-trading, Timetable v2 (its own project after the program closeout, PR #290)
 **Date:** 12-12-26
 **Complexity:** COMPLEX (first of eight slices: 1a, 1b, 2 to 7)
-**Status:** PLAN draft. Step Zero tool built and tested on branch `claude/timetable-v2-slice-1a-step-zero`; the owner's Step Zero run on the data copy is pending; PVL after that run.
+**Status:** PLAN draft, owner fixes of 12-12-26 13:22 applied (CR-1a-12 approved; v1 off the event loop; Server-Timing names; robocopy retries). Step Zero tool built and tested on branch `claude/timetable-v2-slice-1a-step-zero`; the owner's Step Zero run on the data copy is pending; PVL after that run.
 **SPEC (frozen):** [`pair-trading-timetable-v2_SPEC_10-12-26.md`](pair-trading-timetable-v2_SPEC_10-12-26.md) (rev 2.1, frozen 10-12-26 22:05)
-**Slice spec:** [`pair-trading-timetable-v2_slice-1a_SPEC_12-12-26.md`](pair-trading-timetable-v2_slice-1a_SPEC_12-12-26.md) (VALIDATED-DRAFT rev 2.2)
+**Slice spec:** [`pair-trading-timetable-v2_slice-1a_SPEC_12-12-26.md`](pair-trading-timetable-v2_slice-1a_SPEC_12-12-26.md) (VALIDATED-DRAFT rev 2.3)
 **Report destination:** this folder, `slice-1a-read-model_REPORT_<dd-mm-yy>.md`
 **Base:** `main` at `ec30b4d` (PR #290). The slice spec was checked at `ce42f49` and `545e24d`; `ec30b4d` adds headline-job and closeout changes outside the timeline path (`git diff --name-only 545e24d ec30b4d`).
 
 **TL;DR:** `/timeline` stops re-reading every store on every request. One background writer keeps an immutable snapshot of all events in memory (NumPy columns plus pre-encoded details and each coin's supply history), checks the files once a second, and swaps in a new snapshot only for what changed. Requests read that snapshot with no disk access, answer in milliseconds, and can ask "as known on" any date with exact revisions and point-in-time unlock sizes. The v2 shape is served behind `?v=2`; the v1 shape stays the default until Slice 1b switches the client. Nothing is built until Step Zero has run on your data, PVL passes, and you say "ENTER EXECUTE MODE" for Slice 1a.
 
-Quick links: [Step 0](#step-0-step-zero-research) / [Findings](#findings-from-building-step-zero) / [Steps](#ordered-steps-tdd-failing-test-first) / [Acceptance](#acceptance-criteria) / [Exit gate](#exit-gate) / [Owner questions](#owner-questions)
+Quick links: [Step 0](#step-0-step-zero-research) / [Findings](#findings-from-building-step-zero) / [Steps](#ordered-steps-tdd-failing-test-first) / [Acceptance](#acceptance-criteria) / [Exit gate](#exit-gate) / [Owner decisions](#owner-decisions)
 
 ---
 
@@ -55,7 +55,7 @@ RIPER-5 as in the program: RESEARCH (Step Zero, this plan's Step 0) → PLAN (th
 
 1. Step Zero report filed in this folder (owner run, section "Step 0"), with the six decisions of slice spec 5.3 recorded in the table below.
 2. FZ-4 outcome read: "point-in-time holds", or every listed late day explained by the owner.
-3. CR-1a-12 decided (owner questions).
+3. CR-1a-12 decided: done, approved 12-12-26 13:22 (owner decisions).
 4. PVL pass on this plan.
 
 ## Blast radius
@@ -103,17 +103,19 @@ git fetch origin; git switch --detach origin/claude/timetable-v2-slice-1a-step-z
 
 $live = "C:\Users\jamir\AppData\Local\my_site\data\cache"
 $copy = "C:\Users\jamir\Documents\step0-copy\cache"
-robocopy $live $copy /E /COPY:DAT /DCOPY:T          # stop if robocopy exits 8 or higher
+robocopy $live $copy /E /COPY:DAT /DCOPY:T /R:2 /W:1   # 2 retries, 1 s apart (the default is 1,000,000 x 30 s)
+$rc = $LASTEXITCODE                                     # 0 to 7 is success; 8 or higher means a file was not copied
+if ($rc -ge 8) { throw "robocopy failed (exit $rc): the copy is incomplete; do not run Step Zero" }
 $env:SCREENER_CACHE_ROOT = $copy
 $env:PAIR_TRADING_COLLECTOR = "0"
 $env:SCREENER_REFRESH_WORKER = "0"
 $env:UV_FROZEN = "1"
-uv run --project api python -m api.scripts.pair_trading_timeline_step_zero --out-dir C:\Users\jamir\Documents\step0-report --long ARB --short OP
+if ($rc -lt 8) { uv run --project api python -m api.scripts.pair_trading_timeline_step_zero --out-dir C:\Users\jamir\Documents\step0-report --long ARB --short OP } else { Write-Error "Step Zero not started (robocopy exit $rc)" }
 # optional, native frames (Administrator):
 # py-spy record --idle --native -o C:\Users\jamir\Documents\step0-report\step0.svg -- uv run --project api python -m api.scripts.pair_trading_timeline_step_zero --out-dir C:\Users\jamir\Documents\step0-report\pyspy --parts profile
 ```
 
-Run it in a fresh PowerShell process (the first call is the cold figure; the OS file cache is not flushed, which the report states). File `step_zero.md` (and `step_zero.json`) in this folder as `slice-1a-step-zero_REPORT_<dd-mm-yy>.md`. It contains no CoinGecko value by construction (tested).
+Robocopy exits 0 to 7 on success (1 means files were copied) and 8 or higher when a file could not be copied, for example one held open by another process; in a saved script the `throw` stops it there, and when the lines are pasted one by one the guarded `uv run` line refuses to start, so Step Zero never runs on a partial copy. Run it in a fresh PowerShell process (the first call is the cold figure; the OS file cache is not flushed, which the report states). File `step_zero.md` (and `step_zero.json`) in this folder as `slice-1a-step-zero_REPORT_<dd-mm-yy>.md`. It contains no CoinGecko value by construction (tested).
 
 ### What the seeded run already shows (seed world, not your data)
 
@@ -145,7 +147,7 @@ So on the seed the dominant v1 cost is the embedded conditions block, which the 
 
 | # | Finding | Effect on this plan |
 |---|---|---|
-| F-1 | Slice spec 5.2 item 5 and T1a-15 say `load_supply` the day before a coin's first archived day returns `unavailable-input` "no archived supply snapshot". That holds only for coins present from the archive's first day. For a coin first archived later, Phase 06 `load_supply` finds an earlier day without that coin and returns `missing` "the source did not return this coin on <day>" (seen in the seeded audit: 1 coin `unavailable-input`, 5 coins `missing`). Both give no value, so point-in-time holds; but T1a-15 also demands equality with Phase 06 state and reason, so its two clauses conflict for those coins | CR-1a-12 (owner questions): `SupplyHistory` mirrors Phase 06 exactly. Before the archive's first day: `unavailable-input` "no archived supply snapshot"; after it but before the coin's first day: `missing` "the source did not return this coin on <newest archive day ≤ asof>". `SupplyHistory` therefore also holds the archive's day list, not only each coin's days |
+| F-1 | Slice spec 5.2 item 5 and T1a-15 say `load_supply` the day before a coin's first archived day returns `unavailable-input` "no archived supply snapshot". That holds only for coins present from the archive's first day. For a coin first archived later, Phase 06 `load_supply` finds an earlier day without that coin and returns `missing` "the source did not return this coin on <day>" (seen in the seeded audit: 1 coin `unavailable-input`, 5 coins `missing`). Both give no value, so point-in-time holds; but T1a-15 also demands equality with Phase 06 state and reason, so its two clauses conflict for those coins | CR-1a-12, approved 12-12-26 13:22 and applied in slice spec rev 2.3 (4.6.1, 5.2 item 5, T1a-15): the supply lookup mirrors Phase 06 exactly. Before the archive's first day: `unavailable-input` "no archived supply snapshot"; after it but before the coin's first day: `missing` "the source did not return this coin on <newest archive day ≤ asof>". A shared `SupplyArchive` holds the archive's day list, and each coin's `SupplyHistory` is aligned to it |
 | F-2 | Phase 06 `load_supply` marks a snapshot `stale` when its observed time is older than `stale_after_seconds` relative to `now` | Under `asof`, `SupplyHistory` applies the same rule relative to `asof`, so T1a-15's "same state and reason" holds for stale days too (tested) |
 | F-3 | The v1 response embeds the Phase 08 conditions; the v2 stubs do not (frozen 7.1) | Carry to the Slice 1b PLAN: the live Timeline's conditions lane (a Phase 07 EVL property to keep) must not disappear between Slice 1b and Slice 2. Either 1b keeps reading the v1 `conditions_context` until Slice 2, or v2 carries it until then. Slice 1a is unaffected (v1 stays the default) |
 | F-4 | The repo's scripts are flat `api/scripts/pair_trading_*.py` (12 of them) | The tool is `api/scripts/pair_trading_timeline_step_zero.py`, not `api/scripts/pair_trading/…` (slice spec rev 2.2 records it) |
@@ -164,20 +166,20 @@ Each step: write its failing tests, make them pass, run the step's tests and the
 | 1 | Dependencies and test profile: declare `orjson==3.11.9`; `hypothesis==6.173.2` in `dev`; Hypothesis profiles `ci` (derandomize, `deadline=None`, 200 examples, `print_blob`) and `dev` | `api/pyproject.toml`, `api/uv.lock`, `api/tests/pair_trading/conftest.py` | T1a-21 (`test_timeline_dependencies.py`: `uv export --frozen --no-dev` lists `orjson==3.11.9` with no marker; `hypothesis` only in `dev`) |
 | 2 | Models: `EventStubs`, `TimelineResponseV2`, `TimelineEventsResponse` (`items`, `missing_ids`), `LedgerPage`; `snapshot_gen` and `index_as_of` | `api/models/pair_trading/timeline.py`, `no_verdict.py` | T1a-13; schema half of TT-4 (no title, link, provenance or footprint in stubs) |
 | 3 | Partitions and ingest: one `PartitionColumns` builder per partition kind of slice spec 4.2; fingerprint `(rel_path, st_size, st_mtime_ns, st_ino)`; `effective_at` / `known_at` per frozen 4.3 (day precision known at D+1 00:00); ingest validation (`end < start`, missing `known_at` dropped and counted) | `timeline_index.py` | TT-5 (`test_timeline_time_semantics.py`, one fixture per kind), T1a-9 |
-| 4 | Supply history: ingest `supply-inputs:<day>` through the codec into per-coin `(day_end_ms, circulating, observed_ms, state)` plus the archive day list; vectorised size at `asof` with `searchsorted`; live sizes precomputed; F-1 and F-2 behaviour | `timeline_supply.py` | T1a-15 (golden against Phase 06 `compute` and Phase 07 `draw_scale` for every (unlock row, supply day) pair; Hypothesis: adding or changing a supply day after `asof` changes no value at `asof`) |
+| 4 | Supply history: ingest `supply-inputs:<day>` through the codec into the shared `SupplyArchive` (`day`, `day_end_ms`, `day_state`, `day_reason`) and per-coin `SupplyHistory` (`returned`, `circulating`, `observed_ms`, `coin_rule`) aligned to it; vectorised size at `asof` with `searchsorted`, in Phase 06's order (slice spec 4.6.1, CR-1a-12); live sizes precomputed; F-2 behaviour | `timeline_supply.py` | T1a-15 (golden against Phase 06 `compute` and Phase 07 `draw_scale` for every (unlock row, supply day) pair, states and reasons included; the fixture holds a coin present from the archive's first day, a coin first archived later, and a day with an unreadable member; Hypothesis: adding or changing a supply day after `asof` changes no value at `asof`) |
 | 5 | Snapshot: concatenate and sort; intrinsic `iflags` (revised, known_after_event, open_end); interval index with the 30-day short/long split and prefix max (CR-1a-1); `rev_seq`, tombstones and `superseded_ms` (CR-1a-8); detail segments and revision fragments (4.8.2); arrays read-only; no reference cycle | `timeline_index.py` | T1a-8 (per-entity oracle, 1,000 seeded cases), T1a-7, T1a-14 (64 MB on the 20,000-event fixture) |
 | 6 | Selection core: `select(snap, q)`, facets, order, server paging; one core for `/timeline` and `/timeline/ledger` | `timeline_select.py` | TT-2 (Hypothesis, 1,000 windows and `asof` values; boundaries as explicit examples), TT-6 |
 | 7 | Wire: per-request projection of `row`, `inside_bar`, `both_legs`, `in_span` (4.8.1); detail assembly from segments; `orjson` encoder with `OPT_SERIALIZE_NUMPY` and a `_refuse` default; `notice_s` in detail and ledger | `timeline_wire.py` | T1a-16, T1a-17, T1a-11, TT-4 (detail equals v1 `compose` field by field; strict JSON), T1a-10, T1a-20 |
 | 8 | Manager: `prewarm` on a daemon thread with a single-flight `asyncio.Event`; `poke` at most once a second; check = `scandir` of the watched folders + `os.stat` of hot and fixed files (never `DirEntry.stat`); refresh under a non-blocking lock; 15 s hot-only debounce, immediate reload for cold or new partitions; Windows `PermissionError` retries (10, 20, 40 ms); last-good partition with `stale` and its reason; `StatusOverlay` | `timeline_index.py` | TT-3 (`RuleBasedStateMachine`), TT-67 (barrier test, 50 readers), T1a-2 to T1a-6, T1a-19 |
-| 9 | Server-Timing: pure ASGI middleware; phases `scan`, `select`, `project`, `encode`, `tot`; `Timing-Allow-Origin` echoes a configured origin only, with `Vary: Origin` | `api/middleware/` | T1a-12 |
-| 10 | Routes: `/timeline?v=2`, `/timeline/events` (≤ 200 ids, `asof`), `/timeline/ledger`; `async def`; handlers read `manager.current` and `manager.status` once and do no I/O; v1 default unchanged; lifespan prewarm and middleware in `main.py` | `routers/pair_trading/timeline.py`, `main.py`, `test_timeline_router.py` | T1a-1 (I/O patched to raise), T1a-18 (10 ms p95 CPU cap on the 731-day all-coins query), the router half of TT-4 and TT-6 |
+| 9 | Server-Timing: pure ASGI middleware; phases `snap` (with `desc="g<gen>"`, the snapshot generation), `slice`, `facets`, `ser`, `tot`, exactly the names and order of slice spec 4.11; `Timing-Allow-Origin` echoes a configured origin only, with `Vary: Origin` | `api/middleware/` | T1a-12 (including the five names in order and `desc` holding only `g<gen>`) |
+| 10 | Routes: `/timeline?v=2`, `/timeline/events` (≤ 200 ids, `asof`), `/timeline/ledger`; `async def`; v2 handlers read `manager.current` and `manager.status` once and do no I/O. `/timeline` stays one route, so its v1 branch (the default until Slice 1b; blocking store reads and DuckDB in `compose()`) runs as one function through `await anyio.to_thread.run_sync(...)`: universe load, leg, range and kind checks, `compose()`, and the encoding (`TypeAdapter(TimelineResponse)` validate, then `dump_json(by_alias=True)`), returned as a `Response`. The encoding goes in the thread too, because FastAPI 0.141 validates and serializes a returned model on the loop for an `async def` route. Same worker pool and 40-token limiter as today's sync route, same bytes, same 422s (slice spec 4.10); lifespan prewarm and middleware in `main.py` | `routers/pair_trading/timeline.py`, `main.py`, `test_timeline_router.py` | T1a-1 (I/O patched to raise on the v2 branch; v1 off the loop: `compose` and its encoding run on a worker thread, never the loop's thread; a `?v=2` request and `/api/health` complete while a v1 request is held inside a patched `compose`; v1 body byte-identical to the current sync route on the seeded fixture; v1 422 cases unchanged), T1a-18 (10 ms p95 CPU cap on the 731-day all-coins query), the router half of TT-4 and TT-6 |
 | 11 | Timed check on the owner data copy | none | TT-1 (≤ 50 ms p95 over 200 random windows, cold ≤ 3 s) and T1a-18 recorded from `Server-Timing` |
 
 If Step Zero names a dominant cold layer that steps 3 to 8 do not remove, that work moves to the front (frozen 10.1) and this table is re-ordered before EXECUTE.
 
 ## Acceptance criteria
 
-The frozen TT-1 to TT-6 and TT-67, plus T1a-1 to T1a-21, exactly as in slice spec section 6 (with CR-1a-12 applied to T1a-15 if approved). Exit to Slice 1b per slice spec section 7: Step Zero report filed with its decisions; all criteria green, TT-1 and T1a-18 recorded on the owner's data copy; v1 default kept behind `?v=2` until Slice 1b merges; all existing gates green.
+The frozen TT-1 to TT-6 and TT-67, plus T1a-1 to T1a-21, exactly as in slice spec section 6 (T1a-15 as amended by CR-1a-12). Exit to Slice 1b per slice spec section 7: Step Zero report filed with its decisions; all criteria green, TT-1 and T1a-18 recorded on the owner's data copy; v1 kept as the default, off the event loop, with v2 behind `?v=2` until Slice 1b merges; all existing gates green.
 
 ## Exit gate
 
@@ -207,11 +209,16 @@ git diff --check
 - The FZ-4 audit lists archive days written more than 24 h late that the owner cannot explain: point-in-time sizes would need a different `known_at` rule (frozen 4.3), which is an owner decision.
 - `orjson` 3.11.9 fails to install on the Debian 13 laptop (checked on Linux x86_64 in this container; the laptop is checked at the owner preview).
 
-## Owner questions
+## Owner decisions
 
-| # | Question | Recommended | Why |
-|---|---|---|---|
-| CR-1a-12 | For a coin first archived after the archive began, what does a size "as known on" a date before its first day say? | Mirror Phase 06 exactly: `missing` "the source did not return this coin on <day>" after the archive's first day, `unavailable-input` "no archived supply snapshot" before it; reword T1a-15 and slice spec 5.2 item 5 to match | Keeps T1a-15's equality with Phase 06 (state and reason), so the timetable and the coin drawer never disagree; the value is `null` either way |
+No question is open. Decided 12-12-26 13:22:
+
+| # | Decision | Applied in |
+|---|---|---|
+| CR-1a-12 | Approved: for a coin first archived after the archive began, a size "as known on" a date before its first day mirrors Phase 06 exactly: `unavailable-input` "no archived supply snapshot" before the archive's first day, `missing` "the source did not return this coin on <day>" after it | Slice spec 4.6.1, 5.2 item 5, T1a-15; Step 4 |
+| v1 dispatch | The v1 branch of the shared `async def /timeline` route runs through `await anyio.to_thread.run_sync(...)`, encoding included, until Slice 1b removes it | Slice spec 4.10, T1a-1, exit criterion 3; Step 10 |
+| Server-Timing names | `snap` (with `desc="g<gen>"`), `slice`, `facets`, `ser`, `tot`, as slice spec 4.11 | Step 9, T1a-12 |
+| Step 0 copy | `robocopy … /R:2 /W:1` with an exit-code check (8 or higher stops the run) | Step 0 |
 
 ## Phase loop progress
 
@@ -219,7 +226,7 @@ git diff --check
 |---|---|---|
 | RESEARCH: Step Zero tool | Done 12-12-26 | `api/scripts/pair_trading_timeline_step_zero.py`; 6 tests pass; seeded report above |
 | RESEARCH: Step Zero run on owner data | Pending (owner) | `slice-1a-step-zero_REPORT_<date>.md` |
-| PLAN | Draft (this file) | |
+| PLAN | Draft, owner fixes of 12-12-26 13:22 applied (this file) | |
 | PVL | Not started | |
 | EXECUTE | Not started | |
 | EVL and review | Not started | |
@@ -245,4 +252,4 @@ To be filled at EXECUTE and EVL: test counts per step, Step Zero numbers, TT-1 a
 
 ## Resume and execution handoff
 
-Resume from the phase loop table. The next action is the owner's Step Zero run (Step 0). After it: record the six decisions, decide CR-1a-12, run PVL on this plan, then EXECUTE step 1 on a new branch `claude/timetable-v2-slice-1a` from `main`.
+Resume from the phase loop table. The next action is the owner's Step Zero run (Step 0). After it: record the six decisions, run PVL on this plan, then EXECUTE step 1 on a new branch `claude/timetable-v2-slice-1a` from `main`.
