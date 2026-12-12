@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, time as dtime, timezone
@@ -42,6 +43,36 @@ BACKOFF_START = 30.0
 BACKOFF_MAX = 900.0
 POLL_TIMEOUT = 25
 WORKER_NAME = "narrative-bot"
+LOG_SERVICE_NAME = "narrative-bot"
+LOG_MAX_BYTES = 5_000_000
+LOG_BACKUP_COUNT = 5
+
+
+_LLM_KEY_RE = re.compile(r"\b(?:sk-[A-Za-z0-9_-]{12,}|(?:api[_-]?key|token|secret)\s*[=:]\s*\S+)", re.I)
+
+
+class LlmKeyRedactingFilter(logging.Filter):
+    """Bot-local filter that redacts LLM API keys and secrets from log records."""
+
+    @staticmethod
+    def _scrub(text: str) -> str:
+        from api.data.attention import llm_client
+
+        cleaned = redact_secrets(llm_client.redact(text))
+        return _LLM_KEY_RE.sub("<redacted>", cleaned)
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            rendered = record.getMessage()
+        except Exception:
+            rendered = str(record.msg)
+        record.msg = self._scrub(rendered)
+        record.args = ()
+        if record.exc_text:
+            record.exc_text = self._scrub(record.exc_text)
+        if record.stack_info:
+            record.stack_info = self._scrub(record.stack_info)
+        return True
 
 
 def heartbeat_path() -> Path:
@@ -131,10 +162,29 @@ class Bot:
     backoff: float = 0.0
     conflict_alerted: bool = False
     last_sweep: datetime | None = None
+    attach_log: bool = False
     _ledger_reader: clk.LedgerDayReader = field(default_factory=clk.LedgerDayReader)
 
     def now(self) -> datetime:
         return self.runner.now()
+
+    def configure_log(self) -> Path | None:
+        """Attach the rotating bot log and idempotent LLM-key filter (after the lock is held)."""
+        from api.data import logging_config
+
+        log_path = logging_config.configure_service_logging(
+            LOG_SERVICE_NAME,
+            log_dir=ov.log_dir(),
+            max_bytes=LOG_MAX_BYTES,
+            backup_count=LOG_BACKUP_COUNT,
+        )
+        if not any(isinstance(flt, LlmKeyRedactingFilter) for flt in logger.filters):
+            logger.addFilter(LlmKeyRedactingFilter())
+        for h in logging.getLogger().handlers:
+            if getattr(h, "_mysite_service", None) == LOG_SERVICE_NAME:
+                if not any(isinstance(flt, LlmKeyRedactingFilter) for flt in h.filters):
+                    h.addFilter(LlmKeyRedactingFilter())
+        return log_path
 
     def start(self) -> bool:
         """Take the lock before the first getUpdates. False when another live bot holds it."""
@@ -147,6 +197,8 @@ class Bot:
         # Keep the lock fresh during a long daily pass (per item and before each provider call).
         self.runner.d.heartbeat = lambda: beat(self.pid, self.started or self.now(), self.now())
         beat(self.pid, now, now)
+        if self.attach_log:
+            self.configure_log()
         return True
 
     def stop(self) -> None:
@@ -344,8 +396,9 @@ def main(env=None) -> int:
     if env.get(ENV_SWITCH) != "1":
         print(f"narrative bot: refused; set {ENV_SWITCH}=1 (the PC launcher does)")
         return 2
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    return build(env).run()
+    b = build(env)
+    b.attach_log = True
+    return b.run()
 
 
 if __name__ == "__main__":

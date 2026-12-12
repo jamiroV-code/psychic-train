@@ -460,16 +460,8 @@ def _command(text: str, ctx: Ctx) -> str:
     words = clean(text).split()
     cmd = words[0].lower().lstrip("/") if words else ""
     if cmd == "status":
-        recs = st.all_records()
-        counts: dict[str, int] = {}
-        for r in recs:
-            if r["state"] in st.OPEN:
-                counts[f"{r['kind']}:{r['state']}"] = counts.get(f"{r['kind']}:{r['state']}", 0) + 1
-        budget = runner.d.client.budget.summary() if runner.d.client is not None else {}
-        msg = (f"LLM onboarding: mode {runner.s.mode}{' (paused)' if st.paused() else ''}; open: "
-               + (", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "none")
-               + f"; calls today {budget.get('calls', 0)}/{runner.s.daily_call_budget}, neurons "
-                 f"{round(budget.get('neurons', 0))}/{runner.s.daily_neuron_cap}")
+        from api.data.attention import llm_onboarding_status as status_mod
+        msg = status_mod.build_status_for_runner(runner)
         _say(ctx, msg)
         return "status"
     if cmd in ("pause", "resume"):

@@ -135,7 +135,9 @@ def test_commands_status_pause_resume_requeue():
     r = f.runner("live", api=api, client=f.FakeClient())
     rec = f.legacy_record("failed", symbol="QQQX", created=r.now() - timedelta(days=1))
     assert f.say(r, "pause") == "pause" and st.paused()
-    assert f.say(r, "status") == "status" and "(paused)" in api.sent[-1][1]
+    assert f.say(r, "status") == "status"
+    status_txt = api.sent[-1][1]
+    assert "(paused)" in status_txt and "Last pass:" in status_txt and "Venues:" in status_txt and "Ledger:" in status_txt
     assert f.say(r, "resume") == "resume" and not st.paused()
     assert f.say(r, "requeue qqqx") == "requeue" and "QQQX" in st.requeued()["coin"]
     assert st.load(rec["id"])["state"] == "requeued"
