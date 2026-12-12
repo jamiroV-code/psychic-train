@@ -155,6 +155,31 @@ def test_gdelt_rate_limit_text_on_200_is_rate_limited(approve, raw):
     assert (res.ok, res.reason, res.format_failed, res.cause, res.status) == (False, "rate_limited", False, "", 200)
 
 
+def test_gdelt_title_quoting_the_notice_is_an_item_not_a_rate_limit(approve):
+    approve("gdelt-crypto")
+    body = {"articles": [{**GDELT["articles"][0], "title": "Exchange says: please limit requests"}]}
+    res = hj.fetch(_ctx(Ledger()), "gdelt-crypto", client_factory=_client(body=body))
+    assert res.ok and [r["title"] for r in res.records] == ["Exchange says: please limit requests"]
+
+
+def test_gdelt_200_notice_switches_it_off_for_a_day_then_recovers(approve):
+    from api.data.pair_trading import headline_store, headlines_jobs
+
+    approve("gdelt-crypto")
+    t, bodies, calls, st = [NOW], [b"Please limit requests to one every 5 seconds."], [], []
+    fetch = lambda c: hj.fetch(c, "gdelt-crypto", client_factory=_client(raw=bodies[-1], calls=calls))  # noqa: E731
+    ctx = collector.Context(clock=lambda: t[0], sleep=lambda s: None, ledger=Ledger(),
+                            record_status=lambda sid, **kw: st.append(kw["reason"] if not kw["ok"] else "ok"),
+                            fetchers={"gdelt-crypto": fetch})
+    job = next(j for j in headlines_jobs.collector_jobs() if j.name == "gdelt-crypto")
+    assert not job.run(ctx).ok and headline_store.disabled("gdelt-crypto")["reason"] == "rate_limited"
+    t[0] = NOW + headline_store.DISABLED_RETRY_S - 1
+    assert job.run(ctx).notice and len(calls) == 1
+    t[0], bodies[-1] = NOW + headline_store.DISABLED_RETRY_S, json.dumps(GDELT).encode()
+    assert job.run(ctx).ok and len(calls) == 2
+    assert st == ["rate_limited", "rate_limited", "ok"]
+
+
 def test_sec_submissions_shape():
     body = {"cik": "1", "name": "Trust", "filings": {"recent": {
         "accessionNumber": ["0001-26-000001"], "form": ["8-K"], "filingDate": ["2026-12-08"],
