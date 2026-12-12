@@ -16,7 +16,7 @@ TTv2-1a, Timetable v2 Slice 1a, the server read model for `/api/pair-trading/tim
 
 ## 2. Outcome
 
-**Partial, stopped at review.** Steps 1 to 11 are built, committed and pushed, the draft PR is open, and every new test passes. Two things hold it at review rather than done: the final gate run is recorded in heading 6 (see there for its result), and two existing section-wide gates (R-5 status rows identical on every route; AC-20 recorded failure against a baseline) needed a test-harness change to stay green under the slice's stale-while-revalidate design (deviation D-8). That change needs the owner's or a reviewer's yes.
+**Partial, stopped at review.** Steps 1 to 11 are built, committed and pushed, draft PR #291 is open with CI green on `892606d`, and every new test passes. Held at review because two existing section-wide gates (R-5 status rows identical on every route; AC-20 recorded failure against a baseline) needed a test-harness change to stay green under the slice's stale-while-revalidate design (deviation D-8), which needs the owner's or a reviewer's yes; the remaining red results in heading 6 (timing flakes in the two local full-suite runs, outside this slice, and three E2E specs that fail the same way on the base commit) are not from this slice.
 
 ## 3. Summary
 
@@ -62,9 +62,11 @@ Branch `claude/timetable-v2-slice-1a` (from `origin/claude/timetable-v2-slice-1a
 | `e3ab804` | 9 Server-Timing (T1a-12) |
 | `746597b` | 10 routes, `main.py`, gate lists (T1a-1, T1a-18, TT-6) |
 | `5cb3c88` | whitespace |
-| (this commit) | 11 report and PLAN rows |
+| `70a191a` | 11 timed check, report and PLAN rows |
+| `892606d` | lifespan prewarm off under `SCREENER_REFRESH_WORKER=0` (D-14) |
+| (next commit) | report: exit-gate rows |
 
-Draft PR: see heading 6 and the PR body.
+Draft PR: [#291](https://github.com/jamiroV-code/psychic-train/pull/291).
 
 ## 6. Tests run
 
@@ -80,9 +82,11 @@ All from the worktree root with `UV_FROZEN=1`. Times UTC.
 | `git diff --check e23ac0b` | clean | 12-12 15:50 | `5cb3c88` |
 | `cd web; pnpm tsc --noEmit` | exit 0 (no web file changed) | 12-12, about 14:05 | working tree |
 | `cd web; pnpm vitest run` | 106 files, 1,047 passed | 12-12 14:06 (120 s) | working tree |
-| Full backend `uv run --project api python -m pytest api/ -q` (gate run 1 of 2) | FILLED BELOW | | `5cb3c88` |
-| `cd web; pnpm build:islands` | FILLED BELOW | | |
-| `cd web; pnpm test:e2e` | FILLED BELOW | | |
+| Full backend `uv run --project api python -m pytest api/ -q -rfE` (gate run 1 of 2) | 1 failed, 8,119 passed, 34 skipped, 14 deselected in 6,102 s. The failure, `tests/scripts/test_seed_narrative_fixture.py::test_seed_writes_what_the_manifest_says_via_the_real_readers` (DuckDB `TProtocolException: Invalid data` reading a seeded parquet), is outside this slice; the file passes alone (5 passed, about 17:31 at `892606d`) | 12-12 15:48 to 17:30 | `5cb3c88` |
+| GitHub CI on PR #291 | at `70a191a`: web pass; api 1 failed (`tests/perp/test_series_api.py::test_total_point_cap_rejects_before_any_path_construction_or_open`: the lifespan prewarm read `universe.json` on its thread while the test patched `Path.open` globally), fixed in `892606d` (D-14). At `892606d`: api pytest pass (35 min), web pass | 12-12 15:51 to 16:22 and 16:26 to 17:02 | `70a191a`, `892606d` |
+| `cd web; pnpm build:islands` | exit 0, no tracked file changed | 12-12 16:21:38 to 16:22:04 | `70a191a` |
+| `cd web; SCREENER_REFRESH_WORKER=0 COMPARISON_E2E=1 pnpm test:e2e` (the gate's form in `all-tests.md`; without `COMPARISON_E2E` the runner refuses to pick a fixture) | 174 passed, 3 failed; D18 run 1 passed. Failed: `pair-trading-headlines.spec.ts:68` (PEPE publisher state), `pair-trading-pair.spec.ts:218` (short-leg headlines reason) and `system-status.spec.ts:6` (negative `<rect>` sizes). The same three specs on the base `e23ac0b9` in a separate worktree: the same 3 failed, 12 passed, so they are not from this slice (the two Pair Trading ones read "source unavailable" for a seeded lane against the current date) | 12-12 17:32:53 to 18:05:33; base check about 18:12 to 18:18 | `892606d`, base `e23ac0b9` |
+| Full backend `uv run --project api python -m pytest api/ -q -rfE`, gate run 2 of 2 | 2 failed, 8,118 passed, 34 skipped, 14 deselected in 5,932 s. Both failures are timing tests outside this slice that passed in run 1: `tests/pair_trading/test_budget.py::test_a_waiter_that_wakes_just_past_its_deadline_keeps_its_reserved_slot` (a flake seen before this slice) and `tests/data/attention/test_browser_session.py::test_real_reddit_day_guard_cli_vs_worker_atomic_and_survives_restart`. Running the two files again: one failure then 94 passed, so both are flaky on this shared machine. CI on the same SHA passed | 12-12 18:16:46 to 19:55:48; reruns about 19:56 to 19:58 | `892606d` |
 
 Step 11, timed check on the owner's data copy (`C:\Users\jamir\Documents\step0-copy\cache`, API on `127.0.0.1:8150`, `SCREENER_REFRESH_WORKER=0`, `PAIR_TRADING_COLLECTOR=0`, fresh process), 12-12 15:43 to 15:48 UTC:
 
@@ -104,7 +108,6 @@ Recorded on fixtures (not gates): 20,000-event fixture snapshot and partitions u
 
 - T1a-6 on Linux: the simulated half runs everywhere; the real same-size `os.replace` half runs on this Windows host only (no Linux host here). The PLAN carries it to the laptop preview.
 - The `orjson` install check on the Debian 13 laptop: no laptop here (PLAN blocker list, laptop preview).
-- A second full backend run: budget 2; one used for the exit gate (heading 6).
 
 ## 8. Deviations
 
@@ -121,6 +124,7 @@ Recorded on fixtures (not gates): 20,000-event fixture snapshot and partitions u
 - **D-11 Ruff.** The repo has no ruff config, and ruff 0.17.7's default set is much wider than the classic one; the gate is reported with the classic set (`E4,E7,E9,F`).
 - **D-12 Commits.** `timeline_index.py` was written whole in step 3 (its assembly and writer are exercised by steps 5 and 8), so steps 5 and 8 share one test file and one commit. The TT-3 state machine runs the profile's 200 examples with 8 steps each.
 - **D-13 Snapshot scope details.** The manager closes its writer thread when replaced (tests, a re-pointed root) and at lifespan shutdown; partitions that fail to read are retried under the hot debounce (not every check).
+- **D-14 Prewarm off under `SCREENER_REFRESH_WORKER=0`.** The lifespan prewarm (slice spec 4.4 step 1) now follows the flag that already keeps the other lifespan workers off (tests and the E2E stack set it): its thread read universe files while a perp test patched `Path.open` globally (CI failure at `70a191a`). With the flag off the index builds on its first request (single flight, T1a-2). Production (`deploy/start-api.ps1`) does not set the flag, so it prewarms; the owner preview with the flag set builds on first request (about 0.7 to 1.9 s on the data copy).
 
 ## 9. Blockers
 
