@@ -152,3 +152,34 @@ def press(r: Runner, rec: dict, action: str, arg=None, *, user: str = OWNER, cha
 def say(r: Runner, text: str, *, user: str = OWNER) -> str:
     return tg.handle_update({"update_id": 2, "message": {"chat": {"id": int(CHAT)}, "from": {"id": int(user)},
                                                          "text": text}}, ctx(r))
+
+
+def legacy_record(
+    state: str,
+    *,
+    symbol: str = SYM,
+    coingecko_id: str = CID,
+    name: str = NAME,
+    pick: dict | None = None,
+    message_id: int | None = None,
+    created: datetime | None = None,
+    proposal: dict | None = None,
+    **fields,
+) -> dict:
+    """Create a legacy `held` or `needs_naming` record directly on disk, bypassing `TRANSITIONS`."""
+    ts = created or NOON
+    rec = st.create("coin", symbol, now=ts, mode="live", name=name, coingecko_id=coingecko_id)
+    rec["state"] = state
+    rec["held_since"] = st.now_iso(ts)
+    rec["proposal"] = proposal if proposal is not None else coin_proposal()
+    rec["validation"] = fields.pop("validation", {"passed": ["V1"], "flags": [], "dropped_parts": [],
+                                                  "trends_verdict": "untested", "trends_state": "held"})
+    if pick is not None:
+        rec["decision"] = {"action": "pick", "at": st.now_iso(ts), "reason_code": "wrong-narrative",
+                           "reason_text": None, "rejected_choice": None, "picked": pick}
+    if message_id is not None:
+        rec["telegram"] = {**rec["telegram"], "message_id": message_id}
+    rec.update(fields)
+    st.save(rec)
+    return st.load(rec["id"])
+

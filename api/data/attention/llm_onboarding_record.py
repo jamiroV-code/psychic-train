@@ -92,7 +92,6 @@ class K:
     coin_forbidden_content = "coin:forbidden_content"
     coin_provider_error = "coin:provider_error"
     coin_invalid = "coin:invalid"
-    coin_held_trends = "coin:held_trends"  # transient; removed in step 33
 
     coin_sent = "coin:sent"
     coin_queued_quiet = "coin:queued_quiet"
@@ -107,6 +106,7 @@ class K:
     deliver_no_telegram = "deliver:no_telegram"
     deliver_send_failed = "deliver:send_failed"
     deliver_new = "deliver:new"
+    deliver_migrated = "deliver:migrated"
 
     # Step 10: exact five-entry coin delivery mapping (SG-15, F3)
     COIN_DELIVERY = {
@@ -130,10 +130,10 @@ class K:
         "no-provider": stop_no_provider,
     }
 
-    # Step 10: sweep note keys
+    # Step 10 & 33: sweep note keys
     sweep_expired = "sweep:expired"
     sweep_approval_finished = "sweep:approval_finished"
-    sweep_held_recheck = "sweep:held_recheck"  # removed in step 33
+    sweep_migrated = "sweep:migrated"
 
     # Closed parameter vocabularies for parameterised builders
     NON_MEMBER_STATES = ("watching", "inactive", "unknown")

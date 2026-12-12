@@ -257,6 +257,9 @@ class Runner:
             return False
         st.transition(rec, "sent", actor="system", reason="delivered", now=self.now(),
                       telegram={**rec["telegram"], "message_id": mid})
+        if rec.get("migrated"):
+            res.note_key(K.deliver_migrated, rec_id=rec["id"], at=now_iso)
+            return True
         res.note_key(K.deliver_new, rec_id=rec["id"], at=now_iso)
         return True
 
@@ -370,8 +373,98 @@ class Runner:
                 logger.warning("llm onboarding: failed to write pass record")
         return res
 
+    def migrate_stuck(self, res: PassResult) -> int:
+        """Idempotent per-pass migration of `held` and `needs_naming` records to `proposed` (AC-A7, OQ-3)."""
+        now = self.now()
+        now_iso = st.now_iso(now)
+        all_recs = st.all_records()
+        stuck = [r for r in all_recs if r["state"] in ("held", "needs_naming")]
+        if not stuck:
+            return 0
+        stuck.sort(key=lambda r: (r["history"][0]["at"] if r.get("history") else "", r["id"]))
+        local = now.astimezone(BRUSSELS_TZ)
+        hh, mm = (int(x) for x in self.s.quiet_delivery.split(":"))
+        delivery_t = dtime(hh, mm)
+        d0 = local.date() if local.time() < delivery_t else (local.date() + timedelta(days=1))
+
+        # Count unsent already-migrated records per Brussels calendar day to keep <= 3/day across partial runs
+        day_counts: dict[str, int] = {}
+        for r in all_recs:
+            if r["state"] == "proposed" and r.get("migrated"):
+                da = st.parse_iso((r.get("telegram") or {}).get("deliver_after"))
+                if da is not None:
+                    dkey = da.astimezone(BRUSSELS_TZ).date().isoformat()
+                    day_counts[dkey] = day_counts.get(dkey, 0) + 1
+
+        moved = 0
+        for rec in stuck:
+            offset = 0
+            while True:
+                cand_day = d0 + timedelta(days=offset)
+                cand_iso = cand_day.isoformat()
+                if day_counts.get(cand_iso, 0) < 3:
+                    day_counts[cand_iso] = day_counts.get(cand_iso, 0) + 1
+                    break
+                offset += 1
+            deliver_at = datetime.combine(cand_day, delivery_t, tzinfo=BRUSSELS_TZ).astimezone(timezone.utc)
+
+            if (rec.get("telegram") or {}).get("message_id"):
+                self.edit_outcome(
+                    rec,
+                    f"Proposal {rec['id']}: your earlier pick was not applied; "
+                    f"{rec['symbol']} is coming back as a new card.",
+                )
+
+            prop = dict(rec.get("proposal") or {})
+            val = dict(rec.get("validation") or {})
+            ctx = self.coin_context(rec["symbol"], rec.get("coingecko_id", ""), rec.get("name", ""))
+            gt = prop.get("google_trends")
+            t_state = va.recheck_trends(rec["symbol"], rec.get("name", ""), gt, ctx)
+            t_verdict = (
+                ctx.trends_verdict(rec["symbol"], gt["kind"], gt["value"])
+                if (gt and t_state in ("confirmed", "unconfirmed"))
+                else None
+            )
+            flags = [fl for fl in val.get("flags", []) if not fl.startswith("trends-unconfirmed")]
+            dropped = list(val.get("dropped_parts", []))
+            if prop.get("wikipedia_title"):
+                kept_wiki, wiki_drop, wiki_flags = va.recheck_wiki(
+                    rec["symbol"], rec.get("name", ""), prop.get("wikipedia_title"), ctx
+                )
+                prop["wikipedia_title"] = kept_wiki
+                if wiki_drop and wiki_drop not in dropped:
+                    dropped.append(wiki_drop)
+                for wf in wiki_flags:
+                    if wf not in flags:
+                        flags.append(wf)
+            val.update({
+                "trends_state": t_state,
+                "trends_verdict": t_verdict or val.get("trends_verdict") or "untested",
+                "flags": flags,
+                "dropped_parts": dropped,
+            })
+
+            st.transition(
+                rec,
+                "proposed",
+                actor="system",
+                reason="Trends no longer holds",
+                now=now,
+                decision=None,
+                picking=None,
+                held_since=None,
+                migrated=True,
+                proposal=prop,
+                validation=val,
+                telegram={"nonce": st.new_nonce(), "message_id": None, "deliver_after": st.now_iso(deliver_at)},
+            )
+            res.note_key(K.sweep_migrated, rec_id=rec["id"], at=now_iso)
+            moved += 1
+        return moved
+
     def sweep(self, res: PassResult) -> None:
-        """Expiry, queued deliveries and held re-checks (no model calls)."""
+        """Migration of legacy held/needs_naming records, expiry, queued deliveries, approval finish."""
+        self.migrate_stuck(res)
         now = self.now()
         now_iso = st.now_iso(now)
         for rec in st.all_records():
@@ -383,9 +476,6 @@ class Runner:
             elif rec["state"] == "proposed":
                 if self.deliver(rec, res=res):
                     res.sent.append(rec["id"])
-            elif rec["state"] == "held":
-                res.note_key(K.sweep_held_recheck, rec_id=rec["id"], at=now_iso)
-                self.recheck_held(rec, res)
             elif rec["state"] == "approved":
                 self.apply_safely(rec)   # AC-9: an approval interrupted before apply is finished, never stranded
                 res.note_key(K.sweep_approval_finished, rec_id=rec["id"], at=now_iso)
@@ -400,29 +490,6 @@ class Runner:
             if fresh["state"] != "approved":
                 return fresh
             return self._fail(fresh, f"apply error ({type(exc).__name__})")
-
-    def recheck_held(self, rec: dict, res: PassResult) -> None:
-        now = self.now()
-        p = rec["proposal"] or {}
-        ctx = self.coin_context(rec["symbol"], rec.get("coingecko_id", ""), rec.get("name", ""))
-        state = va.recheck_trends(rec["symbol"], rec.get("name", ""), p.get("google_trends"), ctx)
-        if state in ("confirmed", "owner", "none"):
-            if (rec.get("decision") or {}).get("action") == "pick":
-                st.transition(rec, "approved", actor="system", reason="trends confirmed; owner pick stored", now=now)
-                self.apply_safely(rec)
-            else:
-                st.transition(rec, "proposed", actor="system", reason="trends confirmed", now=now)
-                if self.deliver(rec, res=res):
-                    res.sent.append(rec["id"])
-            return
-        since = st.parse_iso(rec.get("held_since")) or now
-        if now - since >= timedelta(days=self.s.trends_hold_days):
-            st.transition(rec, "needs_naming", actor="system", reason="trends unconfirmed after hold", now=now)
-            msg = (f"Needs naming: {rec['symbol']} (proposal {rec['id']}). The Google Trends name could not be "
-                   f"confirmed in {self.s.trends_hold_days} days; nothing was applied. Name it in "
-                   f"trends_keywords.json by hand.")
-            self.alert(msg)
-            self.edit_outcome(rec, msg)
 
     # --- definitions (FR-20) -----------------------------------------------------------------------------------------
     def _call(self, kind: str, msgs: list[dict], schema: dict, item_key: str):
@@ -652,11 +719,6 @@ class Runner:
             validation = {"passed": v.passed, "flags": v.flags, "dropped_parts": v.dropped_parts,
                           "trends_verdict": v.trends_verdict, "trends_state": v.trends_state}
             st.update(rec, proposal=v.proposal, validation=validation)
-            if v.trends_state == "held":
-                st.transition(rec, "held", actor="system", reason="trends name not yet confirmed", now=self.now(),
-                              held_since=st.now_iso(self.now()))
-                res.skip(K.coin_held_trends, symbol=sym, stage="coin", outcome="coin:held_trends")
-                continue
             if self.deliver(rec, res=res):
                 res.sent.append(rec["id"])
             dkey = res.delivery.get(rec["id"])
@@ -698,13 +760,18 @@ class Runner:
                          f"history narrative)")
         gt = p.get("google_trends")
         km = ctx.keywords
-        if gt and sym not in ctx.owner_trends:
+        trends_state = va.recheck_trends(sym, rec.get("name", sym), gt, ctx)
+        if gt and trends_state == "confirmed":
             entry = {gt["kind"]: gt["value"], "label": rec.get("name", sym)[:60] or sym, "source": prov,
                      "resolved_at": day}
             if gt["kind"] == "term" and km and sym in km.ambiguous:
                 entry["approved"] = gt["value"]
             tr = self._current(ov.TRENDS)
             changes[ov.TRENDS] = {**tr, "entries": {**tr["entries"], sym: entry}}
+        elif gt and trends_state == "unconfirmed":
+            static_why = va.trends_static(sym, rec.get("name", sym), gt, km)
+            reason = static_why or ctx.trends_verdict(sym, gt["kind"], gt["value"]) or "unconfirmed"
+            notes.append(f"Trends not confirmed at apply: {reason}")
         if p.get("wikipedia_title") and sym not in ctx.owner_wiki and sym not in ctx.wiki_titles:
             wk = self._current(ov.WIKI)
             changes[ov.WIKI] = {**wk, "entries": {**wk["entries"], sym: {
@@ -724,8 +791,10 @@ class Runner:
             else:
                 fails.append("no usable query name for the coin")
         status = trends_keywords.keyword_status(km, sym)
-        if status not in ("topic", "term") and ov.TRENDS not in changes:
-            fails.append("no usable Google Trends keyword")
+        if status not in ("topic", "term") and ov.TRENDS not in changes and not any(
+            n.startswith("Trends not confirmed at apply:") for n in notes
+        ):
+            notes.append("Trends not confirmed at apply: no usable Google Trends keyword")
         return changes, fails, notes
 
     def apply_decision(self, rec: dict) -> dict:

@@ -175,25 +175,29 @@ def test_expiry_sweep():
 
 
 def test_held_recheck_then_needs_naming():
+    # Rewritten in place (step 32): held records migrate to proposed with cohort deliver_after, never needs_naming
     alerts = []
     clock = f.Clock()
     r = f.runner("live", clock=clock, alerts=alerts, trends="untested")
-    rec = st.create("coin", f.SYM, now=r.now(), mode="live", name=f.NAME, coingecko_id=f.CID)
-    st.update(rec, proposal=f.coin_proposal(), validation={"passed": [], "flags": []})
-    st.transition(rec, "held", actor="system", reason="trends", now=r.now(), held_since=st.now_iso(r.now()))
+    rec = f.legacy_record("held", created=r.now() - timedelta(days=1))
     r.sweep(PassResult())
-    assert st.load(rec["id"])["state"] == "held"
-    clock.t = f.NOON + timedelta(days=r.s.trends_hold_days)
-    r.sweep(PassResult())
-    assert st.load(rec["id"])["state"] == "needs_naming" and any("Needs naming" in a for a in alerts)
+    loaded = st.load(rec["id"])
+    assert loaded["state"] == "proposed"
+    assert loaded["telegram"]["deliver_after"] is not None
+    assert alerts == []
 
 
 def test_held_recheck_confirmed_is_delivered():
+    # Rewritten in place (step 32): held record migrates to proposed and is delivered at its cohort 08:00 Brussels time
+    from api.data.telegram_notifier import BRUSSELS_TZ
+
     api = f.FakeApi()
-    r = f.runner("live", api=api, trends="use-term")
-    rec = st.create("coin", f.SYM, now=r.now(), mode="live", name=f.NAME, coingecko_id=f.CID)
-    st.update(rec, proposal=f.coin_proposal(), validation={"passed": [], "flags": []})
-    st.transition(rec, "held", actor="system", reason="trends", now=r.now(), held_since=st.now_iso(r.now()))
+    clock = f.Clock(datetime(2026, 12, 8, 7, 50, tzinfo=BRUSSELS_TZ).astimezone(timezone.utc))
+    r = f.runner("live", api=api, clock=clock, trends="use-term")
+    rec = f.legacy_record("held", created=clock() - timedelta(days=1))
+    r.sweep(PassResult())
+    assert st.load(rec["id"])["state"] == "proposed" and api.sent == []
+    clock.t = datetime(2026, 12, 8, 8, 0, tzinfo=BRUSSELS_TZ).astimezone(timezone.utc)
     r.sweep(PassResult())
     assert st.load(rec["id"])["state"] == "sent" and len(api.sent) == 1
 
@@ -366,8 +370,7 @@ def test_skip_branch_map_each_branch_forced_once(monkeypatch):
         "c-ok1": f.ledger_entry("OK1", first_seen="2026-10-01"),
         "c-ok2": f.ledger_entry("OK2", first_seen="2026-10-02"),
     })
-    rec_h = st.create("coin", "HLD", now=r.now() - timedelta(days=2), mode="live")
-    st.transition(rec_h, "held", actor="system", reason="t", now=r.now() - timedelta(days=2))
+    f.legacy_record("held", symbol="HLD", created=r.now() - timedelta(days=2))
     rec_t = st.create("coin", "TDY", now=r.now(), mode="live")
     st.transition(rec_t, "invalid", actor="system", reason="V1", now=r.now())
     for d in (4, 3):

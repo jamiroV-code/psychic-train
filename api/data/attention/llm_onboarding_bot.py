@@ -267,18 +267,28 @@ class Bot:
 
 
 def campaign_trends_verdict(path: Path | None = None) -> Callable[[str, str, str], str]:
-    """Trends check (V6) from the owner-run campaign file (`~/trends_campaign.json`): the stored verdict of a tested
-    group that holds exactly the proposed value, else "untested"."""
+    """Trends check (V6) from the owner-run campaign file (`~/trends_campaign.json`): delegates to
+    `trends_select.select` on stored campaign records and confirms only when `Selection.term` matches `value`."""
+    from api.data.attention import trends_keywords, trends_select
+
     p = path or (Path.home() / "trends_campaign.json")
 
     def verdict(symbol: str, kind: str, value: str) -> str:
-        doc = _read_json(p) or {}
-        coin = (doc.get("coins") or {}).get(symbol) or {}
-        for rec in (coin.get("groups") or {}).values():
-            if isinstance(rec, dict) and rec.get("outcome") == "ok" and isinstance(rec.get("metrics"), dict) \
-                    and rec.get("terms") == [value]:
-                return str(rec["metrics"].get("verdict") or "untested")
-        return "untested"
+        doc = _read_json(p)
+        if not doc:
+            return "untested"
+        coin = (doc.get("coins") or {}).get(symbol)
+        if not isinstance(coin, dict):
+            return "untested"
+        km = trends_keywords.safe_load_merged()[0]
+        entry = km.entries.get(symbol) if km is not None else None
+        ambiguous = km.ambiguous if km is not None else frozenset()
+        sel = trends_select.select(symbol, coin, entry, ambiguous)
+        if sel.verdict in ("use-term", "use-topic"):
+            if sel.term is not None and sel.term.casefold() == value.casefold():
+                return sel.verdict
+            return "untested"
+        return sel.verdict
     return verdict
 
 

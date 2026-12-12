@@ -203,15 +203,18 @@ def validate_coin(answer, pack: dict, ctx: CoinContext) -> Validation:
     if ctx.symbol in ctx.owner_trends:
         v.trends_state = "owner"
         v.dropped_parts.append("trends: owner already decided")
+    elif ctx.keywords is not None and ctx.symbol in ctx.keywords.entries:
+        v.trends_state = "decided"
+        v.dropped_parts.append("trends: already decided")
     else:
         why = trends_static(ctx.symbol, ctx.name, gt, ctx.keywords)
         if why:
-            v.trends_state, v.trends_verdict = "held", "invalid"
+            v.trends_state, v.trends_verdict = "unconfirmed", "invalid"
             v.flags.append(f"trends-unconfirmed: {why}")
         else:
             verdict = ctx.trends_verdict(ctx.symbol, gt["kind"], gt["value"])
             v.trends_verdict = verdict
-            v.trends_state = "confirmed" if verdict in CONFIRMED else "held"
+            v.trends_state = "confirmed" if verdict in CONFIRMED else "unconfirmed"
         trends = {"kind": gt["kind"], "value": gt["value"]}
     v.passed.append("V6")
     # V7 Wikipedia
@@ -252,18 +255,33 @@ def validate_coin(answer, pack: dict, ctx: CoinContext) -> Validation:
 
 
 def recheck_trends(symbol: str, name: str, trends: dict | None, ctx: CoinContext) -> str:
-    """Re-run V6 for a stored proposal: confirmed | held | owner | none."""
+    """Re-run V6 for a stored proposal: confirmed | owner | decided | unconfirmed | none."""
     if not trends:
         return "none"
     if symbol in ctx.owner_trends:
         return "owner"
+    if ctx.keywords is not None and symbol in ctx.keywords.entries:
+        return "decided"
     if trends_static(symbol, name, trends, ctx.keywords):
-        return "held"
-    return "confirmed" if ctx.trends_verdict(symbol, trends["kind"], trends["value"]) in CONFIRMED else "held"
+        return "unconfirmed"
+    return "confirmed" if ctx.trends_verdict(symbol, trends["kind"], trends["value"]) in CONFIRMED else "unconfirmed"
+
+
+def recheck_wiki(symbol: str, name: str, title: str | None, ctx: CoinContext) -> tuple[str | None, str | None, list[str]]:
+    """Re-run V7 for a stored proposal. Returns (kept_title, dropped_reason, flags)."""
+    if not title:
+        return None, None, []
+    if symbol in ctx.owner_wiki or symbol in ctx.wiki_titles:
+        return None, "wikipedia: already decided", []
+    taken = {title_key(t): s for s, t in ctx.wiki_titles.items() if t}
+    verdict = wiki_verdict(symbol, name or title, ctx.wiki_page(title), taken=taken, pageview_days=0, min_days=0)
+    if verdict.action == "applied":
+        return verdict.value["title"], None, ["wikipedia-ok"]
+    return None, f"wikipedia: {verdict.reason or verdict.action}", []
 
 
 def recheck_for_apply(proposal: dict, narratives: list[str], ctx: CoinContext, *, picked: bool = False) -> list[str]:
-    """V13: V3, V6/V7 uniqueness and V12 against the files as they are now. Empty list = OK to apply."""
+    """V13: V3, V7 uniqueness and V12 against the files as they are now. Empty list = OK to apply."""
     fails = []
     if ctx.symbol in ctx.placed:
         fails.append("V12 coin already placed")
@@ -271,9 +289,6 @@ def recheck_for_apply(proposal: dict, narratives: list[str], ctx: CoinContext, *
     if not narratives or any(n not in allowed for n in narratives) or len(set(narratives)) != len(narratives) \
             or len(narratives) > 1 + MAX_SECONDARIES:
         fails.append("V3 narratives no longer allowed")
-    gt = proposal.get("google_trends")
-    if gt and ctx.symbol not in ctx.owner_trends and trends_static(ctx.symbol, ctx.name, gt, ctx.keywords):
-        fails.append("V6 trends value no longer unique or valid")
     title = proposal.get("wikipedia_title")
     if title and ctx.symbol not in ctx.owner_wiki:
         other = {title_key(t): s for s, t in ctx.wiki_titles.items() if t}.get(title_key(title))

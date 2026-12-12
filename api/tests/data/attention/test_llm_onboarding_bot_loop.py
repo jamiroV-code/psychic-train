@@ -149,8 +149,12 @@ def test_daily_tick_runs_once_per_brussels_day():
 
 def test_trends_verdict_reads_campaign_file(tmp_path):
     p = tmp_path / "trends_campaign.json"
-    p.write_text('{"version": 1, "coins": {"QQQX": {"groups": {"g": {"terms": ["qqqx crypto"], "outcome": "ok", '
-                 '"metrics": {"verdict": "use-term"}, "tested_at": "2026-12-01T00:00:00"}}}}}', encoding="utf-8")
+    p.write_text(
+        '{"version": 1, "coins": {"QQQX": {"groups": {"g": {"terms": ["qqqx crypto"], "outcome": "ok", '
+        '"metrics": {"verdict": "ok", "zero_pct": 5.0, "distinct": 20, "identity_corr": 0.6, "spike": false, '
+        '"moves_alone": []}, "tested_at": "2026-12-01T00:00:00"}}}}}',
+        encoding="utf-8",
+    )
     v = bot.campaign_trends_verdict(p)
     assert v("QQQX", "term", "qqqx crypto") == "use-term"
     assert v("QQQX", "term", "other") == "untested"
