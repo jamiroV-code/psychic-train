@@ -17,14 +17,17 @@ import logging
 import os
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, time as dtime, timezone
 from pathlib import Path
 from typing import Callable
 
 from api.data.attention import collector_heartbeat
+from api.data.attention import llm_onboarding_clock as clk
 from api.data.attention import llm_onboarding_overlay as ov
+from api.data.attention import llm_onboarding_record as rec_mod
 from api.data.attention import llm_onboarding_store as st
 from api.data.attention import llm_onboarding_telegram as tg
+from api.data.attention import onboarding_store
 from api.data.telegram_notifier import BRUSSELS_TZ, PollConflict, TelegramApiError, redact_secrets
 
 logger = logging.getLogger(__name__)
@@ -83,12 +86,18 @@ def write_offset(offset: int) -> None:
     _write_json(ov.state_dir() / OFFSET_NAME, {"offset": int(offset)})
 
 
+def day_path() -> Path:
+    return ov.state_dir() / DAY_NAME
+
+
 def last_pass_day() -> str | None:
-    return (_read_json(ov.state_dir() / DAY_NAME) or {}).get("day")
+    doc = clk.read_day(day_path())
+    return doc["day"] if doc else None
 
 
 def set_pass_day(day: str) -> None:
-    _write_json(ov.state_dir() / DAY_NAME, {"day": day})
+    clk.write_day(day_path(), {"schema": clk.SCHEMA, "day": day, "state": "done", "attempt": 1,
+                               "started_at": None, "ledger_day": None, "ledger_stale": False})
 
 
 def is_stale(update: dict, started: datetime) -> bool:
@@ -122,6 +131,7 @@ class Bot:
     backoff: float = 0.0
     conflict_alerted: bool = False
     last_sweep: datetime | None = None
+    _ledger_reader: clk.LedgerDayReader = field(default_factory=clk.LedgerDayReader)
 
     def now(self) -> datetime:
         return self.runner.now()
@@ -143,20 +153,54 @@ class Bot:
         now = self.now()
         beat(self.pid, self.started or now, now, stopped=True, state="stopped")
 
+    def _sweep_due(self, now: datetime) -> bool:
+        if self.last_sweep is None:
+            return True
+        if (now - self.last_sweep).total_seconds() >= SWEEP_SECONDS:
+            return True
+        local = now.astimezone(BRUSSELS_TZ)
+        hh, mm = (int(x) for x in self.runner.s.quiet_delivery.split(":"))
+        boundary = datetime.combine(local.date(), dtime(hh, mm), tzinfo=BRUSSELS_TZ).astimezone(timezone.utc)
+        return self.last_sweep < boundary <= now
+
     def tick(self) -> None:
-        """Daily pass once per Brussels day; the cheap sweep at most every SWEEP_SECONDS."""
+        """Daily pass driven by the pure clock; cheap sweep every SWEEP_SECONDS and at quiet_delivery."""
         from api.data.attention.llm_onboarding_run import PassResult
         now = self.now()
-        day = now.astimezone(BRUSSELS_TZ).date().isoformat()
-        if last_pass_day() != day:
-            res = self.runner.run_daily()
-            set_pass_day(day)
+        day = clk.brussels_day(now)
+        dpath = day_path()
+        day_state = clk.read_day(dpath)
+        ledger_day = self._ledger_reader.read(onboarding_store.ledger_path())
+        dec = clk.due(now, day_state, ledger_day, fallback=self.runner.s.pass_fallback_time)
+        if dec.should_run:
+            started_state = clk.mark_started(
+                day, now, attempt=dec.attempt, ledger_day=dec.ledger_day, ledger_stale=dec.ledger_stale
+            )
+            clk.write_day(dpath, started_state)
+            try:
+                res = self.runner.run_daily(
+                    ledger_day=dec.ledger_day,
+                    ledger_stale=dec.ledger_stale,
+                    attempt=dec.attempt,
+                    ledger_not_ready=dec.ledger_not_ready,
+                )
+            except Exception:
+                clk.write_day(dpath, clk.mark_error(started_state))
+                raise
+            outcome = getattr(res, "outcome", "ran")
+            final_state = clk.mark_error(started_state) if outcome == "error" else clk.mark_done(started_state)
+            clk.write_day(dpath, final_state)
             self.last_sweep = now
-            logger.info("narrative bot: daily pass ran=%s reason=%s created=%d sent=%d", res.ran, res.reason,
-                        len(res.created), len(res.sent))
-        elif self.last_sweep is None or (now - self.last_sweep).total_seconds() >= SWEEP_SECONDS:
+            logger.info(
+                "narrative bot: daily pass ran=%s outcome=%s reason=%s created=%d sent=%d",
+                res.ran, outcome, res.reason, len(res.created), len(res.sent),
+            )
+        elif self._sweep_due(now):
             if self.runner.s.mode != "off" and not st.paused():
-                self.runner.sweep(PassResult())
+                sweep_res = PassResult()
+                self.runner.sweep(sweep_res)
+                if sweep_res.sweep_entries:
+                    rec_mod.append_sweeps(day, sweep_res.sweep_entries)
             self.last_sweep = now
 
     def poll_once(self) -> str:

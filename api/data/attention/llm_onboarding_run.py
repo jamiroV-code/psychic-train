@@ -212,15 +212,17 @@ class Runner:
     def _today_brussels(self) -> str:
         return self.now().astimezone(BRUSSELS_TZ).date().isoformat()
 
-    # --- delivery (FR-8, AC-26) --------------------------------------------------------------------------------------
+    # --- delivery (FR-8, AC-26, SG-11, D11) --------------------------------------------------------------------------
     def deliver_after(self) -> datetime | None:
-        now = self.now()
-        if not is_quiet_hours_brussels(now):
-            return None
-        local = now.astimezone(BRUSSELS_TZ)
+        local = self.now().astimezone(BRUSSELS_TZ)
         hh, mm = (int(x) for x in self.s.quiet_delivery.split(":"))
-        day = local.date() + (timedelta(days=1) if local.hour >= 12 else timedelta(0))
-        return datetime.combine(day, dtime(hh, mm), tzinfo=BRUSSELS_TZ).astimezone(timezone.utc)
+        delivery_t = dtime(hh, mm)
+        if local.hour >= 23:
+            day = local.date() + timedelta(days=1)
+            return datetime.combine(day, delivery_t, tzinfo=BRUSSELS_TZ).astimezone(timezone.utc)
+        if local.time() < delivery_t:
+            return datetime.combine(local.date(), delivery_t, tzinfo=BRUSSELS_TZ).astimezone(timezone.utc)
+        return None
 
     def deliver(self, rec: dict, res: PassResult | None = None) -> bool:
         """proposed -> sent now, or queue for the quiet-hours delivery time. Never sends a record twice."""
@@ -313,6 +315,12 @@ class Runner:
                 res.outcome = "paused"
                 res.stop(K.run_paused)
                 return res
+            if ledger_not_ready:
+                res.reason = "ledger not ready"
+                res.outcome = "ledger_not_ready"
+                self.sweep(res)
+                res.stop(K.run_ledger_not_ready)
+                return res
             client = self.d.client
             if client is not None:
                 usable = 0
@@ -331,6 +339,9 @@ class Runner:
                     res.stop(K.run_no_provider)
                     return res
             res.ran = True
+            if ledger_stale:
+                res.outcome = "ledger_stale"
+                res.note_key(K.run_ledger_stale)
             self.sweep(res)
             if client is None:
                 res.stop(K.run_no_client)

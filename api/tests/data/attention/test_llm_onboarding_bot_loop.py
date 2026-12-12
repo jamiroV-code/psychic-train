@@ -107,16 +107,44 @@ def test_stale_updates_dropped_but_open_proposal_button_handled():
 
 
 def test_daily_tick_runs_once_per_brussels_day():
+    from api.data.attention import llm_onboarding_clock as clk
+    from api.data.attention import llm_onboarding_overlay as ov
     from api.data.attention.llm_onboarding_run import PassResult
+
     b, _, _ = make("live")
     calls = []
-    b.runner.run_daily = lambda **kw: calls.append(1) or PassResult(ran=True)
+    outcomes = ["ran", "error", "error"]
+
+    def fake_run(**kw):
+        calls.append(kw)
+        out = outcomes.pop(0) if outcomes else "ran"
+        return PassResult(ran=(out == "ran"), outcome=out)
+
+    b.runner.run_daily = fake_run
+    # Day 1 at 12:00 UTC (13:00 Brussels, after fallback): runs once -> done
     b.tick()
     b.tick()
-    assert calls == [1]
+    assert len(calls) == 1
+    assert clk.read_day(ov.state_dir() / bot.DAY_NAME)["state"] == "done"
+
+    # Day 2: first attempt errors -> state=error; retry after 60m errors -> state=closed (no 3rd run)
     b.runner.d.clock.t = f.NOON + timedelta(days=1)
     b.tick()
-    assert calls == [1, 1]
+    assert len(calls) == 2 and calls[-1]["attempt"] == 1
+    assert clk.read_day(ov.state_dir() / bot.DAY_NAME)["state"] == "error"
+
+    b.runner.d.clock.t += timedelta(minutes=30)
+    b.tick()
+    assert len(calls) == 2  # still waiting for 60m retry
+
+    b.runner.d.clock.t += timedelta(minutes=30)
+    b.tick()
+    assert len(calls) == 3 and calls[-1]["attempt"] == 2
+    assert clk.read_day(ov.state_dir() / bot.DAY_NAME)["state"] == "closed"
+
+    b.runner.d.clock.t += timedelta(hours=2)
+    b.tick()
+    assert len(calls) == 3  # closed for the day
 
 
 def test_trends_verdict_reads_campaign_file(tmp_path):
@@ -163,3 +191,104 @@ def test_heartbeat_advances_during_multi_coin_pass():
     assert len(set(seen)) == 3
     # 10 minutes after start, one minute after the last per-coin beat: the lock is still held
     assert bot.lock_holder(999, clock.t - timedelta(minutes=4), lambda pid: True) == 111
+
+
+# --- sweep cadence (WP2 step 20, AC-A14) --------------------------------------------------------------------------
+
+def test_sweep_runs_every_600_seconds_when_pass_not_due():
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    bxl = ZoneInfo("Europe/Brussels")
+    b, _, _ = make("live")
+    b.runner.d.clock.t = datetime(2026, 12, 8, 7, 0, tzinfo=bxl).astimezone(timezone.utc)
+    sweeps = []
+    b.runner.sweep = lambda res: sweeps.append(b.now())
+
+    b.tick()
+    assert len(sweeps) == 1
+    b.runner.d.clock.t += timedelta(seconds=599)
+    b.tick()
+    assert len(sweeps) == 1
+    b.runner.d.clock.t += timedelta(seconds=1)
+    b.tick()
+    assert len(sweeps) == 2
+
+
+def test_boundary_sweep_at_delivery_time():
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    bxl = ZoneInfo("Europe/Brussels")
+    b, _, _ = make("live")
+    # Pass already done today; last sweep at 07:55 Brussels (< 600s before 08:00)
+    bot.set_pass_day("2026-12-08")
+    b.runner.d.clock.t = datetime(2026, 12, 8, 7, 55, tzinfo=bxl).astimezone(timezone.utc)
+    sweeps = []
+    b.runner.sweep = lambda res: sweeps.append(b.now())
+    b.tick()
+    assert len(sweeps) == 1
+
+    # 5 minutes later (08:00 Brussels == quiet_delivery): boundary sweep fires even though < 600s elapsed
+    b.runner.d.clock.t = datetime(2026, 12, 8, 8, 0, tzinfo=bxl).astimezone(timezone.utc)
+    b.tick()
+    assert len(sweeps) == 2
+
+
+def test_sweep_does_not_resend_delivered():
+    b, api, _ = make("live")
+    bot.set_pass_day("2026-12-08")
+    f.sent_coin(b.runner)
+    assert len(api.sent) == 1
+    b.tick()
+    b.runner.d.clock.t += timedelta(seconds=601)
+    b.tick()
+    assert len(api.sent) == 1
+
+
+def test_sweep_outcomes_reach_the_days_record():
+    from api.data.attention import llm_onboarding_record as rec_mod
+
+    b, api, _ = make("live")
+    bot.set_pass_day("2026-12-08")
+    rec = st.create("coin", f.SYM, now=b.now(), mode="live", name=f.NAME)
+    st.update(rec, proposal=f.coin_proposal(), validation={"passed": [], "flags": []})
+    b.tick()
+    assert len(api.sent) == 1
+    doc = rec_mod.read_record()
+    assert doc["sweeps"]["day"] == "2026-12-08"
+    assert any(e["key"] == "deliver:new" and e["id"] == rec["id"] for e in doc["sweeps"]["entries"])
+
+
+def test_sweep_with_no_keys_writes_nothing():
+    from api.data.attention import llm_onboarding_record as rec_mod
+
+    b, _, _ = make("live")
+    bot.set_pass_day("2026-12-08")
+    b.tick()
+    assert not rec_mod.record_path().exists()
+
+
+def test_fallback_with_no_ledger_records_ledger_not_ready():
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    from api.data.attention import llm_onboarding_clock as clk
+    from api.data.attention import llm_onboarding_overlay as ov
+    from api.data.attention import llm_onboarding_record as rec_mod
+
+    bxl = ZoneInfo("Europe/Brussels")
+    b, api, _ = make("live")
+    # 09:05 Brussels (after fallback) with no ledger file at all; add a proposed coin to prove sweep still runs
+    b.runner.d.clock.t = datetime(2026, 12, 8, 9, 5, tzinfo=bxl).astimezone(timezone.utc)
+    rec = st.create("coin", f.SYM, now=b.now(), mode="live", name=f.NAME)
+    st.update(rec, proposal=f.coin_proposal(), validation={"passed": [], "flags": []})
+    b.tick()
+
+    doc = rec_mod.read_record()
+    assert doc["last"] is not None
+    assert doc["last"]["outcome"] == "ledger_not_ready"
+    assert "run:ledger_not_ready" in doc["last"]["stops"]
+    assert len(api.sent) == 1  # sweep still ran
+    assert clk.read_day(ov.state_dir() / bot.DAY_NAME)["state"] == "done"  # closed as done, no second pass
+

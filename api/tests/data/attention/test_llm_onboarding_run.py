@@ -455,6 +455,16 @@ def test_every_run_outcome_writes_exactly_one_record(monkeypatch):
     doc = rec_mod.read_record()
     assert len(doc["history"]) == 5 and doc["last"]["outcome"] == "error"
 
+    # 6. ledger_stale
+    f.runner("live", client=f.FakeClient()).run_daily(ledger_day="2026-12-07", ledger_stale=True)
+    doc = rec_mod.read_record()
+    assert len(doc["history"]) == 6 and doc["last"]["outcome"] == "ledger_stale"
+
+    # 7. ledger_not_ready
+    f.runner("live", client=f.FakeClient()).run_daily(ledger_day=None, ledger_not_ready=True)
+    doc = rec_mod.read_record()
+    assert len(doc["history"]) == 7 and doc["last"]["outcome"] == "ledger_not_ready"
+
 
 def test_pass_sweep_outcomes_are_in_the_pass_record():
     from api.data.attention import llm_onboarding_record as rec_mod
@@ -468,6 +478,85 @@ def test_pass_sweep_outcomes_are_in_the_pass_record():
     doc = rec_mod.read_record()
     assert doc["last"] is not None
     assert doc["last"]["skip_counts"].get("sweep:expired") == 1
+
+
+# --- deliver_after window 23:00 to 08:00 Brussels (WP2 step 21, SG-11, D11, AC-A14, AC-A7) ------------------------
+
+@pytest.mark.parametrize("hh, mm", [(0, 0), (7, 30), (7, 59)])
+def test_deliver_after_before_0800_is_0800_same_day(hh, mm):
+    from api.data.telegram_notifier import BRUSSELS_TZ
+
+    now = datetime(2026, 12, 8, hh, mm, tzinfo=BRUSSELS_TZ).astimezone(timezone.utc)
+    r = f.runner("live", clock=f.Clock(now))
+    later = r.deliver_after()
+    assert later is not None
+    local = later.astimezone(BRUSSELS_TZ)
+    assert (local.year, local.month, local.day, local.hour, local.minute) == (2026, 12, 8, 8, 0)
+
+
+@pytest.mark.parametrize("hh, mm", [(8, 0), (22, 59)])
+def test_deliver_after_at_0800_is_creation(hh, mm):
+    from api.data.telegram_notifier import BRUSSELS_TZ
+
+    now = datetime(2026, 12, 8, hh, mm, tzinfo=BRUSSELS_TZ).astimezone(timezone.utc)
+    r = f.runner("live", clock=f.Clock(now))
+    assert r.deliver_after() is None
+
+
+@pytest.mark.parametrize("hh, mm", [(23, 0), (23, 59)])
+def test_deliver_after_from_2300_is_0800_next_day(hh, mm):
+    from api.data.telegram_notifier import BRUSSELS_TZ
+
+    now = datetime(2026, 12, 8, hh, mm, tzinfo=BRUSSELS_TZ).astimezone(timezone.utc)
+    r = f.runner("live", clock=f.Clock(now))
+    later = r.deliver_after()
+    assert later is not None
+    local = later.astimezone(BRUSSELS_TZ)
+    assert (local.year, local.month, local.day, local.hour, local.minute) == (2026, 12, 9, 8, 0)
+
+
+@pytest.mark.parametrize("day, hh, mm, expected_day", [
+    ((2026, 3, 28), 23, 30, (2026, 3, 29)),
+    ((2026, 3, 29), 7, 50, (2026, 3, 29)),
+    ((2026, 10, 24), 23, 30, (2026, 10, 25)),
+    ((2026, 10, 25), 7, 50, (2026, 10, 25)),
+])
+def test_deliver_after_at_dst_change(day, hh, mm, expected_day):
+    from api.data.telegram_notifier import BRUSSELS_TZ
+
+    now = datetime(day[0], day[1], day[2], hh, mm, tzinfo=BRUSSELS_TZ).astimezone(timezone.utc)
+    r = f.runner("live", clock=f.Clock(now))
+    later = r.deliver_after()
+    assert later is not None
+    local = later.astimezone(BRUSSELS_TZ)
+    assert (local.year, local.month, local.day, local.hour, local.minute) == (*expected_day, 8, 0)
+
+
+# --- ledger_stale, ledger_day, attempt in record (WP2 step 22, AC-A14, AC-A1) -------------------------------------
+
+def test_fallback_run_on_older_ledger_records_ledger_stale():
+    from api.data.attention import llm_onboarding_record as rec_mod
+
+    r = f.runner("live", client=f.FakeClient())
+    res = r.run_daily(ledger_day="2026-12-07", ledger_stale=True, attempt=1)
+    assert res.ran and res.outcome == "ledger_stale"
+    doc = rec_mod.read_record()
+    assert doc["last"]["outcome"] == "ledger_stale"
+    assert doc["last"]["ledger_day"] == "2026-12-07"
+    assert doc["last"]["ledger_stale"] is True
+    assert doc["last"]["skip_counts"].get("run:ledger_stale") == 1
+
+
+def test_record_carries_ledger_day_and_attempt():
+    from api.data.attention import llm_onboarding_record as rec_mod
+
+    r = f.runner("live", client=f.FakeClient())
+    r.run_daily(ledger_day="2026-12-08", ledger_stale=False, attempt=2)
+    doc = rec_mod.read_record()
+    assert doc["last"]["ledger_day"] == "2026-12-08"
+    assert doc["last"]["ledger_stale"] is False
+    assert doc["last"]["attempt"] == 2
+
 
 
 

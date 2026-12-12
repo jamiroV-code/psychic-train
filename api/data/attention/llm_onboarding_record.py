@@ -62,6 +62,10 @@ class K:
     run_no_provider = "run:no_provider"
     run_no_client = "run:no_client"
 
+    # Step 22: clock ledger-state outcomes
+    run_ledger_not_ready = "run:ledger_not_ready"
+    run_ledger_stale = "run:ledger_stale"
+
     # Step 10: definition stage keys
     def_done_or_open = "def:done_or_open"
     def_excluded = "def:excluded"
