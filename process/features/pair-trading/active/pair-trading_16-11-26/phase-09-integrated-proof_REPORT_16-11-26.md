@@ -1,7 +1,7 @@
-# Phase 09 - Integrated Proof - REPORT (draft, 10-12-26)
+# Phase 09 - Integrated Proof - REPORT (16-11-26, final 12-12-26)
 
-Status: 🚧 BLOCKED at S4 (red cases in other phases' code, plan B7). Done: S1 baseline, S2 inventory, S6 AC-11
-tooling, S9 runbook. Not written (Main decision 10-12-26, option a): S3-S5 tests, S7 E2E, S8 full gate.
+Status: 🧪 evidence complete 12-12-26 (S1-S10 done, AC-11 PASS, R1-R9 PASS); ✅ VERIFIED pending owner User
+Confirmation after the R9 screenshots. History below: blocked at S4 on 10-12-26, resumed after PRs #283-#285.
 
 Branch `claude/pair-trading-p09-proof` from `main` `aafcca1c`. Baseline: `phase-09-baseline_10-12-26.md`.
 Runbook: `phase-09-owner-pc-runbook_10-12-26.md`.
@@ -139,3 +139,85 @@ S8 gates on `31429292` (branch = `main` `88e4aeeb` + Phase 09 commits), against 
 | E2E screen, pair, timeline, headlines, supply | 53 passed on the final head (re-run 11-12-26, Phase 07 base 53); 61 in the S8 run included 8 `pairs.spec.ts` tests | `pairs.spec.ts` (RFC-005 cointegration `/pairs`, not Pair Trading) excluded again from `testMatch`: its expected sample end `2026-12-06` predates the fixed E2E epoch `2026-11-27`; stale spec, outside Phase 09 (backlog `pairs-spec-stale-fixture_NOTE_11-12-26.md`) |
 | Plan validators (plan, phase stub, umbrella artifact, umbrella state) | all exit 0 | - |
 | Scope: own diff vs `main` touches no production, context, deploy or `.github` file; 3 Pair Trading pages | met | - |
+
+## S9 - Owner-PC run (agent run on the owner PC, 12-12-26)
+
+Runbook `phase-09-owner-pc-runbook_10-12-26.md` run on `origin/main` `ce42f497` against a data copy (`robocopy /COPY:DAT
+/DCOPY:T`, 627.52 MB, 56 s); live API read only. Raw responses and probe output stay outside the repo
+(`C:\Users\jamir\Documents\p09-ac11\`, `s9-evidence_12-12-26.md`). Follow-up fixes merged before the close-out:
+PR #287 (GDELT named reasons instead of the bare `source_unavailable`, integration-test key fix, runbook fix for
+`probe_headlines --cache-root`) and PR #288 (clock).
+
+| Step | Result | Evidence |
+|---|---|---|
+| R1 sync state | PASS | live `ce42f497` = `origin/main`; `sync-main.log` "nothing pending" |
+| R2-R3 section and views | PASS (flag closed by PR #287) | 21 live calls all 200; `gdelt-crypto` unavailable with a generic reason (cause `feed-format`), now a named reason |
+| R4 freshness F-1..F-8 | PASS | `pair_trading` domain serves the three pages; both retries 409 observe-only |
+| R5 universe parity (AC-2) | PASS | 72 = 72, match true |
+| R6 probes on the copy | PASS | identity 351 requests, activity cg0 72 / cg6 2, supply 2, headlines 05b 12; no 429. Integration pytest 2 failed (test set a fake key, fixed in PR #287) |
+| R7 unlock schedules (AC-14) | PASS, gap noted | review check 21 entries, 0 problems; archive missed 2026-11-29..12-06 in all 4 streams |
+| R8 CoinGecko budget | PASS | month_used 1941 -> 2172 on the copy ledger (<= 9000) |
+| AC-11 draw | PASS | population 1361, sample 505 (500 + 5 ordinary-word strata), refusal on the live path proven |
+| R9 walk | PASS, owner confirmation pending | below |
+
+Timings (finding **F-9-2**, for the Pair Trading UI program): cold first requests are slow: `/collection` 114 s,
+pair ARB/AAVE 62 s, screen 13.5 s cold (11.8 s in the table run) against 0.5-3 s warm; timeline 14.5 s, evidence
+16.4 s, conditions 26.1 s cold. Warm repeats: pair 3 s, collection 15 s.
+
+### AC-11 result: PASS
+
+Committed sample `api/tests/pair_trading/fixtures/headlines/accuracy/real_sample_2026-12.json` (titles, urls, source,
+stored tags, labels; no bodies); `pytest api/tests/pair_trading -q -k accuracy` 3 passed.
+
+| size | rules_hash | produced | correct | share correct | labelled | missed | share missed | wrong on ordinary-word coins |
+|---|---|---|---|---|---|---|---|---|
+| 505 | `e1763d08...` | 28 | 27 | 0.964 | 51 | 24 | 0.47 | `[]` |
+
+Labelling: owner delegated to Main 2026-12-12; two independent agents (owner-proxy: the 50 owner-table rows; blind:
+all 505). Agreement 50/50. Stored tags vs retagged with the current rules: 43 differences. Correction made: the
+labellers first used the 72-coin universe instead of the 77-coin rule set (7 rule coins outside the universe; 2
+universe coins without rules: `hash-2`, `sofiusd`) and relabelled against the rule set.
+
+### R9 walk
+
+Main's headless walk 2026-12-12 (screenshots `p09-ac11\walk\`): Screen 8.8 s, Pair SOL/ETH 4.5 s, Pair ARB/AAVE 4.4 s,
+Timeline 4.2 s to visible; 0 JS errors. Flagged words appear only inside headline titles (source text, REF 13 exempt).
+
+Owner User Confirmation: **pending** (owner to confirm after the screenshots).
+
+## AC roll-up (AC-1..AC-20)
+
+| AC | Result | Evidence |
+|---|---|---|
+| AC-1 | PASS | `pair-trading-section.spec.ts` (S8, 6 passed); `/pairs` unchanged |
+| AC-2 | PASS | R5 parity 72 = 72 |
+| AC-3 | PASS | R6 identity probe on the copy, 351 requests, no 429 |
+| AC-4 | PASS | Phase 03 tests; S8 pytest; R2-R3 screen 200 |
+| AC-5 | PASS | Phase 03 tests; S8 gates |
+| AC-6 | PASS | Phase 04 tests (REF 8.5); S8 gates |
+| AC-7 | PASS | Phase 04 tests; R2-R3 pair ARB/AAVE, SOL/ETH 200 |
+| AC-8 | PASS | R6 activity cg0/cg6 on the copy; shapes pinned |
+| AC-9 | PASS | Phase 07 tests; R2-R3 timeline 200 |
+| AC-10 | PASS | Phase 05 tests; R2-R3 headlines 200 |
+| AC-11 | PASS | above; `real_sample_2026-12.json`, `accuracy_12-12-26.json` |
+| AC-12 | PASS | Phase 05 tests; R6 05b 12 sources |
+| AC-13 | PASS | Phase 06 tests; R2-R3 supply routes 200 |
+| AC-14 | PASS (gap) | R7: 21 schedules, 0 problems; archive gap 2026-11-29..12-06 |
+| AC-15 | PASS | Phase 06 tests; S8 gates |
+| AC-16 | PASS | R6 supply probes; `/supply/coverage` 2 has-schedule, 10 zero-events, 60 no-schedule |
+| AC-17 | PASS | Phase 07 owner preview (ARB, AAVE, UNI governance); R2-R3 evidence 200 |
+| AC-18 | PASS | Phase 08 tests; R2-R3 conditions 200 |
+| AC-19 | PASS | `test_section_payload_no_verdict.py` (S8); R9 words only in source titles |
+| AC-20 | PASS | `test_section_source_failure.py`, R-5..R-7 fixed (PRs #284, #285); named GDELT reason (PR #287) |
+
+## Known gaps (accepted at close-out)
+
+- SEC CIKs not mapped; Optimism pending; GDELT rate limits.
+- K7 two-quote case proven on the seed only.
+- Unlock curation 21 of ~74 coins; perp bar sources pending; supply families not built.
+- F-9-2: slow `/collection` and cold first requests (UI program).
+- Unlock archive gap 2026-11-29..12-06.
+- Rule set vs universe drift: `hash-2`, `sofiusd` untagged; 7 rule coins outside the universe.
+- Headline miss share 0.47.
+- B-m (backlog); E2E seed drift; API restart needed after merge; untracked files blocking `sync-main`;
+  `pairs.spec.ts` stale fixture (`pairs-spec-stale-fixture_NOTE_11-12-26.md`).
