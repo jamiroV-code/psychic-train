@@ -18,8 +18,10 @@ from typing import Any, Callable
 from api.data.attention import llm_onboarding_evidence as ev
 from api.data.attention import llm_onboarding_overlay as ov
 from api.data.attention import llm_onboarding_prompts as pr
+from api.data.attention import llm_onboarding_record as rec_mod
 from api.data.attention import llm_onboarding_store as st
 from api.data.attention import llm_onboarding_validate as va
+from api.data.attention.llm_onboarding_record import K
 from api.data.attention import onboarding_settings, onboarding_store, trends_keywords, web_queries
 from api.data.attention.llm_onboarding_settings import Settings
 from api.data.telegram_notifier import BRUSSELS_TZ, is_quiet_hours_brussels
@@ -46,6 +48,7 @@ class Deps:
     alert: Callable[[str], None] = lambda text: None
     fetch_detail: Callable[[str], dict | None] = lambda coin_id: None
     fetch_wiki: Callable[[str], dict | None] = lambda title: None
+    fetch_wiki_state: Callable[[str], str] = lambda title: "ok"
     trends_verdict: Callable[[str, str, str], str] = lambda symbol, kind, value: "untested"
     clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
     # Re-reads the settings file when it changes (the bot passes llm_onboarding_settings.current); None = fixed.
@@ -57,9 +60,74 @@ class Deps:
 class PassResult:
     ran: bool = False
     reason: str = ""
+    outcome: str = "ran"
     created: list[str] = field(default_factory=list)
     sent: list[str] = field(default_factory=list)
     alerts: list[str] = field(default_factory=list)
+    entries: list[dict[str, Any]] = field(default_factory=list)
+    candidates: list[dict[str, Any]] = field(default_factory=list)
+    stops: list[str] = field(default_factory=list)
+    delivery: dict[str, str] = field(default_factory=dict)
+    sweep_entries: list[dict[str, Any]] = field(default_factory=list)
+    error: str | None = None
+
+    @property
+    def skip_counts(self) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for e in self.entries:
+            if e["kind"] in ("skip", "note"):
+                k = e["key"]
+                counts[k] = counts.get(k, 0) + 1
+        return counts
+
+    @property
+    def counts(self) -> dict[str, int]:
+        return rec_mod.derive_counts(self.candidates)
+
+    def skip(
+        self,
+        key: str,
+        *,
+        symbol: str = "",
+        stage: str = "",
+        detail: str = "",
+        outcome: str = "skipped",
+    ) -> str:
+        K.require(key)
+        self.entries.append({"kind": "skip", "key": key, "symbol": symbol, "stage": stage, "detail": detail})
+        if symbol:
+            self.candidates.append(
+                {"symbol": symbol, "stage": stage, "outcome": outcome, "skip_key": key, "detail": detail}
+            )
+        return key
+
+    def stop(self, key: str, *, reason: str = "", stage: str = "", detail: str = "") -> str:
+        K.require(key)
+        self.entries.append({"kind": "stop", "key": key, "symbol": "", "stage": stage, "detail": detail})
+        self.stops.append(key)
+        return reason or key
+
+    def note_key(self, key: str, *, rec_id: str | None = None, detail: str = "", at: str = "") -> str:
+        K.require(key)
+        self.entries.append({"kind": "note", "key": key, "symbol": "", "stage": "", "detail": detail})
+        if rec_id is not None:
+            self.delivery[rec_id] = key
+        if key.startswith(("deliver:", "sweep:")):
+            self.sweep_entries.append({"at": at, "key": key, "id": rec_id or "", "detail": detail})
+        return key
+
+    def record_candidate(
+        self,
+        symbol: str,
+        *,
+        stage: str,
+        outcome: str,
+        skip_key: str | None = None,
+        detail: str = "",
+    ) -> None:
+        self.candidates.append(
+            {"symbol": symbol, "stage": stage, "outcome": outcome, "skip_key": skip_key, "detail": detail}
+        )
 
 
 class Runner:
@@ -132,7 +200,8 @@ class Runner:
             placed=set(web_queries.placed_symbols()), site_class=self.site_class(symbol, coingecko_id),
             hint_ids={h for h in hint_ids if h}, keywords=km, owner_trends=set(owner_km.entries) if owner_km else set(),
             wiki_titles={k: v for k, v in wiki.items() if v}, owner_wiki=set(owner_wiki),
-            wiki_page=self.d.fetch_wiki, trends_verdict=self.d.trends_verdict)
+            wiki_page=self.d.fetch_wiki, trends_verdict=self.d.trends_verdict,
+            wiki_state=self.d.fetch_wiki_state)
 
     def site_class(self, symbol: str, coingecko_id: str) -> str:
         led, _ = onboarding_store.read_ledger()
@@ -145,29 +214,38 @@ class Runner:
     def _today_brussels(self) -> str:
         return self.now().astimezone(BRUSSELS_TZ).date().isoformat()
 
-    # --- delivery (FR-8, AC-26) --------------------------------------------------------------------------------------
+    # --- delivery (FR-8, AC-26, SG-11, D11) --------------------------------------------------------------------------
     def deliver_after(self) -> datetime | None:
-        now = self.now()
-        if not is_quiet_hours_brussels(now):
-            return None
-        local = now.astimezone(BRUSSELS_TZ)
+        local = self.now().astimezone(BRUSSELS_TZ)
         hh, mm = (int(x) for x in self.s.quiet_delivery.split(":"))
-        day = local.date() + (timedelta(days=1) if local.hour >= 12 else timedelta(0))
-        return datetime.combine(day, dtime(hh, mm), tzinfo=BRUSSELS_TZ).astimezone(timezone.utc)
+        delivery_t = dtime(hh, mm)
+        if local.hour >= 23:
+            day = local.date() + timedelta(days=1)
+            return datetime.combine(day, delivery_t, tzinfo=BRUSSELS_TZ).astimezone(timezone.utc)
+        if local.time() < delivery_t:
+            return datetime.combine(local.date(), delivery_t, tzinfo=BRUSSELS_TZ).astimezone(timezone.utc)
+        return None
 
-    def deliver(self, rec: dict) -> bool:
+    def deliver(self, rec: dict, res: PassResult | None = None) -> bool:
         """proposed -> sent now, or queue for the quiet-hours delivery time. Never sends a record twice."""
+        if res is None:
+            res = PassResult()
+        now_iso = st.now_iso(self.now())
         if rec["state"] != "proposed":
+            res.note_key(K.deliver_not_proposed, rec_id=rec["id"], at=now_iso)
             return False
         due = st.parse_iso(rec["telegram"].get("deliver_after"))
         if due is None:
             later = self.deliver_after()
             if later is not None:
                 st.update(rec, telegram={**rec["telegram"], "deliver_after": st.now_iso(later)})
+                res.note_key(K.deliver_queued_quiet, rec_id=rec["id"], at=now_iso)
                 return False
         elif self.now() < due:
+            res.note_key(K.deliver_not_due, rec_id=rec["id"], at=now_iso)
             return False
         if self.d.api is None or not self.d.chat_id:
+            res.note_key(K.deliver_no_telegram, rec_id=rec["id"], at=now_iso)
             return False
         from api.data.attention import llm_onboarding_telegram as tg
         rec["mode_at_send"] = self.s.mode
@@ -177,9 +255,14 @@ class Runner:
             mid = self.d.api.send_message(self.d.chat_id, text, markup)
         except Exception as exc:  # noqa: BLE001 - stay proposed, retried next pass (FR-8, B5)
             logger.warning("llm onboarding send failed: %s", getattr(exc, "code", type(exc).__name__))
+            res.note_key(K.deliver_send_failed, rec_id=rec["id"], at=now_iso)
             return False
         st.transition(rec, "sent", actor="system", reason="delivered", now=self.now(),
                       telegram={**rec["telegram"], "message_id": mid})
+        if rec.get("migrated"):
+            res.note_key(K.deliver_migrated, rec_id=rec["id"], at=now_iso)
+            return True
+        res.note_key(K.deliver_new, rec_id=rec["id"], at=now_iso)
         return True
 
     def edit_outcome(self, rec: dict, text: str) -> None:
@@ -191,53 +274,215 @@ class Runner:
         except Exception:  # noqa: BLE001
             logger.warning("llm onboarding edit failed")
 
+    def _build_record(
+        self,
+        res: PassResult,
+        *,
+        started_at: str,
+        ledger_day: str | None,
+        ledger_stale: bool,
+        attempt: int,
+    ) -> dict[str, Any]:
+        return {
+            "day": self._today_brussels(),
+            "started_at": started_at,
+            "ended_at": st.now_iso(self.now()),
+            "outcome": res.outcome,
+            "ledger_day": ledger_day,
+            "ledger_stale": ledger_stale,
+            "attempt": attempt,
+            "counts": res.counts,
+            "skip_counts": res.skip_counts,
+            "candidates": list(res.candidates),
+            "stops": list(res.stops),
+            "error": res.error,
+        }
+
     # --- the daily pass ----------------------------------------------------------------------------------------------
-    def run_daily(self) -> PassResult:
+    def run_daily(
+        self,
+        *,
+        ledger_day: str | None = None,
+        ledger_stale: bool = False,
+        attempt: int = 1,
+        ledger_not_ready: bool = False,
+    ) -> PassResult:
         res = PassResult()
-        if self.s.mode == "off":
-            res.reason = "mode off"
-            return res
-        if st.paused():
-            res.reason = "paused"
-            return res
-        client = self.d.client
-        if client is not None:
-            usable = 0
-            for p in self.s.enabled_providers:
-                state, _ = client.check_available(p)
-                if state in ("withdrawn", "missing"):
-                    client.withdrawn.add(p.name)
-                    self.alert(f"LLM model {p.model} is {state} on {p.name}; skipped", once_key=f"avail:{p.name}")
-                elif state != "no-key":
-                    usable += 1
-            if usable == 0:
-                self.alert("no LLM provider is usable; no proposals today", once_key="avail:none")
-                res.reason = "no provider"
-                self.sweep(res)
+        started_at = st.now_iso(self.now())
+        try:
+            from api.data.attention import wikipedia
+            wikipedia.set_hourly_cap(self.s.wikimedia_hourly_cap)
+            if self.s.mode == "off":
+                res.reason = "mode off"
+                res.outcome = "mode_off"
+                res.stop(K.run_mode_off)
                 return res
-        res.ran = True
-        self.sweep(res)
-        if client is None:
-            return res
-        stop = self.definitions(res) or self.keywords(res) or self.coins(res)
-        if stop:
-            res.reason = stop
+            if st.paused():
+                res.reason = "paused"
+                res.outcome = "paused"
+                res.stop(K.run_paused)
+                return res
+            if ledger_not_ready:
+                res.reason = "ledger not ready"
+                res.outcome = "ledger_not_ready"
+                self.sweep(res)
+                res.stop(K.run_ledger_not_ready)
+                return res
+            client = self.d.client
+            if client is not None:
+                usable = 0
+                for p in self.s.enabled_providers:
+                    state, _ = client.check_available(p)
+                    if state in ("withdrawn", "missing"):
+                        client.withdrawn.add(p.name)
+                        self.alert(f"LLM model {p.model} is {state} on {p.name}; skipped", once_key=f"avail:{p.name}")
+                    elif state != "no-key":
+                        usable += 1
+                if usable == 0:
+                    self.alert("no LLM provider is usable; no proposals today", once_key="avail:none")
+                    res.reason = "no provider"
+                    res.outcome = "no_provider"
+                    self.sweep(res)
+                    res.stop(K.run_no_provider)
+                    return res
+            res.ran = True
+            if ledger_stale:
+                res.outcome = "ledger_stale"
+                res.note_key(K.run_ledger_stale)
+            self.sweep(res)
+            if client is None:
+                res.stop(K.run_no_client)
+                return res
+            stop = self.definitions(res) or self.keywords(res) or self.coins(res)
+            if stop:
+                res.reason = stop
+        except Exception as exc:  # noqa: BLE001 - central error conversion (AC-A1)
+            logger.exception("llm onboarding: daily pass raised")
+            res.outcome = "error"
+            res.error = type(exc).__name__
+            res.reason = res.stop(K.run_error(exc))
+            self.alert(f"LLM onboarding pass failed ({type(exc).__name__})", once_key="run:error")
+        finally:
+            try:
+                rec_mod.write_record(
+                    self._build_record(
+                        res,
+                        started_at=started_at,
+                        ledger_day=ledger_day,
+                        ledger_stale=ledger_stale,
+                        attempt=attempt,
+                    )
+                )
+            except Exception:  # noqa: BLE001 - record write must not mask pass result
+                logger.warning("llm onboarding: failed to write pass record")
         return res
 
-    def sweep(self, res: PassResult) -> None:
-        """Expiry, queued deliveries and held re-checks (no model calls)."""
+    def migrate_stuck(self, res: PassResult) -> int:
+        """Idempotent per-pass migration of `held` and `needs_naming` records to `proposed` (AC-A7, OQ-3)."""
         now = self.now()
+        now_iso = st.now_iso(now)
+        all_recs = st.all_records()
+        stuck = [r for r in all_recs if r["state"] in ("held", "needs_naming")]
+        if not stuck:
+            return 0
+        stuck.sort(key=lambda r: (r["history"][0]["at"] if r.get("history") else "", r["id"]))
+        local = now.astimezone(BRUSSELS_TZ)
+        hh, mm = (int(x) for x in self.s.quiet_delivery.split(":"))
+        delivery_t = dtime(hh, mm)
+        d0 = local.date() if local.time() < delivery_t else (local.date() + timedelta(days=1))
+
+        # Count unsent already-migrated records per Brussels calendar day to keep <= 3/day across partial runs
+        day_counts: dict[str, int] = {}
+        for r in all_recs:
+            if r["state"] == "proposed" and r.get("migrated"):
+                da = st.parse_iso((r.get("telegram") or {}).get("deliver_after"))
+                if da is not None:
+                    dkey = da.astimezone(BRUSSELS_TZ).date().isoformat()
+                    day_counts[dkey] = day_counts.get(dkey, 0) + 1
+
+        moved = 0
+        for rec in stuck:
+            offset = 0
+            while True:
+                cand_day = d0 + timedelta(days=offset)
+                cand_iso = cand_day.isoformat()
+                if day_counts.get(cand_iso, 0) < 3:
+                    day_counts[cand_iso] = day_counts.get(cand_iso, 0) + 1
+                    break
+                offset += 1
+            deliver_at = datetime.combine(cand_day, delivery_t, tzinfo=BRUSSELS_TZ).astimezone(timezone.utc)
+
+            if (rec.get("telegram") or {}).get("message_id"):
+                self.edit_outcome(
+                    rec,
+                    f"Proposal {rec['id']}: your earlier pick was not applied; "
+                    f"{rec['symbol']} is coming back as a new card.",
+                )
+
+            prop = dict(rec.get("proposal") or {})
+            val = dict(rec.get("validation") or {})
+            ctx = self.coin_context(rec["symbol"], rec.get("coingecko_id", ""), rec.get("name", ""))
+            gt = prop.get("google_trends")
+            t_state = va.recheck_trends(rec["symbol"], rec.get("name", ""), gt, ctx)
+            t_verdict = (
+                ctx.trends_verdict(rec["symbol"], gt["kind"], gt["value"])
+                if (gt and t_state in ("confirmed", "unconfirmed"))
+                else None
+            )
+            flags = [fl for fl in val.get("flags", []) if not fl.startswith("trends-unconfirmed")]
+            dropped = list(val.get("dropped_parts", []))
+            if prop.get("wikipedia_title"):
+                kept_wiki, wiki_drop, wiki_flags = va.recheck_wiki(
+                    rec["symbol"], rec.get("name", ""), prop.get("wikipedia_title"), ctx
+                )
+                prop["wikipedia_title"] = kept_wiki
+                if wiki_drop and wiki_drop not in dropped:
+                    dropped.append(wiki_drop)
+                for wf in wiki_flags:
+                    if wf not in flags:
+                        flags.append(wf)
+            val.update({
+                "trends_state": t_state,
+                "trends_verdict": t_verdict or val.get("trends_verdict") or "untested",
+                "flags": flags,
+                "dropped_parts": dropped,
+            })
+
+            st.transition(
+                rec,
+                "proposed",
+                actor="system",
+                reason="Trends no longer holds",
+                now=now,
+                decision=None,
+                picking=None,
+                held_since=None,
+                migrated=True,
+                proposal=prop,
+                validation=val,
+                telegram={"nonce": st.new_nonce(), "message_id": None, "deliver_after": st.now_iso(deliver_at)},
+            )
+            res.note_key(K.sweep_migrated, rec_id=rec["id"], at=now_iso)
+            moved += 1
+        return moved
+
+    def sweep(self, res: PassResult) -> None:
+        """Migration of legacy held/needs_naming records, expiry, queued deliveries, approval finish."""
+        self.migrate_stuck(res)
+        now = self.now()
+        now_iso = st.now_iso(now)
         for rec in st.all_records():
             exp = st.parse_iso(rec.get("expires_at"))
             if rec["state"] in ("sent", "picking") and exp and now >= exp:
                 st.transition(rec, "expired", actor="system", reason="no decision in time", now=now)
                 self.edit_outcome(rec, f"Proposal {rec['id']}: expired (no decision within {self.s.expiry_days} days).")
-            elif rec["state"] == "proposed" and self.deliver(rec):
-                res.sent.append(rec["id"])
-            elif rec["state"] == "held":
-                self.recheck_held(rec, res)
+                res.note_key(K.sweep_expired, rec_id=rec["id"], at=now_iso)
+            elif rec["state"] == "proposed":
+                if self.deliver(rec, res=res):
+                    res.sent.append(rec["id"])
             elif rec["state"] == "approved":
                 self.apply_safely(rec)   # AC-9: an approval interrupted before apply is finished, never stranded
+                res.note_key(K.sweep_approval_finished, rec_id=rec["id"], at=now_iso)
 
     def apply_safely(self, rec: dict) -> dict:
         """apply_decision; any exception ends the record in `failed` with one alert (never left `approved`)."""
@@ -250,31 +495,8 @@ class Runner:
                 return fresh
             return self._fail(fresh, f"apply error ({type(exc).__name__})")
 
-    def recheck_held(self, rec: dict, res: PassResult) -> None:
-        now = self.now()
-        p = rec["proposal"] or {}
-        ctx = self.coin_context(rec["symbol"], rec.get("coingecko_id", ""), rec.get("name", ""))
-        state = va.recheck_trends(rec["symbol"], rec.get("name", ""), p.get("google_trends"), ctx)
-        if state in ("confirmed", "owner", "none"):
-            if (rec.get("decision") or {}).get("action") == "pick":
-                st.transition(rec, "approved", actor="system", reason="trends confirmed; owner pick stored", now=now)
-                self.apply_safely(rec)
-            else:
-                st.transition(rec, "proposed", actor="system", reason="trends confirmed", now=now)
-                if self.deliver(rec):
-                    res.sent.append(rec["id"])
-            return
-        since = st.parse_iso(rec.get("held_since")) or now
-        if now - since >= timedelta(days=self.s.trends_hold_days):
-            st.transition(rec, "needs_naming", actor="system", reason="trends unconfirmed after hold", now=now)
-            msg = (f"Needs naming: {rec['symbol']} (proposal {rec['id']}). The Google Trends name could not be "
-                   f"confirmed in {self.s.trends_hold_days} days; nothing was applied. Name it in "
-                   f"trends_keywords.json by hand.")
-            self.alert(msg)
-            self.edit_outcome(rec, msg)
-
     # --- definitions (FR-20) -----------------------------------------------------------------------------------------
-    def _call(self, kind: str, msgs: list[dict], schema: dict, item_key: str, res: PassResult):
+    def _call(self, kind: str, msgs: list[dict], schema: dict, item_key: str):
         self.beat()
         r = self.d.client.complete(kind, msgs, schema, item_key)
         for a in r.alerts:
@@ -308,22 +530,26 @@ class Runner:
         for nid, name in names.items():
             self.beat()
             if nid in defs or st.open_for("definition", nid):
+                res.skip(K.def_done_or_open, symbol=nid, stage="def")
                 continue
             if nid in excluded:
                 self.alert(f"Definition for {name} ({nid}) rejected more than {self.s.definition_redraft_limit} "
                            f"times; excluded until 'requeue def:{nid}'.", once_key=f"defx:{nid}")
+                res.skip(K.def_excluded, symbol=nid, stage="def")
                 continue
             members = self._members(nid)
             if not members:
+                res.skip(K.def_no_members, symbol=nid, stage="def")
                 continue
             pack = ev.build_definition_pack(nid, name, members)
             prev = [r for r in st.records_for("definition", nid) if r["state"] == "rejected"]
             redraft = prev[-1]["decision"] if prev else None
             r, stop = self._call("definition", pr.definition_messages(pack, redraft), pr.definition_schema(nid),
-                                 f"def:{nid}", res)
+                                 f"def:{nid}")
             if stop:
-                return stop
+                return res.stop(K.stop_for(stop), reason=stop, stage="def")
             if not r.ok and r.error != "invalid":
+                res.skip(K.def_provider_error, symbol=nid, stage="def", detail=str(r.error or ""))
                 continue
             v = va.validate_definition(r.data, pack, all_symbols=all_symbols) if r.ok else None
             rec = st.create("definition", nid, now=self.now(), mode=self.s.mode, provider=r.provider, model=r.model,
@@ -333,9 +559,10 @@ class Runner:
             if v is None or not v.ok:
                 st.transition(rec, "invalid", actor="system", reason=(v.reasons[0] if v else r.reason or "V1 schema"),
                               now=self.now(), validation={"reasons": v.reasons if v else [r.reason]})
+                res.skip(K.def_invalid, symbol=nid, stage="def", outcome="def:invalid")
                 continue
             st.update(rec, proposal=v.proposal, validation={"passed": v.passed, "flags": v.flags})
-            if self.deliver(rec):
+            if self.deliver(rec, res=res):
                 res.sent.append(rec["id"])
         return None
 
@@ -350,18 +577,24 @@ class Runner:
             self.beat()
             hid = n["id"]
             definition = defs.get(inverse.get(hid, ""))
-            if not definition or st.open_for("narrative-keyword", hid):
+            if not definition:
+                res.skip(K.kw_no_definition, symbol=hid, stage="kw")
+                continue
+            if st.open_for("narrative-keyword", hid):
+                res.skip(K.kw_open, symbol=hid, stage="kw")
                 continue
             prev = [r for r in st.records_for("narrative-keyword", hid) if r["state"] == "rejected"]
             if len(prev) > self.s.definition_redraft_limit:
+                res.skip(K.kw_excluded, symbol=hid, stage="kw")
                 continue
             cands = [c for c in (f"{n['label']} crypto", f"crypto {n['label']}".lower()) if trends_keywords.is_valid_term(c)]
             pack = ev.build_keyword_pack(hid, n["label"], definition, cands)
             r, stop = self._call("narrative-keyword", pr.keyword_messages(pack, prev[-1]["decision"] if prev else None),
-                                 pr.keyword_schema(hid), f"kw:{hid}", res)
+                                 pr.keyword_schema(hid), f"kw:{hid}")
             if stop:
-                return stop
+                return res.stop(K.stop_for(stop), reason=stop, stage="kw")
             if not r.ok and r.error != "invalid":
+                res.skip(K.kw_provider_error, symbol=hid, stage="kw", detail=str(r.error or ""))
                 continue
             v = va.validate_keyword(r.data, pack, owner_keywords=n["keywords"], other_keywords=other) if r.ok else None
             rec = st.create("narrative-keyword", hid, now=self.now(), mode=self.s.mode, provider=r.provider,
@@ -372,19 +605,24 @@ class Runner:
             if v is None or not v.ok:
                 st.transition(rec, "invalid", actor="system", reason=(v.reasons[0] if v else r.reason or "V1 schema"),
                               now=self.now(), validation={"reasons": v.reasons if v else [r.reason]})
+                res.skip(K.kw_invalid, symbol=hid, stage="kw", outcome="kw:invalid")
                 continue
             st.update(rec, proposal=v.proposal, validation={"passed": v.passed, "flags": v.flags})
-            if self.deliver(rec):
+            if self.deliver(rec, res=res):
                 res.sent.append(rec["id"])
         return None
 
     # --- coins (FR-1) ------------------------------------------------------------------------------------------------
-    def eligible(self) -> list[tuple[str, str, dict]]:
+    def eligible(self, res: PassResult | None = None) -> list[tuple[str, str, dict]]:
         """(coin id, symbol, ledger entry) oldest first (`first_seen`, then symbol), capped by today's remaining slots."""
+        if res is None:
+            res = PassResult()
         if not self.allowed_ids():
+            res.skip(K.coin_no_allowed_narratives, stage="coin")
             return []
         led, _ = onboarding_store.read_ledger()
         if not led:
+            res.skip(K.coin_ledger_missing, stage="coin")
             return []
         cfg, _ = onboarding_settings.safe_load()
         placed = set(web_queries.placed_symbols())
@@ -396,33 +634,56 @@ class Runner:
         for cid, e in led["coins"].items():
             sym = e["symbol"]
             cls = cfg.confirmed_classes.get(sym, e["class"]) if cfg else e["class"]
-            if e["state"] != "member" or cls != "normal" or sym in placed:
+            if e["state"] != "member":
+                res.skip(K.coin_not_member(e["state"]), symbol=sym, stage="coin")
+                continue
+            if cls == "unknown":
+                res.skip(K.coin_class_unknown, symbol=sym, stage="coin")
+                continue
+            if cls != "normal":
+                res.skip(K.coin_class(cls), symbol=sym, stage="coin")
+                continue
+            if sym in placed:
+                res.skip(K.coin_already_placed, symbol=sym, stage="coin")
                 continue
             after = req.get(sym, "")
             recs = [r for r in st.records_for("coin", sym) if r["history"][0]["at"] > after]
-            if any(r["state"] in st.BLOCKING for r in recs):
+            blocking = next((r["state"] for r in recs if r["state"] in st.BLOCKING), None)
+            if blocking is not None:
+                res.skip(K.coin_blocking(blocking), symbol=sym, stage="coin")
                 continue
             if any(st.parse_iso(r["history"][0]["at"]).astimezone(BRUSSELS_TZ).date().isoformat() == today
                    for r in recs):
+                res.skip(K.coin_attempted_today, symbol=sym, stage="coin")
                 continue   # one attempt per coin per day; an invalid answer is retried on a later day
             if sum(r["state"] == "expired" for r in recs) >= 2:
+                res.skip(K.coin_expired_twice, symbol=sym, stage="coin")
                 continue
             out.append((cid, sym, e))
         out.sort(key=lambda t: (t[2].get("first_seen") or "", t[1]))
-        return out[:max(0, self.s.max_coins_per_day - made_today)]
+        slots = max(0, self.s.max_coins_per_day - made_today)
+        for _, sym, _ in out[slots:]:
+            res.skip(K.coin_daily_cap, symbol=sym, stage="coin")
+        return out[:slots]
 
     def coins(self, res: PassResult) -> str | None:
-        for cid, sym, entry in self.eligible():
+        gate_noted = False
+        for cid, sym, entry in self.eligible(res=res):
             self.beat()
             detail = self.d.fetch_detail(cid)
             if not detail:
+                res.skip(K.coin_detail_unavailable, symbol=sym, stage="coin")
                 continue
             name = detail.get("name") or sym
             ctx = self.coin_context(sym, cid, name)
             if ctx.site_class != "normal":
+                res.skip(K.coin_site_class(ctx.site_class), symbol=sym, stage="coin")
                 continue
             wiki_title = ctx.wiki_titles.get(sym) or name
             page = self.d.fetch_wiki(wiki_title)
+            if not gate_noted and self.d.fetch_wiki_state(wiki_title) == "gate_closed":
+                res.note_key(K.stop_gate_closed)
+                gate_noted = True
             km = ctx.keywords
             from api.data.attention import trends_candidates
             groups = trends_candidates.candidate_groups(sym, (km.entries.get(sym) if km else None),
@@ -439,11 +700,13 @@ class Runner:
                                       trends_candidates=cands)
             if ev.forbidden_content(pack):
                 logger.warning("llm onboarding: evidence pack for %s refused (forbidden content)", sym)
+                res.skip(K.coin_forbidden_content, symbol=sym, stage="coin")
                 continue
-            r, stop = self._call("coin", pr.coin_messages(pack), pr.coin_schema(ctx.allowed_ids), f"coin:{sym}", res)
+            r, stop = self._call("coin", pr.coin_messages(pack), pr.coin_schema(ctx.allowed_ids), f"coin:{sym}")
             if stop:
-                return stop
+                return res.stop(K.stop_for(stop), reason=stop, stage="coin")
             if not r.ok and r.error != "invalid":
+                res.skip(K.coin_provider_error, symbol=sym, stage="coin", detail=str(r.error or ""))
                 continue
             v = va.validate_coin(r.data, pack, ctx) if r.ok else None
             rec = st.create("coin", sym, now=self.now(), mode=self.s.mode, coingecko_id=cid, name=name,
@@ -459,16 +722,16 @@ class Runner:
                 if n_invalid >= MAX_INVALID_BEFORE_ALERT:
                     self.alert(f"{sym}: the model answer failed validation {n_invalid} times; check by hand.",
                                once_key=f"invalid:{sym}")
+                res.skip(K.coin_invalid, symbol=sym, stage="coin", outcome="coin:invalid", detail=reasons[0])
                 continue
             validation = {"passed": v.passed, "flags": v.flags, "dropped_parts": v.dropped_parts,
                           "trends_verdict": v.trends_verdict, "trends_state": v.trends_state}
             st.update(rec, proposal=v.proposal, validation=validation)
-            if v.trends_state == "held":
-                st.transition(rec, "held", actor="system", reason="trends name not yet confirmed", now=self.now(),
-                              held_since=st.now_iso(self.now()))
-                continue
-            if self.deliver(rec):
+            if self.deliver(rec, res=res):
                 res.sent.append(rec["id"])
+            dkey = res.delivery.get(rec["id"])
+            if dkey in K.COIN_DELIVERY:
+                res.record_candidate(sym, stage="coin", outcome=K.COIN_DELIVERY[dkey])
         return None
 
     # --- apply (FR-13, FR-14) ---------------------------------------------------------------------------------------
@@ -505,13 +768,18 @@ class Runner:
                          f"history narrative)")
         gt = p.get("google_trends")
         km = ctx.keywords
-        if gt and sym not in ctx.owner_trends:
+        trends_state = va.recheck_trends(sym, rec.get("name", sym), gt, ctx)
+        if gt and trends_state == "confirmed":
             entry = {gt["kind"]: gt["value"], "label": rec.get("name", sym)[:60] or sym, "source": prov,
                      "resolved_at": day}
             if gt["kind"] == "term" and km and sym in km.ambiguous:
                 entry["approved"] = gt["value"]
             tr = self._current(ov.TRENDS)
             changes[ov.TRENDS] = {**tr, "entries": {**tr["entries"], sym: entry}}
+        elif gt and trends_state == "unconfirmed":
+            static_why = va.trends_static(sym, rec.get("name", sym), gt, km)
+            reason = static_why or ctx.trends_verdict(sym, gt["kind"], gt["value"]) or "unconfirmed"
+            notes.append(f"Trends not confirmed at apply: {reason}")
         if p.get("wikipedia_title") and sym not in ctx.owner_wiki and sym not in ctx.wiki_titles:
             wk = self._current(ov.WIKI)
             changes[ov.WIKI] = {**wk, "entries": {**wk["entries"], sym: {
@@ -531,8 +799,10 @@ class Runner:
             else:
                 fails.append("no usable query name for the coin")
         status = trends_keywords.keyword_status(km, sym)
-        if status not in ("topic", "term") and ov.TRENDS not in changes:
-            fails.append("no usable Google Trends keyword")
+        if status not in ("topic", "term") and ov.TRENDS not in changes and not any(
+            n.startswith("Trends not confirmed at apply:") for n in notes
+        ):
+            notes.append("Trends not confirmed at apply: no usable Google Trends keyword")
         return changes, fails, notes
 
     def apply_decision(self, rec: dict) -> dict:

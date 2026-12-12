@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "coins": {
+    "QQQX": {
+      "groups": {
+        "g_term": {
+          "kind": "qualified",
+          "terms": ["qqqx crypto"],
+          "outcome": "ok",
+          "metrics": {
+            "verdict": "ok",
+            "zero_pct": 5.0,
+            "distinct": 25,
+            "identity_corr": 0.65,
+            "spike": false,
+            "moves_alone": []
+          }
+        },
+        "g_other": {
+          "kind": "qualified",
+          "terms": ["qqqx coin"],
+          "outcome": "ok:partial",
+          "metrics": {
+            "verdict": "ok",
+            "zero_pct": 20.0,
+            "distinct": 12,
+            "identity_corr": 0.4,
+            "spike": false,
+            "moves_alone": []
+          }
+        }
+      }
+    },
+    "TOPX": {
+      "groups": {
+        "g_topic": {
+          "kind": "topic",
+          "terms": ["/m/0123456"],
+          "outcome": "ok",
+          "metrics": {
+            "verdict": "ok",
+            "zero_pct": 2.0,
+            "distinct": 30,
+            "identity_corr": 0.72,
+            "spike": false,
+            "moves_alone": []
+          }
+        }
+      }
+    },
+    "SUFX": {
+      "groups": {
+        "g_suf": {
+          "kind": "qualified",
+          "terms": ["sufx crypto"],
+          "outcome": "ok:from-retry",
+          "metrics": {
+            "verdict": "ok",
+            "zero_pct": 10.0,
+            "distinct": 18,
+            "identity_corr": 0.5,
+            "spike": false,
+            "moves_alone": []
+          }
+        },
+        "g_fail": {
+          "kind": "bare",
+          "terms": ["sufx"],
+          "outcome": "frame-rejected:zeros",
+          "metrics": null
+        }
+      }
+    },
+    "LOWX": {
+      "groups": {
+        "g_low": {
+          "kind": "qualified",
+          "terms": ["lowx crypto"],
+          "outcome": "ok",
+          "metrics": {
+            "verdict": "too-little-interest",
+            "zero_pct": 92.0,
+            "distinct": 3,
+            "identity_corr": null,
+            "spike": false,
+            "moves_alone": []
+          }
+        }
+      }
+    },
+    "WAKX": {
+      "groups": {
+        "g_wake": {
+          "kind": "qualified",
+          "terms": ["wakx crypto"],
+          "outcome": "ok",
+          "metrics": {
+            "verdict": "quiet-then-surge",
+            "zero_pct": 70.0,
+            "distinct": 8,
+            "identity_corr": 0.2,
+            "spike": false,
+            "moves_alone": []
+          }
+        }
+      }
+    },
+    "AMBX": {
+      "groups": {
+        "g_amb": {
+          "kind": "qualified",
+          "terms": ["ambx crypto"],
+          "outcome": "ok",
+          "metrics": {
+            "verdict": "ok",
+            "zero_pct": 4.0,
+            "distinct": 22,
+            "identity_corr": 0.6,
+            "spike": false,
+            "moves_alone": []
+          }
+        }
+      }
+    },
+    "SPIK": {
+      "groups": {
+        "g_spik": {
+          "kind": "qualified",
+          "terms": ["spik crypto"],
+          "outcome": "ok",
+          "metrics": {
+            "verdict": "ok",
+            "zero_pct": 5.0,
+            "distinct": 20,
+            "identity_corr": 0.5,
+            "spike": true,
+            "moves_alone": []
+          }
+        }
+      }
+    }
+  }
+}

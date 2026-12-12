@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import random
 import re
+import threading
 import time
 
 import httpx
@@ -54,6 +55,71 @@ class Pacer:
         self._last = self.clock()
 
 
+class GateClosed(RuntimeError):
+    """Raised by `WikimediaGate.wait` when the hourly cap or 429 cool-off is active."""
+
+
+class WikimediaGate(Pacer):
+    """Shared Wikimedia rate-limiter: minimum interval, lock, hourly cap, and 429 cool-off."""
+
+    def __init__(
+        self,
+        min_interval: float = 0.5,
+        hourly_cap: int = 300,
+        *,
+        retries: int = 3,
+        retry_statuses: tuple[int, ...] = (429, 503),
+        cooloff_after_429: int = 3,
+        cooloff_seconds: float = 600.0,
+        clock=time.monotonic,
+    ):
+        super().__init__(min_interval, clock=clock)
+        self._lock = threading.Lock()
+        self.hourly_cap = max(0, int(hourly_cap))
+        self.retries = retries
+        self.retry_statuses = retry_statuses
+        self._cooloff_after_429 = cooloff_after_429
+        self._cooloff_seconds = cooloff_seconds
+        self._window_calls: list[float] = []
+        self._consecutive_429 = 0
+        self._cooloff_until = 0.0
+        self.closed = False
+
+    def set_cap(self, cap: int) -> None:
+        with self._lock:
+            self.hourly_cap = max(0, int(cap))
+
+    def record_429(self) -> None:
+        with self._lock:
+            self._consecutive_429 += 1
+            if self._consecutive_429 >= self._cooloff_after_429:
+                self._cooloff_until = self.clock() + self._cooloff_seconds
+                self.closed = True
+
+    def record_ok(self) -> None:
+        with self._lock:
+            self._consecutive_429 = 0
+
+    def wait(self, sleep) -> None:
+        with self._lock:
+            now = self.clock()
+            if self._cooloff_until > now:
+                self.closed = True
+                raise GateClosed("wikimedia cool-off active")
+            if self._cooloff_until > 0.0:
+                self._cooloff_until = 0.0
+                self._consecutive_429 = 0
+                self.closed = False
+            cutoff = now - 3600.0
+            self._window_calls = [t for t in self._window_calls if t > cutoff]
+            if len(self._window_calls) >= self.hourly_cap:
+                self.closed = True
+                raise GateClosed("wikimedia hourly cap reached")
+            super().wait(sleep)
+            self._window_calls.append(self.clock())
+            self.closed = False
+
+
 def retry_delay(resp: httpx.Response, attempt: int, base: float, *, cap: float, rng=random.random) -> float:
     """Retry-After (seconds) when sent, else base * 2**attempt; plus jitter; Retry-After capped."""
     raw = resp.headers.get("Retry-After", "")
@@ -69,18 +135,29 @@ def retry_delay(resp: httpx.Response, attempt: int, base: float, *, cap: float, 
 
 def get_with_retry(client: httpx.Client, url: str, *, sleep, retries: int, base: float, timeout: float,
                    pacer: Pacer | None = None, params: dict | None = None, headers: dict | None = None,
-                   retry_after_cap: float = 120.0) -> httpx.Response:
-    """GET, retrying only HTTP 429 up to `retries` times; the last response is returned either way."""
+                   retry_after_cap: float = 120.0, retry_statuses: tuple[int, ...] = (429,),
+                   follow_redirects: bool | None = None) -> httpx.Response:
+    """GET, retrying `retry_statuses` (default HTTP 429 only) up to `retries` times."""
     kwargs: dict = {"timeout": timeout}
     if params is not None:
         kwargs["params"] = params
     if headers is not None:
         kwargs["headers"] = headers
+    if follow_redirects is not None:
+        kwargs["follow_redirects"] = follow_redirects
     for attempt in range(retries + 1):
         if pacer is not None:
             pacer.wait(sleep)
         resp = client.get(url, **kwargs)
-        if resp.status_code != 429 or attempt == retries:
+        if resp.status_code == 429:
+            rec_429 = getattr(pacer, "record_429", None)
+            if rec_429 is not None:
+                rec_429()
+        elif resp.status_code < 400:
+            rec_ok = getattr(pacer, "record_ok", None)
+            if rec_ok is not None:
+                rec_ok()
+        if resp.status_code not in retry_statuses or attempt == retries:
             return resp
         sleep(retry_delay(resp, attempt, base, cap=retry_after_cap))
     raise AssertionError("unreachable")

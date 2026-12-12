@@ -1,0 +1,7 @@
+# domain: plan
+iteration	timestamp	gaps_found	fail_count	concern_count	applied	saturation_status	loop_status	notes
+0	2026-12-09T03:00:00Z	TBD	0	0	0	ACTIVE	baseline	PLAN r3 (454 lines, strict check clean); outer PVL with two independent validators (owner choice)
+1	2026-12-09T03:30:00Z	35	5	30	35	ACTIVE	CONTINUE	cycle 1: A REVISE (1 FAIL, 22 CONCERN), B BLOCKED (4 FAIL, 16 CONCERN); merged 35 checked against code; all applied in two plan-agent passes (r4)
+2	2026-12-09T03:52:00Z	25	5	20	25	ACTIVE	CONTINUE	cycle 2: A2 REVISE, B2 REVISE (cycle-1 closure 31 of 35, 4 partial); merged 25 (C1 to C24, C10 and C15 split) checked against code; all applied in two plan-agent passes (r5); orchestrator check found O1 (AC-A12 venue-wide result), carried to cycle 3
+3	2026-12-09T04:14:00Z	15	5	10	15	ACTIVE	CONTINUE	cycle 3: A3 REVISE (2 FAIL, 4 CONCERN), B3 BLOCKED (3 FAIL, 7 CONCERN, O1 confirmed); cycle-2 closure 21 of 25, 4 partial; merged 15 (E1 to E15) checked against code; all applied in one plan-agent pass (r6); O2 carried to cycle 4
+4	2026-12-09T07:55:00Z	8	1	7	8	SATURATING	CONDITIONAL	cycle 4 (closure): A4 CONDITIONAL (0 FAIL, 4 CONCERN), B4 CONDITIONAL (1 FAIL, 3 CONCERN); cycle-3 closure 15 of 16, E6 finished by F2-F3; merged 8 (F1 to F8) checked against code; all applied (r7); awaiting owner acceptance

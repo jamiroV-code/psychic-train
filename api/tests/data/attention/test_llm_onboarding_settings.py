@@ -70,3 +70,59 @@ def test_invalid_file_behaves_as_off(tmp_path):
 def test_settings_independent_of_coin_onboarding_switch():
     assert s.MODES == ("off", "shadow", "live")
     assert "mode" in _doc() and s.SETTINGS_PATH.name == "llm_onboarding.json"
+
+
+# --- optional slice A keys (WP2 step 15, AC-A9, AC-A14) -----------------------------------------------------------
+
+def test_old_file_without_the_new_keys_validates_with_code_defaults():
+    d = _doc()
+    assert "wikimedia_hourly_cap" not in d and "pass_fallback_time" not in d
+    st = s.validate(d)
+    assert st.wikimedia_hourly_cap == 300
+    assert st.pass_fallback_time == "09:00"
+
+
+def test_new_keys_are_accepted_when_present_and_validated():
+    d = copy.deepcopy(_doc())
+    d["wikimedia_hourly_cap"] = 180
+    d["pass_fallback_time"] = "09:30"
+    st = s.validate(d)
+    assert st.wikimedia_hourly_cap == 180
+    assert st.pass_fallback_time == "09:30"
+
+
+def test_required_key_set_is_still_exact():
+    d_missing = copy.deepcopy(_doc())
+    d_missing.pop("quiet_delivery")
+    with pytest.raises(ValueError, match="missing keys"):
+        s.validate(d_missing)
+    d_extra = copy.deepcopy(_doc())
+    d_extra["unexpected_key"] = True
+    with pytest.raises(ValueError, match="unknown keys"):
+        s.validate(d_extra)
+
+
+def test_trends_hold_days_kept_but_unused():
+    assert "trends_hold_days" in s.KEYS
+    st = s.load()
+    assert isinstance(st.trends_hold_days, int) and st.trends_hold_days >= 1
+
+
+@pytest.mark.parametrize("bad", ["07:50", "07:49", "00:00", "9:00", "25:00", "bad", 900, None])
+def test_pass_fallback_time_must_be_hh_mm_and_after_0750(bad):
+    d = copy.deepcopy(_doc())
+    d["pass_fallback_time"] = bad
+    with pytest.raises(ValueError, match="pass_fallback_time"):
+        s.validate(d)
+    d_ok = copy.deepcopy(_doc())
+    d_ok["pass_fallback_time"] = "07:51"
+    assert s.validate(d_ok).pass_fallback_time == "07:51"
+
+
+@pytest.mark.parametrize("bad", [0, -1, True, "300", 1.5, None])
+def test_wikimedia_hourly_cap_is_positive_int(bad):
+    d = copy.deepcopy(_doc())
+    d["wikimedia_hourly_cap"] = bad
+    with pytest.raises(ValueError, match="wikimedia_hourly_cap"):
+        s.validate(d)
+
