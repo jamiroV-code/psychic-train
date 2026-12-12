@@ -145,6 +145,27 @@ def test_seeded_run_reads_only_and_audits_the_supply_archive_point_in_time(seede
     assert all(k.split(":")[0] in ("unavailable-input", "missing") for k in a["load_supply_day_before_first"])
     assert a["time_granularity"]["observed_at"]["instant"] >= 2
     assert a["outcome"] == "REPORT TO OWNER before PLAN closes"        # the late day is reported, never hidden
+    assert "known_at stays D+1 00:00 UTC" in a["known_at_basis"]     # a fetch time precedes the write
+    m = rep["profile"]["memory"]
+    assert m["tracemalloc_peak_mb_default_range"] > 0 and m["tracemalloc_on_during_timing"] is False
+    assert m["rss_mb_after_cold"] and m["rss_mb_end"]
+
+
+def test_timed_calls_run_without_tracemalloc(seeded):
+    import tracemalloc
+
+    from api.analytics.pair_trading import timeline as tl
+
+    now, _d5, _d2 = seeded
+    tracing = []
+
+    def spy(*a, **k):
+        tracing.append(tracemalloc.is_tracing())
+        return tl.compose(*a, **k)
+
+    p = sz.profile(now, None, None, 2, compose=spy)
+    assert tracing[-1] is True and not any(tracing[:-1])        # only the memory call traces
+    assert not tracemalloc.is_tracing() and p["memory"]["tracemalloc_peak_mb_default_range"] > 0
 
 
 def test_no_coingecko_value_reaches_the_reports(seeded, tmp_path_factory):

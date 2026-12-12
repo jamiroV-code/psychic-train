@@ -15,12 +15,15 @@ Four parts:
   a second cold call after clearing the in-process caches under `cProfile` for the layer split, then `--calls` warm
   calls over the fixed window mix (7, 14, 30, 60, 90, 180, 365 and 731 days) and both scopes, timed without the
   profiler and again with it for call counts. Layers: file I/O, JSON decode, pydantic, other Python, and encoding
-  (`model_dump_json`, timed outside `compose`). `tracemalloc` peak and process RSS per call;
+  (`model_dump_json`, timed outside `compose`). Timed calls run with `tracemalloc` off; a separate default-range
+  call measures the `tracemalloc` peak, and process RSS is read after the cold call and at the end;
 - **FZ-4 audit:** through `supply_archive` and the codec (DPAPI when run as the owner's Windows user; tests pass a
   fake codec), dates, counts and states only, never a CoinGecko value (F-3): first and last archive date overall
   and per coin, calendar gaps, the time granularity of `observed_at` and `fetched_at`, archive files written more
   than 24 h after their day ends, records without a time or without a positive circulating supply, and what
-  `unlock_measures.load_supply` returns the day before each coin's first archived day.
+  `unlock_measures.load_supply` returns the day before each coin's first archived day. `observed_at` and
+  `fetched_at` are a value time and a fetch time, both before the archive write, so `known_at` stays the end of
+  the archive day whatever their granularity.
 
     PAIR_TRADING_COLLECTOR=0 SCREENER_CACHE_ROOT=<copy> uv run --project api python -m \
         api.scripts.pair_trading_timeline_step_zero --out-dir <dir outside the copy> [--long ARB --short OP]
@@ -135,8 +138,12 @@ def rss_mb() -> float | None:
                         ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
         c = _Counters()
         c.cb = ctypes.sizeof(c)
-        proc = ctypes.windll.kernel32.GetCurrentProcess()
-        if ctypes.windll.psapi.GetProcessMemoryInfo(proc, ctypes.byref(c), c.cb):
+        current = ctypes.windll.kernel32.GetCurrentProcess
+        current.restype, current.argtypes = wintypes.HANDLE, []
+        info = ctypes.windll.psapi.GetProcessMemoryInfo
+        info.restype = wintypes.BOOL
+        info.argtypes = [wintypes.HANDLE, ctypes.POINTER(_Counters), wintypes.DWORD]
+        if info(current(), ctypes.byref(c), c.cb):
             return round(c.WorkingSetSize / 2**20, 1)
     return None
 
@@ -362,58 +369,63 @@ def profile(now: datetime, long_sym: str | None, short_sym: str | None, calls: i
 
     def run(start, end, long, short, *, default=False):
         gc.collect()
-        tracemalloc.reset_peak()
         t0 = time.perf_counter()
         resp = compose(start, end, long, short, [], None, now=now, universe=pu, range_default=default)
         t1 = time.perf_counter()
         body = resp.model_dump_json()
         t2 = time.perf_counter()
         return resp, {"compose_ms": _ms(t1 - t0), "encode_ms": _ms(t2 - t1), "payload_bytes": len(body.encode()),
-                      "events": sum(_kinds(resp).values()), "rows": len(resp.rows),
-                      "tracemalloc_peak_mb": round(tracemalloc.get_traced_memory()[1] / 2**20, 2), "rss_mb": rss_mb()}
+                      "events": sum(_kinds(resp).values()), "rows": len(resp.rows)}
 
-    started = not tracemalloc.is_tracing()
+    traced_before = tracemalloc.is_tracing()      # a caller's tracing slows every timed call; the report says so
+    _clear_caches()
+    first, cold = run(d_start, d_end, None, None, default=True)
+    cold["rss_mb"] = rss_mb()
+    long = by_sym.get(long_sym) if long_sym else None
+    short = by_sym.get(short_sym) if short_sym else None
+    if long_sym and long is None or short_sym and short is None:
+        raise SystemExit(f"--long/--short: symbol not in the universe ({long_sym}, {short_sym})")
+    if not (long_sym or short_sym):
+        long, short = _pick_legs(first)
+
+    _clear_caches()
+    gc.collect()
+    prof = cProfile.Profile()
+    prof.enable()
+    compose(d_start, d_end, None, None, [], None, now=now, universe=pu, range_default=True)
+    prof.disable()
+    cold_stats = pstats.Stats(prof)
+
+    plan = call_plan(today, calls, pinned=bool(long or short))
+    warm, per_window = [], defaultdict(list)
+    for label, start, end in plan:
+        pin = label.endswith("pinned")
+        _resp, m = run(start, end, long if pin else None, short if pin else None)
+        warm.append(m["compose_ms"])
+        per_window[label].append(m)
+    prof_w = cProfile.Profile()
+    for label, start, end in plan:
+        pin = label.endswith("pinned")
+        gc.collect()
+        prof_w.enable()
+        compose(start, end, long if pin else None, short if pin else None, [], None, now=now, universe=pu)
+        prof_w.disable()
+    warm_stats = pstats.Stats(prof_w)
+
+    default_all, m_all = run(d_start, d_end, None, None, default=True)
+    default_pin = run(d_start, d_end, long, short, default=True)[1] if (long or short) else None
+    y2_start = (today - timedelta(days=487)).isoformat()
+    y2_end = (today + timedelta(days=244)).isoformat()
+    full, m_full = run(y2_start, y2_end, None, None)
+
+    started = not traced_before
     if started:
         tracemalloc.start()
     try:
-        _clear_caches()
-        first, cold = run(d_start, d_end, None, None, default=True)
-        long = by_sym.get(long_sym) if long_sym else None
-        short = by_sym.get(short_sym) if short_sym else None
-        if long_sym and long is None or short_sym and short is None:
-            raise SystemExit(f"--long/--short: symbol not in the universe ({long_sym}, {short_sym})")
-        if not (long_sym or short_sym):
-            long, short = _pick_legs(first)
-
-        _clear_caches()
         gc.collect()
-        prof = cProfile.Profile()
-        prof.enable()
+        tracemalloc.reset_peak()
         compose(d_start, d_end, None, None, [], None, now=now, universe=pu, range_default=True)
-        prof.disable()
-        cold_stats = pstats.Stats(prof)
-
-        plan = call_plan(today, calls, pinned=bool(long or short))
-        warm, per_window = [], defaultdict(list)
-        for label, start, end in plan:
-            pin = label.endswith("pinned")
-            _resp, m = run(start, end, long if pin else None, short if pin else None)
-            warm.append(m["compose_ms"])
-            per_window[label].append(m)
-        prof_w = cProfile.Profile()
-        for label, start, end in plan:
-            pin = label.endswith("pinned")
-            gc.collect()
-            prof_w.enable()
-            compose(start, end, long if pin else None, short if pin else None, [], None, now=now, universe=pu)
-            prof_w.disable()
-        warm_stats = pstats.Stats(prof_w)
-
-        default_all, m_all = run(d_start, d_end, None, None, default=True)
-        default_pin = run(d_start, d_end, long, short, default=True)[1] if (long or short) else None
-        y2_start = (today - timedelta(days=487)).isoformat()
-        y2_end = (today + timedelta(days=244)).isoformat()
-        full, m_full = run(y2_start, y2_end, None, None)
+        peak = round(tracemalloc.get_traced_memory()[1] / 2**20, 2)
     finally:
         if started:
             tracemalloc.stop()
@@ -427,6 +439,8 @@ def profile(now: datetime, long_sym: str | None, short_sym: str | None, calls: i
         "universe_coins": len(pu.coins), "legs": [leg_symbols.get(long), leg_symbols.get(short)],
         "default_range": [d_start, d_end],
         "cold_first_call": {**cold, "note": "first call in this process; OS page cache not flushed"},
+        "memory": {"tracemalloc_peak_mb_default_range": peak, "rss_mb_after_cold": cold["rss_mb"],
+                   "rss_mb_end": rss_mb(), "tracemalloc_on_during_timing": traced_before},
         "cold_layers_ms_under_cprofile": cold_layers, "cold_dominant_layer": dominant,
         "cold_top_calls": top_calls(cold_stats), "cold_top_self": top_self(cold_stats),
         "warm": _summary(warm), "warm_calls": len(plan),
@@ -523,7 +537,8 @@ def supply_audit(today: date, codec=None) -> dict[str, Any]:
     out.update({
         "unreadable_days": unreadable, "days_without_member": no_member, "records": records,
         "time_granularity": {k: dict(v) for k, v in gran.items()},
-        "known_at_basis": ("intraday time present: frozen 4.3 uses it for known_at"
+        "known_at_basis": ("intraday observed_at or fetched_at present; both precede the archive write, so "
+                           "known_at stays D+1 00:00 UTC"
                            if gran["observed_at"]["instant"] or gran["fetched_at"]["instant"]
                            else "day only: known_at = D+1 00:00 UTC"),
         "written_more_than_24h_after_day_end": late,
@@ -564,6 +579,10 @@ def _md(rep: dict[str, Any]) -> str:
                    f"{p['cold_first_call']['encode_ms']} ms, {p['cold_first_call']['payload_bytes']} B, "
                    f"{p['cold_first_call']['events']} events ({p['cold_first_call']['note']})"),
                   f"- Warm ({p['warm_calls']} calls): p50 {p['warm'].get('p50_ms')} ms, p95 {p['warm'].get('p95_ms')} ms",
+                  (f"- Memory: tracemalloc peak {p['memory']['tracemalloc_peak_mb_default_range']} MB (default range, "
+                   f"own call); RSS {p['memory']['rss_mb_after_cold']} MB after the cold call, "
+                   f"{p['memory']['rss_mb_end']} MB at the end; tracemalloc during timed calls: "
+                   f"{'on (timings inflated)' if p['memory']['tracemalloc_on_during_timing'] else 'off'}"),
                   "", "| Layer | Cold (ms, under cProfile) | Warm total (ms, under cProfile) |", "|---|---:|---:|"]
         lines += [f"| {k} | {p['cold_layers_ms_under_cprofile'][k]} | {p['warm_layers_ms_under_cprofile'][k]} |"
                   for k in LAYER_ORDER]

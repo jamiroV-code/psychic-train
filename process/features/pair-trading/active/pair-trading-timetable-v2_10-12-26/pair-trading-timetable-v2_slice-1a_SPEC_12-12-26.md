@@ -6,13 +6,13 @@ metadata:
   type: spec
   feature: pair-trading
   parent: pair-trading-timetable-v2_SPEC_10-12-26.md (FROZEN rev 2.1)
-  status: VALIDATED-DRAFT revision 2.3 (12-12-26 13:22, CR-1a-12 locked); Step Zero tool built, owner run pending; PLAN drafted
+  status: VALIDATED-DRAFT revision 2.4 (12-12-26, PVL iteration 001); Step Zero run and filed; PLAN passed PVL, EXECUTE on the owner's word
 ---
 
 # Timetable v2, Slice 1a: server read model (SPEC)
 
 - **Date:** 12-12-26 (Europe/Brussels).
-- **Status:** VALIDATED-DRAFT revision 2.3. The owner's audit (12-12-26 07:10), validation (11:43) and decisions of 13:22 are applied; every change request and question is decided (section 10). Child of the frozen spec [`pair-trading-timetable-v2_SPEC_10-12-26.md`](pair-trading-timetable-v2_SPEC_10-12-26.md) (rev 2.1, frozen 10-12-26 22:05). It changes nothing in the frozen spec by itself; section 9 lists the change requests (CR-1a-1 to CR-1a-12).
+- **Status:** VALIDATED-DRAFT revision 2.4. The owner's audit (12-12-26 07:10), validation (11:43), decisions of 13:22 and the PVL on the owner's Step Zero run are applied; every change request and question is decided (section 10). Child of the frozen spec [`pair-trading-timetable-v2_SPEC_10-12-26.md`](pair-trading-timetable-v2_SPEC_10-12-26.md) (rev 2.1, frozen 10-12-26 22:05). It changes nothing in the frozen spec by itself; section 9 lists the change requests (CR-1a-1 to CR-1a-12).
 - **Inputs:** the owner's research "Pair Trading Timetable v2 Slice 1a: Server Read Model, Lock-Free IndexSnapshot, Bitemporal Architecture and Engineering Blueprint" (12-12-26, 1,201 lines; called "the research" below); the frozen spec; `jamiroV-code/psychic-train` `main` at `ce42f49` (12-12-26, PR #286, Phase 09 merged; re-checked at `545e24d`, PR #288, which changes one test only); the ops spec `ops-linux-laptop-server-spec.md` r2.1 (production moves to a Debian 13 laptop).
 - **Companion:** the section-wide UI spec [`../pair-trading-ui-upgrade_12-12-26/pair-trading-ui-upgrade_SPEC_12-12-26.md`](../pair-trading-ui-upgrade_12-12-26/pair-trading-ui-upgrade_SPEC_12-12-26.md) reuses this slice's read-model pattern, Server-Timing middleware and wire rules (its section 9).
 - **Scope:** frozen Slice 1a only: TT-1 to TT-6 and TT-67, the Step Zero profile (frozen 10.1) and the FZ-4 supply-archive audit (frozen R.0).
@@ -21,6 +21,7 @@ metadata:
 
 | Rev | When | What |
 |---|---|---|
+| 2.4 | 12-12-26, PVL on the Step Zero run | The owner-data profile puts the cold cost in per-coin Phase 06 loaders (1,833 archive-day reads, 21 DuckDB connections and the embedded conditions in one v1 call), so a build reads each partition file once and calls no loader (4.2, T1a-22); live sizes come from the in-memory supply archive (4.6.1); `observed_at` and `fetched_at` are not a write time, so `known_at` stays the end of the archive day (5.2 item 2); cold-build growth is a stated risk (8) |
 | 2.3 | 12-12-26 13:22, owner decisions | CR-1a-12 approved: size at `asof` mirrors Phase 06 `load_supply` exactly, `unavailable-input` "no archived supply snapshot" before the archive's first day and `missing` "the source did not return this coin on <day>" after it but before the coin's first day; `SupplyArchive` holds the shared day list (4.6.1, 5.2 item 5, T1a-15). The v1 branch of the shared `/timeline` route runs through `anyio.to_thread.run_sync`, encoding included, so it never blocks the event loop before Slice 1b removes it (4.10, T1a-1, 7). `ingest_anomalies` leaves the `Server-Timing` `desc`, which carries only `g<gen>` (4.3, 4.11, T1a-12) |
 | 2.2 | 12-12-26, Step Zero build | Step Zero tool built (path follows the repo's flat `api/scripts/pair_trading_*` names; 4.1, 5.4). Building the audit found that 5.2 item 5 and T1a-15 assume "no archived supply snapshot" before every coin's first day, while Phase 06 `load_supply` returns `missing` "the source did not return this coin on <day>" for a coin first archived after the archive began: proposed CR-1a-12 in the PLAN, not applied here |
 | 2.1 | 12-12-26 11:43, owner validation | VALIDATED-DRAFT. `seg_part` widened to `uint16` (daily partitions pass 255 within about 9 months); T1a-21 reworded to "no runtime package"; `orjson==3.11.9` resolution checked on Windows and Linux (4.9) |
@@ -160,6 +161,7 @@ metadata:
 - Slice 1a indexes items of **all** lanes now, with a family code. The query exposes only the kinds the view ships (exchange lane until Slice 4), so Slice 4 adds families without touching the index.
 - **Fingerprint** = `(rel_path, st_size, st_mtime_ns, st_ino)` from `os.stat` (`st_ino` omitted when 0). Compared with `!=` only; `st_ctime` is never used. Directory listings use `os.scandir`, but its `DirEntry.stat()` is not used for fingerprints because it reports `st_ino = 0` on Windows.
 - **Watched folders** (the discovery set, 4.4 step 2): `headlines/`, `headlines/runs/`, each unlock source's `supply/archive/<source_id>/`, and `supply/archive/coingecko-supply/`; plus the fixed files `governance_spaces.json`, `identity.json` and the universe snapshot. A partition exists when its file or day folder exists; a new month file or day folder is a new partition, and a removed one drops its partition.
+- **Ingest once (PVL PV-1).** A build reads and decodes each partition file once and derives every row with the Phase 06 and 07 pure functions (`pct_circulating` on a `SupplyInput` built from memory, `draw_scale`, the schedule and revision mappers). It never calls a per-coin loader (`supply.unlocks`, `supply.unlock_events`, `unlock_revisions.history`, `unlock_measures.load_supply`, `unlock_measures.load_price`), never reads bars (no DuckDB connection) and never builds the conditions. Where a Phase 06 or 07 function mixes loading and mapping, its pure part is split out and the v1 function keeps calling it, so v1 output is unchanged (T1a-22).
 - **Cold days never change.** The supply archive writes only the run's own UTC date and never rewrites a member (Facts), so a day folder older than today is fingerprinted once and then only listed. Only today's folders and the current headline month are stat-ed every second.
 - CoinGecko-derived size measures (L4 percentages) are computed through Phase 06 functions with the codec, held in memory only, and never written anywhere (F-3 unchanged).
 
@@ -263,7 +265,7 @@ SupplyHistory (frozen, slots), one per coin, arrays read-only, aligned to Supply
 ```
 
 - **Ingest** (writer thread): each `supply-inputs:<day>` member is decoded once through `coingecko_store.decode_doc` with the codec, reduced to the arrays above, and the decoded document is dropped. Every coin's arrays cover every archive day, so the archive days before a coin's first record hold `returned = false`. Nothing is written anywhere (F-3).
-- **Live** (`asof` absent): the stub uses `live_size_pct` and `live_scale`, computed at build with Phase 06 `pct_circulating(tokens, load_supply(coin, now))` and Phase 07 `draw_scale`. The newest snapshot only changes with a new day folder, which triggers a rebuild, so these are exact for the snapshot's lifetime.
+- **Live** (`asof` absent): the stub uses `live_size_pct` and `live_scale`, computed at build from the same arrays with Phase 06's live rule: the newest archive day on or before `now`'s UTC date, and `stale` against `now`. No `load_supply` call per coin (4.2, ingest once); T1a-15 checks equality with `pct_circulating(tokens, load_supply(coin, now))` and Phase 07 `draw_scale`. The newest day only changes with a new day folder, which triggers a rebuild, so these are exact for the snapshot's lifetime.
 - **At `asof`**, per unlock row in the slice, vectorised by coin, in Phase 06's order:
   1. `coin_rule` set: `null` with that rule's state and reason (Phase 06 checks these before reading the archive).
   2. `k = searchsorted(day_end_ms, asof, "right") − 1`. `k < 0` (no archive day known yet at `asof`): `null`, `unavailable-input`, "no archived supply snapshot" (Phase 06 `NO_SNAPSHOT`; frozen R.0 FZ-4).
@@ -382,7 +384,7 @@ seg0 + <record.size: Sourced JSON> + seg1 + <draw_scale JSON> + seg2 + ',"revisi
 Run as the owner's Windows user, so DPAPI decrypts, through `supply_archive.dates(SUPPLY_SOURCE)` and `unlock_measures.load_supply`. Report only dates, counts and states:
 
 1. First and last archive date per coin; calendar gaps.
-2. Whether members carry an intraday write time (`fetched_at` or `observed_at`), or the day only. If a time exists, frozen 4.3 uses it for `known_at` (frozen R.0 FZ-4).
+2. The granularity of `observed_at` and `fetched_at`, recorded. Neither is an archive write time: `observed_at` is the source's value time and `fetched_at` the fetch, both before the write, and each day's run file records only the run's start (`run_at`). Frozen 4.3's condition ("if the archive records a write time") is therefore not met, and `known_at` stays the end of the archive day, D+1 00:00 UTC, which is never earlier than the site could have known (PVL PV-3).
 3. Archive days whose file `mtime` is more than 24 h after the day (possible backfill), listed.
 4. Records missing `observed_at` or `fetched_at`, and non-positive or missing circulating supply, as counts only.
 5. For each coin, `load_supply(coin, now = coin's first archive date − 1 d)` returns no value, never a later snapshot's and never 0: `unavailable-input` "no archived supply snapshot" when that date is before the archive's first day, `missing` "the source did not return this coin on <day>" when the archive already held days without the coin (CR-1a-12). Report the count of each state.
@@ -447,6 +449,7 @@ It writes only reports (to `--out-dir`) and reads the data folder, but it execut
 | T1a-19 | Discovery: a new month file, a new day folder and a removed file are each picked up by the next check; a hot-only change waits for the 15 s debounce, a cold or new partition reloads at once |
 | T1a-20 | `/timeline/events?asof=`: rows known after `asof` are absent from `revisions[]`, the visible revision and size are those at `asof`, and an id known only after `asof` is in `missing_ids` |
 | T1a-21 | Dependencies: `orjson==3.11.9` in `dependencies`, `hypothesis==6.173.2` only in the `dev` group; `uv.lock` adds no runtime package (only dev-only `hypothesis` and its dev dependency `sortedcontainers`); `uv export --frozen --no-dev` lists `orjson==3.11.9` with no platform marker |
+| T1a-22 | Build I/O (PVL PV-1): on the seeded fixture a cold build opens each partition file once, opens no DuckDB connection, and calls none of the per-coin loaders of 4.2 or `conditions.build_conditions` (patched to raise); v1 output is unchanged by the pure-mapper split (existing Phase 06 and 07 tests). The cold build time is recorded on the seed, on a synthetic two-year archive (recorded, not a hard gate) and on the owner's data copy at the timed check (≤ 3 s, TT-1) |
 
 DPAPI-dependent seeds are skipped off Windows (`sys.platform != "win32"`), as today; tests use the fake codec.
 
@@ -457,7 +460,7 @@ DPAPI-dependent seeds are skipped off Windows (`sys.platform != "win32"`), as to
 ## 7. Exit criteria to Slice 1b
 
 1. Step Zero report filed (profile, FZ-4 audit, real counts) and the three section 5.3 decisions recorded in PLAN.
-2. TT-1 to TT-6, TT-67 and T1a-1 to T1a-21 green; TT-1 and T1a-18 recorded on the owner's data copy.
+2. TT-1 to TT-6, TT-67 and T1a-1 to T1a-22 green; TT-1 and T1a-18 recorded on the owner's data copy.
 3. v1 `/timeline` consumers keep working until Slice 1b switches the client. The v2 response is served at the same path behind `?v=2`, and the v1 shape stays the default until Slice 1b merges, its branch running off the event loop (4.10). This keeps `main` releasable between the two PRs.
 4. All existing gates green (pytest, guards, no-verdict, tsc, vitest, E2E).
 
@@ -471,6 +474,7 @@ DPAPI-dependent seeds are skipped off Windows (`sys.platform != "win32"`), as to
 | Windows Defender or a collector holds a file during a build | Retry, last-good partition, stated stale reason (4.4 step 5) |
 | Linux move changes timestamp behaviour | `st_ino` in the fingerprint (C-8); T1a-6 on both platforms |
 | A snapshot reference cycle keeps old snapshots alive | Hard rule 3 (4.3); T1a-14 |
+| The cold build grows with the archive (about four day folders a day, one per source) | Ingest once (4.2, T1a-22) and the cold build recorded on a two-year synthetic archive. If a record passes 3 s: first, skip decoding a curated member whose `sha256`, recorded by the run that wrote it, equals the previous day's; then a two-stage prewarm that serves live after the newest supply day and loads the older supply days next, an `asof` request waiting for that stage (never a wrong value) |
 | `?v=2` co-existence lingers | Removed in Slice 1b's PR (exit criterion 3) |
 | Detail segments drift from the models (a field added to `TimelineEvent` but not to the segment builder) | Segments are produced by encoding the model itself; TT-4 validates every item against the model and v1 output |
 | `orjson` meets a NumPy dtype it does not serialise (object, unsigned 64-bit) | Columns use only int64, int32, uint8, uint16 and float64; `_refuse` and T1a-17 catch anything else |
