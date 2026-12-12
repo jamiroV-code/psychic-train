@@ -18,11 +18,13 @@ dependencies = [
     "tzdata>=2026.4",
     "exchange-calendars==4.13.3",
     "pytrends==4.9.2",
+    "orjson==3.11.9",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=8.3",
+    "hypothesis==6.173.2",
 ]
 # W8d2 (SPEC rules 17-20, AC41, AC53): the X reader. Never installed by default or in CI; the owner's 24/7 host
 # installs it with `uv sync --project api --frozen --group xreader`. twscrape is pinned by its full commit (the

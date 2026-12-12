@@ -1,0 +1,1175 @@
+{
+  "check_cost": {
+    "decision": "keep the 1 s check",
+    "entries_listed": 62,
+    "files_stated": 36,
+    "folders": 6,
+    "max_ms": 4.523,
+    "n": 50,
+    "p50_ms": 3.473,
+    "p95_ms": 4.267
+  },
+  "data_root": "C:/Users/jamir/Documents/step0-copy/cache",
+  "host": {
+    "asyncio_debug": null,
+    "platform": "Windows-10-10.0.19045-SP0",
+    "python": "3.12.14"
+  },
+  "inventory": {
+    "folders": {
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/headlines": {
+        "bytes": 1923438,
+        "day_folders": 1,
+        "exists": true,
+        "files": 33
+      },
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/headlines/runs": {
+        "bytes": 1023281,
+        "day_folders": 0,
+        "exists": true,
+        "files": 20
+      },
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/coingecko-supply": {
+        "bytes": 147475,
+        "day_folders": 8,
+        "exists": true,
+        "files": 16
+      },
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules": {
+        "bytes": 558812,
+        "day_folders": 8,
+        "exists": true,
+        "files": 148
+      },
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/unlock-page-watch": {
+        "bytes": 162823,
+        "day_folders": 8,
+        "exists": true,
+        "files": 24
+      },
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/xrpl-escrow": {
+        "bytes": 608160,
+        "day_folders": 8,
+        "exists": true,
+        "files": 24
+      }
+    },
+    "hot_files": [
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/headlines/items-2026-12.json",
+      "C:/Users/jamir/Documents/step0-wt/api/data/pair_trading/governance_spaces.json",
+      "C:/Users/jamir/Documents/step0-wt/api/data/pair_trading/identity.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/attention/universe.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/manifest.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/universe.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/runs/20261212T110005Z.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/aave.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/avalanche-2.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/binancecoin.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/bitcoin.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/bittensor.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/chainlink.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/dogecoin.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/ethena.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/ethereum.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/hedera-hashgraph.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/hyperliquid.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/litecoin.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/near.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/ondo-finance.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/ripple.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/solana.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/sui.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/the-open-network.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/tron.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/uniswap.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/curated-unlock-schedules/2026-12-12/schedules/whitebit.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/coingecko-supply/2026-12-12/supply_inputs.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/coingecko-supply/2026-12-12/runs/20261212T110005Z.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/unlock-page-watch/2026-12-12/pages.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/unlock-page-watch/2026-12-12/review_needed.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/unlock-page-watch/2026-12-12/runs/20261212T110005Z.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/xrpl-escrow/2026-12-12/check.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/xrpl-escrow/2026-12-12/escrows.json",
+      "C:/Users/jamir/Documents/step0-copy/cache/pair_trading/supply/archive/xrpl-escrow/2026-12-12/runs/20261212T110005Z.json"
+    ]
+  },
+  "profile": {
+    "cold_dominant_layer": "pandas-numpy",
+    "cold_first_call": {
+      "compose_ms": 13246.24,
+      "encode_ms": 1.64,
+      "events": 35,
+      "note": "first call in this process; OS page cache not flushed",
+      "payload_bytes": 61126,
+      "rows": 10,
+      "rss_mb": null,
+      "tracemalloc_peak_mb": 12.17
+    },
+    "cold_layers_ms_under_cprofile": {
+      "decode": 1394.479,
+      "duckdb": 800.169,
+      "io": 1406.525,
+      "other": 5714.492,
+      "pandas-numpy": 13388.72,
+      "pydantic": 61.313
+    },
+    "cold_top_calls": [
+      {
+        "calls": 13842,
+        "cum_ms": 11.494,
+        "function": "api/analytics/pair_trading/conditions.py:83 _num"
+      },
+      {
+        "calls": 10222,
+        "cum_ms": 48.272,
+        "function": "api/analytics/pair_trading/headlines.py:43 _t"
+      },
+      {
+        "calls": 6318,
+        "cum_ms": 3.469,
+        "function": "api/data/pair_trading/bar_store.py:385 <genexpr>"
+      },
+      {
+        "calls": 5228,
+        "cum_ms": 16.719,
+        "function": "api/analytics/pair_trading/unlock_revisions.py:41 _frozen"
+      },
+      {
+        "calls": 3003,
+        "cum_ms": 11.2,
+        "function": "api/data/pair_trading/unlock_schedules.py:130 _pairs"
+      },
+      {
+        "calls": 2726,
+        "cum_ms": 12.186,
+        "function": "api/data/pair_trading/headline_store.py:59 _t"
+      },
+      {
+        "calls": 2674,
+        "cum_ms": 155.991,
+        "function": "api/data/cache.py:40 _same_path"
+      },
+      {
+        "calls": 2673,
+        "cum_ms": 158.633,
+        "function": "api/data/cache.py:95 cache_root"
+      },
+      {
+        "calls": 2310,
+        "cum_ms": 0.539,
+        "function": "api/analytics/pair_trading/conditions.py:158 <genexpr>"
+      },
+      {
+        "calls": 2247,
+        "cum_ms": 10.103,
+        "function": "api/analytics/pair_trading/governance.py:110 _t"
+      },
+      {
+        "calls": 2140,
+        "cum_ms": 336.262,
+        "function": "api/data/pair_trading/supply_archive.py:67 archive_root"
+      },
+      {
+        "calls": 1895,
+        "cum_ms": 5.787,
+        "function": "api/analytics/pair_trading/unlock_revisions.py:77 effective"
+      },
+      {
+        "calls": 1849,
+        "cum_ms": 588.791,
+        "function": "api/data/pair_trading/supply_archive.py:174 _listing"
+      },
+      {
+        "calls": 1833,
+        "cum_ms": 411.264,
+        "function": "api/data/pair_trading/supply_archive.py:153 _day_dir"
+      },
+      {
+        "calls": 1833,
+        "cum_ms": 1173.57,
+        "function": "api/data/pair_trading/supply_archive.py:213 read_day"
+      }
+    ],
+    "cold_top_self": [
+      {
+        "calls": 904,
+        "function": "C:/Users/jamir/AppData/Roaming/uv/python/cpython-3.12-windows-x86_64-none/Lib/json/decoder.py:344 raw_decode",
+        "layer": "decode",
+        "self_ms": 1358.228
+      },
+      {
+        "calls": 910900,
+        "function": "~:0 <built-in method builtins.isinstance>",
+        "layer": "other",
+        "self_ms": 896.816
+      },
+      {
+        "calls": 9571,
+        "function": "pandas/core/arrays/arrow/array.py:778 __getitem__",
+        "layer": "pandas-numpy",
+        "self_ms": 578.475
+      },
+      {
+        "calls": 5365,
+        "function": "pandas/core/construction.py:531 sanitize_array",
+        "layer": "pandas-numpy",
+        "self_ms": 522.922
+      },
+      {
+        "calls": 21820,
+        "function": "pandas/core/arrays/datetimes.py:670 __iter__",
+        "layer": "pandas-numpy",
+        "self_ms": 501.984
+      },
+      {
+        "calls": 5724,
+        "function": "pandas/core/internals/managers.py:900 _slice_take_blocks_ax0",
+        "layer": "pandas-numpy",
+        "self_ms": 468.654
+      },
+      {
+        "calls": 21,
+        "function": "api/data/pair_trading/bar_store.py:64 _connect",
+        "layer": "other",
+        "self_ms": 407.088
+      },
+      {
+        "calls": 1,
+        "function": "api/data/pair_trading/bar_store.py:565 _batch_frames",
+        "layer": "other",
+        "self_ms": 403.2
+      },
+      {
+        "calls": 21,
+        "function": "~:0 <built-in method _duckdb.connect>",
+        "layer": "duckdb",
+        "self_ms": 396.558
+      },
+      {
+        "calls": 9,
+        "function": "api/data/pair_trading/bar_store.py:172 _query_files",
+        "layer": "other",
+        "self_ms": 346.368
+      },
+      {
+        "calls": 2662,
+        "function": "pandas/core/series.py:369 __init__",
+        "layer": "pandas-numpy",
+        "self_ms": 339.458
+      },
+      {
+        "calls": 8626,
+        "function": "pandas/core/arrays/string_arrow.py:134 __init__",
+        "layer": "pandas-numpy",
+        "self_ms": 333.222
+      }
+    ],
+    "decisions": {
+      "encode_ms_v1_default_range": 0.899,
+      "payload_encoding": {
+        "basis": "105 B per stub (Slice 1a 4.9 measurement) x events",
+        "decision": "absolute milliseconds",
+        "estimated_stub_bytes_default_range": 3675,
+        "estimated_stub_bytes_two_years": 4200,
+        "two_year_note": "within 300 KB"
+      },
+      "plan_order": "dominant cold layer: pandas-numpy"
+    },
+    "default_range": [
+      "2026-09-13",
+      "2027-03-12"
+    ],
+    "default_range_all": {
+      "compose_ms": 4354.756,
+      "encode_ms": 0.899,
+      "events": 35,
+      "payload_bytes": 61126,
+      "rows": 10,
+      "rss_mb": null,
+      "tracemalloc_peak_mb": 10.7
+    },
+    "default_range_kinds": {
+      "delisting": 7,
+      "governance-vote": 1,
+      "listing": 7,
+      "market-wide": 13,
+      "unlock": 7
+    },
+    "default_range_pinned": {
+      "compose_ms": 5194.451,
+      "encode_ms": 0.66,
+      "events": 35,
+      "payload_bytes": 62853,
+      "rows": 12,
+      "rss_mb": null,
+      "tracemalloc_peak_mb": 10.93
+    },
+    "legs": [
+      "ARB",
+      "POL"
+    ],
+    "two_year_all": {
+      "compose_ms": 4729.523,
+      "encode_ms": 0.729,
+      "events": 40,
+      "kinds": {
+        "delisting": 7,
+        "governance-vote": 1,
+        "listing": 7,
+        "market-wide": 13,
+        "unlock": 12
+      },
+      "payload_bytes": 67262,
+      "range": [
+        "2025-08-12",
+        "2027-08-13"
+      ],
+      "rows": 10,
+      "rss_mb": null,
+      "tracemalloc_peak_mb": 10.95
+    },
+    "universe_coins": 72,
+    "warm": {
+      "max_ms": 4794.919,
+      "n": 20,
+      "p50_ms": 4359.351,
+      "p95_ms": 4686.798
+    },
+    "warm_by_window": {
+      "14d all": {
+        "compose_ms": [
+          4531.236
+        ],
+        "events": 31,
+        "payload_bytes": 55666
+      },
+      "14d pinned": {
+        "compose_ms": [
+          4450.431,
+          4294.756
+        ],
+        "events": 31,
+        "payload_bytes": 57394
+      },
+      "180d all": {
+        "compose_ms": [
+          4686.798
+        ],
+        "events": 34,
+        "payload_bytes": 59900
+      },
+      "180d pinned": {
+        "compose_ms": [
+          4490.365
+        ],
+        "events": 34,
+        "payload_bytes": 61627
+      },
+      "30d all": {
+        "compose_ms": [
+          4442.808,
+          4166.777
+        ],
+        "events": 31,
+        "payload_bytes": 55665
+      },
+      "30d pinned": {
+        "compose_ms": [
+          4367.242
+        ],
+        "events": 31,
+        "payload_bytes": 57393
+      },
+      "365d all": {
+        "compose_ms": [
+          4459.218
+        ],
+        "events": 36,
+        "payload_bytes": 62354
+      },
+      "365d pinned": {
+        "compose_ms": [
+          4351.459
+        ],
+        "events": 36,
+        "payload_bytes": 64081
+      },
+      "60d all": {
+        "compose_ms": [
+          4117.323
+        ],
+        "events": 33,
+        "payload_bytes": 58673
+      },
+      "60d pinned": {
+        "compose_ms": [
+          4519.248,
+          4297.038
+        ],
+        "events": 33,
+        "payload_bytes": 60400
+      },
+      "731d all": {
+        "compose_ms": [
+          4119.772
+        ],
+        "events": 40,
+        "payload_bytes": 67262
+      },
+      "731d pinned": {
+        "compose_ms": [
+          4794.919
+        ],
+        "events": 40,
+        "payload_bytes": 68989
+      },
+      "7d all": {
+        "compose_ms": [
+          4202.66,
+          3845.511
+        ],
+        "events": 26,
+        "payload_bytes": 51596
+      },
+      "7d pinned": {
+        "compose_ms": [
+          4206.335
+        ],
+        "events": 26,
+        "payload_bytes": 53324
+      },
+      "90d all": {
+        "compose_ms": [
+          4395.856
+        ],
+        "events": 33,
+        "payload_bytes": 58673
+      },
+      "90d pinned": {
+        "compose_ms": [
+          4223.792
+        ],
+        "events": 33,
+        "payload_bytes": 60400
+      }
+    },
+    "warm_calls": 20,
+    "warm_layers_ms_under_cprofile": {
+      "decode": 26707.853,
+      "duckdb": 9362.164,
+      "io": 24292.02,
+      "other": 54116.647,
+      "pandas-numpy": 22833.443,
+      "pydantic": 515.716
+    },
+    "warm_top_calls": [
+      {
+        "calls": 204440,
+        "cum_ms": 959.289,
+        "function": "api/analytics/pair_trading/headlines.py:43 _t"
+      },
+      {
+        "calls": 94680,
+        "cum_ms": 45.399,
+        "function": "api/data/pair_trading/bar_store.py:385 <genexpr>"
+      },
+      {
+        "calls": 60060,
+        "cum_ms": 215.236,
+        "function": "api/data/pair_trading/unlock_schedules.py:130 _pairs"
+      },
+      {
+        "calls": 54520,
+        "cum_ms": 243.242,
+        "function": "api/data/pair_trading/headline_store.py:59 _t"
+      },
+      {
+        "calls": 50936,
+        "cum_ms": 2966.951,
+        "function": "api/data/cache.py:40 _same_path"
+      },
+      {
+        "calls": 50916,
+        "cum_ms": 3015.41,
+        "function": "api/data/cache.py:95 cache_root"
+      },
+      {
+        "calls": 44940,
+        "cum_ms": 218.834,
+        "function": "api/analytics/pair_trading/governance.py:110 _t"
+      },
+      {
+        "calls": 42800,
+        "cum_ms": 6759.877,
+        "function": "api/data/pair_trading/supply_archive.py:67 archive_root"
+      },
+      {
+        "calls": 37900,
+        "cum_ms": 118.081,
+        "function": "api/analytics/pair_trading/unlock_revisions.py:77 effective"
+      },
+      {
+        "calls": 36660,
+        "cum_ms": 8260.402,
+        "function": "api/data/pair_trading/supply_archive.py:153 _day_dir"
+      },
+      {
+        "calls": 36660,
+        "cum_ms": 11798.448,
+        "function": "api/data/pair_trading/supply_archive.py:174 _listing"
+      },
+      {
+        "calls": 36660,
+        "cum_ms": 22171.218,
+        "function": "api/data/pair_trading/supply_archive.py:213 read_day"
+      },
+      {
+        "calls": 36380,
+        "cum_ms": 103.405,
+        "function": "api/analytics/pair_trading/unlock_revisions.py:51 _coins"
+      },
+      {
+        "calls": 34880,
+        "cum_ms": 23947.095,
+        "function": "api/analytics/pair_trading/unlock_revisions.py:64 snapshot"
+      },
+      {
+        "calls": 32560,
+        "cum_ms": 244.862,
+        "function": "api/analytics/pair_trading/supply.py:249 <genexpr>"
+      }
+    ]
+  },
+  "read_only": {
+    "added": [],
+    "changed": [],
+    "removed": [],
+    "verdict": "data tree unchanged"
+  },
+  "started_at": "2026-12-12T12:27:13Z",
+  "supply_audit": {
+    "approved_for_display": true,
+    "archive_days": 8,
+    "calendar_gaps": [
+      "2026-11-29",
+      "2026-11-30",
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-06"
+    ],
+    "coins": 79,
+    "days_without_member": [],
+    "first_day": "2026-11-27",
+    "known_at_basis": "intraday time present: frozen 4.3 uses it for known_at",
+    "last_day": "2026-12-12",
+    "later_snapshot_or_value_before_first_day": [],
+    "load_supply_day_before_first": {
+      "missing: the source did not return this coin on 2026-11-28": 4,
+      "missing: the source did not return this coin on 2026-12-09": 1,
+      "unavailable-input: no archived supply snapshot": 73,
+      "unavailable-input: redenomination without a ratio: supply and schedule units differ": 1
+    },
+    "outcome": "point-in-time holds: no value before a coin's first archived day",
+    "per_coin": {
+      "aave": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "algorand": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "arbitrum": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "aster-2": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "avalanche-2": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "beldex": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "binancecoin": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "bitcoin": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "bitcoin-cash": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "bitget-token": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "bittensor": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "bitway": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "blockstack": {
+        "days": 3,
+        "days_missing_inside_span": 10,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-09"
+      },
+      "canton-network": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "cardano": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "chainlink": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "cosmos": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "crypto-com-chain": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "dash": {
+        "days": 2,
+        "days_missing_inside_span": 0,
+        "first_day": "2026-11-27",
+        "last_day": "2026-11-28"
+      },
+      "dogecoin": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "ethena": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "ether-fi": {
+        "days": 3,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-07"
+      },
+      "ethereum": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "ethereum-classic": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "euro-coin": {
+        "days": 6,
+        "days_missing_inside_span": 0,
+        "first_day": "2026-12-07",
+        "last_day": "2026-12-12"
+      },
+      "filecoin": {
+        "days": 2,
+        "days_missing_inside_span": 0,
+        "first_day": "2026-11-27",
+        "last_day": "2026-11-28"
+      },
+      "gatechain-token": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "hash-2": {
+        "days": 3,
+        "days_missing_inside_span": 0,
+        "first_day": "2026-12-10",
+        "last_day": "2026-12-12"
+      },
+      "hedera-hashgraph": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "htx-dao": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "hyperliquid": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "injective-protocol": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "internet-computer": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "jupiter-exchange-solana": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "just": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "kaspa": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "kucoin-shares": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "layerzero": {
+        "days": 7,
+        "days_missing_inside_span": 9,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "leo-token": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "lighter": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "litecoin": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "mantle": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "memecore": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "midnight-3": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "monero": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "morpho": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "near": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "nexo": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "okb": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "ondo-finance": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "pancakeswap-token": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "pearl-2": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "pepe": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "pi-network": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "pieverse": {
+        "days": 6,
+        "days_missing_inside_span": 0,
+        "first_day": "2026-12-07",
+        "last_day": "2026-12-12"
+      },
+      "polkadot": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "polygon-ecosystem-token": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "pump-fun": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "pyth-network": {
+        "days": 2,
+        "days_missing_inside_span": 0,
+        "first_day": "2026-11-27",
+        "last_day": "2026-11-28"
+      },
+      "quant-network": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "rain": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "render-token": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "ripple": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "shiba-inu": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "sky": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "sofiusd": {
+        "days": 6,
+        "days_missing_inside_span": 0,
+        "first_day": "2026-12-07",
+        "last_day": "2026-12-12"
+      },
+      "solana": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "starknet": {
+        "days": 2,
+        "days_missing_inside_span": 0,
+        "first_day": "2026-12-07",
+        "last_day": "2026-12-08"
+      },
+      "stellar": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "sui": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "the-open-network": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "tron": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "uniswap": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "venice-token": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "whitebit": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "world-liberty-financial": {
+        "days": 2,
+        "days_missing_inside_span": 0,
+        "first_day": "2026-11-27",
+        "last_day": "2026-11-28"
+      },
+      "worldcoin-wld": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "xdce-crowd-sale": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      },
+      "zcash": {
+        "days": 8,
+        "days_missing_inside_span": 8,
+        "first_day": "2026-11-27",
+        "last_day": "2026-12-12"
+      }
+    },
+    "records": 580,
+    "records_without_observed_or_fetched_at": 0,
+    "records_without_positive_circulating_supply": 0,
+    "source": "coingecko-supply",
+    "time_granularity": {
+      "fetched_at": {
+        "instant": 580
+      },
+      "observed_at": {
+        "instant": 580
+      }
+    },
+    "unreadable_days": [],
+    "written_more_than_24h_after_day_end": []
+  },
+  "write_frequency": {
+    "decision": "keep the 15 s hot-only debounce",
+    "hot_month_file": "items-2026-12.json",
+    "shortest_gap_s": 318.0,
+    "sources": {
+      "bls-latest": {
+        "median_gap_s": null,
+        "min_gap_s": null,
+        "runs_adding_items": 1
+      },
+      "bybit-announcements": {
+        "median_gap_s": 5956.0,
+        "min_gap_s": 318.0,
+        "runs_adding_items": 17
+      },
+      "bybit-instrument-changes": {
+        "median_gap_s": 4752.0,
+        "min_gap_s": 2831.0,
+        "runs_adding_items": 4
+      },
+      "cftc-press": {
+        "median_gap_s": null,
+        "min_gap_s": null,
+        "runs_adding_items": 1
+      },
+      "ecb-press": {
+        "median_gap_s": 33719.5,
+        "min_gap_s": 18767.0,
+        "runs_adding_items": 3
+      },
+      "fed-press": {
+        "median_gap_s": 78588.0,
+        "min_gap_s": 24247.0,
+        "runs_adding_items": 4
+      },
+      "fed-speeches": {
+        "median_gap_s": 197798.0,
+        "min_gap_s": 197798.0,
+        "runs_adding_items": 2
+      },
+      "gdelt-crypto": {
+        "median_gap_s": null,
+        "min_gap_s": null,
+        "runs_adding_items": 0
+      },
+      "github-advisories": {
+        "median_gap_s": 1884.5,
+        "min_gap_s": 1678.0,
+        "runs_adding_items": 19
+      },
+      "github-releases": {
+        "median_gap_s": 11327.0,
+        "min_gap_s": 1689.0,
+        "runs_adding_items": 18
+      },
+      "rekt-news": {
+        "median_gap_s": null,
+        "min_gap_s": null,
+        "runs_adding_items": 1
+      },
+      "sec-filings": {
+        "median_gap_s": 616.0,
+        "min_gap_s": 479.0,
+        "runs_adding_items": 126
+      },
+      "sec-press": {
+        "median_gap_s": 13111.0,
+        "min_gap_s": 3067.0,
+        "runs_adding_items": 6
+      },
+      "snapshot-governance": {
+        "median_gap_s": null,
+        "min_gap_s": null,
+        "runs_adding_items": 1
+      },
+      "status-arbitrum": {
+        "median_gap_s": null,
+        "min_gap_s": null,
+        "runs_adding_items": 1
+      },
+      "status-base": {
+        "median_gap_s": null,
+        "min_gap_s": null,
+        "runs_adding_items": 1
+      },
+      "status-coinbase": {
+        "median_gap_s": 209454.0,
+        "min_gap_s": 209454.0,
+        "runs_adding_items": 2
+      },
+      "status-kraken": {
+        "median_gap_s": 7920.0,
+        "min_gap_s": 3056.0,
+        "runs_adding_items": 8
+      },
+      "status-optimism": {
+        "median_gap_s": null,
+        "min_gap_s": null,
+        "runs_adding_items": 0
+      },
+      "status-solana": {
+        "median_gap_s": null,
+        "min_gap_s": null,
+        "runs_adding_items": 1
+      }
+    },
+    "window_days": 7
+  }
+}
