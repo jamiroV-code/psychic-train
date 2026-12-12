@@ -91,9 +91,10 @@ uv run --project api python -m api.scripts.pair_trading_probe_supply --source by
 uv run --project api python -m api.scripts.pair_trading_probe_supply --source coingecko-treasury   # only if R8 allows
 # The headlines probe treats any inherited SCREENER_CACHE_ROOT as live and refuses it; clear it for this one
 # command (the probe sets it to --cache-root itself), then restore it.
+$prev = $env:SCREENER_CACHE_ROOT
 $env:SCREENER_CACHE_ROOT = $null
 uv run --project api python -m api.scripts.pair_trading_probe_headlines --cache-root $copy --phase 05b
-$env:SCREENER_CACHE_ROOT = $copy
+$env:SCREENER_CACHE_ROOT = $prev
 uv run --project api pytest api/tests/pair_trading -m integration -q
 ```
 

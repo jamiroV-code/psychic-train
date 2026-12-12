@@ -140,11 +140,19 @@ def test_snapshot_query_from_reviewed_spaces_and_allow_list(approve):
 
 @pytest.mark.parametrize("sid,body", [("gdelt-crypto", {"nope": []}), ("github-advisories", {"message": "x"}),
                                       ("snapshot-governance", {"errors": [{"message": "x"}]}),
-                                      ("gdelt-crypto", "Please limit requests")])
+                                      ("gdelt-crypto", "Unexpected error")])
 def test_unknown_shape_is_format_failure(approve, sid, body):
     approve(sid)
     res = hj.fetch(_ctx(Ledger()), sid, client_factory=_client(body=body))
     assert (res.ok, res.reason, res.format_failed, res.cause) == (False, "unexpected_format", True, hj.FORMAT)
+
+
+# S9 review: GDELT throttles with HTTP 200 and a plain-text notice; that is a rate limit (429 handling), not a format.
+@pytest.mark.parametrize("raw", [b"Please limit requests to one every 5 seconds.\n", b"PLEASE LIMIT REQUESTS"])
+def test_gdelt_rate_limit_text_on_200_is_rate_limited(approve, raw):
+    approve("gdelt-crypto")
+    res = hj.fetch(_ctx(Ledger()), "gdelt-crypto", client_factory=_client(raw=raw))
+    assert (res.ok, res.reason, res.format_failed, res.cause, res.status) == (False, "rate_limited", False, "", 200)
 
 
 def test_sec_submissions_shape():

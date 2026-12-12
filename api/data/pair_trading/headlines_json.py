@@ -27,6 +27,7 @@ log = logging.getLogger(__name__)
 FORMAT = hx.FORMAT
 GDELT_QUERY = ('(bitcoin OR ethereum OR crypto OR cryptocurrency OR stablecoin OR "crypto exchange") '
                "sourcelang:english")                                     # Q-B5
+RATE_LIMIT_TEXT = b"please limit requests"                              # GDELT's throttle notice, sent on HTTP 200
 SPACES = ("aave.eth", "uniswapgovernance.eth", "arbitrumfoundation.eth")   # owner final list 2026-12-09 (Q-B4)
 CIKS: tuple[str, ...] = ()                                               # Q-B10: none named yet
 SNAPSHOT_QUERY = ("query($spaces: [String]) { proposals(first: 50, where: {space_in: $spaces}, orderBy: \"created\", "
@@ -163,6 +164,9 @@ def fetch(ctx, source_id: str, *, client_factory: Callable[[], httpx.Client] | N
     if not got.ok:
         return hf.FeedResult(False, got.reason, got.requests, cause=got.cause, format_failed=bool(got.cause),
                              status=got.status, retry_after_s=hf._retry_after(got.headers))
+    if source_id == "gdelt-crypto" and RATE_LIMIT_TEXT in (got.body or b"").lower():
+        log.warning("headlines: %s rate-limit notice on HTTP %s", source_id, got.status)
+        return hf.FeedResult(False, ab.RATE_LIMITED, got.requests, status=got.status)
     try:
         records = SHAPES[source_id](json.loads(got.body or b"", strict=False))
     except ValueError:
