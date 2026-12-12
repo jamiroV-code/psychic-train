@@ -24,8 +24,9 @@ T35 / S8: the `lifespan` starts the in-process OHLCV refresh worker
 `with TestClient(app)`; the test conftest defaults the variable to `0`.
 
 Timetable v2 Slice 1a: the lifespan starts the Pair Trading timeline index
-prewarm on a daemon thread (`timeline_index.manager().prewarm()`); requests
-that arrive before the first snapshot share that one build. `Server-Timing` is
+prewarm on a daemon thread (`timeline_index.manager().prewarm()`), unless
+`SCREENER_REFRESH_WORKER=0` (tests: no background reads during a request under
+test); requests that arrive before the first snapshot share that one build. `Server-Timing` is
 pure ASGI middleware added last, so it is the outermost layer.
 
 T50 / S9E: the equities market-hours worker (`api/data/equities_refresh.py`)
@@ -79,7 +80,8 @@ async def lifespan(_app: FastAPI):
         refresh_worker.mark_disabled_from_env()
         equities_refresh.mark_disabled_from_env()
     attention_pc_refresh.start_from_env()
-    timeline_index.manager().prewarm()
+    if refresh_worker.enabled_from_env()[0]:
+        timeline_index.manager().prewarm()
     try:
         yield
     finally:
