@@ -1,0 +1,4531 @@
+{
+ "kind": "real",
+ "note": "AC-11 real sample drawn 2026-12-10: copy sha256 f5221a44b1511fd9874a1511b5979262a44bb8ffe1637859019792e59199ed3b, population 1361, seed 20261210, n 500, ordinary-word strata ['the-open-network', 'memecore', 'cosmos', 'blockstack', 'dash'], rules hash e1763d0817a95c35ff9583dfbc370a4deb7b41367d4921a56dcf70c3cf0f7efa. Labels: owner rows from the owner table, the rest agent-labelled from the title alone.",
+ "items": [
+  {
+   "title": "Degraded performance",
+   "url": "https://stspg.io/5pp17whh0dpq",
+   "source_id": "status-solana",
+   "stored_tags": [
+    {
+     "coin_id": "solana",
+     "rule": "source-tag",
+     "matched_text": "Solana status"
+    }
+   ],
+   "labels": [
+    "solana"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "SEC Publishes Staff Report on Capital-Raising Dynamics",
+   "url": "https://www.sec.gov/newsroom/press-releases/2026-128-sec-publishes-staff-report-capital-raising-dynamics",
+   "source_id": "sec-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - MBX Biosciences, Inc. (0001776111) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1776111/000119312526494446/0001193125-26-494446-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Genvor Inc (0001792941) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1792941/000121390026127740/0001213900-26-127740-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "2.15.1",
+   "url": "https://github.com/near/nearcore/releases/tag/2.15.1",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "near",
+     "rule": "source-tag",
+     "matched_text": "near/nearcore"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Agape ATP Corp (0001713210) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1713210/000149315226056305/0001493152-26-056305-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "DevGuard: Remote Code Execution via config files (checkov)",
+   "url": "https://github.com/advisories/GHSA-pr5r-qq8m-ppjq",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Lovesac Co (0001701758) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1701758/000162828026078277/0001628280-26-078277-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "S-1/A - Tailored Brands, Inc. / DE (0002045151) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2045151/000121390026128889/0001213900-26-128889-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "fastCRW: SSRF via JS-Rendering (CDP) Tiers Bypasses URL Safety Filter in crw Allows Attacker to Read Internal Network Responses via Open Redirect",
+   "url": "https://github.com/advisories/GHSA-5jp3-339h-vxqw",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Christine Lagarde: Hearing of the Committee on Economic and Monetary Affairs of the European Parliament",
+   "url": "https://www.ecb.europa.eu//press/key/date/2026/html/ecb.sp261130~d2ee564cfe.en.html",
+   "source_id": "ecb-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Evolution Metals & Technologies Corp. (0001866226) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1866226/000121390026127859/0001213900-26-127859-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - LESAKA TECHNOLOGIES INC (0001041514) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1041514/000106299326006450/0001062993-26-006450-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "DevGuard: Missing server-side validation of dependency-proxy \"Minimum release age\" allows silently disabling the cooldown supply-chain protection",
+   "url": "https://github.com/advisories/GHSA-479r-gv45-rqj9",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Base Mainnet Flashblocks Degraded",
+   "url": "https://stspg.io/qqlssdklpbrn",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Blue Chip Capital Group Inc. (0001932213) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1932213/000149315226055904/0001493152-26-055904-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Advanced Biomed Inc. (0001941029) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1941029/000121390026128023/0001213900-26-128023-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "v32.2rc1: Bitcoin Core 32.2 release candidate 1",
+   "url": "https://github.com/bitcoin/bitcoin/releases/tag/v32.2rc1",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "bitcoin",
+     "rule": "source-tag",
+     "matched_text": "bitcoin/bitcoin"
+    }
+   ],
+   "labels": [
+    "bitcoin"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Planet 13 Holdings Inc. (0001813452) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1813452/000143774926039398/0001437749-26-039398-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Nexalin Technology, Inc. (0001527352) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1527352/000182912626013313/0001829126-26-013313-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Social Recovery Wallets are Broken by Design",
+   "url": "https://www.rekt.news/Social-Recovery-Wallets-are-Broken-by-Design",
+   "source_id": "rekt-news",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - SCHWAB CHARLES CORP (0000316709) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/316709/000119312526493280/0001193125-26-493280-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "11.1.3",
+   "url": "https://github.com/IntersectMBO/cardano-node/releases/tag/11.1.3",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "cardano",
+     "rule": "source-tag",
+     "matched_text": "IntersectMBO/cardano-node"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Base Mainnet | Unsafe head delay",
+   "url": "https://stspg.io/jjz5bdk4yx0p",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Micronaut gRPC JSON proxy aggregates unbounded server-streaming responses into memory",
+   "url": "https://github.com/advisories/GHSA-mq5m-fmj8-28hr",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "High Rate of Transaction Drops and Transaction Inclusion Delays",
+   "url": "https://stspg.io/vxslg4hjjxyj",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "S-1 - Judys Acquisition (0002163649) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2163649/000118518526005904/0001185185-26-005904-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - NexPoint Real Estate Finance, Inc. (0001786248) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1786248/000143774926039370/0001437749-26-039370-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - CHARLES RIVER LABORATORIES INTERNATIONAL, INC. (0001100682) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1100682/000095010326019111/0000950103-26-019111-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Barnes & Noble Education, Inc. (0001634117) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1634117/000163411726000129/0001634117-26-000129-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "S-1/A - LIBERTYSTREAM INFRASTRUCTURE PARTNERS INC. (0002107904) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2107904/000162828026077839/0001628280-26-077839-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "django-cms permission cache exposes other sites' page-tree metadata",
+   "url": "https://github.com/advisories/GHSA-m7hp-ffpv-6jhv",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Delayed Transactions - ALEO",
+   "url": "https://stspg.io/d6qpnhvyhkfn",
+   "source_id": "status-coinbase",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "pygeoapi: SQL Injection in OGRProvider via unescaped attribute filter values and item identifiers",
+   "url": "https://github.com/advisories/GHSA-6x95-wq6m-qwpf",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "GeoServer: ImageMosaic Remote Code Execution vulnerability via file upload",
+   "url": "https://github.com/advisories/GHSA-hw87-7mx2-47cw",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Helmerich & Payne, Inc. (0000046765) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/46765/000004676526000066/0000046765-26-000066-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - LOUISVILLE GAS & ELECTRIC CO /KY/ (0000060549) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/60549/000006054926000004/0000060549-26-000004-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - GLAUKOS Corp (0001192448) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1192448/000119312526492970/0001193125-26-492970-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Life Time Group Holdings, Inc. (0001869198) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1869198/000119312526492052/0001193125-26-492052-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - Stewards, Inc. (0001795851) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1795851/000166357726000385/0001663577-26-000385-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - KENNAMETAL INC (0000055242) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/55242/000162828026078659/0001628280-26-078659-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - A10 Networks, Inc. (0001580808) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1580808/000119312526492023/0001193125-26-492023-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "High RPC latency and transaction inclusion times on Base Mainnet",
+   "url": "https://stspg.io/33ccsyz4n65n",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Degraded performance",
+   "url": "https://stspg.io/lmvd95140kkq",
+   "source_id": "status-solana",
+   "stored_tags": [
+    {
+     "coin_id": "solana",
+     "rule": "source-tag",
+     "matched_text": "Solana status"
+    }
+   ],
+   "labels": [
+    "solana"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Celldex Therapeutics, Inc. (0000744218) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/744218/000110465926136287/0001104659-26-136287-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Ethereum (ETH) - Withdrawal Delays",
+   "url": "https://stspg.io/qgs3ftdgchpq",
+   "source_id": "status-kraken",
+   "stored_tags": [],
+   "labels": [
+    "ethereum"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - LAKELAND INDUSTRIES INC (0000798081) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/798081/000119312526493181/0001193125-26-493181-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Delisting of DRIFTUSDT Perpetual Contract",
+   "url": "https://announcements.bybit.com/en-US/article/delisting-of-driftusdt-perpetual-contract--arte396d95ee51f/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "CDP Degraded Performance",
+   "url": "https://stspg.io/69m9jvf76ztm",
+   "source_id": "status-coinbase",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "S-1/A - Kartoon Studios Acquisition Corp (0002160422) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2160422/000110465926135046/0001104659-26-135046-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - OSI SYSTEMS INC (0001039065) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1039065/000110465926136244/0001104659-26-136244-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Federal Reserve Board issues enforcement action with former employee of First Security Bancorp",
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/enforcement20261119a.htm",
+   "source_id": "fed-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - PINNACLE WEST CAPITAL CORP (0000764622) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/764622/000076462226000056/0000764622-26-000056-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - BETA Technologies, Inc. (0001784570) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1784570/000119312526491300/0001193125-26-491300-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "Frank Elderson: Bank resilience in the age of AI and emerging risks to cryptography",
+   "url": "https://www.ecb.europa.eu//press/key/date/2026/html/ecb.sp261209~e64049f200.en.html",
+   "source_id": "ecb-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "protobufjs: Malformed protobuf input can be decoded across field and message boundaries",
+   "url": "https://github.com/advisories/GHSA-85hq-9rm8-3w8q",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Kraken Pro US Futures Data Not Updating",
+   "url": "https://stspg.io/cdllq14jdkj5",
+   "source_id": "status-kraken",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Oil-Dri Corp of America (0000074046) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/74046/000162828026078223/0001628280-26-078223-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "d9 webhook flow error responses can expose sensitive data",
+   "url": "https://github.com/advisories/GHSA-783c-g97w-mq7q",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K12B - Elroy Air, Inc. (0002088805) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2088805/000121390026127754/0001213900-26-127754-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - GEN Restaurant Group, Inc. (0001891856) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1891856/000119312526493195/0001193125-26-493195-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Base Sepolia public RPC delayed responses",
+   "url": "https://stspg.io/rbx6h4c1lkbd",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - READING INTERNATIONAL INC (0000716634) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/716634/000071663426000044/0000716634-26-000044-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "polkadot-stable4455-rc2",
+   "url": "https://github.com/paritytech/polkadot-sdk/releases/tag/polkadot-stable4455-rc2",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "polkadot",
+     "rule": "source-tag",
+     "matched_text": "paritytech/polkadot-sdk"
+    }
+   ],
+   "labels": [
+    "polkadot"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "SNTUSDT",
+   "url": "https://www.bybit.com/trade/usdt/SNTUSDT",
+   "source_id": "bybit-instrument-changes",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - Interactive Strength, Inc. (0001785056) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1785056/000119312526492179/0001193125-26-492179-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "ZITADEL: Server-Side Request Forgery (SSRF) in Organization Domain HTTP Verification",
+   "url": "https://github.com/advisories/GHSA-93hm-8q29-c8cr",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Apollo Router information disclosure via improper validation of GraphQL values in supergraph schemas",
+   "url": "https://github.com/advisories/GHSA-6p7q-4gq4-4vf7",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - VASO Corp (0000839087) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/839087/000121390026128740/0001213900-26-128740-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - NEWS CORP (0001564708) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1564708/000156470826000278/0001564708-26-000278-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - SILGAN HOLDINGS INC (0000849869) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/849869/000119312526493284/0001193125-26-493284-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "MAVIAUSDT",
+   "url": "https://www.bybit.com/trade/usdt/MAVIAUSDT",
+   "source_id": "bybit-instrument-changes",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - BROADWAY FINANCIAL CORP \\DE\\ (0001001171) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1001171/000114036126047501/0001140361-26-047501-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "sdns: CD-bit query poisons shared cache - Bogus records served to validating (CD=0) clients",
+   "url": "https://github.com/advisories/GHSA-g5mh-6738-qgh9",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "Site Performance - Coinbase Website",
+   "url": "https://stspg.io/jtgknnx97tqy",
+   "source_id": "status-coinbase",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Degraded performance",
+   "url": "https://stspg.io/sglw67c9b3pd",
+   "source_id": "status-solana",
+   "stored_tags": [
+    {
+     "coin_id": "solana",
+     "rule": "source-tag",
+     "matched_text": "Solana status"
+    }
+   ],
+   "labels": [
+    "solana"
+   ],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "Delayed Transaction Inclusion",
+   "url": "https://stspg.io/2hp5mcbpfdz3",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - TREELINE BIOSCIENCES, INC. (0001162194) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1162194/000119312526493365/0001193125-26-493365-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Help Shape Bybit P2P in Brazil at Our AMA",
+   "url": "https://announcements.bybit.com/en-US/article/help-shape-bybit-p2p-in-brazil-at-our-ama--art0750753102a3/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "SEC Proposes Amendments to Modernize Investment Adviser Recordkeeping Rule and Address Off-Channel Communications by Investment Advisers, Broker-Dealers, and Other Registrants",
+   "url": "https://www.sec.gov/newsroom/press-releases/2026-127-sec-proposes-amendments-modernize-investment-adviser-recordkeeping-rule-address-channel",
+   "source_id": "sec-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Polkadot stable2603-9",
+   "url": "https://github.com/paritytech/polkadot-sdk/releases/tag/polkadot-stable2603-9",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "polkadot",
+     "rule": "source-tag",
+     "matched_text": "paritytech/polkadot-sdk"
+    }
+   ],
+   "labels": [
+    "polkadot"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "d9: Client-controlled `id` on file create becomes the storage-key prefix; prefix-based delete/replace can affect other objects",
+   "url": "https://github.com/advisories/GHSA-9v9p-pxh4-qxj9",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Hub Group, Inc. (0000940942) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/940942/000119312526493862/0001193125-26-493862-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "d9: Directus allows privilege escalation using Share feature",
+   "url": "https://github.com/advisories/GHSA-mpqv-hhgh-5rvm",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Agencies extend comment period for proposed third-party risk management guidance",
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261113a.htm",
+   "source_id": "fed-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "S-1 - CYABRA, INC. (0002032341) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2032341/000121390026128080/0001213900-26-128080-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "async-upnp-client: SSRF via unvalidated service URLs and weak discovery-location validation",
+   "url": "https://github.com/advisories/GHSA-94v4-2fvf-ff8p",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Sparkle binary-diff symlink overwrite bypasses prior delta archive path protection",
+   "url": "https://github.com/advisories/GHSA-gmj2-gq3j-vqmj",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - RUSH ENTERPRISES INC \\TX\\ (0001012019) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1012019/000143774926039523/0001437749-26-039523-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Delayed Sends & Receives - INJ",
+   "url": "https://stspg.io/f32n3n3j0wfz",
+   "source_id": "status-coinbase",
+   "stored_tags": [],
+   "labels": [
+    "injective-protocol"
+   ],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - Co-Diagnostics, Inc. (0001692415) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1692415/000149315226056309/0001493152-26-056309-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Marvell Technology, Inc. (0001835632) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000162828026078397/0001628280-26-078397-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Microsoft Security Advisory CVE-2026-118738 | .NET Spoofing Vulnerability",
+   "url": "https://github.com/advisories/GHSA-jfx5-jp5x-pm67",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Periodically delayed block building on Base Mainnet",
+   "url": "https://stspg.io/cd3484g9qbhw",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - ALICO, INC. (0000003545) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/3545/000000354526000056/0000003545-26-000056-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "v2.75.0-beta.0",
+   "url": "https://github.com/smartcontractkit/chainlink/releases/tag/v2.75.0-beta.0",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "chainlink",
+     "rule": "source-tag",
+     "matched_text": "smartcontractkit/chainlink"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - SPAR Group, Inc. (0001004989) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1004989/000143774926039211/0001437749-26-039211-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Boris Vujčić: Effective macroprudential policy in an uncertain world",
+   "url": "https://www.ecb.europa.eu//press/key/date/2026/html/ecb.sp261202_2~0eb24b6429.en.html",
+   "source_id": "ecb-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "2026 Recap Is Ready: Your Year, Piece by Piece",
+   "url": "https://announcements.bybit.com/en-US/article/2026-recap-is-ready-your-year-piece-by-piece--arta38f52430e5d/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Zoetis Inc. (0001555280) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1555280/000155528026000052/0001555280-26-000052-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "PUFFERUSDT",
+   "url": "https://www.bybit.com/trade/usdt/PUFFERUSDT",
+   "source_id": "bybit-instrument-changes",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "S-1/A - Cashlin (0002155673) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2155673/000168316826009332/0001683168-26-009332-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - MANGOCEUTICALS, INC. (0001938046) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1938046/000149315226056111/0001493152-26-056111-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - FERRELLGAS L P (0000922359) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/922359/000110465926135742/0001104659-26-135742-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "FrontMCP: Transparent JWT Issuer and Audience Validation Bypass in `@frontmcp/auth` and `@frontmcp/sdk`",
+   "url": "https://github.com/advisories/GHSA-hvvp-67p3-j379",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - MARRIOTT VACATIONS WORLDWIDE Corp (0001524358) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1524358/000152435826000044/0001524358-26-000044-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - Bodhi Tree Biotechnology Inc (0002041531) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2041531/000182912626013366/0001829126-26-013366-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - NextCure, Inc. (0001661059) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1661059/000110465926135964/0001104659-26-135964-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Degraded performance",
+   "url": "https://stspg.io/3h6n4w5m4d8w",
+   "source_id": "status-solana",
+   "stored_tags": [
+    {
+     "coin_id": "solana",
+     "rule": "source-tag",
+     "matched_text": "Solana status"
+    }
+   ],
+   "labels": [
+    "solana"
+   ],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "Enclave: Sandbox Escape - return-value sanitizer leaks host callback via Proxy .map()",
+   "url": "https://github.com/advisories/GHSA-6mpw-63xj-mghh",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K/A - Superplanet, Inc. (0001621672) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1621672/000143774926039520/0001437749-26-039520-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "HYPEUSDT-11DEC26",
+   "url": "https://www.bybit.com/trade/usdt/HYPEUSDT-11DEC26",
+   "source_id": "bybit-instrument-changes",
+   "stored_tags": [
+    {
+     "coin_id": "hyperliquid",
+     "rule": "bracketed-ticker",
+     "matched_text": "HYPEUSDT"
+    }
+   ],
+   "labels": [
+    "hyperliquid"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "sui_v1.87.0_1796779551_ci",
+   "url": "https://github.com/MystenLabs/sui/releases/tag/sui_v1.87.0_1796779551_ci",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "sui",
+     "rule": "source-tag",
+     "matched_text": "MystenLabs/sui"
+    }
+   ],
+   "labels": [
+    "sui"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Palo Alto Networks Inc (0001327567) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1327567/000119312526492721/0001193125-26-492721-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "GeoServer Raw Data Can Still Be Directly Downloaded After Raw Data Download Is Disabled",
+   "url": "https://github.com/advisories/GHSA-8w5h-q76f-7mc7",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "ESPHome: XSS via malformed SSID in the captive portal",
+   "url": "https://github.com/advisories/GHSA-f5mx-f697-fcp9",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Home Federal Bancorp, Inc. of Louisiana (0001500375) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1500375/000092708926000200/0000927089-26-000200-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - BRAINSTORM CELL THERAPEUTICS INC. (0001137883) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1137883/000110465926135992/0001104659-26-135992-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Federal Home Loan Bank of Atlanta (0001331465) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1331465/000133146526000224/0001331465-26-000224-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - BRT Apartments Corp. (0000014846) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/14846/000001484626000052/0000014846-26-000052-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - TIGO ENERGY, INC. (0001855447) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1855447/000121390026128431/0001213900-26-128431-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - ASHFORD HOSPITALITY TRUST INC (0001232582) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1232582/000123258226000232/0001232582-26-000232-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Degraded performance",
+   "url": "https://stspg.io/kjdck88x07b5",
+   "source_id": "status-solana",
+   "stored_tags": [
+    {
+     "coin_id": "solana",
+     "rule": "source-tag",
+     "matched_text": "Solana status"
+    }
+   ],
+   "labels": [
+    "solana"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "d9: Directus is vulnerable to sensitive data exposure as user data is not being redacted when logged",
+   "url": "https://github.com/advisories/GHSA-r4h7-v3cc-86rw",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Bluerock Homes Trust, Inc. (0001903382) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1903382/000110465926135914/0001104659-26-135914-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "v2.75.0",
+   "url": "https://github.com/smartcontractkit/chainlink/releases/tag/v2.75.0",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "chainlink",
+     "rule": "source-tag",
+     "matched_text": "smartcontractkit/chainlink"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Microsoft Security Advisory CVE-2026-133287 - .NET Information Disclosure Vulnerability",
+   "url": "https://github.com/advisories/GHSA-8965-ccpx-x224",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Hall Chadwick Acquisition Corp (0002079013) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2079013/000182912626013364/0001829126-26-013364-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "v2.75.3-rc.0",
+   "url": "https://github.com/smartcontractkit/chainlink/releases/tag/v2.75.3-rc.0",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "chainlink",
+     "rule": "source-tag",
+     "matched_text": "smartcontractkit/chainlink"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "SEC Charges 26 Individuals and 8 Foreign and U.S.-based Entities in Ongoing Cross-Border Effort to Protect American Investors and Markets",
+   "url": "https://www.sec.gov/newsroom/press-releases/2026-125-sec-charges-26-individuals-8-foreign-us-based-entities-ongoing-cross-border-effort-protect-american",
+   "source_id": "sec-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Warsh, Opening Remarks",
+   "url": "https://www.federalreserve.gov/newsevents/speech/warsh20261116a.htm",
+   "source_id": "fed-speeches",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Latham Group, Inc. (0001833197) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1833197/000183319726000041/0001833197-26-000041-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - ODYSSEY MARINE EXPLORATION INC (0000798528) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/798528/000119312526493784/0001193125-26-493784-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Bybit Will Support the 0G (0G) Token Migration on BNB Chain",
+   "url": "https://announcements.bybit.com/en-US/article/bybit-will-support-the-0g-0g-token-migration-on-bnb-chain--art2810dd5bcc7b/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [
+    {
+     "coin_id": "binancecoin",
+     "rule": "full-name",
+     "matched_text": "BNB"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "Dragonfly: Content-Disposition CRLF Header Injection",
+   "url": "https://github.com/advisories/GHSA-m823-94r5-rmmj",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - FRANKLIN ELECTRIC CO INC (0000038725) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/38725/000003872526000078/0000038725-26-000078-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - Skillsoft Corp. (0001774675) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1774675/000143774926039244/0001437749-26-039244-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Csquare, Inc. (0002105398) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2105398/000210539826000011/0002105398-26-000011-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "CFTC Sues Louisiana After State Court Blocks CFTC-Regulated Exchanges",
+   "url": "https://www.cftc.gov/PressRoom/PressReleases/9326-26",
+   "source_id": "cftc-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Johnson Controls International plc (0000833444) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/833444/000083344426000141/0000833444-26-000141-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Safe Head behind Unsafe",
+   "url": "https://stspg.io/d0j8d8v9v7hn",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "SOLUSDT-01JAN27",
+   "url": "https://www.bybit.com/trade/usdt/SOLUSDT-01JAN27",
+   "source_id": "bybit-instrument-changes",
+   "stored_tags": [
+    {
+     "coin_id": "solana",
+     "rule": "bracketed-ticker",
+     "matched_text": "SOLUSDT"
+    }
+   ],
+   "labels": [
+    "solana"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - GOODYEAR TIRE & RUBBER CO /OH/ (0000042582) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/42582/000162828026078424/0001628280-26-078424-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - CRH PUBLIC LTD CO (0000849395) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/849395/000119312526492693/0001193125-26-492693-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "11.0.1-docker",
+   "url": "https://github.com/IntersectMBO/cardano-node/releases/tag/11.0.1-docker",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "cardano",
+     "rule": "source-tag",
+     "matched_text": "IntersectMBO/cardano-node"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - DULUTH HOLDINGS INC. (0001649744) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1649744/000119312526492581/0001193125-26-492581-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Artiva Biotherapeutics, Inc. (0001817241) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1817241/000119312526493831/0001193125-26-493831-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Joby Aviation, Inc. (0001819848) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1819848/000181984826000549/0001819848-26-000549-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "DOGEUSDT-01JAN27",
+   "url": "https://www.bybit.com/trade/usdt/DOGEUSDT-01JAN27",
+   "source_id": "bybit-instrument-changes",
+   "stored_tags": [
+    {
+     "coin_id": "dogecoin",
+     "rule": "bracketed-ticker",
+     "matched_text": "DOGEUSDT"
+    }
+   ],
+   "labels": [
+    "dogecoin"
+   ],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - Federal Home Loan Bank of New York (0001329842) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1329842/000165495426010486/0001654954-26-010486-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "v31.4rc1: Bitcoin Core 31.4 release candidate 1",
+   "url": "https://github.com/bitcoin/bitcoin/releases/tag/v31.4rc1",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "bitcoin",
+     "rule": "source-tag",
+     "matched_text": "bitcoin/bitcoin"
+    }
+   ],
+   "labels": [
+    "bitcoin"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - JOINT Corp (0001612630) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1612630/000161263026000083/0001612630-26-000083-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "graft/evm/v1.15.4-rc.0",
+   "url": "https://github.com/ava-labs/avalanchego/releases/tag/graft%2Fevm%2Fv1.15.4-rc.0",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "avalanche-2",
+     "rule": "source-tag",
+     "matched_text": "ava-labs/avalanchego"
+    }
+   ],
+   "labels": [
+    "avalanche-2"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Theriva Biologics, Inc. (0000894158) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/894158/000110465926136108/0001104659-26-136108-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - MONOLITHIC POWER SYSTEMS, INC. (0001280452) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1280452/000162828026078385/0001628280-26-078385-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "OpenA2A AIM: Delegation verification does not enforce the signed expiry window (expired delegations verify as valid)",
+   "url": "https://github.com/advisories/GHSA-m735-6r63-9h7q",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - FERRELLGAS FINANCE CORP (0000922360) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/922360/000110465926135742/0001104659-26-135742-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Apollo Router leaks composed schema SDL in input-object variable validation errors",
+   "url": "https://github.com/advisories/GHSA-8j6q-96xg-96rr",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "d9: Directus GraphQL Field Duplication Denial of Service",
+   "url": "https://github.com/advisories/GHSA-xgcf-vwwf-555c",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Fabrinet (0001408710) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1408710/000140871026000043/0001408710-26-000043-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Blend Labs, Inc. (0001855747) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1855747/000185574726000077/0001855747-26-000077-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Cigna Group (0001739940) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1739940/000114036126047735/0001140361-26-047735-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - BLUEFLARE, INC. (0001602409) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1602409/000149315226056467/0001493152-26-056467-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Bit Digital, Inc (0001710350) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1710350/000121390026128444/0001213900-26-128444-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Minutes of the Board's discount rate meetings on October 19 and October 28, 2026",
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261124a.htm",
+   "source_id": "fed-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - VAIL RESORTS INC (0000812011) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/812011/000081201126000180/0000812011-26-000180-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "CFTC Announces Agenda for December Roundtable on 24/7 Trading",
+   "url": "https://www.cftc.gov/PressRoom/PressReleases/9327-26",
+   "source_id": "cftc-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Lument Finance Trust, Inc. (0001547546) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1547546/000110465926136601/0001104659-26-136601-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Release v4.4.1",
+   "url": "https://github.com/anza-xyz/agave/releases/tag/v4.4.1",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "solana",
+     "rule": "source-tag",
+     "matched_text": "anza-xyz/agave"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "django CMS stored XSS in page deletion confirmation allows editor-to-administrator privilege escalation",
+   "url": "https://github.com/advisories/GHSA-mgv8-5r6j-2gjq",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - OFA Group (0002036307) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2036307/000149315226056393/0001493152-26-056393-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - RxSight, Inc. (0001111485) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1111485/000119312526494603/0001193125-26-494603-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - JACK IN THE BOX INC (0000807882) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/807882/000080788226000113/0000807882-26-000113-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - Envoy Medical, Inc. (0001840877) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1840877/000121390026128315/0001213900-26-128315-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Blink Energy Co. (0001429764) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1429764/000149315226056447/0001493152-26-056447-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Kodiak Sciences Inc. (0001468748) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1468748/000119312526494471/0001193125-26-494471-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Brazilian Real (BRL) PIX Funding Delays",
+   "url": "https://stspg.io/7ztgln6zqfmj",
+   "source_id": "status-kraken",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Bybit to Support THORChain (RUNE) Network Upgrade (Dec 11, 2026)",
+   "url": "https://announcements.bybit.com/en-US/article/bybit-to-support-thorchain-rune-network-upgrade-dec-11-2026--art3abe4419486f/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "S-1/A - Ja-Lika Corp (0002158764) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2158764/000117152026000350/0001171520-26-000350-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - Reliance Global Group, Inc. (0001812727) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1812727/000149315226056012/0001493152-26-056012-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - WILLIS LEASE FINANCE CORP (0001018164) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1018164/000101816426000096/0001018164-26-000096-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - My Size, Inc. (0001211805) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1211805/000149315226056471/0001493152-26-056471-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - UNITED STATES ANTIMONY CORP (0000101538) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/101538/000110465926135907/0001104659-26-135907-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - RadNet, Inc. (0000790526) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/790526/000168316826009451/0001683168-26-009451-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "v2.75.0-rc.0",
+   "url": "https://github.com/smartcontractkit/chainlink/releases/tag/v2.75.0-rc.0",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "chainlink",
+     "rule": "source-tag",
+     "matched_text": "smartcontractkit/chainlink"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Delayed transaction inclusion on Base Mainnet",
+   "url": "https://stspg.io/3f6ff13f6rr8",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Hadron Energy, Inc. (0002023730) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2023730/000119312526492672/0001193125-26-492672-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "d9: Directus' Authenticated Users Can Extract Concealed Fields via Aggregate Queries",
+   "url": "https://github.com/advisories/GHSA-3xcw-6mj4-4c25",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - CASEYS GENERAL STORES INC (0000726958) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/726958/000199937126027429/0001999371-26-027429-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - West Bay BDC LLC (0002020354) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2020354/000119312526494512/0001193125-26-494512-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Apollo Commercial Real Estate Finance Liquidating Trust (0001467760) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1467760/000119312526492402/0001193125-26-492402-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Inorganic Lubricant (v1.17.6)",
+   "url": "https://github.com/ethereum/go-ethereum/releases/tag/v1.17.6",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "ethereum",
+     "rule": "source-tag",
+     "matched_text": "ethereum/go-ethereum"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Microsoft Security Advisory CVE-2026-133297 - ASP.NET Core Information Disclosure Vulnerability",
+   "url": "https://github.com/advisories/GHSA-33rp-vg57-m8mm",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Quantum-Si Inc (0001816431) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1816431/000181643126000088/0001816431-26-000088-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Trade Anthropic (ANT) Options Starting Dec 8",
+   "url": "https://announcements.bybit.com/en-US/article/trade-anthropic-ant-options-starting-dec-8--art54d2d6cb8729/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Microsoft Security Advisory CVE-2026-133290 - ASP.NET Core Elevation of Privilege Vulnerability",
+   "url": "https://github.com/advisories/GHSA-h75v-rcgg-854x",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Virginia Power Fuel Securitization II, LLC (0002157508) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2157508/000119312526492160/0001193125-26-492160-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - SunPower Inc. (0001838987) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1838987/000121390026128051/0001213900-26-128051-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Elevance Health, Inc. (0001156039) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1156039/000115603926000077/0001156039-26-000077-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Sonoma Pharmaceuticals, Inc. (0001367083) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1367083/000168316826009383/0001683168-26-009383-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Dianthus Therapeutics, Inc. /DE/ (0001690585) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1690585/000169058526000051/0001690585-26-000051-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Target Global Acquisition I Corp. (0001847355) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1847355/000121390026127830/0001213900-26-127830-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Scilex Holding Co (0001820190) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1820190/000119312526494455/0001193125-26-494455-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - CYPHERPUNK TECHNOLOGIES INC. (0001509745) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1509745/000110465926135755/0001104659-26-135755-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "convex: DNS rebinding can execute code on a developer’s computer in anonymous mode",
+   "url": "https://github.com/advisories/GHSA-qw8j-4xj7-6f28",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Piermont Valley Acquisition Corp (0001865248) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1865248/000147793226007486/0001477932-26-007486-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "Degraded performance",
+   "url": "https://stspg.io/655mbt7cv5l2",
+   "source_id": "status-solana",
+   "stored_tags": [
+    {
+     "coin_id": "solana",
+     "rule": "source-tag",
+     "matched_text": "Solana status"
+    }
+   ],
+   "labels": [
+    "solana"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Athene Holding Ltd. (0001527469) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1527469/000152746926000093/0001527469-26-000093-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - SILVER BOW MINING CORP. (0002067674) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2067674/000153949726003306/0001539497-26-003306-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - TIDEWATER INC (0000098222) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/98222/000110465926136260/0001104659-26-136260-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Kestra: Verbose error messages leak the internal SQL query and database schema",
+   "url": "https://github.com/advisories/GHSA-wq8c-j948-fxjx",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - Nova Minerals Corp (0001852551) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1852551/000149315226055936/0001493152-26-055936-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - TFS Financial CORP (0001381668) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1381668/000138166826000052/0001381668-26-000052-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Major Economic Indicators Latest Numbers",
+   "url": "https://www.bls.gov/bls/",
+   "source_id": "bls-latest",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Flashblocks Outage",
+   "url": "https://stspg.io/t5vmv1r9yslq",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Evolution Metals & Technologies Corp. (0001866226) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1866226/000121390026128085/0001213900-26-128085-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Maison Solutions Inc. (0001892292) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1892292/000121390026128385/0001213900-26-128385-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Polkadot stable2611",
+   "url": "https://github.com/paritytech/polkadot-sdk/releases/tag/polkadot-stable2611",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "polkadot",
+     "rule": "source-tag",
+     "matched_text": "paritytech/polkadot-sdk"
+    }
+   ],
+   "labels": [
+    "polkadot"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - EDISON INTERNATIONAL (0000827052) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/827052/000082705226000079/0000827052-26-000079-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Base Sepolia testnet block production delays",
+   "url": "https://stspg.io/b37c5tcdf5y7",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - NNN REIT, INC. (0000751364) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/751364/000119312526494410/0001193125-26-494410-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - ALUMIS INC. (0001847367) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1847367/000110465926135956/0001104659-26-135956-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Actinium Pharmaceuticals, Inc. (0001388320) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1388320/000121390026128993/0001213900-26-128993-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "S-1/A - AUDDIA INC. (0001554818) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1554818/000168316826009456/0001683168-26-009456-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Terragrunt: Engine ZIP archive extraction has no size or file-count limits, enabling decompression bomb DoS",
+   "url": "https://github.com/advisories/GHSA-qchr-fph4-5x9f",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Holiday Season Referral Rush: Share 25,000 USDT in Airdrops!",
+   "url": "https://announcements.bybit.com/en-US/article/holiday-season-referral-rush-share-25-000-usdt-in-airdrops--artc7fa20477433/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "DRIFTUSDT",
+   "url": "https://www.bybit.com/trade/usdt/DRIFTUSDT",
+   "source_id": "bybit-instrument-changes",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Degraded performance",
+   "url": "https://stspg.io/csdj6rv4kn8q",
+   "source_id": "status-solana",
+   "stored_tags": [
+    {
+     "coin_id": "solana",
+     "rule": "source-tag",
+     "matched_text": "Solana status"
+    }
+   ],
+   "labels": [
+    "solana"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "1000NEIROCTOPERP",
+   "url": "https://www.bybit.com/trade/usdt/1000NEIROCTOPERP",
+   "source_id": "bybit-instrument-changes",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Agassi Sports Entertainment Corp. (0000930245) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/930245/000149315226056013/0001493152-26-056013-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Federal Reserve Board releases results of the 2025 Survey of Consumer Finances, which provides the public and policymakers with detailed insights into the economic condition of American families",
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/other20261009a.htm",
+   "source_id": "fed-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Vivid Seats Inc. (0001856031) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1856031/000119312526494647/0001193125-26-494647-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Microsoft Security Advisory CVE-2026-136568 - ASP.NET Core Denial of Service Vulnerability",
+   "url": "https://github.com/advisories/GHSA-rqwp-67g9-2w53",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - CDW Corp (0001402057) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1402057/000140205726000116/0001402057-26-000116-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - CoreCivic, Inc. (0001070985) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1070985/000119312526493174/0001193125-26-493174-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - PEABODY ENERGY CORP (0001064728) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1064728/000106472826000077/0001064728-26-000077-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - NexPoint Capital, Inc. (0001588272) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1588272/000119312526494284/0001193125-26-494284-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Interac e-Transfer (CAD) Withdrawal Delays",
+   "url": "https://stspg.io/ql36rr6g5bw8",
+   "source_id": "status-kraken",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Vulcan Materials CO (0001396009) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1396009/000114036126047758/0001140361-26-047758-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Palladyne AI Corp. (0001826681) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1826681/000119312526494608/0001193125-26-494608-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - HERSHEY CO (0000047111) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/47111/000162828026078627/0001628280-26-078627-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Degraded performance",
+   "url": "https://stspg.io/scq30kt02lzk",
+   "source_id": "status-solana",
+   "stored_tags": [
+    {
+     "coin_id": "solana",
+     "rule": "source-tag",
+     "matched_text": "Solana status"
+    }
+   ],
+   "labels": [
+    "solana"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Microsoft Security Advisory CVE-2026-133302 - ASP.NET Core Denial of Service Vulnerability",
+   "url": "https://github.com/advisories/GHSA-vq9m-jrff-ch65",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - ALLIANCEBERNSTEIN L.P. (0001109448) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1109448/000110944826000355/0001109448-26-000355-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "GUNUSDT",
+   "url": "https://www.bybit.com/trade/usdt/GUNUSDT",
+   "source_id": "bybit-instrument-changes",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Protein Sludge Pack (v1.17.8)",
+   "url": "https://github.com/ethereum/go-ethereum/releases/tag/v1.17.8",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "ethereum",
+     "rule": "source-tag",
+     "matched_text": "ethereum/go-ethereum"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Sepolia Testnet: Flashblocks down",
+   "url": "https://stspg.io/wyxcc12yx81s",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "d9: Mail Service template name is not confined to the templates directory (path traversal / out-of-root template render)",
+   "url": "https://github.com/advisories/GHSA-mf59-3w52-vvfv",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "Client bug causing inaccurate `eth_call` data on Flashblock endpoints",
+   "url": "https://stspg.io/jwxjwl1swfzz",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "django-email-learning: IDOR in CourseView allows any authenticated org member to view another organization's course",
+   "url": "https://github.com/advisories/GHSA-6w35-hmhh-pv63",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "New listing: FETUSDT Perpetual Contract, with up to 75x leverage",
+   "url": "https://announcements.bybit.com/en-US/article/new-listing-fetusdt-perpetual-contract-with-up-to-50x-leverage--art147d2e1a0db0/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Liminatus Pharma, Inc. (0001971387) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1971387/000110465926136250/0001104659-26-136250-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "WSOT 2026 Update: Lower Volume Thresholds, More Rewards Within Reach",
+   "url": "https://announcements.bybit.com/en-US/article/wsot-2026-update-lower-volume-thresholds-more-rewards-within-reach--art0ee3504ec96b/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "d9: Directus tokens are not redacted in Flow logs, exposing session credentials to all admin",
+   "url": "https://github.com/advisories/GHSA-xmvp-c3mm-c5m6",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - Soluna Holdings, Inc (0000064463) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/64463/000149315226055951/0001493152-26-055951-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "d9: Quadratic permission-rule growth in batch writes exhausts the database connection pool (denial of service)",
+   "url": "https://github.com/advisories/GHSA-8fq9-3c25-x53p",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Greenlane Holdings, Inc. (0001743745) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1743745/000149315226056312/0001493152-26-056312-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Cable One, Inc. (0001632127) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1632127/000095015726001341/0000950157-26-001341-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Waterstone Financial, Inc. (0001569994) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1569994/000143774926039501/0001437749-26-039501-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - COPT DEFENSE PROPERTIES (0000860546) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/860546/000086054626000055/0000860546-26-000055-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Osmosis (OSMO) - Delayed Sends and Receives",
+   "url": "https://stspg.io/tr3t989b0vvv",
+   "source_id": "status-coinbase",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Mitesco, Inc. (0000802257) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/802257/000118518526005974/0001185185-26-005974-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Cook, The U.S. Economy in Global Context",
+   "url": "https://www.federalreserve.gov/newsevents/speech/cook20261120a.htm",
+   "source_id": "fed-speeches",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Tether USD (USDT) - Tron Funding Delays",
+   "url": "https://stspg.io/yqht12jqry6b",
+   "source_id": "status-kraken",
+   "stored_tags": [],
+   "labels": [
+    "tron"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - X-Energy, Inc. (0002088896) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2088896/000208889626000012/0002088896-26-000012-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "d9: Directus's S3 assets become unavailable after a burst of malformed transformations",
+   "url": "https://github.com/advisories/GHSA-q27g-6v5j-m8v3",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - PUMA BIOTECHNOLOGY, INC. (0001401667) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1401667/000143774926039301/0001437749-26-039301-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Base Mainnet p2p peering stability",
+   "url": "https://stspg.io/rnxnv5k3wwkh",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Amesite Inc. (0001807166) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1807166/000121390026128416/0001213900-26-128416-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Perimeter Acquisition Corp. I (0002061473) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2061473/000149315226056428/0001493152-26-056428-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - KEWAUNEE SCIENTIFIC CORP /DE/ (0000055529) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/55529/000005552926000042/0000055529-26-000042-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - STARRY SEA ACQUISITION CORP (0002059165) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2059165/000182912626013264/0001829126-26-013264-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - FERRELLGAS PARTNERS L P (0000922358) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/922358/000110465926135742/0001104659-26-135742-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Vertex, Inc. (0001806837) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1806837/000110465926136251/0001104659-26-136251-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "4 New Assets Available on Margin Trading, Crypto Loans, BNPL, Institutional Loan",
+   "url": "https://announcements.bybit.com/en-US/article/4-new-assets-available-on-margin-trading-crypto-loans-bnpl-institutional-loan--art3012665c0a3b/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Voyager Therapeutics, Inc. (0001640266) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1640266/000119312526492671/0001193125-26-492671-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Waller, Opening Remarks",
+   "url": "https://www.federalreserve.gov/newsevents/speech/waller20261120a.htm",
+   "source_id": "fed-speeches",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "CFTC Issues Impartial Access Requirements Interpretation",
+   "url": "https://www.cftc.gov/PressRoom/PressReleases/9323-26",
+   "source_id": "cftc-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - MBX Biosciences, Inc. (0001776111) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1776111/000119312526491549/0001193125-26-491549-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "sui_v1.87.0_1797038549_ci: [feat] Add post-quantum peer authentication to sui-tls (#28811)",
+   "url": "https://github.com/MystenLabs/sui/releases/tag/sui_v1.87.0_1797038549_ci",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "sui",
+     "rule": "source-tag",
+     "matched_text": "MystenLabs/sui"
+    }
+   ],
+   "labels": [
+    "sui"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - QUANTUM X LABS INC. (0000797542) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/797542/000149315226056394/0001493152-26-056394-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "11.2.3",
+   "url": "https://github.com/IntersectMBO/cardano-node/releases/tag/11.2.3",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "cardano",
+     "rule": "source-tag",
+     "matched_text": "IntersectMBO/cardano-node"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "phonenumbers: Remote panic in Parse() via crafted RFC3966 input with `tel:` after `;phone-context=`",
+   "url": "https://github.com/advisories/GHSA-374v-j3m9-frpm",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Community Explorer Options",
+   "url": "https://stspg.io/26wx0tz7snmz",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K/A - Constellation Energy Corp (0001868275) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1868275/000186827526000130/0001868275-26-000130-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Microsoft Security Advisory CVE-2026-136570 - .NET Denial of Service Vulnerability",
+   "url": "https://github.com/advisories/GHSA-mr7c-36pq-2g89",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - CORCEPT THERAPEUTICS INC (0001088856) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1088856/000119312526492071/0001193125-26-492071-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Bowman, Modernizing the Regulatory and Supervisory Landscape",
+   "url": "https://www.federalreserve.gov/newsevents/speech/bowman20261006a.htm",
+   "source_id": "fed-speeches",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "X Layer Funding Delays",
+   "url": "https://stspg.io/x7jp5qgc5rzh",
+   "source_id": "status-kraken",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - JONES FINANCIAL COMPANIES LLLP (0000815917) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/815917/000119312526491138/0001193125-26-491138-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - SIMMONS FIRST NATIONAL CORP (0000090498) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/90498/000119312526492181/0001193125-26-492181-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Syliud PayPal Plugin: Access token leak and SSRF via unauthenticated PayPal refund webhook",
+   "url": "https://github.com/advisories/GHSA-68x5-h4fj-7x4j",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "TWTPERP",
+   "url": "https://www.bybit.com/trade/usdt/TWTPERP",
+   "source_id": "bybit-instrument-changes",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "sui_v1.87.0_1796769734_ci: ci: skip heavy 64-core jobs on draft PRs unless labeled run-ci (#28906)",
+   "url": "https://github.com/MystenLabs/sui/releases/tag/sui_v1.87.0_1796769734_ci",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "sui",
+     "rule": "source-tag",
+     "matched_text": "MystenLabs/sui"
+    }
+   ],
+   "labels": [
+    "sui"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Eagle Point Income Co (0001754836) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1754836/000110465926136270/0001104659-26-136270-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "S-1 - Soluna Holdings, Inc (0000064463) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/64463/000149315226055705/0001493152-26-055705-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Base Mainnet Safe head delayed",
+   "url": "https://stspg.io/57hgg6mp218x",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - NU SKIN ENTERPRISES, INC. (0001021561) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1021561/000114036126047473/0001140361-26-047473-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Saulx Utils: Prototype pollution possible in deepMerge and deepMergeArrays",
+   "url": "https://github.com/advisories/GHSA-h939-v5pf-p5xq",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Aldeyra Therapeutics, Inc. (0001341235) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1341235/000119312526491550/0001193125-26-491550-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Connectivity Issues - Kraken Prop",
+   "url": "https://stspg.io/5l7n922qbbgs",
+   "source_id": "status-kraken",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Delayed Transactions - ALEO",
+   "url": "https://stspg.io/f7l0lfd3rw75",
+   "source_id": "status-coinbase",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - HANMI FINANCIAL CORP (0001109242) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1109242/000094337426000502/0000943374-26-000502-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - JOHNSON OUTDOORS INC (0000788329) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/788329/000117184326008002/0001171843-26-008002-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Microsoft Security Advisory CVE-2026-136572 - ASP.NET Core Denial of Service Vulnerability",
+   "url": "https://github.com/advisories/GHSA-xvjv-g278-r2pg",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Federal Reserve Board announces termination of enforcement actions with Gardner Bancshares, Inc. and Small Business Bank",
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/enforcement20261016a.htm",
+   "source_id": "fed-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Quanex Building Products CORP (0001423221) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1423221/000117184326007993/0001171843-26-007993-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - DIGITAL REALTY TRUST, INC. (0001297996) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1297996/000119312526492021/0001193125-26-492021-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "[Stockbuzz AI Season Livestream] 1v1 Trading Battle on TradFi Perps",
+   "url": "https://announcements.bybit.com/en-US/article/stockbuzz-ai-season-livestream-1v1-trading-battle-on-tradfi-perps--artc75efaf178c6/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - Pioneer Bancorp, Inc./MD (0001769663) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1769663/000110465926136118/0001104659-26-136118-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Snipe-IT: FMCS tenant isolation bypass for company-less users — regression of GHSA-jqgw-vpjc-86fc via Company::isCurrentUserHasAccess()",
+   "url": "https://github.com/advisories/GHSA-8hq6-r8cw-gqwh",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Cardio Diagnostics Holdings, Inc. (0001870144) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1870144/000107997326001602/0001079973-26-001602-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "graft/evm/v1.15.4",
+   "url": "https://github.com/ava-labs/avalanchego/releases/tag/graft%2Fevm%2Fv1.15.4",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "avalanche-2",
+     "rule": "source-tag",
+     "matched_text": "ava-labs/avalanchego"
+    }
+   ],
+   "labels": [
+    "avalanche-2"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Cottonwood Communities, Inc. (0001692951) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1692951/000169295126000238/0001692951-26-000238-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Two Entities Charged in $130 Million Fraud Scheme That Used False SEC Filings to Boost Investor Confidence",
+   "url": "https://www.sec.gov/newsroom/press-releases/2026-110-two-entities-charged-130-million-fraud-scheme-used-false-sec-filings-boost-investor-confidence",
+   "source_id": "sec-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "SEC Charges Freedom Holding Corp. and CEO Timur Turlov with Fraud",
+   "url": "https://www.sec.gov/newsroom/press-releases/2026-121-sec-charges-freedom-holding-corp-ceo-timur-turlov-fraud",
+   "source_id": "sec-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - Chewy, Inc. (0001766502) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1766502/000162828026078019/0001628280-26-078019-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "crates-0.39.0",
+   "url": "https://github.com/near/nearcore/releases/tag/crates-0.39.0",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "near",
+     "rule": "source-tag",
+     "matched_text": "near/nearcore"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "South Asia Convert Go: Swap and Earn Up to 150 USDT",
+   "url": "https://announcements.bybit.com/en-US/article/south-asia-convert-go-swap-and-earn-up-to-150-usdt--art40359b67fe16/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - OLD REPUBLIC INTERNATIONAL CORP (0000074260) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/74260/000007426026000110/0000074260-26-000110-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Federal Home Loan Bank of Boston (0001331463) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1331463/000133146326000236/0001331463-26-000236-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "d9: Denial of service via image-transform endpoint accepting unvalidated target dimensions",
+   "url": "https://github.com/advisories/GHSA-x6rf-prwv-q8pp",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Our Bond, Inc. (0001756064) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1756064/000149315226056180/0001493152-26-056180-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Deposit and Withdrawal Delays on Multiple Blockchain Networks",
+   "url": "https://stspg.io/lq4r21np0jpv",
+   "source_id": "status-kraken",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - NEPHROS INC (0001196298) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1196298/000149315226056104/0001493152-26-056104-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Dermata Therapeutics, Inc. (0001853816) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1853816/000149315226055965/0001493152-26-055965-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - AMREP CORP. (0000006207) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/6207/000110465926136577/0001104659-26-136577-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "SEC Charges Co-Founders, Former CFO, and Tennessee-Based Whiskey Company Uncle Nearest for Fraudulently Inflating Millions of Dollars of Revenue to Attract Private Investors",
+   "url": "https://www.sec.gov/newsroom/press-releases/2026-123-sec-charges-co-founders-former-cfo-tennessee-based-whiskey-company-uncle-nearest-fraudulently",
+   "source_id": "sec-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - Marpai, Inc. (0001844392) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1844392/000121390026128022/0001213900-26-128022-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "Transparent When You Want It, Private When You Need It",
+   "url": "https://www.rekt.news/transparent-when-you-want-it",
+   "source_id": "rekt-news",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - My Size, Inc. (0001211805) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1211805/000149315226056148/0001493152-26-056148-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Interac e-Transfer Funding Delays",
+   "url": "https://stspg.io/8219nh1slls5",
+   "source_id": "status-kraken",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Cyber (CYBER) Funding Delays",
+   "url": "https://stspg.io/c4y7vlf7zbk5",
+   "source_id": "status-kraken",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - BrightView Holdings, Inc. (0001734713) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1734713/000110465926135952/0001104659-26-135952-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Holocron: Remote code execution via git ext:: transport in a crafted webhook clone URL (holocron-sync --webhook)",
+   "url": "https://github.com/advisories/GHSA-82ww-mx23-fmq6",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "CFTC Publishes Final Rule Concerning Data Reporting Requirements for Certain Event Contracts",
+   "url": "https://www.cftc.gov/PressRoom/PressReleases/9330-26",
+   "source_id": "cftc-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - FS Credit Opportunities Corp. (0001568194) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1568194/000110465926136261/0001104659-26-136261-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "httpsign: Remote unauthenticated panic in VerifyRequest/VerifyResponse via crafted Signature-Input component parameters",
+   "url": "https://github.com/advisories/GHSA-6wwm-chj6-h3p2",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Rank One Computing Corp (0002077709) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2077709/000121390026128060/0001213900-26-128060-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - IONIS PHARMACEUTICALS INC (0000874015) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/874015/000114036126047707/0001140361-26-047707-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "DeFi’s UX Problem Is a Feature, Not a Bug",
+   "url": "https://www.rekt.news/defi-ux-problem",
+   "source_id": "rekt-news",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "GYEN conversion to USDC",
+   "url": "https://stspg.io/47c53r4vfr9s",
+   "source_id": "status-coinbase",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "Gogs: Arbitrary file write via git diff --output argument injection in DiffBinary",
+   "url": "https://github.com/advisories/GHSA-2grc-qr7q-6m36",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Leidos Holdings, Inc. (0001336920) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1336920/000119312526494497/0001193125-26-494497-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Alliance Laundry Holdings Inc. (0001317685) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1317685/000162828026078200/0001628280-26-078200-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Mobile Next: HTTP server mode is reachable from the network without authentication",
+   "url": "https://github.com/advisories/GHSA-7fcv-4hr6-54fw",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "sui_v1.87.0_1796854981_ci",
+   "url": "https://github.com/MystenLabs/sui/releases/tag/sui_v1.87.0_1796854981_ci",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "sui",
+     "rule": "source-tag",
+     "matched_text": "MystenLabs/sui"
+    }
+   ],
+   "labels": [
+    "sui"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Kargo: Missing Authorization Vulnerability in Generic Resource Creation API Endpoints",
+   "url": "https://github.com/advisories/GHSA-f72x-6fm6-94rq",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Mainnet Beta Outage",
+   "url": "https://stspg.io/1rqvg0xgs8f3",
+   "source_id": "status-solana",
+   "stored_tags": [
+    {
+     "coin_id": "solana",
+     "rule": "source-tag",
+     "matched_text": "Solana status"
+    }
+   ],
+   "labels": [
+    "solana"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Delisting of 5 Perpetual Contracts",
+   "url": "https://announcements.bybit.com/en-US/article/delisting-of-5-perpetual-contracts--art42d6678accc7/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - My Size, Inc. (0001211805) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1211805/000149315226056224/0001493152-26-056224-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - FS Specialty Lending Fund (0002065812) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2065812/000110465926136262/0001104659-26-136262-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Arbitrum Nitro v3.12.0",
+   "url": "https://github.com/OffchainLabs/nitro/releases/tag/v3.12.0",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "arbitrum",
+     "rule": "source-tag",
+     "matched_text": "OffchainLabs/nitro"
+    }
+   ],
+   "labels": [
+    "arbitrum"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "d9: Unauthenticated invite re-send ignores permissions and `invite_url` allow list, enabling takeover of pending accounts",
+   "url": "https://github.com/advisories/GHSA-x9gr-mm2r-m58r",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Jaguar Uranium Corp. (0002039273) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2039273/000121390026128418/0001213900-26-128418-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "phonenumbers: Unbounded allocation in Format()/IsValidNumber() via untrusted PhoneNumber.NumberOfLeadingZeros",
+   "url": "https://github.com/advisories/GHSA-4h7c-rcfg-mqmw",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Alcoa Corp (0001675149) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1675149/000119312526492710/0001193125-26-492710-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - GoDaddy Inc. (0001609711) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1609711/000160971126000141/0001609711-26-000141-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - NN INC (0000918541) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/918541/000091854126000127/0000918541-26-000127-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Reduced Capacity on Base Mainnet Flashblocks Websocket stream",
+   "url": "https://stspg.io/cs34xglp0dyf",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Barr, American Inequality and the Future of AI",
+   "url": "https://www.federalreserve.gov/newsevents/speech/barr20261112a.htm",
+   "source_id": "fed-speeches",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - Lineage Cell Therapeutics, Inc. (0000876343) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/876343/000119312526493345/0001193125-26-493345-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - STERIS plc (0001757898) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1757898/000119312526492126/0001193125-26-492126-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "DevGuard: Cross-tenant write to vulnerability events: missing object-level authorization on dependency-vuln event creation",
+   "url": "https://github.com/advisories/GHSA-2r59-v6hw-47v8",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - SmartRent, Inc. (0001837014) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1837014/000119312526494548/0001193125-26-494548-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "sui_v1.87.0_1797018182_ci",
+   "url": "https://github.com/MystenLabs/sui/releases/tag/sui_v1.87.0_1797018182_ci",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "sui",
+     "rule": "source-tag",
+     "matched_text": "MystenLabs/sui"
+    }
+   ],
+   "labels": [
+    "sui"
+   ],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - COSTCO WHOLESALE CORP /NEW (0000909832) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/909832/000090983226000181/0000909832-26-000181-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Pyrophyte Acquisition Corp. (0001848756) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1848756/000121390026128251/0001213900-26-128251-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - FEMASYS INC (0001339005) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1339005/000114036126047830/0001140361-26-047830-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Decoy Therapeutics Inc. (0001615219) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1615219/000119312526494629/0001193125-26-494629-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - GEN Restaurant Group, Inc. (0001891856) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1891856/000119312526493188/0001193125-26-493188-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - ENSIGN GROUP, INC (0001125376) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1125376/000112537626000050/0001125376-26-000050-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Bracex: Denial of Service via Omission of Empty Comma-Slot Counting",
+   "url": "https://github.com/advisories/GHSA-q3p5-v4g2-85hm",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - Horizon Technology Finance Corp (0001487428) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1487428/000143774926039253/0001437749-26-039253-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "DevGuard: Path traversal in in-toto supply-chain link upload allows authenticated project members to write arbitrary files on the DevGuard server",
+   "url": "https://github.com/advisories/GHSA-55x7-cxhh-m8j3",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "Microsoft Security Advisory CVE-2026-128145 - .NET Denial of Service Vulnerability",
+   "url": "https://github.com/advisories/GHSA-jhxf-6qff-p2jg",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "MsQuic use-after-free in NEWCONNECTIONID processing allows remote code execution",
+   "url": "https://github.com/advisories/GHSA-4jrm-58g5-fxfv",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Cineverse Corp. (0001173204) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1173204/000119312526493314/0001193125-26-493314-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "Degraded Performance - Global Derivatives Trading",
+   "url": "https://stspg.io/qbzn0syvk818",
+   "source_id": "status-coinbase",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - JPMCC Commercial Mortgage Securities Trust 2016-JP3 (0001683300) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1683300/000188852426022415/0001888524-26-022415-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "polkadot-v1.24.6",
+   "url": "https://github.com/paritytech/polkadot-sdk/releases/tag/polkadot-v1.24.6",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "polkadot",
+     "rule": "source-tag",
+     "matched_text": "paritytech/polkadot-sdk"
+    }
+   ],
+   "labels": [
+    "polkadot"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - CoreWeave, Inc. (0001769628) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000490/0001769628-26-000490-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Osmosis (OSMO) - Delayed Sends and Receives",
+   "url": "https://stspg.io/p2c988fdvdp6",
+   "source_id": "status-coinbase",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Arbitrum Nitro v3.11.2",
+   "url": "https://github.com/OffchainLabs/nitro/releases/tag/v3.11.2",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "arbitrum",
+     "rule": "source-tag",
+     "matched_text": "OffchainLabs/nitro"
+    }
+   ],
+   "labels": [
+    "arbitrum"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Federal Reserve announces revised tentative schedule of Federal Open Market Committee meetings in 2027",
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm",
+   "source_id": "fed-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Philip Morris International Inc. (0001413329) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1413329/000162828026078322/0001628280-26-078322-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "Sepolia safe head delayed",
+   "url": "https://stspg.io/sw4yt9rzhz2c",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "2.15.0-rc.1",
+   "url": "https://github.com/near/nearcore/releases/tag/2.15.0-rc.1",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "near",
+     "rule": "source-tag",
+     "matched_text": "near/nearcore"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - SOAR AI, Inc. (0001853070) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1853070/000149315226056237/0001493152-26-056237-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "graft/simplex/v1.15.4",
+   "url": "https://github.com/ava-labs/avalanchego/releases/tag/graft%2Fsimplex%2Fv1.15.4",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "avalanche-2",
+     "rule": "source-tag",
+     "matched_text": "ava-labs/avalanchego"
+    }
+   ],
+   "labels": [
+    "avalanche-2"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Barr, Some Potential Financial Stability Implications of Artificial Intelligence",
+   "url": "https://www.federalreserve.gov/newsevents/speech/barr20261116a.htm",
+   "source_id": "fed-speeches",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Bitcoin Core 31.2",
+   "url": "https://github.com/bitcoin/bitcoin/releases/tag/v31.2",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "bitcoin",
+     "rule": "source-tag",
+     "matched_text": "bitcoin/bitcoin"
+    }
+   ],
+   "labels": [
+    "bitcoin"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Federal Home Loan Bank of Indianapolis (0001331754) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1331754/000133175426000242/0001331754-26-000242-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Hartman vREIT XXI, Inc. (0001654948) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1654948/000143774926039335/0001437749-26-039335-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Enclave: The host process can crash on Node.js 24 when scripts are run repeatedly with @enclave-vm/core",
+   "url": "https://github.com/advisories/GHSA-j3v4-xfqw-7r96",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "secon-tool: Signature Verification Bypass via Unsigned CMS Message",
+   "url": "https://github.com/advisories/GHSA-2c7x-4vwq-c58v",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "graft/coreth/v1.15.4",
+   "url": "https://github.com/ava-labs/avalanchego/releases/tag/graft%2Fcoreth%2Fv1.15.4",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "avalanche-2",
+     "rule": "source-tag",
+     "matched_text": "ava-labs/avalanchego"
+    }
+   ],
+   "labels": [
+    "avalanche-2"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - FLEX LTD. (0000866374) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/866374/000086637426000048/0000866374-26-000048-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Investar Holding Corp (0001602658) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1602658/000143774926039537/0001437749-26-039537-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "d9: Directus Vulnerable to User Enumeration via Password Reset Timing Attack",
+   "url": "https://github.com/advisories/GHSA-776f-wxg7-434f",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Allegiant Travel CO (0001362468) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1362468/000136246826000071/0001362468-26-000071-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "graft/subnet-evm/v1.15.4-rc.0",
+   "url": "https://github.com/ava-labs/avalanchego/releases/tag/graft%2Fsubnet-evm%2Fv1.15.4-rc.0",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "avalanche-2",
+     "rule": "source-tag",
+     "matched_text": "ava-labs/avalanchego"
+    }
+   ],
+   "labels": [
+    "avalanche-2"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Voya Financial, Inc. (0001535929) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1535929/000153592926000197/0001535929-26-000197-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Meridian Corp (0001750735) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1750735/000175073526000078/0001750735-26-000078-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - Clearfield, Inc. (0000796505) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/796505/000117184326008013/0001171843-26-008013-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - ChronoScale Holdings Corp (0001549084) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1549084/000149315226056450/0001493152-26-056450-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - FERRELLGAS FINANCE CORP (0000922360) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/922360/000110465926136383/0001104659-26-136383-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "MongoDB Node.js driver timeout can expose other users’ database replies",
+   "url": "https://github.com/advisories/GHSA-77w5-j825-v4qm",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "d9: Directus Vulnerable to Unauthenticated Denial of Service via GraphQL Alias Amplification of Expensive Health Check Resolver",
+   "url": "https://github.com/advisories/GHSA-3hmc-phch-vq53",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Holocron: GitHub token exfiltration via a crafted webhook clone URL host (holocron-sync --webhook)",
+   "url": "https://github.com/advisories/GHSA-fcw5-h6vw-hqqh",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "polkadot-v1.26.0",
+   "url": "https://github.com/paritytech/polkadot-sdk/releases/tag/polkadot-v1.26.0",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "polkadot",
+     "rule": "source-tag",
+     "matched_text": "paritytech/polkadot-sdk"
+    }
+   ],
+   "labels": [
+    "polkadot"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "secon-tool: Sender Impersonation via Certificate Issuer Validation Gap",
+   "url": "https://github.com/advisories/GHSA-qfq7-8jgh-2272",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Sadot Group Inc. (0001701756) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1701756/000173112226001528/0001731122-26-001528-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Lakewood-Amedex Biotherapeutics Inc. (0002079272) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2079272/000121390026128025/0001213900-26-128025-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Vanda Pharmaceuticals Inc. (0001347178) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1347178/000119312526493922/0001193125-26-493922-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - BECTON DICKINSON & CO (0000010795) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/10795/000114036126047566/0001140361-26-047566-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "Frank Elderson: Interview with Milano Finanza",
+   "url": "https://www.ecb.europa.eu//press/inter/date/2026/html/ecb.in261209~58445ec832.en.html",
+   "source_id": "ecb-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - NXP Semiconductors N.V. (0001413447) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1413447/000141344726000066/0001413447-26-000066-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Crown PropTech Acquisitions (0001827899) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1827899/000121390026128631/0001213900-26-128631-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "11.1.2",
+   "url": "https://github.com/IntersectMBO/cardano-node/releases/tag/11.1.2",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "cardano",
+     "rule": "source-tag",
+     "matched_text": "IntersectMBO/cardano-node"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Microsoft Security Advisory CVE-2026-133286 - .NET Denial of Service Vulnerability",
+   "url": "https://github.com/advisories/GHSA-8r59-977p-9r4v",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - FRANKLIN FINANCIAL SERVICES CORP /PA/ (0000723646) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/723646/000143774926039503/0001437749-26-039503-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Nature's Miracle Holding Inc. (0001947861) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1947861/000118518526005886/0001185185-26-005886-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - RAPID MICRO BIOSYSTEMS, INC. (0001380106) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1380106/000110465926135829/0001104659-26-135829-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Microsoft Security Advisory CVE-2026-136580 - ASP.NET Core Denial of Service Vulnerability",
+   "url": "https://github.com/advisories/GHSA-7r29-2rcm-vc52",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "CircleCI MCP Server: Unauthenticated command injection in run_evaluation_tests leads to RCE in the CircleCI runner",
+   "url": "https://github.com/advisories/GHSA-m9x7-h9px-p447",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - UNITED STATES LIME & MINERALS INC (0000082020) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/82020/000110465926136240/0001104659-26-136240-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Broadcom Inc. (0001730168) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/0001730168-26-000089-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Release v4.5.0-alpha.4",
+   "url": "https://github.com/anza-xyz/agave/releases/tag/v4.5.0-alpha.4",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "solana",
+     "rule": "source-tag",
+     "matched_text": "anza-xyz/agave"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Bank Payment Unavailable - Interac (Canada)",
+   "url": "https://stspg.io/2rvl09c3fs6r",
+   "source_id": "status-coinbase",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - CITIGROUP INC (0000831001) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/831001/000110465926136290/0001104659-26-136290-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Bybit to convert PREDICTUSDT Pre-Market Perpetual Contract to Standard Perpetual Contract",
+   "url": "https://announcements.bybit.com/en-US/article/bybit-to-convert-predictusdt-pre-market-perpetual-contract-to-standard-perpetual-contract--art95805d9d5a7b/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Aptera Motors Corp (0001786471) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1786471/000149315226056044/0001493152-26-056044-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Stran & Company, Inc. (0001872525) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1872525/000121390026128662/0001213900-26-128662-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Cook, Continuous Improvement in Financial Stability Analysis",
+   "url": "https://www.federalreserve.gov/newsevents/speech/cook20261211a.htm",
+   "source_id": "fed-speeches",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Delayed Sends and Receives - Kusama (KSM) Network",
+   "url": "https://stspg.io/8jhctcvjjwfp",
+   "source_id": "status-coinbase",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Knightscope, Inc. (0001600983) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1600983/000110465926136104/0001104659-26-136104-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "GeoServer GeoFence Access Control Bypass via Spoofed Source IP",
+   "url": "https://github.com/advisories/GHSA-37mm-jp7f-64jp",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Futures cancel-after-timeout requests rejected",
+   "url": "https://stspg.io/nc1s89bnyqmk",
+   "source_id": "status-kraken",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "S-1 - Stratum Holdings Corp. (0001879403) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1879403/000143774926039155/0001437749-26-039155-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Bitcoin Core 30.5",
+   "url": "https://github.com/bitcoin/bitcoin/releases/tag/v30.5",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "bitcoin",
+     "rule": "source-tag",
+     "matched_text": "bitcoin/bitcoin"
+    }
+   ],
+   "labels": [
+    "bitcoin"
+   ],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "STRNUSDT",
+   "url": "https://www.bybit.com/trade/usdt/STRNUSDT",
+   "source_id": "bybit-instrument-changes",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "v32.0rc2: Bitcoin Core 32.0 release candidate 2",
+   "url": "https://github.com/bitcoin/bitcoin/releases/tag/v32.0rc2",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "bitcoin",
+     "rule": "source-tag",
+     "matched_text": "bitcoin/bitcoin"
+    }
+   ],
+   "labels": [
+    "bitcoin"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - LiveWire Group, Inc. (0001898795) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1898795/000189879526000141/0001898795-26-000141-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Holocron: Path traversal / arbitrary file write via a crafted webhook repository name (holocron-sync --webhook)",
+   "url": "https://github.com/advisories/GHSA-wwxm-35r5-c6vw",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Base Sepolia Preconf RPC Downtime",
+   "url": "https://stspg.io/pxxkv0bwfxny",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - MODEXUS SOLUTIONS, INC. (0000067347) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/67347/000110465926135799/0001104659-26-135799-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Transaction Processing Disruption",
+   "url": "https://stspg.io/p0djhkg33zt3",
+   "source_id": "status-kraken",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "S-1 - Tempest Therapeutics, Inc. (0001544227) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1544227/000121390026128135/0001213900-26-128135-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "XRPUSDT-01JAN27",
+   "url": "https://www.bybit.com/trade/usdt/XRPUSDT-01JAN27",
+   "source_id": "bybit-instrument-changes",
+   "stored_tags": [
+    {
+     "coin_id": "ripple",
+     "rule": "bracketed-ticker",
+     "matched_text": "XRPUSDT"
+    }
+   ],
+   "labels": [
+    "ripple"
+   ],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - Linkhome Holdings Inc. (0002017758) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/2017758/000121390026128920/0001213900-26-128920-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Federal Home Loan Bank of Dallas (0001331757) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1331757/000133175726000221/0001331757-26-000221-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - FibroBiologics, Inc. (0001958777) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1958777/000119312526493828/0001193125-26-493828-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "GeoServer: Remote Code Execution via SQLite JDBC Extension Loading in GeoServer JDBC Security Configuration",
+   "url": "https://github.com/advisories/GHSA-wc3v-48j7-xf57",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - ImageneBio, Inc. (0001835579) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835579/000119312526492219/0001193125-26-492219-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Microsoft Security Advisory CVE-2026-133285 - .NET Denial of Service Vulnerability",
+   "url": "https://github.com/advisories/GHSA-v6gj-8rrw-2vg5",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Douglas Emmett Inc (0001364250) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1364250/000136425026000060/0001364250-26-000060-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Bybit to Support BNB Smart Chain (BSC) v1.8.2 Network Upgrade",
+   "url": "https://announcements.bybit.com/en-US/article/bybit-to-support-bnb-smart-chain-bsc-v1-8-2-network-upgrade--art54a2c39f03f9/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [
+    {
+     "coin_id": "binancecoin",
+     "rule": "full-name",
+     "matched_text": "BNB"
+    }
+   ],
+   "labels": [
+    "binancecoin"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "css-what accepts and re-emits raw CSS structural delimiters in selectors (scope-escape / CSS injection in consumers)",
+   "url": "https://github.com/advisories/GHSA-4x64-245j-54h4",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - AVIS BUDGET GROUP, INC. (0000723612) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/723612/000095014226003247/0000950142-26-003247-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Delisting of CTCUSDT Perpetual Contract",
+   "url": "https://announcements.bybit.com/en-US/article/delisting-of-ctcusdt-perpetual-contract--arte6362dea115a/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "11.1.0",
+   "url": "https://github.com/IntersectMBO/cardano-node/releases/tag/11.1.0",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "cardano",
+     "rule": "source-tag",
+     "matched_text": "IntersectMBO/cardano-node"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "sui_v1.87.0_1796701680_ci: Bump serde_json to 1.0.157 (#28887)",
+   "url": "https://github.com/MystenLabs/sui/releases/tag/sui_v1.87.0_1796701680_ci",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "sui",
+     "rule": "source-tag",
+     "matched_text": "MystenLabs/sui"
+    }
+   ],
+   "labels": [
+    "sui"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - PELOTON INTERACTIVE, INC. (0001639825) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1639825/000163982526000055/0001639825-26-000055-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - CoastalSouth Bancshares, Inc. (0001297107) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1297107/000119312526492920/0001193125-26-492920-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Arbitrum Nitro v3.11.4",
+   "url": "https://github.com/OffchainLabs/nitro/releases/tag/v3.11.4",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "arbitrum",
+     "rule": "source-tag",
+     "matched_text": "OffchainLabs/nitro"
+    }
+   ],
+   "labels": [
+    "arbitrum"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Agencies announce dollar thresholds for applicability of truth in lending and consumer leasing rules for consumer credit and lease transactions",
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261125b.htm",
+   "source_id": "fed-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "Release v4.5.0-rc.0",
+   "url": "https://github.com/anza-xyz/agave/releases/tag/v4.5.0-rc.0",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "solana",
+     "rule": "source-tag",
+     "matched_text": "anza-xyz/agave"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "XRPUSDT-11DEC26",
+   "url": "https://www.bybit.com/trade/usdt/XRPUSDT-11DEC26",
+   "source_id": "bybit-instrument-changes",
+   "stored_tags": [
+    {
+     "coin_id": "ripple",
+     "rule": "bracketed-ticker",
+     "matched_text": "XRPUSDT"
+    }
+   ],
+   "labels": [
+    "ripple"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - HENNESSY ADVISORS INC (0001145255) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1145255/000143774926039251/0001437749-26-039251-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - BWX Technologies, Inc. (0001486957) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1486957/000110465926136103/0001104659-26-136103-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Kestra permits execution of soft-deleted flows",
+   "url": "https://github.com/advisories/GHSA-52wv-cgfg-4j6x",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Armour Residential REIT, Inc. (0001428205) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1428205/000142820526000137/0001428205-26-000137-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Delayed Sends and Receives - Flare Network",
+   "url": "https://stspg.io/rxlh265131jq",
+   "source_id": "status-coinbase",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "Mainnet Beta Clock Drift",
+   "url": "https://stspg.io/x01f1npqvwgv",
+   "source_id": "status-solana",
+   "stored_tags": [
+    {
+     "coin_id": "solana",
+     "rule": "source-tag",
+     "matched_text": "Solana status"
+    }
+   ],
+   "labels": [
+    "solana"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Universal Semiconductor (v1.17.9)",
+   "url": "https://github.com/ethereum/go-ethereum/releases/tag/v1.17.9",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "ethereum",
+     "rule": "source-tag",
+     "matched_text": "ethereum/go-ethereum"
+    }
+   ],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Federal Home Loan Bank of Boston (0001331463) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1331463/000133146326000241/0001331463-26-000241-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "SEC to Host Virtual National Compliance Outreach Seminar for Investment Companies and Investment Advisers",
+   "url": "https://www.sec.gov/newsroom/press-releases/2026-102-sec-host-virtual-national-compliance-outreach-seminar-investment-companies-investment-advisers",
+   "source_id": "sec-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Microsoft Security Advisory CVE-2026-133289 - ASP.NET Core Denial of Service Vulnerability",
+   "url": "https://github.com/advisories/GHSA-fq9x-gv3c-8fxr",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Bunker Hill Silver Corp. (0001407583) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1407583/000149315226055996/0001493152-26-055996-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - Limbach Holdings, Inc. (0001606163) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1606163/000162828026078399/0001628280-26-078399-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Delayed Transactions",
+   "url": "https://stspg.io/7p77zz8rfp6h",
+   "source_id": "status-base",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "owner"
+  },
+  {
+   "title": "8-K - BILL Holdings, Inc. (0001786352) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1786352/000162828026078403/0001628280-26-078403-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Piero Cipollone: Interview with The Asian Banker",
+   "url": "https://www.ecb.europa.eu//press/inter/date/2026/html/ecb.in261130~cc79fb101a.en.html",
+   "source_id": "ecb-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - NORTH EUROPEAN OIL ROYALTY TRUST (0000072633) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/72633/000114036126047854/0001140361-26-047854-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Polkadot stable2606-6",
+   "url": "https://github.com/paritytech/polkadot-sdk/releases/tag/polkadot-stable2606-6",
+   "source_id": "github-releases",
+   "stored_tags": [
+    {
+     "coin_id": "polkadot",
+     "rule": "source-tag",
+     "matched_text": "paritytech/polkadot-sdk"
+    }
+   ],
+   "labels": [
+    "polkadot"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - INTEGRA LIFESCIENCES HOLDINGS CORP (0000917520) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/917520/000091752026000081/0000917520-26-000081-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - COMTECH TELECOMMUNICATIONS CORP /DE/ (0000023197) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/23197/000002319726000134/0000023197-26-000134-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Apollo Router: Stack overflow (DoS) in query planner via duplicate `@defer` labels",
+   "url": "https://github.com/advisories/GHSA-gr6h-4wpf-xp52",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - ADT Inc. (0001703056) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1703056/000162828026078226/0001628280-26-078226-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - CULP INC (0000723603) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/723603/000119312526492065/0001193125-26-492065-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Philip R. Lane: Interview with Die Zeit",
+   "url": "https://www.ecb.europa.eu//press/inter/date/2026/html/ecb.in261202~515cd68caf.en.html",
+   "source_id": "ecb-press",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Gogs repository API revision argument injection exposes internal details to logs",
+   "url": "https://github.com/advisories/GHSA-mxrh-2rxr-6mqc",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - TScan Therapeutics, Inc. (0001783328) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1783328/000119312526494464/0001193125-26-494464-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - FERRELLGAS L P (0000922359) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/922359/000110465926136383/0001104659-26-136383-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Carbon: isoFormat() and translatedFormat() take quadratic time in the length of the format string",
+   "url": "https://github.com/advisories/GHSA-2v85-79j8-g549",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Flare Funding Delays",
+   "url": "https://stspg.io/lws4xdj6r6np",
+   "source_id": "status-kraken",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Microsoft Security Advisory CVE-2026-133299 - ASP.NET Core Denial of Service Vulnerability",
+   "url": "https://github.com/advisories/GHSA-47mj-p88x-hjwc",
+   "source_id": "github-advisories",
+   "stored_tags": [],
+   "labels": [],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "8-K - AVAX ONE TECHNOLOGY LTD. (0001826397) (Filer)",
+   "url": "https://www.sec.gov/Archives/edgar/data/1826397/000149315226056112/0001493152-26-056112-index.htm",
+   "source_id": "sec-filings",
+   "stored_tags": [
+    {
+     "coin_id": "avalanche-2",
+     "rule": "case-sensitive-ticker",
+     "matched_text": "AVAX"
+    }
+   ],
+   "labels": [
+    "avalanche-2"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "NEAR - Delayed Sends/Receives",
+   "url": "https://stspg.io/l50srpzg6mfb",
+   "source_id": "status-coinbase",
+   "stored_tags": [],
+   "labels": [
+    "near"
+   ],
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Notice of Suspension for TON (GRAM) Network Deposit and Withdrawal (Dec 07, 2026)",
+   "url": "https://announcements.bybit.com/en-US/article/notice-of-suspension-for-ton-gram-network-deposit-and-withdrawal-dec-07-2026--art523c4f0df612/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [
+    {
+     "coin_id": "the-open-network",
+     "rule": "bracketed-ticker",
+     "matched_text": "(GRAM)"
+    }
+   ],
+   "labels": [
+    "the-open-network"
+   ],
+   "stratum": "ordinary-word:the-open-network",
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Memecore (M) Deposits Disabled",
+   "url": "https://stspg.io/tjr4tvl88wtp",
+   "source_id": "status-kraken",
+   "stored_tags": [],
+   "labels": [
+    "memecore"
+   ],
+   "stratum": "ordinary-word:memecore",
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Cosmos (ATOM) – Emergency Chain Halt and Upgrade",
+   "url": "https://stspg.io/5knl1tm0vftc",
+   "source_id": "status-kraken",
+   "stored_tags": [],
+   "labels": [
+    "cosmos"
+   ],
+   "stratum": "ordinary-word:cosmos",
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Bybit to Support Stacks (STX) v4.1.0 Network Upgrade",
+   "url": "https://announcements.bybit.com/en-US/article/bybit-to-support-stacks-stx-v4-1-0-network-upgrade--art20d68937b1e7/",
+   "source_id": "bybit-announcements",
+   "stored_tags": [
+    {
+     "coin_id": "blockstack",
+     "rule": "bracketed-ticker",
+     "matched_text": "(STX)"
+    }
+   ],
+   "labels": [
+    "blockstack"
+   ],
+   "stratum": "ordinary-word:blockstack",
+   "labelled_by": "agent"
+  },
+  {
+   "title": "Delayed Sends - DASH",
+   "url": "https://stspg.io/t802ysnnnb6c",
+   "source_id": "status-coinbase",
+   "stored_tags": [],
+   "labels": [
+    "dash"
+   ],
+   "stratum": "ordinary-word:dash",
+   "labelled_by": "agent"
+  }
+ ]
+}
