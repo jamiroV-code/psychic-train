@@ -9,15 +9,25 @@ and the tree is this section's own, so writers outside Pair Trading (API, collec
 from __future__ import annotations
 
 import hashlib
+import os
 import shutil
 import socket
 from pathlib import Path
 
 import pytest
+from hypothesis import HealthCheck, settings
 
 from api.data import cache
 from api.data import watchlist as watchlist_store
 from api.tests.trends_fixtures import tree_snapshot
+
+# Timetable v2 Slice 1a (slice spec 6): `ci` is derandomized with no deadline and prints a reproducible blob on
+# failure; `dev` runs more examples locally (`HYPOTHESIS_PROFILE=dev`). The example database is never written.
+settings.register_profile("ci", derandomize=True, deadline=None, max_examples=200, print_blob=True, database=None,
+                          suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture])
+settings.register_profile("dev", deadline=None, max_examples=1000, print_blob=True, database=None,
+                          suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture])
+settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "ci"))
 
 API_DATA = Path(__file__).resolve().parents[2] / "data"
 REAL_IDENTITY = API_DATA / "pair_trading" / "identity.json"
