@@ -3,7 +3,7 @@
 // Linked event ledger (Phase 07, CR-P07-6): the accessible twin and data oracle of the swim lanes. The same event
 // ids as the marks, in the server's date order; a row selects its mark and a selected mark highlights its row.
 import { useEffect, useRef } from "react";
-import { BASIS_PHRASE, KIND_PHRASE, basisStyle, dateText, sizeText } from "@/components/pair-trading/timeline/types";
+import { BASIS_PHRASE, KIND_PHRASE, basisStyle, dateText, sizeText } from "@/components/pair-trading/timeline/phase07-wording";
 import type { TimelineEvent } from "@/lib/types/pair-trading/timeline";
 
 export interface TimelineEventLedgerProps {

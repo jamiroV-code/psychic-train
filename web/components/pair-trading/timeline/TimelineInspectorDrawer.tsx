@@ -3,7 +3,7 @@
 // Inspector drawer (Phase 07, CR-P07-6): one event with its source text, link and provenance, or the members of a
 // cluster to choose from. Dismissed by Escape or the close button; the caller returns focus to the mark.
 import { useEffect, useRef, type ReactNode } from "react";
-import { BASIS_PHRASE, KIND_PHRASE, basisStyle, dateText, markName, sizeText } from "@/components/pair-trading/timeline/types";
+import { BASIS_PHRASE, KIND_PHRASE, basisStyle, dateText, markName, sizeText } from "@/components/pair-trading/timeline/phase07-wording";
 import { formatWhen, valueReason } from "@/lib/pair-trading/format-value-state";
 import type { TimelineEvent } from "@/lib/types/pair-trading/timeline";
 

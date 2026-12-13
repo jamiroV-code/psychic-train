@@ -11,7 +11,7 @@ import {
 } from "@/components/pair-trading/timeline/layout";
 import {
   KIND_PHRASE, LANE_LABEL, basisStyle, dateText, isSpan, markName, sizeText, type LaneModel, type SubRow,
-} from "@/components/pair-trading/timeline/types";
+} from "@/components/pair-trading/timeline/phase07-wording";
 import type { ConditionsResponse } from "@/lib/types/pair-trading/conditions";
 import type { CoverageNote, LaneHealth, TimelineEvent } from "@/lib/types/pair-trading/timeline";
 
