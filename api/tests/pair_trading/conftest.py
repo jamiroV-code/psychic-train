@@ -9,15 +9,25 @@ and the tree is this section's own, so writers outside Pair Trading (API, collec
 from __future__ import annotations
 
 import hashlib
+import os
 import shutil
 import socket
 from pathlib import Path
 
 import pytest
+from hypothesis import HealthCheck, settings
 
 from api.data import cache
 from api.data import watchlist as watchlist_store
 from api.tests.trends_fixtures import tree_snapshot
+
+# Timetable v2 Slice 1a (slice spec 6): `ci` is derandomized with no deadline and prints a reproducible blob on
+# failure; `dev` runs more examples locally (`HYPOTHESIS_PROFILE=dev`). The example database is never written.
+settings.register_profile("ci", derandomize=True, deadline=None, max_examples=200, print_blob=True, database=None,
+                          suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture])
+settings.register_profile("dev", deadline=None, max_examples=1000, print_blob=True, database=None,
+                          suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture])
+settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "ci"))
 
 API_DATA = Path(__file__).resolve().parents[2] / "data"
 REAL_IDENTITY = API_DATA / "pair_trading" / "identity.json"
@@ -76,9 +86,31 @@ def _real_files_untouched():
     assert not changed, f"a Pair Trading test touched the real cache/pair_trading tree: {changed[:5]}"
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _seed_stack_clears_the_timeline_snapshot():
+    """The seeded-stack tests write store and status files and read every route at once, clearing the section's
+    caches through `section._clear_caches` after each change. The Timetable v2 routes serve an in-memory snapshot
+    refreshed in the background (slice spec 4.4, CR-1a-3: up to the check interval plus the build behind the files),
+    so that hook also drops the snapshot: the next request builds from the files as they now are."""
+    from api.analytics.pair_trading import timeline_index
+    from api.scripts.pair_trading_seed import section
+    mp = pytest.MonkeyPatch()
+    real = section._clear_caches
+
+    def clear() -> None:
+        real()
+        timeline_index.reset_manager(None)
+    mp.setattr(section, "_clear_caches", clear)
+    yield
+    mp.undo()
+
+
 @pytest.fixture(autouse=True)
 def _pair_trading_isolation(isolated_cache, tmp_path, monkeypatch, request):
     monkeypatch.setattr(watchlist_store, "DEFAULT_WATCHLIST_PATH", tmp_path / "watchlist.json")
+    from api.analytics.pair_trading import timeline_index
+    timeline_index.reset_manager(None)                       # each test gets its own Timetable v2 snapshot,
+    request.addfinalizer(lambda: timeline_index.reset_manager(None))   # and its writer thread stops after it
     reg = tmp_path / "_registries"
     reg.mkdir()
     for real, env in ((REAL_IDENTITY, "PAIR_TRADING_IDENTITY_PATH"), (REAL_SOURCES, "PAIR_TRADING_SOURCES_PATH")):

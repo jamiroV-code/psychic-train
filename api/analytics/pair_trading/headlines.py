@@ -132,27 +132,35 @@ def list_missing(now: datetime, *, coin: str | None, lane: str | None = None, si
                              last_collected_at=headline_store.last_collected_at(), hidden_roundups=hidden)
 
 
+def announcement_record(it: HeadlineItem) -> EventRecord | None:
+    """Pure mapper (PVL PV-1): a stored exchange-announcement item to its Timeline record, None when it is not one:
+    `market-wide` (coin_id None) for a market-wide story lead, `listing`/`delisting` for a single-coin story lead.
+    `announcement_events` and the Timetable v2 read model both build their records here."""
+    if it.story_id != it.id:
+        return None
+    if it.scope == "market-wide":
+        kind, coin = "market-wide", None
+    elif it.event_type in EVENT_KINDS and len(it.coins) == 1:
+        kind, coin = it.event_type, it.coins[0].coin_id
+    else:
+        return None
+    return EventRecord(
+        id=it.id, kind=kind, coin_id=coin, date_precision="instant", start=it.published_at, end=None,
+        announced_at=it.published_at, scheduled_for=it.scheduled_for, observed_at=it.first_seen_at, size=None,
+        size_measure=None, revision=None,
+        prov=Provenance(source_id=it.publisher_id, source_label=it.publisher_label, venue="Bybit",
+                        observed_at=it.published_at, fetched_at=it.first_seen_at))
+
+
 def announcement_events(coin_ids: list[str], start: str, end: str) -> list[EventRecord]:
     """One record per announcement story lead in [start, end]: `listing`/`delisting` for a single-coin item of one
     of `coin_ids`, `market-wide` (coin_id None) for a market-wide item. `id` == the item's id (REF 11.4)."""
     wanted = set(coin_ids)
     out = []
     for raw in headline_store.read(since=start, until=end, lane="exchange-announcement"):
-        it = HeadlineItem(**raw)
-        if it.story_id != it.id:
-            continue
-        if it.scope == "market-wide":
-            kind, coin = "market-wide", None
-        elif it.event_type in EVENT_KINDS and len(it.coins) == 1 and it.coins[0].coin_id in wanted:
-            kind, coin = it.event_type, it.coins[0].coin_id
-        else:
-            continue
-        out.append(EventRecord(
-            id=it.id, kind=kind, coin_id=coin, date_precision="instant", start=it.published_at, end=None,
-            announced_at=it.published_at, scheduled_for=it.scheduled_for, observed_at=it.first_seen_at, size=None,
-            size_measure=None, revision=None,
-            prov=Provenance(source_id=it.publisher_id, source_label=it.publisher_label, venue="Bybit",
-                            observed_at=it.published_at, fetched_at=it.first_seen_at)))
+        r = announcement_record(HeadlineItem(**raw))
+        if r is not None and (r.coin_id is None or r.coin_id in wanted):
+            out.append(r)
     return out
 
 

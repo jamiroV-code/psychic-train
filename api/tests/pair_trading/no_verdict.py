@@ -23,6 +23,7 @@ from api.models.pair_trading.conditions import (AggregatePricesResponse, Conditi
                                                 ConditionsResponse)                                 # Phase 08
 from api.models.pair_trading.headlines import HeadlinesResponse                                     # Phase 05a
 from api.models.pair_trading.timeline import EvidenceResponse, TimelineResponse                    # Phase 07
+from api.models.pair_trading.timeline import LedgerPage, TimelineEventsResponse                    # Slice 1a
 
 FIELD_WORDS = ("sentiment", "score", "rank", "signal", "verdict", "rating", "confidence", "bullish", "bearish",
                "recommend", "suggest", "pick", "leader", "laggard", "outperform", "importance", "pressure",
@@ -100,6 +101,14 @@ SEEDED_REQUESTS += (("/api/pair-trading/timeline", {}),                         
                     ("/api/pair-trading/evidence", {"long": "SHIB", "short": "PEPE"}))                     # Phase 07
 SOURCE_TEXT_FIELDS |= {("TimelineEvent", "title"), ("TimelineEvent", "url"),                  # Phase 07: proposal and
                        ("EventDetail", "source_state"), ("EventDetail", "recipient_label")}   # headline words, links
+SECTION_MODELS += (TimelineEventsResponse, LedgerPage)                                  # Timetable v2 Slice 1a
+SEEDED_REQUESTS += (("/api/pair-trading/timeline", {"v": "2"}),                                 # Slice 1a (T1a-13)
+                    ("/api/pair-trading/timeline", {"v": "2", "long": "SHIB", "short": "PEPE"}),   # Slice 1a
+                    ("/api/pair-trading/timeline/events", {"ids": "shiba-inu:x"}),                # Slice 1a
+                    ("/api/pair-trading/timeline/ledger", {}))                                    # Slice 1a
+SOURCE_TEXT_FIELDS |= {("TimelineEventV2", "title"), ("TimelineEventV2", "url")}      # Slice 1a: v1 detail words
+# Response headers the section sends (Slice 1a): checked against the word lists like any computed value.
+RESPONSE_HEADERS = ("server-timing", "timing-allow-origin")
 
 # Co-movement word list (REF 13, CR-CM-1): on top of the lists above, for the co-movement models and endpoints.
 # "Past data only; not a forecast." is rendered copy, never a payload value, so "forecast" is not listed here.

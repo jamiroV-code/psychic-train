@@ -10,7 +10,7 @@ found across a gap is dated on the later archive day, never on a day inside the 
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from types import MappingProxyType
@@ -131,6 +131,16 @@ def diff(coin_id: str, earlier: dict, later: dict, earlier_on: date, later_on: d
                 rec(eid, "moved", ea, eb)
             if any(ea.get(k) != eb.get(k) for k in ("tokens", "tokens_per_year")):
                 rec(eid, "resized", ea, eb)
+    return out
+
+
+def newest_changes(revisions: Iterable[UnlockRevision]) -> dict[str, str]:
+    """Pure mapper (PVL PV-1): event id -> the change of its newest revision, in `history`'s order (newest archive
+    day first; on one day the change that sorts last). `supply.unlock_events` and the Timetable v2 read model both
+    take an event's `revision` from here."""
+    out: dict[str, str] = {}
+    for r in sorted(revisions, key=lambda r: (r.first_seen_on, r.event_id, r.change), reverse=True):
+        out.setdefault(r.id, r.change)
     return out
 
 

@@ -149,6 +149,135 @@ class TimelineResponse(BaseModel):
         return self
 
 
+# --- Timetable v2 Slice 1a: read-model contracts (frozen 7.1, 7.2; CR-1a-5, CR-1a-6, CR-1a-10, CR-1a-11) -----------
+
+TimelineScope = Literal["all", "legs", "long", "short"]
+TimelineTier = Literal["1h", "4h", "1d"]
+DatePrecision = Literal["instant", "day", "month", "quarter"]
+LedgerSort = Literal["date", "coin", "kind"]
+LedgerDir = Literal["asc", "desc"]
+RevisionChange = Literal["moved", "resized", "added", "removed"]
+# Stub flag bits (frozen 7.1) and the date-basis bitmask; `in_span` stays 0 until spans exist (Slice 6).
+STUB_FLAGS: dict[str, int] = {"revised": 1, "inside_bar": 2, "known_after_event": 4, "both_legs": 8, "open_end": 16,
+                              "in_span": 32}
+BASIS_BITS: dict[str, int] = {"announced": 1, "scheduled": 2, "observed": 4}
+
+
+class EventStubs(BaseModel):
+    """Parallel columns, one entry per event, in the server's date order (frozen 7.1). No title, link, provenance,
+    revision list or footprint (TT-4): `/timeline/events` serves those."""
+    id: list[str]
+    kind: list[int]                    # code -> `kind_codes`
+    row: list[int]                     # index into `rows` (coin events) or `market_wide_rows` (market-wide events)
+    start_ms: list[int]                # effective_at, epoch milliseconds
+    end_ms: list[int | None]           # span end; None for a point event and for an open end (flag open_end)
+    known_ms: list[int]                # known_at
+    prec: list[int]                    # code -> `prec_codes`
+    basis: list[int]                   # bitmask announced=1, scheduled=2, observed=4
+    scale: list[float | None]          # unlock draw_scale; None: size unavailable or not an unlock
+    size_pct: list[float | None]       # unlock size, percent of circulating supply
+    flags: list[int]                   # revised=1, inside_bar=2, known_after_event=4, both_legs=8, open_end=16, in_span=32
+
+    @model_validator(mode="after")
+    def _parallel(self):
+        n = len(self.id)
+        if any(len(getattr(self, f)) != n for f in type(self).model_fields):
+            raise ValueError("stub columns are parallel arrays of one length")
+        return self
+
+
+class TimelineRowV2(BaseModel):
+    """A v1 row without its events: the stubs point at it through `row`."""
+    row_id: str
+    coin_id: str | None
+    symbol: str | None
+    source_id: str | None = None
+    pinned: Literal["long", "short"] | None
+    coverage: list[KindCoverage]
+
+
+class TimelineResponseV2(BaseModel):
+    """`GET /timeline?v=2` (frozen 7.1): columnar stubs over the full query range from one immutable snapshot."""
+    range: TimelineRange
+    kinds: list[EventKind]
+    scope: TimelineScope
+    tf: TimelineTier                   # the tier `inside_bar` is computed for (frozen 4.2)
+    asof: str | None                   # "as known on" instant; None: live
+    rows: list[TimelineRowV2]          # legs pinned first (long, short), then universe order
+    market_wide_rows: list[TimelineRowV2]
+    counts: TimelineCounts
+    lane_health: list[LaneHealth]
+    draw_scale_limits: DrawScaleLimits
+    kind_codes: dict[int, EventKind]
+    prec_codes: dict[int, DatePrecision]
+    stubs: EventStubs
+    snapshot_gen: int                  # the snapshot every value came from; paging restarts when it changes
+    index_as_of: str                   # newest input file time folded into that snapshot
+    generated_at: str
+    sources: list[SourceStatus]
+    chart_health: ChartHealth | None = None
+
+
+class EventRevision(BaseModel):
+    """One archived version of an event (frozen 7.2): the archive day it was first seen and its instants."""
+    rev_seq: int
+    change: RevisionChange | None      # the record's `revision` at this version (Phase 06 wording)
+    removed: bool                      # the event left the schedule on this archive day
+    effective_at: str
+    end_at: str | None
+    known_at: str
+    announced_at: str | None
+    publish_lag_s: int | None          # known_at - announced_at
+    publish_lag_reason: Literal["instant_not_stated"] | None = None
+    notice_s: int                      # effective_at - known_at (CR-1a-6)
+
+
+class TimelineEventV2(TimelineEvent):
+    """The v1 `TimelineEvent` content plus the event's instants and its versions known at the request's `asof`."""
+    effective_at: str
+    known_at: str
+    announced_at: str | None
+    publish_lag_s: int | None
+    publish_lag_reason: Literal["instant_not_stated"] | None = None
+    notice_s: int
+    known_after_event: bool
+    revisions: list[EventRevision]
+
+
+class TimelineEventsResponse(BaseModel):
+    """`GET /timeline/events?ids=&asof=` (frozen 7.2, CR-1a-5, CR-1a-10): an unknown id never fails the batch."""
+    snapshot_gen: int
+    index_as_of: str
+    asof: str | None
+    items: list[TimelineEventV2]
+    missing_ids: list[str]
+    generated_at: str
+    sources: list[SourceStatus]
+
+
+class LedgerPage(BaseModel):
+    """`GET /timeline/ledger` (frozen 7.2, 7.3): one page of ids in server order from the same selection as
+    `/timeline`. `in_window` counts the window's events, `total` those left after the facet filters; facet counts
+    are over the window's events, before paging."""
+    snapshot_gen: int
+    index_as_of: str
+    range: TimelineRange
+    kinds: list[EventKind]
+    scope: TimelineScope
+    asof: str | None
+    sort: LedgerSort
+    dir: LedgerDir
+    page: int                          # 1-based
+    page_size: int
+    pages: int
+    total: int
+    in_window: int
+    ids: list[str]
+    facet_counts: dict[str, dict[str, int]]
+    generated_at: str
+    sources: list[SourceStatus]
+
+
 # --- `/evidence` (REF 10 row 07, AC-9) ----------------------------------------------------------------------------
 
 UnlocksReason = Literal["no-unlock-schedule-in-source", "schedule-has-no-upcoming-unlock", "source-unavailable",
