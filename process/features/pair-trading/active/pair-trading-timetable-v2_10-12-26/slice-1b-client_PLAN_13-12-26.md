@@ -182,7 +182,7 @@ git diff --check origin/main
 |---|---|---|
 | PLAN | done 13-12-26 | this file |
 | PVL | done 13-12-26 | section "PVL" |
-| Step 0 | not started | |
+| Step 0 | stopped 13-12-26: R1, R2, R3 fail (stop rows); R4, R5 pass; R6 recorded; R7 vitest recorded, pytest and E2E running | [REPORT](slice-1b-client_REPORT_13-12-26.md) headings 6 and 9 (B-1, B-2) |
 | Steps 1 to 12 | not started | |
 | EVL and review | not started | |
 | Owner preview | not started | |
