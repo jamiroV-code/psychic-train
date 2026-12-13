@@ -767,7 +767,7 @@ class IndexManager:
             self._wake.set()
 
     def prewarm(self) -> None:
-        """Start the writer thread once; it builds snapshot 1 and then serves pokes."""
+        """Start the writer thread once; it builds snapshot 1, then checks every `CHECK_EVERY_S` and on pokes."""
         with self._start_lock:
             if self._thread is None:
                 self._thread = threading.Thread(target=self._run, name="timeline-index", daemon=True)
@@ -807,7 +807,9 @@ class IndexManager:
                 if self.current is None:
                     self._sleep(1.0)
                     continue
-            self._wake.wait()
+            # Idle, the writer still checks every `CHECK_EVERY_S`; a reader's poke can start the check sooner. Without
+            # the timeout the first request after an idle spell would be served from the check before it.
+            self._wake.wait(timeout=CHECK_EVERY_S)
             self._wake.clear()
 
     def close(self) -> None:

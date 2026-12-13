@@ -415,6 +415,27 @@ def test_discovery_picks_up_new_and_removed_files_and_debounces_hot_only_changes
     assert m.current.gen > gen and "headlines:2026-10" not in m.current.fingerprints
 
 
+def test_an_idle_writer_still_checks_on_its_interval_without_a_request(small, monkeypatch):
+    """No request pokes the writer, yet a new partition file and a status write become visible within one interval
+    plus a build: staleness is bounded by time, not by the next request."""
+    monkeypatch.setattr(ti, "CHECK_EVERY_S", 0.05)
+    m = ti.IndexManager(now=lambda: WNOW)
+    try:
+        snap = asyncio.run(m.ready())
+        before = m.status
+        _write_month("2026-11", 1)                                          # a new month file: rebuilt at once
+        status = cache.cache_root() / "pair_trading" / "_status" / "headlines.json"
+        status.parent.mkdir(parents=True, exist_ok=True)
+        status.write_text(_json.dumps({"last_success_at": "2026-12-10T09:00:00Z"}))
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and (m.current.gen == snap.gen or m.status is before):
+            time.sleep(0.02)
+        assert m.current.gen > snap.gen and "2026-11-0" in m.current.id_rows
+        assert m.status.docs["headlines"][0] == "2026-12-10T09:00:00Z"
+    finally:
+        m.close()
+
+
 def test_the_check_lists_folders_and_never_uses_direntry_stat(small, monkeypatch):
     m = _fresh()
     m.refresh(force=True)
