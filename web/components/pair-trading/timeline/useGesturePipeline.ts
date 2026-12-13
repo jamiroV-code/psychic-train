@@ -209,7 +209,7 @@ export function useGesturePipeline(o: GestureOptions): void {
       commit();
     };
 
-    plot.addEventListener("wheel", onWheel, { passive: false });
+    plot.addEventListener("wheel", onWheel);       // an element target: wheel listeners there may cancel by default
     plot.addEventListener("pointerdown", onDown);
     plot.addEventListener("pointermove", onMove);
     plot.addEventListener("pointerup", onUp);

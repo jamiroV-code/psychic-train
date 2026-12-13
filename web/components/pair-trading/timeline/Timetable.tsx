@@ -320,7 +320,7 @@ export function Timetable({
   const bandRef = useRef(band);
   bandRef.current = band;
 
-  // Vertical virtualisation: rows within the page viewport ± one viewport (passive scroll, one rAF).
+  // Vertical virtualisation: rows within the page viewport ± one viewport (a scroll listener, one rAF).
   useLayoutEffect(() => {
     let raf = 0;
     const measure = () => {
@@ -335,8 +335,8 @@ export function Timetable({
     };
     measure();
     const on = () => { if (!raf) raf = requestAnimationFrame(measure); };
-    window.addEventListener("scroll", on, { passive: true });
-    window.addEventListener("resize", on, { passive: true });
+    window.addEventListener("scroll", on);         // scroll and resize events cannot be cancelled
+    window.addEventListener("resize", on);
     return () => {
       window.removeEventListener("scroll", on);
       window.removeEventListener("resize", on);

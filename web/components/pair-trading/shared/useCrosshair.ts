@@ -1,8 +1,8 @@
 "use client";
 
-// Shared crosshair (frozen 10.5, UI spec 6.1; CR-UI-1). A passive `pointermove` keeps the latest clientX in a ref;
-// one rAF per frame reads it, moves the crosshair with `translate3d` and hands the plot x to `onFrame`, which writes
-// the readout by `textContent`. No React render per pointer move (DF-2).
+// Shared crosshair (frozen 10.5, UI spec 6.1; CR-UI-1). A `pointermove` listener that never cancels keeps the latest
+// clientX in a ref; one rAF per frame reads it, moves the crosshair with `translate3d` and hands the plot x to
+// `onFrame`, which writes the readout by `textContent`. No React render per pointer move (DF-2).
 import { useEffect, useRef, type RefObject } from "react";
 
 export interface CrosshairOptions {
@@ -65,8 +65,8 @@ export function useCrosshair(o: CrosshairOptions): void {
       clientX = null;
       schedule();
     };
-    plot.addEventListener("pointermove", onMove, { passive: true });
-    plot.addEventListener("pointerleave", onLeave, { passive: true });
+    plot.addEventListener("pointermove", onMove);
+    plot.addEventListener("pointerleave", onLeave);
     return () => {
       plot.removeEventListener("pointermove", onMove);
       plot.removeEventListener("pointerleave", onLeave);
