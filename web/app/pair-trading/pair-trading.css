@@ -1032,11 +1032,21 @@
 .pt-tl-minimap__ground {
   fill: var(--an-bg);
 }
-.pt-tl-minimap__tick {
+.pt-tl-minimap__ticks {
+  fill: none;
   stroke: var(--an-ink-3);
 }
-.pt-tl-minimap__span {
-  fill: var(--an-ink-3);
+.pt-tl-minimap__spans {
+  fill: none;
+  stroke: var(--an-ink-3);
+  stroke-width: 4;
+}
+.pt-tl-ledger__pager {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-1);
+  font-size: var(--fs-2xs);
 }
 .pt-tl-minimap__window {
   position: absolute;

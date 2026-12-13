@@ -389,9 +389,11 @@
    "governance-vote",
    "market-wide"
   ],
+  "scope": "all",
+  "tf": "1d",
+  "asof": null,
   "rows": [],
   "market_wide_rows": [],
-  "agenda": [],
   "counts": {
    "coins_shown": 0,
    "coins_with_schedule_nothing_in_range": 0,
@@ -400,7 +402,7 @@
    "hidden_by_filter": 0,
    "total": 0
   },
-  "lanes": [
+  "lane_health": [
    {
     "lane": "conditions",
     "kinds": [],
@@ -443,7 +445,34 @@
    "lower_pct": 0.05,
    "upper_pct": 50.0
   },
-  "conditions_context": null,
+  "kind_codes": {
+   "0": "unlock",
+   "1": "listing",
+   "2": "delisting",
+   "3": "governance-vote",
+   "4": "market-wide"
+  },
+  "prec_codes": {
+   "0": "instant",
+   "1": "day",
+   "2": "month",
+   "3": "quarter"
+  },
+  "stubs": {
+   "id": [],
+   "kind": [],
+   "row": [],
+   "start_ms": [],
+   "end_ms": [],
+   "known_ms": [],
+   "prec": [],
+   "basis": [],
+   "scale": [],
+   "size_pct": [],
+   "flags": []
+  },
+  "snapshot_gen": 1,
+  "index_as_of": "2026-11-16T23:00:00Z",
   "generated_at": "2026-11-16T23:00:00Z",
   "sources": [
    {

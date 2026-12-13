@@ -64,7 +64,12 @@ export function clampPreview(v: GestureView, k: number, tx: number): { k: number
 
 /** A trailing throttle for the URL (TT-11): `write` runs at most once per `interval` ms, always with the latest value,
  *  and the last value is never dropped. */
-export function createUrlWriter<T>(write: (v: T) => void, interval = 250): { push: (v: T) => void; cancel: () => void } {
+export interface UrlWriter<T> {
+  push: (v: T) => void;
+  cancel: () => void;
+}
+
+export function createUrlWriter<T>(write: (v: T) => void, interval = 250): UrlWriter<T> {
   let last = -Infinity;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pending: { v: T } | null = null;

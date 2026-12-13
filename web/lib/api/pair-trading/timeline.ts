@@ -1,6 +1,6 @@
 import { getJson } from "@/lib/api/pair-trading/client";
 import type {
-  EventKind, EvidenceResponse, LedgerPage, TimelineEventsResponse, TimelineQuery, TimelineResponse, TimelineResponseV2,
+  EvidenceResponse, LedgerPage, TimelineEventsResponse, TimelineQuery, TimelineResponseV2,
 } from "@/lib/types/pair-trading/timeline";
 
 /** Most ids one `/timeline/events` request may carry (the server's `MAX_EVENT_IDS`). */
@@ -29,13 +29,6 @@ function withQuery(path: string, params: URLSearchParams): string {
  *  health and the counts (Timetable v2). Legs are sent only as a pair. */
 export function getTimeline(q: TimelineQuery = {}, signal?: AbortSignal): Promise<TimelineResponseV2> {
   return getJson<TimelineResponseV2>(withQuery("/api/pair-trading/timeline", queryParams(q)), signal);
-}
-
-/** The Phase 07 page's v1 request, kept only until the page moves to v2 (Slice 1b step 8 removes it). */
-export function getTimelineV1(q: TimelineQuery & { kinds?: EventKind[] } = {}): Promise<TimelineResponse> {
-  const params = queryParams(q);
-  if (q.kinds?.length) params.set("kinds", q.kinds.join(","));
-  return getJson<TimelineResponse>(withQuery("/api/pair-trading/timeline", params));
 }
 
 /** GET /api/pair-trading/timeline/events: full detail of up to 200 events; an id the index no longer holds comes

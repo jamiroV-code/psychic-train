@@ -8,7 +8,7 @@ import { LegEvidencePanel } from "@/components/pair-trading/evidence/LegEvidence
 import { PairView, type PairFetchers } from "@/components/pair-trading/pair/PairView";
 import { TimelineSection } from "@/components/pair-trading/timeline/TimelineSection";
 import type { PairActivityResponse, PairContextResponse, PairResponse } from "@/lib/types/pair-trading/pair";
-import type { EvidenceResponse, TimelineResponse } from "@/lib/types/pair-trading/timeline";
+import type { EvidenceResponse, TimelineResponseV2 } from "@/lib/types/pair-trading/timeline";
 import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
 import { ActivityTable } from "@/components/pair-trading/pair/ActivityTable";
 import { Figure } from "@/components/pair-trading/pair/Figure";
@@ -25,7 +25,7 @@ vi.mock("@/lib/island-loader", () => ({ loadIslands: () => Promise.reject(new Er
 
 const data = missing as unknown as {
   pair: PairResponse; activity: PairActivityResponse; context: PairContextResponse;
-  timeline: TimelineResponse; evidence: EvidenceResponse;
+  timeline: TimelineResponseV2; evidence: EvidenceResponse;
 };
 
 describe("coin list missing (R-6)", () => {
@@ -45,7 +45,9 @@ describe("coin list missing (R-6)", () => {
       matches: false, media: q, addEventListener: vi.fn(), removeEventListener: vi.fn(),
       addListener: vi.fn(), removeListener: vi.fn(), onchange: null, dispatchEvent: vi.fn(),
     }));
-    render(<TimelineSection fetchTimeline={() => Promise.resolve(data.timeline)} />);
+    const idle = () => new Promise<never>(() => undefined);
+    render(<TimelineSection fetchTimeline={() => Promise.resolve(data.timeline)} fetchEvents={idle} fetchLedger={idle}
+                            fetchConditions={idle} />);
     await screen.findByTestId("pt-tl-lanes");
     expect(screen.getByTestId("pt-tl-coin-list").textContent).toBe("Coin list not collected yet: no coin rows.");
   });
