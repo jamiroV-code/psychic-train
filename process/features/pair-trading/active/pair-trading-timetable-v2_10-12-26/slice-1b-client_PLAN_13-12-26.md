@@ -182,15 +182,32 @@ git diff --check origin/main
 |---|---|---|
 | PLAN | done 13-12-26 | this file |
 | PVL | done 13-12-26 | section "PVL" |
-| Step 0 | stopped 13-12-26: R1, R2, R3 fail (stop rows); R4, R5 pass; R6 recorded; R7 vitest recorded, pytest and E2E running | [REPORT](slice-1b-client_REPORT_13-12-26.md) headings 6 and 9 (B-1, B-2) |
-| Steps 1 to 12 | not started | |
+| Step 0 | done 13-12-26: R1, R2, R3 failed and stopped the build; the owner chose B-1, B-2 and the `getJson` signal; R4, R5 pass; R6, R7 recorded | [REPORT](slice-1b-client_REPORT_13-12-26.md) heading 6 |
+| Steps 1 to 12 | done 13-12-26 (worker TTv2-1b, draft PR #292); exit gate green at `e06752e` | REPORT headings 5, 6, 8 |
 | EVL and review | not started | |
 | Owner preview | not started | |
 | Merge and live check | not started | |
 
 ## Verification evidence
 
-(Filled by the builder: one row per step with the test command, result and commit SHA.)
+Filled at EXECUTE (13-12-26, worker TTv2-1b); the detail is in the [REPORT](slice-1b-client_REPORT_13-12-26.md), heading 6.
+
+| Step | Check | Result | SHA |
+|---|---|---|---|
+| 1 | tsc; vitest; client query-string tests | 0; 1,052 passed | `c45f2a9` |
+| B-1 | seed and latency tests | 31 passed | `c342a6d` |
+| 2 | stubs tests (T1b-5, TT-15 second half) | 9 passed; vitest 1,070 | `f3d07fe` |
+| 3 | placement property tests (TT-7, TT-8, TT-9); bench | 9 passed; 20,000 events in a mean of 2.71 ms, p99 5.06 ms | `59e58fd` |
+| 4 | culling tests | 7 passed | `d7ef4c9` |
+| 5 | pipeline tests (TT-10, TT-11, T1b-12) | 11 passed; vitest 1,088 | `661b0f8` |
+| 6 | Timetable (TT-9, TT-10, TT-12, TT-13, DF-1, TT-8), crosshair, readout | 12 + 3 passed | `e3006aa` |
+| 7 | tile loader and cache (TT-14) | 8 passed | `74216ba` |
+| 8 | page tests (T1b-6 to T1b-9, TT-15) | 32 passed; vitest 1,114 | `8c6e114` |
+| 9 | adapter (T1b-4); `LegEvidencePanel.tsx` diff | 1 passed; empty | `3b47c69` |
+| 10 | router (T1b-1, T1b-2) and gate lists | 337 passed | `2044d5b` |
+| 11 | E2E timeline, TT-68, pair | 16 passed, 1 baseline failure | `87968c5` |
+| 12 | data copy: payload, `Server-Timing`, 2 s pan | 14.9 KB; p95 4.7 ms; frame p95 16.7 ms | `87968c5` |
+| Exit | tsc, vitest, islands, pytest pair_trading + guards, full api, E2E, diff checks | 0; 1,110; unchanged; 2,131; 8,397, 0 failed; 176 passed + the 2 baseline failures; clean | `e06752e` (E2E full run at `87968c5`) |
 
 ## Resume and execution handoff
 
