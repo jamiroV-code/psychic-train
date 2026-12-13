@@ -1,0 +1,4 @@
+# domain: plan
+iteration	timestamp	gaps_found	fail_count	concern_count	applied	saturation_status	loop_status	notes
+0	2026-12-13T23:05:00Z	TBD	0	0	0	ACTIVE	baseline	PLAN-B r2 (owner review points 1-6 applied); outer PVL, two validators (owner choice)
+1	2026-12-14T00:00:00Z	23	5	18	23	ACTIVE	CONTINUE	cycle 1: A REVISE (3 FAIL, 9 CONCERN), B CONDITIONAL (2 FAIL, 10 CONCERN incl. B12 none); all applied (r3)
