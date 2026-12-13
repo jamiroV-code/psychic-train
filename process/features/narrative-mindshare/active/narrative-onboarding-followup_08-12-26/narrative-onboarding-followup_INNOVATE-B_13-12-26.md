@@ -1,7 +1,7 @@
 # INNOVATE-B: Narrative onboarding follow-up, slice B (zero-touch onboarding and pair activation)
 
 **Date**: 13-12-26
-**Status**: Decision Summary drafted; the owner decides OB-1 to OB-3 below
+**Status**: approved; the owner answered OB-1 to OB-3 on 13-12-26 (all option A)
 **SPEC**: `narrative-onboarding-followup_SPEC-B_08-12-26.md` (all of OD-B1 to OD-B19 stand)
 **Base**: main 91eb1ed (slice A merged as PR #289)
 **Strategy (OD-B19)**: workflow, sonnet. A barrier fixed the approved-files contract first. Then four option studies ran in parallel: the probation ledger; enrichment and venue lists; the card and its buttons; and the collector, enforce parity and point-in-time record.
@@ -51,6 +51,12 @@
 - **OB-1. Does an exclusion apply in shadow mode?** Today the ledger and class gating only work in enforce mode, so tapping Exclude on a stablecoin would leave it on both pages until you flip the mode. Recommended: yes, your explicit exclusion applies at once in either mode.
 - **OB-2. How AC-B15 parity is reached.** Under enforce, coins missing from the ledger and coins whose venue list is stale currently stay in. Recommended: keep that behaviour (fail-open, so a stale ledger never blanks both pages), prove parity by test, and reword AC-B15 to "not proven non-tradeable". The alternative makes the SPEC literal and adds a freshness guard.
 - **OB-3. The Demo key in the 07:40 refresh.** Without it, the enrichment probe for 5 coins takes about 150 s at the keyless 6 s pace, against a 180 s budget with no room for retries. With it, about 40 s. Recommended: pass `PAIR_TRADING_COINGECKO_DEMO_KEY` to the refresh, with the same no-log rules; this is a deploy-config change on your PC.
+
+## Owner answers (13-12-26, 19:32 UTC)
+
+- OB-1: yes, an exclusion applies at once in either mode.
+- OB-2: keep fail-open; parity is proven by test and AC-B15 is reworded to "not proven non-tradeable".
+- OB-3: yes, pass `PAIR_TRADING_COINGECKO_DEMO_KEY` to the 07:40 refresh (never logged).
 
 ## Next
 
