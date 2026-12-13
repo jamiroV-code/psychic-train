@@ -98,7 +98,9 @@ def render_proposal(rec: dict, runner) -> tuple[str, dict]:
     gt = p.get("google_trends")
     if gt:
         q = " (common word, qualified per T160)" if gt.get("ambiguous_name") else ""
-        lines.append(f'Google Trends: {gt["kind"]} "{clean(gt["value"])}"{q}, check: {v.get("trends_verdict") or "-"}')
+        t_state = v.get("trends_state")
+        check = "unconfirmed (optional)" if t_state == "unconfirmed" else (v.get("trends_verdict") or "-")
+        lines.append(f'Google Trends: {gt["kind"]} "{clean(gt["value"])}"{q}, check: {check}')
     else:
         lines.append("Google Trends: owner entry kept")
     lines.append(f"Wikipedia: {clean(p['wikipedia_title'])}, check: ok" if p.get("wikipedia_title") else "Wikipedia: none")
@@ -109,7 +111,7 @@ def render_proposal(rec: dict, runner) -> tuple[str, dict]:
     hid = runner.s.correspondence.get(p["primary_narrative"]["id"])
     lines.append(f"/narrative history: {hid}" if hid else
                  f"/narrative history: not tracked ({p['primary_narrative']['id']} has no history narrative)")
-    other = [f for f in flags if f.startswith(("normalized", "trends-unconfirmed"))] + list(v.get("dropped_parts", []))
+    other = [f for f in flags if f.startswith("normalized")] + list(v.get("dropped_parts", []))
     if other:
         lines.append("Flags: " + "; ".join(clean(x) for x in other))
     lines.append("Evidence:")
@@ -446,15 +448,6 @@ def _finalize(rec: dict, ctx: Ctx, cq: dict, primary: str, secondaries: list[str
                 "rejected_choice": {"primary": p["primary_narrative"]["id"],
                                     "secondaries": [s["id"] for s in p["secondary_narratives"]]},
                 "picked": {"primary": primary, "secondaries": secondaries}}
-    ctxv = runner.coin_context(rec["symbol"], rec.get("coingecko_id", ""), rec.get("name", ""))
-    trends = va.recheck_trends(rec["symbol"], rec.get("name", ""), p.get("google_trends"), ctxv)
-    if trends == "held":
-        st.transition(rec, "held", actor="owner", reason="owner pick; trends name not confirmed", now=now,
-                      telegram=_rotate(rec), decision=decision, held_since=st.now_iso(now))
-        runner.edit_outcome(rec, f"Proposal {rec['id']}: held: Trends name not confirmed; your pick is stored and "
-                                 f"applied once it is confirmed (needs-naming after {runner.s.trends_hold_days} days).")
-        _answer(ctx, cq["id"], "Held: Trends name not confirmed.")
-        return "held"
     st.transition(rec, "approved", actor="owner", reason="owner pick", now=now, telegram=_rotate(rec),
                   decision=decision)
     _answer(ctx, cq["id"], "Pick confirmed.")
@@ -467,16 +460,8 @@ def _command(text: str, ctx: Ctx) -> str:
     words = clean(text).split()
     cmd = words[0].lower().lstrip("/") if words else ""
     if cmd == "status":
-        recs = st.all_records()
-        counts: dict[str, int] = {}
-        for r in recs:
-            if r["state"] in st.OPEN:
-                counts[f"{r['kind']}:{r['state']}"] = counts.get(f"{r['kind']}:{r['state']}", 0) + 1
-        budget = runner.d.client.budget.summary() if runner.d.client is not None else {}
-        msg = (f"LLM onboarding: mode {runner.s.mode}{' (paused)' if st.paused() else ''}; open: "
-               + (", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "none")
-               + f"; calls today {budget.get('calls', 0)}/{runner.s.daily_call_budget}, neurons "
-                 f"{round(budget.get('neurons', 0))}/{runner.s.daily_neuron_cap}")
+        from api.data.attention import llm_onboarding_status as status_mod
+        msg = status_mod.build_status_for_runner(runner)
         _say(ctx, msg)
         return "status"
     if cmd in ("pause", "resume"):
@@ -487,9 +472,17 @@ def _command(text: str, ctx: Ctx) -> str:
         target = words[1]
         doc = st.requeued()
         if target.startswith("def:") and re.fullmatch(r"[a-z0-9-]{1,40}", target[4:]):
-            doc.setdefault("definition", {})[target[4:]] = st.now_iso(now)
+            nid = target[4:]
+            for r in st.records_for("definition", nid):
+                if "requeued" in st.TRANSITIONS.get(r["state"], ()):
+                    st.close_requeued(r, now, actor="owner")
+            doc.setdefault("definition", {})[nid] = st.now_iso(now)
         elif re.fullmatch(r"[A-Z0-9_]{1,24}", target.upper()):
-            doc.setdefault("coin", {})[target.upper()] = st.now_iso(now)
+            sym = target.upper()
+            for r in st.records_for("coin", sym):
+                if "requeued" in st.TRANSITIONS.get(r["state"], ()):
+                    st.close_requeued(r, now, actor="owner")
+            doc.setdefault("coin", {})[sym] = st.now_iso(now)
         else:
             _say(ctx, "Usage: requeue <SYMBOL> or requeue def:<narrative-id>")
             return "usage"

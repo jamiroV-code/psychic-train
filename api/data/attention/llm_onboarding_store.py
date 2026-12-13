@@ -17,15 +17,19 @@ from api.data.attention import onboarding_store
 
 KINDS = ("coin", "definition", "narrative-keyword")
 STATES = ("proposed", "invalid", "held", "needs_naming", "sent", "picking", "approved", "rejected", "expired",
-          "recorded_shadow", "applied", "failed")
+          "recorded_shadow", "applied", "failed", "requeued")
 TRANSITIONS = {
-    "proposed": {"invalid", "held", "sent", "expired"},
-    "held": {"proposed", "needs_naming", "approved", "sent"},
+    "proposed": {"invalid", "sent", "expired"},
+    "held": {"proposed", "requeued"},
+    "needs_naming": {"proposed", "requeued"},
     "sent": {"approved", "picking", "rejected", "expired"},
-    "picking": {"picking", "sent", "approved", "held", "rejected", "expired"},
+    "picking": {"picking", "sent", "approved", "rejected", "expired"},
     "approved": {"recorded_shadow", "applied", "failed"},
+    "failed": {"requeued"},
+    "rejected": {"requeued"},
+    "expired": {"requeued"},
 }
-TERMINAL = {"invalid", "rejected", "expired", "needs_naming", "applied", "recorded_shadow", "failed"}
+TERMINAL = {"invalid", "rejected", "expired", "needs_naming", "applied", "recorded_shadow", "failed", "requeued"}
 # FR-1: a coin with a proposal in one of these states gets no new proposal.
 BLOCKING = {"proposed", "held", "sent", "picking", "approved", "rejected", "applied", "recorded_shadow",
             "needs_naming", "failed"}
@@ -185,3 +189,8 @@ def requeued() -> dict:
 
 def set_requeued(doc: dict) -> None:
     ov._write_bytes(json.dumps(doc, sort_keys=True).encode("utf-8"), requeue_path())
+
+
+def close_requeued(rec: dict, now: datetime, actor: str = "owner") -> dict:
+    """Move an eligible record to the closed `requeued` state (DP-14, AC-A17)."""
+    return transition(rec, "requeued", actor=actor, reason="requeued by owner", now=now)

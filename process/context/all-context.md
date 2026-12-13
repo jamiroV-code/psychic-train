@@ -82,7 +82,7 @@ context-changelog.md (history).
 | charting work | `all-context.md`, architecture.md | `process/features/charting-indicators/_GUIDE.md` |
 | pair / cointegration work | `all-context.md` | `process/features/cointegration-screener/_GUIDE.md` |
 | regime or cycle work | `all-context.md` | `process/features/cycle-regime/_GUIDE.md` |
-| narrative / mindshare work | `all-context.md`, `data-sources/all-data-sources.md` | `process/features/narrative-mindshare/_GUIDE.md` |
+| narrative / mindshare work | `all-context.md`, `data-sources/all-data-sources.md` | `process/features/narrative-mindshare/_GUIDE.md`; slice A live-fix modules `llm_onboarding_{record,clock,status}.py`, `venue_{classifier,status,client}.py`, pass record `state/last_daily_pass.json`, venue status `attention/_status/spot_volume_last_run.json` (`venue_status`) |
 | creating a new plan | `all-context.md`, `planning/all-planning.md` | the example PRD that matches the plan size |
 | testing or verification | `all-context.md`, operating-instructions.md | `tests/all-tests.md` |
 | fresh checkout to populated cache / manual refresh runbook | `all-context.md` | `api/scripts/BOOTSTRAP.md` |

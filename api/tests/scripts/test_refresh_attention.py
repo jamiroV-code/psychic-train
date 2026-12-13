@@ -632,6 +632,12 @@ class TestClassifyStep:
         led_run(["--sources", "classify"], handler=cls_handler(calls))
         assert calls[0].endswith("/coins/b-1")
 
+@pytest.fixture(autouse=True)
+def _isolate_wikimedia_gate(monkeypatch):
+    from api.data.attention import http_retry, wikipedia
+    monkeypatch.setattr(wikipedia, "PACER", http_retry.Pacer(0))
+
+
 @pytest.mark.usefixtures("no_net")
 class TestResolveStep:
     def setup_coin(self, symbol="ZZNEW", name="New Coin"):
@@ -644,7 +650,8 @@ class TestResolveStep:
         def handler(request):
             if "wikimedia" in str(request.url):
                 return httpx.Response(200, json=wiki_payload(100))
-            return httpx.Response(200, json={"title": "New Coin", "type": "standard",
+            return httpx.Response(200, json={"titles": {"canonical": "New_Coin", "normalized": "New Coin"},
+                                           "type": "standard",
                                            "extract": "New Coin is a cryptocurrency."})
         assert led_run(["--sources", "resolve_wiki"], handler=handler) == 0
         assert ob.read_json("wiki_articles_auto.json")["entries"]["ZZNEW"]["title"] == "New Coin"
@@ -652,16 +659,41 @@ class TestResolveStep:
         assert {e["source"] for e in ob.read_log(TODAY.isoformat())["entries"]} == {"wikipedia", "reddit_x"}
         assert "New Coin" not in capsys.readouterr().out
 
+    def test_resolver_unavailable_pageviews_read_unavailable_not_zero(self, isolated_cache):
+        self.setup_coin()
+        def handler(request):
+            if "wikimedia" in str(request.url):
+                return httpx.Response(200, json={"unexpected": []})
+            return httpx.Response(200, json={"titles": {"canonical": "New_Coin", "normalized": "New Coin"},
+                                           "type": "standard",
+                                           "extract": "New Coin is a cryptocurrency."})
+        led_run(["--sources", "resolve_wiki"], handler=handler)
+        reason = ob.read_json("pending.json")["coins"]["ZZNEW"]["wikipedia"]["reason"]
+        assert reason == "pageviews unavailable; retry next run"
+        assert "pageviews 0 of" not in reason
+
     def test_wiki_redirect_waits_without_overlay(self, isolated_cache):
+        self.setup_coin(name="New Brand")
+        def handler(request):
+            if "wikimedia" in str(request.url):
+                return httpx.Response(200, json=wiki_payload(100))
+            return httpx.Response(200, json={"titles": {"canonical": "Other_Brand", "normalized": "Other Brand"},
+                                           "type": "standard", "description": "band",
+                                           "extract": "New Brand is a rock band."})
+        led_run(["--sources", "resolve_wiki"], handler=handler)
+        assert "ZZNEW" not in ob.read_json("wiki_articles_auto.json")["entries"]
+        assert ob.read_json("pending.json")["coins"]["ZZNEW"]["wikipedia"]["reason"] == "no crypto terms"
+
+    def test_wiki_redirect_to_crypto_page_applies_and_names_the_target(self, isolated_cache):
         self.setup_coin()
         def handler(request):
             if "wikimedia" in str(request.url):
                 return httpx.Response(200, json=wiki_payload(100))
-            return httpx.Response(200, json={"title": "Other Coin", "type": "standard",
+            return httpx.Response(200, json={"titles": {"canonical": "Other_Coin", "normalized": "Other Coin"},
+                                           "type": "standard", "description": "cryptocurrency",
                                            "extract": "New Coin is a cryptocurrency."})
         led_run(["--sources", "resolve_wiki"], handler=handler)
-        assert "ZZNEW" not in ob.read_json("wiki_articles_auto.json")["entries"]
-        assert ob.read_json("pending.json")["coins"]["ZZNEW"]["wikipedia"]["reason"] == "redirect to another title"
+        assert ob.read_json("wiki_articles_auto.json")["entries"]["ZZNEW"]["title"] == "Other Coin"
 
     def test_strict_trends_applies_with_stored_volume_and_logs(self, isolated_cache, monkeypatch):
         from api.data.attention import onboarding_sources as src

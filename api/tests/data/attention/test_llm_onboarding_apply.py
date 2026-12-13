@@ -187,14 +187,16 @@ def test_stranded_approved_is_finished_once_by_sweep():
     st.transition(rec, "approved", actor="owner", reason="approve", now=r.now(),
                   decision={"action": "approve", "at": st.now_iso(r.now()), "reason_code": None,
                             "reason_text": None, "rejected_choice": None, "picked": None})
-    r.sweep(type("R", (), {"sent": []})())                # crash happened before apply
+    from api.data.attention.llm_onboarding_run import PassResult
+    r.sweep(PassResult())                # crash happened before apply
     done = st.load(rec["id"])
     assert done["state"] == "applied"
-    r.sweep(type("R", (), {"sent": []})())
+    r.sweep(PassResult())
     assert st.load(rec["id"])["history"] == done["history"]   # applied exactly once
 
 
 def test_apply_exception_ends_failed_with_one_alert(monkeypatch):
+    from api.data.attention.llm_onboarding_run import PassResult
     alerts = []
     r = f.runner("live", api=f.FakeApi(), alerts=alerts)
     rec = f.sent_coin(r)
@@ -204,6 +206,57 @@ def test_apply_exception_ends_failed_with_one_alert(monkeypatch):
     monkeypatch.setattr(r, "apply_decision", boom)
     assert f.press(r, rec, "a") == "approved"
     assert st.load(rec["id"])["state"] == "failed"
-    r.sweep(type("R", (), {"sent": []})())
+    r.sweep(PassResult())
     assert st.load(rec["id"])["state"] == "failed"
     assert len([a for a in alerts if "Apply failed" in a]) == 1
+
+
+# --- apply Trends precondition relaxation & apply-time re-check (WP3 step 28, SG-1, AC-A5) ------------------------
+
+def test_apply_without_trends_keyword_succeeds_and_reports():
+    f.approve_definitions("layer-1", "defi")
+    api = f.FakeApi()
+    r = f.runner("live", api=api, trends="untested")
+    rec = f.sent_coin(r)
+    assert f.press(r, rec, "a") == "approved"
+    done = st.load(rec["id"])
+    assert done["state"] == "applied"
+    applied_files = {x["name"] for x in done["apply"]["files"]}
+    assert ov.TRENDS not in applied_files
+    assert any("Trends not confirmed at apply" in n for n in done["apply"]["notes"])
+
+
+def test_apply_confirmed_name_writes_keyword():
+    f.approve_definitions("layer-1", "defi")
+    api = f.FakeApi()
+    r = f.runner("live", api=api, trends="use-term")
+    rec = f.sent_coin(r)
+    assert f.press(r, rec, "a") == "approved"
+    done = st.load(rec["id"])
+    assert done["state"] == "applied"
+    applied_files = {x["name"] for x in done["apply"]["files"]}
+    assert ov.TRENDS in applied_files
+    tr = ov.read_approved(ov.TRENDS)
+    assert tr["entries"][f.SYM]["term"] == "qqqx crypto"
+
+
+def test_apply_duplicate_trends_name_at_apply_time_is_reported_not_written():
+    f.approve_definitions("layer-1", "defi")
+    # Another coin already claimed "qqqx crypto" in the overlay between proposal and apply
+    tr_doc = ov.empty(ov.TRENDS)
+    tr_doc["entries"]["OTHER"] = {"term": "qqqx crypto", "label": "Other", "source": "test", "resolved_at": "2026-12-01"}
+    assert ov.apply_all({ov.TRENDS: tr_doc}).ok
+    api = f.FakeApi()
+    r = f.runner("live", api=api, trends="use-term")
+    rec = f.sent_coin(r)
+    assert f.press(r, rec, "a") == "approved"
+    done = st.load(rec["id"])
+    assert done["state"] == "applied"
+    applied_files = {x["name"] for x in done["apply"]["files"]}
+    assert ov.TRENDS not in applied_files
+    assert any("Trends not confirmed at apply" in n for n in done["apply"]["notes"])
+
+
+def test_apply_file_order_unchanged():
+    assert ov.FILES == (ov.DEFINITIONS, ov.DISCOVERY, ov.HISTORY, ov.TRENDS, ov.WIKI, ov.QUERIES)
+

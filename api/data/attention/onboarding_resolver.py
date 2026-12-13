@@ -53,14 +53,26 @@ def first_sentence(extract: str) -> str:
     return m.group(1) if m else extract.strip()
 
 
+_PAREN_TAIL_RE = re.compile(r"\s*\([^)]*\)\s*$")
+
+
+def _strip_parenthetical(name: str) -> str:
+    stripped = _PAREN_TAIL_RE.sub("", name).strip()
+    return stripped or name
+
+
 # --- Wikipedia ---
 
-def wiki_verdict(symbol: str, name: str | None, page: dict | None, *, taken: dict[str, str], pageview_days: int,
-                 min_days: int) -> Verdict:
+def wiki_verdict(symbol: str, name: str | None, page: dict | None, *, taken: dict[str, str],
+                 pageview_days: int | None, min_days: int, fetch_state: str = "ok") -> Verdict:
     """`taken`: casefolded title -> symbol over the owner file and the overlay."""
     if not name:
         return Verdict("none", reason="no name in the snapshot")
     if page is None:
+        if fetch_state == "capped":
+            return Verdict("pending", reason="rate limited; retry next run")
+        if fetch_state in ("unavailable", "gate_closed"):
+            return Verdict("none", reason="request failed")
         return Verdict("none", reason="no article for the name")
     canonical, cand = _norm_title(page.get("canonical", "")), _norm_title(name)
     ev = {"candidate": cand, "title": canonical, "type": page.get("type"),
@@ -69,15 +81,17 @@ def wiki_verdict(symbol: str, name: str | None, page: dict | None, *, taken: dic
         return Verdict("pending", reason="disambiguation page", evidence=ev)
     if page.get("type") != "standard":
         return Verdict("none", reason="not an article", evidence=ev)
-    if canonical != cand:
-        return Verdict("pending", reason="redirect to another title", evidence=ev)
-    if not (_word(ev["first_sentence"], name) or _word(ev["first_sentence"], symbol)):
+    match_name = _strip_parenthetical(name)
+    if not (_word(ev["first_sentence"], name) or _word(ev["first_sentence"], match_name)
+            or _word(ev["first_sentence"], symbol)):
         return Verdict("pending", reason="name not in the first sentence", evidence=ev)
     if not CRYPTO_TERMS.search(f"{page.get('description', '')} {page.get('extract', '')}"):
         return Verdict("pending", reason="no crypto terms", evidence=ev)
     other = taken.get(title_key(canonical))
     if other and other != symbol:
         return Verdict("pending", reason=f"title already assigned to {other}", evidence=ev)
+    if pageview_days is None:
+        return Verdict("pending", reason="pageviews unavailable; retry next run", evidence=ev)
     if pageview_days < min_days:
         return Verdict("pending", reason=f"pageviews {pageview_days} of {min_days} days", evidence=ev)
     return Verdict("applied", {"title": canonical}, evidence=ev)

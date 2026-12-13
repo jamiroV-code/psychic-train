@@ -1,0 +1,6 @@
+{
+  "type": "standard",
+  "titles": {"canonical": "Aptos_(blockchain)", "normalized": "Aptos (blockchain)"},
+  "description": "Layer 1 blockchain network",
+  "extract": "Aptos is a Layer 1 proof-of-stake blockchain developed using the Move programming language."
+}

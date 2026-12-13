@@ -73,6 +73,39 @@ def test_pageview_days():
     assert osrc.fetch_pageview_days("FOO", "Foo", client=c, today=TODAY, sleep=lambda s: None) == (0, "capped")
 
 
+def test_pageview_200_wrong_shape_is_unavailable_not_zero():
+    # Summary 200 without type or titles -> unavailable
+    no_type = client_for(lambda r: httpx.Response(200, json={"titles": {"normalized": "Foo"}, "extract": "Foo"}))
+    assert osrc.fetch_wiki_page("Foo", client=no_type) == (None, "unavailable")
+    no_titles = client_for(lambda r: httpx.Response(200, json={"type": "standard", "title": "Foo", "extract": "Foo"}))
+    assert osrc.fetch_wiki_page("Foo", client=no_titles) == (None, "unavailable")
+    # Pageviews 200 without items -> (None, "unavailable"), never (0, ...)
+    c_pv = client_for(lambda r: httpx.Response(200, json={"unexpected": []}))
+    assert osrc.fetch_pageview_days("FOO", "Foo", client=c_pv, today=TODAY, sleep=lambda s: None) == (None, "unavailable")
+
+
+def test_fetch_wiki_page_follows_a_redirect_on_a_non_following_client():
+    def h(r):
+        if "Old_Name" in str(r.url):
+            return httpx.Response(301, headers={"Location": "https://en.wikipedia.org/api/rest_v1/page/summary/New_Name"})
+        return httpx.Response(200, json=summary("New Name"))
+
+    with httpx.Client(transport=httpx.MockTransport(h), follow_redirects=False) as c:
+        page, state = osrc.fetch_wiki_page("Old Name", client=c, sleep=lambda s: None)
+    assert state == "ok" and page["canonical"] == "New Name"
+
+
+def test_get_with_retry_default_does_not_follow_redirects():
+    from api.data.attention import http_retry
+
+    def h(r):
+        return httpx.Response(301, headers={"Location": "https://example.test/target"})
+
+    with httpx.Client(transport=httpx.MockTransport(h), follow_redirects=False) as c:
+        resp = http_retry.get_with_retry(c, "https://example.test/start", sleep=lambda s: None, retries=0, base=1.0, timeout=5.0)
+    assert resp.status_code == 301
+
+
 def test_identity_needs_overlapping_volume():
     days = [date(2026, 6, 1) + timedelta(days=i) for i in range(90)]
     pts = [(d, float(10 + i + (i % 3))) for i, d in enumerate(days)]

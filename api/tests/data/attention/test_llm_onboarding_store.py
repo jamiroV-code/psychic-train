@@ -90,3 +90,41 @@ def test_pause_and_requeue_flags():
     assert st.paused()
     st.set_requeued({"coin": {"QQQX": "2026-12-08T00:00:00Z"}})
     assert st.requeued()["coin"]["QQQX"]
+
+
+# --- requeued state (WP3 step 30, AC-A17) -------------------------------------------------------------------------
+
+def test_requeued_is_terminal_and_not_blocking():
+    assert "requeued" in st.STATES
+    assert "requeued" in st.TERMINAL
+    assert "requeued" not in st.BLOCKING
+    assert "requeued" not in st.OPEN
+
+
+@pytest.mark.parametrize("state", ["failed", "rejected", "expired", "held", "needs_naming"])
+def test_requeue_transitions_from_each_open_state(state):
+    rec = f.legacy_record(state, created=f.NOON)
+    closed = st.close_requeued(rec, f.NOON + timedelta(minutes=5), actor="owner")
+    assert closed["state"] == "requeued"
+    assert st.load(rec["id"])["state"] == "requeued"
+    assert st.load(rec["id"])["history"][-1]["state"] == "requeued"
+
+
+def test_held_and_needs_naming_still_load():
+    r_held = f.legacy_record("held", symbol="HLD1", created=f.NOON)
+    r_nn = f.legacy_record("needs_naming", symbol="NNM1", created=f.NOON)
+    assert st.load(r_held["id"])["state"] == "held"
+    assert st.load(r_nn["id"])["state"] == "needs_naming"
+
+
+def test_no_transition_value_contains_held_or_needs_naming():
+    for src, targets in st.TRANSITIONS.items():
+        assert "held" not in targets, f"{src} -> held still allowed"
+        assert "needs_naming" not in targets, f"{src} -> needs_naming still allowed"
+
+
+def test_held_and_needs_naming_lead_only_to_proposed_or_requeued():
+    assert st.TRANSITIONS["held"] == {"proposed", "requeued"}
+    assert st.TRANSITIONS["needs_naming"] == {"proposed", "requeued"}
+
+

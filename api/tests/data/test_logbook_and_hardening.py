@@ -1137,3 +1137,596 @@ def test_resolve_alert_survives_corrupt_last_payload_json(isolated_cache):
     assert len(sent) == 1 and "[RECOVERED] dataset:corrupt_test" in sent[0]
     row = notifier._get_alert_row("dataset:corrupt_test")
     assert row is not None and row["state"] == "inactive"
+
+
+# ---------------------------------------------------------------------------
+# 4. Venue job: pacing, day-scoped facts, bounded retry/stop (WP7 step 56, AC-A10..AC-A12)
+# ---------------------------------------------------------------------------
+
+def _sv_day():
+    from datetime import date
+    return date(2026, 10, 31)
+
+
+def test_venue_job_runs_sequentially_with_real_pacing(isolated_cache, monkeypatch):
+    from api.data.attention import defillama
+    from api.tests.data import test_spot_volume as tsv
+
+    monkeypatch.setattr(defillama, "_directory_cache", None)
+    monkeypatch.setattr(defillama, "_ids_cache", {"BTC": "bitcoin"})
+    sleeps: list[float] = []
+    with httpx.Client(transport=httpx.MockTransport(tsv._handler)) as c:
+        spot_volume_refresh.refresh_once(["BTC"], today=_sv_day(), client=c, sleep=sleeps.append)
+    assert sleeps == [pace for _, (_, _, pace) in spot_volume_refresh.SOURCES.items()]
+
+
+def test_not_listed_is_remembered_for_the_utc_day(isolated_cache, monkeypatch):
+    from api.data.attention import defillama, venue_status as vs
+    from api.tests.data import test_spot_volume as tsv
+
+    monkeypatch.setattr(defillama, "_directory_cache", None)
+    monkeypatch.setattr(defillama, "_ids_cache", {})
+    calls = []
+
+    def h(req):
+        calls.append(req.url.host)
+        return tsv._handler(req)
+
+    with httpx.Client(transport=httpx.MockTransport(h)) as c:
+        r1 = spot_volume_refresh.refresh_once(["NOPE"], today=_sv_day(), client=c, sleep=lambda s: None)
+        assert r1["binance"]["fact"] == 1 and r1["kraken"]["fact"] == 1
+        assert vs.facts_path("binance").is_file()
+        calls.clear()
+        r2 = spot_volume_refresh.refresh_once(["NOPE"], today=_sv_day(), client=c, sleep=lambda s: None)
+        assert r2["binance"]["fact"] == 1 and r2["kraken"]["fact"] == 1
+        assert calls == []
+
+
+def test_no_protocol_and_empty_are_remembered_for_the_utc_day(isolated_cache, monkeypatch):
+    from api.data.attention import defillama
+    from api.data.attention.types import SourceSeries
+
+    called = []
+
+    def fake_fetch(sym, client, today):
+        called.append(sym)
+        reason = "no protocol" if sym == "NOPROTO" else "empty response"
+        return SourceSeries("defillama", sym, [], "unavailable", reason)
+
+    monkeypatch.setattr(spot_volume_refresh, "SOURCES", {"defillama": (fake_fetch, defillama.SOURCE, 0.3)})
+    with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))) as c:
+        r1 = spot_volume_refresh.refresh_once(["NOPROTO", "EMPTY"], today=_sv_day(), client=c, sleep=lambda s: None)
+        assert r1["defillama"]["fact"] == 2 and called == ["NOPROTO", "EMPTY"]
+        called.clear()
+        r2 = spot_volume_refresh.refresh_once(["NOPROTO", "EMPTY"], today=_sv_day(), client=c, sleep=lambda s: None)
+        assert r2["defillama"]["fact"] == 2 and called == []
+
+
+def test_remembered_fact_not_fetched_again_same_day(isolated_cache, monkeypatch):
+    from api.data.attention.types import SourceSeries
+
+    called = []
+
+    def fake_fetch(sym, client, today):
+        called.append(sym)
+        return SourceSeries("exchange_volume", sym, [], "unavailable", "not listed")
+
+    monkeypatch.setattr(spot_volume_refresh, "SOURCES", {"binance": (fake_fetch, "exchange_volume", 0.1)})
+    with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))) as c:
+        spot_volume_refresh.refresh_once(["ZZZ"], today=_sv_day(), client=c, sleep=lambda s: None)
+        assert called == ["ZZZ"]
+        called.clear()
+        r2 = spot_volume_refresh.refresh_once(["ZZZ"], today=_sv_day(), client=c, sleep=lambda s: None)
+        assert called == [] and r2["binance"]["fact"] == 1
+
+
+def test_facts_expire_at_utc_midnight(isolated_cache, monkeypatch):
+    from api.data.attention.types import SourceSeries
+
+    called = []
+
+    def fake_fetch(sym, client, today):
+        called.append((sym, today))
+        return SourceSeries("exchange_volume", sym, [], "unavailable", "not listed")
+
+    monkeypatch.setattr(spot_volume_refresh, "SOURCES", {"binance": (fake_fetch, "exchange_volume", 0.1)})
+    d1 = _sv_day()
+    d2 = d1 + timedelta(days=1)
+    with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))) as c:
+        spot_volume_refresh.refresh_once(["ZZZ"], today=d1, client=c, sleep=lambda s: None)
+        spot_volume_refresh.refresh_once(["ZZZ"], today=d1, client=c, sleep=lambda s: None)
+        assert len(called) == 1
+        spot_volume_refresh.refresh_once(["ZZZ"], today=d2, client=c, sleep=lambda s: None)
+        assert len(called) == 2 and called[-1] == ("ZZZ", d2)
+
+
+def test_in_run_backoff_is_bounded(isolated_cache, monkeypatch):
+    from api.data.attention import venue_status as vs
+    from api.data.attention.types import SourceSeries
+
+    # 1. Kraken rate-limited: one wait of KRAKEN_RATE_LIMIT_BACKOFF_SECONDS (5s) + one retry, then venue stops
+    k_calls = []
+
+    def fake_kraken(sym, client, today):
+        k_calls.append(sym)
+        return SourceSeries("kraken_volume", sym, [], "unavailable", "rate-limited: EAPI:Rate limit exceeded")
+
+    # 2. Binance 429: stops immediately, no retry, no extra backoff
+    b_calls = []
+
+    def fake_binance(sym, client, today):
+        b_calls.append(sym)
+        return SourceSeries("exchange_volume", sym, [], "unavailable", "fetch-failed: HTTPStatusError HTTP 429")
+
+    # 3. Coinbase 503: up to 2 retries waiting 1s and 2s, then coin-level failure
+    cb_calls = []
+
+    def fake_coinbase(sym, client, today):
+        cb_calls.append(sym)
+        return SourceSeries("coinbase_volume", sym, [], "unavailable", "fetch-failed: HTTPStatusError HTTP 503")
+
+    monkeypatch.setattr(spot_volume_refresh, "SOURCES", {
+        "kraken": (fake_kraken, "kraken_volume", 1.2),
+        "binance": (fake_binance, "exchange_volume", 0.1),
+        "coinbase": (fake_coinbase, "coinbase_volume", 0.2),
+    })
+    sleeps: list[float] = []
+    report = vs.VenueReport()
+    with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))) as c:
+        out = spot_volume_refresh.refresh_once(["A", "B"], today=_sv_day(), client=c, sleep=sleeps.append, report=report)
+
+    assert k_calls == ["A", "A"]  # 1 initial + 1 retry after 5s backoff, then stopped (B not asked)
+    assert spot_volume_refresh.KRAKEN_RATE_LIMIT_BACKOFF_SECONDS in sleeps
+    assert out["kraken"]["failed"] == 1 and report.for_venue("kraken").attempted == 1
+    assert report.for_venue("kraken").stopped is True and report.for_venue("kraken").stop_cause == "rate limited"
+
+    assert b_calls == ["A"]  # stopped at once, no retry, B not asked
+    assert out["binance"]["failed"] == 1 and report.for_venue("binance").attempted == 1
+    assert report.for_venue("binance").stopped is True
+
+    assert cb_calls == ["A", "A", "A", "B", "B", "B"]  # 1 + 2 retries per coin (1s, 2s)
+    assert 1.0 in sleeps and 2.0 in sleeps
+    assert out["coinbase"]["failed"] == 2 and report.for_venue("coinbase").attempted == 2
+
+
+def test_rate_limited_venue_stops_for_the_run(isolated_cache, monkeypatch):
+    from api.data.attention import venue_status as vs
+    from api.data.attention.types import SourceSeries
+
+    seen = {"binance": [], "coinbase": []}
+
+    def b451(sym, client, today):
+        seen["binance"].append(sym)
+        return SourceSeries("exchange_volume", sym, [], "unavailable", "fetch-failed: HTTPStatusError HTTP 451")
+
+    def cb429(sym, client, today):
+        seen["coinbase"].append(sym)
+        return SourceSeries("coinbase_volume", sym, [], "unavailable", "fetch-failed: HTTPStatusError HTTP 429")
+
+    monkeypatch.setattr(spot_volume_refresh, "SOURCES", {
+        "binance": (b451, "exchange_volume", 0.1),
+        "coinbase": (cb429, "coinbase_volume", 0.2),
+    })
+    report = vs.VenueReport()
+    with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))) as c:
+        out = spot_volume_refresh.refresh_once(["A", "B", "C"], today=_sv_day(), client=c, sleep=lambda s: None, report=report)
+
+    assert seen["binance"] == ["A"]
+    assert out["binance"] == {"written": 0, "ok": 0, "skipped": 0, "fact": 0, "failed": 1}
+    assert report.for_venue("binance").attempted == 1 and report.for_venue("binance").stop_cause == "blocked"
+    assert seen["coinbase"] == ["A"]
+    assert out["coinbase"] == {"written": 0, "ok": 0, "skipped": 0, "fact": 0, "failed": 1}
+    assert report.for_venue("coinbase").attempted == 1 and report.for_venue("coinbase").stop_cause == "rate limited"
+
+
+def test_three_consecutive_network_failures_stop_the_venue(isolated_cache, monkeypatch):
+    from api.data.attention import venue_status as vs
+    from api.data.attention.types import SourceSeries
+
+    asked: list[str] = []
+
+    def fake_fetch(sym, client, today):
+        asked.append(sym)
+        if sym == "OK1":
+            return SourceSeries("exchange_volume", sym, [], "unavailable", "not listed")  # resets consecutive count
+        return SourceSeries("exchange_volume", sym, [], "unavailable", "fetch-failed: ConnectTimeout")
+
+    monkeypatch.setattr(spot_volume_refresh, "SOURCES", {"binance": (fake_fetch, "exchange_volume", 0.1)})
+    report = vs.VenueReport()
+    with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))) as c:
+        # F1, F2 (2 failures), OK1 (resets), F3, F4, F5 (3 consecutive -> stops), F6 (never asked)
+        out = spot_volume_refresh.refresh_once(
+            ["F1", "F2", "OK1", "F3", "F4", "F5", "F6"], today=_sv_day(), client=c, sleep=lambda s: None, report=report
+        )
+    assert "F6" not in asked
+    assert out["binance"]["failed"] == 5 and out["binance"]["fact"] == 1
+    assert report.for_venue("binance").attempted == 6
+    assert report.for_venue("binance").stopped is True
+    assert report.for_venue("binance").stop_cause == "network errors"
+
+
+def test_defillama_429_counts_as_fact_for_the_run_but_is_not_remembered(isolated_cache, monkeypatch):
+    from api.data.attention.types import SourceSeries
+
+    calls = []
+
+    def dl429(sym, client, today):
+        calls.append(sym)
+        return SourceSeries("defillama", sym, [], "unavailable", "fetch-failed: HTTPStatusError HTTP 429")
+
+    monkeypatch.setattr(spot_volume_refresh, "SOURCES", {"defillama": (dl429, "defillama", 0.3)})
+    with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))) as c:
+        r1 = spot_volume_refresh.refresh_once(["BTC"], today=_sv_day(), client=c, sleep=lambda s: None)
+        r2 = spot_volume_refresh.refresh_once(["BTC"], today=_sv_day(), client=c, sleep=lambda s: None)
+    assert r1["defillama"]["fact"] == 1 and r2["defillama"]["fact"] == 1
+    assert calls == ["BTC", "BTC"]  # NOT remembered for the day
+
+
+def test_defillama_protocols_level_4xx_is_not_remembered_for_the_day(isolated_cache, monkeypatch):
+    from api.data.attention.types import SourceSeries
+
+    calls = []
+
+    def dl403(sym, client, today):
+        calls.append(sym)
+        return SourceSeries("defillama", sym, [], "unavailable", "fetch-failed: HTTPStatusError HTTP 403")
+
+    monkeypatch.setattr(spot_volume_refresh, "SOURCES", {"defillama": (dl403, "defillama", 0.3)})
+    with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))) as c:
+        r1 = spot_volume_refresh.refresh_once(["BTC"], today=_sv_day(), client=c, sleep=lambda s: None)
+        r2 = spot_volume_refresh.refresh_once(["BTC"], today=_sv_day(), client=c, sleep=lambda s: None)
+    assert r1["defillama"]["fact"] == 1 and r2["defillama"]["fact"] == 1
+    assert calls == ["BTC", "BTC"]
+
+
+def test_facts_file_is_written_into_a_fresh_status_folder(isolated_cache, monkeypatch):
+    from api.data.attention import venue_status as vs
+    from api.data.attention.types import SourceSeries
+
+    assert not vs.status_dir().exists()
+    monkeypatch.setattr(
+        spot_volume_refresh,
+        "SOURCES",
+        {"binance": (lambda sym, client, today: SourceSeries("exchange_volume", sym, [], "unavailable", "not listed"),
+                     "exchange_volume", 0.1)},
+    )
+    with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))) as c:
+        spot_volume_refresh.refresh_once(["NOPE"], today=_sv_day(), client=c, sleep=lambda s: None)
+    assert vs.facts_path("binance").is_file()
+
+
+def test_facts_write_failure_does_not_change_the_counts(isolated_cache, monkeypatch):
+    from api.data import cache as cache_mod
+    from api.data.attention.types import SourceSeries
+
+    monkeypatch.setattr(
+        spot_volume_refresh,
+        "SOURCES",
+        {"binance": (lambda sym, client, today: SourceSeries("exchange_volume", sym, [], "unavailable", "not listed"),
+                     "exchange_volume", 0.1)},
+    )
+    with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))) as c:
+        expected = spot_volume_refresh.refresh_once(["NOPE"], today=_sv_day(), client=c, sleep=lambda s: None)
+
+    write_calls = []
+
+    def boom(obj, path):
+        write_calls.append(path)
+        raise OSError("disk full")
+
+    monkeypatch.setattr(cache_mod, "_atomic_write_json", boom)
+    with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))) as c:
+        actual = spot_volume_refresh.refresh_once(["OTHER"], today=_sv_day(), client=c, sleep=lambda s: None)
+    assert write_calls, "facts write must have been attempted"
+    assert actual == expected
+
+
+# ---------------------------------------------------------------------------
+# 5. Supervisor adapter run_attention_discovery five-branch result (WP7 step 58, AC-A10..AC-A12, OT-12)
+# ---------------------------------------------------------------------------
+
+def _att_ctx(now: datetime | None = None):
+    ts = now or datetime(2026, 12, 8, 8, 0, tzinfo=timezone.utc)
+    return JobContext(
+        dataset_id="attention_discovery",
+        spec=REGISTRY.get("attention_discovery"),
+        store=SupervisorStore(),
+        now_utc=ts,
+    )
+
+
+def _mock_refresh(monkeypatch, counts: dict, details: dict | None = None, *, symbols=("BTC", "ETH")):
+    monkeypatch.setattr(spot_volume_refresh, "_default_symbols", lambda: list(symbols))
+
+    def fake_refresh(syms, *, today, client, sleep, stopping=None, report=None):
+        if report is not None and details:
+            for venue, kw in details.items():
+                det = report.for_venue(venue)
+                det.attempted = kw.get("attempted", 0)
+                det.stopped = kw.get("stopped", False)
+                det.stop_cause = kw.get("stop_cause")
+                for s in kw.get("samples", []):
+                    det.add_sample(s["coin"], s["reason"])
+        return counts
+
+    monkeypatch.setattr(spot_volume_refresh, "refresh_once", fake_refresh)
+
+
+def test_only_single_coin_failures_end_in_warning_naming_them(isolated_cache, monkeypatch):
+    _mock_refresh(
+        monkeypatch,
+        counts={
+            "binance": {"written": 100, "ok": 1, "skipped": 0, "fact": 0, "failed": 1},
+            "kraken": {"written": 200, "ok": 2, "skipped": 0, "fact": 0, "failed": 0},
+        },
+        details={
+            "binance": {"attempted": 2, "stopped": False},
+            "kraken": {"attempted": 2, "stopped": False},
+        },
+    )
+    res = supervisor_adapters.run_attention_discovery(_att_ctx())
+    assert res.status == "warning"
+    assert res.reason == "binance: 1 coin"
+
+
+def test_coin_level_failure_sets_next_attempt_to_next_daily_slot(isolated_cache, monkeypatch):
+    now = datetime(2026, 12, 8, 8, 0, tzinfo=timezone.utc)
+    _mock_refresh(
+        monkeypatch,
+        counts={
+            "binance": {"written": 100, "ok": 1, "skipped": 0, "fact": 0, "failed": 1},
+            "kraken": {"written": 100, "ok": 1, "skipped": 0, "fact": 0, "failed": 0},
+        },
+        details={"binance": {"attempted": 2}, "kraken": {"attempted": 1}},
+    )
+    res = supervisor_adapters.run_attention_discovery(_att_ctx(now))
+    assert res.status == "warning"
+    assert res.next_attempt_utc == spot_volume_refresh.next_run_after(now, retry=False)
+
+
+def test_venue_wide_failure_with_another_venue_ok_is_unavailable_without_breaker(isolated_cache, monkeypatch):
+    _mock_refresh(
+        monkeypatch,
+        counts={
+            "binance": {"written": 100, "ok": 2, "skipped": 0, "fact": 0, "failed": 0},
+            "kraken": {"written": 0, "ok": 0, "skipped": 0, "fact": 0, "failed": 1},
+        },
+        details={
+            "binance": {"attempted": 2, "stopped": False},
+            "kraken": {"attempted": 1, "stopped": True, "stop_cause": "rate limited"},
+        },
+    )
+    res = supervisor_adapters.run_attention_discovery(_att_ctx())
+    assert res.status == "unavailable"
+    assert res.error_code == "network_error"
+    assert res.skip_breaker is True
+    assert res.next_attempt_utc is None
+    assert "kraken: 1 coin, rate limited" in (res.reason or "")
+
+
+def test_nothing_succeeded_and_something_failed_is_unavailable_network_error(isolated_cache, monkeypatch):
+    _mock_refresh(
+        monkeypatch,
+        counts={
+            "binance": {"written": 0, "ok": 0, "skipped": 0, "fact": 0, "failed": 2},
+            "kraken": {"written": 0, "ok": 0, "skipped": 0, "fact": 0, "failed": 2},
+        },
+        details={
+            "binance": {"attempted": 2, "stopped": False},
+            "kraken": {"attempted": 2, "stopped": False},
+        },
+    )
+    res = supervisor_adapters.run_attention_discovery(_att_ctx())
+    assert res.status == "unavailable"
+    assert res.error_code == "network_error"
+    assert res.skip_breaker is False
+    assert res.reason == "network_error (binance: 2 coins, kraken: 2 coins)"
+
+
+def test_clean_run_is_current(isolated_cache, monkeypatch):
+    _mock_refresh(
+        monkeypatch,
+        counts={"binance": {"written": 100, "ok": 2, "skipped": 0, "fact": 0, "failed": 0}},
+        details={"binance": {"attempted": 2}},
+    )
+    res = supervisor_adapters.run_attention_discovery(_att_ctx())
+    assert res.status == "current"
+
+
+def test_warning_reason_names_each_failing_venue_with_count(isolated_cache, monkeypatch):
+    _mock_refresh(
+        monkeypatch,
+        counts={
+            "binance": {"written": 100, "ok": 1, "skipped": 0, "fact": 0, "failed": 1},
+            "kraken": {"written": 100, "ok": 1, "skipped": 0, "fact": 0, "failed": 2},
+            "coinbase": {"written": 100, "ok": 2, "skipped": 0, "fact": 0, "failed": 0},
+        },
+        details={
+            "binance": {"attempted": 2},
+            "kraken": {"attempted": 3},
+            "coinbase": {"attempted": 2},
+        },
+    )
+    res = supervisor_adapters.run_attention_discovery(_att_ctx())
+    assert res.status == "warning"
+    assert res.reason == "binance: 1 coin, kraken: 2 coins"
+
+
+def test_branch_order_nothing_succeeded_then_venue_wide_then_coin_level_then_no_venue_data_then_current(isolated_cache, monkeypatch):
+    # Branch 1: nothing succeeded + something failed -> unavailable (breaker active)
+    _mock_refresh(
+        monkeypatch,
+        counts={"binance": {"written": 0, "ok": 0, "skipped": 0, "fact": 0, "failed": 1}},
+        details={"binance": {"attempted": 1, "stopped": True, "stop_cause": "blocked"}},
+    )
+    r1 = supervisor_adapters.run_attention_discovery(_att_ctx())
+    assert r1.status == "unavailable" and r1.skip_breaker is False and "binance: 1 coin" in r1.reason
+
+    # Branch 2: some succeeded + venue-wide failure -> unavailable (skip_breaker=True)
+    _mock_refresh(
+        monkeypatch,
+        counts={
+            "binance": {"written": 100, "ok": 1, "skipped": 0, "fact": 0, "failed": 0},
+            "kraken": {"written": 0, "ok": 0, "skipped": 0, "fact": 0, "failed": 2},
+        },
+        details={"binance": {"attempted": 1}, "kraken": {"attempted": 2}},
+    )
+    r2 = supervisor_adapters.run_attention_discovery(_att_ctx())
+    assert r2.status == "unavailable" and r2.skip_breaker is True and r2.next_attempt_utc is None
+
+    # Branch 3: some succeeded + coin-level failure only -> warning with daily next_attempt_utc
+    _mock_refresh(
+        monkeypatch,
+        counts={
+            "binance": {"written": 100, "ok": 1, "skipped": 0, "fact": 0, "failed": 1},
+        },
+        details={"binance": {"attempted": 2}},
+    )
+    r3 = supervisor_adapters.run_attention_discovery(_att_ctx())
+    assert r3.status == "warning" and r3.next_attempt_utc is not None
+
+    # Branch 4: nothing failed + nothing succeeded + non-empty symbols -> warning no_venue_data
+    _mock_refresh(
+        monkeypatch,
+        counts={"binance": {"written": 0, "ok": 0, "skipped": 0, "fact": 1, "failed": 0}},
+        details={"binance": {"attempted": 1}},
+    )
+    r4 = supervisor_adapters.run_attention_discovery(_att_ctx())
+    assert r4.status == "warning" and r4.reason == "no_venue_data"
+
+    # Branch 5: clean -> current
+    _mock_refresh(
+        monkeypatch,
+        counts={"binance": {"written": 0, "ok": 0, "skipped": 1, "fact": 0, "failed": 0}},
+        details={"binance": {"attempted": 0}},
+    )
+    r5 = supervisor_adapters.run_attention_discovery(_att_ctx())
+    assert r5.status == "current"
+
+
+def test_no_report_with_failed_counts_is_not_no_venue_data(isolated_cache, monkeypatch):
+    monkeypatch.setattr(spot_volume_refresh, "_default_symbols", lambda: ["BTC", "ETH"])
+    monkeypatch.setattr(
+        spot_volume_refresh,
+        "refresh_once",
+        lambda *a, **k: {
+            "binance": {"written": 100, "ok": 1, "skipped": 0, "fact": 0, "failed": 1},
+        },
+    )
+    res = supervisor_adapters.run_attention_discovery(_att_ctx())
+    assert res.status == "warning"
+    assert res.reason == "binance: 1 coin"
+    assert res.next_attempt_utc is not None
+
+
+def test_empty_symbol_list_is_current(isolated_cache, monkeypatch):
+    _mock_refresh(monkeypatch, counts={"binance": {"written": 0, "ok": 0, "skipped": 0, "fact": 0, "failed": 0}}, symbols=())
+    res = supervisor_adapters.run_attention_discovery(_att_ctx())
+    assert res.status == "current"
+
+
+def test_single_attempted_coin_failing_is_coin_level_not_venue_wide(isolated_cache, monkeypatch):
+    _mock_refresh(
+        monkeypatch,
+        counts={
+            "binance": {"written": 100, "ok": 1, "skipped": 0, "fact": 0, "failed": 0},
+            "kraken": {"written": 0, "ok": 0, "skipped": 0, "fact": 0, "failed": 1},
+        },
+        details={
+            "binance": {"attempted": 1, "stopped": False},
+            "kraken": {"attempted": 1, "stopped": False},
+        },
+    )
+    res = supervisor_adapters.run_attention_discovery(_att_ctx())
+    assert res.status == "warning"
+    assert res.reason == "kraken: 1 coin"
+    assert res.next_attempt_utc is not None
+
+
+def test_empty_report_keeps_the_no_venue_data_reason(isolated_cache, monkeypatch):
+    monkeypatch.setattr(spot_volume_refresh, "_default_symbols", lambda: ["BTC"])
+    monkeypatch.setattr(
+        spot_volume_refresh,
+        "refresh_once",
+        lambda *a, **k: {"binance": {"written": 0, "ok": 0, "skipped": 0, "fact": 1, "failed": 0}},
+    )
+    res = supervisor_adapters.run_attention_discovery(_att_ctx())
+    assert res.status == "warning" and res.reason == "no_venue_data"
+
+
+def test_supervisor_job_passes_declared_paces_unclamped(isolated_cache, monkeypatch):
+    captured = {}
+    recorded_sleeps = []
+
+    monkeypatch.setattr(spot_volume_refresh, "_default_symbols", lambda: ["BTC"])
+    monkeypatch.setattr(supervisor_adapters.time, "sleep", recorded_sleeps.append)
+
+    def fake_refresh(syms, *, today, client, sleep, stopping=None, report=None):
+        captured["sleep"] = sleep
+        for _, (_, _, pace) in spot_volume_refresh.SOURCES.items():
+            sleep(pace)
+        return {"binance": {"written": 0, "ok": 1, "skipped": 0, "fact": 0, "failed": 0}}
+
+    monkeypatch.setattr(spot_volume_refresh, "refresh_once", fake_refresh)
+    supervisor_adapters.run_attention_discovery(_att_ctx())
+    expected = [pace for _, (_, _, pace) in spot_volume_refresh.SOURCES.items()]
+    assert recorded_sleeps == expected
+    assert 1.2 in recorded_sleeps and 0.3 in recorded_sleeps
+
+
+def test_supervisor_job_uses_ipv4_client(isolated_cache, monkeypatch):
+    from api.data.attention import venue_client
+
+    built = []
+    seen_clients = []
+
+    def fake_make_client(**kw):
+        c = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200)))
+        built.append(c)
+        return c
+
+    monkeypatch.setattr(venue_client, "make_client", fake_make_client)
+    monkeypatch.setattr(spot_volume_refresh, "_default_symbols", lambda: ["BTC"])
+    monkeypatch.setattr(
+        spot_volume_refresh,
+        "refresh_once",
+        lambda syms, *, today, client, sleep, stopping=None, report=None: (
+            seen_clients.append(client) or {"binance": {"written": 0, "ok": 1, "skipped": 0, "fact": 0, "failed": 0}}
+        ),
+    )
+    supervisor_adapters.run_attention_discovery(_att_ctx())
+    assert len(built) == 1 and seen_clients == built
+
+
+def test_job_writes_the_status_file_after_every_run(isolated_cache, monkeypatch):
+    from api.data.attention import venue_status as vs
+
+    _mock_refresh(
+        monkeypatch,
+        counts={"binance": {"written": 50, "ok": 1, "skipped": 0, "fact": 0, "failed": 0}},
+        details={"binance": {"attempted": 1}},
+    )
+    assert not vs.status_path().exists()
+    supervisor_adapters.run_attention_discovery(_att_ctx())
+    doc = vs.read_status()
+    assert doc is not None and doc["venues"]["binance"]["ok"] == 1 and doc["venues"]["binance"]["attempted"] == 1
+
+
+def test_status_write_failure_does_not_change_the_result(isolated_cache, monkeypatch):
+    from api.data.attention import venue_status as vs
+
+    _mock_refresh(
+        monkeypatch,
+        counts={"binance": {"written": 50, "ok": 1, "skipped": 0, "fact": 0, "failed": 0}},
+        details={"binance": {"attempted": 1}},
+    )
+    called = []
+
+    def boom(*a, **kw):
+        called.append(1)
+        raise OSError("disk full")
+
+    monkeypatch.setattr(vs, "write_status", boom)
+    res = supervisor_adapters.run_attention_discovery(_att_ctx())
+    assert called == [1]
+    assert res.status == "current"

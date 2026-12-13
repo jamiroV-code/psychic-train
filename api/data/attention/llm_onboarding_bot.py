@@ -15,16 +15,20 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, time as dtime, timezone
 from pathlib import Path
 from typing import Callable
 
 from api.data.attention import collector_heartbeat
+from api.data.attention import llm_onboarding_clock as clk
 from api.data.attention import llm_onboarding_overlay as ov
+from api.data.attention import llm_onboarding_record as rec_mod
 from api.data.attention import llm_onboarding_store as st
 from api.data.attention import llm_onboarding_telegram as tg
+from api.data.attention import onboarding_store
 from api.data.telegram_notifier import BRUSSELS_TZ, PollConflict, TelegramApiError, redact_secrets
 
 logger = logging.getLogger(__name__)
@@ -39,6 +43,36 @@ BACKOFF_START = 30.0
 BACKOFF_MAX = 900.0
 POLL_TIMEOUT = 25
 WORKER_NAME = "narrative-bot"
+LOG_SERVICE_NAME = "narrative-bot"
+LOG_MAX_BYTES = 5_000_000
+LOG_BACKUP_COUNT = 5
+
+
+_LLM_KEY_RE = re.compile(r"\b(?:sk-[A-Za-z0-9_-]{12,}|(?:api[_-]?key|token|secret)\s*[=:]\s*\S+)", re.I)
+
+
+class LlmKeyRedactingFilter(logging.Filter):
+    """Bot-local filter that redacts LLM API keys and secrets from log records."""
+
+    @staticmethod
+    def _scrub(text: str) -> str:
+        from api.data.attention import llm_client
+
+        cleaned = redact_secrets(llm_client.redact(text))
+        return _LLM_KEY_RE.sub("<redacted>", cleaned)
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            rendered = record.getMessage()
+        except Exception:
+            rendered = str(record.msg)
+        record.msg = self._scrub(rendered)
+        record.args = ()
+        if record.exc_text:
+            record.exc_text = self._scrub(record.exc_text)
+        if record.stack_info:
+            record.stack_info = self._scrub(record.stack_info)
+        return True
 
 
 def heartbeat_path() -> Path:
@@ -83,12 +117,18 @@ def write_offset(offset: int) -> None:
     _write_json(ov.state_dir() / OFFSET_NAME, {"offset": int(offset)})
 
 
+def day_path() -> Path:
+    return ov.state_dir() / DAY_NAME
+
+
 def last_pass_day() -> str | None:
-    return (_read_json(ov.state_dir() / DAY_NAME) or {}).get("day")
+    doc = clk.read_day(day_path())
+    return doc["day"] if doc else None
 
 
 def set_pass_day(day: str) -> None:
-    _write_json(ov.state_dir() / DAY_NAME, {"day": day})
+    clk.write_day(day_path(), {"schema": clk.SCHEMA, "day": day, "state": "done", "attempt": 1,
+                               "started_at": None, "ledger_day": None, "ledger_stale": False})
 
 
 def is_stale(update: dict, started: datetime) -> bool:
@@ -122,9 +162,29 @@ class Bot:
     backoff: float = 0.0
     conflict_alerted: bool = False
     last_sweep: datetime | None = None
+    attach_log: bool = False
+    _ledger_reader: clk.LedgerDayReader = field(default_factory=clk.LedgerDayReader)
 
     def now(self) -> datetime:
         return self.runner.now()
+
+    def configure_log(self) -> Path | None:
+        """Attach the rotating bot log and idempotent LLM-key filter (after the lock is held)."""
+        from api.data import logging_config
+
+        log_path = logging_config.configure_service_logging(
+            LOG_SERVICE_NAME,
+            log_dir=ov.log_dir(),
+            max_bytes=LOG_MAX_BYTES,
+            backup_count=LOG_BACKUP_COUNT,
+        )
+        if not any(isinstance(flt, LlmKeyRedactingFilter) for flt in logger.filters):
+            logger.addFilter(LlmKeyRedactingFilter())
+        for h in logging.getLogger().handlers:
+            if getattr(h, "_mysite_service", None) == LOG_SERVICE_NAME:
+                if not any(isinstance(flt, LlmKeyRedactingFilter) for flt in h.filters):
+                    h.addFilter(LlmKeyRedactingFilter())
+        return log_path
 
     def start(self) -> bool:
         """Take the lock before the first getUpdates. False when another live bot holds it."""
@@ -137,26 +197,62 @@ class Bot:
         # Keep the lock fresh during a long daily pass (per item and before each provider call).
         self.runner.d.heartbeat = lambda: beat(self.pid, self.started or self.now(), self.now())
         beat(self.pid, now, now)
+        if self.attach_log:
+            self.configure_log()
         return True
 
     def stop(self) -> None:
         now = self.now()
         beat(self.pid, self.started or now, now, stopped=True, state="stopped")
 
+    def _sweep_due(self, now: datetime) -> bool:
+        if self.last_sweep is None:
+            return True
+        if (now - self.last_sweep).total_seconds() >= SWEEP_SECONDS:
+            return True
+        local = now.astimezone(BRUSSELS_TZ)
+        hh, mm = (int(x) for x in self.runner.s.quiet_delivery.split(":"))
+        boundary = datetime.combine(local.date(), dtime(hh, mm), tzinfo=BRUSSELS_TZ).astimezone(timezone.utc)
+        return self.last_sweep < boundary <= now
+
     def tick(self) -> None:
-        """Daily pass once per Brussels day; the cheap sweep at most every SWEEP_SECONDS."""
+        """Daily pass driven by the pure clock; cheap sweep every SWEEP_SECONDS and at quiet_delivery."""
         from api.data.attention.llm_onboarding_run import PassResult
         now = self.now()
-        day = now.astimezone(BRUSSELS_TZ).date().isoformat()
-        if last_pass_day() != day:
-            res = self.runner.run_daily()
-            set_pass_day(day)
+        day = clk.brussels_day(now)
+        dpath = day_path()
+        day_state = clk.read_day(dpath)
+        ledger_day = self._ledger_reader.read(onboarding_store.ledger_path())
+        dec = clk.due(now, day_state, ledger_day, fallback=self.runner.s.pass_fallback_time)
+        if dec.should_run:
+            started_state = clk.mark_started(
+                day, now, attempt=dec.attempt, ledger_day=dec.ledger_day, ledger_stale=dec.ledger_stale
+            )
+            clk.write_day(dpath, started_state)
+            try:
+                res = self.runner.run_daily(
+                    ledger_day=dec.ledger_day,
+                    ledger_stale=dec.ledger_stale,
+                    attempt=dec.attempt,
+                    ledger_not_ready=dec.ledger_not_ready,
+                )
+            except Exception:
+                clk.write_day(dpath, clk.mark_error(started_state))
+                raise
+            outcome = getattr(res, "outcome", "ran")
+            final_state = clk.mark_error(started_state) if outcome == "error" else clk.mark_done(started_state)
+            clk.write_day(dpath, final_state)
             self.last_sweep = now
-            logger.info("narrative bot: daily pass ran=%s reason=%s created=%d sent=%d", res.ran, res.reason,
-                        len(res.created), len(res.sent))
-        elif self.last_sweep is None or (now - self.last_sweep).total_seconds() >= SWEEP_SECONDS:
+            logger.info(
+                "narrative bot: daily pass ran=%s outcome=%s reason=%s created=%d sent=%d",
+                res.ran, outcome, res.reason, len(res.created), len(res.sent),
+            )
+        elif self._sweep_due(now):
             if self.runner.s.mode != "off" and not st.paused():
-                self.runner.sweep(PassResult())
+                sweep_res = PassResult()
+                self.runner.sweep(sweep_res)
+                if sweep_res.sweep_entries:
+                    rec_mod.append_sweeps(day, sweep_res.sweep_entries)
             self.last_sweep = now
 
     def poll_once(self) -> str:
@@ -223,18 +319,28 @@ class Bot:
 
 
 def campaign_trends_verdict(path: Path | None = None) -> Callable[[str, str, str], str]:
-    """Trends check (V6) from the owner-run campaign file (`~/trends_campaign.json`): the stored verdict of a tested
-    group that holds exactly the proposed value, else "untested"."""
+    """Trends check (V6) from the owner-run campaign file (`~/trends_campaign.json`): delegates to
+    `trends_select.select` on stored campaign records and confirms only when `Selection.term` matches `value`."""
+    from api.data.attention import trends_keywords, trends_select
+
     p = path or (Path.home() / "trends_campaign.json")
 
     def verdict(symbol: str, kind: str, value: str) -> str:
-        doc = _read_json(p) or {}
-        coin = (doc.get("coins") or {}).get(symbol) or {}
-        for rec in (coin.get("groups") or {}).values():
-            if isinstance(rec, dict) and rec.get("outcome") == "ok" and isinstance(rec.get("metrics"), dict) \
-                    and rec.get("terms") == [value]:
-                return str(rec["metrics"].get("verdict") or "untested")
-        return "untested"
+        doc = _read_json(p)
+        if not doc:
+            return "untested"
+        coin = (doc.get("coins") or {}).get(symbol)
+        if not isinstance(coin, dict):
+            return "untested"
+        km = trends_keywords.safe_load_merged()[0]
+        entry = km.entries.get(symbol) if km is not None else None
+        ambiguous = km.ambiguous if km is not None else frozenset()
+        sel = trends_select.select(symbol, coin, entry, ambiguous)
+        if sel.verdict in ("use-term", "use-topic"):
+            if sel.term is not None and sel.term.casefold() == value.casefold():
+                return sel.verdict
+            return "untested"
+        return sel.verdict
     return verdict
 
 
@@ -242,7 +348,7 @@ def build(env=None) -> Bot:
     """Wire the real dependencies from the environment (keys come from the launcher, never from files here)."""
     import httpx
 
-    from api.data.attention import coingecko_attention, llm_client, llm_onboarding_settings, onboarding_sources
+    from api.data.attention import coingecko_attention, llm_client, llm_onboarding_settings, onboarding_sources, wikipedia
     from api.data.attention.llm_onboarding_run import Deps, Runner
     from api.data.telegram_notifier import TelegramBotApi
 
@@ -253,6 +359,7 @@ def build(env=None) -> Bot:
         raise SystemExit("narrative bot: TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set")
     owner = (env.get("TELEGRAM_OWNER_USER_ID") or "").strip() or chat
     settings, alert_flag = llm_onboarding_settings.safe_load()
+    wikipedia.set_hourly_cap(settings.wikimedia_hourly_cap)
     api = TelegramBotApi(token)
 
     def alert(text: str) -> None:
@@ -265,13 +372,20 @@ def build(env=None) -> Bot:
         with httpx.Client(timeout=20.0, follow_redirects=False) as c:
             return coingecko_attention.fetch_coin_detail(coin_id, client=c)[0]
 
+    wiki_states: dict[str, str] = {}
+
     def fetch_wiki(title: str) -> dict | None:
         with httpx.Client(timeout=20.0, follow_redirects=True) as c:
-            return onboarding_sources.fetch_wiki_page(title, client=c)[0]
+            page, state = onboarding_sources.fetch_wiki_page(title, client=c)
+            if state == "unavailable" and getattr(wikipedia.PACER, "closed", False):
+                state = "gate_closed"
+            wiki_states[title] = state
+            return page
 
     deps = Deps(settings=settings, settings_loader=llm_onboarding_settings.current,
                 client=llm_client.LlmClient(settings, env=env), api=api, chat_id=chat,
                 alert=alert, fetch_detail=fetch_detail, fetch_wiki=fetch_wiki,
+                fetch_wiki_state=lambda title: wiki_states.get(title, "ok"),
                 trends_verdict=campaign_trends_verdict())
     runner = Runner(deps)
     return Bot(runner=runner, ctx=tg.Ctx(runner=runner, api=api, chat_id=chat, owner_user_id=owner))
@@ -282,8 +396,9 @@ def main(env=None) -> int:
     if env.get(ENV_SWITCH) != "1":
         print(f"narrative bot: refused; set {ENV_SWITCH}=1 (the PC launcher does)")
         return 2
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    return build(env).run()
+    b = build(env)
+    b.attach_log = True
+    return b.run()
 
 
 if __name__ == "__main__":

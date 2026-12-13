@@ -491,3 +491,38 @@ def test_gh_snapshot_sync_rejects_redirects_oversize_and_merges_valid(isolated_c
     assert r_ok == {"synced": True, "reason": None, "merged": 2}
     assert len(cache.read_onchain_series("growthepie", "arbitrum", "transactions")) == 2
     assert len(cache.read_narrative_series("coingecko-narrative", "ai")) == 1
+
+
+def test_venue_wide_unavailable_takes_the_backoff_path_not_the_breaker(isolated_cache):
+    from api.data.dataset_registry import REGISTRY
+
+    clock = FakeClock(datetime(2026, 12, 8, 8, 0, tzinfo=timezone.utc))
+    store = SupervisorStore()
+    spec = REGISTRY.get("attention_discovery")
+    sup = FreshnessSupervisor(
+        store=store,
+        registry=DatasetRegistry((spec,)),
+        utc_clock=clock.utc,
+        mono_clock=clock.mono,
+        priority_stagger_seconds=0.0,
+        handlers={
+            "attention_discovery": lambda ctx: DatasetRunResult(
+                status="unavailable",
+                reason="kraken: 1 coin, rate limited",
+                error_code="network_error",
+                skip_breaker=True,
+            ),
+        },
+    )
+    sup.initialize()
+    sup.step(wait=True)
+    row = store.get_dataset_state("attention_discovery")
+    assert row is not None and row["status"] == "unavailable"
+    assert "kraken: 1 coin, rate limited" in (row.get("reason") or "")
+    assert row.get("next_attempt_utc") is not None
+    # Circuit breaker must NOT have recorded a failure when skip_breaker=True
+    with store.read_conn() as conn:
+        rows = [dict(r) for r in conn.execute("SELECT * FROM circuit_breakers WHERE provider = ?", (spec.provider,)).fetchall()]
+    for breaker in rows:
+        assert int(breaker.get("consecutive_failures") or 0) == 0
+

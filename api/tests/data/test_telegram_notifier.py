@@ -159,3 +159,102 @@ def test_daily_brussels_morning_digest_dst_safe_and_once_per_day(isolated_cache)
     later = notifier.maybe_send_daily_digest(now_utc=datetime(2026, 7, 15, 18, 0, tzinfo=timezone.utc))
     assert later["sent"] is False and later["reason"] == "already_sent_today"
     assert store.get_heartbeat("freshness-supervisor")["last_digest_date_brussels"] == "2026-07-15"
+
+
+# --- narrative onboarding stuck digest line (WP5 step 46, AC-A4, OT-05) -------------------------------------------
+
+def _write_pass_record(day: str, *, created: int = 0, skip_counts: dict | None = None) -> None:
+    from api.data.attention import llm_onboarding_record as rec_mod
+
+    rec_mod.write_record({
+        "day": day,
+        "started_at": f"{day}T07:50:00Z",
+        "ended_at": f"{day}T07:51:00Z",
+        "outcome": "ran",
+        "ledger_day": day,
+        "ledger_stale": False,
+        "attempt": 1,
+        "counts": {"checked": 3, "created": created, "sent": created, "queued": 0, "held": 0, "invalid": 0},
+        "skip_counts": skip_counts or {},
+        "candidates": [],
+        "stops": [],
+        "error": None,
+    })
+
+
+def test_digest_has_one_stuck_line_when_created_zero_and_stuck(tmp_path, isolated_cache):
+    store = SupervisorStore()
+    notifier = TelegramNotifier(store)
+    _write_pass_record("2026-07-15", created=0, skip_counts={"coin:blocking_held": 2, "coin:blocking_failed": 1})
+    msg = notifier.build_digest_message(now_utc=datetime(2026, 7, 15, 7, 0, tzinfo=timezone.utc))
+    stuck_lines = [ln for ln in msg.splitlines() if ln.startswith("Narrative onboarding:")]
+    assert len(stuck_lines) == 1
+    assert "3 stuck" in stuck_lines[0] and "coin:blocking_held" in stuck_lines[0]
+
+
+def test_digest_has_no_line_when_created_nonzero(tmp_path, isolated_cache):
+    store = SupervisorStore()
+    notifier = TelegramNotifier(store)
+    _write_pass_record("2026-07-15", created=1, skip_counts={"coin:blocking_held": 2})
+    msg = notifier.build_digest_message(now_utc=datetime(2026, 7, 15, 7, 0, tzinfo=timezone.utc))
+    assert "Narrative onboarding:" not in msg
+
+
+def test_digest_has_no_line_when_nothing_stuck(tmp_path, isolated_cache):
+    store = SupervisorStore()
+    notifier = TelegramNotifier(store)
+    _write_pass_record("2026-07-15", created=0, skip_counts={"coin:already_placed": 5})
+    msg = notifier.build_digest_message(now_utc=datetime(2026, 7, 15, 7, 0, tzinfo=timezone.utc))
+    assert "Narrative onboarding:" not in msg
+
+
+def test_digest_line_names_count_and_most_frequent_reason(tmp_path, isolated_cache):
+    store = SupervisorStore()
+    notifier = TelegramNotifier(store)
+    _write_pass_record("2026-07-15", created=0, skip_counts={"coin:blocking_failed": 1, "coin:expired_twice": 4})
+    msg = notifier.build_digest_message(now_utc=datetime(2026, 7, 15, 7, 0, tzinfo=timezone.utc))
+    assert "Narrative onboarding: 5 stuck (top: coin:expired_twice)" in msg
+
+
+def test_digest_ignores_a_record_from_a_previous_day(tmp_path, isolated_cache):
+    store = SupervisorStore()
+    notifier = TelegramNotifier(store)
+    _write_pass_record("2026-07-14", created=0, skip_counts={"coin:blocking_held": 3})
+    msg = notifier.build_digest_message(now_utc=datetime(2026, 7, 15, 7, 0, tzinfo=timezone.utc))
+    assert "Narrative onboarding:" not in msg
+
+
+def test_digest_import_failure_degrades_to_no_line(tmp_path, isolated_cache, monkeypatch):
+    import builtins
+
+    store = SupervisorStore()
+    notifier = TelegramNotifier(store)
+    _write_pass_record("2026-07-15", created=0, skip_counts={"coin:blocking_held": 2})
+
+    orig_import = builtins.__import__
+
+    def fail_record_import(name, globals=None, locals=None, fromlist=(), level=0):
+        if "llm_onboarding_record" in name or (fromlist and "llm_onboarding_record" in fromlist):
+            raise ImportError("simulated missing module")
+        return orig_import(name, globals, locals, fromlist, level)
+
+    monkeypatch.setattr(builtins, "__import__", fail_record_import)
+    msg = notifier.build_digest_message(now_utc=datetime(2026, 7, 15, 7, 0, tzinfo=timezone.utc))
+    assert "Daily Freshness Digest" in msg
+    assert "Narrative onboarding:" not in msg
+
+
+def test_telegram_notifier_import_graph_unchanged():
+    import ast
+    import inspect
+    from api.data import telegram_notifier
+
+    tree = ast.parse(inspect.getsource(telegram_notifier))
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                assert not alias.name.startswith("api.data.attention"), alias.name
+        elif isinstance(node, ast.ImportFrom):
+            mod = node.module or ""
+            assert not mod.startswith("api.data.attention"), mod
+

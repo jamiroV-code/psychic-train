@@ -700,6 +700,30 @@ class TelegramNotifier:
             for b in breakers
             if b["state"] != "closed"
         ]
+        def _narrative_stuck_line() -> str | None:
+            try:
+                from api.data.attention import llm_onboarding_record as rec_mod
+
+                doc = rec_mod.read_record()
+                last = doc.get("last") if isinstance(doc, dict) else None
+                if not isinstance(last, dict) or last.get("day") != local_date:
+                    return None
+                if int((last.get("counts") or {}).get("created") or 0) != 0:
+                    return None
+                skip_counts = last.get("skip_counts") or {}
+                if not isinstance(skip_counts, dict):
+                    return None
+                stuck = {k: int(v) for k, v in skip_counts.items() if k in rec_mod.STUCK_KEYS and int(v) > 0}
+                if not stuck:
+                    return None
+                total = sum(stuck.values())
+                top_reason = sorted(stuck.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+                return f"Narrative onboarding: {total} stuck (top: {top_reason})"
+            except Exception:  # noqa: BLE001 - digest never fails if narrative record is unavailable
+                return None
+
+        stuck_line = _narrative_stuck_line()
+
         def _assemble_digest(*, include_idle_pt: bool) -> str:
             budget_parts = [
                 f"{b['budget_key']}:{b['used_units']}/{b['max_units']}@{b['unlock_at_utc']}"
@@ -740,6 +764,8 @@ class TelegramNotifier:
                 f"Quotas: {', '.join(budget_parts) if budget_parts else 'none'}",
                 f"Action required: {', '.join(actions) if actions else 'none'}",
             ])
+            if stuck_line:
+                lines.append(stuck_line)
             return redact_secrets("\n".join(lines), bot_token=token, chat_id=chat_id)
 
         text = _assemble_digest(include_idle_pt=True)

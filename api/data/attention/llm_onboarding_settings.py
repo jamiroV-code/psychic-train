@@ -31,7 +31,8 @@ INT_KEYS = {"max_coins_per_day": (0, 20), "per_coin_call_cap": (1, 5), "daily_ca
             "request_timeout_seconds": (5, 600), "expiry_days": (1, 60), "trends_hold_days": (1, 60),
             "definition_redraft_limit": (0, 10), "picker_page_size": (2, 20)}
 KEYS = {"mode", "providers", "cloudflare", "confidence_policy", "quiet_delivery", "correspondence", *INT_KEYS}
-OPTIONAL_KEYS = {"_comment"}
+OPTIONAL_KEYS = {"_comment", "wikimedia_hourly_cap", "pass_fallback_time"}
+PASS_EARLIEST_TIME = "07:50"
 PROVIDER_KEYS = {"name", "kind", "base_url", "model", "structured", "enabled", "neurons_per_m_in",
                  "neurons_per_m_out", "max_tokens"}
 CLOUDFLARE_KEYS = {"models_search_path", "over_limit_codes", "withdrawn_codes", "unavailable_codes"}
@@ -76,6 +77,8 @@ class Settings:
     definition_redraft_limit: int = 2
     picker_page_size: int = 8
     correspondence: dict = field(default_factory=dict)
+    wikimedia_hourly_cap: int = 300
+    pass_fallback_time: str = "09:00"
 
     @property
     def enabled_providers(self) -> tuple[ProviderConfig, ...]:
@@ -180,10 +183,24 @@ def validate(doc) -> Settings:
     bad = sorted(k for k in corr if k not in disc) + sorted(v for v in corr.values() if v not in hist)
     if bad:
         _fail(f"correspondence names {len(bad)} id(s) missing from the owner narrative files")
+    if "wikimedia_hourly_cap" in doc:
+        if not _int(doc["wikimedia_hourly_cap"], 1, 100_000):
+            _fail("wikimedia_hourly_cap must be a positive whole number")
+        wikimedia_hourly_cap = doc["wikimedia_hourly_cap"]
+    else:
+        wikimedia_hourly_cap = Settings.wikimedia_hourly_cap
+    if "pass_fallback_time" in doc:
+        fb = doc["pass_fallback_time"]
+        if not isinstance(fb, str) or not TIME_RE.fullmatch(fb) or fb <= PASS_EARLIEST_TIME:
+            _fail(f"pass_fallback_time must be HH:MM after {PASS_EARLIEST_TIME}")
+        pass_fallback_time = fb
+    else:
+        pass_fallback_time = Settings.pass_fallback_time
     ints = {k: doc[k] for k in INT_KEYS}
     return Settings(mode=doc["mode"], providers=providers, cloudflare=cloudflare,
                     confidence_policy=doc["confidence_policy"], quiet_delivery=doc["quiet_delivery"],
-                    correspondence=dict(corr), **ints)
+                    correspondence=dict(corr), wikimedia_hourly_cap=wikimedia_hourly_cap,
+                    pass_fallback_time=pass_fallback_time, **ints)
 
 
 def load(path: Path | None = None) -> Settings:

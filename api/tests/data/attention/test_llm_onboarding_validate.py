@@ -126,14 +126,41 @@ def test_trends_ambiguous_without_qualifier_is_held():
                               "qualifier_reason": None})
     a["google_trends"]["value"] = "sui"
     v = va.validate_coin(a, pack(), ctx())
-    assert v.ok and v.trends_state == "held" and any("qualifier" in f for f in v.flags)
+    assert v.ok and v.trends_state == "unconfirmed" and any("qualifier" in f for f in v.flags)
 
 
 def test_trends_duplicate_or_invalid_or_unverified_is_held():
     for value, verdict in (("taken crypto", "use-term"), ("bad|term", "use-term"), ("sui crypto", "untested")):
         a = answer(google_trends={"kind": "term", "value": value, "ambiguous_name": True, "qualifier_reason": None})
         v = va.validate_coin(a, pack(), ctx(trends_verdict=lambda s, k, x, _v=verdict: _v))
-        assert v.ok and v.trends_state == "held", value
+        assert v.ok and v.trends_state == "unconfirmed", value
+
+
+def test_v6_has_no_held_state():
+    for value, verdict in (("sui crypto", "untested"), ("sui crypto", "needs-owner"), ("bad|term", "use-term")):
+        a = answer(google_trends={"kind": "term", "value": value, "ambiguous_name": True, "qualifier_reason": None})
+        v = va.validate_coin(a, pack(), ctx(trends_verdict=lambda s, k, x, _v=verdict: _v))
+        assert v.trends_state != "held"
+        assert va.recheck_trends("SUI", "Sui", v.proposal["google_trends"],
+                                 ctx(trends_verdict=lambda s, k, x, _v=verdict: _v)) != "held"
+
+
+def test_unconfirmed_name_is_not_applied_on_approval():
+    c = ctx(trends_verdict=lambda s, k, x: "untested")
+    assert va.recheck_trends("SUI", "Sui", {"kind": "term", "value": "sui crypto"}, c) == "unconfirmed"
+
+
+def test_d30_static_checks_unchanged():
+    c = ctx()
+    assert va.trends_static("SUI", "Sui", {"kind": "term", "value": "taken crypto"}, c.keywords)
+    assert va.trends_static("SUI", "Sui", {"kind": "term", "value": "bad|term"}, c.keywords)
+    assert va.trends_static("SUI", "Sui", {"kind": "term", "value": "sui crypto"}, c.keywords) is None
+
+
+def test_ambiguous_coin_rule_unchanged():
+    c = ctx()
+    why = va.trends_static("SUI", "Sui", {"kind": "term", "value": "sui"}, c.keywords)
+    assert why and "qualifier" in why
 
 
 def test_trends_owner_entry_wins_and_part_is_dropped():
@@ -171,7 +198,8 @@ def test_recheck_for_apply_catches_later_changes():
     assert va.recheck_for_apply(v.proposal, ["layer-1"], ctx(allowed_ids=["defi"]))
     km = copy.deepcopy(ctx().keywords)
     km.entries["NEW"] = {"term": "sui crypto", "label": "x"}
-    assert va.recheck_for_apply(v.proposal, ["layer-1"], ctx(keywords=km))
+    # V13 no longer fails on Trends (D8, SG-1): duplicate Trends name is handled at apply without failing apply
+    assert va.recheck_for_apply(v.proposal, ["layer-1"], ctx(keywords=km)) == []
 
 
 # --- V14 / V15 ---
@@ -210,3 +238,21 @@ def test_keyword_rules():
     assert not va.validate_keyword(bad, kpack, owner_keywords=[], other_keywords=set()).ok
     bad["keywords"] = []
     assert not va.validate_keyword(bad, kpack, owner_keywords=[], other_keywords=set()).ok
+
+
+# --- V7 fetch_state (WP4 step 35, AC-A8) --------------------------------------------------------------------------
+
+def test_v7_unavailable_fetch_reads_request_failed_not_no_article():
+    c = ctx(wiki_page=lambda t: None, wiki_state=lambda t: "unavailable")
+    v = va.validate_coin(answer(), pack(), c)
+    assert v.ok and v.proposal["wikipedia_title"] is None
+    assert any("request failed" in d for d in v.dropped_parts)
+    assert not any("no article" in d for d in v.dropped_parts)
+
+
+def test_v7_capped_fetch_reads_rate_limited():
+    c = ctx(wiki_page=lambda t: None, wiki_state=lambda t: "capped")
+    v = va.validate_coin(answer(), pack(), c)
+    assert v.ok and v.proposal["wikipedia_title"] is None
+    assert any("rate limited" in d for d in v.dropped_parts)
+

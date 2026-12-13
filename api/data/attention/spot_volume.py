@@ -24,6 +24,12 @@ KRAKEN_STORE = "kraken_volume"
 STORES = {"binance": BINANCE_STORE, "coinbase": COINBASE_STORE, "kraken": KRAKEN_STORE}
 # Seconds to wait between two requests to one venue (public limits: Binance weight 6000/min, Coinbase 10/s, Kraken ~1/s).
 PACE_SECONDS = {"binance": 0.1, "coinbase": 0.2, "kraken": 1.2}
+KRAKEN_ALIASES = {"BTC": "XBT", "DOGE": "XDG"}
+KRAKEN_RATE_LIMIT_STRINGS = (
+    "EAPI:Rate limit exceeded",
+    "EService: Throttled",
+    "EGeneral:Too many requests",  # unverified against live Kraken (R-6)
+)
 TIMEOUT = 20.0
 LOOKBACK_DAYS = 120
 
@@ -58,8 +64,14 @@ def fetch_binance(sym: str, client: httpx.Client, today: date) -> SourceSeries:
     try:
         resp = _get(client, "https://api.binance.com/api/v3/klines",
                     {"symbol": f"{sym}USDT", "interval": "1d", "limit": LOOKBACK_DAYS})
-        if resp.status_code == 400:  # {"code": -1121, "msg": "Invalid symbol."}
-            return SourceSeries(BINANCE_STORE, sym, [], "unavailable", "not listed")
+        if resp.status_code == 400:
+            try:
+                body = resp.json()
+            except Exception:  # noqa: BLE001
+                body = None
+            if isinstance(body, dict) and body.get("code") == -1121:
+                return SourceSeries(BINANCE_STORE, sym, [], "unavailable", "not listed")
+            return SourceSeries(BINANCE_STORE, sym, [], "unavailable", "fetch-failed: HTTPStatusError HTTP 400")
         resp.raise_for_status()
         # [openTime ms, o, h, l, c, base volume, closeTime, quote volume, trades, ...]
         rows = [(_day(bar[0] / 1000), float(bar[7])) for bar in resp.json()]
@@ -83,13 +95,17 @@ def fetch_coinbase(sym: str, client: httpx.Client, today: date) -> SourceSeries:
 
 def fetch_kraken(sym: str, client: httpx.Client, today: date) -> SourceSeries:
     try:
+        pair_base = KRAKEN_ALIASES.get(sym, sym)
         resp = _get(client, "https://api.kraken.com/0/public/OHLC",
-                    {"pair": f"{sym}USD", "interval": 1440})
+                    {"pair": f"{pair_base}USD", "interval": 1440})
         resp.raise_for_status()
         body = resp.json()
         errors = body.get("error") or []
         if any("Unknown asset pair" in str(e) for e in errors):
             return SourceSeries(KRAKEN_STORE, sym, [], "unavailable", "not listed")
+        for rl in KRAKEN_RATE_LIMIT_STRINGS:
+            if any(rl in str(e) for e in errors):
+                return SourceSeries(KRAKEN_STORE, sym, [], "unavailable", f"rate-limited: {rl}")
         if errors:
             return SourceSeries(KRAKEN_STORE, sym, [], "unavailable", "fetch-failed: KrakenError")
         pair_rows = next(v for k, v in body["result"].items() if k != "last")
