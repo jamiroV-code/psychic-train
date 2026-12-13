@@ -670,8 +670,50 @@
   font-size: var(--fs-2xs);
   color: var(--an-ink-3);
 }
+/* Timetable v2 (Slice 1b): the gesture pipeline's units, registered so a wrong unit is rejected at the declaration
+   (frozen 10.5). --x and --tx are lengths written with px, --k a plain number: --x * --k + --tx is a length. */
+@property --x {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --tx {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --k {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
 .pt-tl-plot {
   position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.pt-tl-world line,
+.pt-tl-world rect {
+  vector-effect: non-scaling-stroke;
+}
+.pt-tl-leader {
+  stroke: var(--an-ink-2);
+  stroke-width: 1;
+}
+.pt-tl-spacer {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+/* During a gesture preview labels, axis text and the crosshair are hidden by this one class. */
+.pt-tl-lanes.is-preview .pt-tl-tick,
+.pt-tl-lanes.is-preview .pt-tl-mark__label,
+.pt-tl-lanes.is-preview .pt-tl-gap,
+.pt-tl-lanes.is-preview .pt-tl-row-note,
+.pt-tl-lanes.is-preview .pt-tl-readout,
+.pt-tl-lanes.is-preview .pt-tl-today-label,
+.pt-tl-lanes.is-preview .pt-tl-crosshair {
+  visibility: hidden;
 }
 .pt-tl-svg {
   position: absolute;
@@ -729,12 +771,19 @@
   pointer-events: none;
 }
 .pt-tl-crosshair {
-  stroke: var(--an-ink-1);
-  stroke-opacity: 0.5;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--an-ink-1) 50%, transparent);
+  pointer-events: none;
+  z-index: 2;
 }
 .pt-tl-crosshair-label {
   position: absolute;
   top: 2px;
+  left: 4px;
+  white-space: nowrap;
   padding: 1px 6px;
   border-radius: var(--radius-sm);
   background: var(--an-ink-1);
@@ -819,6 +868,21 @@
   cursor: pointer;
   border-radius: var(--radius-sm);
   color: var(--an-ink-1);
+  left: 0;
+  transform: translate3d(calc(var(--x) * var(--k) + var(--tx)), 0, 0);
+}
+.app-main .pt-section .pt-tl-marks button.pt-tl-mark.pt-tl-mark:not(.pt-tl-mark--span),
+.app-main .pt-section .pt-tl-marks button.pt-tl-cluster.pt-tl-cluster {
+  margin-left: -14px;
+}
+.pt-tl-span-scale {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(var(--k));
+  transform-origin: left center;
 }
 .app-main .pt-section .pt-tl-marks button.pt-tl-mark.pt-tl-mark:hover,
 .app-main .pt-section .pt-tl-marks button.pt-tl-cluster.pt-tl-cluster:hover {
@@ -968,11 +1032,21 @@
 .pt-tl-minimap__ground {
   fill: var(--an-bg);
 }
-.pt-tl-minimap__tick {
+.pt-tl-minimap__ticks {
+  fill: none;
   stroke: var(--an-ink-3);
 }
-.pt-tl-minimap__span {
-  fill: var(--an-ink-3);
+.pt-tl-minimap__spans {
+  fill: none;
+  stroke: var(--an-ink-3);
+  stroke-width: 4;
+}
+.pt-tl-ledger__pager {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-1);
+  font-size: var(--fs-2xs);
 }
 .pt-tl-minimap__window {
   position: absolute;
@@ -1209,4 +1283,22 @@
 }
 .pt-leg-block__reason {
   font-style: italic;
+}
+
+/* Readout strip under the lanes (frozen 3.10): written by the crosshair's frame, never by React. */
+.pt-readout-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  min-height: 1.5em;
+  margin-top: var(--sp-1);
+  font-size: var(--fs-2xs);
+  color: var(--an-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.pt-readout-strip[data-pointer="off"] .pt-readout-strip__slot:not([data-slot-key="summary"]) {
+  display: none;
+}
+.pt-readout-strip__label {
+  color: var(--an-ink-3);
 }

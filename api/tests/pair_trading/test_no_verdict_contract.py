@@ -242,47 +242,59 @@ def test_headline_planted_word_in_a_reason_or_pair_scope_enum_turns_red():
 
 # --- Phase 07 timeline and evidence (REF 10 row 07, 11.2, 13; CR-P07-1, CR-P07-6) ---------------------------------
 
-def _timeline_payload(title="Raise the bearish buffer", source_state="closed", reason=None, recipient="Team"):
+def _timeline_payload(reason=None):
+    """A `/timeline` body (v2 since Slice 1b) whose row coverage carries `reason`."""
+    from api.models.pair_trading.timeline import (DrawScaleLimits, EventStubs, KindCoverage, TimelineCounts,
+                                                  TimelineRange, TimelineResponseV2, TimelineRowV2)
+    cov = KindCoverage(kind="governance-vote", state="ok", note="events-in-range", reason=reason, covered_from=None,
+                       covered_to=None)
+    row = TimelineRowV2(row_id="aave", coin_id="aave", symbol="AAVE", pinned="long", coverage=[cov])
+    stubs = EventStubs(id=["v1"], kind=[3], row=[0], start_ms=[1796169600000], end_ms=[1796515200000],
+                       known_ms=[1796169600000], prec=[0], basis=[0], scale=[None], size_pct=[None], flags=[0])
+    return TimelineResponseV2(
+        range=TimelineRange(start="2026-12-01", end="2026-12-31", default=False, max_days=731),
+        kinds=["governance-vote"], scope="all", tf="1d", asof=None, rows=[row], market_wide_rows=[],
+        counts=TimelineCounts(coins_shown=1, coins_with_schedule_nothing_in_range=0, coins_without_schedule_source=0,
+                              coins_schedule_source_unavailable=0, hidden_by_filter=0, total=1),
+        lane_health=[], draw_scale_limits=DrawScaleLimits(lower_pct=0.05, upper_pct=50.0),
+        kind_codes={3: "governance-vote"}, prec_codes={0: "instant"}, stubs=stubs, snapshot_gen=1,
+        index_as_of="2026-12-09T00:00:00Z", generated_at="2026-12-09T00:00:00Z", sources=[]).model_dump(mode="json")
+
+
+def _events_payload(title="Raise the bearish buffer", source_state="closed", recipient="Team"):
+    """A `/timeline/events` body with one governance vote carrying the source's own words."""
     from api.models.pair_trading.common import Provenance
     from api.models.pair_trading.events import EventRecord
-    from api.models.pair_trading.timeline import (DrawScaleLimits, EventDetail, KindCoverage, TimelineCounts,
-                                                  TimelineEvent, TimelineRange, TimelineResponse, TimelineRow)
+    from api.models.pair_trading.timeline import EventDetail, TimelineEventsResponse, TimelineEventV2
     rec = EventRecord(id="v1", kind="governance-vote", coin_id="aave", date_precision="instant",
                       start="2026-12-02T00:00:00Z", end="2026-12-06T00:00:00Z", announced_at=None,
                       scheduled_for=None, observed_at=None, size=None, size_measure=None, revision=None,
                       prov=Provenance(source_id="snapshot-governance", source_label="Snapshot", observed_at=None,
                                       fetched_at=None))
-    ev = TimelineEvent(record=rec, date_basis=[], draw_scale=None, title=title, url="https://snapshot.box/selling",
-                       detail=EventDetail(source_state=source_state, recipient_label=recipient))
-    cov = KindCoverage(kind="governance-vote", state="ok", note="events-in-range", reason=reason, covered_from=None,
-                       covered_to=None)
-    row = TimelineRow(row_id="aave", coin_id="aave", symbol="AAVE", pinned="long", events=[ev], coverage=[cov])
-    return TimelineResponse(
-        range=TimelineRange(start="2026-12-01", end="2026-12-31", default=False, max_days=731),
-        kinds=["governance-vote"], rows=[row], market_wide_rows=[], agenda=["v1"],
-        counts=TimelineCounts(coins_shown=1, coins_with_schedule_nothing_in_range=0, coins_without_schedule_source=0,
-                              coins_schedule_source_unavailable=0, hidden_by_filter=0, total=1),
-        lanes=[], draw_scale_limits=DrawScaleLimits(lower_pct=0.05, upper_pct=50.0), conditions_context=None,
-        generated_at="2026-12-09T00:00:00Z", sources=[]).model_dump(mode="json")
+    ev = TimelineEventV2(record=rec, date_basis=[], draw_scale=None, title=title, url="https://snapshot.box/selling",
+                         detail=EventDetail(source_state=source_state, recipient_label=recipient),
+                         effective_at="2026-12-02T00:00:00Z", known_at="2026-12-02T00:00:00Z", announced_at=None,
+                         publish_lag_s=None, notice_s=0, known_after_event=False, revisions=[])
+    return TimelineEventsResponse(snapshot_gen=1, index_as_of="2026-12-09T00:00:00Z", asof=None, items=[ev],
+                                  missing_ids=[], generated_at="2026-12-09T00:00:00Z", sources=[]).model_dump(mode="json")
 
 
 def test_timeline_models_paths_and_source_text_fields_are_on_the_lists():
-    from api.models.pair_trading.timeline import EvidenceResponse, TimelineResponse
-    assert {TimelineResponse, EvidenceResponse} <= set(nv.SECTION_MODELS)
-    assert {("TimelineEvent", "title"), ("TimelineEvent", "url"), ("EventDetail", "source_state"),
+    from api.models.pair_trading.timeline import EvidenceResponse, TimelineEventsResponse, TimelineResponseV2
+    assert {TimelineResponseV2, TimelineEventsResponse, EvidenceResponse} <= set(nv.SECTION_MODELS)
+    assert {("TimelineEventV2", "title"), ("TimelineEventV2", "url"), ("EventDetail", "source_state"),
             ("EventDetail", "recipient_label")} <= nv.SOURCE_TEXT_FIELDS
     paths = {p for p, _ in nv.SEEDED_REQUESTS}
-    assert {"/api/pair-trading/timeline", "/api/pair-trading/evidence"} <= paths
+    assert {"/api/pair-trading/timeline", "/api/pair-trading/timeline/events", "/api/pair-trading/evidence"} <= paths
 
 
 def test_proposal_title_state_word_and_recipient_with_a_listed_word_stay_green():
-    body = _timeline_payload(title="Bearish selling pressure proposal", source_state="selling",
-                             recipient="Top pick fund")
-    assert nv.payload_problems(body, "TimelineResponse", _schemas()) == []
+    body = _events_payload(title="Bearish selling pressure proposal", source_state="selling", recipient="Top pick fund")
+    assert nv.payload_problems(body, "TimelineEventsResponse", _schemas()) == []
 
 
 def test_timeline_planted_word_in_a_computed_field_or_enum_turns_red():
-    problems = nv.payload_problems(_timeline_payload(reason="bearish_feed"), "TimelineResponse", _schemas())
+    problems = nv.payload_problems(_timeline_payload(reason="bearish_feed"), "TimelineResponseV2", _schemas())
     assert problems == ["$.rows[0].coverage[0].reason: 'bearish_feed' contains ['bearish']"]
 
     class PlantedNote(BaseModel):

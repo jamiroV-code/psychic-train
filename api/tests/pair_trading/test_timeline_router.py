@@ -1,4 +1,5 @@
-"""`GET /api/pair-trading/timeline` (Phase 07 step 6; E2, E5; REF 10 row 07; CR-P07-1): store reads only."""
+"""`GET /api/pair-trading/timeline` (Phase 07 step 6; E2, E5; REF 10 row 07; CR-P07-1; Timetable v2 Slices 1a and 1b):
+snapshot reads only, one `TimelineResponseV2` shape."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -45,19 +46,20 @@ def _walk(node, path="$"):
         yield path, node
 
 
-def test_shape_default_range_sources_health_and_agenda_parity(store):
+def test_shape_default_range_sources_health_and_stub_parity(store):
     body = client.get(URL, params={"long": "PEPE", "short": "SHIB"}).json()
     assert body["generated_at"] == "2026-11-16T23:00:00Z" and body["sources"]
     assert body["range"] == {"start": "2026-08-18", "end": "2027-02-14", "default": True, "max_days": 731}
     assert body["kinds"] == ["unlock", "listing", "delisting", "governance-vote", "market-wide"]
     assert [(r["coin_id"], r["pinned"]) for r in body["rows"][:2]] == [("pepe", "long"), ("shiba-inu", "short")]
-    assert [e["record"]["id"] for e in body["rows"][0]["events"]] == ["p1"]
-    assert body["rows"][0]["events"][0]["title"] == "Notice p1"
+    st = body["stubs"]
+    by = dict(zip(st["id"], zip(st["kind"], st["row"])))
+    assert body["kind_codes"][str(by["p1"][0])] == "listing" and body["rows"][by["p1"][1]]["coin_id"] == "pepe"
+    assert body["kind_codes"][str(by["w1"][0])] == "market-wide"
     assert [r["row_id"] for r in body["market_wide_rows"]] == ["market-wide:bybit-announcements"]
-    ids = [e["record"]["id"] for r in body["rows"] + body["market_wide_rows"] for e in r["events"]]
-    assert sorted(ids) == sorted(body["agenda"]) and len(ids) == len(set(ids))
+    assert sorted(st["id"]) == ["p1", "w1"] and len(st["id"]) == len(set(st["id"]))
     assert body["chart_health"]["state"] in ("current", "warning", "unavailable")
-    assert {ln["lane"] for ln in body["lanes"]} == {"conditions", "headlines", "governance", "supply"}
+    assert {ln["lane"] for ln in body["lane_health"]} == {"headlines", "governance", "supply"}   # conditions: /conditions
     c = body["counts"]
     parts = (c["coins_shown"] + c["coins_with_schedule_nothing_in_range"] + c["coins_without_schedule_source"]
              + c["coins_schedule_source_unavailable"])
@@ -66,22 +68,18 @@ def test_shape_default_range_sources_health_and_agenda_parity(store):
 
 def test_no_zero_or_blank_stands_for_a_missing_value(store):
     body = client.get(URL, params={"long": "PEPE", "short": "SHIB"}).json()
-    for part in ("rows", "market_wide_rows", "lanes"):
+    for part in ("rows", "market_wide_rows", "lane_health"):
         for path, v in _walk(body[part]):
-            if ".record." in path:
-                continue                         # EventRecord is Phase 01's frozen model, embedded unchanged
             assert v != "", path
-            if path.endswith((".draw_scale", ".covered_from", ".covered_to")):
+            if path.endswith((".covered_from", ".covered_to")):
                 assert v != 0, path
 
 
 def test_kinds_filter_and_explicit_range(store):
     body = client.get(URL, params={"long": "PEPE", "short": "SHIB", "kinds": "unlock,governance-vote",
                                    "start": "2026-11-01", "end": "2026-11-30"}).json()
-    assert body["kinds"] == ["unlock", "governance-vote"] and body["market_wide_rows"] == []
+    assert body["kinds"] == ["unlock", "governance-vote"] and body["stubs"]["id"] == []
     assert body["range"] == {"start": "2026-11-01", "end": "2026-11-30", "default": False, "max_days": 731}
-    assert {c["kind"] for r in body["rows"] for c in r["coverage"]} == {"unlock", "governance-vote"}
-    assert {ln["lane"] for ln in body["lanes"]} == {"conditions", "governance", "supply"}
 
 
 def test_missing_legs_are_allowed(store):
@@ -106,6 +104,48 @@ def test_bad_requests(store, params, code):
     assert client.get(URL, params=params).status_code == code
 
 
+# --- Timetable v2 Slice 1b (T1b-1, T1b-2): v1 has left the route ------------------------------------------------------
+
+@pytest.mark.parametrize("v", [None, "1", "2"])
+def test_the_route_serves_only_the_v2_shape_and_ignores_v(store, v):
+    params = {"long": "PEPE", "short": "SHIB", **({"v": v} if v else {})}
+    r = client.get(URL, params=params)
+    assert r.status_code == 200
+    assert r.content == client.get(URL, params={"long": "PEPE", "short": "SHIB"}).content
+    TimelineResponseV2.model_validate_json(r.content)
+    assert "agenda" not in r.json() and "conditions_context" not in r.json()
+
+
+def test_openapi_names_the_v2_response(store):
+    op = client.get("/openapi.json").json()["paths"]["/api/pair-trading/timeline"]["get"]
+    ref = op["responses"]["200"]["content"]["application/json"]["schema"]["$ref"]
+    assert ref.endswith("/TimelineResponseV2")
+    assert "v" not in {p["name"] for p in op["parameters"]}
+
+
+def _evidence_reference() -> FastAPI:
+    """`/evidence` as it was before Slice 1b, verbatim in behaviour (the byte reference for T1b-2)."""
+    ref = FastAPI()
+
+    @ref.get("/e", response_model=EvidenceResponse)
+    def e(long: str, short: str) -> EvidenceResponse:
+        now = router_mod._now()
+        pu = universe_data.load(now.date())
+        long_id, short_id = router_mod._legs(pu, long, short)
+        if long_id is None:
+            return evidence_analytics.list_missing(long, short, now=now)
+        return evidence_analytics.leg_evidence(long_id, short_id, now=now, universe=pu)
+    return ref
+
+
+def test_evidence_is_byte_identical_to_its_route_before_the_slice(store):
+    params = {"long": "PEPE", "short": "SHIB"}
+    new = client.get("/api/pair-trading/evidence", params=params)
+    old = TestClient(_evidence_reference()).get("/e", params=params)
+    assert new.status_code == old.status_code == 200
+    assert new.content == old.content and new.headers["content-type"] == old.headers["content-type"]
+
+
 # --- Timetable v2 Slice 1a (T1a-1, T1a-18, TT-4 router half, TT-6) -----------------------------------------------------
 
 import asyncio  # noqa: E402
@@ -119,10 +159,11 @@ from datetime import date  # noqa: E402
 import httpx  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 
+from api.analytics.pair_trading import evidence as evidence_analytics  # noqa: E402
 from api.analytics.pair_trading import timeline as timeline_analytics  # noqa: E402
 from api.analytics.pair_trading import timeline_index, timeline_wire  # noqa: E402
 from api.data.pair_trading import universe as universe_data  # noqa: E402
-from api.models.pair_trading.timeline import TimelineEventV2, TimelineResponse, TimelineResponseV2  # noqa: E402
+from api.models.pair_trading.timeline import EvidenceResponse, TimelineEventV2, TimelineResponseV2  # noqa: E402
 from api.tests.pair_trading import timeline_v2_world as w  # noqa: E402
 
 EVENTS = f"{URL}/events"
@@ -135,78 +176,6 @@ def _on_loop() -> bool:
         return True
     except RuntimeError:
         return False
-
-
-def _reference_app() -> FastAPI:
-    """The sync `def` route this slice replaces, verbatim in behaviour (the byte reference for T1a-1)."""
-    ref = FastAPI()
-
-    @ref.get("/t", response_model=TimelineResponse)
-    def t(start: str | None = None, end: str | None = None, long: str | None = None, short: str | None = None,
-          narr: str | None = None, kinds: str | None = None) -> TimelineResponse:
-        now = router_mod._now()
-        pu = universe_data.load(now.date())
-        long_id, short_id = router_mod._legs(pu, long, short)
-        s, e, default = router_mod._range(start, end, now)
-        return timeline_analytics.compose(s, e, long_id, short_id, router_mod._list(narr),
-                                          router_mod._list(kinds) or None, now=now, universe=pu,
-                                          range_default=default)
-    return ref
-
-
-@pytest.mark.parametrize("params", [{"long": "PEPE", "short": "SHIB"}, {},
-                                    {"kinds": "unlock,listing", "start": "2026-11-01", "end": "2026-11-30"}])
-def test_v1_body_is_byte_identical_to_the_sync_route_it_replaces(store, params):
-    new = client.get(URL, params=params)
-    old = TestClient(_reference_app()).get("/t", params=params)
-    assert new.status_code == old.status_code == 200
-    assert new.content == old.content and new.headers["content-type"] == old.headers["content-type"]
-
-
-def test_v1_compose_and_its_encoding_run_off_the_event_loop(store, monkeypatch):
-    seen = []
-    real_compose, real_adapter = timeline_analytics.compose, router_mod._V1
-
-    def compose(*a, **k):
-        seen.append(("compose", _on_loop()))
-        return real_compose(*a, **k)
-
-    class Adapter:
-        def validate_python(self, *a, **k):
-            seen.append(("validate", _on_loop()))
-            return real_adapter.validate_python(*a, **k)
-
-        def dump_json(self, *a, **k):
-            seen.append(("dump", _on_loop()))
-            return real_adapter.dump_json(*a, **k)
-    monkeypatch.setattr(timeline_analytics, "compose", compose)
-    monkeypatch.setattr(router_mod, "_V1", Adapter())
-    assert client.get(URL).status_code == 200
-    assert seen == [("compose", False), ("validate", False), ("dump", False)]
-
-
-def test_a_v2_request_and_health_complete_while_a_v1_request_is_held_in_compose(store, monkeypatch):
-    from api.main import app
-    held, release = threading.Event(), threading.Event()
-    real = timeline_analytics.compose
-
-    def blocking(*a, **k):
-        held.set()
-        release.wait(10)
-        return real(*a, **k)
-    monkeypatch.setattr(timeline_analytics, "compose", blocking)
-
-    async def go():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
-            v1 = asyncio.create_task(c.get(URL))
-            while not held.is_set():
-                await asyncio.sleep(0.01)
-            v2 = await c.get(URL, params={"v": 2})
-            health = await c.get("/api/health")
-            done_first = not v1.done()
-            release.set()
-            return v2.status_code, health.status_code, done_first, (await v1).status_code
-    assert asyncio.run(go()) == (200, 200, True, 200)
 
 
 def test_v2_handlers_do_no_io_and_still_carry_health(store, monkeypatch):
@@ -242,7 +211,10 @@ def test_events_route_validates_ids_and_returns_v1_detail(store):
     body = json.loads(r.content, parse_constant=lambda c: pytest.fail(c))
     (item,) = body["items"]
     TimelineEventV2.model_validate(item)
-    v1_event = client.get(URL, params={"long": "PEPE", "short": "SHIB"}).json()["rows"][0]["events"][0]
+    pu = universe_data.load(NOW.date())
+    start, end = timeline_analytics.default_range(NOW)
+    v1 = timeline_analytics.compose(start, end, "pepe", "shiba-inu", [], None, now=NOW, universe=pu)
+    v1_event = v1.rows[0].events[0].model_dump(mode="json")
     assert {k: item[k] for k in v1_event} == v1_event
 
 
@@ -251,7 +223,7 @@ def test_v2_shape_and_its_422_cases(store):
     body = TimelineResponseV2.model_validate_json(r.content)
     assert body.snapshot_gen >= 1 and body.index_as_of and "title" not in r.json()["stubs"]
     assert [x.row_id for x in body.rows[:2]] == ["pepe", "shiba-inu"]
-    for params, code in (({"v": 3}, 422), ({"v": 2, "scope": "legs"}, 422), ({"v": 2, "asof": "x"}, 422),
+    for params, code in (({"v": 2, "scope": "legs"}, 422), ({"v": 2, "asof": "x"}, 422),
                          ({"v": 2, "span_h": 2}, 422), ({"v": 2, "tf": "5m"}, 422), ({"v": 2, "long": "NOPE",
                                                                                       "short": "SHIB"}, 404),
                          ({"v": 2, "start": "2026-11-02", "end": "2026-11-01"}, 422),

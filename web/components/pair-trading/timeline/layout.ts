@@ -1,12 +1,11 @@
-// Display geometry for the Timeline swim lanes (Phase 07, CR-P07-6). Pure functions on positions only (C-10):
+// Display geometry for the Timeline swim lanes: windows, scale, gap bands and labels (mark placement lives in
+// `placement.ts`). Pure functions on positions only (C-10):
 // no count, coverage, size or `draw_scale` is computed here; those come from the server.
 import { scaleUtc, type ScaleTime } from "d3-scale";
 import { formatWhen } from "@/lib/pair-trading/format-value-state";
 import type { CoverageNote, KindCoverage } from "@/lib/types/pair-trading/timeline";
 
 export const DAY_MS = 86_400_000;
-export const CLUSTER_PX = 26;
-export const TRACK_GAP_PX = 2;
 export const PAN_STEP = 0.25;
 
 export type Preset = "7D" | "30D" | "90D" | "180D" | "All";
@@ -64,62 +63,6 @@ export function centerOn(w: Win, ms: number, span: Win): Win {
 
 export function makeScale(w: Win, width: number): ScaleTime<number, number> {
   return scaleUtc().domain([new Date(w.from), new Date(w.to)]).range([0, width]);
-}
-
-export interface PointMark {
-  id: string;
-  x: number;
-}
-
-export interface Cluster {
-  ids: string[];
-  xs: number[];
-  anchor: number;
-  x: number;
-}
-
-/** Anchor-bounded 1D clustering: a cluster starts at its leftmost mark and takes the next marks while they lie
- *  within `radius` px of that anchor. No single-linkage chaining: a long run of close marks splits into clusters
- *  no wider than `radius`. The badge sits at the mean of its members. */
-export function clusterPoints(points: readonly PointMark[], radius = CLUSTER_PX): Cluster[] {
-  const sorted = [...points].sort((a, b) => a.x - b.x || (a.id < b.id ? -1 : 1));
-  const out: Cluster[] = [];
-  for (const p of sorted) {
-    const last = out.at(-1);
-    if (last && p.x - last.anchor <= radius) {
-      last.ids.push(p.id);
-      last.xs.push(p.x);
-    } else {
-      out.push({ ids: [p.id], xs: [p.x], anchor: p.x, x: p.x });
-    }
-  }
-  for (const c of out) c.x = c.xs.reduce((a, b) => a + b, 0) / c.xs.length;
-  return out;
-}
-
-export interface Interval {
-  id: string;
-  x0: number;
-  x1: number;
-}
-
-/** Sweep-line interval packing: by start, each interval takes the first track whose last end lies at least `gap` px
- *  before it, else a new track. No two intervals on one track overlap. */
-export function packIntervals(items: readonly Interval[], gap = TRACK_GAP_PX): { track: Record<string, number>; tracks: number } {
-  const sorted = [...items].sort((a, b) => a.x0 - b.x0 || a.x1 - b.x1 || (a.id < b.id ? -1 : 1));
-  const ends: number[] = [];
-  const track: Record<string, number> = {};
-  for (const it of sorted) {
-    let t = ends.findIndex((end) => end + gap <= it.x0);
-    if (t === -1) {
-      t = ends.length;
-      ends.push(it.x1);
-    } else {
-      ends[t] = it.x1;
-    }
-    track[it.id] = t;
-  }
-  return { track, tracks: ends.length };
 }
 
 export const NOTE_PHRASE: Readonly<Record<CoverageNote, string>> = {

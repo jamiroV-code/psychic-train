@@ -8,11 +8,10 @@ range), `end` after `start`, at most `timeline.MAX_DAYS` days.
 `kinds` is a comma list of `EventRecord` kinds (422 on an unknown kind); `narr` a comma list of narrative ids (422
 on an unknown id). No prefix here: the section router holds it.
 
-`/timeline` is one `async def` route. `?v=2` (and `/timeline/events`, `/timeline/ledger`) read the in-memory
-snapshot of `timeline_index` and do no I/O; the v2 and ledger payloads, which exceed the 10 ms CPU cap on the
-20,000-event fixture, are built on a worker thread (slice spec 4.10), `/timeline/events` on the loop. The default
-(v1) branch runs as one function on a worker thread through `anyio.to_thread.run_sync`: universe load, checks,
-`compose()` and its encoding, returned as bytes, so it never blocks the event loop; it is removed by Slice 1b.
+`/timeline` serves only `TimelineResponseV2` (Timetable v2 Slice 1b, D1b-5; a `v` parameter is ignored like any
+unknown one). It, `/timeline/events` and `/timeline/ledger` read the in-memory snapshot of `timeline_index` and do
+no I/O; the timeline and ledger payloads, which exceed the 10 ms CPU cap on the 20,000-event fixture, are built on a
+worker thread (slice spec 4.10), `/timeline/events` on the loop. `compose()` stays for `/evidence` and the E2E seed.
 """
 from __future__ import annotations
 
@@ -22,7 +21,6 @@ from typing import Literal
 import anyio
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
-from pydantic import TypeAdapter
 
 from api.analytics.pair_trading import evidence as evidence_analytics
 from api.analytics.pair_trading import timeline as timeline_analytics
@@ -31,12 +29,11 @@ from api.analytics.pair_trading.anchors import AnchorError
 from api.data.pair_trading import universe as universe_data
 from api.middleware import server_timing
 from api.models.pair_trading.timeline import (EVENT_KINDS, EvidenceResponse, LedgerPage, TimelineEventsResponse,
-                                              TimelineResponse)
+                                              TimelineResponseV2)
 from api.routers.pair_trading.screen import SYMBOL_PATTERN
 
 router = APIRouter()
 MAX_EVENT_IDS = 200
-_V1 = TypeAdapter(TimelineResponse)
 _JSON = "application/json"
 
 
@@ -100,21 +97,6 @@ def _asof(raw: str | None) -> tuple[str | None, int | None]:
     return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), int(t.timestamp() * 1000)
 
 
-def _timeline_v1(start, end, long, short, narr, kinds) -> Response:
-    """The v1 response, unchanged: runs whole on a worker thread (store reads, DuckDB, validation, encoding)."""
-    now = _now()
-    pu = universe_data.load(now.date())
-    long_id, short_id = _legs(pu, long, short)
-    s, e, default = _range(start, end, now)
-    wanted = _kinds(kinds)
-    try:
-        resp = timeline_analytics.compose(s, e, long_id, short_id, _list(narr), wanted, now=now, universe=pu,
-                                          range_default=default)
-    except AnchorError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return Response(_V1.dump_json(_V1.validate_python(resp, from_attributes=True), by_alias=True), media_type=_JSON)
-
-
 async def _off_loop(fn, *args) -> bytes:
     """Run a payload build on a worker thread (slice spec 4.10: on the 20,000-event fixture the 731-day all-coins
     query costs more than the 10 ms CPU cap on the loop, so the work moves off it). The work reads only the pinned
@@ -149,22 +131,19 @@ def _view(snap, now: datetime, start, end, long, short, narr, kinds, scope, asof
         asof_ms=asof_ms, tf=tf, span_h=span_h)
 
 
-@router.get("/timeline", response_model=TimelineResponse)
+@router.get("/timeline", response_model=TimelineResponseV2)
 async def timeline(start: str | None = Query(None, max_length=10), end: str | None = Query(None, max_length=10),
                    long: str | None = Query(None, pattern=SYMBOL_PATTERN),
                    short: str | None = Query(None, pattern=SYMBOL_PATTERN),
                    narr: str | None = Query(None, max_length=2000),
                    kinds: str | None = Query(None, max_length=200),
-                   v: int | None = Query(None, ge=1, le=2),
                    scope: Literal["all", "legs", "long", "short"] = Query("all"),
                    asof: str | None = Query(None, max_length=40),
                    tf: Literal["1h", "4h", "1d"] = Query("1d"),
                    span_h: int | None = Query(None, ge=6, le=168)) -> Response:
     """Dated events of the coins on one time axis (unlocks, listings, delistings, governance votes, market-wide
-    notices) with per-kind coverage and the three counts. Default: the v1 shape with the Phase 08 conditions figures
-    as context. `v=2`: `TimelineResponseV2`, columnar stubs over the whole range from the in-memory snapshot."""
-    if v != 2:
-        return await anyio.to_thread.run_sync(_timeline_v1, start, end, long, short, narr, kinds)
+    notices) with per-kind coverage and the three counts: `TimelineResponseV2`, columnar stubs over the whole range
+    from the in-memory snapshot."""
     snap, status = await _snapshot()
     now = _now()
     p = _view(snap, now, start, end, long, short, narr, kinds, scope, asof, tf, span_h)

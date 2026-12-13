@@ -19,8 +19,9 @@ from api.tests.pair_trading.test_seed_conditions import _seed_all
 client = TestClient(app)
 P = "/api/pair-trading"
 FX = "kraken-spot"
+# `/timeline` no longer embeds the conditions figures (Timetable v2 Slice 1b, D1b-1): the page reads `/conditions`.
 FX_ROUTES = ["/screen", "/screen/co-movement", "/screen/co-movement/grid?symbol=AVAX",
-             "/pair/context?long=AVAX&short=HBAR", "/conditions", "/timeline?long=AVAX&short=HBAR"]
+             "/pair/context?long=AVAX&short=HBAR", "/conditions"]
 CG = {"coingecko-global": "/conditions/market", "coingecko-categories": "/conditions/market",
       "coingecko-market-chart": "/conditions/aggregate-prices"}
 VOLATILE = {"generated_at", "as_of"}  # times of the request itself

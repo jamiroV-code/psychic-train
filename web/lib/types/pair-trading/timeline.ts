@@ -112,13 +112,128 @@ export interface TimelineResponse {
   chart_health: ChartHealth | null;
 }
 
+/** The `/timeline`, `/timeline/ledger` query (Timetable v2): the range, the pinned pair and the narrative filter.
+ *  Layer toggles are applied on the client and never reach the server (DF-6). */
 export interface TimelineQuery {
   start?: string;
   end?: string;
   long?: string | null;
   short?: string | null;
   narr?: string[];
-  kinds?: EventKind[];
+}
+
+// --- Timetable v2 (frozen 7.1, 7.2; mirror of the Slice 1a models) ------------------------------------------------
+
+export type TimelineScope = "all" | "legs" | "long" | "short";
+export type TimelineTier = "1h" | "4h" | "1d";
+export type LedgerSort = "date" | "coin" | "kind";
+export type LedgerDir = "asc" | "desc";
+
+/** Stub flag bits (frozen 7.1). */
+export const STUB_FLAG = { revised: 1, inside_bar: 2, known_after_event: 4, both_legs: 8, open_end: 16, in_span: 32 } as const;
+/** Date-basis bitmask. */
+export const BASIS_BIT = { announced: 1, scheduled: 2, observed: 4 } as const;
+
+/** Parallel columns, one entry per event, in the server's date order. No title, link or provenance: see
+ *  `/timeline/events`. */
+export interface EventStubs {
+  id: string[];
+  kind: number[];                    // code -> `kind_codes`
+  row: number[];                     // index into `rows` (coin events) or `market_wide_rows` (market-wide events)
+  start_ms: number[];                // effective time, epoch ms
+  end_ms: (number | null)[];         // span end; null for a point and for an open end
+  known_ms: number[];
+  prec: number[];                    // code -> `prec_codes`
+  basis: number[];                   // BASIS_BIT mask
+  scale: (number | null)[];          // unlock draw scale
+  size_pct: (number | null)[];       // unlock size, percent of circulating supply
+  flags: number[];                   // STUB_FLAG bits
+}
+
+/** A row without its events: the stubs point at it through `row`. */
+export interface TimelineRowV2 {
+  row_id: string;
+  coin_id: string | null;
+  symbol: string | null;
+  source_id: string | null;
+  pinned: "long" | "short" | null;
+  coverage: KindCoverage[];
+}
+
+export interface TimelineResponseV2 {
+  range: { start: string; end: string; default: boolean; max_days: number };
+  kinds: EventKind[];
+  scope: TimelineScope;
+  tf: TimelineTier;
+  asof: string | null;
+  rows: TimelineRowV2[];
+  market_wide_rows: TimelineRowV2[];
+  counts: TimelineCounts;
+  lane_health: LaneHealth[];
+  draw_scale_limits: { measure: "pct_circulating"; lower_pct: number; upper_pct: number };
+  kind_codes: Record<string, EventKind>;
+  prec_codes: Record<string, DatePrecision>;
+  stubs: EventStubs;
+  snapshot_gen: number;
+  index_as_of: string;
+  generated_at: string;
+  sources: SourceStatus[];
+  chart_health: ChartHealth | null;
+}
+
+export interface EventRevision {
+  rev_seq: number;
+  change: "moved" | "resized" | "added" | "removed" | null;
+  removed: boolean;
+  effective_at: string;
+  end_at: string | null;
+  known_at: string;
+  announced_at: string | null;
+  publish_lag_s: number | null;
+  publish_lag_reason: "instant_not_stated" | null;
+  notice_s: number;
+}
+
+/** The v1 event content plus its instants and the versions known at the request's `asof`. */
+export interface TimelineEventV2 extends TimelineEvent {
+  effective_at: string;
+  known_at: string;
+  announced_at: string | null;
+  publish_lag_s: number | null;
+  publish_lag_reason: "instant_not_stated" | null;
+  notice_s: number;
+  known_after_event: boolean;
+  revisions: EventRevision[];
+}
+
+export interface TimelineEventsResponse {
+  snapshot_gen: number;
+  index_as_of: string;
+  asof: string | null;
+  items: TimelineEventV2[];
+  missing_ids: string[];
+  generated_at: string;
+  sources: SourceStatus[];
+}
+
+export interface LedgerPage {
+  snapshot_gen: number;
+  index_as_of: string;
+  range: { start: string; end: string; default: boolean; max_days: number };
+  kinds: EventKind[];
+  scope: TimelineScope;
+  asof: string | null;
+  sort: LedgerSort;
+  dir: LedgerDir;
+  page: number;                      // 1-based
+  page_size: number;
+  pages: number;
+  total: number;
+  in_window: number;
+  ids: string[];
+  facet_counts: Record<string, Record<string, number>>;
+  generated_at: string;
+  sources: SourceStatus[];
 }
 
 interface Block {

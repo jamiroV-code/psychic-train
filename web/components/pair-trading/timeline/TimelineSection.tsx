@@ -1,35 +1,50 @@
 "use client";
 
-// Timeline view (Phase 07, CR-P07-6): four swim lanes on one axis with a shared crosshair, a brush minimap,
-// window presets with pan, zoom and Reset buttons, the inspector drawer and the linked event ledger. Legs and the
-// narrative filter come from the shared selection (read only); the window and the lane filter are this view's own
-// URL params `tl_from`, `tl_to`, `tl_lanes`, kept with history.replaceState. The web computes no figure.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+// Timeline view on the Timetable v2 read model (Slice 1b): one stubs request per range, legs, narrative filter or data
+// version (never on a pan, zoom, hover or lane toggle); the conditions lane from `/conditions` at the 1d interval
+// (D1b-1); the ledger from `/timeline/ledger` pages (D1b-2); event detail from `/timeline/events`, prefetched per
+// tile and fetched on demand into an LRU cache (10.3). The window and the lane filter are this view's own URL params
+// `tl_from`, `tl_to`, `tl_lanes`, written at most once per 250 ms. The web computes no figure.
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { TimelineBrushMinimap } from "@/components/pair-trading/timeline/TimelineBrushMinimap";
-import { TimelineEventLedger } from "@/components/pair-trading/timeline/TimelineEventLedger";
+import { TimelineEventLedger, type DetailedEvent } from "@/components/pair-trading/timeline/TimelineEventLedger";
 import { TimelineInspectorDrawer } from "@/components/pair-trading/timeline/TimelineInspectorDrawer";
-import { TimelineSwimlanesSvg, type OpenTarget } from "@/components/pair-trading/timeline/TimelineSwimlanesSvg";
+import { Timetable, type OpenTarget } from "@/components/pair-trading/timeline/Timetable";
+import { DetailCache } from "@/components/pair-trading/timeline/detail-cache";
 import {
   PRESETS, centerOn, isoDate, panWindow, presetWindow, toMs, zoomWindow, type Preset, type Win,
 } from "@/components/pair-trading/timeline/layout";
-import { LANE_LABEL, buildLanes } from "@/components/pair-trading/timeline/types";
-import { getTimeline } from "@/lib/api/pair-trading/timeline";
+import { assembleLanes, buildEvents, decodeStubs } from "@/components/pair-trading/timeline/stubs";
+import { LANE_LABEL } from "@/components/pair-trading/timeline/types";
+import { createUrlWriter, type UrlWriter } from "@/components/pair-trading/timeline/useGesturePipeline";
+import { useTileLoader, type Tile } from "@/components/pair-trading/timeline/useTileLoader";
+import { fetchConditions as getConditions } from "@/lib/api/pair-trading/conditions";
+import { MAX_EVENT_IDS, getTimeline, getTimelineEvents, getTimelineLedger } from "@/lib/api/pair-trading/timeline";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import { SOURCE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
+import type { ConditionsResponse } from "@/lib/types/pair-trading/conditions";
 import {
-  EVENT_KINDS, LANES, LANE_KINDS, type EventKind, type LaneId, type TimelineEvent, type TimelineQuery, type TimelineResponse,
+  LANES, LANE_KINDS, type EventKind, type LaneId, type LedgerPage, type TimelineEventV2, type TimelineEventsResponse,
+  type TimelineQuery, type TimelineResponseV2,
 } from "@/lib/types/pair-trading/timeline";
 
 const DEFAULT_PRESET: Preset = "90D";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const FALLBACK_W = 960;
+const CONDITIONS_TF = "1d";        // the interval the Phase 07 lane embedded (owner decision B-2)
+const LanesView = memo(Timetable);
 
-export interface TimelineSectionProps {
-  fetchTimeline?: (q: TimelineQuery) => Promise<TimelineResponse>;
+export interface TimelineFetchers {
+  fetchTimeline?: (q: TimelineQuery, signal?: AbortSignal) => Promise<TimelineResponseV2>;
+  fetchEvents?: (ids: readonly string[], signal?: AbortSignal) => Promise<TimelineEventsResponse>;
+  fetchLedger?: (q: TimelineQuery, page: number, signal?: AbortSignal) => Promise<LedgerPage>;
+  fetchConditions?: (tf: string | null) => Promise<ConditionsResponse>;
 }
+
+export type TimelineSectionProps = TimelineFetchers;
 
 /** Width of an element, followed with ResizeObserver where the browser has it. */
 export function useElementWidth(fallback: number): [(el: HTMLDivElement | null) => void, number] {
@@ -66,7 +81,7 @@ function readLanes(raw: string | null): LaneId[] {
   return picked.length ? LANES.filter((l) => picked.includes(l)) : [...LANES];
 }
 
-function writeUrl(win: Win, lanes: LaneId[]) {
+function writeUrl({ win, lanes }: { win: Win; lanes: LaneId[] }) {
   const u = new URL(window.location.href);
   u.searchParams.set("tl_from", isoDate(win.from));
   u.searchParams.set("tl_to", isoDate(win.to));
@@ -75,7 +90,13 @@ function writeUrl(win: Win, lanes: LaneId[]) {
   window.history.replaceState(window.history.state, "", `${u.pathname}?${u.searchParams.toString()}`);
 }
 
-export function TimelineSection({ fetchTimeline = getTimeline }: TimelineSectionProps) {
+const isAbort = (err: unknown) => err instanceof Error && err.name === "AbortError";
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+export function TimelineSection({
+  fetchTimeline = getTimeline, fetchEvents = getTimelineEvents, fetchLedger = getTimelineLedger,
+  fetchConditions = getConditions,
+}: TimelineSectionProps) {
   const { selection } = usePairSelection();
   const params = useSearchParams();
   const initial = useRef({ from: params.get("tl_from"), to: params.get("tl_to"), lanes: params.get("tl_lanes") });
@@ -84,28 +105,57 @@ export function TimelineSection({ fetchTimeline = getTimeline }: TimelineSection
   const [setPlot, measured] = useElementWidth(FALLBACK_W + 168);
 
   const [lanes, setLanes] = useState<LaneId[]>(() => readLanes(initial.current.lanes));
-  const kinds = useMemo<EventKind[] | undefined>(() => {
-    const k = EVENT_KINDS.filter((kind) => lanes.some((l) => LANE_KINDS[l].includes(kind)));
-    return k.length === EVENT_KINDS.length ? undefined : k;
-  }, [lanes]);
-  const [data, setData] = useState<TimelineResponse | null>(null);
+  const [data, setData] = useState<TimelineResponseV2 | null>(null);
+  const [conditions, setConditions] = useState<ConditionsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [win, setWin] = useState<Win | null>(null);
   const [preset, setPreset] = useState<Preset | null>(DEFAULT_PRESET);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [open, setOpen] = useState<OpenTarget | null>(null);
+  const [ledger, setLedger] = useState<LedgerPage | null>(null);
+  const [page, setPage] = useState(1);
+  const [, setDetailTick] = useState(0);
+  const [refetchGen, setRefetchGen] = useState(0);
+  const cache = useRef(new DetailCache<TimelineEventV2>());
   const trigger = useRef<HTMLElement | null>(null);
+  const dataRef = useRef<TimelineResponseV2 | null>(null);
+  dataRef.current = data;
 
-  const kindsKey = kinds?.join(",") ?? "all";
+  const narrKey = selection.narr.join(",");
+  const query = useMemo<TimelineQuery>(() => ({ long: selection.long, short: selection.short, narr: selection.narr }),
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the key string carries the narrative list
+  [selection.long, selection.short, narrKey]);
+
+  // One stubs request per range, legs, narrative filter or data version; a superseded one is aborted.
+  useEffect(() => {
+    const ctl = new AbortController();
+    fetchTimeline(query, ctl.signal)
+      .then((d) => {
+        if (ctl.signal.aborted) return;
+        if (dataRef.current?.snapshot_gen !== d.snapshot_gen) cache.current.clear();
+        setData(d);
+        setError(null);
+      })
+      .catch((err: unknown) => { if (!ctl.signal.aborted && !isAbort(err)) setError(message(err)); });
+    return () => ctl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchTimeline is a fixed dependency of the mount
+  }, [query, dataVersion, refetchGen]);
+
+  // The conditions lane: once per mount and per data version (D1b-1); a failure leaves the lane's named state.
   useEffect(() => {
     let live = true;
-    fetchTimeline({ long: selection.long, short: selection.short, narr: selection.narr, kinds })
-      .then((d) => { if (live) { setData(d); setError(null); } })
-      .catch((err: unknown) => { if (live) setError(err instanceof Error ? err.message : String(err)); });
+    fetchConditions(CONDITIONS_TF)
+      .then((c) => { if (live) setConditions(c); })
+      .catch(() => { if (live) setConditions(null); });
     return () => { live = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key strings carry the request identity
-  }, [selection.long, selection.short, selection.narr.join(","), kindsKey, dataVersion]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchConditions is a fixed dependency of the mount
+  }, [dataVersion]);
 
+  const sourceLabel = useCallback((id: string) => data?.sources.find((s) => s.source_id === id)?.label ?? id, [data]);
+  const built = useMemo(() => (data ? buildEvents(data, decodeStubs(data), sourceLabel) : null), [data, sourceLabel]);
+  const laneModels = useMemo(() => (data && built ? assembleLanes(data, built, lanes, sourceLabel) : []),
+                              [data, built, lanes, sourceLabel]);
+  const shownKinds = useMemo(() => new Set<EventKind>(lanes.flatMap((l) => LANE_KINDS[l])), [lanes]);
   const span = useMemo<Win | null>(() => (data ? { from: toMs(data.range.start), to: toMs(data.range.end, true) } : null),
                                      [data]);
   const today = data ? toMs(data.generated_at.slice(0, 10)) : 0;
@@ -124,41 +174,85 @@ export function TimelineSection({ fetchTimeline = getTimeline }: TimelineSection
     }
   }, [span, win, today]);
 
+  const url = useRef<UrlWriter<{ win: Win; lanes: LaneId[] }> | null>(null);
   useEffect(() => {
-    if (win) writeUrl(win, lanes);
+    url.current = createUrlWriter(writeUrl);
+    return () => url.current?.cancel();
+  }, []);
+  useEffect(() => {
+    if (win) url.current?.push({ win, lanes });
   }, [win, lanes]);
 
-  const sourceLabel = useCallback((id: string) => data?.sources.find((s) => s.source_id === id)?.label ?? id, [data]);
-  const coinList = data?.sources.find((s) => s.source_id === "attention-universe");
-  const laneModels = useMemo(() => (data
-    ? buildLanes(data.rows, data.market_wide_rows, data.lanes, lanes, data.kinds, sourceLabel) : []),
-  [data, lanes, sourceLabel]);
-  const byId = useMemo(() => {
-    const m = new Map<string, { ev: TimelineEvent; who: string }>();
-    for (const l of laneModels) for (const r of l.rows) for (const e of r.events) m.set(e.record.id, { ev: e, who: r.label });
-    return m;
-  }, [laneModels]);
-  const ledger = useMemo(() => (data ? data.agenda.flatMap((id) => (byId.has(id) ? [byId.get(id)!.ev] : [])) : []),
-                         [data, byId]);
-  const who = useCallback((ev: TimelineEvent) => byId.get(ev.record.id)?.who ?? ev.record.coin_id ?? "market-wide", [byId]);
+  // Event detail: cached by id; an answer from a newer snapshot asks for the stubs again, once per generation.
+  const apply = useCallback((r: TimelineEventsResponse) => {
+    for (const item of r.items) cache.current.set(item.record.id, item);
+    cache.current.markMissing(r.missing_ids);
+    const gen = dataRef.current?.snapshot_gen ?? r.snapshot_gen;
+    if (r.snapshot_gen > gen) setRefetchGen((g) => Math.max(g, r.snapshot_gen));
+    setDetailTick((t) => t + 1);
+  }, []);
+  const fetchDetails = useCallback((ids: readonly string[]) => {
+    const unknown = cache.current.unknown(ids);
+    for (let i = 0; i < unknown.length; i += MAX_EVENT_IDS) {
+      fetchEvents(unknown.slice(i, i + MAX_EVENT_IDS)).then(apply, () => undefined);
+    }
+  }, [fetchEvents, apply]);
 
-  const move = (w: Win, p: Preset | null = null) => {
+  // Ledger: one server page (100 ids, date order) over the query range; its details fetched for the page.
+  useEffect(() => setPage(1), [data]);
+  useEffect(() => {
+    if (!data) return;
+    const ctl = new AbortController();
+    fetchLedger(query, page, ctl.signal)
+      .then((p) => {
+        if (ctl.signal.aborted) return;
+        setLedger(p);
+        fetchDetails(p.ids);
+      })
+      .catch(() => undefined);
+    return () => ctl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchLedger is a fixed dependency of the mount
+  }, [data, page]);
+
+  // Tiles (D1b-6): each tile's first 200 ids in stub order are prefetched; the rest load on demand.
+  const tileNote = useTileLoader<TimelineEventsResponse | null>({
+    window: win ?? { from: 0, to: 1 }, range: span ?? { from: 0, to: 1 }, dataKey: data ? `${data.snapshot_gen}` : "",
+    enabled: Boolean(data && win && span && built),
+    load: (tile: Tile, signal) => {
+      const ids = built!.order.filter((e) => e.startMs >= tile.from && e.startMs < tile.to).slice(0, MAX_EVENT_IDS).map((e) => e.id);
+      const unknown = cache.current.unknown(ids);
+      return unknown.length ? fetchEvents(unknown, signal) : Promise.resolve(null);
+    },
+    onLoad: (_tile, r) => { if (r) apply(r); },
+  });
+
+  const detailed = useCallback((id: string): DetailedEvent | null => {
+    const ev = built?.byId.get(id);
+    return ev ? { ev, detail: cache.current.get(id) ?? null, missing: cache.current.isMissing(id) } : null;
+  }, [built]);
+
+  const move = useCallback((w: Win, p: Preset | null = null) => {
     setWin(w);
     setPreset(p);
-  };
+  }, []);
+  const onWindow = useCallback((w: Win) => move(w), [move]);
+  const onOpen = useCallback((t: OpenTarget, el: HTMLElement) => {
+    trigger.current = el;
+    setSelectedId(t.focusId);
+    setOpen(t);
+    fetchDetails(t.ids);
+  }, [fetchDetails]);
   const select = (id: string) => {
     setSelectedId(id);
-    const hit = byId.get(id);
-    if (hit && win && span) {
-      const t = toMs(hit.ev.record.start);
-      const end = hit.ev.record.end ? toMs(hit.ev.record.end, true) : t;
-      if (end < win.from || t > win.to) move(centerOn(win, t, span));
+    const ev = built?.byId.get(id);
+    if (ev && win && span) {
+      const end = ev.endMs ?? ev.startMs;
+      if (end < win.from || ev.startMs > win.to) move(centerOn(win, ev.startMs, span));
     }
   };
   const close = () => {
     setOpen(null);
-    const el = trigger.current;
-    el?.focus();
+    trigger.current?.focus();
   };
   const toggleLane = (l: LaneId) => {
     setLanes((cur) => {
@@ -176,7 +270,12 @@ export function TimelineSection({ fetchTimeline = getTimeline }: TimelineSection
   }
   const plotWidth = Math.max(320, measured - 168);
   const c = data?.counts;
-  const openEvents = open ? open.ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!.ev] : [])) : [];
+  const coinList = data?.sources.find((s) => s.source_id === "attention-universe");
+  const ledgerRows = (ledger?.ids ?? []).flatMap((id) => {
+    const d = detailed(id);
+    return d && shownKinds.has(d.ev.kind) ? [d] : [];
+  });
+  const openItems = open ? open.ids.flatMap((id) => { const d = detailed(id); return d ? [d] : []; }) : [];
 
   return (
     <section className="pt-timeline" data-testid="pt-timeline" data-motion={reduced ? "reduced" : "full"} aria-labelledby="pt-tl-title">
@@ -194,7 +293,12 @@ export function TimelineSection({ fetchTimeline = getTimeline }: TimelineSection
         )}
       </header>
       {error && <p className="pt-meta" data-testid="pt-tl-stale">Last update failed; showing the data from {data?.generated_at}.</p>}
-      {!data || !win || !span ? <p className="pt-meta">Loading the timeline…</p> : (
+      {tileNote && (
+        <p className="pt-meta" data-testid="pt-tl-tile-note">
+          Some event details could not load at {formatWhen(new Date(tileNote.at).toISOString())}; they load when opened.
+        </p>
+      )}
+      {!data || !win || !span || !built ? <p className="pt-meta">Loading the timeline…</p> : (
         <>
           {c && (
             <p className="pt-meta" data-testid="pt-tl-counts">
@@ -243,19 +347,19 @@ export function TimelineSection({ fetchTimeline = getTimeline }: TimelineSection
             <li><span className="pt-tl-key pt-tl-key--gap" aria-hidden="true" />not covered (named, never 0)</li>
           </ul>
           <div className="pt-tl-stage" data-board-surface="comparison" ref={setPlot}>
-            <TimelineSwimlanesSvg lanes={laneModels} window={win} range={span} width={plotWidth} today={today}
-                                  selectedId={selectedId} conditions={data.conditions_context}
-                                  onOpen={(t, el) => { trigger.current = el; setSelectedId(t.focusId); setOpen(t); }} />
+            <LanesView lanes={laneModels} window={win} range={span} width={plotWidth} today={today} selectedId={selectedId}
+                       conditions={conditions} onOpen={onOpen} interactive reduced={reduced} tier={data.tf} onWindow={onWindow} />
             <div className="pt-tl-minimap-row">
               <span className="pt-tl-minimap-label">Overview</span>
-              <TimelineBrushMinimap span={span} window={win} events={ledger} width={plotWidth} onMove={(w) => move(w)} />
+              <TimelineBrushMinimap span={span} window={win} events={built.order} width={plotWidth} onMove={(w) => move(w)} />
             </div>
-            {open && openEvents.length > 0 && (
-              <TimelineInspectorDrawer events={openEvents} focusId={open.focusId} who={who} onClose={close}
-                                       onPick={(id) => { setSelectedId(id); setOpen({ ids: [id], focusId: id }); }} />
+            {open && openItems.length > 0 && (
+              <TimelineInspectorDrawer items={openItems} focusId={open.focusId} onClose={close}
+                                       onPick={(id) => { setSelectedId(id); setOpen({ ids: [id], focusId: id }); fetchDetails([id]); }} />
             )}
           </div>
-          <TimelineEventLedger events={ledger} selectedId={selectedId} onSelect={select} who={who} />
+          <TimelineEventLedger rows={ledgerRows} selectedId={selectedId} onSelect={select}
+                               pager={ledger ? { page: ledger.page, pages: ledger.pages, onPage: setPage } : undefined} />
         </>
       )}
     </section>

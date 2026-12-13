@@ -9,15 +9,20 @@ Snapshot items (four FIL proposals, two pairs of overlapping periods, closed and
 a dense cluster of FIL listing notices and one delisting notice, and earlier successful runs so the covered spans
 start 60 days back. Then it runs the real `timeline.compose` and `evidence.leg_evidence` for FIL/POL and `check()`
 names every designed state that did not come out. No DPAPI, no network: identical on every OS.
+
+The manifest's `agenda` is the Timetable v2 stub order (Slice 1b, owner decision B-1): the read model built once on
+the seeded files, in its date order (frozen 7.1, 4.3: effective time, ties by id). It holds the same events as the
+composition's `agenda`, which orders by publication time and breaks ties by row.
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
-from api.analytics.pair_trading import evidence, governance
+from api.analytics.pair_trading import evidence, governance, timeline_index, timeline_wire
 from api.analytics.pair_trading import timeline as tl
 from api.data import cache
 from api.data.pair_trading import announcements_bybit as ab
@@ -116,7 +121,19 @@ def seed(today: date, facts: dict) -> dict:
     start, end = tl.default_range(now)
     resp = tl.compose(start, end, ids[LONG], ids[SHORT], [], None, now=now, universe=pu)
     ev = evidence.leg_evidence(ids[LONG], ids[SHORT], now=now, universe=pu)
-    return _read_back(now, resp, ev, ids)
+    return _read_back(now, resp, ev, ids, _stub_order(now, start, end, ids[LONG], ids[SHORT]))
+
+
+def _stub_order(now: datetime, start: str, end: str, long: str, short: str) -> list[str]:
+    """The v2 stub ids for the default range with the legs pinned: one snapshot built on the seeded files."""
+    m = timeline_index.IndexManager(now=lambda: now)
+    try:
+        m.refresh(force=True)
+        p = timeline_wire.ViewParams(start=start, end=end, default=True, long=long, short=short, narr=(),
+                                     kinds=tuple(EVENT_KINDS))
+        return json.loads(timeline_wire.timeline_payload(m.current, m.status, p, now))["stubs"]["id"]
+    finally:
+        m.close()
 
 
 def _style(e) -> str:
@@ -124,7 +141,7 @@ def _style(e) -> str:
     return "observed" if r.observed_at else "scheduled" if r.scheduled_for else "announced"
 
 
-def _read_back(now: datetime, resp, ev, ids: dict[str, str]) -> dict:
+def _read_back(now: datetime, resp, ev, ids: dict[str, str], order: list[str]) -> dict:
     rows = {r.coin_id: r for r in resp.rows}
     events = [e for r in resp.rows + resp.market_wide_rows for e in r.events]
     long_row, short_row = rows.get(ids[LONG]), rows.get(ids[SHORT])
@@ -140,7 +157,8 @@ def _read_back(now: datetime, resp, ev, ids: dict[str, str]) -> dict:
     return {
         "now": _iso(now), "long": LONG, "short": SHORT, "legs_in_universe": True,
         "range": {"start": resp.range.start, "end": resp.range.end},
-        "agenda": resp.agenda,
+        "agenda": order,
+        "agenda_holds_the_composed_events": sorted(order) == sorted(resp.agenda),
         "kinds": sorted({e.record.kind for e in events}),
         "month_events": sorted(e.record.id for e in events if e.record.date_precision in ("month", "quarter")),
         "vote_periods": [e.record.id for e in votes],
@@ -181,6 +199,7 @@ def check(facts: dict) -> list[str]:
         "a leg fully covered in all five evidence blocks": set(BLOCKS) <= set(facts.get("evidence_covered_leg", [])),
         "a leg with stated evidence reasons": len(facts.get("evidence_uncovered_reasons") or {}) >= 2,
         "a dense cluster of three notices": len(facts.get("cluster", [])) >= 3,
+        "a stub order holding the composed events": bool(facts.get("agenda_holds_the_composed_events")),
         "overlapping vote periods": len(facts.get("overlapping_votes", [])) >= 2,
         "a governance source unavailable since a date": bool(facts.get("governance_gap")),
     })
