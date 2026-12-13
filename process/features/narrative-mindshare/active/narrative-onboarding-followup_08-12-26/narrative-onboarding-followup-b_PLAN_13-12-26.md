@@ -461,36 +461,84 @@ None. OB-1 to OB-3 are answered (all option A, 13-12-26, 19:32 UTC) and applied:
 
 ## Validate Contract
 
-Status: PENDING
+Status: CONDITIONAL
+Date: 14-12-26
+date: 2026-12-14
+generated-by: outer-pvl
 
-Written by VALIDATE (vc-validate-agent, sonnet) after this plan is accepted for PVL. The table below is the C3 5-column placeholder the validator fills; strategies are the planned ones, not results.
+Parallel strategy: parallel-subagents
+Rationale: the owner chose two independent validators with a loop (13-12-26, 23:00 UTC). Dominant signals: RT3, 64 steps across /narrative and /pair-trading (an eight-file overlay, an identity merge across 10 cache sites, a ledger migration, a collector hook and Demo-key plumbing in PowerShell), two blast-radius areas, so one validator per side (A: Telegram bot side, B: Pair Trading and venue side). Four outer cycles are logged in `results-b.tsv`.
+
+Test gates (C3 5-column table, additive; implementation gates are planned, not run in VALIDATE):
 
 | criterion id | behavior | strategy | proving test | gap-resolution |
 |---|---|---|---|---|
-| AC-B1 | Rolling probation and GV-1 to GV-7 | Fully-Automated | OT-16 | pending |
-| AC-B2 | Exit with history | Fully-Automated | OT-16, OT-24 | pending |
-| AC-B3 | Inactive coins stop collecting, one digest line | Fully-Automated | OT-18, OT-27 | pending |
-| AC-B4 | Pair identity overlay reaches the collector | Fully-Automated | OT-17, OT-18 | pending |
-| AC-B5 | Markets by the reviewed rules | Fully-Automated | OT-19 | pending |
-| AC-B6 | Unknown class goes to Telegram | Fully-Automated | OT-22, OT-31 | pending |
-| AC-B7 | One complete card | Fully-Automated | OT-20, OA-01 | pending |
-| AC-B8 | Approve All is one step | Fully-Automated | OT-21 | pending |
-| AC-B9 | The other buttons | Fully-Automated | OT-22 | pending |
-| AC-B10 | Backlog cards | Fully-Automated | OT-28 | pending |
-| AC-B11 | Three tradeability venues | Fully-Automated | OT-23 | pending |
-| AC-B12 | Work while watching | Fully-Automated | OT-29 | pending |
-| AC-B13 | Point-in-time record | Fully-Automated | OT-24 | pending |
-| AC-B14 | Gate report | Fully-Automated | OT-26 | pending |
-| AC-B15 | Enforce parity (OB-2 wording) | Fully-Automated | OT-25 | pending |
-| AC-B16 | Approved-files contract | Fully-Automated | OT-30 and guards | pending |
-| AC-B17 | Live end to end and the Demo key | Hybrid | OH-03, OH-04, OH-05 | pending |
-| AC-B18 | Guards and pre-merge commands | Fully-Automated plus Agent-Probe | guard suites, B8, OA-02 | pending |
+| AC-B1 | Rolling probation and GV-1 to GV-7 | Fully-Automated | OT-16 `ledger-golden-vectors` | B |
+| AC-B2 | Exit with history | Fully-Automated | OT-16, OT-24 `pit-record` | B |
+| AC-B3 | Inactive coins stop collecting, one digest line | Fully-Automated | OT-18 `collector-selection`, OT-27 `exit-digest-line` | B |
+| AC-B4 | Pair identity overlay reaches the collector | Fully-Automated | OT-17 `identity-overlay-merge`, OT-18 | B |
+| AC-B5 | Markets by the reviewed rules | Fully-Automated | OT-19 `probe-rules-on-fixtures` | B |
+| AC-B6 | Unknown class goes to Telegram | Fully-Automated | OT-22 `card-buttons`, OT-31 `class-resolver-order` | B |
+| AC-B7 | One complete card | Fully-Automated plus Agent-Probe | OT-20 `card-golden`, OA-01 `d2-wording-review` | B |
+| AC-B8 | Approve All is one step | Fully-Automated | OT-21 `approve-all-atomic` | B |
+| AC-B9 | The other buttons | Fully-Automated | OT-22 | B |
+| AC-B10 | Backlog cards | Fully-Automated | OT-28 `backlog-eligibility` | B |
+| AC-B11 | Three tradeability venues | Fully-Automated | OT-23 `tradeability-three-venues` | B |
+| AC-B12 | Work while watching | Fully-Automated | OT-29 `enrichment-while-watching`, launcher shape test | B |
+| AC-B13 | Point-in-time record | Fully-Automated | OT-24 | B |
+| AC-B14 | Gate report | Fully-Automated | OT-26 `gate-report` | B |
+| AC-B15 | Enforce parity, "not proven non-tradeable" (OB-2) | Fully-Automated | OT-25 `enforce-parity` | B |
+| AC-B16 | Approved-files contract | Fully-Automated | OT-30 `approved-files-contract` and the guard suites | B |
+| AC-B17 | Live end to end and the Demo key | Hybrid | OH-03 `live-approve-all`, OH-04 `live-gate-report`, OH-05 `demo-key-plumbing` (step 64) | B |
+| AC-B18 | Guards and pre-merge commands | Fully-Automated plus Agent-Probe | the guard suites, the five SPEC B8 commands verbatim, OA-02 `llm-module-wording-review` | B |
 
-What This Coverage Does NOT Prove (to be kept by VALIDATE): no provider, venue or Telegram is reached by any test; the Windows task environment and the first 08:00 delivery are proven only by OH-03 to OH-05; the venue payload shapes are proven against recorded fixtures, not live answers.
+gap-resolution legend:
+- A — proven now (gate passes in this cycle)
+- B — fixed in this plan (gate added by this plan's checklist)
+- C — deferred to a named later phase/plan
+- D — backlog test-building stub (named residual; keep-active; continue)
+
+C-4 reconciliation: the strategy column holds only Fully-Automated, Hybrid and Agent-Probe. No Known-Gap row and no D residual is recorded.
+
+Legacy line form (retained so existing validate-contract consumers still parse):
+- Bot side (WP1 overlay, WP2, WP5): Fully-automated: `uv run --project api --frozen python -m pytest api/tests/data/attention -q` | hybrid: OH-03, OH-04 | agent-probe: OA-01, OA-02 | known-gap: none.
+- Pair Trading and venue side (WP1 identity, WP3, WP4, WP6): Fully-automated: `uv run --project api --frozen python -m pytest api/tests/pair_trading api/tests/scripts api/tests/deploy/test_attention_refresh_deploy_shape.py -q` | hybrid: OH-03 first bars, OH-05 | agent-probe: OA-02 for `venue_lists.py`, `enrichment_probe.py`, `universe_pit.py` | known-gap: none (live venue and CoinGecko answers are covered by OH-03 to OH-05 only).
+
+Dimension findings:
+- Infra fit: PASS — reuses the overlay writer, the identity loader, the probe rules unchanged, the bot runner, the refresh launcher and the test fakes; `api/data/llm_onboarding.json`, `coin_onboarding.json`, the committed `identity.json` and `sources.json` and the guard suites stay unchanged.
+- Test coverage: CONCERN (accepted) — every AC has a named proving test written red first; cycle 4 found no FAIL (validator B PASS, validator A three small items) and those three fixes (A4-1, A4-2, B4-1) were applied in r6 and checked by the orchestrator against the code, not by a fifth cycle.
+- Breaking changes: PASS — every new parameter is keyword-only with a behaviour-neutral default (`probe(acquire_timeout_s=None)`, the fetchers' `retries`, `extras`, `pacer`, `retry_after_cap`, `_atomic_to_parquet(schema=None)`, `load_registry(overlay=True)` with the probe and seed scripts pinned to `overlay=False`); new settings keys are optional with code defaults; the ledger migration is rule-versioned.
+- Security surface: PASS — the Demo key reaches only the `enrichment` launcher step and is never logged (step 32 test, step 56, OA-02); every new test denies network; no new provider; $0.
+- Slice B feasibility: PASS — anchors checked against main 91eb1ed in every cycle; main moved to 5d4b4b7e (PR #292, Pair Trading timeline) with no change to any Touchpoints file; owner checks (a) to (c) of review point 7 verified in cycle 1 (only the 10 cache sites; all four venue hosts in `budget_shares.json`; keyless 2 coins about 63 s of the 180 s budget). Highest-risk edits: the overlay `apply_all` refusal (step 6), the identity merge and `registry_stamp` (steps 8 to 10), the ledger migration (step 18) and the deadline checks in the probe and adapter (step 33).
+
+Open gaps: none in plan scope. Accepted limits carried into EXECUTE: one 6 s keyless pace can overrun the run-wide deadline slightly (B4-2); an invalid target file blocks approvals that write it until repaired, signalled by the step 7 alert and the card text (A4-2); the research script `pair_trading_timeline_step_zero.py` does not see overlay edits.
+
+What This Coverage Does NOT Prove:
+- No code exists yet; VALIDATE read the plan and the code at 91eb1ed and ran no feature test.
+- No provider, venue, CoinGecko endpoint or Telegram is reached by any test; venue payload shapes are proven against recorded fixtures and mock transports, not live answers.
+- The Windows task environment, the Demo key reaching the 07:40 run, the bot restart and the first live Approve All are proven only by OH-03 to OH-05 after deploy.
+- The step 58 pattern checks and the guard suites match text; they do not prove that no dynamic subprocess or network call exists.
+- The r6 fixes (A4-1, A4-2, B4-1) are checked by the orchestrator only; EXECUTE's red-first tests are their first executable proof.
+
+Gate: CONDITIONAL (concerns noted, user accepted)
+Accepted by: user (the owner), 13-12-26 23:36 UTC, on the acceptance card "Accept slice B plan r6 and move to the build envelope?" (option "Accept r6"). Accepted concerns: (1) the r6 fixes were not re-validated by a fifth cycle; (2) the B4-2 deadline overrun of one pace; (3) live behaviour is provable only by OH-03 to OH-05 after deploy.
+
+## Autonomous Goal Block
+
+SESSION GOAL: Implement slice B of the narrative onboarding follow-up exactly as this plan specifies: WP0 to WP7, steps 1 to 64, on the task branch `claude/narrative-onboarding-followup-b` with one PR.
+Charter + umbrella plan: N/A — single plan (the zero-cost pipeline program P0 to P5 is later, separate work)
+Autonomy: EXECUTE is authorized by the WORKER envelope `narrative-onboarding-followup-b_REF_14-12-26.md` (CLAUDE.md roles) after the owner's acceptance on 13-12-26. The worker may commit and push the task branch, open the draft PR after WP1, mark it ready, and merge under the standing owner permission only when every step 62 merge gate is evidenced. No deploy step, deletion or spend.
+Hard stop conditions/safety constraints: no scope expansion (a scope-changing finding goes back to the owner as a new SG or OQ); no push to main, no force-push; no live provider call from any test; no secrets in files, commits, prompts or logs, and the Demo key is never logged; never touch the owner's live checkout or run `scripts/pc-sync/sync-main.ps1` (D-37); no live probe (D-32); forbidden files per the envelope; 2 fix cycles per failing gate and the same failure twice stops; stop at `review` on any doubt.
+Next phase: EXECUTE (direct lane; the owner's builder is a Gemini agent, as for slice A, in place of the default opus), WP0 first.
+Validate contract: outer PVL, two validators, four cycles, Gate CONDITIONAL accepted by the owner on 13-12-26; plan coverage only, not implementation verification.
+Execute start: not started; it starts when the owner sends the envelope as a worker session's first message.
 
 ## Resume and Execution Handoff
 
-- **Last completed step:** none (PLAN written).
+- **Last completed step:** none (PLAN accepted; EXECUTE not started).
+- **PVL done:** two validators (owner choice, 13-12-26), four cycles (`results-b.tsv`): 23, 15, 5 and 3 items, FAIL-level 5, 3, 2 and 0, all applied (r3 to r6). The owner accepted r6 on 13-12-26 23:36 UTC; the Validate Contract above is written (Gate CONDITIONAL).
+- **Builder:** the owner sends `narrative-onboarding-followup-b_REF_14-12-26.md` (this folder; first line `ROLE: WORKER`) as a session's first message; that envelope is the worker's EXECUTE approval.
+- **Base drift (checked 14-12-26):** `main` moved from 91eb1ed to 5d4b4b7e (PR #292, Pair Trading timeline v2); no Touchpoints file changed, so every anchor holds; step 1 re-checks.
 - **Next:** PVL (vc-validate-agent, sonnet) on this file, then the owner's "ENTER EXECUTE MODE for process/features/narrative-mindshare/active/narrative-onboarding-followup_08-12-26/narrative-onboarding-followup-b_PLAN_13-12-26.md" (RIPER-5, PLANNER session, `vc-execute-agent`, opus) or a WORKER envelope as a session's first message (CLAUDE.md roles). The generate-plan validator is `node .claude/skills/vc-generate-plan/scripts/validate-plan-artifact.mjs --strict <plan>`.
 - **Process rules for EXECUTE:** commits only on `claude/narrative-onboarding-followup-b` with one PR, never on main; never touch the owner's live checkout or run `scripts/pc-sync/sync-main.ps1` (D-37); no live probe (D-32); $0; no secrets in files, commits, prompts or logs; two fix cycles per failing gate and the same failure twice stops; stop at `review` on any doubt. Merge only after the step 62 gates are evidenced.
 - **Context to load first (WORKER set):** `CLAUDE.md`, the envelope, this plan by section (`grep -n '^## \|^### WP' <plan>`): Overview, the conventions paragraph of Implementation Checklist, WP0, Phase Completion Rules, Resume and Execution Handoff; before each package only that package's section; Architecture Notes (the wording rule), Touchpoints, Public Contracts and Verification Evidence when a step cites them. `process/context/all-context.md` and the LLM onboarding section of `process/context/tests/all-tests.md` are opened at step 60.
