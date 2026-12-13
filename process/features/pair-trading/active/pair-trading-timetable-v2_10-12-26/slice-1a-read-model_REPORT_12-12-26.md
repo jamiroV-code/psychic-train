@@ -16,7 +16,7 @@ TTv2-1a, Timetable v2 Slice 1a, the server read model for `/api/pair-trading/tim
 
 ## 2. Outcome
 
-**Partial, stopped at review.** Steps 1 to 11 are built, committed and pushed, draft PR #291 is open with CI green on `892606d`, and every new test passes. Held at review because two existing section-wide gates (R-5 status rows identical on every route; AC-20 recorded failure against a baseline) needed a test-harness change to stay green under the slice's stale-while-revalidate design (deviation D-8), which needs the owner's or a reviewer's yes; the remaining red results in heading 6 (timing flakes in the two local full-suite runs, outside this slice, and three E2E specs that fail the same way on the base commit) are not from this slice.
+**Done to review; merge waits on the owner.** Steps 1 to 11 are built, committed and pushed in draft PR #291. The owner accepted D-8 and D-14 on 13-12-26 and corrected the D-8 production claim in `7eac674` (the writer now also checks on its interval when idle; spec 4.4 rev 2.5). The remaining red results in heading 6 (timing flakes in the two local full-suite runs and three E2E specs) also fail on the base commit. Left for the owner: mark the PR ready and check the preview (v1 unchanged, `?v=2` answers).
 
 ## 3. Summary
 
@@ -64,7 +64,9 @@ Branch `claude/timetable-v2-slice-1a` (from `origin/claude/timetable-v2-slice-1a
 | `5cb3c88` | whitespace |
 | `70a191a` | 11 timed check, report and PLAN rows |
 | `892606d` | lifespan prewarm off under `SCREENER_REFRESH_WORKER=0` (D-14) |
-| (next commit) | report: exit-gate rows |
+| `13f6579` | report: exit-gate rows |
+| `7eac674` | owner: writer checks on its interval when idle (D-8 correction) |
+| (next commit) | report: owner decisions |
 
 Draft PR: [#291](https://github.com/jamiroV-code/psychic-train/pull/291).
 
@@ -118,17 +120,17 @@ Recorded on fixtures (not gates): 20,000-event fixture snapshot and partitions u
 - **D-5 Coverage in the snapshot.** The snapshot holds the inputs of the coverage notes (reduced runs, space map, newest schedule coverage) rather than precomputed spans per (family, coin): the notes depend on the request range, the legs and the sources' state at `now`.
 - **D-6 Payloads off the loop.** On the 20,000-event fixture the 731-day all-coins payload exceeds the 10 ms cap on this workstation (Windows `thread_time` ticks every 15.6 ms, so T1a-18 measures wall time there), so `/timeline?v=2` and `/timeline/ledger` build their payload through `anyio.to_thread.run_sync`, the remedy slice spec 4.10 names. `/timeline/events` stays on the loop. On the owner's data the payload is 2 ms.
 - **D-7 Ledger semantics the spec leaves open.** `facets` is `name:value` pairs (OR within a name, AND across names) over kind, family, coin, layer, basis and known_after_event; `in_window` counts the window's events, `total` those left after the facet filters; facet counts are over the window, before paging.
-- **D-8 Section-wide gates (needs a yes).** R-5 (status rows identical on every route) and AC-20 (recorded failure against a baseline) write status files and read every route at once. The v2 routes serve the snapshot, refreshed in the background (CR-1a-3), so their status rows lagged the files and 66 cases failed. The fix lives in the test harness only: `section._clear_caches`, which those tests already call after every change to drop the section's caches, also drops the timeline snapshot (session fixture in `conftest.py`). With it 171 of 171 pass. The manager is also keyed to its data root now (a new root starts a new manager). Production behaviour is unchanged: status rows on v2 routes can trail a status write by up to the check interval plus a build.
+- **D-8 Section-wide gates (accepted by the owner, 13-12-26).** R-5 (status rows identical on every route) and AC-20 (recorded failure against a baseline) write status files and read every route at once. The v2 routes serve the snapshot, refreshed in the background (CR-1a-3), so their status rows lagged the files and 66 cases failed. The fix lives in the test harness only: `section._clear_caches`, which those tests already call after every change to drop the section's caches, also drops the timeline snapshot (session fixture in `conftest.py`). With it 171 of 171 pass. The manager is also keyed to its data root now (a new root starts a new manager). Production behaviour is unchanged: as first written, status rows on v2 routes could trail a status write by up to the check interval plus a build. That held only while requests kept coming: the writer checked only when a request poked it, so after a quiet spell the first request was served from the last check. The owner's `7eac674` makes the idle writer check every `CHECK_EVERY_S` (2 s), so the bound holds without requests.
 - **D-9 Two test files outside the PLAN list.** `timeline_v2_world.py` (shared fixture writers) is new; `test_universe_router.py` gains the two new paths in its section path list.
 - **D-10 Check interval 2 s.** The discovery check measured p95 6.24 ms on the owner's data copy, above 5 ms, so the PV-5 rule widens it from 1 s to 2 s (`CHECK_EVERY_S`).
 - **D-11 Ruff.** The repo has no ruff config, and ruff 0.17.7's default set is much wider than the classic one; the gate is reported with the classic set (`E4,E7,E9,F`).
 - **D-12 Commits.** `timeline_index.py` was written whole in step 3 (its assembly and writer are exercised by steps 5 and 8), so steps 5 and 8 share one test file and one commit. The TT-3 state machine runs the profile's 200 examples with 8 steps each.
 - **D-13 Snapshot scope details.** The manager closes its writer thread when replaced (tests, a re-pointed root) and at lifespan shutdown; partitions that fail to read are retried under the hot debounce (not every check).
-- **D-14 Prewarm off under `SCREENER_REFRESH_WORKER=0`.** The lifespan prewarm (slice spec 4.4 step 1) now follows the flag that already keeps the other lifespan workers off (tests and the E2E stack set it): its thread read universe files while a perp test patched `Path.open` globally (CI failure at `70a191a`). With the flag off the index builds on its first request (single flight, T1a-2). Production (`deploy/start-api.ps1`) does not set the flag, so it prewarms; the owner preview with the flag set builds on first request (about 0.7 to 1.9 s on the data copy).
+- **D-14 Prewarm off under `SCREENER_REFRESH_WORKER=0` (accepted by the owner, 13-12-26).** The lifespan prewarm (slice spec 4.4 step 1) now follows the flag that already keeps the other lifespan workers off (tests and the E2E stack set it): its thread read universe files while a perp test patched `Path.open` globally (CI failure at `70a191a`). With the flag off the index builds on its first request (single flight, T1a-2). Production (`deploy/start-api.ps1`) does not set the flag, so it prewarms; the owner preview with the flag set builds on first request (about 0.7 to 1.9 s on the data copy).
 
 ## 9. Blockers
 
-None that stops the code. D-8 is a test-harness change to two Phase 09 gates that the reviewer or owner should accept or replace.
+None. D-8 and D-14 are accepted; merge needs the owner's ready mark and preview check.
 
 ## 10. Follow-up
 
