@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { TimelineSection } from "@/components/pair-trading/timeline/TimelineSection";
 import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
 import { timeline, LISTING } from "./fixtures";
-import type { TimelineQuery, TimelineResponse } from "@/lib/types/pair-trading/timeline";
+import type { EventKind, TimelineQuery, TimelineResponse } from "@/lib/types/pair-trading/timeline";
 import type { ConditionsResponse } from "@/lib/types/pair-trading/conditions";
 
 const nav = vi.hoisted(() => ({ query: "long=PEPE&short=SHIB" }));
@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
 }));
 
-let calls: TimelineQuery[] = [];
+let calls: (TimelineQuery & { kinds?: EventKind[] })[] = [];
 let replace: MockInstance<History["replaceState"]>;
 
 function mount(data: TimelineResponse = timeline(), reduced = false) {

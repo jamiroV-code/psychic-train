@@ -16,7 +16,7 @@ import {
   PRESETS, centerOn, isoDate, panWindow, presetWindow, toMs, zoomWindow, type Preset, type Win,
 } from "@/components/pair-trading/timeline/layout";
 import { LANE_LABEL, buildLanes } from "@/components/pair-trading/timeline/types";
-import { getTimeline } from "@/lib/api/pair-trading/timeline";
+import { getTimelineV1 } from "@/lib/api/pair-trading/timeline";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import { SOURCE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
 import {
@@ -28,7 +28,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const FALLBACK_W = 960;
 
 export interface TimelineSectionProps {
-  fetchTimeline?: (q: TimelineQuery) => Promise<TimelineResponse>;
+  fetchTimeline?: (q: TimelineQuery & { kinds?: EventKind[] }) => Promise<TimelineResponse>;
 }
 
 /** Width of an element, followed with ResizeObserver where the browser has it. */
@@ -75,7 +75,7 @@ function writeUrl(win: Win, lanes: LaneId[]) {
   window.history.replaceState(window.history.state, "", `${u.pathname}?${u.searchParams.toString()}`);
 }
 
-export function TimelineSection({ fetchTimeline = getTimeline }: TimelineSectionProps) {
+export function TimelineSection({ fetchTimeline = getTimelineV1 }: TimelineSectionProps) {
   const { selection } = usePairSelection();
   const params = useSearchParams();
   const initial = useRef({ from: params.get("tl_from"), to: params.get("tl_to"), lanes: params.get("tl_lanes") });
