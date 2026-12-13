@@ -22,7 +22,7 @@ from api.models.pair_trading.universe import IdentityResponse, SectionResponse, 
 from api.models.pair_trading.conditions import (AggregatePricesResponse, ConditionsMarketResponse,   # Phase 08
                                                 ConditionsResponse)                                 # Phase 08
 from api.models.pair_trading.headlines import HeadlinesResponse                                     # Phase 05a
-from api.models.pair_trading.timeline import EvidenceResponse, TimelineResponse                    # Phase 07
+from api.models.pair_trading.timeline import EvidenceResponse, TimelineResponseV2                  # Phase 07
 from api.models.pair_trading.timeline import LedgerPage, TimelineEventsResponse                    # Slice 1a
 
 FIELD_WORDS = ("sentiment", "score", "rank", "signal", "verdict", "rating", "confidence", "bullish", "bearish",
@@ -95,16 +95,16 @@ SEEDED_REQUESTS += (("/api/pair-trading/headlines", {}), ("/api/pair-trading/hea
 SEEDED_REQUESTS += (("/api/pair-trading/headlines", {"lane": "official"}),                                # 05b
                     ("/api/pair-trading/headlines", {"lane": "protocol"}),                                # 05b
                     ("/api/pair-trading/headlines", {"lane": "publisher"}))                               # 05b
-SECTION_MODELS += (TimelineResponse, EvidenceResponse)                                              # Phase 07
+SECTION_MODELS += (TimelineResponseV2, EvidenceResponse)          # Phase 07; `/timeline` serves v2 only (Slice 1b)
 SEEDED_REQUESTS += (("/api/pair-trading/timeline", {}),                                                      # Phase 07
                     ("/api/pair-trading/timeline", {"long": "SHIB", "short": "PEPE"}),                     # Phase 07
                     ("/api/pair-trading/evidence", {"long": "SHIB", "short": "PEPE"}))                     # Phase 07
 SOURCE_TEXT_FIELDS |= {("TimelineEvent", "title"), ("TimelineEvent", "url"),                  # Phase 07: proposal and
                        ("EventDetail", "source_state"), ("EventDetail", "recipient_label")}   # headline words, links
 SECTION_MODELS += (TimelineEventsResponse, LedgerPage)                                  # Timetable v2 Slice 1a
-SEEDED_REQUESTS += (("/api/pair-trading/timeline", {"v": "2"}),                                 # Slice 1a (T1a-13)
-                    ("/api/pair-trading/timeline", {"v": "2", "long": "SHIB", "short": "PEPE"}),   # Slice 1a
-                    ("/api/pair-trading/timeline/events", {"ids": "shiba-inu:x"}),                # Slice 1a
+SEEDED_REQUESTS += (("/api/pair-trading/timeline/events", {"ids": "shiba-inu:x"}),                # Slice 1a
+                    # Slice 1b: unlock detail (sizes and their supply source) is served here, no longer by /timeline
+                    ("/api/pair-trading/timeline/events", {"ids": "filecoin:team-cliff,quant-network:qnt-cliff"}),
                     ("/api/pair-trading/timeline/ledger", {}))                                    # Slice 1a
 SOURCE_TEXT_FIELDS |= {("TimelineEventV2", "title"), ("TimelineEventV2", "url")}      # Slice 1a: v1 detail words
 # Response headers the section sends (Slice 1a): checked against the word lists like any computed value.
