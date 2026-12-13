@@ -36,7 +36,7 @@ def _handler(request: httpx.Request) -> httpx.Response:
         bars = [[_epoch(d), 1, 1, 1, 10.0, 2.0] for d in reversed(_days())]  # newest first, like the API
         return httpx.Response(200, json=bars)
     if url.host == "api.kraken.com":
-        if url.params["pair"] != "BTCUSD":
+        if url.params["pair"] != "XBTUSD":
             return httpx.Response(200, json={"error": ["EQuery:Unknown asset pair"]})
         bars = [[_epoch(d), "1", "1", "1", "1", "4.0", "3.0", 9] for d in _days()]
         return httpx.Response(200, json={"error": [], "result": {"XXBTZUSD": bars, "last": _epoch(TODAY)}})
@@ -215,3 +215,65 @@ def test_defillama_outage_is_reported_and_not_remembered(isolated_cache):
         s = defillama.fetch_series("BTC", c, TODAY)
     assert s.state == "unavailable" and s.reason.startswith("fetch-failed: HTTPStatusError HTTP 503")
     assert "BTC" not in defillama._read_map()
+
+
+# --- venue pacing and IPv4 client factory (WP6 step 53, AC-A11, OT-11) --------------------------------------------
+
+def test_pause_is_never_below_declared_pace_per_venue(isolated_cache, client):
+    sleeps: list[float] = []
+    spot_volume_refresh.refresh_once(["BTC"], today=TODAY, client=client, sleep=sleeps.append)
+    expected = [pace for _, (_, _, pace) in spot_volume_refresh.SOURCES.items()]
+    assert sleeps == expected
+
+
+def test_kraken_pause_is_at_least_1_2_seconds():
+    assert spot_volume.PACE_SECONDS["kraken"] >= 1.2
+    assert spot_volume_refresh.SOURCES["kraken"][2] >= 1.2
+
+
+def test_sequential_one_call_at_a_time(isolated_cache):
+    in_flight = 0
+    max_in_flight = 0
+
+    def tracked(request: httpx.Request) -> httpx.Response:
+        nonlocal in_flight, max_in_flight
+        in_flight += 1
+        max_in_flight = max(max_in_flight, in_flight)
+        try:
+            return _handler(request)
+        finally:
+            in_flight -= 1
+
+    with httpx.Client(transport=httpx.MockTransport(tracked)) as c:
+        spot_volume_refresh.refresh_once(["BTC", "NOPE"], today=TODAY, client=c, sleep=lambda s: None)
+    assert max_in_flight == 1
+
+
+def test_transport_pins_ipv4_local_address(monkeypatch):
+    from api.data.attention import venue_client
+
+    recorded: list[dict] = []
+    mock_transport = httpx.MockTransport(lambda r: httpx.Response(200))
+
+    def fake_transport(**kw):
+        recorded.append(kw)
+        return mock_transport
+
+    monkeypatch.setattr(venue_client.httpx, "HTTPTransport", fake_transport)
+    with venue_client.make_client() as c:
+        assert c._transport is mock_transport
+        assert c.follow_redirects is True
+    assert recorded == [{"local_address": "0.0.0.0"}]
+
+
+def test_proxy_environment_variables_are_ignored_with_custom_transport(monkeypatch):
+    from api.data.attention import venue_client
+
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:9")
+    mock_transport = httpx.MockTransport(lambda r: httpx.Response(200, text="ok"))
+    monkeypatch.setattr(venue_client.httpx, "HTTPTransport", lambda **kw: mock_transport)
+    with venue_client.make_client() as c:
+        assert c._transport is mock_transport
+        assert c._mounts == {}
+
