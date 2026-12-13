@@ -133,8 +133,8 @@ def test_pass_writes_every_venue_then_skips_coins_already_current(isolated_cache
     sleeps.clear()
     again = spot_volume_refresh.refresh_once(["BTC", "NOPE"], today=TODAY, client=client, sleep=sleeps.append)
     for venue in ("binance", "coinbase", "kraken", "defillama"):
-        assert again[venue]["skipped"] == 1 and again[venue]["written"] == 0
-    assert len(sleeps) == 4  # only the unlisted coin is asked again
+        assert again[venue] == {"written": 0, "ok": 0, "skipped": 1, "fact": 1, "failed": 0}
+    assert len(sleeps) == 0  # BTC skipped (fresh) and NOPE remembered as a same-day fact
 
 
 def test_a_stale_store_is_refetched_and_extended(isolated_cache, client):

@@ -530,51 +530,67 @@ def _latest_attention_bar_utc() -> str | None:
 
 
 def run_attention_discovery(ctx: JobContext) -> DatasetRunResult:
+    from api.data.attention import venue_client, venue_status
+
     symbols = spot_volume_refresh._default_symbols()
     today = ctx.now_utc.date()
-    with httpx.Client(follow_redirects=True, timeout=20.0) as client:
+    report = venue_status.VenueReport()
+    with venue_client.make_client() as client:
         res = spot_volume_refresh.refresh_once(
             symbols,
             today=today,
             client=client,
-            sleep=lambda pace: time.sleep(min(float(pace), 0.25)) if pace and pace > 0 else None,
+            sleep=lambda pace: time.sleep(float(pace)) if pace and pace > 0 else None,
+            report=report,
         )
     bridge = spot_volume_refresh.current_worker()
     if bridge is not None and hasattr(bridge, "_record_supervisor_pass"):
         bridge._record_supervisor_pass(res, ctx.now_utc)
 
-    total_failed = sum(int(c.get("failed", 0)) for c in res.values())
-    total_ok = sum(int(c.get("ok", 0)) + int(c.get("skipped", 0)) for c in res.values())
+    merged = report.merge_counts(res)
+    try:
+        venue_status.write_status(merged, now=ctx.now_utc)
+    except Exception as exc:  # noqa: BLE001 - status write failure never changes job result
+        logger.warning("attention_discovery status write failed: %s", type(exc).__name__)
+
+    total_ok = sum(int(c.get("ok", 0)) + int(c.get("skipped", 0)) for c in merged.values())
+    something_failed = any(int(c.get("failed", 0)) > 0 or bool(c.get("stopped")) for c in merged.values())
+    any_venue_wide = any(venue_status.is_venue_wide(c) for c in merged.values())
     last_bar = _latest_attention_bar_utc()
-    if symbols and total_ok == 0:
-        if total_failed == 0:
-            return DatasetRunResult(
-                status="warning",
-                reason="no_venue_data",
-                last_bar_utc=last_bar,
-                updated=True,
-            )
+
+    # Fixed five-branch order (E1, F1, F6, F7; first match wins)
+    if total_ok == 0 and something_failed:
         return DatasetRunResult(
             status="unavailable",
-            reason="network_error",
+            reason=venue_status.build_reason(merged, prefix="network_error", include_cause_for_wide=False),
             error_code="network_error",
             last_bar_utc=last_bar,
         )
-    if total_failed == 0:
-        return DatasetRunResult(status="current", last_bar_utc=last_bar, updated=True)
-    if total_ok > 0:
+    if any_venue_wide:
+        return DatasetRunResult(
+            status="unavailable",
+            reason=venue_status.build_reason(merged, include_cause_for_wide=True),
+            error_code="network_error",
+            skip_breaker=True,
+            next_attempt_utc=None,
+            last_bar_utc=last_bar,
+        )
+    if something_failed:
         return DatasetRunResult(
             status="warning",
-            reason="partial_venue_failure",
+            reason=venue_status.build_reason(merged, include_cause_for_wide=False),
+            next_attempt_utc=spot_volume_refresh.next_run_after(ctx.now_utc, retry=False),
             last_bar_utc=last_bar,
             updated=True,
         )
-    return DatasetRunResult(
-        status="unavailable",
-        reason="network_error",
-        error_code="network_error",
-        last_bar_utc=last_bar,
-    )
+    if symbols and total_ok == 0:
+        return DatasetRunResult(
+            status="warning",
+            reason="no_venue_data",
+            last_bar_utc=last_bar,
+            updated=True,
+        )
+    return DatasetRunResult(status="current", last_bar_utc=last_bar, updated=True)
 
 
 def run_onchain_growth(ctx: JobContext) -> DatasetRunResult:

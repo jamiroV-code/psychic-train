@@ -17,6 +17,7 @@ Clock, sleep, symbols and HTTP client are injectable so tests never touch the ne
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
@@ -25,8 +26,8 @@ from typing import Callable
 
 import httpx
 
-from api.data import refresh_worker
-from api.data.attention import defillama, spot_volume, store
+from api.data import cache, refresh_worker
+from api.data.attention import defillama, spot_volume, store, venue_classifier, venue_client, venue_status
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +37,9 @@ RUN_AT_UTC = dtime(0, 40)
 RETRY_SECONDS = 3600.0
 # A reason that is a fact about the coin or the venue's contract, not a failure worth an early retry.
 _FACT_REASONS = ("not listed", "no protocol", "empty response")
+KRAKEN_RATE_LIMIT_BACKOFF_SECONDS = 5.0
+CONSECUTIVE_FAILURE_STOP = 3
+_TRANSIENT_BACKOFFS = (1.0, 2.0)
 # name -> (fetch(symbol, client, today), store, seconds between requests)
 SOURCES = {
     **{v: (f, spot_volume.STORES[v], spot_volume.PACE_SECONDS[v]) for v, f in spot_volume.FETCHERS.items()},
@@ -63,33 +67,120 @@ def _newest(source: str, symbol: str) -> date | None:
     return pts[-1][0] if pts else None
 
 
+def _read_facts(venue: str, today_iso: str) -> dict[str, str]:
+    path = venue_status.facts_path(venue)
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(raw, dict) or raw.get("day") != today_iso:
+        return {}
+    facts = raw.get("facts")
+    if not isinstance(facts, dict):
+        return {}
+    return {str(k): str(v) for k, v in facts.items() if isinstance(k, str) and isinstance(v, str)}
+
+
+def _write_facts(venue: str, today_iso: str, facts: dict[str, str]) -> None:
+    try:
+        path = venue_status.facts_path(venue)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        cache._atomic_write_json({"schema": 1, "day": today_iso, "facts": facts}, path)
+    except Exception as exc:  # noqa: BLE001 - facts write failure never changes counts
+        logger.warning("spot volume facts write failed for %s: %s", venue, type(exc).__name__)
+
+
 def refresh_once(symbols: list[str], *, today: date, client: httpx.Client, sleep: Callable[[float], None],
-                 stopping: threading.Event | None = None) -> dict[str, dict[str, int]]:
+                 stopping: threading.Event | None = None,
+                 report: venue_status.VenueReport | None = None) -> dict[str, dict[str, int]]:
     """One pass over every venue and coin: `{venue: {"written": n, "ok": n, "skipped": n, "fact": n, "failed": n}}`."""
     stop = stopping or threading.Event()
+    today_iso = today.isoformat()
     out: dict[str, dict[str, int]] = {}
     for venue, (fetch, store_name, pace) in SOURCES.items():
         counts = out[venue] = {"written": 0, "ok": 0, "skipped": 0, "fact": 0, "failed": 0}
+        det = report.for_venue(venue) if report is not None else None
+        facts = _read_facts(venue, today_iso)
+        facts_dirty = False
+        consecutive_transient = 0
         for sym in symbols:
             if stop.is_set():
+                if facts_dirty:
+                    _write_facts(venue, today_iso, facts)
                 return out
             newest = _newest(store_name, sym)
             if newest is not None and newest >= today - timedelta(days=1):
                 counts["skipped"] += 1
                 continue
+            if sym in facts:
+                counts["fact"] += 1
+                continue
+            if det is not None:
+                det.attempted += 1
             series = fetch(sym, client, today)
             sleep(pace)
-            if series.state in ("ok", "insufficient-history"):
+            ans_cls, effect = venue_classifier.classify(venue, series)
+
+            if venue == "kraken" and ans_cls == venue_classifier.RATE_LIMITED and not stop.is_set():
+                sleep(KRAKEN_RATE_LIMIT_BACKOFF_SECONDS)
+                series = fetch(sym, client, today)
+                sleep(pace)
+                ans_cls, effect = venue_classifier.classify(venue, series)
+            elif effect == venue_classifier.EFFECT_COIN_FAILURE and ans_cls in (
+                venue_classifier.NETWORK_ERROR, venue_classifier.SERVER_ERROR
+            ):
+                for delay in _TRANSIENT_BACKOFFS:
+                    if stop.is_set():
+                        break
+                    sleep(delay)
+                    series = fetch(sym, client, today)
+                    sleep(pace)
+                    ans_cls, effect = venue_classifier.classify(venue, series)
+                    if effect != venue_classifier.EFFECT_COIN_FAILURE or ans_cls not in (
+                        venue_classifier.NETWORK_ERROR, venue_classifier.SERVER_ERROR
+                    ):
+                        break
+
+            if effect == venue_classifier.EFFECT_DATA:
+                consecutive_transient = 0
                 try:
                     counts["written"] += store.write_series(series, today=today)
                     counts["ok"] += 1
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("spot volume store write failed for %s %s: %s", venue, sym, type(exc).__name__)
                     counts["failed"] += 1
-            elif series.reason in _FACT_REASONS:
+                    if det is not None:
+                        det.add_sample(sym, f"store-write-failed: {type(exc).__name__}")
+            elif effect == venue_classifier.EFFECT_FACT:
+                consecutive_transient = 0
                 counts["fact"] += 1
+                if series.reason in _FACT_REASONS:
+                    facts[sym] = series.reason
+                    facts_dirty = True
+            elif effect == venue_classifier.EFFECT_VENUE_STOP:
+                counts["failed"] += 1
+                if det is not None:
+                    det.add_sample(sym, series.reason)
+                    det.stopped = True
+                    det.stop_cause = "blocked" if ans_cls == venue_classifier.BLOCKED else "rate limited"
+                break
             else:
                 counts["failed"] += 1
+                if det is not None:
+                    det.add_sample(sym, series.reason)
+                if ans_cls in (venue_classifier.NETWORK_ERROR, venue_classifier.SERVER_ERROR):
+                    consecutive_transient += 1
+                    if consecutive_transient >= CONSECUTIVE_FAILURE_STOP:
+                        if det is not None:
+                            det.stopped = True
+                            det.stop_cause = (
+                                "server errors" if ans_cls == venue_classifier.SERVER_ERROR else "network errors"
+                            )
+                        break
+                else:
+                    consecutive_transient = 0
+        if facts_dirty:
+            _write_facts(venue, today_iso, facts)
     return out
 
 
@@ -109,7 +200,7 @@ class SpotVolumeWorker:
         self._stopping = threading.Event()
         self._sleep = sleep or (lambda s: self._stopping.wait(s))
         self._symbols = symbols or _default_symbols
-        self._client_factory = client_factory or (lambda: httpx.Client(follow_redirects=True))
+        self._client_factory = client_factory or venue_client.make_client
         self.first_delay_seconds = first_delay_seconds
         self._thread: threading.Thread | None = None
         self.passes = 0
