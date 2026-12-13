@@ -1,13 +1,29 @@
 // Stubs on the client (Slice 1b step 2; T1b-5, TT-15 second half, DF-3, DF-6).
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { markName as phase07Name } from "@/components/pair-trading/timeline/phase07-wording";
 import {
   assembleLanes, buildEvents, decodeStubs, eventFromV1, naming,
 } from "@/components/pair-trading/timeline/stubs";
 import { basisStyle, dateText, isSpan, markLabel, sizeText } from "@/components/pair-trading/timeline/types";
 import { timeline, UNLOCK_MONTH, UNLOCK_QUARTER, VOTES } from "./fixtures";
 import { bigTimeline, eventsOf, toV2 } from "./fixtures-v2";
-import { LANES, type TimelineResponseV2 } from "@/lib/types/pair-trading/timeline";
+import { formatWhen } from "@/lib/pair-trading/format-value-state";
+import { LANES, type TimelineEvent, type TimelineResponseV2 } from "@/lib/types/pair-trading/timeline";
+
+/** The Phase 07 accessible name, verbatim from the v1 lanes (`types.ts` before Slice 1b): the T1b-5 oracle. */
+function phase07Name(ev: TimelineEvent, who: string): string {
+  const r = ev.record;
+  const quarter = (iso: string) => `${iso.slice(0, 4)}-Q${Math.floor((Number(iso.slice(5, 7)) - 1) / 3) + 1}`;
+  const date = r.date_precision === "month" ? `${r.start.slice(0, 7)} (date: month)`
+    : r.date_precision === "quarter" ? `${quarter(r.start)} (date: quarter)`
+      : r.date_precision === "day" ? r.start.slice(0, 10)
+        : r.end ? `${formatWhen(r.start)} to ${formatWhen(r.end)}` : formatWhen(r.start);
+  const basis = ev.date_basis.includes("observed") ? "observed" : ev.date_basis.includes("scheduled") ? "scheduled" : "announced";
+  const size = r.kind !== "unlock" ? null : !r.size || r.size.value === null ? "size unavailable"
+    : `${r.size.value.toFixed(2)}% of circulating supply`;
+  const kind = { unlock: "unlock", listing: "listing", delisting: "delisting", "governance-vote": "governance vote",
+                 "market-wide": "market-wide notice" }[r.kind];
+  return `${kind}, ${date}, ${who}, ${basis}${size ? `, ${size}` : ""}${r.revision ? `, revised: ${r.revision}` : ""}`;
+}
 
 const label = (r: TimelineResponseV2) => (id: string) => r.sources.find((s) => s.source_id === id)?.label ?? id;
 const build = (r: TimelineResponseV2) => buildEvents(r, decodeStubs(r), label(r));
