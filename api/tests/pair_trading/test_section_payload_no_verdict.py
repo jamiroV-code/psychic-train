@@ -158,7 +158,7 @@ def test_no_vendor_judgment_field_in_any_store(stack):
 # --- C5 planted labels ----------------------------------------------------------------------------------------------
 
 PER_PHASE = {"01": "SectionResponse", "02": "CollectionResponse", "03": "ScreenResponse", "04": "PairResponse",
-             "05": "HeadlinesResponse", "06": "SupplyUnlocksResponse", "07": "TimelineResponse",
+             "05": "HeadlinesResponse", "06": "SupplyUnlocksResponse", "07": "TimelineResponseV2",
              "08": "ConditionsResponse"}
 
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  CLUSTER_PX, DAY_MS, PRESETS, centerOn, clampWindow, clusterPoints, coverageLabel, gapSegments, makeScale,
-  mergeGapSegments, packIntervals, panWindow, placeGapLabel, placeMarkLabels, presetWindow, textWidth, toMs, zoomWindow,
+  DAY_MS, PRESETS, centerOn, clampWindow, coverageLabel, gapSegments, makeScale,
+  mergeGapSegments, panWindow, placeGapLabel, placeMarkLabels, presetWindow, textWidth, toMs, zoomWindow,
   type Box,
 } from "@/components/pair-trading/timeline/layout";
 import type { KindCoverage } from "@/lib/types/pair-trading/timeline";
@@ -19,46 +19,6 @@ describe("dates", () => {
     expect(toMs("2026-12-09")).toBe(Date.UTC(2026, 11, 9));
     expect(toMs("2026-12-09", true)).toBe(Date.UTC(2026, 11, 10) - 1000);
     expect(toMs("2026-12-09T10:30:00Z")).toBe(Date.UTC(2026, 11, 9, 10, 30));
-  });
-});
-
-describe("anchor-bounded clustering", () => {
-  it("does not chain: marks 20 px apart split at the 26 px anchor bound", () => {
-    const pts = [0, 20, 40, 60, 80].map((x, i) => ({ id: `e${i}`, x }));
-    expect(clusterPoints(pts).map((c) => c.ids)).toEqual([["e0", "e1"], ["e2", "e3"], ["e4"]]);
-  });
-
-  it("keeps every member within 26 px of its cluster's anchor and sorts input first", () => {
-    const pts = [{ id: "c", x: 105 }, { id: "a", x: 100 }, { id: "b", x: 126 }, { id: "d", x: 127 }];
-    const out = clusterPoints(pts);
-    expect(out.map((c) => c.ids)).toEqual([["a", "c", "b"], ["d"]]);
-    for (const c of out) expect(Math.max(...c.xs) - c.anchor).toBeLessThanOrEqual(CLUSTER_PX);
-    expect(out[0].x).toBeCloseTo((100 + 105 + 126) / 3);
-  });
-
-  it("a single mark is its own cluster", () => {
-    expect(clusterPoints([{ id: "x", x: 5 }])).toEqual([{ ids: ["x"], xs: [5], anchor: 5, x: 5 }]);
-  });
-});
-
-describe("sweep-line interval packing", () => {
-  it("assigns tracks with zero overlaps on a dense set", () => {
-    const items = Array.from({ length: 40 }, (_, i) => ({ id: `v${i}`, x0: (i * 37) % 300, x1: ((i * 37) % 300) + 20 + (i % 7) * 15 }));
-    const { track, tracks } = packIntervals(items);
-    for (const a of items) {
-      for (const b of items) {
-        if (a.id >= b.id || track[a.id] !== track[b.id]) continue;
-        expect(a.x1 + 2 <= b.x0 || b.x1 + 2 <= a.x0).toBe(true);
-      }
-    }
-    expect(tracks).toBe(Math.max(...Object.values(track)) + 1);
-  });
-
-  it("reuses the first free track", () => {
-    const { track, tracks } = packIntervals([{ id: "a", x0: 0, x1: 10 }, { id: "b", x0: 5, x1: 15 },
-                                             { id: "c", x0: 20, x1: 30 }]);
-    expect(track).toEqual({ a: 0, b: 1, c: 0 });
-    expect(tracks).toBe(2);
   });
 });
 

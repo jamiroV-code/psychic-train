@@ -8,8 +8,9 @@ const GLOBALS = readFileSync(path.resolve(__dirname, "../../../app/globals.css")
 const SECTION = readFileSync(path.resolve(__dirname, "../../../app/pair-trading/pair-trading.css"), "utf-8");
 
 describe("pair-trading.css tokens", () => {
-  it("every var(--…) is defined in globals.css or set by inkVars on the section", () => {
-    const known = new Set([...definedTokens(GLOBALS), ...Object.keys(inkVars())]);
+  it("every var(--…) is defined in globals.css, set by inkVars on the section or registered here with @property", () => {
+    const registered = [...SECTION.matchAll(/@property\s+(--[\w-]+)/g)].map((m) => m[1]);
+    const known = new Set([...definedTokens(GLOBALS), ...Object.keys(inkVars()), ...registered]);
     const used = usedTokens(SECTION);
     expect(used.length).toBeGreaterThan(0);
     expect(used.filter((name) => !known.has(name))).toEqual([]);

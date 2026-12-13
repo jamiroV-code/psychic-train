@@ -27,7 +27,8 @@ INTERNAL = {"attention-universe", "attention-narratives"}
 # Values that keep `ok` when their source's run failed, contract-conform by owner decision 2026-12-10 (Phase 09
 # report): dated archive records (REF 16.3, dated history) and the routing label naming the pricing venue.
 CONFORM = {
-    ("coingecko-supply", r"^/api/pair-trading/timeline\?.*\$\.rows\[\d+\]\.events\[\d+\]\.record\.size$"),
+    # The unlock size, served by `/timeline/events` since Slice 1b (`/timeline` carries stubs only).
+    ("coingecko-supply", r"^/api/pair-trading/timeline/events\?.*\$\.items\[\d+\]\.record\.size$"),
     ("binance-usdm", r"^/api/pair-trading/universe\?.*\$\.coins\[\d+\]\.price_source$"),
     ("binance-spot", r"^/api/pair-trading/universe\?.*\$\.coins\[\d+\]\.price_source$"),
     ("bybit-linear", r"^/api/pair-trading/universe\?.*\$\.coins\[\d+\]\.price_source$"),
