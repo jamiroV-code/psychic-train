@@ -168,15 +168,29 @@ git diff --check origin/main
 |---|---|---|
 | PLAN | done 14-12-26 | this file |
 | PVL | done 14-12-26 | section "PVL" |
-| Step 0 | not started | |
-| Steps 1 to 11 | not started | |
-| EVL and review | not started | |
+| Step 0 | done 14-12-26 | R1 to R5 passed or recorded; report heading 6, D-1 to D-3 |
+| Steps 1 to 11 | done 14-12-26 | commits `c2ccc824` to `13c85870`; draft PR; report `PT-UI-1_REPORT_14-12-26.md` |
+| EVL and review | exit gate run 14-12-26 (green or within baseline); independent review not started | report heading 6 |
 | Owner preview | not started | |
 | Merge and live check | not started | |
 
 ## Verification evidence
 
-(Filled by the builder: one row per step with the test command, result and commit SHA.)
+| Step | Command | Result | Commit |
+|---|---|---|---|
+| 0 | `tokcheck_pt-ui-0.py`; `pnpm test:e2e -- pair-trading-section`; `tsc`; `pnpm test` | 26 pairs 0 failures; 6 passed; clean; 1,110 passed | `66546464` |
+| 1 | `vitest run tokens.test.ts pair-trading-css.test.ts` | 39 passed | `1791aa6d` |
+| 2 | `vitest run primitives.test.tsx` (LegEdge, HatchDefs) | passed | `9eafff07` |
+| 3 | `vitest run pair-trading-client.test.ts` | 7 passed | `c2ccc824` |
+| 4 | `vitest run BlockState.test.tsx time.test.ts` | passed | `6fa97e60` |
+| 5 | `vitest run view-params.test.ts links.test.ts` | passed | `a83b8613` |
+| 6 | `vitest run components/pair-trading lib/pair-trading` | 465 passed | `fd1b0d55` |
+| 7 | `vitest run shell.test.tsx` (Quant Mode) | 12 passed | `acf8d021` |
+| 8 | `vitest run keymap.test.ts shell.test.tsx` | passed | `383b695c` |
+| 9 | `vitest run epoch-sync.test.ts` | passed | `7dcd2d1d` |
+| 10 | `vitest run primitives.test.tsx` | passed | `65768716` |
+| 11 | `pnpm test:e2e -- pair-trading-section -g "PT-UI-1"` | 5 passed | `13c85870` |
+| Exit gate | tsc; `pnpm test`; `build:islands`; `pnpm test:e2e`; pytest `tooling_guards`; diff checks | clean; 1,219 passed; byte-identical; 178 passed, 2 baseline + 3 passed on rerun; 202 passed; no output | `13c85870` |
 
 ## Resume and execution handoff
 
