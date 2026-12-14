@@ -197,7 +197,7 @@ describe("ScreenView", () => {
       </UniverseProvider>,
     );
     const note = await screen.findByTestId("pt-screen-error");
-    expect(note.textContent).toMatch(/^There is no completed 1d bar since the anchor yet\. Showing the chart loaded at 2026-11-18 12:30 UTC \(failed at .+ UTC\)\.$/);
+    expect(note.textContent).toMatch(/^There is no completed 1d bar since the anchor yet\. \(\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\) Showing the data loaded at 2026-11-18 12:30 UTC\.$/);
     expect(screen.getByTestId("pt-counts")).toBeInTheDocument();
   });
 

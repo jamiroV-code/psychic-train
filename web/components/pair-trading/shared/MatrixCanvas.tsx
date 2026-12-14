@@ -8,8 +8,9 @@
 // in difference mode). They are positions, not thresholds: no bin is named or judged. Sign: a 135° 1 px hatch at 3 px
 // pitch over a negative cell, in the ink that keeps it visible on that step. Missing: no fill, the 45° 6 px hatch on
 // the bare ground and the closed-code phrase in the readout and the table. Hue stays reserved for the legs.
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { legStroke } from "@/components/pair-trading/shared/LegEdge";
+import { readPalette, subscribePalette } from "@/lib/palette";
 
 export type Theme = "paper" | "dusk";
 
@@ -85,15 +86,24 @@ export function MatrixCanvas({ symbols, values, missing, diff = false, legs = { 
                                format = (v) => v.toFixed(2), cell = 14, label, onFocusCell, testId = "pt-matrix" }:
                                MatrixCanvasProps) {
   const canvas = useRef<HTMLCanvasElement | null>(null);
-  const [focus, setFocus] = useState<{ i: number; j: number } | null>(null);
+  const [focusState, setFocus] = useState<{ i: number; j: number } | null>(null);
   const n = symbols.length;
   const size = n * cell;
+  // A focused cell outside a shrunk matrix is dropped, not drawn off the stage.
+  const focus = focusState && focusState.i < n && focusState.j < n ? focusState : null;
+  const theme: Theme = useSyncExternalStore(subscribePalette, readPalette, () => "paper");
+
+  useEffect(() => {
+    if (focusState && !focus) {
+      setFocus(null);
+      onFocusCell?.(null);
+    }
+  }, [focusState, focus, onFocusCell]);
 
   useEffect(() => {
     const el = canvas.current;
     const ctx = el?.getContext?.("2d");
     if (!el || !ctx) return;
-    const theme: Theme = document.documentElement.dataset.palette === "dusk" ? "dusk" : "paper";
     ctx.clearRect(0, 0, size, size);
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) {
@@ -108,7 +118,7 @@ export function MatrixCanvas({ symbols, values, missing, diff = false, legs = { 
         if (p.hatch === "missing") hatchCell(ctx, x, y, cell, 6, 45, p.hatchInk);
       }
     }
-  }, [values, diff, n, cell, size]);
+  }, [values, diff, n, cell, size, theme]);
 
   const text = (i: number, j: number) => {
     const v = values[i]?.[j] ?? null;

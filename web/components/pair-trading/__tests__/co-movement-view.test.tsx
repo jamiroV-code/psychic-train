@@ -220,10 +220,11 @@ describe("co-movement columns, tab and drawer", () => {
     expect(screen.getByTestId("pt-cm-vols").textContent).toContain("BTC vol 7d 1.82%/day · 90d 2.41%/day");
   });
 
-  it("a refused co-movement request shows the server's own words next to the list span", async () => {
+  it("a refused co-movement request shows the server's own words with the UTC time next to the list span", async () => {
     renderPage(() => Promise.reject(fetchError("http", "/api/pair-trading/screen/co-movement", 422,
       "Not shown: daily returns over 7 days.")));
-    expect((await screen.findByTestId("pt-cm-list-error")).textContent).toBe("Not shown: daily returns over 7 days.");
+    expect((await screen.findByTestId("pt-cm-list-error")).textContent).toMatch(
+      /^Not shown: daily returns over 7 days\. \(\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\)$/);
   });
 
   it("a failed co-movement request is one plain note above the table", async () => {

@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { CollectionStatus } from "@/components/pair-trading/status/CollectionStatus";
 import { PairTradingFetchError } from "@/lib/api/pair-trading/client";
 import { SectionStatus } from "@/components/pair-trading/status/SectionStatus";
-import { forbiddenIn, sectionResponse } from "@/components/pair-trading/__tests__/fixtures";
+import { fetchError, forbiddenIn, sectionResponse } from "@/components/pair-trading/__tests__/fixtures";
 import type { Sourced } from "@/lib/types/pair-trading/common";
 import type { CollectionResponse, IntervalCoverage } from "@/lib/types/pair-trading/collection";
 
@@ -265,6 +265,20 @@ describe("CollectionStatus", () => {
     const note = await screen.findByTestId("pt-coll-error");
     expect(note.textContent).toContain("did not load");
     expect(note.querySelector("dl")?.textContent).toContain("500");
+  });
+
+  it("Retry on a failed load fetches once more and shows the collection", async () => {
+    const fetchData = vi.fn()
+      .mockRejectedValueOnce(fetchError("timeout", "/api/pair-trading/collection"))
+      .mockResolvedValue(collection());
+    render(<CollectionStatus fetchData={fetchData} />);
+    await openCollection();
+    const note = await screen.findByTestId("pt-coll-error");
+    expect(fetchData).toHaveBeenCalledTimes(1);
+    fireEvent.click(note.querySelector("button")!);
+    await screen.findByTestId("pt-coll-collector");
+    expect(fetchData).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId("pt-coll-error")).toBeNull();
   });
 
   it("is mounted inside the section status panel", async () => {

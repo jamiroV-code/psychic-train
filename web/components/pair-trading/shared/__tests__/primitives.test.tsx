@@ -5,7 +5,7 @@ import { Drawer } from "@/components/pair-trading/shared/Drawer";
 import { HATCH, HatchDefs } from "@/components/pair-trading/shared/HatchDefs";
 import { LegEdge, legEdgeClass, legStroke } from "@/components/pair-trading/shared/LegEdge";
 import { MarketContextBar } from "@/components/pair-trading/shared/MarketContextBar";
-import { MatrixCanvas, cellPaint } from "@/components/pair-trading/shared/MatrixCanvas";
+import { MATRIX_RAMP, MatrixCanvas, cellPaint } from "@/components/pair-trading/shared/MatrixCanvas";
 import { RangeTrack } from "@/components/pair-trading/shared/RangeTrack";
 import { Sparkline, sparkGeometry } from "@/components/pair-trading/shared/Sparkline";
 import type { ConditionsResponse } from "@/lib/types/pair-trading/conditions";
@@ -115,6 +115,40 @@ describe("MatrixCanvas (P1-7)", () => {
     expect(cells[2].getAttribute("data-hatch")).toBe("sign");
     expect(cells[5].getAttribute("data-hatch")).toBe("missing");
     expect(screen.getByTestId("pt-matrix").querySelectorAll("[data-leg]")).toHaveLength(4);
+  });
+
+  it("a shrunk matrix drops a focused cell it no longer has", () => {
+    const onFocus = vi.fn();
+    const { rerender } = render(<MatrixCanvas symbols={symbols} values={values} missing={() => "missing"} label="Co-movement"
+                                              onFocusCell={onFocus} />);
+    const stage = screen.getByTestId("pt-matrix-stage");
+    fireEvent.focus(stage);
+    fireEvent.keyDown(stage, { key: "End" });
+    fireEvent.keyDown(stage, { key: "ArrowDown" });
+    fireEvent.keyDown(stage, { key: "ArrowDown" });
+    rerender(<MatrixCanvas symbols={["ARB"]} values={[[1]]} missing={() => "missing"} label="Co-movement" onFocusCell={onFocus} />);
+    expect(screen.queryByTestId("pt-matrix-focus")).toBeNull();
+    expect(screen.getByTestId("pt-matrix-readout").textContent).toBe("");
+    expect(onFocus).toHaveBeenLastCalledWith(null);
+  });
+
+  it("redraws in the new theme's ramp when the palette switches", async () => {
+    const fills: string[] = [];
+    const ctx = { clearRect: vi.fn(), fillRect: vi.fn(), save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), rect: vi.fn(),
+      clip: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(), lineWidth: 1, strokeStyle: "",
+      set fillStyle(v: string) { fills.push(v); }, get fillStyle() { return fills.at(-1) ?? ""; } };
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+    const html = document.documentElement;
+    html.dataset.palette = "paper";
+    try {
+      render(<MatrixCanvas symbols={["ARB"]} values={[[1]]} missing={() => "missing"} label="Co-movement" />);
+      expect(fills).toEqual([MATRIX_RAMP.paper[4]]);
+      html.dataset.palette = "dusk";
+      await waitFor(() => expect(fills.at(-1)).toBe(MATRIX_RAMP.dusk[4]));
+    } finally {
+      spy.mockRestore();
+      delete html.dataset.palette;
+    }
   });
 });
 

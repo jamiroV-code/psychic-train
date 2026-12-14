@@ -9,6 +9,13 @@ export function readPalette(): Palette {
   return document.documentElement.dataset.palette === "dusk" ? "dusk" : "paper";
 }
 
+/** Calls `onChange` whenever `<html data-palette>` changes; returns the unsubscribe (for `useSyncExternalStore`). */
+export function subscribePalette(onChange: () => void): () => void {
+  const mo = new MutationObserver(onChange);
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-palette"] });
+  return () => mo.disconnect();
+}
+
 export function applyPalette(palette: Palette): void {
   document.documentElement.dataset.palette = palette;
   try {

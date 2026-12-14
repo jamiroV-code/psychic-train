@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { SupplyBlock } from "@/components/pair-trading/supply/SupplyBlock";
 import { fetchError, forbiddenIn, shownText } from "@/components/pair-trading/__tests__/fixtures";
 import type { Provenance, Sourced } from "@/lib/types/pair-trading/common";
@@ -194,6 +194,20 @@ describe("SupplyBlock", () => {
     render(<SupplyBlock symbol="QZX" fetchUnlocks={() => Promise.reject(fetchError("http", "/x", 404))}
                         fetchRevisions={() => Promise.reject(fetchError("http", "/x", 404))} />);
     await waitFor(() => expect(screen.getByTestId("pt-supply-error").querySelector("details")?.textContent).toContain("404"));
+  });
+
+  it("Retry on a failed load fetches once more and shows the unlocks", async () => {
+    const fetchUnlocks = vi.fn()
+      .mockRejectedValueOnce(fetchError("network", "/api/pair-trading/supply/unlocks"))
+      .mockResolvedValue(unlocks());
+    render(<SupplyBlock symbol="QZX" fetchUnlocks={fetchUnlocks}
+                        fetchRevisions={() => Promise.resolve(revisions())} />);
+    const note = await screen.findByTestId("pt-supply-error");
+    expect(fetchUnlocks).toHaveBeenCalledTimes(1);
+    fireEvent.click(note.querySelector("button")!);
+    await screen.findByTestId("pt-supply-unlocks");
+    expect(fetchUnlocks).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId("pt-supply-error")).toBeNull();
   });
 
   it("renders no listed word outside source-text elements", async () => {
