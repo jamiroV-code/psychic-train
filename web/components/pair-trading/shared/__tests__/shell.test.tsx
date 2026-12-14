@@ -177,22 +177,27 @@ describe("keymap, key list and palette (UI-8)", () => {
   });
 
   it("picking a coin in the palette on the Screen page leaves focus on that coin's row", async () => {
-    window.history.replaceState(null, "", "/pair-trading");
+    const scrollIntoView = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = vi.fn(); // not in jsdom
-    render(<Shell><button type="button" data-testid="pt-detail-SHIB">SHIB</button></Shell>);
-    await act(async () => {});
-    const opener = screen.getByRole("textbox", { name: "search" });
-    opener.focus();
-    key("k", { ctrlKey: true }, opener);
-    const input = await screen.findByRole("combobox", { name: "Coin or view" });
-    // The dialog's focus trap is active (focus inside it) before the pick, as for a person typing.
-    await waitFor(() => expect(screen.getByTestId("pt-palette").contains(document.activeElement)).toBe(true));
-    fireEvent.change(input, { target: { value: "SHIB" } });
-    fireEvent.keyDown(input, { key: "Enter" });
-    await waitFor(() => expect(screen.queryByTestId("pt-palette")).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("pt-detail-SHIB")));
-    expect(nav.push).not.toHaveBeenCalled();
-    window.history.replaceState(null, "", "/");
+    window.history.replaceState(null, "", "/pair-trading");
+    try {
+      render(<Shell><button type="button" data-testid="pt-detail-SHIB">SHIB</button></Shell>);
+      await act(async () => {});
+      const opener = screen.getByRole("textbox", { name: "search" });
+      opener.focus();
+      key("k", { ctrlKey: true }, opener);
+      const input = await screen.findByRole("combobox", { name: "Coin or view" });
+      // The dialog's focus trap is active (focus inside it) before the pick, as for a person typing.
+      await waitFor(() => expect(screen.getByTestId("pt-palette").contains(document.activeElement)).toBe(true));
+      fireEvent.change(input, { target: { value: "SHIB" } });
+      fireEvent.keyDown(input, { key: "Enter" });
+      await waitFor(() => expect(screen.queryByTestId("pt-palette")).toBeNull());
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("pt-detail-SHIB")));
+      expect(nav.push).not.toHaveBeenCalled();
+    } finally {
+      Element.prototype.scrollIntoView = scrollIntoView;
+      window.history.replaceState(null, "", "/");
+    }
   });
 
   it("x and ⇄ swap the legs through selection.ts", async () => {

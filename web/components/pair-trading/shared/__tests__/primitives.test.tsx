@@ -139,6 +139,7 @@ describe("MatrixCanvas (P1-7)", () => {
       set fillStyle(v: string) { fills.push(v); }, get fillStyle() { return fills.at(-1) ?? ""; } };
     const spy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
     const html = document.documentElement;
+    const prevPalette = html.dataset.palette;
     html.dataset.palette = "paper";
     try {
       render(<MatrixCanvas symbols={["ARB"]} values={[[1]]} missing={() => "missing"} label="Co-movement" />);
@@ -147,7 +148,8 @@ describe("MatrixCanvas (P1-7)", () => {
       await waitFor(() => expect(fills.at(-1)).toBe(MATRIX_RAMP.dusk[4]));
     } finally {
       spy.mockRestore();
-      delete html.dataset.palette;
+      if (prevPalette === undefined) delete html.dataset.palette;
+      else html.dataset.palette = prevPalette;
     }
   });
 });
