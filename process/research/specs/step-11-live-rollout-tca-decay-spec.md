@@ -72,7 +72,7 @@ Step 8, Step 9 r2, Step 10 r2; (4) roadmap §1.3, §1.5, §6.3 and §7 only (the
   access is Tailscale SSH only. Tailscale ACL (owner-side, documented in `deploy/README.md`): `tag:mysite-exec` may
   reach the PC's `ApiPort` only; owner devices may reach `tag:mysite-exec` on SSH only.
 - **Outbound:** the Hyperliquid mainnet API and WS hosts, `api.telegram.org`, the PC's tailnet address, and Tailscale
-  coordination/DERP (`[OPS SYNC]` plus `hc-ping.com` for `mysite-exec-watch` only, on the dedicated host, if ops Q7 is accepted; never for `mysite-exec`). No Funnel, no `tailscale serve`, no port forwarding, no dynamic DNS, no subnet router, no exit
+  coordination/DERP (`[OPS SYNC]` no `hc-ping.com` egress on exec units; Healthchecks.io pings come from the co-hosted laptop's watch/power/boot units under ops Q1 = B, 14-12-26). No Funnel, no `tailscale serve`, no port forwarding, no dynamic DNS, no subnet router, no exit
   node, no `0.0.0.0` bind (deploy/README hard stops, D-1). `api/scripts/exec_host_preflight.py` (run by the owner as
   root; it imports nothing from `api.execution`) checks: `tailscale funnel status` and `tailscale serve status` empty,
   no advertised routes or exit node, `ss -ltnu` shows no listener on a non-loopback address except `tailscaled`,
@@ -198,10 +198,10 @@ New PC-side module `api/data/exec_feed.py` (imports `direction`, `confirmation_l
   probe interval).
 - Windows `live` (Q2): the same `watch.py` runs as a scheduled task `deploy/register-exec-watch-task.ps1`.
 - `[OPS SYNC]` External dead-man's-switch (ops spec section (j), D-45): an independent, off-host signal for the case
-  the PC backstop above cannot cover (host hang, power or uplink loss with the PC off). The laptop's `host` and `api`
-  checks exist from `P3`. From `P4a` the dedicated host has its own `<exec-host>-host` check, pinged **only by
-  `mysite-exec-watch`** (never by `mysite-exec`), which needs `hc-ping.com` added to the a1 outbound list for the watch
-  unit only (ops Q7). The pinging code is stdlib-only, passes the ping URL on stdin and never touches keys, ledger or
+  the PC backstop above cannot cover (host hang, power or uplink loss with the PC off). Under ops Q1 = B (14-12-26),
+  the single co-hosted Linux laptop's `justowling-host` and `justowling-api` checks cover all tranches (`P3` and `P4*`);
+  no second dedicated exec host `<exec-host>-host` check is needed and `mysite-exec-watch` gets no `hc-ping.com`
+  egress (`Q7` dropped). The pinging code is stdlib-only, passes the ping URL on stdin and never touches keys, ledger or
   Nautilus, so the a6 import rules hold. `arm(live)` does not read the heartbeat state; the gate is L14.
 
 ## (b) Micro-live: `mode = live`, keys, capital ceilings, capital flows and rule-set hand-off
@@ -439,8 +439,8 @@ the live data root is never used by another mode. A signed `arm(mode = live, tar
 | Limits | Step 9 firewall F1–F6 + F7 and the hard tranche table (b3); kill switches 2 % / 4 % / 10 % on NAV units (b4). |
 | Rollout phases | Phase 1 testnet, Phase 2 shadow (Step 10), Phase 3 micro-live, Phase 4 tranches (Step 11) (Y1). |
 | Open question 1, package location | `api/execution/` (Step 9 X1). |
-| Open question 1, paid host | Decided Q1: home mini-PC by default; a Tailscale-only VPS only with the owner's spend approval. |
-| Host option (item 4) | Add: "The host runs only the `mysite-exec*` units, binds no IP socket, and reaches only Hyperliquid, Telegram and the PC's tailnet address." |
+| Open question 1, paid host | Decided 10-12-26 Q1 = home mini-PC; **superseded 14-12-26 by Ops Q1 = B:** all tranches (`P3` and `P4*`) run co-hosted on the single home Linux laptop (`justowling`) with same-box isolation; no second box or VPS. |
+| Host option (item 4) | Amended by Ops Q1 = B (14-12-26): co-hosted on the single Linux server laptop (`justowling`) under `exec-isolated.slice` and separate `/var/lib/my_site_exec*` roots; exec units bind no IP socket and reach only Hyperliquid, Telegram and the laptop's tailnet address. |
 | Guards "new at that step" | a3 systemd guard (no `0.0.0.0`, no exposure words), Step 9 boundary guard + Step 11 rules, `exec_ledger` opener unchanged in `SQLITE_CONNECT_ALLOWLIST`. |
 | D-33 | Unchanged: no route or page shows size, leverage or levels; Step 11 adds no page. |
 | D-1, D-28, D-36, D-37 | Unchanged: Tailscale-only; branch + PR; nothing runs on GitHub; nothing runs from the live checkout. |
@@ -493,13 +493,13 @@ leverage or levels, HIP-3 / spot / other venues, cloud object storage, a public 
 | L11 Meta-label boundary | `test_meta_label.py` | Default multiplier 1.0 and decisions unchanged; enabled with 99 trades ⇒ rule set rejected; with any model output `m ∈ [0, 1]` sizes never grow and signs never change (property, 10,000 cases); a non-causal feature name is rejected. |
 | L12 Guards | full `api/tests/tooling_guards/`, `api/tests/deploy/`, web tests | All green with only the diffs under Touched; `test_cloud_guard.py`, `test_resource_host_guard.py`, `test_deploy_config_shape.py` unchanged and green. |
 | L13 Host preflight (owner, manual) | `exec_host_preflight.py` on the Linux host | Exit 0 before the first `arm(live)`. |
-| L14 External heartbeat (owner, manual) `[OPS SYNC]` | Ops spec section (j), drills H4 and H8 | Before the first `arm(live)` on a `P4a` dedicated host and again before each tranche step: the laptop checks and the exec host's own check are UP, and one H4 drill (silence, then alerts on Telegram, ntfy through Do Not Disturb and email, then one recovery) passed within the last 30 days. Recorded in the rollout checklist. Not read by `arm(live)`. |
+| L14 External heartbeat (owner, manual) `[OPS SYNC]` | Ops spec section (j), drills H4 and H8 | Before the first `arm(live)` for `P4a` and again before each tranche step: both laptop checks (`justowling-host`, `justowling-api`) are UP, and one H4 drill (silence, then alerts on Telegram, ntfy through Do Not Disturb and email, then one recovery) passed within the last 30 days. Recorded in the rollout checklist. Not read by `arm(live)`. |
 
 ## Owner decisions (10-12-26, from the r1 review)
 
 | # | Item | Decision |
 |---|---|---|
-| Q1 | Exec host. | Host-agnostic spec; default a **home Linux mini-PC on UPS** (no recurring spend). A private Tailscale-only VPS later needs only the owner's spend approval and uses the same units and `exec_host_preflight.py` gate. |
+| Q1 | Exec host. | **Superseded 14-12-26 by Ops Q1 = B:** all tranches (`P3` and `P4*`) run co-hosted on the single home Linux server laptop (`justowling`) with same-box isolation (`exec-isolated.slice`, separate `/var/lib/my_site_exec*` roots) and Healthchecks.io off-host alerting; no second dedicated exec host or VPS. |
 | Q2 | Windows `live`. | Allowed for **`P3` only** (DPAPI `-Mainnet`, `watch.py` as a scheduled task); every `P4*` tranche requires `host_class = linux`. |
 | Q3 | PC control-plane outage. | Tier 1 at **120 s**, Tier 2 at **6 h**; venue-local market-data outages and PC-reported stale feeds keep the strict 300 s Tier 2. |
 | Q4 | Tranche ladder. | `P3` $2k → `P4a` $5k → `P4b` $12.5k → `P4c` $25k at 1.0×, each step ≥ 30 days, ≥ 20 fills, zero incidents and a passing 30-day TCA; hard-coded in `firewall.py`. |
