@@ -392,3 +392,12 @@ Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de4
 | G-06 | D-38/D-41 Cloudflare budget, l.192-195, l.222 | 1 | `daily_neuron_cap` 9000, `FREE_NEURONS_PER_DAY` 10,000, reserve 1,600 / 14-call window unchanged (S8-01). | No change. |
 | G-07 | D-44 draft, l.320 and l.330-331 `Pair Trading universe` | 3 | `pair_trading/universe.py` takes the discovery eligible list; slice B changes it by overlay exclusions and class resolution (both universe modes) and, after the owner flips the mode, by `enforce`. `api/tests/pair_trading/no_verdict.py` exists on main (edited by PR #292 for the timeline v2 shape only). | 'The Pair Trading universe' in D-44 means the live eligible list; it is not point in time. Momentum rows stored for research must use `universe_pit` states. `MOMENTUM_WORDS` still joins the existing `no_verdict.py`. |
 
+### Slice B merged, 1c6bb9fd
+
+Checked 14-12-26 against the merged code (PR #294, merge 1c6bb9fd, includes the review fixes after 755e9c96). Merged code, not the plan. Tags above changed from `[SLICE-B SYNC]` to `[SYNCED 14-12-26 (slice B, 1c6bb9fd): ...]`.
+
+| Item | Result | Effect |
+|---|---|---|
+| G-05 | Guard suites unchanged (`test_freshness_coverage_guards.py` not in the slice B diff); `llm_onboarding_gates.py` is inside the `llm_*.py` glob; no new provider host in the guard file. Not executed here (`duckdb` missing). | Confirmed. No change to D-41 text. |
+| G-07 | `universe.py` (pair_trading) not in the slice B diff itself; discovery eligibility now applies overlay exclusions only when `use_ledger` is true (`analytics/attention/discovery.py`, review fix) and `pair_trading_seed/universe.py` loads `load_registry(overlay=False)`. | Confirmed with a nuance: with the ledger off, overlay classes do not exclude coins. D-44 wording needs no change. |
+

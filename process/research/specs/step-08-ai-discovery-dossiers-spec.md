@@ -547,6 +547,16 @@ Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de4
 | S8-07 | Strictly untouched list, l.489 | 1 | `llm_client.py`, `llm_onboarding_settings.py`, `llm_onboarding.json`: Step 8 edits none of them; slice A edited the settings module before Step 8 starts. | No change. |
 
 
+### Slice B merged, 1c6bb9fd
+
+Checked 14-12-26 against the merged code (PR #294, merge 1c6bb9fd, includes the review fixes after 755e9c96). Merged code, not the plan. Tags above changed from `[SLICE-B SYNC]` to `[SYNCED 14-12-26 (slice B, 1c6bb9fd): ...]`.
+
+| Item | Result | Effect |
+|---|---|---|
+| S8-03 | Guard anchors :419, :437, :449, :476, :485 unchanged (file not in the slice B diff). | Confirmed. Not executed here (`duckdb` missing). |
+| S8-05 | `llm_onboarding_overlay.FILES` = (DEFINITIONS, DISCOVERY, HISTORY, COIN_METADATA `coin_metadata.json`, PAIR_IDENTITY `pair_identity.json`, TRENDS, WIKI, QUERIES), fixed apply order; `test_overlay_location_outside_checkout_and_git_add_paths` is still at :493 and unchanged. | Confirmed. Step 8's extension of that test is unaffected. |
+| S8-G10 | Slice B edited `test_llm_onboarding_branch_guard.py` (adds PAIR_DELIVERY and a backlog-branch test) and added `test_llm_onboarding_gates.py` (167 lines). | Consistent with the owner decision: 'green and not edited by Step 8'. |
+
 ## Review log
 
 | # | Severity | Finding (validator r1) | Resolution in r2 |
