@@ -929,6 +929,7 @@ def _run_close_archive(symbols, client, today, sleep) -> str:
         cid = row.get("id")
         if cid and sym not in coin_ids:
             coin_ids[sym] = str(cid)
+    coin_ids = {s: c for s, c in coin_ids.items() if universe_counts.get(s, 0) == 1}
     res = close_archive.archive_day(
         today,
         symbols,
