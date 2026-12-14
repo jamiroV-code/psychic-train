@@ -402,6 +402,17 @@ SYNC]`), any page showing size, leverage or levels (D-33), multi-venue routing, 
 | Q1 | Shorts vs D-33 long-only. | `allow_short = false` by default (Bear caps net at `+0.25x`) until a dedicated D-number approves shorts; unit tests also run `allow_short = true` to prove the flip decomposition (E10). |
 | Q2 | Rule-set defaults. | Confirmed: `σ* = 0.15`, `φ` 1.00 / 0.90 / 0.75, `a = 0.5`, `T0 = 1000` days, `catastrophic_stop = 15 %`, all stored in signed `rule_sets`, never hard-coded. |
 
+## Narrative sync log (14-12-26)
+
+Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de466750). Slice A = PR #289, merge commit 91eb1ed5 (pre-slice-A parent 5c391563). Slice B (branch `claude/narrative-onboarding-followup-b`, PLAN-B 13-12-26) is planned, not built, so class 3 rows describe the plan and must be rechecked after it merges. Class: 1 resolved by slice A, 2 unchanged by slice A and still pending Pair Trading or slice B, 3 affected by slice B, 4 real conflict or needed spec change. Summary and recheck list: `quant-platform-step1_09-12-26/narrative-sync_14-12-26.md`. The status line is unchanged.
+
+| ID | Where (section, line) | Class | Fact on main | Effect on this step |
+|---|---|---|---|---|
+| S9-01 | Rule set l.191 reserve `0.10 unallocated [POST-MERGE SYNC]`; Facts X6, l.42 | 2 | No Narrative or Pair Trading sleeve code exists on main. Perp history is BTC and ETH only (`perp.paths.SYMBOLS`). | Tags stay: the 10 % reserve is still unallocated; sleeves remain BTC and ETH. |
+| S9-02 | Cycle bounds, l.206 beta-neutral sleeves add to gross only `[POST-MERGE SYNC]` | 2 | Beta definition lives in `co_movement.py` and `pair_context.btc_exposure` (pair_context.py:60), unchanged. | Tag stays until Pair Trading finalization. |
+| S9-03 | Non-goals, l.372 `Narrative / Pair Trading sleeve logic (slot and reserve only)` | 3 | Slice B makes pair activation zero-touch (approved overlay identity rows, rolling probation) and changes which coins enter the Pair Trading list, but keeps `hyperliquid-perp` bars `pending` and adds no Hyperliquid mapping or execution field. | Still slot and reserve only. A future Pair sleeve must read membership from `attention/universe_pit` (point in time) and map coin id to a Hyperliquid name through Step 1's universe, not the identity registry. Recheck OD-B14 at slice B merge. |
+
+
 ## Review log (r1 → r2)
 
 | # | Sev | Finding | Fix in r2 |
@@ -424,3 +435,11 @@ SYNC]`), any page showing size, leverage or levels (D-33), multi-venue routing, 
 `api/tests/tooling_guards/{test_import_boundary,test_tooling_isolation,test_freshness_coverage_guards}.py`,
 `api/pyproject.toml`, `api/uv.lock`, `deploy/systemd/`; `governance-d39-d42-draft.md` r3; Step 1 r5 (`2ab12e5`);
 Step 5 r3; Step 7 (`3f1d744`, paths and schema only); roadmap §1.3, §1.5, §6.2, §6.3.
+
+---
+
+## Addendum MF: factor results never reach the allocator (PROPOSED 14-12-26, validated with the MF spec r1.2)
+
+Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) section 12. `rules.py` rejects a
+rule set whose `mu_source = step6_report` references a report of kind `xs_factor` (code `xs-factor-not-executable`);
+test AC-MF-29. Execution scope stays D-42 (BTC, ETH, long-only); a live factor needs a new owner decision.
