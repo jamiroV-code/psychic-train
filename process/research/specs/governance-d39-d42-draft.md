@@ -365,6 +365,20 @@ default; VPS only with spend approval), see the D-42 execution scope table. Stil
 | D-42 | Untouched | Execution scope (BTC, ETH, long-only) |
 | PT "zero new collectors" | Lifted once for the funding and perp-close columns' lake read (owner Q4 = A, 14-12-26) | Bars-derived columns read only `bar_store` |
 
+## D-45 External dead-man's-switch heartbeat (DRAFT, owner to approve; specified in the ops spec section (j))
+
+- **Decision:** the production host (the Linux laptop) and, from `P4a`, the dedicated exec host each send an outbound-only
+  heartbeat to an external monitoring service (proposed: Healthchecks.io free plan). The service alerts the owner's phone
+  (Android) through Telegram, ntfy at urgent priority with Do Not Disturb override, and email when the pings stop.
+- **Why:** every other alert path runs on the monitored host or on the Windows PC, so a power cut, hang or uplink loss
+  is silent (incident 10-12-26: PC down 00:47 to 07:28, nobody told). It is the independent second-host watchdog that D-42
+  and Step 11 require from `P4a`.
+- **Boundaries:** outbound HTTPS only, no inbound port, no hosting of the site, D-1 and the deploy hard stops unchanged.
+  The ping key is a bearer secret in `/etc/my_site/heartbeat.env` (root, 0600), read by three units only. No exec unit
+  gets a new network path except, if ops Q7 is accepted, `mysite-exec-watch` on the dedicated host.
+- **Touches:** ops spec (j), a1, a2, d6, d7, e1, g3, i1 to i5; Step 11 a1, a6 and Hard Exit Gate L14; D-42 item 4 wording.
+- **Supersedes:** `process/general-plans/active/external-heartbeat_10-12-26/` (Windows drafts on `main`).
+
 ## Narrative sync log (14-12-26)
 
 Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de466750). Slice A = PR #289, merge commit 91eb1ed5 (pre-slice-A parent 5c391563). Slice B (branch `claude/narrative-onboarding-followup-b`, PLAN-B 13-12-26) is planned, not built, so class 3 rows describe the plan and must be rechecked after it merges. Class: 1 resolved by slice A, 2 unchanged by slice A and still pending Pair Trading or slice B, 3 affected by slice B, 4 real conflict or needed spec change. Summary and recheck list: `quant-platform-step1_09-12-26/narrative-sync_14-12-26.md`. The status line is unchanged.

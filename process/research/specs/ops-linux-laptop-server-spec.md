@@ -3,7 +3,7 @@ name: research:ops-linux-laptop-server-spec
 description: "Ops SPEC: move the justowling production stack from the owner's Windows PC to a 24/7 headless Debian 13 business laptop on mains power (battery capped at 45-55 % as a built-in DC UPS), reachable only over Tailscale. Covers the host role and topology against D-42 and Step 11, hardware requirements and purchase acceptance tests, the OS and power baseline, the systemd unit set with cgroup v2 slices (prod-core, research-batch, exec-isolated), per-service 0600 secrets, the nftables + Tailscale boundary, Linux ports of sync-main and watch-api, storage and backups, the zero-data-loss Windows-to-Linux cutover with a 48 h rollback, the [STEP-n SYNC] and [POST-MERGE SYNC] amendments, and the hard exit gate."
 keywords: linux, laptop, server, 24/7, headless, debian 13, trixie, ubuntu 24.04, systemd, cgroup v2, slice, memorymax, tlp, charge threshold, battery, dc ups, power-watch, ac power on, ac recovery, rj45, nvme, tbw, ext4, noatime, tailscale, nftables, magicdns, environmentfile 0600, systemd-creds, unattended-upgrades, chrony, sync-main, watch-api, live checkout, d-37, d-42, step 11, exec host, host_role, migration, cutover, sqlite backup, sha256 manifest, rollback
 date: 10-12-26
-revision: r2.1 (10-12-26) — owner review r2 (1 CRITICAL, 1 HIGH, 1 MEDIUM) patched on top of r2; see "Review log"
+revision: r2.2 (14-12-26, adds section (j) external heartbeat); previously r2.1 (10-12-26) — owner review r2 (1 CRITICAL, 1 HIGH, 1 MEDIUM) patched on top of r2; see "Review log"
 status: VALIDATED-DRAFT (PENDING SPIKES AND POST-MERGE SYNC). No PLAN, no code. Q1 = A (laptop runs P3 only, dedicated exec host from P4a); Q2–Q5 decided 10-12-26.
 ---
 
@@ -103,6 +103,8 @@ the dedicated exec host and the laptop then watch each other (the laptop keeps t
 `arm(live)` for `P4a` requires `host_role = dedicated_exec` plus a fresh off-host backstop heartbeat
 `[STEP-11 SYNC]`.
 
+**External backstop (section (j)).** From r2.2 a free off-host dead-man's-switch (outbound HTTPS pings from `mysite-watch-api`, `mysite-power-watch` and `mysite-boot-report`) alerts the owner's phone when the laptop goes silent, independent of the Windows PC and of the house power. It narrows the `P3` residual risk above (a hang or network loss now produces an alert within about 10 minutes) and supplies the independent second-host leg that `P4a` requires. It does not replace `mysite-exec-watch`, whose 100 s alert latency for open positions stays the primary control.
+
 ### a2. What runs where (Windows today → Linux unit)
 
 | Windows task / launcher (main) | Linux unit | Schedule / type | Slice | Tag |
@@ -123,6 +125,7 @@ the dedicated exec host and the laptop then watch each other (the laptop keeps t
 | Step 11 units | `mysite-exec{,-watch,-tca}.service`, `mysite-exec-tca.timer` | Step 11 a2 | exec-isolated | `P3` only on this host |
 | — (new) | `mysite-power-watch.service` | simple, 30 s loop | prod-core | g3 |
 | — (new) | `mysite-backup.service` + `.timer` | oneshot, weekly | research-batch | g2 |
+| — (new) | `mysite-boot-report.service` | oneshot after `network-online.target`, `User=mysite-watch` | prod-core | j4 |
 
 Retired names (`mysite-htf-refresh`, `mysite-perp-collector`, `mysite-route-feeder`) never get a Linux unit; the
 systemd guard rejects unknown files (i3).
@@ -399,7 +402,8 @@ Language `[INNOVATE: POSIX shell vs stdlib-only Python]`; behaviour is fixed her
 Telegram escalation in Python). A thin wrapper running as `mysite-watch` restarts only the down unit(s) through polkit
 (d8: `mysite-api`, `mysite-web`, `mysite-pair-collector`, nothing else) and re-probes once, exactly as `watch-api.ps1`
 does. The Step 11 `exec` target (a6) is added to the same probe when Step 11 lands; it only alerts, it never restarts or
-stops an exec unit.
+stops an exec unit. It also sends the external heartbeat pings (j3): the `host` ping first, the `api` ping only after a
+healthy final probe, `/fail` if the stack stays unhealthy after the restart attempt. Pings are fail-open (j2).
 
 ### d7. Power watch (`mysite-power-watch.service`, `User=mysite-power`)
 
@@ -415,6 +419,9 @@ Reads `/sys/class/power_supply/BAT*/{status,capacity}` and the AC adapter's `onl
 | Battery `energy_full` below 70 % of `energy_full_design` | monthly `info` reminder to replace the cell. |
 
 `[STEP-11 SYNC]` the shutdown alert must not wait for the exec's own watchdog (which is going down too).
+At `host-shutting-down` it also sends the external `host` `/fail` with `positions_open` in the body (j3), and logs
+`host-shutting-down` to the journal so `mysite-boot-report` can classify the next boot as `battery_orderly` (j4). It still
+writes nothing to disk.
 `[PLAN VERIFY]` that Step 9's clean disarm leaves the venue-side reduce-only protective stops in place (Step 10 Q1 = A
 already forbids resting entries). The 6–12-monthly visual check for a swollen cell is an owner task in the runbook.
 
@@ -449,6 +456,7 @@ A guard checks the polkit rules file against this table (i3).
 | `collector.env` | collector settings, Reddit keys if used | collector only (installed disabled) | — | |
 | `discovery.env` | `GROQ_API_KEY` (D-41 discovery budget) | `discover_propose` CLI only | — | `[STEP-8 SYNC]` |
 | `exec-paper.env` | Step 10 testnet agent/control keys | `mysite-exec-paper` only | `hl-testnet-agent.dat` | `[STEP-10 SYNC]` |
+| `heartbeat.env` | `HEARTBEAT_PING_KEY` (bearer secret for the external dead-man's-switch) | systemd `EnvironmentFile=` for `mysite-watch-api`, `mysite-power-watch`, `mysite-boot-report` only | none (new) | `[STEP-11 SYNC]` (j) |
 | `exec.env`, `exec-watch.env` | Step 11 a2 | Step 11 units | DPAPI `-Mainnet` | `P3` only on this host |
 
 The isolation rules of `operating-instructions.md` / `deploy/README.md` carry over 1:1: the web never sees a secret;
@@ -595,7 +603,8 @@ state live under `/var/lib/my_site_exec/state/`, Step 10's under `/var/lib/my_si
 
 It turns a short dip into nothing and a long outage into an orderly shutdown with WAL checkpoints (d7). It does not keep
 the internet up unless the router has its own UPS (b2), and it does not replace an off-host watchdog for live positions
-(a1).
+(a1). The external heartbeat (j) is the independent signal for that case: if the battery bridge, the router UPS and the
+uplink all fail, the owner's phone is still alerted by the provider when the pings stop.
 
 ## (h) Zero-data-loss cutover (old PC stays the source of truth until h8)
 
@@ -621,6 +630,7 @@ the internet up unless the router has its own UPS (b2), and it does not replace 
 | D-28 | "the PC must fast-forward via `sync-main.ps1`" reads "the production host must fast-forward via its sync-main (PowerShell on Windows, the d5 port on Linux)". |
 | D-36 | Unchanged ("owner PC" now means the production host). |
 | D-42 item 4 / Step 11 Q2 | Add: a shared Linux production host counts like the Windows PC in Q2 (`P3` only); `P4*` requires `host_role = dedicated_exec` `[STEP-11 SYNC]`. |
+| New **D-45** (draft) "External dead-man's-switch heartbeat" | An outbound-only heartbeat to an external monitoring service is allowed and required for the production host (and from `P4a` for the dedicated exec host); it is not hosting and not an inbound path, D-1 and the hard stops are unchanged; the ping key is a bearer secret handled per e1 and j2; the exec units get no new network path for it. `[STEP-11 SYNC]` `a1` outbound list gains `hc-ping.com` for `mysite-exec-watch` on the dedicated host only (Q7). |
 | `deploy/README.md` | TL;DR and "PC does not have to be always on" rewritten for the laptop; a Linux section (units, env files, firewall, preflight, rollback). Hard-stop box unchanged. `[PLAN VERIFY: test_readme_pins_required_operator_facts]` |
 | `CLAUDE.md` / `AGENTS.md` | Their "Owner standing permissions" name `sync-main.ps1` and "the PC checkout"; the wording change needs the owner's diff check before merge (their own rule). |
 | `north-star.md` | Unchanged. |
@@ -641,7 +651,14 @@ the internet up unless the router has its own UPS (b2), and it does not replace 
   Step 11 (`host_role`, guard profiles, power-watch shutdown alert, d4 lifting "strictly untouched"), Narrative and Pair
   Trading `[POST-MERGE SYNC]` (unit commands, schedules, env files, new tasks such as `mysite-attention-calibration`).
 
+New for the heartbeat (j): `api/scripts/heartbeat.py`, `deploy/systemd/mysite-boot-report.service`,
+`deploy/linux/` boot-report classifier, `api/tests/deploy/test_heartbeat_guard.py`, edits to `probe_api_health.py` and the
+watch wrapper (d6), the power watch (d7), `host_preflight.py` (heartbeat file check), `PROVIDER_HOSTS`,
+`deploy/README.md` (provider setup, phone setup, key rotation) and `decisions.md` (D-45) at UPDATE PROCESS.
+
 ### i3. Guards
+
+Heartbeat guards are in j6 and run with the others.
 
 | Guard | Rule |
 |---|---|
@@ -675,7 +692,104 @@ worktrees onto the server.
 | X7 Sync and watch | d5, d6 live | A real merge to `main` reaches the laptop within 15 min, the web swap serves the new build id; stopping `mysite-web` by hand triggers `web_unreachable`, restart and `RECOVERED`. |
 | X8 Backups | g2 drill | Restore into a scratch root reads `ok`. |
 | X9 Tests on the laptop | `uv run --project api pytest api/ -q`, `pnpm --filter web test`, `pnpm --filter web exec tsc --noEmit --incremental false` | Green apart from the saved baseline failures in `current-state.md`, and `test_trends_step_propagates_the_fetcher_exit_code` now green (V7). |
+| X11 External heartbeat | j7 H1 to H7 on the real laptop and phone (Android, Do Not Disturb on) | All pass; both checks UP before the X10 hold starts; each alert path delivered at least once. |
 | X10 14-day hold | h8 | No rollback trigger, no unit in a restart loop, no OOM kill, Telegram digest daily. |
+
+## (j) External dead-man's-switch: off-host heartbeat `[STEP-11 SYNC]` `[OWNER]` (added r2.2, 14-12-26)
+
+Replaces the Windows-targeted drafts `process/general-plans/active/external-heartbeat_10-12-26/` (IDEA and SPEC on `main`,
+PR #280), which are **superseded** by this section. Their research (provider comparison, ping contract, timing maths)
+carries over; their Windows parts (Task Scheduler, DPAPI, PowerShell, `register-tasks.ps1 -AtStartup`, auto-login)
+do not apply to this host.
+
+### j1. Why it is needed
+
+Every alert path in this spec runs on the monitored host or on the Windows PC: `mysite-watch-api`, the d7 power watch,
+`mysite-exec-watch` and the PC-side backstop (Step 11 a6). A host cannot report its own death, and the PC backstop is
+a dev workstation that is not always on and shares the owner's house power. Real incident that motivated it
+(10-12-26): the owner's PC lost power at 00:47, the stack stayed down until 07:28 and no alert reached the owner,
+because the Telegram sender died with the host. Gaps this closes for the laptop: kernel hang, NIC or uplink loss,
+battery bridge exhausted with the router also down, the PC backstop being off, and a stalled systemd timer. It is the
+"true second-host watchdog" that a1 requires from `P4a`, at the cost of an outbound HTTPS request every 2 minutes.
+
+D-1 and the hard stops are untouched: no inbound port, no Funnel, no hosting of the site anywhere. An outbound ping to a
+monitoring service is not hosting (Telegram is already an outbound third-party dependency). Needs an explicit mention in
+D-45 (i1) so the "no cloud" wording cannot be read against it.
+
+### j2. Design
+
+| Item | Decision |
+|---|---|
+| Provider | Healthchecks.io hosted, free plan (`https://hc-ping.com/`), 20 checks, native Telegram, ntfy and email integrations, "downtime lasted" in recovery messages, EU hosting, BSD-licensed self-host exit path with the same ping API. Better Stack's free tier has no Telegram or webhooks, Cronitor discards POST bodies, UptimeRobot has no free heartbeats, and a self-hosted Kuma needs a VPS that this spec forbids. **Proposed, owner to confirm (Q6).** |
+| Checks (per machine, named by hostname) | `justowling-host` (the host, network and the systemd timer are alive) and `justowling-api` (the probe passed). From `P4a` the dedicated exec host adds `<exec-host>-host`. Each machine pings only its own checks, so the Windows PC never masks the laptop. |
+| Schedule | Simple, period 2 min, **grace 8 min**. Detection about 8 to 10 min after silence. X5 (auto power-on and all units active within 5 min) is shorter than the grace, so a brief outage that self-heals sends no external alert; the d7 `urgent` Telegram still fires on battery. |
+| Check settings | "Only POST" allowed methods (blocks link-preview bots), `?create=1` never used. |
+| Alert paths (owner, in the provider UI) | (1) **Telegram** (full detail), (2) **ntfy priority 5 (urgent)** to an Android app channel with "Override Do Not Disturb" enabled, topic name a random 128-bit string, no hostnames or IPs in messages (free ntfy.sh topics are unauthenticated), (3) **email** with hourly reminders while down. Android is the owner's phone (decided 14-12-26). Optional later: Pushover Emergency (repeats until acknowledged; price and terms not verified). Telegram does not repeat while down; the owner also sets the Telegram alert chat to bypass Android Do Not Disturb `[OWNER]`. |
+| Ping URL | `https://hc-ping.com/<ping-key>/<slug>` with one project ping key. **A bearer secret**: anyone holding it can forge pings and hide an outage. |
+| Secret file | New `heartbeat.env` (`HEARTBEAT_PING_KEY`), `root:root 0600`, loaded by systemd through `EnvironmentFile=` for exactly three units: `mysite-watch-api`, `mysite-power-watch`, `mysite-boot-report` (e1). No exec unit, no API, web or narrative unit reads it. Rotation: revoke the key in the provider UI, create a new one, edit the file, restart the three units. Whether revoking the project key leaves existing check UUID URLs alive is **unverified**; `[SPIKE]` at setup and record the answer in `deploy/README.md`. |
+| Transport | `api/scripts/heartbeat.py`, stdlib only, `[PLAN VERIFY]` against `test_resource_host_guard.py` and `PROVIDER_HOSTS` (add `hc-ping.com`, and only for the watch, power and boot-report units). It runs `/usr/bin/curl --disable --config -` with the URL on **stdin**, never in `argv`, with `--max-time 5`, no retries, no redirect following (no `-L`), `--fail --silent --show-error`, method POST, and a hard `subprocess` timeout of 7 s that kills the child. Scheme must be `https` and host exactly `hc-ping.com` or the helper refuses. A response body other than `OK` (for example `OK (not found)`) is logged as a misconfiguration. All log text passes a scrubber that removes any `hc-ping.com/...` substring. No retries by design: the next 2-minute run is the retry. |
+| Fail-open | The helper returns a boolean and never raises. A provider outage, DNS blackout or TLS failure must not delay or skip any restart, probe or Telegram alert. Total added time per call is at most about 7 s. |
+
+### j3. Where the pings are sent
+
+| Source | Signal | When |
+|---|---|---|
+| `mysite-watch-api` (every 2 min, d6) | `host` ping | First action of the run, before the probe and before `wait-tailscale-ip`, so it proves the host, systemd, DNS and the uplink independent of Tailscale. |
+| same | `api` ping | Only after the final probe result is healthy (including after a successful restart and re-probe). If the stack is still unhealthy after the restart attempt: `api` **`/fail`** with a short body naming the failed targets, so the alert is immediate and not delayed by the grace. |
+| `mysite-power-watch` (d7) | `host` `/fail` with a body such as `shutdown battery 18% positions_open=<bool>` | At `host-shutting-down`, just before the stop order, so the owner hears at once even if the shutdown then takes the network down. The recovery ping after the next boot closes the incident with the downtime. `host` `/log` (no state change) on `host-on-battery`. |
+| `mysite-boot-report` (new, j4) | `host` `/log` | Once per boot, after the network is up. |
+
+Steady-state pings carry no body and no `/start` signals. A dry-run mode prints which pings would be sent without sending and without reading the key.
+
+### j4. Boot report (`mysite-boot-report.service`, oneshot, `User=mysite-watch`, `SupplementaryGroups=systemd-journal`, ordered after `network-online.target`)
+
+Classifies the previous boot from the persistent journal (c4 already requires it; add `Storage=persistent`) and kernel
+pstore, and records one line in the journal plus one `info` Telegram message and the `/log` body (under 2 KB):
+
+| Evidence in `journalctl -b -1` and pstore | Classification |
+|---|---|
+| `host-shutting-down` from `mysite-power-watch` followed by a normal poweroff | `battery_orderly` (battery threshold reached; includes `positions_open`) |
+| logind "System is rebooting" or "powering off", no earlier `host-shutting-down` | `planned_reboot` / `planned_poweroff` (the initiator is in the same lines) |
+| a panic record in `/sys/fs/pstore` | `kernel_panic` |
+| the previous journal simply ends, no shutdown target, no pstore record | `abrupt` (sudden power loss, hang or hard reset; the journal cannot tell these apart, and the message says so) |
+
+The service's reported downtime is a lower bound (detection lag of up to the grace period); `journalctl --list-boots`
+timestamps are the authoritative timeline. The free tier keeps only the last 100 pings per check (about 3 h 20 min at
+this cadence), so the journal line and the Telegram message are the durable record, not the provider's ping log.
+
+### j5. Install and provisioning (owner steps, added to `deploy/README.md`)
+
+1. In the provider: create the project and the `justowling-host` and `justowling-api` checks (Simple 2 min, grace 8 min, Only POST), add the Telegram, ntfy (priority 5) and email integrations, set the email reminder.
+2. On the phone: ntfy app, subscribe to the random topic, enable "Override Do Not Disturb" for it; Telegram alert chat exempted from Do Not Disturb.
+3. On the laptop: create `/etc/my_site/heartbeat.env` (`root:root 0600`), run `host_preflight.py` (f4 gains a check that the file exists, is `0600` and is referenced by exactly three units), enable `mysite-boot-report.service`.
+4. Run the X11 drills (below).
+5. Cutover (h7): create the checks before h8 and confirm both are UP before the 14-day hold starts. The Windows PC never pings these checks and no Windows build of the heartbeat is made.
+
+### j6. Guards (extends i3)
+
+| Guard | Rule |
+|---|---|
+| `test_heartbeat_guard.py` (new) | `heartbeat.py` allows only `https` and host `hc-ping.com`; passes the URL on stdin, never `argv`; has `--max-time 5`; has no `--retry`, no `-L`/`--location`, no `-v`/`--verbose`; never raises (a fault-injection test with a blackholed host returns within 8 s); the scrubber removes `hc-ping.com/<anything>`; `HEARTBEAT_PING_KEY` is referenced only by the three allowed units; no exec unit loads `heartbeat.env`; no repo file contains a ping URL (regex `hc-ping\.com/[0-9a-zA-Z_-]{8,}`) or a real key. |
+| `test_systemd_units_guard.py` | The three heartbeat units are the only ones with `EnvironmentFile=/etc/my_site/heartbeat.env`; `mysite-boot-report.service` matches the POWER-or-WATCH profile with `User=mysite-watch`, a `MemoryMax=`, `Slice=prod-core.slice`. |
+| `test_resource_host_guard.py` | `hc-ping.com` appears in the allow-list only for the heartbeat helper and nowhere under `api/execution/`. |
+
+### j7. Acceptance (X11, new row in i5)
+
+| ID | Drill | Pass |
+|---|---|---|
+| H1 | Run the helper under `mysite-watch` and check the response. | Exit 0, body exactly `OK`, the check turns UP. |
+| H2 | Send a plain GET to a check URL. | Ignored or rejected (Only POST). The key appears nowhere in logs, `ps` output or the journal. |
+| H3 | Blackhole DNS and port 443 on the laptop, then run `mysite-watch-api`. | The helper returns within 8 s, restart logic still runs, no error escapes. |
+| H4 | Stop `mysite-watch-api.timer` for 11 min with the phone in Do Not Disturb. | The Telegram, ntfy (audible, despite Do Not Disturb) and email alerts arrive within about 12 min. Restart it: exactly one recovery message with the downtime. |
+| H5 | Unplug the router for 11 min (laptop on AC). | Same alerts as H4. |
+| H6 | A3 (pull AC to the test threshold). | Immediate `/fail` at the shutdown, d7 Telegram, orderly stop, auto power-on, recovery message, boot report says `battery_orderly`. |
+| H7 | Hard-reset the laptop. | After boot the report says `abrupt`; after `systemctl reboot` it says `planned_reboot`. |
+| H8 | `P4a` rollout check (Step 11): both checks UP, and one H4 drill passed within the last 30 days. | Recorded in the rollout checklist; an owner gate, not read by `arm(live)` (the exec host gets no new network path for it). |
+
+### j8. Non-goals
+
+A Windows build, self-hosting the monitor, SMS or phone-call escalation (paid), pinging from any exec unit, and a
+heartbeat for the Windows PC.
 
 ## Owner decisions and open questions
 
@@ -686,6 +800,8 @@ worktrees onto the server.
 | Q3 | Router UPS (b2, b5, g3). | **Decided: yes.** A 12 V DC mini-UPS (≈ €35–€50) for the RUT241 (9–30 VDC, < 6.5 W), with a barrel-to-4-pin cable, so Tailscale and the d7 Telegram alerts still get out during an outage (b5). `[OWNER]` purchase; A3 is repeated with the house power off to prove the alert arrives. |
 | Q4 | Backup target (g2). | **Decided:** weekly pull to the Windows PC over Tailscale as the primary off-host copy, 8 weekly sets; an encrypted USB drive may be added later (g2). |
 | Q5 | Keep the old Tailscale address `100.112.66.11` for the laptop (f1). | **Decided: yes**, moved at h6 so the phone bookmark keeps working; later the owner may also bookmark `http://justowling:3000`, which needs that origin in `SCREENER_CORS_ORIGINS` (f1). |
+| Q6 | External heartbeat provider (j2). | **Proposed, owner to confirm:** Healthchecks.io hosted free plan. Phone is Android with Do Not Disturb bypass (decided 14-12-26). Alternatives and why rejected are in j2. |
+| Q7 | Dedicated exec host (`P4a`) egress to `hc-ping.com` for `mysite-exec-watch` only (Step 11 a1 amendment), so the exec host has its own dead-man's-switch check. | **Open, decide at the `P4a` hardware purchase.** Default if accepted: allow it for the watch unit only; exec itself stays Hyperliquid and Telegram only. If refused, the laptop's checks plus the PC backstop are the only external signal for that host. |
 
 ## Review log (r1 → r2, owner review 10-12-26)
 
@@ -709,6 +825,13 @@ worktrees onto the server.
 | 1 | CRITICAL | `ReadOnlyPaths=` / `ReadWritePaths=` nested under `InaccessiblePaths=` (power watch, sync-main, backup; also the research worker's `state/research`) is refused by systemd. | Confirmed in systemd.exec(5). Nesting rule under the B set; those four units use `TemporaryFileSystem=<root>:ro` + exact `Bind*Paths=` (`-` prefix where Step 11 may not exist yet); guard nesting check. |
 | 2 | HIGH | Exec, paper and backup roots fell on the 80 GB `/`. | c2: one LVM group, a logical volume per root (`data`, `exec`, `execpaper`, `backup`), `/` only for OS, checkout, caches and journal; preflight checks each mount. |
 | 3 | MEDIUM | g1 still placed `experiments.sqlite3` and `exec_ledger.sqlite3` in `state/`; b5 implied matching the 9 V stock adapter. | g1 matches c4; b5 says any regulated 12 V mini-UPS fits the 9–30 VDC input, pinout to confirm against the manual. |
+
+## Review log (r2.1 → r2.2, 14-12-26)
+
+| # | Change | Where |
+|---|---|---|
+| 1 | Added section (j) external dead-man's-switch; the Windows heartbeat drafts are superseded. Provider Q6 and exec-host egress Q7 added. | (j), a1, a2, d6, d7, e1, g3, i1 D-45, i2, i5 X11, Q6, Q7 |
+| 2 | Touches Step 11 a1 and a6 and the P4a rollout checklist (`[STEP-11 SYNC]`), the governance draft (D-45) and the specs README. | Step 11, governance draft, README |
 
 ## Sources checked (10-12-26)
 
