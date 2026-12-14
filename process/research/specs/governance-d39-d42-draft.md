@@ -3,7 +3,7 @@ name: research:governance-d39-d42-draft
 description: "DRAFT decision text for D-39..D-42 (deep bitemporal retention + DuckLake allowlist, Backtesting/Quant Mode exception, sandboxed AI Discovery, isolated deterministic execution + Tailscale-only Linux host), with the North Star non-goals and CI guards each one touches and the invariants that must not be weakened."
 keywords: governance, decisions, d-39, d-40, d-41, d-42, ducklake, bitemporal, retention, quant mode, backtesting, ai discovery, execution, tailscale, linux host, guards, north star
 date: 09-12-26
-revision: r3 (09-12-26) — owner decisions on FRED key, extension install and experiments_queue applied after validator r2 PASS
+revision: r3 (09-12-26) — owner decisions on FRED key, extension install and experiments_queue applied after validator r2 PASS; syncs 10-12-26: D-40/D-41 with Step 8 r2.1, D-42 with Step 9 r2, Step 10 r2 and Step 11 r2.1
 status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). Nothing recorded in decisions.md or north-star.md yet; each decision still needs the owner's explicit approval at UPDATE PROCESS.
 ---
 
@@ -37,8 +37,8 @@ draft do not settle the point; the owner or a later roadmap section must.
 |---|---|---|
 | D-39 "amends D-3's ~200-bar 15m storage cap" | D-3 is the **30-coin screener cap** (`decisions.md`). The ~200-bar retention is the North Star "Data choices → Storage: Lean retention" line, implemented by `freshness.RETAIN_BARS` and `cache.write_ohlcv(retain_bars=…)`. | D-39 amends the North Star data-choice line; **D-3 is untouched**. |
 | D-40 "D-2 intact on all 10 monitoring pages" | `architecture.md` lists 11 app pages + `/system` (plus `/pairs/[a]/[b]` and `/pair-trading/pair`); the web guard expects ≥12 `page.tsx`. | Monitoring pages are enumerated by route below, not counted. |
-| D-41 client at `api/data/research/llm_discovery_client.py` | `test_provider_hosts_only_in_llm_client` allows provider hosts **only** in `api/data/attention/llm_client.py`. | The guard is extended by name to the new client (one added path), not loosened. |
-| D-42 code under `api/execution/` | `test_tooling_isolation.py::test_api_wheel_packages_unchanged` pins wheel packages to `analytics, data, models, routers`; every storage/DB guard scans only `data, analytics, routers, scripts`. | Either place execution under `api/data/execution/` (already scanned) or add `execution` to the wheel list and every guard scan scope in the same change. Owner/PLAN choice; flagged. |
+| D-41 client at `api/data/research/llm_discovery_client.py` | `test_provider_hosts_only_in_llm_client` allows provider hosts **only** in `api/data/attention/llm_client.py`. | `llm_discovery_client.py` sends through `llm_client.py`, so `test_provider_hosts_only_in_llm_client` stays unchanged (one provider-host home) and a new importer guard allows `llm_discovery_client.py` as the single named added importer. |
+| D-42 code under `api/execution/` | `test_tooling_isolation.py::test_api_wheel_packages_unchanged` pins wheel packages to `analytics, data, models, routers`; every storage/DB guard scans only `data, analytics, routers, scripts`. | **Resolved (Step 9 r2 X1): `api/execution/`.** The wheel list and both scan tuples (`find_storage_and_db_violations`, `find_raw_atomic_write_violations`) gain `execution` in the same change. |
 | "supervisor.sqlite3 … 8 tables" (`architecture.md`) vs "9 tables" (roadmap §1.2) | `supervisor_store.EXPECTED_TABLES` has 9 (adds `supervisor_events`). | 9 (code wins; `architecture.md` is stale on this line). |
 
 ---
@@ -141,8 +141,7 @@ D-36: lake jobs are PC supervisor datasets only. D-37: the lake lives under `<SC
   computed in Python and shown as data with units; it never adds a directional label, signal score, ranking or
   backtest statistic there. **D-2 stays in full force on every monitoring page:** `/`, `/screener`, `/equities`,
   `/regime`, `/bitcoin-context`, `/narrative`, `/pairs` (+`/pairs/[a]/[b]`), `/onchain`, `/perp`, `/pair-trading`
-  (+`/pair-trading/pair`) and `/system` `[POST-MERGE SYNC: new sub-routes under /narrative or /pair-trading from the
-  in-flight branches join this list]`, apart from the label areas already approved (D-14, D-32, D-33 `/perp`, D-34
+  (+`/pair-trading/pair`, `/pair-trading/timeline`) and `/system` `[POST-MERGE SYNC: new sub-routes under /narrative or /pair-trading from the in-flight branches join this list]` `[SYNCED 14-12-26: slice A and slice B add no route or page; CONFLICT, the existing /pair-trading/timeline page is missing from this list, log G-01]`, apart from the label areas already approved (D-14, D-32, D-33 `/perp`, D-34
   `DirectionWorkbench.tsx`/`DirectionDial.tsx`). Nothing from the research routes feeds the D-33 Perp hand-over or the
   D-34 direction engine except through those flows' existing owner confirmation. Quant Mode collapses chrome visually
   but never unmounts `<FreshnessStrip />` or `<ChartStatus />`. `perp/registry.py`'s ban on unverified probability and
@@ -157,6 +156,16 @@ D-36: lake jobs are PC supervisor datasets only. D-37: the lake lives under `<SC
   words). Backtests run in `mysite-research-worker`,
   never in `mysite-api`. Removing the routes removes the exception (guard-tested like D-33 S5).
 - **Status:** proposed (needed at the backtesting step, not Step 1).
+- **Pair Trading sync (14-12-26):** `/pair-trading/timeline` (on `main` since Phase 07, rebuilt by Timetable v2
+  Slices 1a and 1b) joins the monitoring list above. The Pair Trading UI upgrade ships a **section-scoped Quant
+  Mode** before Steps 3–4 (owner decision QU-6; `pair-trading-ui-upgrade_12-12-26` spec 4.3 and 8.7; build slice
+  PT-UI-1, planned, not yet on `main`). It is CSS only: the `q` key or a pill sets `data-quant-mode` on `<html>` at
+  ≥ 1024 px, the choice is stored per device and the attribute is removed when the section unmounts. It hides the
+  rail but keeps `AppNav`, `<FreshnessStrip />`, every `<ChartStatus />` and one CoinGecko attribution mounted, and
+  it adds **no transform**. It comes with a keymap registry (`web/lib/pair-trading/keymap.ts`), a palette and an
+  epoch bus. Steps 3–4 adopt all four: they move the switch into the root layout, keep the `data-quant-mode`
+  attribute and lift the registry site-wide. The verdict-free transforms this decision allows on monitoring routes
+  arrive only with those steps.
 
 | Touched rule | Effect | Must NOT be weakened |
 |---|---|---|
@@ -252,11 +261,15 @@ and zone modules import none of them. New: Zone 3 path never readable by Zone 1 
      import Hyperliquid signing keys or the signing client. Keys encrypted at rest (DPAPI / `0600`
      `EnvironmentFile=`), never committed, unreadable by the API process. Off by default, armed only by an explicit
      owner action, dry-run first, with kill switches the API can trigger but not bypass. Venues, wallets, sleeves,
-     limits and rollout phases follow roadmap §6 `[ROADMAP CHECK]` and need their own owner approval.
+     limits and rollout phases are fixed by the Step 9–11 SPECs (execution scope table below); each still needs its
+     own owner approval.
   4. **Host option:** the `deploy/README.md` hard stop "Do NOT move this to a cloud host or anything paid" is relaxed
      **only** for a private Linux execution host reachable solely over Tailscale, using `deploy/systemd/` units. The
      other hard stops stay: no Tailscale Funnel, no port forwarding/dynamic DNS/subnet router/exit node, no bind to
-     `0.0.0.0`. D-1 and "no public endpoint" unchanged.
+     `0.0.0.0`. D-1 and "no public endpoint" unchanged. The host runs only the `mysite-exec*` units, binds no IP
+     socket, and reaches only Hyperliquid, Telegram and the PC's tailnet address. Default host: a home Linux
+     mini-PC on UPS; a rented Tailscale-only VPS only with the owner's spend approval, same units and preflight gate.
+     The Windows PC may run `live` for the Phase 3 tranche only (Step 11 r2.1, Q1–Q2).
 - **Date:** DD-MM-26. **Reason:** roadmap §1.3/§6; isolation keeps a fault in research or display from reaching an
   order; determinism makes every order auditable.
 - **Alternatives:** execution inside the API (rejected: blast radius; "CORS is not authentication", Perp S3 note);
@@ -274,20 +287,95 @@ and zone modules import none of them. New: Zone 3 path never readable by Zone 1 
 | D-33 | Kept for pages. | Pages never show size, leverage or levels. |
 | D-28, D-36, D-37 | Kept. | No execution job on GitHub; nothing runs from the live checkout. |
 
+**Execution scope (synced 10-12-26 from `step-09-execution-core-allocator-spec.md` r2, `step-10-nautilus-hyperliquid-paper-spec.md` r2 and `step-11-live-rollout-tca-decay-spec.md` r2.1; resolves this entry's `[ROADMAP CHECK]`):**
+
+| Item | Resolution |
+|---|---|
+| Venues | Hyperliquid perps only, BTC and ETH. HIP-3, spot and other venues need a new decision. |
+| Wallets | One isolated subaccount; two agent wallets per environment (trading; `scheduleCancel` control); the master key never on a my_site machine; agents cannot withdraw. |
+| Sleeves | `htf` / `mtf` / `ltf`, long-only (`allow_short = false`, D-33). A live sleeve needs a Step 6 `clears` report or a Step 8 `approved_for_paper` dossier, carried into a signed `approve_rule_set` by hand (never automatic), plus a passing 42-day Phase 2 shadow report for the same strategy. |
+| Limits | Firewall F1–F7; kill switches at 2 % / 4 % daily loss and 10 % drawdown on flow-neutral NAV units; capital tranches hard-coded in code: Phase 3 $500–$2,000 equity, $2,000 gross notional cap, 1.0×; Phase 4 $5k → $12.5k → $25k at 1.0×, one signed step at a time after ≥ 30 days, ≥ 20 fills, zero incidents and a passing 30-day TCA. Raising a ceiling is a code PR. |
+| Rollout phases | Dry run (Step 9) → Phase 1 testnet ≥ 14 days + drills → Phase 2 mainnet-data shadow 42 days (Step 10) → Phase 3 micro-live → Phase 4 tranches (Step 11). |
+| Package location (open question 1) | `api/execution/` (Step 9 r2 X1). |
+| Paid host (open question 1) | Home mini-PC by default; a Tailscale-only VPS only with the owner's spend approval. |
+| Feedback loops | TCA and alpha-decay reports are read-only; nothing changes rule sets, Step 5 constants or the lake automatically. A decay breach only throttles (Tier 1). |
+
 **Guards:** new AST import-boundary guard modelled on `test_import_boundary.py`: the execution package imports no LLM
-module; `api/routers/` and `api/analytics/` import no signing key/client. Package location must satisfy
-`test_api_wheel_packages_unchanged` and every guard scan scope (see corrections table). Unchanged and must stay green:
+module; `api/routers/` and `api/analytics/` import no signing key/client (`test_execution_boundary.py`, Step 9 r2,
+with Step 10/11 named exceptions `hl_info.py` and `feed_client.py` and no `bind` / `listen` in `api/execution/`).
+`execution` is added to `test_api_wheel_packages_unchanged` and both scan tuples (corrections table). Unchanged and must stay green:
 `test_git_flow_guard.py`, `test_no_github_data_jobs.py`, `test_cloud_guard.py`, `test_resource_host_guard.py`,
-`test_perp_label_scope.py`, `test_perp_local_guards.py`. New at that step: systemd units carry no `0.0.0.0` bind;
+`test_perp_label_scope.py`, `test_perp_local_guards.py`. New at those steps: `api/tests/deploy/test_systemd_units_guard.py` (Step 11: per-unit profiles, no `0.0.0.0`
+bind, no Funnel or exposure words, keys only in `0600 EnvironmentFile=`, `SocketBindDeny=any`);
 `exec_ledger.sqlite3`'s single opener added to `SQLITE_CONNECT_ALLOWLIST` by name.
 
 ---
 
+## Pair Trading sync (14-12-26)
+
+Facts from Pair Trading work merged after r3 (Timetable v2 Slice 1a, merge `5c39156`; Slice 1b, merge `5d4b4b7`)
+that the D-39..D-42 guard tables and the step specs rely on:
+
+| Change on `main` | Effect here |
+|---|---|
+| New package `api/middleware/` (`server_timing.py`: pure ASGI `Server-Timing`, the outermost middleware in `api/main.py`) | Outside the wheel list (`analytics, data, models, routers`) and outside both storage scan tuples; it opens no storage. Step 9's wheel-list edit (X1) still adds only `execution`. A later guard that expects every `api/` code package in the scans must list `middleware` too. |
+| `api/main.py` lifespan starts the timeline index prewarm (skipped when `SCREENER_REFRESH_WORKER=0`) | Steps 2, 6 and 8 still add one `include_router` each; nothing else in `api/main.py` changes for them. |
+| `api/pyproject.toml`: `orjson==3.11.9` (main) and `hypothesis==6.173.2` (group `dev`) | Baseline, not a step addition: the lock-diff gates (Step 2 S2-G14, Step 5 `polars`, Step 6 H20, Step 9 E17, Step 10 E15) compare against `main` at each step's PLAN. |
+| `/api/pair-trading/timeline` serves only the v2 columnar contract | No quant step reads it. Timetable v2's research export (Slice 7) maps to Step 1's canonical row; see the Step 1 "Pair Trading ids" row. |
+| Section Quant Mode, keymap registry, palette and epoch bus (PT-UI-1, planned) | D-40 "Pair Trading sync" note; Step 6 C7. |
+
 ## Open questions (owner: j)
 
 Resolved 09-12-26 and removed: the FRED API key (approved, DPAPI) and the separate `experiments_queue.py` allowlist
-entry (approved). Still open, neither blocks Step 1:
+entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/execution/`) and paid host (home mini-PC
+default; VPS only with spend approval), see the D-42 execution scope table. Still open, does not block Step 1:
 
-1. D-42: execution package at `api/data/execution/` (no guard-scope change) or `api/execution/` (roadmap; wheel list
-   and guard scopes must be extended)? Does "private Linux host" allow a rented (paid) machine?
-2. D-40: roadmap counts "10 monitoring pages"; this draft enumerates 11 routes + `/system`. Confirm the list.
+1. D-40: roadmap counts "10 monitoring pages"; this draft enumerates 11 routes + `/system`. Confirm the list.
+
+---
+
+## D-44 Momentum data on monitoring pages and a momentum research route (APPROVED by the owner 14-12-26; validated with the MF spec r1.2)
+
+### D-44 Momentum data on monitoring pages and a momentum research route
+- **Decision:** (owner, 14-12-26) (1) Monitoring pages may show **measured trailing returns** (fixed windows, with
+  and without a one-day skip), return per unit of trailing volatility, distance to the recent high, funding paid over
+  the same window and the return net of funding, for the Pair Trading universe and the equities list, computed in
+  Python from completed bars, each with window, coverage and cross-section distribution. They never show a quintile,
+  rank number, score, basket or universe membership, hysteresis state, weight or any label derived from these
+  values; a column may be sorted by the user, never ordered by default. The owner accepts that sorting by return per
+  unit of volatility orders coins as the research's raw score does: it is shown as data, never as a rank. (2)
+  `/research/momentum` is a research route under D-40: it may show cross-sectional scores, percentile ranks,
+  quintiles, states, weights and hypothetical backtest statistics for registered factor specs only, with the D-40
+  header. (3) No factor output feeds the D-33 hand-over, the D-34 direction engine or any execution rule set.
+- **Date:** 14-12-26. **Reason:** the owner wants momentum data across the universe and a factor workbench; D-2 bans
+  momentum tags, D-40 already confines scores to research routes.
+- **Alternatives:** factor terminal on `/screener` (rejected: D-2); no monitoring data (rejected: the owner's ask);
+  no vol-scaled column on monitoring pages (rejected by the owner 14-12-26, Q9 = A).
+- **Consequences:** a whole-word `MOMENTUM_WORDS` payload gate joins `api/tests/pair_trading/no_verdict.py`; D-40's
+  research route list gains `/research/momentum` with **no** `LABEL_PATTERN` allowance; the Pair Trading constraint
+  "zero new external collectors" is lifted once, for the funding and perp-close columns' lake read (Q4); PT-UI's
+  keymap (8.7) gains key `5` for the new column group. Spec: `momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`.
+- **Status:** approved by the owner (j) on 14-12-26; to be recorded in `decisions.md` with the MF-2a PR.
+
+| Touched rule | Effect | Must NOT be weakened |
+|---|---|---|
+| D-2 | Clarified for one data family: past-return numbers are data; ranks, quintiles, states are verdicts | Every D-2 deletion stays; no momentum tag outside research routes |
+| D-3 | Untouched | 30-coin screener cap |
+| D-40 | `/research/momentum` added | D-40 header; no monitoring module imports research modules |
+| D-42 | Untouched | Execution scope (BTC, ETH, long-only) |
+| PT "zero new collectors" | Lifted once for the funding and perp-close columns' lake read (owner Q4 = A, 14-12-26) | Bars-derived columns read only `bar_store` |
+
+## Narrative sync log (14-12-26)
+
+Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de466750). Slice A = PR #289, merge commit 91eb1ed5 (pre-slice-A parent 5c391563). Slice B (branch `claude/narrative-onboarding-followup-b`, PLAN-B 13-12-26) is planned, not built, so class 3 rows describe the plan and must be rechecked after it merges. Class: 1 resolved by slice A, 2 unchanged by slice A and still pending Pair Trading or slice B, 3 affected by slice B, 4 real conflict or needed spec change. Summary and recheck list: `quant-platform-step1_09-12-26/narrative-sync_14-12-26.md`. The status line is unchanged.
+
+| ID | Where (section, line) | Class | Fact on main | Effect on this step |
+|---|---|---|---|---|
+| G-01 | D-40 route enumeration, l.143-144 and the count correction, l.39 | 4 | `web/app/**/page.tsx` on main: `/`, `/screener`, `/equities`, `/regime`, `/bitcoin-context`, `/narrative`, `/pairs`, `/pairs/[a]/[b]`, `/onchain`, `/perp`, `/pair-trading`, `/pair-trading/pair`, `/pair-trading/timeline`, `/system` = 14. The page `/pair-trading/timeline` (`web/app/pair-trading/timeline/page.tsx`, router `api/routers/pair_trading/timeline.py`, in `PAGE_ROUTER_CONTRACTS`) is missing from the list. Slice A and slice B add no route or page (web untouched); the Timetable v2 slices (PRs #291, #292) only change the existing timeline page and add `/api/pair-trading/timeline/events` and `/ledger`. | NEEDED SPEC CHANGE: add `/pair-trading/timeline` to the enumerated monitoring routes and change '11 app pages + /system (plus ...)' to the 14 above. Otherwise D-40's 'D-2 intact' list would leave a live monitoring page unnamed. The Pair Trading `no_verdict` gate (api/tests/pair_trading/no_verdict.py) already covers it. |
+| G-02 | D-39 table, l.69 narrative exchange snapshot drops delisted | 1 | `cache.write_exchange_market_snapshot` (cache.py:619) unchanged, still active names only. | No change. |
+| G-03 | D-39, l.100-101 invariants and non-goal (narrative history archives) | 3 | Slice B adds new write-once stores (`attention/universe_pit/`, `attention/markets/<venue>/<date>.json`) and touches no existing archive or pytrends fix. | Invariant 5 'archived nightly' and the non-goal wording stay true; the new files are first-write-wins, so the 'append-only' language fits them. |
+| G-04 | D-39 CI guards, l.113 allowlist | 1 | `DUCKDB_CONNECT_ALLOWLIST` :171-174 unchanged (cache.py, pair_trading/bar_store.py). | No change. |
+| G-05 | D-41 l.40, l.228 `llm_*.py` guards | 3 | `test_provider_hosts_only_in_llm_client` :476 and `find_llm_subprocess_or_git` :437 unchanged; slice B adds `llm_onboarding_gates.py` (inside the glob) and follows the wording rule. | No change to D-41 text; see S7-02. |
+| G-06 | D-38/D-41 Cloudflare budget, l.192-195, l.222 | 1 | `daily_neuron_cap` 9000, `FREE_NEURONS_PER_DAY` 10,000, reserve 1,600 / 14-call window unchanged (S8-01). | No change. |
+| G-07 | D-44 draft, l.320 and l.330-331 `Pair Trading universe` | 3 | `pair_trading/universe.py` takes the discovery eligible list; slice B changes it by overlay exclusions and class resolution (both universe modes) and, after the owner flips the mode, by `enforce`. `api/tests/pair_trading/no_verdict.py` exists on main (edited by PR #292 for the timeline v2 shape only). | 'The Pair Trading universe' in D-44 means the live eligible list; it is not point in time. Momentum rows stored for research must use `universe_pit` states. `MOMENTUM_WORDS` still joins the existing `no_verdict.py`. |
+

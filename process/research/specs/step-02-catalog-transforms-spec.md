@@ -100,8 +100,8 @@ Turning the lake off never removes a series, it only downgrades its vintage clas
 | `onchain` | lake `onchain:*`; else `cache.read_onchain_series`; derived via `comparison.build_comparison_series` | `onchain:growthepie:base:1d:active_addresses`, `onchain_cmp:justowling:base:1d:rolling_z_180_ema28` | `immutable_snapshot` / `mutable_warning` | `onchain_growth` |
 | `perp` | lake `funding:*`, `perp:hyperliquid:*` (Step 1 b5); else the same ids from `daily_store.read_events` / `snapshot_scan` | `funding:binance:BTC:-:rate`, `perp:hyperliquid:ETH:1d:impact_spread_bps` | lake classes / `mutable_warning` | `perp_positioning` |
 | `research_lake` | lake `universe:*`, `flows:*`, `stablecoins:*` | `universe:hyperliquid-perp:LOOM:-:listed` | lake classes | Step 1 lake datasets |
-| `narrative` | `cache.read_narrative_series`, `read_exchange_series` | `[POST-MERGE SYNC]` | `mutable_warning` | `narrative_proxies` `[POST-MERGE SYNC]` |
-| `pair_trading` | `bar_store` bars, `co_movement` rolling r | `[POST-MERGE SYNC]` | `mutable_warning` | `pair_trading_collector` `[POST-MERGE SYNC]` |
+| `narrative` | `cache.read_narrative_series`, `read_exchange_series` | `[POST-MERGE SYNC]` | `mutable_warning` | `narrative_proxies` `[SYNCED 14-12-26: dataset_registry.py:373, log S2-03]` |
+| `pair_trading` | `bar_store` bars, `co_movement` rolling r | `[POST-MERGE SYNC]` | `mutable_warning` | `pair_trading_collector` `[SYNCED 14-12-26: dataset_registry.py:449, observe_only, log S2-04]` |
 | `direction`, `equities`, `pairs`, `attention` | **Not indexed in Step 2** (owner decision 3). Historical direction balances need a later `direction_store.read_events` contract under D-40 and `test_perp_label_scope.py`. | — | — | — |
 
 Every `CatalogSource` implements `list_series() -> list[SeriesMeta]` and
@@ -505,6 +505,21 @@ No open questions remain for Step 2.
 
 ---
 
+## Narrative sync log (14-12-26)
+
+Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de466750). Slice A = PR #289, merge commit 91eb1ed5 (pre-slice-A parent 5c391563). Slice B (branch `claude/narrative-onboarding-followup-b`, PLAN-B 13-12-26) is planned, not built, so class 3 rows describe the plan and must be rechecked after it merges. Class: 1 resolved by slice A, 2 unchanged by slice A and still pending Pair Trading or slice B, 3 affected by slice B, 4 real conflict or needed spec change. Summary and recheck list: `quant-platform-step1_09-12-26/narrative-sync_14-12-26.md`. The status line is unchanged.
+
+| ID | Where (section, line) | Class | Fact on main | Effect on this step |
+|---|---|---|---|---|
+| S2-01 | Facts F3, l.53 and Gate S2-G8, l.484 `[POST-MERGE SYNC]` (tags kept) | 2 | `co_movement.py` unchanged on main: `co_movement_stats` :65 (Fisher z at :83-84 with `Z95 = 1.96`, `ddof = 1` :90), rolling history via `np.cumsum` :233, reads `bar_store.read_usd_bars_many`. | Parity targets in S2-G8 are still correct. Tag stays until Pair Trading finalization. |
+| S2-02 | Same F3 and S2-G8 | 3 | Slice B edits `api/analytics/pair_trading/co_movement.py` :296 and :385 only to build its freshness cache key from `identity.registry_stamp()` instead of `identity.path()` (plus 8 sibling sites). Numerics unchanged. | Parity tests keep comparing `fisher_corr` to `co_movement` bit for bit. Recheck after slice B merges that :65-90 and :226-245 are unchanged and that `co_movement_stats` signature is intact. |
+| S2-03 | Source inventory, l.103 `narrative` row (dataset tag replaced) | 1 | `cache.read_narrative_series` (cache.py:539) and `cache.read_exchange_series` (:648) unchanged; `narrative_proxies` is at dataset_registry.py:373 (domain `narrative`, `forward_only`, TTL 21600). Slice A changed neither reader nor the layout (S1-06). | Dataset id tag resolved. The series-id example cell stays `[POST-MERGE SYNC]`: pick the example from the Step 1 grammar when the narrative family is named (no id invented here). |
+| S2-04 | Source inventory, l.104 `pair_trading` row (dataset tag replaced) | 2 | `pair_trading_collector` is at dataset_registry.py:449 (domain `pair_trading`, `observe_only`, `handler_id=""`). `bar_store` and `co_movement` unchanged (S1-01, S2-01). | Dataset id tag resolved; the series example cell stays `[POST-MERGE SYNC]` pending Pair Trading finalization. |
+| S2-05 | Facts F10, l.60 dataset line numbers | 1 | All ten cited line numbers re-read on main: screener_ohlcv 212, fred_liquidity 276, defillama_stablecoins 292, liqtide 307, regime_composite 322, htf_evidence 339, narrative_proxies 373, onchain_growth 403, perp_positioning 418, pair_trading_collector 449. | No edit needed. |
+| S2-06 | Source inventory, l.105 `attention` not indexed (owner decision 3) | 1 | Every slice A feed (spot volume, venue status, Wikipedia gate) belongs to domain `attention` (`attention_discovery`, dataset_registry.py:388, `VALID_DOMAINS`). | Decision 3 stands: Step 2 indexes none of them. Slice B's venue lists and `universe_pit` are also `attention`-domain files, so they stay unindexed in Step 2. |
+| S2-07 | Addendum MF-3 universe mask `U(t)`, l.532 | 3 | For Narrative/Pair universes the only point-in-time mask will be `attention/universe_pit/<day>.parquet` (forward only, see S1-17); the existing `universe.json` keeps 14 snapshots. | MF-3 masks over Narrative or Pair universes may use PIT rows only from slice B's first day; earlier history has no membership record. Hyperliquid masks stay with Step 1 b4. |
+
+
 ## Review log (r2, 09-12-26)
 
 | # | Finding (severity) | Verified against | Resolution |
@@ -522,3 +537,24 @@ No open questions remain for Step 2.
 | r3-1 | `event_composite` warm-up per role (validator r2 MEDIUM) | (b) study, (c) | `y`: `L` bars; trigger `x`: `L + trigger_op.warmup_points`. |
 | r3-2 | Orphan `in.arrow` on dedup (validator r2 MEDIUM) | A2 | Hash in memory, dedup in `BEGIN IMMEDIATE` before any write, `pending_input` state, unlink on failure/race; S2-G11. |
 | 11 | S2-G1 scope (MEDIUM) | `test_tooling_isolation.py`, `test_perp_label_scope.py` | S2-G1 requires the full `tooling_guards/` suite, naming both. |
+
+---
+
+## Addendum MF-3: cross-sectional feature ops (PROPOSED 14-12-26, validated with the MF spec r1.2)
+
+Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) section 7. Status: PROPOSED.
+- Two new `op_class` values: **`derive`** (causal, prefix-invariant, declares an output grid different from its input
+  grid; first op `daily_notional` = Σ `volume × close` over the day's six 4h bars, null unless all six exist, output
+  on the 1d grid, known when its last 4h bar is) and **`xs_feature`** (input a panel `(t, instrument)` plus a
+  universe mask `U(t)`; output at `t` depends only on panel row `t` and the mask at `t`; null outside `U(t)`).
+- Plain `feature` ops under `causal/`: `simple_return(L, s)`, `log_return(L, s)` (version 2 of Step 5's op;
+  `L = 1, s = 0` reproduces it bit for bit), `rolling_std_logret(w)`, `rolling_sum(w)`, `rolling_mean(w)`,
+  `rolling_max(w)`, `px_to_high(D)`. `xs_feature` ops under `causal/xs/`: `xs_rank_within(mask)`, `xs_floor_pct(p=5)`,
+  `xs_zscore_winsor(clip=3.5)`, `xs_pct_rank(method=average)`, `xs_quantile_bin(q=5)`. M1–M7 apply.
+- One registry (`TRANSFORMS`). `feature_pipeline` still accepts only `feature`; a new `panel_pipeline` runs a fixed
+  stage order: 0 `derive` → 1 per-instrument `feature` → 2 masks (eligibility U1–U6, then size U7 via
+  `xs_rank_within`) → 3 cross-section ops inside the stage-2 mask. `diagnostic` stays barred from both.
+- Canary: a **panel test** joins S2-G7: perturbing any row with `event_ts > t₀` of any instrument leaves every
+  output at `≤ t₀` bit-identical. S2-G10 import guards cover `causal/xs/` and `causal/derive/`.
+- Names with `rank`/`score` stay in `api/analytics/transforms/` and research models; never in monitoring payloads.
+- Gates: MF spec AC-MF-15, AC-MF-16.
