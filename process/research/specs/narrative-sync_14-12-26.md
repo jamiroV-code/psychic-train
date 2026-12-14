@@ -1,6 +1,6 @@
 # Narrative sync summary (14-12-26)
 
-Checked against `origin/main` **5d4b4b7e** (`5d4b4b7e4ab030b571f1b6d952a4dd00de466750`). Narrative slice A = PR #289, merge commit `91eb1ed5` (pre-slice-A parent `5c391563`). Slice B is planned, not built (branch `claude/narrative-onboarding-followup-b`, PLAN-B 13-12-26, read for Overview, Touchpoints and Public Contracts). Everything merged to main after slice A is Pair Trading Timetable v2 (PRs #291, #292): timeline router, seed script, web, tests; nothing in `api/data/pair_trading/**`, `api/analytics/**`, `dataset_registry.py`, `freshness_supervisor.py`, `cache.py` or the guard suites.
+Checked against `origin/main` **5d4b4b7e** (`5d4b4b7e4ab030b571f1b6d952a4dd00de466750`). Narrative slice A = PR #289, merge commit `91eb1ed5` (pre-slice-A parent `5c391563`). Slice B was planned, not built, when this sync was written (now merged, see the section 'Slice B merged (14-12-26, 1c6bb9fd)' at the end; branch `claude/narrative-onboarding-followup-b`, PLAN-B 13-12-26, read for Overview, Touchpoints and Public Contracts). Everything merged to main after slice A is Pair Trading Timetable v2 (PRs #291, #292): timeline router, seed script, web, tests; nothing in `api/data/pair_trading/**`, `api/analytics/**`, `dataset_registry.py`, `freshness_supervisor.py`, `cache.py` or the guard suites.
 
 Row ids (S1-xx, S2-xx, ...) refer to the `## Narrative sync log (14-12-26)` section in each spec. The `l.NNN` references in the logs are line numbers of the files before this sync edit (three multi-line tags were collapsed to one line, so later lines shifted by up to 3). Status lines were not changed.
 
@@ -45,7 +45,7 @@ Checked, no narrative dependency, not edited: Step 6 (only the generic status-li
 - Fact on main: Slice A modified 8 existing and added 7 `test_llm_onboarding_*` files (15 modified and 17 added test files in total); slice B plans to extend `test_llm_onboarding_run.py`, `_record`, `_branch_guard`, `_store`, `_telegram`, `_apply`, `_bot_loop`, `_status` and add six more.
 - Needed change: NEEDED SPEC CHANGE (wording): 'unchanged' cannot be asserted against a moving main. Read it as 'green, and not edited by Step 8' (Step 8 edits none of them). A test that diffs the file list would fail as soon as slice B merges.
 
-## Slice B recheck list (do these when slice B merges)
+## Slice B recheck list (DONE 14-12-26 against 1c6bb9fd; results in the section 'Slice B merged' below)
 
 Each item names the spec rows that depend on it.
 
@@ -74,3 +74,33 @@ The owner chose "Apply all three" for the open class 4 items:
 - S1-08: the "Upgraded Narrative feeds" row is deferred out of Step 1.
 - S8-04: gate S8-G10 reads "narrative LLM tests green and not edited by Step 8".
 G-01 (the `/pair-trading/timeline` route) was already fixed by the Pair Trading sync note in the governance draft.
+
+
+## Slice B merged (14-12-26, 1c6bb9fd)
+
+Slice B = PR #294, merge commit `1c6bb9fd`, which includes the review fixes after `755e9c96` (commit 788ffc92: discovery eligibility applies overlay exclusions only under `use_ledger`, BUSD and TUSD added to `USD_QUOTES`, onboarding settings validated after defaults resolve). Checked against a detached worktree of that commit and `git diff 5d4b4b7e 1c6bb9fd`. Eight inline `[SLICE-B SYNC: ...]` tags (Step 1: 4, Step 5: 3, Step 7: 1) became `[SYNCED 14-12-26 (slice B, 1c6bb9fd): ...]`; the five bare `[SLICE-B SYNC]` mentions inside log rows are references and were left. Each affected spec has a `### Slice B merged, 1c6bb9fd` sub-section in its `## Narrative sync log (14-12-26)`. Guard tests were not run (`duckdb` is missing in this sandbox); results come from diffs and file reads.
+
+| # | Item | Result |
+|---|---|---|
+| 1 | `universe_pit` | Confirmed. `api/data/attention/universe_pit.py`; path `cache/attention/universe_pit/<day>.parquet`; `PIT_SCHEMA` 13 columns exactly as listed; states member, watching, inactive (ledger), excluded (class not normal/unknown), dropped (staged); `write()` first write wins; no prune; `missing_days()` reports only. Written by the `pit` step of refresh_attention. |
+| 2 | identity | Confirmed with a nuance. `load_registry(rows=None, *, overlay=True)`; `registry_stamp()` returns `(str(path), stat or None, overlay stat or None)`; overlay ignored when `PAIR_TRADING_IDENTITY_PATH` is set. "Committed rows win" holds only for duplicate `(source_id, market)` keys and alt_id collisions; see class 4 item 1. |
+| 3 | Ten freshness sites | Count differs: seven use `registry_stamp()` (screen.py:164, activity.py:87, pair_context.py:85, conditions.py:360, co_movement.py:296 and :385, pair.py:100); three are overlay-mtime edits (screen.py:82, timeline_index.py:844 and :1104). `timeline_index.py` does not use `registry_stamp()`. Numerics unchanged (`co_movement_stats` :65, `btc_exposure` :60). |
+| 4 | Probe | Confirmed. `probe()` keyword-only `acquire_timeout_s` (:447); `isDelisted` skip kept, now :286 (was :284); `parse_tickers` skip :94 unchanged. |
+| 5 | sources.json | `hyperliquid-perp`, `binance-usdm`, `bybit-linear` still `pending`; file differs only in two `approval_ref` strings. See class 4 item 2. |
+| 6 | Overlay FILES | Confirmed. `coin_metadata.json` and `pair_identity.json` in `FILES`; overlay-location test still at guard file :493. |
+| 7 | coin_ledger and venue lists | `RULE_VERSION = 2`, ledger states watching, member, inactive. Venue file `{venue, as_of, status: "ok", markets: [{symbol, kind: spot or perp, volume_24h}]}`, written only when every part of the venue succeeds. `TRACKED_VENUES = (binance, bybit, hyperliquid)`; `ALIASES` unchanged. `USD_QUOTES = (FDUSD, USDT, USDC, BUSD, TUSD, USD)` is in `venue_lists.py`, not `tradeable_markets.py` (class 4 item 3). |
+| 8 | `_atomic_to_parquet` | Confirmed, `(df, path, *, schema=None)`, default unchanged. |
+| 9 | Collector | Confirmed. `series("bars", *, now=None)` skips coins `inactive` for 24 h (`INACTIVE_GRACE`), fails open; `_backfill` uses it; bars kept. |
+| 10 | Guard suites | Unchanged (`test_freshness_coverage_guards.py` not in the diff; anchors :419 :437 :449 :476 :485 :493 hold). `llm_onboarding_gates.py` is inside the `llm_*.py` glob. `test_llm_onboarding_branch_guard.py` was edited by slice B (not a guard suite in the Step 7/8 sense). |
+| 11 | refresh_attention anchors | `RUNNERS` at :914 (was :811), includes ledger, classify, resolve_wiki, resolve_trends, venue_lists, enrichment, pit; `ONBOARDING_STEPS` at :921 has those seven; `NO_COINGECKO_STEPS = (ledger, venue_lists, pit)`. `supervisor_adapters.py` untouched. Step docs that cite line numbers in refresh_attention.py need the new anchors. |
+| 12 | Venue-wide slice A paths | `_status/spot_volume_last_run.json` and `spot_volume_facts_<venue>.json` not touched by the slice B diff. |
+
+### Class 4 conflicts from slice B (in full)
+
+1. S1-19, Step 1 l.232 (`legacy_pair_trading_bars`). Tag assumed "overlay rows only add coins". Merged `identity._merge_overlay` (data/pair_trading/identity.py:98) also appends overlay market rows to an existing committed coin when `(source_id, market)` is absent, adds new coins whole, and skips coins whose id is a committed alt_id. Effect: partitions unchanged, so the view stays deferred and the spec body is not wrong; a later coin-to-series mapping must read the merged registry.
+2. S5-06, Step 5 l.346 (and S9-03, S1-05). Tag assumed the identity overlay cannot supply a Hyperliquid mapping. `llm_onboarding_overlay._check_pair_identity` only requires a known `source_id` (any approval status), and `llm_onboarding_run.pair_identity_change` keeps any verified row with a known source. The only protection is that `sources.json` keeps the three sources `pending` and `collector.collected_sources()` requires approval plus a fetcher. Effect: Step 5 and Step 9 must gate on source approval, not on overlay contents. The claim 'bars are Binance/Bybit spot' stays true in practice.
+3. Recheck item 7, `USD_QUOTES` location. Lives in `api/data/attention/venue_lists.py:31`, not `tradeable_markets.py`. No spec step depends on the module; recorded in the Step 1 log (S1-18).
+4. Recheck item 3, site count. Seven `registry_stamp()` call sites plus three overlay-mtime edits, not ten `registry_stamp()` sites; `timeline_index.py` is among the three. No numerics effect.
+5. Surprise, not a conflict: `tradeable_markets.py` docstring still says "Binance has no stored list yet"; the merged `venue_lists.py` writes a Binance list. Docstring only, no spec effect.
+
+Left open: Pair Trading finalization items (class 2) as listed above; guard tests were read, not run.

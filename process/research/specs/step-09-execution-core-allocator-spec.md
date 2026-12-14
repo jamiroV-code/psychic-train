@@ -413,6 +413,14 @@ Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de4
 | S9-03 | Non-goals, l.372 `Narrative / Pair Trading sleeve logic (slot and reserve only)` | 3 | Slice B makes pair activation zero-touch (approved overlay identity rows, rolling probation) and changes which coins enter the Pair Trading list, but keeps `hyperliquid-perp` bars `pending` and adds no Hyperliquid mapping or execution field. | Still slot and reserve only. A future Pair sleeve must read membership from `attention/universe_pit` (point in time) and map coin id to a Hyperliquid name through Step 1's universe, not the identity registry. Recheck OD-B14 at slice B merge. |
 
 
+### Slice B merged, 1c6bb9fd
+
+Checked 14-12-26 against the merged code (PR #294, merge 1c6bb9fd, includes the review fixes after 755e9c96). Merged code, not the plan. Tags above changed from `[SLICE-B SYNC]` to `[SYNCED 14-12-26 (slice B, 1c6bb9fd): ...]`.
+
+| Item | Result | Effect |
+|---|---|---|
+| S9-03 | `hyperliquid-perp`, `binance-usdm`, `bybit-linear` still `pending`; no Hyperliquid mapping or execution field added by slice B. The overlay validator would accept an overlay row naming a pending source (see Step 5 S5-06), but nothing collects or executes from it. | Still slot and reserve only. Class 4 caveat: a future sleeve must gate on `sources.json` approval, not on the presence of a registry row. |
+
 ## Review log (r1 → r2)
 
 | # | Sev | Finding | Fix in r2 |
