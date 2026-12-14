@@ -520,6 +520,15 @@ Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de4
 | S2-07 | Addendum MF-3 universe mask `U(t)`, l.532 | 3 | For Narrative/Pair universes the only point-in-time mask will be `attention/universe_pit/<day>.parquet` (forward only, see S1-17); the existing `universe.json` keeps 14 snapshots. | MF-3 masks over Narrative or Pair universes may use PIT rows only from slice B's first day; earlier history has no membership record. Hyperliquid masks stay with Step 1 b4. |
 
 
+### Slice B merged, 1c6bb9fd
+
+Checked 14-12-26 against the merged code (PR #294, merge 1c6bb9fd, includes the review fixes after 755e9c96). Merged code, not the plan. Tags above changed from `[SLICE-B SYNC]` to `[SYNCED 14-12-26 (slice B, 1c6bb9fd): ...]`.
+
+| Item | Result | Effect |
+|---|---|---|
+| S2-01 / S2-02 | Only `co_movement.py` :296 and :385 changed (cache key built from `identity.registry_stamp()`); `co_movement_stats` is at :65 and `pair_context.btc_exposure` at :60, both unchanged. Seven sites use `registry_stamp()` (screen.py:164, activity.py:87, pair_context.py:85, conditions.py:360, co_movement.py:296 and :385, pair.py:100). The tenth-site count in the recheck list is seven plus three overlay-file mtime edits: screen.py:82 (`_mtime(ov.approved_path(ov.PAIR_IDENTITY))`) and timeline_index.py:844 and :1104. `timeline_index.py` does not call `registry_stamp()`. | Class 4 (counting only). No numerics change; S2-G8 parity targets stay valid. The tag on F3 and S2-G8 stays until Pair Trading finalization. |
+| S2-07 | `attention/universe_pit/<day>.parquet` confirmed (13-column `PIT_SCHEMA`; states member, watching, inactive, excluded, dropped; first write wins; never rebuilt for a missed day). | Confirmed. MF-3 masks may use PIT rows only from the first stored day. |
+
 ## Review log (r2, 09-12-26)
 
 | # | Finding (severity) | Verified against | Resolution |
