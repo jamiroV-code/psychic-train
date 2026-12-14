@@ -6,7 +6,8 @@ function declarations(body: string): Record<string, string> {
   return Object.fromEntries([...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
 }
 
-function blocks(css: string, selector: RegExp): Record<string, string> {
+/** Custom properties of every block whose selector matches `selector` exactly, later blocks over earlier ones. */
+export function blocks(css: string, selector: RegExp): Record<string, string> {
   const re = new RegExp(`(?:^|[};])\\s*${selector.source}\\s*\\{([^}]*)\\}`, "g");
   return Object.assign({}, ...[...stripComments(css).matchAll(re)].map((m) => declarations(m[1])));
 }

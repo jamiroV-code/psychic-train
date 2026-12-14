@@ -1302,3 +1302,443 @@
 .pt-readout-strip__label {
   color: var(--an-ink-3);
 }
+
+/* ===========================================================================
+   PT-UI-1: shared look (UI spec 5.1 to 5.3), shell (4.1), Quant Mode (4.3) and the shared primitives (6).
+   =========================================================================== */
+
+/* The two new tokens (5.1): the tint of a chosen leg's row or chip, always with its edge. Paper, then Dusk. They are
+   the only colour values this stylesheet defines; every other colour is a site token. */
+.pt-section {
+  --pt-tint-long: #eef4fa;
+  --pt-tint-short: #fbf4e2;
+}
+:root[data-palette="dusk"] .pt-section {
+  --pt-tint-long: #1b2836;
+  --pt-tint-short: #2f2718;
+}
+/* Leg surfaces re-read the leg inks under their own plot-surface scope, so Dusk gives them the Dusk inks of 5.1. */
+.pt-section .pt-legs[data-board-surface="comparison"] {
+  --pt-ink-long: var(--series-1);
+  --pt-ink-short: var(--series-7);
+}
+
+/* Numbers: tabular figures (5.1). */
+.pt-section .pt-num,
+.pt-section .pt-range-track__value,
+.pt-section .pt-context-bar__fig {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Leg edges (6.7, UI-2): hue is the leg, the edge says it without colour. Long: continuous 3 px. Short: dashed 2/2.
+   Both legs: a double ring in --an-ink-1. */
+.pt-edge {
+  position: relative;
+}
+.pt-edge--long {
+  box-shadow: inset 3px 0 0 var(--pt-ink-long);
+}
+.pt-edge--short {
+  background-image: repeating-linear-gradient(to bottom, var(--pt-ink-short) 0 2px, transparent 2px 4px);
+  background-size: 3px 100%;
+  background-repeat: no-repeat;
+}
+.pt-edge--both {
+  outline: 1px solid var(--an-ink-1);
+  box-shadow: 0 0 0 3px var(--an-bg), 0 0 0 4px var(--an-ink-1);
+}
+.pt-leg-mark {
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+  vertical-align: middle;
+}
+.pt-leg-mark--long,
+.pt-leg__swatch--long {
+  background: var(--pt-ink-long);
+}
+.pt-leg-mark--short,
+.pt-section .pt-leg__swatch--short {
+  background: repeating-linear-gradient(to right, var(--pt-ink-short) 0 2px, transparent 2px 4px);
+}
+.pt-leg-mark--both {
+  height: 5px;
+  border-top: 1px solid var(--an-ink-1);
+  border-bottom: 1px solid var(--an-ink-1);
+}
+.pt-leg-mark--none {
+  height: 0;
+  border-top: 1px dashed var(--control-rule);
+}
+.pt-section .pt-leg__swatch {
+  height: 3px;
+}
+
+/* Shell (4.1): every row that is not the view stays one line high. */
+.pt-shell-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2) var(--sp-4);
+}
+.pt-shell-top h1 {
+  margin: 0;
+}
+.pt-shell-top .pt-qm {
+  margin-left: auto;
+}
+
+/* View tabs (UI-61): each link at least 24 px high, at least 8 px apart; the current view by a 2 px underline in
+   --an-ink-1 and bold weight, not by colour alone. */
+.pt-viewtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0;
+  border-bottom: 1px solid var(--sh-rule-soft);
+}
+.pt-viewtabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--sp-3);
+  color: var(--ink-2);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.pt-viewtabs a:hover {
+  color: var(--ink-1);
+  text-decoration: underline;
+}
+.pt-viewtabs a[aria-current="page"] {
+  color: var(--ink-1);
+  font-weight: 700;
+  border-bottom-color: var(--an-ink-1);
+}
+
+/* Selection bar (4.1): each chosen leg on its tint with its edge, the swap button between them. */
+.pt-section .pt-legs .pt-leg--long,
+.pt-section .pt-legs .pt-leg--short {
+  padding: 2px var(--sp-2) 2px calc(var(--sp-2) + 3px);
+  border-radius: var(--radius-sm);
+}
+.pt-section .pt-legs .pt-leg--long {
+  background-color: var(--pt-tint-long);
+}
+.pt-section .pt-legs .pt-leg--short {
+  background-color: var(--pt-tint-short);
+}
+.app-main .pt-section .pt-swap {
+  min-width: 32px;
+  min-height: 28px;
+  border: 1px solid var(--control-rule);
+  border-radius: var(--radius-sm);
+  background: var(--sh-1);
+  color: var(--ink-1);
+}
+
+/* Section status: one line with a disclosure (4.1). */
+.pt-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-3);
+}
+.pt-status-line > details {
+  flex: 1 1 100%;
+}
+.pt-status-line > details:not([open]) {
+  flex: 0 1 auto;
+}
+
+/* States (5.3). */
+.pt-block-failed {
+  margin: var(--sp-1) 0 var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border-left: 3px solid var(--control-rule);
+  font-size: var(--fs-sm);
+  color: var(--ink-1);
+}
+.pt-block-failed__note {
+  margin: 0;
+}
+.pt-block-failed__details summary {
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+}
+.pt-block-failed__details dl {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.pt-block-failed__details dl > div {
+  display: flex;
+  gap: var(--sp-2);
+}
+.pt-block-failed__details dt {
+  min-width: 80px;
+  font-weight: 600;
+}
+.pt-block-failed__details dd {
+  margin: 0;
+}
+.pt-block-loading {
+  display: grid;
+  gap: var(--sp-1);
+  margin: var(--sp-1) 0 var(--sp-2);
+}
+.pt-skeleton-line {
+  display: block;
+  height: 12px;
+  max-width: 480px;
+  border-radius: 2px;
+  background: var(--sh-2);
+}
+.pt-not-loaded {
+  display: inline-block;
+  padding: 0 4px;
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+  background-image: repeating-linear-gradient(45deg, var(--ink-3) 0 1px, transparent 1px 4px);
+  background-color: var(--sh-1);
+  background-clip: padding-box;
+}
+
+/* Range track (6.4): positions only, no band colour. */
+.pt-range-track {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.pt-range-track__line {
+  stroke: var(--an-ink-3);
+  stroke-width: 1;
+}
+.pt-range-track__box {
+  fill: none;
+  stroke: var(--an-ink-2);
+  stroke-width: 1;
+}
+.pt-range-track__median {
+  stroke: var(--an-ink-2);
+  stroke-width: 1;
+}
+.pt-range-track__dot {
+  fill: var(--an-ink-1);
+}
+
+/* Sparkline (6.5). */
+.pt-sparkline__line {
+  stroke: var(--an-ink-1);
+  stroke-width: 1.5;
+}
+.pt-sparkline__dot {
+  fill: var(--an-ink-1);
+}
+
+/* Matrix (6.8). */
+.pt-matrix__stage:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.pt-matrix__focus {
+  fill: none;
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+
+/* Market context bar (6.14): one passive line, at most 32 px. */
+.pt-context-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  max-height: 32px;
+  min-height: 24px;
+  overflow-x: auto;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--ink-1);
+}
+.app-main .pt-section .pt-context-bar__open {
+  margin-left: auto;
+  min-height: 24px;
+}
+
+/* Drawer and dialogs (6.9) on the Skeleton Dialog: right 420 px, a bottom sheet under 768 px, a centred dialog for
+   the key list and the palette. */
+.pt-sheet__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: var(--ink-1);
+  opacity: 0.25;
+}
+.pt-sheet__positioner {
+  position: fixed;
+  inset: 0;
+  z-index: 71;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.pt-sheet {
+  pointer-events: auto;
+  width: min(420px, 100vw);
+  height: 100dvh;
+  overflow: auto;
+  background: var(--sh-0);
+  color: var(--ink-1);
+  border-left: 1px solid var(--control-rule);
+}
+.pt-sheet--wide {
+  width: min(1200px, 100vw);
+}
+.pt-sheet__positioner:has(.pt-sheet--center) {
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+.pt-sheet--center {
+  width: min(560px, calc(100vw - 32px));
+  height: auto;
+  max-height: 70vh;
+  border: 1px solid var(--control-rule);
+  border-radius: var(--radius-md);
+}
+.pt-sheet__head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--sh-1);
+  border-bottom: 1px solid var(--sh-rule-soft);
+}
+.pt-sheet__title {
+  font-weight: 700;
+}
+.pt-sheet__body {
+  padding: var(--sp-3);
+}
+@media (max-width: 767px) {
+  .pt-sheet__positioner {
+    align-items: flex-end;
+  }
+  .pt-sheet:not(.pt-sheet--center) {
+    width: 100vw;
+    height: auto;
+    max-height: 85dvh;
+    border-left: 0;
+    border-top: 1px solid var(--control-rule);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pt-sheet,
+  .pt-sheet__backdrop {
+    transition: none;
+  }
+}
+
+/* Palette (8.7). */
+.pt-palette__input {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--control-rule);
+  border-radius: var(--radius-sm);
+  background: var(--sh-1);
+  color: var(--ink-1);
+}
+.pt-palette__list {
+  list-style: none;
+  margin: var(--sp-2) 0 0;
+  padding: 0;
+}
+.pt-palette__list [role="option"] {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: baseline;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.pt-palette__list [role="option"][aria-selected="true"] {
+  background: var(--sh-2);
+  box-shadow: inset 2px 0 0 var(--ink-1);
+}
+.pt-palette__group {
+  margin-left: auto;
+}
+.pt-key-switch {
+  display: inline-flex;
+  gap: var(--sp-2);
+  align-items: center;
+  margin-bottom: var(--sp-2);
+}
+
+/* Quant Mode pill (4.3). */
+.app-main .pt-section .pt-qm-pill {
+  min-height: 28px;
+  padding: 2px 12px;
+  border: 1px solid var(--control-rule);
+  border-radius: 999px;
+  background: var(--sh-1);
+  color: var(--ink-2);
+}
+.app-main .pt-section .pt-qm-pill[aria-pressed="true"] {
+  color: var(--ink-1);
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--ink-1);
+}
+.app-main .pt-section .pt-qm-fold {
+  margin-left: var(--sp-2);
+  min-height: 24px;
+}
+
+/* Quant Mode (4.3; UI-45), at 1024 px and wider only. The rail stays mounted but hidden (visibility removes it from
+   the tab order and the accessibility tree); the FreshnessStrip keeps its bar line at 28 px with its other lines
+   folded behind the count button, and every alert role stays in view; nothing is unmounted. */
+@media (min-width: 1024px) {
+  html[data-quant-mode="true"] .app-shell {
+    grid-template-columns: 0 1fr;
+  }
+  html[data-quant-mode="true"] .app-rail {
+    visibility: hidden;
+    width: 0;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+  }
+  html[data-quant-mode="true"] .pt-section .freshness-strip__bar {
+    min-height: 28px;
+  }
+  html[data-quant-mode="true"] .pt-section:not([data-qm-strip="open"]) .freshness-strip__items,
+  html[data-quant-mode="true"] .pt-section:not([data-qm-strip="open"]) .freshness-strip__zone,
+  html[data-quant-mode="true"] .pt-section:not([data-qm-strip="open"]) .freshness-strip__help {
+    display: none;
+  }
+  html[data-quant-mode="true"] .pt-section .freshness-strip [role="alert"] {
+    display: block;
+  }
+}
+
+/* A chosen leg's filled button keeps its edge as an outline: continuous for long, dashed for short. */
+.app-main .pt-section button.pt-edge--long {
+  outline: 3px solid var(--pt-ink-long);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+.app-main .pt-section button.pt-edge--short {
+  outline: 3px dashed var(--pt-ink-short);
+  outline-offset: 1px;
+  background-image: none;
+}
+.pt-legs__slot {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
