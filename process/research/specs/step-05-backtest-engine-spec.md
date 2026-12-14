@@ -335,15 +335,15 @@ ledger's own equity.
   transform (`log_return`, `rolling_zscore(window)`, `spread(legs, hedge_ratio)`, `rolling_beta(window)`, with a
   `threshold_band(entry, exit)` rule: target `−sign(z)` when `|z| ≥ entry`, `0` when `|z| ≤ exit`, otherwise hold).
 - `btc_beta` hedge: `β_i` from daily log returns of **completed** bars with knowledge `≤ t_k` over a trailing window,
-  using the Pair Trading definition (F8) `[POST-MERGE SYNC: co_movement.py may change]` `[SLICE-B SYNC: co_movement.py cache keys only (:296, :385); recheck numerics unchanged, log S5-02]`. With `b = Σ_i w_i · β_i`,
+  using the Pair Trading definition (F8) `[POST-MERGE SYNC: co_movement.py may change]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): co_movement.py changed at :296 and :385 only (cache key uses identity.registry_stamp()); co_movement_stats :65 and pair_context.btc_exposure :60 unchanged, log S5-02]`. With `b = Σ_i w_i · β_i`,
   BTC hedge notional `= −b · G_eff · E_k` and `G_eff = G / (1 + |b|)` (with `hedge = none`, `G_eff = G`). Total gross
   notional is then exactly `G · E_k` and total isolated margin `G · E_k / L ≤ E_k`, so the hedge always has
   collateral. `b` is frozen per decision. Any unavailable `β_i` makes the whole basket flat for that decision (no
   partial hedge).
 - Each leg is its own isolated-margin position (d3). Funding and spread coverage is required per leg (c).
 - Universes: Pair Trading pairs and Narrative baskets (D-4) may be named as basket sources only after their merges
-  `[SYNCED 14-12-26: slice A left narrative_config.py and delisted handling unchanged on main 5d4b4b7e, log S5-04]` `[SLICE-B SYNC: Narrative and Pair baskets are point in time only from the first attention/universe_pit day; identity overlay, log S5-05]` `[POST-MERGE SYNC: pair_trading/universe.py, identity.py, bar_store partitions (Pair Trading finalization)]`. Pair Trading bars are Binance/Bybit spot; execution always uses Hyperliquid perp bars mapped
-  by `normalize_instrument` `[POST-MERGE SYNC]` `[SLICE-B SYNC: hyperliquid-perp source stays pending; the identity overlay cannot supply a Hyperliquid mapping, log S5-06]`.
+  `[SYNCED 14-12-26: slice A left narrative_config.py and delisted handling unchanged on main 5d4b4b7e, log S5-04]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): api/data/attention/universe_pit.py writes cache/attention/universe_pit/<data_day>.parquet (13-column PIT_SCHEMA, first write wins, never pruned); baskets are point in time only from its first day; identity overlay merged by load_registry, log S5-05]` `[POST-MERGE SYNC: pair_trading/universe.py, identity.py, bar_store partitions (Pair Trading finalization)]`. Pair Trading bars are Binance/Bybit spot; execution always uses Hyperliquid perp bars mapped
+  by `normalize_instrument` `[POST-MERGE SYNC]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): hyperliquid-perp, binance-usdm and bybit-linear stay pending (sources.json unchanged); DIFFERS: overlay validation (llm_onboarding_overlay._check_pair_identity) only requires a known source_id, so an overlay row could name hyperliquid-perp; collector.collected_sources() still excludes it (class 4, log S5-06)]`.
 
 ### Data contract (series the engine reads)
 
@@ -458,6 +458,16 @@ Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de4
 | S5-06 | Universes, l.346-347 `normalize_instrument` and Pair Trading bars Binance/Bybit spot | 3 | Bar sources approved on main: `binance-spot`, `bybit-spot` only (`binance-usdm`, `bybit-linear`, `hyperliquid-perp` are `pending`, collect/retain/display false). Slice B keeps `hyperliquid-perp` pending and adds overlay identity rows (CoinGecko id to venue market rows, verified by the probe's rules). | The sentence 'Pair Trading bars are Binance/Bybit spot' is still true. A basket leg from a Pair Trading or Narrative coin id needs coin id -> Hyperliquid name via `normalize_instrument` plus the Step 1 universe `listed` flag; the identity overlay cannot supply a Hyperliquid mapping. Recheck whether OD-B14 changes before slice B ships. |
 | S5-07 | Addendum MF-4 PIT universe, l.470 | 3 | MF-4's universe (listed, >= 60 days, active, no Hyperps/HIP-3, Top-N by 30-day notional) comes from Step 1 b4 (`universe:hyperliquid-perp:*:listed`) and bars, not from the Narrative record. | No conflict; slice B's PIT record is a separate, rank-based membership and must not be mixed into the MF-4 universe without a spec line. |
 
+
+### Slice B merged, 1c6bb9fd
+
+Checked 14-12-26 against the merged code (PR #294, merge 1c6bb9fd, includes the review fixes after 755e9c96). Merged code, not the plan. Tags above changed from `[SLICE-B SYNC]` to `[SYNCED 14-12-26 (slice B, 1c6bb9fd): ...]`.
+
+| Item | Result | Effect |
+|---|---|---|
+| S5-02 | co_movement.py differs from 5d4b4b7e only at :296 and :385; `co_movement_stats` :65 and `btc_exposure` pair_context.py:60 unchanged. | Confirmed; beta numerics unaffected. S5-01 tag stays (Pair Trading finalization). |
+| S5-05 | PIT record confirmed: `cache/attention/universe_pit/<data_day>.parquet`, 13 columns, `state` in {member, watching, inactive, excluded, dropped}, forward only, never rebuilt. `coin_ledger.RULE_VERSION = 2`. The review fix in `discovery.eligibility` applies `coin_class` overlay exclusions only when `use_ledger` is true. | Confirmed. Baskets are point in time from the first stored PIT day only; with `use_ledger=False` there are no overlay exclusions. |
+| S5-06 (class 4) | `hyperliquid-perp`, `binance-usdm`, `bybit-linear` still `pending` (OD-B14). But `llm_onboarding_overlay._check_pair_identity` accepts any `source_id` present in `sources.load()` whatever its approval status, and `llm_onboarding_run.pair_identity_change` keeps any verified row with a known source id. `enrichment_probe.new_rows` ignores pending sources only when counting new rows. So the tag's claim 'overlay cannot supply a Hyperliquid mapping' is not enforced by the overlay code. | Class 4. Step 5 l.346 stays true in practice (bars are Binance/Bybit spot, and `collector.collected_sources()` needs an approved source with a fetcher), but the guarantee comes from `sources.json` status, not from the overlay. Step 5 must resolve the execution mapping from the committed registry or a gate on the source status, never from an overlay row alone. |
 
 ## Review log (r1 → r2, owner review 09-12-26, verdict PASS WITH PATCHES)
 
