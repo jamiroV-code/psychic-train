@@ -4,14 +4,15 @@
 `narrative-onboarding-followup-b` (Slice B: rolling probation, enrichment while watching, one card with Approve All, three tradeability venues, point-in-time record, enforce parity)
 
 ## 2. Outcome
-`partial` (WP0–WP1 complete, steps 1–14 done; WP2–WP7 pending)
+`partial` (WP0–WP2 complete, steps 1–22 done; WP3–WP7 pending)
 
 ## 3. Summary
 - Cloned `jamiroV-code/psychic-train` (`claude/narrative-onboarding-followup-b`) into an isolated workspace (`C:\Users\jamir\Documents\my_site-narrative-onboarding-b`) with `core.autocrlf=false`, leaving the owner's live checkout untouched.
 - Merged `origin/main` (`5d4b4b7e`) cleanly into `claude/narrative-onboarding-followup-b` (`5eeb0c4f`, no Touchpoints file changed since plan base `91eb1ed`) and installed web dependencies (`pnpm install --frozen-lockfile`).
 - Verified all Step 1 Touchpoints anchors and wrote `narrative-onboarding-followup-b_VALIDATE-CONTRACT_14-12-26.md` before any code edit.
 - Executed all five SPEC B8 baseline commands verbatim plus the Step 4 fixture inventory and gate (`57 passed`).
-- Completed WP1 (steps 5–14): `coin_metadata.json` & `pair_identity.json` contracts with 4 MB caps and pre-read invalid refusal; D20 one-alert-per-stat marker + `K.sweep_file_invalid`; `identity.load_registry(overlay=True)` merge + `registry_stamp()` across all 10 Pair Trading cache sites; shared `coin_class` order + OB-1 overlay exclusion; `collector.collected_sources()` and committed-only probe/seed readers.
+- Completed WP1 (steps 5–14): `coin_metadata.json` & `pair_identity.json` contracts with 4 MB caps and pre-read invalid refusal; D20 one-alert-per-stat marker + `K.sweep_file_invalid`; `identity.load_registry(overlay=True)` merge + `registry_stamp()` across all 10 Pair Trading cache sites; shared `coin_class` order + OB-1 overlay exclusion; `collector.collected_sources()` and committed-only probe/seed readers. Draft PR #294 opened.
+- Completed WP2 (steps 15–22): optional settings keys in `onboarding_settings.py`; rolling probation (`rule_version: 2`, GV-1..GV-7, `dropped` event, `inactive_since`, `migrate`) in `coin_ledger.py`; `universe_store.read_all()`; `universe_pit.stage_dropped()`; migration + staging + `_band_tracked_ids` in `refresh_attention.py`; rolling probation text in `universe_classes.py` / `discovery.py`.
 - Recorded pre-existing B8 #1 baseline anomalies (192 setup errors in `test_section_*`/`test_seed_section` from Monday `00:xx UTC` `anchor=week`, and 5 cross-directory failures in `test_snapshot_narrative.py` that pass `14 passed` standalone).
 
 ## 4. Files changed
@@ -27,12 +28,19 @@
   - `api/tests/data/attention/{test_llm_onboarding_files.py,test_llm_onboarding_apply.py,test_llm_onboarding_bot_loop.py,test_coin_class.py,test_llm_onboarding_run.py}`
   - `api/tests/pair_trading/{test_identity_overlay.py,test_collector.py,test_identity_probe.py,test_seed_universe.py}`
   - `api/tests/analytics/attention/test_universe_classes.py`
+- **WP2:**
+  - `api/data/attention/{onboarding_settings.py,coin_ledger.py,universe_store.py,universe_pit.py}`
+  - `api/scripts/refresh_attention.py`
+  - `api/analytics/attention/{universe_classes.py,discovery.py}`
+  - `api/tests/data/attention/{test_onboarding_settings.py,test_coin_ledger_golden.py,test_coin_ledger.py,test_universe_store.py}`
+  - `api/tests/scripts/test_refresh_attention.py`, `api/tests/analytics/attention/test_universe_classes.py`
 
 ## 5. Commits
 - Branch: `claude/narrative-onboarding-followup-b`
 - `5eeb0c4f` — Merge `origin/main` (`5d4b4b7e`) into `claude/narrative-onboarding-followup-b`
 - `db9bc93c` — WP0 baseline, validate contract, and initial report
-- *(WP1 commit pending immediately after this report update)*
+- `a0aef222` — WP1 approved files, identity merge, registry_stamp, class order (draft PR #294)
+- *(WP2 commit pending immediately after this report update)*
 
 ## 6. Tests run
 | Command | Result | UTC Timestamp | Commit SHA |
@@ -49,7 +57,11 @@
 | `uv run --project api --frozen python -m pytest api/tests/pair_trading/test_identity_overlay.py api/tests/pair_trading/test_identity.py api/tests/pair_trading/test_collector.py -q` (Step 9 gate) | `50 passed in 90.60s` | 2026-12-14T00:32:07Z | working tree |
 | `uv run --project api --frozen python -m pytest api/tests/data/attention/test_coin_class.py api/tests/analytics/attention api/tests/data/attention/test_llm_onboarding_run.py -q` (Step 12 gate) | `622 passed in 98.03s` | 2026-12-14T00:36:22Z | working tree |
 | `uv run --project api --frozen python -m pytest api/tests/tooling_guards/test_freshness_coverage_guards.py api/tests/tooling_guards/test_no_github_data_jobs.py api/tests/deploy/test_deploy_config_shape.py api/tests/deploy/test_deploy_r12_guards_shape.py api/tests/deploy/test_llm_deploy_shape.py -q` (Step 14 guards) | `76 passed in 18.15s` | 2026-12-14T00:39:12Z | working tree |
-| WP1 combined gate (`test_llm_onboarding_{files,overlay,apply,record,branch_guard,run,bot_loop}.py`, `test_coin_class.py`, `test_universe_classes.py`, and all non-section `api/tests/pair_trading/test_*.py`) | `1961 passed, 1 skipped, 9 deselected in 997.21s` | 2026-12-14T00:55:53Z | working tree |
+| WP1 combined gate (`test_llm_onboarding_{files,overlay,apply,record,branch_guard,run,bot_loop}.py`, `test_coin_class.py`, `test_universe_classes.py`, and all non-section `api/tests/pair_trading/test_*.py`) | `1961 passed, 1 skipped, 9 deselected in 997.21s` | 2026-12-14T00:55:53Z | `a0aef222` |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention/test_onboarding_settings.py -q` (Step 16 gate) | `26 passed in 2.84s` | 2026-12-14T00:58:02Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention/test_coin_ledger_golden.py api/tests/data/attention/test_coin_ledger.py api/tests/data/attention/test_onboarding_store.py -q` (Step 18 gate) | `65 passed in 6.35s` | 2026-12-14T00:59:55Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/scripts/test_refresh_attention.py api/tests/data/attention/test_universe_store.py -q` (Step 20 gate) | `84 passed in 10.71s` | 2026-12-14T01:02:24Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention api/tests/analytics/attention api/tests/scripts/test_refresh_attention.py -q` (Step 22 WP2 gate) | `3434 passed, 20 skipped in 708.41s` | 2026-12-14T01:15:25Z | working tree |
 
 ## 7. Tests NOT run
 - Full `api/` suite (`uv run --project api --frozen python -m pytest api/ -q`): budgeted once at Step 61 before marking the PR ready.

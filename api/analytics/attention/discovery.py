@@ -405,14 +405,14 @@ def series_names(cfg: dict) -> set[str]:
     return {m for s in weighted for m in impls[s]} | set(EXCHANGE_SERIES.values()) | {FALLBACK_SERIES}
 
 
-def _onboarding_view(use_ledger: bool, owner_rules: dict | None = None) -> tuple[dict | None, str, int, int]:
-    """(ledger with effective classes merged, mode, probation days, exit band rank). A refused settings
+def _onboarding_view(use_ledger: bool, owner_rules: dict | None = None) -> tuple[dict | None, str, int, int, int]:
+    """(ledger with effective classes merged, mode, probation days, exit band rank, probation rank). A refused settings
     file, or a missing or corrupt ledger, is no ledger: today's behaviour."""
     if not use_ledger:
-        return None, "shadow", 14, universe_mod.TOP_N
+        return None, "shadow", 14, universe_mod.TOP_N, 105
     settings, _ = onboarding_settings.safe_load()
     if settings is None:
-        return None, "shadow", 14, universe_mod.TOP_N
+        return None, "shadow", 14, universe_mod.TOP_N, 105
     led, _ = onboarding_store.read_ledger()
     if led:
         from api.data.attention import coin_class
@@ -429,7 +429,7 @@ def _onboarding_view(use_ledger: bool, owner_rules: dict | None = None) -> tuple
                     e.get("class"), e.get("class_source")
                 ) else e
             led = {**led, "coins": coins_out}
-    return led, settings.mode, settings.probation_days, settings.exit_band_rank
+    return led, settings.mode, settings.probation_days, settings.exit_band_rank, settings.probation_rank
 
 
 def _band_rows(rows: list[dict], led: dict, band: int) -> list[dict]:
@@ -455,13 +455,13 @@ def eligibility(cfg: dict, rows: list[dict], venues=None, today: date | None = N
     (point-in-time history) keeps the pre-onboarding meaning."""
     from api.data.attention import coin_class
     rules = cfg["universe_rules"]
-    led, mode, probation, band = _onboarding_view(use_ledger, rules)
+    led, mode, probation, band, probation_rank = _onboarding_view(use_ledger, rules)
     if led and mode == "enforce":
         rows = [*rows, *_band_rows(rows, led, band)]
     ov_excl = {s: v for s, (v, k) in coin_class.overlay_classes().items()
                if k == "excluded" and v in universe_classes.CLASS_REASON}
     return universe_classes.build(rows, rules, venues, today, ledger=led, mode=mode,
-                                  probation_days=probation, overlay_excluded=ov_excl)
+                                  probation_days=probation, probation_rank=probation_rank, overlay_excluded=ov_excl)
 
 
 def eligible_discovery_symbols(*, config_path: Path | None = None, universe_path: Path | None = None) -> list[str]:

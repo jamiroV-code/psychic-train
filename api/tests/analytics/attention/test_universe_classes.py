@@ -403,7 +403,8 @@ def rules(**over):
 def test_enforce_ledger_states_and_auto_classes_are_out_with_reasons():
     u = uc.build(LROWS, rules(), venues(), ledger=LEDGER, mode="enforce")
     assert u.eligible == ["A"]
-    assert u.out == {"W": ("watching", "in probation, 3 of 14 days"), "I": ("inactive", "left the exit band"),
+    assert u.out == {"W": ("watching", "in probation, 3 of 14 days at rank 105 or better"),
+                     "I": ("inactive", "left the exit band"),
                      "UQ": ("unclassified", "class not known yet"), "S": ("stablecoin", "stablecoin"),
                      "N": ("no-market", "tokenized fund")}
     assert {"watching", "inactive", "unclassified"} <= set(uc.REASONS)
@@ -499,7 +500,7 @@ def test_member_at_rank_101_to_120_stays_scored_under_enforce_and_reference_unch
     _settings(tmp_path, monkeypatch, mode="enforce")
     u = disc.eligibility(disc.load_config(), top, venues())
     assert "C110" in u.eligible and "C111" not in u.eligible and "C5" not in u.eligible
-    assert u.out["C5"] == ("watching", "in probation, 2 of 14 days")
+    assert u.out["C5"] == ("watching", "in probation, 2 of 14 days at rank 105 or better")
     assert len(universe_mod.load_reference()) == 100 and "C110" not in universe_mod.load_reference()
 
 
@@ -564,4 +565,26 @@ def test_overlay_exclusion_reason_text():
     assert u.out["OVWRAP"] == uc.CLASS_REASON["wrapped_staked"]
     assert u.out["OVGOLD"] == uc.CLASS_REASON["commodity_backed"]
     assert u.out["OVFUND"] == uc.CLASS_REASON["tokenized_fund"]
+
+
+def test_ledger_reason_counts_hits_from_recent_and_falls_back_to_the_streak_without_it():
+    with_recent = {
+        "state": "watching",
+        "consecutive_top100": 1,
+        "recent": [
+            {"d": "2026-10-10", "r": 95},
+            {"d": "2026-10-11", "r": 104},
+            {"d": "2026-10-12", "r": 110},
+            {"d": "2026-10-13", "r": 105},
+            {"d": "2026-10-14", "r": 112},
+        ],
+    }
+    assert uc.ledger_reason(with_recent, 14, 105) == (
+        "watching", "in probation, 3 of the last 5 days at rank 105 or better"
+    )
+    without_recent = {"state": "watching", "consecutive_top100": 4}
+    assert uc.ledger_reason(without_recent, 14, 105) == (
+        "watching", "in probation, 4 of 14 days at rank 105 or better"
+    )
+
 

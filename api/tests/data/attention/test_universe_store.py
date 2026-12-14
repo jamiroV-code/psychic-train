@@ -44,3 +44,12 @@ def test_rank_and_name_round_trip_and_stay_optional(isolated_cache):
     assert us.read_latest()["coins"][0]["rank"] == 1 and us.read_latest()["coins"][0]["name"] == "Alpha"
     us.write_snapshot("2026-10-02", _rows(3))   # an older-shape row (no rank, no name) still loads
     assert us.read_latest()["coins"] == _rows(3)
+
+
+def test_read_all_returns_the_stored_snapshots_oldest_first(isolated_cache):
+    us.write_snapshot("2026-10-12", _rows(2))
+    us.write_snapshot("2026-10-10", _rows(1))
+    us.write_snapshot("2026-10-11", _rows(3))
+    snaps = us.read_all()
+    assert [s["date"] for s in snaps] == ["2026-10-10", "2026-10-11", "2026-10-12"]
+

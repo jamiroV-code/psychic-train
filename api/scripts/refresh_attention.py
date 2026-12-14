@@ -12,7 +12,7 @@ import random
 import re
 import sys
 import time
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -34,7 +34,7 @@ DEFAULT_SYMBOLS = ("BTC", "ETH")
 # Volume and Trends are opt-in (--sources): they reach ccxt/pytrends, and are not-probed until G.
 # T223: `ledger` follows `universe` (it reads today's snapshot) and never decides the exit code (see main()).
 DEFAULT_SOURCES = ("wikipedia", "coingecko", "universe", "ledger", "signals")
-LEDGER_EVENTS = ("entered", "joined", "inactive", "returned", "removed")
+LEDGER_EVENTS = ("entered", "joined", "inactive", "returned", "dropped")
 # Consecutive rate-limited series after which the rest of a source is skipped (no more requests).
 CIRCUIT_BREAKER_AFTER = 5
 # Soft wall-clock per opt-in source (workflow step timeout is 8 min): stop cleanly, keep what was fetched.
@@ -152,16 +152,16 @@ def _collect_guarded(symbols, fetch, source: str, *, budget: float | None = None
     return out
 
 
-def _band_member_ids() -> set[str]:
-    """Coin ids the onboarding ledger holds as `member`; empty when there is no usable ledger."""
+def _band_tracked_ids() -> set[str]:
+    """Coin ids the onboarding ledger holds as `watching` or `member`; empty when there is no usable ledger."""
     led, _ = onboarding_store.read_ledger()
-    return {cid for cid, e in led["coins"].items() if e["state"] == "member"} if led else set()
+    return {cid for cid, e in led["coins"].items() if e["state"] in ("watching", "member")} if led else set()
 
 
 def _universe_rows() -> list[dict]:
     """Rows of the latest universe snapshot minus stablecoins and wrapped coins; [] when there is no snapshot.
-    T223 cap: rank 1-100 plus ledger members at rank 101 to the exit band, so the 120-row snapshot does not add
-    20 coins to every provider call. Rows without a rank (snapshots older than T223) are all kept."""
+    T223/Slice B cap: rank 1-100 plus watching and member coins at rank 101 to the exit band, so the 120-row
+    snapshot does not add 20 untracked coins to every provider call. Rows without a rank are all kept."""
     snap = universe_store.read_latest()
     rows = snap.get("coins") if snap else None
     if not isinstance(rows, list):
@@ -169,7 +169,7 @@ def _universe_rows() -> list[dict]:
     skip = coingecko_attention.STABLECOIN_SYMBOLS | coingecko_attention.WRAPPED_SYMBOLS
     settings, _ = onboarding_settings.safe_load()
     band = settings.exit_band_rank if settings else coin_ledger.TOP
-    members: set[str] | None = None
+    tracked: set[str] | None = None
     out = []
     for r in rows:
         if not (isinstance(r, dict) and r.get("symbol") and str(r["symbol"]).upper() not in skip):
@@ -178,8 +178,8 @@ def _universe_rows() -> list[dict]:
         if isinstance(rank, int) and not isinstance(rank, bool) and rank > coin_ledger.TOP:
             if rank > band:
                 continue
-            members = _band_member_ids() if members is None else members
-            if r.get("id") not in members:
+            tracked = _band_tracked_ids() if tracked is None else tracked
+            if r.get("id") not in tracked:
                 continue
         out.append(r)
     return out
@@ -514,17 +514,38 @@ def _run_ledger(symbols, client, today, sleep) -> str:
         if lost:
             print("ledger: warning re-seeded, probation progress lost", file=sys.stderr)
         return f"ok seeded {len(res.ledger['coins'])}"
-    res = coin_ledger.advance(led, snap, settings)
-    if res.status == "same-date":
+    migrated = False
+    mig_events: list[tuple[str, str]] = []
+    mig_dropped: list[dict] = []
+    working = led
+    if led.get("rule_version") != coin_ledger.RULE_VERSION:
+        last_adv = led.get("last_advanced_date")
+        before = (date.fromisoformat(day) + timedelta(days=1)).isoformat() if (
+            isinstance(last_adv, str) and last_adv >= day
+        ) else day
+        mig = coin_ledger.migrate(led, universe_store.read_all(), settings, before=before)
+        working, mig_events, mig_dropped = mig.ledger, mig.events, mig.dropped
+        migrated = True
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    res = coin_ledger.advance(working, snap, settings, stamp=stamp)
+    if res.status == "same-date" and not migrated:
         return "ok same-date, nothing changed"
-    onboarding_store.write_ledger(res.ledger)
-    coins = res.ledger["coins"]
+    final_led = working if res.status == "same-date" else res.ledger
+    all_events = [*mig_events, *res.events]
+    all_dropped = [*mig_dropped, *res.dropped]
+    if all_dropped:
+        from api.data.attention import universe_pit
+        universe_pit.stage_dropped(day, all_dropped)
+    onboarding_store.write_ledger(final_led)
+    coins = final_led["coins"]
     onboarding_store.append_log(day, [
         {"source": "ledger", "action": ev, "coin_id": cid,
-         "symbol": coins.get(cid, led["coins"].get(cid, {})).get("symbol")} for ev, cid in res.events])
+         "symbol": coins.get(cid, led["coins"].get(cid, {})).get("symbol")} for ev, cid in all_events])
     from api.data.attention import narrative_proposals
-    narrative_proposals.refresh(res.ledger)
-    counts = {k: sum(1 for ev, _ in res.events if ev == k) for k in LEDGER_EVENTS}
+    narrative_proposals.refresh(final_led)
+    if res.status == "same-date" and migrated:
+        return "ok migrated, same-date"
+    counts = {k: sum(1 for ev, _ in all_events if ev == k) for k in LEDGER_EVENTS}
     return "ok advanced" + "".join(f", {k} {n}" for k, n in counts.items() if n)
 
 

@@ -781,3 +781,199 @@ class TestResolveStep:
         led_run(["--sources", "resolve_wiki"], handler=handler)
         assert seen and "Bbb_Coin" in seen[0]
         assert ob.read_ledger()[0]["coins"]["b-1"]["resolver"]["wikipedia"]["at"] == TODAY.isoformat()
+
+
+@pytest.mark.usefixtures("no_net")
+class TestLedgerMigrationAndStaging:
+    def _v1_entry(self, symbol: str, state: str = "watching", first_seen: str = "2026-10-05",
+                  last120: str = "2026-10-05", updated: str = "2026-10-15", out120: int = 0) -> dict:
+        return {
+            "symbol": symbol,
+            "state": state,
+            "first_seen": first_seen,
+            "last_in_top100": first_seen,
+            "last_in_top120": last120,
+            "consecutive_top100": 1,
+            "consecutive_outside120": out120,
+            "class": "unknown",
+            "class_evidence": {},
+            "class_source": "auto",
+            "seeded": False,
+            "updated": updated,
+        }
+
+    def test_ledger_step_migrates_once_from_the_stored_snapshots(self, isolated_cache, capsys):
+        start = TODAY - timedelta(days=11)
+        for i in range(11):
+            led_write(start + timedelta(days=i), {"w-1": 95})
+        led_write(TODAY, {"w-1": 95})
+        ob.write_ledger({
+            "last_advanced_date": (TODAY - timedelta(days=1)).isoformat(),
+            "seeded_at": "2026-10-01",
+            "coins": {"w-1": self._v1_entry("WONE", "watching", first_seen=start.isoformat())},
+        })
+        assert led_run(["--sources", "ledger"]) == 0
+        led, _ = ob.read_ledger()
+        assert led["rule_version"] == 2
+        assert led["coins"]["w-1"]["state"] == "member"
+        assert len(led["coins"]["w-1"]["recent"]) == 12
+
+        # Second run same day is a noop
+        before = ob.ledger_path().read_bytes()
+        assert led_run(["--sources", "ledger"]) == 0
+        assert ob.ledger_path().read_bytes() == before
+
+    def test_migrate_then_advance_in_one_run_writes_once_and_keeps_todays_hit(self, isolated_cache, monkeypatch):
+        start = TODAY - timedelta(days=3)
+        for i in range(4):
+            led_write(start + timedelta(days=i), {"w-1": 80})
+        ob.write_ledger({
+            "last_advanced_date": (TODAY - timedelta(days=1)).isoformat(),
+            "seeded_at": "2026-10-01",
+            "coins": {"w-1": self._v1_entry("WONE", "watching", first_seen=start.isoformat())},
+        })
+        writes = []
+        real_write = ob.write_ledger
+        monkeypatch.setattr(ob, "write_ledger", lambda doc: (writes.append(1), real_write(doc)))
+        assert led_run(["--sources", "ledger"]) == 0
+        assert len(writes) == 1
+        led, _ = ob.read_ledger()
+        dates = [x["d"] for x in led["coins"]["w-1"]["recent"]]
+        assert len(dates) == len(set(dates)) == 4
+        assert dates[-1] == TODAY.isoformat()
+
+    def test_migrate_stamps_inactive_since_for_inactive_coins_without_it(self, isolated_cache):
+        led_write(TODAY)
+        e_with_120 = self._v1_entry("IN1", "inactive", last120="2026-10-01", updated="2026-10-15")
+        e_no_120 = self._v1_entry("IN2", "inactive", last120=None, updated="2026-10-12")
+        e_already = {**self._v1_entry("IN3", "inactive", last120="2026-10-01", updated="2026-10-15"),
+                     "inactive_since": "2026-10-09T09:00:00Z"}
+        ob.write_ledger({
+            "last_advanced_date": (TODAY - timedelta(days=1)).isoformat(),
+            "seeded_at": "2026-10-01",
+            "coins": {"in-1": e_with_120, "in-2": e_no_120, "in-3": e_already},
+        })
+        assert led_run(["--sources", "ledger"]) == 0
+        coins = ob.read_ledger()[0]["coins"]
+        assert coins["in-1"]["inactive_since"] == "2026-10-08T00:00:00Z"
+        assert coins["in-2"]["inactive_since"] == "2026-10-12T00:00:00Z"
+        assert coins["in-3"]["inactive_since"] == "2026-10-09T09:00:00Z"
+
+    def test_migrate_on_a_same_date_advance_still_writes_the_migrated_ledger_and_its_events(
+        self, isolated_cache, capsys
+    ):
+        start = TODAY - timedelta(days=11)
+        for i in range(12):
+            led_write(start + timedelta(days=i), {"w-1": 90})
+        ob.write_ledger({
+            "last_advanced_date": TODAY.isoformat(),
+            "seeded_at": "2026-10-01",
+            "coins": {"w-1": self._v1_entry("WONE", "watching", first_seen=start.isoformat())},
+        })
+        assert led_run(["--sources", "ledger"]) == 0
+        out = capsys.readouterr().out
+        assert "ledger: ok migrated, same-date" in out
+        led, _ = ob.read_ledger()
+        assert led["rule_version"] == 2
+        assert led["coins"]["w-1"]["state"] == "member"
+        entries = ob.read_log(TODAY.isoformat())["entries"]
+        assert any(e.get("action") == "joined" and e.get("coin_id") == "w-1" for e in entries)
+
+        # Second run changes nothing
+        before = ob.ledger_path().read_bytes()
+        assert led_run(["--sources", "ledger"]) == 0
+        assert ob.ledger_path().read_bytes() == before
+
+    def test_universe_rows_keeps_watching_and_member_coins_up_to_the_exit_band(self, isolated_cache):
+        led_write(TODAY, {"w-band": 105, "m-band": 115, "non-led": 110}, n=130)
+        ob.write_ledger({
+            "rule_version": 2,
+            "last_advanced_date": TODAY.isoformat(),
+            "seeded_at": "2026-10-01",
+            "coins": {
+                "w-band": self._v1_entry("WBAND", "watching"),
+                "m-band": self._v1_entry("MBAND", "member"),
+            },
+        })
+        ids = {r["id"] for r in ra._universe_rows()}
+        assert "w-band" in ids
+        assert "m-band" in ids
+        assert "non-led" not in ids
+        assert all(r["rank"] <= 120 for r in ra._universe_rows())
+
+    def test_ledger_step_with_fewer_stored_snapshots_replays_what_exists(self, isolated_cache):
+        led_write(TODAY - timedelta(days=1), {"w-1": 80})
+        led_write(TODAY, {"w-1": 80})
+        ob.write_ledger({
+            "last_advanced_date": (TODAY - timedelta(days=1)).isoformat(),
+            "seeded_at": "2026-10-01",
+            "coins": {"w-1": self._v1_entry("WONE", "watching", first_seen="2026-10-01")},
+        })
+        assert led_run(["--sources", "ledger"]) == 0
+        led, _ = ob.read_ledger()
+        assert led["rule_version"] == 2
+        assert len(led["coins"]["w-1"]["recent"]) == 2
+
+    def test_ledger_step_stages_dropped_rows_before_writing_the_ledger(self, isolated_cache, monkeypatch):
+        led_write(TODAY)
+        ob.write_ledger({
+            "rule_version": 2,
+            "last_advanced_date": (TODAY - timedelta(days=1)).isoformat(),
+            "seeded_at": "2026-10-01",
+            "coins": {"w-drop": self._v1_entry("WDROP", "watching", out120=6)},
+        })
+        before = ob.ledger_path().read_bytes()
+        real_write = ob.write_ledger
+
+        def boom(_doc):
+            raise RuntimeError("crash after staging")
+
+        monkeypatch.setattr(ob, "write_ledger", boom)
+        assert led_run(["--sources", "ledger"]) == 0
+        assert ob.ledger_path().read_bytes() == before
+        staged = ob.read_json(f"pit_staging/{TODAY.isoformat()}.json")
+        assert staged is not None and any(r["coin_id"] == "w-drop" for r in staged["rows"])
+
+        # Rerun after crash succeeds and yields the dropped event
+        monkeypatch.setattr(ob, "write_ledger", real_write)
+        assert led_run(["--sources", "ledger"]) == 0
+        assert "w-drop" not in ob.read_ledger()[0]["coins"]
+        assert any(e.get("action") == "dropped" and e.get("coin_id") == "w-drop"
+                   for e in ob.read_log(TODAY.isoformat())["entries"])
+
+    def test_ledger_step_logs_dropped_not_removed(self, isolated_cache):
+        led_write(TODAY)
+        ob.write_ledger({
+            "rule_version": 2,
+            "last_advanced_date": (TODAY - timedelta(days=1)).isoformat(),
+            "seeded_at": "2026-10-01",
+            "coins": {"w-drop": self._v1_entry("WDROP", "watching", out120=6)},
+        })
+        assert led_run(["--sources", "ledger"]) == 0
+        entries = ob.read_log(TODAY.isoformat())["entries"]
+        actions = [e["action"] for e in entries if e.get("coin_id") == "w-drop"]
+        assert actions == ["dropped"]
+
+    def test_ledger_status_line_counts_dropped(self, isolated_cache, capsys):
+        led_write(TODAY)
+        ob.write_ledger({
+            "rule_version": 2,
+            "last_advanced_date": (TODAY - timedelta(days=1)).isoformat(),
+            "seeded_at": "2026-10-01",
+            "coins": {"w-drop": self._v1_entry("WDROP", "watching", out120=6)},
+        })
+        assert led_run(["--sources", "ledger"]) == 0
+        assert "dropped 1" in capsys.readouterr().out
+
+    def test_stage_dropped_is_first_write_wins_and_a_second_call_for_the_same_day_keeps_the_first_rows(
+        self, isolated_cache
+    ):
+        from api.data.attention import universe_pit
+
+        first = [{"coin_id": "a", "symbol": "AAA", "last_rank": None, "first_seen": "2026-10-01", "window": []}]
+        second = [{"coin_id": "b", "symbol": "BBB", "last_rank": None, "first_seen": "2026-10-02", "window": []}]
+        assert universe_pit.stage_dropped("2026-10-16", first) is True
+        assert universe_pit.stage_dropped("2026-10-16", second) is False
+        staged = ob.read_json("pit_staging/2026-10-16.json")
+        assert staged["rows"] == first
+

@@ -36,6 +36,11 @@ def write_snapshot(date: str, rows: list[dict]) -> None:
     cache._atomic_write_json({"snapshots": snaps[-KEEP_SNAPSHOTS:]}, path)
 
 
+def read_all() -> list[dict]:
+    """All stored snapshots, oldest first."""
+    return sorted(_read_snapshots(), key=lambda s: s["date"])
+
+
 def read_latest() -> dict | None:
     snaps = _read_snapshots()
     return snaps[-1] if snaps else None
