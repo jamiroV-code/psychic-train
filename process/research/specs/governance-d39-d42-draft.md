@@ -313,7 +313,7 @@ bind, no Funnel or exposure words, keys only in `0600 EnvironmentFile=`, `Socket
 
 ## Pair Trading sync (14-12-26)
 
-Facts from Pair Trading work merged after r3 (Timetable v2 Slice 1a, merge `5c39156`; Slice 1b, merge `5d4b4b7`)
+Facts from Pair Trading work merged after r3 (Timetable v2 Slice 1a, merge `5c39156`; Slice 1b, merge `5d4b4b7`; Slice 2, merge `e53133d`)
 that the D-39..D-42 guard tables and the step specs rely on:
 
 | Change on `main` | Effect here |
@@ -323,6 +323,7 @@ that the D-39..D-42 guard tables and the step specs rely on:
 | `api/pyproject.toml`: `orjson==3.11.9` (main) and `hypothesis==6.173.2` (group `dev`) | Baseline, not a step addition: the lock-diff gates (Step 2 S2-G14, Step 5 `polars`, Step 6 H20, Step 9 E17, Step 10 E15) compare against `main` at each step's PLAN. |
 | `/api/pair-trading/timeline` serves only the v2 columnar contract | No quant step reads it. Timetable v2's research export (Slice 7) maps to Step 1's canonical row; see the Step 1 "Pair Trading ids" row. |
 | Section Quant Mode, keymap registry, palette and epoch bus (PT-UI-1, merged 14-12-26: PR #295, review fixes PR #296) | D-40 "Pair Trading sync" note; Step 6 C7. |
+| `GET /api/pair-trading/timeline/context` (Timetable v2 Slice 2, PR #298, merge `e53133d`): calendar tiles (1h ISO week, 4h month, 1d quarter) of the L1 context series (pair ratio, leg changes, standardised spread, BTC vs its 200-day average, share above average) and the L1b strip (`corr`, `vol-ratio`, `volume-relative`, `hedge-ratio`); pure numerics in `api/analytics/pair_trading/timeline_context.py` (`rolling_spread`, `rolling_corr`, `rolling_vol_ratio`, `rolling_relative`, `rolling_average_distance`) | No quant step reads it. L1b `corr` is Pearson on paired **simple** % returns over 20 or 60 days (`c_l`), so it is not Step 2's `fisher_corr` (log returns, Fisher-z CI) and S2-G8 parity does not cover it. A step that reuses `rolling_spread` (NaN-aware centred windows, `ddof = 1`, coverage `⌈0.8·N⌉`, `z_fit` same or prior, unit or OLS hedge) adds a parity test against it. |
 
 ## Open questions (owner: j)
 
