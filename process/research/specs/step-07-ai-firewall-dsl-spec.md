@@ -341,7 +341,7 @@ mode check types at parse time. Leaves must be lake series readable through the 
 Job kind `prescreen` in `mysite-research-worker`, **Zone 1 only** (the dispatcher refuses any other zone). Inputs: a
 target instrument and horizons `h ∈ {1, 7, 30}` days, and ≤ 200 candidate features (lake series ids as aligned
 leaves, and/or DSL ASTs that pass (b)). Domains: every lake domain readable through the gateway; Narrative and Pair
-Trading factors `[POST-MERGE SYNC]` `[SLICE-B SYNC: no lake domain for them yet; attention/universe_pit is forward-only, log S7-01]`.
+Trading factors `[POST-MERGE SYNC]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): no lake domain for them; attention/universe_pit is forward-only from its first day and venue lists carry volume_24h, log S7-01]`.
 
 1. **Panel (diagonal, point-in-time).** Each feature's Zone-1 daily panel is `panel_dag(feature_dag, instants = [D +
    1d 00:00 UTC for D in Zone 1], as_of_fn = gateway.as_of, …)` (a raw series is a one-leaf DAG), so day `D` uses only
@@ -485,6 +485,15 @@ Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de4
 | S7-02 | Facts C12, l.52 `llm_*.py` glob | 3 | Guard `find_llm_subprocess_or_git` (:437) globs `api/data/attention/llm_*.py` and matches the whole file text. Slice A added `llm_onboarding_clock.py`, `llm_onboarding_record.py`, `llm_onboarding_status.py`; slice B adds `llm_onboarding_gates.py`. Guard unchanged. | Step 7's own guard on `api/data/research/**` and `api/analytics/research/**` is independent and unaffected. Same wording rule applies (the three-letter version-control word, any case, even in comments). |
 | S7-03 | Strictly untouched list, l.418 `api/data/attention/llm_*.py` | 1 | Still the correct glob; Step 7 does not edit these files. | No change. |
 
+
+### Slice B merged, 1c6bb9fd
+
+Checked 14-12-26 against the merged code (PR #294, merge 1c6bb9fd, includes the review fixes after 755e9c96). Merged code, not the plan. Tags above changed from `[SLICE-B SYNC]` to `[SYNCED 14-12-26 (slice B, 1c6bb9fd): ...]`.
+
+| Item | Result | Effect |
+|---|---|---|
+| S7-01 | No lake domain for Narrative or Pair Trading in Step 1; `attention/universe_pit` is forward only; venue lists carry `volume_24h` per symbol and day. | Confirmed. Prescreen domain list stays 'lake domains only'. |
+| S7-02 | `test_freshness_coverage_guards.py` is unchanged vs 5d4b4b7e: `find_provider_host_leaks` :419, `find_llm_subprocess_or_git` :437, `find_llm_tests_without_deny_network` :449, `test_provider_hosts_only_in_llm_client` :476, `test_llm_modules_no_subprocess_no_git` :485. `llm_onboarding_gates.py` (8.8 KB) exists under `api/data/attention/` inside the `llm_*.py` glob and has no `subprocess` text. The guard tests were not executed here (`duckdb` missing in this sandbox). | Confirmed by diff and file read; no Step 7 change. |
 
 ## Review log
 
