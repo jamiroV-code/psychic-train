@@ -18,7 +18,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[3]
 DEPLOY = REPO / "deploy"
 SOURCE_SETS = {"default", "categories", "xsearch", "exchange_volume", "hyperliquid_volume", "trends",
-               "classify,resolve_wiki,resolve_trends", "reddit"}
+               "classify,resolve_wiki,resolve_trends", "venue_lists", "enrichment", "pit", "reddit"}
 
 
 def _code(name: str) -> str:
@@ -111,7 +111,8 @@ def _ps_literal(value: str) -> str:
 
 
 def _run_launcher(tmp_path: Path, gate_rc: int, fail_default: bool = False,
-                  with_keys: bool = True) -> tuple[subprocess.CompletedProcess, list[dict]]:
+                  with_keys: bool = True, dry_run: bool = False,
+                  demo_key: str | None = "dummy-cg-demo-not-real") -> tuple[subprocess.CompletedProcess, list[dict]]:
     powershell = shutil.which("powershell.exe") or shutil.which("powershell")
     if powershell is None:
         pytest.skip("Windows PowerShell is not installed")
@@ -123,7 +124,7 @@ def _run_launcher(tmp_path: Path, gate_rc: int, fail_default: bool = False,
         "import json, os, sys\n"
         "args = sys.argv[1:]\n"
         "rec = {'args': args, 'env': {k: os.environ.get(k) for k in ('REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET',"
-        " 'X_BEARER_TOKEN', 'X_LIVE')}}\n"
+        " 'X_BEARER_TOKEN', 'X_LIVE', 'PAIR_TRADING_COINGECKO_DEMO_KEY')}}\n"
         "open(os.environ['FAKE_UV_RECORD'], 'a', encoding='utf-8').write(json.dumps(rec) + '\\n')\n"
         "fail = os.environ.get('FAKE_FAIL_DEFAULT') == '1' and 'refresh_attention.py' in ' '.join(args)"
         " and '--sources' not in args\n"
@@ -145,12 +146,18 @@ def _run_launcher(tmp_path: Path, gate_rc: int, fail_default: bool = False,
            # keys present in the environment and X marked live: they must not turn the steps on by themselves
            "REDDIT_CLIENT_ID": "dummy-id-not-real", "REDDIT_CLIENT_SECRET": "dummy-value-not-real",
            "X_BEARER_TOKEN": "dummy-x-not-real", "ATTENTION_X_LIVE": "1"}
+    if demo_key is not None:
+        env["PAIR_TRADING_COINGECKO_DEMO_KEY"] = demo_key
+    else:
+        env.pop("PAIR_TRADING_COINGECKO_DEMO_KEY", None)
     if not with_keys:
         for k in ("REDDIT_CLIENT_ID", "REDDIT_CLIENT_SECRET", "X_BEARER_TOKEN"):
             env.pop(k)
-    proc = subprocess.run([powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
-                           str(DEPLOY / "run-attention-refresh.ps1")], cwd=tmp_path, env=env, capture_output=True,
-                          text=True, timeout=120, check=False)
+    cmd = [powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
+           str(DEPLOY / "run-attention-refresh.ps1")]
+    if dry_run:
+        cmd.append("-DryRun")
+    proc = subprocess.run(cmd, cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120, check=False)
     calls = [json.loads(ln) for ln in record.read_text(encoding="utf-8").splitlines()] if record.exists() else []
     return proc, calls
 
@@ -169,7 +176,11 @@ def test_keys_present_but_switch_off_never_runs_reddit_or_x(tmp_path):
     assert "exchange_volume" in sources and "trends" in sources
     assert "attention refresh step reddit: skipped: disabled by owner" in proc.stdout
     assert "attention refresh step xsearch: skipped: disabled by owner" in proc.stdout
-    assert all(v is None for c in calls for v in c["env"].values()), "no key reaches any step while switched off"
+    assert all(
+        c["env"][k] is None
+        for c in calls
+        for k in ("REDDIT_CLIENT_ID", "REDDIT_CLIENT_SECRET", "X_BEARER_TOKEN", "X_LIVE")
+    ), "no social key reaches any step while switched off"
     assert "dummy" not in proc.stdout
 
 
@@ -216,3 +227,48 @@ def test_switch_on_without_keys_alerts_and_keys_resolve_it(tmp_path):
     assert ["attention_social_keys_missing", "--resolve"] in _alerts(calls)
     proc, calls = _run_launcher(tmp_path / "off", gate_rc=3, with_keys=False)
     assert not any(a[0] == "attention_social_keys_missing" for a in _alerts(calls)), "switch off: no key alert"
+
+
+def test_every_new_step_is_non_fatal_and_frozen():
+    code = _code("run-attention-refresh.ps1")
+    for name in ("venue_lists", "enrichment", "pit"):
+        matches = [ln for ln in code.splitlines() if re.search(rf"Name\s*=\s*'{name}'", ln)]
+        assert len(matches) == 1, name
+        ln = matches[0]
+        assert "Fatal = $false" in ln and "'--frozen'" in ln and f"'--sources', '{name}'" in ln, ln
+    assert code.index("Name = 'onboarding'") < code.index("Name = 'venue_lists'")
+    assert code.index("Name = 'venue_lists'") < code.index("Name = 'enrichment'")
+    assert code.index("Name = 'enrichment'") < code.index("Name = 'pit'")
+
+
+def test_demo_key_is_taken_out_of_the_task_environment_first():
+    code = _code("run-attention-refresh.ps1")
+    assert "PAIR_TRADING_COINGECKO_DEMO_KEY" in code
+    clear_idx = code.index("SetEnvironmentVariable('PAIR_TRADING_COINGECKO_DEMO_KEY', $null, 'Process')")
+    gate_idx = code.index("Invoke-AttentionStep -Name 'social_gate'")
+    assert clear_idx < gate_idx
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the launcher behaviour test requires Windows PowerShell")
+def test_demo_key_is_passed_only_to_the_enrichment_step_and_removed_after(tmp_path):
+    proc, calls = _run_launcher(tmp_path, gate_rc=3, demo_key="dummy-cg-demo-not-real")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    enrichment_calls = [c for c in calls if "--sources" in c["args"] and "enrichment" in c["args"]]
+    other_calls = [c for c in calls if c not in enrichment_calls]
+    assert len(enrichment_calls) == 1
+    assert enrichment_calls[0]["env"]["PAIR_TRADING_COINGECKO_DEMO_KEY"] == "dummy-cg-demo-not-real"
+    assert all(c["env"]["PAIR_TRADING_COINGECKO_DEMO_KEY"] is None for c in other_calls)
+    assert "dummy-cg-demo-not-real" not in proc.stdout and "dummy-cg-demo-not-real" not in proc.stderr
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the launcher behaviour test requires Windows PowerShell")
+def test_dry_run_prints_set_or_not_set_for_the_demo_key_never_the_value(tmp_path):
+    proc_set, _ = _run_launcher(tmp_path / "set", gate_rc=3, dry_run=True, demo_key="secret-demo-val-123")
+    assert proc_set.returncode == 0, proc_set.stdout + proc_set.stderr
+    assert "Demo key variable = set" in proc_set.stdout
+    assert "secret-demo-val-123" not in proc_set.stdout
+
+    proc_unset, _ = _run_launcher(tmp_path / "unset", gate_rc=3, dry_run=True, demo_key=None)
+    assert proc_unset.returncode == 0, proc_unset.stdout + proc_unset.stderr
+    assert "Demo key variable = not set" in proc_unset.stdout
+

@@ -590,3 +590,54 @@ def test_ledger_reason_counts_hits_from_recent_and_falls_back_to_the_streak_with
     )
 
 
+def test_enforce_discovery_eligible_equals_normal_members_not_proven_untradeable_plus_force_includes():
+    rows = [
+        {"id": "c-ok", "symbol": "OKC", "volume_24h": 5e7, "rank": 1},
+        {"id": "c-watch", "symbol": "WTC", "volume_24h": 5e7, "rank": 2},
+        {"id": "c-inact", "symbol": "INC", "volume_24h": 5e7, "rank": 3},
+        {"id": "c-nt", "symbol": "NTC", "volume_24h": 0, "rank": 4},
+        {"id": "c-fi", "symbol": "FRC", "volume_24h": 0, "rank": 5},
+    ]
+    led = {"rule_version": 2, "coins": {
+        "c-ok": {"state": "member", "class": "normal"},
+        "c-watch": {"state": "watching", "class": "normal"},
+        "c-inact": {"state": "inactive", "class": "normal"},
+        "c-nt": {"state": "member", "class": "normal"},
+        "c-fi": {"state": "watching", "class": "normal"},
+    }}
+    rules = {"classes": {}, "not_tradeable": {}, "force_include": ["FRC"]}
+    u = uc.build(rows, rules, venues(binance={"OKC": 1e8, "WTC": 1e8, "INC": 1e8}), ledger=led, mode="enforce")
+    assert u.eligible == ["OKC", "FRC"]
+
+
+def test_coins_missing_from_the_ledger_stay_in_under_enforce():
+    rows = [{"id": "c-missing", "symbol": "MIS", "volume_24h": 5e7, "rank": 1}]
+    u = uc.build(rows, {"classes": {}, "not_tradeable": {}, "force_include": []},
+                 venues(binance={"MIS": 1e8}), ledger={"rule_version": 2, "coins": {}}, mode="enforce")
+    assert u.eligible == ["MIS"]
+
+
+def test_a_stale_venue_list_keeps_coins_in_under_enforce():
+    rows = [{"id": "c-ok", "symbol": "OKC", "volume_24h": 5e7, "rank": 1}]
+    led = {"rule_version": 2, "coins": {"c-ok": {"state": "member", "class": "normal"}}}
+    stale_venues = {
+        "binance": tm.VenueList("binance", "stale", "2026-01-01", {}),
+        "bybit": tm.VenueList("bybit", "ok", TODAY.isoformat(), {}),
+        "hyperliquid": tm.VenueList("hyperliquid", "ok", TODAY.isoformat(), {}),
+    }
+    u = uc.build(rows, {"classes": {}, "not_tradeable": {}, "force_include": []},
+                 stale_venues, ledger=led, mode="enforce")
+    assert u.eligible == ["OKC"] and u.tradeability["OKC"] == "unverified"
+
+
+def test_a_watching_coin_is_out_under_enforce_and_in_under_shadow():
+    rows = [{"id": "c-watch", "symbol": "WTC", "volume_24h": 5e7, "rank": 1}]
+    led = {"rule_version": 2, "coins": {"c-watch": {"state": "watching", "class": "normal", "consecutive_top100": 3}}}
+    rules = {"classes": {}, "not_tradeable": {}, "force_include": []}
+    v = venues(binance={"WTC": 1e8})
+    assert uc.build(rows, rules, v, ledger=led, mode="shadow").eligible == ["WTC"]
+    u_enf = uc.build(rows, rules, v, ledger=led, mode="enforce")
+    assert u_enf.eligible == [] and u_enf.out["WTC"][0] == "watching"
+
+
+

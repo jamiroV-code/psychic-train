@@ -4,7 +4,7 @@
 `narrative-onboarding-followup-b` (Slice B: rolling probation, enrichment while watching, one card with Approve All, three tradeability venues, point-in-time record, enforce parity)
 
 ## 2. Outcome
-`partial` (WP0–WP5 complete, steps 1–50 done; WP6–WP7 pending)
+`partial` (WP0–WP6 complete, steps 1–57 done; WP7 close-out in progress)
 
 ## 3. Summary
 - Cloned `jamiroV-code/psychic-train` (`claude/narrative-onboarding-followup-b`) into an isolated workspace (`C:\Users\jamir\Documents\my_site-narrative-onboarding-b`) with `core.autocrlf=false`, leaving the owner's live checkout untouched.
@@ -16,6 +16,7 @@
 - Completed WP3 (steps 23–27): owner approval refs in `budget_shares.json`; new `api/data/attention/venue_lists.py` (Binance, Bybit, Hyperliquid); three tracked venues in `tradeable_markets.py` (`MIN_SYMBOLS["bybit"]=150`); `_run_venue_lists` and `NO_COINGECKO_STEPS` in `refresh_attention.py`.
 - Completed WP4 (steps 28–35): `coingecko_attention.py` `extras`/`retries`/`pacer`; `defillama.saved_choice()`; `_run_classify` per-day retry cap & overlay skip; `pair_trading_identity_probe.py` `acquire_timeout_s` & inner-loop stop check; new `api/data/attention/enrichment_probe.py`; `_run_enrichment` in `refresh_attention.py`.
 - Completed WP5 (steps 36–50): `"pair"` kind in `llm_onboarding_store.py`; `PASS_STAGES` + `"backlog"`, `K.PAIR_DELIVERY`, `backlog()` stage, `slots_used()`, `class_pending` in `llm_onboarding_record.py` & `llm_onboarding_run.py`; unified card, 4-button grid, class-confirm/exclude row, `PAIR_REASONS`, `/requeue` for `pair`, single-merge `Runner.class_metadata_change`/`apply_class`, atomic Approve All & single-entry `_shadow` in `llm_onboarding_telegram.py` & `llm_onboarding_run.py`; new `llm_onboarding_gates.py`, `/status` gates block in `llm_onboarding_status.py`, lazy weekly gate & exit digest lines in `telegram_notifier.py`.
+- Completed WP6 (steps 51–57): `onboarding_store.read_ledger_cached()` and 24h inactive collector/backfill hook in `collector.py` (one warning per job run); `universe_pit.py` (`PIT_SCHEMA`, `build`, `write`, `bad_days`, `missing_days`), `cache._atomic_to_parquet(..., schema=None)`, and `_run_pit` in `refresh_attention.py`; enforce parity tests (`test_universe_parity.py`, `test_universe_classes.py`); `venue_lists`/`enrichment`/`pit` steps and enrichment-only `PAIR_TRADING_COINGECKO_DEMO_KEY` scoping in `deploy/run-attention-refresh.ps1` and `deploy/README.md`.
 - Recorded pre-existing B8 #1 baseline anomalies (192 setup errors in `test_section_*`/`test_seed_section` from Monday `00:xx UTC` `anchor=week`, and 5 cross-directory failures in `test_snapshot_narrative.py` that pass `14 passed` standalone).
 
 ## 4. Files changed
@@ -48,6 +49,10 @@
   - `api/data/telegram_notifier.py`
   - `api/tests/data/attention/{test_llm_onboarding_store.py,test_llm_onboarding_branch_guard.py,test_llm_onboarding_run.py,test_llm_onboarding_backlog.py,test_llm_onboarding_card.py,test_llm_onboarding_telegram.py,test_llm_onboarding_buttons.py,test_llm_onboarding_approve_all.py,test_llm_onboarding_apply.py,test_llm_onboarding_gates.py}`
   - `api/tests/data/test_telegram_notifier.py`
+- **WP6:**
+  - `api/data/attention/{onboarding_store.py,universe_pit.py}`, `api/data/cache.py` (`schema=None` only), `api/data/pair_trading/collector.py`, `api/scripts/refresh_attention.py`
+  - `deploy/{run-attention-refresh.ps1,README.md}`
+  - `api/tests/pair_trading/{test_collector.py,test_universe_parity.py}`, `api/tests/data/attention/test_universe_pit.py`, `api/tests/data/test_cache_atomic_writes.py`, `api/tests/analytics/attention/test_universe_classes.py`, `api/tests/scripts/test_refresh_attention.py`, `api/tests/deploy/test_attention_refresh_deploy_shape.py`
 
 ## 5. Commits
 - Branch: `claude/narrative-onboarding-followup-b`
@@ -57,7 +62,8 @@
 - `59280cce` — WP2 optional settings and rolling probation ledger v2
 - `acfff53a` — WP3 venue lists fetcher and three tracked venues
 - `760a1669` — WP4 enrichment probe, CoinGecko extras, DefiLlama saved_choice, probe deadline
-- *(WP5 commit pending immediately after this report update)*
+- `fb145743` — WP5 pair backlog, unified card, approve-all, gates and exit digest
+- *(WP6 commit pending immediately after this report update)*
 
 ## 6. Tests run
 | Command | Result | UTC Timestamp | Commit SHA |
@@ -82,7 +88,10 @@
 | `uv run --project api --frozen python -m pytest api/tests/scripts/test_refresh_attention.py api/tests/data/attention/test_venue_lists.py api/tests/data/attention/test_tradeable_markets.py api/tests/analytics/attention/test_universe_classes.py api/tests/pair_trading/test_budget.py -q` (Steps 24–27 WP3 gate) | `243 passed in 57.22s` | 2026-12-14T01:21:30Z | `acfff53a` |
 | `uv run --project api --frozen python -m pytest api/tests/data/attention/test_enrichment_probe.py api/tests/data/attention/test_coingecko_attention.py api/tests/data/attention/test_defillama.py api/tests/scripts/test_refresh_attention.py api/tests/pair_trading/test_identity_probe.py -q` (Steps 28–35 WP4 gate) | `197 passed, 1 deselected in 29.85s` | 2026-12-14T01:29:49Z | `760a1669` |
 | `uv run --project api --frozen python -m pytest api/tests/data/attention/test_llm_onboarding_gates.py api/tests/data/attention/test_llm_onboarding_status.py api/tests/data/test_telegram_notifier.py -q` (Steps 48–49 gate) | `37 passed in 4.42s` | 2026-12-14T01:48:40Z | working tree |
-| `uv run --project api --frozen python -m pytest api/tests/data/attention api/tests/data/test_telegram_notifier.py api/tests/tooling_guards/test_freshness_coverage_guards.py -q` (Step 50 WP5 gate + guards) | `2956 passed, 20 skipped in 618.45s` | 2026-12-14T01:59:06Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention api/tests/data/test_telegram_notifier.py api/tests/tooling_guards/test_freshness_coverage_guards.py -q` (Step 50 WP5 gate + guards) | `2956 passed, 20 skipped in 618.45s` | 2026-12-14T01:59:06Z | `fb145743` |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention/test_universe_pit.py api/tests/data/test_cache_atomic_writes.py api/tests/scripts/test_refresh_attention.py -q` (Step 54 gate) | `138 passed, 1 skipped in 13.73s` | 2026-12-14T02:03:55Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/deploy -q` (Step 56 deploy gate) | `201 passed, 1 skipped in 75.34s` | 2026-12-14T02:09:05Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/pair_trading/test_collector.py api/tests/pair_trading/test_identity_overlay.py api/tests/pair_trading/test_universe_parity.py api/tests/data/attention/test_universe_pit.py api/tests/data/test_cache_atomic_writes.py api/tests/analytics/attention/test_universe_classes.py api/tests/scripts/test_refresh_attention.py api/tests/deploy -q` (Step 57 WP6 combined gate) | `454 passed, 2 skipped in 186.24s` | 2026-12-14T02:12:25Z | working tree |
 
 ## 7. Tests NOT run
 - Full `api/` suite (`uv run --project api --frozen python -m pytest api/ -q`): budgeted once at Step 61 before marking the PR ready.

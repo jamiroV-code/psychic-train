@@ -878,14 +878,43 @@ def _run_enrichment(symbols, client, today, sleep) -> str:
     return f"ok {n} coins{suffix}"
 
 
+def _run_pit(symbols, client, today, sleep) -> str:
+    """Slice B AC-B13: write the daily point-in-time universe parquet (first-write-wins). Fixed-token status only."""
+    from api.analytics.attention import narratives as nar_mod
+    from api.data.attention import coin_class, tradeable_markets, universe_pit
+
+    led, state = onboarding_store.read_ledger()
+    if led is None:
+        return f"unavailable {'corrupt' if state == 'corrupt' else 'no'} ledger"
+    day = str(led.get("last_advanced_date") or today.isoformat())
+    staged_doc = onboarding_store.read_json(f"pit_staging/{day}.json") or {}
+    staged = staged_doc.get("rows") if isinstance(staged_doc.get("rows"), list) else []
+    syms = [str(e.get("symbol") or "").upper() for e in (led.get("coins") or {}).values() if isinstance(e, dict)]
+    venues = tradeable_markets.load_venues(date.fromisoformat(day), syms)
+    try:
+        nar_doc = nar_mod.load_config()
+        by_sym: dict[str, list[str]] = {}
+        for nid, cfg in (nar_doc.get("narratives") or {}).items():
+            for s in (cfg.get("coins") or []):
+                by_sym.setdefault(str(s).upper(), []).append(str(nid))
+    except Exception:  # noqa: BLE001
+        by_sym = {}
+    overlay = coin_class.overlay_classes()
+    df = universe_pit.build(day, led, staged, venues, by_sym, overlay)
+    wrote = universe_pit.write(day, df)
+    bad = universe_pit.bad_days()
+    bad_note = f", bad_days={','.join(sorted(bad))}" if bad else ""
+    return f"{'written' if wrote else 'kept'} {len(df)} rows{bad_note}"
+
+
 RUNNERS = {"universe": _run_universe, "wikipedia": _run_wikipedia, "coingecko": _run_coingecko,
            "exchange_volume": _run_exchange_volume, "hyperliquid_volume": _run_hyperliquid_volume,
            "trends": _run_trends, "reddit": _run_reddit, "xsearch": _run_xsearch,
            "categories": _run_categories, "signals": _run_signals, "ledger": _run_ledger, "classify": _run_classify,
            "resolve_wiki": _run_resolve_wiki, "resolve_trends": _run_resolve_trends,
-           "venue_lists": _run_venue_lists, "enrichment": _run_enrichment}
+           "venue_lists": _run_venue_lists, "enrichment": _run_enrichment, "pit": _run_pit}
 # T223/Slice B: onboarding steps print one fixed-token line each and never decide the exit code.
-ONBOARDING_STEPS = ("ledger", "classify", "resolve_wiki", "resolve_trends", "venue_lists", "enrichment")
+ONBOARDING_STEPS = ("ledger", "classify", "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit")
 NO_COINGECKO_STEPS = ("ledger", "venue_lists", "pit")
 
 
