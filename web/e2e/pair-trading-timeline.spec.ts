@@ -47,9 +47,11 @@ test.describe("/pair-trading/timeline (Phase 07)", () => {
     await nav.getByRole("link", { name: "Timeline" }).click();
     await expect(page).toHaveURL(/\/pair-trading\/timeline\?/);
     await expect(page.getByTestId("pt-tl-lanes")).toBeVisible();
-    for (const l of ["conditions", "headlines", "governance", "supply"]) {
+    for (const l of ["headlines", "governance", "supply"]) {
       await expect(page.getByTestId(`pt-tl-lane-${l}`)).toBeAttached();
     }
+    await expect(page.getByTestId("pt-tl-l1")).toBeAttached();                 // Slice 2: L1 replaces the conditions lane
+    await expect(page.getByTestId("pt-tl-l1b")).toBeAttached();
     const rows = page.getByTestId("pt-tl-lane-supply").getByTestId(/^pt-tl-row-supply:/);
     await expect(rows.nth(0)).toHaveAttribute("data-pinned", "long");
     await expect(rows.nth(1)).toHaveAttribute("data-pinned", "short");

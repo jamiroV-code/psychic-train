@@ -1,10 +1,11 @@
 "use client";
 
-// The Timetable lanes (Timetable v2 Slice 1b): conditions context, headlines, governance and supply on one axis, one
-// sub-row per coin. The SVG draws the ground, axis, bands, gaps and leader ticks; every target is an HTML <button>
-// placed by its committed `--x` (frozen 10.5), so a gesture preview moves it with `--k`/`--tx` and no render.
-// Placement (PAVA, frozen 9.4) runs over the query range at each zoom and on new data, never on a pan; culling picks
-// the mounted slice at each commit (10.4). One neutral ink: kind by shape, date basis by outline. No verdict.
+// The Timetable lanes (Timetable v2 Slices 1b and 2): the L1 context layer and the L1b co-movement strip on top, then
+// headlines, governance and supply on one axis, one sub-row per coin. The SVG draws the ground, axis, bands, gaps,
+// the context lines and leader ticks; every target is an HTML <button> placed by its committed `--x` (frozen 10.5), so
+// a gesture preview moves it with `--k`/`--tx` and no render. Placement (PAVA, frozen 9.4) runs over the query range
+// at each zoom and on new data, never on a pan; culling picks the mounted slice at each commit (10.4). One neutral
+// ink: kind by shape, date basis by outline. No verdict.
 import {
   useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent,
 } from "react";
@@ -20,9 +21,13 @@ import {
   KIND_PHRASE, LANE_LABEL, basisStyle, dateText, isSpan, markLabel, shortName, type TimetableEvent, type TimetableLane,
   type TimetableRow,
 } from "@/components/pair-trading/timeline/types";
+import { ContextPaths, L1_HEIGHT, TimelineContextLayer, contextGeometry } from "@/components/pair-trading/timeline/TimelineContextLayer";
+import { L1B_HEIGHT, StripPaths, TimelineCoMovementStrip, stripGeometry } from "@/components/pair-trading/timeline/TimelineCoMovementStrip";
+import { lastAt, valueAt, type MergedChannel } from "@/components/pair-trading/timeline/context-tiles";
+import { BAR_MS } from "@/components/pair-trading/timeline/tiers";
 import { useGesturePipeline } from "@/components/pair-trading/timeline/useGesturePipeline";
-import type { ConditionsResponse } from "@/lib/types/pair-trading/conditions";
-import type { CoverageNote, LaneHealth, TimelineTier } from "@/lib/types/pair-trading/timeline";
+import { STUB_FLAG, type CoverageNote, type TimelineTier } from "@/lib/types/pair-trading/timeline";
+import type { ChartHealth } from "@/lib/types/screener";
 
 const AXIS_H = 28;
 const HEAD_H = 26;
@@ -53,16 +58,34 @@ export interface TimetableProps {
   today: number;
   selectedId: string | null;
   onOpen: (target: OpenTarget, trigger: HTMLElement) => void;
-  conditions?: ConditionsResponse | null;
-  conditionsNote?: string | null;   // the conditions lane's phrase while it has no figures and no lane state
+  /** The context layers (Slice 2): L1 and L1b drawn above the event lanes; absent on the Pair page's compact view. */
+  context?: TimetableContext | null;
   compact?: boolean;
   labelWidth?: number;
   interactive?: boolean;      // gestures, crosshair and readout strip
   reduced?: boolean;
-  tier?: TimelineTier;
+  tier?: TimelineTier;        // the context tier: crosshair time format and the `inside_<tier>` bit (D2-4)
   /** A gesture or keyboard move commits a window. */
   onWindow?: (w: Win) => void;
 }
+
+export interface TimetableContext {
+  l1: MergedChannel | null;
+  l1b: MergedChannel[];
+  showL1: boolean;
+  showL1b: boolean;
+  health: ChartHealth | null;
+  stripHealth: ChartHealth | null;
+  asOf: string | null;
+  newestClose: string | null;
+  title: string;              // the L1 legend while nothing is loaded
+  /** Write the cursor's bar close (ms) for "Anchor L1 here" in the readout strip; null when the pointer leaves. */
+  onCursor?: (barClose: number | null) => void;
+  /** "Anchor L1 here (t0 = 100)" at the last bar close the cursor read (D2-11); shown with the readout strip. */
+  onAnchorCursor?: () => void;
+}
+
+const INSIDE_PHRASE = "this bar's close includes prices after the event";
 
 // --- layout at a zoom (placement; independent of the pan) ----------------------------------------------------------
 
@@ -108,10 +131,10 @@ interface OrderEntry {
   x: number;
 }
 
-function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: number, compact: boolean) {
+function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: number, compact: boolean, ctxHeight: number) {
   timetableProbe.layouts++;
   const lx = (ms: number) => (ms - origin) * pxPerMs;
-  let y = AXIS_H;
+  let y = AXIS_H + ctxHeight;
   const out: LaneGeom[] = [];
   const rows: RowGeom[] = [];
   const order: OrderEntry[] = [];
@@ -120,40 +143,36 @@ function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: n
     const top = y;
     y += HEAD_H;
     const mine: RowGeom[] = [];
-    if (lane.id === "conditions") {
-      y += compact ? ROW_MIN_COMPACT : ROW_MIN;
-    } else {
-      for (const row of lane.rows) {
-        const points = row.events.filter((e) => !isSpan(e));
-        const spanEvents = row.events.filter(isSpan);
-        const xs = Float64Array.from(points, (e) => lx(e.startMs)).sort();
-        const sorted = [...points].sort((a, b) => a.startMs - b.startMs || (a.id < b.id ? -1 : 1));
-        const placed = layoutRow(xs);
-        const targets = placed.targets.map((t) => {
-          const evs = sorted.slice(t.first, t.last + 1);
-          return { key: evs.length > 1 ? `cluster:${evs[0].id}` : evs[0].id, ids: evs.map((e) => e.id), events: evs, x: t.x, y: t.y,
-                   displaced: t.displaced };
-        });
-        const spansRaw = spanEvents.map((e) => ({ id: e.id, ev: e, x0: lx(e.startMs), x1: Math.max(lx(e.endMs!), lx(e.startMs) + TARGET) }));
-        const { track, tracks } = packIntervals(spansRaw.map((s) => ({ id: s.id, x0: s.x0, x1: s.x1 })));
-        const pointTracks = points.length ? 1 : 0;
-        const height = Math.max(compact ? ROW_MIN_COMPACT : ROW_MIN, PAD * 2 + (pointTracks + tracks) * TRACK_H);
-        const multi = new Set(row.coverage.map((c) => c.kind)).size > 1;
-        const notes = row.events.length ? [] : [...new Set(row.coverage.filter((c) => NOTE_ONLY.includes(c.note))
-          .map((c) => (multi ? `${KIND_PHRASE[c.kind]}: ${coverageLabel(c)}` : coverageLabel(c))))];
-        const g: RowGeom = {
-          row, index: rows.length, top: y, height, pointTracks, ys: Float64Array.from(targets, (t) => t.y), targets,
-          spans: spansRaw.map((s) => ({ key: s.id, ev: s.ev, x0: s.x0, x1: s.x1, track: track[s.id] })),
-          note: notes.length ? notes.join("; ") : null,
-        };
-        const items = [...targets.map((t) => ({ key: t.key, x: t.y })), ...g.spans.map((s) => ({ key: s.key, x: s.x0 }))]
-          .sort((a, b) => a.x - b.x);
-        for (const it of items) order.push({ key: it.key, row: g.index, x: it.x });
-        for (const e of row.events) byId.set(e.id, e);
-        rows.push(g);
-        mine.push(g);
-        y += height;
-      }
+    for (const row of lane.rows) {
+      const points = row.events.filter((e) => !isSpan(e));
+      const spanEvents = row.events.filter(isSpan);
+      const xs = Float64Array.from(points, (e) => lx(e.startMs)).sort();
+      const sorted = [...points].sort((a, b) => a.startMs - b.startMs || (a.id < b.id ? -1 : 1));
+      const placed = layoutRow(xs);
+      const targets = placed.targets.map((t) => {
+        const evs = sorted.slice(t.first, t.last + 1);
+        return { key: evs.length > 1 ? `cluster:${evs[0].id}` : evs[0].id, ids: evs.map((e) => e.id), events: evs, x: t.x, y: t.y,
+                 displaced: t.displaced };
+      });
+      const spansRaw = spanEvents.map((e) => ({ id: e.id, ev: e, x0: lx(e.startMs), x1: Math.max(lx(e.endMs!), lx(e.startMs) + TARGET) }));
+      const { track, tracks } = packIntervals(spansRaw.map((s) => ({ id: s.id, x0: s.x0, x1: s.x1 })));
+      const pointTracks = points.length ? 1 : 0;
+      const height = Math.max(compact ? ROW_MIN_COMPACT : ROW_MIN, PAD * 2 + (pointTracks + tracks) * TRACK_H);
+      const multi = new Set(row.coverage.map((c) => c.kind)).size > 1;
+      const notes = row.events.length ? [] : [...new Set(row.coverage.filter((c) => NOTE_ONLY.includes(c.note))
+        .map((c) => (multi ? `${KIND_PHRASE[c.kind]}: ${coverageLabel(c)}` : coverageLabel(c))))];
+      const g: RowGeom = {
+        row, index: rows.length, top: y, height, pointTracks, ys: Float64Array.from(targets, (t) => t.y), targets,
+        spans: spansRaw.map((s) => ({ key: s.id, ev: s.ev, x0: s.x0, x1: s.x1, track: track[s.id] })),
+        note: notes.length ? notes.join("; ") : null,
+      };
+      const items = [...targets.map((t) => ({ key: t.key, x: t.y })), ...g.spans.map((s) => ({ key: s.key, x: s.x0 }))]
+        .sort((a, b) => a.x - b.x);
+      for (const it of items) order.push({ key: it.key, row: g.index, x: it.x });
+      for (const e of row.events) byId.set(e.id, e);
+      rows.push(g);
+      mine.push(g);
+      y += height;
     }
     out.push({ lane, top, height: y - top, rows: mine });
   }
@@ -161,25 +180,6 @@ function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: n
   rows.forEach((r, i) => { tops[i] = r.top; });
   tops[rows.length] = y;
   return { lanes: out, rows, order, byId, tops, height: y + FOOT_H };
-}
-
-// --- conditions readout (Phase 08 numbers at their own time) ------------------------------------------------------
-
-function pct(v: number | null | undefined, digits = 2): string | null {
-  return typeof v === "number" ? `${v >= 0 ? "+" : ""}${v.toFixed(digits)}%` : null;
-}
-
-function conditionsReadout(c: ConditionsResponse): { at: number; lines: string[] } {
-  const btc = c.btc_vs_average?.find((b) => b.interval === "1d") ?? c.btc_vs_average?.[0];
-  const lines: string[] = [];
-  if (btc) {
-    const d = pct(btc.distance_pct.value);
-    lines.push(`BTC vs ${btc.length}-bar average (${btc.interval}): ${d ?? btc.distance_pct.state.replace(/-/g, " ")}`);
-  }
-  const share = c.share_above_average?.share;
-  if (share) lines.push(`share above own average: ${share.value !== null ? `${share.value.toFixed(1)}%` : share.state.replace(/-/g, " ")}`);
-  const at = Date.parse(btc?.bar_time ?? btc?.window.end ?? c.generated_at);
-  return { at, lines };
 }
 
 interface PlacedGap extends GapSegment {
@@ -245,11 +245,13 @@ function Glyph({ ev }: { ev: TimetableEvent }) {
   );
 }
 
-function Mark({ m, selectedId, active, onOpen, onKey, register }: {
+function Mark({ m, selectedId, active, onOpen, onKey, register, onInside }: {
   m: MountedMark; selectedId: string | null; active: boolean; onOpen: TimetableProps["onOpen"];
   onKey: (e: KeyboardEvent<HTMLButtonElement>, key: string) => void; register: (key: string, el: HTMLButtonElement | null) => void;
+  onInside?: (ev: TimetableEvent | null) => void;
 }) {
   const pressed = selectedId !== null && m.ids.includes(selectedId);
+  const one = m.ids.length === 1 ? m.events[0] : null;
   const common = {
     ref: (el: HTMLButtonElement | null) => register(m.key, el),
     tabIndex: active ? 0 : -1,
@@ -258,6 +260,11 @@ function Mark({ m, selectedId, active, onOpen, onKey, register }: {
     "data-displaced": m.span ? undefined : m.displaced,
     onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => onKey(e, m.key),
     onClick: (e: MouseEvent<HTMLButtonElement>) => onOpen({ ids: m.ids, focusId: m.ids[0] }, e.currentTarget),
+    // Hover and focus outline the event's containing bar on L1 by DOM writes, never a render (TT-25, TT-12).
+    onPointerEnter: onInside && one ? () => onInside(one) : undefined,
+    onPointerLeave: onInside && one ? () => onInside(null) : undefined,
+    onFocus: onInside && one ? () => onInside(one) : undefined,
+    onBlur: onInside && one ? () => onInside(null) : undefined,
   };
   if (m.ids.length > 1) {
     const first = m.events[0];
@@ -292,12 +299,15 @@ function Mark({ m, selectedId, active, onOpen, onKey, register }: {
 // --- the component -------------------------------------------------------------------------------------------------
 
 export function Timetable({
-  lanes, window: win, range, width, today, selectedId, onOpen, conditions = null, conditionsNote = null, compact = false,
+  lanes, window: win, range, width, today, selectedId, onOpen, context = null, compact = false,
   labelWidth = compact ? 112 : 168, interactive = false, reduced = false, tier = "1d", onWindow,
 }: TimetableProps) {
   timetableProbe.renders++;
   const pxPerMs = width / (win.to - win.from);
-  const geo = useMemo(() => layoutLanes(lanes, pxPerMs, range.from, compact), [lanes, pxPerMs, range.from, compact]);
+  const ctxL1 = context?.showL1 ? L1_HEIGHT : 0;
+  const ctxHeight = context ? ctxL1 + (context.showL1b ? L1B_HEIGHT : 0) : 0;
+  const geo = useMemo(() => layoutLanes(lanes, pxPerMs, range.from, compact, ctxHeight),
+                      [lanes, pxPerMs, range.from, compact, ctxHeight]);
   const offset = (win.from - range.from) * pxPerMs;
   const scale = useMemo(() => makeScale(win, width), [win, width]);
   const sx = (ms: number) => (ms - win.from) * pxPerMs;
@@ -345,7 +355,37 @@ export function Timetable({
     };
   }, [geo]);
 
-  const ctx = useMemo(() => (conditions ? conditionsReadout(conditions) : null), [conditions]);
+  // Context layers: display geometry at the committed window (a gesture preview moves the world group instead).
+  const l1Geom = useMemo(() => (context?.showL1 && context.l1 ? contextGeometry(context.l1, win, width, L1_HEIGHT) : null),
+                         [context, win, width]);
+  const strip = useMemo(() => (context?.showL1b ? stripGeometry(context.l1b, win, width) : null), [context, win, width]);
+  const l1bTop = AXIS_H + ctxL1;
+  const outline = useRef<SVGRectElement>(null);
+  const insideNote = useRef<HTMLSpanElement>(null);
+  const bar = BAR_MS[tier];
+  const insideBit = STUB_FLAG[`inside_${tier}`];
+  const insideBox = (ev: TimetableEvent | null | undefined) => {
+    if (!ev || !(ev.flags & insideBit)) return null;
+    const open = Math.floor(ev.startMs / bar) * bar;
+    return { a: (open - win.from) * pxPerMs, w: bar * pxPerMs };
+  };
+  const selectedBox = context?.showL1 ? insideBox(selectedId ? geo.byId.get(selectedId) : null) : null;
+  const insideRef = useRef(insideBox);
+  insideRef.current = insideBox;
+  const selectedRef = useRef(selectedBox);
+  selectedRef.current = selectedBox;
+  const onInside = context?.showL1 ? (ev: TimetableEvent | null) => {
+    const r = outline.current;
+    const n = insideNote.current;
+    if (!r || !n) return;
+    const box = (ev ? insideRef.current(ev) : null) ?? selectedRef.current;
+    r.style.display = box ? "" : "none";
+    n.hidden = !box;
+    if (!box) return;
+    r.setAttribute("x", String(box.a));
+    r.setAttribute("width", String(Math.max(2, box.w)));
+    n.style.left = `${Math.max(0, box.a)}px`;
+  } : undefined;
 
   // The committed view: mounted rows and marks, labels, gaps (every commit; placement is not re-run here).
   const vview = useMemo(() => rowsInView(geo.tops, band[0], band[1]), [geo, band]);
@@ -445,19 +485,22 @@ export function Timetable({
 
   // Crosshair and readout strip: written in the crosshair's rAF, never through React (TT-12).
   const readout = useReadout();
-  const eventLanes = geo.lanes.filter((l) => l.lane.id !== "conditions");
-  const slots = useMemo(() => [{ key: "summary", label: null },
+  const eventLanes = geo.lanes;
+  const ctxSlots = context ? [...(context.showL1 ? [{ key: "l1", label: "L1" }] : []),
+    ...(context.showL1b ? [{ key: "l1b", label: "L1b" }] : [])] : [];
+  const slots = useMemo(() => [{ key: "summary", label: null }, ...ctxSlots,
     ...eventLanes.map((l) => ({ key: l.lane.id, label: LANE_LABEL[l.lane.id] }))],
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the lane ids carry the slots
-  [eventLanes.map((l) => l.lane.id).join(",")]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the lane ids and layer keys carry the slots
+  [eventLanes.map((l) => l.lane.id).join(","), ctxSlots.map((s) => s.key).join(",")]);
   const fmtTime = (t: number) => (tier === "1d" ? isoDate(t) : `${new Date(t).toISOString().slice(0, 13).replace("T", " ")}:00 UTC`);
   const idle = () => {
     const ev = selectedId ? geo.byId.get(selectedId) : undefined;
     return { summary: ev ? ev.name : `${isoDate(win.from)} to ${isoDate(win.to)}`,
-             ...Object.fromEntries(eventLanes.map((l) => [l.lane.id, ""])) };
+             ...Object.fromEntries([...ctxSlots.map((s) => [s.key, ""]), ...eventLanes.map((l) => [l.lane.id, ""])]) };
   };
-  const frameState = useRef({ view, geo, offset, idle, pxPerMs, winFrom: win.from, eventLanes, pointer: false });
-  frameState.current = { view, geo, offset, idle, pxPerMs, winFrom: win.from, eventLanes, pointer: frameState.current.pointer };
+  const frameState = useRef({ view, geo, offset, idle, pxPerMs, winFrom: win.from, eventLanes, pointer: false, context, strip });
+  frameState.current = { view, geo, offset, idle, pxPerMs, winFrom: win.from, eventLanes, pointer: frameState.current.pointer,
+                         context, strip };
   useCrosshair({
     plot, line, width, enabled: interactive,
     onFrame: (x) => {
@@ -465,13 +508,23 @@ export function Timetable({
       if (x === null) {
         f.pointer = false;
         if (label.current) label.current.textContent = "";
+        f.context?.onCursor?.(null);
         readout.write(f.idle(), false);
         return;
       }
       f.pointer = true;
-      const time = fmtTime(f.winFrom + x / f.pxPerMs);
+      const at = f.winFrom + x / f.pxPerMs;
+      const time = fmtTime(at);
       if (label.current) label.current.textContent = time;
       const values: Record<string, string> = { summary: time };
+      // L1 and L1b: the last bar closed at or before the cursor (frozen 4.1), its value or its gap phrase.
+      const c = f.context;
+      if (c?.showL1) {
+        values.l1 = c.l1 ? channelText(c.l1, at, fmtTime) : "nothing loaded here";
+        const k = c.l1?.lines[0] ? lastAt(c.l1.lines[0].t, at) : -1;
+        c.onCursor?.(k >= 0 ? c.l1!.lines[0].t[k] : null);
+      }
+      if (c?.showL1b) values.l1b = f.strip?.rows.map((r) => channelText(r.channel, at, fmtTime)).join(" · ") || "nothing loaded here";
       const lx = x + f.offset;
       for (const l of f.eventLanes) {
         let best: { d: number; text: string } | null = null;
@@ -502,37 +555,15 @@ export function Timetable({
 
   const ticks = scale.ticks(Math.max(2, Math.floor(width / 120)));
   const fmt = scale.tickFormat(Math.max(2, Math.floor(width / 120)));
-  const healthGap = (h: LaneHealth | null) => (h && h.state !== "ok"
-    ? `${h.state.replace(/-/g, " ")}${h.as_of ? ` since ${h.as_of.slice(0, 10)}` : ""}` : null);
   const totalRows = geo.rows.length;
-
-  // Conditions lane: the Phase 08 numbers at their own time on one line; the rest of the row reads its state.
-  const conditionsRow = (lg: LaneGeom) => {
-    const y = lg.top + HEAD_H;
-    const height = compact ? ROW_MIN_COMPACT : ROW_MIN;
-    const health = healthGap(lg.lane.health);
-    const taken: Box[] = [];
-    let ro: { left: number; top: number; width: number; text: string; anchor: "start" | "end" } | null = null;
-    if (ctx && ctx.at >= win.from && ctx.at <= win.to) {
-      const text = [isoDate(ctx.at), ...ctx.lines].join(" · ");
-      const at = sx(ctx.at);
-      const end = width - at < textWidth(text) + 12 && at > width - at;
-      const w = Math.min(end ? at : width - at, textWidth(text) + 12);
-      const left = end ? at - w : at;
-      ro = { left, top: y + (height - 20) / 2 - lg.top, width: w, text, anchor: end ? "end" : "start" };
-      taken.push({ x0: left, x1: left + w, y0: y, y1: y + height });
-    }
-    const seg: GapSegment = ctx && !health
-      ? { from: win.from, to: win.to, label: "not covered: no history carried", tone: "uncovered" }
-      : { from: win.from, to: win.to, label: health ?? conditionsNote ?? "source unavailable", tone: "unavailable" };
-    return { y, height, ro, gaps: placeGaps([seg], sx, width, y + height / 2, taken) };
-  };
 
   return (
     <>
       <div ref={root} className={`pt-tl-lanes${compact ? " pt-tl-lanes--compact" : ""}`} data-testid="pt-tl-lanes"
            style={{ gridTemplateColumns: `${labelWidth}px ${width}px` }}>
         <div className="pt-tl-labels" style={{ height: geo.height }}>
+          {context?.showL1 && <div className="pt-tl-lane-head pt-tl-ctx-head-label" style={{ top: AXIS_H, height: L1_HEIGHT }}>L1 context</div>}
+          {context?.showL1b && <div className="pt-tl-lane-head pt-tl-ctx-head-label" style={{ top: l1bTop, height: L1B_HEIGHT }}>L1b co-movement</div>}
           {geo.lanes.map((lg) => (
             <div key={lg.lane.id}>
               <div className="pt-tl-lane-head" style={{ top: lg.top, height: HEAD_H }}>{LANE_LABEL[lg.lane.id]}</div>
@@ -569,11 +600,13 @@ export function Timetable({
                   <text className="pt-tl-tick" x={sx(t.getTime()) + 3} y={AXIS_H - 10}>{fmt(t)}</text>
                 </g>
               ))}
-              {geo.lanes.map((lg) => lg.lane.id === "conditions" ? (
-                <g key={lg.lane.id}>
-                  {conditionsRow(lg).gaps.map((g) => <GapBand key={`${g.from}-${g.label}`} g={g} top={lg.top + HEAD_H} height={compact ? ROW_MIN_COMPACT : ROW_MIN} />)}
-                </g>
-              ) : (
+              {l1Geom && <ContextPaths geom={l1Geom} top={AXIS_H} height={L1_HEIGHT} width={width} testId="pt-tl-l1-paths" />}
+              {strip && <StripPaths strip={strip} top={l1bTop} width={width} />}
+              {context?.showL1 && (
+                <rect ref={outline} className="pt-tl-inside" data-testid="pt-tl-inside" x={selectedBox?.a ?? 0} y={AXIS_H + 1}
+                      width={Math.max(2, selectedBox?.w ?? 0)} height={L1_HEIGHT - 2} style={{ display: selectedBox ? undefined : "none" }} />
+              )}
+              {geo.lanes.map((lg) => (
                 <g key={lg.lane.id}>
                   {lg.rows.filter((r) => view.rows.has(r.index)).map((r) => (
                     <g key={r.row.key}>
@@ -597,46 +630,65 @@ export function Timetable({
               <span ref={label} className="pt-tl-crosshair-label" data-testid="pt-tl-crosshair-label" />
             </div>
           )}
-          {geo.lanes.map((lg) => {
-            const c = lg.lane.id === "conditions" ? conditionsRow(lg) : null;
-            return (
-              <div key={lg.lane.id} className="pt-tl-lane" data-testid={`pt-tl-lane-${lg.lane.id}`} data-lane={lg.lane.id}
-                   style={{ top: lg.top, height: lg.height }}>
-                {c && (
-                  <div className="pt-tl-row" data-testid="pt-tl-row-conditions:context" data-label="BTC and universe"
-                       style={{ top: c.y - lg.top, height: c.height }}>
-                    {c.gaps.map((g) => <GapLabel key={`${g.from}-${g.label}`} g={g} />)}
-                  </div>
-                )}
-                {lg.rows.filter((r) => view.rows.has(r.index)).map((r) => (
-                  <div key={r.row.key} className="pt-tl-row" data-testid={`pt-tl-row-${r.row.key}`} data-label={r.row.label}
-                       data-pinned={r.row.pinned ?? undefined} style={{ top: r.top - lg.top, height: r.height }}>
-                    {view.rows.get(r.index)!.gaps.map((g) => <GapLabel key={`${g.from}-${g.label}`} g={g} />)}
-                    {r.note && <span className="pt-tl-row-note" data-testid="pt-tl-row-note">{r.note}</span>}
-                  </div>
-                ))}
-                {c?.ro && ctx && (
-                  <div className="pt-tl-readout" data-testid="pt-tl-conditions-readout" title={c.ro.text} data-anchor={c.ro.anchor}
-                       style={{ left: c.ro.left, top: c.ro.top, width: c.ro.width }}>
-                    <span className="pt-tl-readout__date">{isoDate(ctx.at)}</span>
-                    {ctx.lines.map((l) => <span key={l} className="pt-tl-readout__line"> · {l}</span>)}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+          {context?.showL1 && (
+            <>
+              <TimelineContextLayer channel={context.l1} geom={l1Geom} health={context.health} asOf={context.asOf} top={AXIS_H}
+                                    newestClose={context.newestClose} title={context.title} />
+              <span ref={insideNote} className="pt-tl-inside-note" data-testid="pt-tl-inside-note" hidden={!selectedBox}
+                    style={{ top: AXIS_H + L1_HEIGHT - 18, left: Math.max(0, selectedBox?.a ?? 0) }}>{INSIDE_PHRASE}</span>
+            </>
+          )}
+          {context?.showL1b && strip && (
+            <TimelineCoMovementStrip strip={strip} health={context.stripHealth} asOf={context.asOf} top={l1bTop} />
+          )}
+          {geo.lanes.map((lg) => (
+            <div key={lg.lane.id} className="pt-tl-lane" data-testid={`pt-tl-lane-${lg.lane.id}`} data-lane={lg.lane.id}
+                 style={{ top: lg.top, height: lg.height }}>
+              {lg.rows.filter((r) => view.rows.has(r.index)).map((r) => (
+                <div key={r.row.key} className="pt-tl-row" data-testid={`pt-tl-row-${r.row.key}`} data-label={r.row.label}
+                     data-pinned={r.row.pinned ?? undefined} style={{ top: r.top - lg.top, height: r.height }}>
+                  {view.rows.get(r.index)!.gaps.map((g) => <GapLabel key={`${g.from}-${g.label}`} g={g} />)}
+                  {r.note && <span className="pt-tl-row-note" data-testid="pt-tl-row-note">{r.note}</span>}
+                </div>
+              ))}
+            </div>
+          ))}
           <div ref={marks} className="pt-tl-marks" style={{ "--k": 1, "--tx": "0px" } as CSSProperties}>
             <span className="visually-hidden">Dated events: arrow keys move between them, Enter opens the details.</span>
             {geo.rows.filter((r) => view.rows.has(r.index)).flatMap((r) => view.rows.get(r.index)!.marks.map((k) => (
               <Mark key={k.key} m={k} selectedId={selectedId} active={k.key === current} onOpen={onOpen} onKey={onKey}
-                    register={register} />
+                    register={register} onInside={onInside} />
             )))}
           </div>
         </div>
       </div>
       {interactive && <ReadoutStrip readout={readout} slots={slots} testId="pt-tl-readout-strip" />}
+      {interactive && context?.showL1 && context.onAnchorCursor && (
+        <button type="button" className="pt-tl-anchor-cursor" data-testid="pt-tl-anchor-cursor" onClick={context.onAnchorCursor}>
+          Anchor L1 here (t0 = 100): the last bar close read under the pointer
+        </button>
+      )}
     </>
   );
+}
+
+/** A channel at the last bar closed at or before `t`: the bar close, each line's value or gap phrase, and for the
+ *  spread its β and bar count (frozen 3.10, 5.1). */
+function channelText(ch: MergedChannel, t: number, fmtTime: (t: number) => string): string {
+  const first = ch.lines[0];
+  const k = first ? lastAt(first.t, t) : -1;
+  if (k < 0) return "nothing loaded here";
+  const parts = ch.lines.map((l) => {
+    const v = valueAt(l, t, ch.unit);
+    return `${ch.lines.length > 1 ? `${l.label} ` : ""}${v ? v.text : "no value"}`;
+  });
+  const beta = ch.extra.beta?.[k];
+  const used = ch.extra.bars_used?.[k];
+  const expected = ch.scalars.bars_expected;
+  const tail = [typeof beta === "number" ? `β ${beta.toFixed(3)}` : null,
+    typeof used === "number" && typeof expected === "number" ? `${used}/${expected} bars` : null].filter(Boolean);
+  const note = first.note ? ` (${first.note})` : "";
+  return `close ${fmtTime(first.t[k])}: ${parts.join(", ")}${tail.length ? ` · ${tail.join(" · ")}` : ""}${note}`;
 }
 
 function GapBand({ g, top, height }: { g: PlacedGap; top: number; height: number }) {

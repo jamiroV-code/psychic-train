@@ -1,50 +1,70 @@
 "use client";
 
-// Timeline view on the Timetable v2 read model (Slice 1b): one stubs request per range, legs, narrative filter or data
-// version (never on a pan, zoom, hover or lane toggle); the conditions lane from `/conditions` at the 1d interval
-// (D1b-1); the ledger from `/timeline/ledger` pages (D1b-2); event detail from `/timeline/events`, prefetched per
-// tile and fetched on demand into an LRU cache (10.3). The window and the lane filter are this view's own URL params
-// `tl_from`, `tl_to`, `tl_lanes`, written at most once per 250 ms. The web computes no figure.
+// Timeline view on the Timetable v2 read model (Slices 1b and 2): one stubs request per range, legs, narrative
+// filter, "as known on" time or data version (never on a pan, zoom, hover, tier change or layer toggle); the L1
+// context layer and the L1b co-movement strip from `/timeline/context` calendar tiles at the tier the window width
+// picks (D2-3, D2-13; they replace the Phase 07 conditions lane, D2-10); the ledger from `/timeline/ledger` pages
+// (D1b-2); event detail from `/timeline/events`, prefetched per tile and fetched on demand into an LRU cache (10.3).
+// This view's URL keys: `tl_from`, `tl_to`, `tl_lanes` (written at most once per 250 ms), `tl_ctx`, `tl_anchor`,
+// `tl_l1b`, `tl_z_l`, `tl_hedge`, `tl_z_fit` and `tl_asof` (parsed and written only by `view-params.ts`); defaults
+// are left out. The web computes no figure.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { TimelineBrushMinimap } from "@/components/pair-trading/timeline/TimelineBrushMinimap";
+import { CONTEXT_NAME, TimelineContextControls, type ContextSettings } from "@/components/pair-trading/timeline/TimelineContextControls";
+import { TimelineContextTable } from "@/components/pair-trading/timeline/TimelineContextTable";
 import { TimelineEventLedger, type DetailedEvent } from "@/components/pair-trading/timeline/TimelineEventLedger";
 import { TimelineInspectorDrawer } from "@/components/pair-trading/timeline/TimelineInspectorDrawer";
-import { Timetable, type OpenTarget } from "@/components/pair-trading/timeline/Timetable";
+import { Timetable, type OpenTarget, type TimetableContext } from "@/components/pair-trading/timeline/Timetable";
+import { contextTiles, mergeTiles } from "@/components/pair-trading/timeline/context-tiles";
 import { DetailCache } from "@/components/pair-trading/timeline/detail-cache";
 import {
   PRESETS, centerOn, isoDate, panWindow, presetWindow, toMs, zoomWindow, type Preset, type Win,
 } from "@/components/pair-trading/timeline/layout";
 import { assembleLanes, buildEvents, decodeStubs } from "@/components/pair-trading/timeline/stubs";
+import { tierFor } from "@/components/pair-trading/timeline/tiers";
 import { LANE_LABEL } from "@/components/pair-trading/timeline/types";
 import { createUrlWriter, type UrlWriter } from "@/components/pair-trading/timeline/useGesturePipeline";
 import { useTileLoader, type Tile } from "@/components/pair-trading/timeline/useTileLoader";
-import { fetchConditions as getConditions } from "@/lib/api/pair-trading/conditions";
-import { MAX_EVENT_IDS, getTimeline, getTimelineEvents, getTimelineLedger } from "@/lib/api/pair-trading/timeline";
+import {
+  MAX_EVENT_IDS, getTimeline, getTimelineContext, getTimelineEvents, getTimelineLedger,
+} from "@/lib/api/pair-trading/timeline";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import { SOURCE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
-import type { ConditionsResponse } from "@/lib/types/pair-trading/conditions";
+import { readAsof, writeAsof } from "@/lib/pair-trading/view-params";
 import {
-  LANES, LANE_KINDS, type EventKind, type LaneId, type LedgerPage, type TimelineEventV2, type TimelineEventsResponse,
-  type TimelineQuery, type TimelineResponseV2,
+  LANE_KINDS, type EventKind, type LaneId, type LedgerPage, type TimelineEventV2, type TimelineEventsResponse,
+  type TimelineQuery, type TimelineResponseV2, type TimelineTier,
 } from "@/lib/types/pair-trading/timeline";
+import {
+  L1B_KEYS, L1_KEYS, LEG_KEYS, type ContextKey, type ContextQuery, type ContextSeriesResponse, type Hedge, type ZFit,
+  type ZWindow,
+} from "@/lib/types/pair-trading/timeline-context";
+import type { ChartHealth } from "@/lib/types/screener";
 
 const DEFAULT_PRESET: Preset = "90D";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const FALLBACK_W = 960;
-const CONDITIONS_TF = "1d";        // the interval the Phase 07 lane embedded (owner decision B-2)
-const CONDITIONS_RETRY_MS = 5_000; // one retry after a failed conditions request (a cold API can miss the 10 s timeout)
-export const CONDITIONS_LOADING = "loading the figures";
-export const CONDITIONS_FAILED = "not loaded: the request failed";
+export const CONTEXT_RETRY_MS = 5_000;   // one retry per failed context tile (a cold API can miss the 10 s timeout)
 const LanesView = memo(Timetable);
+
+/** The view's layers: L1 and L1b (Slice 2) and the three event lanes; every one is on by default. */
+export type LayerId = "l1" | "l1b" | Exclude<LaneId, "conditions">;
+export const LAYERS: readonly LayerId[] = ["l1", "l1b", "headlines", "governance", "supply"];
+const EVENT_LANES: readonly LaneId[] = ["headlines", "governance", "supply"];
+const LAYER_LABEL: Readonly<Record<LayerId, string>> = {
+  l1: "L1 context", l1b: "L1b co-movement", headlines: LANE_LABEL.headlines, governance: LANE_LABEL.governance,
+  supply: LANE_LABEL.supply,
+};
+const DEFAULT_L1B: ContextKey[] = ["corr"];
 
 export interface TimelineFetchers {
   fetchTimeline?: (q: TimelineQuery, signal?: AbortSignal) => Promise<TimelineResponseV2>;
-  fetchEvents?: (ids: readonly string[], signal?: AbortSignal) => Promise<TimelineEventsResponse>;
+  fetchEvents?: (ids: readonly string[], signal?: AbortSignal, asof?: string | null) => Promise<TimelineEventsResponse>;
   fetchLedger?: (q: TimelineQuery, page: number, signal?: AbortSignal) => Promise<LedgerPage>;
-  fetchConditions?: (tf: string | null) => Promise<ConditionsResponse>;
+  fetchContext?: (q: ContextQuery, tile: string, signal?: AbortSignal) => Promise<ContextSeriesResponse>;
 }
 
 export type TimelineSectionProps = TimelineFetchers;
@@ -78,27 +98,87 @@ export function useReducedMotion(): boolean {
   return reduced;
 }
 
-function readLanes(raw: string | null): LaneId[] {
-  if (!raw) return [...LANES];
-  const picked = raw.split(",").filter((l): l is LaneId => (LANES as readonly string[]).includes(l));
-  return picked.length ? LANES.filter((l) => picked.includes(l)) : [...LANES];
+/** `tl_lanes`: a comma list of layers; an unknown value is dropped, the Phase 07 `conditions` reads as L1. */
+export function readLayers(raw: string | null): LayerId[] {
+  if (!raw) return [...LAYERS];
+  const picked = raw.split(",").map((l) => (l === "conditions" ? "l1" : l)).filter((l): l is LayerId => (LAYERS as readonly string[]).includes(l));
+  return picked.length ? LAYERS.filter((l) => picked.includes(l)) : [...LAYERS];
 }
 
-function writeUrl({ win, lanes }: { win: Win; lanes: LaneId[] }) {
+function pick<T extends string | number>(raw: string | null, allowed: readonly T[], fallback: T): T {
+  const hit = allowed.find((a) => String(a) === raw);
+  return hit ?? fallback;
+}
+
+/** The context keys of the URL (D2-11); a value outside its closed list is dropped. `tl_ctx` absent: null (the default
+ *  follows the legs, Q2). `tl_asof` through `view-params.ts` only. */
+export function readSettings(p: { get(k: string): string | null }): { ctx: ContextKey | null } & Omit<ContextSettings, "ctx"> {
+  const ctx = p.get("tl_ctx");
+  const strip = (p.get("tl_l1b") ?? "").split(",").filter((k): k is ContextKey => L1B_KEYS.includes(k as ContextKey)).slice(0, 3);
+  const anchor = p.get("tl_anchor");
+  return {
+    ctx: L1_KEYS.includes(ctx as ContextKey) ? ctx as ContextKey : null,
+    l1b: strip.length ? L1B_KEYS.filter((k) => strip.includes(k)) : DEFAULT_L1B,
+    anchor: anchor && anchor.length <= 40 ? anchor : null,
+    zL: pick<ZWindow>(p.get("tl_z_l"), [20, 60, 90], 60),
+    hedge: pick<Hedge>(p.get("tl_hedge"), ["unit", "ols"], "unit"),
+    zFit: pick<ZFit>(p.get("tl_z_fit"), ["same", "prior"], "same"),
+    asof: readAsof(p).asof,
+  };
+}
+
+interface UrlState {
+  win: Win;
+  layers: LayerId[];
+  s: { ctx: ContextKey | null } & Omit<ContextSettings, "ctx">;
+}
+
+function writeUrl({ win, layers, s }: UrlState) {
   const u = new URL(window.location.href);
-  u.searchParams.set("tl_from", isoDate(win.from));
-  u.searchParams.set("tl_to", isoDate(win.to));
-  if (lanes.length === LANES.length) u.searchParams.delete("tl_lanes");
-  else u.searchParams.set("tl_lanes", lanes.join(","));
-  window.history.replaceState(window.history.state, "", `${u.pathname}?${u.searchParams.toString()}`);
+  const q = u.searchParams;
+  q.set("tl_from", isoDate(win.from));
+  q.set("tl_to", isoDate(win.to));
+  const set = (k: string, v: string | null) => (v === null ? q.delete(k) : q.set(k, v));
+  set("tl_lanes", layers.length === LAYERS.length ? null : layers.join(","));
+  set("tl_ctx", s.ctx);
+  set("tl_anchor", s.anchor);
+  set("tl_l1b", s.l1b.join(",") === DEFAULT_L1B.join(",") ? null : s.l1b.join(","));
+  set("tl_z_l", s.zL === 60 ? null : String(s.zL));
+  set("tl_hedge", s.hedge === "unit" ? null : s.hedge);
+  set("tl_z_fit", s.zFit === "same" ? null : s.zFit);
+  writeAsof(q, s.asof);
+  window.history.replaceState(window.history.state, "", `${u.pathname}?${q.toString()}`);
 }
 
 const isAbort = (err: unknown) => err instanceof Error && err.name === "AbortError";
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
+/** Wait `ms`, or reject at once when `signal` aborts. (Executor form: `Promise.withResolvers` is newer than the
+ *  browsers this page supports.) */
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(t);
+      reject(new DOMException("aborted", "AbortError"));
+    }, { once: true });
+  });
+}
+
+/** The worst `chart_health` of the loaded tiles (a failed or stale tile marks only its layer, frozen 3.2 rule 5). */
+function worstHealth(tiles: readonly ContextSeriesResponse[]): ChartHealth | null {
+  const order = ["unavailable", "stale", "warning", "insufficient", "current"];
+  let worst: ChartHealth | null = null;
+  for (const t of tiles) {
+    const h = t.chart_health;
+    if (h && (!worst || order.indexOf(String(h.state)) < order.indexOf(String(worst.state)))) worst = h;
+  }
+  return worst;
+}
+
 export function TimelineSection({
   fetchTimeline = getTimeline, fetchEvents = getTimelineEvents, fetchLedger = getTimelineLedger,
-  fetchConditions = getConditions,
+  fetchContext = getTimelineContext,
 }: TimelineSectionProps) {
   const { selection } = usePairSelection();
   const params = useSearchParams();
@@ -107,10 +187,9 @@ export function TimelineSection({
   const reduced = useReducedMotion();
   const [setPlot, measured] = useElementWidth(FALLBACK_W + 168);
 
-  const [lanes, setLanes] = useState<LaneId[]>(() => readLanes(initial.current.lanes));
+  const [layers, setLayers] = useState<LayerId[]>(() => readLayers(initial.current.lanes));
+  const [settingsUrl, setSettingsUrl] = useState(() => readSettings(params));
   const [data, setData] = useState<TimelineResponseV2 | null>(null);
-  const [conditions, setConditions] = useState<ConditionsResponse | null>(null);
-  const [conditionsNote, setConditionsNote] = useState<string>(CONDITIONS_LOADING);
   const [error, setError] = useState<string | null>(null);
   const [win, setWin] = useState<Win | null>(null);
   const [preset, setPreset] = useState<Preset | null>(DEFAULT_PRESET);
@@ -120,23 +199,34 @@ export function TimelineSection({
   const [page, setPage] = useState(1);
   const [, setDetailTick] = useState(0);
   const [refetchGen, setRefetchGen] = useState(0);
+  const [tileTick, setTileTick] = useState(0);
+  const [contextError, setContextError] = useState<string | null>(null);
   const cache = useRef(new DetailCache<TimelineEventV2>());
+  const tiles = useRef(new Map<string, ContextSeriesResponse>());
   const trigger = useRef<HTMLElement | null>(null);
   const dataRef = useRef<TimelineResponseV2 | null>(null);
+  const cursorClose = useRef<number | null>(null);
   dataRef.current = data;
 
-  const narrKey = selection.narr.join(",");
-  const query = useMemo<TimelineQuery>(() => ({ long: selection.long, short: selection.short, narr: selection.narr }),
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the key string carries the narrative list
-  [selection.long, selection.short, narrKey]);
+  const asof = settingsUrl.asof;
+  const hasLegs = Boolean(selection.long && selection.short);
+  // Q2: pair-ratio with both legs, else BTC against its average; a leg series without legs falls back to it.
+  const ctx: ContextKey = settingsUrl.ctx && (hasLegs || !LEG_KEYS.includes(settingsUrl.ctx)) ? settingsUrl.ctx
+    : hasLegs ? "pair-ratio" : "btc-vs-average";
+  const settings: ContextSettings = { ...settingsUrl, ctx };
 
-  // One stubs request per range, legs, narrative filter or data version; a superseded one is aborted.
+  const narrKey = selection.narr.join(",");
+  const query = useMemo<TimelineQuery>(() => ({ long: selection.long, short: selection.short, narr: selection.narr, asof }),
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the key string carries the narrative list
+  [selection.long, selection.short, narrKey, asof]);
+
+  // One stubs request per range, legs, narrative filter, "as known on" time or data version; a superseded one aborts.
   useEffect(() => {
     const ctl = new AbortController();
     fetchTimeline(query, ctl.signal)
       .then((d) => {
         if (ctl.signal.aborted) return;
-        if (dataRef.current?.snapshot_gen !== d.snapshot_gen) cache.current.clear();
+        if (dataRef.current?.snapshot_gen !== d.snapshot_gen || dataRef.current?.asof !== d.asof) cache.current.clear();
         setData(d);
         setError(null);
       })
@@ -145,34 +235,12 @@ export function TimelineSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchTimeline is a fixed dependency of the mount
   }, [query, dataVersion, refetchGen]);
 
-  // The conditions lane: once per mount and per data version (D1b-1). A failed request is retried once after
-  // CONDITIONS_RETRY_MS; figures already shown stay until new ones arrive; with none, the lane names the failure
-  // (a request that failed is not a source that is unavailable).
-  useEffect(() => {
-    let live = true;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    const attempt = (retriesLeft: number) => {
-      fetchConditions(CONDITIONS_TF)
-        .then((c) => { if (live) setConditions(c); })
-        .catch(() => {
-          if (!live) return;
-          if (retriesLeft > 0) retry = setTimeout(() => attempt(retriesLeft - 1), CONDITIONS_RETRY_MS);
-          else setConditionsNote(CONDITIONS_FAILED);
-        });
-    };
-    attempt(1);
-    return () => {
-      live = false;
-      if (retry !== undefined) clearTimeout(retry);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchConditions is a fixed dependency of the mount
-  }, [dataVersion]);
-
   const sourceLabel = useCallback((id: string) => data?.sources.find((s) => s.source_id === id)?.label ?? id, [data]);
   const built = useMemo(() => (data ? buildEvents(data, decodeStubs(data), sourceLabel) : null), [data, sourceLabel]);
-  const laneModels = useMemo(() => (data && built ? assembleLanes(data, built, lanes, sourceLabel) : []),
-                              [data, built, lanes, sourceLabel]);
-  const shownKinds = useMemo(() => new Set<EventKind>(lanes.flatMap((l) => LANE_KINDS[l])), [lanes]);
+  const eventLanes = useMemo(() => EVENT_LANES.filter((l) => layers.includes(l as LayerId)), [layers]);
+  const laneModels = useMemo(() => (data && built ? assembleLanes(data, built, eventLanes, sourceLabel) : []),
+                              [data, built, eventLanes, sourceLabel]);
+  const shownKinds = useMemo(() => new Set<EventKind>(eventLanes.flatMap((l) => LANE_KINDS[l])), [eventLanes]);
   const span = useMemo<Win | null>(() => (data ? { from: toMs(data.range.start), to: toMs(data.range.end, true) } : null),
                                      [data]);
   const today = data ? toMs(data.generated_at.slice(0, 10)) : 0;
@@ -191,14 +259,22 @@ export function TimelineSection({
     }
   }, [span, win, today]);
 
-  const url = useRef<UrlWriter<{ win: Win; lanes: LaneId[] }> | null>(null);
+  // The context tier follows the committed window with hysteresis (D2-13); the stubs carry every tier's bit (D2-4).
+  const tierRef = useRef<TimelineTier | null>(null);
+  const tier: TimelineTier = win ? tierFor(win.to - win.from, tierRef.current) : "1d";
+  tierRef.current = win ? tier : tierRef.current;
+
+  const url = useRef<UrlWriter<UrlState> | null>(null);
   useEffect(() => {
     url.current = createUrlWriter(writeUrl);
     return () => url.current?.cancel();
   }, []);
   useEffect(() => {
-    if (win) url.current?.push({ win, lanes });
-  }, [win, lanes]);
+    if (win) url.current?.push({ win, layers, s: settingsUrl });
+  }, [win, layers, settingsUrl]);
+  const change = useCallback((next: Partial<ContextSettings>) => {
+    setSettingsUrl((cur) => ({ ...cur, ...next }));
+  }, []);
 
   // Event detail: cached by id; an answer from a newer snapshot asks for the stubs again, once per generation.
   const apply = useCallback((r: TimelineEventsResponse) => {
@@ -211,9 +287,9 @@ export function TimelineSection({
   const fetchDetails = useCallback((ids: readonly string[]) => {
     const unknown = cache.current.unknown(ids);
     for (let i = 0; i < unknown.length; i += MAX_EVENT_IDS) {
-      fetchEvents(unknown.slice(i, i + MAX_EVENT_IDS)).then(apply, () => undefined);
+      fetchEvents(unknown.slice(i, i + MAX_EVENT_IDS), undefined, asof).then(apply, () => undefined);
     }
-  }, [fetchEvents, apply]);
+  }, [fetchEvents, apply, asof]);
 
   // Ledger: one server page (100 ids, date order) over the query range; its details fetched for the page.
   useEffect(() => setPage(1), [data]);
@@ -231,17 +307,63 @@ export function TimelineSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchLedger is a fixed dependency of the mount
   }, [data, page]);
 
-  // Tiles (D1b-6): each tile's first 200 ids in stub order are prefetched; the rest load on demand.
+  // Event-detail tiles (D1b-6): each tile's first 200 ids in stub order are prefetched; the rest load on demand.
   const tileNote = useTileLoader<TimelineEventsResponse | null>({
-    window: win ?? { from: 0, to: 1 }, range: span ?? { from: 0, to: 1 }, dataKey: data ? `${data.snapshot_gen}` : "",
+    window: win ?? { from: 0, to: 1 }, range: span ?? { from: 0, to: 1 }, dataKey: data ? `${data.snapshot_gen}:${data.asof}` : "",
     enabled: Boolean(data && win && span && built),
     load: (tile: Tile, signal) => {
       const ids = built!.order.filter((e) => e.startMs >= tile.from && e.startMs < tile.to).slice(0, MAX_EVENT_IDS).map((e) => e.id);
       const unknown = cache.current.unknown(ids);
-      return unknown.length ? fetchEvents(unknown, signal) : Promise.resolve(null);
+      return unknown.length ? fetchEvents(unknown, signal, asof) : Promise.resolve(null);
     },
     onLoad: (_tile, r) => { if (r) apply(r); },
   });
+
+  // Context tiles (D2-3, D2-15): calendar tiles at the current tier, keyed by tier, tile, channels, anchor, legs, z_l,
+  // hedge, z_fit and asof. Every tile carries the L1 series and the L1b channels even while a layer is hidden, so a
+  // layer toggle never requests. A failed tile is retried once after 5 s; loaded tiles stay with a dated note.
+  const channels = useMemo(() => [ctx, ...settings.l1b.filter((k) => k !== ctx)], [ctx, settings.l1b]);
+  const ctxQuery = useMemo<ContextQuery>(() => ({
+    channels, tf: tier, anchor: settings.anchor, long: selection.long, short: selection.short, z_l: settings.zL,
+    hedge: settings.hedge, z_fit: settings.zFit, asof,
+  }), [channels, tier, settings.anchor, selection.long, selection.short, settings.zL, settings.hedge, settings.zFit, asof]);
+  const ctxKey = `${JSON.stringify(ctxQuery)}:${dataVersion}`;
+  useEffect(() => {
+    tiles.current = new Map();
+    setContextError(null);
+    setTileTick((t) => t + 1);
+  }, [ctxKey]);
+  const ctxNote = useTileLoader<ContextSeriesResponse>({
+    window: win ?? { from: 0, to: 1 }, range: span ?? { from: 0, to: 1 }, dataKey: ctxKey,
+    enabled: Boolean(win && span),
+    tilesFor: (from, to, range) => contextTiles(from, to, range, ctxQuery.tf),
+    load: (tile: Tile, signal) => fetchContext(ctxQuery, tile.id!, signal).catch((err: unknown) => {
+      if (signal.aborted || isAbort(err)) throw err;
+      return pause(CONTEXT_RETRY_MS, signal).then(() => fetchContext(ctxQuery, tile.id!, signal));
+    }),
+    onLoad: (tile, r) => {
+      tiles.current.set(tile.id!, r);
+      setTileTick((t) => t + 1);
+    },
+  });
+  useEffect(() => { if (ctxNote) setContextError(ctxNote.message); }, [ctxNote]);
+  const loaded = useMemo(() => [...tiles.current.values()],
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the tick marks a new tile
+  [tileTick]);
+  const merged = useMemo(() => mergeTiles(loaded), [loaded]);
+  const l1 = merged.get(ctx) ?? null;
+  const strip = useMemo(() => settings.l1b.flatMap((k) => merged.get(k) ?? []), [merged, settings.l1b]);
+  const anchorShown = loaded[0]?.anchor_resolved.instant ?? null;
+  const newestClose = loaded.reduce<string | null>((m, t) => (t.newest_close && (!m || t.newest_close > m) ? t.newest_close : m), null);
+  const onCursor = useCallback((t: number | null) => { if (t !== null) cursorClose.current = t; }, []);
+  const anchorAtCursor = useCallback(() => {
+    if (cursorClose.current !== null) change({ anchor: `${new Date(cursorClose.current).toISOString().slice(0, 16)}Z` });
+  }, [change]);
+  const context = useMemo<TimetableContext>(() => ({
+    l1, l1b: strip, showL1: layers.includes("l1"), showL1b: layers.includes("l1b"),
+    health: worstHealth(loaded), stripHealth: worstHealth(loaded), asOf: loaded.at(-1)?.generated_at ?? null,
+    newestClose, title: `${CONTEXT_NAME[ctx]} (loading)`, onCursor, onAnchorCursor: anchorAtCursor,
+  }), [l1, strip, layers, loaded, newestClose, ctx, onCursor, anchorAtCursor]);
 
   const detailed = useCallback((id: string): DetailedEvent | null => {
     const ev = built?.byId.get(id);
@@ -271,9 +393,9 @@ export function TimelineSection({
     setOpen(null);
     trigger.current?.focus();
   };
-  const toggleLane = (l: LaneId) => {
-    setLanes((cur) => {
-      const next = cur.includes(l) ? cur.filter((x) => x !== l) : LANES.filter((x) => x === l || cur.includes(x));
+  const toggleLayer = (l: LayerId) => {
+    setLayers((cur) => {
+      const next = cur.includes(l) ? cur.filter((x) => x !== l) : LAYERS.filter((x) => x === l || cur.includes(x));
       return next.length ? next : cur;
     });
   };
@@ -293,6 +415,7 @@ export function TimelineSection({
     return d && shownKinds.has(d.ev.kind) ? [d] : [];
   });
   const openItems = open ? open.ids.flatMap((id) => { const d = detailed(id); return d ? [d] : []; }) : [];
+  const shareShown = ctx === "share-above-average";
 
   return (
     <section className="pt-timeline" data-testid="pt-timeline" data-motion={reduced ? "reduced" : "full"} aria-labelledby="pt-tl-title">
@@ -309,10 +432,21 @@ export function TimelineSection({
           </p>
         )}
       </header>
+      {asof && (
+        <p className="pt-tl-asof-banner" role="status" data-testid="pt-tl-asof-banner">
+          As known on {asof.slice(0, 16).replace("T", " ")} UTC. Events and values first seen later are hidden.
+          {shareShown ? " The share uses today's coin list." : ""}
+        </p>
+      )}
       {error && <p className="pt-meta" data-testid="pt-tl-stale">Last update failed; showing the data from {data?.generated_at}.</p>}
       {tileNote && (
         <p className="pt-meta" data-testid="pt-tl-tile-note">
           Some event details could not load at {formatWhen(new Date(tileNote.at).toISOString())}; they load when opened.
+        </p>
+      )}
+      {contextError && (
+        <p className="pt-meta" data-testid="pt-tl-ctx-note">
+          Some context tiles could not load{ctxNote ? ` at ${formatWhen(new Date(ctxNote.at).toISOString())}` : ""}: {contextError}
         </p>
       )}
       {!data || !win || !span || !built ? <p className="pt-meta">Loading the timeline…</p> : (
@@ -345,14 +479,17 @@ export function TimelineSection({
               <button type="button" onClick={() => move(presetWindow(DEFAULT_PRESET, today, span), DEFAULT_PRESET)}>Reset</button>
             </div>
             <span className="pt-tl-window" data-testid="pt-tl-window">{isoDate(win.from)} to {isoDate(win.to)}</span>
-            <div role="group" aria-label="Lanes" className="pt-tl-lanes-filter">
-              {LANES.map((l) => (
-                <button key={l} type="button" className="pt-tl-chip" aria-pressed={lanes.includes(l)} onClick={() => toggleLane(l)}>
-                  {LANE_LABEL[l]}
+            <span className="pt-meta" data-testid="pt-tl-tier">context at {tier} bars</span>
+            <div role="group" aria-label="Layers" className="pt-tl-lanes-filter">
+              {LAYERS.map((l) => (
+                <button key={l} type="button" className="pt-tl-chip" data-testid={`pt-tl-layer-${l}`} aria-pressed={layers.includes(l)}
+                        onClick={() => toggleLayer(l)}>
+                  {LAYER_LABEL[l]}
                 </button>
               ))}
             </div>
           </div>
+          <TimelineContextControls settings={settings} hasLegs={hasLegs} anchorShown={anchorShown} onChange={change} />
           <ul className="pt-tl-legend" aria-label="How to read the marks">
             <li><span className="pt-tl-key pt-tl-key--diamond" aria-hidden="true" />unlock (size on a fixed scale, {data.draw_scale_limits.lower_pct}% to {data.draw_scale_limits.upper_pct}% of circulating supply)</li>
             <li><span className="pt-tl-key pt-tl-key--circle" aria-hidden="true" />listing</li>
@@ -362,19 +499,26 @@ export function TimelineSection({
             <li><span className="pt-tl-key pt-tl-key--bracket" aria-hidden="true" />month or quarter date</li>
             <li><span className="pt-tl-key pt-tl-key--filled" aria-hidden="true" />observed · <span className="pt-tl-key pt-tl-key--solid" aria-hidden="true" />scheduled · <span className="pt-tl-key pt-tl-key--dashed" aria-hidden="true" />announced</li>
             <li><span className="pt-tl-key pt-tl-key--gap" aria-hidden="true" />not covered (named, never 0)</li>
+            <li>each L1 and L1b point is the close of its bar</li>
           </ul>
           <div className="pt-tl-stage" data-board-surface="comparison" ref={setPlot}>
             <LanesView lanes={laneModels} window={win} range={span} width={plotWidth} today={today} selectedId={selectedId}
-                       conditions={conditions} conditionsNote={conditionsNote} onOpen={onOpen} interactive reduced={reduced} tier={data.tf} onWindow={onWindow} />
+                       context={context} onOpen={onOpen} interactive reduced={reduced} tier={tier} onWindow={onWindow} />
             <div className="pt-tl-minimap-row">
               <span className="pt-tl-minimap-label">Overview</span>
-              <TimelineBrushMinimap span={span} window={win} events={built.order} width={plotWidth} onMove={(w) => move(w)} />
+              <TimelineBrushMinimap span={span} window={win} events={built.order} width={plotWidth} onMove={(w) => move(w)}
+                                    context={l1} />
             </div>
             {open && openItems.length > 0 && (
               <TimelineInspectorDrawer items={openItems} focusId={open.focusId} onClose={close}
-                                       onPick={(id) => { setSelectedId(id); setOpen({ ids: [id], focusId: id }); fetchDetails([id]); }} />
+                                       onPick={(id) => { setSelectedId(id); setOpen({ ids: [id], focusId: id }); fetchDetails([id]); }}
+                                       onAnchor={(instant) => change({ anchor: instant })} />
             )}
           </div>
+          {layers.includes("l1") && (
+            <TimelineContextTable l1={l1} l1b={layers.includes("l1b") ? strip : []} window={win}
+                                  anchorMs={anchorShown && (ctx === "pair-ratio" || ctx === "leg-changes") ? Date.parse(anchorShown) : null} />
+          )}
           <TimelineEventLedger rows={ledgerRows} selectedId={selectedId} onSelect={select}
                                pager={ledger ? { page: ledger.page, pages: ledger.pages, onPage: setPage } : undefined} />
         </>
