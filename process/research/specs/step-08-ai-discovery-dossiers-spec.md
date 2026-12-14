@@ -515,7 +515,7 @@ writers and datasets; the worker's service registration and lifecycle; `directio
 | S8-G7 Dossiers | `test_dossier.py` | `zone2_validate` completion enqueues exactly one revision-1 build and `zone3_holdout` one revision-2 build; the CLI repair is idempotent; RW reports precede the dossier row; a dossier exists for every Zone-2 candidate; a crash injected mid-write leaves no file at the final path; a concurrent second build loses on the unique key and removes its file; flipping one byte ⇒ dossier routes 503 and decisions 503; triggers block `UPDATE`/`DELETE`; every invalid transition 409; `approve_zone3` with any revision-1 gate item failing ⇒ 409; `approved_for_paper` with Zone-3 `ruined = 1` or Sharpe `≤ 0` ⇒ 409; `zone3_unlock` without `approve_zone3` refuses; the sensitivity matrix is in the file and no `trials` row was added; audit hook during build and decision opens no `history.sqlite3`, `exec_ledger` or `cache/` path; guard 5 green. |
 | S8-G8 Schema | `test_experiments_queue.py` | `v0 → v5` … `v4 → v5` from either process, schema-identical to fresh v5, idempotent, racing-safe, `SchemaVersionError` on v6; a v4 ledger with 1,000 rows per table verifies unchanged after migration; the worker never claims a `pysr_search` job. |
 | S8-G9 Router and page | `test_research_router.py`, `freshness-coverage-guard.test.ts`, `test_perp_label_scope.py`, web unit tests | Router registered and `chart_health` present; GET routes open no lake connection; with 10,000 trials and 200 dossiers, `GET /api/research` p95 < 100 ms after the first call (verify cached), and re-verifies only after a chain moves; the only POST is decisions; injected `<script>` and `[x](javascript:…)` in mechanism text stay inert; `/research` mounts `<FreshnessStrip />`, the four charts mount `<ChartStatus />`; label scope lists unchanged and green. |
-| S8-G10 No regression | full `api/tests/tooling_guards/`, Steps 1, 2, 5, 6, 7 suites, web tests | All green; narrative LLM tests unchanged and green; no monitoring router/page changed; allowlists unchanged; the default `uv sync --project api` environment is identical to before (package list diff empty). |
+| S8-G10 No regression | full `api/tests/tooling_guards/`, Steps 1, 2, 5, 6, 7 suites, web tests | All green; narrative LLM tests green and not edited by Step 8 (owner decision 14-12-26, log S8-04; narrative slices A and B change them on their own); no monitoring router/page changed; allowlists unchanged; the default `uv sync --project api` environment is identical to before (package list diff empty). |
 
 ---
 
@@ -531,6 +531,21 @@ writers and datasets; the worker's service registration and lifecycle; `directio
    Zone-2 families, unknown share ≤ 10%, plus the revision-2 Zone-3 check (`ruined = 0`, Sharpe `> 0`).
 
 No open questions remain.
+
+## Narrative sync log (14-12-26)
+
+Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de466750). Slice A = PR #289, merge commit 91eb1ed5 (pre-slice-A parent 5c391563). Slice B (branch `claude/narrative-onboarding-followup-b`, PLAN-B 13-12-26) is planned, not built, so class 3 rows describe the plan and must be rechecked after it merges. Class: 1 resolved by slice A, 2 unchanged by slice A and still pending Pair Trading or slice B, 3 affected by slice B, 4 real conflict or needed spec change. Summary and recheck list: `quant-platform-step1_09-12-26/narrative-sync_14-12-26.md`. The status line is unchanged.
+
+| ID | Where (section, line) | Class | Fact on main | Effect on this step |
+|---|---|---|---|---|
+| S8-01 | Facts F3, l.67 and C2, l.51 (no inline tag) | 1 | `llm_onboarding_settings.py`: `FREE_NEURONS_PER_DAY = 10_000` at :25 (unchanged line), `INT_KEYS` `daily_call_budget` (0, 100), `per_coin_call_cap` (1, 5), `daily_neuron_cap` (0, 9,999). Slice A added only the optional keys `wikimedia_hourly_cap` and `pass_fallback_time` (`OPTIONAL_KEYS`, :34). `api/data/llm_onboarding.json` unchanged: mode `live`, providers cloudflare-qwen, cloudflare-gpt-oss, groq (`enabled: false`), `daily_call_budget` 20, `daily_neuron_cap` 9000. `llm_client.py` `DEFAULT_RESERVE = 1600.0` :47, `reserve` :148, `refusal` :152 (unchanged). | The 500-neuron headroom and Groq-only discovery argument stand. Discovery's own settings validator must not copy `OPTIONAL_KEYS` blindly. |
+| S8-02 | Facts F4, l.68 `Import-LlmKeys` | 1 | `deploy/_common.ps1` unchanged by both slices: `Import-LlmKeys` at :994, called only by `deploy/start-narrative-bot.ps1:50`. Slice B keeps the bot launcher line and `start-narrative-bot.ps1` unchanged and only edits `deploy/run-attention-refresh.ps1`. | No change; the `-Names` parameter addition is still local to `_common.ps1`. |
+| S8-03 | Facts F5, l.69 and S8-G2 globs | 1 | Guard names and anchors re-read: `find_provider_host_leaks` :419, `find_llm_subprocess_or_git` :437, `find_llm_tests_without_deny_network` :449, `test_provider_hosts_only_in_llm_client` :476, `test_llm_modules_no_subprocess_no_git` :485, `deny_network` at `api/tests/network_guard.py:11`. Importers of `llm_client` on main: `llm_onboarding_validate.py:15` (`schema_errors`) and `llm_onboarding_bot.py` (lazy, :59 and :351); slice A did not add one. | F5 is accurate. |
+| S8-04 | Gate S8-G10, l.518 `narrative LLM tests unchanged and green` | 4 | Slice A modified 8 existing and added 7 `test_llm_onboarding_*` files (15 modified and 17 added test files in total); slice B plans to extend `test_llm_onboarding_run.py`, `_record`, `_branch_guard`, `_store`, `_telegram`, `_apply`, `_bot_loop`, `_status` and add six more. | NEEDED SPEC CHANGE (wording): 'unchanged' cannot be asserted against a moving main. Read it as 'green, and not edited by Step 8' (Step 8 edits none of them). A test that diffs the file list would fail as soon as slice B merges. |
+| S8-05 | Budget state, l.133 overlay-location test | 3 | Slice B adds two approved files, `coin_metadata.json` and `pair_identity.json`, to `llm_onboarding_overlay.FILES` under the same `approved_dir()` (outside the checkout); `test_overlay_location_outside_checkout_and_git_add_paths` (:493) is unchanged by slice B. | Step 8's extension of that test to discovery directories needs no change. Recheck after slice B merges that the test still names `ov.approved_dir()` and the `FILES` tuple. |
+| S8-06 | Shared Groq account, l.130-131 and D-41 sub-budget, l.407 | 2 | Narrative Groq provider stays `enabled: false`; slice B does not touch `llm_onboarding.json` (Unchanged by design) and adds no LLM call (enrichment is non-LLM). | Validator rule `discovery + narrative <= 40` stays dormant. Nothing to change. |
+| S8-07 | Strictly untouched list, l.489 | 1 | `llm_client.py`, `llm_onboarding_settings.py`, `llm_onboarding.json`: Step 8 edits none of them; slice A edited the settings module before Step 8 starts. | No change. |
+
 
 ## Review log
 
@@ -549,3 +564,17 @@ No open questions remain.
 | r2-1 | MEDIUM | Validator r2: zero-variance guard only on the full sample. | Guard applied per bootstrap draw as well; S8-G5 sparse-column case. |
 | r2-2 | MEDIUM | Validator r2: sensitivity replays over the full cost ladder. | Headline cell (taker × 1) only; S8-G6 call spy. |
 | r2-3 | — | D-41 governance sync. | Applied to `governance-d39-d42-draft.md` on `claude/quant-step1-specs` and merged forward. |
+
+---
+
+## Addendum MF-7b: momentum discovery and `/research/momentum` (PROPOSED 14-12-26, validated with the MF spec r1.2)
+
+Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) sections 10 and 11. Status: PROPOSED;
+owner Q2 = A (14-12-26); D-44 approved 14-12-26.
+- A discovery campaign may name the momentum campaign's universe as its basket source; its trials count in that
+  campaign's `N_eff`, never in a fresh one. CTREND-style composites are an allowed domain under Step 7's caps.
+- `/research/momentum` is a sub-route of this step's `/research` (D-40, proposed D-44), with its own router
+  `api/routers/research_momentum.py` registered under the `research_lake` domain. If Step 8 has not merged when MF-6
+  starts, MF-6 registers the domain itself. Same vocabulary rules (no `LABEL_PATTERN` word; long / short, maker /
+  taker), same "Hypothetical research result" header, a non-dismissable governance strip.
+- Gates: MF spec AC-MF-30..AC-MF-34 and AC-MF-38.

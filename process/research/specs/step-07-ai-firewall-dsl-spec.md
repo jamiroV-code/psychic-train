@@ -341,7 +341,7 @@ mode check types at parse time. Leaves must be lake series readable through the 
 Job kind `prescreen` in `mysite-research-worker`, **Zone 1 only** (the dispatcher refuses any other zone). Inputs: a
 target instrument and horizons `h ∈ {1, 7, 30}` days, and ≤ 200 candidate features (lake series ids as aligned
 leaves, and/or DSL ASTs that pass (b)). Domains: every lake domain readable through the gateway; Narrative and Pair
-Trading factors `[POST-MERGE SYNC]`.
+Trading factors `[POST-MERGE SYNC]` `[SLICE-B SYNC: no lake domain for them yet; attention/universe_pit is forward-only, log S7-01]`.
 
 1. **Panel (diagonal, point-in-time).** Each feature's Zone-1 daily panel is `panel_dag(feature_dag, instants = [D +
    1d 00:00 UTC for D in Zone 1], as_of_fn = gateway.as_of, …)` (a raw series is a one-leaf DAG), so day `D` uses only
@@ -475,6 +475,17 @@ outputs beyond the 9 operators and `daily_align`; an override for the similarity
 
 No open questions remain.
 
+## Narrative sync log (14-12-26)
+
+Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de466750). Slice A = PR #289, merge commit 91eb1ed5 (pre-slice-A parent 5c391563). Slice B (branch `claude/narrative-onboarding-followup-b`, PLAN-B 13-12-26) is planned, not built, so class 3 rows describe the plan and must be rechecked after it merges. Class: 1 resolved by slice A, 2 unchanged by slice A and still pending Pair Trading or slice B, 3 affected by slice B, 4 real conflict or needed spec change. Summary and recheck list: `quant-platform-step1_09-12-26/narrative-sync_14-12-26.md`. The status line is unchanged.
+
+| ID | Where (section, line) | Class | Fact on main | Effect on this step |
+|---|---|---|---|---|
+| S7-01 | Prescreen domains, l.343-344 `Narrative and Pair Trading factors [POST-MERGE SYNC]` | 3 | No lake domain exists for Narrative or Pair Trading (Step 1 defers both, S1-08). Slice B's `universe_pit` is the first point-in-time Narrative-side data, forward only; venue lists carry `volume_24h` per day. | Until a later step ingests them, no Narrative or Pair Trading leaf exists, so the prescreen domain list stays 'lake domains only'. When ingested, `LEAF_CALENDARS` needs a family for them. Inline `[SLICE-B SYNC]` added. |
+| S7-02 | Facts C12, l.52 `llm_*.py` glob | 3 | Guard `find_llm_subprocess_or_git` (:437) globs `api/data/attention/llm_*.py` and matches the whole file text. Slice A added `llm_onboarding_clock.py`, `llm_onboarding_record.py`, `llm_onboarding_status.py`; slice B adds `llm_onboarding_gates.py`. Guard unchanged. | Step 7's own guard on `api/data/research/**` and `api/analytics/research/**` is independent and unaffected. Same wording rule applies (the three-letter version-control word, any case, even in comments). |
+| S7-03 | Strictly untouched list, l.418 `api/data/attention/llm_*.py` | 1 | Still the correct glob; Step 7 does not edit these files. | No change. |
+
+
 ## Review log
 
 | # | Severity | Finding (validator r1) | Resolution in r2 |
@@ -494,3 +505,14 @@ No open questions remain.
 | r2-1 | HIGH | Validator r2: a single `as_of(H_1)` read reused as the prescreen panel leaks late-Zone-1 revisions backward; the carry rule mixed one-cutoff and per-day semantics. | Carry defined inside one `as_of(t0)` frame (same-vintage, causal for `t0` only); new `panel_dag` diagonal evaluator (reference per instant, epoch fast path with lagged-release boundaries, fast ≡ reference); prescreen and the Step 5 `dsl` signal use it; S7-G9 and S7-G13 planted-revision assertions. |
 | r2-2 | MEDIUM | `LEAF_CALENDARS` missed `stablecoins`, `onchain`, `universe`; misclassified `perp:*:*:1d:*`; `DTWEXBGS` under-capped. | Table covers all 8 Step 1 families: `daily_native` for `ohlcv`/`perp`/`stablecoins`/`onchain` `1d`, `universe:*` excluded, FRED list explicit with `DTWEXBGS` weekly (S7-G6). |
 | r2-3 | MEDIUM | `--shared-seal` failed the 20%-of-`D` check; `z3_percent` unspecified. | Shared-seal minimums `z1_days ≥ 365`, `z2_days ≥ 180`; `--z3` refused; `z3_percent` = actual share, `shared_seal = 1`; S7-G1 case with `z3_days / D > 0.30`. |
+
+---
+
+## Addendum MF-7a: momentum leaves (PROPOSED 14-12-26, validated with the MF spec r1.2)
+
+Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) section 11. Status: PROPOSED.
+The existing prefixes already cover `ohlcv:*:*:1d:*` (`daily_native`) and `ohlcv/perp:*:*:{15m,1h,4h}:*`
+(`exchange_24x7`). `LEAF_CALENDARS` gains only `funding:*:*:1h:*` and `funding:*:*:8h:*` under `exchange_24x7`
+sub-daily (expected 24 and 3 per day; `how ∈ {sum, mean, last}` with the existing coverage rules, so a daily funding
+`sum` needs every period and is null otherwise). No cross-sectional DSL operator is added (a later Step 7 revision
+would have to re-price the complexity caps). Gate: MF spec AC-MF-37.
