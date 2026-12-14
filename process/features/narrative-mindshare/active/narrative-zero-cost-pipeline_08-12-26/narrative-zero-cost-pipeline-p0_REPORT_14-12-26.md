@@ -4,7 +4,7 @@
 `narrative-zero-cost-pipeline-p0` (P0 Foundation: source catalog, store table, strict evidence, per-source scoring settings, parity split, coin matcher, request ledger & LedgerPacer, spacing rule, frozen-record fields, daily close archive, v3 parity suite)
 
 ## 2. Outcome
-`partial` (WP0–WP2 complete, steps 1–24 done; WP3–WP10 pending)
+`partial` (WP0–WP4 complete, steps 1–48 done; WP5–WP10 pending)
 
 ## 3. Summary
 - Cloned `jamiroV-code/psychic-train` (`claude/narrative-p0-foundation`) into isolated workspace `C:\Users\jamir\Documents\my_site-narrative-p0` with `core.autocrlf=false`, leaving the owner's live checkout untouched.
@@ -15,6 +15,8 @@
 - Ran Step 6 fixture gate (`102 passed`) and web B8 #3–#5 (`4 passed`, `built in 20.78s`, `tsc` exit `0`).
 - Completed WP1 (steps 7–14): `test_v3_hash_pin.py` (characterisation, 3 passed); `source_catalog.py` (pure, 14 entries, joined `PURE_MODULES`); derived `discovery.WEIGHTED_SOURCES`, `DEFAULT_FETCH_SIDE`, `source_impls` + later-source gate without `source_settings` (PL-16 kept for P3); `registry.StoreSpec` + `STORE_SPECS` + call-time `is_evidence_required`/`is_probe_exempt` + AST `commit_day`/`commit_point`/`commit_points` guard with planted negatives; WP1 combined gate `3559 passed, 20 skipped`. Draft PR #297 opened.
 - Completed WP2 (steps 15–24): `web_evidence.py` (`EvidenceRow` `source`/`extra`, `validate_extra`, `commit_point`, batch `commit_points`); `types.py` (`no-evidence`, `not-applicable`, `counts_from`); `registry.py` (`clean_rows`, `strict_points`, `read_series` strict mode + `min_days`); `sources.py` (`no_evidence`/`not_applicable`); `discovery_history.py` (`_Stored` strict mode); write-side AST guard & crash/B4/B5 tests (`3767 passed` in WP2 gate + `63 passed` after updating `test_web_evidence.py:42` for `source`/`extra`).
+- Completed WP3 (steps 25–40): `scoring_settings.py` (pure, joined `PURE_MODULES`); `models/discovery.py` + `signal_snapshots.py` (optional `state`, `not_applicable`, `applicable_weight` omitted on v3); `v3_oracle.py` + `test_v3_differential_oracle.py` (500 worlds); `discovery.py` `_gather`/`_aggregate`/`_coin_full` split + `test_v3_parity_replay.py` (147 records, 9,675 rows, exact `==`); WP3 gate `1485 passed`.
+- Completed WP4 (steps 41–48): `coin_matcher.py` (pure, joined `PURE_MODULES`: `AliasTable`, `UNAMBIGUOUS_MAJORS`, `COMMON_WORDS`, `effective_attention`, `VoiceHasher`); `coin_aliases.py` (impure loader over committed files & Slice B overlays); `matcher_corpus.json` (241 messages, dev/holdout); `test_coin_matcher_bench.py` (opt-in `MATCHER_BENCH=1`); WP4 gate `3235 passed, 21 skipped`.
 
 ## 4. Files changed
 - `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p0_VALIDATE-CONTRACT_14-12-26.md` (created)
@@ -31,12 +33,25 @@
   - `api/analytics/attention/{sources.py,discovery_history.py}`
   - `api/tests/data/attention/{test_web_evidence_points.py,test_evidence_required.py}` (new), `test_web_evidence.py` (`source`/`extra` in field-set assertion)
   - `api/tests/analytics/attention/test_sources_states.py` (new)
+- **WP3:**
+  - `api/data/attention/scoring_settings.py` (new, pure)
+  - `api/analytics/attention/{discovery.py,discovery_history.py,signal_snapshots.py}`
+  - `api/models/discovery.py`
+  - `api/tests/analytics/attention/{test_scoring_settings.py,test_history_gate.py,test_breadth_floor.py,test_not_applicable.py,test_smoothed_change.py,v3_oracle.py,test_v3_differential_oracle.py,test_v3_parity_replay.py}` (new)
+  - `api/tests/routers/test_discovery_v3_payload_keys.py` (new)
+  - `api/tests/tooling_guards/test_pc_collector_guards.py` (`PURE_MODULES`)
+- **WP4:**
+  - `api/data/attention/{coin_matcher.py,coin_aliases.py}` (new)
+  - `api/tests/data/attention/{test_coin_matcher.py,test_coin_aliases.py,test_coin_matcher_bench.py,fixtures/matcher_corpus.json}` (new)
+  - `api/tests/tooling_guards/test_pc_collector_guards.py` (`PURE_MODULES`)
 
 ## 5. Commits
 - Branch: `claude/narrative-p0-foundation`
 - `7be4343b` — Merge `origin/main` (`1c6bb9fd`) into `claude/narrative-p0-foundation`
 - `836ced6a` — WP1 source catalog, StoreSpec table, and v3 hash pins (draft PR #297)
-- *(WP2 commit pending immediately after this report update)*
+- `459e7b5d` — WP2 strict evidence sidecar, commit_points, and EVIDENCE_REQUIRED
+- `52161233` — WP3 scoring settings, parity split, differential oracle, and 147-record replay
+- *(WP4 commit pending immediately after this report update)*
 
 ## 6. Tests run
 | Command | Result | UTC Timestamp | Commit SHA |
@@ -57,6 +72,17 @@
 | `uv run --project api --frozen python -m pytest api/tests/analytics/attention/test_sources_states.py api/tests/analytics/attention -q` (Step 19) | `564 passed in 101.17s` | 2026-12-14T15:16:08Z | working tree |
 | `uv run --project api --frozen python -m pytest api/tests/data/attention api/tests/analytics/attention api/tests/tooling_guards -q` (Step 24 WP2 gate) | `3767 passed, 1 failed (`test_web_evidence.py:42` updated), 20 skipped in 825.98s` | 2026-12-14T15:31:30Z | working tree |
 | `uv run --project api --frozen python -m pytest api/tests/data/attention/test_web_evidence.py api/tests/data/attention/test_web_evidence_points.py api/tests/data/attention/test_evidence_required.py -q` (Step 24 fix check) | `63 passed in 30.62s` | 2026-12-14T15:32:11Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/analytics/attention/test_scoring_settings.py api/tests/analytics/attention/test_weights_v2.py api/tests/analytics/attention/test_v3_hash_pin.py api/tests/tooling_guards/test_pc_collector_guards.py -q` (Step 26) | `106 passed in 6.61s` | 2026-12-14T15:34:00Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/analytics/attention/test_history_gate.py api/tests/data/attention/test_evidence_required.py api/tests/analytics/attention/test_discovery_history.py api/tests/data/attention/test_registry.py api/tests/analytics/attention -q` (Step 28) | `634 passed in 110.66s` | 2026-12-14T15:37:57Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/analytics/attention/test_breadth_floor.py api/tests/data/attention/test_web_evidence_points.py -k "not via_gather and not via_aggregate" -q` (Step 30) | `33 passed, 4 deselected in 7.51s` | 2026-12-14T15:38:33Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/routers/test_discovery_v3_payload_keys.py -q` (Step 32) | `2 passed in 6.90s` | 2026-12-14T15:41:30Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/analytics/attention/test_v3_differential_oracle.py -q` (Step 32a) | `3 passed in 4.65s` | 2026-12-14T15:42:00Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/analytics/attention/test_smoothed_change.py -q` (Step 35) | `9 passed in 2.25s` | 2026-12-14T15:47:00Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/analytics/attention/test_v3_differential_oracle.py api/tests/analytics/attention/test_scoring_settings.py api/tests/analytics/attention/test_weights_v2.py api/tests/analytics/attention/test_fallback_coverage_only.py -q` (Step 36/37) | `144 passed in 9.85s` | 2026-12-14T15:47:28Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/analytics/attention/test_v3_parity_replay.py -q` (Step 39 replay) | `3 passed in 2.92s` | 2026-12-14T15:50:10Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/analytics api/tests/data/attention/test_registry.py api/tests/routers api/tests/tooling_guards -q` (Step 40 WP3 gate) | `1485 passed, 1 deselected in 335.51s` | 2026-12-14T15:55:49Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention/test_coin_matcher.py api/tests/data/attention/test_coin_aliases.py api/tests/data/attention/test_coin_matcher_bench.py api/tests/tooling_guards/test_reddit_collector_guards.py api/tests/tooling_guards/test_pc_collector_guards.py -q` (Steps 44–47) | `60 passed, 1 skipped in 4.49s` | 2026-12-14T15:58:30Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention api/tests/tooling_guards -q` (Step 48 WP4 gate) | `3235 passed, 21 skipped in 559.26s` | 2026-12-14T16:08:28Z | working tree |
 
 ## 7. Tests NOT run
 - WP1–WP10 tests: not yet implemented.
@@ -68,7 +94,7 @@
 - None.
 
 ## 10. Follow-up
-- Execute WP3–WP10 (steps 25–94).
+- Execute WP5–WP10 (steps 49–94).
 
 ## 11. Context cost
 - Files loaded: `AGENTS.md`, `narrative-zero-cost-pipeline-p0_PLAN_14-12-26.md` (Overview, Owner pins, Architecture Notes, Data Flow, Implementation Checklist conventions + WP0–WP1, Phase Completion Rules, Acceptance Criteria, Touchpoints, Public Contracts, Verification Evidence, Resume and Execution Handoff).
