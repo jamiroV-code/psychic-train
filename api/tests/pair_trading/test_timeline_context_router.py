@@ -20,9 +20,9 @@ URL = "/api/pair-trading/timeline/context"
 @pytest.fixture
 def api(seeded, monkeypatch):
     monkeypatch.setattr(router_mod, "_now", lambda: NOW)
-    tc.TILES.clear()
+    tc.TILES.clear(); tc.BARS.clear()
     yield
-    tc.TILES.clear()
+    tc.TILES.clear(); tc.BARS.clear()
 
 
 def get(**params):

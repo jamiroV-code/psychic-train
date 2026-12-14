@@ -450,6 +450,10 @@ class TileCache:
 
 
 TILES = TileCache()
+BARS = TileCache(64, 300.0)
+"""Whole-history leg and coin bar reads shared by every tile of a tier (one parquet scan per series instead of one
+per tile); keyed like the tiles by the read's upper bound and the bar-store fingerprints."""
+_HISTORY_FROM = pd.Timestamp("2009-01-01", tz="UTC")
 
 
 def _stat(p) -> tuple[int, int]:
@@ -530,9 +534,15 @@ def _state(states: list[str]) -> str:
     return bad[0] if bad else "ok"
 
 
-def _read(ids: list[str], tf: str, start, end, now) -> dict[str, bar_store.UsdBarSeries]:
+def _read(ids: list[str], tf: str, hi, now) -> dict[str, bar_store.UsdBarSeries]:
+    """Every stored bar of `ids` opening before `hi` (a bar close, so no bar closes after it). Callers put the bars on
+    their own grid, so one read serves every tile up to that close."""
     ids = [c for c in dict.fromkeys(ids) if c]
-    return bar_store.read_usd_bars_many(ids, tf, start, end, now=now) if ids and end > start else {}
+    if not ids:
+        return {}
+    hi = pd.Timestamp(hi)
+    key = (tuple(ids), tf, hi.value, str(cache.cache_root()), fingerprints(ids, (tf,)))
+    return BARS.get(key, lambda: bar_store.read_usd_bars_many(ids, tf, _HISTORY_FROM, hi, now=now))
 
 
 def _phrase(code: str | None, **kw) -> str:
@@ -705,7 +715,7 @@ def _compute(q: TileQuery, resolved: anchors.AnchorResolved, now: datetime, coin
     channels: list[ContextChannel] = []
     tier = None
     if q.legs and want - {"btc-vs-average", "share-above-average", "volume-relative"}:
-        got = _read([q.legs[0].coin_id, q.legs[1].coin_id], q.tf, g.grid[0], min(end, cap), now)
+        got = _read([q.legs[0].coin_id, q.legs[1].coin_id], q.tf, cap, now)
         read.update(got)
         tier = (_on_grid(got.get(q.legs[0].coin_id), g.grid, rows), _on_grid(got.get(q.legs[1].coin_id), g.grid, rows))
     anchor_ok = anchors.retention_ok(resolved, now)
@@ -721,7 +731,7 @@ def _compute(q: TileQuery, resolved: anchors.AnchorResolved, now: datetime, coin
         d = _Grid.make("1d", start, end, dlook, dcap, now)          # tiles start at 00:00 UTC on every tier
         ids = ([q.legs[0].coin_id, q.legs[1].coin_id] if q.legs and "volume-relative" in want else []) \
             + ([BTC_SERIES] if "btc-vs-average" in want else []) + coin_ids
-        got = _read(ids, "1d", d.grid[0], min(end, dcap), now)
+        got = _read(ids, "1d", dcap, now)
         read.update({k: v for k, v in got.items() if k not in read})
         if "volume-relative" in want:
             channels.append(_volume(q, start, d, got, rows, states))
@@ -745,7 +755,8 @@ def _anchored(q: TileQuery, resolved, anchor_ok: bool, start, end, cap, g: _Grid
         return [_channel(k, [_line("ratio" if k == "pair-ratio" else "legs", k, _whole(code, g.times), start,
                                    "unavailable-input", None, reason=reason)], window) for k in want]
     legs = q.legs
-    anc = _read([legs[0].coin_id, legs[1].coin_id], "1h", a, a + pd.Timedelta(hours=1), now)
+    newest_1h = anchors.newest_close("1h", q.asof if q.asof is not None else now)
+    anc = _read([legs[0].coin_id, legs[1].coin_id], "1h", max(newest_1h, a + pd.Timedelta(hours=1)), now)
     p0: list[float | None] = []
     for leg in legs:
         s = anc.get(leg.coin_id)

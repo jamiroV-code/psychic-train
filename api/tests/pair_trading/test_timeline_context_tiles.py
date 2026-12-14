@@ -64,7 +64,7 @@ def _walk(seed: int, n: int, level: float, gap_opens: bool = True) -> tuple[np.n
 @pytest.fixture(autouse=True)
 def store(tmp_path, monkeypatch, isolated_cache):
     screen.clear_cache()
-    tc.TILES.clear()
+    tc.TILES.clear(); tc.BARS.clear()
     install(tmp_path, monkeypatch, registry=_registry())
     n1 = int((END_1H - START_1H) / H)
     for k, (cid, (_, src, mkt, q)) in enumerate(COINS.items()):
@@ -86,7 +86,7 @@ def store(tmp_path, monkeypatch, isolated_cache):
                              _rows("usdt-usd", "bitstamp-spot", "usdtusd", "USD", interval, ones, ones, t0,
                                    skip=(n - 30,) if interval == "1h" else ()), now=NOW)
     yield
-    tc.TILES.clear()
+    tc.TILES.clear(); tc.BARS.clear()
     screen.clear_cache()
 
 
@@ -316,6 +316,17 @@ def test_a_new_bar_write_changes_the_fingerprint_and_the_tile():
                                                            pd.Timestamp("2026-11-19T11:00Z")), now=NOW)
     b = tile(["pair-ratio"], tile_id="2026-W47")
     assert b is not a and series(b, "pair-ratio")[r_last := b.newest_close] != series(a, "pair-ratio")[r_last]
+
+
+def test_tiles_of_one_tier_share_one_bar_read_and_agree_with_separate_reads(monkeypatch):
+    calls: list[tuple] = []
+    real = bar_store.read_usd_bars_many
+    monkeypatch.setattr(bar_store, "read_usd_bars_many", lambda ids, tf, *a, **k: calls.append((tuple(ids), tf)) or real(ids, tf, *a, **k))
+    tiles = [tile(["pair-ratio", "corr"], tile_id=t) for t in ("2026-W44", "2026-W45", "2026-W46")]
+    assert calls.count((("long-usd", "short-usd"), "1h")) == 1                # legs once, anchor bar from the same read
+    tc.TILES.clear(); tc.BARS.clear()
+    alone = tile(["pair-ratio", "corr"], tile_id="2026-W45")
+    assert alone.channels == tiles[1].channels
 
 
 def test_tile_cache_is_bounded_and_computes_once_per_key_under_50_threads():
