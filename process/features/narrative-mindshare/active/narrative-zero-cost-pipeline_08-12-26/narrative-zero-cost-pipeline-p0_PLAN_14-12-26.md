@@ -122,6 +122,8 @@ Both outcomes are designed. The provider of each close is stored per row in its 
 | **B2** under 95% even with pair bars | `("ohlcv", "pair_bars", "fetch")` with `FETCH_ENABLED = True` | 70 to 82 |
 | **Not run yet** | Same as B2: EXECUTE implements the whole chain; the constant can be narrowed later by the owner's result, and step 70 records "P-10 not run" | 70 to 82 |
 
+**P-10 result (owner's PC, 14-12-26, read-only, data root `C:\Users\jamir\AppData\Local\my_site\data\cache`): outcome B2.** Universe snapshot 2026-12-14, 119 coins, BTC 2,309 daily rows. In the 1d cache: 26 coins with 400 or more rows, 93 with none. 37 more have a Pair Trading `1d` folder (63 of 119, 53%). 56 have neither: about 34 are stablecoins or tokenized funds (USDT, USDC, BUIDL, PAXG and similar), and 22 are others (LEO, WBT, BTW, CRO, OKB, M, RAIN, BGB, PI, GT, PEARL, BDX, HASH, FLR, BTT, VET, DRV, STRK, APEPE, RAY, BSV, AERO). So `CLOSE_TIERS = ("ohlcv", "pair_bars", "fetch")` with `FETCH_ENABLED = True`. Two findings for EXECUTE: (1) the probe checked only that a Pair Trading `1d` folder exists, not its length or recency, so tier 2 must check coverage per day and fall through to tier 3; (2) the 1d cache also stores fallback-provider series as `SYMBOL@PROVIDER` (for example `PEARL@BIGONE`, `PIEVERSE@GATE`); tier 1 reads only the plain symbol unless the identity of the provider series is verified, and the provider per row keeps t and t+H on the same series. The coverage denominator is the scored coin-days from `universe_pit` (PL-17): EXECUTE confirms whether stablecoin and fund classes are excluded from scoring, which would lift tier coverage to 63 of 85 (74%) before the fetch.
+
 The order per coin and per day is fixed: the 1d cache first (`cache.read_ohlcv(sym, "1d")`), then verified pair bars (`bar_store.primary_series` and `read_bars`, 1d, never a second DuckDB connection), then a keyless 1d close fetch for the coin's `<SYM>USDT` spot market on Binance spot and then Bybit spot, through the request ledger (`api.binance.com`, `api.bybit.com` rows exist already, host-gated by `sources.gated_client`). The fetch is allowed only for symbols that slice B's stored venue lists show as a spot market on that venue (the identity of a ticker is otherwise unproved), and it is a fallback for **missing days only**: tiers never overwrite a stored row. The seed from deep history is flagged `backfilled` and is allowed only for days before the first live archive day (first write wins). Numbers: one seed request per coin (limit 1000 bars, weight 2) plus about one request per coin per day (limit 2); at 100 coins that is about 200 weight a day against the share of 1,200 weight a minute for `api.binance.com`, paced by the ledger.
 
 ### Pin 5. Ledger isolation, feedback and gate (P0-2.1 to P0-2.4; steps 49 to 58)
@@ -513,7 +515,7 @@ pnpm --filter web exec tsc --noEmit
 
 ## Owner Questions Raised During PLAN
 
-None. All 17 SPEC questions are answered and nothing here changes an owner answer. One input is pending and is not a question: the P-10 result (step 5, step 70).
+None. All 17 SPEC questions are answered and nothing here changes an owner answer. The P-10 result arrived on 14-12-26 (outcome B2, recorded under Pin 4); before that it was the one pending input, not a question: the P-10 result (step 5, step 70).
 
 ## Validate Contract
 
@@ -573,4 +575,4 @@ Gate: PENDING (PVL not run)
 - **Process rules for EXECUTE:** commits only on `claude/narrative-p0-foundation` with one PR, never on main; never touch the owner's live checkout or run `scripts/pc-sync/sync-main.ps1` (D-37); no live probe by an agent (D-32); $0; no secrets in files, commits, prompts or logs; two fix cycles per failing gate and the same failure twice stops; stop at `review` on any doubt. Merge only after the step 92 gates are evidenced.
 - **Context to load first (WORKER set):** `CLAUDE.md`, the envelope, this plan by section (`grep -n '^## \|^### WP\|^### Pin' <plan>`): Overview, Owner pins, the conventions paragraph of Implementation Checklist, WP0, Phase Completion Rules, Resume and Execution Handoff; before each package only that package's section; Architecture Notes (the wording rule and the quant sync note), Touchpoints, Public Contracts and Verification Evidence when a step cites them. `process/context/all-context.md` and `process/context/tests/all-tests.md` are opened at step 89.
 - **Owner-applied items (not agent work):** P-10 (step 5); OH-P0-01 to OH-P0-03 (step 94).
-- **Open items for the owner:** the P-10 result only.
+- **Open items for the owner:** none (P-10 answered 14-12-26: outcome B2).
