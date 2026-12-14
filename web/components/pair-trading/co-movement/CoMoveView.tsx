@@ -5,6 +5,7 @@ import { ChartStatus } from "@/components/chart/ChartStatus";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { btcVolLine } from "@/components/pair-trading/co-movement/CoMoveColumns";
 import { useCoMove } from "@/components/pair-trading/co-movement/CoMoveProvider";
+import { BlockFailed, BlockLoading, serverWords } from "@/components/pair-trading/shared/BlockState";
 import { loadIslands } from "@/lib/island-loader";
 import { CM_OPTIONS, type Brush, cmCaption, expectedBars, fmt2, fmtVol, statePhrase } from "@/lib/pair-trading/co-movement";
 import { formatWhen } from "@/lib/pair-trading/format-value-state";
@@ -96,13 +97,17 @@ export function CoMoveView() {
           <option value="1d-7d" disabled>1d · 7d (not shown: daily returns over 7 days)</option>
         </select>
       </label>
-      {cm.error && (
+      {cm.error && (serverWords(cm.error) ? (
         <p role="status" data-testid="pt-cm-error" className="pt-meta">
-          {cm.error.replace(/^.*-> \d{3}: /, "")}
+          {serverWords(cm.error)}
           {data ? ` Showing the values loaded at ${formatWhen(data.generated_at)}.` : ""}
         </p>
-      )}
-      {!data && !cm.error && <p className="pt-meta">{cm.loading ? "Loading co-movement…" : "No co-movement data."}</p>}
+      ) : (
+        <BlockFailed block="Co-movement" error={cm.error} at={cm.failedAt ?? Date.now()} onRetry={cm.reload}
+                     shownLoadedAt={data?.generated_at ?? null} testId="pt-cm-error" />
+      ))}
+      {!data && !cm.error && (cm.loading ? <BlockLoading block="Co-movement" testId="pt-cm-loading" />
+        : <p className="pt-meta">No co-movement data.</p>)}
       {data && (
         <>
           <p data-testid="pt-cm-span" className="pt-meta">

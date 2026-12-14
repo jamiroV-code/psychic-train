@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
 import { fetchCollection } from "@/lib/api/pair-trading/collection";
 import { SOURCE_STATE_PHRASE, VALUE_STATE_PHRASE, formatWhen, reasonPhrase } from "@/lib/pair-trading/format-value-state";
 import type { SourceState, Sourced, ValueState } from "@/lib/types/pair-trading/common";
@@ -122,10 +123,12 @@ function CoverageTable({ testId, prefix, caption, heading, rows }: {
 }
 
 /** Collection block of the status panel: what the collector stored, its gaps, the US-dollar conversion coverage,
- *  the venue budget use against each share and whether the collector is alive. The web app computes nothing. */
+ *  the venue budget use against each share and whether the collector is alive. The web app computes nothing.
+ *  `/collection` is slow when cold (8.2 s), so it loads only when the disclosure opens (UI spec 5.3 load order). */
 export function CollectionStatus({ fetchData = fetchCollection }: CollectionStatusProps) {
+  const [open, setOpen] = useState(false);
   const [data, setData] = useState<CollectionResponse | null>(null);
-  const [failure, setFailure] = useState<{ message: string; at: string } | null>(null);
+  const [failure, setFailure] = useState<{ error: Error; at: string } | null>(null);
 
   const load = useCallback(() => {
     fetchData()
@@ -133,24 +136,24 @@ export function CollectionStatus({ fetchData = fetchCollection }: CollectionStat
         setData(d);
         setFailure(null);
       })
-      .catch((err: unknown) =>
-        setFailure({ message: err instanceof Error ? err.message : String(err), at: new Date().toISOString() }));
+      .catch((err: unknown) => setFailure({ error: toError(err), at: new Date().toISOString() }));
   }, [fetchData]);
 
-  useEffect(load, [load]);
+  useEffect(() => {
+    if (open) load();
+  }, [open, load]);
 
-  const note = failure ? (
-    <p data-testid="pt-coll-error">
-      Collection status could not be updated at {formatWhen(failure.at)}: {failure.message}
-      {data ? ` (showing the data of ${formatWhen(data.generated_at)})` : ""}
-    </p>
-  ) : null;
-  if (!data) return note ?? <p>Loading collection status…</p>;
-  const c = data.collector;
+  const c = data?.collector;
   return (
-    <details data-testid="pt-collection">
+    <details data-testid="pt-collection" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>Collection</summary>
-      {note}
+      {failure && (
+        <BlockFailed block="Collection status" error={failure.error} at={failure.at} onRetry={load}
+                     shownLoadedAt={data?.generated_at ?? null} testId="pt-coll-error" />
+      )}
+      {open && !data && !failure && <BlockLoading block="Collection status" testId="pt-coll-loading" />}
+      {data && c && (
+      <>
       <p data-testid="pt-coll-collector" data-state={c.state}>
         Collector {COLLECTOR_PHRASE[c.state]}
         {c.last_tick ? ` · last tick ${formatWhen(c.last_tick)}` : ""}
@@ -215,6 +218,8 @@ export function CollectionStatus({ fetchData = fetchCollection }: CollectionStat
           ))}
         </tbody>
       </table>
+      </>
+      )}
     </details>
   );
 }

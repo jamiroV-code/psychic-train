@@ -1,6 +1,7 @@
 import { valueReason } from "@/lib/pair-trading/format-value-state";
 import { useEffect, useState } from "react";
 import { fetchSupplyEvidence } from "@/lib/api/pair-trading/supply";
+import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
 import type {
   BorrowSample,
   EvidenceState,
@@ -106,7 +107,8 @@ export interface EvidenceBlockProps {
  *  holdings via CoinGecko, and the families with no approved source. Plain numbers with dates; no chart, no scale. */
 export function EvidenceBlock({ symbol, fetchEvidence = fetchSupplyEvidence, reloadKey = 0 }: EvidenceBlockProps) {
   const [data, setData] = useState<SupplyEvidenceResponse | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ error: Error; at: number } | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -115,19 +117,21 @@ export function EvidenceBlock({ symbol, fetchEvidence = fetchSupplyEvidence, rel
       setData(d);
       setFailure(null);
     }).catch((err: unknown) => {
-      const status = /-> (\d{3})/.exec(err instanceof Error ? err.message : String(err))?.[1];
-      if (live) setFailure(status ? `HTTP ${status}` : "request failed");
+      if (live) setFailure({ error: toError(err), at: Date.now() });
     });
     return () => {
       live = false;
     };
-  }, [symbol, fetchEvidence, reloadKey]);
+  }, [symbol, fetchEvidence, reloadKey, attempt]);
 
   return (
     <div data-testid="pt-evidence-block">
       <h5>Borrow and holdings</h5>
-      {failure && <p data-testid="pt-evidence-error">Supply evidence could not be updated: {failure}</p>}
-      {!data && !failure && <p>Loading supply evidence…</p>}
+      {failure && (
+        <BlockFailed block="Supply evidence" error={failure.error} at={failure.at} onRetry={() => setAttempt((n) => n + 1)}
+                     shownLoadedAt={data?.generated_at ?? null} testId="pt-evidence-error" />
+      )}
+      {!data && !failure && <BlockLoading block="Supply evidence" rows={2} testId="pt-evidence-loading" />}
       {data && (
         <>
           {data.borrow.map((b) => (

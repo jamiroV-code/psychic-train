@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
+import { toError } from "@/components/pair-trading/shared/BlockState";
 import { fetchScreen, type ScreenQuery } from "@/lib/api/pair-trading/screen";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import type { ScreenResponse } from "@/lib/types/pair-trading/screen";
@@ -10,12 +11,14 @@ import type { ScreenResponse } from "@/lib/types/pair-trading/screen";
 export interface ScreenState {
   /** The last response that loaded; kept (and dated) when a later request fails. */
   data: ScreenResponse | null;
-  error: string | null;
+  error: Error | null;
   failedAt: string | null;
   loading: boolean;
   /** Coins hidden with their own toggle (view state, not the URL; never changes `coverage`). */
   hidden: ReadonlySet<string>;
   toggle: (key: string) => void;
+  /** Sends the request again (the failure note's Retry). */
+  reload: () => void;
 }
 
 const ScreenContext = createContext<ScreenState | null>(null);
@@ -34,11 +37,12 @@ export function ScreenProvider({ children, fetchData = fetchScreen }: ScreenProv
   const universe = useUniverse();
   const { selection } = usePairSelection(universe.symbols);
   const [data, setData] = useState<ScreenResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const [failedAt, setFailedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const { dataVersion } = useLiveData();
+  const [attempt, setAttempt] = useState(0);
 
   const ready = universe.data !== null || universe.error !== null;
   const narr = useMemo(() => {
@@ -63,14 +67,14 @@ export function ScreenProvider({ children, fetchData = fetchScreen }: ScreenProv
       })
       .catch((err: unknown) => {
         if (!live) return;
-        setError(err instanceof Error ? err.message : String(err));
+        setError(toError(err));
         setFailedAt(new Date().toISOString());
       })
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-  }, [key, ready, fetchData, dataVersion]);
+  }, [key, ready, fetchData, dataVersion, attempt]);
 
   const toggle = useCallback((k: string) => {
     setHidden((prev) => {
@@ -81,8 +85,9 @@ export function ScreenProvider({ children, fetchData = fetchScreen }: ScreenProv
     });
   }, []);
 
-  const value = useMemo(() => ({ data, error, failedAt, loading, hidden, toggle }),
-    [data, error, failedAt, loading, hidden, toggle]);
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const value = useMemo(() => ({ data, error, failedAt, loading, hidden, toggle, reload }),
+    [data, error, failedAt, loading, hidden, toggle, reload]);
   return <ScreenContext.Provider value={value}>{children}</ScreenContext.Provider>;
 }
 

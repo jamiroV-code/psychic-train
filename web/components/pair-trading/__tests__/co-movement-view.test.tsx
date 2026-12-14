@@ -7,7 +7,9 @@ import { CoMoveProvider } from "@/components/pair-trading/co-movement/CoMoveProv
 import { ScreenProvider } from "@/components/pair-trading/screen/ScreenProvider";
 import { ScreenView } from "@/components/pair-trading/screen/ScreenView";
 import { cmResponse, cmRow, gridResponse, none } from "@/components/pair-trading/__tests__/co-movement-fixtures";
-import { FORBIDDEN_WORDS, forbiddenIn, identityResponse, universeResponse } from "@/components/pair-trading/__tests__/fixtures";
+import {
+  FORBIDDEN_WORDS, fetchError, forbiddenIn, identityResponse, shownText, universeResponse,
+} from "@/components/pair-trading/__tests__/fixtures";
 import type { CoMoveQuery } from "@/lib/api/pair-trading/co-movement";
 import type { CoMoveResponse } from "@/lib/types/pair-trading/co-movement";
 import type { ScreenResponse } from "@/lib/types/pair-trading/screen";
@@ -218,10 +220,17 @@ describe("co-movement columns, tab and drawer", () => {
     expect(screen.getByTestId("pt-cm-vols").textContent).toContain("BTC vol 7d 1.82%/day · 90d 2.41%/day");
   });
 
-  it("a failed co-movement request is shown with its time next to the list span", async () => {
-    renderPage(() => Promise.reject(new Error("API request failed: /x -> 422: Not shown: daily returns over 7 days.")));
-    expect((await screen.findByTestId("pt-cm-list-error")).textContent).toMatch(
-      /^Co-movement could not be loaded at .+ UTC: Not shown: daily returns over 7 days\.$/);
+  it("a refused co-movement request shows the server's own words next to the list span", async () => {
+    renderPage(() => Promise.reject(fetchError("http", "/api/pair-trading/screen/co-movement", 422,
+      "Not shown: daily returns over 7 days.")));
+    expect((await screen.findByTestId("pt-cm-list-error")).textContent).toBe("Not shown: daily returns over 7 days.");
+  });
+
+  it("a failed co-movement request is one plain note above the table", async () => {
+    renderPage(() => Promise.reject(fetchError("timeout", "/api/pair-trading/screen/co-movement")));
+    const note = await screen.findByTestId("pt-cm-list-error");
+    expect(shownText(note)).toContain("Co-movement did not load: the server did not answer within 10 s.");
+    expect(shownText(note)).not.toContain("/api/");
   });
 
   it("rendered copy has no forbidden or co-movement word", async () => {

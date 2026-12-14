@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fetchSupplyEvidence, fetchSupplyRevisions, fetchSupplyUnlocks } from "@/lib/api/pair-trading/supply";
 import { EvidenceBlock } from "@/components/pair-trading/supply/EvidenceBlock";
-import { VALUE_STATE_PHRASE, formatWhen, valueReason } from "@/lib/pair-trading/format-value-state";
+import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
+import { VALUE_STATE_PHRASE, valueReason } from "@/lib/pair-trading/format-value-state";
 import type { Sourced } from "@/lib/types/pair-trading/common";
 import type {
   CurationState,
@@ -160,7 +161,8 @@ export function SupplyBlock({ symbol, fetchUnlocks = fetchSupplyUnlocks, fetchRe
                               fetchEvidence = fetchSupplyEvidence, reloadKey = 0 }: SupplyBlockProps) {
   const [data, setData] = useState<SupplyUnlocksResponse | null>(null);
   const [revs, setRevs] = useState<SupplyRevisionsResponse | null>(null);
-  const [failure, setFailure] = useState<{ message: string; at: string } | null>(null);
+  const [failure, setFailure] = useState<{ error: Error; at: string } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const shown = useRef<string | null>(null);
 
   useEffect(() => {
@@ -170,10 +172,8 @@ export function SupplyBlock({ symbol, fetchUnlocks = fetchSupplyUnlocks, fetchRe
       setRevs(null);
       shown.current = symbol;
     }
-    // Only the HTTP status is shown: a browser's own fetch error text is not section copy.
     const fail = (err: unknown) => {
-      const status = /-> (\d{3})/.exec(err instanceof Error ? err.message : String(err))?.[1];
-      if (live) setFailure({ message: status ? `HTTP ${status}` : "request failed", at: new Date().toISOString() });
+      if (live) setFailure({ error: toError(err), at: new Date().toISOString() });
     };
     fetchUnlocks(symbol).then((d) => {
       if (!live) return;
@@ -184,18 +184,16 @@ export function SupplyBlock({ symbol, fetchUnlocks = fetchSupplyUnlocks, fetchRe
     return () => {
       live = false;
     };
-  }, [symbol, fetchUnlocks, fetchRevisions, reloadKey]);
+  }, [symbol, fetchUnlocks, fetchRevisions, reloadKey, attempt]);
 
   return (
     <section aria-label="Unlocks and supply" data-testid="pt-supply-block">
       <h4>Unlocks and supply</h4>
       {failure && (
-        <p data-testid="pt-supply-error">
-          Unlock data could not be updated at {formatWhen(failure.at)}: {failure.message}
-          {data ? ` (showing the data of ${formatWhen(data.generated_at)})` : ""}
-        </p>
+        <BlockFailed block="Unlock data" error={failure.error} at={failure.at} onRetry={() => setAttempt((n) => n + 1)}
+                     shownLoadedAt={data?.generated_at ?? null} testId="pt-supply-error" />
       )}
-      {!data && !failure && <p>Loading unlocks…</p>}
+      {!data && !failure && <BlockLoading block="Unlock data" testId="pt-supply-loading" />}
       {data && (
         <div data-testid="pt-supply-unlocks">
           <p data-testid="pt-supply-curation" data-reason={data.curation.reason}>

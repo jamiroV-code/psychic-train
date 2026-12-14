@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { ActivityTable } from "@/components/pair-trading/pair/ActivityTable";
@@ -10,8 +10,8 @@ import {
   EMPTY_TEXT, EVENTS_SENTENCE, TFS, fmtSignedPctDigits, headerLine, splitText, utc,
 } from "@/components/pair-trading/pair/pair-format";
 import { SinceAnchorBox } from "@/components/pair-trading/pair/SinceAnchorBox";
+import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
 import { fetchPair, fetchPairActivity, fetchPairContext } from "@/lib/api/pair-trading/pair";
-import { formatWhen } from "@/lib/pair-trading/format-value-state";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import type { PairActivityResponse, PairContextResponse, PairResponse } from "@/lib/types/pair-trading/pair";
 
@@ -25,35 +25,43 @@ const REAL: PairFetchers = { pair: fetchPair, activity: fetchPairActivity, conte
 
 interface Loaded<T> {
   data: T | null;
-  error: string | null;
+  error: Error | null;
   failedAt: string | null;
+  /** When the data shown was loaded (ms), so a later failure note dates it. */
+  loadedAt: number | null;
+  loading: boolean;
+  retry: () => void;
 }
 
 /** Loads one endpoint for `key`; a failed request keeps the last data and dates the failure. */
 function useLoad<T>(key: string | null, load: () => Promise<T>): Loaded<T> {
-  const [state, setState] = useState<Loaded<T>>({ data: null, error: null, failedAt: null });
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<Omit<Loaded<T>, "retry">>(
+    { data: null, error: null, failedAt: null, loadedAt: null, loading: false });
   useEffect(() => {
     if (key === null) return;
     let live = true;
+    setState((s) => ({ ...s, loading: true }));
     load()
-      .then((data) => live && setState({ data, error: null, failedAt: null }))
-      .catch((e: Error) => live && setState((s) => ({ ...s, error: e.message, failedAt: new Date().toISOString() })));
+      .then((data) => live && setState({ data, error: null, failedAt: null, loadedAt: Date.now(), loading: false }))
+      .catch((e: unknown) => live
+        && setState((s) => ({ ...s, error: toError(e), failedAt: new Date().toISOString(), loading: false })));
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  return state;
+  }, [key, attempt]);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  return { ...state, retry };
 }
 
-function ErrorNote({ s, what, testId }: { s: Loaded<unknown>; what: string; testId: string }) {
-  if (!s.error) return null;
-  return (
-    <p role="status" className="pt-meta" data-testid={testId}>
-      {what} could not be loaded ({formatWhen(s.failedAt)}): {s.error}
-      {s.data ? ". The last loaded data stays shown." : ""}
-    </p>
-  );
+/** A block's failure note (the last data stays under it, dated) or its skeleton while nothing is shown yet. */
+function LoadState({ s, what, testId }: { s: Loaded<unknown>; what: string; testId: string }) {
+  if (s.error) {
+    return <BlockFailed block={what} error={s.error} at={s.failedAt ?? Date.now()} onRetry={s.retry}
+                        shownLoadedAt={s.data ? s.loadedAt : null} testId={testId} />;
+  }
+  return !s.data && s.loading ? <BlockLoading block={what} testId={`${testId}-loading`} /> : null;
 }
 
 /** Pair view (Phase 04 Step E3): the chosen legs' ratio with gaps at real width, each leg since the anchor, the
@@ -103,7 +111,7 @@ export function PairView({ fetchers = REAL }: { fetchers?: PairFetchers }) {
           ))}
         </span>
       </div>
-      <ErrorNote s={pair} what="The pair" testId="pt-pair-error" />
+      <LoadState s={pair} what="The pair" testId="pt-pair-error" />
       {d && (
         <>
           <p className="pt-meta" data-testid="pt-pair-header">
@@ -143,7 +151,7 @@ export function PairView({ fetchers = REAL }: { fetchers?: PairFetchers }) {
           <SinceAnchorBox data={d} />
         </>
       )}
-      <ErrorNote s={context} what="The leg context" testId="pt-context-error" />
+      <LoadState s={context} what="The leg context" testId="pt-context-error" />
       {context.data && <ContextBlock data={context.data} />}
       {d && (
         <section className="pt-pair-box" aria-label="Ratio, last 48 hours">
@@ -169,7 +177,7 @@ export function PairView({ fetchers = REAL }: { fetchers?: PairFetchers }) {
           )}
         </section>
       )}
-      <ErrorNote s={activity} what="Trading activity" testId="pt-activity-error" />
+      <LoadState s={activity} what="Trading activity" testId="pt-activity-error" />
       {activity.data && <ActivityTable data={activity.data} />}
       <section className="pt-pair-box pt-pair-events" data-testid="pt-events" aria-label="Events in this window">
         <h3>Events in this window <span className="pt-pair-tag">Placeholder</span></h3>

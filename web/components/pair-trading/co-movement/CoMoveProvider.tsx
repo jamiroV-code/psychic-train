@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
+import { toError } from "@/components/pair-trading/shared/BlockState";
 import {
   fetchCoMovement,
   fetchCoMovementGrid,
@@ -14,13 +15,15 @@ import type { CoMoveGridResponse, CoMoveResponse } from "@/lib/types/pair-tradin
 
 export interface CoMoveState {
   data: CoMoveResponse | null;
-  error: string | null;
+  error: Error | null;
   failedAt: string | null;
   loading: boolean;
   /** Brushed rectangle of the scatter (view state, not the URL); filters the coin list. */
   brush: Brush | null;
   setBrush: (b: Brush | null) => void;
   fetchGrid: (symbol: string) => Promise<CoMoveGridResponse>;
+  /** Sends the request again (the failure note's Retry). */
+  reload: () => void;
 }
 
 const CoMoveContext = createContext<CoMoveState | null>(null);
@@ -40,11 +43,12 @@ export function CoMoveProvider({ children, fetchData = fetchCoMovement, fetchGri
   const universe = useUniverse();
   const { selection } = usePairSelection(universe.symbols);
   const [data, setData] = useState<CoMoveResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const [failedAt, setFailedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [brush, setBrush] = useState<Brush | null>(null);
   const { dataVersion } = useLiveData();
+  const [attempt, setAttempt] = useState(0);
 
   const ready = universe.data !== null || universe.error !== null;
   const narr = useMemo(() => {
@@ -70,17 +74,18 @@ export function CoMoveProvider({ children, fetchData = fetchCoMovement, fetchGri
       })
       .catch((err: unknown) => {
         if (!live) return;
-        setError(err instanceof Error ? err.message : String(err));
+        setError(toError(err));
         setFailedAt(new Date().toISOString());
       })
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-  }, [key, ready, fetchData, dataVersion]);
+  }, [key, ready, fetchData, dataVersion, attempt]);
 
-  const value = useMemo(() => ({ data, error, failedAt, loading, brush, setBrush, fetchGrid }),
-    [data, error, failedAt, loading, brush, fetchGrid]);
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const value = useMemo(() => ({ data, error, failedAt, loading, brush, setBrush, fetchGrid, reload }),
+    [data, error, failedAt, loading, brush, fetchGrid, reload]);
   return <CoMoveContext.Provider value={value}>{children}</CoMoveContext.Provider>;
 }
 

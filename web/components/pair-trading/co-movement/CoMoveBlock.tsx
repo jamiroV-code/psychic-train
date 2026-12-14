@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
+import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
 import { barsUsed, fmt2, fmtCorr, fmtVol, sparklinePaths, statePhrase } from "@/lib/pair-trading/co-movement";
 import { formatWhen } from "@/lib/pair-trading/format-value-state";
 import type { Sourced } from "@/lib/types/pair-trading/common";
@@ -22,24 +23,28 @@ export function CoMoveBlock({ symbol, fetchGrid }: {
   symbol: string; fetchGrid: (symbol: string) => Promise<CoMoveGridResponse>;
 }) {
   const [data, setData] = useState<CoMoveGridResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ error: Error; at: number } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     setData(null);
-    setError(null);
+    setFailure(null);
     fetchGrid(symbol)
       .then((d) => live && setData(d))
-      .catch((err: unknown) => live && setError(err instanceof Error ? err.message : String(err)));
+      .catch((err: unknown) => live && setFailure({ error: toError(err), at: Date.now() }));
     return () => {
       live = false;
     };
-  }, [symbol, fetchGrid]);
+  }, [symbol, fetchGrid, attempt]);
 
   return (
     <section aria-label="Co-movement with BTC" data-testid="pt-cm-block">
       <h4>Co-movement with BTC</h4>
-      {error && <p data-testid="pt-cm-block-error">Co-movement could not be loaded: {error}</p>}
-      {!data && !error && <p>Loading co-movement…</p>}
+      {failure && (
+        <BlockFailed block="Co-movement" error={failure.error} at={failure.at} onRetry={() => setAttempt((n) => n + 1)}
+                     testId="pt-cm-block-error" />
+      )}
+      {!data && !failure && <BlockLoading block="Co-movement" testId="pt-cm-block-loading" />}
       {data && (
         <>
           <table data-testid="pt-cm-grid" className="pt-table" style={{ borderCollapse: "collapse", margin: "6px 0" }}>

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useUniverseOptional } from "@/components/pair-trading/coins/UniverseProvider";
+import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
 import { CollectionStatus } from "@/components/pair-trading/status/CollectionStatus";
 import { ValueCell } from "@/components/pair-trading/ValueCell";
 import { reasonPhrase } from "@/lib/pair-trading/format-value-state";
@@ -15,27 +17,54 @@ export interface SectionStatusProps {
   fetchCollection?: () => Promise<CollectionResponse>;
 }
 
-/** List count and date, then one row per source with its state and dates (`/section`). */
+/** One line (UI spec 4.1): list count and date, identity registry, then the Sources and Collection disclosures.
+ *  Load order (5.3): `/section` starts once the view's first request (the coin list) has settled, and
+ *  `/collection` only when its disclosure opens. */
 export function SectionStatus({ fetchData = fetchSection, fetchCollection = fetchCollectionDefault }: SectionStatusProps) {
+  const universe = useUniverseOptional();
+  const ready = !universe || universe.data !== null || universe.error !== null;
   const [data, setData] = useState<SectionResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ error: Error; at: number } | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (!ready) return;
+    let live = true;
     fetchData()
-      .then(setData)
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
-  }, [fetchData]);
+      .then((d) => {
+        if (!live) return;
+        setData(d);
+        setFailure(null);
+      })
+      .catch((err: unknown) => live && setFailure({ error: toError(err), at: Date.now() }));
+    return () => {
+      live = false;
+    };
+  }, [fetchData, ready, attempt]);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
-  if (error) return <p data-testid="pt-section-error">Section status could not be loaded: {error}</p>;
-  if (!data) return <p>Loading section status…</p>;
+  if (!data) {
+    return (
+      <section aria-label="Section status" data-testid="pt-section-status-pending" className="pt-status">
+        {failure ? (
+          <BlockFailed block="Section status" error={failure.error} at={failure.at} onRetry={retry} testId="pt-section-error" />
+        ) : (
+          <BlockLoading block="Section status" rows={1} testId="pt-section-status-loading" />
+        )}
+      </section>
+    );
+  }
   const asOf = data.universe_as_of;
   return (
-    <section aria-label="Section status" data-testid="pt-section-status" className="pt-status">
-      <p>
+    <section aria-label="Section status" data-testid="pt-section-status" className="pt-status pt-status-line">
+      <span data-testid="pt-status-summary">
         <ValueCell value={data.eligible_count} testId="pt-count" />{" "}
         coins · list date <ValueCell value={asOf} testId="pt-list-date" />{" "}
         · identity registry {data.identity_status}
-      </p>
+      </span>
+      {failure && (
+        <BlockFailed block="Section status" error={failure.error} at={failure.at} onRetry={retry} testId="pt-section-error" />
+      )}
       <details>
         <summary>Sources ({data.sources.length})</summary>
         <div className="pt-table-scroll">

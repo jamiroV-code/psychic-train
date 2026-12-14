@@ -6,6 +6,7 @@ import { CoMoveView } from "@/components/pair-trading/co-movement/CoMoveView";
 import { Group, SegButton } from "@/components/pair-trading/screen/Segmented";
 import { ScreenChart } from "@/components/pair-trading/screen/ScreenChart";
 import { useScreen } from "@/components/pair-trading/screen/ScreenProvider";
+import { BlockFailed, BlockLoading, serverWords } from "@/components/pair-trading/shared/BlockState";
 import { VALUE_STATE_PHRASE, formatWhen, valueReason } from "@/lib/pair-trading/format-value-state";
 import {
   captionFor,
@@ -30,12 +31,6 @@ const ANCHORS = [
   { id: "month", label: "This month" },
 ] as const;
 const NO_BARS = new Set(["identity-unverified", "no-market-data-source", "not-collected-yet", "source-not-approved"]);
-
-/** "API request failed: /x -> 422: message" -> "message" (the server's plain words). */
-function plainError(msg: string): string {
-  const m = /-> \d{3}: (.*)$/.exec(msg);
-  return m ? m[1] : msg;
-}
 
 function labelsOf(data: ScreenResponse): Map<string, string> {
   return new Map(data.sources.map((s) => [s.source_id, s.label]));
@@ -175,7 +170,7 @@ export function ScreenView() {
   const { selection, update } = usePairSelection(universe.symbols);
   const screen = useScreen();
   if (!screen) return null;
-  const { data, error, failedAt, loading, hidden } = screen;
+  const { data, error, failedAt, loading, hidden, reload } = screen;
   const legs = { long: selection.long, short: selection.short };
   const tabs = (
     <div role="tablist" aria-label="Chart" data-testid="pt-chart-tabs" className="pt-tabs">
@@ -208,13 +203,16 @@ export function ScreenView() {
           {data.anchor_resolved.rounded && ` (${data.anchor_resolved.requested} rounded up to the next ${data.tf} bar)`}
         </p>
       )}
-      {error && (
+      {error && (serverWords(error) ? (
         <p role="status" data-testid="pt-screen-error" className="pt-meta">
-          {plainError(error)}
+          {serverWords(error)}
           {data ? ` Showing the chart loaded at ${formatWhen(data.generated_at)} (failed at ${formatWhen(failedAt)}).` : ""}
         </p>
-      )}
-      {!data && !error && <p className="pt-meta">{loading ? "Loading the chart…" : "No chart."}</p>}
+      ) : (
+        <BlockFailed block="The chart" error={error} at={failedAt ?? Date.now()} onRetry={reload}
+                     shownLoadedAt={data?.generated_at ?? null} testId="pt-screen-error" />
+      ))}
+      {!data && !error && (loading ? <BlockLoading block="The chart" testId="pt-screen-loading" /> : <p className="pt-meta">No chart.</p>)}
       {data && (
         <>
           <p data-testid="pt-counts" className="pt-meta">{countsLine(data, hidden)}</p>

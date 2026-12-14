@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { EvidenceBlock } from "@/components/pair-trading/supply/EvidenceBlock";
-import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
+import { fetchError, forbiddenIn, shownText } from "@/components/pair-trading/__tests__/fixtures";
 import type { BorrowSample, SupplyEvidenceResponse, TreasuryHolding } from "@/lib/types/pair-trading/supply";
 
 function borrow(over: Partial<BorrowSample> = {}): BorrowSample {
@@ -120,8 +120,11 @@ describe("EvidenceBlock", () => {
     expect(row.textContent).toContain("source unavailable · no earlier sample");
   });
 
-  it("shows only the HTTP status when the request fails", async () => {
-    render(<EvidenceBlock symbol="BTC" fetchEvidence={() => Promise.reject(new Error("API -> 503"))} />);
-    expect((await screen.findByTestId("pt-evidence-error")).textContent).toContain("HTTP 503");
+  it("a failed request reads in plain words; the status only in the technical details", async () => {
+    render(<EvidenceBlock symbol="BTC" fetchEvidence={() => Promise.reject(fetchError("http", "/api/pair-trading/supply/evidence", 503))} />);
+    const note = await screen.findByTestId("pt-evidence-error");
+    expect(shownText(note)).toContain("Supply evidence did not load: the server answered with an error.");
+    expect(shownText(note)).not.toContain("/api/");
+    expect(note.querySelector("details")?.textContent).toContain("503");
   });
 });
