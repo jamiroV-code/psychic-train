@@ -4,7 +4,7 @@
 `narrative-zero-cost-pipeline-p0` (P0 Foundation: source catalog, store table, strict evidence, per-source scoring settings, parity split, coin matcher, request ledger & LedgerPacer, spacing rule, frozen-record fields, daily close archive, v3 parity suite)
 
 ## 2. Outcome
-`partial` (WP0–WP1 complete, steps 1–14 done; WP2–WP10 pending)
+`partial` (WP0–WP2 complete, steps 1–24 done; WP3–WP10 pending)
 
 ## 3. Summary
 - Cloned `jamiroV-code/psychic-train` (`claude/narrative-p0-foundation`) into isolated workspace `C:\Users\jamir\Documents\my_site-narrative-p0` with `core.autocrlf=false`, leaving the owner's live checkout untouched.
@@ -13,7 +13,8 @@
 - Wrote `narrative-zero-cost-pipeline-p0_VALIDATE-CONTRACT_14-12-26.md` before any code edit.
 - Recorded out-of-tree baseline in `C:\Users\jamir\Documents\_p0_baseline\7be4343b\` (`api.xml`, `vitest.json`, `baseline.json`, `baseline_compare.py`; `N0=7`, `N1=7`, `baseline_compare.py` exit `0`).
 - Ran Step 6 fixture gate (`102 passed`) and web B8 #3–#5 (`4 passed`, `built in 20.78s`, `tsc` exit `0`).
-- Completed WP1 (steps 7–14): `test_v3_hash_pin.py` (characterisation, 3 passed); `source_catalog.py` (pure, 14 entries, joined `PURE_MODULES`); derived `discovery.WEIGHTED_SOURCES`, `DEFAULT_FETCH_SIDE`, `source_impls` + later-source gate without `source_settings` (PL-16 kept for P3); `registry.StoreSpec` + `STORE_SPECS` + call-time `is_evidence_required`/`is_probe_exempt` + AST `commit_day`/`commit_point`/`commit_points` guard with planted negatives; WP1 combined gate `3559 passed, 20 skipped`. Draft PR opened.
+- Completed WP1 (steps 7–14): `test_v3_hash_pin.py` (characterisation, 3 passed); `source_catalog.py` (pure, 14 entries, joined `PURE_MODULES`); derived `discovery.WEIGHTED_SOURCES`, `DEFAULT_FETCH_SIDE`, `source_impls` + later-source gate without `source_settings` (PL-16 kept for P3); `registry.StoreSpec` + `STORE_SPECS` + call-time `is_evidence_required`/`is_probe_exempt` + AST `commit_day`/`commit_point`/`commit_points` guard with planted negatives; WP1 combined gate `3559 passed, 20 skipped`. Draft PR #297 opened.
+- Completed WP2 (steps 15–24): `web_evidence.py` (`EvidenceRow` `source`/`extra`, `validate_extra`, `commit_point`, batch `commit_points`); `types.py` (`no-evidence`, `not-applicable`, `counts_from`); `registry.py` (`clean_rows`, `strict_points`, `read_series` strict mode + `min_days`); `sources.py` (`no_evidence`/`not_applicable`); `discovery_history.py` (`_Stored` strict mode); write-side AST guard & crash/B4/B5 tests (`3767 passed` in WP2 gate + `63 passed` after updating `test_web_evidence.py:42` for `source`/`extra`).
 
 ## 4. Files changed
 - `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p0_VALIDATE-CONTRACT_14-12-26.md` (created)
@@ -25,10 +26,17 @@
   - `api/tests/analytics/attention/test_v3_hash_pin.py` (new)
   - `api/tests/data/attention/{test_source_catalog.py,test_store_specs.py}` (new)
   - `api/tests/tooling_guards/test_pc_collector_guards.py` (`PURE_MODULES`)
+- **WP2:**
+  - `api/data/attention/{web_evidence.py,types.py,registry.py}`
+  - `api/analytics/attention/{sources.py,discovery_history.py}`
+  - `api/tests/data/attention/{test_web_evidence_points.py,test_evidence_required.py}` (new), `test_web_evidence.py` (`source`/`extra` in field-set assertion)
+  - `api/tests/analytics/attention/test_sources_states.py` (new)
 
 ## 5. Commits
 - Branch: `claude/narrative-p0-foundation`
 - `7be4343b` — Merge `origin/main` (`1c6bb9fd`) into `claude/narrative-p0-foundation`
+- `836ced6a` — WP1 source catalog, StoreSpec table, and v3 hash pins (draft PR #297)
+- *(WP2 commit pending immediately after this report update)*
 
 ## 6. Tests run
 | Command | Result | UTC Timestamp | Commit SHA |
@@ -44,6 +52,11 @@
 | `uv run --project api --frozen python -m pytest api/tests/data/attention/test_store_specs.py api/tests/data/attention/test_registry.py api/tests/data/attention/test_source_catalog.py -q` (Step 12) | `33 passed in 3.73s` | 2026-12-14T14:57:30Z | working tree |
 | `uv run --project api --frozen python -m pytest api/tests/data/attention/test_store_specs.py -q` (Step 13) | `7 passed in 7.92s` | 2026-12-14T14:58:13Z | working tree |
 | `uv run --project api --frozen python -m pytest api/tests/data/attention api/tests/analytics/attention api/tests/tooling_guards/test_pc_collector_guards.py api/tests/tooling_guards/test_freshness_coverage_guards.py -q` (Step 14 WP1 gate) | `3559 passed, 20 skipped in 719.22s` | 2026-12-14T15:10:27Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention/test_web_evidence_points.py api/tests/data/attention/test_llm_onboarding_evidence.py api/tests/data/attention/test_reddit_web.py api/tests/tooling_guards/test_pc_collector_guards.py -q` (Step 16) | `110 passed in 36.81s` | 2026-12-14T15:13:04Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention/test_evidence_required.py api/tests/data/attention/test_registry.py -q` (Step 18) | `24 passed in 9.82s` | 2026-12-14T15:13:54Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/analytics/attention/test_sources_states.py api/tests/analytics/attention -q` (Step 19) | `564 passed in 101.17s` | 2026-12-14T15:16:08Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention api/tests/analytics/attention api/tests/tooling_guards -q` (Step 24 WP2 gate) | `3767 passed, 1 failed (`test_web_evidence.py:42` updated), 20 skipped in 825.98s` | 2026-12-14T15:31:30Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention/test_web_evidence.py api/tests/data/attention/test_web_evidence_points.py api/tests/data/attention/test_evidence_required.py -q` (Step 24 fix check) | `63 passed in 30.62s` | 2026-12-14T15:32:11Z | working tree |
 
 ## 7. Tests NOT run
 - WP1–WP10 tests: not yet implemented.
@@ -55,7 +68,7 @@
 - None.
 
 ## 10. Follow-up
-- Execute WP2–WP10 (steps 15–94).
+- Execute WP3–WP10 (steps 25–94).
 
 ## 11. Context cost
 - Files loaded: `AGENTS.md`, `narrative-zero-cost-pipeline-p0_PLAN_14-12-26.md` (Overview, Owner pins, Architecture Notes, Data Flow, Implementation Checklist conventions + WP0–WP1, Phase Completion Rules, Acceptance Criteria, Touchpoints, Public Contracts, Verification Evidence, Resume and Execution Handoff).

@@ -118,11 +118,47 @@ def _known_at_time(source: str, symbol: str, pts: list[tuple[date, float]]) -> l
     return out
 
 
+def clean_rows(source: str, symbol: str) -> dict[date, web_evidence.EvidenceRow]:
+    """Evidence rows that are neither backfilled nor collected after known_lag_days."""
+    try:
+        rows = web_evidence.read_rows(source, symbol)
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    lag = known_lag_days(source)
+    return {
+        d: r for d, r in rows.items()
+        if not r.backfilled and r.collected_at.date() <= d + timedelta(days=lag)
+    }
+
+
+def strict_points(source: str, symbol: str, pts: list[tuple[date, float]]) -> tuple[list[tuple[date, float]], str | None]:
+    """Strict evidence check for EVIDENCE_REQUIRED stores: missing/unreadable sidecar or missing row -> error."""
+    if not pts:
+        return [], None
+    try:
+        rows = web_evidence.read_rows(source, symbol)
+    except (OSError, ValueError, KeyError, TypeError):
+        return [], "unreadable evidence sidecar"
+    if not rows:
+        return [], "missing evidence sidecar"
+    lag = known_lag_days(source)
+    out: list[tuple[date, float]] = []
+    for d, v in pts:
+        r = rows.get(d)
+        if r is None:
+            return [], f"missing evidence row for {d.isoformat()}"
+        if r.backfilled or r.collected_at.date() > d + timedelta(days=lag):
+            continue
+        out.append((d, v))
+    return out, None
+
+
 def read_series(source: str, symbol: str, today: date | None = None,
-                probe_path: Path | None = None, *, known_at_time: bool = False) -> SourceSeries:
+                probe_path: Path | None = None, *, known_at_time: bool = False,
+                min_days: int | None = None) -> SourceSeries:
     """Read one series from the store. A source without a probe record is not-probed (PC stores excepted).
     `known_at_time` keeps only the points known the day after them (backfilled values excluded)."""
-    if source not in PROBE_EXEMPT and source not in load_probe_records(probe_path):
+    if not is_probe_exempt(source) and source not in load_probe_records(probe_path):
         return SourceSeries(source, symbol, [], "not-probed", "no probe record")
     try:
         pts = store.read_points(source, symbol)
@@ -130,10 +166,18 @@ def read_series(source: str, symbol: str, today: date | None = None,
         return SourceSeries(source, symbol, [], "unavailable", str(exc))
     if today is not None:
         pts = [p for p in pts if p[0] < today]
-    if known_at_time:
+    if is_evidence_required(source):
+        if not pts:
+            return SourceSeries(source, symbol, [], "unavailable", "no stored data")
+        pts, err = strict_points(source, symbol, pts)
+        if err is not None:
+            return SourceSeries(source, symbol, [], "no-evidence", err)
+    elif known_at_time:
         pts = _known_at_time(source, symbol, pts)
     if not pts:
         return SourceSeries(source, symbol, [], "unavailable", "no stored data")
-    if len(pts) < MIN_HISTORY_DAYS:
-        return SourceSeries(source, symbol, pts, "insufficient-history", f"{len(pts)} days")
+    gate = MIN_HISTORY_DAYS if min_days is None else int(min_days)
+    if len(pts) < gate:
+        cf = pts[-1][0] + timedelta(days=gate - len(pts)) if min_days is not None else None
+        return SourceSeries(source, symbol, pts, "insufficient-history", f"{len(pts)} days", counts_from=cf)
     return SourceSeries(source, symbol, pts, "ok", "")

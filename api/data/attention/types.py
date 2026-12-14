@@ -5,7 +5,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
 
-State = Literal["ok", "unavailable", "insufficient-history", "no-article", "capped", "not-probed"]
+State = Literal["ok", "unavailable", "insufficient-history", "no-article", "capped", "not-probed",
+                "no-evidence", "not-applicable"]
 
 MIN_HISTORY_DAYS = 90
 
@@ -17,3 +18,4 @@ class SourceSeries:
     points: list[tuple[date, float]] = field(default_factory=list)
     state: State = "unavailable"
     reason: str = ""
+    counts_from: date | None = None

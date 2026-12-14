@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import math
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -35,17 +35,72 @@ class EvidenceRow:
     method: str
     collected_at: datetime
     backfilled: bool
+    source: str = ""
+    extra: dict = field(default_factory=dict)
 
     def to_json(self) -> dict:
         d = asdict(self)
         d["date"] = self.date.isoformat()
         d["collected_at"] = self.collected_at.isoformat()
+        if not self.source:
+            d.pop("source", None)
+        if not self.extra:
+            d.pop("extra", None)
         return d
 
     @classmethod
     def from_json(cls, d: dict) -> EvidenceRow:
-        return cls(**{**d, "date": date.fromisoformat(d["date"]),
-                      "collected_at": datetime.fromisoformat(d["collected_at"])})
+        return cls(**{
+            **d,
+            "date": date.fromisoformat(d["date"]),
+            "collected_at": datetime.fromisoformat(d["collected_at"]),
+            "source": d.get("source", ""),
+            "extra": dict(d.get("extra") or {}),
+        })
+
+
+_HEX16_RE = re.compile(r"^[0-9a-f]{16}$")
+_FORBIDDEN_EXTRA_SUBSTRINGS = ("author", "user", "name", "text")
+_ALLOWED_EXTRA_KEYS = frozenset({"window_end_utc", "counted", "voice_sketch", "provider"})
+
+
+def validate_extra(extra: dict | None) -> dict:
+    if extra is None:
+        return {}
+    if not isinstance(extra, dict):
+        raise ValueError("extra must be a dict")
+    out: dict = {}
+    for k, v in extra.items():
+        if not isinstance(k, str):
+            raise ValueError("extra keys must be strings")
+        low = k.lower()
+        if any(bad in low for bad in _FORBIDDEN_EXTRA_SUBSTRINGS):
+            raise ValueError(f"forbidden extra key: {k!r}")
+        if k not in _ALLOWED_EXTRA_KEYS:
+            raise ValueError(f"unknown extra key: {k!r}")
+        if k == "window_end_utc":
+            if not isinstance(v, str):
+                raise ValueError("window_end_utc must be an ISO UTC string")
+            datetime.fromisoformat(v)
+            out[k] = v
+        elif k == "counted":
+            if not isinstance(v, bool):
+                raise ValueError("counted must be a bool")
+            out[k] = v
+        elif k == "voice_sketch":
+            if (
+                not isinstance(v, list)
+                or len(v) > 16
+                or any(not isinstance(h, str) or not _HEX16_RE.fullmatch(h) for h in v)
+                or len(set(v)) != len(v)
+            ):
+                raise ValueError("voice_sketch must be a list of up to 16 distinct 16-hex strings")
+            out[k] = list(v)
+        elif k == "provider":
+            if not isinstance(v, str) or len(v) > 40:
+                raise ValueError("provider must be a string up to 40 chars")
+            out[k] = v
+    return out
 
 
 def evidence_path(source: str, symbol: str) -> Path:
@@ -101,3 +156,52 @@ def commit_day(source: str, symbol: str, day: date, result: density.DayResult | 
     path.parent.mkdir(parents=True, exist_ok=True)
     cache._atomic_write_json({"rows": [rows[d].to_json() for d in sorted(rows)]}, path)
     return _write_value(source, symbol, day, value, now)
+
+
+def commit_points(source: str, symbol: str, rows, *, now: datetime, method: str, positive: bool = False) -> int:
+    """Batch-commit completed coin-days and evidence rows (first write wins). Returns days written."""
+    existing = read_rows(source, symbol)
+    stored = {d for d, _ in store.read_points(source, symbol)}
+    new_rows: dict[date, EvidenceRow] = {}
+    to_write: list[tuple[date, float]] = []
+    seen_days: set[date] = set()
+    for day, value, backfilled, provider, extra in rows:
+        if day in seen_days or not density.storable(day, now):
+            continue
+        seen_days.add(day)
+        if day in existing:
+            if day not in stored and _storable_value(existing[day].value) and (not positive or existing[day].value > 0):
+                to_write.append((day, float(existing[day].value)))
+            continue
+        if day in stored or not _storable_value(value) or (positive and float(value) <= 0):
+            continue
+        clean_extra = validate_extra(extra)
+        prov = str(provider or "")
+        val = float(value)
+        new_rows[day] = EvidenceRow(
+            day, val, 1, 0.0, False, False, False, method, now, bool(backfilled),
+            source=prov, extra=clean_extra,
+        )
+        to_write.append((day, val))
+    if new_rows:
+        merged = {**existing, **new_rows}
+        path = evidence_path(source, symbol)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        cache._atomic_write_json({"rows": [merged[d].to_json() for d in sorted(merged)]}, path)
+    if not to_write:
+        return 0
+    if len(to_write) == 1:
+        d, v = to_write[0]
+        return 1 if _write_value(source, symbol, d, v, now) else 0
+    series = SourceSeries(source, symbol.upper(), to_write)
+    return store.write_series(series, today=now.astimezone(timezone.utc).date())
+
+
+def commit_point(source: str, symbol: str, day: date, value: float, *, now: datetime, method: str,
+                 backfilled: bool = False, provider: str = "", extra: dict | None = None,
+                 positive: bool = False) -> bool:
+    """Store one completed non-density coin-day and its evidence row (first write wins)."""
+    return commit_points(
+        source, symbol, [(day, value, backfilled, provider, extra)],
+        now=now, method=method, positive=positive,
+    ) == 1
