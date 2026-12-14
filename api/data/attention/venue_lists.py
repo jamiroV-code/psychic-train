@@ -28,7 +28,7 @@ from api.data.attention import tradeable_markets as tm
 from api.data.attention import venue_client
 from api.data.pair_trading import budget, sources
 
-USD_QUOTES = ("FDUSD", "USDT", "USDC", "USD")
+USD_QUOTES = ("FDUSD", "USDT", "USDC", "BUSD", "TUSD", "USD")
 USED_WEIGHT_HEADER = "X-MBX-USED-WEIGHT-1M"
 
 WEIGHTS: dict[tuple[str, str], int] = {

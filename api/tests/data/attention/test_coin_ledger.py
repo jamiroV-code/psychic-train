@@ -63,6 +63,10 @@ def test_drop_and_return_restarts_the_count():
     assert (e["state"], e["consecutive_top100"]) == ("watching", 0)
     led = run([snap(11, {"newc": 50})], run(days))
     assert led["coins"]["newc"]["state"] == "member" and led["coins"]["newc"]["consecutive_top100"] == 1
+    # Too many out-of-band / absent days inside the window block promotion and keep consecutive_top100 restarted
+    blocked = [snap(d, {"newc": 50}) for d in range(9)] + [snap(9, {"newc": 105}), snap(10, {}), snap(11, {"newc": 50})]
+    b = run(blocked)["coins"]["newc"]
+    assert (b["state"], b["consecutive_top100"]) == ("watching", 1)
 
 
 def test_missing_snapshot_day_is_neutral():

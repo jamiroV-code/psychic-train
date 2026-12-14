@@ -4,7 +4,7 @@
 `narrative-onboarding-followup-b` (Slice B: rolling probation, enrichment while watching, one card with Approve All, three tradeability venues, point-in-time record, enforce parity)
 
 ## 2. Outcome
-`review` (WP0–WP7 steps 1–61 complete; awaiting independent review & CI green before Step 62 merge)
+`done` (WP0–WP7 complete; independent review findings RA-1..RA-5 and RB-1..RB-5 fixed; awaiting CI on new head SHA before Step 62 merge)
 
 ## 3. Summary
 - Cloned `jamiroV-code/psychic-train` (`claude/narrative-onboarding-followup-b`) into an isolated workspace (`C:\Users\jamir\Documents\my_site-narrative-onboarding-b`) with `core.autocrlf=false`, leaving the owner's live checkout untouched.
@@ -17,7 +17,7 @@
 - Completed WP4 (steps 28–35): `coingecko_attention.py` `extras`/`retries`/`pacer`; `defillama.saved_choice()`; `_run_classify` per-day retry cap & overlay skip; `pair_trading_identity_probe.py` `acquire_timeout_s` & inner-loop stop check; new `api/data/attention/enrichment_probe.py`; `_run_enrichment` in `refresh_attention.py`.
 - Completed WP5 (steps 36–50): `"pair"` kind in `llm_onboarding_store.py`; `PASS_STAGES` + `"backlog"`, `K.PAIR_DELIVERY`, `backlog()` stage, `slots_used()`, `class_pending` in `llm_onboarding_record.py` & `llm_onboarding_run.py`; unified card, 4-button grid, class-confirm/exclude row, `PAIR_REASONS`, `/requeue` for `pair`, single-merge `Runner.class_metadata_change`/`apply_class`, atomic Approve All & single-entry `_shadow` in `llm_onboarding_telegram.py` & `llm_onboarding_run.py`; new `llm_onboarding_gates.py`, `/status` gates block in `llm_onboarding_status.py`, lazy weekly gate & exit digest lines in `telegram_notifier.py`.
 - Completed WP6 (steps 51–57): `onboarding_store.read_ledger_cached()` and 24h inactive collector/backfill hook in `collector.py` (one warning per job run); `universe_pit.py` (`PIT_SCHEMA`, `build`, `write`, `bad_days`, `missing_days`), `cache._atomic_to_parquet(..., schema=None)`, and `_run_pit` in `refresh_attention.py`; enforce parity tests (`test_universe_parity.py`, `test_universe_classes.py`); `venue_lists`/`enrichment`/`pit` steps and enrichment-only `PAIR_TRADING_COINGECKO_DEMO_KEY` scoping in `deploy/run-attention-refresh.ps1` and `deploy/README.md`.
-- Completed WP7 (steps 58–61): guard suites & web B8 checks passed; OA-01/OA-02 wording checks; `all-context.md` & `all-tests.md` updated; fixed `api/tests/routers/test_discovery.py:140` for 3 venues (`bybit` added in WP3); full `api/` pytest suite passed (`8651 passed, 34 skipped, 14 deselected`).
+- Fixed all 10 actionable independent review findings (`RA-1`..`RA-5`, `RB-1`..`RB-5`; `RB-6` accepted no-action): restored `test_coin_delivery_outcome_follows_the_deliver_key` (`RA-1`), added static Demo-key plumbing guards (`RB-1`), added `pd.read_parquet` assertions for all-null/zero-row PIT days (`RB-2`), validated resolved `onboarding_settings` defaults (`RA-2`), added blocked-promotion restart case in `test_coin_ledger.py` (`RA-3`), required `PAIR_IDENTITY` in `apply_decision` pair branch (`RA-4`), guarded exit cursor advance on sent message content (`RA-5`), scoped `overlay_excluded` to `use_ledger=True` (`RB-3`), clamped `_run_classify` `retry_after_cap` to remaining budget (`RB-4`), and added `BUSD`/`TUSD` to `USD_QUOTES` (`RB-5`).
 
 ## 4. Files changed
 - `process/features/narrative-mindshare/active/narrative-onboarding-followup_08-12-26/narrative-onboarding-followup-b_VALIDATE-CONTRACT_14-12-26.md` (created)
@@ -67,7 +67,8 @@
 - `760a1669` — WP4 enrichment probe, CoinGecko extras, DefiLlama saved_choice, probe deadline
 - `fb145743` — WP5 pair backlog, unified card, approve-all, gates and exit digest
 - `67e82052` — WP6 collector 24h inactive hook, PIT record, enforce parity, launcher steps
-- *(WP7 commit pending immediately after this report update)*
+- `755e9c96` — WP7 context docs, 3-venue discovery test fix, and full api/ gate report
+- *(review-fix commit pending immediately after this report update)*
 
 ## 6. Tests run
 | Command | Result | UTC Timestamp | Commit SHA |
@@ -100,6 +101,8 @@
 | `pnpm --filter web test -- lib/__tests__/freshness-coverage-guard.test.ts` + `build:islands` + `tsc --noEmit` (Step 61 B8 #3–#5) | `4 passed`, `built in 19.60s`, exit 0 | 2026-12-14T02:14:30Z | `67e82052` |
 | `uv run --project api --frozen python -m pytest api/tests/routers/test_discovery.py -q` (CI fix verification) | `16 passed in 8.14s` | 2026-12-14T03:30:20Z | working tree |
 | `uv run --project api --frozen python -m pytest api/ -q` (Step 61 full api/ suite) | `8651 passed, 34 skipped, 14 deselected in 6535.38s` | 2026-12-14T05:19:29Z | working tree |
+| Touched review-fix test files + B8 #2 guard suites (`test_llm_onboarding_run.py`, `test_attention_refresh_deploy_shape.py`, `test_onboarding_settings.py`, `test_coin_ledger.py`, `test_telegram_notifier.py`, `test_refresh_attention.py`, `test_venue_lists.py`, B8 #2 guards) | `304 passed` (with `test_universe_pit.py` + `test_discovery.py` fixed & rerun below) | 2026-12-14T11:48:21Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention/test_universe_pit.py api/tests/routers/test_discovery.py -q` (post-review fix) | `32 passed in 11.17s` | 2026-12-14T11:49:21Z | working tree |
 
 ## 7. Tests NOT run
 - Live owner checks OH-03 to OH-05 (Step 64): owner-run on PC after deploy and one bot restart.
@@ -112,10 +115,10 @@
 - No other code deviations; no forbidden files touched.
 
 ## 9. Blockers
-- **Independent review requested (Step 61):** Stopping at `review` until the owner brings the independent review findings back and CI turns green on the pushed head SHA.
+- None (independent review complete and all findings fixed; waiting for CI on the new head SHA before Step 62 merge).
 
 ## 10. Follow-up
-- Fix any independent review findings, verify all Step 62 merge gates (non-draft, CI green on exact head SHA, review complete, mergeable, no overlapping open PR), and merge PR #294.
+- Verify CI green on the new head SHA, then merge PR #294 under Step 62 and verify CI on the merge SHA.
 - Owner-applied post-merge: restart `mysite-narrative-bot` once after `sync-main` (Step 63) and run live checks OH-03 to OH-05 (Step 64).
 
 ## 11. Context cost

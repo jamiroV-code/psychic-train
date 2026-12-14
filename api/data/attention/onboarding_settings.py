@@ -79,13 +79,14 @@ def validate(doc) -> Settings:
             v = doc[k]
             if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
                 raise ValueError(f"coin onboarding settings: {k} must be a whole number from {lo} to {hi}")
-            if k in ("probation_hits", "probation_span_days") and v > doc["probation_days"]:
-                raise ValueError(f"coin onboarding settings: {k} must be at most probation_days ({doc['probation_days']})")
-            if k == "probation_rank" and v > doc["exit_band_rank"]:
-                raise ValueError(f"coin onboarding settings: {k} must be at most exit_band_rank ({doc['exit_band_rank']})")
             opt_ints[k] = v
         else:
             opt_ints[k] = default
+        resolved = opt_ints[k]
+        if k in ("probation_hits", "probation_span_days") and resolved > doc["probation_days"]:
+            raise ValueError(f"coin onboarding settings: {k} must be at most probation_days ({doc['probation_days']})")
+        if k == "probation_rank" and resolved > doc["exit_band_rank"]:
+            raise ValueError(f"coin onboarding settings: {k} must be at most exit_band_rank ({doc['exit_band_rank']})")
     for k, (lo, hi) in FLOAT_KEYS.items():
         v = doc[k]
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:

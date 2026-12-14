@@ -1110,14 +1110,12 @@ class Runner:
             return self._finish(rec, ov.apply_all(changes))
         if kind == "pair":
             pi_doc, notes = self.pair_identity_change(rec)
-            changes: dict[str, dict] = {}
-            if pi_doc is not None:
-                changes[ov.PAIR_IDENTITY] = pi_doc
+            if pi_doc is None:
+                return self._fail(rec, "no verified pair identity rows to apply")
+            changes: dict[str, dict] = {ov.PAIR_IDENTITY: pi_doc}
             meta_doc = self.class_metadata_change(rec, include_enrichment=True)
             if meta_doc is not None:
                 changes[ov.COIN_METADATA] = meta_doc
-            if not changes:
-                return self._fail(rec, "no verified pair identity rows to apply")
             if mode != "live":
                 return self._shadow(rec, changes, notes)
             return self._finish(rec, ov.apply_all(changes), notes)

@@ -100,3 +100,10 @@ def test_required_key_set_is_exact_and_unknown_key_still_refused(tmp_path):
     with pytest.raises(ValueError, match="unknown keys"):
         os_.load(p)
 
+
+def test_resolved_optional_defaults_are_checked_against_probation_days(tmp_path):
+    p = tmp_path / "s.json"
+    p.write_text(json.dumps({**shipped(), "probation_days": 5}))
+    with pytest.raises(ValueError, match="probation_hits"):
+        os_.load(p)
+

@@ -173,3 +173,16 @@ def test_onboarding_route_reads_fixture_without_network(isolated_cache, monkeypa
     assert payload["coins"][0]["days_in_top100"] == 4
     assert payload["coins"][0]["class"] == "unknown"
     assert onboarding_store.ledger_path().read_bytes() == before
+
+
+def test_eligibility_with_use_ledger_false_ignores_overlay_exclusions(isolated_cache, tmp_path, monkeypatch):
+    from api.analytics.attention import discovery as disc_mod
+    from api.data.attention import coin_class
+
+    monkeypatch.setattr(router_mod, "utc_today", lambda: TODAY)
+    world(tmp_path, monkeypatch, {"AAA": 5e7}, cats={"ai": ["AAA"]})
+    monkeypatch.setattr(coin_class, "overlay_classes", lambda: {"AAA": ("stablecoin", "excluded")})
+    cfg = disc_mod.load_config()
+    rows, _ = disc_mod.load_universe_rows()
+    assert "AAA" not in disc_mod.eligibility(cfg, rows, use_ledger=True).eligible
+    assert "AAA" in disc_mod.eligibility(cfg, rows, use_ledger=False).eligible

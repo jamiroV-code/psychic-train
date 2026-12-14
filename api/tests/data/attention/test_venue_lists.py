@@ -256,6 +256,14 @@ def test_truncated_list_below_min_symbols_reads_failed():
     assert loaded["bybit"].state == "failed"
 
 
+def test_busd_and_tusd_quotes_strip_cleanly_before_usd():
+    from api.data.attention import venue_lists as vl
+
+    assert vl._strip_usd_quote("ETHBUSD") == "ETH"
+    assert vl._strip_usd_quote("BTCBUSD") == "BTC"
+    assert vl._strip_usd_quote("SOLTUSD") == "SOL"
+
+
 def test_the_budget_rows_for_the_venue_list_hosts_record_the_owner_approval():
     raw = json.loads(budget.DEFAULT_SHARES_PATH.read_text(encoding="utf-8"))
     for host, expected in (("fapi.binance.com", (240, 60, "weight")),

@@ -275,13 +275,6 @@ def test_coin_delivery_outcome_follows_the_deliver_key():
     }
     assert "deliver:not_proposed" not in K.COIN_DELIVERY
 
-
-def test_pair_delivery_is_a_separate_map_and_coin_delivery_keeps_its_five_entries():
-    from api.data.attention.llm_onboarding_record import K
-
-    assert len(K.COIN_DELIVERY) == 5
-    assert K.PAIR_DELIVERY == {"deliver:pair_new": "coin:pair_sent"}
-
     def _run_one_coin(r, *, due_future: bool = False):
         f.approve_definitions("layer-1", "defi")
         f.write_ledger({f.CID: f.ledger_entry(f.SYM)})
@@ -348,6 +341,13 @@ def test_pair_delivery_is_a_separate_map_and_coin_delivery_keeps_its_five_entrie
     res6 = PassResult()
     assert not r5.deliver(st.load(rec5["id"]), res=res6)
     assert res6.delivery[rec5["id"]] == "deliver:not_proposed"
+
+
+def test_pair_delivery_is_a_separate_map_and_coin_delivery_keeps_its_five_entries():
+    from api.data.attention.llm_onboarding_record import K
+
+    assert len(K.COIN_DELIVERY) == 5
+    assert K.PAIR_DELIVERY == {"deliver:pair_new": "coin:pair_sent"}
 
 
 def test_skip_branch_map_each_branch_forced_once(monkeypatch):

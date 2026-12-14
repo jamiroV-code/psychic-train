@@ -601,9 +601,13 @@ def _run_classify(symbols, client, today, sleep) -> str:
         if remaining <= 0:
             continue
         retry_n = max(0, remaining - 1)
-        detail, st = coingecko_attention.fetch_coin_detail(cid, client=client, sleep=sleep, retries=retry_n)
+        retry_cap = max(0.0, min(coingecko_attention.RETRY_AFTER_CAP_SECONDS, deadline - _clock()))
+        detail, st = coingecko_attention.fetch_coin_detail(
+            cid, client=client, sleep=sleep, retries=retry_n, retry_after_cap=retry_cap
+        )
         prices, pst = (None, "skipped") if detail is None else coingecko_attention.fetch_price_stats(
-            cid, client=client, sleep=sleep, retries=retry_n)
+            cid, client=client, sleep=sleep, retries=retry_n, retry_after_cap=retry_cap
+        )
         if "capped" in (st, pst):
             coins[cid]["class_evidence"] = onboarding_store.sanitize(
                 {**ev_prev, "tries": tries_today + remaining, "tries_day": day}

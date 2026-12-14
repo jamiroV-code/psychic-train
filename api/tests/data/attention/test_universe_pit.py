@@ -237,6 +237,8 @@ def test_an_all_null_day_keeps_the_pinned_types():
     s0 = pq.read_schema(universe_pit.pit_path("2026-12-13"))
     assert s0.field("narrative_ids").type == pa.list_(pa.string())
     assert s0.field("rank").type == pa.int32()
+    back0 = pd.read_parquet(universe_pit.pit_path("2026-12-13"))
+    assert len(back0) == 0 and set(back0.columns) == set(universe_pit.COLUMNS)
 
     # All nullable columns null
     staged = [{"coin_id": "x1", "symbol": "XXX", "rank": None, "class": None}]
@@ -247,3 +249,8 @@ def test_an_all_null_day_keeps_the_pinned_types():
     assert s1.field("class").type == pa.string()
     assert s1.field("probation_hits").type == pa.int32()
     assert s1.field("tradeable_venues").type == pa.list_(pa.string())
+    back1 = pd.read_parquet(universe_pit.pit_path(TODAY))
+    assert len(back1) == 1
+    row = back1.iloc[0]
+    assert pd.isna(row["rank"]) and pd.isna(row["class"]) and pd.isna(row["probation_hits"])
+    assert list(row["narrative_ids"]) == [] and list(row["tradeable_venues"]) == []

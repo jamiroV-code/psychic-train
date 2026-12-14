@@ -742,6 +742,7 @@ class TelegramNotifier:
 
         gate_line = _gate_line()
         exit_line_txt, self._last_digest_exit_day = _exit_line()
+        self._last_digest_exit_line = exit_line_txt
 
         def _assemble_digest(*, include_idle_pt: bool) -> str:
             budget_parts = [
@@ -827,12 +828,13 @@ class TelegramNotifier:
             return {"sent": False, "reason": "not_configured"}
 
         self._last_digest_exit_day: str | None = None
+        self._last_digest_exit_line: str | None = None
         msg = self.build_digest_message(now_utc=now)
         res = self.send_text(msg)
         if not res["sent"]:
             return res
 
-        if self._last_digest_exit_day:
+        if self._last_digest_exit_day and self._last_digest_exit_line and self._last_digest_exit_line in msg:
             try:
                 from api.data.attention import llm_onboarding_gates as gates_mod
 

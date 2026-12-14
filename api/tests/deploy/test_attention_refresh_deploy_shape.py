@@ -272,3 +272,17 @@ def test_dry_run_prints_set_or_not_set_for_the_demo_key_never_the_value(tmp_path
     assert proc_unset.returncode == 0, proc_unset.stdout + proc_unset.stderr
     assert "Demo key variable = not set" in proc_unset.stdout
 
+
+def test_demo_key_static_plumbing_is_enrichment_only_never_logged_and_cleared():
+    code = _code("run-attention-refresh.ps1")
+    step_env_hits = [ln for ln in code.splitlines() if "$stepEnv" in ln and "PAIR_TRADING_COINGECKO_DEMO_KEY" in ln]
+    assert len(step_env_hits) == 1
+    assert re.search(r"elseif\s*\(\$s\.Name\s*-eq\s*'enrichment'[^)]*\$demoKey", code)
+    for ln in code.splitlines():
+        if "Write-Host" in ln or "Write-MySiteLog" in ln:
+            if "$demoKey" in ln:
+                assert "IsNullOrWhiteSpace($demoKey)" in ln, ln
+    assert "$demoKey = $null" in code
+    assert code.index("foreach ($s in $steps) {") < code.index("$demoKey = $null")
+    assert code.index("$demoKey = $null") < code.index("Invoke-AttentionStep -Name 'verify'")
+

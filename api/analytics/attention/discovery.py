@@ -458,8 +458,11 @@ def eligibility(cfg: dict, rows: list[dict], venues=None, today: date | None = N
     led, mode, probation, band, probation_rank = _onboarding_view(use_ledger, rules)
     if led and mode == "enforce":
         rows = [*rows, *_band_rows(rows, led, band)]
-    ov_excl = {s: v for s, (v, k) in coin_class.overlay_classes().items()
-               if k == "excluded" and v in universe_classes.CLASS_REASON}
+    ov_excl = (
+        {s: v for s, (v, k) in coin_class.overlay_classes().items()
+         if k == "excluded" and v in universe_classes.CLASS_REASON}
+        if use_ledger else {}
+    )
     return universe_classes.build(rows, rules, venues, today, ledger=led, mode=mode,
                                   probation_days=probation, probation_rank=probation_rank, overlay_excluded=ov_excl)
 
