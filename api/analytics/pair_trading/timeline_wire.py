@@ -327,10 +327,13 @@ def _tagged(snap: IndexSnapshot, code: int | None) -> np.ndarray:
 def project(snap: IndexSnapshot, pos: np.ndarray, *, row_lut: np.ndarray, legs: tuple[int | None, int | None],
             tf: str, span_h: int | None, asof_ms: int | None) -> dict:
     """The frozen stub columns for one response. Only `row`, `inside_bar`, `both_legs`, `in_span` and the sizes
-    depend on the query; the snapshot's intrinsic bits pass through unchanged (T1a-16)."""
+    depend on the query; the snapshot's intrinsic bits pass through unchanged (T1a-16). `inside_1h`, `inside_4h` and
+    `inside_1d` (Slice 2, D2-4) are set by the `inside_bar` rule for every tier, whatever `tf` the request names."""
     start, end, prec = snap.start_ms[pos], snap.end_ms[pos], snap.prec[pos]
     flags = snap.iflags[pos].astype(np.int64)
     flags |= np.where((prec == 0) & (start % BAR_MS[tf] != 0), STUB_FLAGS["inside_bar"], 0)
+    for tier, ms in BAR_MS.items():
+        flags |= np.where((prec == 0) & (start % ms != 0), STUB_FLAGS[f"inside_{tier}"], 0)
     if legs[0] is not None and legs[1] is not None:
         both = np.isin(pos, _tagged(snap, legs[0])) & np.isin(pos, _tagged(snap, legs[1]))
         flags |= np.where(both, STUB_FLAGS["both_legs"], 0)

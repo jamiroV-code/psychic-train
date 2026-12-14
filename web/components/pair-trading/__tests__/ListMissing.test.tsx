@@ -47,7 +47,7 @@ describe("coin list missing (R-6)", () => {
     }));
     const idle = () => new Promise<never>(() => undefined);
     render(<TimelineSection fetchTimeline={() => Promise.resolve(data.timeline)} fetchEvents={idle} fetchLedger={idle}
-                            fetchConditions={idle} />);
+                            fetchContext={idle} />);
     await screen.findByTestId("pt-tl-lanes");
     expect(screen.getByTestId("pt-tl-coin-list").textContent).toBe("Coin list not collected yet: no coin rows.");
   });

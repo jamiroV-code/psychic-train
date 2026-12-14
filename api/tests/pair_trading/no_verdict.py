@@ -24,6 +24,7 @@ from api.models.pair_trading.conditions import (AggregatePricesResponse, Conditi
 from api.models.pair_trading.headlines import HeadlinesResponse                                     # Phase 05a
 from api.models.pair_trading.timeline import EvidenceResponse, TimelineResponseV2                  # Phase 07
 from api.models.pair_trading.timeline import LedgerPage, TimelineEventsResponse                    # Slice 1a
+from api.models.pair_trading.timeline import ContextSeriesResponse                                  # Slice 2
 
 FIELD_WORDS = ("sentiment", "score", "rank", "signal", "verdict", "rating", "confidence", "bullish", "bearish",
                "recommend", "suggest", "pick", "leader", "laggard", "outperform", "importance", "pressure",
@@ -107,6 +108,12 @@ SEEDED_REQUESTS += (("/api/pair-trading/timeline/events", {"ids": "shiba-inu:x"}
                     ("/api/pair-trading/timeline/events", {"ids": "filecoin:team-cliff,quant-network:qnt-cliff"}),
                     ("/api/pair-trading/timeline/ledger", {}))                                    # Slice 1a
 SOURCE_TEXT_FIELDS |= {("TimelineEventV2", "title"), ("TimelineEventV2", "url")}      # Slice 1a: v1 detail words
+SECTION_MODELS += (ContextSeriesResponse,)                                                          # Slice 2
+_CONTEXT_ALL = ("pair-ratio,leg-changes,spread-standardized,btc-vs-average,share-above-average,corr,vol-ratio,"
+                "volume-relative,hedge-ratio")
+SEEDED_REQUESTS += (("/api/pair-trading/timeline/context",                                          # Slice 2
+                     {"channels": _CONTEXT_ALL, "tf": "1h", "tile": "2026-W47", "long": "SHIB", "short": "PEPE"}),
+                    ("/api/pair-trading/timeline/context", {"channels": _CONTEXT_ALL, "tf": "1d", "tile": "2026-Q4"}))
 # Response headers the section sends (Slice 1a): checked against the word lists like any computed value.
 RESPONSE_HEADERS = ("server-timing", "timing-allow-origin")
 
@@ -114,9 +121,11 @@ RESPONSE_HEADERS = ("server-timing", "timing-allow-origin")
 # "Past data only; not a forecast." is rendered copy, never a payload value, so "forecast" is not listed here.
 COMOVE_WORDS = ("decoupl", "decorrelat", "alpha", "opportunit", "strong", "weak", "will move", "likely")
 COMOVE_MODELS: tuple[type[BaseModel], ...] = (CoMoveResponse, CoMoveRow, CoMoveGridResponse,
-                                               PairContextResponse)                # Phase 04
+                                               PairContextResponse,                # Phase 04
+                                               ContextSeriesResponse)              # Slice 2: L1b is co-movement
 COMOVE_PATHS = ("/api/pair-trading/screen/co-movement", "/api/pair-trading/screen/co-movement/grid",
-                "/api/pair-trading/pair/context")                                   # Phase 04
+                "/api/pair-trading/pair/context",                                   # Phase 04
+                "/api/pair-trading/timeline/context")                               # Slice 2
 
 
 def comove_schema_problems(schemas: dict[str, dict]) -> list[str]:
