@@ -528,7 +528,10 @@ None. All 17 SPEC questions are answered and nothing here changes an owner answe
 
 ## Validate Contract
 
-Status: PENDING
+Status: CONDITIONAL
+Date: 14-12-26
+date: 2026-12-14
+generated-by: outer-pvl
 Date: 14-12-26
 date: 2026-12-14
 generated-by: plan-agent
@@ -576,9 +579,26 @@ What This Coverage Does NOT Prove:
 
 Gate: PENDING (PVL not run)
 
+Parallel strategy: parallel-subagents (two validators: A scoring and matcher, B ledger, evidence, spacing, frozen record and close archive). Three outer cycles in `results-p0.tsv`: 30, 10 and 7 findings, FAIL-level 8, 0 and 0, all applied (r2 to r4).
+
+What This Coverage Does NOT Prove: no code exists yet; no test was run in VALIDATE; no provider or exchange is reached by any test; matcher speed (H-02), the first close-archive coverage and the 07:40 launcher run are proven only by the owner checks OH-P0-01 to OH-P0-03 after deploy; the r4 fixes were checked by the orchestrator, not a fourth cycle.
+
+Gate: CONDITIONAL (concerns noted, user accepted)
+Accepted by: user (the owner), 14-12-26 12:54 UTC, asking for the worker briefing after the acceptance card for r4. Accepted concerns: the r4 fixes were not re-validated by a fourth cycle; live behaviour is provable only by the owner checks.
+
+## Autonomous Goal Block
+
+SESSION GOAL: Implement P0 (Foundation) of the zero-cost narrative pipeline exactly as this plan specifies: WP0 to WP10, steps 1 to 94 (with 32a), on `claude/narrative-p0-foundation` with one PR.
+Charter + umbrella plan: the program SPEC in this folder; P1 to P5 are later phases.
+Autonomy: EXECUTE is authorized by the WORKER envelope `narrative-zero-cost-pipeline-p0_REF_14-12-26.md` after the owner's acceptance on 14-12-26. Draft PR after WP1, ready after WP10 gates, merge only under the step 92 gates and after the owner brings back the independent review. No deploy, deletion or spend.
+Hard stop conditions/safety constraints: no edit to `api/data/discovery.json`; no v3 number, record or API payload change; no push to main, no force-push; no live provider call from tests; no secrets; never touch the owner's live checkout (D-37); $0; 2 fix cycles per failing gate, same failure twice stops; stop at `review` on any doubt.
+Next phase: EXECUTE (the owner's Gemini agent), WP0 first.
+Validate contract: outer PVL, two validators, three cycles, Gate CONDITIONAL accepted 14-12-26.
+Execute start: not started.
+
 ## Resume and Execution Handoff
 
-- **Last completed step:** none. PLAN r1 written 14-12-26 and fixed to r2 after the first PVL pass (see the Revision header); no code exists.
+- **Last completed step:** none (PLAN accepted 14-12-26; EXECUTE by the worker envelope `narrative-zero-cost-pipeline-p0_REF_14-12-26.md`, base main 1c6bb9fd).
 - **Next:** PVL (vc-validate-agent, sonnet) on this file, then the owner's gate, then a WORKER envelope as a session's first message (CLAUDE.md roles; first line exactly `ROLE: WORKER`, the file `narrative-zero-cost-pipeline-p0_REF_<date>.md` in this folder). The owner's builder is a Gemini agent, as for slices A and B. The same envelope may instead be "ENTER EXECUTE MODE for process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p0_PLAN_14-12-26.md" in a RIPER-5 planner session. The plan validator is `node .claude/skills/vc-generate-plan/scripts/validate-plan-artifact.mjs --strict <plan>`.
 - **Before EXECUTE starts:** slice B is merged to `main` (the base of this plan is the slice B head); the owner has the exact P-10 command of Pin 4 (step 5); the baseline of step 3 is run on the PC from a worktree.
 - **Process rules for EXECUTE:** commits only on `claude/narrative-p0-foundation` with one PR, never on main; never touch the owner's live checkout or run `scripts/pc-sync/sync-main.ps1` (D-37); no live probe by an agent (D-32); $0; no secrets in files, commits, prompts or logs; two fix cycles per failing gate and the same failure twice stops; stop at `review` on any doubt. Merge only after the step 92 gates are evidenced.
