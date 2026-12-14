@@ -3,3 +3,4 @@ iteration	timestamp	gaps_found	fail_count	concern_count	applied	saturation_statu
 0	2026-12-14T23:33:00Z	TBD	0	0	0	ACTIVE	baseline	PLAN-P1a r1 (8dbc4a85); outer PVL, two validators
 1	2026-12-14T23:43:23Z	34	5	15	34	ACTIVE	fix	A BLOCKED (A1-1..A1-5 FAIL), B CONDITIONAL; r2 fix pass
 2	2026-12-14T23:48:06Z	15	0	4	15	ACTIVE	fix	A CONDITIONAL (A2-1..A2-3 CONCERN, 5 NIT), B CONDITIONAL (B2-1 CONCERN, 6 NIT); r3 fix pass by the planning thread
+3	2026-12-14T23:49:13Z	3	0	0	3	SATURATED	pass	one validator over the r3 diff: Gate PASS, 3 nits (C3-1..C3-3) fixed in r4
