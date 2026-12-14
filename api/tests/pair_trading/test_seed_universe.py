@@ -86,3 +86,33 @@ def test_guard_refuses_the_real_cache_root(monkeypatch):
 def test_guard_accepts_disposable_paths(isolated_cache, monkeypatch):
     monkeypatch.setenv("SCREENER_CACHE_ROOT", str(isolated_cache))
     assert runner._guard() == isolated_cache.resolve()
+
+
+def test_the_probe_and_seeds_read_the_committed_registry_only(isolated_cache, monkeypatch):
+    from api.scripts.pair_trading_seed import collection as coll_seed
+    from api.scripts.pair_trading_seed import pair as pair_seed
+    from api.scripts.pair_trading_seed import screen as screen_seed
+    from api.scripts.pair_trading_seed import universe as uni_seed
+
+    seen: list[tuple[str, bool]] = []
+    real_load = identity.load_registry
+
+    def spy_load(rows=None, *, overlay=True):
+        seen.append(("load", overlay))
+        return real_load(rows, overlay=overlay)
+
+    monkeypatch.setattr(identity, "load_registry", spy_load)
+    facts = {"universe": uni_seed.seed(TODAY)}
+    assert any(v is False for _, v in seen)
+    seen.clear()
+    coll_seed._registries()
+    assert seen == [("load", False)]
+    import pandas as pd
+    seen.clear()
+    screen_seed._registries(pd.Timestamp(TODAY))
+    assert seen == [("load", False)]
+    seen.clear()
+    pair_seed._identity()
+    assert seen == [("load", False)]
+    assert facts["universe"]["count"] > 0
+

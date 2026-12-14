@@ -82,7 +82,7 @@ context-changelog.md (history).
 | charting work | `all-context.md`, architecture.md | `process/features/charting-indicators/_GUIDE.md` |
 | pair / cointegration work | `all-context.md` | `process/features/cointegration-screener/_GUIDE.md` |
 | regime or cycle work | `all-context.md` | `process/features/cycle-regime/_GUIDE.md` |
-| narrative / mindshare work | `all-context.md`, `data-sources/all-data-sources.md` | `process/features/narrative-mindshare/_GUIDE.md`; slice A live-fix modules `llm_onboarding_{record,clock,status}.py`, `venue_{classifier,status,client}.py`, pass record `state/last_daily_pass.json`, venue status `attention/_status/spot_volume_last_run.json` (`venue_status`) |
+| narrative / mindshare work | `all-context.md`, `data-sources/all-data-sources.md` | `process/features/narrative-mindshare/_GUIDE.md`; slice A modules `llm_onboarding_{record,clock,status}.py`, `venue_{classifier,status,client}.py`, pass record `state/last_daily_pass.json`, venue status `attention/_status/spot_volume_last_run.json`; slice B modules `venue_lists.py`, `enrichment_probe.py`, `universe_pit.py`, `llm_onboarding_gates.py`, approved files `coin_metadata.json` & `pair_identity.json` (4 MB cap), `enrichment.json`, PIT folder `attention/universe_pit/`, launcher steps `venue_lists`, `enrichment`, `pit` |
 | creating a new plan | `all-context.md`, `planning/all-planning.md` | the example PRD that matches the plan size |
 | testing or verification | `all-context.md`, operating-instructions.md | `tests/all-tests.md` |
 | fresh checkout to populated cache / manual refresh runbook | `all-context.md` | `api/scripts/BOOTSTRAP.md` |

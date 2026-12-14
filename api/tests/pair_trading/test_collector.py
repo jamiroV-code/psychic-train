@@ -537,3 +537,226 @@ def test_a_missing_demo_key_is_checked_hourly_and_does_not_mask_errors(monkeypat
     doc = collector_heartbeat.read()
     assert doc["last_error"]["message"].startswith("bars-1m: sweep failed")
     assert doc["last_notice"]["message"].startswith("identity-probe-weekly: Demo key missing")
+
+
+def test_collected_sources_matches_the_series_predicate(monkeypatch, tmp_path):
+    from api.data.pair_trading import identity, sources
+
+    rows = sources.load()
+    cs = collector.collected_sources(rows)
+    assert "hyperliquid-perp" not in cs
+    for sid in cs:
+        assert sid in collector.DEFAULT_FETCHERS
+        assert rows[sid].family == "bars"
+        assert sources.permits(sid, "collect", rows)
+    # Every source id returned by series("bars") is in collected_sources()
+    for _cid, sid, _m in collector.series("bars"):
+        assert sid in cs
+
+
+# --- WP6 Step 51: 24h inactive collector hook (AC-B3, AC-B4, OT-18) -------------------------------------------------
+
+def _ledger_entry(sym: str, state: str = "member", inactive_since: str | None = None) -> dict:
+    return {
+        "symbol": sym,
+        "state": state,
+        "class": "normal",
+        "class_source": "auto",
+        "class_evidence": {},
+        "seeded": False,
+        "consecutive_top100": 14,
+        "consecutive_outside120": 14 if state == "inactive" else 0,
+        "first_seen": "2026-01-01",
+        "updated": "2026-11-18",
+        "last_in_top100": "2026-11-01",
+        "last_in_top120": "2026-11-01",
+        "inactive_since": inactive_since,
+        "resolver": {},
+    }
+
+
+def test_a_coin_inactive_for_more_than_24_hours_is_skipped_by_series(tmp_path, monkeypatch, isolated_cache):
+    from api.data.attention import onboarding_store
+
+    install(tmp_path, monkeypatch)
+    onboarding_store.write_ledger({
+        "rule_version": 2,
+        "coins": {"bitcoin": _ledger_entry("BTC", "inactive", "2026-11-17T00:00:00Z")},
+    })
+    got = collector.series("bars", now=datetime(2026, 11, 18, 0, 1, tzinfo=timezone.utc))
+    assert all(cid != "bitcoin" for cid, _, _ in got)
+    assert any(cid == "usdc-coin-fixture" for cid, _, _ in got)
+
+
+def test_a_coin_inactive_for_less_than_24_hours_is_still_collected(tmp_path, monkeypatch, isolated_cache):
+    from api.data.attention import onboarding_store
+
+    install(tmp_path, monkeypatch)
+    onboarding_store.write_ledger({
+        "rule_version": 2,
+        "coins": {"bitcoin": _ledger_entry("BTC", "inactive", "2026-11-17T12:00:00Z")},
+    })
+    got = collector.series("bars", now=datetime(2026, 11, 18, 11, 59, tzinfo=timezone.utc))
+    assert any(cid == "bitcoin" for cid, _, _ in got)
+
+
+def test_a_returned_coin_resumes(tmp_path, monkeypatch, isolated_cache):
+    from api.data.attention import onboarding_store
+
+    install(tmp_path, monkeypatch)
+    onboarding_store.write_ledger({
+        "rule_version": 2,
+        "coins": {"bitcoin": _ledger_entry("BTC", "watching", None)},
+    })
+    got = collector.series("bars", now=datetime(2026, 11, 18, 12, 0, tzinfo=timezone.utc))
+    assert any(cid == "bitcoin" for cid, _, _ in got)
+
+
+def test_a_coin_absent_from_the_ledger_keeps_collecting(tmp_path, monkeypatch, isolated_cache):
+    from api.data.attention import onboarding_store
+
+    install(tmp_path, monkeypatch)
+    onboarding_store.write_ledger({"rule_version": 2, "coins": {}})
+    got = collector.series("bars", now=datetime(2026, 11, 18, 12, 0, tzinfo=timezone.utc))
+    assert any(cid == "bitcoin" for cid, _, _ in got)
+
+
+def test_an_unreadable_or_missing_ledger_collects_everything_and_reports_the_read_failure(
+    tmp_path, monkeypatch, isolated_cache, caplog
+):
+    import logging
+    from api.data.attention import onboarding_store
+
+    install(tmp_path, monkeypatch)
+    p = onboarding_store.ledger_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("{corrupt", encoding="utf-8")
+    collector._LEDGER_FAIL_LOGGED = False
+    caplog.set_level(logging.WARNING)
+    got = collector.series("bars", now=datetime(2026, 11, 18, 12, 0, tzinfo=timezone.utc))
+    assert any(cid == "bitcoin" for cid, _, _ in got)
+    assert any("ledger" in r.message.lower() for r in caplog.records)
+
+
+def test_conversion_references_are_never_skipped(tmp_path, monkeypatch, isolated_cache):
+    from api.data.attention import onboarding_store
+
+    onboarding_store.write_ledger({
+        "rule_version": 2,
+        "coins": {"usdt-usd": _ledger_entry("USDT", "inactive", "2026-01-01T00:00:00Z")},
+    })
+    got = collector.series("conversion", now=datetime(2026, 11, 18, 12, 0, tzinfo=timezone.utc))
+    assert len(got) >= 1
+
+
+def test_the_ledger_read_is_stat_cached(tmp_path, monkeypatch, isolated_cache):
+    from api.data.attention import onboarding_store
+
+    onboarding_store.write_ledger({"rule_version": 2, "coins": {}})
+    calls = []
+    orig = onboarding_store.read_ledger
+
+    def counting():
+        calls.append(1)
+        return orig()
+
+    monkeypatch.setattr(onboarding_store, "read_ledger", counting)
+    onboarding_store._LEDGER_CACHE = None
+    doc1, st1 = onboarding_store.read_ledger_cached()
+    doc2, st2 = onboarding_store.read_ledger_cached()
+    assert st1 == "ok" and st2 == "ok" and doc1 == doc2 and len(calls) == 1
+
+
+def test_a_ledger_read_failure_logs_one_line_per_job_run_and_the_flag_resets_for_the_next_run(
+    tmp_path, monkeypatch, isolated_cache, caplog
+):
+    import logging
+    from api.data.attention import onboarding_store
+
+    install(tmp_path, monkeypatch)
+    p = onboarding_store.ledger_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("{corrupt", encoding="utf-8")
+    caplog.set_level(logging.WARNING)
+
+    def ok_fetch(market, interval, start, end, *, now, ctx):
+        return FetchResult([], "ok", "", 1)
+
+    ctx = _ctx(Clock(DAY0 + timedelta(hours=1)), Ledger(), {"binance-spot": ok_fetch, "bybit-spot": ok_fetch})
+    # First sweep: even if series() is called multiple times inside, only one warning
+    collector._sweep("1h", "bars")(ctx)
+    collector.series("bars", now=ctx.now())
+    first_count = sum(1 for r in caplog.records if "ledger" in r.message.lower())
+    assert first_count == 1
+    # Second sweep resets the flag and logs a second warning
+    collector._sweep("1h", "bars")(ctx)
+    second_count = sum(1 for r in caplog.records if "ledger" in r.message.lower())
+    assert second_count == 2
+
+
+def test_an_overlay_coin_is_collected_at_the_next_sweep(tmp_path, monkeypatch, isolated_cache):
+    from api.data.attention import llm_onboarding_overlay as ov
+    from api.data.pair_trading import identity
+
+    install(tmp_path, monkeypatch)
+    monkeypatch.delenv(identity.ENV, raising=False)
+    monkeypatch.setattr(identity, "DEFAULT_PATH", tmp_path / "identity-bars.json")
+    monkeypatch.setattr(ov, "ROOT_OVERRIDE", tmp_path / "llm_ov")
+    ov.reset_caches()
+    doc = ov.empty(ov.PAIR_IDENTITY)
+    doc["entries"] = {
+        "newcoin-1": {
+            "symbol": "NEWC",
+            "proposal_id": "rec-newc-1",
+            "decided_at": "2026-11-18T00:00:00Z",
+            "markets": [
+                {
+                    "source_id": "binance-spot",
+                    "market": "NEWCUSDT",
+                    "kind": "spot",
+                    "quote": "USDT",
+                    "multiplier": 1,
+                    "status": "verified",
+                    "evidence": {"method": "venue-field", "ref": "rule-1", "checked_at": "2026-11-18"},
+                    "listing_start": {"date": "2026-11-01", "at": None, "basis": "venue-onboard-field"},
+                    "valid_from": None,
+                    "valid_to": None,
+                    "flags": [],
+                }
+            ],
+        }
+    }
+    res = ov.apply_all({ov.PAIR_IDENTITY: doc})
+    assert res.ok, res.error
+    seen = []
+
+    def ok_fetch(market, interval, start, end, *, now, ctx):
+        seen.append(market.market)
+        return FetchResult([], "ok", "", 1)
+
+    ctx = _ctx(Clock(DAY0 + timedelta(hours=1)), Ledger(), {"binance-spot": ok_fetch, "bybit-spot": ok_fetch})
+    collector._sweep("1h", "bars")(ctx)
+    assert "NEWCUSDT" in seen
+
+
+def test_a_coin_inactive_for_more_than_24_hours_is_also_skipped_by_backfill(tmp_path, monkeypatch, isolated_cache):
+    from api.data.attention import onboarding_store
+
+    install(tmp_path, monkeypatch)
+    onboarding_store.write_ledger({
+        "rule_version": 2,
+        "coins": {"bitcoin": _ledger_entry("BTC", "inactive", "2026-11-17T00:00:00Z")},
+    })
+    seen = []
+
+    def ok_fetch(market, interval, start, end, *, now, ctx):
+        seen.append(market.market)
+        return FetchResult([], "ok", "", 1)
+
+    ctx = _ctx(Clock(DAY0 + timedelta(days=2)), Ledger(), {"binance-spot": ok_fetch, "bybit-spot": ok_fetch})
+    ctx.first_bars[("bitcoin", "binance-spot", "BTCUSDT", "1h")] = pd.Timestamp(DAY0 + timedelta(days=1))
+    ctx.first_bars[("usdc-coin-fixture", "bybit-spot", "UCXUSDC", "1h")] = pd.Timestamp(DAY0 + timedelta(days=1))
+    collector._backfill(ctx)
+    assert "BTCUSDT" not in seen and "UCXUSDC" in seen
+
+

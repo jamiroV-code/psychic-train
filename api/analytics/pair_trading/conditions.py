@@ -357,7 +357,7 @@ def build_conditions(tf: str | None, now: datetime, *,
         raise ConditionsInputError(f"Interval {tf!r} is not one of {', '.join(TFS)}.")
     pu = universe if universe is not None else universe_data.load(pd.Timestamp(now).date())
     key = ("conditions", tf, anchors.newest_close(tf, now), anchors.newest_close("1d", now), pu.as_of,
-           tuple(c.coin_id for c in pu.coins), str(cache.cache_root()), str(identity.path()), str(sources.path()))
+           tuple(c.coin_id for c in pu.coins), str(cache.cache_root()), identity.registry_stamp(), str(sources.path()))
     return cached(key, tuple(dict.fromkeys((tf, *BTC_INTERVALS))), lambda: _compute(tf, pu, now))
 
 

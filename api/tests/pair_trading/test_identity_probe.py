@@ -762,3 +762,18 @@ def test_a_keyless_401_stops_with_the_status_not_a_key_rejection(registry, isola
     doc = json.loads((_run(rec) / "proposal.json").read_text())
     assert doc["stopped"] == "api.coingecko.com answered 403"
     assert len([c for c in rec.calls if c.startswith("api.coingecko.com")]) == 1
+
+
+def test_the_probe_and_seeds_read_the_committed_registry_only(registry, isolated_cache, monkeypatch):
+    seen_overlay: list[bool] = []
+    real_load = identity.load_registry
+
+    def spy_load(rows=None, *, overlay=True):
+        seen_overlay.append(overlay)
+        return real_load(rows, overlay=overlay)
+
+    monkeypatch.setattr(identity, "load_registry", spy_load)
+    rec = Recorder()
+    _run(rec)
+    assert seen_overlay and all(v is False for v in seen_overlay)
+

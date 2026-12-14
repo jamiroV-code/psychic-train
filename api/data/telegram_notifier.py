@@ -724,6 +724,26 @@ class TelegramNotifier:
 
         stuck_line = _narrative_stuck_line()
 
+        def _gate_line() -> str | None:
+            try:
+                from api.data.attention import llm_onboarding_gates as gates_mod
+
+                return gates_mod.weekly_gate_line(now)
+            except Exception:  # noqa: BLE001 - digest never fails if gate module is unavailable
+                return None
+
+        def _exit_line() -> tuple[str | None, str | None]:
+            try:
+                from api.data.attention import llm_onboarding_gates as gates_mod
+
+                return gates_mod.exit_line(now)
+            except Exception:  # noqa: BLE001 - digest never fails if gate module is unavailable
+                return None, None
+
+        gate_line = _gate_line()
+        exit_line_txt, self._last_digest_exit_day = _exit_line()
+        self._last_digest_exit_line = exit_line_txt
+
         def _assemble_digest(*, include_idle_pt: bool) -> str:
             budget_parts = [
                 f"{b['budget_key']}:{b['used_units']}/{b['max_units']}@{b['unlock_at_utc']}"
@@ -766,6 +786,10 @@ class TelegramNotifier:
             ])
             if stuck_line:
                 lines.append(stuck_line)
+            if gate_line:
+                lines.append(gate_line)
+            if exit_line_txt:
+                lines.append(exit_line_txt)
             return redact_secrets("\n".join(lines), bot_token=token, chat_id=chat_id)
 
         text = _assemble_digest(include_idle_pt=True)
@@ -803,10 +827,20 @@ class TelegramNotifier:
         if not self.configured:
             return {"sent": False, "reason": "not_configured"}
 
+        self._last_digest_exit_day: str | None = None
+        self._last_digest_exit_line: str | None = None
         msg = self.build_digest_message(now_utc=now)
         res = self.send_text(msg)
         if not res["sent"]:
             return res
+
+        if self._last_digest_exit_day and self._last_digest_exit_line and self._last_digest_exit_line in msg:
+            try:
+                from api.data.attention import llm_onboarding_gates as gates_mod
+
+                gates_mod.mark_exit_announced(self._last_digest_exit_day)
+            except Exception:  # noqa: BLE001 - cursor update never fails digest delivery
+                pass
 
         with self.store.write_tx() as conn:
             row = conn.execute(

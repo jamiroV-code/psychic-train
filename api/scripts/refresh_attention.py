@@ -12,7 +12,7 @@ import random
 import re
 import sys
 import time
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -34,7 +34,7 @@ DEFAULT_SYMBOLS = ("BTC", "ETH")
 # Volume and Trends are opt-in (--sources): they reach ccxt/pytrends, and are not-probed until G.
 # T223: `ledger` follows `universe` (it reads today's snapshot) and never decides the exit code (see main()).
 DEFAULT_SOURCES = ("wikipedia", "coingecko", "universe", "ledger", "signals")
-LEDGER_EVENTS = ("entered", "joined", "inactive", "returned", "removed")
+LEDGER_EVENTS = ("entered", "joined", "inactive", "returned", "dropped")
 # Consecutive rate-limited series after which the rest of a source is skipped (no more requests).
 CIRCUIT_BREAKER_AFTER = 5
 # Soft wall-clock per opt-in source (workflow step timeout is 8 min): stop cleanly, keep what was fetched.
@@ -152,16 +152,16 @@ def _collect_guarded(symbols, fetch, source: str, *, budget: float | None = None
     return out
 
 
-def _band_member_ids() -> set[str]:
-    """Coin ids the onboarding ledger holds as `member`; empty when there is no usable ledger."""
+def _band_tracked_ids() -> set[str]:
+    """Coin ids the onboarding ledger holds as `watching` or `member`; empty when there is no usable ledger."""
     led, _ = onboarding_store.read_ledger()
-    return {cid for cid, e in led["coins"].items() if e["state"] == "member"} if led else set()
+    return {cid for cid, e in led["coins"].items() if e["state"] in ("watching", "member")} if led else set()
 
 
 def _universe_rows() -> list[dict]:
     """Rows of the latest universe snapshot minus stablecoins and wrapped coins; [] when there is no snapshot.
-    T223 cap: rank 1-100 plus ledger members at rank 101 to the exit band, so the 120-row snapshot does not add
-    20 coins to every provider call. Rows without a rank (snapshots older than T223) are all kept."""
+    T223/Slice B cap: rank 1-100 plus watching and member coins at rank 101 to the exit band, so the 120-row
+    snapshot does not add 20 untracked coins to every provider call. Rows without a rank are all kept."""
     snap = universe_store.read_latest()
     rows = snap.get("coins") if snap else None
     if not isinstance(rows, list):
@@ -169,7 +169,7 @@ def _universe_rows() -> list[dict]:
     skip = coingecko_attention.STABLECOIN_SYMBOLS | coingecko_attention.WRAPPED_SYMBOLS
     settings, _ = onboarding_settings.safe_load()
     band = settings.exit_band_rank if settings else coin_ledger.TOP
-    members: set[str] | None = None
+    tracked: set[str] | None = None
     out = []
     for r in rows:
         if not (isinstance(r, dict) and r.get("symbol") and str(r["symbol"]).upper() not in skip):
@@ -178,8 +178,8 @@ def _universe_rows() -> list[dict]:
         if isinstance(rank, int) and not isinstance(rank, bool) and rank > coin_ledger.TOP:
             if rank > band:
                 continue
-            members = _band_member_ids() if members is None else members
-            if r.get("id") not in members:
+            tracked = _band_tracked_ids() if tracked is None else tracked
+            if r.get("id") not in tracked:
                 continue
         out.append(r)
     return out
@@ -514,17 +514,38 @@ def _run_ledger(symbols, client, today, sleep) -> str:
         if lost:
             print("ledger: warning re-seeded, probation progress lost", file=sys.stderr)
         return f"ok seeded {len(res.ledger['coins'])}"
-    res = coin_ledger.advance(led, snap, settings)
-    if res.status == "same-date":
+    migrated = False
+    mig_events: list[tuple[str, str]] = []
+    mig_dropped: list[dict] = []
+    working = led
+    if led.get("rule_version") != coin_ledger.RULE_VERSION:
+        last_adv = led.get("last_advanced_date")
+        before = (date.fromisoformat(day) + timedelta(days=1)).isoformat() if (
+            isinstance(last_adv, str) and last_adv >= day
+        ) else day
+        mig = coin_ledger.migrate(led, universe_store.read_all(), settings, before=before)
+        working, mig_events, mig_dropped = mig.ledger, mig.events, mig.dropped
+        migrated = True
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    res = coin_ledger.advance(working, snap, settings, stamp=stamp)
+    if res.status == "same-date" and not migrated:
         return "ok same-date, nothing changed"
-    onboarding_store.write_ledger(res.ledger)
-    coins = res.ledger["coins"]
+    final_led = working if res.status == "same-date" else res.ledger
+    all_events = [*mig_events, *res.events]
+    all_dropped = [*mig_dropped, *res.dropped]
+    if all_dropped:
+        from api.data.attention import universe_pit
+        universe_pit.stage_dropped(day, all_dropped)
+    onboarding_store.write_ledger(final_led)
+    coins = final_led["coins"]
     onboarding_store.append_log(day, [
         {"source": "ledger", "action": ev, "coin_id": cid,
-         "symbol": coins.get(cid, led["coins"].get(cid, {})).get("symbol")} for ev, cid in res.events])
+         "symbol": coins.get(cid, led["coins"].get(cid, {})).get("symbol")} for ev, cid in all_events])
     from api.data.attention import narrative_proposals
-    narrative_proposals.refresh(res.ledger)
-    counts = {k: sum(1 for ev, _ in res.events if ev == k) for k in LEDGER_EVENTS}
+    narrative_proposals.refresh(final_led)
+    if res.status == "same-date" and migrated:
+        return "ok migrated, same-date"
+    counts = {k: sum(1 for ev, _ in all_events if ev == k) for k in LEDGER_EVENTS}
     return "ok advanced" + "".join(f", {k} {n}" for k, n in counts.items() if n)
 
 
@@ -561,21 +582,37 @@ def _run_classify(symbols, client, today, sleep) -> str:
                         "coin_id": cid, "symbol": e["symbol"], "class": restored[0],
                         "previous": {"class": e["class"], "class_source": e["class_source"]}})
             e.update({"class": restored[0], "class_source": restored[1], "class_evidence": {}, "updated": day})
+    ov_cls = coin_class.overlay_classes()
     todo = sorted((cid for cid, e in coins.items() if e["class"] == "unknown" and e["class_source"] == "auto"
-                   and e["state"] in ("watching", "member")),
+                   and e["symbol"] not in ov_cls and e["state"] in ("watching", "member")),
                   key=lambda c: (coins[c]["state"] != "watching", str(coins[c]["class_evidence"].get("checked") or ""), c))
     tried = known = 0
     stopped = False
+    dirty = False
     deadline = _clock() + ONBOARDING_TIME_BUDGET_S
     budget_stop = False
     for cid in todo[:settings.classify_max_coins_per_run]:
         if _clock() >= deadline:
             budget_stop = True
             break
-        detail, st = coingecko_attention.fetch_coin_detail(cid, client=client, sleep=sleep)
+        ev_prev = coins[cid].get("class_evidence") or {}
+        tries_today = int(ev_prev.get("tries") or 0) if ev_prev.get("tries_day") == day else 0
+        remaining = max(0, settings.class_tries_per_day - tries_today)
+        if remaining <= 0:
+            continue
+        retry_n = max(0, remaining - 1)
+        retry_cap = max(0.0, min(coingecko_attention.RETRY_AFTER_CAP_SECONDS, deadline - _clock()))
+        detail, st = coingecko_attention.fetch_coin_detail(
+            cid, client=client, sleep=sleep, retries=retry_n, retry_after_cap=retry_cap
+        )
         prices, pst = (None, "skipped") if detail is None else coingecko_attention.fetch_price_stats(
-            cid, client=client, sleep=sleep)
+            cid, client=client, sleep=sleep, retries=retry_n, retry_after_cap=retry_cap
+        )
         if "capped" in (st, pst):
+            coins[cid]["class_evidence"] = onboarding_store.sanitize(
+                {**ev_prev, "tries": tries_today + remaining, "tries_day": day}
+            )
+            dirty = True
             stopped = True
             break
         tried += 1
@@ -583,12 +620,18 @@ def _run_classify(symbols, client, today, sleep) -> str:
                     else {"categories": None, "error": st if detail is None else pst})
         cls, summary = coin_class.classify(coins[cid]["symbol"], evidence, settings)
         known += cls != "unknown"
-        coins[cid].update({"class": cls, "class_evidence": {**summary, "checked": day}, "class_source": "auto",
-                           "updated": day})
+        coins[cid].update({
+            "class": cls,
+            "class_evidence": onboarding_store.sanitize({**summary, "checked": day,
+                                                         "tries": tries_today + 1, "tries_day": day}),
+            "class_source": "auto",
+            "updated": day,
+        })
         log.append({"source": "classify", "action": "applied" if cls != "unknown" else "pending", "coin_id": cid,
                     "symbol": coins[cid]["symbol"], "class": cls})
-    if log:
+    if log or dirty:
         onboarding_store.write_ledger(led)
+    if log:
         onboarding_store.append_log(day, log)
         from api.data.attention import narrative_proposals
         narrative_proposals.refresh(led)
@@ -597,6 +640,7 @@ def _run_classify(symbols, client, today, sleep) -> str:
 
 WIKI_OVERLAY, QUERIES_OVERLAY, PENDING_FILE = "wiki_articles_auto.json", "attention_queries_auto.json", "pending.json"
 ONBOARDING_TIME_BUDGET_S = 180  # per network step; three steps fit the owner-applied 12-minute workflow step
+ENRICHMENT_TIME_BUDGET_S = 180  # run-wide deadline for enrichment (probe + adapter CoinGecko calls)
 
 
 def _onboarding_document(name: str, key: str) -> dict:
@@ -808,13 +852,74 @@ def _run_resolve_trends(symbols, client, today, sleep) -> str:
             + (", stopped on HTTP 429" if stopped else ", time budget reached" if budget_stop else ""))
 
 
+def _run_venue_lists(symbols, client, today, sleep) -> str:
+    """Slice B AC-B11: refresh Binance, Bybit and Hyperliquid venue lists. Fixed-token status only."""
+    from api.data.attention import venue_lists
+    res = venue_lists.refresh_all(today)
+    ok_count = sum(1 for r in res.values() if r.ok)
+    total = len(res)
+    rl = any(r.rate_limited for r in res.values())
+    return f"ok {ok_count}/{total}" + (", rate limited" if rl else "")
+
+
+def _run_enrichment(symbols, client, today, sleep) -> str:
+    """Slice B AC-B5/AC-B12: enrich watching coins and unverified members. Fixed-token status only."""
+    from api.data.attention import enrichment_probe, web_queries
+    settings, _ = onboarding_settings.safe_load()
+    if settings is None:
+        return "unavailable settings"
+    led, state = onboarding_store.read_ledger()
+    if led is None:
+        return f"unavailable {'corrupt' if state == 'corrupt' else 'no'} ledger"
+    placed = set(web_queries.placed_symbols())
+    doc = enrichment_probe.run(led, settings, today=today, sleep=sleep, budget_s=ENRICHMENT_TIME_BUDGET_S, placed=placed)
+    n = len(doc.get("coins") or {})
+    suffix = ""
+    if doc.get("stopped"):
+        suffix = ", stopped on HTTP 429" if "429" in str(doc["stopped"]) else ", stopped"
+    elif doc.get("limited"):
+        suffix = ", limited keyless"
+    return f"ok {n} coins{suffix}"
+
+
+def _run_pit(symbols, client, today, sleep) -> str:
+    """Slice B AC-B13: write the daily point-in-time universe parquet (first-write-wins). Fixed-token status only."""
+    from api.analytics.attention import narratives as nar_mod
+    from api.data.attention import coin_class, tradeable_markets, universe_pit
+
+    led, state = onboarding_store.read_ledger()
+    if led is None:
+        return f"unavailable {'corrupt' if state == 'corrupt' else 'no'} ledger"
+    day = str(led.get("last_advanced_date") or today.isoformat())
+    staged_doc = onboarding_store.read_json(f"pit_staging/{day}.json") or {}
+    staged = staged_doc.get("rows") if isinstance(staged_doc.get("rows"), list) else []
+    syms = [str(e.get("symbol") or "").upper() for e in (led.get("coins") or {}).values() if isinstance(e, dict)]
+    venues = tradeable_markets.load_venues(date.fromisoformat(day), syms)
+    try:
+        nar_doc = nar_mod.load_config()
+        by_sym: dict[str, list[str]] = {}
+        for nid, cfg in (nar_doc.get("narratives") or {}).items():
+            for s in (cfg.get("coins") or []):
+                by_sym.setdefault(str(s).upper(), []).append(str(nid))
+    except Exception:  # noqa: BLE001
+        by_sym = {}
+    overlay = coin_class.overlay_classes()
+    df = universe_pit.build(day, led, staged, venues, by_sym, overlay)
+    wrote = universe_pit.write(day, df)
+    bad = universe_pit.bad_days()
+    bad_note = f", bad_days={','.join(sorted(bad))}" if bad else ""
+    return f"{'written' if wrote else 'kept'} {len(df)} rows{bad_note}"
+
+
 RUNNERS = {"universe": _run_universe, "wikipedia": _run_wikipedia, "coingecko": _run_coingecko,
            "exchange_volume": _run_exchange_volume, "hyperliquid_volume": _run_hyperliquid_volume,
            "trends": _run_trends, "reddit": _run_reddit, "xsearch": _run_xsearch,
            "categories": _run_categories, "signals": _run_signals, "ledger": _run_ledger, "classify": _run_classify,
-           "resolve_wiki": _run_resolve_wiki, "resolve_trends": _run_resolve_trends}
-# T223: onboarding steps print one fixed-token line each and never decide the exit code.
-ONBOARDING_STEPS = ("ledger", "classify", "resolve_wiki", "resolve_trends")
+           "resolve_wiki": _run_resolve_wiki, "resolve_trends": _run_resolve_trends,
+           "venue_lists": _run_venue_lists, "enrichment": _run_enrichment, "pit": _run_pit}
+# T223/Slice B: onboarding steps print one fixed-token line each and never decide the exit code.
+ONBOARDING_STEPS = ("ledger", "classify", "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit")
+NO_COINGECKO_STEPS = ("ledger", "venue_lists", "pit")
 
 
 def _snapshot_signals(run, symbols, client, today, sleep) -> None:
@@ -868,7 +973,7 @@ def main(argv: list[str] | None = None, *, client: httpx.Client | None = None,
     try:
         for name in names:
             if name in ONBOARDING_STEPS:   # never decides the exit code; one explicit fixed-token line
-                if name != "ledger" and onboarding_rate_limited:
+                if name not in NO_COINGECKO_STEPS and onboarding_rate_limited:
                     print(f"{name}: unavailable rate-limit")
                     continue
                 if name == "ledger" and results.get("universe") == "error":

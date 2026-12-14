@@ -1,7 +1,7 @@
 """Venue lists for Discovery tradeability (T189): read-only over stored files, no network.
 
-Owner rule (26-10-26): a coin the owner cannot trade has NO TRADING MARKET and is excluded. Tracked venues are
-Binance and Hyperliquid, spot or perpetual. Per symbol:
+Owner rule (26-10-26, Slice B OD-B6): a coin the owner cannot trade has NO TRADING MARKET and is excluded.
+Tracked venues are Binance, Bybit and Hyperliquid, spot or perpetual. Per symbol:
 - `tradeable`: a loaded, fresh venue list has it with 24h volume above zero (or listed, volume not stored);
 - `not_tradeable` (detail ZERO_VOLUME): its snapshot 24h volume is exactly 0 and no fresh list shows volume;
 - `not_tradeable` (detail NO_MARKET): every tracked list is loaded and fresh and none has it with volume;
@@ -35,18 +35,18 @@ from typing import Literal
 from api.data import cache
 from api.data.attention import store
 
-TRACKED_VENUES = ("binance", "hyperliquid")
-VENUE_NAMES = {"binance": "Binance", "hyperliquid": "Hyperliquid"}
+TRACKED_VENUES = ("binance", "bybit", "hyperliquid")
+VENUE_NAMES = {"binance": "Binance", "bybit": "Bybit", "hyperliquid": "Hyperliquid"}
 STALE_AFTER_DAYS = 2
 # Sanity minimum of distinct coins per stored list: fewer = a truncated fetch, the list counts as failed. The
-# Hyperliquid perp list held 178 names on 2026-10-25; Binance lists well over a thousand base assets.
-MIN_SYMBOLS = {"hyperliquid": 50, "binance": 200}
+# Hyperliquid perp list held 178 names on 2026-10-25; Binance lists well over a thousand base assets; Bybit uses 150.
+MIN_SYMBOLS = {"hyperliquid": 50, "bybit": 150, "binance": 200}
 # More than this share of the venue-checked coins newly without a market at once = a data fault (see build).
 MAX_NO_MARKET_SHARE = 0.25
 MARKETS_DIR = ("attention", "markets")
 HL_VOLUME_SOURCE = "hyperliquid_volume"
 ZERO_VOLUME = "zero 24h volume"
-NO_MARKET = "no listed market on Binance or Hyperliquid"
+NO_MARKET = "no listed market on Binance, Bybit or Hyperliquid"
 # Reviewed alias table: a venue's scaled contract name -> the universe symbol. Explicit entries only: a generic
 # prefix strip would turn KAS into AS and KAITO into AITO. Hyperliquid names are from the stored perp list
 # (2026-10-25); Binance names follow its USD-M naming and are confirmed by the owner probe P-VEN.

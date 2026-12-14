@@ -57,6 +57,8 @@ def render_status(
     call_budget: int,
     neuron_cap: int,
     venue_summary: dict[str, Any] | None = None,
+    gates: list[Any] | None = None,
+    would_leave: list[tuple[str, str]] | None = None,
 ) -> str:
     """Render plain-text /status output (<= 4096 chars, read-only, no verdict words)."""
     today_bxl = clk.brussels_day(now)
@@ -137,6 +139,20 @@ def render_status(
     neurons = round(float(budget.get("neurons") or 0))
     lines.append(f"LLM today: calls {calls}/{call_budget}, neurons {neurons}/{neuron_cap}")
 
+    # 10. Enforce-readiness gates (AC-B14, before MAX_CHARS trim)
+    if gates:
+        gate_parts = [
+            f"{g.name}={'PASS' if g.passed else 'OPEN'} ({g.evidence})"
+            for g in gates
+        ]
+        lines.append("Gates: " + "; ".join(gate_parts))
+    if would_leave is not None:
+        if would_leave:
+            wl = ", ".join(f"{sym} ({why})" for sym, why in would_leave)
+            lines.append(f"Would leave under enforce: {wl}")
+        else:
+            lines.append("Would leave under enforce: none")
+
     text = "\n".join(lines)
     if len(text) > MAX_CHARS:
         return text[: MAX_CHARS - 3] + "..."
@@ -161,6 +177,16 @@ def build_status_for_runner(runner, *, venue_summary: dict[str, Any] | None = No
     records = st.all_records()
     budget = runner.d.client.budget.summary() if runner.d.client is not None else {}
     vs = venue_summary if venue_summary is not None else _read_venue_summary()
+    gate_res = None
+    leave_list = None
+    try:
+        from api.data.attention import llm_onboarding_gates as gates_mod
+
+        today_bxl = now.astimezone(clk.BRUSSELS_TZ).date()
+        gate_res = gates_mod.evaluate(ledger=ledger, today=today_bxl)
+        leave_list = gates_mod.would_leave(today=today_bxl, ledger=ledger)
+    except Exception:  # noqa: BLE001 - /status degrades gracefully if gate readers fail
+        pass
     return render_status(
         mode=runner.s.mode,
         paused=st.paused(),
@@ -175,4 +201,6 @@ def build_status_for_runner(runner, *, venue_summary: dict[str, Any] | None = No
         call_budget=runner.s.daily_call_budget,
         neuron_cap=runner.s.daily_neuron_cap,
         venue_summary=vs,
+        gates=gate_res,
+        would_leave=leave_list,
     )

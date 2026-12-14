@@ -169,7 +169,7 @@ def _replace_atomic(tmp: str | Path, path: Path) -> None:
             time.sleep(0.01 * (attempt + 1))
 
 
-def _atomic_to_parquet(df: pd.DataFrame, path: Path) -> None:
+def _atomic_to_parquet(df: pd.DataFrame, path: Path, *, schema=None) -> None:
     """Write `df` as parquet to `path` all-or-nothing (index dropped).
 
     The frame goes to a uniquely named temp file in the same directory
@@ -185,7 +185,8 @@ def _atomic_to_parquet(df: pd.DataFrame, path: Path) -> None:
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as fh:
-            df.to_parquet(fh, index=False)
+            kw = {"schema": schema} if schema is not None else {}
+            df.to_parquet(fh, index=False, **kw)
             fh.flush()
             os.fsync(fh.fileno())
         try:

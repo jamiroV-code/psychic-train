@@ -90,6 +90,25 @@ def read_ledger() -> tuple[dict | None, str]:
     return (doc, "ok") if _valid_ledger(doc) else (None, "corrupt")
 
 
+_LEDGER_CACHE: tuple[tuple[str, int, int] | None, tuple[dict | None, str]] | None = None
+
+
+def read_ledger_cached() -> tuple[dict | None, str]:
+    """Stat-cached `read_ledger()`: re-parses only when `(path, mtime_ns, size)` changes."""
+    global _LEDGER_CACHE
+    p = ledger_path()
+    try:
+        st = p.stat()
+        key: tuple[str, int, int] | None = (str(p), st.st_mtime_ns, st.st_size)
+    except OSError:
+        key = None
+    if _LEDGER_CACHE is not None and _LEDGER_CACHE[0] == key:
+        return _LEDGER_CACHE[1]
+    res = read_ledger()
+    _LEDGER_CACHE = (key, res)
+    return res
+
+
 def _write(doc, path: Path, cap: int) -> None:
     if len(json.dumps(doc, sort_keys=True)) > cap:
         raise ValueError(f"onboarding store: {path.name} over the size cap")

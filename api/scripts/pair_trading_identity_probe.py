@@ -154,6 +154,7 @@ class ProbeResult:
     errors: list[str] = field(default_factory=list)
     stopped: str | None = None
     keyed: bool = False                                               # the CoinGecko Demo key was used
+    acquire_timeout_s: Callable[[], float] | None = None              # optional run-wide deadline hook (Slice B)
 
 
 def split_multiplier(base: str) -> tuple[str, int]:
@@ -190,7 +191,8 @@ def _get(res: ProbeResult, client: httpx.Client, method: str, url: str, **kw) ->
     host = parts.hostname
     weight = WEIGHTS.get((host, parts.path), 1)
     if host in LEDGER_HOSTS:
-        g = budget.acquire(host, weight, caller="identity-probe", timeout_s=120.0)
+        timeout_s = 120.0 if res.acquire_timeout_s is None else min(120.0, max(0.0, res.acquire_timeout_s()))
+        g = budget.acquire(host, weight, caller="identity-probe", timeout_s=timeout_s)
         if isinstance(g, budget.Refused):
             raise RateLimited(f"ledger refused {host}: {g.reason}")
     res.calls[host] += 1
@@ -332,12 +334,16 @@ def _coingecko(res: ProbeResult, cl: _Clients, coin_ids: list[str], sleep: Calla
             raise RateLimited(STOPPED)
         if pulse is not None:
             pulse()
+        pulse_stopped = stop is not None and stop.is_set()
         tickers, complete = [], True
         for exchange in SPOT_CG_EXCHANGE.values():
             page = 1
             while True:
                 if n:
-                    sleep(pause)
+                    wait_s = pause if res.acquire_timeout_s is None else min(pause, max(0.0, res.acquire_timeout_s()))
+                    sleep(wait_s)
+                if not pulse_stopped and stop is not None and stop.is_set():
+                    raise RateLimited(STOPPED)
                 n += 1
                 try:
                     doc = _get(res, client, "GET", COINGECKO_TICKERS_URL.format(id=cid),
@@ -437,12 +443,13 @@ def _price_burst(res: ProbeResult, cl: _Clients, clock: Callable[[], datetime]) 
 
 def probe(coins: dict[str, str], *, factory: Callable[[], httpx.Client], sleep: Callable[[float], None] = time.sleep,
           pause: float | None = None, clock: Callable[[], datetime] = _utcnow, stop=None,
-          pulse: Callable[[], None] | None = None) -> ProbeResult:
+          pulse: Callable[[], None] | None = None,
+          acquire_timeout_s: Callable[[], float] | None = None) -> ProbeResult:
     """`coins`: CoinGecko id -> symbol, in request order. `pause` defaults by whether the Demo key is set. `stop` (an
     event) ends the run between coins and steps with `STOPPED`; `pulse` runs once per coin (the collector heartbeat)."""
     key = os.environ.get(COINGECKO_KEY_ENV) or None
     pause = pause if pause is not None else (KEYED_PAUSE if key else KEYLESS_PAUSE)
-    res = ProbeResult(started_at=_iso(clock()), keyed=bool(key))
+    res = ProbeResult(started_at=_iso(clock()), keyed=bool(key), acquire_timeout_s=acquire_timeout_s)
     cl = _Clients(factory, res)
     try:
         _venue_lists(res, cl)
@@ -880,7 +887,7 @@ def run(*, factory: Callable[[], httpx.Client], sleep: Callable[[float], None] =
         limit: int | None = None, started: datetime | None = None, clock: Callable[[], datetime] = _utcnow,
         universe_loader: Callable[[date], pair_universe.PairUniverse] = pair_universe.load, stop=None,
         pulse: Callable[[], None] | None = None) -> Path:
-    reg = identity.load_registry()
+    reg = identity.load_registry(overlay=False)
     started = started or _utcnow()
     d = out_dir(started)
     d.mkdir(parents=True, exist_ok=False)

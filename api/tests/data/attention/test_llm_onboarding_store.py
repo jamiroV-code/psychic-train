@@ -128,3 +128,36 @@ def test_held_and_needs_naming_lead_only_to_proposed_or_requeued():
     assert st.TRANSITIONS["needs_naming"] == {"proposed", "requeued"}
 
 
+def test_pair_is_a_known_kind_and_uses_the_symbol_as_subject():
+    from datetime import datetime, timezone
+    t0 = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
+    assert "pair" in st.KINDS
+    rec = st.create("pair", "QQQX", now=t0, mode="live")
+    assert rec["symbol"] == "QQQX"
+    assert st.subject(rec) == "QQQX"
+    assert st.records_for("pair", "QQQX")[0]["id"] == rec["id"]
+
+
+def test_pair_record_has_the_same_states_and_blocks_like_a_coin():
+    from datetime import datetime, timezone
+    t0 = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
+    rec = st.create("pair", "QQQX", now=t0, mode="live")
+    assert rec["state"] in st.BLOCKING and rec["state"] in st.OPEN
+    st.transition(rec, "sent", actor="system", reason="delivered", now=t0)
+    st.transition(rec, "approved", actor="owner", reason="ok", now=t0)
+    st.transition(rec, "applied", actor="system", reason="written", now=t0)
+    assert st.load(rec["id"])["state"] == "applied"
+    assert st.open_for("pair", "QQQX") is None
+
+
+def test_requeue_closes_a_pair_record():
+    from datetime import datetime, timezone
+    t0 = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
+    rec = st.create("pair", "QQQX", now=t0, mode="live")
+    st.transition(rec, "sent", actor="system", reason="delivered", now=t0)
+    st.transition(rec, "rejected", actor="owner", reason="wrong-market", now=t0)
+    st.close_requeued(rec, now=t0)
+    assert st.load(rec["id"])["state"] == "requeued"
+
+
+

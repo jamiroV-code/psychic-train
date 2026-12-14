@@ -83,10 +83,10 @@ def test_gold_backed_and_usd0_are_out_with_their_reasons():
                                     "USD0": ("stablecoin", "stablecoin")}, ["BTC"])
 
 
-def venues(binance=None, hyperliquid=None) -> dict[str, tm.VenueList]:
+def venues(binance=None, hyperliquid=None, bybit=None) -> dict[str, tm.VenueList]:
     """None = that venue's list is missing; a dict = a fresh list (symbol -> 24h volume)."""
     return {name: tm.VenueList(name, "missing") if vols is None else tm.VenueList(name, "ok", "2026-10-25", vols)
-            for name, vols in (("binance", binance), ("hyperliquid", hyperliquid))}
+            for name, vols in (("binance", binance), ("bybit", bybit), ("hyperliquid", hyperliquid))}
 
 
 def test_failed_venue_list_is_unknown_coin_stays_in():
@@ -98,7 +98,7 @@ def test_failed_venue_list_is_unknown_coin_stays_in():
     # every tracked list loaded and fresh and none has it: not-tradeable (no listed market); 1 of 4 checked coins
     # stays within MAX_NO_MARKET_SHARE (round 2)
     more = rows + [{"symbol": s, "volume_24h": 5e7} for s in ("SOL", "XRP")]
-    u = shipped(more, venues(binance={"BTC": 1e9, "SOL": 1e8}, hyperliquid={"XRP": 1e8}))
+    u = shipped(more, venues(binance={"BTC": 1e9, "SOL": 1e8}, bybit={}, hyperliquid={"XRP": 1e8}))
     assert u.eligible == ["BTC", "SOL", "XRP"] and u.out["ETH"] == ("not-tradeable", tm.NO_MARKET)
     # nothing loaded at all: nothing is cut, every coin unverified
     assert shipped(rows, venues()).tradeability == {"BTC": "unverified", "ETH": "unverified"}
@@ -333,7 +333,9 @@ def test_discovery_on_fixture_with_zero_volume_fund_and_failed_venue_file(snap, 
     assert {s: shown[s].tradeability for s in ("LEO", "PEPE", "SHIB", "BTC")} == {
         "LEO": "unverified", "PEPE": "tradeable", "SHIB": "tradeable", "BTC": "tradeable"}
     assert res.tradeability_unknown == sum(c.tradeability == "unverified" for c in shown.values()) >= 3
-    assert [(v.venue, v.status) for v in res.venue_lists] == [("binance", "failed"), ("hyperliquid", "ok")]
+    assert [(v.venue, v.status) for v in res.venue_lists] == [
+        ("binance", "failed"), ("bybit", "missing"), ("hyperliquid", "ok")
+    ]
 
 
 def test_no_market_safety_share_flags_data_suspect_and_keeps_coins():
@@ -341,7 +343,7 @@ def test_no_market_safety_share_flags_data_suspect_and_keeps_coins():
     excludes none, the universe is flagged, the zero-volume rule still applies."""
     rows = [{"symbol": "BTC", "volume_24h": 5e8}, {"symbol": "JAAA", "volume_24h": 0}] + [
         {"symbol": f"C{i}", "volume_24h": 5e7} for i in range(4)]
-    u = shipped(rows, venues(binance={"BTC": 1e9}, hyperliquid={"BTC": 1e9}))
+    u = shipped(rows, venues(binance={"BTC": 1e9}, bybit={}, hyperliquid={"BTC": 1e9}))
     assert u.data_suspect is True
     assert u.out == {"JAAA": ("not-tradeable", "zero 24h volume")}
     assert u.eligible == ["BTC", "C0", "C1", "C2", "C3"]
@@ -352,7 +354,7 @@ def test_no_market_at_the_safety_share_still_excludes():
     n = 8
     rows = [{"symbol": f"T{i}", "volume_24h": 5e7} for i in range(n)]
     listed = {f"T{i}": 1e7 for i in range(n - int(n * tm.MAX_NO_MARKET_SHARE))}   # exactly the share is missing
-    u = shipped(rows, venues(binance=listed, hyperliquid={}))
+    u = shipped(rows, venues(binance=listed, bybit={}, hyperliquid={}))
     assert u.data_suspect is False
     assert sorted(s for s, (r, _) in u.out.items() if r == "not-tradeable") == ["T6", "T7"]
 
@@ -360,7 +362,7 @@ def test_no_market_at_the_safety_share_still_excludes():
 def test_safety_share_counts_only_coins_that_reach_the_venue_check():
     """Stablecoins and config exclusions are not in the denominator nor the numerator."""
     rows = [{"symbol": s, "volume_24h": 5e7} for s in ("USDT", "USDC", "DAI", "BTC", "ETH", "SOL", "XRP", "GONE")]
-    u = shipped(rows, venues(binance={"BTC": 1, "ETH": 1, "SOL": 1}, hyperliquid={"XRP": 1}))
+    u = shipped(rows, venues(binance={"BTC": 1, "ETH": 1, "SOL": 1}, bybit={}, hyperliquid={"XRP": 1}))
     assert u.data_suspect is False and u.out["GONE"] == ("not-tradeable", tm.NO_MARKET)
 
 
@@ -369,7 +371,7 @@ def test_discovery_payload_carries_the_data_suspect_flag(isolated_cache, tmp_pat
     gain("A"), gain("B")
     assert disc.build_discovery(30, today=TODAY).tradeability_data_suspect is False
     monkeypatch.setattr(disc.universe_classes.tradeable_markets, "load_venues",
-                        lambda today=None, symbols=None: venues(binance={"Q": 1}, hyperliquid={"Q": 1}))
+                        lambda today=None, symbols=None: venues(binance={"Q": 1}, bybit={}, hyperliquid={"Q": 1}))
     res = disc.build_discovery(30, today=TODAY)
     assert res.tradeability_data_suspect is True and res.excluded_counts["not-tradeable"] == 0 and res.shown_size == 2
 
@@ -377,7 +379,7 @@ def test_discovery_payload_carries_the_data_suspect_flag(isolated_cache, tmp_pat
 def test_safety_share_uses_the_checked_coin_count():
     """2 of 6 checked coins without a market (33%) is over the 25% share: suspect, nothing cut."""
     rows = [{"symbol": f"S{i}", "volume_24h": 5e7} for i in range(6)]
-    u = shipped(rows, venues(binance={f"S{i}": 1e7 for i in range(4)}, hyperliquid={}))
+    u = shipped(rows, venues(binance={f"S{i}": 1e7 for i in range(4)}, bybit={}, hyperliquid={}))
     assert u.data_suspect is True and u.out == {} and len(u.eligible) == 6
 
 
@@ -403,7 +405,8 @@ def rules(**over):
 def test_enforce_ledger_states_and_auto_classes_are_out_with_reasons():
     u = uc.build(LROWS, rules(), venues(), ledger=LEDGER, mode="enforce")
     assert u.eligible == ["A"]
-    assert u.out == {"W": ("watching", "in probation, 3 of 14 days"), "I": ("inactive", "left the exit band"),
+    assert u.out == {"W": ("watching", "in probation, 3 of 14 days at rank 105 or better"),
+                     "I": ("inactive", "left the exit band"),
                      "UQ": ("unclassified", "class not known yet"), "S": ("stablecoin", "stablecoin"),
                      "N": ("no-market", "tokenized fund")}
     assert {"watching", "inactive", "unclassified"} <= set(uc.REASONS)
@@ -434,7 +437,7 @@ def test_ledger_exclusions_do_not_skew_data_suspect():
     rows = [{"id": f"w{i}", "symbol": f"W{i}", "volume_24h": 5e7} for i in range(6)] + [
         {"id": "z", "symbol": "Z", "volume_24h": 5e7}] + [
         {"id": f"b{i}", "symbol": f"B{i}", "volume_24h": 5e7} for i in range(4)]
-    listed = venues(binance={f"B{i}": 1e8 for i in range(4)}, hyperliquid={})
+    listed = venues(binance={f"B{i}": 1e8 for i in range(4)}, bybit={}, hyperliquid={})
     led = {"coins": {f"w{i}": entry("watching", count=1) for i in range(6)}}
     u = uc.build(rows, rules(), listed, ledger=led, mode="enforce")
     assert u.data_suspect is False and u.out["Z"] == ("not-tradeable", tm.NO_MARKET)
@@ -499,5 +502,142 @@ def test_member_at_rank_101_to_120_stays_scored_under_enforce_and_reference_unch
     _settings(tmp_path, monkeypatch, mode="enforce")
     u = disc.eligibility(disc.load_config(), top, venues())
     assert "C110" in u.eligible and "C111" not in u.eligible and "C5" not in u.eligible
-    assert u.out["C5"] == ("watching", "in probation, 2 of 14 days")
+    assert u.out["C5"] == ("watching", "in probation, 2 of 14 days at rank 105 or better")
     assert len(universe_mod.load_reference()) == 100 and "C110" not in universe_mod.load_reference()
+
+
+def test_overlay_exclusion_gates_the_coin_in_shadow_and_enforce(isolated_cache, tmp_path, monkeypatch):
+    from api.data.attention import llm_onboarding_overlay as ov
+
+    monkeypatch.setattr(ov, "ROOT_OVERRIDE", tmp_path / "llm_onboarding")
+    ov.reset_caches()
+    doc = ov.empty(ov.COIN_METADATA)
+    doc["entries"]["OVSTAB"] = {
+        "coin_id": "ov-stab",
+        "class": {"value": "stablecoin", "kind": "excluded", "reason": "pegged", "decided_by": "owner",
+                  "decided_at": "2026-12-12T00:00:00Z"},
+        "proposal_id": "p1",
+        "decided_at": "2026-12-12T00:00:00Z",
+    }
+    doc["entries"]["OVFORCE"] = {
+        "coin_id": "ov-force",
+        "class": {"value": "wrapped_staked", "kind": "excluded", "reason": "wrapped", "decided_by": "owner",
+                  "decided_at": "2026-12-12T00:00:00Z"},
+        "proposal_id": "p2",
+        "decided_at": "2026-12-12T00:00:00Z",
+    }
+    assert ov.apply_all({ov.COIN_METADATA: doc}).ok
+    rows = [
+        {"id": "ov-stab", "symbol": "OVSTAB", "market_cap": 1e9, "volume_24h": 5e7, "rank": 1},
+        {"id": "ov-force", "symbol": "OVFORCE", "market_cap": 9e8, "volume_24h": 5e7, "rank": 2},
+        {"id": "ok-coin", "symbol": "OKCOIN", "market_cap": 8e8, "volume_24h": 5e7, "rank": 3},
+    ]
+    c = disc.load_config()
+    c["universe_rules"] = {**c["universe_rules"], "force_include": ["OVFORCE"]}
+    # Shadow mode: overlay exclusion still gates OVSTAB, force_include still wins for OVFORCE
+    u_shadow = disc.eligibility(c, rows, venues())
+    assert "OVSTAB" not in u_shadow.eligible and "OVFORCE" in u_shadow.eligible and "OKCOIN" in u_shadow.eligible
+
+    # Enforce mode: same
+    _settings(tmp_path, monkeypatch, mode="enforce")
+    u_enforce = disc.eligibility(c, rows, venues())
+    assert "OVSTAB" not in u_enforce.eligible and "OVFORCE" in u_enforce.eligible
+    ov.reset_caches()
+
+
+def test_overlay_exclusion_reason_text():
+    rows = [
+        {"id": "c1", "symbol": "OVSTAB", "market_cap": 1e9, "volume_24h": 5e7, "rank": 1},
+        {"id": "c2", "symbol": "OVWRAP", "market_cap": 9e8, "volume_24h": 5e7, "rank": 2},
+        {"id": "c3", "symbol": "OVGOLD", "market_cap": 8e8, "volume_24h": 5e7, "rank": 3},
+        {"id": "c4", "symbol": "OVFUND", "market_cap": 7e8, "volume_24h": 5e7, "rank": 4},
+    ]
+    u = uc.build(
+        rows,
+        {"classes": {}, "not_tradeable": {}, "force_include": []},
+        venues(),
+        overlay_excluded={
+            "OVSTAB": "stablecoin",
+            "OVWRAP": "wrapped_staked",
+            "OVGOLD": "commodity_backed",
+            "OVFUND": "tokenized_fund",
+        },
+    )
+    assert u.out["OVSTAB"] == uc.CLASS_REASON["stablecoin"]
+    assert u.out["OVWRAP"] == uc.CLASS_REASON["wrapped_staked"]
+    assert u.out["OVGOLD"] == uc.CLASS_REASON["commodity_backed"]
+    assert u.out["OVFUND"] == uc.CLASS_REASON["tokenized_fund"]
+
+
+def test_ledger_reason_counts_hits_from_recent_and_falls_back_to_the_streak_without_it():
+    with_recent = {
+        "state": "watching",
+        "consecutive_top100": 1,
+        "recent": [
+            {"d": "2026-10-10", "r": 95},
+            {"d": "2026-10-11", "r": 104},
+            {"d": "2026-10-12", "r": 110},
+            {"d": "2026-10-13", "r": 105},
+            {"d": "2026-10-14", "r": 112},
+        ],
+    }
+    assert uc.ledger_reason(with_recent, 14, 105) == (
+        "watching", "in probation, 3 of the last 5 days at rank 105 or better"
+    )
+    without_recent = {"state": "watching", "consecutive_top100": 4}
+    assert uc.ledger_reason(without_recent, 14, 105) == (
+        "watching", "in probation, 4 of 14 days at rank 105 or better"
+    )
+
+
+def test_enforce_discovery_eligible_equals_normal_members_not_proven_untradeable_plus_force_includes():
+    rows = [
+        {"id": "c-ok", "symbol": "OKC", "volume_24h": 5e7, "rank": 1},
+        {"id": "c-watch", "symbol": "WTC", "volume_24h": 5e7, "rank": 2},
+        {"id": "c-inact", "symbol": "INC", "volume_24h": 5e7, "rank": 3},
+        {"id": "c-nt", "symbol": "NTC", "volume_24h": 0, "rank": 4},
+        {"id": "c-fi", "symbol": "FRC", "volume_24h": 0, "rank": 5},
+    ]
+    led = {"rule_version": 2, "coins": {
+        "c-ok": {"state": "member", "class": "normal"},
+        "c-watch": {"state": "watching", "class": "normal"},
+        "c-inact": {"state": "inactive", "class": "normal"},
+        "c-nt": {"state": "member", "class": "normal"},
+        "c-fi": {"state": "watching", "class": "normal"},
+    }}
+    rules = {"classes": {}, "not_tradeable": {}, "force_include": ["FRC"]}
+    u = uc.build(rows, rules, venues(binance={"OKC": 1e8, "WTC": 1e8, "INC": 1e8}), ledger=led, mode="enforce")
+    assert u.eligible == ["OKC", "FRC"]
+
+
+def test_coins_missing_from_the_ledger_stay_in_under_enforce():
+    rows = [{"id": "c-missing", "symbol": "MIS", "volume_24h": 5e7, "rank": 1}]
+    u = uc.build(rows, {"classes": {}, "not_tradeable": {}, "force_include": []},
+                 venues(binance={"MIS": 1e8}), ledger={"rule_version": 2, "coins": {}}, mode="enforce")
+    assert u.eligible == ["MIS"]
+
+
+def test_a_stale_venue_list_keeps_coins_in_under_enforce():
+    rows = [{"id": "c-ok", "symbol": "OKC", "volume_24h": 5e7, "rank": 1}]
+    led = {"rule_version": 2, "coins": {"c-ok": {"state": "member", "class": "normal"}}}
+    stale_venues = {
+        "binance": tm.VenueList("binance", "stale", "2026-01-01", {}),
+        "bybit": tm.VenueList("bybit", "ok", TODAY.isoformat(), {}),
+        "hyperliquid": tm.VenueList("hyperliquid", "ok", TODAY.isoformat(), {}),
+    }
+    u = uc.build(rows, {"classes": {}, "not_tradeable": {}, "force_include": []},
+                 stale_venues, ledger=led, mode="enforce")
+    assert u.eligible == ["OKC"] and u.tradeability["OKC"] == "unverified"
+
+
+def test_a_watching_coin_is_out_under_enforce_and_in_under_shadow():
+    rows = [{"id": "c-watch", "symbol": "WTC", "volume_24h": 5e7, "rank": 1}]
+    led = {"rule_version": 2, "coins": {"c-watch": {"state": "watching", "class": "normal", "consecutive_top100": 3}}}
+    rules = {"classes": {}, "not_tradeable": {}, "force_include": []}
+    v = venues(binance={"WTC": 1e8})
+    assert uc.build(rows, rules, v, ledger=led, mode="shadow").eligible == ["WTC"]
+    u_enf = uc.build(rows, rules, v, ledger=led, mode="enforce")
+    assert u_enf.eligible == [] and u_enf.out["WTC"][0] == "watching"
+
+
+

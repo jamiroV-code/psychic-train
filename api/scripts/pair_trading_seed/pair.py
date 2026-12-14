@@ -94,7 +94,7 @@ def _identity() -> None:
     if (PERP[0], PERP[1]) not in have:
         markets.append(_market(*PERP, "perp"))
     cache._atomic_write_json(reg, identity.path())
-    identity.load_registry()
+    identity.load_registry(overlay=False)
 
 
 def _bars_1h(now) -> dict[str, int]:

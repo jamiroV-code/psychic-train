@@ -296,3 +296,37 @@ def test_fallback_with_no_ledger_records_ledger_not_ready():
     assert len(api.sent) == 1  # sweep still ran
     assert clk.read_day(ov.state_dir() / bot.DAY_NAME)["state"] == "done"  # closed as done, no second pass
 
+
+def test_the_sweep_note_is_recorded_only_when_the_alert_fires():
+    from datetime import timedelta
+    from api.data.attention import llm_onboarding_overlay as ov
+    from api.data.attention import llm_onboarding_record as rec_mod
+
+    b, _, alerts = make("live")
+    bot.set_pass_day("2026-12-08")
+
+    # All files valid -> no alert, no sweep note written
+    b.tick()
+    assert alerts == []
+    assert not rec_mod.record_path().exists()
+
+    # Corrupt file -> alert fires once and sweep:file_invalid is recorded once
+    p = ov.approved_path(ov.COIN_METADATA)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("{corrupt", encoding="utf-8")
+    b.runner.d.clock.t += timedelta(minutes=10)
+    b.tick()
+    assert len(alerts) == 1
+    doc = rec_mod.read_record()
+    entries = [e for e in doc["sweeps"]["entries"] if e["key"] == "sweep:file_invalid"]
+    assert len(entries) == 1
+
+    # Next tick after sweep interval with same bad stat -> no second alert, no second sweep:file_invalid note
+    b.runner.d.clock.t += timedelta(minutes=10)
+    b.tick()
+    assert len(alerts) == 1
+    doc2 = rec_mod.read_record()
+    entries2 = [e for e in doc2["sweeps"]["entries"] if e["key"] == "sweep:file_invalid"]
+    assert len(entries2) == 1
+
+

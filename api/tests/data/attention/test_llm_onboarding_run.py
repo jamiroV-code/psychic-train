@@ -343,6 +343,13 @@ def test_coin_delivery_outcome_follows_the_deliver_key():
     assert res6.delivery[rec5["id"]] == "deliver:not_proposed"
 
 
+def test_pair_delivery_is_a_separate_map_and_coin_delivery_keeps_its_five_entries():
+    from api.data.attention.llm_onboarding_record import K
+
+    assert len(K.COIN_DELIVERY) == 5
+    assert K.PAIR_DELIVERY == {"deliver:pair_new": "coin:pair_sent"}
+
+
 def test_skip_branch_map_each_branch_forced_once(monkeypatch):
     from api.data.attention.llm_onboarding_run import PassResult
 
@@ -378,18 +385,27 @@ def test_skip_branch_map_each_branch_forced_once(monkeypatch):
         st.transition(rec_e, "sent", actor="system", reason="s", now=r.now() - timedelta(days=d))
         st.transition(rec_e, "expired", actor="system", reason="e", now=r.now() - timedelta(days=d))
 
-    r_cap = f.runner("live", max_coins_per_day=2)  # 1 already created today (TDY) -> 1 slot left -> OK2 hits daily_cap
+    r_cap = f.runner("live", max_coins_per_day=2)  # 1 already created today (TDY) -> 1 slot left -> OK2 and UNK hit daily_cap
     res = PassResult()
     got = r_cap.eligible(res=res)
     assert [s for _, s, _ in got] == ["OK1"]
     assert res.skip_counts.get("coin:not_member:watching") == 1
-    assert res.skip_counts.get("coin:class_unknown") == 1
+    assert "coin:class_unknown" not in res.skip_counts
+    assert "coin:class_card" not in res.skip_counts
     assert res.skip_counts.get("coin:class_stablecoin") == 1
     assert res.skip_counts.get("coin:already_placed") == 1
     assert res.skip_counts.get("coin:blocking_held") == 1
     assert res.skip_counts.get("coin:attempted_today") == 1
     assert res.skip_counts.get("coin:expired_twice") == 1
-    assert res.skip_counts.get("coin:daily_cap") == 1
+    assert res.skip_counts.get("coin:daily_cap") == 2
+
+    # Second forced case: 3 slots -> OK1, OK2, UNK all survive cap; UNK emits coin:class_card
+    r_wide = f.runner("live", max_coins_per_day=4)
+    res_wide = PassResult()
+    got_wide = r_wide.eligible(res=res_wide)
+    assert [s for _, s, _ in got_wide] == ["OK1", "OK2", "UNK"]
+    assert res_wide.skip_counts.get("coin:class_card") == 1
+    assert "coin:daily_cap" not in res_wide.skip_counts
 
     # 4. stage stop key
     client = f.FakeClient([LlmResult(ok=False, error="budget-exhausted")])
@@ -598,6 +614,23 @@ def test_stop_gate_closed_is_noted_once_per_pass():
     assert res.skip_counts.get("stop:gate_closed") == 1
     assert "stop:gate_closed" not in res.stops
     assert rec_mod.K.is_valid("stop:gate_closed")
+
+
+def test_site_class_reads_the_overlay():
+    from api.data.attention import llm_onboarding_overlay as ov
+    f.write_ledger({"ov-coin": f.ledger_entry("OVCN", cls="unknown")})
+    doc = ov.empty(ov.COIN_METADATA)
+    doc["entries"]["OVCN"] = {
+        "coin_id": "ov-coin",
+        "class": {"value": "normal", "kind": "confirmed", "reason": "owner ok", "decided_by": "owner",
+                  "decided_at": "2026-12-12T00:00:00Z"},
+        "proposal_id": "p1",
+        "decided_at": "2026-12-12T00:00:00Z",
+    }
+    assert ov.apply_all({ov.COIN_METADATA: doc}).ok
+    r = f.runner("live")
+    assert r.site_class("OVCN", "ov-coin") == "normal"
+
 
 
 

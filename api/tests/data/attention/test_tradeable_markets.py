@@ -23,8 +23,8 @@ def gone(venue: str, state: str = "missing") -> tm.VenueList:
     return tm.VenueList(venue, state)
 
 
-def both(binance: tm.VenueList, hyperliquid: tm.VenueList) -> dict:
-    return {"binance": binance, "hyperliquid": hyperliquid}
+def both(binance: tm.VenueList, hyperliquid: tm.VenueList, bybit: tm.VenueList | None = None) -> dict:
+    return {"binance": binance, "bybit": bybit if bybit is not None else ok("bybit", {}), "hyperliquid": hyperliquid}
 
 
 def filler(venue: str, n: int | None = None) -> list[str]:
@@ -129,14 +129,28 @@ def test_stale_or_failed_venue_proves_nothing(state):
 
 
 def test_all_lists_missing_names_both():
-    assert tm.tradeability("X", {}, 1.0) == tm.Verdict("unknown", "Binance list missing; Hyperliquid list missing")
+    assert tm.tradeability("X", {}, 1.0) == tm.Verdict(
+        "unknown", "Binance list missing; Bybit list missing; Hyperliquid list missing"
+    )
+
+
+def test_three_tracked_venues_and_bybit_required_for_cut():
+    assert tm.TRACKED_VENUES == ("binance", "bybit", "hyperliquid")
+    assert tm.VENUE_NAMES["bybit"] == "Bybit"
+    assert tm.MIN_SYMBOLS["bybit"] == 150
+    # Binance and Hyperliquid fresh, Bybit missing -> unknown, never not_tradeable
+    v = both(ok("binance", {"BTC": 1e9}), ok("hyperliquid", {"BTC": 1e9}), bybit=gone("bybit"))
+    assert tm.tradeability("JAAA", v, 5e6) == tm.Verdict("unknown", "Bybit list missing")
+    # Bybit alone having a coin makes it tradeable
+    v2 = both(gone("binance"), gone("hyperliquid"), bybit=ok("bybit", {"NEWC": 2e6}))
+    assert tm.tradeability("NEWC", v2).status == "tradeable"
 
 
 # ---- loading the stored lists ---------------------------------------------------------------------------------
 
 def test_nothing_stored_is_missing_for_both(isolated_cache):
     v = tm.load_venues(TODAY)
-    assert {k: x.state for k, x in v.items()} == {"binance": "missing", "hyperliquid": "missing"}
+    assert {k: x.state for k, x in v.items()} == {"binance": "missing", "bybit": "missing", "hyperliquid": "missing"}
 
 
 def test_hyperliquid_perp_list_with_stored_volume(isolated_cache):
@@ -211,6 +225,7 @@ def test_markets_store_wins_over_the_narrative_list_for_hyperliquid(isolated_cac
                                  {"status": "ok", "markets": [{"kind": "spot"}]}, "[]"])
 def test_failed_or_malformed_store_file_is_failed_never_no_market(isolated_cache, doc):
     write_store("binance", TODAY, doc)
+    write_store("bybit", TODAY, {"status": "ok", "markets": [{"symbol": "BTC", "volume_24h": 1.0}]})
     write_store("hyperliquid", TODAY, {"status": "ok", "markets": [{"symbol": "BTC", "volume_24h": 1.0}]})
     v = tm.load_venues(TODAY)
     assert v["binance"].state == "failed"
@@ -253,15 +268,17 @@ def test_minimum_counts_distinct_coins_not_rows(isolated_cache):
 
 def test_one_venue_sane_one_empty_is_unknown_never_no_market(isolated_cache):
     write_store("binance", TODAY, {"status": "ok", "markets": []}, pad=False)
+    write_store("bybit", TODAY, {"status": "ok", "markets": [{"symbol": "BTC", "volume_24h": 1.0}]})
     write_hl_list(["BTC"], TODAY)
     v = tm.load_venues(TODAY)
-    assert (v["binance"].state, v["hyperliquid"].state) == ("failed", "ok")
+    assert (v["binance"].state, v["bybit"].state, v["hyperliquid"].state) == ("failed", "ok", "ok")
     assert tm.tradeability("LEO", v, 3e6) == tm.Verdict("unknown", "Binance list failed")
     assert tm.tradeability("BTC", v).status == "tradeable"
 
 
 def test_both_venues_empty_excludes_nothing(isolated_cache):
     write_store("binance", TODAY, {"status": "ok", "markets": []}, pad=False)
+    write_store("bybit", TODAY, {"status": "ok", "markets": []}, pad=False)
     write_store("hyperliquid", TODAY, {"status": "ok", "markets": [{"symbol": "BTC", "volume_24h": 1.0}]}, pad=False)
     v = tm.load_venues(TODAY)
     assert {x.state for x in v.values()} == {"failed"}
@@ -273,6 +290,7 @@ def test_invalid_store_volume_gives_unknown_for_that_coin(isolated_cache, bad):
     pad = ",".join(f'{{"symbol": "{s}", "volume_24h": 1.0}}' for s in filler("binance"))
     write_store("binance", TODAY, f'{{"status": "ok", "markets": [{pad}, {{"symbol": "LEO", "volume_24h": {bad}}},'
                                   f' {{"symbol": "PEPE", "volume_24h": {bad}}}, {{"symbol": "PEPE", "volume_24h": 2.0}}]}}')
+    write_store("bybit", TODAY, {"status": "ok", "markets": [{"symbol": "BTC", "volume_24h": 1.0}]})
     write_hl_list(["BTC"], TODAY)
     v = tm.load_venues(TODAY)
     assert v["binance"].state == "ok" and "LEO" not in v["binance"].volumes and "LEO" in v["binance"].invalid
@@ -319,6 +337,7 @@ def test_invalid_volume_beside_a_zero_volume_market_is_unknown_not_no_market(iso
     pad = ",".join(f'{{"symbol": "{s}", "volume_24h": 1.0}}' for s in filler("binance"))
     write_store("binance", TODAY, f'{{"status": "ok", "markets": [{pad}, {{"symbol": "LEO", "kind": "spot", '
                                   f'"volume_24h": 0}}, {{"symbol": "LEO", "kind": "perp", "volume_24h": NaN}}]}}')
+    write_store("bybit", TODAY, {"status": "ok", "markets": [{"symbol": "BTC", "volume_24h": 1.0}]})
     write_hl_list(["BTC"], TODAY)
     v = tm.load_venues(TODAY)
     assert v["binance"].volumes["LEO"] == 0.0 and "LEO" in v["binance"].invalid

@@ -44,24 +44,29 @@ def test_rank_101_to_120_does_not_enter():
 
 
 def test_thirteen_days_then_drop_stays_watching_and_resets():
-    days = [snap(d, {"newc": 50}) for d in range(13)] + [snap(13, {"newc": 110})]
+    days = [snap(d, {"newc": 50}) for d in range(11)] + [snap(11, {"newc": 110})]
     e = run(days)["coins"]["newc"]
     assert (e["state"], e["consecutive_top100"]) == ("watching", 0)
 
 
 def test_fourteen_days_joins():
-    led = run([snap(d, {"newc": 50}) for d in range(13)])
+    led = run([snap(d, {"newc": 50}) for d in range(11)])
     assert led["coins"]["newc"]["state"] == "watching"
-    led = run([snap(13, {"newc": 50})], led)
+    led = run([snap(11, {"newc": 50})], led)
     assert led["coins"]["newc"]["state"] == "member"
 
 
 def test_drop_and_return_restarts_the_count():
-    days = [snap(d, {"newc": 50}) for d in range(10)] + [snap(10, {"newc": 105})] + \
-           [snap(d, {"newc": 50}) for d in range(11, 24)]
+    # Streak display resets on >100, while the rolling window rule decides membership
+    days = [snap(d, {"newc": 50}) for d in range(10)] + [snap(10, {"newc": 105})]
     e = run(days)["coins"]["newc"]
-    assert (e["state"], e["consecutive_top100"]) == ("watching", 13)
-    assert run([snap(24, {"newc": 50})], run(days))["coins"]["newc"]["state"] == "member"
+    assert (e["state"], e["consecutive_top100"]) == ("watching", 0)
+    led = run([snap(11, {"newc": 50})], run(days))
+    assert led["coins"]["newc"]["state"] == "member" and led["coins"]["newc"]["consecutive_top100"] == 1
+    # Too many out-of-band / absent days inside the window block promotion and keep consecutive_top100 restarted
+    blocked = [snap(d, {"newc": 50}) for d in range(9)] + [snap(9, {"newc": 105}), snap(10, {}), snap(11, {"newc": 50})]
+    b = run(blocked)["coins"]["newc"]
+    assert (b["state"], b["consecutive_top100"]) == ("watching", 1)
 
 
 def test_missing_snapshot_day_is_neutral():
@@ -121,7 +126,7 @@ def test_watching_coin_is_removed_after_exit_days_outside_the_band():
     led = run([snap(0, {"w": 50})] + [snap(d, {"w": None}) for d in range(1, 7)])
     assert "w" in led["coins"]
     res = cl.advance(led, snap(7, {"w": None}), S)
-    assert "w" not in res.ledger["coins"] and ("removed", "w") in res.events
+    assert "w" not in res.ledger["coins"] and ("dropped", "w") in res.events
 
 
 def test_inactive_keeps_class_and_returns_to_watching():
@@ -145,7 +150,7 @@ def test_seed_takes_rank_1_to_100_only_as_normal_owner_members():
 
 
 def test_settings_drive_the_numbers():
-    fast = Settings(probation_days=2, exit_days=1)
+    fast = Settings(probation_days=2, probation_hits=2, probation_rank=105, probation_span_days=2, exit_days=1)
     led = run([snap(0, {"x": 5}), snap(1, {"x": 5})], settings=fast)
     assert led["coins"]["x"]["state"] == "member"
     assert run([snap(2, {"x": None})], led, fast)["coins"]["x"]["state"] == "inactive"

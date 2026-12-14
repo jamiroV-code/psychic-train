@@ -190,3 +190,142 @@ def test_price_stats_fetch_returns_derived_numbers_only():
         None, "capped")
     assert cg.fetch_price_stats("x", client=client_for(lambda r: httpx.Response(200, json={"prices": []})),
                                 sleep=lambda x: None) == (None, "unavailable")
+
+
+def test_coin_detail_default_output_is_unchanged():
+    body = {
+        "categories": ["Layer 1"],
+        "name": "Solana",
+        "asset_platform_id": None,
+        "description": {"en": "Fast chain"},
+        "platforms": {"ethereum": "0x123"},
+        "links": {"repos_url": {"github": ["https://github.com/solana-labs/solana"]}},
+    }
+    got, st = cg.fetch_coin_detail("solana", client=client_for(lambda r: httpx.Response(200, json=body)),
+                                   sleep=lambda x: None)
+    assert st == "ok"
+    assert set(got) == {"categories", "name", "asset_platform_id", "description"}
+
+
+def test_coin_detail_extras_keep_platforms_and_repository_links():
+    body = {
+        "categories": ["DeFi"],
+        "name": "Qqqx",
+        "asset_platform_id": "ethereum",
+        "description": {"en": "Protocol"},
+        "platforms": {
+            "ethereum": "0xabc123",
+            "arbitrum-one": "0xdef456",
+            "empty-chain": "",
+            "": "0x999",
+            **{f"chain-{i}": f"0x{i:04x}" for i in range(20)},
+        },
+        "links": {
+            "repos_url": {
+                "github": [
+                    "https://github.com/qqqx/core",
+                    "http://insecure.example.com/repo",
+                    "",
+                    *[f"https://github.com/qqqx/r{i}" for i in range(15)],
+                ],
+            },
+        },
+    }
+    got, st = cg.fetch_coin_detail(
+        "qqqx", client=client_for(lambda r: httpx.Response(200, json=body)),
+        sleep=lambda x: None, extras=True,
+    )
+    assert st == "ok"
+    assert len(got["platforms"]) <= 12
+    assert got["platforms"]["ethereum"] == "0xabc123"
+    assert "" not in got["platforms"] and "empty-chain" not in got["platforms"]
+    assert len(got["repos"]) <= 8
+    assert all(u.startswith("https://") for u in got["repos"])
+
+
+def test_coin_detail_retries_honour_retry_after_and_the_cap():
+    calls = []
+    slept = []
+
+    def handler(r):
+        calls.append(1)
+        if len(calls) < 3:
+            return httpx.Response(429, headers={"Retry-After": "999"})
+        return httpx.Response(200, json={"categories": ["DeFi"], "name": "Q"})
+
+    got, st = cg.fetch_coin_detail(
+        "q", client=client_for(handler), sleep=slept.append, retries=2, retry_after_cap=5.0,
+    )
+    assert st == "ok" and got["name"] == "Q"
+    assert len(calls) == 3
+    assert len(slept) == 2 and all(5.0 <= s <= 6.25 for s in slept)
+
+
+def test_price_stats_retries_use_the_same_rule():
+    calls = []
+    slept = []
+    body = {"prices": [[1_700_000_000_000 + i * 86_400_000, 10.0 + i] for i in range(20)]}
+
+    def handler(r):
+        calls.append(1)
+        if len(calls) == 1:
+            return httpx.Response(429, headers={"Retry-After": "4"})
+        return httpx.Response(200, json=body)
+
+    got, st = cg.fetch_price_stats(
+        "q", client=client_for(handler), sleep=slept.append, retries=2, retry_after_cap=10.0,
+    )
+    assert st == "ok" and got["n_days"] == 20
+    assert len(slept) == 1 and 4.0 <= slept[0] <= 5.0
+
+
+def test_no_key_or_address_is_ever_logged(caplog):
+    secret = "CG-SUPER-SECRET-KEY-999"
+    addr = "0xdeadbeef1234567890"
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda r: httpx.Response(503)),
+        headers={"x-cg-demo-api-key": secret},
+    )
+    with caplog.at_level("DEBUG"):
+        cg.fetch_coin_detail("q", client=client, sleep=lambda x: None, extras=True)
+        cg.fetch_price_stats("q", client=client, sleep=lambda x: None)
+    text = caplog.text + str(cg.LAST_FAILURE)
+    assert secret not in text and addr not in text
+
+
+def test_detail_and_price_stats_send_the_key_header_only_when_the_adapter_passes_a_keyed_client_and_pacer(caplog):
+    from api.data.attention import http_retry
+
+    seen_headers: list[dict] = []
+    pacer_calls: list[float] = []
+
+    class SpyPacer(http_retry.Pacer):
+        def wait(self, sleep=None):
+            pacer_calls.append(self.min_interval)
+
+    def handler(r: httpx.Request):
+        seen_headers.append(dict(r.headers))
+        if "market_chart" in str(r.url):
+            return httpx.Response(200, json={"prices": [[1_700_000_000_000, 1.0]]})
+        return httpx.Response(200, json={"categories": ["DeFi"], "name": "Q"})
+
+    # Default call: no key header
+    plain = client_for(handler)
+    cg.fetch_coin_detail("q", client=plain, sleep=lambda x: None)
+    cg.fetch_price_stats("q", client=plain, sleep=lambda x: None)
+    assert all("x-cg-demo-api-key" not in {k.lower() for k in h} for h in seen_headers)
+    assert pacer_calls == []
+
+    # Keyed client + custom pacer
+    secret = "CG-KEY-4242"
+    seen_headers.clear()
+    keyed = httpx.Client(transport=httpx.MockTransport(handler), headers={"x-cg-demo-api-key": secret})
+    sp = SpyPacer(1.5)
+    with caplog.at_level("DEBUG"):
+        cg.fetch_coin_detail("q", client=keyed, sleep=lambda x: None, pacer=sp)
+        cg.fetch_price_stats("q", client=keyed, sleep=lambda x: None, pacer=sp)
+    assert len(seen_headers) == 2
+    assert all(h.get("x-cg-demo-api-key") == secret for h in seen_headers)
+    assert pacer_calls == [1.5, 1.5]
+    assert secret not in caplog.text and secret not in str(cg.LAST_FAILURE)
+

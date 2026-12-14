@@ -1233,6 +1233,12 @@ the attention store is refreshed by this task:
   The task re-reads the launcher file every run, so launcher changes need no re-registration.
 - `pytrends==4.9.2` is an api dependency, so the in-process /narrative snapshot (`narrative_proxies`) gets its
   pytrends part on the PC.
+- Slice B adds three non-fatal, `--frozen` steps immediately after `onboarding` in order: `venue_lists` (refreshes
+  Binance, Bybit, and Hyperliquid tradeable venue lists), `enrichment` (prepares markets, DefiLlama slug, contracts,
+  and repos for watching coins and unverified members), and `pit` (writes the daily first-write-wins point-in-time
+  universe parquet). `PAIR_TRADING_COINGECKO_DEMO_KEY` is captured and cleared from the task process environment before
+  any step runs, passed exclusively to `enrichment` via `StepEnv`, removed in `finally`, and never printed (`-DryRun`
+  prints only `Demo key variable = set|not set`).
 
 ### Reddit and X: off until the owner turns them on
 
