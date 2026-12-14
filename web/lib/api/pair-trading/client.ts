@@ -1,12 +1,46 @@
 // The getJson pattern of lib/api/pairs.ts (base URL fallback, 10 s timeout, keeps the API's `detail` text),
 // copied rather than imported so the /pairs client stays untouched.
+//
+// Errors are typed (UI spec 5.3): `PairTradingFetchError` carries its `kind`, path, status, detail and time limit, so
+// a view phrases the failure from `kind` and keeps the technical text in its "Technical details" disclosure. Its
+// `message` keeps the text of before (PLAN D-P1-4), which the Timeline still prints until Timetable Slice 3.
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
 
-const DEFAULT_TIMEOUT_MS = 10_000;
+export const DEFAULT_TIMEOUT_MS = 10_000;
 
-/** The caller's signal and the 10 s timeout, either one aborting the request. */
-function withTimeout(signal: AbortSignal | undefined): AbortSignal {
-  const timeout = AbortSignal.timeout(DEFAULT_TIMEOUT_MS);
+export type FetchErrorKind = "timeout" | "http" | "network";
+
+export class PairTradingFetchError extends Error {
+  readonly kind: FetchErrorKind;
+  readonly path: string;
+  /** HTTP status of an "http" failure; null otherwise. */
+  readonly status: number | null;
+  /** The API's `detail` text of an "http" failure, or the network error's text; null when there is none. */
+  readonly detail: string | null;
+  readonly timeoutMs: number;
+
+  constructor(init: { kind: FetchErrorKind; path: string; status?: number | null; detail?: string | null; timeoutMs: number },
+              message: string) {
+    super(message);
+    this.name = "PairTradingFetchError";
+    this.kind = init.kind;
+    this.path = init.path;
+    this.status = init.status ?? null;
+    this.detail = init.detail ?? null;
+    this.timeoutMs = init.timeoutMs;
+  }
+}
+
+export interface GetJsonOptions {
+  /** Per-call time limit; default 10 s. */
+  timeoutMs?: number;
+  /** Aborts the request (a superseded one); the error then has the name "AbortError" and is not a fetch error. */
+  signal?: AbortSignal;
+}
+
+/** The caller's signal and the time limit, either one aborting the request. */
+function withTimeout(signal: AbortSignal | undefined, timeoutMs: number): AbortSignal {
+  const timeout = AbortSignal.timeout(timeoutMs);
   if (!signal) return timeout;
   const both = new AbortController();
   const stop = (s: AbortSignal) => both.abort(s.reason);
@@ -16,27 +50,40 @@ function withTimeout(signal: AbortSignal | undefined): AbortSignal {
   return both.signal;
 }
 
-/** GET a JSON body. `signal` aborts the request (a superseded one); the error then has the name "AbortError". */
-export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+/** GET a JSON body. The second argument is the caller's abort signal (as the Timeline client passes it) or the
+ *  options `{timeoutMs?, signal?}` (PLAN D-P1-5). Throws `PairTradingFetchError` on a timeout, an HTTP error, an
+ *  unreadable body or a network failure; a caller's abort is rethrown as it is. */
+export async function getJson<T>(path: string, options?: AbortSignal | GetJsonOptions): Promise<T> {
+  const { signal, timeoutMs = DEFAULT_TIMEOUT_MS } = options instanceof AbortSignal ? { signal: options } : options ?? {};
+  let status: number | null = null;
   try {
-    const res = await fetch(`${API_BASE_URL}${path}`, {
-      signal: withTimeout(signal),
-    });
+    const res = await fetch(`${API_BASE_URL}${path}`, { signal: withTimeout(signal, timeoutMs) });
+    status = res.status;
     if (!res.ok) {
-      let detail = "";
+      let detail: string | null = null;
       try {
         const body = (await res.json()) as { detail?: unknown };
-        if (typeof body.detail === "string") detail = `: ${body.detail}`;
+        if (typeof body.detail === "string") detail = body.detail;
       } catch {
         // Body was not JSON: keep the status code alone.
       }
-      throw new Error(`API request failed: ${path} -> ${res.status}${detail}`);
+      throw new PairTradingFetchError({ kind: "http", path, status: res.status, detail, timeoutMs },
+        `API request failed: ${path} -> ${res.status}${detail ? `: ${detail}` : ""}`);
     }
     return (await res.json()) as T;
   } catch (err) {
-    if (err instanceof Error && err.name === "TimeoutError") {
-      throw new Error(`API request timed out after ${DEFAULT_TIMEOUT_MS}ms: ${path}`);
+    if (err instanceof PairTradingFetchError) throw err;
+    // DOMException is not an Error subclass in every runtime, so the abort reasons are told apart by name.
+    const name = typeof err === "object" && err !== null && "name" in err ? err.name : undefined;
+    if (name === "TimeoutError") {
+      throw new PairTradingFetchError({ kind: "timeout", path, status, timeoutMs },
+        `API request timed out after ${timeoutMs}ms: ${path}`);
     }
-    throw err;
+    if (signal?.aborted || name === "AbortError") throw err;
+    // A network failure before any answer, or an answer whose body could not be read. The message stays the
+    // underlying error's own text, as before (D-P1-4).
+    const text = err instanceof Error ? err.message : String(err);
+    throw new PairTradingFetchError({ kind: status === null ? "network" : "http", path, status, detail: text, timeoutMs },
+      text);
   }
 }
