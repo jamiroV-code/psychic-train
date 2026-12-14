@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "hosts": {
+    "monid": {
+      "unit": "requests",
+      "documented_limit": 45,
+      "limit_ref": "SPEC-B7-monid-limit",
+      "added_by": "attention",
+      "approval_ref": "SPEC-B7-monid",
+      "approved_on": "2026-12-14",
+      "window_seconds": 3600,
+      "share": 45,
+      "windows": [
+        {
+          "window": "utc-day",
+          "share": 200,
+          "documented_limit": 200
+        }
+      ],
+      "halt": "utc-day"
+    },
+    "binance_futures_data": {
+      "unit": "weight",
+      "documented_limit": 1000,
+      "limit_ref": "SPEC-B7-binance-futures-data-limit",
+      "added_by": "attention",
+      "approval_ref": "SPEC-B7-binance-futures-data",
+      "approved_on": "2026-12-14",
+      "window_seconds": 300,
+      "share": 1000
+    },
+    "hyperliquid": {
+      "unit": "weight",
+      "documented_limit": 1200,
+      "limit_ref": "SPEC-B7-hyperliquid-limit",
+      "added_by": "attention",
+      "approval_ref": "SPEC-B7-hyperliquid",
+      "approved_on": "2026-12-14",
+      "window_seconds": 60,
+      "share": 1200
+    },
+    "github_graphql": {
+      "unit": "requests",
+      "documented_limit": 5000,
+      "limit_ref": "SPEC-B7-github-graphql-limit",
+      "added_by": "attention",
+      "approval_ref": "SPEC-B7-github-graphql",
+      "approved_on": "2026-12-14",
+      "window_seconds": 3600,
+      "share": 5000
+    },
+    "youtube_units": {
+      "unit": "weight",
+      "documented_limit": 10000,
+      "limit_ref": "SPEC-B7-youtube-units-limit",
+      "added_by": "attention",
+      "approval_ref": "SPEC-B7-youtube-units",
+      "approved_on": "2026-12-14",
+      "window_seconds": 86400,
+      "share": 10000,
+      "windows": [
+        {
+          "window": "utc-day",
+          "share": 10000,
+          "documented_limit": 10000
+        }
+      ],
+      "halt": "utc-day"
+    },
+    "telegram_preview": {
+      "unit": "requests",
+      "documented_limit": 1,
+      "limit_ref": "SPEC-B7-telegram-preview-limit",
+      "added_by": "attention",
+      "approval_ref": "SPEC-B7-telegram-preview",
+      "approved_on": "2026-12-14",
+      "window_seconds": 2,
+      "share": 1
+    }
+  }
+}

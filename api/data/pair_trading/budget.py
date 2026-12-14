@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import time
 from dataclasses import dataclass
@@ -49,6 +50,22 @@ LOCK_STALE_S = 15.0                                         # above REPLACE_RETR
 LOCK_SPIN_S = 0.005
 LOCK_WAIT_S = 30.0
 MONTHLY_REASON = "monthly-budget-reached"
+DAILY_REASON = "daily-budget-reached"
+REMOTE_REASON = "remote-exhausted"
+KEY_RE = re.compile(r"^[a-z0-9_.-]{1,64}$")
+
+
+def validate_key_name(key: str) -> str:
+    if (
+        not isinstance(key, str)
+        or not KEY_RE.fullmatch(key)
+        or ".." in key
+        or key.startswith(".")
+        or "/" in key
+        or "\\" in key
+    ):
+        raise ValueError(f"budget: invalid key name {key!r}")
+    return key
 
 
 class BudgetConfigError(ValueError):
@@ -72,6 +89,7 @@ class ShareRow:
     added_by: str
     approval_ref: str
     approved_on: str
+    halt: str | None = None
 
 
 @dataclass(frozen=True)
@@ -115,8 +133,10 @@ def _window(raw, host: str) -> Window:
     share, limit = _int(raw.get("share"), host, "share"), _int(raw.get("documented_limit"), host, "documented_limit")
     if share > limit:
         raise BudgetConfigError(f"budget: host {host!r}: share above the documented limit")
-    if raw.get("window") == "utc-month":
-        return Window(share, limit, calendar="utc-month")
+    if raw.get("window") in ("utc-month", "utc-day"):
+        return Window(share, limit, calendar=raw["window"])
+    if "window" in raw:
+        raise BudgetConfigError(f"budget: host {host!r}: unsupported window {raw['window']!r}")
     return Window(share, limit, window_seconds=_int(raw.get("window_seconds"), host, "window_seconds"))
 
 
@@ -131,6 +151,7 @@ def load_shares(path: Path | None = None) -> dict[str, ShareRow]:
         raise BudgetConfigError("budget: `hosts` must be an object keyed by host")
     out = {}
     for host, raw in hosts.items():
+        validate_key_name(host)
         if not isinstance(raw, dict):
             raise BudgetConfigError(f"budget: host {host!r}: row must be an object")
         if raw.get("unit") not in ("weight", "requests"):
@@ -138,12 +159,17 @@ def load_shares(path: Path | None = None) -> dict[str, ShareRow]:
         for f in ("limit_ref", "added_by", "approval_ref", "approved_on"):
             if not isinstance(raw.get(f), str) or not raw[f]:
                 raise BudgetConfigError(f"budget: host {host!r}: {f} is required")
+        if "window" in raw or "window_seconds" not in raw:
+            raise BudgetConfigError(f"budget: host {host!r}: windows[0] must be a rolling window")
+        halt = raw.get("halt")
+        if halt is not None and halt != "utc-day":
+            raise BudgetConfigError(f"budget: host {host!r}: unsupported halt {halt!r}")
         extra = raw.get("windows", [])
         if not isinstance(extra, list):
             raise BudgetConfigError(f"budget: host {host!r}: windows must be a list")
         windows = (_window(raw, host), *(_window(w, host) for w in extra))
         out[host] = ShareRow(host, raw["unit"], windows, raw["limit_ref"], raw["added_by"], raw["approval_ref"],
-                             raw["approved_on"])
+                             raw["approved_on"], halt=halt)
     return out
 
 
@@ -180,7 +206,11 @@ class _Lock:
     that died or held it past `LOCK_STALE_S` is taken over."""
 
     def __init__(self, host: str | None = None, *, path: Path | None = None):
-        self.path = path if path is not None else _dir() / f"{host}.lock"
+        if path is not None:
+            self.path = path
+        else:
+            validate_key_name(host or "")
+            self.path = _dir() / f"{host}.lock"
 
     def __enter__(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -228,10 +258,18 @@ class _Lock:
 
 
 def _read(host: str) -> dict:
+    validate_key_name(host)
     try:
         return json.loads((_dir() / f"{host}.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+
+
+def _write(host: str, state: dict) -> None:
+    validate_key_name(host)
+    p = _dir() / f"{host}.json"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    write_json_retrying(state, p)
 
 
 REPLACE_RETRY_S = 10.0
@@ -256,10 +294,6 @@ def write_json_retrying(obj: dict, path: Path) -> None:
             pause = min(pause * 2, REPLACE_PAUSE_MAX_S)
 
 
-def _write(host: str, state: dict) -> None:
-    write_json_retrying(state, _dir() / f"{host}.json")
-
-
 def _month(t: float) -> str:
     return datetime.fromtimestamp(t, tz=timezone.utc).strftime("%Y-%m")
 
@@ -270,16 +304,32 @@ def _next_month(t: float) -> float:
     return datetime(y, m, 1, tzinfo=timezone.utc).timestamp()
 
 
+def _day_start(now: float) -> float:
+    dt = datetime.fromtimestamp(now, tz=timezone.utc)
+    return datetime(dt.year, dt.month, dt.day, tzinfo=timezone.utc).timestamp()
+
+
+def _next_day(now: float) -> float:
+    return _day_start(now) + 86400.0
+
+
 def _longest(row: ShareRow) -> int:
     return max(w.window_seconds for w in row.windows if w.window_seconds)
 
 
 def _norm(state: dict, row: ShareRow, now: float) -> dict:
     keep = now - _longest(row)
+    if any(w.calendar == "utc-day" for w in row.windows):
+        keep = min(keep, _day_start(now))
     state["events"] = [e for e in state.get("events", []) if e[0] > keep]
     if state.get("month") != _month(now):
         state["month"], state["month_used"] = _month(now), 0
     return state
+
+
+def _day_used(state: dict, now: float) -> int:
+    start = _day_start(now)
+    return sum(e[1] for e in state["events"] if e[0] >= start)
 
 
 def _used(state: dict, w: Window, now: float, main: bool) -> tuple[int, float | None]:
@@ -302,7 +352,8 @@ def _wait(state: dict, w: Window, weight: int, now: float, main: bool) -> float:
         return max(header_expiry - now, 0.0) + 1e-6
     need = used + weight - w.share
     freed = 0
-    for t, wt in sorted(e for e in state["events"] if e[0] > now - w.window_seconds):
+    for e in sorted((ev for ev in state["events"] if ev[0] > now - w.window_seconds), key=lambda ev: ev[0]):
+        t, wt = e[0], e[1]
         freed += wt
         if freed >= need:
             return t + w.window_seconds - now + 1e-6
@@ -340,8 +391,11 @@ def acquire(host: str, weight: int, *, caller: str, timeout_s: float,
                 q = _queue(state, now)
                 mine = next((i for i, e in enumerate(q) if e["id"] == me), len(q))
                 halted = state.get("halt_until")
+                remote = state.get("remote")
                 if halted and halted > now:
                     wait, reason, retry = halted - now, "halted", halted
+                elif remote and remote.get("reset_at", 0.0) > now and remote.get("remaining", 0) < weight:
+                    wait, reason, retry = remote["reset_at"] - now, REMOTE_REASON, remote["reset_at"]
                 else:
                     wait, reason, retry = 0.0, "share-exhausted", None
                     for i, w in enumerate(row.windows):
@@ -350,6 +404,11 @@ def acquire(host: str, weight: int, *, caller: str, timeout_s: float,
                                 state["queue"] = [e for e in q if e["id"] != me]
                                 _write(host, state)
                                 return Refused(host, MONTHLY_REASON, _next_month(now))
+                        elif w.calendar == "utc-day":
+                            if _day_used(state, now) + weight > w.share:
+                                state["queue"] = [e for e in q if e["id"] != me]
+                                _write(host, state)
+                                return Refused(host, DAILY_REASON, _next_day(now))
                         else:
                             wait = max(wait, _wait(state, w, weight, now, i == 0))
                     if not wait and mine:                         # earlier waiters must fit first
@@ -359,7 +418,7 @@ def acquire(host: str, weight: int, *, caller: str, timeout_s: float,
                             wait = QUEUE_POLL_S
                     retry = now + wait if wait else None
                 if not wait:
-                    state["events"].append([now, weight])
+                    state["events"].append([now, weight, caller])
                     state["month_used"] += weight
                     state["queue"] = [e for e in q if e["id"] != me]
                     _write(host, state)
@@ -398,7 +457,8 @@ def _dequeue(host: str, row: ShareRow, me: str, clock: Callable[[], float]) -> N
 
 
 def report(host: str, *, used_weight_header: int | None, status: int,
-           clock: Callable[[], float] = time.time) -> None:
+           clock: Callable[[], float] = time.time,
+           remaining: int | None = None, reset_at: float | None = None) -> None:
     row = load_shares().get(host)
     if row is None:
         return
@@ -408,12 +468,18 @@ def report(host: str, *, used_weight_header: int | None, status: int,
         state["last_status"] = status
         if used_weight_header is not None:
             state["header"] = {"value": int(used_weight_header), "at": now}
+        if remaining is not None and reset_at is not None:
+            state["remote"] = {"remaining": int(remaining), "reset_at": float(reset_at), "at": now}
         if status in BACKOFF_S:
-            length = BACKOFF_S[status]
-            if status == 418 and state.get("last_halt_status") == 418:
-                length = min(state.get("last_halt_s", length) * 2, BAN_MAX_S)
-            state["halt_until"] = max(state.get("halt_until") or 0.0, now + length)
-            state["last_halt_status"], state["last_halt_s"] = status, length
+            if row.halt == "utc-day" and status in (418, 429):
+                state["halt_until"] = max(state.get("halt_until") or 0.0, _next_day(now))
+                state["last_halt_status"] = status
+            else:
+                length = BACKOFF_S[status]
+                if status == 418 and state.get("last_halt_status") == 418:
+                    length = min(state.get("last_halt_s", length) * 2, BAN_MAX_S)
+                state["halt_until"] = max(state.get("halt_until") or 0.0, now + length)
+                state["last_halt_status"], state["last_halt_s"] = status, length
         elif status and status < 400:
             state["last_halt_status"] = None              # a success after a ban ends the 418 doubling
         _write(host, state)
@@ -427,7 +493,7 @@ def snapshot(*, clock: Callable[[], float] = time.time) -> dict[str, HostBudget]
         state = _norm(_read(host), row, now)
         main = row.windows[0]
         used, _ = _used(state, main, now, True)
-        monthly = next((w for w in row.windows if w.calendar), None)
+        monthly = next((w for w in row.windows if w.calendar == "utc-month"), None)
         halted = state.get("halt_until")
         h = state.get("header")
         out[host] = HostBudget(host, row.unit, main.share, main.window_seconds, used,
@@ -435,3 +501,21 @@ def snapshot(*, clock: Callable[[], float] = time.time) -> dict[str, HostBudget]
                                h["value"] if h else None, monthly.share if monthly else None,
                                state["month_used"] if monthly else None)
     return out
+
+
+def usage(host: str, *, clock: Callable[[], float] = time.time) -> dict:
+    """Read-only per-caller usage summary in the main rolling window."""
+    validate_key_name(host)
+    now = clock()
+    row = load_shares().get(host)
+    state = _norm(_read(host), row, now) if row is not None else _read(host)
+    cutoff = now - row.windows[0].window_seconds if row is not None else float("-inf")
+    used = 0
+    by_caller: dict[str, int] = {}
+    for e in state.get("events", []):
+        if e[0] > cutoff:
+            wt = int(e[1])
+            used += wt
+            if len(e) > 2 and isinstance(e[2], str):
+                by_caller[e[2]] = by_caller.get(e[2], 0) + wt
+    return {"host": host, "used": used, "by_caller": by_caller}

@@ -149,6 +149,9 @@ def get_with_retry(client: httpx.Client, url: str, *, sleep, retries: int, base:
         if pacer is not None:
             pacer.wait(sleep)
         resp = client.get(url, **kwargs)
+        rep = getattr(pacer, "report", None)
+        if rep is not None:
+            rep(resp)
         if resp.status_code == 429:
             rec_429 = getattr(pacer, "record_429", None)
             if rec_429 is not None:

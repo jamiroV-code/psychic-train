@@ -153,3 +153,45 @@ def test_rate_limit_circuit_skips_rest_without_requests(monkeypatch):
     out = refresh_attention._run_wikipedia(syms, _client(h), TODAY, lambda x: None)
     assert [s.state for s in out] == ["capped"] * 6
     assert len(calls) == 2 * 4  # two series x (1 + 3 retries); the rest skipped
+
+
+def test_pacer_report_hook_called_on_response():
+    reported = []
+
+    class _ReportingPacer:
+        def wait(self, sleep):
+            pass
+
+        def report(self, resp):
+            reported.append(resp.status_code)
+
+        def record_429(self):
+            pass
+
+        def record_ok(self):
+            pass
+
+    calls = []
+
+    def h(r):
+        calls.append(1)
+        return httpx.Response(429) if len(calls) == 1 else httpx.Response(200)
+
+    resp = http_retry.get_with_retry(
+        _client(h), "https://example.invalid/x",
+        sleep=lambda _: None, retries=1, base=0.0, timeout=1.0,
+        pacer=_ReportingPacer(),
+    )
+    assert resp.status_code == 200
+    assert reported == [429, 200]
+
+
+def test_pacer_report_hook_optional_on_plain_pacer():
+    pacer = http_retry.Pacer(0)
+    resp = http_retry.get_with_retry(
+        _client(lambda r: httpx.Response(200)), "https://example.invalid/x",
+        sleep=lambda _: None, retries=0, base=0.0, timeout=1.0,
+        pacer=pacer,
+    )
+    assert resp.status_code == 200
+
