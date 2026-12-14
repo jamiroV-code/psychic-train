@@ -214,18 +214,26 @@ git diff --check origin/main
 | PLAN | done 14-12-26 | this file |
 | PVL | done 14-12-26 | section "PVL" |
 | Owner decisions D2-1 to D2-15 | accepted 14-12-26 05:28 Brussels, with the adjustments of the owner's review (D2-1 `asof` rule, D2-2 seam and caveat, D2-6 and D2-7 labels, D2-15 added) | owner's review file `feedback4.md` |
-| Step 0 | not started | |
-| Steps 1 to 13 | not started | |
-| EVL and review | not started | |
+| Step 0 | done 14-12-26; stopped at R2, owner chose "other-legs" | report heading 6 and D-1 |
+| Steps 1 to 13 | done 14-12-26, draft PR #298 | report headings 3 to 6 |
+| EVL and review | CI green on `074ef013`; local full E2E and the second half of the local pytest gate not run (memory under 1.5 GB); review not started | report headings 6 and 7 |
 | Owner preview | not started | |
 | Merge and live check | not started | |
 
 ## Verification evidence
 
-Filled at EXECUTE.
+Filled at EXECUTE (owner PC; detail in the report, heading 6).
 
 | Step | Check | Result | SHA |
 |---|---|---|---|
+| 0 | R1 `zcheck.py` | FAILURES 0, largest 1h tile 26 ms | `09ec34c7` |
+| 0 | R3, R4 golden and BTC equality | relative error 0.0; anchor 100.0; 1h exact | `09ec34c7` |
+| 1 to 5 | context pytest files + `test_section_source_failure.py` | 187 passed | `074ef013` |
+| 1 to 12 | CI `pytest api/` and web (vitest, tsc, island build) | pass | `074ef013` |
+| 6 to 11 | local `pnpm test`, `tsc` | 1,244 passed; no error | `28e4984b` |
+| 12 | E2E context + timeline specs | 11 passed | `28e4984b` |
+| 13 | data copy timing | warm p95 8.6 ms; 1h spread tile 208 to 218 ms cold | `ff8e0653` |
+| exit | frozen-file diff, `git diff --check` | empty, clean | `074ef013` |
 
 ## Resume and execution handoff
 
