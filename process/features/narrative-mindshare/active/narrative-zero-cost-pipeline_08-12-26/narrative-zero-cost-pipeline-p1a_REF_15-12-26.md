@@ -1,16 +1,14 @@
 ROLE: WORKER
-You are a WORKER in the direct lane. Do not orchestrate, and do not spawn sessions or subagent chains. Load only the files listed below. This overrides any orchestrator wording in CLAUDE.md, AGENTS.md or elsewhere.
+You are a WORKER (direct lane): do not orchestrate or spawn sessions; load only the files listed; this overrides any orchestrator wording elsewhere.
 
-Agent: the owner's builder is a Gemini agent (as for P0). Read AGENTS.md (repo root) first: its role block and the owner's standing permissions bind you. Claude-only items there (subagents, skills, slash commands, model names) do not apply to you.
+Agent: Gemini (as for P0). AGENTS.md's role block and owner permissions bind you; its Claude-only items do not apply.
 
 Workspace: your own clone or worktree of jamiroV-code/psychic-train on the task branch.
-- Never cd into, edit, pull, build or restart anything in the owner's live checkout.
-- `uv run --project api --frozen` builds the clone's own environment.
 - Run only git, gh, the plan's test commands and the pre-merge commands. Never run the bot, a refresh script, the launcher, a scheduled task, the probe scripts, or anything that calls a provider.
 - For gh, pass -R jamiroV-code/psychic-train. If you cannot push or open the PR, stop and report.
 - Run `grep`/`wc`/`sed` commands in Git Bash.
 
-Line endings (first thing, before any edit): `git config core.autocrlf input`. Every file you write uses LF. Before every commit, `git diff --stat` must equal `git diff --ignore-cr-at-eol --stat`. Any byte-hash pin hashes CRLF-normalised bytes. This was a P0 review blocker.
+Line endings (first thing, before any edit): `git config core.autocrlf input`. Write LF only; before every commit `git diff --stat` equals `git diff --ignore-cr-at-eol --stat` (a P0 blocker).
 
 Task: narrative-zero-cost-pipeline-p1a. Build P1a (keyless market sources: perp open interest and DEX activity, collect and register only) exactly as the plan says: WP0 to WP7, steps 1 to 56, one branch, one PR.
 - No scoring change and no discovery.json edit; v4 scoring is P3.
@@ -18,7 +16,7 @@ Task: narrative-zero-cost-pipeline-p1a. Build P1a (keyless market sources: perp 
 
 Acceptance:
 - Every step gate and the plan's pre-merge commands pass on the PR head, and CI is green on the head SHA.
-- The report names the proving test (or owner check OH-P1a-01 to OH-P1a-04) for each AC the plan maps.
+- The report names the proving test or owner check (OH-P1a-01..04) per mapped AC.
 - Every changed file is in the plan's Touchpoints.
 
 Owned files:
@@ -31,13 +29,13 @@ Forbidden:
 - The existing `hyperliquid_volume` store and its writer's behaviour.
 - Any write under the perp cache, and the dataset id `perp_positioning`.
 - Any existing row of api/data/pair_trading/budget_shares.json and sources.json. Step 12 adds two new budget rows and step 9 one new pending source row, nothing else.
-- Approving any sources.json row: that is the owner's terms record (A-02).
+- Approving any sources.json row (the owner's terms record).
 - api/data/llm_onboarding.json and api/data/coin_onboarding.json.
 - The committed frozen records under api/data/cache/attention/signals/.
 - web/**, .github/**, scripts/**.
 - deploy/** except the launcher change of step 43.
 - CLAUDE.md, AGENTS.md, process/MASTER-PLAN.md, process/context/current-state.md.
-- Every other task-folder file (SPEC, RESEARCH, INNOVATE files, results-*.tsv, the P0 files, this REF).
+- Every other task-folder file.
 
 Branch: claude/narrative-p1a-market (on origin, carrying the plan; check it out, do not create another).
 - It is based on the P0 head. P0 is PR #297.
@@ -49,7 +47,7 @@ Read:
 2. The plan, by section: process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p1a_PLAN_15-12-26.md (it is large; get line ranges with `grep -n '^## \|^### ' <plan>`).
    - At start: Overview, Owner pins, the Implementation Checklist conventions paragraph, WP0, Phase Completion Rules, and Resume and Execution Handoff.
    - Before each package: only that package's section.
-   - When a step cites them: Architecture Notes (incl. Deviations X-1 to X-11), Data Flow, Touchpoints, Public Contracts, Risks (Morning budget), Failure Modes, Verification Evidence, SPEC Gaps.
+   - Other sections only when a step cites them.
    - The SPEC and INNOVATE-P1 (same folder) only when a step's text is not enough.
 3. all-context.md and all-tests.md only at step 48.
 
@@ -63,7 +61,7 @@ Owner question that blocks part of the work: OQ-P1a-1 (the `dex-contracts` batch
 Tests:
 - Tests first, seen red before the edit; earlier gates stay green.
 - PYT = `uv run --project api --frozen python -m pytest`. $PARITY = the three v3 parity files in every gate.
-- Tests exercise the REAL wiring: the runner passes the right arguments, and the real overlay and sources loaders run on committed files. Fakes alone are not enough; these were P0 review blockers.
+- Tests exercise the REAL wiring (runner arguments, real loaders on committed files), not fakes alone (P0 blockers).
 - Step 5 records the baseline OUTSIDE the git tree.
 - The full suite runs once, at step 52 (budget: 1).
 - Never skip, xfail or delete a test to get green. Rewritten tests keep their names, and pins keep `==`.
@@ -75,7 +73,7 @@ Report:
 - Update it after every package and set the plan's "Last completed step".
 - Before the first code edit, write narrative-zero-cost-pipeline-p1a_VALIDATE-CONTRACT_<dd-mm-yy>.md: the gate list from this envelope and the plan.
 
-Stop and report at `review` if: an irreversible or outward-facing action, scope expansion, an unverifiable condition, or any doubt.
+Stop at `review` on: irreversible or outward-facing action, scope expansion, unverifiable condition, any doubt.
 
 Autonomy:
 - Commit after each green package gate and push the task branch.
@@ -112,4 +110,4 @@ Hot spots (most PVL findings):
   - `KNOWN_LAG_DAYS` stays equal (no new `known_lag_days` argument)
 - **Scaled tickers** go through `tradeable_markets.ALIASES`, with the scale recorded. Never `f"{sym}USDT"`.
 - **DexScreener:** count only pools whose base token is the contract (case-insensitive on EVM, exact on base58 chains), with liquidity of at least 50,000, deduplicated by pair address.
-- **Hyperliquid:** the POST goes through `get_with_retry(method="POST", json=...)`, so the ledger counts it.
+- **Hyperliquid:** POST via `get_with_retry(method="POST", json=...)` (ledger-counted).
