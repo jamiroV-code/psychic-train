@@ -42,7 +42,7 @@ branch `claude/quant-step2-catalog-spec`); (4) roadmap §2.2, §2.3, §5.3, §8.
 | C4 | skfolio provides `deflated_sharpe_ratio` and CPCV (§2.4, §8.3). | skfolio docs: `CombinatorialPurgedCV(n_folds, n_test_folds, purged_size, embargo_size)` uses one uniform purge size; no DSR function is documented. purgedcv 1.0.6 (MIT, Python ≥ 3.11) takes per-observation `prediction_times` / `evaluation_times`. | **purgedcv** supplies the splitters (CPCV, walk-forward, CSCV). **skfolio is not adopted** (O2): its solver stack is heavy for one helper. Marchenko–Pastur denoising, ONC (`scipy.cluster.vq.kmeans2` + NumPy silhouette), PSR/DSR and PBO are short in-house NumPy/SciPy code with golden tests. No scikit-learn. |
 | C5 | Romano–Wolf stepdown fed by `N_eff` (§5.3). | Request scope for Step 6. | Deferred (non-goal); the ledger stores what it needs. |
 | C6 | Directional labels allowed on `/backtest` (D-40 draft). | `test_perp_label_scope.py` scans `web/app/`, `web/components/`, `web/lib/`, `api/routers/`, `api/models/`, `api/analytics/`, `api/data/`. | Step 6 uses the editor's own vocabulary (positive / neutral / negative, long / short, maker / taker) and takes **no** allowance; the guard's lists stay unchanged. |
-| C7 | Quant Mode `T` shortcut. | No Quant Mode or global shortcut registry exists on `main`. | `T` is wired only through Step 4's registry when merged `[STEP-4 SYNC]`; otherwise Step 6 ships no global shortcut. |
+| C7 | Quant Mode `T` shortcut. | No Quant Mode or global shortcut registry exists on `main`. Sync 14-12-26: once PT-UI-1 merges, `/pair-trading` has a section-scoped Quant Mode and a keymap registry (`web/lib/pair-trading/keymap.ts`: `g s`, `g p`, `g t`, `x`, `q`, `?`, Ctrl/Cmd+K, `l` and `s` on a focused coin row; later `1` to `4`, `j`, `e`, `/`). `T` is free there, and Step 4 lifts that registry site-wide (governance D-40, Pair Trading sync note). | `T` is wired only through Step 4's registry when merged `[STEP-4 SYNC]`; otherwise Step 6 ships no global shortcut. |
 | C8 | Step 1 matrix: `mysite-api` HTTP routes open `experiments.sqlite3` "none". | Request (d): the page polls and cancels jobs. | Amendment `[STEP-1 SYNC]` (same shape as Step 2's A2): through `experiments_queue.py` only, `mysite-api` may insert and read jobs, set `cancel_requested_utc`, **append `campaigns` rows**, and read `trials` / `validation_reports`. It **never** writes `trials` or `validation_reports` (worker only). It also reads lake **metadata** (`series_registry`, newest committed `run_seq`) for spec validation, never observations `[STEP-2 SYNC]`. |
 | C9 | Step 5: "no parameter grid or sweep API (needs the Step 6 trial ledger)". | — | Step 6 adds a bounded sweep (≤ 50 variants per request), every variant one trial. |
 | C10 | Schema version `1 → 2` for the ledger. | Step 2 r2 (3cad22b) takes `experiments.sqlite3` `1 → 2`, additive: a `job_files` metadata table, blobs as files under `state/job_blobs/`. | Step 6 migrates `2 → 3`, additive; numbering confirmed against Step 2 r2, re-checked on merge `[STEP-2 SYNC]`. |
@@ -484,3 +484,36 @@ Steps 1, 2 and 5 merged; D-40 approved; clean `main` baseline.
 [skfolio CombinatorialPurgedCV](https://skfolio.org/generated/skfolio.model_selection.CombinatorialPurgedCV.html)
 (signature, uniform `purged_size`, BSD); [purgedcv on PyPI](https://pypi.org/project/purgedcv/) (1.0.6, MIT,
 Python ≥ 3.11, `prediction_times` / `evaluation_times`, CPCV, walk-forward, CSCV).
+
+---
+
+## Addendum MF-5: momentum campaigns (PROPOSED 14-12-26, validated with the MF spec r1.2)
+
+Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) section 9. Status: PROPOSED; owner Q5 = A (14-12-26).
+- **Schema, inside this spec's own 2 → 3 migration** (MF-5 lands with this step's PLAN, so the columns exist from the
+  table's creation and no existing row's `canonical(row)` changes): `campaigns` gains `stage ∈ {none, stage1,
+  stage2}`, `freeze_date`, `registered_specs_json` (sorted `spec_hash` list with trial id and role),
+  `candidate_spec_hash`, `carried_looks` (default 0); `trials` gains `role ∈ {candidate, robustness}` and
+  `parent_trial_id`. For `xs_factor` campaigns `instrument = 'xs:<venue>:<universe>'`. A trial whose `spec_hash` is
+  not registered gets 409 `unregistered-spec`.
+- **Selected trial:** when `candidate_spec_hash` is set, DSR, PBO rank and the confidence gate are computed for that
+  trial, not the highest-Sharpe one; the report also prints the highest-Sharpe trial and its DSR.
+- **Two stages:** stage 1 Binance USD-M 1d 2020-01-01 → 2024-08-31 (243 weeks), the six registered specs plus six
+  element-off twins of M1 (`N_raw = 12`), may only reject an element of M1 by the pre-registered rule; stage 2
+  Hyperliquid 4h (≈ 119 weeks to the freeze date), each surviving spec once (`N_raw ≤ 6`; M4 not registered, Q8 = B),
+  plus `carried_looks = 6` added to `N_eff`.
+- **Robustness rows** only through `POST /api/backtest/campaigns/{id}/robustness` (generators `offsets7`,
+  `subuniverse50`, `loo1`; at most 57 per candidate and 6 per weekly spec; headline cost cell only).
+  `trial_ledger.append_trial` rejects any other `robustness` row. They are chained, carry return vectors, are listed
+  with their count in every report, and are excluded from ONC, PBO and DSR selection: the one exception to "every
+  data-reading run adds to `N_eff`".
+- **CPCV for `xs_factor`:** no `signal_lane`, so the lane-based embargo does not apply; `prediction_time = t_k`,
+  `evaluation_time = t_k + 7 d`, embargo `E_xs = max(⌈0.01·T⌉, L + s + 7)` days, purging every training decision whose
+  window overlaps a test fold.
+- **Report additions:** MinTRL at the observed Sharpe on daily returns and on non-overlapping weekly sums (the larger
+  shown), mean log return and ruin, leg attribution, short-leg jump count, a fourth regime axis "market state" (BTC
+  90-day × 30-day return signs), dispersion-tercile buckets. The confidence gate is unchanged.
+- **Snapshot job:** `xs_factor_snapshot` is a non-trial job kind (daily after the 17:00 decision, no return vector, no
+  statistics, no ledger row, never in `N_eff`) that stores the as-of book of each registered spec for the research route.
+- Separate campaigns, own `N`: H-CARRY and H-REV (≤ 2 trials each).
+- Gates: MF spec AC-MF-25..AC-MF-28 and AC-MF-36.
