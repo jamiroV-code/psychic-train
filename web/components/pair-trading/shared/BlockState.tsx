@@ -64,6 +64,19 @@ export interface BlockFailedProps {
   testId?: string;
 }
 
+/** A refused request's note: the server's own words (`serverWords`) with the UTC time, and the date of the data still
+ *  shown under it. A refusal is not retried (the same request is refused again), so it has no Retry. */
+export function BlockRefused({ words, at, shownLoadedAt = null, testId }: {
+  words: string; at: number | string; shownLoadedAt?: number | string | null; testId?: string;
+}) {
+  return (
+    <p role="status" className="pt-meta" data-testid={testId}>
+      {words} <span className="pt-muted">({formatUtc(toMs(at))})</span>
+      {shownLoadedAt !== null && <> Showing the data loaded at {formatUtc(toMs(shownLoadedAt))}.</>}
+    </p>
+  );
+}
+
 /** One failure note per block: the reason in plain words with the UTC time, Retry and the closed details. */
 export function BlockFailed({ block, error, at, onRetry, shownLoadedAt = null, testId }: BlockFailedProps) {
   return (

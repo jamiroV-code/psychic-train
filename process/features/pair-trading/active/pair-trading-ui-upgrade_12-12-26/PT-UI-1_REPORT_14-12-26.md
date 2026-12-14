@@ -28,7 +28,7 @@ PT-UI-1: Pair Trading UI upgrade, slice 1 (shared look, shell and Quant Mode). B
 - Shell: styled tabs (UI-61), one-line section status (`/section` after the coin list, `/collection` on opening its disclosure), restyled selection bar with `⇄` and `x`.
 - Quant Mode: boot script, pill, `q`, CSS on `html[data-quant-mode]` at ≥ 1024 px; measured 1,194 px → 1,408 px at 1440 px, guards mounted in both modes, attribute removed on leaving (UI-45).
 - `view-params.ts` (with `tl_asof`), `links.ts`, `keymap.ts` with key list and Ctrl/Cmd+K palette, `createEpochSync`, and the primitives `RangeTrack`, `Sparkline`, `MatrixCanvas`, `Drawer`, `MarketContextBar` (built, not mounted).
-- No API, island, Timeline, `selection.ts`, `globals.css`, `AppNav`, `FreshnessStrip`, `playwright.config.ts` or package change; the island bundle is byte-identical to `main`'s build.
+- No API, island, Timeline, `globals.css`, `AppNav`, `FreshnessStrip`, `playwright.config.ts` or package change; the island bundle is byte-identical to `main`'s build. `selection.ts` changed once, by the owner-approved review fix D-10 (`selectionQuery` keeps the view keys on swap and Clear).
 
 ## 4. Files changed
 

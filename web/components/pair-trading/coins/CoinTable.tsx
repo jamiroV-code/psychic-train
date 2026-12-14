@@ -10,7 +10,7 @@ import { SinceAnchorCell, sinceAnchorValues } from "@/components/pair-trading/sc
 import { useScreen } from "@/components/pair-trading/screen/ScreenProvider";
 import { btcVolLine, cmColumns, cmFootnotes } from "@/components/pair-trading/co-movement/CoMoveColumns";
 import { useCoMove } from "@/components/pair-trading/co-movement/CoMoveProvider";
-import { BlockFailed, BlockLoading, NotLoaded, serverWords } from "@/components/pair-trading/shared/BlockState";
+import { BlockFailed, BlockLoading, BlockRefused, NotLoaded, serverWords } from "@/components/pair-trading/shared/BlockState";
 import { legEdgeClass } from "@/components/pair-trading/shared/LegEdge";
 import { useKeyBinding } from "@/components/pair-trading/shared/SectionKeys";
 import { brushFilter, cmCaption } from "@/lib/pair-trading/co-movement";
@@ -191,7 +191,8 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
         </p>
       )}
       {coMove?.error && (serverWords(coMove.error) ? (
-        <p role="status" data-testid="pt-cm-list-error" className="pt-meta">{serverWords(coMove.error)}</p>
+        <BlockRefused words={serverWords(coMove.error)!} at={coMove.failedAt ?? Date.now()}
+                      shownLoadedAt={cmData?.generated_at ?? null} testId="pt-cm-list-error" />
       ) : (
         <BlockFailed block="Co-movement" error={coMove.error} at={coMove.failedAt ?? Date.now()} onRetry={coMove.reload}
                      shownLoadedAt={cmData?.generated_at ?? null} testId="pt-cm-list-error" />

@@ -6,7 +6,7 @@ import { CoMoveView } from "@/components/pair-trading/co-movement/CoMoveView";
 import { Group, SegButton } from "@/components/pair-trading/screen/Segmented";
 import { ScreenChart } from "@/components/pair-trading/screen/ScreenChart";
 import { useScreen } from "@/components/pair-trading/screen/ScreenProvider";
-import { BlockFailed, BlockLoading, serverWords } from "@/components/pair-trading/shared/BlockState";
+import { BlockFailed, BlockLoading, BlockRefused, serverWords } from "@/components/pair-trading/shared/BlockState";
 import { VALUE_STATE_PHRASE, formatWhen, valueReason } from "@/lib/pair-trading/format-value-state";
 import {
   captionFor,
@@ -204,10 +204,8 @@ export function ScreenView() {
         </p>
       )}
       {error && (serverWords(error) ? (
-        <p role="status" data-testid="pt-screen-error" className="pt-meta">
-          {serverWords(error)}
-          {data ? ` Showing the chart loaded at ${formatWhen(data.generated_at)} (failed at ${formatWhen(failedAt)}).` : ""}
-        </p>
+        <BlockRefused words={serverWords(error)!} at={failedAt ?? Date.now()} shownLoadedAt={data?.generated_at ?? null}
+                      testId="pt-screen-error" />
       ) : (
         <BlockFailed block="The chart" error={error} at={failedAt ?? Date.now()} onRetry={reload}
                      shownLoadedAt={data?.generated_at ?? null} testId="pt-screen-error" />

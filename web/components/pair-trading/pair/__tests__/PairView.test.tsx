@@ -146,6 +146,19 @@ describe("PairView branches", () => {
     expect(note.querySelector("details")?.textContent).toContain("500");
     expect(screen.getByTestId("pt-since-box")).toBeTruthy();
   });
+
+  it("Retry on a failed activity load fetches once more and shows the table", async () => {
+    const activity = vi.fn()
+      .mockRejectedValueOnce(fetchError("timeout", "/api/pair-trading/pair/activity"))
+      .mockResolvedValue(activityResponse());
+    renderView(fetchers({ activity }));
+    const note = await screen.findByTestId("pt-activity-error");
+    expect(activity).toHaveBeenCalledTimes(1);
+    fireEvent.click(note.querySelector("button")!);
+    await screen.findByTestId("pt-activity");
+    expect(activity).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId("pt-activity-error")).toBeNull();
+  });
 });
 
 describe("ContextBlock", () => {

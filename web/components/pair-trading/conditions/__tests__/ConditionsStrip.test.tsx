@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Suspense } from "react";
 import { AggregatePriceCell } from "@/components/pair-trading/conditions/AggregatePriceCell";
 import { ConditionsMarketBlock, ConditionsStrip, Num, usd } from "@/components/pair-trading/conditions/ConditionsStrip";
@@ -168,6 +168,19 @@ describe("ConditionsStrip", () => {
     renderStrip(() => Promise.reject(fetchError("http", "/api/pair-trading/conditions", 500)));
     expect(await screen.findByTestId("pt-conditions-error")).not.toHaveTextContent("Showing the data");
     expect(screen.queryByTestId("pt-conditions-numbers")).toBeNull();
+  });
+
+  it("Retry on a failed load fetches once more and shows the numbers", async () => {
+    const fetchData = vi.fn()
+      .mockRejectedValueOnce(fetchError("timeout", "/api/pair-trading/conditions"))
+      .mockResolvedValue(conditions());
+    renderStrip(fetchData);
+    const note = await screen.findByTestId("pt-conditions-error");
+    expect(fetchData).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(note).getByRole("button", { name: "Retry" }));
+    await screen.findByTestId("pt-cond-btc-1h-value");
+    expect(fetchData).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId("pt-conditions-error")).toBeNull();
   });
 
   it("rendered copy holds no gate word and no Step 0.4 word", async () => {

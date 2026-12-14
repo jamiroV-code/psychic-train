@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { EvidenceBlock } from "@/components/pair-trading/supply/EvidenceBlock";
 import { fetchError, forbiddenIn, shownText } from "@/components/pair-trading/__tests__/fixtures";
 import type { BorrowSample, SupplyEvidenceResponse, TreasuryHolding } from "@/lib/types/pair-trading/supply";
@@ -126,5 +126,18 @@ describe("EvidenceBlock", () => {
     expect(shownText(note)).toContain("Supply evidence did not load: the server answered with an error.");
     expect(shownText(note)).not.toContain("/api/");
     expect(note.querySelector("details")?.textContent).toContain("503");
+  });
+
+  it("Retry on a failed load fetches once more and shows the evidence", async () => {
+    const fetchEvidence = vi.fn()
+      .mockRejectedValueOnce(fetchError("timeout", "/api/pair-trading/supply/evidence"))
+      .mockResolvedValue(evidence());
+    render(<EvidenceBlock symbol="BTC" fetchEvidence={fetchEvidence} />);
+    const note = await screen.findByTestId("pt-evidence-error");
+    expect(fetchEvidence).toHaveBeenCalledTimes(1);
+    fireEvent.click(note.querySelector("button")!);
+    await screen.findByTestId("pt-evidence-borrow-bybit-margin");
+    expect(fetchEvidence).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId("pt-evidence-error")).toBeNull();
   });
 });

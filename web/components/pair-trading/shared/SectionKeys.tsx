@@ -29,11 +29,13 @@ export function useKeyBinding(binding: KeyBinding | null): void {
   }, [keymap, keys, label]);
 }
 
+const coinRow = (symbol: string) => document.querySelector<HTMLElement>(`[data-testid="pt-detail-${CSS.escape(symbol)}"]`);
+
 /** Focus a Screen row's coin, waiting up to 3 s for the row after a navigation. */
 function focusCoinRow(symbol: string): void {
   const until = Date.now() + 3000;
   const look = () => {
-    const button = document.querySelector<HTMLElement>(`[data-testid="pt-detail-${CSS.escape(symbol)}"]`);
+    const button = coinRow(symbol);
     if (button) {
       button.scrollIntoView({ block: "center" });
       button.focus();
@@ -75,6 +77,7 @@ export function SectionKeys({ children }: { children: ReactNode }) {
         if (window.location.pathname !== VIEWS[0].href) router.push(keepQueryHref(VIEWS[0].href, sectionQuery()));
         focusCoinRow(c.symbol);
       },
+      focusAfter: () => coinRow(c.symbol),
     })),
   ], [data, router]);
 

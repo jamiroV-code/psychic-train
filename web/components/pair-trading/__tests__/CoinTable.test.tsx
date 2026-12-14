@@ -168,6 +168,21 @@ describe("CoinTable", () => {
     expect(screen.queryByTestId("pt-coin-table")).toBeNull();
   });
 
+  it("Retry on a failed first load fetches once more and shows the list", async () => {
+    const fetchData = vi.fn()
+      .mockRejectedValueOnce(fetchError("timeout", "/api/pair-trading/universe"))
+      .mockResolvedValue(universeResponse());
+    renderWith(fetchData);
+    const note = await screen.findByTestId("pt-api-error");
+    expect(fetchData).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      fireEvent.click(note.querySelector("button")!);
+    });
+    await screen.findByTestId("pt-coin-table");
+    expect(fetchData).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId("pt-api-error")).toBeNull();
+  });
+
   it("choosing legs writes the URL; the bar shows the chosen legs and drops unknown ones", async () => {
     nav.query = "long=SHIB&short=DOGE";
     renderWith(() => Promise.resolve(universeResponse()));
