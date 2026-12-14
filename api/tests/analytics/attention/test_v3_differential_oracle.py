@@ -115,3 +115,34 @@ def test_worlds_set_no_new_keys():
     if res is not None:
         for s in res[4]:
             assert set(s.model_dump()) == {"source", "change", "as_of", "members", "coverage_only"}
+
+
+def test_oracle_agrees_after_wp1_to_wp8():
+    rng = random.Random(20261214)
+    for _ in range(500):
+        cfg, data, day, recent, window, max_lag = _synth_world(rng)
+        settings = discovery.settings_for_day(cfg, day)
+        assert all(
+            s.smoothing_k == 0.0 and s.rising_threshold_pct is None and s.breadth_floor == 0 and s.history_gate == "fixed:90"
+            for s in settings.values()
+        )
+        exp = v3_oracle._coin("BTC", cfg, data, day, recent, window, max_lag)
+        got = discovery._coin(
+            "BTC",
+            cfg,
+            data,
+            day,
+            recent,
+            window,
+            max_lag,
+            breadth=lambda src, sym, d: None,
+            applicable=lambda src, sym: True,
+        )
+        if exp is None:
+            assert got is None
+        else:
+            assert got is not None
+            assert got[:4] == exp[:4] and got[5] == exp[5]
+            assert [(s.source, s.change, s.as_of, s.coverage_only) for s in got[4]] == [
+                (s.source, s.change, s.as_of, s.coverage_only) for s in exp[4]
+            ]
