@@ -598,7 +598,7 @@ Execute start: not started.
 
 ## Resume and Execution Handoff
 
-- **Last completed step:** step 64 (WP6 complete).
+- **Last completed step:** step 69 (WP7 complete).
 - **Next:** PVL (vc-validate-agent, sonnet) on this file, then the owner's gate, then a WORKER envelope as a session's first message (CLAUDE.md roles; first line exactly `ROLE: WORKER`, the file `narrative-zero-cost-pipeline-p0_REF_<date>.md` in this folder). The owner's builder is a Gemini agent, as for slices A and B. The same envelope may instead be "ENTER EXECUTE MODE for process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p0_PLAN_14-12-26.md" in a RIPER-5 planner session. The plan validator is `node .claude/skills/vc-generate-plan/scripts/validate-plan-artifact.mjs --strict <plan>`.
 - **Before EXECUTE starts:** slice B is merged to `main` (the base of this plan is the slice B head); the owner has the exact P-10 command of Pin 4 (step 5); the baseline of step 3 is run on the PC from a worktree.
 - **Process rules for EXECUTE:** commits only on `claude/narrative-p0-foundation` with one PR, never on main; never touch the owner's live checkout or run `scripts/pc-sync/sync-main.ps1` (D-37); no live probe by an agent (D-32); $0; no secrets in files, commits, prompts or logs; two fix cycles per failing gate and the same failure twice stops; stop at `review` on any doubt. Merge only after the step 92 gates are evidenced.

@@ -286,3 +286,20 @@ def test_demo_key_static_plumbing_is_enrichment_only_never_logged_and_cleared():
     assert code.index("foreach ($s in $steps) {") < code.index("$demoKey = $null")
     assert code.index("$demoKey = $null") < code.index("Invoke-AttentionStep -Name 'verify'")
 
+
+def test_the_v3_freeze_stays_in_the_default_step_first():
+    from api.scripts import refresh_attention
+
+    code = _code("run-attention-refresh.ps1")
+    names = re.findall(r"Name\s*=\s*'([^']+)'", code)
+    assert names[0] == "default"
+    assert "signals" in refresh_attention.DEFAULT_SOURCES
+
+
+def test_no_shadow_freeze_step_is_registered_in_p0():
+    from api.scripts import refresh_attention
+
+    assert "signals_shadow" not in refresh_attention.RUNNERS
+    assert "shadow_freeze" not in refresh_attention.RUNNERS
+    assert "signals_shadow" not in _launcher_source_sets()
+

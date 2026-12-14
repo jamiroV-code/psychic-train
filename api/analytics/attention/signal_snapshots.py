@@ -39,6 +39,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import tempfile
 from datetime import date, timedelta
 from pathlib import Path
@@ -47,14 +48,22 @@ from api.analytics.attention import discovery, narratives
 from api.data import cache
 
 WINDOWS = (7, 30, 90)
+PROFILE_RE = re.compile(r"^[a-z0-9_]{1,40}$")
 
 
 def snapshot_dir() -> Path:
     return cache.CACHE_ROOT / "attention" / "signals"
 
 
-def _path(day: date, window: int) -> Path:
-    return snapshot_dir() / f"{day.isoformat()}_w{window}.json"
+def shadow_dir(profile: str) -> Path:
+    if not isinstance(profile, str) or not PROFILE_RE.fullmatch(profile):
+        raise ValueError(f"invalid snapshot profile: {profile!r}")
+    return snapshot_dir().parent / "signals_shadow" / profile
+
+
+def _path(day: date, window: int, profile: str | None = None) -> Path:
+    base = shadow_dir(profile) if profile is not None else snapshot_dir()
+    return base / f"{day.isoformat()}_w{window}.json"
 
 
 def config_hash(cfg: dict) -> str:
@@ -66,9 +75,10 @@ def snapshot_hash(cfg: dict, narratives_sha: str) -> str:
     return config_hash({"config": cfg, "narratives_sha": narratives_sha})
 
 
-def _record(res, day: date, window: int, cfg: dict, h: str, nsha: str) -> dict:
+def _record(res, day: date, window: int, cfg: dict, h: str, nsha: str, profile: str | None = None) -> dict:
     used = discovery.weights_for_day(cfg, day)
     coins: dict[str, dict] = {}
+    sources_newest: dict[str, str] = {}
     for cat in res.categories:
         for c in cat.coins:
             srcs = [
@@ -76,6 +86,13 @@ def _record(res, day: date, window: int, cfg: dict, h: str, nsha: str) -> dict:
                  **({"state": s.state} if getattr(s, "state", None) else {})}
                 for s in c.sources
             ]
+            for s in c.sources:
+                if s.as_of and s.as_of > sources_newest.get(s.source, ""):
+                    sources_newest[s.source] = s.as_of
+                for m in getattr(s, "members", None) or ():
+                    m_as_of = getattr(m, "as_of", None)
+                    if m_as_of and m_as_of > sources_newest.get(s.source, ""):
+                        sources_newest[s.source] = m_as_of
             extra_coin = {}
             if getattr(c, "not_applicable", None):
                 extra_coin["not_applicable"] = list(c.not_applicable)
@@ -88,12 +105,16 @@ def _record(res, day: date, window: int, cfg: dict, h: str, nsha: str) -> dict:
             row["category_ids"].append(cat.id)
     for row in coins.values():
         row["category_ids"].sort()
-    return {"date": day.isoformat(), "window": window, "categories_as_of": res.categories_as_of,
-            "config_hash": h, "config": cfg, "membership_definition": narratives.DEFINITION, "narratives_sha": nsha,
-            "weights_version": used["weights_version"], "weights": used,
-            "categories": [{"id": c.id, "score": c.score, "median": c.median, "coins_used": c.coins_used,
-                            "gaining_count": c.gaining_count} for c in res.categories],
-            "rows": [coins[s] for s in sorted(coins)]}
+    rec = {"date": day.isoformat(), "window": window, "categories_as_of": res.categories_as_of,
+           "config_hash": h, "config": cfg, "membership_definition": narratives.DEFINITION, "narratives_sha": nsha,
+           "weights_version": used["weights_version"], "weights": used,
+           "sources_newest": sources_newest,
+           "categories": [{"id": c.id, "score": c.score, "median": c.median, "coins_used": c.coins_used,
+                           "gaining_count": c.gaining_count} for c in res.categories],
+           "rows": [coins[s] for s in sorted(coins)]}
+    if profile is not None:
+        rec["profile"] = profile
+    return rec
 
 
 def _write_new(path: Path, rec: dict) -> bool:
@@ -119,27 +140,38 @@ def _stored_hash(path: Path) -> str | None:
         return None
 
 
-def take_snapshot(today: date) -> list[dict]:
+def take_snapshot(today: date, *, profile: str | None = None, config_path: Path | None = None) -> list[dict]:
     """One result per window: {window, date, status, ...}; status is written | exists | config-changed |
     unreadable | no-data. Never overwrites."""
-    cfg = discovery.load_config()
+    if profile is not None:
+        if not isinstance(profile, str) or not PROFILE_RE.fullmatch(profile):
+            raise ValueError(f"invalid snapshot profile: {profile!r}")
+        if config_path is None:
+            raise ValueError("config_path is required when profile is set")
+        cfg = discovery.load_config(config_path)
+    else:
+        cfg = discovery.load_config()
     nsha = narratives.file_sha()
     h = snapshot_hash(cfg, nsha)
     day = today - timedelta(days=1)
     out = []
     for window in WINDOWS:
-        path = _path(day, window)
+        path = _path(day, window, profile=profile)
         base = {"window": window, "date": day.isoformat(), "current_hash": h}
         if path.exists():
             stored = _stored_hash(path)
             status = "unreadable" if stored is None else ("exists" if stored == h else "config-changed")
             out.append({**base, "status": status, "stored_hash": stored})
             continue
-        res = discovery.build_discovery(window, today=today)
+        res = (
+            discovery.build_discovery(window, today=today, config_path=config_path)
+            if profile is not None
+            else discovery.build_discovery(window, today=today)
+        )
         if res.status != "ok":
             out.append({**base, "status": "no-data", "reason": res.reason})
             continue
-        written = _write_new(path, _record(res, day, window, cfg, h, nsha))
+        written = _write_new(path, _record(res, day, window, cfg, h, nsha, profile=profile))
         out.append({**base, "status": "written" if written else "exists", "stored_hash": h})
     return out
 

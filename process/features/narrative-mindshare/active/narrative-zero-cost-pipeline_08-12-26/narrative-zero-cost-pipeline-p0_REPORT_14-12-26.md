@@ -28,6 +28,10 @@
   - `api/tests/analytics/attention/test_v3_hash_pin.py` (new)
   - `api/tests/data/attention/{test_source_catalog.py,test_store_specs.py}` (new)
   - `api/tests/tooling_guards/test_pc_collector_guards.py` (`PURE_MODULES`)
+- **WP7 (steps 65–69):**
+  - `api/analytics/attention/signal_snapshots.py` (`PROFILE_RE`, `shadow_dir`, `_path(..., profile=...)`, `_record(..., profile=...)` with `sources_newest`, `take_snapshot(..., profile=..., config_path=...)`)
+  - `api/tests/analytics/attention/test_signal_snapshots_profile.py` (new)
+  - `api/tests/deploy/test_attention_refresh_deploy_shape.py` (`test_the_v3_freeze_stays_in_the_default_step_first`, `test_no_shadow_freeze_step_is_registered_in_p0`)
 - **WP5 (steps 49–58):**
   - `api/data/pair_trading/budget.py` (`validate_key_name`, `DAILY_REASON`, `REMOTE_REASON`, `ShareRow.halt`, `utc-day` calendar window, `windows[0]` rolling enforcement, `_day_start`/`_next_day`/`_day_used`, `[now, weight, caller]` events, `remote` counter in `report`/`acquire`, `usage()`)
   - `api/data/attention/ledger_pacer.py` (new: `LedgerPacer`, `LedgerRefused`)
@@ -40,6 +44,10 @@
   - `api/data/attention/registry.py` (`rolling_points`)
   - `api/tests/data/attention/{test_spacing.py,test_web_evidence_points.py,test_registry.py}` (new/updated)
   - `api/tests/tooling_guards/test_pc_collector_guards.py` (`PURE_MODULES`)
+- **WP7 (steps 65–69):**
+  - `api/analytics/attention/signal_snapshots.py` (`PROFILE_RE`, `shadow_dir`, `_path(..., profile=...)`, `_record(..., profile=...)` with `sources_newest`, `take_snapshot(..., profile=..., config_path=...)`)
+  - `api/tests/analytics/attention/test_signal_snapshots_profile.py` (new)
+  - `api/tests/deploy/test_attention_refresh_deploy_shape.py` (`test_the_v3_freeze_stays_in_the_default_step_first`, `test_no_shadow_freeze_step_is_registered_in_p0`)
 - **WP2:**
   - `api/data/attention/{web_evidence.py,types.py,registry.py}`
   - `api/analytics/attention/{sources.py,discovery_history.py}`
@@ -52,6 +60,10 @@
   - `api/tests/analytics/attention/{test_scoring_settings.py,test_history_gate.py,test_breadth_floor.py,test_not_applicable.py,test_smoothed_change.py,v3_oracle.py,test_v3_differential_oracle.py,test_v3_parity_replay.py}` (new)
   - `api/tests/routers/test_discovery_v3_payload_keys.py` (new)
   - `api/tests/tooling_guards/test_pc_collector_guards.py` (`PURE_MODULES`)
+- **WP7 (steps 65–69):**
+  - `api/analytics/attention/signal_snapshots.py` (`PROFILE_RE`, `shadow_dir`, `_path(..., profile=...)`, `_record(..., profile=...)` with `sources_newest`, `take_snapshot(..., profile=..., config_path=...)`)
+  - `api/tests/analytics/attention/test_signal_snapshots_profile.py` (new)
+  - `api/tests/deploy/test_attention_refresh_deploy_shape.py` (`test_the_v3_freeze_stays_in_the_default_step_first`, `test_no_shadow_freeze_step_is_registered_in_p0`)
 - **WP5 (steps 49–58):**
   - `api/data/pair_trading/budget.py` (`validate_key_name`, `DAILY_REASON`, `REMOTE_REASON`, `ShareRow.halt`, `utc-day` calendar window, `windows[0]` rolling enforcement, `_day_start`/`_next_day`/`_day_used`, `[now, weight, caller]` events, `remote` counter in `report`/`acquire`, `usage()`)
   - `api/data/attention/ledger_pacer.py` (new: `LedgerPacer`, `LedgerRefused`)
@@ -64,10 +76,18 @@
   - `api/data/attention/registry.py` (`rolling_points`)
   - `api/tests/data/attention/{test_spacing.py,test_web_evidence_points.py,test_registry.py}` (new/updated)
   - `api/tests/tooling_guards/test_pc_collector_guards.py` (`PURE_MODULES`)
+- **WP7 (steps 65–69):**
+  - `api/analytics/attention/signal_snapshots.py` (`PROFILE_RE`, `shadow_dir`, `_path(..., profile=...)`, `_record(..., profile=...)` with `sources_newest`, `take_snapshot(..., profile=..., config_path=...)`)
+  - `api/tests/analytics/attention/test_signal_snapshots_profile.py` (new)
+  - `api/tests/deploy/test_attention_refresh_deploy_shape.py` (`test_the_v3_freeze_stays_in_the_default_step_first`, `test_no_shadow_freeze_step_is_registered_in_p0`)
 - **WP4:**
   - `api/data/attention/{coin_matcher.py,coin_aliases.py}` (new)
   - `api/tests/data/attention/{test_coin_matcher.py,test_coin_aliases.py,test_coin_matcher_bench.py,fixtures/matcher_corpus.json}` (new)
   - `api/tests/tooling_guards/test_pc_collector_guards.py` (`PURE_MODULES`)
+- **WP7 (steps 65–69):**
+  - `api/analytics/attention/signal_snapshots.py` (`PROFILE_RE`, `shadow_dir`, `_path(..., profile=...)`, `_record(..., profile=...)` with `sources_newest`, `take_snapshot(..., profile=..., config_path=...)`)
+  - `api/tests/analytics/attention/test_signal_snapshots_profile.py` (new)
+  - `api/tests/deploy/test_attention_refresh_deploy_shape.py` (`test_the_v3_freeze_stays_in_the_default_step_first`, `test_no_shadow_freeze_step_is_registered_in_p0`)
 - **WP5 (steps 49–58):**
   - `api/data/pair_trading/budget.py` (`validate_key_name`, `DAILY_REASON`, `REMOTE_REASON`, `ShareRow.halt`, `utc-day` calendar window, `windows[0]` rolling enforcement, `_day_start`/`_next_day`/`_day_used`, `[now, weight, caller]` events, `remote` counter in `report`/`acquire`, `usage()`)
   - `api/data/attention/ledger_pacer.py` (new: `LedgerPacer`, `LedgerRefused`)
@@ -80,6 +100,10 @@
   - `api/data/attention/registry.py` (`rolling_points`)
   - `api/tests/data/attention/{test_spacing.py,test_web_evidence_points.py,test_registry.py}` (new/updated)
   - `api/tests/tooling_guards/test_pc_collector_guards.py` (`PURE_MODULES`)
+- **WP7 (steps 65–69):**
+  - `api/analytics/attention/signal_snapshots.py` (`PROFILE_RE`, `shadow_dir`, `_path(..., profile=...)`, `_record(..., profile=...)` with `sources_newest`, `take_snapshot(..., profile=..., config_path=...)`)
+  - `api/tests/analytics/attention/test_signal_snapshots_profile.py` (new)
+  - `api/tests/deploy/test_attention_refresh_deploy_shape.py` (`test_the_v3_freeze_stays_in_the_default_step_first`, `test_no_shadow_freeze_step_is_registered_in_p0`)
 
 ## 5. Commits
 - Branch: `claude/narrative-p0-foundation`
@@ -89,7 +113,8 @@
 - `52161233` — WP3 scoring settings, parity split, differential oracle, and 147-record replay
 - `300e37de` — WP4 coin matcher, alias loader, effective attention, and voice hasher
 - `0804dbe1` — WP5 request ledger utc-day, isolation, callers, and LedgerPacer
-- *(WP6 commit pending immediately after this report update)*
+- `904104ec` — WP6 rolling spacing state machine and registry.rolling_points
+- *(WP7 commit pending immediately after this report update)*
 
 ## 6. Tests run
 | Command | Result | UTC Timestamp | Commit SHA |
@@ -129,9 +154,12 @@
 | `uv run --project api --frozen python -m pytest api/tests/data/attention/test_spacing.py api/tests/data/attention/test_registry.py api/tests/data/attention/test_exchange_volume.py -q` (Step 62) | `45 passed in 2.38s` | 2026-12-14T16:27:50Z | working tree |
 | `uv run --project api --frozen python -m pytest api/tests/data/attention/test_spacing.py api/tests/tooling_guards/test_pc_collector_guards.py -q` (Step 63) | `35 passed in 3.87s` | 2026-12-14T16:28:10Z | working tree |
 | `uv run --project api --frozen python -m pytest api/tests/data/attention api/tests/tooling_guards/test_pc_collector_guards.py -q` (Step 64 WP6 gate) | `3090 passed, 21 skipped in 548.77s` | 2026-12-14T16:37:22Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/analytics/attention/test_signal_snapshots_profile.py api/tests/analytics/attention/test_signal_snapshots.py api/tests/analytics/attention/test_fallback_coverage_only.py -q` (Step 66) | `88 passed in 16.24s` | 2026-12-14T16:39:03Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/deploy/test_attention_refresh_deploy_shape.py -q` (Step 68) | `20 passed in 25.53s` | 2026-12-14T16:39:33Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/analytics/attention api/tests/deploy api/tests/scripts/test_refresh_attention.py api/tests/routers/test_discovery_history.py -q` (Step 67/69 WP7 gate) | `965 passed, 1 skipped in 158.22s` | 2026-12-14T16:42:32Z | working tree |
 
 ## 7. Tests NOT run
-- WP7–WP10 tests: not yet implemented.
+- WP8–WP10 tests: not yet implemented.
 
 ## 8. Deviations
 - Initial `git clone` occurred before `core.autocrlf=false` was set, causing CRLF in `deploy/systemd/` and `deploy/start-pair-archive.ps1` during the Step 3 baseline run; restored clean LF checkout with `git checkout -- .`.
@@ -140,7 +168,7 @@
 - None.
 
 ## 10. Follow-up
-- Execute WP7–WP10 (steps 65–94).
+- Execute WP8–WP10 (steps 70–94).
 
 ## 11. Context cost
 - Files loaded: `AGENTS.md`, `narrative-zero-cost-pipeline-p0_PLAN_14-12-26.md` (Overview, Owner pins, Architecture Notes, Data Flow, Implementation Checklist conventions + WP0–WP1, Phase Completion Rules, Acceptance Criteria, Touchpoints, Public Contracts, Verification Evidence, Resume and Execution Handoff).
