@@ -499,13 +499,15 @@ class _Series:
     first: int                                          # index of the series' first stored bar on the grid
     state: str
     prov: str | None
+    sids: tuple[str, ...] = ()                          # the source ids read: the market's and its conversion's
 
 
 def _on_grid(s: bar_store.UsdBarSeries | None, grid: pd.DatetimeIndex, rows) -> _Series:
     n = len(grid)
 
     def empty(first: int, state: str) -> _Series:
-        return _Series(np.full(n, np.nan), np.full(n, np.nan), np.full(n, np.nan), first, state, None)
+        return _Series(np.full(n, np.nan), np.full(n, np.nan), np.full(n, np.nan), first, state, None, sids)
+    sids = () if s is None else tuple(x for x in (s.source_id, getattr(s.prov, "fx_source_id", None)) if x)
     if s is None:
         return empty(n, "no-market-data-source")
     step = pd.Timedelta(seconds=bar_store.STEP_S[s.interval])
@@ -515,14 +517,14 @@ def _on_grid(s: bar_store.UsdBarSeries | None, grid: pd.DatetimeIndex, rows) -> 
     label = rows[s.source_id].label if s.source_id in rows else s.source_id
     prov = f"{label} {s.market.market}"
     if s.frame.empty:
-        return _Series(np.full(n, np.nan), np.full(n, np.nan), np.full(n, np.nan), first, s.state, prov)
+        return _Series(np.full(n, np.nan), np.full(n, np.nan), np.full(n, np.nan), first, s.state, prov, sids)
     f = s.frame.drop_duplicates("ts_open").set_index("ts_open")
 
     def col(c: str) -> np.ndarray:
         if c not in f:
             return np.full(n, np.nan)
         return pd.to_numeric(f[c], errors="coerce").reindex(grid).to_numpy(dtype="float64")
-    return _Series(col("close_usd"), col("close"), col("volume_usd"), first, s.state, prov)
+    return _Series(col("close_usd"), col("close"), col("volume_usd"), first, s.state, prov, sids)
 
 
 def _state(states: list[str]) -> str:
@@ -601,7 +603,7 @@ def _whole(code: str, times: list[pd.Timestamp], **kw) -> _Points:
 
 
 def _line(key: str, label: str, pts: _Points, tile_start: pd.Timestamp, state: str, prov: str | None, *,
-          reason: str | None = None, note: str | None = None) -> ContextLine:
+          reason: str | None = None, note: str | None = None, sources: Sequence[str] = ()) -> ContextLine:
     """Values (None in gaps) and the gap runs, each from the previous point's time (or the tile start) to the last
     point of the run."""
     vals: list[float | None] = []
@@ -627,7 +629,7 @@ def _line(key: str, label: str, pts: _Points, tile_start: pd.Timestamp, state: s
     if run:
         gaps.append(ContextGap(start=_iso(run[2]), end=_iso(run[3]), reason_code=run[0], phrase=run[1]))
     return ContextLine(key=key, label=label, times=[_iso(t) for t in pts.times], values=vals, gaps=gaps, state=state,
-                       reason=reason, prov=prov, label_note=note)
+                       reason=reason, prov=prov, label_note=note, sources=list(dict.fromkeys(sources)))
 
 
 def _channel(key: str, lines: list[ContextLine], window: str, extra: dict | None = None) -> ContextChannel:
@@ -678,8 +680,9 @@ def _not_collected(pts_codes: np.ndarray, closes: list[pd.Timestamp], step: pd.T
 
 def build_context_tile(q: TileQuery, now: datetime, *, universe: universe_data.PairUniverse | None = None
                        ) -> ContextSeriesResponse:
-    """One calendar tile of the requested channels (frozen 7.2), cached (D2-15). Raises `ContextInputError` and
-    `AnchorError`."""
+    """One calendar tile of the requested channels (frozen 7.2), cached (D2-15). The request's own facts are set on
+    every call, as on every other route: the `sources` rows read fresh (a cached tile never carries an old source
+    state), `generated_at` and the chart health's `as_of`. Raises `ContextInputError` and `AnchorError`."""
     check_query(q)
     resolved = resolve_context_anchor(q.anchor, now, q.asof)
     clock = q.asof if q.asof is not None else now
@@ -695,11 +698,14 @@ def build_context_tile(q: TileQuery, now: datetime, *, universe: universe_data.P
            None if q.asof is None else q.asof.value, anchors.newest_close(q.tf, clock).value,
            anchors.newest_close("1d", clock).value, tuple(coin_ids), str(cache.cache_root()),
            fingerprints(fp_ids, (q.tf, "1d", "1h")))
-    return TILES.get(key, lambda: _compute(q, resolved, now, coin_ids))
+    resp, covered, total = TILES.get(key, lambda: _compute(q, resolved, now, coin_ids))
+    health = resp.chart_health.model_copy(update={"as_of": _iso(now)}) if resp.chart_health is not None else None
+    return resp.model_copy(update={"sources": sources.status_rows(total=total, covered=covered, now=now),
+                                   "generated_at": _iso(now), "chart_health": health})
 
 
 def _compute(q: TileQuery, resolved: anchors.AnchorResolved, now: datetime, coin_ids: list[str]
-             ) -> ContextSeriesResponse:
+             ) -> tuple[ContextSeriesResponse, dict[str, int], int]:
     start, end = tile_bounds(q.tile, q.tf)
     clock = q.asof if q.asof is not None else now
     cap = anchors.newest_close(q.tf, clock)
@@ -789,23 +795,24 @@ def _anchored(q: TileQuery, resolved, anchor_ok: bool, start, end, cap, g: _Grid
         label = f"{legs[0].symbol} / {legs[1].symbol}"
         if p0[0] is None or p0[1] is None:
             pts, why = no_anchor_bar(legs[0].symbol if p0[0] is None else legs[1].symbol)
-            line = _line("ratio", label, pts, start, st, prov, reason=why)
+            line = _line("ratio", label, pts, start, st, prov, reason=why, sources=sl.sids + ss.sids)
         else:
             codes, ph = _leg_codes([(sl, legs[0]), (ss, legs[1])], len(g.grid))
             with np.errstate(invalid="ignore", divide="ignore"):
                 vals = index_series(sl.close / ss.close, p0[0] / p0[1])
-            line = _line("ratio", label, seam(_points(g, vals, codes, ph), 100.0), start, st, prov)
+            line = _line("ratio", label, seam(_points(g, vals, codes, ph), 100.0), start, st, prov,
+                         sources=sl.sids + ss.sids)
         out.append(_channel("pair-ratio", [line], window))
     if "leg-changes" in want:
         lines = []
         for role, s, leg, p in (("long", sl, legs[0], p0[0]), ("short", ss, legs[1], p0[1])):
             if p is None:
                 pts, why = no_anchor_bar(leg.symbol)
-                lines.append(_line(role, leg.symbol, pts, start, s.state, s.prov, reason=why))
+                lines.append(_line(role, leg.symbol, pts, start, s.state, s.prov, reason=why, sources=s.sids))
                 continue
             codes, ph = _leg_codes([(s, leg)], len(g.grid))
             lines.append(_line(role, leg.symbol, seam(_points(g, change_series(s.close, p), codes, ph), 0.0), start,
-                               s.state, s.prov))
+                               s.state, s.prov, sources=s.sids))
         out.append(_channel("leg-changes", lines, window))
     return out
 
@@ -837,7 +844,8 @@ def _spread(q: TileQuery, start, g: _Grid, tier, n_z: int, states) -> list[Conte
             extra.update(beta=[float(v) if np.isfinite(v) else None for v in beta[g.keep]], hedge=q.hedge,
                          z_fit=q.z_fit)
         label = f"{legs[0].symbol} vs {legs[1].symbol}" if key == "spread-standardized" else "β"
-        out.append(_channel(key, [_line(keys[key], label, _points(g, values, codes, ph), start, st, prov)],
+        out.append(_channel(key, [_line(keys[key], label, _points(g, values, codes, ph), start, st, prov,
+                                        sources=sl.sids + ss.sids)],
                             windows[key], extra))
     return out
 
@@ -861,7 +869,8 @@ def _returns(q: TileQuery, start, g: _Grid, tier, n_ret: int, states) -> list[Co
         codes, ph = _with_leg_codes(codes, leg_codes, leg_ph, days=L1B_DAYS)
         extra = {"bars_used": [int(v) for v in valid[g.keep]], "bars_expected": n_ret, "window_days": L1B_DAYS,
                  "return_type": RETURN_TYPE}
-        out.append(_channel(key, [_line(key, f"{key} · {window}", _points(g, vals, codes, ph), start, st, prov)],
+        out.append(_channel(key, [_line(key, f"{key} · {window}", _points(g, vals, codes, ph), start, st, prov,
+                                        sources=sl.sids + ss.sids)],
                             window, extra))
     return out
 
@@ -879,7 +888,8 @@ def _volume(q: TileQuery, start, d: _Grid, got, rows, states) -> ContextChannel:
         vals, codes, reasons = rolling_relative(s.volume, s.first)
         ph = _not_collected(codes, closes, DAY, [_phrase(c, days=conditions.LOOKBACK + 1) for c in codes])
         why = next((r for r, k in zip(reasons, d.keep) if k and r), None)
-        lines.append(_line(role, leg.symbol, _points(d, vals, codes, ph), start, s.state, s.prov, reason=why))
+        lines.append(_line(role, leg.symbol, _points(d, vals, codes, ph), start, s.state, s.prov, reason=why,
+                           sources=s.sids))
     return _channel("volume-relative", lines, window)
 
 
@@ -890,17 +900,18 @@ def _btc(start, d: _Grid, series, rows, states) -> ContextChannel:
     ph = _not_collected(codes, list(d.grid + DAY), DAY, [_phrase(c, days=conditions.LENGTH) for c in codes])
     why = next((r for r, k in zip(reasons, d.keep) if k and r), None)
     line = _line("distance", "BTC vs its 200-day average", _points(d, vals, codes, ph), start, s.state, s.prov,
-                 reason=why)
+                 reason=why, sources=s.sids)
     return _channel("btc-vs-average", [line], f"{conditions.LENGTH} bars · 1d bars",
                     {"bars_used": [int(b) for b in bars[d.keep]]})
 
 
 def _share(start, d: _Grid, coin_ids: list[str], got, rows, states) -> ContextChannel:
     n = len(d.grid)
-    cols, used = [], []
+    cols, used, sids = [], [], []
     for cid in coin_ids:
         s = _on_grid(got.get(cid), d.grid, rows)
         used.append(s.state)
+        sids += s.sids
         cols.append(rolling_average_distance(s.close, s.first)[4])
     if cols:
         share, above, computable, left_out = share_series(cols)
@@ -912,14 +923,15 @@ def _share(start, d: _Grid, coin_ids: list[str], got, rows, states) -> ContextCh
     st = _state([x for x in used if x in CARRIES_VALUE] or ["ok"])
     states.append(st)
     line = _line("share", "coins above their 200-day average", _points(d, share, codes, ph), start, st, None,
-                 note=TODAY_LIST)
+                 note=TODAY_LIST, sources=sids)
     return _channel("share-above-average", [line], f"{conditions.LENGTH} bars · 1d bars · {TODAY_LIST}",
                     {"above": [int(v) for v in above[d.keep]], "computable": [int(v) for v in computable[d.keep]],
                      "left_out": [int(v) for v in left_out[d.keep]], "coins": len(coin_ids), "label_note": TODAY_LIST})
 
 
 def _response(q: TileQuery, resolved, anchor_ok: bool, start, end, cap, channels, states, read, now, rows
-              ) -> ContextSeriesResponse:
+              ) -> tuple[ContextSeriesResponse, dict[str, int], int]:
+    """The tile with the per-source covered counts and the series total its `sources` rows are built from."""
     failed = [s for s in states if s == "source-unavailable"]
     not_ok = [s for s in states if s != "ok"]
     word = "unavailable" if states and len(failed) == len(states) else "warning" if not_ok else "ok"
@@ -929,11 +941,13 @@ def _response(q: TileQuery, resolved, anchor_ok: bool, start, end, cap, channels
     for s in read.values():
         if s.market is not None and s.state in CARRIES_VALUE and s.source_id:
             covered[s.source_id] = covered.get(s.source_id, 0) + 1
-    return ContextSeriesResponse(
+    total = max(len(read), 1)
+    resp = ContextSeriesResponse(
         tf=q.tf, tile=q.tile, tile_start=_iso(start), tile_end=_iso(end),
         asof=None if q.asof is None else _iso(q.asof), newest_close=_iso(cap),
         anchor_resolved=ContextAnchor(instant=_iso(resolved.instant), kind=resolved.kind, requested=resolved.requested,
                                       rounded=resolved.rounded, tf="1h", retained=anchor_ok),
         channels=channels, generated_at=_iso(now),
-        sources=sources.status_rows(total=max(len(read), 1), covered=covered, now=now, rows=rows),
+        sources=sources.status_rows(total=total, covered=covered, now=now, rows=rows),
         chart_health=health)
+    return resp, covered, total

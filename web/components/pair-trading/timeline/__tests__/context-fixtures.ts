@@ -47,7 +47,7 @@ export function contextAnswer(q: ContextQuery, tile: string, newest = Date.UTC(2
           : [];
       return { key: lk, label: lineKeys.length > 1 ? (k ? q.short ?? "short" : q.long ?? "long") : `${key} · 20 d · ${q.tf} bars · simple returns`,
                times: times.map(iso), values, gaps, state: "ok" as const, reason: null, prov: "Binance PEPEUSDT",
-               label_note: key === "share-above-average" ? "today's coin list" : null };
+               label_note: key === "share-above-average" ? "today's coin list" : null, sources: ["binance-spot"] };
     });
     const extra: ContextChannel["extra"] = key === "spread-standardized"
       ? { beta: times.map(() => 1), bars_used: times.map(() => 1440), bars_expected: 1440, window_days: 60, hedge: q.hedge, z_fit: q.z_fit }

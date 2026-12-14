@@ -36,6 +36,7 @@ export interface ContextLine {
   reason: string | null;
   prov: string | null;
   label_note: string | null;       // printed with the legend and the readout in every mode (D2-7)
+  sources: string[];               // source ids of every series read (market and conversion)
 }
 
 export type ContextExtra = Record<string, (number | null)[] | (string | null)[] | number | string | null>;

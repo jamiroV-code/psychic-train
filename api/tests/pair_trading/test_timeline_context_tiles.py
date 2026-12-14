@@ -297,14 +297,14 @@ def test_an_anchor_older_than_retention_nulls_only_the_anchored_series():
 def test_z_fit_z_l_hedge_anchor_and_asof_each_get_their_own_tile():
     base = dict(tile_id="2026-W46")
     a = tile(["spread-standardized", "pair-ratio"], **base)
-    assert tile(["spread-standardized", "pair-ratio"], **base) is a
+    assert tile(["spread-standardized", "pair-ratio"], **base).channels is a.channels      # served from the cache
     others = [tile(["spread-standardized", "pair-ratio"], z_fit="prior", **base),
               tile(["spread-standardized", "pair-ratio"], z_l=20, **base),
               tile(["spread-standardized", "pair-ratio"], hedge="ols", **base),
               tile(["spread-standardized", "pair-ratio"], anchor="2026-11-05T00:00Z", **base),
               tile(["spread-standardized", "pair-ratio"], asof=pd.Timestamp("2026-11-12T00:00Z"), **base)]
     for o in others:
-        assert o is not a
+        assert o.channels is not a.channels
         assert series(o, "spread-standardized") != series(a, "spread-standardized") \
             or series(o, "pair-ratio") != series(a, "pair-ratio")
 

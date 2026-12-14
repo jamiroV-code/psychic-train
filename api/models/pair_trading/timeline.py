@@ -409,6 +409,7 @@ class ContextLine(BaseModel):
     reason: str | None = None          # Phase 08 reason text where a strict-family value is missing, or the state's
     prov: str | None = None            # "<source label> <market>" of each series read, ", " joined
     label_note: str | None = None      # stated with the legend and the readout in every mode (D2-7)
+    sources: list[str] = Field(default_factory=list)    # source ids of every series read (market and conversion)
 
 
 ContextExtra = dict[str, list[float | int | None] | list[str | None] | int | float | str | None]
