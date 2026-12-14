@@ -138,6 +138,7 @@ def test_payload_is_backward_compatible_with_a_not_tradeable_coin(isolated_cache
     assert [c["tradeability"] for c in body["categories"][0]["coins"]] == ["unverified", "unverified"]
     assert body["tradeability_unknown"] == 2 and body["tradeability_data_suspect"] is False
     assert body["venue_lists"] == [{"venue": "binance", "status": "missing", "as_of": None},
+                                   {"venue": "bybit", "status": "missing", "as_of": None},
                                    {"venue": "hyperliquid", "status": "missing", "as_of": None}]
 
 

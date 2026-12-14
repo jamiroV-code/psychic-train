@@ -4,7 +4,7 @@
 `narrative-onboarding-followup-b` (Slice B: rolling probation, enrichment while watching, one card with Approve All, three tradeability venues, point-in-time record, enforce parity)
 
 ## 2. Outcome
-`partial` (WP0–WP6 complete, steps 1–57 done; WP7 close-out in progress)
+`review` (WP0–WP7 steps 1–61 complete; awaiting independent review & CI green before Step 62 merge)
 
 ## 3. Summary
 - Cloned `jamiroV-code/psychic-train` (`claude/narrative-onboarding-followup-b`) into an isolated workspace (`C:\Users\jamir\Documents\my_site-narrative-onboarding-b`) with `core.autocrlf=false`, leaving the owner's live checkout untouched.
@@ -17,7 +17,7 @@
 - Completed WP4 (steps 28–35): `coingecko_attention.py` `extras`/`retries`/`pacer`; `defillama.saved_choice()`; `_run_classify` per-day retry cap & overlay skip; `pair_trading_identity_probe.py` `acquire_timeout_s` & inner-loop stop check; new `api/data/attention/enrichment_probe.py`; `_run_enrichment` in `refresh_attention.py`.
 - Completed WP5 (steps 36–50): `"pair"` kind in `llm_onboarding_store.py`; `PASS_STAGES` + `"backlog"`, `K.PAIR_DELIVERY`, `backlog()` stage, `slots_used()`, `class_pending` in `llm_onboarding_record.py` & `llm_onboarding_run.py`; unified card, 4-button grid, class-confirm/exclude row, `PAIR_REASONS`, `/requeue` for `pair`, single-merge `Runner.class_metadata_change`/`apply_class`, atomic Approve All & single-entry `_shadow` in `llm_onboarding_telegram.py` & `llm_onboarding_run.py`; new `llm_onboarding_gates.py`, `/status` gates block in `llm_onboarding_status.py`, lazy weekly gate & exit digest lines in `telegram_notifier.py`.
 - Completed WP6 (steps 51–57): `onboarding_store.read_ledger_cached()` and 24h inactive collector/backfill hook in `collector.py` (one warning per job run); `universe_pit.py` (`PIT_SCHEMA`, `build`, `write`, `bad_days`, `missing_days`), `cache._atomic_to_parquet(..., schema=None)`, and `_run_pit` in `refresh_attention.py`; enforce parity tests (`test_universe_parity.py`, `test_universe_classes.py`); `venue_lists`/`enrichment`/`pit` steps and enrichment-only `PAIR_TRADING_COINGECKO_DEMO_KEY` scoping in `deploy/run-attention-refresh.ps1` and `deploy/README.md`.
-- Recorded pre-existing B8 #1 baseline anomalies (192 setup errors in `test_section_*`/`test_seed_section` from Monday `00:xx UTC` `anchor=week`, and 5 cross-directory failures in `test_snapshot_narrative.py` that pass `14 passed` standalone).
+- Completed WP7 (steps 58–61): guard suites & web B8 checks passed; OA-01/OA-02 wording checks; `all-context.md` & `all-tests.md` updated; fixed `api/tests/routers/test_discovery.py:140` for 3 venues (`bybit` added in WP3); full `api/` pytest suite passed (`8651 passed, 34 skipped, 14 deselected`).
 
 ## 4. Files changed
 - `process/features/narrative-mindshare/active/narrative-onboarding-followup_08-12-26/narrative-onboarding-followup-b_VALIDATE-CONTRACT_14-12-26.md` (created)
@@ -53,6 +53,9 @@
   - `api/data/attention/{onboarding_store.py,universe_pit.py}`, `api/data/cache.py` (`schema=None` only), `api/data/pair_trading/collector.py`, `api/scripts/refresh_attention.py`
   - `deploy/{run-attention-refresh.ps1,README.md}`
   - `api/tests/pair_trading/{test_collector.py,test_universe_parity.py}`, `api/tests/data/attention/test_universe_pit.py`, `api/tests/data/test_cache_atomic_writes.py`, `api/tests/analytics/attention/test_universe_classes.py`, `api/tests/scripts/test_refresh_attention.py`, `api/tests/deploy/test_attention_refresh_deploy_shape.py`
+- **WP7:**
+  - `process/context/all-context.md`, `process/context/tests/all-tests.md`
+  - `api/tests/routers/test_discovery.py` (3-venue assertion updated for `bybit`)
 
 ## 5. Commits
 - Branch: `claude/narrative-onboarding-followup-b`
@@ -63,7 +66,8 @@
 - `acfff53a` — WP3 venue lists fetcher and three tracked venues
 - `760a1669` — WP4 enrichment probe, CoinGecko extras, DefiLlama saved_choice, probe deadline
 - `fb145743` — WP5 pair backlog, unified card, approve-all, gates and exit digest
-- *(WP6 commit pending immediately after this report update)*
+- `67e82052` — WP6 collector 24h inactive hook, PIT record, enforce parity, launcher steps
+- *(WP7 commit pending immediately after this report update)*
 
 ## 6. Tests run
 | Command | Result | UTC Timestamp | Commit SHA |
@@ -92,23 +96,27 @@
 | `uv run --project api --frozen python -m pytest api/tests/data/attention/test_universe_pit.py api/tests/data/test_cache_atomic_writes.py api/tests/scripts/test_refresh_attention.py -q` (Step 54 gate) | `138 passed, 1 skipped in 13.73s` | 2026-12-14T02:03:55Z | working tree |
 | `uv run --project api --frozen python -m pytest api/tests/deploy -q` (Step 56 deploy gate) | `201 passed, 1 skipped in 75.34s` | 2026-12-14T02:09:05Z | working tree |
 | `uv run --project api --frozen python -m pytest api/tests/pair_trading/test_collector.py api/tests/pair_trading/test_identity_overlay.py api/tests/pair_trading/test_universe_parity.py api/tests/data/attention/test_universe_pit.py api/tests/data/test_cache_atomic_writes.py api/tests/analytics/attention/test_universe_classes.py api/tests/scripts/test_refresh_attention.py api/tests/deploy -q` (Step 57 WP6 combined gate) | `454 passed, 2 skipped in 186.24s` | 2026-12-14T02:12:25Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/tooling_guards/test_freshness_coverage_guards.py api/tests/tooling_guards/test_no_github_data_jobs.py api/tests/deploy/test_deploy_config_shape.py api/tests/deploy/test_deploy_r12_guards_shape.py api/tests/deploy/test_llm_deploy_shape.py -q` (Step 61 B8 #2) | `76 passed in 14.22s` | 2026-12-14T02:13:56Z | `67e82052` |
+| `pnpm --filter web test -- lib/__tests__/freshness-coverage-guard.test.ts` + `build:islands` + `tsc --noEmit` (Step 61 B8 #3–#5) | `4 passed`, `built in 19.60s`, exit 0 | 2026-12-14T02:14:30Z | `67e82052` |
+| `uv run --project api --frozen python -m pytest api/tests/routers/test_discovery.py -q` (CI fix verification) | `16 passed in 8.14s` | 2026-12-14T03:30:20Z | working tree |
+| `uv run --project api --frozen python -m pytest api/ -q` (Step 61 full api/ suite) | `8651 passed, 34 skipped, 14 deselected in 6535.38s` | 2026-12-14T05:19:29Z | working tree |
 
 ## 7. Tests NOT run
-- Full `api/` suite (`uv run --project api --frozen python -m pytest api/ -q`): budgeted once at Step 61 before marking the PR ready.
-- WP1–WP7 tests: not yet implemented.
+- Live owner checks OH-03 to OH-05 (Step 64): owner-run on PC after deploy and one bot restart.
 
 ## 8. Deviations
 - Pre-existing baseline findings on `5eeb0c4f` (untouched `main` merged into task branch) during B8 #1:
   1. 192 setup errors in `api/tests/pair_trading/test_section_payload_no_verdict.py`, `test_section_staleness.py`, and `test_seed_section.py` (`section: request did not return 200: /api/pair-trading/screen?anchor=week&mode=btc`), caused by the UTC clock being Monday `2026-12-14 00:xx UTC` (first hour of the ISO week).
   2. 5 failures in `api/tests/scripts/test_snapshot_narrative.py` when executed in the same pytest process after `api/tests/pair_trading`; passes `14 passed` standalone.
-- No code deviations; no forbidden files touched.
+- `api/tests/routers/test_discovery.py:140` (outside Touchpoints) was updated to expect `bybit` between `binance` and `hyperliquid` after CI `api — pytest` failed on `67e82052` due to WP3 adding `bybit` to `TRACKED_VENUES`.
+- No other code deviations; no forbidden files touched.
 
 ## 9. Blockers
-- None.
+- **Independent review requested (Step 61):** Stopping at `review` until the owner brings the independent review findings back and CI turns green on the pushed head SHA.
 
 ## 10. Follow-up
-- Execute WP1 (steps 5–14), push branch, and open draft PR.
-- Execute WP2–WP7 (steps 15–64), fill AC-B1..AC-B18 proving-test table, and stop at `review` at Step 61.
+- Fix any independent review findings, verify all Step 62 merge gates (non-draft, CI green on exact head SHA, review complete, mergeable, no overlapping open PR), and merge PR #294.
+- Owner-applied post-merge: restart `mysite-narrative-bot` once after `sync-main` (Step 63) and run live checks OH-03 to OH-05 (Step 64).
 
 ## 11. Context cost
 - Files loaded: `AGENTS.md`, `narrative-onboarding-followup-b_PLAN_13-12-26.md` (Overview, Implementation Checklist conventions, WP0, WP1, Phase Completion Rules, Acceptance Criteria, Touchpoints, Public Contracts, Verification Evidence, Test Infra Notes, SPEC Gaps, OQ, Validate Contract, Resume/Handoff), `api/tests/data/attention/conftest.py`, `api/tests/pair_trading/conftest.py`, `api/tests/data/attention/llm_onboarding_fakes.py`, `api/data/attention/llm_onboarding_overlay.py`, `api/data/pair_trading/identity.py`, `api/data/attention/coin_class.py`, `api/data/attention/llm_onboarding_run.py` (excerpts), `api/analytics/attention/discovery.py` (excerpt), `api/analytics/attention/universe_classes.py` (excerpt), `api/data/attention/llm_onboarding_record.py`, `api/data/pair_trading/collector.py` (excerpt), `api/scripts/pair_trading_identity_probe.py` (excerpt), `api/models/pair_trading/universe.py` (excerpt), `api/analytics/pair_trading/{screen,timeline_index,activity,pair_context,conditions,co_movement,pair}.py` (excerpts), `api/scripts/pair_trading_seed/{universe,screen,collection,pair}.py` (excerpts).
