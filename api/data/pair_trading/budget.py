@@ -456,7 +456,7 @@ def _dequeue(host: str, row: ShareRow, me: str, clock: Callable[[], float]) -> N
         pass
 
 
-def report(host: str, *, used_weight_header: int | None, status: int,
+def report(host: str, *, used_weight_header: int | None, status: int | None = None,
            clock: Callable[[], float] = time.time,
            remaining: int | None = None, reset_at: float | None = None) -> None:
     row = load_shares().get(host)
@@ -465,12 +465,13 @@ def report(host: str, *, used_weight_header: int | None, status: int,
     with _Lock(host):
         now = clock()
         state = _norm(_read(host), row, now)
-        state["last_status"] = status
+        if status is not None:
+            state["last_status"] = status
         if used_weight_header is not None:
             state["header"] = {"value": int(used_weight_header), "at": now}
         if remaining is not None and reset_at is not None:
             state["remote"] = {"remaining": int(remaining), "reset_at": float(reset_at), "at": now}
-        if status in BACKOFF_S:
+        if status is not None and status in BACKOFF_S:
             if row.halt == "utc-day" and status in (418, 429):
                 state["halt_until"] = max(state.get("halt_until") or 0.0, _next_day(now))
                 state["last_halt_status"] = status
@@ -480,7 +481,7 @@ def report(host: str, *, used_weight_header: int | None, status: int,
                     length = min(state.get("last_halt_s", length) * 2, BAN_MAX_S)
                 state["halt_until"] = max(state.get("halt_until") or 0.0, now + length)
                 state["last_halt_status"], state["last_halt_s"] = status, length
-        elif status and status < 400:
+        elif status is not None and status < 400:
             state["last_halt_status"] = None              # a success after a ban ends the 418 doubling
         _write(host, state)
 
@@ -504,18 +505,56 @@ def snapshot(*, clock: Callable[[], float] = time.time) -> dict[str, HostBudget]
 
 
 def usage(host: str, *, clock: Callable[[], float] = time.time) -> dict:
-    """Read-only per-caller usage summary in the main rolling window."""
+    """Read-only per-window and per-caller usage summary."""
     validate_key_name(host)
     now = clock()
     row = load_shares().get(host)
     state = _norm(_read(host), row, now) if row is not None else _read(host)
+    events = state.get("events", [])
     cutoff = now - row.windows[0].window_seconds if row is not None else float("-inf")
     used = 0
     by_caller: dict[str, int] = {}
-    for e in state.get("events", []):
+    for e in events:
         if e[0] > cutoff:
             wt = int(e[1])
             used += wt
             if len(e) > 2 and isinstance(e[2], str):
                 by_caller[e[2]] = by_caller.get(e[2], 0) + wt
-    return {"host": host, "used": used, "by_caller": by_caller}
+    windows_out: list[dict] = []
+    if row is not None:
+        day_start = _day_start(now)
+        for w in row.windows:
+            if w.calendar == "utc-day":
+                w_used = 0
+                w_callers: dict[str, int] = {}
+                for e in events:
+                    if e[0] >= day_start:
+                        wt = int(e[1])
+                        w_used += wt
+                        if len(e) > 2 and isinstance(e[2], str):
+                            w_callers[e[2]] = w_callers.get(e[2], 0) + wt
+                windows_out.append({"window": "utc-day", "share": w.share, "used": w_used, "by_caller": w_callers})
+            elif w.calendar == "utc-month":
+                windows_out.append({
+                    "window": "utc-month",
+                    "share": w.share,
+                    "used": int(state.get("month_used", 0)),
+                    "by_caller": {},
+                })
+            else:
+                w_cut = now - (w.window_seconds or 0)
+                w_used = 0
+                w_callers = {}
+                for e in events:
+                    if e[0] > w_cut:
+                        wt = int(e[1])
+                        w_used += wt
+                        if len(e) > 2 and isinstance(e[2], str):
+                            w_callers[e[2]] = w_callers.get(e[2], 0) + wt
+                windows_out.append({
+                    "window": f"{w.window_seconds}s",
+                    "share": w.share,
+                    "used": w_used,
+                    "by_caller": w_callers,
+                })
+    return {"host": host, "used": used, "by_caller": by_caller, "windows": windows_out}

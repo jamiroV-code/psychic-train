@@ -187,3 +187,15 @@ def test_no_request_is_made_when_the_ledger_refuses(isolated_cache, tmp_path, mo
             http_retry.get_with_retry(client, "https://example.test/x", sleep=lambda _: None, retries=0,
                                       base=0.1, timeout=1.0, pacer=pacer)
     assert calls == 0
+
+
+def test_report_remote_does_not_reset_418_halt_status(isolated_cache, tmp_path, monkeypatch):
+    from api.data.attention.ledger_pacer import LedgerPacer
+
+    _write_shares(tmp_path, monkeypatch, {"k": _row(share=100, documented_limit=100)})
+    t0 = 1_700_000_000.0
+    pacer = LedgerPacer("k", weight=1, caller="c", clock=lambda: t0)
+    pacer.report(httpx.Response(418))
+    assert budget._read("k")["last_halt_status"] == 418
+    pacer.report_remote(remaining=50, reset_at=t0 + 60.0)
+    assert budget._read("k")["last_halt_status"] == 418

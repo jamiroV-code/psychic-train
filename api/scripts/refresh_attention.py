@@ -915,7 +915,27 @@ def _run_close_archive(symbols, client, today, sleep) -> str:
     from api.data.attention import close_archive
 
     now = datetime.now(timezone.utc)
-    res = close_archive.archive_day(today, symbols, now)
+    snap = universe_store.read_latest() or {}
+    rows = snap.get("coins") or []
+    universe_counts: dict[str, int] = {}
+    coin_ids: dict[str, str] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        sym = str(row.get("symbol") or "").strip().upper()
+        if not sym:
+            continue
+        universe_counts[sym] = universe_counts.get(sym, 0) + 1
+        cid = row.get("id")
+        if cid and sym not in coin_ids:
+            coin_ids[sym] = str(cid)
+    res = close_archive.archive_day(
+        today,
+        symbols,
+        now,
+        coin_ids=coin_ids,
+        universe_counts=universe_counts,
+    )
     rep = close_archive.coverage_report(today, (3, 7, 14, 30), tier_counts=res["tiers"])
     h3 = (rep.get("horizons") or {}).get(3, {"covered": 0, "total": 0})
     h3_pct = round(h3["covered"] * 100 / h3["total"]) if h3.get("total") else 0

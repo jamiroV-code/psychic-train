@@ -56,8 +56,8 @@ def test_fetch_only_for_symbols_listed_as_spot_on_the_venue_by_slice_b_lists(iso
 
     monkeypatch.setattr(close_fetch, "_make_pacer", lambda key, weight: None)
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        out_a = close_fetch.fetch_missing_closes("AAA", TODAY, [YESTERDAY], {}, client=client)
-        out_b = close_fetch.fetch_missing_closes("BBB", TODAY, [YESTERDAY], {}, client=client)
+        out_a = close_fetch.fetch_missing_closes("AAA", TODAY, [YESTERDAY], {}, client=client, universe_counts={"AAA": 1})
+        out_b = close_fetch.fetch_missing_closes("BBB", TODAY, [YESTERDAY], {}, client=client, universe_counts={"BBB": 1})
     assert out_a == {YESTERDAY: (10.0, "binance-spot:USDT")}
     assert out_b == {}
     assert len(seen) == 1
@@ -99,7 +99,7 @@ def test_perp_only_coin_gets_no_fetch(isolated_cache, monkeypatch):
         return httpx.Response(200, json=[])
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        out = close_fetch.fetch_missing_closes("PERP", TODAY, [YESTERDAY], {}, client=client)
+        out = close_fetch.fetch_missing_closes("PERP", TODAY, [YESTERDAY], {}, client=client, universe_counts={"PERP": 1})
     assert out == {}
     assert calls == 0
 
@@ -136,7 +136,7 @@ def test_fetch_agrees_within_2_percent_on_overlapping_days_is_accepted(isolated_
         return httpx.Response(200, json=[_binance_kline(d_ov, 101.5), _binance_kline(YESTERDAY, 102.0)])
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        out = close_fetch.fetch_missing_closes("AAA", TODAY, [YESTERDAY], {d_ov: 100.0}, client=client)
+        out = close_fetch.fetch_missing_closes("AAA", TODAY, [YESTERDAY], {d_ov: 100.0}, client=client, universe_counts={"AAA": 1})
     assert out == {YESTERDAY: (102.0, "binance-spot:USDT")}
 
 
@@ -152,7 +152,7 @@ def test_fetch_disagreeing_over_2_percent_on_any_overlapping_day_gives_no_tier_3
 
     notes: list[str] = []
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        out = close_fetch.fetch_missing_closes("AAA", TODAY, [YESTERDAY], {d_ov: 100.0}, client=client, notes=notes)
+        out = close_fetch.fetch_missing_closes("AAA", TODAY, [YESTERDAY], {d_ov: 100.0}, client=client, universe_counts={"AAA": 1}, notes=notes)
     assert out == {}
     assert any("2%" in n or "overlap" in n.lower() for n in notes)
 
@@ -183,7 +183,7 @@ def test_one_bad_symbol_does_not_stop_the_run(isolated_cache, monkeypatch):
         return httpx.Response(200, json=[_binance_kline(YESTERDAY, 22.0)])
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        summary = close_archive.archive_day(TODAY, ["BAD", "GOOD"], NOW, client=client, sleep=lambda _: None)
+        summary = close_archive.archive_day(TODAY, ["BAD", "GOOD"], NOW, client=client, sleep=lambda _: None, universe_counts={"BAD": 1, "GOOD": 1, "BTC": 1})
     assert store.read_points("close_1d", "BAD") == []
     assert store.read_points("close_1d", "GOOD") == [(YESTERDAY, 22.0)]
     assert summary["tiers"]["fetch"] == 1
@@ -229,7 +229,7 @@ def test_fetch_goes_through_the_host_gate_and_the_ledger(isolated_cache, monkeyp
         return httpx.Response(200, json=[_binance_kline(YESTERDAY, 10.0)])
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        out = close_fetch.fetch_missing_closes("AAA", TODAY, [YESTERDAY], {}, client=client)
+        out = close_fetch.fetch_missing_closes("AAA", TODAY, [YESTERDAY], {}, client=client, universe_counts={"AAA": 1})
     assert out == {}
     assert calls == 0
 
@@ -245,7 +245,7 @@ def test_binance_then_bybit_order_and_one_provider_per_row(isolated_cache, monke
         return httpx.Response(200, json={"retCode": 0, "result": {"list": [_bybit_kline(YESTERDAY, 7.25)]}})
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        out = close_fetch.fetch_missing_closes("BBB", TODAY, [YESTERDAY], {}, client=client)
+        out = close_fetch.fetch_missing_closes("BBB", TODAY, [YESTERDAY], {}, client=client, universe_counts={"BBB": 1})
     assert out == {YESTERDAY: (7.25, "bybit-spot:USDT")}
 
 
@@ -261,7 +261,7 @@ def test_fetch_fills_missing_days_only_and_never_overwrites(isolated_cache, monk
         return httpx.Response(200, json=[_binance_kline(d_prev, 50.5), _binance_kline(YESTERDAY, 51.0)])
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        close_archive.archive_day(TODAY, ["AAA"], NOW, client=client, sleep=lambda _: None)
+        close_archive.archive_day(TODAY, ["AAA"], NOW, client=client, sleep=lambda _: None, universe_counts={"AAA": 1, "BTC": 1})
     assert dict(store.read_points("close_1d", "AAA")) == {d_prev: 50.0, YESTERDAY: 51.0}
 
 
@@ -278,7 +278,7 @@ def test_seed_request_is_one_per_coin_with_limit_120_and_is_flagged_backfilled(i
         return httpx.Response(200, json=klines)
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        close_archive.archive_day(TODAY, ["AAA"], NOW, client=client, sleep=lambda _: None)
+        close_archive.archive_day(TODAY, ["AAA"], NOW, client=client, sleep=lambda _: None, universe_counts={"AAA": 1, "BTC": 1})
     assert len(urls) == 1
     assert f"limit={close_archive.SEED_DAYS}" in urls[0]
     rows = web_evidence.read_rows("close_1d", "AAA")
@@ -297,7 +297,7 @@ def test_429_stops_the_fetch_and_leaves_rows_missing_not_zero(isolated_cache, mo
         return httpx.Response(429)
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        out = close_fetch.fetch_missing_closes("AAA", TODAY, [YESTERDAY], {}, client=client)
+        out = close_fetch.fetch_missing_closes("AAA", TODAY, [YESTERDAY], {}, client=client, universe_counts={"AAA": 1})
     assert out == {}
 
 
@@ -311,7 +311,7 @@ def test_open_bar_is_dropped(isolated_cache, monkeypatch):
         return httpx.Response(200, json=[_binance_kline(YESTERDAY, 10.0), _binance_kline(TODAY, 11.0)])
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        out = close_fetch.fetch_missing_closes("AAA", TODAY, [YESTERDAY, TODAY], {}, client=client)
+        out = close_fetch.fetch_missing_closes("AAA", TODAY, [YESTERDAY, TODAY], {}, client=client, universe_counts={"AAA": 1})
     assert TODAY not in out
     assert out == {YESTERDAY: (10.0, "binance-spot:USDT")}
 
@@ -327,7 +327,7 @@ def test_fetch_disabled_constant_makes_no_request(isolated_cache, monkeypatch):
         return httpx.Response(200, json=[_binance_kline(YESTERDAY, 10.0)])
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        close_archive.archive_day(TODAY, ["AAA"], NOW, client=client, sleep=lambda _: None)
+        close_archive.archive_day(TODAY, ["AAA"], NOW, client=client, sleep=lambda _: None, universe_counts={"AAA": 1, "BTC": 1})
     assert calls == 0
 
 
@@ -343,7 +343,80 @@ def test_no_key_header_or_secret_is_sent(isolated_cache, monkeypatch):
         return httpx.Response(200, json=[_binance_kline(YESTERDAY, 10.0)])
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        close_fetch.fetch_missing_closes("AAA", TODAY, [YESTERDAY], {}, client=client)
+        close_fetch.fetch_missing_closes("AAA", TODAY, [YESTERDAY], {}, client=client, universe_counts={"AAA": 1})
     assert len(seen_headers) == 1
     low_keys = {k.lower() for k in seen_headers[0]}
     assert not (low_keys & {"authorization", "x-mbx-api-key", "x-bapi-api-key", "api-key"})
+
+
+def test_missing_universe_counts_refuses_tier_3_fetch(isolated_cache, monkeypatch):
+    from api.data.attention import close_fetch
+
+    _write_venue_file("binance", TODAY, [{"symbol": "AAA", "kind": "spot", "volume_24h": 1e6}])
+    calls = 0
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200, json=[_binance_kline(YESTERDAY, 10.0)])
+
+    notes: list[str] = []
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        out = close_fetch.fetch_missing_closes("AAA", TODAY, [YESTERDAY], {}, client=client, notes=notes)
+    assert out == {}
+    assert calls == 0
+    assert any("universe_counts" in n for n in notes)
+
+
+def test_network_error_skips_one_coin_and_continues_run(isolated_cache, monkeypatch):
+    from api.data.attention import close_fetch
+
+    _write_venue_file("binance", TODAY, [{"symbol": "ERR", "kind": "spot", "volume_24h": 1e6}, {"symbol": "OKC", "kind": "spot", "volume_24h": 1e6}])
+    monkeypatch.setattr(close_fetch, "_make_pacer", lambda key, weight: None)
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if "ERRUSDT" in str(req.url):
+            raise httpx.ConnectTimeout("timed out")
+        return httpx.Response(200, json=[_binance_kline(YESTERDAY, 15.0)])
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        summary = close_archive.archive_day(TODAY, ["ERR", "OKC"], NOW, client=client, sleep=lambda _: None, universe_counts={"ERR": 1, "OKC": 1, "BTC": 1})
+    assert store.read_points("close_1d", "ERR") == []
+    assert store.read_points("close_1d", "OKC") == [(YESTERDAY, 15.0)]
+    assert summary["tiers"]["fetch"] == 1
+
+
+def test_host_gate_refusal_blocks_fetch(isolated_cache, monkeypatch):
+    from api.data.attention import close_fetch
+    from api.data.pair_trading import sources
+
+    _write_venue_file("binance", TODAY, [{"symbol": "AAA", "kind": "spot", "volume_24h": 1e6}])
+    monkeypatch.setattr(sources, "gated_client", lambda source_id, action, factory: None)
+    calls = 0
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200, json=[_binance_kline(YESTERDAY, 10.0)])
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        out = close_fetch.fetch_missing_closes("AAA", TODAY, [YESTERDAY], {}, client=client, universe_counts={"AAA": 1})
+    assert out == {}
+    assert calls == 0
+
+
+def test_single_day_fetch_uses_limit_2(isolated_cache, monkeypatch):
+    from api.data.attention import close_fetch
+
+    _write_venue_file("binance", TODAY, [{"symbol": "AAA", "kind": "spot", "volume_24h": 1e6}])
+    monkeypatch.setattr(close_fetch, "_make_pacer", lambda key, weight: None)
+    urls: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        urls.append(str(req.url))
+        return httpx.Response(200, json=[_binance_kline(YESTERDAY, 10.0)])
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        out = close_fetch.fetch_missing_closes("AAA", TODAY, [YESTERDAY], {}, client=client, universe_counts={"AAA": 1})
+    assert out == {YESTERDAY: (10.0, "binance-spot:USDT")}
+    assert len(urls) == 1 and "limit=2" in urls[0]

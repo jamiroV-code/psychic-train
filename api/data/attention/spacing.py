@@ -32,8 +32,9 @@ def counted_points(
     run = 0
     segment = 0
     max_gap = DAY * max_gap_days + tolerance
+    half_day = timedelta(hours=12)
 
-    for window_end, value in points:
+    for window_end, value in sorted(points, key=lambda item: item[0]):
         if anchor is None:
             segment = 1
             anchor = window_end
@@ -49,11 +50,11 @@ def counted_points(
             out.append(SpacedPoint(window_end, float(value), True, segment))
             continue
 
-        k = round(gap / DAY)
-        if k == 0:
+        if gap < half_day:
             out.append(SpacedPoint(window_end, float(value), False, segment))
             continue
 
+        k = int((gap + half_day) // DAY)
         if 1 <= k <= max_gap_days and abs(gap - DAY * k) <= tolerance:
             anchor = window_end
             run = 0

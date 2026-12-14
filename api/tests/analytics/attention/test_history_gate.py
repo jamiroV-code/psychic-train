@@ -116,3 +116,28 @@ def test_hole_in_last_week_is_missing_not_zero():
     ]
     assert len(pts) == 14
     assert discovery._source_change(pts, END, 7, 7, 3) is None
+
+
+def test_history_chart_defaults_to_min_history_days_when_source_settings_has_no_history_gate(isolated_cache):
+    # 45 points of wikipedia: above chart default 30, below live default 90
+    pts = [(END - timedelta(days=44 - i), float(10 + i)) for i in range(45)]
+    store.write_series(SourceSeries("wikipedia", "BTC", pts), today=TODAY)
+    cfg_base = discovery.load_config()
+    cfg = {
+        **cfg_base,
+        "weights_version": 4,
+        "early_sources": ["reddit"],
+        "source_weights": {"wikipedia": 50.0, "reddit": 50.0},
+        "source_groups": {},
+        "source_settings": {"reddit": {"breadth_floor": 8}},  # no history_gate on wikipedia!
+    }
+    stored = {
+        ("wikipedia", "BTC"): dh._Stored("wikipedia", "BTC", probed=True, min_days=int(cfg["min_history_days"])),
+        ("reddit", "BTC"): dh._Stored("reddit", "BTC", probed=True, min_days=int(cfg["min_history_days"])),
+        ("reddit_web", "BTC"): dh._Stored("reddit_web", "BTC", probed=True, min_days=int(cfg["min_history_days"])),
+        ("reddit_stream", "BTC"): dh._Stored("reddit_stream", "BTC", probed=True, min_days=int(cfg["min_history_days"])),
+        ("reddit_live_browser", "BTC"): dh._Stored("reddit_live_browser", "BTC", probed=True, min_days=int(cfg["min_history_days"])),
+        ("reddit_live_gql", "BTC"): dh._Stored("reddit_live_gql", "BTC", probed=True, min_days=int(cfg["min_history_days"])),
+    }
+    res = dh._score_day("BTC", END, cfg, stored, 7, {})
+    assert res is not None and any(s.source == "wikipedia" for s in res[4])

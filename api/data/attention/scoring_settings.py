@@ -30,7 +30,7 @@ def parse_gate(rule: str) -> tuple[str, int]:
     if not isinstance(rule, str) or ":" not in rule:
         raise ValueError(f"history_gate must be 'fixed:N' or 'window_plus:E', got {rule!r}")
     kind, raw = rule.split(":", 1)
-    if kind not in ("fixed", "window_plus") or not raw.isdigit():
+    if kind not in ("fixed", "window_plus") or not raw.isdecimal():
         raise ValueError(f"history_gate must be 'fixed:N' or 'window_plus:E', got {rule!r}")
     n = int(raw)
     if n < 0 or n > 365:

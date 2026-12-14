@@ -32,14 +32,35 @@ def load_alias_table() -> coin_matcher.AliasTable:
         ambiguous.update(s.upper() for s in getattr(km, "ambiguous", ()))
 
     names_by_sym: dict[str, set[str]] = {}
-    for sym, aliases in getattr(q, "coins", {}).items():
+    for sym, entry in getattr(q, "coins", {}).items():
         s = sym.upper()
-        names_by_sym.setdefault(s, {s}).update(str(a) for a in aliases if a)
+        bucket = names_by_sym.setdefault(s, {s})
+        if isinstance(entry, dict):
+            name = entry.get("name")
+            if isinstance(name, str) and name.strip():
+                bucket.add(name.strip())
+            extra_aliases = entry.get("aliases")
+            if isinstance(extra_aliases, (list, tuple, set)):
+                bucket.update(str(a).strip() for a in extra_aliases if isinstance(a, str) and a.strip())
+        elif isinstance(entry, (list, tuple, set)):
+            bucket.update(str(a).strip() for a in entry if isinstance(a, str) and a.strip())
 
     if km is not None:
+        for sym, entry in getattr(km, "entries", {}).items():
+            s = sym.upper()
+            bucket = names_by_sym.setdefault(s, {s})
+            if isinstance(entry, dict):
+                for field in ("term", "label", "topic"):
+                    val = entry.get(field)
+                    if isinstance(val, str) and val.strip() and not val.startswith(("/g/", "/m/")):
+                        bucket.add(val.strip())
+            elif isinstance(entry, (list, tuple, set)):
+                bucket.update(str(t).strip() for t in entry if isinstance(t, str) and t.strip())
         for sym, terms in getattr(km, "terms", {}).items():
             s = sym.upper()
-            names_by_sym.setdefault(s, {s}).update(str(t) for t in terms if t)
+            bucket = names_by_sym.setdefault(s, {s})
+            if isinstance(terms, (list, tuple, set)):
+                bucket.update(str(t).strip() for t in terms if isinstance(t, str) and t.strip())
 
     wiki_doc = _safe_overlay(ov.WIKI)
     if isinstance(wiki_doc, dict):

@@ -190,8 +190,14 @@ def archive_day(
     notes: list[str] = []
 
     fetch_mod = None
+    spot_symbols: dict[str, frozenset[str]] | None = None
     if "fetch" in CLOSE_TIERS and FETCH_ENABLED:
         from api.data.attention import close_fetch as fetch_mod
+
+        spot_symbols = {
+            venue: fetch_mod.venue_spot_symbols(venue, today)
+            for venue in ("binance", "bybit")
+        }
 
     for sym in target_syms:
         existing_pts = {d for d, _ in store.read_points("close_1d", sym)}
@@ -260,33 +266,31 @@ def archive_day(
                 client=client,
                 sleep=sleep,
                 universe_counts=universe_counts,
+                spot_symbols=spot_symbols,
                 notes=notes,
             )
             for d, (close, tag) in fetched.items():
                 if d not in existing_pts and d not in chosen and cutoff <= d < today:
                     chosen[d] = (close, tag, "fetch")
 
-        candidates: list[tuple[date, float, bool, str, None]] = []
-        per_day_tier: dict[date, str] = {}
+        tier_methods = {"ohlcv": "ohlcv-cache", "pair_bars": "pair-bars", "fetch": "spot-fetch"}
+        by_tier: dict[str, list[tuple[date, float, bool, str, None]]] = {}
         for d in sorted(chosen):
             close, tag, tier_name = chosen[d]
             backfilled = d < yesterday
-            candidates.append((d, close, backfilled, tag, None))
-            per_day_tier[d] = tier_name
+            by_tier.setdefault(tier_name, []).append((d, close, backfilled, tag, None))
 
-        if candidates:
+        for tier_name, group_rows in by_tier.items():
             n = web_evidence.commit_points(
                 "close_1d",
                 sym,
-                candidates,
+                group_rows,
                 now=now,
-                method="close_archive",
+                method=tier_methods[tier_name],
                 positive=True,
             )
             written_total += n
-            for d, _, _, _, _ in candidates:
-                tname = per_day_tier[d]
-                tier_counts[tname] += 1
+            tier_counts[tier_name] += n
 
         if yesterday not in existing_pts and yesterday not in chosen:
             missing.append(sym)

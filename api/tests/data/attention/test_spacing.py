@@ -293,3 +293,22 @@ def test_spacing_module_has_no_hour_or_clock_logic():
     src = Path(spacing.__file__).read_text(encoding="utf-8")
     assert fixed_hour_offenders(src) == []
     assert fixed_hour_offenders("def f(dt):\n    return dt.hour == 6\n") != []
+
+
+def test_unsorted_points_are_sorted_and_exact_12h_is_not_a_duplicate():
+    from api.data.attention.spacing import counted_points
+
+    t0 = _utc(2026, 12, 1, 6, 40)
+    t1 = t0 + timedelta(days=1)
+    # Unsorted input still anchors chronologically
+    out = counted_points([(t1, 2.0), (t0, 1.0)])
+    assert [(p.window_end, p.counted) for p in out] == [(t0, True), (t1, True)]
+
+    # Exactly 12h is NOT a duplicate (under 12h is duplicate); 3 consecutive out-of-band points re-anchor
+    pts_12h = [
+        (t0, 1.0),
+        (t0 + timedelta(hours=12), 2.0),          # run=1 (not duplicate!)
+        (t0 + timedelta(hours=24 + 4), 3.0),      # run=2
+        (t0 + timedelta(hours=48 + 4), 4.0),      # run=3 -> re-anchor (counted=True)
+    ]
+    assert [p.counted for p in counted_points(pts_12h)] == [True, False, False, True]

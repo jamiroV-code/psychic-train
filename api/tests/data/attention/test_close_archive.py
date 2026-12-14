@@ -548,6 +548,9 @@ def test_tier_choice_is_per_day(isolated_cache, monkeypatch):
     assert rows[d1].source == "binance-spot:USDT"
     assert rows[d2].source == "bybit-spot:USDT"
     assert rows[d3].source == "kraken-spot:USD"
+    assert rows[d1].method == "ohlcv-cache"
+    assert rows[d2].method == "pair-bars"
+    assert rows[d3].method == "spot-fetch"
     assert close_archive.same_provider_pair(rows, d1, 1) is False
 
 
@@ -556,6 +559,8 @@ def test_no_second_database_connection_is_opened():
 
     text = Path(close_archive.__file__).read_text(encoding="utf-8")
     assert "_connect" not in text
+    assert ("sqlite3." + "connect(") not in text
+    assert ("duckdb." + "connect(") not in text
 
 
 def test_seed_runs_once_per_coin_and_only_before_the_first_live_day(isolated_cache):

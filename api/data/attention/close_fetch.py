@@ -5,14 +5,16 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Iterable, Mapping
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 
 from api.data import cache
 from api.data.attention import close_archive, tradeable_markets as tm
 from api.data.attention.ledger_pacer import LedgerPacer, LedgerRefused
+from api.data.pair_trading import sources
 
 BINANCE_URL = "https://api.binance.com/api/v3/klines"
 BYBIT_URL = "https://api.bybit.com/v5/market/kline"
@@ -21,6 +23,23 @@ USER_AGENT = "my-site-close-archive/1.0 (+https://github.com/jamiroV-code/psychi
 
 def _make_pacer(key: str, weight: int) -> LedgerPacer | None:
     return LedgerPacer(key, weight=weight, caller="close_archive", timeout_s=5.0)
+
+
+def _gated_client(
+    source_id: str,
+    url: str,
+    client: httpx.Client | None,
+) -> tuple[httpx.Client | None, bool]:
+    host = urlsplit(url).hostname
+    row = sources.load().get(source_id)
+    if row is None or host not in row.hosts:
+        return None, False
+    own = client is None
+    factory = (lambda: httpx.Client(timeout=15.0)) if own else (lambda: client)
+    gated = sources.gated_client(source_id, "collect", factory)
+    if gated is None:
+        return None, False
+    return gated, own
 
 
 def venue_spot_symbols(venue: str, today: date) -> frozenset[str]:
@@ -133,6 +152,7 @@ def fetch_missing_closes(
     client: httpx.Client | None = None,
     sleep=None,
     universe_counts: Mapping[str, int] | None = None,
+    spot_symbols: Mapping[str, frozenset[str]] | None = None,
     notes: list[str] | None = None,
 ) -> dict[date, tuple[float, str]]:
     """Fetch spot-only 1d closes for `sym` from Binance then Bybit for `missing_days`."""
@@ -142,21 +162,32 @@ def fetch_missing_closes(
     wanted = {d for d in missing_days if d < today}
     if not wanted:
         return {}
-    if universe_counts is not None and universe_counts.get(sym_u, 1) > 1:
+    if universe_counts is None:
+        if notes is not None:
+            notes.append(f"{sym_u}: universe_counts required for tier 3 fetch")
+        return {}
+    if universe_counts.get(sym_u, 1) > 1:
         if notes is not None:
             notes.append(f"{sym_u}: symbol not unique in universe")
         return {}
 
     sleep_fn = sleep or (lambda _: None)
-    own_client = client is None
-    cli = client or httpx.Client(timeout=15.0)
-    try:
-        for venue, host, weight, tag in (
-            ("binance", "api.binance.com", 2, "binance-spot:USDT"),
-            ("bybit", "api.bybit.com", 1, "bybit-spot:USDT"),
-        ):
-            if sym_u not in venue_spot_symbols(venue, today):
-                continue
+    yesterday = today - timedelta(days=1)
+    req_limit = 2 if wanted == {yesterday} else close_archive.SEED_DAYS
+
+    for venue, source_id, host, weight, tag, url in (
+        ("binance", "binance-spot", "api.binance.com", 2, "binance-spot:USDT", BINANCE_URL),
+        ("bybit", "bybit-spot", "api.bybit.com", 1, "bybit-spot:USDT", BYBIT_URL),
+    ):
+        listed = spot_symbols[venue] if (spot_symbols is not None and venue in spot_symbols) else venue_spot_symbols(venue, today)
+        if sym_u not in listed:
+            continue
+        cli, own_client = _gated_client(source_id, url, client)
+        if cli is None:
+            if notes is not None:
+                notes.append(f"{sym_u}: host gate refused {source_id}")
+            continue
+        try:
             pacer = _make_pacer(host, weight)
             if pacer is not None:
                 try:
@@ -165,13 +196,17 @@ def fetch_missing_closes(
                     if notes is not None:
                         notes.append(f"{sym_u}: ledger refused {host} ({exc.reason})")
                     return {}
-            url = BINANCE_URL if venue == "binance" else BYBIT_URL
             params = (
-                {"symbol": f"{sym_u}USDT", "interval": "1d", "limit": close_archive.SEED_DAYS}
+                {"symbol": f"{sym_u}USDT", "interval": "1d", "limit": req_limit}
                 if venue == "binance"
-                else {"category": "spot", "symbol": f"{sym_u}USDT", "interval": "D", "limit": close_archive.SEED_DAYS}
+                else {"category": "spot", "symbol": f"{sym_u}USDT", "interval": "D", "limit": req_limit}
             )
-            resp = cli.get(url, params=params, headers={"User-Agent": USER_AGENT})
+            try:
+                resp = cli.get(url, params=params, headers={"User-Agent": USER_AGENT})
+            except httpx.HTTPError as exc:
+                if notes is not None:
+                    notes.append(f"{sym_u}: {host} {type(exc).__name__}")
+                continue
             if pacer is not None:
                 pacer.report(resp)
             if resp.status_code in (403, 418, 429):
@@ -199,7 +234,7 @@ def fetch_missing_closes(
             if not _passes_overlap(parsed, overlap_ref, notes, sym_u):
                 return {}
             return {d: (parsed[d], tag) for d in sorted(wanted) if d in parsed}
-    finally:
-        if own_client:
-            cli.close()
+        finally:
+            if own_client:
+                cli.close()
     return {}

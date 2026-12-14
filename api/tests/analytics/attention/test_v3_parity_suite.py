@@ -125,6 +125,11 @@ def test_take_snapshot_without_profile_is_byte_equal_to_before_except_sources_ne
     rec = json.loads(p.read_text(encoding="utf-8"))
     assert "sources_newest" in rec
     assert "profile" not in rec
+    # Compare top-level key set against a real committed pre-change frozen record
+    committed_dir = Path(discovery.__file__).resolve().parents[2] / "data" / "cache" / "attention" / "signals"
+    committed = json.loads(sorted(committed_dir.glob("*_w7.json"))[-1].read_text(encoding="utf-8"))
+    assert set(rec.keys()) - {"sources_newest"} == set(committed.keys())
+    assert set(rec["rows"][0].keys()) == set(committed["rows"][0].keys())
     row = rec["rows"][0]
     assert row["score"] == oracle_res[0]
     assert row["covered_weight"] == oracle_res[1]
@@ -212,7 +217,7 @@ def test_the_shipped_config_still_validates_and_has_no_source_settings():
 
 def test_discovery_json_bytes_are_pinned():
     path = Path(discovery.__file__).resolve().parents[2] / "data" / "discovery.json"
-    assert hashlib.sha256(path.read_bytes()).hexdigest() == DISCOVERY_JSON_SHA256
+    assert hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest() == DISCOVERY_JSON_SHA256
 
 
 def test_the_v3_default_gate_is_90_live_and_30_in_the_chart():

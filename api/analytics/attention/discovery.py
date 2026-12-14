@@ -406,8 +406,15 @@ def _rising_weight(found: list[tuple[str, float, DiscoverySource]], groups: dict
 
 
 def _breadth_for_day(src_store: str, symbol: str, as_of: date) -> int:
+    from api.data.attention import store
+
+    stored_days = {d for d, _ in store.read_points(src_store, symbol)}
     rows = registry.clean_rows(src_store, symbol)
-    sketches = {d: r.extra["voice_sketch"] for d, r in rows.items() if r.extra.get("voice_sketch")}
+    sketches = {
+        d: r.extra["voice_sketch"]
+        for d, r in rows.items()
+        if d in stored_days and r.extra.get("voice_sketch")
+    }
     return scoring_settings.union_breadth(sketches, as_of)
 
 
@@ -444,7 +451,8 @@ def _gather(symbol, cfg, data, end, recent, window, max_lag, frozen=None, *,
         if s is not None:
             floor = day_settings[src].breadth_floor if (has_settings and src in day_settings) else 0
             if floor > 0 and breadth is not None:
-                b = breadth(impl_store, symbol, end)
+                anchor = min(end, date.fromisoformat(s.as_of)) if s.as_of else end
+                b = breadth(impl_store, symbol, anchor)
                 if b is not None and b < floor:
                     s = s.model_copy(update={"state": "low-breadth"})
             found.append((src, w, s))

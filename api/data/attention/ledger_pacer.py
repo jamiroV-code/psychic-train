@@ -74,11 +74,11 @@ class LedgerPacer:
         )
 
     def report_remote(self, remaining: int, reset_at: float) -> None:
-        """Report remote remaining-quota headers (e.g. GitHub) to the ledger."""
+        """Report remote remaining-quota headers (e.g. GitHub) to the ledger without altering HTTP halt state."""
         budget.report(
             self.key,
             used_weight_header=None,
-            status=200,
+            status=None,
             clock=self.clock,
             remaining=remaining,
             reset_at=reset_at,

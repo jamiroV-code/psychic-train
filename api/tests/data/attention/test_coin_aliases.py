@@ -71,3 +71,9 @@ def test_a_corrupt_overlay_falls_back_to_the_committed_files(isolated_cache, mon
 def test_loader_reads_no_network_and_no_secret(isolated_cache):
     table = coin_aliases.load_alias_table()
     assert len(table.entries) > 0
+
+
+def test_real_alias_table_matches_cardano_and_never_matches_name(isolated_cache):
+    table = coin_aliases.load_alias_table()
+    assert [m.symbol for m in coin_matcher.match(table, "Cardano is up today")] == ["ADA"]
+    assert coin_matcher.match(table, "what is your name?") == ()

@@ -125,13 +125,37 @@ def test_breadth_ignores_backfilled_and_late_sketches_via_gather(isolated_cache)
         extra = {"voice_sketch": [f"{i:016x}", f"{i + 20:016x}"]} if i < 2 else {"voice_sketch": [f"{i:016x}"]}
         web_evidence.commit_point("reddit_stream", "BTC", d, 10.0, now=now, method="m1", backfilled=bf, extra=extra)
 
-    def breadth_fn(src: str, sym: str, as_of: date) -> int:
-        rows = registry.clean_rows(src, sym)
-        sketches = {d: r.extra.get("voice_sketch", []) for d, r in rows.items() if r.extra.get("voice_sketch")}
-        return ss.union_breadth(sketches, as_of)
-
-    found, _, _ = discovery._gather("BTC", cfg, _good_series(), END, 7, 30, 3, breadth=breadth_fn)
+    found, _, _ = discovery._gather("BTC", cfg, _good_series(), END, 7, 30, 3, breadth=discovery._breadth_for_day)
     assert len(found) == 1 and found[0][2].state == "low-breadth"
+
+
+def test_breadth_for_day_ignores_days_without_stored_values(isolated_cache):
+    from api.data.attention import store
+
+    # Write 8 distinct hashes on END, then remove END's stored value from parquet -> breadth must be 0
+    d = END
+    now = datetime(d.year, d.month, d.day, 12, 0, tzinfo=timezone.utc) + timedelta(days=1)
+    sketches = [f"{i:016x}" for i in range(8)]
+    web_evidence.commit_point("reddit_stream", "BTC", d, 10.0, now=now, method="m1", extra={"voice_sketch": sketches})
+    assert discovery._breadth_for_day("reddit_stream", "BTC", END) == 8
+    store.store_path("reddit_stream", "BTC").unlink()
+    assert discovery._breadth_for_day("reddit_stream", "BTC", END) == 0
+
+
+def test_breadth_window_anchors_to_newest_point_date_when_stale(isolated_cache):
+    cfg = _v4_reddit_cfg(floor=8)
+    stale_end = END - timedelta(days=2)
+    pts = [(stale_end - timedelta(days=i), float(10 + i)) for i in range(95, -1, -1)]
+    data = {("reddit_stream", "BTC"): SourceSeries("reddit_stream", "BTC", pts, "ok", "")}
+    # Place 8 distinct voices on stale_end - 6 (inside 7d of stale_end, outside 7d of END!)
+    d_old = stale_end - timedelta(days=6)
+    now = datetime(d_old.year, d_old.month, d_old.day, 12, 0, tzinfo=timezone.utc) + timedelta(days=1)
+    web_evidence.commit_point(
+        "reddit_stream", "BTC", d_old, 10.0, now=now, method="m1",
+        extra={"voice_sketch": [f"{i:016x}" for i in range(8)]},
+    )
+    found, _, _ = discovery._gather("BTC", cfg, data, END, 7, 30, 3, breadth=discovery._breadth_for_day)
+    assert len(found) == 1 and found[0][2].state is None
 
 
 def test_below_floor_is_listed_but_adds_nothing_to_covered_or_rising_via_aggregate():

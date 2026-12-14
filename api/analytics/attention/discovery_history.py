@@ -230,15 +230,23 @@ def _score_day(symbol: str, day: date, cfg: dict, stored, window: int, frozen: d
     from api.analytics.attention import discovery
     from api.data.attention import scoring_settings
     if discovery.has_source_settings_for_day(cfg, day):
+        wv = discovery.weights_for_day(cfg, day)
+        raw_settings = wv.get("source_settings") or {}
         day_settings = discovery.settings_for_day(cfg, day)
         owners = discovery.store_owner_map(cfg)
-        data = {
-            (src, sym): (
-                s.at(day, min_days=scoring_settings.gate_points(day_settings[owners[src]].history_gate, window))
-                if isinstance(s, _Stored) else s.at(day)
-            )
-            for (src, sym), s in stored.items() if sym == symbol
-        }
+        data = {}
+        for (src, sym), s in stored.items():
+            if sym != symbol:
+                continue
+            if isinstance(s, _Stored):
+                owner = owners.get(src)
+                if owner and isinstance(raw_settings.get(owner), dict) and "history_gate" in raw_settings[owner]:
+                    min_d = scoring_settings.gate_points(day_settings[owner].history_gate, window)
+                    data[(src, sym)] = s.at(day, min_days=min_d)
+                else:
+                    data[(src, sym)] = s.at(day)
+            else:
+                data[(src, sym)] = s.at(day)
     else:
         data = {(src, sym): s.at(day) for (src, sym), s in stored.items() if sym == symbol}
     snap = frozen.get((day, symbol))
