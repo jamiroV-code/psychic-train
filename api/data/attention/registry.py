@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from api.data import cache
-from api.data.attention import (coingecko_attention, exchange_volume, reddit, source_catalog, store, trends,
+from api.data.attention import (coingecko_attention, exchange_volume, reddit, source_catalog, spacing, store, trends,
                                  web_evidence, wikipedia, xsearch)
 from api.data.attention.types import MIN_HISTORY_DAYS, SourceSeries
 
@@ -181,3 +181,26 @@ def read_series(source: str, symbol: str, today: date | None = None,
         cf = pts[-1][0] + timedelta(days=gate - len(pts)) if min_days is not None else None
         return SourceSeries(source, symbol, pts, "insufficient-history", f"{len(pts)} days", counts_from=cf)
     return SourceSeries(source, symbol, pts, "ok", "")
+
+
+def rolling_points(
+    source: str,
+    symbol: str,
+    today: date,
+    *,
+    max_gap_days: int = 3,
+) -> list[tuple[date, float]]:
+    """Read strict points + evidence window_end_utc, apply spacing, and return counted points of newest segment."""
+    series = read_series(source, symbol, today)
+    if not series.points:
+        return []
+    ev_rows = web_evidence.read_rows(source, symbol)
+    dated: list[tuple[datetime, float]] = []
+    for d, val in series.points:
+        row = ev_rows.get(d)
+        raw_end = row.extra.get("window_end_utc") if row is not None else None
+        if not isinstance(raw_end, str) or not raw_end:
+            raise ValueError(f"{source}/{symbol}/{d}: missing window_end_utc")
+        dated.append((datetime.fromisoformat(raw_end), float(val)))
+    spaced = spacing.counted_points(dated, max_gap_days=max_gap_days)
+    return [(p.window_end.date(), p.value) for p in spacing.latest_segment(spaced)]

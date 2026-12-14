@@ -34,6 +34,12 @@
   - `api/data/attention/http_retry.py` (`pacer.report(resp)` hook in `get_with_retry`)
   - `api/tests/pair_trading/{test_budget_utc_day.py,test_budget_callers_remote.py,test_budget_isolation.py}` (new)
   - `api/tests/data/attention/{test_ledger_pacer.py,test_http_retry.py,test_quota_simulation.py,fixtures/program_budget_shares.json}` (new/updated)
+- **WP6 (steps 59–64):**
+  - `api/data/attention/spacing.py` (new, pure: `SpacedPoint`, `counted_points`, `latest_segment`)
+  - `api/data/attention/web_evidence.py` (UTC timezone-aware validation for `window_end_utc`)
+  - `api/data/attention/registry.py` (`rolling_points`)
+  - `api/tests/data/attention/{test_spacing.py,test_web_evidence_points.py,test_registry.py}` (new/updated)
+  - `api/tests/tooling_guards/test_pc_collector_guards.py` (`PURE_MODULES`)
 - **WP2:**
   - `api/data/attention/{web_evidence.py,types.py,registry.py}`
   - `api/analytics/attention/{sources.py,discovery_history.py}`
@@ -52,6 +58,12 @@
   - `api/data/attention/http_retry.py` (`pacer.report(resp)` hook in `get_with_retry`)
   - `api/tests/pair_trading/{test_budget_utc_day.py,test_budget_callers_remote.py,test_budget_isolation.py}` (new)
   - `api/tests/data/attention/{test_ledger_pacer.py,test_http_retry.py,test_quota_simulation.py,fixtures/program_budget_shares.json}` (new/updated)
+- **WP6 (steps 59–64):**
+  - `api/data/attention/spacing.py` (new, pure: `SpacedPoint`, `counted_points`, `latest_segment`)
+  - `api/data/attention/web_evidence.py` (UTC timezone-aware validation for `window_end_utc`)
+  - `api/data/attention/registry.py` (`rolling_points`)
+  - `api/tests/data/attention/{test_spacing.py,test_web_evidence_points.py,test_registry.py}` (new/updated)
+  - `api/tests/tooling_guards/test_pc_collector_guards.py` (`PURE_MODULES`)
 - **WP4:**
   - `api/data/attention/{coin_matcher.py,coin_aliases.py}` (new)
   - `api/tests/data/attention/{test_coin_matcher.py,test_coin_aliases.py,test_coin_matcher_bench.py,fixtures/matcher_corpus.json}` (new)
@@ -62,6 +74,12 @@
   - `api/data/attention/http_retry.py` (`pacer.report(resp)` hook in `get_with_retry`)
   - `api/tests/pair_trading/{test_budget_utc_day.py,test_budget_callers_remote.py,test_budget_isolation.py}` (new)
   - `api/tests/data/attention/{test_ledger_pacer.py,test_http_retry.py,test_quota_simulation.py,fixtures/program_budget_shares.json}` (new/updated)
+- **WP6 (steps 59–64):**
+  - `api/data/attention/spacing.py` (new, pure: `SpacedPoint`, `counted_points`, `latest_segment`)
+  - `api/data/attention/web_evidence.py` (UTC timezone-aware validation for `window_end_utc`)
+  - `api/data/attention/registry.py` (`rolling_points`)
+  - `api/tests/data/attention/{test_spacing.py,test_web_evidence_points.py,test_registry.py}` (new/updated)
+  - `api/tests/tooling_guards/test_pc_collector_guards.py` (`PURE_MODULES`)
 
 ## 5. Commits
 - Branch: `claude/narrative-p0-foundation`
@@ -70,7 +88,8 @@
 - `459e7b5d` — WP2 strict evidence sidecar, commit_points, and EVIDENCE_REQUIRED
 - `52161233` — WP3 scoring settings, parity split, differential oracle, and 147-record replay
 - `300e37de` — WP4 coin matcher, alias loader, effective attention, and voice hasher
-- *(WP5 commit pending immediately after this report update)*
+- `0804dbe1` — WP5 request ledger utc-day, isolation, callers, and LedgerPacer
+- *(WP6 commit pending immediately after this report update)*
 
 ## 6. Tests run
 | Command | Result | UTC Timestamp | Commit SHA |
@@ -105,9 +124,14 @@
 | `uv run --project api --frozen python -m pytest api/tests/pair_trading/test_budget_utc_day.py api/tests/pair_trading/test_budget_isolation.py api/tests/pair_trading/test_budget.py api/tests/pair_trading/test_budget_processes.py -q` (Steps 50–55 Ledger gates A/B/C) | `53 passed` | 2026-12-14T16:15:00Z | working tree |
 | `uv run --project api --frozen python -m pytest api/tests/pair_trading/test_budget.py api/tests/pair_trading/test_budget_utc_day.py api/tests/pair_trading/test_budget_isolation.py api/tests/pair_trading/test_budget_callers_remote.py api/tests/data/attention/test_ledger_pacer.py api/tests/data/attention/test_http_retry.py api/tests/data/attention/test_wikimedia_gate.py api/tests/data/attention/test_coingecko_attention.py api/tests/data/attention/test_onboarding_sources.py -q` (Step 57 Ledger gate D) | `136 passed` | 2026-12-14T16:24:09Z | working tree |
 | `uv run --project api --frozen python -m pytest api/tests/data/attention/test_quota_simulation.py api/tests/pair_trading/test_budget_processes.py -q` (Step 58 WP5 gate) | `9 passed in 37.21s` | 2026-12-14T16:24:54Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention/test_spacing.py api/tests/tooling_guards/test_pc_collector_guards.py -k "not via_rolling_points" -q` (Step 60) | `33 passed, 1 deselected in 3.00s` | 2026-12-14T16:26:50Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention/test_web_evidence_points.py -q` (Step 61) | `27 passed in 2.94s` | 2026-12-14T16:27:10Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention/test_spacing.py api/tests/data/attention/test_registry.py api/tests/data/attention/test_exchange_volume.py -q` (Step 62) | `45 passed in 2.38s` | 2026-12-14T16:27:50Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention/test_spacing.py api/tests/tooling_guards/test_pc_collector_guards.py -q` (Step 63) | `35 passed in 3.87s` | 2026-12-14T16:28:10Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention api/tests/tooling_guards/test_pc_collector_guards.py -q` (Step 64 WP6 gate) | `3090 passed, 21 skipped in 548.77s` | 2026-12-14T16:37:22Z | working tree |
 
 ## 7. Tests NOT run
-- WP6–WP10 tests: not yet implemented.
+- WP7–WP10 tests: not yet implemented.
 
 ## 8. Deviations
 - Initial `git clone` occurred before `core.autocrlf=false` was set, causing CRLF in `deploy/systemd/` and `deploy/start-pair-archive.ps1` during the Step 3 baseline run; restored clean LF checkout with `git checkout -- .`.
@@ -116,7 +140,7 @@
 - None.
 
 ## 10. Follow-up
-- Execute WP6–WP10 (steps 59–94).
+- Execute WP7–WP10 (steps 65–94).
 
 ## 11. Context cost
 - Files loaded: `AGENTS.md`, `narrative-zero-cost-pipeline-p0_PLAN_14-12-26.md` (Overview, Owner pins, Architecture Notes, Data Flow, Implementation Checklist conventions + WP0–WP1, Phase Completion Rules, Acceptance Criteria, Touchpoints, Public Contracts, Verification Evidence, Resume and Execution Handoff).

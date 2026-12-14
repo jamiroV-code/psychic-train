@@ -214,3 +214,40 @@ def test_commit_points_seed_of_120_days_for_100_coins_is_one_write_per_coin(isol
 def test_no_first_seen_name_anywhere():
     text = Path(web_evidence.__file__).read_text(encoding="utf-8")
     assert "first_seen" not in text
+
+
+def test_window_end_and_counted_live_in_extra(isolated_cache):
+    ok = web_evidence.commit_point(
+        "close_1d",
+        "AAA",
+        DAY,
+        10.0,
+        now=NOW,
+        method="m",
+        extra={"window_end_utc": "2026-12-14T06:40:00+00:00", "counted": True},
+    )
+    assert ok == 1
+    rows = web_evidence.read_rows("close_1d", "AAA")
+    assert rows[DAY].extra == {"window_end_utc": "2026-12-14T06:40:00+00:00", "counted": True}
+
+    with pytest.raises(ValueError):
+        web_evidence.commit_point(
+            "close_1d",
+            "AAA",
+            DAY - timedelta(days=1),
+            10.0,
+            now=NOW,
+            method="m",
+            extra={"window_end_utc": "2026-12-14T06:40:00", "counted": True},
+        )
+
+    with pytest.raises(ValueError):
+        web_evidence.commit_point(
+            "close_1d",
+            "AAA",
+            DAY - timedelta(days=2),
+            10.0,
+            now=NOW,
+            method="m",
+            extra={"window_end_utc": "2026-12-14T06:40:00+01:00", "counted": True},
+        )

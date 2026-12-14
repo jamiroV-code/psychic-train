@@ -12,7 +12,7 @@ import json
 import math
 import re
 from dataclasses import asdict, dataclass, field
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from api.data import cache
@@ -81,7 +81,9 @@ def validate_extra(extra: dict | None) -> dict:
         if k == "window_end_utc":
             if not isinstance(v, str):
                 raise ValueError("window_end_utc must be an ISO UTC string")
-            datetime.fromisoformat(v)
+            dt = datetime.fromisoformat(v)
+            if dt.tzinfo is None or dt.utcoffset() != timedelta(0):
+                raise ValueError("window_end_utc must be timezone-aware UTC")
             out[k] = v
         elif k == "counted":
             if not isinstance(v, bool):
