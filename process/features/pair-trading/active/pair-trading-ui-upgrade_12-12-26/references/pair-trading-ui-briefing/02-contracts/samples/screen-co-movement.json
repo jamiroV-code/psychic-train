@@ -1,0 +1,750 @@
+{
+  "generated_at": "2026-12-10T13:38:13Z",
+  "sources": [
+    {
+      "source_id": "attention-universe",
+      "label": "Narrative universe snapshot",
+      "family": "universe",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "attention-narratives",
+      "label": "Narrative memberships file",
+      "family": "narratives",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "coingecko-coin-detail",
+      "label": "CoinGecko coin detail and exchange tickers",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "binance-spot-instruments",
+      "label": "Binance spot exchangeInfo",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    "... truncated: 57 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "tf": "1h",
+  "window": "30d",
+  "coverage_rule": "80% of expected returns",
+  "reference": {
+    "span": {
+      "value": {
+        "start": "2026-11-10T12:00:00Z",
+        "end": "2026-12-10T13:00:00Z",
+        "bars_expected": 720,
+        "bars_used": 720,
+        "first_bar": "2024-12-10T07:00:00Z"
+      },
+      "state": "ok",
+      "reason": "",
+      "prov": {
+        "source_id": "binance-spot",
+        "source_label": "Binance spot",
+        "venue": "Binance spot",
+        "observed_at": "2026-12-10T13:00:00Z",
+        "fetched_at": null,
+        "unit": "window",
+        "quote": "USDT",
+        "fx_source_id": "kraken-spot",
+        "fx_observed_at": "2026-12-10T13:00:00Z"
+      },
+      "unavailable_since": null
+    },
+    "btc_vol_per_day": {
+      "7d": {
+        "value": 0.060328187827045986,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "per day",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "90d": {
+        "value": 0.028617803003363702,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "per day",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      }
+    }
+  },
+  "with_leg": null,
+  "rows": [
+    {
+      "coin_id": "bitcoin",
+      "symbol": "BTC",
+      "state": "ok",
+      "reason": "",
+      "corr_btc": {
+        "value": {
+          "r": 1.0,
+          "low": 1.0,
+          "high": 1.0
+        },
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "correlation of returns",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "corr_btc_7d": {
+        "value": {
+          "r": 1.0,
+          "low": 1.0,
+          "high": 1.0
+        },
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "correlation of returns",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "corr_btc_90d": {
+        "value": {
+          "r": 1.0,
+          "low": 1.0,
+          "high": 1.0
+        },
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "correlation of returns",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "corr_btc_change_vs_90d": {
+        "value": 0.0,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "difference in correlation",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "beta_btc": {
+        "value": 1.0,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "beta to BTC",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "residual_vol_per_day": {
+        "value": 0.0,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "per day",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "ratio_vol_per_day": {
+        "value": 0.0,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "per day",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "corr_btc_history": [
+        null,
+        null,
+        "... truncated: 90 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+      ],
+      "corr_with_leg": null,
+      "span": {
+        "start": "2026-11-10T12:00:00Z",
+        "end": "2026-12-10T13:00:00Z",
+        "bars_expected": 720,
+        "bars_used": 720,
+        "first_bar": "2024-12-10T07:00:00Z"
+      },
+      "quote": "USDT",
+      "source_id": "binance-spot",
+      "market": "BTCUSDT",
+      "fx_source_id": "kraken-spot",
+      "is_btc_reference": true
+    },
+    {
+      "coin_id": "ethereum",
+      "symbol": "ETH",
+      "state": "ok",
+      "reason": "",
+      "corr_btc": {
+        "value": {
+          "r": 0.8987159559337891,
+          "low": 0.8836768862669513,
+          "high": 0.9119016053270269
+        },
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "correlation of returns",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "corr_btc_7d": {
+        "value": {
+          "r": 0.8719982302042852,
+          "low": 0.8301979457449183,
+          "high": 0.9040479861789766
+        },
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "correlation of returns",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "corr_btc_90d": {
+        "value": {
+          "r": 0.8864385503594214,
+          "low": 0.8770522337468265,
+          "high": 0.8951483070574884
+        },
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "correlation of returns",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "corr_btc_change_vs_90d": {
+        "value": 0.012277405574367628,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "difference in correlation",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "beta_btc": {
+        "value": 0.964352441137344,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "beta to BTC",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "residual_vol_per_day": {
+        "value": 0.01997846197414829,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "per day",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "ratio_vol_per_day": {
+        "value": 0.020035707584071187,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "per day",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "corr_btc_history": [
+        null,
+        null,
+        "... truncated: 90 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+      ],
+      "corr_with_leg": null,
+      "span": {
+        "start": "2026-11-10T12:00:00Z",
+        "end": "2026-12-10T13:00:00Z",
+        "bars_expected": 720,
+        "bars_used": 720,
+        "first_bar": "2024-12-10T07:00:00Z"
+      },
+      "quote": "USDT",
+      "source_id": "binance-spot",
+      "market": "ETHUSDT",
+      "fx_source_id": "kraken-spot",
+      "is_btc_reference": false
+    },
+    {
+      "coin_id": "binancecoin",
+      "symbol": "BNB",
+      "state": "ok",
+      "reason": "",
+      "corr_btc": {
+        "value": {
+          "r": 0.9018699469280487,
+          "low": 0.887271390296416,
+          "high": 0.9146634486701941
+        },
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "correlation of returns",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "corr_btc_7d": {
+        "value": {
+          "r": 0.8698042644099302,
+          "low": 0.827353594251196,
+          "high": 0.9023747089935298
+        },
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "correlation of returns",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "corr_btc_90d": {
+        "value": {
+          "r": 0.8650775559863432,
+          "low": 0.8540622535584393,
+          "high": 0.8753173415735377
+        },
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "correlation of returns",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "corr_btc_change_vs_90d": {
+        "value": 0.0367923909417055,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "difference in correlation",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "beta_btc": {
+        "value": 0.8422312282341057,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "beta to BTC",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "residual_vol_per_day": {
+        "value": 0.0171288044967453,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "per day",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "ratio_vol_per_day": {
+        "value": 0.018391958235213977,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "per day",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "corr_btc_history": [
+        null,
+        null,
+        "... truncated: 90 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+      ],
+      "corr_with_leg": null,
+      "span": {
+        "start": "2026-11-10T12:00:00Z",
+        "end": "2026-12-10T13:00:00Z",
+        "bars_expected": 720,
+        "bars_used": 720,
+        "first_bar": "2024-12-10T07:00:00Z"
+      },
+      "quote": "USDT",
+      "source_id": "binance-spot",
+      "market": "BNBUSDT",
+      "fx_source_id": "kraken-spot",
+      "is_btc_reference": false
+    },
+    {
+      "coin_id": "ripple",
+      "symbol": "XRP",
+      "state": "ok",
+      "reason": "",
+      "corr_btc": {
+        "value": {
+          "r": 0.8329884858887708,
+          "low": 0.8091708027941933,
+          "high": 0.8540732257919577
+        },
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "correlation of returns",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "corr_btc_7d": {
+        "value": {
+          "r": 0.8376621248494764,
+          "low": 0.7859312534765764,
+          "high": 0.8777476849113679
+        },
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "correlation of returns",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "corr_btc_90d": {
+        "value": {
+          "r": 0.7825598701818013,
+          "low": 0.7656541663737866,
+          "high": 0.7983852566996236
+        },
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "correlation of returns",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "corr_btc_change_vs_90d": {
+        "value": 0.05042861570696955,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "difference in correlation",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "beta_btc": {
+        "value": 0.8361605145826702,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "beta to BTC",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "residual_vol_per_day": {
+        "value": 0.02358044164071373,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "per day",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "ratio_vol_per_day": {
+        "value": 0.024585051746479892,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "per day",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "corr_btc_history": [
+        null,
+        null,
+        "... truncated: 90 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+      ],
+      "corr_with_leg": null,
+      "span": {
+        "start": "2026-11-10T12:00:00Z",
+        "end": "2026-12-10T13:00:00Z",
+        "bars_expected": 720,
+        "bars_used": 720,
+        "first_bar": "2024-12-10T07:00:00Z"
+      },
+      "quote": "USDT",
+      "source_id": "binance-spot",
+      "market": "XRPUSDT",
+      "fx_source_id": "kraken-spot",
+      "is_btc_reference": false
+    },
+    "... truncated: 72 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "coverage": {
+    "shown": 56,
+    "hidden": 0,
+    "unavailable": 16,
+    "total": 72
+  },
+  "history_times": [
+    "2026-09-12T13:00:00Z",
+    "2026-09-13T13:00:00Z",
+    "... truncated: 90 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+  ],
+  "universe_as_of": "2026-12-10"
+}

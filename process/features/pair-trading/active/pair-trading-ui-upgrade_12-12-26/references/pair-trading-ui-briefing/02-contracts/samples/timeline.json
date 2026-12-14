@@ -1,0 +1,1232 @@
+{
+  "range": {
+    "start": "2026-09-11",
+    "end": "2027-03-10",
+    "default": true,
+    "max_days": 731
+  },
+  "kinds": [
+    "unlock",
+    "listing",
+    "... truncated: 5 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+  ],
+  "rows": [
+    {
+      "row_id": "arbitrum",
+      "coin_id": "arbitrum",
+      "symbol": "ARB",
+      "source_id": null,
+      "pinned": "long",
+      "events": [],
+      "coverage": [
+        {
+          "kind": "unlock",
+          "state": "not-covered",
+          "note": "no-unlock-schedule-in-source",
+          "reason": null,
+          "covered_from": null,
+          "covered_to": null,
+          "unavailable_since": null,
+          "gaps": []
+        },
+        {
+          "kind": "listing",
+          "state": "ok",
+          "note": "partly-covered",
+          "reason": null,
+          "covered_from": "2026-12-09T05:53:16Z",
+          "covered_to": "2026-12-10T13:35:12Z",
+          "unavailable_since": null,
+          "gaps": []
+        },
+        {
+          "kind": "delisting",
+          "state": "ok",
+          "note": "partly-covered",
+          "reason": null,
+          "covered_from": "2026-12-09T05:53:16Z",
+          "covered_to": "2026-12-10T13:35:12Z",
+          "unavailable_since": null,
+          "gaps": []
+        },
+        {
+          "kind": "governance-vote",
+          "state": "ok",
+          "note": "partly-covered",
+          "reason": null,
+          "covered_from": "2026-12-09T12:21:02Z",
+          "covered_to": "2026-12-10T13:35:19Z",
+          "unavailable_since": null,
+          "gaps": [
+            {
+              "start": "2026-12-09T23:40:53Z",
+              "end": "2026-12-10T06:19:26Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row_id": "aave",
+      "coin_id": "aave",
+      "symbol": "AAVE",
+      "source_id": null,
+      "pinned": "short",
+      "events": [],
+      "coverage": [
+        {
+          "kind": "unlock",
+          "state": "not-covered",
+          "note": "no-unlock-schedule-in-source",
+          "reason": null,
+          "covered_from": null,
+          "covered_to": null,
+          "unavailable_since": null,
+          "gaps": []
+        },
+        {
+          "kind": "listing",
+          "state": "ok",
+          "note": "partly-covered",
+          "reason": null,
+          "covered_from": "2026-12-09T05:53:16Z",
+          "covered_to": "2026-12-10T13:35:12Z",
+          "unavailable_since": null,
+          "gaps": []
+        },
+        {
+          "kind": "delisting",
+          "state": "ok",
+          "note": "partly-covered",
+          "reason": null,
+          "covered_from": "2026-12-09T05:53:16Z",
+          "covered_to": "2026-12-10T13:35:12Z",
+          "unavailable_since": null,
+          "gaps": []
+        },
+        {
+          "kind": "governance-vote",
+          "state": "ok",
+          "note": "partly-covered",
+          "reason": null,
+          "covered_from": "2026-12-09T12:21:02Z",
+          "covered_to": "2026-12-10T13:35:19Z",
+          "unavailable_since": null,
+          "gaps": [
+            {
+              "start": "2026-12-09T23:40:53Z",
+              "end": "2026-12-10T06:19:26Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row_id": "uniswap",
+      "coin_id": "uniswap",
+      "symbol": "UNI",
+      "source_id": null,
+      "pinned": null,
+      "events": [
+        {
+          "record": {
+            "id": "f88f851940b35e74",
+            "kind": "governance-vote",
+            "coin_id": "uniswap",
+            "date_precision": "instant",
+            "start": "2026-11-16T18:30:00Z",
+            "end": "2026-11-21T18:30:00Z",
+            "announced_at": "2026-11-16T18:19:22Z",
+            "scheduled_for": "2026-11-16T18:30:00Z",
+            "observed_at": "2026-11-21T18:30:00Z",
+            "size": null,
+            "size_measure": null,
+            "revision": null,
+            "prov": {
+              "source_id": "snapshot-governance",
+              "source_label": "Snapshot governance",
+              "venue": null,
+              "observed_at": "2026-11-16T18:19:22Z",
+              "fetched_at": "2026-12-09T12:21:02Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            }
+          },
+          "date_basis": [
+            "announced",
+            "scheduled",
+            "observed"
+          ],
+          "draw_scale": null,
+          "title": "Protocol Fee Expansion: v4 on Five More Chains",
+          "url": "https://snapshot.box/#/s:uniswapgovernance.eth/proposal/0x28780882407a7a45326f0d72a036c02cb4a48591813d7847afd87e30e8e17f8c",
+          "detail": {
+            "source_state": "closed",
+            "recipient_label": null
+          }
+        }
+      ],
+      "coverage": [
+        {
+          "kind": "unlock",
+          "state": "not-covered",
+          "note": "no-unlock-schedule-in-source",
+          "reason": null,
+          "covered_from": null,
+          "covered_to": null,
+          "unavailable_since": null,
+          "gaps": []
+        },
+        {
+          "kind": "listing",
+          "state": "ok",
+          "note": "partly-covered",
+          "reason": null,
+          "covered_from": "2026-12-09T05:53:16Z",
+          "covered_to": "2026-12-10T13:35:12Z",
+          "unavailable_since": null,
+          "gaps": []
+        },
+        {
+          "kind": "delisting",
+          "state": "ok",
+          "note": "partly-covered",
+          "reason": null,
+          "covered_from": "2026-12-09T05:53:16Z",
+          "covered_to": "2026-12-10T13:35:12Z",
+          "unavailable_since": null,
+          "gaps": []
+        },
+        {
+          "kind": "governance-vote",
+          "state": "ok",
+          "note": "partly-covered",
+          "reason": null,
+          "covered_from": "2026-12-09T12:21:02Z",
+          "covered_to": "2026-12-10T13:35:19Z",
+          "unavailable_since": null,
+          "gaps": [
+            {
+              "start": "2026-12-09T23:40:53Z",
+              "end": "2026-12-10T06:19:26Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "row_id": "hedera-hashgraph",
+      "coin_id": "hedera-hashgraph",
+      "symbol": "HBAR",
+      "source_id": null,
+      "pinned": null,
+      "events": [
+        {
+          "record": {
+            "id": "hedera-hashgraph:2026-q4-ecosystem",
+            "kind": "unlock",
+            "coin_id": "hedera-hashgraph",
+            "date_precision": "quarter",
+            "start": "2026-10-01",
+            "end": "2026-12-31",
+            "announced_at": null,
+            "scheduled_for": "2026-10-01",
+            "observed_at": "2026-12-08",
+            "size": {
+              "value": 8.635697864907039,
+              "state": "ok",
+              "reason": "",
+              "prov": {
+                "source_id": "coingecko-supply",
+                "source_label": "CoinGecko markets",
+                "venue": null,
+                "observed_at": "2026-12-10T10:12:45.000Z",
+                "fetched_at": "2026-12-10T10:13:58Z",
+                "unit": "percent",
+                "quote": null,
+                "fx_source_id": null,
+                "fx_observed_at": null
+              },
+              "unavailable_since": null
+            },
+            "size_measure": "pct_circulating",
+            "revision": null,
+            "prov": {
+              "source_id": "curated-unlock-schedules",
+              "source_label": "Curated unlock schedules (project documents)",
+              "venue": null,
+              "observed_at": "2026-12-10T00:00:00Z",
+              "fetched_at": null,
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            }
+          },
+          "date_basis": [
+            "scheduled",
+            "observed"
+          ],
+          "draw_scale": 0.7457758116783157,
+          "title": null,
+          "url": "https://hederacouncil.org/treasury",
+          "detail": {
+            "source_state": null,
+            "recipient_label": "Ecosystem Dev Program* (Tier 2)"
+          }
+        },
+        {
+          "record": {
+            "id": "hedera-hashgraph:2026-q4-governance-ops",
+            "kind": "unlock",
+            "coin_id": "hedera-hashgraph",
+            "date_precision": "quarter",
+            "start": "2026-10-01",
+            "end": "2026-12-31",
+            "announced_at": null,
+            "scheduled_for": "2026-10-01",
+            "observed_at": "2026-12-08",
+            "size": {
+              "value": 0.4275076510426707,
+              "state": "ok",
+              "reason": "",
+              "prov": {
+                "source_id": "coingecko-supply",
+                "source_label": "CoinGecko markets",
+                "venue": null,
+                "observed_at": "2026-12-10T10:12:45.000Z",
+                "fetched_at": "2026-12-10T10:13:58Z",
+                "unit": "percent",
+                "quote": null,
+                "fx_source_id": null,
+                "fx_observed_at": null
+              },
+              "unavailable_since": null
+            },
+            "size_measure": "pct_circulating",
+            "revision": null,
+            "prov": {
+              "source_id": "curated-unlock-schedules",
+              "source_label": "Curated unlock schedules (project documents)",
+              "venue": null,
+              "observed_at": "2026-12-10T00:00:00Z",
+              "fetched_at": null,
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            }
+          },
+          "date_basis": [
+            "scheduled",
+            "observed"
+          ],
+          "draw_scale": 0.3106579624344425,
+          "title": null,
+          "url": "https://hederacouncil.org/treasury",
+          "detail": {
+            "source_state": null,
+            "recipient_label": "Network Governance/Ops (Tier 1)"
+          }
+        },
+        {
+          "record": {
+            "id": "hedera-hashgraph:2026-q4-purchase-agreements",
+            "kind": "unlock",
+            "coin_id": "hedera-hashgraph",
+            "date_precision": "quarter",
+            "start": "2026-10-01",
+            "end": "2026-12-31",
+            "announced_at": null,
+            "scheduled_for": "2026-10-01",
+            "observed_at": "2026-12-08",
+            "size": {
+              "value": 0.0005865416522664133,
+              "state": "ok",
+              "reason": "",
+              "prov": {
+                "source_id": "coingecko-supply",
+                "source_label": "CoinGecko markets",
+                "venue": null,
+                "observed_at": "2026-12-10T10:12:45.000Z",
+                "fetched_at": "2026-12-10T10:13:58Z",
+                "unit": "percent",
+                "quote": null,
+                "fx_source_id": null,
+                "fx_observed_at": null
+              },
+              "unavailable_since": null
+            },
+            "size_measure": "pct_circulating",
+            "revision": null,
+            "prov": {
+              "source_id": "curated-unlock-schedules",
+              "source_label": "Curated unlock schedules (project documents)",
+              "venue": null,
+              "observed_at": "2026-12-10T00:00:00Z",
+              "fetched_at": null,
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            }
+          },
+          "date_basis": [
+            "scheduled",
+            "observed"
+          ],
+          "draw_scale": 0.0,
+          "title": null,
+          "url": "https://hederacouncil.org/treasury",
+          "detail": {
+            "source_state": null,
+            "recipient_label": "SAFT Exchange Offer (Tier 2)"
+          }
+        }
+      ],
+      "coverage": [
+        {
+          "kind": "unlock",
+          "state": "ok",
+          "note": "partly-covered",
+          "reason": null,
+          "covered_from": "2026-10-01",
+          "covered_to": "2026-12-31",
+          "unavailable_since": null,
+          "gaps": []
+        },
+        {
+          "kind": "listing",
+          "state": "ok",
+          "note": "partly-covered",
+          "reason": null,
+          "covered_from": "2026-12-09T05:53:16Z",
+          "covered_to": "2026-12-10T13:35:12Z",
+          "unavailable_since": null,
+          "gaps": []
+        },
+        {
+          "kind": "delisting",
+          "state": "ok",
+          "note": "partly-covered",
+          "reason": null,
+          "covered_from": "2026-12-09T05:53:16Z",
+          "covered_to": "2026-12-10T13:35:12Z",
+          "unavailable_since": null,
+          "gaps": []
+        },
+        {
+          "kind": "governance-vote",
+          "state": "not-covered",
+          "note": "no-governance-source",
+          "reason": null,
+          "covered_from": null,
+          "covered_to": null,
+          "unavailable_since": null,
+          "gaps": []
+        }
+      ]
+    },
+    "... truncated: 5 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "market_wide_rows": [
+    {
+      "row_id": "market-wide:bybit-announcements",
+      "coin_id": null,
+      "symbol": null,
+      "source_id": "bybit-announcements",
+      "pinned": null,
+      "events": [
+        {
+          "record": {
+            "id": "3cf66cb1327ef834",
+            "kind": "market-wide",
+            "coin_id": null,
+            "date_precision": "instant",
+            "start": "2026-12-04T10:00:00Z",
+            "end": null,
+            "announced_at": "2026-12-04T10:00:00Z",
+            "scheduled_for": null,
+            "observed_at": "2026-12-09T05:53:16Z",
+            "size": null,
+            "size_measure": null,
+            "revision": null,
+            "prov": {
+              "source_id": "bybit-announcements",
+              "source_label": "Bybit announcements",
+              "venue": "Bybit",
+              "observed_at": "2026-12-04T10:00:00Z",
+              "fetched_at": "2026-12-09T05:53:16Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            }
+          },
+          "date_basis": [
+            "announced",
+            "observed"
+          ],
+          "draw_scale": null,
+          "title": "Tick Size Updates for ETH and BTC Options",
+          "url": "https://announcements.bybit.com/en-US/article/tick-size-updates-for-eth-and-btc-options--art81a704df214d/",
+          "detail": null
+        },
+        {
+          "record": {
+            "id": "81706188cdfc38d0",
+            "kind": "market-wide",
+            "coin_id": null,
+            "date_precision": "instant",
+            "start": "2026-12-04T10:00:00Z",
+            "end": null,
+            "announced_at": "2026-12-04T10:00:00Z",
+            "scheduled_for": null,
+            "observed_at": "2026-12-09T05:53:16Z",
+            "size": null,
+            "size_measure": null,
+            "revision": null,
+            "prov": {
+              "source_id": "bybit-announcements",
+              "source_label": "Bybit announcements",
+              "venue": "Bybit",
+              "observed_at": "2026-12-04T10:00:00Z",
+              "fetched_at": "2026-12-09T05:53:16Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            }
+          },
+          "date_basis": [
+            "announced",
+            "observed"
+          ],
+          "draw_scale": null,
+          "title": "[Important] Updates to Portfolio Margin Risk Parameters for ANT",
+          "url": "https://announcements.bybit.com/en-US/article/important-updates-to-portfolio-margin-risk-parameters-for-ant--artbfb1bd1d3249/",
+          "detail": null
+        },
+        {
+          "record": {
+            "id": "44f1172081406c02",
+            "kind": "market-wide",
+            "coin_id": null,
+            "date_precision": "instant",
+            "start": "2026-12-04T10:00:01Z",
+            "end": null,
+            "announced_at": "2026-12-04T10:00:01Z",
+            "scheduled_for": null,
+            "observed_at": "2026-12-09T05:53:16Z",
+            "size": null,
+            "size_measure": null,
+            "revision": null,
+            "prov": {
+              "source_id": "bybit-announcements",
+              "source_label": "Bybit announcements",
+              "venue": "Bybit",
+              "observed_at": "2026-12-04T10:00:01Z",
+              "fetched_at": "2026-12-09T05:53:16Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            }
+          },
+          "date_basis": [
+            "announced",
+            "observed"
+          ],
+          "draw_scale": null,
+          "title": "Bybit to Support ZetaChain (ZETA) Token Migration to Solana",
+          "url": "https://announcements.bybit.com/en-US/article/bybit-to-support-zetachain-zeta-token-migration-to-solana--art1f7f758852a6/",
+          "detail": null
+        },
+        {
+          "record": {
+            "id": "74cd77a99b7379bd",
+            "kind": "market-wide",
+            "coin_id": null,
+            "date_precision": "instant",
+            "start": "2026-12-04T10:00:01Z",
+            "end": null,
+            "announced_at": "2026-12-04T10:00:01Z",
+            "scheduled_for": null,
+            "observed_at": "2026-12-09T05:53:16Z",
+            "size": null,
+            "size_measure": null,
+            "revision": null,
+            "prov": {
+              "source_id": "bybit-announcements",
+              "source_label": "Bybit announcements",
+              "venue": "Bybit",
+              "observed_at": "2026-12-04T10:00:01Z",
+              "fetched_at": "2026-12-09T05:53:16Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            }
+          },
+          "date_basis": [
+            "announced",
+            "observed"
+          ],
+          "draw_scale": null,
+          "title": "Bybit Will Support the 0G (0G) Token Migration on BNB Chain",
+          "url": "https://announcements.bybit.com/en-US/article/bybit-will-support-the-0g-0g-token-migration-on-bnb-chain--art2810dd5bcc7b/",
+          "detail": null
+        },
+        "... truncated: 10 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+      ],
+      "coverage": [
+        {
+          "kind": "market-wide",
+          "state": "ok",
+          "note": "partly-covered",
+          "reason": null,
+          "covered_from": "2026-12-09T05:53:16Z",
+          "covered_to": "2026-12-10T13:35:12Z",
+          "unavailable_since": null,
+          "gaps": [
+            {
+              "start": "2026-12-09T23:40:47Z",
+              "end": "2026-12-10T06:19:12Z"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "agenda": [
+    "hedera-hashgraph:2026-q4-ecosystem",
+    "hedera-hashgraph:2026-q4-governance-ops",
+    "... truncated: 18 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+  ],
+  "counts": {
+    "coins_shown": 5,
+    "coins_with_schedule_nothing_in_range": 10,
+    "coins_without_schedule_source": 57,
+    "coins_schedule_source_unavailable": 0,
+    "hidden_by_filter": 0,
+    "total": 72
+  },
+  "lanes": [
+    {
+      "lane": "conditions",
+      "kinds": [],
+      "state": "ok",
+      "reason": null,
+      "as_of": "2026-12-10T13:38:32Z"
+    },
+    {
+      "lane": "headlines",
+      "kinds": [
+        "listing",
+        "delisting",
+        "market-wide"
+      ],
+      "state": "ok",
+      "reason": null,
+      "as_of": "2026-12-10T13:35:12Z"
+    },
+    {
+      "lane": "governance",
+      "kinds": [
+        "governance-vote"
+      ],
+      "state": "ok",
+      "reason": null,
+      "as_of": "2026-12-10T13:35:19Z"
+    },
+    {
+      "lane": "supply",
+      "kinds": [
+        "unlock"
+      ],
+      "state": "ok",
+      "reason": null,
+      "as_of": "2028-03-31"
+    }
+  ],
+  "draw_scale_limits": {
+    "measure": "pct_circulating",
+    "lower_pct": 0.05,
+    "upper_pct": 50.0
+  },
+  "conditions_context": {
+    "tf": "1d",
+    "btc_vs_average": [
+      {
+        "interval": "1h",
+        "length": 200,
+        "bars_used": 200,
+        "close": {
+          "value": 48219.123705599995,
+          "state": "ok",
+          "reason": "",
+          "prov": {
+            "source_id": "binance-spot",
+            "source_label": "Binance spot",
+            "venue": "Binance spot",
+            "observed_at": "2026-12-10T13:00:00Z",
+            "fetched_at": null,
+            "unit": "USD",
+            "quote": "USDT",
+            "fx_source_id": "kraken-spot",
+            "fx_observed_at": "2026-12-10T13:00:00Z"
+          },
+          "unavailable_since": null
+        },
+        "average": {
+          "value": 49332.7003746545,
+          "state": "ok",
+          "reason": "",
+          "prov": {
+            "source_id": "binance-spot",
+            "source_label": "Binance spot",
+            "venue": "Binance spot",
+            "observed_at": "2026-12-10T13:00:00Z",
+            "fetched_at": null,
+            "unit": "USD",
+            "quote": "USDT",
+            "fx_source_id": "kraken-spot",
+            "fx_observed_at": "2026-12-10T13:00:00Z"
+          },
+          "unavailable_since": null
+        },
+        "distance_pct": {
+          "value": -2.257278966278975,
+          "state": "ok",
+          "reason": "",
+          "prov": {
+            "source_id": "binance-spot",
+            "source_label": "Binance spot",
+            "venue": "Binance spot",
+            "observed_at": "2026-12-10T13:00:00Z",
+            "fetched_at": null,
+            "unit": "percent",
+            "quote": "USDT",
+            "fx_source_id": "kraken-spot",
+            "fx_observed_at": "2026-12-10T13:00:00Z"
+          },
+          "unavailable_since": null
+        },
+        "bar_time": "2026-12-10T13:00:00Z",
+        "window": {
+          "interval": "1h",
+          "bars": 200,
+          "start": "2026-12-02T05:00:00Z",
+          "end": "2026-12-10T13:00:00Z"
+        }
+      },
+      {
+        "interval": "4h",
+        "length": 200,
+        "bars_used": 200,
+        "close": {
+          "value": 48214.6127046,
+          "state": "ok",
+          "reason": "",
+          "prov": {
+            "source_id": "binance-spot",
+            "source_label": "Binance spot",
+            "venue": "Binance spot",
+            "observed_at": "2026-12-10T12:00:00Z",
+            "fetched_at": null,
+            "unit": "USD",
+            "quote": "USDT",
+            "fx_source_id": "kraken-spot",
+            "fx_observed_at": "2026-12-10T12:00:00Z"
+          },
+          "unavailable_since": null
+        },
+        "average": {
+          "value": 60931.759475701496,
+          "state": "ok",
+          "reason": "",
+          "prov": {
+            "source_id": "binance-spot",
+            "source_label": "Binance spot",
+            "venue": "Binance spot",
+            "observed_at": "2026-12-10T12:00:00Z",
+            "fetched_at": null,
+            "unit": "USD",
+            "quote": "USDT",
+            "fx_source_id": "kraken-spot",
+            "fx_observed_at": "2026-12-10T12:00:00Z"
+          },
+          "unavailable_since": null
+        },
+        "distance_pct": {
+          "value": -20.87113006505724,
+          "state": "ok",
+          "reason": "",
+          "prov": {
+            "source_id": "binance-spot",
+            "source_label": "Binance spot",
+            "venue": "Binance spot",
+            "observed_at": "2026-12-10T12:00:00Z",
+            "fetched_at": null,
+            "unit": "percent",
+            "quote": "USDT",
+            "fx_source_id": "kraken-spot",
+            "fx_observed_at": "2026-12-10T12:00:00Z"
+          },
+          "unavailable_since": null
+        },
+        "bar_time": "2026-12-10T12:00:00Z",
+        "window": {
+          "interval": "4h",
+          "bars": 200,
+          "start": "2026-11-07T04:00:00Z",
+          "end": "2026-12-10T12:00:00Z"
+        }
+      },
+      {
+        "interval": "1d",
+        "length": 200,
+        "bars_used": 200,
+        "close": {
+          "value": 50420.946068000005,
+          "state": "ok",
+          "reason": "",
+          "prov": {
+            "source_id": "binance-spot",
+            "source_label": "Binance spot",
+            "venue": "Binance spot",
+            "observed_at": "2026-12-10T00:00:00Z",
+            "fetched_at": null,
+            "unit": "USD",
+            "quote": "USDT",
+            "fx_source_id": "kraken-spot",
+            "fx_observed_at": "2026-12-10T00:00:00Z"
+          },
+          "unavailable_since": null
+        },
+        "average": {
+          "value": 70278.7972338105,
+          "state": "ok",
+          "reason": "",
+          "prov": {
+            "source_id": "binance-spot",
+            "source_label": "Binance spot",
+            "venue": "Binance spot",
+            "observed_at": "2026-12-10T00:00:00Z",
+            "fetched_at": null,
+            "unit": "USD",
+            "quote": "USDT",
+            "fx_source_id": "kraken-spot",
+            "fx_observed_at": "2026-12-10T00:00:00Z"
+          },
+          "unavailable_since": null
+        },
+        "distance_pct": {
+          "value": -28.255821026283957,
+          "state": "ok",
+          "reason": "",
+          "prov": {
+            "source_id": "binance-spot",
+            "source_label": "Binance spot",
+            "venue": "Binance spot",
+            "observed_at": "2026-12-10T00:00:00Z",
+            "fetched_at": null,
+            "unit": "percent",
+            "quote": "USDT",
+            "fx_source_id": "kraken-spot",
+            "fx_observed_at": "2026-12-10T00:00:00Z"
+          },
+          "unavailable_since": null
+        },
+        "bar_time": "2026-12-10T00:00:00Z",
+        "window": {
+          "interval": "1d",
+          "bars": 200,
+          "start": "2026-05-24T00:00:00Z",
+          "end": "2026-12-10T00:00:00Z"
+        }
+      }
+    ],
+    "share_above_average": {
+      "share": {
+        "value": 11.11111111111111,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot, Bybit spot",
+          "venue": null,
+          "observed_at": "2026-12-10T00:00:00Z",
+          "fetched_at": null,
+          "unit": "percent",
+          "quote": null,
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "above": 6,
+      "computable": 54,
+      "left_out": 18,
+      "length": 200,
+      "coins": {
+        "used": 54,
+        "left_out": 18,
+        "left_out_states": {
+          "no-market-data-source": 16,
+          "not-enough-history": 2
+        },
+        "total": 72
+      },
+      "window": {
+        "interval": "1d",
+        "bars": 200,
+        "start": "2026-05-24T00:00:00Z",
+        "end": "2026-12-10T00:00:00Z"
+      }
+    },
+    "return_dispersion": {
+      "value": {
+        "value": 22.304909353511796,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot, Bybit spot",
+          "venue": null,
+          "observed_at": "2026-12-10T00:00:00Z",
+          "fetched_at": null,
+          "unit": "percentage points",
+          "quote": null,
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "coins": {
+        "used": 56,
+        "left_out": 16,
+        "left_out_states": {
+          "no-market-data-source": 16
+        },
+        "total": 72
+      },
+      "window": {
+        "interval": "1d",
+        "bars": 30,
+        "start": "2026-11-10T00:00:00Z",
+        "end": "2026-12-10T00:00:00Z"
+      },
+      "pair_count": null
+    },
+    "co_movement": {
+      "value": {
+        "value": 0.5773482015907297,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot, Bybit spot",
+          "venue": null,
+          "observed_at": "2026-12-10T00:00:00Z",
+          "fetched_at": null,
+          "unit": "mean correlation",
+          "quote": null,
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "coins": {
+        "used": 56,
+        "left_out": 16,
+        "left_out_states": {
+          "no-market-data-source": 16
+        },
+        "total": 72
+      },
+      "window": {
+        "interval": "1d",
+        "bars": 30,
+        "start": "2026-11-10T00:00:00Z",
+        "end": "2026-12-10T00:00:00Z"
+      },
+      "pair_count": 1540
+    },
+    "relative_volume": {
+      "btc": {
+        "value": 0.9224312967457419,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T00:00:00Z",
+          "fetched_at": null,
+          "unit": "ratio",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T00:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "universe_median": {
+        "value": 0.8024700169708708,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot, Bybit spot",
+          "venue": null,
+          "observed_at": "2026-12-10T00:00:00Z",
+          "fetched_at": null,
+          "unit": "ratio",
+          "quote": null,
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "coins": {
+        "used": 56,
+        "left_out": 16,
+        "left_out_states": {
+          "no-market-data-source": 16
+        },
+        "total": 72
+      },
+      "window": {
+        "interval": "1d",
+        "bars": 21,
+        "start": "2026-11-19T00:00:00Z",
+        "end": "2026-12-10T00:00:00Z"
+      },
+      "without_trade_count": null
+    },
+    "relative_trade_count": {
+      "btc": {
+        "value": 1.1835874230155028,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T00:00:00Z",
+          "fetched_at": null,
+          "unit": "ratio",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T00:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "universe_median": {
+        "value": 0.7459236311081826,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": null,
+          "observed_at": "2026-12-10T00:00:00Z",
+          "fetched_at": null,
+          "unit": "ratio",
+          "quote": null,
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "coins": {
+        "used": 47,
+        "left_out": 25,
+        "left_out_states": {
+          "missing": 9,
+          "no-market-data-source": 16
+        },
+        "total": 72
+      },
+      "window": {
+        "interval": "1d",
+        "bars": 21,
+        "start": "2026-11-19T00:00:00Z",
+        "end": "2026-12-10T00:00:00Z"
+      },
+      "without_trade_count": 9
+    },
+    "volatility": {
+      "btc": {
+        "value": 4.326423322437826,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T00:00:00Z",
+          "fetched_at": null,
+          "unit": "percent per bar",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T00:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "universe_median": {
+        "value": 4.781402417501822,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot, Bybit spot",
+          "venue": null,
+          "observed_at": "2026-12-10T00:00:00Z",
+          "fetched_at": null,
+          "unit": "percent per bar",
+          "quote": null,
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "coins": {
+        "used": 56,
+        "left_out": 16,
+        "left_out_states": {
+          "no-market-data-source": 16
+        },
+        "total": 72
+      },
+      "window": {
+        "interval": "1d",
+        "bars": 30,
+        "start": "2026-11-10T00:00:00Z",
+        "end": "2026-12-10T00:00:00Z"
+      },
+      "without_trade_count": null
+    },
+    "parameters": {
+      "length": 200,
+      "window": 30,
+      "lookback": 20,
+      "min_bars": 30,
+      "btc_intervals": [
+        "1h",
+        "4h",
+        "1d"
+      ]
+    },
+    "universe_as_of": "2026-12-10",
+    "generated_at": "2026-12-10T13:38:32Z",
+    "sources": [
+      {
+        "source_id": "attention-universe",
+        "label": "Narrative universe snapshot",
+        "family": "universe",
+        "state": "not-collected-yet",
+        "last_success_at": null,
+        "unavailable_since": null,
+        "covered": 0,
+        "total": 72,
+        "reason": null
+      },
+      {
+        "source_id": "attention-narratives",
+        "label": "Narrative memberships file",
+        "family": "narratives",
+        "state": "not-collected-yet",
+        "last_success_at": null,
+        "unavailable_since": null,
+        "covered": 0,
+        "total": 72,
+        "reason": null
+      },
+      {
+        "source_id": "coingecko-coin-detail",
+        "label": "CoinGecko coin detail and exchange tickers",
+        "family": "identity",
+        "state": "not-collected-yet",
+        "last_success_at": null,
+        "unavailable_since": null,
+        "covered": 0,
+        "total": 72,
+        "reason": null
+      },
+      {
+        "source_id": "binance-spot-instruments",
+        "label": "Binance spot exchangeInfo",
+        "family": "identity",
+        "state": "not-collected-yet",
+        "last_success_at": null,
+        "unavailable_since": null,
+        "covered": 0,
+        "total": 72,
+        "reason": null
+      },
+      "... truncated: 57 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+    ],
+    "chart_health": null
+  },
+  "generated_at": "2026-12-10T13:38:32Z",
+  "sources": [
+    {
+      "source_id": "coingecko-supply",
+      "label": "CoinGecko markets",
+      "family": "supply-inputs",
+      "state": "ok",
+      "last_success_at": "2026-12-10T13:17:22Z",
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "curated-unlock-schedules",
+      "label": "Curated unlock schedules (project documents)",
+      "family": "unlocks",
+      "state": "ok",
+      "last_success_at": "2026-12-10T11:00:05Z",
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "unlock-page-watch",
+      "label": "Cited unlock page check",
+      "family": "unlocks-watch",
+      "state": "ok",
+      "last_success_at": "2026-12-10T11:00:05Z",
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": "archive_flagged"
+    },
+    {
+      "source_id": "xrpl-escrow",
+      "label": "XRPL escrow check (Ripple accounts)",
+      "family": "unlocks-onchain",
+      "state": "ok",
+      "last_success_at": "2026-12-10T11:00:05Z",
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    "... truncated: 7 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "chart_health": {
+    "state": "current",
+    "reasons": [],
+    "source": "pair_trading_timeline",
+    "as_of": "2026-12-10T13:38:32Z",
+    "fetched_at": null,
+    "reason": null,
+    "upstream_dataset": null,
+    "next_attempt_utc": null
+  }
+}

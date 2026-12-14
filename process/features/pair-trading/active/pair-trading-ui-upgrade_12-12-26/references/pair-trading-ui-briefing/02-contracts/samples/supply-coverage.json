@@ -1,0 +1,181 @@
+{
+  "coins": [
+    {
+      "coin_id": "aave",
+      "symbol": "AAVE",
+      "coverage": {
+        "state": "no-schedule-in-source",
+        "covered_from": null,
+        "covered_to": null,
+        "prov": {
+          "source_id": "curated-unlock-schedules",
+          "source_label": "Curated unlock schedules (project documents)",
+          "venue": null,
+          "observed_at": "2026-12-10T00:00:00Z",
+          "fetched_at": null,
+          "unit": null,
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        }
+      },
+      "curation": {
+        "reason": "no-schedule-published",
+        "status": "no-schedule-published",
+        "review_status": "approved",
+        "approved_on": "2026-12-08",
+        "batch": "B02",
+        "checked_at": "2026-12-08"
+      }
+    },
+    {
+      "coin_id": "algorand",
+      "symbol": "ALGO",
+      "coverage": {
+        "state": "no-schedule-in-source",
+        "covered_from": null,
+        "covered_to": null,
+        "prov": {
+          "source_id": "curated-unlock-schedules",
+          "source_label": "Curated unlock schedules (project documents)",
+          "venue": null,
+          "observed_at": null,
+          "fetched_at": null,
+          "unit": null,
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        }
+      },
+      "curation": {
+        "reason": "no-file",
+        "status": null,
+        "review_status": null,
+        "approved_on": null,
+        "batch": null,
+        "checked_at": null
+      }
+    },
+    {
+      "coin_id": "arbitrum",
+      "symbol": "ARB",
+      "coverage": {
+        "state": "no-schedule-in-source",
+        "covered_from": null,
+        "covered_to": null,
+        "prov": {
+          "source_id": "curated-unlock-schedules",
+          "source_label": "Curated unlock schedules (project documents)",
+          "venue": null,
+          "observed_at": null,
+          "fetched_at": null,
+          "unit": null,
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        }
+      },
+      "curation": {
+        "reason": "no-file",
+        "status": null,
+        "review_status": null,
+        "approved_on": null,
+        "batch": null,
+        "checked_at": null
+      }
+    },
+    {
+      "coin_id": "aster-2",
+      "symbol": "ASTER",
+      "coverage": {
+        "state": "no-schedule-in-source",
+        "covered_from": null,
+        "covered_to": null,
+        "prov": {
+          "source_id": "curated-unlock-schedules",
+          "source_label": "Curated unlock schedules (project documents)",
+          "venue": null,
+          "observed_at": null,
+          "fetched_at": null,
+          "unit": null,
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        }
+      },
+      "curation": {
+        "reason": "no-file",
+        "status": null,
+        "review_status": null,
+        "approved_on": null,
+        "batch": null,
+        "checked_at": null
+      }
+    },
+    "... truncated: 72 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "has_schedule": [
+    "ethena",
+    "hedera-hashgraph"
+  ],
+  "zero_events": [
+    "avalanche-2",
+    "bitcoin",
+    "... truncated: 10 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+  ],
+  "no_schedule_in_source": [
+    "aave",
+    "algorand",
+    "... truncated: 60 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+  ],
+  "archive_from": "2026-11-27",
+  "archive_to": "2026-12-10",
+  "generated_at": "2026-12-10T13:38:27Z",
+  "sources": [
+    {
+      "source_id": "coingecko-supply",
+      "label": "CoinGecko markets",
+      "family": "supply-inputs",
+      "state": "ok",
+      "last_success_at": "2026-12-10T13:17:22Z",
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "curated-unlock-schedules",
+      "label": "Curated unlock schedules (project documents)",
+      "family": "unlocks",
+      "state": "ok",
+      "last_success_at": "2026-12-10T11:00:05Z",
+      "unavailable_since": null,
+      "covered": 21,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "unlock-page-watch",
+      "label": "Cited unlock page check",
+      "family": "unlocks-watch",
+      "state": "ok",
+      "last_success_at": "2026-12-10T11:00:05Z",
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": "archive_flagged"
+    },
+    {
+      "source_id": "xrpl-escrow",
+      "label": "XRPL escrow check (Ripple accounts)",
+      "family": "unlocks-onchain",
+      "state": "ok",
+      "last_success_at": "2026-12-10T11:00:05Z",
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    }
+  ],
+  "chart_health": null
+}

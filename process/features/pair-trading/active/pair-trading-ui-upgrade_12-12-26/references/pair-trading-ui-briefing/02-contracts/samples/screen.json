@@ -1,0 +1,250 @@
+{
+  "generated_at": "2026-12-10T13:38:11Z",
+  "sources": [
+    {
+      "source_id": "attention-universe",
+      "label": "Narrative universe snapshot",
+      "family": "universe",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "attention-narratives",
+      "label": "Narrative memberships file",
+      "family": "narratives",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "coingecko-coin-detail",
+      "label": "CoinGecko coin detail and exchange tickers",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "binance-spot-instruments",
+      "label": "Binance spot exchangeInfo",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    "... truncated: 57 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "anchor_resolved": {
+    "instant": "2026-12-01T00:00:00Z",
+    "kind": "month",
+    "requested": "month",
+    "rounded": false,
+    "tf": "1h"
+  },
+  "tf": "1h",
+  "mode": "usd",
+  "times": [
+    "2026-12-01T00:00:00Z",
+    "2026-12-01T01:00:00Z",
+    "... truncated: 230 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+  ],
+  "lines": [
+    {
+      "coin_id": "bitcoin",
+      "symbol": "BTC",
+      "values": [
+        0.0,
+        -0.0014046666711269307,
+        "... truncated: 230 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+      ],
+      "state": "ok",
+      "reason": "",
+      "quote": "USDT",
+      "source_id": "binance-spot",
+      "market": "BTCUSDT",
+      "fx_source_id": "kraken-spot",
+      "own_start": null,
+      "first_bar": "2024-12-10T07:00:00Z",
+      "unavailable_since": null,
+      "observed_at": "2026-12-10T13:00:00Z",
+      "is_btc_reference": true
+    },
+    {
+      "coin_id": "ethereum",
+      "symbol": "ETH",
+      "values": [
+        0.0,
+        -0.0016191232931841437,
+        "... truncated: 230 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+      ],
+      "state": "ok",
+      "reason": "",
+      "quote": "USDT",
+      "source_id": "binance-spot",
+      "market": "ETHUSDT",
+      "fx_source_id": "kraken-spot",
+      "own_start": null,
+      "first_bar": "2024-12-10T07:00:00Z",
+      "unavailable_since": null,
+      "observed_at": "2026-12-10T13:00:00Z",
+      "is_btc_reference": false
+    },
+    {
+      "coin_id": "binancecoin",
+      "symbol": "BNB",
+      "values": [
+        0.0,
+        -0.0007130633755234594,
+        "... truncated: 230 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+      ],
+      "state": "ok",
+      "reason": "",
+      "quote": "USDT",
+      "source_id": "binance-spot",
+      "market": "BNBUSDT",
+      "fx_source_id": "kraken-spot",
+      "own_start": null,
+      "first_bar": "2024-12-10T07:00:00Z",
+      "unavailable_since": null,
+      "observed_at": "2026-12-10T13:00:00Z",
+      "is_btc_reference": false
+    },
+    {
+      "coin_id": "ripple",
+      "symbol": "XRP",
+      "values": [
+        0.0,
+        -0.003190979999160737,
+        "... truncated: 230 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+      ],
+      "state": "ok",
+      "reason": "",
+      "quote": "USDT",
+      "source_id": "binance-spot",
+      "market": "XRPUSDT",
+      "fx_source_id": "kraken-spot",
+      "own_start": null,
+      "first_bar": "2024-12-10T07:00:00Z",
+      "unavailable_since": null,
+      "observed_at": "2026-12-10T13:00:00Z",
+      "is_btc_reference": false
+    },
+    "... truncated: 72 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "list": [
+    {
+      "coin_id": "bitcoin",
+      "symbol": "BTC",
+      "change": {
+        "value": -0.19007470777131052,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "fraction since anchor",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "at": "2026-12-10T13:00:00Z"
+    },
+    {
+      "coin_id": "ethereum",
+      "symbol": "ETH",
+      "change": {
+        "value": -0.1142478165475822,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "fraction since anchor",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "at": "2026-12-10T13:00:00Z"
+    },
+    {
+      "coin_id": "binancecoin",
+      "symbol": "BNB",
+      "change": {
+        "value": -0.19157790619585113,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "fraction since anchor",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "at": "2026-12-10T13:00:00Z"
+    },
+    {
+      "coin_id": "ripple",
+      "symbol": "XRP",
+      "change": {
+        "value": -0.15114328087865092,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "fraction since anchor",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "at": "2026-12-10T13:00:00Z"
+    },
+    "... truncated: 56 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "own_start_list": [],
+  "coverage": {
+    "shown": 56,
+    "hidden": 0,
+    "unavailable": 16,
+    "total": 72
+  },
+  "unavailable_by_state": {
+    "no-market-data-source": 16
+  },
+  "universe_as_of": "2026-12-10",
+  "btc_series": "btc-reference"
+}

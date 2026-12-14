@@ -1,0 +1,154 @@
+"""`/screen` response (Phase 03 Step C1; contracts REF 8.4, 10). Values are fractions (0.1 = +10%); the model
+carries no price and no dollar amount. Rows are in universe order; no position, order or label field (C-7).
+"""
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from api.models.pair_trading.common import Coverage, SourceStatus, Sourced, ValueState
+
+
+class AnchorOut(BaseModel):
+    instant: str                 # resolved anchor, ISO-8601 Z
+    kind: Literal["day", "week", "month", "bars", "custom"]
+    requested: str               # the anchor as asked (default `month`)
+    rounded: bool                # a custom time was rounded up to the bar grid
+    tf: str
+
+
+class OwnStart(BaseModel):
+    date: str                    # the market's listing date (REF 8.4 late start)
+    first_bar: str               # open of the coin's own first bar, where its line starts at 0
+
+
+class ScreenLine(BaseModel):
+    coin_id: str | None
+    symbol: str
+    values: list[float | None]   # one per `times[]`; null = no bar (a break), never filled
+    state: ValueState
+    reason: str = ""
+    quote: str | None = None
+    source_id: str | None = None
+    market: str | None = None
+    fx_source_id: str | None = None
+    own_start: OwnStart | None = None
+    first_bar: str | None = None
+    unavailable_since: str | None = None
+    observed_at: str | None = None
+    is_btc_reference: bool = False
+
+
+class ScreenListRow(BaseModel):
+    coin_id: str | None
+    symbol: str
+    change: Sourced[float]       # latest value of the line, dated by `prov.observed_at`
+    at: str | None               # time of that value
+
+
+class OwnStartRow(ScreenListRow):
+    own_start_date: str
+    note: Literal["started-after-anchor"] = "started-after-anchor"
+
+
+class ScreenResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    generated_at: str
+    sources: list[SourceStatus]
+    anchor_resolved: AnchorOut
+    tf: str
+    mode: Literal["usd", "btc"]
+    times: list[str]             # times[0] = anchor instant (value 0); times[i] = close of grid bar i
+    lines: list[ScreenLine]
+    list_: list[ScreenListRow] = Field(alias="list")
+    own_start_list: list[OwnStartRow]
+    coverage: Coverage
+    unavailable_by_state: dict[str, int]
+    universe_as_of: str | None
+    btc_series: str = "btc-reference"
+
+
+# --- co-movement with BTC (Phase 03 Step CM6; REF 17.4; CR-CM-1) ---------------------------------------------------
+
+class CorrValue(BaseModel):
+    r: float
+    low: float | None            # 95% range (Fisher z); None with three returns or fewer
+    high: float | None
+
+
+class WindowSpan(BaseModel):
+    start: str                   # open of the lead-in bar
+    end: str                     # close of the newest completed btc-reference bar
+    bars_expected: int
+    bars_used: int
+    first_bar: str | None        # the coin's first stored bar at this bar size
+
+
+class CoMoveReference(BaseModel):
+    span: Sourced[WindowSpan]    # the btc-reference window
+    btc_vol_per_day: dict[str, Sourced[float]]      # "7d" and "90d", BTC's own volatility per day (context)
+
+
+class CoMoveRow(BaseModel):
+    coin_id: str | None
+    symbol: str
+    state: ValueState            # state of `corr_btc`, so rows without a value list their reason
+    reason: str = ""
+    corr_btc: Sourced[CorrValue]
+    corr_btc_7d: Sourced[CorrValue]
+    corr_btc_90d: Sourced[CorrValue]
+    corr_btc_change_vs_90d: Sourced[float]
+    beta_btc: Sourced[float]
+    residual_vol_per_day: Sourced[float]
+    ratio_vol_per_day: Sourced[float]
+    corr_btc_history: list[float | None]            # one per `history_times`; null = window fails coverage
+    corr_with_leg: Sourced[CorrValue] | None
+    span: WindowSpan
+    quote: str | None
+    source_id: str | None
+    market: str | None
+    fx_source_id: str | None
+    is_btc_reference: bool       # true only for the row whose series is the btc-reference series
+
+
+class CoMoveResponse(BaseModel):
+    generated_at: str
+    sources: list[SourceStatus]
+    tf: str
+    window: str
+    coverage_rule: str
+    reference: CoMoveReference
+    with_leg: str | None
+    rows: list[CoMoveRow]
+    coverage: Coverage
+    history_times: list[str]
+    universe_as_of: str | None
+
+
+class CoMoveGridCell(BaseModel):
+    tf: str
+    window: str
+    corr: Sourced[CorrValue]
+    span: WindowSpan | None
+
+
+class CoMoveGridResponse(BaseModel):
+    generated_at: str
+    sources: list[SourceStatus]
+    symbol: str
+    coin_id: str | None
+    cells: list[CoMoveGridCell]  # 1h / 4h / 1d x 7d / 30d / 90d
+    history_tf: str
+    history_times: list[str]
+    corr_btc_history: list[float | None]
+    corr_btc_change_vs_90d: Sourced[float]
+    residual_vol_per_day: Sourced[float]
+    ratio_vol_per_day: Sourced[float]
+    btc_vol_per_day: dict[str, Sourced[float]]
+    quote: str | None
+    source_id: str | None
+    market: str | None
+    fx_source_id: str | None
+    is_btc_reference: bool

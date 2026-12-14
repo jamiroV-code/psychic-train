@@ -1,0 +1,151 @@
+{
+  "series_kind": "coingecko-aggregate-daily",
+  "coins": [
+    {
+      "coin_id": "leo-token",
+      "symbol": "LEO",
+      "price_usd": {
+        "value": 9.055937856695675,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "coingecko-market-chart",
+          "source_label": "CoinGecko aggregate",
+          "venue": null,
+          "observed_at": "2026-12-09T20:08:10Z",
+          "fetched_at": "2026-12-09T20:09:30Z",
+          "unit": "USD",
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "history_days": 365,
+      "history_first": "2025-12-09",
+      "history_last": "2026-12-08"
+    },
+    {
+      "coin_id": "monero",
+      "symbol": "XMR",
+      "price_usd": {
+        "value": 347.33022764692805,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "coingecko-market-chart",
+          "source_label": "CoinGecko aggregate",
+          "venue": null,
+          "observed_at": "2026-12-09T21:08:50Z",
+          "fetched_at": "2026-12-09T21:10:22Z",
+          "unit": "USD",
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "history_days": 365,
+      "history_first": "2025-12-09",
+      "history_last": "2026-12-08"
+    },
+    {
+      "coin_id": "whitebit",
+      "symbol": "WBT",
+      "price_usd": {
+        "value": 51.60286803410501,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "coingecko-market-chart",
+          "source_label": "CoinGecko aggregate",
+          "venue": null,
+          "observed_at": "2026-12-09T22:12:30Z",
+          "fetched_at": "2026-12-09T22:13:39Z",
+          "unit": "USD",
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "history_days": 365,
+      "history_first": "2025-12-09",
+      "history_last": "2026-12-08"
+    },
+    {
+      "coin_id": "crypto-com-chain",
+      "symbol": "CRO",
+      "price_usd": {
+        "value": 0.0362945187784556,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "coingecko-market-chart",
+          "source_label": "CoinGecko aggregate",
+          "venue": null,
+          "observed_at": "2026-12-09T23:10:30Z",
+          "fetched_at": "2026-12-09T23:11:43Z",
+          "unit": "USD",
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "history_days": 365,
+      "history_first": "2025-12-09",
+      "history_last": "2026-12-08"
+    },
+    "... truncated: 16 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "generated_at": "2026-12-10T13:38:24Z",
+  "sources": [
+    {
+      "source_id": "attention-universe",
+      "label": "Narrative universe snapshot",
+      "family": "universe",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 0,
+      "reason": null
+    },
+    {
+      "source_id": "attention-narratives",
+      "label": "Narrative memberships file",
+      "family": "narratives",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 0,
+      "reason": null
+    },
+    {
+      "source_id": "coingecko-coin-detail",
+      "label": "CoinGecko coin detail and exchange tickers",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 0,
+      "reason": null
+    },
+    {
+      "source_id": "binance-spot-instruments",
+      "label": "Binance spot exchangeInfo",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 0,
+      "reason": null
+    },
+    "... truncated: 57 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "chart_health": null
+}

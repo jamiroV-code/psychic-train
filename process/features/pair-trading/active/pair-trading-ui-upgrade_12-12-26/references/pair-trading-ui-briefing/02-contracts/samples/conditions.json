@@ -1,0 +1,514 @@
+{
+  "tf": "1h",
+  "btc_vs_average": [
+    {
+      "interval": "1h",
+      "length": 200,
+      "bars_used": 200,
+      "close": {
+        "value": 48219.123705599995,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "USD",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "average": {
+        "value": 49332.7003746545,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "USD",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "distance_pct": {
+        "value": -2.257278966278975,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T13:00:00Z",
+          "fetched_at": null,
+          "unit": "percent",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T13:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "bar_time": "2026-12-10T13:00:00Z",
+      "window": {
+        "interval": "1h",
+        "bars": 200,
+        "start": "2026-12-02T05:00:00Z",
+        "end": "2026-12-10T13:00:00Z"
+      }
+    },
+    {
+      "interval": "4h",
+      "length": 200,
+      "bars_used": 200,
+      "close": {
+        "value": 48214.6127046,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T12:00:00Z",
+          "fetched_at": null,
+          "unit": "USD",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T12:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "average": {
+        "value": 60931.759475701496,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T12:00:00Z",
+          "fetched_at": null,
+          "unit": "USD",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T12:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "distance_pct": {
+        "value": -20.87113006505724,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T12:00:00Z",
+          "fetched_at": null,
+          "unit": "percent",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T12:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "bar_time": "2026-12-10T12:00:00Z",
+      "window": {
+        "interval": "4h",
+        "bars": 200,
+        "start": "2026-11-07T04:00:00Z",
+        "end": "2026-12-10T12:00:00Z"
+      }
+    },
+    {
+      "interval": "1d",
+      "length": 200,
+      "bars_used": 200,
+      "close": {
+        "value": 50420.946068000005,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T00:00:00Z",
+          "fetched_at": null,
+          "unit": "USD",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T00:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "average": {
+        "value": 70278.7972338105,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T00:00:00Z",
+          "fetched_at": null,
+          "unit": "USD",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T00:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "distance_pct": {
+        "value": -28.255821026283957,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-12-10T00:00:00Z",
+          "fetched_at": null,
+          "unit": "percent",
+          "quote": "USDT",
+          "fx_source_id": "kraken-spot",
+          "fx_observed_at": "2026-12-10T00:00:00Z"
+        },
+        "unavailable_since": null
+      },
+      "bar_time": "2026-12-10T00:00:00Z",
+      "window": {
+        "interval": "1d",
+        "bars": 200,
+        "start": "2026-05-24T00:00:00Z",
+        "end": "2026-12-10T00:00:00Z"
+      }
+    }
+  ],
+  "share_above_average": {
+    "share": {
+      "value": 17.857142857142858,
+      "state": "ok",
+      "reason": "",
+      "prov": {
+        "source_id": "binance-spot",
+        "source_label": "Binance spot, Bybit spot",
+        "venue": null,
+        "observed_at": "2026-12-10T13:00:00Z",
+        "fetched_at": null,
+        "unit": "percent",
+        "quote": null,
+        "fx_source_id": "kraken-spot",
+        "fx_observed_at": null
+      },
+      "unavailable_since": null
+    },
+    "above": 10,
+    "computable": 56,
+    "left_out": 16,
+    "length": 200,
+    "coins": {
+      "used": 56,
+      "left_out": 16,
+      "left_out_states": {
+        "no-market-data-source": 16
+      },
+      "total": 72
+    },
+    "window": {
+      "interval": "1h",
+      "bars": 200,
+      "start": "2026-12-02T05:00:00Z",
+      "end": "2026-12-10T13:00:00Z"
+    }
+  },
+  "return_dispersion": {
+    "value": {
+      "value": 3.6358105181339697,
+      "state": "ok",
+      "reason": "",
+      "prov": {
+        "source_id": "binance-spot",
+        "source_label": "Binance spot, Bybit spot",
+        "venue": null,
+        "observed_at": "2026-12-10T13:00:00Z",
+        "fetched_at": null,
+        "unit": "percentage points",
+        "quote": null,
+        "fx_source_id": "kraken-spot",
+        "fx_observed_at": null
+      },
+      "unavailable_since": null
+    },
+    "coins": {
+      "used": 56,
+      "left_out": 16,
+      "left_out_states": {
+        "no-market-data-source": 16
+      },
+      "total": 72
+    },
+    "window": {
+      "interval": "1h",
+      "bars": 30,
+      "start": "2026-12-09T07:00:00Z",
+      "end": "2026-12-10T13:00:00Z"
+    },
+    "pair_count": null
+  },
+  "co_movement": {
+    "value": {
+      "value": 0.5930141842561849,
+      "state": "ok",
+      "reason": "",
+      "prov": {
+        "source_id": "binance-spot",
+        "source_label": "Binance spot, Bybit spot",
+        "venue": null,
+        "observed_at": "2026-12-10T13:00:00Z",
+        "fetched_at": null,
+        "unit": "mean correlation",
+        "quote": null,
+        "fx_source_id": "kraken-spot",
+        "fx_observed_at": null
+      },
+      "unavailable_since": null
+    },
+    "coins": {
+      "used": 56,
+      "left_out": 16,
+      "left_out_states": {
+        "no-market-data-source": 16
+      },
+      "total": 72
+    },
+    "window": {
+      "interval": "1h",
+      "bars": 30,
+      "start": "2026-12-09T07:00:00Z",
+      "end": "2026-12-10T13:00:00Z"
+    },
+    "pair_count": 1540
+  },
+  "relative_volume": {
+    "btc": {
+      "value": 0.5520774289100582,
+      "state": "ok",
+      "reason": "",
+      "prov": {
+        "source_id": "binance-spot",
+        "source_label": "Binance spot",
+        "venue": "Binance spot",
+        "observed_at": "2026-12-10T13:00:00Z",
+        "fetched_at": null,
+        "unit": "ratio",
+        "quote": "USDT",
+        "fx_source_id": "kraken-spot",
+        "fx_observed_at": "2026-12-10T13:00:00Z"
+      },
+      "unavailable_since": null
+    },
+    "universe_median": {
+      "value": 0.5402830987578626,
+      "state": "ok",
+      "reason": "",
+      "prov": {
+        "source_id": "binance-spot",
+        "source_label": "Binance spot, Bybit spot",
+        "venue": null,
+        "observed_at": "2026-12-10T13:00:00Z",
+        "fetched_at": null,
+        "unit": "ratio",
+        "quote": null,
+        "fx_source_id": "kraken-spot",
+        "fx_observed_at": null
+      },
+      "unavailable_since": null
+    },
+    "coins": {
+      "used": 56,
+      "left_out": 16,
+      "left_out_states": {
+        "no-market-data-source": 16
+      },
+      "total": 72
+    },
+    "window": {
+      "interval": "1h",
+      "bars": 21,
+      "start": "2026-12-09T16:00:00Z",
+      "end": "2026-12-10T13:00:00Z"
+    },
+    "without_trade_count": null
+  },
+  "relative_trade_count": {
+    "btc": {
+      "value": 0.8065678837840847,
+      "state": "ok",
+      "reason": "",
+      "prov": {
+        "source_id": "binance-spot",
+        "source_label": "Binance spot",
+        "venue": "Binance spot",
+        "observed_at": "2026-12-10T13:00:00Z",
+        "fetched_at": null,
+        "unit": "ratio",
+        "quote": "USDT",
+        "fx_source_id": "kraken-spot",
+        "fx_observed_at": "2026-12-10T13:00:00Z"
+      },
+      "unavailable_since": null
+    },
+    "universe_median": {
+      "value": 0.6116365449230459,
+      "state": "ok",
+      "reason": "",
+      "prov": {
+        "source_id": "binance-spot",
+        "source_label": "Binance spot",
+        "venue": null,
+        "observed_at": "2026-12-10T13:00:00Z",
+        "fetched_at": null,
+        "unit": "ratio",
+        "quote": null,
+        "fx_source_id": "kraken-spot",
+        "fx_observed_at": null
+      },
+      "unavailable_since": null
+    },
+    "coins": {
+      "used": 47,
+      "left_out": 25,
+      "left_out_states": {
+        "missing": 9,
+        "no-market-data-source": 16
+      },
+      "total": 72
+    },
+    "window": {
+      "interval": "1h",
+      "bars": 21,
+      "start": "2026-12-09T16:00:00Z",
+      "end": "2026-12-10T13:00:00Z"
+    },
+    "without_trade_count": 9
+  },
+  "volatility": {
+    "btc": {
+      "value": 0.9298472016882233,
+      "state": "ok",
+      "reason": "",
+      "prov": {
+        "source_id": "binance-spot",
+        "source_label": "Binance spot",
+        "venue": "Binance spot",
+        "observed_at": "2026-12-10T13:00:00Z",
+        "fetched_at": null,
+        "unit": "percent per bar",
+        "quote": "USDT",
+        "fx_source_id": "kraken-spot",
+        "fx_observed_at": "2026-12-10T13:00:00Z"
+      },
+      "unavailable_since": null
+    },
+    "universe_median": {
+      "value": 0.9575169688131306,
+      "state": "ok",
+      "reason": "",
+      "prov": {
+        "source_id": "binance-spot",
+        "source_label": "Binance spot, Bybit spot",
+        "venue": null,
+        "observed_at": "2026-12-10T13:00:00Z",
+        "fetched_at": null,
+        "unit": "percent per bar",
+        "quote": null,
+        "fx_source_id": "kraken-spot",
+        "fx_observed_at": null
+      },
+      "unavailable_since": null
+    },
+    "coins": {
+      "used": 56,
+      "left_out": 16,
+      "left_out_states": {
+        "no-market-data-source": 16
+      },
+      "total": 72
+    },
+    "window": {
+      "interval": "1h",
+      "bars": 30,
+      "start": "2026-12-09T07:00:00Z",
+      "end": "2026-12-10T13:00:00Z"
+    },
+    "without_trade_count": null
+  },
+  "parameters": {
+    "length": 200,
+    "window": 30,
+    "lookback": 20,
+    "min_bars": 30,
+    "btc_intervals": [
+      "1h",
+      "4h",
+      "1d"
+    ]
+  },
+  "universe_as_of": "2026-12-10",
+  "generated_at": "2026-12-10T13:38:21Z",
+  "sources": [
+    {
+      "source_id": "attention-universe",
+      "label": "Narrative universe snapshot",
+      "family": "universe",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "attention-narratives",
+      "label": "Narrative memberships file",
+      "family": "narratives",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "coingecko-coin-detail",
+      "label": "CoinGecko coin detail and exchange tickers",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "binance-spot-instruments",
+      "label": "Binance spot exchangeInfo",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    "... truncated: 57 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "chart_health": null
+}

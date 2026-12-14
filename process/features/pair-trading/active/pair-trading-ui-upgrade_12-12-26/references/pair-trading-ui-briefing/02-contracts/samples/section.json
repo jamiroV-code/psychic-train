@@ -1,0 +1,85 @@
+{
+  "generated_at": "2026-12-10T13:38:08Z",
+  "sources": [
+    {
+      "source_id": "attention-universe",
+      "label": "Narrative universe snapshot",
+      "family": "universe",
+      "state": "ok",
+      "last_success_at": "2026-12-10",
+      "unavailable_since": null,
+      "covered": 72,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "attention-narratives",
+      "label": "Narrative memberships file",
+      "family": "narratives",
+      "state": "ok",
+      "last_success_at": "2026-10-18",
+      "unavailable_since": null,
+      "covered": 72,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "coingecko-coin-detail",
+      "label": "CoinGecko coin detail and exchange tickers",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "binance-spot-instruments",
+      "label": "Binance spot exchangeInfo",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    "... truncated: 57 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "universe_as_of": {
+    "value": "2026-12-10",
+    "state": "ok",
+    "reason": "",
+    "prov": {
+      "source_id": "attention-universe",
+      "source_label": "Narrative universe snapshot",
+      "venue": null,
+      "observed_at": "2026-12-10",
+      "fetched_at": null,
+      "unit": null,
+      "quote": null,
+      "fx_source_id": null,
+      "fx_observed_at": null
+    },
+    "unavailable_since": null
+  },
+  "eligible_count": {
+    "value": 72,
+    "state": "ok",
+    "reason": "",
+    "prov": {
+      "source_id": "attention-universe",
+      "source_label": "Narrative universe snapshot",
+      "venue": null,
+      "observed_at": "2026-12-10",
+      "fetched_at": null,
+      "unit": null,
+      "quote": null,
+      "fx_source_id": null,
+      "fx_observed_at": null
+    },
+    "unavailable_since": null
+  },
+  "identity_status": "reviewed"
+}

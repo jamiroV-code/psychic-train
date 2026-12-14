@@ -1,0 +1,149 @@
+{
+  "coin_id": "bitcoin",
+  "symbol": "BTC",
+  "borrow": [
+    {
+      "venue_id": "bybit-margin",
+      "label": "Bybit hourly borrow rate (No VIP)",
+      "cap_label": "per-account borrow cap",
+      "state": "ok",
+      "reason": null,
+      "sample_date": "2026-12-10",
+      "fetched_at": "2026-12-10T11:00:05Z",
+      "last_good_date": null,
+      "borrowable": true,
+      "hourly_borrow_rate": 5.30086e-07,
+      "per_account_borrow_cap": 300.0
+    }
+  ],
+  "treasury": [
+    {
+      "entity": "companies",
+      "state": "ok",
+      "reason": null,
+      "fetched_at": "2026-12-09T23:11:46Z",
+      "label": "via CoinGecko",
+      "page_limit": 250,
+      "total_holdings": 1281050.3592943659,
+      "entries": [
+        {
+          "name": "Strategy",
+          "symbol": "MSTR.US",
+          "country": "US",
+          "total_holdings": 853000.0,
+          "total_entry_value_usd": 64323142680.0,
+          "percentage_of_total_supply": 4.062
+        },
+        {
+          "name": "Strive",
+          "symbol": "ASST.US",
+          "country": "US",
+          "total_holdings": 44210.0,
+          "total_entry_value_usd": 3844856204.0,
+          "percentage_of_total_supply": 0.211
+        },
+        {
+          "name": "Vanadi Coffee, SA",
+          "symbol": "VANA.MC",
+          "country": "ES",
+          "total_holdings": 213.0,
+          "total_entry_value_usd": 21203626.64,
+          "percentage_of_total_supply": 0.001
+        },
+        "... truncated: 181 items total, showing indices [0, 1, 82] (later picks chosen for degraded/null states)"
+      ]
+    },
+    {
+      "entity": "governments",
+      "state": "ok",
+      "reason": null,
+      "fetched_at": "2026-12-09T23:11:46Z",
+      "label": "via CoinGecko",
+      "page_limit": 250,
+      "total_holdings": 619463.8762643678,
+      "entries": [
+        {
+          "name": "United States",
+          "symbol": null,
+          "country": "US",
+          "total_holdings": 329693.0,
+          "total_entry_value_usd": 0.0,
+          "percentage_of_total_supply": 1.57
+        },
+        {
+          "name": "China",
+          "symbol": null,
+          "country": "CN",
+          "total_holdings": 190000.0,
+          "total_entry_value_usd": 0.0,
+          "percentage_of_total_supply": 0.905
+        },
+        {
+          "name": "United Kingdom",
+          "symbol": null,
+          "country": "GB",
+          "total_holdings": 61245.0,
+          "total_entry_value_usd": 0.0,
+          "percentage_of_total_supply": 0.292
+        },
+        {
+          "name": "North Korea",
+          "symbol": null,
+          "country": "KP",
+          "total_holdings": 13562.0,
+          "total_entry_value_usd": 0.0,
+          "percentage_of_total_supply": 0.065
+        },
+        "... truncated: 13 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+      ]
+    }
+  ],
+  "not_built": [
+    {
+      "family": "staking",
+      "state": "not-built",
+      "reason": "no-approved-source"
+    },
+    {
+      "family": "exchange-balances",
+      "state": "not-built",
+      "reason": "no-approved-source"
+    },
+    {
+      "family": "labelled-transfers",
+      "state": "not-built",
+      "reason": "no-approved-source"
+    },
+    {
+      "family": "buyback-burn",
+      "state": "not-built",
+      "reason": "no-approved-source"
+    }
+  ],
+  "generated_at": "2026-12-10T13:38:27Z",
+  "sources": [
+    {
+      "source_id": "bybit-margin",
+      "label": "Bybit margin borrow",
+      "family": "supply-borrow",
+      "state": "ok",
+      "last_success_at": "2026-12-10T11:00:05Z",
+      "unavailable_since": null,
+      "covered": 1,
+      "total": 1,
+      "reason": null
+    },
+    {
+      "source_id": "coingecko-treasury",
+      "label": "CoinGecko public treasury holdings",
+      "family": "supply-treasury",
+      "state": "ok",
+      "last_success_at": "2026-12-09T23:11:46Z",
+      "unavailable_since": null,
+      "covered": 1,
+      "total": 1,
+      "reason": null
+    }
+  ],
+  "chart_health": null
+}

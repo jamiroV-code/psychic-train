@@ -1,0 +1,481 @@
+{
+  "generated_at": "2026-12-10T13:38:08Z",
+  "sources": [
+    {
+      "source_id": "attention-universe",
+      "label": "Narrative universe snapshot",
+      "family": "universe",
+      "state": "ok",
+      "last_success_at": "2026-12-10",
+      "unavailable_since": null,
+      "covered": 72,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "attention-narratives",
+      "label": "Narrative memberships file",
+      "family": "narratives",
+      "state": "ok",
+      "last_success_at": "2026-10-18",
+      "unavailable_since": null,
+      "covered": 72,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "coingecko-coin-detail",
+      "label": "CoinGecko coin detail and exchange tickers",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "binance-spot-instruments",
+      "label": "Binance spot exchangeInfo",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    "... truncated: 57 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "as_of": {
+    "value": "2026-12-10",
+    "state": "ok",
+    "reason": "",
+    "prov": {
+      "source_id": "attention-universe",
+      "source_label": "Narrative universe snapshot",
+      "venue": null,
+      "observed_at": "2026-12-10",
+      "fetched_at": null,
+      "unit": null,
+      "quote": null,
+      "fx_source_id": null,
+      "fx_observed_at": null
+    },
+    "unavailable_since": null
+  },
+  "narratives_as_of": {
+    "value": "2026-10-18",
+    "state": "ok",
+    "reason": "",
+    "prov": {
+      "source_id": "attention-narratives",
+      "source_label": "Narrative memberships file",
+      "venue": null,
+      "observed_at": "2026-10-18",
+      "fetched_at": null,
+      "unit": null,
+      "quote": null,
+      "fx_source_id": null,
+      "fx_observed_at": null
+    },
+    "unavailable_since": null
+  },
+  "count": 72,
+  "coins": [
+    {
+      "coin_id": "bitcoin",
+      "symbol": "BTC",
+      "name": {
+        "value": "Bitcoin",
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "attention-universe",
+          "source_label": "Narrative universe snapshot",
+          "venue": null,
+          "observed_at": "2026-12-10",
+          "fetched_at": null,
+          "unit": null,
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "market_cap_rank": 1,
+      "narratives": [
+        "majors-store-of-value"
+      ],
+      "primary_narrative": "majors-store-of-value",
+      "unassigned": false,
+      "price_source": {
+        "value": "Binance spot BTCUSDT",
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-11-17",
+          "fetched_at": null,
+          "unit": null,
+          "quote": "USDT",
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "markets": [
+        {
+          "source_id": "binance-usdm",
+          "label": "Binance USD-M",
+          "kind": null,
+          "state": "source-not-approved",
+          "registry_status": "verified",
+          "market": null,
+          "quote": null,
+          "multiplier": null
+        },
+        {
+          "source_id": "binance-spot",
+          "label": "Binance spot",
+          "kind": "spot",
+          "state": "ok",
+          "registry_status": "verified",
+          "market": "BTCUSDT",
+          "quote": "USDT",
+          "multiplier": 1.0
+        },
+        {
+          "source_id": "bybit-linear",
+          "label": "Bybit linear",
+          "kind": null,
+          "state": "source-not-approved",
+          "registry_status": "verified",
+          "market": null,
+          "quote": null,
+          "multiplier": null
+        },
+        {
+          "source_id": "hyperliquid-perp",
+          "label": "Hyperliquid perps",
+          "kind": null,
+          "state": "source-not-approved",
+          "registry_status": "verified",
+          "market": null,
+          "quote": null,
+          "multiplier": null
+        },
+        "... truncated: 5 items total, showing indices [0, 1, 2, 4] (later picks chosen for degraded/null states)"
+      ],
+      "lineage": []
+    },
+    {
+      "coin_id": "ethereum",
+      "symbol": "ETH",
+      "name": {
+        "value": "Ethereum",
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "attention-universe",
+          "source_label": "Narrative universe snapshot",
+          "venue": null,
+          "observed_at": "2026-12-10",
+          "fetched_at": null,
+          "unit": null,
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "market_cap_rank": 2,
+      "narratives": [
+        "majors-store-of-value",
+        "layer-1"
+      ],
+      "primary_narrative": "majors-store-of-value",
+      "unassigned": false,
+      "price_source": {
+        "value": "Binance spot ETHUSDT",
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-11-17",
+          "fetched_at": null,
+          "unit": null,
+          "quote": "USDT",
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "markets": [
+        {
+          "source_id": "binance-usdm",
+          "label": "Binance USD-M",
+          "kind": null,
+          "state": "source-not-approved",
+          "registry_status": "verified",
+          "market": null,
+          "quote": null,
+          "multiplier": null
+        },
+        {
+          "source_id": "binance-spot",
+          "label": "Binance spot",
+          "kind": "spot",
+          "state": "ok",
+          "registry_status": "verified",
+          "market": "ETHUSDT",
+          "quote": "USDT",
+          "multiplier": 1.0
+        },
+        {
+          "source_id": "bybit-linear",
+          "label": "Bybit linear",
+          "kind": null,
+          "state": "source-not-approved",
+          "registry_status": "verified",
+          "market": null,
+          "quote": null,
+          "multiplier": null
+        },
+        {
+          "source_id": "hyperliquid-perp",
+          "label": "Hyperliquid perps",
+          "kind": null,
+          "state": "source-not-approved",
+          "registry_status": "verified",
+          "market": null,
+          "quote": null,
+          "multiplier": null
+        },
+        "... truncated: 5 items total, showing indices [0, 1, 2, 4] (later picks chosen for degraded/null states)"
+      ],
+      "lineage": []
+    },
+    {
+      "coin_id": "binancecoin",
+      "symbol": "BNB",
+      "name": {
+        "value": "BNB",
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "attention-universe",
+          "source_label": "Narrative universe snapshot",
+          "venue": null,
+          "observed_at": "2026-12-10",
+          "fetched_at": null,
+          "unit": null,
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "market_cap_rank": 5,
+      "narratives": [
+        "exchange-tokens"
+      ],
+      "primary_narrative": "exchange-tokens",
+      "unassigned": false,
+      "price_source": {
+        "value": "Binance spot BNBUSDT",
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-11-19",
+          "fetched_at": null,
+          "unit": null,
+          "quote": "USDT",
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "markets": [
+        {
+          "source_id": "binance-usdm",
+          "label": "Binance USD-M",
+          "kind": null,
+          "state": "source-not-approved",
+          "registry_status": "verified",
+          "market": null,
+          "quote": null,
+          "multiplier": null
+        },
+        {
+          "source_id": "binance-spot",
+          "label": "Binance spot",
+          "kind": "spot",
+          "state": "ok",
+          "registry_status": "verified",
+          "market": "BNBUSDT",
+          "quote": "USDT",
+          "multiplier": 1.0
+        },
+        {
+          "source_id": "bybit-linear",
+          "label": "Bybit linear",
+          "kind": null,
+          "state": "source-not-approved",
+          "registry_status": "verified",
+          "market": null,
+          "quote": null,
+          "multiplier": null
+        },
+        {
+          "source_id": "hyperliquid-perp",
+          "label": "Hyperliquid perps",
+          "kind": null,
+          "state": "source-not-approved",
+          "registry_status": "verified",
+          "market": null,
+          "quote": null,
+          "multiplier": null
+        },
+        "... truncated: 5 items total, showing indices [0, 1, 2, 4] (later picks chosen for degraded/null states)"
+      ],
+      "lineage": []
+    },
+    {
+      "coin_id": "ripple",
+      "symbol": "XRP",
+      "name": {
+        "value": "XRP",
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "attention-universe",
+          "source_label": "Narrative universe snapshot",
+          "venue": null,
+          "observed_at": "2026-12-10",
+          "fetched_at": null,
+          "unit": null,
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "market_cap_rank": 6,
+      "narratives": [
+        "majors-store-of-value",
+        "layer-1",
+        "payments-settlement"
+      ],
+      "primary_narrative": "majors-store-of-value",
+      "unassigned": false,
+      "price_source": {
+        "value": "Binance spot XRPUSDT",
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "binance-spot",
+          "source_label": "Binance spot",
+          "venue": "Binance spot",
+          "observed_at": "2026-11-19",
+          "fetched_at": null,
+          "unit": null,
+          "quote": "USDT",
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "markets": [
+        {
+          "source_id": "binance-usdm",
+          "label": "Binance USD-M",
+          "kind": null,
+          "state": "source-not-approved",
+          "registry_status": "verified",
+          "market": null,
+          "quote": null,
+          "multiplier": null
+        },
+        {
+          "source_id": "binance-spot",
+          "label": "Binance spot",
+          "kind": "spot",
+          "state": "ok",
+          "registry_status": "verified",
+          "market": "XRPUSDT",
+          "quote": "USDT",
+          "multiplier": 1.0
+        },
+        {
+          "source_id": "bybit-linear",
+          "label": "Bybit linear",
+          "kind": null,
+          "state": "source-not-approved",
+          "registry_status": "verified",
+          "market": null,
+          "quote": null,
+          "multiplier": null
+        },
+        {
+          "source_id": "hyperliquid-perp",
+          "label": "Hyperliquid perps",
+          "kind": null,
+          "state": "source-not-approved",
+          "registry_status": "verified",
+          "market": null,
+          "quote": null,
+          "multiplier": null
+        },
+        "... truncated: 5 items total, showing indices [0, 1, 2, 4] (later picks chosen for degraded/null states)"
+      ],
+      "lineage": []
+    },
+    "... truncated: 72 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "narratives": [
+    {
+      "id": "majors-store-of-value",
+      "name": "Majors / store of value",
+      "count": 3
+    },
+    {
+      "id": "layer-1",
+      "name": "Layer 1",
+      "count": 21
+    },
+    "... truncated: 10 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+  ],
+  "coverage_by_source": [
+    {
+      "source_id": "binance-usdm",
+      "label": "Binance USD-M",
+      "verified": 51,
+      "unverified": 3,
+      "absent": 18,
+      "total": 72
+    },
+    {
+      "source_id": "binance-spot",
+      "label": "Binance spot",
+      "verified": 47,
+      "unverified": 0,
+      "absent": 25,
+      "total": 72
+    },
+    "... truncated: 5 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+  ],
+  "parity": {
+    "narrative_eligible_count": 72,
+    "count": 72,
+    "match": true,
+    "reason": ""
+  }
+}

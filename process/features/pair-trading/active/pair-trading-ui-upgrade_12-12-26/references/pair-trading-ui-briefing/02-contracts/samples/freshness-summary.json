@@ -1,0 +1,79 @@
+{
+  "status": "warn",
+  "server_time": "2026-12-10T13:39:06Z",
+  "supervisor_alive": true,
+  "supervisor_heartbeat_at": "2026-12-10T13:39:03Z",
+  "freshness_revision": 3376,
+  "in_flight": true,
+  "in_flight_datasets": [
+    "screener_ohlcv"
+  ],
+  "bootstrapping": false,
+  "supervisor": {
+    "running": true,
+    "state": "ok",
+    "disabled_reason": null,
+    "last_heartbeat_utc": "2026-12-10T13:39:03Z",
+    "heartbeat_age_seconds": 3.287,
+    "heartbeat_threshold_seconds": 90.0,
+    "last_refresh_utc": "2026-12-10T13:38:41Z",
+    "next_refresh_utc": "2026-12-10T13:39:03Z",
+    "collector_running": false,
+    "collector_last_heartbeat_utc": null,
+    "route_feeder_last_heartbeat_utc": null
+  },
+  "global_banner": "refreshing",
+  "degraded_count": 3,
+  "unavailable_count": 0,
+  "turned_off_count": 0,
+  "domains_pair_trading_only": {
+    "pair_trading": {
+      "status": "warning",
+      "last_refresh_utc": "2026-12-10T13:38:41Z",
+      "next_refresh_utc": null,
+      "budget_unlock_utc": null,
+      "retry_allowed": false,
+      "retry_cooldown_seconds": 0,
+      "retry_blocked_reason": "observe-only",
+      "action_required": null,
+      "alerts": [
+        "pair_trading_collector:source_unavailable",
+        "pair_trading_supply_archive:archive_gap"
+      ],
+      "datasets": [
+        "pair_trading_collector",
+        "pair_trading_supply_archive"
+      ],
+      "display_name": "Pair Trading",
+      "report_group": "Pair Trading",
+      "serves_sections": [
+        "/pair-trading",
+        "/pair-trading/pair",
+        "/pair-trading/timeline"
+      ],
+      "turned_off_count": 0,
+      "turned_off_reason": null
+    },
+    "pairs": {
+      "status": "current",
+      "last_refresh_utc": "2026-12-10T13:22:09Z",
+      "next_refresh_utc": "2026-12-10T14:20:09Z",
+      "budget_unlock_utc": null,
+      "retry_allowed": true,
+      "retry_cooldown_seconds": 0,
+      "retry_blocked_reason": null,
+      "action_required": null,
+      "alerts": [],
+      "datasets": [
+        "pairs_cointegration"
+      ],
+      "display_name": "Crypto Pairs",
+      "report_group": "Crypto Pairs",
+      "serves_sections": [
+        "/pairs"
+      ],
+      "turned_off_count": 0,
+      "turned_off_reason": null
+    }
+  }
+}

@@ -1,0 +1,1964 @@
+{
+  "generated_at": "2026-12-10T13:38:20Z",
+  "sources": [
+    {
+      "source_id": "attention-universe",
+      "label": "Narrative universe snapshot",
+      "family": "universe",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 2,
+      "reason": null
+    },
+    {
+      "source_id": "attention-narratives",
+      "label": "Narrative memberships file",
+      "family": "narratives",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 2,
+      "reason": null
+    },
+    {
+      "source_id": "coingecko-coin-detail",
+      "label": "CoinGecko coin detail and exchange tickers",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 2,
+      "reason": null
+    },
+    {
+      "source_id": "binance-spot-instruments",
+      "label": "Binance spot exchangeInfo",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 2,
+      "reason": null
+    },
+    "... truncated: 57 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "legs": {
+    "long": {
+      "symbol": "SOL",
+      "coin_id": "solana",
+      "state": "ok",
+      "reason": "",
+      "rows": [
+        {
+          "row_kind": "venue-bars",
+          "venue": "Binance",
+          "market": "SOLUSDT",
+          "label": "Binance spot",
+          "source_id": "binance-spot",
+          "quote": "USDT",
+          "last_close_usd": {
+            "value": 59.971199999999996,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:15:13Z",
+              "unit": "US dollars per coin",
+              "quote": "USDT",
+              "fx_source_id": "kraken-spot",
+              "fx_observed_at": "2026-12-10T13:00:00Z"
+            },
+            "unavailable_since": null
+          },
+          "volume": {
+            "value": 283341117.01801753,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:15:13Z",
+              "unit": "US dollars, 24 h",
+              "quote": "USDT",
+              "fx_source_id": "kraken-spot",
+              "fx_observed_at": "2026-12-10T13:00:00Z"
+            },
+            "unavailable_since": null
+          },
+          "buyer_initiated_volume": {
+            "value": 2529789.294,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:15:13Z",
+              "unit": "coins, 24 h",
+              "quote": "USDT",
+              "fx_source_id": "kraken-spot",
+              "fx_observed_at": "2026-12-10T13:00:00Z"
+            },
+            "unavailable_since": null
+          },
+          "seller_initiated_volume": {
+            "value": 2079209.23,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:15:13Z",
+              "unit": "coins, 24 h (derived: base volume minus buyer-initiated)",
+              "quote": "USDT",
+              "fx_source_id": "kraken-spot",
+              "fx_observed_at": "2026-12-10T13:00:00Z"
+            },
+            "unavailable_since": null
+          },
+          "open_interest": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "funding_rate": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "perp_spot_gap": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "spread": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "see the via CoinGecko row",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "depth_up_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "see the via CoinGecko row",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "depth_down_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "see the via CoinGecko row",
+            "prov": null,
+            "unavailable_since": null
+          }
+        },
+        {
+          "row_kind": "coingecko-ticker",
+          "venue": "Binance",
+          "market": "SOL/USDT",
+          "label": "Binance via CoinGecko",
+          "source_id": "coingecko-tickers",
+          "quote": "USDT",
+          "last_close_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "price taken from the venue's own bars",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "volume": {
+            "value": 247617907.0,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Binance via CoinGecko",
+              "venue": "Binance via CoinGecko",
+              "observed_at": "2026-12-09T16:04:43Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars, 24 h, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "buyer_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "seller_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "open_interest": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "funding_rate": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "perp_spot_gap": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "spread": {
+            "value": 0.015939,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Binance via CoinGecko",
+              "venue": "Binance via CoinGecko",
+              "observed_at": "2026-12-09T16:04:43Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "percent of price, bid-ask, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_up_usd": {
+            "value": 2804831.1627903148,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Binance via CoinGecko",
+              "venue": "Binance via CoinGecko",
+              "observed_at": "2026-12-09T16:04:43Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars to move the price up 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_down_usd": {
+            "value": 2037008.8669556493,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Binance via CoinGecko",
+              "venue": "Binance via CoinGecko",
+              "observed_at": "2026-12-09T16:04:43Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars to move the price down 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "row_kind": "venue-bars",
+          "venue": "Binance",
+          "market": "SOLUSDC",
+          "label": "Binance spot",
+          "source_id": "binance-spot",
+          "quote": "USDC",
+          "last_close_usd": {
+            "value": 59.984001,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:15:13Z",
+              "unit": "US dollars per coin",
+              "quote": "USDC",
+              "fx_source_id": "kraken-spot",
+              "fx_observed_at": "2026-12-10T13:00:00Z"
+            },
+            "unavailable_since": null
+          },
+          "volume": {
+            "value": 50378754.79224692,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:15:13Z",
+              "unit": "US dollars, 24 h",
+              "quote": "USDC",
+              "fx_source_id": "kraken-spot",
+              "fx_observed_at": "2026-12-10T13:00:00Z"
+            },
+            "unavailable_since": null
+          },
+          "buyer_initiated_volume": {
+            "value": 475495.369,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:15:13Z",
+              "unit": "coins, 24 h",
+              "quote": "USDC",
+              "fx_source_id": "kraken-spot",
+              "fx_observed_at": "2026-12-10T13:00:00Z"
+            },
+            "unavailable_since": null
+          },
+          "seller_initiated_volume": {
+            "value": 341816.02499999997,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:15:13Z",
+              "unit": "coins, 24 h (derived: base volume minus buyer-initiated)",
+              "quote": "USDC",
+              "fx_source_id": "kraken-spot",
+              "fx_observed_at": "2026-12-10T13:00:00Z"
+            },
+            "unavailable_since": null
+          },
+          "open_interest": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "funding_rate": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "perp_spot_gap": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "spread": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "see the via CoinGecko row",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "depth_up_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "see the via CoinGecko row",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "depth_down_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "see the via CoinGecko row",
+            "prov": null,
+            "unavailable_since": null
+          }
+        },
+        {
+          "row_kind": "coingecko-ticker",
+          "venue": "Binance",
+          "market": "SOL/USDC",
+          "label": "Binance via CoinGecko",
+          "source_id": "coingecko-tickers",
+          "quote": "USDC",
+          "last_close_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "price taken from the venue's own bars",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "volume": {
+            "value": 55536994.0,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Binance via CoinGecko",
+              "venue": "Binance via CoinGecko",
+              "observed_at": "2026-12-09T16:04:43Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars, 24 h, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "buyer_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "seller_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "open_interest": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "funding_rate": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "perp_spot_gap": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "spread": {
+            "value": 0.015941,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Binance via CoinGecko",
+              "venue": "Binance via CoinGecko",
+              "observed_at": "2026-12-09T16:04:43Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "percent of price, bid-ask, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_up_usd": {
+            "value": 287182.99579751864,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Binance via CoinGecko",
+              "venue": "Binance via CoinGecko",
+              "observed_at": "2026-12-09T16:04:43Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars to move the price up 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_down_usd": {
+            "value": 1276803.038373329,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Binance via CoinGecko",
+              "venue": "Binance via CoinGecko",
+              "observed_at": "2026-12-09T16:04:43Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars to move the price down 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        "... truncated: 20 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+      ],
+      "other_coingecko_tickers": [
+        {
+          "row_kind": "coingecko-ticker",
+          "venue": "Bitazza",
+          "market": "SOL/THB",
+          "label": "Bitazza via CoinGecko",
+          "source_id": "coingecko-tickers",
+          "quote": "THB",
+          "last_close_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "price taken from the venue's own bars",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "volume": {
+            "value": 246070770.0,
+            "state": "ok",
+            "reason": "CoinGecko marks this ticker anomalous",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Bitazza via CoinGecko",
+              "venue": "Bitazza via CoinGecko",
+              "observed_at": "2026-12-09T16:01:17Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars, 24 h, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "buyer_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "seller_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "open_interest": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "funding_rate": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "perp_spot_gap": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "spread": {
+            "value": 0.147935,
+            "state": "ok",
+            "reason": "CoinGecko marks this ticker anomalous",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Bitazza via CoinGecko",
+              "venue": "Bitazza via CoinGecko",
+              "observed_at": "2026-12-09T16:01:17Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "percent of price, bid-ask, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_up_usd": {
+            "value": 86799.37926891253,
+            "state": "ok",
+            "reason": "CoinGecko marks this ticker anomalous",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Bitazza via CoinGecko",
+              "venue": "Bitazza via CoinGecko",
+              "observed_at": "2026-12-09T16:01:17Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars to move the price up 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_down_usd": {
+            "value": 90769.47526300234,
+            "state": "ok",
+            "reason": "CoinGecko marks this ticker anomalous",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Bitazza via CoinGecko",
+              "venue": "Bitazza via CoinGecko",
+              "observed_at": "2026-12-09T16:01:17Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars to move the price down 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "row_kind": "coingecko-ticker",
+          "venue": "BVOX",
+          "market": "SOL/USDT",
+          "label": "BVOX via CoinGecko",
+          "source_id": "coingecko-tickers",
+          "quote": "USDT",
+          "last_close_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "price taken from the venue's own bars",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "volume": {
+            "value": 199545076.0,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "BVOX via CoinGecko",
+              "venue": "BVOX via CoinGecko",
+              "observed_at": "2026-12-09T16:01:55Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars, 24 h, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "buyer_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "seller_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "open_interest": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "funding_rate": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "perp_spot_gap": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "spread": {
+            "value": 0.047695,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "BVOX via CoinGecko",
+              "venue": "BVOX via CoinGecko",
+              "observed_at": "2026-12-09T16:01:55Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "percent of price, bid-ask, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_up_usd": {
+            "value": 903366.8818736672,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "BVOX via CoinGecko",
+              "venue": "BVOX via CoinGecko",
+              "observed_at": "2026-12-09T16:01:55Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars to move the price up 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_down_usd": {
+            "value": 829261.609586724,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "BVOX via CoinGecko",
+              "venue": "BVOX via CoinGecko",
+              "observed_at": "2026-12-09T16:01:55Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars to move the price down 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "row_kind": "coingecko-ticker",
+          "venue": "Deepcoin",
+          "market": "SOL/USDT",
+          "label": "Deepcoin via CoinGecko",
+          "source_id": "coingecko-tickers",
+          "quote": "USDT",
+          "last_close_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "price taken from the venue's own bars",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "volume": {
+            "value": 198473455.0,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Deepcoin via CoinGecko",
+              "venue": "Deepcoin via CoinGecko",
+              "observed_at": "2026-12-09T16:04:44Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars, 24 h, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "buyer_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "seller_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "open_interest": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "funding_rate": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "perp_spot_gap": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "spread": {
+            "value": 0.015918,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Deepcoin via CoinGecko",
+              "venue": "Deepcoin via CoinGecko",
+              "observed_at": "2026-12-09T16:04:44Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "percent of price, bid-ask, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_up_usd": {
+            "value": 641589.34751608,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Deepcoin via CoinGecko",
+              "venue": "Deepcoin via CoinGecko",
+              "observed_at": "2026-12-09T16:04:44Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars to move the price up 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_down_usd": {
+            "value": 799154.7785579483,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Deepcoin via CoinGecko",
+              "venue": "Deepcoin via CoinGecko",
+              "observed_at": "2026-12-09T16:04:44Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars to move the price down 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "row_kind": "coingecko-ticker",
+          "venue": "FameEX",
+          "market": "SOL/USDT",
+          "label": "FameEX via CoinGecko",
+          "source_id": "coingecko-tickers",
+          "quote": "USDT",
+          "last_close_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "price taken from the venue's own bars",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "volume": {
+            "value": 172307479.0,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "FameEX via CoinGecko",
+              "venue": "FameEX via CoinGecko",
+              "observed_at": "2026-12-09T16:04:43Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars, 24 h, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "buyer_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "seller_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "open_interest": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "funding_rate": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "perp_spot_gap": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "spread": {
+            "value": 0.015916,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "FameEX via CoinGecko",
+              "venue": "FameEX via CoinGecko",
+              "observed_at": "2026-12-09T16:04:43Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "percent of price, bid-ask, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_up_usd": {
+            "value": 1222349.7906324186,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "FameEX via CoinGecko",
+              "venue": "FameEX via CoinGecko",
+              "observed_at": "2026-12-09T16:04:43Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars to move the price up 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_down_usd": {
+            "value": 1004595.2205868314,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "FameEX via CoinGecko",
+              "venue": "FameEX via CoinGecko",
+              "observed_at": "2026-12-09T16:04:43Z",
+              "fetched_at": "2026-12-09T16:07:22Z",
+              "unit": "US dollars to move the price down 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        "... truncated: 93 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+      ]
+    },
+    "short": {
+      "symbol": "ETH",
+      "coin_id": "ethereum",
+      "state": "ok",
+      "reason": "",
+      "rows": [
+        {
+          "row_kind": "venue-bars",
+          "venue": "Binance",
+          "market": "ETHUSDT",
+          "label": "Binance spot",
+          "source_id": "binance-spot",
+          "quote": "USDT",
+          "last_close_usd": {
+            "value": 1473.3024752,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:15:13Z",
+              "unit": "US dollars per coin",
+              "quote": "USDT",
+              "fx_source_id": "kraken-spot",
+              "fx_observed_at": "2026-12-10T13:00:00Z"
+            },
+            "unavailable_since": null
+          },
+          "volume": {
+            "value": 735538773.6832005,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:15:13Z",
+              "unit": "US dollars, 24 h",
+              "quote": "USDT",
+              "fx_source_id": "kraken-spot",
+              "fx_observed_at": "2026-12-10T13:00:00Z"
+            },
+            "unavailable_since": null
+          },
+          "buyer_initiated_volume": {
+            "value": 245431.2393,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:15:13Z",
+              "unit": "coins, 24 h",
+              "quote": "USDT",
+              "fx_source_id": "kraken-spot",
+              "fx_observed_at": "2026-12-10T13:00:00Z"
+            },
+            "unavailable_since": null
+          },
+          "seller_initiated_volume": {
+            "value": 246690.8415,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:15:13Z",
+              "unit": "coins, 24 h (derived: base volume minus buyer-initiated)",
+              "quote": "USDT",
+              "fx_source_id": "kraken-spot",
+              "fx_observed_at": "2026-12-10T13:00:00Z"
+            },
+            "unavailable_since": null
+          },
+          "open_interest": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "funding_rate": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "perp_spot_gap": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "spread": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "see the via CoinGecko row",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "depth_up_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "see the via CoinGecko row",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "depth_down_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "see the via CoinGecko row",
+            "prov": null,
+            "unavailable_since": null
+          }
+        },
+        {
+          "row_kind": "coingecko-ticker",
+          "venue": "Binance",
+          "market": "ETH/USDT",
+          "label": "Binance via CoinGecko",
+          "source_id": "coingecko-tickers",
+          "quote": "USDT",
+          "last_close_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "price taken from the venue's own bars",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "volume": {
+            "value": 527354346.0,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Binance via CoinGecko",
+              "venue": "Binance via CoinGecko",
+              "observed_at": "2026-12-09T08:47:59Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars, 24 h, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "buyer_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "seller_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "open_interest": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "funding_rate": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "perp_spot_gap": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "spread": {
+            "value": 0.010693,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Binance via CoinGecko",
+              "venue": "Binance via CoinGecko",
+              "observed_at": "2026-12-09T08:47:59Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "percent of price, bid-ask, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_up_usd": {
+            "value": 8336530.501152798,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Binance via CoinGecko",
+              "venue": "Binance via CoinGecko",
+              "observed_at": "2026-12-09T08:47:59Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars to move the price up 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_down_usd": {
+            "value": 7777767.166230952,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Binance via CoinGecko",
+              "venue": "Binance via CoinGecko",
+              "observed_at": "2026-12-09T08:47:59Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars to move the price down 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "row_kind": "venue-bars",
+          "venue": "Binance",
+          "market": "ETHUSDC",
+          "label": "Binance spot",
+          "source_id": "binance-spot",
+          "quote": "USDC",
+          "last_close_usd": {
+            "value": 1473.302655,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:15:13Z",
+              "unit": "US dollars per coin",
+              "quote": "USDC",
+              "fx_source_id": "kraken-spot",
+              "fx_observed_at": "2026-12-10T13:00:00Z"
+            },
+            "unavailable_since": null
+          },
+          "volume": {
+            "value": 209133903.08709818,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:15:13Z",
+              "unit": "US dollars, 24 h",
+              "quote": "USDC",
+              "fx_source_id": "kraken-spot",
+              "fx_observed_at": "2026-12-10T13:00:00Z"
+            },
+            "unavailable_since": null
+          },
+          "buyer_initiated_volume": {
+            "value": 69177.18969999999,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:15:13Z",
+              "unit": "coins, 24 h",
+              "quote": "USDC",
+              "fx_source_id": "kraken-spot",
+              "fx_observed_at": "2026-12-10T13:00:00Z"
+            },
+            "unavailable_since": null
+          },
+          "seller_initiated_volume": {
+            "value": 70933.78990000003,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:15:13Z",
+              "unit": "coins, 24 h (derived: base volume minus buyer-initiated)",
+              "quote": "USDC",
+              "fx_source_id": "kraken-spot",
+              "fx_observed_at": "2026-12-10T13:00:00Z"
+            },
+            "unavailable_since": null
+          },
+          "open_interest": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "funding_rate": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "perp_spot_gap": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "spread": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "see the via CoinGecko row",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "depth_up_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "see the via CoinGecko row",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "depth_down_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "see the via CoinGecko row",
+            "prov": null,
+            "unavailable_since": null
+          }
+        },
+        {
+          "row_kind": "coingecko-ticker",
+          "venue": "Binance",
+          "market": "ETH/USDC",
+          "label": "Binance via CoinGecko",
+          "source_id": "coingecko-tickers",
+          "quote": "USDC",
+          "last_close_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "price taken from the venue's own bars",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "volume": {
+            "value": 157981933.0,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Binance via CoinGecko",
+              "venue": "Binance via CoinGecko",
+              "observed_at": "2026-12-09T08:47:59Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars, 24 h, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "buyer_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "seller_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "open_interest": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "funding_rate": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "perp_spot_gap": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "spread": {
+            "value": 0.010693,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Binance via CoinGecko",
+              "venue": "Binance via CoinGecko",
+              "observed_at": "2026-12-09T08:47:59Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "percent of price, bid-ask, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_up_usd": {
+            "value": 1916416.1999331838,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Binance via CoinGecko",
+              "venue": "Binance via CoinGecko",
+              "observed_at": "2026-12-09T08:47:59Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars to move the price up 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_down_usd": {
+            "value": 2610553.946659055,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Binance via CoinGecko",
+              "venue": "Binance via CoinGecko",
+              "observed_at": "2026-12-09T08:47:59Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars to move the price down 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        "... truncated: 23 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+      ],
+      "other_coingecko_tickers": [
+        {
+          "row_kind": "coingecko-ticker",
+          "venue": "CoinUp.io",
+          "market": "ETH/USDT",
+          "label": "CoinUp.io via CoinGecko",
+          "source_id": "coingecko-tickers",
+          "quote": "USDT",
+          "last_close_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "price taken from the venue's own bars",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "volume": {
+            "value": 1734939117.0,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "CoinUp.io via CoinGecko",
+              "venue": "CoinUp.io via CoinGecko",
+              "observed_at": "2026-12-09T08:47:57Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars, 24 h, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "buyer_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "seller_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "open_interest": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "funding_rate": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "perp_spot_gap": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "spread": {
+            "value": 0.012078,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "CoinUp.io via CoinGecko",
+              "venue": "CoinUp.io via CoinGecko",
+              "observed_at": "2026-12-09T08:47:57Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "percent of price, bid-ask, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_up_usd": {
+            "value": 15156755.221770557,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "CoinUp.io via CoinGecko",
+              "venue": "CoinUp.io via CoinGecko",
+              "observed_at": "2026-12-09T08:47:57Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars to move the price up 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_down_usd": {
+            "value": 12443688.959698541,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "CoinUp.io via CoinGecko",
+              "venue": "CoinUp.io via CoinGecko",
+              "observed_at": "2026-12-09T08:47:57Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars to move the price down 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "row_kind": "coingecko-ticker",
+          "venue": "BTCC",
+          "market": "ETH/USDT",
+          "label": "BTCC via CoinGecko",
+          "source_id": "coingecko-tickers",
+          "quote": "USDT",
+          "last_close_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "price taken from the venue's own bars",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "volume": {
+            "value": 1095816066.0,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "BTCC via CoinGecko",
+              "venue": "BTCC via CoinGecko",
+              "observed_at": "2026-12-09T08:46:58Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars, 24 h, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "buyer_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "seller_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "open_interest": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "funding_rate": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "perp_spot_gap": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "spread": {
+            "value": 0.010693,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "BTCC via CoinGecko",
+              "venue": "BTCC via CoinGecko",
+              "observed_at": "2026-12-09T08:46:58Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "percent of price, bid-ask, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_up_usd": {
+            "value": 7215836.325429853,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "BTCC via CoinGecko",
+              "venue": "BTCC via CoinGecko",
+              "observed_at": "2026-12-09T08:46:58Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars to move the price up 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_down_usd": {
+            "value": 8862739.940936834,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "BTCC via CoinGecko",
+              "venue": "BTCC via CoinGecko",
+              "observed_at": "2026-12-09T08:46:58Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars to move the price down 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "row_kind": "coingecko-ticker",
+          "venue": "Bitazza",
+          "market": "ETH/THB",
+          "label": "Bitazza via CoinGecko",
+          "source_id": "coingecko-tickers",
+          "quote": "THB",
+          "last_close_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "price taken from the venue's own bars",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "volume": {
+            "value": 503629446.0,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Bitazza via CoinGecko",
+              "venue": "Bitazza via CoinGecko",
+              "observed_at": "2026-12-09T08:45:51Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars, 24 h, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "buyer_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "seller_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "open_interest": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "funding_rate": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "perp_spot_gap": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "spread": {
+            "value": 0.120023,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Bitazza via CoinGecko",
+              "venue": "Bitazza via CoinGecko",
+              "observed_at": "2026-12-09T08:45:51Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "percent of price, bid-ask, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_up_usd": {
+            "value": 80868.33199567061,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Bitazza via CoinGecko",
+              "venue": "Bitazza via CoinGecko",
+              "observed_at": "2026-12-09T08:45:51Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars to move the price up 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_down_usd": {
+            "value": 35234.1366636626,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Bitazza via CoinGecko",
+              "venue": "Bitazza via CoinGecko",
+              "observed_at": "2026-12-09T08:45:51Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars to move the price down 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "row_kind": "coingecko-ticker",
+          "venue": "Tapbit",
+          "market": "ETH/USDT",
+          "label": "Tapbit via CoinGecko",
+          "source_id": "coingecko-tickers",
+          "quote": "USDT",
+          "last_close_usd": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "price taken from the venue's own bars",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "volume": {
+            "value": 481313827.0,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Tapbit via CoinGecko",
+              "venue": "Tapbit via CoinGecko",
+              "observed_at": "2026-12-09T08:47:59Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars, 24 h, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "buyer_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "seller_initiated_volume": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "not given by CoinGecko",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "open_interest": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "funding_rate": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "perp_spot_gap": {
+            "value": null,
+            "state": "not-covered",
+            "reason": "spot market",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "spread": {
+            "value": 0.071322,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Tapbit via CoinGecko",
+              "venue": "Tapbit via CoinGecko",
+              "observed_at": "2026-12-09T08:47:59Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "percent of price, bid-ask, as CoinGecko states it",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_up_usd": {
+            "value": 2394602.483887152,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Tapbit via CoinGecko",
+              "venue": "Tapbit via CoinGecko",
+              "observed_at": "2026-12-09T08:47:59Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars to move the price up 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "depth_down_usd": {
+            "value": 6508694.046113845,
+            "state": "stale",
+            "reason": "CoinGecko value older than 24 h",
+            "prov": {
+              "source_id": "coingecko-tickers",
+              "source_label": "Tapbit via CoinGecko",
+              "venue": "Tapbit via CoinGecko",
+              "observed_at": "2026-12-09T08:47:59Z",
+              "fetched_at": "2026-12-09T08:49:50Z",
+              "unit": "US dollars to move the price down 2%",
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        "... truncated: 94 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+      ]
+    }
+  }
+}

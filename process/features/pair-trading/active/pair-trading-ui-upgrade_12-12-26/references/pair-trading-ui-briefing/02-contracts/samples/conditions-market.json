@@ -1,0 +1,461 @@
+{
+  "global_figures": {
+    "total_market_cap_usd": {
+      "value": 1783762860836.2712,
+      "state": "ok",
+      "reason": "",
+      "prov": {
+        "source_id": "coingecko-global",
+        "source_label": "CoinGecko global",
+        "venue": null,
+        "observed_at": "2026-12-10T13:16:32Z",
+        "fetched_at": "2026-12-10T13:17:44Z",
+        "unit": "USD",
+        "quote": null,
+        "fx_source_id": null,
+        "fx_observed_at": null
+      },
+      "unavailable_since": null
+    },
+    "total_volume_usd": {
+      "value": 88681806752.19527,
+      "state": "ok",
+      "reason": "",
+      "prov": {
+        "source_id": "coingecko-global",
+        "source_label": "CoinGecko global",
+        "venue": null,
+        "observed_at": "2026-12-10T13:16:32Z",
+        "fetched_at": "2026-12-10T13:17:44Z",
+        "unit": "USD",
+        "quote": null,
+        "fx_source_id": null,
+        "fx_observed_at": null
+      },
+      "unavailable_since": null
+    },
+    "market_cap_change_24h_pct": {
+      "value": -4.1956969100468875,
+      "state": "ok",
+      "reason": "",
+      "prov": {
+        "source_id": "coingecko-global",
+        "source_label": "CoinGecko global",
+        "venue": null,
+        "observed_at": "2026-12-10T13:16:32Z",
+        "fetched_at": "2026-12-10T13:17:44Z",
+        "unit": "percent",
+        "quote": null,
+        "fx_source_id": null,
+        "fx_observed_at": null
+      },
+      "unavailable_since": null
+    },
+    "active_cryptocurrencies": {
+      "value": 20952.0,
+      "state": "ok",
+      "reason": "",
+      "prov": {
+        "source_id": "coingecko-global",
+        "source_label": "CoinGecko global",
+        "venue": null,
+        "observed_at": "2026-12-10T13:16:32Z",
+        "fetched_at": "2026-12-10T13:17:44Z",
+        "unit": "coins",
+        "quote": null,
+        "fx_source_id": null,
+        "fx_observed_at": null
+      },
+      "unavailable_since": null
+    },
+    "markets": {
+      "value": 1527.0,
+      "state": "ok",
+      "reason": "",
+      "prov": {
+        "source_id": "coingecko-global",
+        "source_label": "CoinGecko global",
+        "venue": null,
+        "observed_at": "2026-12-10T13:16:32Z",
+        "fetched_at": "2026-12-10T13:17:44Z",
+        "unit": "markets",
+        "quote": null,
+        "fx_source_id": null,
+        "fx_observed_at": null
+      },
+      "unavailable_since": null
+    },
+    "market_cap_shares": [
+      {
+        "coin_id": "btc",
+        "share_pct": {
+          "value": 54.576204448263944,
+          "state": "ok",
+          "reason": "",
+          "prov": {
+            "source_id": "coingecko-global",
+            "source_label": "CoinGecko global",
+            "venue": null,
+            "observed_at": "2026-12-10T13:16:32Z",
+            "fetched_at": "2026-12-10T13:17:44Z",
+            "unit": "percent",
+            "quote": null,
+            "fx_source_id": null,
+            "fx_observed_at": null
+          },
+          "unavailable_since": null
+        }
+      },
+      {
+        "coin_id": "eth",
+        "share_pct": {
+          "value": 10.119394716976434,
+          "state": "ok",
+          "reason": "",
+          "prov": {
+            "source_id": "coingecko-global",
+            "source_label": "CoinGecko global",
+            "venue": null,
+            "observed_at": "2026-12-10T13:16:32Z",
+            "fetched_at": "2026-12-10T13:17:44Z",
+            "unit": "percent",
+            "quote": null,
+            "fx_source_id": null,
+            "fx_observed_at": null
+          },
+          "unavailable_since": null
+        }
+      },
+      {
+        "coin_id": "usdt",
+        "share_pct": {
+          "value": 9.62574621638306,
+          "state": "ok",
+          "reason": "",
+          "prov": {
+            "source_id": "coingecko-global",
+            "source_label": "CoinGecko global",
+            "venue": null,
+            "observed_at": "2026-12-10T13:16:32Z",
+            "fetched_at": "2026-12-10T13:17:44Z",
+            "unit": "percent",
+            "quote": null,
+            "fx_source_id": null,
+            "fx_observed_at": null
+          },
+          "unavailable_since": null
+        }
+      },
+      {
+        "coin_id": "usdc",
+        "share_pct": {
+          "value": 3.911722270567586,
+          "state": "ok",
+          "reason": "",
+          "prov": {
+            "source_id": "coingecko-global",
+            "source_label": "CoinGecko global",
+            "venue": null,
+            "observed_at": "2026-12-10T13:16:32Z",
+            "fetched_at": "2026-12-10T13:17:44Z",
+            "unit": "percent",
+            "quote": null,
+            "fx_source_id": null,
+            "fx_observed_at": null
+          },
+          "unavailable_since": null
+        }
+      },
+      "... truncated: 10 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+    ]
+  },
+  "categories": [
+    {
+      "category_id": "smart-contract-platform",
+      "name": "Smart Contract Platform",
+      "market_cap_usd": {
+        "value": 1467979058336.763,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "coingecko-categories",
+          "source_label": "CoinGecko categories",
+          "venue": null,
+          "observed_at": "2026-12-09T20:04:40Z",
+          "fetched_at": "2026-12-09T20:09:33Z",
+          "unit": "USD",
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "market_cap_change_24h_pct": {
+        "value": 4.087312016296544,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "coingecko-categories",
+          "source_label": "CoinGecko categories",
+          "venue": null,
+          "observed_at": "2026-12-09T20:04:40Z",
+          "fetched_at": "2026-12-09T20:09:33Z",
+          "unit": "percent",
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "volume_24h_usd": {
+        "value": 64268162440.41138,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "coingecko-categories",
+          "source_label": "CoinGecko categories",
+          "venue": null,
+          "observed_at": "2026-12-09T20:04:40Z",
+          "fetched_at": "2026-12-09T20:09:33Z",
+          "unit": "USD",
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      }
+    },
+    {
+      "category_id": "layer-1",
+      "name": "Layer 1 (L1)",
+      "market_cap_usd": {
+        "value": 1446888124739.1663,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "coingecko-categories",
+          "source_label": "CoinGecko categories",
+          "venue": null,
+          "observed_at": "2026-12-09T20:04:40Z",
+          "fetched_at": "2026-12-09T20:09:33Z",
+          "unit": "USD",
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "market_cap_change_24h_pct": {
+        "value": 4.1554903433026436,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "coingecko-categories",
+          "source_label": "CoinGecko categories",
+          "venue": null,
+          "observed_at": "2026-12-09T20:04:40Z",
+          "fetched_at": "2026-12-09T20:09:33Z",
+          "unit": "percent",
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "volume_24h_usd": {
+        "value": 62639564383.247,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "coingecko-categories",
+          "source_label": "CoinGecko categories",
+          "venue": null,
+          "observed_at": "2026-12-09T20:04:40Z",
+          "fetched_at": "2026-12-09T20:09:33Z",
+          "unit": "USD",
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      }
+    },
+    {
+      "category_id": "proof-of-work-pow",
+      "name": "Proof of Work (PoW)",
+      "market_cap_usd": {
+        "value": 1043633026453.179,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "coingecko-categories",
+          "source_label": "CoinGecko categories",
+          "venue": null,
+          "observed_at": "2026-12-09T20:04:40Z",
+          "fetched_at": "2026-12-09T20:09:33Z",
+          "unit": "USD",
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "market_cap_change_24h_pct": {
+        "value": 4.698733671773334,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "coingecko-categories",
+          "source_label": "CoinGecko categories",
+          "venue": null,
+          "observed_at": "2026-12-09T20:04:40Z",
+          "fetched_at": "2026-12-09T20:09:33Z",
+          "unit": "percent",
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "volume_24h_usd": {
+        "value": 39990719529.81438,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "coingecko-categories",
+          "source_label": "CoinGecko categories",
+          "venue": null,
+          "observed_at": "2026-12-09T20:04:40Z",
+          "fetched_at": "2026-12-09T20:09:33Z",
+          "unit": "USD",
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      }
+    },
+    {
+      "category_id": "world-liberty-financial-portfolio",
+      "name": "World Liberty Financial Portfolio",
+      "market_cap_usd": {
+        "value": 465656200093.8743,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "coingecko-categories",
+          "source_label": "CoinGecko categories",
+          "venue": null,
+          "observed_at": "2026-12-09T20:04:40Z",
+          "fetched_at": "2026-12-09T20:09:33Z",
+          "unit": "USD",
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "market_cap_change_24h_pct": {
+        "value": 1.773264400514787,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "coingecko-categories",
+          "source_label": "CoinGecko categories",
+          "venue": null,
+          "observed_at": "2026-12-09T20:04:40Z",
+          "fetched_at": "2026-12-09T20:09:33Z",
+          "unit": "percent",
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      },
+      "volume_24h_usd": {
+        "value": 83435569182.30452,
+        "state": "ok",
+        "reason": "",
+        "prov": {
+          "source_id": "coingecko-categories",
+          "source_label": "CoinGecko categories",
+          "venue": null,
+          "observed_at": "2026-12-09T20:04:40Z",
+          "fetched_at": "2026-12-09T20:09:33Z",
+          "unit": "USD",
+          "quote": null,
+          "fx_source_id": null,
+          "fx_observed_at": null
+        },
+        "unavailable_since": null
+      }
+    },
+    "... truncated: 784 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "categories_state": {
+    "value": 784.0,
+    "state": "ok",
+    "reason": "",
+    "prov": {
+      "source_id": "coingecko-categories",
+      "source_label": "CoinGecko categories",
+      "venue": null,
+      "observed_at": "2026-12-09T20:09:33Z",
+      "fetched_at": "2026-12-09T20:09:33Z",
+      "unit": "categories",
+      "quote": null,
+      "fx_source_id": null,
+      "fx_observed_at": null
+    },
+    "unavailable_since": null
+  },
+  "generated_at": "2026-12-10T13:38:24Z",
+  "sources": [
+    {
+      "source_id": "attention-universe",
+      "label": "Narrative universe snapshot",
+      "family": "universe",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 0,
+      "reason": null
+    },
+    {
+      "source_id": "attention-narratives",
+      "label": "Narrative memberships file",
+      "family": "narratives",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 0,
+      "reason": null
+    },
+    {
+      "source_id": "coingecko-coin-detail",
+      "label": "CoinGecko coin detail and exchange tickers",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 0,
+      "reason": null
+    },
+    {
+      "source_id": "binance-spot-instruments",
+      "label": "Binance spot exchangeInfo",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 0,
+      "reason": null
+    },
+    "... truncated: 57 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "chart_health": null
+}

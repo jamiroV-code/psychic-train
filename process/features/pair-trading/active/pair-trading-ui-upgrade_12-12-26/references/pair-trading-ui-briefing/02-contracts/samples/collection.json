@@ -1,0 +1,1271 @@
+{
+  "generated_at": "2026-12-10T13:38:08Z",
+  "sources": [
+    {
+      "source_id": "binance-usdm",
+      "label": "Binance USD-M",
+      "family": "bars",
+      "state": "not-approved",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 76,
+      "reason": null
+    },
+    {
+      "source_id": "binance-spot",
+      "label": "Binance spot",
+      "family": "bars",
+      "state": "ok",
+      "last_success_at": "2026-12-10T13:33:21Z",
+      "unavailable_since": null,
+      "covered": 53,
+      "total": 76,
+      "reason": null
+    },
+    {
+      "source_id": "bybit-linear",
+      "label": "Bybit linear",
+      "family": "bars",
+      "state": "not-approved",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 76,
+      "reason": null
+    },
+    {
+      "source_id": "bybit-spot",
+      "label": "Bybit spot",
+      "family": "bars",
+      "state": "ok",
+      "last_success_at": "2026-12-10T13:33:21Z",
+      "unavailable_since": null,
+      "covered": 59,
+      "total": 76,
+      "reason": null
+    },
+    "... truncated: 7 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "bar_sources": [
+    {
+      "source_id": "binance-usdm",
+      "label": "Binance USD-M",
+      "state": "not-approved",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "intervals": [
+        {
+          "interval": "1m",
+          "covered": 0,
+          "total": 57,
+          "first_bar": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "15m",
+          "covered": 0,
+          "total": 57,
+          "first_bar": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "1h",
+          "covered": 0,
+          "total": 57,
+          "first_bar": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "1d",
+          "covered": 0,
+          "total": 57,
+          "first_bar": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          }
+        }
+      ]
+    },
+    {
+      "source_id": "binance-spot",
+      "label": "Binance spot",
+      "state": "ok",
+      "last_success_at": "2026-12-10T13:33:21Z",
+      "unavailable_since": null,
+      "intervals": [
+        {
+          "interval": "1m",
+          "covered": 53,
+          "total": 53,
+          "first_bar": {
+            "value": "2026-11-09T06:16:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:32:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": "2026-12-10T13:32:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:32:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": 0,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:32:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "15m",
+          "covered": 53,
+          "total": 53,
+          "first_bar": {
+            "value": "2026-09-11T06:30:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": "2026-12-10T13:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": 0,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "1h",
+          "covered": 53,
+          "total": 53,
+          "first_bar": {
+            "value": "2024-12-10T07:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T12:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": "2026-12-10T12:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T12:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": 0,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-10T12:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "1d",
+          "covered": 53,
+          "total": 53,
+          "first_bar": {
+            "value": "2017-08-17T00:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-09T00:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": "2026-12-09T00:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-09T00:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": 11,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "binance-spot",
+              "source_label": "Binance spot",
+              "venue": "Binance spot",
+              "observed_at": "2026-12-09T00:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        }
+      ]
+    },
+    {
+      "source_id": "bybit-linear",
+      "label": "Bybit linear",
+      "state": "not-approved",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "intervals": [
+        {
+          "interval": "1m",
+          "covered": 0,
+          "total": 58,
+          "first_bar": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "15m",
+          "covered": 0,
+          "total": 58,
+          "first_bar": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "1h",
+          "covered": 0,
+          "total": 58,
+          "first_bar": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "1d",
+          "covered": 0,
+          "total": 58,
+          "first_bar": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": null,
+            "state": "not-collected-yet",
+            "reason": "no bars stored yet",
+            "prov": null,
+            "unavailable_since": null
+          }
+        }
+      ]
+    },
+    {
+      "source_id": "bybit-spot",
+      "label": "Bybit spot",
+      "state": "ok",
+      "last_success_at": "2026-12-10T13:33:21Z",
+      "unavailable_since": null,
+      "intervals": [
+        {
+          "interval": "1m",
+          "covered": 59,
+          "total": 59,
+          "first_bar": {
+            "value": "2026-11-09T06:16:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "bybit-spot",
+              "source_label": "Bybit spot",
+              "venue": "Bybit spot",
+              "observed_at": "2026-12-10T13:32:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": "2026-12-10T13:32:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "bybit-spot",
+              "source_label": "Bybit spot",
+              "venue": "Bybit spot",
+              "observed_at": "2026-12-10T13:32:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": 0,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "bybit-spot",
+              "source_label": "Bybit spot",
+              "venue": "Bybit spot",
+              "observed_at": "2026-12-10T13:32:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "15m",
+          "covered": 59,
+          "total": 59,
+          "first_bar": {
+            "value": "2026-09-11T06:30:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "bybit-spot",
+              "source_label": "Bybit spot",
+              "venue": "Bybit spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": "2026-12-10T13:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "bybit-spot",
+              "source_label": "Bybit spot",
+              "venue": "Bybit spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": 0,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "bybit-spot",
+              "source_label": "Bybit spot",
+              "venue": "Bybit spot",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "1h",
+          "covered": 59,
+          "total": 59,
+          "first_bar": {
+            "value": "2024-12-10T07:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "bybit-spot",
+              "source_label": "Bybit spot",
+              "venue": "Bybit spot",
+              "observed_at": "2026-12-10T12:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": "2026-12-10T12:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "bybit-spot",
+              "source_label": "Bybit spot",
+              "venue": "Bybit spot",
+              "observed_at": "2026-12-10T12:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": 2,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "bybit-spot",
+              "source_label": "Bybit spot",
+              "venue": "Bybit spot",
+              "observed_at": "2026-12-10T12:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "1d",
+          "covered": 59,
+          "total": 59,
+          "first_bar": {
+            "value": "2021-07-05T00:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "bybit-spot",
+              "source_label": "Bybit spot",
+              "venue": "Bybit spot",
+              "observed_at": "2026-12-09T00:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": "2026-12-09T00:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "bybit-spot",
+              "source_label": "Bybit spot",
+              "venue": "Bybit spot",
+              "observed_at": "2026-12-09T00:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": 2,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "bybit-spot",
+              "source_label": "Bybit spot",
+              "venue": "Bybit spot",
+              "observed_at": "2026-12-09T00:00:00Z",
+              "fetched_at": "2026-12-10T13:33:21Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        }
+      ]
+    },
+    "... truncated: 5 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "conversion": [
+    {
+      "quote": "USDT",
+      "reference_id": "usdt-usd",
+      "source_id": "kraken-spot",
+      "market": "USDTUSD",
+      "intervals": [
+        {
+          "interval": "1m",
+          "covered": 1,
+          "total": 1,
+          "first_bar": {
+            "value": "2026-11-09T06:16:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T13:34:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": "2026-12-10T13:34:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T13:34:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": 20,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T13:34:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "15m",
+          "covered": 1,
+          "total": 1,
+          "first_bar": {
+            "value": "2026-09-11T06:30:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": "2026-12-10T13:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": 1,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "1h",
+          "covered": 1,
+          "total": 1,
+          "first_bar": {
+            "value": "2026-08-22T13:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T12:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": "2026-12-10T12:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T12:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": 0,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T12:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "1d",
+          "covered": 1,
+          "total": 1,
+          "first_bar": {
+            "value": "2024-11-30T00:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-09T00:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": "2026-12-09T00:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-09T00:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": 0,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-09T00:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        }
+      ]
+    },
+    {
+      "quote": "USDC",
+      "reference_id": "usdc-usd",
+      "source_id": "kraken-spot",
+      "market": "USDCUSD",
+      "intervals": [
+        {
+          "interval": "1m",
+          "covered": 1,
+          "total": 1,
+          "first_bar": {
+            "value": "2026-11-09T06:16:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T13:34:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": "2026-12-10T13:34:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T13:34:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": 237,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T13:34:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "15m",
+          "covered": 1,
+          "total": 1,
+          "first_bar": {
+            "value": "2026-09-11T06:30:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": "2026-12-10T13:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": 1,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T13:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "1h",
+          "covered": 1,
+          "total": 1,
+          "first_bar": {
+            "value": "2026-08-22T13:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T12:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": "2026-12-10T12:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T12:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": 0,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-10T12:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        },
+        {
+          "interval": "1d",
+          "covered": 1,
+          "total": 1,
+          "first_bar": {
+            "value": "2024-11-30T00:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-09T00:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "last_bar": {
+            "value": "2026-12-09T00:00:00Z",
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-09T00:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          },
+          "gap_count": {
+            "value": 0,
+            "state": "ok",
+            "reason": "",
+            "prov": {
+              "source_id": "kraken-spot",
+              "source_label": "Kraken (USD conversion fallback)",
+              "venue": "Kraken (USD conversion fallback)",
+              "observed_at": "2026-12-09T00:00:00Z",
+              "fetched_at": "2026-12-10T13:35:11Z",
+              "unit": null,
+              "quote": null,
+              "fx_source_id": null,
+              "fx_observed_at": null
+            },
+            "unavailable_since": null
+          }
+        }
+      ]
+    }
+  ],
+  "budget": [
+    {
+      "host": "api.binance.com",
+      "unit": "weight",
+      "share": 1200,
+      "window_seconds": 60,
+      "used": 0,
+      "halted_until": null,
+      "last_status": 200,
+      "month_share": null,
+      "month_used": null
+    },
+    {
+      "host": "api.bybit.com",
+      "unit": "requests",
+      "share": 50,
+      "window_seconds": 5,
+      "used": 0,
+      "halted_until": null,
+      "last_status": 200,
+      "month_share": null,
+      "month_used": null
+    },
+    {
+      "host": "www.bitstamp.net",
+      "unit": "requests",
+      "share": 600,
+      "window_seconds": 600,
+      "used": 0,
+      "halted_until": null,
+      "last_status": null,
+      "month_share": null,
+      "month_used": null
+    },
+    {
+      "host": "api.coingecko.com",
+      "unit": "requests",
+      "share": 50,
+      "window_seconds": 60,
+      "used": 0,
+      "halted_until": null,
+      "last_status": 200,
+      "month_share": 9500,
+      "month_used": 1588
+    },
+    "... truncated: 24 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "collector": {
+    "state": "running",
+    "placement": "process",
+    "last_tick": "2026-12-10T13:37:47Z",
+    "last_sweep": {
+      "1m": "2026-12-10T13:35:11Z",
+      "15m": "2026-12-10T13:27:21Z",
+      "1h": "2026-12-10T13:17:21Z",
+      "1d": "2026-12-10T06:15:30Z"
+    },
+    "last_error": "2026-12-10T13:30:20Z: bybit-announcements: halted",
+    "last_notice": "2026-12-10T13:35:16Z: status-optimism: source_unavailable"
+  }
+}

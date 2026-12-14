@@ -1,0 +1,438 @@
+{
+  "legs": [
+    {
+      "side": "long",
+      "coin_id": "arbitrum",
+      "symbol": "ARB",
+      "unlocks": {
+        "state": "not-covered",
+        "sources": [
+          "curated-unlock-schedules"
+        ],
+        "items": [],
+        "reason": "no-unlock-schedule-in-source"
+      },
+      "headlines": {
+        "state": "ok",
+        "sources": [
+          "gdelt-crypto",
+          "rekt-news",
+          "... truncated: 20 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+        ],
+        "items": [
+          {
+            "id": "ab4826cb5221099b",
+            "lane": "protocol",
+            "publisher_id": "github-releases",
+            "publisher_label": "GitHub releases",
+            "title": "Arbitrum Nitro v3.13.0",
+            "summary": null,
+            "source_state": null,
+            "url": "https://github.com/OffchainLabs/nitro/releases/tag/v3.13.0",
+            "published_at": "2026-12-08T18:22:58Z",
+            "first_seen_at": "2026-12-09T12:20:43Z",
+            "coins": [
+              {
+                "coin_id": "arbitrum",
+                "symbol": "ARB",
+                "rule": "source-tag",
+                "matched_text": "OffchainLabs/nitro"
+              }
+            ],
+            "story_id": "ab4826cb5221099b",
+            "other_source_count": 0,
+            "is_roundup": false,
+            "event_type": null,
+            "scope": "coin",
+            "scheduled_for": null,
+            "starts_at": null,
+            "ends_at": null,
+            "pair_scope": null
+          }
+        ],
+        "period_start": "2026-12-03T13:38:50Z",
+        "period_end": "2026-12-10T13:38:50Z",
+        "reason": null
+      },
+      "supply": {
+        "state": "ok",
+        "sources": [
+          "bybit-margin",
+          "coingecko-treasury"
+        ],
+        "borrow": [
+          {
+            "venue_id": "bybit-margin",
+            "label": "Bybit hourly borrow rate (No VIP)",
+            "cap_label": "per-account borrow cap",
+            "state": "ok",
+            "reason": null,
+            "sample_date": "2026-12-10",
+            "fetched_at": "2026-12-10T11:00:05Z",
+            "last_good_date": null,
+            "borrowable": true,
+            "hourly_borrow_rate": 2.385808e-06,
+            "per_account_borrow_cap": 353600.0
+          }
+        ],
+        "treasury": [
+          {
+            "entity": "companies",
+            "state": "not-covered",
+            "reason": null,
+            "fetched_at": null,
+            "label": "via CoinGecko",
+            "page_limit": 250,
+            "total_holdings": null,
+            "entries": []
+          },
+          {
+            "entity": "governments",
+            "state": "not-covered",
+            "reason": null,
+            "fetched_at": null,
+            "label": "via CoinGecko",
+            "page_limit": 250,
+            "total_holdings": null,
+            "entries": []
+          }
+        ],
+        "not_built": [
+          {
+            "family": "staking",
+            "state": "not-built",
+            "reason": "no-approved-source"
+          },
+          {
+            "family": "exchange-balances",
+            "state": "not-built",
+            "reason": "no-approved-source"
+          },
+          {
+            "family": "labelled-transfers",
+            "state": "not-built",
+            "reason": "no-approved-source"
+          },
+          {
+            "family": "buyback-burn",
+            "state": "not-built",
+            "reason": "no-approved-source"
+          }
+        ],
+        "reason": null
+      },
+      "narrative": {
+        "state": "ok",
+        "sources": [
+          "attention-narratives"
+        ],
+        "items": [
+          {
+            "id": "layer-2",
+            "name": "Layer 2",
+            "primary": true
+          }
+        ],
+        "reason": null
+      },
+      "dated_events": {
+        "state": "ok",
+        "sources": [
+          "bybit-announcements",
+          "bybit-instrument-changes",
+          "snapshot-governance",
+          "curated-unlock-schedules"
+        ],
+        "row": {
+          "row_id": "arbitrum",
+          "coin_id": "arbitrum",
+          "symbol": "ARB",
+          "source_id": null,
+          "pinned": "long",
+          "events": [],
+          "coverage": [
+            {
+              "kind": "unlock",
+              "state": "not-covered",
+              "note": "no-unlock-schedule-in-source",
+              "reason": null,
+              "covered_from": null,
+              "covered_to": null,
+              "unavailable_since": null,
+              "gaps": []
+            },
+            {
+              "kind": "listing",
+              "state": "ok",
+              "note": "partly-covered",
+              "reason": null,
+              "covered_from": "2026-12-09T05:53:16Z",
+              "covered_to": "2026-12-10T13:35:12Z",
+              "unavailable_since": null,
+              "gaps": []
+            },
+            {
+              "kind": "delisting",
+              "state": "ok",
+              "note": "partly-covered",
+              "reason": null,
+              "covered_from": "2026-12-09T05:53:16Z",
+              "covered_to": "2026-12-10T13:35:12Z",
+              "unavailable_since": null,
+              "gaps": []
+            },
+            {
+              "kind": "governance-vote",
+              "state": "ok",
+              "note": "partly-covered",
+              "reason": null,
+              "covered_from": "2026-12-09T12:21:02Z",
+              "covered_to": "2026-12-10T13:35:19Z",
+              "unavailable_since": null,
+              "gaps": [
+                {
+                  "start": "2026-12-09T23:40:53Z",
+                  "end": "2026-12-10T06:19:26Z"
+                }
+              ]
+            }
+          ]
+        },
+        "window_start": "2026-12-10",
+        "window_end": "2027-03-10",
+        "reason": "no-dated-event-in-window"
+      }
+    },
+    {
+      "side": "short",
+      "coin_id": "aave",
+      "symbol": "AAVE",
+      "unlocks": {
+        "state": "not-covered",
+        "sources": [
+          "curated-unlock-schedules"
+        ],
+        "items": [],
+        "reason": "no-unlock-schedule-in-source"
+      },
+      "headlines": {
+        "state": "ok",
+        "sources": [
+          "gdelt-crypto",
+          "rekt-news",
+          "... truncated: 20 items total, showing indices [0, 1] (later picks chosen for degraded/null states)"
+        ],
+        "items": [],
+        "period_start": "2026-12-03T13:38:50Z",
+        "period_end": "2026-12-10T13:38:50Z",
+        "reason": "no-headlines-in-period"
+      },
+      "supply": {
+        "state": "ok",
+        "sources": [
+          "bybit-margin",
+          "coingecko-treasury"
+        ],
+        "borrow": [
+          {
+            "venue_id": "bybit-margin",
+            "label": "Bybit hourly borrow rate (No VIP)",
+            "cap_label": "per-account borrow cap",
+            "state": "ok",
+            "reason": null,
+            "sample_date": "2026-12-10",
+            "fetched_at": "2026-12-10T11:00:05Z",
+            "last_good_date": null,
+            "borrowable": true,
+            "hourly_borrow_rate": 2.308922e-06,
+            "per_account_borrow_cap": 600.0
+          }
+        ],
+        "treasury": [
+          {
+            "entity": "companies",
+            "state": "not-covered",
+            "reason": null,
+            "fetched_at": null,
+            "label": "via CoinGecko",
+            "page_limit": 250,
+            "total_holdings": null,
+            "entries": []
+          },
+          {
+            "entity": "governments",
+            "state": "not-covered",
+            "reason": null,
+            "fetched_at": null,
+            "label": "via CoinGecko",
+            "page_limit": 250,
+            "total_holdings": null,
+            "entries": []
+          }
+        ],
+        "not_built": [
+          {
+            "family": "staking",
+            "state": "not-built",
+            "reason": "no-approved-source"
+          },
+          {
+            "family": "exchange-balances",
+            "state": "not-built",
+            "reason": "no-approved-source"
+          },
+          {
+            "family": "labelled-transfers",
+            "state": "not-built",
+            "reason": "no-approved-source"
+          },
+          {
+            "family": "buyback-burn",
+            "state": "not-built",
+            "reason": "no-approved-source"
+          }
+        ],
+        "reason": null
+      },
+      "narrative": {
+        "state": "ok",
+        "sources": [
+          "attention-narratives"
+        ],
+        "items": [
+          {
+            "id": "defi",
+            "name": "DeFi",
+            "primary": true
+          }
+        ],
+        "reason": null
+      },
+      "dated_events": {
+        "state": "ok",
+        "sources": [
+          "bybit-announcements",
+          "bybit-instrument-changes",
+          "snapshot-governance",
+          "curated-unlock-schedules"
+        ],
+        "row": {
+          "row_id": "aave",
+          "coin_id": "aave",
+          "symbol": "AAVE",
+          "source_id": null,
+          "pinned": "short",
+          "events": [],
+          "coverage": [
+            {
+              "kind": "unlock",
+              "state": "not-covered",
+              "note": "no-unlock-schedule-in-source",
+              "reason": null,
+              "covered_from": null,
+              "covered_to": null,
+              "unavailable_since": null,
+              "gaps": []
+            },
+            {
+              "kind": "listing",
+              "state": "ok",
+              "note": "partly-covered",
+              "reason": null,
+              "covered_from": "2026-12-09T05:53:16Z",
+              "covered_to": "2026-12-10T13:35:12Z",
+              "unavailable_since": null,
+              "gaps": []
+            },
+            {
+              "kind": "delisting",
+              "state": "ok",
+              "note": "partly-covered",
+              "reason": null,
+              "covered_from": "2026-12-09T05:53:16Z",
+              "covered_to": "2026-12-10T13:35:12Z",
+              "unavailable_since": null,
+              "gaps": []
+            },
+            {
+              "kind": "governance-vote",
+              "state": "ok",
+              "note": "partly-covered",
+              "reason": null,
+              "covered_from": "2026-12-09T12:21:02Z",
+              "covered_to": "2026-12-10T13:35:19Z",
+              "unavailable_since": null,
+              "gaps": [
+                {
+                  "start": "2026-12-09T23:40:53Z",
+                  "end": "2026-12-10T06:19:26Z"
+                }
+              ]
+            }
+          ]
+        },
+        "window_start": "2026-12-10",
+        "window_end": "2027-03-10",
+        "reason": "no-dated-event-in-window"
+      }
+    }
+  ],
+  "generated_at": "2026-12-10T13:38:50Z",
+  "sources": [
+    {
+      "source_id": "coingecko-supply",
+      "label": "CoinGecko markets",
+      "family": "supply-inputs",
+      "state": "ok",
+      "last_success_at": "2026-12-10T13:17:22Z",
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "curated-unlock-schedules",
+      "label": "Curated unlock schedules (project documents)",
+      "family": "unlocks",
+      "state": "ok",
+      "last_success_at": "2026-12-10T11:00:05Z",
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "unlock-page-watch",
+      "label": "Cited unlock page check",
+      "family": "unlocks-watch",
+      "state": "ok",
+      "last_success_at": "2026-12-10T11:00:05Z",
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": "archive_flagged"
+    },
+    {
+      "source_id": "xrpl-escrow",
+      "label": "XRPL escrow check (Ripple accounts)",
+      "family": "unlocks-onchain",
+      "state": "ok",
+      "last_success_at": "2026-12-10T11:00:05Z",
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    "... truncated: 7 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "chart_health": {
+    "state": "current",
+    "reasons": [],
+    "source": "pair_trading_evidence",
+    "as_of": "2026-12-10T13:38:50Z",
+    "fetched_at": null,
+    "reason": null,
+    "upstream_dataset": null,
+    "next_attempt_utc": null
+  }
+}

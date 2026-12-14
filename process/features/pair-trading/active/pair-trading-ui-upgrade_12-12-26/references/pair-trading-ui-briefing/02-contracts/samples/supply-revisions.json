@@ -1,0 +1,56 @@
+{
+  "coin_id": "solana",
+  "symbol": "SOL",
+  "first_effective_on": "2026-12-07",
+  "last_archive_on": "2026-12-10",
+  "revisions": [],
+  "gaps": [],
+  "generated_at": "2026-12-10T13:38:26Z",
+  "sources": [
+    {
+      "source_id": "coingecko-supply",
+      "label": "CoinGecko markets",
+      "family": "supply-inputs",
+      "state": "ok",
+      "last_success_at": "2026-12-10T13:17:22Z",
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "curated-unlock-schedules",
+      "label": "Curated unlock schedules (project documents)",
+      "family": "unlocks",
+      "state": "ok",
+      "last_success_at": "2026-12-10T11:00:05Z",
+      "unavailable_since": null,
+      "covered": 21,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "unlock-page-watch",
+      "label": "Cited unlock page check",
+      "family": "unlocks-watch",
+      "state": "ok",
+      "last_success_at": "2026-12-10T11:00:05Z",
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": "archive_flagged"
+    },
+    {
+      "source_id": "xrpl-escrow",
+      "label": "XRPL escrow check (Ripple accounts)",
+      "family": "unlocks-onchain",
+      "state": "ok",
+      "last_success_at": "2026-12-10T11:00:05Z",
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    }
+  ],
+  "chart_health": null
+}

@@ -1,0 +1,167 @@
+{
+  "generated_at": "2026-12-10T13:38:21Z",
+  "sources": [
+    {
+      "source_id": "attention-universe",
+      "label": "Narrative universe snapshot",
+      "family": "universe",
+      "state": "ok",
+      "last_success_at": "2026-12-10",
+      "unavailable_since": null,
+      "covered": 72,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "attention-narratives",
+      "label": "Narrative memberships file",
+      "family": "narratives",
+      "state": "ok",
+      "last_success_at": "2026-10-18",
+      "unavailable_since": null,
+      "covered": 72,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "coingecko-coin-detail",
+      "label": "CoinGecko coin detail and exchange tickers",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    {
+      "source_id": "binance-spot-instruments",
+      "label": "Binance spot exchangeInfo",
+      "family": "identity",
+      "state": "not-collected-yet",
+      "last_success_at": null,
+      "unavailable_since": null,
+      "covered": 0,
+      "total": 72,
+      "reason": null
+    },
+    "... truncated: 57 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "coin_id": "bitcoin",
+  "symbol": "BTC",
+  "name": {
+    "value": "Bitcoin",
+    "state": "ok",
+    "reason": "",
+    "prov": {
+      "source_id": "attention-universe",
+      "source_label": "Narrative universe snapshot",
+      "venue": null,
+      "observed_at": "2026-12-10",
+      "fetched_at": null,
+      "unit": null,
+      "quote": null,
+      "fx_source_id": null,
+      "fx_observed_at": null
+    },
+    "unavailable_since": null
+  },
+  "alt_ids": [],
+  "identity_status": "reviewed",
+  "markets": [
+    {
+      "source_id": "binance-spot",
+      "label": "Binance spot",
+      "state": "ok",
+      "registry_status": "verified",
+      "kind": "spot",
+      "quote": "USDT",
+      "market": "BTCUSDT",
+      "multiplier": 1.0,
+      "evidence": {
+        "method": "third-party-mapping",
+        "ref": "https://api.binance.com/api/v3/exchangeInfo",
+        "checked_at": "2026-11-17"
+      },
+      "listing_start": {
+        "date": null,
+        "at": null,
+        "basis": "unknown"
+      },
+      "valid_from": null,
+      "valid_to": null,
+      "flags": []
+    },
+    {
+      "source_id": "binance-spot",
+      "label": "Binance spot",
+      "state": "ok",
+      "registry_status": "verified",
+      "kind": "spot",
+      "quote": "USDC",
+      "market": "BTCUSDC",
+      "multiplier": 1.0,
+      "evidence": {
+        "method": "third-party-mapping",
+        "ref": "https://api.binance.com/api/v3/exchangeInfo",
+        "checked_at": "2026-11-17"
+      },
+      "listing_start": {
+        "date": null,
+        "at": null,
+        "basis": "unknown"
+      },
+      "valid_from": null,
+      "valid_to": null,
+      "flags": []
+    },
+    {
+      "source_id": "binance-spot",
+      "label": "Binance spot",
+      "state": "identity-unverified",
+      "registry_status": "unverified",
+      "kind": "spot",
+      "quote": "USD",
+      "market": null,
+      "multiplier": null,
+      "evidence": {
+        "method": "venue-field",
+        "ref": "https://api.binance.com/api/v3/exchangeInfo",
+        "checked_at": "2026-11-17"
+      },
+      "listing_start": {
+        "date": null,
+        "at": null,
+        "basis": "unknown"
+      },
+      "valid_from": null,
+      "valid_to": null,
+      "flags": []
+    },
+    {
+      "source_id": "binance-usdm",
+      "label": "Binance USD-M",
+      "state": "source-not-approved",
+      "registry_status": "verified",
+      "kind": "perp",
+      "quote": "USDT",
+      "market": "BTCUSDT",
+      "multiplier": 1.0,
+      "evidence": {
+        "method": "venue-field",
+        "ref": "https://fapi.binance.com/fapi/v1/constituents?symbol=BTCUSDT",
+        "checked_at": "2026-11-19"
+      },
+      "listing_start": {
+        "date": "2019-09-08",
+        "at": "2019-09-08T17:55:00Z",
+        "basis": "venue-onboard-field"
+      },
+      "valid_from": null,
+      "valid_to": null,
+      "flags": []
+    },
+    "... truncated: 11 items total, showing indices [0, 1, 2, 3] (later picks chosen for degraded/null states)"
+  ],
+  "lineage": []
+}
