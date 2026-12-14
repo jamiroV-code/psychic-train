@@ -12,8 +12,8 @@ yet: every document below is a validated spec. No PLAN, no code. Read the repo's
 ## 1. What the upgrade is
 
 It turns the site from a market tracker into a solo-quant research, backtest and Hyperliquid execution platform. It
-follows the owner's research roadmap ("Institutional Quantitative Engineering Roadmap for justowling", 09-12-26, not on
-`main`; see section 3). Every step goes through RIPER-5 (`process/MASTER-PLAN.md`): RESEARCH > INNOVATE > PLAN > PVL >
+follows the owner's research roadmap ("Institutional Quantitative Engineering Roadmap for justowling", 09-12-26),
+at `process/research/quant-platform-roadmap.md` on every spec branch (not on `main`). Every step goes through RIPER-5 (`process/MASTER-PLAN.md`): RESEARCH > INNOVATE > PLAN > PVL >
 EXECUTE tests-first > EVL > owner preview > merge.
 
 ## 2. Step order and status
@@ -46,14 +46,17 @@ governance draft. Every spec is VALIDATED-DRAFT (PENDING POST-MERGE SYNC), no PL
 `claude/quant-step9-exec-core-spec`, `claude/quant-step10-nautilus-hl-spec`, `claude/quant-step11-live-tca-decay-spec`,
 `claude/ops-linux-laptop-server-spec`, `claude/momentum-factor-spec`.
 The folder holds the 9 step specs, the governance draft, `narrative-sync_14-12-26.md`, the momentum spec, the owner's
-momentum research (`momentum-factor-research-source_14-12-26.md`), the ops spec and this handover.
+momentum research (`momentum-factor-research-source_14-12-26.md`), the ops spec and this handover. One level up,
+`process/research/quant-platform-roadmap.md` is the owner's roadmap.
+
+**Other workstreams' handovers** are on branch `claude/handover-docs-14-12-26`, index `process/handovers/README_14-12-26.md`.
 
 **Project files (old project, copies synced to GitHub on 14-12-26):**
 - `quant-platform-step{1,2,5,6,7,8,9,10,11}_09-12-26/` : one spec each; step 1's folder also holds
   `governance-d39-d42-draft.md`, `narrative-sync_14-12-26.md` and this handover.
 - `momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`; `ops-linux-laptop-server_10-12-26/ops-linux-laptop-server-spec.md`.
-- The roadmap upload: `uploads/hearth/6b0b8f14-f18f-4757-aa3f-057fc3580b4f` (792 KB, Markdown). **Not on GitHub.** Keep
-  a copy if the project files go away; Steps 3-4 must be specified from its section 4 and Phase 1.
+- The roadmap upload: `uploads/hearth/6b0b8f14-f18f-4757-aa3f-057fc3580b4f`, pushed 14-12-26 as
+  `process/research/quant-platform-roadmap.md` on all 11 branches. Steps 3-4 must be specified from its section 4 and Phase 1.
 - Momentum validator review r1.2: `uploads/hearth/68dbdcb7-...`; handover brief `feedback1.md`: `uploads/hearth/e6cd8ca1-...`.
 
 ## 4. Decisions made and still open
