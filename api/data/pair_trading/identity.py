@@ -14,16 +14,21 @@ owner-PC probe writes proposals under the cache root and never edits this file.
 """
 from __future__ import annotations
 
+import copy
 import json
+import logging
 import os
 from datetime import date
 from pathlib import Path
 
 from pydantic import ValidationError
 
+from api.data.attention import llm_onboarding_overlay as ov
 from api.data.pair_trading import sources
 from api.models.pair_trading.common import ValueState
 from api.models.pair_trading.universe import CoinIdentity, Market, Registry
+
+logger = logging.getLogger(__name__)
 
 ENV = "PAIR_TRADING_IDENTITY_PATH"
 DEFAULT_PATH = Path(__file__).resolve().parent / "identity.json"
@@ -72,15 +77,60 @@ def _validate(doc, known: dict[str, sources.SourceRow] | None = None) -> Registr
     return reg
 
 
-_LOADED: dict[tuple[Path, bytes], tuple[frozenset[str], Registry]] = {}
+_LOADED: dict[tuple[Path, bytes, bytes | None], tuple[frozenset[str], Registry]] = {}
 
 
-def load_registry(rows: dict[str, sources.SourceRow] | None = None) -> Registry:
-    """The validated registry, kept per path, file bytes and the known source ids it was checked against."""
+def _stat_pair(p: Path) -> tuple[int, int] | None:
+    try:
+        st = p.stat()
+    except OSError:
+        return None
+    return (st.st_mtime_ns, st.st_size)
+
+
+def registry_stamp() -> tuple:
+    """Stat-only stamp covering the active identity file and, on the default path, the approved overlay."""
     p = path()
+    ov_stat = None if os.environ.get(ENV) else _stat_pair(ov.approved_path(ov.PAIR_IDENTITY))
+    return (str(p), _stat_pair(p), ov_stat)
+
+
+def _merge_overlay(committed_doc: dict, overlay_doc: dict) -> dict:
+    merged = copy.deepcopy(committed_doc)
+    coins = merged.get("coins")
+    if not isinstance(coins, dict):
+        return merged
+    alt_ids = {aid for c in coins.values() if isinstance(c, dict) for aid in (c.get("alt_ids") or [])}
+    for cid, entry in (overlay_doc.get("entries") or {}).items():
+        if cid in alt_ids:
+            continue
+        if cid in coins:
+            existing = coins[cid]
+            mkts = existing.setdefault("markets", [])
+            have = {(m.get("source_id"), m.get("market")) for m in mkts if isinstance(m, dict)}
+            for row in entry.get("markets") or []:
+                rk = (row.get("source_id"), row.get("market"))
+                if rk not in have:
+                    mkts.append(copy.deepcopy(row))
+                    have.add(rk)
+        else:
+            coins[cid] = {
+                "symbol": entry["symbol"],
+                "alt_ids": [],
+                "markets": copy.deepcopy(entry.get("markets") or []),
+                "lineage": [],
+            }
+    return merged
+
+
+def load_registry(rows: dict[str, sources.SourceRow] | None = None, *, overlay: bool = True) -> Registry:
+    """The validated registry, kept per path, committed bytes, overlay bytes and the known source ids."""
+    p = path()
+    use_overlay = overlay and not os.environ.get(ENV)
+    ov_bytes = ov.file_bytes(ov.PAIR_IDENTITY) if use_overlay else None
     try:
         raw = p.read_bytes()
-        key = (p, raw)
+        key = (p, raw, ov_bytes)
         doc = None if key in _LOADED else json.loads(raw.decode("utf-8"))
     except (OSError, ValueError) as exc:
         raise IdentityError(f"identity: cannot read {p}: {exc}") from exc
@@ -92,7 +142,16 @@ def load_registry(rows: dict[str, sources.SourceRow] | None = None) -> Registry:
         doc = json.loads(raw.decode("utf-8"))
     if len(_LOADED) > 8:
         _LOADED.clear()
-    reg = _validate(doc, known)
+    reg: Registry | None = None
+    if use_overlay and ov_bytes is not None:
+        try:
+            ov_doc = ov.read_approved(ov.PAIR_IDENTITY)
+            if ov_doc and ov_doc.get("entries"):
+                reg = _validate(_merge_overlay(doc, ov_doc), known)
+        except Exception as exc:  # noqa: BLE001 - overlay failure never breaks the committed registry
+            logger.warning("identity: overlay merge skipped (%s); using committed registry", type(exc).__name__)
+    if reg is None:
+        reg = _validate(doc, known)
     _LOADED[key] = (frozenset(known), reg)
     return reg
 

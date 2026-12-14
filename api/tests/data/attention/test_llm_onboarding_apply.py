@@ -258,5 +258,14 @@ def test_apply_duplicate_trends_name_at_apply_time_is_reported_not_written():
 
 
 def test_apply_file_order_unchanged():
-    assert ov.FILES == (ov.DEFINITIONS, ov.DISCOVERY, ov.HISTORY, ov.TRENDS, ov.WIKI, ov.QUERIES)
+    assert ov.FILES == (
+        ov.DEFINITIONS,
+        ov.DISCOVERY,
+        ov.HISTORY,
+        ov.COIN_METADATA,
+        ov.PAIR_IDENTITY,
+        ov.TRENDS,
+        ov.WIKI,
+        ov.QUERIES,
+    )
 

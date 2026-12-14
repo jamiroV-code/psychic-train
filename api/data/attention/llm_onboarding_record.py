@@ -132,10 +132,11 @@ class K:
         "no-provider": stop_no_provider,
     }
 
-    # Step 10 & 33: sweep note keys
+    # Step 10 & 33 & Slice B step 7: sweep note keys
     sweep_expired = "sweep:expired"
     sweep_approval_finished = "sweep:approval_finished"
     sweep_migrated = "sweep:migrated"
+    sweep_file_invalid = "sweep:file_invalid"
 
     # Closed parameter vocabularies for parameterised builders
     NON_MEMBER_STATES = ("watching", "inactive", "unknown")

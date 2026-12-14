@@ -405,8 +405,8 @@ def series_names(cfg: dict) -> set[str]:
     return {m for s in weighted for m in impls[s]} | set(EXCHANGE_SERIES.values()) | {FALLBACK_SERIES}
 
 
-def _onboarding_view(use_ledger: bool) -> tuple[dict | None, str, int, int]:
-    """(ledger with the owner's confirmed classes merged, mode, probation days, exit band rank). A refused settings
+def _onboarding_view(use_ledger: bool, owner_rules: dict | None = None) -> tuple[dict | None, str, int, int]:
+    """(ledger with effective classes merged, mode, probation days, exit band rank). A refused settings
     file, or a missing or corrupt ledger, is no ledger: today's behaviour."""
     if not use_ledger:
         return None, "shadow", 14, universe_mod.TOP_N
@@ -414,11 +414,21 @@ def _onboarding_view(use_ledger: bool) -> tuple[dict | None, str, int, int]:
     if settings is None:
         return None, "shadow", 14, universe_mod.TOP_N
     led, _ = onboarding_store.read_ledger()
-    if led and settings.confirmed_classes:
-        led = {**led, "coins": {cid: ({**e, "class": settings.confirmed_classes[e.get("symbol")],
-                                      "class_source": "confirmed"}
-                                     if e.get("symbol") in settings.confirmed_classes else e)
-                                for cid, e in led["coins"].items()}}
+    if led:
+        from api.data.attention import coin_class
+        ov_cls = coin_class.overlay_classes()
+        if settings.confirmed_classes or ov_cls:
+            coins_out = {}
+            for cid, e in led["coins"].items():
+                sym = e.get("symbol", "")
+                eff, src = coin_class.effective_class(
+                    sym, e.get("class", "unknown"), e.get("class_source", "auto"),
+                    owner_rules or {}, settings, ov_cls,
+                )
+                coins_out[cid] = {**e, "class": eff, "class_source": src} if (eff, src) != (
+                    e.get("class"), e.get("class_source")
+                ) else e
+            led = {**led, "coins": coins_out}
     return led, settings.mode, settings.probation_days, settings.exit_band_rank
 
 
@@ -443,11 +453,15 @@ def eligibility(cfg: dict, rows: list[dict], venues=None, today: date | None = N
     `venues` None reads the stored venue lists as of `today`. T223: loads the onboarding settings and ledger itself;
     under `enforce` the ledger states gate coins and members in the exit band join the rows. `use_ledger=False`
     (point-in-time history) keeps the pre-onboarding meaning."""
-    led, mode, probation, band = _onboarding_view(use_ledger)
+    from api.data.attention import coin_class
+    rules = cfg["universe_rules"]
+    led, mode, probation, band = _onboarding_view(use_ledger, rules)
     if led and mode == "enforce":
         rows = [*rows, *_band_rows(rows, led, band)]
-    return universe_classes.build(rows, cfg["universe_rules"], venues, today, ledger=led, mode=mode,
-                                  probation_days=probation)
+    ov_excl = {s: v for s, (v, k) in coin_class.overlay_classes().items()
+               if k == "excluded" and v in universe_classes.CLASS_REASON}
+    return universe_classes.build(rows, rules, venues, today, ledger=led, mode=mode,
+                                  probation_days=probation, overlay_excluded=ov_excl)
 
 
 def eligible_discovery_symbols(*, config_path: Path | None = None, universe_path: Path | None = None) -> list[str]:

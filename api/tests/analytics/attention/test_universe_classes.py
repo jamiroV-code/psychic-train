@@ -501,3 +501,67 @@ def test_member_at_rank_101_to_120_stays_scored_under_enforce_and_reference_unch
     assert "C110" in u.eligible and "C111" not in u.eligible and "C5" not in u.eligible
     assert u.out["C5"] == ("watching", "in probation, 2 of 14 days")
     assert len(universe_mod.load_reference()) == 100 and "C110" not in universe_mod.load_reference()
+
+
+def test_overlay_exclusion_gates_the_coin_in_shadow_and_enforce(isolated_cache, tmp_path, monkeypatch):
+    from api.data.attention import llm_onboarding_overlay as ov
+
+    monkeypatch.setattr(ov, "ROOT_OVERRIDE", tmp_path / "llm_onboarding")
+    ov.reset_caches()
+    doc = ov.empty(ov.COIN_METADATA)
+    doc["entries"]["OVSTAB"] = {
+        "coin_id": "ov-stab",
+        "class": {"value": "stablecoin", "kind": "excluded", "reason": "pegged", "decided_by": "owner",
+                  "decided_at": "2026-12-12T00:00:00Z"},
+        "proposal_id": "p1",
+        "decided_at": "2026-12-12T00:00:00Z",
+    }
+    doc["entries"]["OVFORCE"] = {
+        "coin_id": "ov-force",
+        "class": {"value": "wrapped_staked", "kind": "excluded", "reason": "wrapped", "decided_by": "owner",
+                  "decided_at": "2026-12-12T00:00:00Z"},
+        "proposal_id": "p2",
+        "decided_at": "2026-12-12T00:00:00Z",
+    }
+    assert ov.apply_all({ov.COIN_METADATA: doc}).ok
+    rows = [
+        {"id": "ov-stab", "symbol": "OVSTAB", "market_cap": 1e9, "volume_24h": 5e7, "rank": 1},
+        {"id": "ov-force", "symbol": "OVFORCE", "market_cap": 9e8, "volume_24h": 5e7, "rank": 2},
+        {"id": "ok-coin", "symbol": "OKCOIN", "market_cap": 8e8, "volume_24h": 5e7, "rank": 3},
+    ]
+    c = disc.load_config()
+    c["universe_rules"] = {**c["universe_rules"], "force_include": ["OVFORCE"]}
+    # Shadow mode: overlay exclusion still gates OVSTAB, force_include still wins for OVFORCE
+    u_shadow = disc.eligibility(c, rows, venues())
+    assert "OVSTAB" not in u_shadow.eligible and "OVFORCE" in u_shadow.eligible and "OKCOIN" in u_shadow.eligible
+
+    # Enforce mode: same
+    _settings(tmp_path, monkeypatch, mode="enforce")
+    u_enforce = disc.eligibility(c, rows, venues())
+    assert "OVSTAB" not in u_enforce.eligible and "OVFORCE" in u_enforce.eligible
+    ov.reset_caches()
+
+
+def test_overlay_exclusion_reason_text():
+    rows = [
+        {"id": "c1", "symbol": "OVSTAB", "market_cap": 1e9, "volume_24h": 5e7, "rank": 1},
+        {"id": "c2", "symbol": "OVWRAP", "market_cap": 9e8, "volume_24h": 5e7, "rank": 2},
+        {"id": "c3", "symbol": "OVGOLD", "market_cap": 8e8, "volume_24h": 5e7, "rank": 3},
+        {"id": "c4", "symbol": "OVFUND", "market_cap": 7e8, "volume_24h": 5e7, "rank": 4},
+    ]
+    u = uc.build(
+        rows,
+        {"classes": {}, "not_tradeable": {}, "force_include": []},
+        venues(),
+        overlay_excluded={
+            "OVSTAB": "stablecoin",
+            "OVWRAP": "wrapped_staked",
+            "OVGOLD": "commodity_backed",
+            "OVFUND": "tokenized_fund",
+        },
+    )
+    assert u.out["OVSTAB"] == uc.CLASS_REASON["stablecoin"]
+    assert u.out["OVWRAP"] == uc.CLASS_REASON["wrapped_staked"]
+    assert u.out["OVGOLD"] == uc.CLASS_REASON["commodity_backed"]
+    assert u.out["OVFUND"] == uc.CLASS_REASON["tokenized_fund"]
+

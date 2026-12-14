@@ -203,13 +203,23 @@ class Runner:
             wiki_page=self.d.fetch_wiki, trends_verdict=self.d.trends_verdict,
             wiki_state=self.d.fetch_wiki_state)
 
+    def _owner_rules(self) -> dict:
+        try:
+            from api.analytics.attention import discovery
+            return discovery.load_config().get("universe_rules") or {}
+        except Exception:  # noqa: BLE001
+            return {}
+
     def site_class(self, symbol: str, coingecko_id: str) -> str:
+        from api.data.attention import coin_class
         led, _ = onboarding_store.read_ledger()
         cfg, _ = onboarding_settings.safe_load()
-        if cfg and symbol in cfg.confirmed_classes:
-            return cfg.confirmed_classes[symbol]
         e = (led or {}).get("coins", {}).get(coingecko_id) or {}
-        return e.get("class", "unknown")
+        cls, _ = coin_class.effective_class(
+            symbol, e.get("class", "unknown"), e.get("class_source", "auto"),
+            self._owner_rules(), cfg, coin_class.overlay_classes(),
+        )
+        return cls
 
     def _today_brussels(self) -> str:
         return self.now().astimezone(BRUSSELS_TZ).date().isoformat()
@@ -466,11 +476,34 @@ class Runner:
             moved += 1
         return moved
 
+    def _check_invalid_files(self, res: PassResult, now_iso: str) -> None:
+        """Read every approved file and alert once per bad (mtime_ns, size) across restarts (D20)."""
+        for name in ov.FILES:
+            ov.read_approved(name)
+        invalid = set(ov.invalid_files())
+        marker_path = ov.state_dir() / "alerted_files.json"
+        try:
+            raw = json.loads(marker_path.read_text(encoding="utf-8"))
+            marker = raw if isinstance(raw, dict) else {}
+        except (OSError, ValueError):
+            marker = {}
+        updated = {k: v for k, v in marker.items() if k in invalid}
+        for name in sorted(invalid):
+            sk = ov._stat_key(ov.approved_path(name))
+            stat_list = [sk[0], sk[1]] if sk is not None else [0, 0]
+            if updated.get(name) != stat_list:
+                self.alert(f"LLM onboarding approved file invalid: {name} (keeping last known good).")
+                res.note_key(K.sweep_file_invalid, at=now_iso)
+                updated[name] = stat_list
+        if updated != marker or (updated and not marker_path.exists()):
+            ov._write_bytes(ov.encode(updated), marker_path)
+
     def sweep(self, res: PassResult) -> None:
-        """Migration of legacy held/needs_naming records, expiry, queued deliveries, approval finish."""
+        """Migration of legacy held/needs_naming records, invalid-file alert, expiry, deliveries, approval finish."""
         self.migrate_stuck(res)
         now = self.now()
         now_iso = st.now_iso(now)
+        self._check_invalid_files(res, now_iso)
         for rec in st.all_records():
             exp = st.parse_iso(rec.get("expires_at"))
             if rec["state"] in ("sent", "picking") and exp and now >= exp:
@@ -630,10 +663,15 @@ class Runner:
         today = self._today_brussels()
         made_today = sum(1 for r in st.all_records() if r["kind"] == "coin" and
                          st.parse_iso(r["history"][0]["at"]).astimezone(BRUSSELS_TZ).date().isoformat() == today)
+        from api.data.attention import coin_class
+        owner_rules = self._owner_rules()
+        ov_cls = coin_class.overlay_classes()
         out = []
         for cid, e in led["coins"].items():
             sym = e["symbol"]
-            cls = cfg.confirmed_classes.get(sym, e["class"]) if cfg else e["class"]
+            cls, _ = coin_class.effective_class(
+                sym, e["class"], e.get("class_source", "auto"), owner_rules, cfg, ov_cls,
+            )
             if e["state"] != "member":
                 res.skip(K.coin_not_member(e["state"]), symbol=sym, stage="coin")
                 continue

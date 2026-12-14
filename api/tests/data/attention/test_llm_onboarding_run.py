@@ -600,6 +600,23 @@ def test_stop_gate_closed_is_noted_once_per_pass():
     assert rec_mod.K.is_valid("stop:gate_closed")
 
 
+def test_site_class_reads_the_overlay():
+    from api.data.attention import llm_onboarding_overlay as ov
+    f.write_ledger({"ov-coin": f.ledger_entry("OVCN", cls="unknown")})
+    doc = ov.empty(ov.COIN_METADATA)
+    doc["entries"]["OVCN"] = {
+        "coin_id": "ov-coin",
+        "class": {"value": "normal", "kind": "confirmed", "reason": "owner ok", "decided_by": "owner",
+                  "decided_at": "2026-12-12T00:00:00Z"},
+        "proposal_id": "p1",
+        "decided_at": "2026-12-12T00:00:00Z",
+    }
+    assert ov.apply_all({ov.COIN_METADATA: doc}).ok
+    r = f.runner("live")
+    assert r.site_class("OVCN", "ov-coin") == "normal"
+
+
+
 
 
 

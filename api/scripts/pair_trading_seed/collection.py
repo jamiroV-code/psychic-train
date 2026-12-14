@@ -61,7 +61,7 @@ def _registries() -> None:
     }
     cache._atomic_write_json(reg, identity.path())
     sources.load()
-    identity.load_registry()
+    identity.load_registry(overlay=False)
 
 
 def _rows(cid: str, interval: str, now: datetime) -> list[dict]:

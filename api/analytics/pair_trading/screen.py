@@ -32,6 +32,7 @@ from api.analytics.attention import narratives
 from api.analytics.pair_trading import anchors
 from api.analytics.pair_trading.anchors import AnchorError
 from api.data import cache
+from api.data.attention import llm_onboarding_overlay as ov
 from api.data.attention import universe_store
 from api.data.pair_trading import bar_store, identity, sources
 from api.data.pair_trading import universe as universe_data
@@ -78,8 +79,8 @@ def store_token(intervals: tuple[str, ...]) -> tuple:
             if files:
                 marks.append(_mtime(files[-1]))
     marks += [_mtime(p) for p in (root / "_status").glob("*.json")]
-    marks += [_mtime(identity.path()), _mtime(sources.path()), _mtime(universe_store._path()),
-              _mtime(narratives.NARRATIVES_PATH)]
+    marks += [_mtime(identity.path()), _mtime(ov.approved_path(ov.PAIR_IDENTITY)), _mtime(sources.path()),
+              _mtime(universe_store._path()), _mtime(narratives.NARRATIVES_PATH)]
     return len(marks), sum(marks), max(marks, default=0)
 
 
@@ -160,7 +161,7 @@ def build_screen(anchor: str | None, tf: str | None, mode: str | None, narr: lis
     n = anchors.check(resolved, now)
     key = ("screen", resolved.requested, resolved.instant, resolved.tf, mode, tuple(sorted(narr)),
            anchors.newest_close(resolved.tf, now), tuple((c.symbol, c.coin_id) for c in pu.coins),
-           str(cache.cache_root()), str(identity.path()), str(sources.path()))
+           str(cache.cache_root()), identity.registry_stamp(), str(sources.path()))
     return cached(key, (resolved.tf,), lambda: _compute(resolved, n, mode, pu, shown, now))
 
 

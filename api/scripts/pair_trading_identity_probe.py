@@ -880,7 +880,7 @@ def run(*, factory: Callable[[], httpx.Client], sleep: Callable[[float], None] =
         limit: int | None = None, started: datetime | None = None, clock: Callable[[], datetime] = _utcnow,
         universe_loader: Callable[[date], pair_universe.PairUniverse] = pair_universe.load, stop=None,
         pulse: Callable[[], None] | None = None) -> Path:
-    reg = identity.load_registry()
+    reg = identity.load_registry(overlay=False)
     started = started or _utcnow()
     d = out_dir(started)
     d.mkdir(parents=True, exist_ok=False)

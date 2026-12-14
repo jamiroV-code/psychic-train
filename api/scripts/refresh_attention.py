@@ -561,8 +561,9 @@ def _run_classify(symbols, client, today, sleep) -> str:
                         "coin_id": cid, "symbol": e["symbol"], "class": restored[0],
                         "previous": {"class": e["class"], "class_source": e["class_source"]}})
             e.update({"class": restored[0], "class_source": restored[1], "class_evidence": {}, "updated": day})
+    ov_cls = coin_class.overlay_classes()
     todo = sorted((cid for cid, e in coins.items() if e["class"] == "unknown" and e["class_source"] == "auto"
-                   and e["state"] in ("watching", "member")),
+                   and e["symbol"] not in ov_cls and e["state"] in ("watching", "member")),
                   key=lambda c: (coins[c]["state"] != "watching", str(coins[c]["class_evidence"].get("checked") or ""), c))
     tried = known = 0
     stopped = False

@@ -33,6 +33,7 @@ from api.analytics.pair_trading import governance, headlines, supply, timeline_s
 from api.analytics.pair_trading import timeline as v1
 from api.analytics.pair_trading import unlock_measures as um
 from api.data import cache
+from api.data.attention import llm_onboarding_overlay as ov
 from api.data.pair_trading import headline_store, identity, sources, supply_archive, unlock_schedules
 from api.data.pair_trading import universe as universe_data
 from api.models.pair_trading.headlines import HeadlineItem
@@ -834,11 +835,17 @@ class IndexManager:
             out[key] = Source(key, kind, tuple(files), fp, hot, day)
 
         for rel, p, kind in ((sources.path().name, sources.path(), "registry"),
-                             (identity.path().name, identity.path(), "identity"),
                              (governance.path().name, governance.path(), "gov")):
             if p.exists():
-                add({"registry": "registry", "identity": "identity", "gov": "gov-spaces"}[kind], kind, [(rel, p)],
-                    False)
+                add({"registry": "registry", "gov": "gov-spaces"}[kind], kind, [(rel, p)], False)
+        ident_files: list[tuple[str, Path]] = []
+        if identity.path().exists():
+            ident_files.append((identity.path().name, identity.path()))
+        ov_ident = ov.approved_path(ov.PAIR_IDENTITY)
+        if ov_ident.exists():
+            ident_files.append((ov.PAIR_IDENTITY, ov_ident))
+        if ident_files:
+            add("identity", "identity", ident_files, False)
         uni = [(p.name, p) for p in universe_data_files() if p.exists()]
         out["universe"] = Source("universe", "universe", tuple(uni),
                                  tuple(fingerprint(p, rel) for rel, p in uni) + (("date", today.isoformat()),),
@@ -1092,8 +1099,9 @@ _MANAGER_LOCK = threading.Lock()
 
 
 def data_key() -> tuple[str, ...]:
-    """Where the inputs live (string lookups only, no I/O): the cache root and the three registry paths."""
-    return (str(cache.cache_root()), str(sources.path()), str(identity.path()), str(governance.path()))
+    """Where the inputs live (string lookups only, no I/O): the cache root, registries and approved pair overlay."""
+    return (str(cache.cache_root()), str(sources.path()), str(identity.path()),
+            str(ov.approved_path(ov.PAIR_IDENTITY)), str(governance.path()))
 
 
 def manager() -> IndexManager:

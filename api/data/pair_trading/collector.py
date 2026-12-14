@@ -140,6 +140,13 @@ def _fetcher(ctx: Context, sid: str):
 
 # --- series --------------------------------------------------------------------------------------------------------
 
+def collected_sources(rows: dict[str, sources.SourceRow] | None = None) -> set[str]:
+    """Bar source ids that have a fetcher in `DEFAULT_FETCHERS` and are approved for collection."""
+    rows = sources.load() if rows is None else rows
+    return {sid for sid, row in rows.items()
+            if row.family == "bars" and sid in DEFAULT_FETCHERS and sources.permits(sid, "collect", rows)}
+
+
 def series(kind: str = "bars") -> list[tuple[str, str, Market]]:
     """`(coin_or_reference_id, source_id, market)` for every verified market on an approved source with a fetcher:
     universe coins for `bars`, the conversion references for `conversion`."""

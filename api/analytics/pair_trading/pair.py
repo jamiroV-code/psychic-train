@@ -97,7 +97,7 @@ def build_pair(long: str, short: str, anchor: str | None, tf: str | None, wl: fl
     nbars = anchors.check(resolved, now)
     key = ("pair", long, short, lrow.coin_id, srow.coin_id, resolved.requested, resolved.instant, resolved.tf,
            anchors.newest_close(resolved.tf, now), anchors.newest_close(INSET_TF, now), str(cache.cache_root()),
-           str(identity.path()), str(sources.path()))
+           identity.registry_stamp(), str(sources.path()))
     core: _Core = cached(key, (resolved.tf, INSET_TF), lambda: _compute(resolved, nbars, lrow, srow, now))
     if core.r_long is None or core.r_short is None:
         frac = usd = Sourced[float](value=None, state=core.state, reason=core.reason)

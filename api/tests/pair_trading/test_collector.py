@@ -537,3 +537,19 @@ def test_a_missing_demo_key_is_checked_hourly_and_does_not_mask_errors(monkeypat
     doc = collector_heartbeat.read()
     assert doc["last_error"]["message"].startswith("bars-1m: sweep failed")
     assert doc["last_notice"]["message"].startswith("identity-probe-weekly: Demo key missing")
+
+
+def test_collected_sources_matches_the_series_predicate(monkeypatch, tmp_path):
+    from api.data.pair_trading import identity, sources
+
+    rows = sources.load()
+    cs = collector.collected_sources(rows)
+    assert "hyperliquid-perp" not in cs
+    for sid in cs:
+        assert sid in collector.DEFAULT_FETCHERS
+        assert rows[sid].family == "bars"
+        assert sources.permits(sid, "collect", rows)
+    # Every source id returned by series("bars") is in collected_sources()
+    for _cid, sid, _m in collector.series("bars"):
+        assert sid in cs
+

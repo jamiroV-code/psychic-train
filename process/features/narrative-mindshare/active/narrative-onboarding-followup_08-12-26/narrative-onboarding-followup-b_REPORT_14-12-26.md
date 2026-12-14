@@ -4,24 +4,35 @@
 `narrative-onboarding-followup-b` (Slice B: rolling probation, enrichment while watching, one card with Approve All, three tradeability venues, point-in-time record, enforce parity)
 
 ## 2. Outcome
-`partial` (WP0 complete, steps 1–4 done; WP1–WP7 pending)
+`partial` (WP0–WP1 complete, steps 1–14 done; WP2–WP7 pending)
 
 ## 3. Summary
 - Cloned `jamiroV-code/psychic-train` (`claude/narrative-onboarding-followup-b`) into an isolated workspace (`C:\Users\jamir\Documents\my_site-narrative-onboarding-b`) with `core.autocrlf=false`, leaving the owner's live checkout untouched.
 - Merged `origin/main` (`5d4b4b7e`) cleanly into `claude/narrative-onboarding-followup-b` (`5eeb0c4f`, no Touchpoints file changed since plan base `91eb1ed`) and installed web dependencies (`pnpm install --frozen-lockfile`).
 - Verified all Step 1 Touchpoints anchors and wrote `narrative-onboarding-followup-b_VALIDATE-CONTRACT_14-12-26.md` before any code edit.
 - Executed all five SPEC B8 baseline commands verbatim plus the Step 4 fixture inventory and gate (`57 passed`).
+- Completed WP1 (steps 5–14): `coin_metadata.json` & `pair_identity.json` contracts with 4 MB caps and pre-read invalid refusal; D20 one-alert-per-stat marker + `K.sweep_file_invalid`; `identity.load_registry(overlay=True)` merge + `registry_stamp()` across all 10 Pair Trading cache sites; shared `coin_class` order + OB-1 overlay exclusion; `collector.collected_sources()` and committed-only probe/seed readers.
 - Recorded pre-existing B8 #1 baseline anomalies (192 setup errors in `test_section_*`/`test_seed_section` from Monday `00:xx UTC` `anchor=week`, and 5 cross-directory failures in `test_snapshot_narrative.py` that pass `14 passed` standalone).
 
 ## 4. Files changed
 - `process/features/narrative-mindshare/active/narrative-onboarding-followup_08-12-26/narrative-onboarding-followup-b_VALIDATE-CONTRACT_14-12-26.md` (created)
 - `process/features/narrative-mindshare/active/narrative-onboarding-followup_08-12-26/narrative-onboarding-followup-b_REPORT_14-12-26.md` (created)
 - `process/features/narrative-mindshare/active/narrative-onboarding-followup_08-12-26/narrative-onboarding-followup-b_PLAN_13-12-26.md` (`Last completed step` line only)
+- **WP1:**
+  - `api/data/attention/llm_onboarding_overlay.py`, `api/data/attention/llm_onboarding_record.py`, `api/data/attention/llm_onboarding_run.py`, `api/data/attention/coin_class.py`
+  - `api/data/pair_trading/identity.py`, `api/data/pair_trading/collector.py`
+  - `api/analytics/pair_trading/{screen,timeline_index,activity,pair_context,conditions,co_movement,pair}.py`
+  - `api/analytics/attention/{discovery,universe_classes}.py`
+  - `api/scripts/refresh_attention.py`, `api/scripts/pair_trading_identity_probe.py`, `api/scripts/pair_trading_seed/{universe,screen,collection,pair}.py`
+  - `api/tests/data/attention/{test_llm_onboarding_files.py,test_llm_onboarding_apply.py,test_llm_onboarding_bot_loop.py,test_coin_class.py,test_llm_onboarding_run.py}`
+  - `api/tests/pair_trading/{test_identity_overlay.py,test_collector.py,test_identity_probe.py,test_seed_universe.py}`
+  - `api/tests/analytics/attention/test_universe_classes.py`
 
 ## 5. Commits
 - Branch: `claude/narrative-onboarding-followup-b`
 - `5eeb0c4f` — Merge `origin/main` (`5d4b4b7e`) into `claude/narrative-onboarding-followup-b`
-- *(WP0 commit pending immediately after this report write)*
+- `db9bc93c` — WP0 baseline, validate contract, and initial report
+- *(WP1 commit pending immediately after this report update)*
 
 ## 6. Tests run
 | Command | Result | UTC Timestamp | Commit SHA |
@@ -33,6 +44,12 @@
 | `pnpm --filter web exec tsc --noEmit` (Step 3 B8 #5 baseline) | exit 0 | 2026-12-13T23:51:25Z | `5eeb0c4f` |
 | `uv run --project api --frozen python -m pytest api/tests/data/attention api/tests/analytics/attention api/tests/analytics/narrative api/tests/pair_trading api/tests/scripts api/tests/data/test_telegram_notifier.py -q` (Step 3 B8 #1 baseline) | `5892 passed, 5 failed, 21 skipped, 9 deselected, 192 errors in 2027.07s` (pre-existing baseline; see §8) | 2026-12-14T00:25:40Z | `5eeb0c4f` |
 | `uv run --project api --frozen python -m pytest api/tests/scripts/test_snapshot_narrative.py -q` (baseline isolation check) | `14 passed in 5.94s` | 2026-12-14T00:26:15Z | `5eeb0c4f` |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention/test_llm_onboarding_files.py api/tests/data/attention/test_llm_onboarding_overlay.py api/tests/data/attention/test_llm_onboarding_apply.py -q` (Step 6 gate) | `40 passed in 55.69s` | 2026-12-14T00:28:54Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention/test_llm_onboarding_files.py api/tests/data/attention/test_llm_onboarding_bot_loop.py api/tests/data/attention/test_llm_onboarding_record.py api/tests/data/attention/test_llm_onboarding_branch_guard.py api/tests/data/attention/test_llm_onboarding_run.py -q` (Step 7 gate) | `101 passed in 8.08s` | 2026-12-14T00:29:36Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/pair_trading/test_identity_overlay.py api/tests/pair_trading/test_identity.py api/tests/pair_trading/test_collector.py -q` (Step 9 gate) | `50 passed in 90.60s` | 2026-12-14T00:32:07Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/data/attention/test_coin_class.py api/tests/analytics/attention api/tests/data/attention/test_llm_onboarding_run.py -q` (Step 12 gate) | `622 passed in 98.03s` | 2026-12-14T00:36:22Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/tooling_guards/test_freshness_coverage_guards.py api/tests/tooling_guards/test_no_github_data_jobs.py api/tests/deploy/test_deploy_config_shape.py api/tests/deploy/test_deploy_r12_guards_shape.py api/tests/deploy/test_llm_deploy_shape.py -q` (Step 14 guards) | `76 passed in 18.15s` | 2026-12-14T00:39:12Z | working tree |
+| WP1 combined gate (`test_llm_onboarding_{files,overlay,apply,record,branch_guard,run,bot_loop}.py`, `test_coin_class.py`, `test_universe_classes.py`, and all non-section `api/tests/pair_trading/test_*.py`) | `1961 passed, 1 skipped, 9 deselected in 997.21s` | 2026-12-14T00:55:53Z | working tree |
 
 ## 7. Tests NOT run
 - Full `api/` suite (`uv run --project api --frozen python -m pytest api/ -q`): budgeted once at Step 61 before marking the PR ready.
