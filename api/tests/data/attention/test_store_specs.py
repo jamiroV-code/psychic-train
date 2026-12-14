@@ -40,7 +40,7 @@ def test_derived_known_lag_days_equals_todays_dict():
     from api.data.attention import registry
 
     assert hasattr(registry, "STORE_SPECS")
-    assert registry.KNOWN_LAG_DAYS == {"reddit_live_browser": 1, "reddit_live_gql": 1}
+    assert registry.KNOWN_LAG_DAYS == {"reddit_live_browser": 1, "reddit_live_gql": 1, "close_1d": 1}
     assert registry.DEFAULT_KNOWN_LAG_DAYS == 1
 
 

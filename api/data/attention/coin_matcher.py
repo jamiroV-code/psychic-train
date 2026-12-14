@@ -32,7 +32,7 @@ COMMON_WORDS: frozenset[str] = frozenset({
 })
 
 CRYPTO_CONTEXT: tuple[str, ...] = (
-    "crypto", "token", "coin", "defi", "blockchain", "altcoin", "bullish", "bearish",
+    "crypto", "token", "coin", "defi", "blockchain", "altcoin",
     "airdrop", "staking", "perp", "spot", "binance", "bybit", "coinbase", "hyperliquid",
     "dex", "swap", "wallet", "onchain", "marketcap", "ticker", "hodl",
     "breakout", "trading",

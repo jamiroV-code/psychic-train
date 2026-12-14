@@ -18,7 +18,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[3]
 DEPLOY = REPO / "deploy"
 SOURCE_SETS = {"default", "categories", "xsearch", "exchange_volume", "hyperliquid_volume", "trends",
-               "classify,resolve_wiki,resolve_trends", "venue_lists", "enrichment", "pit", "reddit"}
+               "classify,resolve_wiki,resolve_trends", "venue_lists", "enrichment", "pit", "close_archive", "reddit"}
 
 
 def _code(name: str) -> str:
@@ -231,7 +231,7 @@ def test_switch_on_without_keys_alerts_and_keys_resolve_it(tmp_path):
 
 def test_every_new_step_is_non_fatal_and_frozen():
     code = _code("run-attention-refresh.ps1")
-    for name in ("venue_lists", "enrichment", "pit"):
+    for name in ("venue_lists", "enrichment", "pit", "close_archive"):
         matches = [ln for ln in code.splitlines() if re.search(rf"Name\s*=\s*'{name}'", ln)]
         assert len(matches) == 1, name
         ln = matches[0]
@@ -239,6 +239,7 @@ def test_every_new_step_is_non_fatal_and_frozen():
     assert code.index("Name = 'onboarding'") < code.index("Name = 'venue_lists'")
     assert code.index("Name = 'venue_lists'") < code.index("Name = 'enrichment'")
     assert code.index("Name = 'enrichment'") < code.index("Name = 'pit'")
+    assert code.index("Name = 'pit'") < code.index("Name = 'close_archive'")
 
 
 def test_demo_key_is_taken_out_of_the_task_environment_first():

@@ -57,6 +57,7 @@ $steps = @(
     @{ Name = 'venue_lists';        Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'venue_lists') },
     @{ Name = 'enrichment';         Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'enrichment') },
     @{ Name = 'pit';                Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'pit') },
+    @{ Name = 'close_archive';      Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'close_archive') },
     @{ Name = 'reddit';             Fatal = $false; Gate = 'reddit'; Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'reddit') }
 )
 $stepLogDir = Join-Path $script:MySiteLogDir 'attention-refresh-steps'
