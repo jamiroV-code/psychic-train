@@ -524,7 +524,7 @@ Single-key shortcuts are off while a text field or dialog has focus. The key lis
 ### 8.8 Hand-off to the quant platform
 
 - **"Open in quant workspace"** passes the pair's Step 1 series ids, range and `asof` to the Step 2 catalog (`/api/catalog/series`, `POST /api/catalog/query`) and, once Step 5 exists, prefills a backtest config. Each control appears only when its route answers 200 (feature detection at load), so nothing points at something unbuilt. That is the same rule as `views.ts`.
-- Until then, the export is the hand-off. Its manifest already maps to the lakehouse's `event_ts_utc` and `knowledge_ts_utc` (frozen 4.6).
+- Until then, the export is the hand-off. Its manifest already maps to the lakehouse's `event_ts_utc` and leaves `knowledge_ts_utc` to the ingest run (frozen 4.6, FZ-5).
 - Banded transforms (`robust_z` ±2/±3, `pct_rank` 10/90), lead-lag diagnostics (`ccf_prewhitened`), change-point detectors and inference stay there, under that platform's rules (U-C3).
 
 ### 8.9 Left to quant Steps 3 and 4

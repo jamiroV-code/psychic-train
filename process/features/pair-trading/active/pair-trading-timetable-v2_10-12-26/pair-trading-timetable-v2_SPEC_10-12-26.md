@@ -31,6 +31,7 @@ Approved as the frozen SPEC: Q1 to Q12, TT-1 to TT-77, Slices 1a and 1b through 
 | FZ-2 | Patch: `z_fit` added to the context tile cache key, so switching `same` and `prior` can never serve the wrong cached tile | 10.2 | Applied |
 | FZ-3 | **Carry into Slice 2 PLAN:** centred `sliding_window_view` moments with NaN-aware reductions (`nanmean` / `nansum` over paired bars, a paired `valid_count ≥ 0.8 × L` per window, `ddof = 1` on the valid count), so an isolated missing bar neither zeroes a window nor spreads NaN across the next L bars | 5.1 | Note for PLAN |
 | FZ-4 | **Carry into RESEARCH:** check whether `load_supply(coin, now)` gives point-in-time circulating supply for `asof`. If it holds only current supply, historical `size_pct` under `asof` gets a closed reason code, never today's figure. Pre-check at freeze: it takes the newest archived `coingecko-supply` snapshot dated on or before `now` (`unlock_measures.py:152`) and returns `unavailable-input` "no archived supply snapshot" before the first one (`:158`), so it looks point-in-time within the archive. RESEARCH confirms the archive's first date and coverage on owner data | 4.5, 5.3.1 | Note for RESEARCH |
+| FZ-5 | Sync 14-12-26 with quant Step 1 r5 (owner standing rule: Pair Trading changes keep the quant specs in step): a bar's lakehouse event time is its open, and the export leaves the knowledge time, quality flag and source version to the ingest run | 4.6, Appendix A, Appendix D | Applied |
 
 ### R.1 Revision 2.1 (owner, 21:47): lock-ready fixes and decisions
 
@@ -360,7 +361,7 @@ The read model applies it as a mask on the slice (10.2). The export honours the 
 
 ### 4.6 Mapping to the quant lakehouse
 
-The quant platform's Step 1 lakehouse stores `(series_id, event_ts_utc, knowledge_ts_utc, value, quality_flag, source_version)` and rejects `event_ts_utc > knowledge_ts_utc` (Step 1 spec, rule W4). The export therefore writes an event as an announcement record: `event_ts_utc = knowledge_ts_utc = known_at`, with `effective_at` as a value column. Bars map as `event_ts_utc = ts_close_utc`, `knowledge_ts_utc = ts_close_utc` (or the fetch time when known; `source_version` = the bar source id).
+The quant platform's Step 1 lakehouse stores `(series_id, event_ts_utc, knowledge_ts_utc, value, quality_flag, source_version)` and rejects `event_ts_utc > knowledge_ts_utc` (Step 1 spec, rule W4). The export keeps its own column names, and its `manifest.json` states the mapping. An event maps as an announcement record: `event_ts_utc = known_at`, with `effective_at` as a value column. A bar maps as `event_ts_utc = ts_open_utc` (Step 1: a bar's event time is its open), with `ts_close_utc` kept as the earliest moment its value could be known. The export sets no `knowledge_ts_utc`, `quality_flag` or `source_version`: a lake ingest assigns them (its own commit time, never a fetch time or file mtime; Step 1 W4 to W6), so `event_ts_utc` never exceeds the knowledge time. *(FZ-5, 14-12-26: aligned with Step 1 r5. This paragraph earlier mapped a bar to its close and set the knowledge time in the export.)*
 
 ---
 
@@ -1021,7 +1022,7 @@ Order (Q7): 1a, 1b, then 2 through 7. Slices 2 to 5 depend on 1a and 1b; slice 6
 | No-verdict words incl. "score", "signal", "pressure", "overhang", "decoupl", "strong", "weak" | `api/tests/pair_trading/no_verdict.py:27-30, 106` |
 | Guard bans raw `.to_parquet(` and `os.replace(` outside `cache.py` | `test_freshness_coverage_guards.py:11, 264-268` |
 | `pyarrow>=17.0`, `duckdb>=1.0`, `pandas>=2.2`, `numpy>=1.26` | `api/pyproject.toml` |
-| Lakehouse rows `(series_id, event_ts_utc, knowledge_ts_utc, …)`; `event_ts_utc > knowledge_ts_utc` rejected | project file `quant-platform-step1_09-12-26/step-01-bitemporal-lakehouse-spec.md` |
+| Lakehouse rows `(series_id, event_ts_utc, knowledge_ts_utc, …)`; `event_ts_utc > knowledge_ts_utc` rejected; a bar's event time is its open; the ingest run sets the knowledge time (W4 to W6, r5) | project file `quant-platform-step1_09-12-26/step-01-bitemporal-lakehouse-spec.md` |
 | Leg inks and plot grounds | `chart-ink.test.ts:72-73`; `globals.css:89, 173` |
 | Phase 06 measures use one price input per coin, loaded at `now`, for every event | `supply.py:121-122, 140`; `unlock_measures.py:177-182` |
 | Headline store prunes items whose `first_seen_at` is older than 90 days | `headline_store.py:18, 188-194` |
@@ -1062,6 +1063,6 @@ Anchor-bounded clustering at 960 px: 220 / 48 / 18 raw points give 33 / 22 / 10 
 | Days of 30d ADV | `unlock_days_of_adv` (Phase 06 `usd_vs_average_daily_volume`, point-in-time) | Reuse; Phase 06's stored figure has look-ahead (5.3.1) |
 | Event study mode | Event-aligned view | Plain |
 | Confluence markers | Multi-family spans | Counts families, no strength |
-| `effective_at`, `known_at` | Same; exported as `event_ts_utc`, `knowledge_ts_utc` (4.6) | Lakehouse compatibility |
+| `effective_at`, `known_at` | Same; `known_at` maps to `event_ts_utc`, `effective_at` stays a value column, and the ingest sets `knowledge_ts_utc` (4.6, FZ-5) | Lakehouse compatibility |
 | `align_by` | `align_by` (`effective_at`, `known_at`, `announced_at`), "aligned by effective / known / announced time" | Plain |
 | pair orientation | `orient` (`long_minus_short`, `event_leg_minus_other`), "long minus short" / "event leg minus other" | Plain |

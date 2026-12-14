@@ -164,6 +164,22 @@ def test_only_row_and_the_query_bits_change_with_scope_legs_tier_and_span(world)
                for st in (variants[0]["stubs"],) for k in range(len(st["id"])))
 
 
+def test_per_tier_inside_bits_do_not_depend_on_the_requested_tier(world):
+    """D2-4, TT-25 (server): an instant event strictly inside a bar carries that tier's bit in every response, so a
+    tier change needs no stubs request; `inside_bar` (2) keeps the requested tier's meaning."""
+    tiers = {tf: _payload(world, tf=tf)["stubs"] for tf in ("1h", "4h", "1d")}
+    for tf, s in tiers.items():
+        i = s["id"].index("both")                                       # 09:30: inside its 1h, 4h and 1d bar
+        assert s["flags"][i] & STUB_FLAGS["inside_1h"] and s["flags"][i] & STUB_FLAGS["inside_4h"]
+        assert s["flags"][i] & STUB_FLAGS["inside_1d"]
+        j = s["id"].index("pepe-l")                                     # on the hour
+        assert not s["flags"][j] & STUB_FLAGS["inside_1h"]
+    for k, start in enumerate(tiers["1h"]["start_ms"]):
+        if tiers["1h"]["prec"][k] == 0:
+            for tier, ms in (("1h", 3_600_000), ("4h", 14_400_000), ("1d", 86_400_000)):
+                assert bool(tiers["1h"]["flags"][k] & STUB_FLAGS[f"inside_{tier}"]) == (start % ms != 0)
+
+
 def test_stub_sizes_follow_asof(world):
     live = _payload(world)["stubs"]
     past = _payload(world, asof="2026-12-01T00:00:00Z", asof_ms=w.ms("2026-12-01T00:00:00Z"))["stubs"]

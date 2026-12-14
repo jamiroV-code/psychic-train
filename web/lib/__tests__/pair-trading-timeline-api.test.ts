@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getTimeline, getTimelineEvents, getTimelineLedger } from "@/lib/api/pair-trading/timeline";
+import { getTimeline, getTimelineContext, getTimelineEvents, getTimelineLedger } from "@/lib/api/pair-trading/timeline";
 
 function respond(body: unknown = {}) {
   const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify(body), { status: 200 }));
@@ -58,5 +58,37 @@ describe("Timetable v2 clients", () => {
     const u = query(fetchMock);
     expect(u.pathname).toBe("/api/pair-trading/timeline/ledger");
     expect(Object.fromEntries(u.searchParams)).toEqual({ long: "FIL", short: "POL", sort: "date", dir: "asc", page: "3" });
+  });
+
+  it("asof rides on the stubs, ledger and detail requests only when set (T2-6)", async () => {
+    let fetchMock = respond({ items: [], missing_ids: [] });
+    await getTimeline({ long: "FIL", short: "POL", asof: "2026-10-01T00:00:00Z" });
+    expect(query(fetchMock).searchParams.get("asof")).toBe("2026-10-01T00:00:00Z");
+    fetchMock = respond({ items: [], missing_ids: [] });
+    await getTimelineEvents(["a"], undefined, "2026-10-01T00:00:00Z");
+    expect(query(fetchMock).searchParams.get("asof")).toBe("2026-10-01T00:00:00Z");
+    fetchMock = respond();
+    await getTimelineLedger({ asof: "2026-10-01T00:00:00Z" }, 1);
+    expect(query(fetchMock).searchParams.get("asof")).toBe("2026-10-01T00:00:00Z");
+    fetchMock = respond();
+    await getTimeline({ asof: null });
+    expect(query(fetchMock).searchParams.has("asof")).toBe(false);
+  });
+
+  it("getTimelineContext asks one tile with its channels and leaves the defaults out", async () => {
+    let fetchMock = respond();
+    await getTimelineContext({ channels: ["pair-ratio", "corr"], tf: "1h", anchor: null, long: "FIL", short: "POL", z_l: 60, c_l: 20,
+                               hedge: "unit", z_fit: "same", asof: null }, "2026-W50");
+    let u = query(fetchMock);
+    expect(u.pathname).toBe("/api/pair-trading/timeline/context");
+    expect(Object.fromEntries(u.searchParams)).toEqual({ channels: "pair-ratio,corr", tf: "1h", tile: "2026-W50", long: "FIL",
+                                                         short: "POL" });
+    fetchMock = respond();
+    await getTimelineContext({ channels: ["spread-standardized"], tf: "4h", anchor: "2026-11-10T10:00Z", long: "FIL", short: null,
+                               z_l: 90, c_l: 60, hedge: "ols", z_fit: "prior", asof: "2026-11-20T00:00:00Z" }, "2026-11");
+    u = query(fetchMock);
+    expect(Object.fromEntries(u.searchParams)).toEqual({ channels: "spread-standardized", tf: "4h", tile: "2026-11",
+                                                         anchor: "2026-11-10T10:00Z", z_l: "90", c_l: "60", hedge: "ols", z_fit: "prior",
+                                                         asof: "2026-11-20T00:00:00Z" });
   });
 });

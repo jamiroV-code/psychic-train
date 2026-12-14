@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { CONDITIONS_FAILED, CONDITIONS_LOADING, TimelineSection } from "@/components/pair-trading/timeline/TimelineSection";
+import { CONTEXT_RETRY_MS, TimelineSection } from "@/components/pair-trading/timeline/TimelineSection";
 import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
 import { timeline, LISTING } from "./fixtures";
 import { eventsAnswer, ledgerAnswer, toV2 } from "./fixtures-v2";
+import { ANCHOR_ISO, contextAnswer } from "./context-fixtures";
 import type { TimelineQuery, TimelineResponse, TimelineResponseV2 } from "@/lib/types/pair-trading/timeline";
-import type { ConditionsResponse } from "@/lib/types/pair-trading/conditions";
+import type { ContextQuery, ContextSeriesResponse } from "@/lib/types/pair-trading/timeline-context";
 
 const nav = vi.hoisted(() => ({ query: "long=PEPE&short=SHIB" }));
 vi.mock("next/navigation", () => ({
@@ -16,19 +17,19 @@ vi.mock("next/navigation", () => ({
 
 interface Calls {
   timeline: TimelineQuery[];
-  events: string[][];
-  ledger: number[];
-  conditions: (string | null)[];
+  events: { ids: string[]; asof: string | null | undefined }[];
+  ledger: { page: number; asof: string | null | undefined }[];
+  context: { q: ContextQuery; tile: string }[];
 }
 let calls: Calls;
 let replace: MockInstance<History["replaceState"]>;
 
-function mount({ v1 = timeline(), data, ctx = null, reduced = false, pageSize = 100, conditionsImpl }: {
-  v1?: TimelineResponse; data?: TimelineResponseV2; ctx?: ConditionsResponse | null; reduced?: boolean; pageSize?: number;
-  conditionsImpl?: (call: number) => Promise<ConditionsResponse>;
+function mount({ v1 = timeline(), data, reduced = false, pageSize = 100, contextImpl }: {
+  v1?: TimelineResponse; data?: TimelineResponseV2; reduced?: boolean; pageSize?: number;
+  contextImpl?: (q: ContextQuery, tile: string, call: number) => Promise<ContextSeriesResponse>;
 } = {}) {
   const v2 = data ?? toV2(v1);
-  calls = { timeline: [], events: [], ledger: [], conditions: [] };
+  calls = { timeline: [], events: [], ledger: [], context: [] };
   window.matchMedia = vi.fn().mockImplementation((q: string) => ({
     matches: reduced && q.includes("reduce"), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn(),
     addListener: vi.fn(), removeListener: vi.fn(), onchange: null, dispatchEvent: vi.fn(),
@@ -36,35 +37,21 @@ function mount({ v1 = timeline(), data, ctx = null, reduced = false, pageSize = 
   return render(
     <TimelineSection
       fetchTimeline={(q) => { calls.timeline.push(q); return Promise.resolve(v2); }}
-      fetchEvents={(ids) => { calls.events.push([...ids]); return Promise.resolve(eventsAnswer(v1, ids)); }}
-      fetchLedger={(_q, page) => { calls.ledger.push(page); return Promise.resolve(ledgerAnswer(v2, page, pageSize)); }}
-      fetchConditions={(tf) => {
-        calls.conditions.push(tf);
-        if (conditionsImpl) return conditionsImpl(calls.conditions.length);
-        return ctx ? Promise.resolve(ctx) : Promise.reject(new Error("no figures"));
+      fetchEvents={(ids, _s, asof) => { calls.events.push({ ids: [...ids], asof }); return Promise.resolve(eventsAnswer(v1, ids)); }}
+      fetchLedger={(q, page) => { calls.ledger.push({ page, asof: q.asof }); return Promise.resolve(ledgerAnswer(v2, page, pageSize)); }}
+      fetchContext={(q, tile) => {
+        calls.context.push({ q, tile });
+        return contextImpl ? contextImpl(q, tile, calls.context.length) : Promise.resolve(contextAnswer(q, tile));
       }}
     />,
   );
 }
 
-function conditionsFixture(): ConditionsResponse {
-  return {
-    tf: "1d", btc_vs_average: [{ interval: "1d", length: 200, bars_used: 200,
-      close: { value: 1, state: "ok", reason: "", prov: null, unavailable_since: null },
-      average: { value: 1, state: "ok", reason: "", prov: null, unavailable_since: null },
-      distance_pct: { value: 3.85, state: "ok", reason: "", prov: null, unavailable_since: null },
-      bar_time: "2026-12-09T00:00:00Z", window: { interval: "1d", bars: 200, start: "2026-05-23T00:00:00Z", end: "2026-12-09T00:00:00Z" } }],
-    share_above_average: { share: { value: 54.5, state: "ok", reason: "", prov: null, unavailable_since: null }, above: 6,
-      computable: 11, left_out: 0, length: 200, coins: { used: 11, left_out: 0, left_out_states: {}, total: 11 },
-      window: { interval: "1d", bars: 200, start: "2026-05-23T00:00:00Z", end: "2026-12-09T00:00:00Z" } },
-    generated_at: "2026-12-09T12:00:00Z",
-  } as unknown as ConditionsResponse;
-}
-
 const windowText = () => screen.getByTestId("pt-tl-window").textContent;
 const mark = (id: string) => screen.getByTestId(`pt-tl-mark-${id}`);
 const lastUrl = () => String(replace.mock.calls.at(-1)?.[2]);
-const requests = () => calls.timeline.length + calls.events.length + calls.ledger.length + calls.conditions.length;
+const requests = () => calls.timeline.length + calls.events.length + calls.ledger.length + calls.context.length;
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
 beforeEach(() => {
   nav.query = "long=PEPE&short=SHIB";
@@ -77,17 +64,19 @@ afterEach(() => {
 });
 
 describe("Timeline view", () => {
-  it("draws four lanes in order, legs pinned first in each, one sub-row per coin", async () => {
+  it("draws L1, L1b and the three event lanes in order, legs pinned first in each, one sub-row per coin", async () => {
     mount();
     await screen.findByTestId("pt-tl-lanes");
     const lanes = screen.getAllByTestId(/^pt-tl-lane-(conditions|headlines|governance|supply)$/);
-    expect(lanes.map((l) => l.dataset.lane)).toEqual(["conditions", "headlines", "governance", "supply"]);
+    expect(lanes.map((l) => l.dataset.lane)).toEqual(["headlines", "governance", "supply"]);
+    expect(screen.getByTestId("pt-tl-l1")).toBeInTheDocument();
+    expect(screen.getByTestId("pt-tl-l1b")).toBeInTheDocument();
     const head = within(screen.getByTestId("pt-tl-lane-headlines")).getAllByTestId(/^pt-tl-row-[a-z]+:/);
     expect(head.map((r) => r.dataset.label)).toEqual(["PEPE", "SHIB", "AAVE", "market-wide · Bybit announcements"]);
     expect(head.slice(0, 2).map((r) => r.dataset.pinned)).toEqual(["long", "short"]);
     const supply = within(screen.getByTestId("pt-tl-lane-supply")).getAllByTestId(/^pt-tl-row-[a-z]+:/);
     expect(supply.map((r) => r.dataset.label)).toEqual(["PEPE", "SHIB", "AAVE", "SUI"]);
-    expect(calls.timeline[0]).toEqual({ long: "PEPE", short: "SHIB", narr: [] });
+    expect(calls.timeline[0]).toEqual({ long: "PEPE", short: "SHIB", narr: [], asof: null });
   });
 
   it("tells kinds apart by shape and date basis by outline, prints sizes, spans and revisions", async () => {
@@ -156,7 +145,7 @@ describe("Timeline view", () => {
     window.matchMedia = vi.fn().mockImplementation((q: string) => ({ matches: false, media: q, addEventListener: vi.fn(),
       removeEventListener: vi.fn() }));
     render(<TimelineSection fetchTimeline={() => Promise.resolve(v2)} fetchLedger={(_q, p) => Promise.resolve(ledgerAnswer(v2, p))}
-                            fetchConditions={() => Promise.reject(new Error("x"))}
+                            fetchContext={(q, tile) => Promise.resolve(contextAnswer(q, tile))}
                             fetchEvents={(ids) => {
                               const answer = eventsAnswer(v1, ids.filter((id) => id !== "l-pepe"));
                               answer.missing_ids = ids.filter((id) => id === "l-pepe");
@@ -198,7 +187,7 @@ describe("Timeline view", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     await waitFor(() => expect(screen.getByTestId("pt-tl-ledger-page")).toHaveTextContent("page 2 of 3"));
     await waitFor(() => expect(screen.getAllByTestId(/^pt-tl-ledger-row-/).map((r) => r.dataset.id)).toEqual(ids.slice(4, 8)));
-    expect(calls.ledger).toEqual([1, 2]);
+    expect(calls.ledger.map((l) => l.page)).toEqual([1, 2]);
     expect(screen.getByRole("button", { name: "Previous page" })).not.toBeDisabled();
   });
 
@@ -261,29 +250,29 @@ describe("Timeline view", () => {
     mount();
     await screen.findByTestId("pt-tl-lanes");
     await screen.findByTestId("pt-tl-ledger-row-l-pepe");
-    await new Promise((r) => setTimeout(r, 0));
+    await settle();
     const before = requests();
     fireEvent.click(screen.getByRole("button", { name: "governance" }));
     expect(screen.queryByTestId("pt-tl-lane-governance")).toBeNull();
     expect(screen.queryByTestId("pt-tl-ledger-row-v1")).toBeNull();
-    await waitFor(() => expect(lastUrl()).toContain("tl_lanes=conditions%2Cheadlines%2Csupply"));
+    await waitFor(() => expect(lastUrl()).toContain("tl_lanes=l1%2Cl1b%2Cheadlines%2Csupply"));
     expect(requests()).toBe(before);
   });
 
-  it("no request on a pan or zoom inside the loaded range or on hover; the conditions figures once (T1b-6, T1b-9)", async () => {
+  it("no request on a pan or zoom inside the loaded tiles or on hover (T1b-6, T1b-9, T2-7)", async () => {
     mount();
     await screen.findByTestId("pt-tl-lanes");
     await screen.findByTestId("pt-tl-ledger-row-l-pepe");
-    await new Promise((r) => setTimeout(r, 0));
+    await settle();
     expect(calls.timeline).toHaveLength(1);
-    expect(calls.conditions).toEqual(["1d"]);
+    const tiles = calls.context.map((c) => c.tile);
+    expect(new Set(tiles).size).toBe(tiles.length);                 // each tile once
     const before = requests();
     fireEvent.click(screen.getByRole("button", { name: "Later" }));
     fireEvent.click(screen.getByRole("button", { name: "Earlier" }));
     fireEvent.pointerMove(screen.getByTestId("pt-tl-plot"), { clientX: 300 });
-    await new Promise((r) => setTimeout(r, 0));
+    await settle();
     expect(requests()).toBe(before);
-    expect(calls.conditions).toEqual(["1d"]);
     expect(calls.timeline).toHaveLength(1);
   });
 
@@ -317,58 +306,168 @@ describe("Timeline view", () => {
     expect(lanes.closest("[data-board-surface]")).toHaveAttribute("data-board-surface", "comparison");
   });
 
-  it("the conditions lane shows Phase 08 numbers at their own time and names what it does not carry (T1b-6)", async () => {
-    const ctx = conditionsFixture();
-    mount({ ctx });
-    const lane = await screen.findByTestId("pt-tl-lane-conditions");
-    const readout = await within(lane).findByTestId("pt-tl-conditions-readout");
-    expect(readout).toHaveTextContent("BTC vs 200-bar average (1d): +3.85%");
-    expect(readout).toHaveTextContent("share above own average: 54.5%");
-    expect(within(lane).getByTestId("pt-tl-gap")).toHaveTextContent("not covered: no history carried");
-  });
-
-  it("the conditions lane without its figures reads source unavailable", async () => {
-    const v1 = timeline();
-    v1.lanes[0] = { ...v1.lanes[0], state: "source-unavailable", reason: "source_unavailable" };
-    mount({ v1 });
-    const lane = await screen.findByTestId("pt-tl-lane-conditions");
-    expect(within(lane).getByTestId("pt-tl-gap")).toHaveTextContent("source unavailable");
-  });
-
-  it("the conditions lane reads loading while its request runs, not source unavailable", async () => {
-    mount({ conditionsImpl: () => new Promise<ConditionsResponse>(() => {}) });
-    const lane = await screen.findByTestId("pt-tl-lane-conditions");
-    expect(within(lane).getByTestId("pt-tl-gap")).toHaveTextContent(CONDITIONS_LOADING);
-    expect(within(lane).getByTestId("pt-tl-gap")).not.toHaveTextContent("source unavailable");
-  });
-
-  it("a failed conditions request is retried once after 5 s and its figures then show", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      mount({ conditionsImpl: (n) => (n === 1 ? Promise.reject(new Error("timed out")) : Promise.resolve(conditionsFixture())) });
-      const lane = await screen.findByTestId("pt-tl-lane-conditions");
-      await act(async () => { await Promise.resolve(); });
-      expect(calls.conditions).toEqual(["1d"]);
-      expect(within(lane).queryByTestId("pt-tl-conditions-readout")).toBeNull();
-      await act(async () => { vi.advanceTimersByTime(5_000); });
-      expect(calls.conditions).toEqual(["1d", "1d"]);
-      expect(await within(lane).findByTestId("pt-tl-conditions-readout")).toHaveTextContent("BTC vs 200-bar average (1d): +3.85%");
-    } finally {
-      vi.useRealTimers();
+  it("context tiles are calendar tiles at the window's tier, each carrying the L1 series and the L1b channels (D2-3, D2-15)", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    await settle();
+    expect(screen.getByTestId("pt-tl-tier")).toHaveTextContent("4h bars");          // 90 days: 4h (D2-13)
+    expect(calls.context.length).toBeGreaterThan(0);
+    for (const c of calls.context) {
+      expect(c.tile).toMatch(/^\d{4}-\d{2}$/);
+      expect(c.q).toMatchObject({ tf: "4h", channels: ["pair-ratio", "corr"], long: "PEPE", short: "SHIB", z_l: 60, c_l: 20, hedge: "unit",
+                                  z_fit: "same", anchor: null, asof: null });
     }
   });
 
-  it("two failed conditions requests name the failed request, never a source state", async () => {
+  it("an L1 or L1b toggle makes no request; a picker change asks for that channel's tiles once (T2-7)", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    await settle();
+    const before = requests();
+    fireEvent.click(screen.getByTestId("pt-tl-layer-l1"));
+    fireEvent.click(screen.getByTestId("pt-tl-layer-l1b"));
+    expect(screen.queryByTestId("pt-tl-l1")).toBeNull();
+    expect(screen.queryByTestId("pt-tl-l1b")).toBeNull();
+    fireEvent.click(screen.getByTestId("pt-tl-layer-l1"));
+    await settle();
+    expect(requests()).toBe(before);
+    const n = calls.context.length;
+    fireEvent.change(screen.getByTestId("pt-tl-ctx-series"), { target: { value: "spread-standardized" } });
+    await settle();
+    const asked = calls.context.slice(n);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(new Set(asked.map((c) => c.tile)).size).toBe(asked.length);
+    expect(asked.every((c) => c.q.channels[0] === "spread-standardized")).toBe(true);
+    await waitFor(() => expect(lastUrl()).toContain("tl_ctx=spread-standardized"));
+    expect(calls.timeline).toHaveLength(1);
+  });
+
+  it("the 60-day correlation window asks new tiles, never the stubs, and survives in the URL (D2-8)", async () => {
+    nav.query = "long=PEPE&short=SHIB&tl_c_l=60";
+    window.history.replaceState(null, "", `/pair-trading/timeline?${nav.query}`);
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    await settle();
+    expect(calls.context.length).toBeGreaterThan(0);
+    expect(calls.context.every((c) => c.q.c_l === 60)).toBe(true);
+    expect(screen.getByTestId("pt-tl-ctx-cl")).toHaveValue("60");
+    const n = calls.context.length;
+    fireEvent.change(screen.getByTestId("pt-tl-ctx-cl"), { target: { value: "20" } });
+    await settle();
+    const asked = calls.context.slice(n);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every((c) => c.q.c_l === 20)).toBe(true);
+    expect(calls.timeline).toHaveLength(1);
+    await waitFor(() => expect(lastUrl()).not.toContain("tl_c_l"));
+  });
+
+  it("a tier change asks only for that tier's tiles, never the stubs (T2-7, D2-4)", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    await settle();
+    const n = calls.context.length;
+    fireEvent.click(screen.getByRole("button", { name: "30D" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));            // 30 d -> 15 d -> about a week: 1h
+    await settle();
+    expect(screen.getByTestId("pt-tl-tier")).toHaveTextContent("1h bars");
+    const asked = calls.context.slice(n).filter((c) => c.q.tf === "1h");
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every((c) => /^\d{4}-W\d{2}$/.test(c.tile))).toBe(true);
+    expect(calls.timeline).toHaveLength(1);
+  });
+
+  it("tl_asof goes on every request, shows the banner and survives in the URL (T2-6, TT-26)", async () => {
+    nav.query = "long=PEPE&short=SHIB&tl_asof=2026-12-05T00:00:00Z";
+    window.history.replaceState(null, "", `/pair-trading/timeline?${nav.query}`);
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    await screen.findByTestId("pt-tl-ledger-row-l-pepe");
+    await settle();
+    expect(screen.getByTestId("pt-tl-asof-banner")).toHaveTextContent(
+      "As known on 2026-12-05 00:00 UTC. Events and values first seen later are hidden.");
+    expect(calls.timeline.every((q) => q.asof === "2026-12-05T00:00:00Z")).toBe(true);
+    expect(calls.ledger.every((l) => l.asof === "2026-12-05T00:00:00Z")).toBe(true);
+    expect(calls.events.length).toBeGreaterThan(0);
+    expect(calls.events.every((e) => e.asof === "2026-12-05T00:00:00Z")).toBe(true);
+    expect(calls.context.every((c) => c.q.asof === "2026-12-05T00:00:00Z")).toBe(true);
+    await waitFor(() => expect(lastUrl()).toContain("tl_asof=2026-12-05T00%3A00%3A00Z"));
+  });
+
+  it("live sends no asof anywhere; Live clears tl_asof (T2-6)", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-ledger-row-l-pepe");
+    await settle();
+    expect(screen.queryByTestId("pt-tl-asof-banner")).toBeNull();
+    expect(calls.timeline.every((q) => !q.asof)).toBe(true);
+    expect(calls.events.every((e) => !e.asof)).toBe(true);
+    expect(calls.context.every((c) => c.q.asof === null)).toBe(true);
+    fireEvent.change(screen.getByTestId("pt-tl-ctx-asof"), { target: { value: "2026-12-03T10:00" } });
+    fireEvent.click(screen.getByTestId("pt-tl-ctx-asof-set"));
+    await waitFor(() => expect(calls.timeline.at(-1)?.asof).toBe("2026-12-03T10:00:00Z"));
+    fireEvent.click(screen.getByTestId("pt-tl-ctx-live"));
+    await waitFor(() => expect(calls.timeline.at(-1)?.asof).toBeNull());
+    await waitFor(() => expect(lastUrl()).not.toContain("tl_asof"));
+  });
+
+  it("Anchor L1 here in the inspector writes tl_anchor at the event's t0 (TT-18, D2-11)", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    fireEvent.click(mark("l-pepe"));                                             // 2026-12-05 10:00 UTC
+    fireEvent.click(await screen.findByTestId("pt-tl-inspector-anchor"));
+    await waitFor(() => expect(lastUrl()).toContain("tl_anchor=2026-12-05T10%3A00Z"));
+    await waitFor(() => expect(calls.context.at(-1)?.q.anchor).toBe("2026-12-05T10:00Z"));
+  });
+
+  it("the twin table lists the window's bar closes with each drawn value or its phrase and the anchor row (TT-29)", async () => {
+    nav.query = "long=PEPE&short=SHIB&tl_from=2026-11-28&tl_to=2026-12-04";
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    await settle();
+    const table = screen.getByTestId("pt-tl-ctx-table");
+    expect(table.tagName).toBe("DETAILS");
+    expect(table).not.toHaveAttribute("open");
+    const rows = within(table).getAllByTestId("pt-tl-ctx-table-row");
+    expect(rows.length).toBeGreaterThan(20);
+    expect(rows.every((r) => Number(r.dataset.t) >= Date.parse("2026-11-28") && Number(r.dataset.t) <= Date.parse("2026-12-05"))).toBe(true);
+    expect(table).toHaveTextContent("not collected 2026-12-01 20:00 UTC to 2026-12-02 04:00 UTC");
+    expect(table).toHaveTextContent(`${ANCHOR_ISO.slice(0, 16).replace("T", " ")} UTC (anchor: opens of the bar starting here)`);
+  });
+
+  it("the overview draws the L1 sparkline over the loaded tiles with its gap hatched (TT-30)", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    await settle();
+    expect(screen.getByTestId("pt-tl-minimap-spark").getAttribute("d")).toMatch(/^M[\d.]+ [\d.]+L/);
+    expect(screen.getAllByTestId("pt-tl-minimap-gap").length).toBeGreaterThan(0);
+  });
+
+  it("the share series states today's coin list in its legend; corr names window, tier and return type (T2-15)", async () => {
+    nav.query = "long=PEPE&short=SHIB&tl_ctx=share-above-average";
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    await settle();
+    expect(screen.getByTestId("pt-tl-l1-note")).toHaveTextContent("today's coin list");
+    expect(screen.getByTestId("pt-tl-l1b-label-corr")).toHaveTextContent("20 d · 4h bars · simple returns");
+  });
+
+  it("a failed context tile is retried once after 5 s and loaded tiles stay (D2-10)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      mount({ conditionsImpl: () => Promise.reject(new Error("timed out")) });
-      const lane = await screen.findByTestId("pt-tl-lane-conditions");
+      const failed = new Set<string>();
+      mount({ contextImpl: (q, tile) => {
+        if (!failed.has(tile)) {
+          failed.add(tile);
+          return Promise.reject(new Error("timed out"));
+        }
+        return Promise.resolve(contextAnswer(q, tile));
+      } });
+      await screen.findByTestId("pt-tl-lanes");
       await act(async () => { await Promise.resolve(); });
-      await act(async () => { vi.advanceTimersByTime(5_000); });
-      await waitFor(() => expect(within(lane).getByTestId("pt-tl-gap")).toHaveTextContent(CONDITIONS_FAILED));
-      expect(calls.conditions).toEqual(["1d", "1d"]);
-      await act(async () => { vi.advanceTimersByTime(60_000); });
-      expect(calls.conditions).toEqual(["1d", "1d"]);
+      const first = calls.context.length;
+      await act(async () => { vi.advanceTimersByTime(CONTEXT_RETRY_MS); });
+      await waitFor(() => expect(calls.context.length).toBe(2 * first));
+      await waitFor(() => expect(screen.getByTestId("pt-tl-minimap-spark")).toBeInTheDocument());
     } finally {
       vi.useRealTimers();
     }
@@ -417,7 +516,7 @@ describe("Timeline view", () => {
 
   it("a failed request keeps a stated note, never an empty chart", async () => {
     render(<TimelineSection fetchTimeline={() => Promise.reject(new Error("API request failed"))}
-                            fetchConditions={() => Promise.reject(new Error("x"))} />);
+                            fetchContext={() => Promise.reject(new Error("x"))} />);
     expect(await screen.findByTestId("pt-tl-error")).toHaveTextContent("Timeline unavailable");
   });
 

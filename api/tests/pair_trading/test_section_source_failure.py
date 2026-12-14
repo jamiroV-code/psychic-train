@@ -35,8 +35,10 @@ CONFORM = {
     ("bybit-spot", r"^/api/pair-trading/universe\?.*\$\.coins\[\d+\]\.price_source$"),
     ("hyperliquid-perp", r"^/api/pair-trading/universe\?.*\$\.coins\[\d+\]\.price_source$"),
 }
-# Panel-level summaries that read the state of the areas below them (Phase 07 evidence chart health).
-SUMMARY = (r"^/api/pair-trading/evidence\?\S* \$\.chart_health\.",)
+# Panel-level summaries that read the state of the areas below them (Phase 07 evidence chart health; the Timetable
+# context tile's chart health, Slice 2).
+SUMMARY = (r"^/api/pair-trading/evidence\?\S* \$\.chart_health\.",
+           r"^/api/pair-trading/timeline/context\?\S* \$\.chart_health\.")
 REF_KEYS = ("source_id", "fx_source_id", "publisher_id", "venue_id")
 
 

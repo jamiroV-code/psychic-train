@@ -794,6 +794,15 @@ PAIR_TRADING_CLOSED_CODES: frozenset[str] = frozenset({
     "unexpected_format",
     "corrupt_telemetry",
     "unknown_error",
+    # Timetable v2 Slice 2 (frozen 7.4, PLAN D2-12): the context codes the `/timeline/context` series emit
+    "context_short_history",
+    "context_leg_unpriced",
+    "context_conversion_gap",
+    "context_not_collected",
+    "window_coverage_below_80pct",
+    "bars_not_retained",
+    "legs_not_chosen",
+    "zero_variance",
 })
 
 _PAIR_TRADING_COLLECTOR_SOURCES: tuple[str, ...] = (

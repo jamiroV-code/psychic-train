@@ -1,4 +1,5 @@
-"""`/timeline`, `/timeline/events`, `/timeline/ledger` and `/evidence` (Phase 07; Timetable v2 Slice 1a; contracts
+"""`/timeline`, `/timeline/events`, `/timeline/ledger`, `/timeline/context` and `/evidence` (Phase 07; Timetable v2
+Slices 1a and 2; contracts
 REF 10 row 07, 11.4; CR-P07-1; slice spec 4.10). No provider call in a request.
 
 `long`/`short` are symbols of the Pair Trading list (422 malformed, 404 not in an existing list; while the list itself
@@ -19,17 +20,18 @@ from datetime import date, datetime, timezone
 from typing import Literal
 
 import anyio
+import pandas as pd
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
 from api.analytics.pair_trading import evidence as evidence_analytics
 from api.analytics.pair_trading import timeline as timeline_analytics
-from api.analytics.pair_trading import timeline_index, timeline_select, timeline_wire
+from api.analytics.pair_trading import timeline_context, timeline_index, timeline_select, timeline_wire
 from api.analytics.pair_trading.anchors import AnchorError
 from api.data.pair_trading import universe as universe_data
 from api.middleware import server_timing
-from api.models.pair_trading.timeline import (EVENT_KINDS, EvidenceResponse, LedgerPage, TimelineEventsResponse,
-                                              TimelineResponseV2)
+from api.models.pair_trading.timeline import (EVENT_KINDS, ContextSeriesResponse, EvidenceResponse, LedgerPage,
+                                              TimelineEventsResponse, TimelineResponseV2)
 from api.routers.pair_trading.screen import SYMBOL_PATTERN
 
 router = APIRouter()
@@ -197,6 +199,51 @@ async def timeline_ledger(start: str | None = Query(None, max_length=10), end: s
     body = await _off_loop(lambda: timeline_wire.ledger_payload(
         snap, status, p, sort=sort, direction=dir, number=page, facets=wanted_facets, now=now,
         phase=server_timing.recorder()))
+    return Response(body, media_type=_JSON)
+
+
+@router.get("/timeline/context", response_model=ContextSeriesResponse)
+async def timeline_context_tile(channels: str = Query(..., min_length=1, max_length=400),
+                                tf: Literal["1h", "4h", "1d"] = Query(...),
+                                tile: str = Query(..., min_length=6, max_length=8),
+                                anchor: str | None = Query(None, max_length=40),
+                                long: str | None = Query(None, pattern=SYMBOL_PATTERN),
+                                short: str | None = Query(None, pattern=SYMBOL_PATTERN),
+                                z_l: int = Query(timeline_context.Z_DEFAULT_DAYS),
+                                c_l: int = Query(timeline_context.L1B_DEFAULT_DAYS),
+                                hedge: Literal["unit", "ols"] = Query("unit"),
+                                z_fit: Literal["same", "prior"] = Query("same"),
+                                asof: str | None = Query(None, max_length=40)) -> Response:
+    """One calendar tile of L1 and L1b context channels (Timetable v2 Slice 2, frozen 7.2): `channels` a comma list
+    of `ContextKey`s, `tile` an ISO week (1h), month (4h) or quarter (1d); `z_l` the spread window (20, 60, 90 days)
+    and `c_l` the corr and vol-ratio window (20 or 60 days). Bars are read from the store on a worker
+    thread and finished tiles are cached (D2-15). A reserved key (`perp-funding`, `perp-open-interest`), a tile of
+    another tier, a future anchor or a custom anchor after `asof` is a 422."""
+    if z_l not in timeline_context.Z_WINDOW_DAYS:        # an int Literal never matches a query string, so checked here
+        raise HTTPException(status_code=422, detail=f"z_l is one of {', '.join(map(str, timeline_context.Z_WINDOW_DAYS))} days")
+    if c_l not in timeline_context.L1B_WINDOW_DAYS:
+        raise HTTPException(status_code=422, detail=f"c_l is one of {', '.join(map(str, timeline_context.L1B_WINDOW_DAYS))} days")
+    snap, _ = await _snapshot()                          # the universe the stubs use, in memory: no file read on the loop
+    now = _now()
+    pu = snap.universe
+    long_id, short_id = _legs(pu, long, short)
+    legs = None if long is None or short is None or long_id is None or short_id is None else (
+        timeline_context.Leg(long, long_id), timeline_context.Leg(short, short_id))
+    asof_iso, _ = _asof(asof)
+    q = timeline_context.TileQuery(channels=tuple(_list(channels)), tf=tf, tile=tile, anchor=anchor, legs=legs,
+                                   z_l=z_l, c_l=c_l, hedge=hedge, z_fit=z_fit,
+                                   asof=None if asof_iso is None else pd.Timestamp(asof_iso))
+    phase = server_timing.recorder()
+
+    def build() -> bytes:                       # the fixed `Server-Timing` names (CR-1a-7): compute is `slice`
+        with phase("slice"):
+            resp = timeline_context.build_context_tile(q, now, universe=pu)
+        with phase("ser"):
+            return resp.model_dump_json().encode()
+    try:
+        body = await anyio.to_thread.run_sync(build)
+    except (AnchorError, timeline_context.ContextInputError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     return Response(body, media_type=_JSON)
 
 

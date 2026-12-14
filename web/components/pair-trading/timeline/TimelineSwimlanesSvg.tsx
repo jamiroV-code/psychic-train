@@ -8,7 +8,6 @@ import { Timetable, type OpenTarget } from "@/components/pair-trading/timeline/T
 import { lanesFromV1 } from "@/components/pair-trading/timeline/stubs";
 import type { Win } from "@/components/pair-trading/timeline/layout";
 import type { LaneModel } from "@/components/pair-trading/timeline/types";
-import type { ConditionsResponse } from "@/lib/types/pair-trading/conditions";
 
 export type { OpenTarget };
 
@@ -20,7 +19,6 @@ export interface TimelineSwimlanesSvgProps {
   today: number;
   selectedId: string | null;
   onOpen: (target: OpenTarget, trigger: HTMLElement) => void;
-  conditions?: ConditionsResponse | null;
   compact?: boolean;
   labelWidth?: number;
 }
