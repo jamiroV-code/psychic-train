@@ -6,6 +6,7 @@ this folder mirrors them as of 14-12-26.
 
 | Document | What it is | Step branch |
 |---|---|---|
+| `quant-upgrade-handover_14-12-26.md` | **Start here.** Handover: step order, where every file lives, decisions, open items, standing rules | cross-step (all) |
 | `governance-d39-d42-draft.md` | Governance D-39..D-42, D-44 (momentum, approved 14-12-26), Pair Trading sync | cross-step (all) |
 | `narrative-sync_14-12-26.md` | Narrative slice A/B sync summary across the step specs | cross-step (all) |
 | `momentum-factor_SPEC_14-12-26.md` | Momentum factor spec r1.2 (validated; Q2–Q9 decided; addenda in Steps 1, 2, 5, 6, 7, 8, 9) | `claude/momentum-factor-spec` + all |
