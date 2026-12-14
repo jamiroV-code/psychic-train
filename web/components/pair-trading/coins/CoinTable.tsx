@@ -10,6 +10,9 @@ import { SinceAnchorCell, sinceAnchorValues } from "@/components/pair-trading/sc
 import { useScreen } from "@/components/pair-trading/screen/ScreenProvider";
 import { btcVolLine, cmColumns, cmFootnotes } from "@/components/pair-trading/co-movement/CoMoveColumns";
 import { useCoMove } from "@/components/pair-trading/co-movement/CoMoveProvider";
+import { BlockFailed, BlockLoading, NotLoaded, serverWords } from "@/components/pair-trading/shared/BlockState";
+import { legEdgeClass } from "@/components/pair-trading/shared/LegEdge";
+import { useKeyBinding } from "@/components/pair-trading/shared/SectionKeys";
 import { brushFilter, cmCaption } from "@/lib/pair-trading/co-movement";
 import { sortByValue } from "@/lib/pair-trading/screen-lines";
 import { PT_INK, PT_ON_INK } from "@/lib/pair-trading/chart-ink";
@@ -82,9 +85,22 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
     [data, filter.active],
   );
 
+  // `l` and `s` on a focused coin row set it as the long or the short leg, as its Long and Short buttons do.
+  const chooseFromRow = (leg: "long" | "short") => (e: KeyboardEvent) => {
+    const row = e.target instanceof Element ? e.target.closest<HTMLElement>("tr[data-pt-symbol]") : null;
+    const symbol = row?.dataset.ptSymbol;
+    if (!symbol) return false;
+    const other = leg === "long" ? "short" : "long";
+    update({ [leg]: symbol, [other]: selection[other] === symbol ? null : selection[other] });
+  };
+  useKeyBinding({ keys: "l", label: "Set the focused coin row as the long leg", run: chooseFromRow("long") });
+  useKeyBinding({ keys: "s", label: "Set the focused coin row as the short leg", run: chooseFromRow("short") });
+
   if (!data) {
-    if (error) return <p data-testid="pt-api-error">The coin list could not be loaded: {error}</p>;
-    return <p>{loading ? "Loading the coin list…" : "No list."}</p>;
+    if (error) {
+      return <BlockFailed block="The coin list" error={error} at={failedAt ?? Date.now()} onRetry={reload} testId="pt-api-error" />;
+    }
+    return loading ? <BlockLoading block="The coin list" rows={6} testId="pt-coin-list-loading" /> : <p>No list.</p>;
   }
 
   const toggle = (id: string) =>
@@ -106,9 +122,8 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
   return (
     <section aria-label="Coin list" data-testid="pt-coin-list" className="pt-coin-list">
       {error && (
-        <p role="status" data-testid="pt-api-error" className="pt-meta">
-          Refresh failed at {formatWhen(failedAt)}: {error}. Showing the list loaded at {formatWhen(data.generated_at)}.
-        </p>
+        <BlockFailed block="The coin list" error={error} at={failedAt ?? Date.now()} onRetry={reload}
+                     shownLoadedAt={data.generated_at} testId="pt-api-error" />
       )}
       <div className="pt-narratives">
         <span className="pt-narratives__label">Narratives:</span>
@@ -175,12 +190,12 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
             : "BTC series unavailable for co-movement"} · <span data-testid="pt-btc-vol">{btcVolLine(cmData)}</span>
         </p>
       )}
-      {coMove?.error && (
-        <p role="status" data-testid="pt-cm-list-error" className="pt-meta">
-          Co-movement could not be loaded at {formatWhen(coMove.failedAt)}: {coMove.error.replace(/^.*-> \d{3}: /, "")}
-          {cmData ? ` Showing the values loaded at ${formatWhen(cmData.generated_at)}.` : ""}
-        </p>
-      )}
+      {coMove?.error && (serverWords(coMove.error) ? (
+        <p role="status" data-testid="pt-cm-list-error" className="pt-meta">{serverWords(coMove.error)}</p>
+      ) : (
+        <BlockFailed block="Co-movement" error={coMove.error} at={coMove.failedAt ?? Date.now()} onRetry={coMove.reload}
+                     shownLoadedAt={cmData?.generated_at ?? null} testId="pt-cm-list-error" />
+      ))}
       {brushed && (
         <p data-testid="pt-brush-note" className="pt-meta">
           Showing the {inBrush.length} coins inside the brushed rectangle.{" "}
@@ -226,8 +241,9 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
         </thead>
         <tbody>
           {rows.map((c) => (
-            <tr key={c.symbol} data-testid={`pt-coin-row-${c.symbol}`}>
-              <td>
+            <tr key={c.symbol} data-testid={`pt-coin-row-${c.symbol}`} data-pt-symbol={c.symbol}>
+              <td className={legEdgeClass(selection.long === c.symbol ? "long" : selection.short === c.symbol ? "short" : null)
+                || undefined}>
                 <button type="button" onClick={() => setDetail(c.symbol)} data-testid={`pt-detail-${c.symbol}`}
                   className="pt-symbol"
                   title={c.name.value ?? undefined}>
@@ -258,7 +274,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
                 const r = cmBySymbol.get(c.symbol);
                 const cell = (col: (typeof cols)[number]) => (
                   <td key={col.key} data-testid={`pt-cm-${col.key}-${c.symbol}`}>
-                    {r ? col.cell(r) : coMove?.error ? `not loaded (failed at ${formatWhen(coMove.failedAt)})` : "loading"}
+                    {r ? col.cell(r) : coMove?.error ? <NotLoaded /> : "loading"}
                   </td>
                 );
                 // A coin whose own state draws nothing reads it once across the value columns (owner mockup); the
@@ -282,7 +298,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
                   type="button"
                   aria-pressed={selection.long === c.symbol}
                   data-testid={`pt-choose-long-${c.symbol}`}
-                  className="pt-leg-button"
+                  className={`pt-leg-button ${selection.long === c.symbol ? legEdgeClass("long") : ""}`}
                   style={screenState && selection.long === c.symbol ? LEG_ON.long : undefined}
                   onClick={() => update({ long: c.symbol, short: selection.short === c.symbol ? null : selection.short })}
                 >
@@ -292,7 +308,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
                   type="button"
                   aria-pressed={selection.short === c.symbol}
                   data-testid={`pt-choose-short-${c.symbol}`}
-                  className="pt-leg-button"
+                  className={`pt-leg-button ${selection.short === c.symbol ? legEdgeClass("short") : ""}`}
                   style={screenState && selection.short === c.symbol ? LEG_ON.short : undefined}
                   onClick={() => update({ short: c.symbol, long: selection.long === c.symbol ? null : selection.long })}
                 >

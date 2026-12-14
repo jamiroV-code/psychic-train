@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
+import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
 import { ValueCell } from "@/components/pair-trading/ValueCell";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { fetchConditions, fetchConditionsMarket } from "@/lib/api/pair-trading/conditions";
@@ -85,8 +86,9 @@ function health(sources: SourceStatus[]): ChartHealth {
 function useLoad<T>(load: () => Promise<T>, key: string) {
   const { dataVersion } = useLiveData();
   const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const [failedAt, setFailedAt] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     load()
@@ -97,15 +99,15 @@ function useLoad<T>(load: () => Promise<T>, key: string) {
       })
       .catch((err: unknown) => {
         if (!live) return;
-        setError(err instanceof Error ? err.message : String(err));
+        setError(toError(err));
         setFailedAt(new Date().toISOString());
       });
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` carries the request identity
-  }, [key, dataVersion]);
-  return { data, error, failedAt };
+  }, [key, dataVersion, attempt]);
+  return { data, error, failedAt, retry: () => setAttempt((n) => n + 1) };
 }
 
 /** The numbers of `/conditions` at the page's own `tf`; the strip offers no control of its own. */
@@ -164,7 +166,7 @@ function Numbers({ data }: { data: ConditionsResponse }) {
 export function ConditionsMarketBlock({ fetchData = fetchConditionsMarket }: {
   fetchData?: () => Promise<ConditionsMarketResponse>;
 }) {
-  const { data, error, failedAt } = useLoad(fetchData, "market");
+  const { data, error, failedAt, retry } = useLoad(fetchData, "market");
   const g = data?.global_figures;
   const when = (v: Sourced<number>) => (v.prov?.observed_at ? ` (${formatWhen(v.prov.observed_at)} via CoinGecko)` : "");
   return (
@@ -178,11 +180,10 @@ export function ConditionsMarketBlock({ fetchData = fetchConditionsMarket }: {
         )}
       </div>
       {error && (
-        <p role="status" data-testid="pt-cg-market-error" className="pt-meta">
-          CoinGecko figures could not be refreshed (failed at {formatWhen(failedAt)}){data ? "; showing the last loaded figures" : ""}: {error}
-        </p>
+        <BlockFailed block="CoinGecko figures" error={error} at={failedAt ?? Date.now()} onRetry={retry}
+                     shownLoadedAt={data?.generated_at ?? null} testId="pt-cg-market-error" />
       )}
-      {!data && !error && <p className="pt-meta">Loading CoinGecko figures…</p>}
+      {!data && !error && <BlockLoading block="CoinGecko figures" rows={2} testId="pt-cg-market-loading" />}
       {g && data && (
         <>
           <p className="pt-meta" data-testid="pt-cg-global">
@@ -237,7 +238,7 @@ export function ConditionsStrip({ withMarket = false, fetchData = fetchCondition
 }) {
   const { selection } = usePairSelection();
   const tf = selection.tf ?? "1h";
-  const { data, error, failedAt } = useLoad(() => fetchData(tf), tf);
+  const { data, error, failedAt, retry } = useLoad(() => fetchData(tf), tf);
   return (
     <section aria-label="Market measures" data-testid="pt-conditions" className="pt-conditions"
       style={{ border: "1px solid var(--sh-rule-soft)", margin: "6px 0", padding: "4px 0" }}>
@@ -251,11 +252,14 @@ export function ConditionsStrip({ withMarket = false, fetchData = fetchCondition
         )}
       </div>
       {error && (
-        <p role="status" data-testid="pt-conditions-error" className="pt-meta" style={{ padding: "0 10px" }}>
-          Market measures could not be refreshed (failed at {formatWhen(failedAt)}){data ? "; showing the last loaded numbers" : ""}: {error}
-        </p>
+        <div style={{ padding: "0 10px" }}>
+          <BlockFailed block="Market measures" error={error} at={failedAt ?? Date.now()} onRetry={retry}
+                       shownLoadedAt={data?.generated_at ?? null} testId="pt-conditions-error" />
+        </div>
       )}
-      {!data && !error && <p className="pt-meta" style={{ padding: "0 10px" }}>Loading market measures…</p>}
+      {!data && !error && (
+        <div style={{ padding: "0 10px" }}><BlockLoading block="Market measures" rows={2} testId="pt-conditions-loading" /></div>
+      )}
       {data && <Numbers data={data} />}
       {withMarket && <div style={{ padding: "0 10px" }}><ConditionsMarketBlock fetchData={fetchMarket} /></div>}
     </section>

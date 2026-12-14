@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { SupplyBlock } from "@/components/pair-trading/supply/SupplyBlock";
-import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
+import { fetchError, forbiddenIn, shownText } from "@/components/pair-trading/__tests__/fixtures";
 import type { Provenance, Sourced } from "@/lib/types/pair-trading/common";
 import type {
   CurationReason,
@@ -177,22 +177,23 @@ describe("SupplyBlock", () => {
 
   it("keeps the last data with a dated note when an update fails", async () => {
     let calls = 0;
-    const fetchUnlocks = () => (calls++ === 0 ? Promise.resolve(unlocks()) : Promise.reject(new Error("API -> 500")));
+    const fetchUnlocks = () => (calls++ === 0 ? Promise.resolve(unlocks())
+      : Promise.reject(fetchError("http", "/api/pair-trading/supply/unlocks", 500)));
     const { rerender } = render(<SupplyBlock symbol="QZX" fetchUnlocks={fetchUnlocks}
                                              fetchRevisions={() => Promise.resolve(revisions())} />);
     await screen.findByTestId("pt-supply-unlocks");
     rerender(<SupplyBlock symbol="QZX" fetchUnlocks={fetchUnlocks} fetchRevisions={() => Promise.resolve(revisions())}
                           reloadKey={1} />);
     const note = await screen.findByTestId("pt-supply-error");
-    expect(note.textContent).toContain("500");
-    expect(note.textContent).toContain("showing the data of 2026-12-01 06:00 UTC");
+    expect(shownText(note)).toContain("Unlock data did not load: the server answered with an error.");
+    expect(shownText(note)).toContain("Showing the data loaded at 2026-12-01 06:00 UTC.");
     expect(screen.getByTestId("pt-supply-unlocks")).toBeTruthy();
   });
 
   it("shows the error alone when nothing was loaded", async () => {
-    render(<SupplyBlock symbol="QZX" fetchUnlocks={() => Promise.reject(new Error("API -> 404"))}
-                        fetchRevisions={() => Promise.reject(new Error("API -> 404"))} />);
-    await waitFor(() => expect(screen.getByTestId("pt-supply-error").textContent).toContain("404"));
+    render(<SupplyBlock symbol="QZX" fetchUnlocks={() => Promise.reject(fetchError("http", "/x", 404))}
+                        fetchRevisions={() => Promise.reject(fetchError("http", "/x", 404))} />);
+    await waitFor(() => expect(screen.getByTestId("pt-supply-error").querySelector("details")?.textContent).toContain("404"));
   });
 
   it("renders no listed word outside source-text elements", async () => {

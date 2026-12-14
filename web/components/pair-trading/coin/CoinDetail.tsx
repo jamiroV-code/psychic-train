@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CoMoveBlock } from "@/components/pair-trading/co-movement/CoMoveBlock";
 import { useCoMove } from "@/components/pair-trading/co-movement/CoMoveProvider";
+import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
 import { SupplyBlock } from "@/components/pair-trading/supply/SupplyBlock";
 import { fetchIdentity } from "@/lib/api/pair-trading/universe";
 import type { CoMoveGridResponse } from "@/lib/types/pair-trading/co-movement";
@@ -22,15 +23,16 @@ export function CoinDetail({ symbol, onClose, fetchData = fetchIdentity, fetchCo
   const coMove = useCoMove();
   const fetchGrid = fetchCoMoveGrid ?? coMove?.fetchGrid;
   const [data, setData] = useState<IdentityResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ error: Error; at: number } | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     setData(null);
-    setError(null);
+    setFailure(null);
     fetchData(symbol)
       .then(setData)
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
-  }, [symbol, fetchData]);
+      .catch((err: unknown) => setFailure({ error: toError(err), at: Date.now() }));
+  }, [symbol, fetchData, attempt]);
 
   return (
     <aside
@@ -45,8 +47,11 @@ export function CoinDetail({ symbol, onClose, fetchData = fetchIdentity, fetchCo
           Close
         </button>
       </header>
-      {error && <p data-testid="pt-coin-detail-error">Identity could not be loaded: {error}</p>}
-      {!data && !error && <p>Loading identity…</p>}
+      {failure && (
+        <BlockFailed block="Identity" error={failure.error} at={failure.at} onRetry={() => setAttempt((n) => n + 1)}
+                     testId="pt-coin-detail-error" />
+      )}
+      {!data && !failure && <BlockLoading block="Identity" testId="pt-coin-detail-loading" />}
       {data && (
         <>
           <p>

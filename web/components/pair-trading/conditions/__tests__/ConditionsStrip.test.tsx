@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import { Suspense } from "react";
 import { AggregatePriceCell } from "@/components/pair-trading/conditions/AggregatePriceCell";
 import { ConditionsMarketBlock, ConditionsStrip, Num, usd } from "@/components/pair-trading/conditions/ConditionsStrip";
-import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
+import { fetchError, forbiddenIn, shownText } from "@/components/pair-trading/__tests__/fixtures";
 import type { Provenance, Sourced, ValueState } from "@/lib/types/pair-trading/common";
 import type {
   AggregatePricesResponse,
@@ -154,17 +154,19 @@ describe("ConditionsStrip", () => {
     nav.query = "tf=4h";
     rerender(
       <Suspense fallback={null}>
-        <ConditionsStrip fetchData={() => Promise.reject(new Error("API request failed: 500"))} />
+        <ConditionsStrip fetchData={() => Promise.reject(fetchError("http", "/api/pair-trading/conditions", 500))} />
       </Suspense>,
     );
-    expect(await screen.findByTestId("pt-conditions-error")).toHaveTextContent(/failed at \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/);
-    expect(screen.getByTestId("pt-conditions-error")).toHaveTextContent("showing the last loaded numbers");
+    const note = await screen.findByTestId("pt-conditions-error");
+    expect(shownText(note)).toMatch(
+      /Market measures did not load: the server answered with an error\. \(\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\)/);
+    expect(shownText(note)).toContain("Showing the data loaded at");
     expect(screen.getByTestId("pt-cond-btc-1h-value")).toHaveTextContent("+3.85%");
   });
 
   it("an API error without earlier data shows only the dated note", async () => {
-    renderStrip(() => Promise.reject(new Error("API request failed: 500")));
-    expect(await screen.findByTestId("pt-conditions-error")).not.toHaveTextContent("showing the last");
+    renderStrip(() => Promise.reject(fetchError("http", "/api/pair-trading/conditions", 500)));
+    expect(await screen.findByTestId("pt-conditions-error")).not.toHaveTextContent("Showing the data");
     expect(screen.queryByTestId("pt-conditions-numbers")).toBeNull();
   });
 
@@ -199,8 +201,9 @@ describe("ConditionsMarketBlock", () => {
   });
 
   it("a failed request shows a dated note", async () => {
-    render(<ConditionsMarketBlock fetchData={() => Promise.reject(new Error("boom"))} />);
-    expect(await screen.findByTestId("pt-cg-market-error")).toHaveTextContent(/failed at .* UTC/);
+    render(<ConditionsMarketBlock fetchData={() => Promise.reject(fetchError("network"))} />);
+    expect(shownText(await screen.findByTestId("pt-cg-market-error"))).toMatch(
+      /CoinGecko figures did not load: the server could not be reached\. \(.* UTC\)/);
   });
 });
 

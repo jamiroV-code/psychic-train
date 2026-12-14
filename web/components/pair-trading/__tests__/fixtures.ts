@@ -1,3 +1,4 @@
+import { PairTradingFetchError } from "@/lib/api/pair-trading/client";
 import type { SourceStatus, Sourced } from "@/lib/types/pair-trading/common";
 import type {
   IdentityResponse,
@@ -171,4 +172,19 @@ export function identityResponse(): IdentityResponse {
     lineage: [{ prior_symbol: "MATIC", change: "rename", ratio: null, effective_date: "2024-09-10",
                 evidence: { method: null, ref: "fixture notice", checked_at: null } }],
   };
+}
+
+/** A typed client failure, as `getJson` throws it (UI spec 5.3). */
+export function fetchError(kind: "timeout" | "http" | "network", path = "/api/pair-trading/x", status: number | null = null,
+                           detail: string | null = null): PairTradingFetchError {
+  const message = kind === "timeout" ? `API request timed out after 10000ms: ${path}`
+    : kind === "http" ? `API request failed: ${path} -> ${status}${detail ? `: ${detail}` : ""}` : "Failed to fetch";
+  return new PairTradingFetchError({ kind, path, status, detail, timeoutMs: 10_000 }, message);
+}
+
+/** Text outside every closed disclosure (what a reader sees without opening "Technical details"). */
+export function shownText(el: HTMLElement): string {
+  const copy = el.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll("details:not([open])").forEach((d) => d.querySelectorAll(":scope > :not(summary)").forEach((n) => n.remove()));
+  return copy.textContent ?? "";
 }

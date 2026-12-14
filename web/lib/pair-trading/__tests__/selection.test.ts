@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SELECTION, parseSelection, serializeSelection } from "@/lib/pair-trading/selection";
+import { DEFAULT_SELECTION, parseSelection, selectionQuery, serializeSelection } from "@/lib/pair-trading/selection";
 
 const q = (s: string) => new URLSearchParams(s);
 
@@ -81,5 +81,17 @@ describe("chart and cm (Phase 03, CR-CM-1)", () => {
     const u = parseSelection(q("cm=1m-30d&chart=scatter"));
     expect([u.cm, u.chart]).toEqual(["1h-30d", "returns"]);
     expect(u.notes).toHaveLength(2);
+  });
+});
+
+describe("selectionQuery (PT-UI-1 review, D-10)", () => {
+  it("rewrites the selection keys and keeps every other key in order", () => {
+    const current = q("long=ARB&tl_from=2026-11-01&tf=1h&tl_asof=2026-12-11T16:00:00Z&pt_tab=pairs");
+    const next = { ...parseSelection(current), long: null, short: "ARB", tf: null };
+    expect(selectionQuery(current, next)).toBe("short=ARB&tl_from=2026-11-01&tl_asof=2026-12-11T16:00:00Z&pt_tab=pairs");
+  });
+
+  it("an empty selection with no other keys gives an empty query", () => {
+    expect(selectionQuery(q("long=ARB"), { ...DEFAULT_SELECTION })).toBe("");
   });
 });

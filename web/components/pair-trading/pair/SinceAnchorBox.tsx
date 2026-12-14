@@ -20,7 +20,7 @@ export function SinceAnchorBox({ data }: { data: PairResponse }) {
   const w = (x: number) => String(Math.round(x * 1000) / 1000);
   return (
     <section className="pt-pair-box" data-testid="pt-since-box" aria-label="Since anchor">
-      <h3>Since anchor ({utc(data.anchor_resolved.instant).replace(" UTC", "")} → {end ? utc(end).slice(5) : "no joined bar"})</h3>
+      <h3>Since anchor ({utc(data.anchor_resolved.instant)} → {end ? utc(end).slice(5) : "no joined bar"})</h3>
       <dl>
         <div data-testid="pt-fig-long">
           <dt>Long {long.symbol}</dt>

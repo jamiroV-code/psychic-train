@@ -1,0 +1,6 @@
+{"label": "B0-baseline-root", "initial_files": 2, "initial_raw": 904583, "initial_gzip": 210588, "all_files": 14, "all_raw": 1138581, "all_gzip": 274055}
+{"label": "B1-pt-islands-svg", "initial_files": 2, "initial_raw": 905567, "initial_gzip": 210835, "all_files": 14, "all_raw": 1139565, "all_gzip": 274299}
+{"label": "B2-all-svg-only-islands-svg", "initial_files": 2, "initial_raw": 905567, "initial_gzip": 211008, "all_files": 14, "all_raw": 1139560, "all_gzip": 274465}
+{"label": "P0-pt-only-root", "initial_files": 2, "initial_raw": 753049, "initial_gzip": 178708, "all_files": 16, "all_raw": 994366, "all_gzip": 244659}
+{"label": "P1-pt-only-svg", "initial_files": 2, "initial_raw": 723430, "initial_gzip": 172058, "all_files": 20, "all_raw": 975096, "all_gzip": 241742}
+{"label": "P2-pt-only-svg-ChartCore", "initial_files": 2, "initial_raw": 591659, "initial_gzip": 146837, "all_files": 8, "all_raw": 739680, "all_gzip": 188986}

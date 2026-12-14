@@ -1,6 +1,7 @@
 "use client";
 
 import type { ScreenState } from "@/components/pair-trading/screen/ScreenProvider";
+import { NotLoaded } from "@/components/pair-trading/shared/BlockState";
 import { VALUE_STATE_PHRASE, formatWhen, valueReason } from "@/lib/pair-trading/format-value-state";
 import { fmtPct, isDrawn, lineKey, sinceNote, stateNote } from "@/lib/pair-trading/screen-lines";
 import type { ScreenResponse } from "@/lib/types/pair-trading/screen";
@@ -19,7 +20,7 @@ export function SinceAnchorCell({ symbol, screen }: { symbol: string; screen: Sc
   if (!data || !line) {
     return (
       <td data-testid={`pt-since-${symbol}`}>
-        {screen.error ? `not loaded (failed at ${formatWhen(screen.failedAt)})` : "loading"}
+        {screen.error ? <NotLoaded /> : "loading"}
       </td>
     );
   }

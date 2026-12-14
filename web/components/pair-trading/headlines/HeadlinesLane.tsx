@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { HeadlineList } from "@/components/pair-trading/headlines/HeadlineList";
 import { REFRESH_KEY, RefreshControl, readRefreshS } from "@/components/pair-trading/headlines/RefreshControl";
+import { BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
 import { fetchHeadlines } from "@/lib/api/pair-trading/headlines";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import {
@@ -40,7 +41,7 @@ export interface HeadlinesPanelProps {
 export function HeadlinesPanel({ fetchData = fetchHeadlines, long, short }: HeadlinesPanelProps) {
   const [data, setData] = useState<HeadlinesResponse | null>(null);
   const [legStates, setLegStates] = useState<LegStates>({});
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const [failedAt, setFailedAt] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(readRefreshS);
@@ -78,7 +79,7 @@ export function HeadlinesPanel({ fetchData = fetchHeadlines, long, short }: Head
       setFailedAt(null);
     } catch (err) {
       if (mine !== seq.current) return;
-      setError(err instanceof Error ? err.message : String(err));
+      setError(toError(err));
       setFailedAt(new Date().toISOString());
     }
   }, [fetchData, hideRoundups, legs?.long, legs?.short]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -124,13 +125,13 @@ export function HeadlinesPanel({ fetchData = fetchHeadlines, long, short }: Head
           </span>
         )}
         <RefreshControl seconds={seconds} updatedAt={updatedAt} collectedAt={data?.last_collected_at ?? null}
-                        error={error} failedAt={failedAt}
+                        error={error} failedAt={failedAt} onRetry={() => void load()}
                         onChange={(s) => {
                           window.localStorage.setItem(REFRESH_KEY, String(s));
                           setSeconds(s);
                         }} />
       </div>
-      {!data && !error && <p className="pt-meta">Loading headlines…</p>}
+      {!data && !error && <BlockLoading block="Headlines" testId="pt-headlines-loading" />}
       {shown.map((lane) => (
         <HeadlineList key={lane} lane={lane} label={LANE_LABELS[lane]} items={legItems(lane)}
                       rows={(data?.sources ?? []).filter((r) => FAMILY_LANE[r.family] === lane

@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { CoinTable } from "@/components/pair-trading/coins/CoinTable";
 import { UniverseProvider } from "@/components/pair-trading/coins/UniverseProvider";
 import { SelectionBar } from "@/components/pair-trading/SelectionBar";
-import { forbiddenIn, identityResponse, universeResponse } from "@/components/pair-trading/__tests__/fixtures";
+import { fetchError, forbiddenIn, identityResponse, shownText, universeResponse } from "@/components/pair-trading/__tests__/fixtures";
 import type { UniverseResponse } from "@/lib/types/pair-trading/universe";
 
 const nav = vi.hoisted(() => ({ query: "", replace: vi.fn() }));
@@ -117,17 +117,20 @@ describe("CoinTable", () => {
       .toBeInTheDocument();
   });
 
-  it("an API error keeps the last data with a dated note", async () => {
+  it("an API error keeps the last data with a dated plain-language note (UI-55)", async () => {
     const fetchData = vi.fn().mockResolvedValueOnce(universeResponse()).mockRejectedValueOnce(
-      new Error("API request failed: /api/pair-trading/universe -> 503"));
+      fetchError("http", "/api/pair-trading/universe", 503));
     renderWith(fetchData);
     await screen.findByTestId("pt-coin-table");
     await act(async () => {
       fireEvent.click(screen.getByText("Reload list"));
     });
     const note = await screen.findByTestId("pt-api-error");
-    expect(note.textContent).toMatch(/Refresh failed at \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC: .*503/);
-    expect(note.textContent).toContain("Showing the list loaded at 2026-11-17 06:00 UTC");
+    const shown = shownText(note);
+    expect(shown).toMatch(/The coin list did not load: the server answered with an error\. \(\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\)/);
+    expect(shown).toContain("Showing the data loaded at 2026-11-17 06:00 UTC.");
+    for (const bad of ["API request", "ms:", "/api/"]) expect(shown).not.toContain(bad);
+    expect(note.querySelector("details")?.textContent).toContain("503");
     expect(screen.getByTestId("pt-coin-row-SHIB")).toBeInTheDocument();
   });
 
@@ -159,8 +162,9 @@ describe("CoinTable", () => {
   });
 
   it("first load failing shows the error and no table", async () => {
-    renderWith(() => Promise.reject(new Error("API request timed out after 10000ms")));
-    expect((await screen.findByTestId("pt-api-error")).textContent).toContain("timed out");
+    renderWith(() => Promise.reject(fetchError("timeout", "/api/pair-trading/universe")));
+    expect(shownText(await screen.findByTestId("pt-api-error"))).toContain(
+      "The coin list did not load: the server did not answer within 10 s.");
     expect(screen.queryByTestId("pt-coin-table")).toBeNull();
   });
 

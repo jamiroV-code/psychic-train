@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { CollectionStatus } from "@/components/pair-trading/status/CollectionStatus";
+import { PairTradingFetchError } from "@/lib/api/pair-trading/client";
 import { SectionStatus } from "@/components/pair-trading/status/SectionStatus";
 import { forbiddenIn, sectionResponse } from "@/components/pair-trading/__tests__/fixtures";
 import type { Sourced } from "@/lib/types/pair-trading/common";
@@ -63,11 +64,23 @@ function collection(): CollectionResponse {
   };
 }
 
+/** Opens the Collection disclosure, which is what loads `/collection` (UI spec 5.3). */
+async function openCollection() {
+  const details = (await screen.findByTestId("pt-collection")) as HTMLDetailsElement;
+  details.open = true;
+  fireEvent(details, new Event("toggle"));
+}
+
 async function show(data: CollectionResponse) {
   const out = render(<CollectionStatus fetchData={() => Promise.resolve(data)} />);
-  await screen.findByTestId("pt-collection");
+  await openCollection();
+  await screen.findByTestId("pt-coll-collector");
   return out;
 }
+
+const failed = (status: number) => new PairTradingFetchError(
+  { kind: "http", path: "/api/pair-trading/collection", status, timeoutMs: 10_000 },
+  `API request failed: /api/pair-trading/collection -> ${status}`);
 
 describe("CollectionStatus", () => {
   it("shows coverage, newest bar and gaps per source and interval", async () => {
@@ -224,21 +237,34 @@ describe("CollectionStatus", () => {
     expect(screen.getByTestId("pt-coll-fx-USDT").textContent).toContain("kraken-spot USDTUSD");
   });
 
-  it("an API error keeps the last data with a dated note", async () => {
-    let n = 0;
-    const fetchData = () => (n++ === 0 ? Promise.resolve(collection()) : Promise.reject(new Error("API -> 503")));
+  it("loads nothing until the disclosure opens", async () => {
+    const fetchData = vi.fn(() => Promise.resolve(collection()));
     render(<CollectionStatus fetchData={fetchData} />);
     await screen.findByTestId("pt-collection");
-    fireEvent.click(screen.getByTestId("pt-coll-refresh"));
+    expect(fetchData).not.toHaveBeenCalled();
+    await openCollection();
+    await screen.findByTestId("pt-coll-collector");
+    expect(fetchData).toHaveBeenCalledTimes(1);
+  });
+
+  it("an API error keeps the last data with a dated plain-language note", async () => {
+    let n = 0;
+    const fetchData = () => (n++ === 0 ? Promise.resolve(collection()) : Promise.reject(failed(503)));
+    render(<CollectionStatus fetchData={fetchData} />);
+    await openCollection();
+    fireEvent.click(await screen.findByTestId("pt-coll-refresh"));
     const note = await screen.findByTestId("pt-coll-error");
-    expect(note.textContent).toContain("API -> 503");
-    expect(note.textContent).toContain("showing the data of 2026-11-20 12:02 UTC");
+    expect(note.textContent).toContain("Collection status did not load: the server answered with an error.");
+    expect(note.textContent).toContain("Showing the data loaded at 2026-11-20 12:02 UTC.");
     expect(screen.getByTestId("pt-coll-binance-spot-1m").textContent).toContain("3 of 4");
   });
 
   it("a first failed request says so without data", async () => {
-    render(<CollectionStatus fetchData={() => Promise.reject(new Error("API -> 500"))} />);
-    expect((await screen.findByTestId("pt-coll-error")).textContent).toContain("500");
+    render(<CollectionStatus fetchData={() => Promise.reject(failed(500))} />);
+    await openCollection();
+    const note = await screen.findByTestId("pt-coll-error");
+    expect(note.textContent).toContain("did not load");
+    expect(note.querySelector("dl")?.textContent).toContain("500");
   });
 
   it("is mounted inside the section status panel", async () => {

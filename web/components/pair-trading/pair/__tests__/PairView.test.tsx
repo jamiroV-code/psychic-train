@@ -3,7 +3,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Suspense } from "react";
-import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
+import { fetchError, forbiddenIn, shownText } from "@/components/pair-trading/__tests__/fixtures";
 import { ActivityTable } from "@/components/pair-trading/pair/ActivityTable";
 import { ContextBlock } from "@/components/pair-trading/pair/ContextBlock";
 import { PairView, type PairFetchers } from "@/components/pair-trading/pair/PairView";
@@ -47,7 +47,7 @@ describe("SinceAnchorBox", () => {
   it("shows the mockup's three figures, the costs line and the ratio sentence", () => {
     render(<SinceAnchorBox data={pairResponse()} />);
     const box = screen.getByTestId("pt-since-box");
-    expect(box.querySelector("h3")!.textContent).toBe("Since anchor (2026-11-01 00:00 → 11-20 20:00 UTC)");
+    expect(box.querySelector("h3")!.textContent).toBe("Since anchor (2026-11-01 00:00 UTC → 11-20 20:00 UTC)");
     expect(screen.getByTestId("pt-fig-long").textContent).toBe("Long SOL$95.43 → $68.12 −28.61%");
     expect(screen.getByTestId("pt-fig-short").textContent).toBe("Short ETH$2,252.94 → $1,605.69 −28.73%");
     expect(screen.getByTestId("pt-fig-ratio").textContent).toBe("Ratio SOL/ETH0.042356 → 0.042426 +0.17%");
@@ -133,7 +133,7 @@ describe("PairView branches", () => {
 
   it("an API error keeps the last data with a dated note", async () => {
     let fail = false;
-    const f = fetchers({ pair: vi.fn((q) => (fail ? Promise.reject(new Error("API request failed -> 500"))
+    const f = fetchers({ pair: vi.fn((q) => (fail ? Promise.reject(fetchError("http", "/api/pair-trading/pair", 500))
       : Promise.resolve(pairResponse(q.wl, q.n)))) });
     const { rerender } = renderView(f);
     await screen.findByTestId("pt-since-box");
@@ -141,9 +141,9 @@ describe("PairView branches", () => {
     nav.query = "long=SOL&short=ETH&n=2000";
     rerender(<Suspense fallback={null}><PairView fetchers={f} /></Suspense>);
     const note = await screen.findByTestId("pt-pair-error");
-    expect(note.textContent).toContain("500");
-    expect(note.textContent).toContain("The last loaded data stays shown");
-    expect(note.textContent).toMatch(/\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/);
+    expect(shownText(note)).toContain("The pair did not load: the server answered with an error.");
+    expect(shownText(note)).toMatch(/Showing the data loaded at \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\./);
+    expect(note.querySelector("details")?.textContent).toContain("500");
     expect(screen.getByTestId("pt-since-box")).toBeTruthy();
   });
 });

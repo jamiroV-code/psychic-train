@@ -5,7 +5,7 @@ import { CoinTable } from "@/components/pair-trading/coins/CoinTable";
 import { UniverseProvider } from "@/components/pair-trading/coins/UniverseProvider";
 import { ScreenProvider } from "@/components/pair-trading/screen/ScreenProvider";
 import { ScreenView } from "@/components/pair-trading/screen/ScreenView";
-import { forbiddenIn, identityResponse, universeResponse } from "@/components/pair-trading/__tests__/fixtures";
+import { fetchError, forbiddenIn, identityResponse, shownText, universeResponse } from "@/components/pair-trading/__tests__/fixtures";
 import type { ScreenQuery } from "@/lib/api/pair-trading/screen";
 import type { ValueState } from "@/lib/types/pair-trading/common";
 import type { ScreenLine, ScreenResponse } from "@/lib/types/pair-trading/screen";
@@ -179,16 +179,18 @@ describe("ScreenView", () => {
     expect(lastIsland().series.map((s) => s.symbol)).toEqual(["SHIB"]);
   });
 
+  const NO_BAR = fetchError("http", "/api/pair-trading/screen", 422, "There is no completed 1d bar since the anchor yet.");
+
   it("an error after a good load keeps the chart and dates it", async () => {
     const calls = { n: 0 };
     const { rerender } = renderScreen(() => (calls.n++ === 0 ? Promise.resolve(base()) :
-      Promise.reject(new Error("API request failed: /x -> 422: There is no completed 1d bar since the anchor yet."))));
+      Promise.reject(NO_BAR)));
     await screen.findByTestId("pt-counts");
     nav.query = "tf=1d&anchor=day";
     rerender(
       <UniverseProvider fetchData={() => Promise.resolve(universeResponse())}>
         <Suspense fallback={null}>
-          <ScreenProvider fetchData={() => Promise.reject(new Error("API request failed: /x -> 422: There is no completed 1d bar since the anchor yet."))}>
+          <ScreenProvider fetchData={() => Promise.reject(NO_BAR)}>
             <ScreenView />
           </ScreenProvider>
         </Suspense>
@@ -212,10 +214,12 @@ describe("ScreenView", () => {
     expect(screen.getByTestId("pt-counts").textContent).toContain("Drawn 4 · hidden by you 0");
   });
 
-  it("a failed /screen request reads 'not loaded' in the Since-anchor cells, never a filter phrase", async () => {
-    renderScreen(() => Promise.reject(new Error("API request failed: /x -> 500: boom")));
-    await screen.findByTestId("pt-screen-error");
-    expect(screen.getByTestId("pt-since-SHIB").textContent).toMatch(/^not loaded \(failed at .+ UTC\)$/);
+  it("a failed /screen request is one plain note; the Since-anchor cells read 'not loaded', never a filter phrase", async () => {
+    renderScreen(() => Promise.reject(fetchError("http", "/api/pair-trading/screen", 500, "boom")));
+    const note = await screen.findByTestId("pt-screen-error");
+    expect(shownText(note)).toContain("The chart did not load: the server answered with an error.");
+    expect(shownText(note)).not.toContain("boom");
+    expect(screen.getByTestId("pt-since-SHIB").textContent).toBe("not loaded");
   });
 
   it("a pending /screen request reads 'loading'", async () => {

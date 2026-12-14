@@ -1,5 +1,7 @@
 "use client";
 
+import { BlockFailed } from "@/components/pair-trading/shared/BlockState";
+
 /** Refresh interval (AC-10): 60-900 s, default 300 s, kept in localStorage (never the URL). Shows the last
  *  successful poll ("Updated") and the last collection ("Collected") separately, and a failed poll. */
 export const REFRESH_CHOICES_S = [60, 120, 300, 600, 900] as const;
@@ -22,11 +24,13 @@ export interface RefreshControlProps {
   onChange: (s: number) => void;
   updatedAt: string | null;
   collectedAt: string | null;
-  error: string | null;
+  /** The last failed poll (phrased by `BlockFailed`); the list shown stays the last one that loaded. */
+  error: Error | null;
   failedAt: string | null;
+  onRetry?: () => void;
 }
 
-export function RefreshControl({ seconds, onChange, updatedAt, collectedAt, error, failedAt }: RefreshControlProps) {
+export function RefreshControl({ seconds, onChange, updatedAt, collectedAt, error, failedAt, onRetry }: RefreshControlProps) {
   return (
     <div className="pt-headlines-refresh pt-meta">
       <label>
@@ -41,10 +45,8 @@ export function RefreshControl({ seconds, onChange, updatedAt, collectedAt, erro
       <span data-testid="pt-headlines-updated">Updated {updatedAt ? utc(updatedAt, true) : "not yet"}</span>
       <span data-testid="pt-headlines-collected">Collected {collectedAt ? utc(collectedAt) : "not yet"}</span>
       {error && (
-        <span data-testid="pt-headlines-error" role="status">
-          Refresh failed{failedAt ? ` at ${utc(failedAt, true)}` : ""} ({error}); the list above is the last one that
-          loaded.
-        </span>
+        <BlockFailed block="Headlines" error={error} at={failedAt ?? Date.now()} onRetry={onRetry}
+                     shownLoadedAt={updatedAt} testId="pt-headlines-error" />
       )}
     </div>
   );
