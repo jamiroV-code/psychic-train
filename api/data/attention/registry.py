@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 
 from api.data import cache
-from api.data.attention import (coingecko_attention, exchange_volume, reddit, store, trends, web_evidence,
-                                 wikipedia, xsearch)
+from api.data.attention import (coingecko_attention, exchange_volume, reddit, source_catalog, store, trends,
+                                 web_evidence, wikipedia, xsearch)
 from api.data.attention.types import MIN_HISTORY_DAYS, SourceSeries
 
 FETCHERS = {
@@ -23,27 +24,51 @@ FETCHERS = {
 # Fetchers with no weight on purpose: same volume group as exchange_volume, so it adds no independent signal.
 EXCLUDED_SOURCES = {"hyperliquid_volume": "same volume group as exchange_volume"}
 
-# Weighted Discovery source -> the methods (stores) that can feed it (SPEC AC14, Annex B). The first is the
-# official-API store fetched on GitHub; the others are written by the PC worker. Each is its own series; a window
-# reads one method only (`reddit_stream.pick_impl`), so the Reddit live methods are never mixed with the feeds.
-SOURCE_IMPLS = {"xsearch": ("xsearch", "xsearch_web"),
-                "reddit": ("reddit", "reddit_web", "reddit_stream", "reddit_live_browser", "reddit_live_gql")}
-# Stores written by the in-API PC worker on the owner's host (W8c, W8c2, W8d, W8e, finish plan RC-1). They have no
-# separate probe step: a stored file is itself the evidence that the worker ran there, so the probe-record gate
-# does not apply.
-PC_STORES = frozenset({"xsearch_web", "reddit_web", "reddit_stream", "reddit_live_browser", "reddit_live_gql"})
+@dataclass(frozen=True)
+class StoreSpec:
+    name: str
+    evidence_required: bool = False
+    known_lag_days: int | None = None
+    probe_exempt: bool = False
+    kind: str = "registry"
 
-# Spot exchange volume (Binance, Coinbase, Kraken) and DefiLlama fees, fetched daily by the PC worker
-# `spot_volume_refresh`: same reasoning, a stored file is the evidence. Unlike PC_STORES these are plain registry
-# series (fetch side `github`).
-WORKER_FETCHED_STORES = frozenset({"exchange_volume", "coinbase_volume", "kraken_volume", "defillama"})
-PROBE_EXEMPT = PC_STORES | WORKER_FETCHED_STORES
 
-# Known-lag per method (finish plan contract C4): a point counts as known at collection time only when its evidence
-# row was collected no later than this many days after its day. Every source, the live methods included, uses 1;
-# the history consumer (`discovery_history`) reads the same map through `known_lag_days`.
+STORE_SPECS: tuple[StoreSpec, ...] = (
+    StoreSpec("wikipedia", kind="registry"),
+    StoreSpec("coingecko", kind="registry"),
+    StoreSpec("trends", kind="registry"),
+    StoreSpec("reddit", kind="registry"),
+    StoreSpec("xsearch", kind="registry"),
+    StoreSpec("hyperliquid_volume", kind="registry"),
+    StoreSpec("github_dev", kind="registry"),
+    StoreSpec("exchange_volume", probe_exempt=True, kind="worker"),
+    StoreSpec("coinbase_volume", probe_exempt=True, kind="worker"),
+    StoreSpec("kraken_volume", probe_exempt=True, kind="worker"),
+    StoreSpec("defillama", probe_exempt=True, kind="worker"),
+    StoreSpec("xsearch_web", probe_exempt=True, kind="pc"),
+    StoreSpec("reddit_web", probe_exempt=True, kind="pc"),
+    StoreSpec("reddit_stream", probe_exempt=True, kind="pc"),
+    StoreSpec("reddit_live_browser", known_lag_days=1, probe_exempt=True, kind="pc"),
+    StoreSpec("reddit_live_gql", known_lag_days=1, probe_exempt=True, kind="pc"),
+)
+
+# Weighted Discovery source -> the methods (stores) that can feed it (SPEC AC14, Annex B).
+SOURCE_IMPLS = source_catalog.source_impls_default()
+PC_STORES = frozenset(s.name for s in STORE_SPECS if s.kind == "pc")
+WORKER_FETCHED_STORES = frozenset(s.name for s in STORE_SPECS if s.kind == "worker")
+PROBE_EXEMPT = frozenset(s.name for s in STORE_SPECS if s.probe_exempt)
+EVIDENCE_REQUIRED = frozenset(s.name for s in STORE_SPECS if s.evidence_required)
+
 DEFAULT_KNOWN_LAG_DAYS = 1
-KNOWN_LAG_DAYS = {"reddit_live_browser": 1, "reddit_live_gql": 1}
+KNOWN_LAG_DAYS = {s.name: s.known_lag_days for s in STORE_SPECS if s.known_lag_days is not None}
+
+
+def is_evidence_required(source: str) -> bool:
+    return any(s.name == source and s.evidence_required for s in STORE_SPECS)
+
+
+def is_probe_exempt(source: str) -> bool:
+    return any(s.name == source and s.probe_exempt for s in STORE_SPECS)
 
 
 def known_lag_days(source: str) -> int:

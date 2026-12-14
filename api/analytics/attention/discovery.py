@@ -34,7 +34,7 @@ from api.analytics.attention import narratives, universe_classes
 from api.analytics.attention import universe as universe_mod
 from api.analytics.attention.universe import load_universe_rows
 from api.analytics.chart_health import chart_health_for_status
-from api.data.attention import onboarding_settings, onboarding_store, universe_store
+from api.data.attention import onboarding_settings, onboarding_store, source_catalog, universe_store
 from api.data.attention import registry
 from api.models.discovery import (DiscoveryCategory, DiscoveryCoin, DiscoveryExcluded, DiscoveryExcludedCoin,
                                   DiscoveryHiddenNarrative, DiscoveryResponse, DiscoverySource, DiscoveryVenueList)
@@ -43,7 +43,7 @@ CONFIG_PATH = Path(__file__).resolve().parents[2] / "data" / "discovery.json"
 
 
 SLOT = "exchange_activity"
-WEIGHTED_SOURCES = (SLOT, "wikipedia", "trends", "reddit", "xsearch", "github_dev", "defillama")
+WEIGHTED_SOURCES = source_catalog.V3_SOURCES
 # Exchange member -> registry series. Binance, Coinbase and Kraken are spot volume fetched daily by the PC worker.
 EXCHANGE_SERIES = {"binance": "exchange_volume", "coinbase": "coinbase_volume", "kraken": "kraken_volume",
                    "hyperliquid": "hyperliquid_volume"}
@@ -60,7 +60,7 @@ CONFIG_KEYS = {"source_weights", "source_groups", "early_sources", "fallback_cov
 # Fetch side (SPEC AC7): each weighted source is fetched by exactly one side. A `fetch_side` object, when present,
 # lists every weighted source; absent, this default holds (the W8e worker's `FETCH_SIDE` mirrors it).
 PC_SIDE, GITHUB_SIDE = "pc_side", "github"
-DEFAULT_FETCH_SIDE = {s: PC_SIDE if s in ("xsearch", "reddit") else GITHUB_SIDE for s in WEIGHTED_SOURCES}
+DEFAULT_FETCH_SIDE = source_catalog.default_fetch_side()
 # X rotation mode (Locked pacing rule 9, AC23). Absent keys keep today's window rule (configs that predate W8f);
 # the shipped discovery.json selects rotation.
 X_SOURCE = "xsearch"
@@ -88,21 +88,29 @@ def _check_weights(name: str, weights, known, sum_100: bool = True) -> None:
 
 def _check_version(name: str, v: dict) -> None:
     """source_weights, source_groups, early_sources and fallback_coverage_only of one weights version."""
-    _check_weights(f"{name}source_weights", v.get("source_weights"), WEIGHTED_SOURCES, sum_100=False)
+    known = source_catalog.KNOWN_SOURCES
+    _check_weights(f"{name}source_weights", v.get("source_weights"), known, sum_100=False)
     groups, seen = v.get("source_groups", {}), set()
     if not isinstance(groups, dict):
         raise ValueError(f"discovery config: {name}source_groups must be an object")
     for g, members in groups.items():
-        if not isinstance(members, list) or not members or any(m not in WEIGHTED_SOURCES for m in members):
+        if not isinstance(members, list) or not members or any(m not in known for m in members):
             raise ValueError(f"discovery config: {name}source_groups[{g!r}] must list known source ids")
         if seen & set(members):
             raise ValueError(f"discovery config: {name}source_groups: a source is in two groups")
         seen |= set(members)
     early = v.get("early_sources", [])
-    if not isinstance(early, list) or any(e not in WEIGHTED_SOURCES for e in early):
+    if not isinstance(early, list) or any(e not in known for e in early):
         raise ValueError(f"discovery config: {name}early_sources must list known source ids")
     if not isinstance(v.get("fallback_coverage_only", False), bool):
         raise ValueError(f"discovery config: {name}fallback_coverage_only must be true or false")
+    if "source_settings" not in v:
+        used = set(v.get("source_weights") or ()) | seen | set(early)
+        later = sorted(used - set(source_catalog.V3_SOURCES))
+        if later:
+            raise ValueError(
+                f"discovery config: {name}cannot use later source {', '.join(later)} without source_settings"
+            )
 
 
 def _check_history(cfg: dict) -> None:
@@ -153,8 +161,10 @@ def source_impls(cfg: dict) -> dict[str, tuple[str, ...]]:
     """Weighted source -> the stores it reads, in order (AC14). A source not in `source_impl` reads its own store."""
     raw = cfg.get("source_impl") or {}
     out = {}
-    for s in WEIGHTED_SOURCES:
-        v = raw.get(s, s)
+    for s in source_catalog.KNOWN_SOURCES:
+        entry = source_catalog.by_id(s)
+        default = entry.stores[0] if len(entry.stores) == 1 else s
+        v = raw.get(s, default)
         out[s] = (v,) if isinstance(v, str) else tuple(v)
     return out
 
