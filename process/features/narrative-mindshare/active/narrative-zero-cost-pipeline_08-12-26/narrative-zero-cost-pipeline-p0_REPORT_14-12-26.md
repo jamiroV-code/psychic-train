@@ -4,19 +4,14 @@
 `narrative-zero-cost-pipeline-p0` (P0 Foundation: source catalog, store table, strict evidence, per-source scoring settings, parity split, coin matcher, request ledger & LedgerPacer, spacing rule, frozen-record fields, daily close archive, v3 parity suite)
 
 ## 2. Outcome
-`partial` (WP0–WP4 complete, steps 1–48 done; WP5–WP10 pending)
+`partial` (at `review`, Step 91: WP0–WP10 code, docs, baseline compare, and PR #297 ready; awaiting independent review before Step 92 merge).
 
 ## 3. Summary
-- Cloned `jamiroV-code/psychic-train` (`claude/narrative-p0-foundation`) into isolated workspace `C:\Users\jamir\Documents\my_site-narrative-p0` with `core.autocrlf=false`, leaving the owner's live checkout untouched.
-- Merged `origin/main` (`1c6bb9fd`, Slice B merged) cleanly at `7be4343b`.
-- Re-verified all Touchpoints anchors (`discovery.py`, `registry.py`, `budget.py`, `signal_snapshots.py`, `universe_pit.py`, `venue_lists.py`) with zero drift.
-- Wrote `narrative-zero-cost-pipeline-p0_VALIDATE-CONTRACT_14-12-26.md` before any code edit.
-- Recorded out-of-tree baseline in `C:\Users\jamir\Documents\_p0_baseline\7be4343b\` (`api.xml`, `vitest.json`, `baseline.json`, `baseline_compare.py`; `N0=7`, `N1=7`, `baseline_compare.py` exit `0`).
-- Ran Step 6 fixture gate (`102 passed`) and web B8 #3–#5 (`4 passed`, `built in 20.78s`, `tsc` exit `0`).
-- Completed WP1 (steps 7–14): `test_v3_hash_pin.py` (characterisation, 3 passed); `source_catalog.py` (pure, 14 entries, joined `PURE_MODULES`); derived `discovery.WEIGHTED_SOURCES`, `DEFAULT_FETCH_SIDE`, `source_impls` + later-source gate without `source_settings` (PL-16 kept for P3); `registry.StoreSpec` + `STORE_SPECS` + call-time `is_evidence_required`/`is_probe_exempt` + AST `commit_day`/`commit_point`/`commit_points` guard with planted negatives; WP1 combined gate `3559 passed, 20 skipped`. Draft PR #297 opened.
-- Completed WP2 (steps 15–24): `web_evidence.py` (`EvidenceRow` `source`/`extra`, `validate_extra`, `commit_point`, batch `commit_points`); `types.py` (`no-evidence`, `not-applicable`, `counts_from`); `registry.py` (`clean_rows`, `strict_points`, `read_series` strict mode + `min_days`); `sources.py` (`no_evidence`/`not_applicable`); `discovery_history.py` (`_Stored` strict mode); write-side AST guard & crash/B4/B5 tests (`3767 passed` in WP2 gate + `63 passed` after updating `test_web_evidence.py:42` for `source`/`extra`).
-- Completed WP3 (steps 25–40): `scoring_settings.py` (pure, joined `PURE_MODULES`); `models/discovery.py` + `signal_snapshots.py` (optional `state`, `not_applicable`, `applicable_weight` omitted on v3); `v3_oracle.py` + `test_v3_differential_oracle.py` (500 worlds); `discovery.py` `_gather`/`_aggregate`/`_coin_full` split + `test_v3_parity_replay.py` (147 records, 9,675 rows, exact `==`); WP3 gate `1485 passed`.
-- Completed WP4 (steps 41–48): `coin_matcher.py` (pure, joined `PURE_MODULES`: `AliasTable`, `UNAMBIGUOUS_MAJORS`, `COMMON_WORDS`, `effective_attention`, `VoiceHasher`); `coin_aliases.py` (impure loader over committed files & Slice B overlays); `matcher_corpus.json` (241 messages, dev/holdout); `test_coin_matcher_bench.py` (opt-in `MATCHER_BENCH=1`); WP4 gate `3235 passed, 21 skipped`.
+- Built P0 (Foundation) of the zero-cost narrative pipeline across WP0–WP10 on `claude/narrative-p0-foundation` ([PR #297](https://github.com/jamiroV-code/psychic-train/pull/297)) with zero changes to `api/data/discovery.json`, the 147 committed frozen records, `budget_shares.json`, or the v3 `/api/narrative/discovery` payload.
+- WP0–WP4: clean LF clone + baseline (`8653 passed`), `source_catalog.py` (14 entries) + `StoreSpec` + v3 hash pins, `web_evidence.commit_points` + `strict_points` + `EVIDENCE_REQUIRED`, `scoring_settings.py` + `_gather`/`_aggregate` parity split + 500-world oracle + 147-record replay, `coin_matcher.py` + `coin_aliases.py` + `VoiceHasher`.
+- WP5–WP8: `budget.py` `utc-day`/isolation/callers/remote + `LedgerPacer`, `spacing.py` + `registry.rolling_points`, `signal_snapshots` shadow folder + `sources_newest`, and 3-tier `close_1d` archive (`CLOSE_TIERS=("ohlcv","pair_bars","fetch")`, `FETCH_ENABLED=True`, P-10 Outcome B2) + `close_archive` launcher step.
+- WP9–WP10: `test_v3_parity_suite.py`, `test_p0_guards.py`, context docs updated, SPEC pre-merge commands 2–5 green, full `api/` suite `9000 passed, 0 new failures` against WP0 baseline.
+- **AC-1:** `test_v3_hash_pin.py`, `test_v3_differential_oracle.py`, `test_v3_parity_replay.py`, `test_v3_parity_suite.py`. **AC-2:** `test_smoothed_change.py`, `test_coin_matcher.py`. **AC-3:** `test_scoring_settings.py`, `test_breadth_floor.py`, `test_not_applicable.py`, `test_discovery_v3_payload_keys.py`. **AC-4:** `test_spacing.py`, `test_web_evidence_points.py`, `test_registry.py`. **AC-5:** `test_coin_matcher.py`, `test_coin_aliases.py`, **OH-P0-01**. **AC-6:** `test_budget*.py`, `test_ledger_pacer.py`, `test_http_retry.py`, `test_quota_simulation.py`. **AC-7:** `test_web_evidence_points.py`, `test_evidence_required.py`, `test_store_specs.py`, `test_history_gate.py`. **AC-8/AC-19:** `test_signal_snapshots_profile.py`, `test_signal_snapshots.py`, `test_attention_refresh_deploy_shape.py`. **AC-9:** `test_source_catalog.py`, `test_scoring_settings.py`. **AC-13:** `test_close_archive.py`, `test_close_fetch.py`, `test_refresh_attention_close_archive.py`, **OH-P0-02**, **OH-P0-03** (B2). **AC-17/AC-18:** `test_p0_guards.py`, `test_freshness_coverage_guards.py`, `test_pc_collector_guards.py`, `test_reddit_collector_guards.py`, `test_perp_label_scope.py`, OA-P0-01.
 
 ## 4. Files changed
 - `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p0_VALIDATE-CONTRACT_14-12-26.md` (created)
@@ -42,6 +37,13 @@
   - `api/tests/data/attention/{test_close_archive.py,test_close_fetch.py,test_store_specs.py}` (new/updated)
   - `api/tests/scripts/{test_refresh_attention_close_archive.py,test_refresh_attention.py}` (new/updated)
   - `api/tests/deploy/test_attention_refresh_deploy_shape.py` (`SOURCE_SETS` and order pins)
+- **WP9 (steps 83–86):**
+  - `api/tests/analytics/attention/test_v3_parity_suite.py` (new)
+  - `api/tests/analytics/attention/test_v3_differential_oracle.py` (`test_oracle_agrees_after_wp1_to_wp8`)
+  - `api/tests/tooling_guards/test_p0_guards.py` (new)
+- **WP10 (steps 88–90):**
+  - `process/context/all-context.md`, `process/context/tests/all-tests.md` (P0 sections)
+  - `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p0_{PLAN,REPORT}_14-12-26.md`
 - **WP5 (steps 49–58):**
   - `api/data/pair_trading/budget.py` (`validate_key_name`, `DAILY_REASON`, `REMOTE_REASON`, `ShareRow.halt`, `utc-day` calendar window, `windows[0]` rolling enforcement, `_day_start`/`_next_day`/`_day_used`, `[now, weight, caller]` events, `remote` counter in `report`/`acquire`, `usage()`)
   - `api/data/attention/ledger_pacer.py` (new: `LedgerPacer`, `LedgerRefused`)
@@ -68,6 +70,13 @@
   - `api/tests/data/attention/{test_close_archive.py,test_close_fetch.py,test_store_specs.py}` (new/updated)
   - `api/tests/scripts/{test_refresh_attention_close_archive.py,test_refresh_attention.py}` (new/updated)
   - `api/tests/deploy/test_attention_refresh_deploy_shape.py` (`SOURCE_SETS` and order pins)
+- **WP9 (steps 83–86):**
+  - `api/tests/analytics/attention/test_v3_parity_suite.py` (new)
+  - `api/tests/analytics/attention/test_v3_differential_oracle.py` (`test_oracle_agrees_after_wp1_to_wp8`)
+  - `api/tests/tooling_guards/test_p0_guards.py` (new)
+- **WP10 (steps 88–90):**
+  - `process/context/all-context.md`, `process/context/tests/all-tests.md` (P0 sections)
+  - `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p0_{PLAN,REPORT}_14-12-26.md`
 - **WP2:**
   - `api/data/attention/{web_evidence.py,types.py,registry.py}`
   - `api/analytics/attention/{sources.py,discovery_history.py}`
@@ -94,6 +103,13 @@
   - `api/tests/data/attention/{test_close_archive.py,test_close_fetch.py,test_store_specs.py}` (new/updated)
   - `api/tests/scripts/{test_refresh_attention_close_archive.py,test_refresh_attention.py}` (new/updated)
   - `api/tests/deploy/test_attention_refresh_deploy_shape.py` (`SOURCE_SETS` and order pins)
+- **WP9 (steps 83–86):**
+  - `api/tests/analytics/attention/test_v3_parity_suite.py` (new)
+  - `api/tests/analytics/attention/test_v3_differential_oracle.py` (`test_oracle_agrees_after_wp1_to_wp8`)
+  - `api/tests/tooling_guards/test_p0_guards.py` (new)
+- **WP10 (steps 88–90):**
+  - `process/context/all-context.md`, `process/context/tests/all-tests.md` (P0 sections)
+  - `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p0_{PLAN,REPORT}_14-12-26.md`
 - **WP5 (steps 49–58):**
   - `api/data/pair_trading/budget.py` (`validate_key_name`, `DAILY_REASON`, `REMOTE_REASON`, `ShareRow.halt`, `utc-day` calendar window, `windows[0]` rolling enforcement, `_day_start`/`_next_day`/`_day_used`, `[now, weight, caller]` events, `remote` counter in `report`/`acquire`, `usage()`)
   - `api/data/attention/ledger_pacer.py` (new: `LedgerPacer`, `LedgerRefused`)
@@ -120,6 +136,13 @@
   - `api/tests/data/attention/{test_close_archive.py,test_close_fetch.py,test_store_specs.py}` (new/updated)
   - `api/tests/scripts/{test_refresh_attention_close_archive.py,test_refresh_attention.py}` (new/updated)
   - `api/tests/deploy/test_attention_refresh_deploy_shape.py` (`SOURCE_SETS` and order pins)
+- **WP9 (steps 83–86):**
+  - `api/tests/analytics/attention/test_v3_parity_suite.py` (new)
+  - `api/tests/analytics/attention/test_v3_differential_oracle.py` (`test_oracle_agrees_after_wp1_to_wp8`)
+  - `api/tests/tooling_guards/test_p0_guards.py` (new)
+- **WP10 (steps 88–90):**
+  - `process/context/all-context.md`, `process/context/tests/all-tests.md` (P0 sections)
+  - `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p0_{PLAN,REPORT}_14-12-26.md`
 - **WP4:**
   - `api/data/attention/{coin_matcher.py,coin_aliases.py}` (new)
   - `api/tests/data/attention/{test_coin_matcher.py,test_coin_aliases.py,test_coin_matcher_bench.py,fixtures/matcher_corpus.json}` (new)
@@ -138,6 +161,13 @@
   - `api/tests/data/attention/{test_close_archive.py,test_close_fetch.py,test_store_specs.py}` (new/updated)
   - `api/tests/scripts/{test_refresh_attention_close_archive.py,test_refresh_attention.py}` (new/updated)
   - `api/tests/deploy/test_attention_refresh_deploy_shape.py` (`SOURCE_SETS` and order pins)
+- **WP9 (steps 83–86):**
+  - `api/tests/analytics/attention/test_v3_parity_suite.py` (new)
+  - `api/tests/analytics/attention/test_v3_differential_oracle.py` (`test_oracle_agrees_after_wp1_to_wp8`)
+  - `api/tests/tooling_guards/test_p0_guards.py` (new)
+- **WP10 (steps 88–90):**
+  - `process/context/all-context.md`, `process/context/tests/all-tests.md` (P0 sections)
+  - `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p0_{PLAN,REPORT}_14-12-26.md`
 - **WP5 (steps 49–58):**
   - `api/data/pair_trading/budget.py` (`validate_key_name`, `DAILY_REASON`, `REMOTE_REASON`, `ShareRow.halt`, `utc-day` calendar window, `windows[0]` rolling enforcement, `_day_start`/`_next_day`/`_day_used`, `[now, weight, caller]` events, `remote` counter in `report`/`acquire`, `usage()`)
   - `api/data/attention/ledger_pacer.py` (new: `LedgerPacer`, `LedgerRefused`)
@@ -164,6 +194,13 @@
   - `api/tests/data/attention/{test_close_archive.py,test_close_fetch.py,test_store_specs.py}` (new/updated)
   - `api/tests/scripts/{test_refresh_attention_close_archive.py,test_refresh_attention.py}` (new/updated)
   - `api/tests/deploy/test_attention_refresh_deploy_shape.py` (`SOURCE_SETS` and order pins)
+- **WP9 (steps 83–86):**
+  - `api/tests/analytics/attention/test_v3_parity_suite.py` (new)
+  - `api/tests/analytics/attention/test_v3_differential_oracle.py` (`test_oracle_agrees_after_wp1_to_wp8`)
+  - `api/tests/tooling_guards/test_p0_guards.py` (new)
+- **WP10 (steps 88–90):**
+  - `process/context/all-context.md`, `process/context/tests/all-tests.md` (P0 sections)
+  - `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p0_{PLAN,REPORT}_14-12-26.md`
 
 ## 5. Commits
 - Branch: `claude/narrative-p0-foundation`
@@ -175,7 +212,9 @@
 - `0804dbe1` — WP5 request ledger utc-day, isolation, callers, and LedgerPacer
 - `904104ec` — WP6 rolling spacing state machine and registry.rolling_points
 - `7d46149d` — WP7 frozen snapshot profile, shadow dir, and sources_newest
-- *(WP8 commit pending immediately after this report update)*
+- `fb516cc4` — WP8 daily close archive (3 tiers), coverage report, and launcher step
+- `189e865e` — WP9 cross-piece v3 parity suite, oracle extension, and P0 guards
+- *(WP10 commit pending immediately after this report update)*
 
 ## 6. Tests run
 | Command | Result | UTC Timestamp | Commit SHA |
@@ -225,18 +264,27 @@
 | `uv run --project api --frozen python -m pytest api/tests/data/attention/test_close_fetch.py api/tests/data/attention/test_close_archive.py -q` (Steps 80–81) | `55 passed in 9.75s` | 2026-12-14T16:50:29Z | working tree |
 | `uv run --project api --frozen python -m pytest api/tests/data/attention api/tests/pair_trading api/tests/scripts api/tests/deploy api/tests/tooling_guards -q` (Step 82 WP8 gate) | `6353 passed, 23 skipped, 9 deselected, 2 failed` (`start-pair-archive.ps1` baseline CRLF + `coin_matcher.py` fixed below) | 2026-12-14T17:54:13Z | working tree |
 | `uv run --project api --frozen python -m pytest api/tests/tooling_guards/test_perp_label_scope.py api/tests/data/attention/test_coin_matcher.py -q` (Step 82 fix check) | `68 passed in 11.28s` | 2026-12-14T17:54:38Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/analytics/attention/test_v3_parity_suite.py api/tests/analytics/attention/test_v3_parity_replay.py api/tests/analytics/attention/test_v3_differential_oracle.py api/tests/analytics/attention/test_v3_hash_pin.py -q` (Steps 83–84) | `16 passed in 9.52s` | 2026-12-14T17:58:00Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/tooling_guards/test_p0_guards.py -q` (Step 85) | `11 passed in 0.68s` | 2026-12-14T18:00:10Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/tooling_guards/test_freshness_coverage_guards.py api/tests/tooling_guards/test_no_github_data_jobs.py api/tests/deploy/test_deploy_config_shape.py api/tests/deploy/test_deploy_r12_guards_shape.py api/tests/deploy/test_llm_deploy_shape.py -q` (Step 90 SPEC #2) | `76 passed in 10.37s` | 2026-12-14T18:01:00Z | working tree |
+| `pnpm --filter web test -- lib/__tests__/freshness-coverage-guard.test.ts` + `build:islands` + `tsc --noEmit` (Step 90 SPEC #3–#5) | `4 passed`, `built in 11.94s`, exit `0` | 2026-12-14T18:01:51Z | working tree |
+| `uv run --project api --frozen python -m pytest api -q --junitxml=...\after.xml` (Step 86/90 full run) | `9000 passed, 35 skipped, 14 deselected, 1 baseline failure in 5733.08s` (`start-pair-archive.ps1` CRLF) | 2026-12-14T19:37:36Z | `189e865e` + docs |
+| `python baseline_compare.py baseline.json after.xml` (Step 86/90) | `OK: 9000 passed, 0 new failures` (exit `0`) | 2026-12-14T19:38:00Z | `189e865e` + docs |
 
 ## 7. Tests NOT run
-- WP9–WP10 tests: not yet implemented.
+- `test_coin_matcher_bench.py` (`MATCHER_BENCH=1`): skipped by default in CI; owner PC hybrid check **OH-P0-01**.
+- Live PC checks **OH-P0-02** (`close-archive-first-day`) and **OH-P0-03** (`p10-result` already answered B2): owner-only.
 
 ## 8. Deviations
-- Initial `git clone` occurred before `core.autocrlf=false` was set, causing CRLF in `deploy/systemd/` and `deploy/start-pair-archive.ps1` during the Step 3 baseline run; restored clean LF checkout with `git checkout -- .`.
+- Initial `git clone` occurred before `core.autocrlf=false` was set, causing CRLF in `deploy/systemd/` and `deploy/start-pair-archive.ps1` during the Step 3 baseline run; restored clean LF checkout with `git checkout -- .` (`start-pair-archive.ps1` remains in baseline).
+- Removed `"bullish"` and `"bearish"` from `CRYPTO_CONTEXT` in `coin_matcher.py` per `test_perp_label_scope.py` guard.
 
 ## 9. Blockers
-- None.
+- **Stopping at `review` (Step 91):** Requesting independent review of PR #297 (`claude/narrative-p0-foundation`) against `narrative-zero-cost-pipeline-p0_PLAN_14-12-26.md`, the v3 parity suite, and `test_p0_guards.py` before marking ready for Step 92 merge.
 
 ## 10. Follow-up
-- Execute WP9–WP10 (steps 83–94).
+- Step 91: Receive independent review findings from owner and fix any findings.
+- Step 92: Verify CI green on head SHA and merge PR #297 under standing owner permissions, then verify CI on merge SHA.
 
 ## 11. Context cost
 - Files loaded: `AGENTS.md`, `narrative-zero-cost-pipeline-p0_PLAN_14-12-26.md` (Overview, Owner pins, Architecture Notes, Data Flow, Implementation Checklist conventions + WP0–WP1, Phase Completion Rules, Acceptance Criteria, Touchpoints, Public Contracts, Verification Evidence, Resume and Execution Handoff).

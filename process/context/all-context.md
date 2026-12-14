@@ -187,6 +187,11 @@ Still open, one line each (history and resolved items: context-changelog.md):
 
 - /narrative has two tabs: My baskets (groups are baskets; attention chart and table) and Discovery (categories gaining attention).
 - Attention store: `cache/attention/` under the PC data root (one row per completed UTC day per source); daily refresh by the PC task `mysite-attention-refresh` (`deploy/run-attention-refresh.ps1`; no GitHub workflow collects data since 2026-12-07); `api/scripts/record_probe.py` writes `<data root>/attention/probe_records.json` (seeded from the tracked `api/data/attention/probe_records.json`).
+- **Zero-cost narrative pipeline P0 (14-12-26):**
+  - Pure & catalog modules: `api/data/attention/source_catalog.py` (14 sources), `api/data/attention/scoring_settings.py` (`source_settings`, `SKETCH_K=16`, `union_breadth`, `smoothed_change`), `api/data/attention/coin_matcher.py` (`AliasTable`, `match`, `effective_attention`, `VoiceHasher`), `api/data/attention/spacing.py` (`counted_points`, `latest_segment`).
+  - Impure & ledger modules: `api/data/attention/coin_aliases.py`, `api/data/attention/ledger_pacer.py` (`LedgerPacer`, `LedgerRefused`), `api/data/attention/close_archive.py` (`close_1d` store, 3 tiers `ohlcv`/`pair_bars`/`fetch` with `FETCH_ENABLED=True`, `coverage_report`, `calibration_allowed`), `api/data/attention/close_fetch.py` (spot-only venue reader + 2% overlap check).
+  - Shadow snapshots & launcher: `signal_snapshots.shadow_dir(profile)` writes under `<cache>/attention/signals_shadow/<profile>/` (sibling of `signals/`), and `sources_newest` is recorded on new snapshots; `deploy/run-attention-refresh.ps1` runs `close_archive` after `pit`.
+  - Carried to P1–P3: PL-16 (retire legacy GitHub `fetch_side` value), v4 `discovery.json` edit & hash-pin update, shadow profile names & launcher step (PL-9), DEX breadth rule (P1).
 
 ## References
 
