@@ -9,6 +9,16 @@ date: 14-12-26
 Written 14-12-26, 16:00 Brussels. Repo `jamiroV-code/psychic-train` (public), owner j. Nothing of the upgrade is built
 yet: every document below is a validated spec. No PLAN, no code. Read the repo's `CLAUDE.md` first.
 
+## 0. Sequencing and status (read this first)
+
+1. **The narrative and Pair Trading sections finish first.** The quant upgrade waits for them.
+2. **Only after that are the Step 3 and Step 4 specs written.** They have no spec yet, on purpose.
+3. **The full step plan is not ready yet and is not final.** The order in section 2 is the current draft; it will
+   change once Steps 3-4 are specified and narrative and Pair Trading are done.
+4. **Until then, the quant work is spec-only:** keep the specs, governance draft and README in sync (section 7).
+   No spikes, no code, no PLAN, no builder brief or WORKER envelope, unless j asks for it.
+5. Section 5 lists what comes first **once building starts**. It is not a to-do for now; ask j before any of it.
+
 ## 1. What the upgrade is
 
 It turns the site from a market tracker into a solo-quant research, backtest and Hyperliquid execution platform. It
@@ -18,7 +28,7 @@ EXECUTE tests-first > EVL > owner preview > merge.
 
 ## 2. Step order and status
 
-There is no separate step-plan file. The order lives in each spec's `status:` line ("Depends on ...") and in the
+There is no separate step-plan file, and the full step plan is not ready or final (section 0). The draft order lives in each spec's `status:` line ("Depends on ...") and in the
 governance draft. Every spec is VALIDATED-DRAFT (PENDING POST-MERGE SYNC), no PLAN, no code.
 
 | Step | What | Spec (rev) | Depends on |
@@ -26,7 +36,7 @@ governance draft. Every spec is VALIDATED-DRAFT (PENDING POST-MERGE SYNC), no PL
 | 0 | Governance D-39..D-42 (+ D-44, D-45) | `governance-d39-d42-draft.md` (r3 + syncs) | owner approval of each D |
 | 1 | Bitemporal lakehouse (DuckDB + DuckLake, ALFRED, deep OHLCV, research worker) + addendum A3 (momentum data) | `step-01-bitemporal-lakehouse-spec.md` (r5) | D-39 |
 | 2 | Series catalog + causal transforms (+ MF-3) | `step-02-catalog-transforms-spec.md` (r3) | Step 1, D-39 |
-| 3-4 | Frontend: Lightweight Charts N-pane stack, epoch sync, site-wide Quant Mode, workspaces, keyboard | **no spec yet** (roadmap section 4 and Phase 1). Overlaps PT-UI-1 Quant Mode/keymap/epoch bus (Pair Trading handover) | Step 2 |
+| 3-4 | Frontend: Lightweight Charts N-pane stack, epoch sync, site-wide Quant Mode, workspaces, keyboard | **no spec yet; written only after the narrative and Pair Trading sections are done** (roadmap section 4 and Phase 1). Overlaps PT-UI-1 Quant Mode/keymap/epoch bus (Pair Trading handover) | Step 2; narrative and Pair Trading done |
 | 5 | Backtest engine, perp realism (+ MF-4 `xs_factor`) | `step-05-backtest-engine-spec.md` (r3) | Step 1 (+ `lake_perp_mirror`), D-40 |
 | 6 | Validation: CPCV, DSR, PBO, trial ledger, `/backtest` (+ MF-5) | `step-06-validation-cpcv-dsr-spec.md` (r2.2) | Steps 1, 2, 5, D-40 |
 | 7 | AI firewall (three zones) + causal DSL (+ MF-7a) | `step-07-ai-firewall-dsl-spec.md` (r2.1) | Steps 1, 2, 5, 6, D-41 |
@@ -72,10 +82,10 @@ Still open (owner):
 3. Governance open question: confirm the D-40 monitoring route list (now 14 `page.tsx` routes incl. `/pair-trading/timeline`).
 4. Step 10 owner prerequisites (mainnet deposit for the testnet faucet, testnet USDC).
 
-## 5. Start here (first actions, in order)
+## 5. First actions once building starts (not now, see section 0; ask j first)
 
-1. **MF-0 step-zero spikes** (report only, cloud machine, not the 8 GB PC). Can start now.
-2. **MF-1a: start recording Hyperliquid data early.** Hyperliquid `candleSnapshot` serves only the last 5000 candles
+1. **MF-0 step-zero spikes** (report only, cloud machine, not the 8 GB PC).
+2. **MF-1a: start recording Hyperliquid data early** (j's call on timing; the cost of waiting is below). Hyperliquid `candleSnapshot` serves only the last 5000 candles
    (208 days at 1h, 833 days at 4h) and hourly contexts (`metaAndAssetCtxs`: OI, premium, impact spread) have no
    history at all. Every day without capture loses 1h history for good. Do the day-one backfill (1d, 4h, 1h) to the
    archive, then archive-only forward capture (bars, all-perp funding, hourly contexts) at 300 weight/min, before the
