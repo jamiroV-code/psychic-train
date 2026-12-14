@@ -65,7 +65,7 @@
       "share": 240,
       "limit_ref": "https://developers.binance.com/docs/derivatives/usds-margined-futures/general-info (REQUEST_WEIGHT 2,400 per minute)",
       "added_by": "02",
-      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_PLAN_16-11-26.md Decision Summary O-19 (owner 2026-11-21): identity-probe verification calls only",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_PLAN_16-11-26.md Decision Summary O-19 (owner 2026-11-21): identity-probe verification calls only; daily venue-list reads (one ticker call per part) approved by the owner as OD-B6 and OD-B14 in `narrative-onboarding-followup_SPEC-B_08-12-26.md`",
       "approved_on": "2026-11-21"
     },
     "api.hyperliquid.xyz": {
@@ -75,7 +75,7 @@
       "share": 120,
       "limit_ref": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/rate-limits-and-user-limits (1,200 weight per minute per IP)",
       "added_by": "02",
-      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_PLAN_16-11-26.md Decision Summary O-19 (owner 2026-11-21): identity-probe verification calls only",
+      "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-02-collection_PLAN_16-11-26.md Decision Summary O-19 (owner 2026-11-21): identity-probe verification calls only; daily venue-list reads (one ticker call per part) approved by the owner as OD-B6 and OD-B14 in `narrative-onboarding-followup_SPEC-B_08-12-26.md`",
       "approved_on": "2026-11-21"
     },
     "status.kraken.com": {

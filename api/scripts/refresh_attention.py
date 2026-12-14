@@ -830,13 +830,25 @@ def _run_resolve_trends(symbols, client, today, sleep) -> str:
             + (", stopped on HTTP 429" if stopped else ", time budget reached" if budget_stop else ""))
 
 
+def _run_venue_lists(symbols, client, today, sleep) -> str:
+    """Slice B AC-B11: refresh Binance, Bybit and Hyperliquid venue lists. Fixed-token status only."""
+    from api.data.attention import venue_lists
+    res = venue_lists.refresh_all(today)
+    ok_count = sum(1 for r in res.values() if r.ok)
+    total = len(res)
+    rl = any(r.rate_limited for r in res.values())
+    return f"ok {ok_count}/{total}" + (", rate limited" if rl else "")
+
+
 RUNNERS = {"universe": _run_universe, "wikipedia": _run_wikipedia, "coingecko": _run_coingecko,
            "exchange_volume": _run_exchange_volume, "hyperliquid_volume": _run_hyperliquid_volume,
            "trends": _run_trends, "reddit": _run_reddit, "xsearch": _run_xsearch,
            "categories": _run_categories, "signals": _run_signals, "ledger": _run_ledger, "classify": _run_classify,
-           "resolve_wiki": _run_resolve_wiki, "resolve_trends": _run_resolve_trends}
-# T223: onboarding steps print one fixed-token line each and never decide the exit code.
-ONBOARDING_STEPS = ("ledger", "classify", "resolve_wiki", "resolve_trends")
+           "resolve_wiki": _run_resolve_wiki, "resolve_trends": _run_resolve_trends,
+           "venue_lists": _run_venue_lists}
+# T223/Slice B: onboarding steps print one fixed-token line each and never decide the exit code.
+ONBOARDING_STEPS = ("ledger", "classify", "resolve_wiki", "resolve_trends", "venue_lists")
+NO_COINGECKO_STEPS = ("ledger", "venue_lists", "pit")
 
 
 def _snapshot_signals(run, symbols, client, today, sleep) -> None:
@@ -890,7 +902,7 @@ def main(argv: list[str] | None = None, *, client: httpx.Client | None = None,
     try:
         for name in names:
             if name in ONBOARDING_STEPS:   # never decides the exit code; one explicit fixed-token line
-                if name != "ledger" and onboarding_rate_limited:
+                if name not in NO_COINGECKO_STEPS and onboarding_rate_limited:
                     print(f"{name}: unavailable rate-limit")
                     continue
                 if name == "ledger" and results.get("universe") == "error":

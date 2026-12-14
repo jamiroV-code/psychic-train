@@ -144,7 +144,8 @@ def test_default_sources_and_runners_are_pinned():
     assert refresh_attention.DEFAULT_SOURCES == ("wikipedia", "coingecko", "universe", "ledger", "signals")
     assert set(refresh_attention.RUNNERS) == {
         "universe", "wikipedia", "coingecko", "exchange_volume", "hyperliquid_volume",
-        "trends", "reddit", "xsearch", "categories", "signals", "ledger", "classify", "resolve_wiki", "resolve_trends"}
+        "trends", "reddit", "xsearch", "categories", "signals", "ledger", "classify",
+        "resolve_wiki", "resolve_trends", "venue_lists"}
     for key, fn in refresh_attention.RUNNERS.items():
         assert fn.__name__ == "_run_" + key
 
@@ -976,4 +977,63 @@ class TestLedgerMigrationAndStaging:
         assert universe_pit.stage_dropped("2026-10-16", second) is False
         staged = ob.read_json("pit_staging/2026-10-16.json")
         assert staged["rows"] == first
+
+
+@pytest.mark.usefixtures("no_net")
+class TestVenueListsStep:
+    def test_venue_lists_step_prints_one_fixed_token_line_and_never_decides_the_exit_code(
+        self, isolated_cache, monkeypatch, capsys
+    ):
+        from api.data.attention import venue_lists
+
+        monkeypatch.setattr(
+            venue_lists,
+            "refresh_all",
+            lambda day, factory=None: {
+                "binance": venue_lists.VenueResult("binance", True, markets=300),
+                "bybit": venue_lists.VenueResult("bybit", False, reason="HTTP 503"),
+                "hyperliquid": venue_lists.VenueResult("hyperliquid", True, markets=180),
+            },
+        )
+        assert led_run(["--sources", "venue_lists"]) == 0
+        out = capsys.readouterr().out
+        assert "venue_lists: ok 2/3" in out
+
+    def test_venue_lists_step_in_dry_run_fetches_nothing(self, isolated_cache, monkeypatch, capsys):
+        from api.data.attention import venue_lists
+
+        called = []
+        monkeypatch.setattr(venue_lists, "refresh_all", lambda *a, **k: called.append(1))
+        assert led_run(["--dry-run", "--sources", "venue_lists"]) == 0
+        assert called == []
+        assert "venue_lists: dry run, nothing fetched or written" in capsys.readouterr().out
+
+    def test_venue_lists_and_pit_run_even_after_a_coingecko_429_in_an_earlier_step(
+        self, isolated_cache, monkeypatch, capsys
+    ):
+        from api.data.attention import venue_lists
+
+        assert set(ra.NO_COINGECKO_STEPS) >= {"ledger", "venue_lists", "pit"}
+        ran = []
+        monkeypatch.setattr(
+            venue_lists,
+            "refresh_all",
+            lambda day, factory=None: (
+                ran.append(day),
+                {v: venue_lists.VenueResult(v, True, markets=10) for v in ("binance", "bybit", "hyperliquid")},
+            )[1],
+        )
+        # Seed a ledger with an unclassified coin so classify triggers a 429 first
+        ob.write_ledger({
+            "rule_version": 2,
+            "last_advanced_date": TODAY.isoformat(),
+            "seeded_at": "2026-10-01",
+            "coins": {"w-1": cls_entry("WONE")},
+        })
+        assert led_run(["--sources", "classify,venue_lists"], handler=cls_handler([], detail_status=429)) == 0
+        out = capsys.readouterr().out
+        assert "classify: ok 0/0, stopped on HTTP 429" in out
+        assert "venue_lists: ok 3/3" in out
+        assert ran == [TODAY]
+
 

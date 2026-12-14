@@ -281,7 +281,7 @@ def test_a_later_success_resets_the_418_doubling(shares, clock):
 
 
 def test_probe_verification_hosts_have_owner_approved_rows():
-    """L4 / O-19 (2026-11-21): identity-probe verification calls only, no collect or retain change."""
+    """L4 / O-19 (2026-11-21) + OD-B6/OD-B14: identity-probe verification calls and daily venue-list reads."""
     rows = budget.load_shares(budget.DEFAULT_SHARES_PATH)
     assert (rows["fapi.binance.com"].windows[0].share, rows["fapi.binance.com"].windows[0].window_seconds) == (240, 60)
     assert (rows["api.hyperliquid.xyz"].windows[0].share, rows["api.hyperliquid.xyz"].unit) == (120, "weight")
