@@ -720,7 +720,7 @@ D-45 (i1) so the "no cloud" wording cannot be read against it.
 
 | Item | Decision |
 |---|---|
-| Provider | Healthchecks.io hosted, free plan (`https://hc-ping.com/`), 20 checks, native Telegram, ntfy and email integrations, "downtime lasted" in recovery messages, EU hosting, BSD-licensed self-host exit path with the same ping API. Better Stack's free tier has no Telegram or webhooks, Cronitor discards POST bodies, UptimeRobot has no free heartbeats, and a self-hosted Kuma needs a VPS that this spec forbids. **Proposed, owner to confirm (Q6).** |
+| Provider | Healthchecks.io hosted, free plan (`https://hc-ping.com/`), 20 checks, native Telegram, ntfy and email integrations, "downtime lasted" in recovery messages, EU hosting, BSD-licensed self-host exit path with the same ping API. Better Stack's free tier has no Telegram or webhooks, Cronitor discards POST bodies, UptimeRobot has no free heartbeats, and a self-hosted Kuma needs a VPS that this spec forbids. **Decided 14-12-26 (Q6).** |
 | Checks (per machine, named by hostname) | `justowling-host` (the host, network and the systemd timer are alive) and `justowling-api` (the probe passed). From `P4a` the dedicated exec host adds `<exec-host>-host`. Each machine pings only its own checks, so the Windows PC never masks the laptop. |
 | Schedule | Simple, period 2 min, **grace 8 min**. Detection about 8 to 10 min after silence. X5 (auto power-on and all units active within 5 min) is shorter than the grace, so a brief outage that self-heals sends no external alert; the d7 `urgent` Telegram still fires on battery. |
 | Check settings | "Only POST" allowed methods (blocks link-preview bots), `?create=1` never used. |
@@ -800,7 +800,7 @@ heartbeat for the Windows PC.
 | Q3 | Router UPS (b2, b5, g3). | **Decided: yes.** A 12 V DC mini-UPS (≈ €35–€50) for the RUT241 (9–30 VDC, < 6.5 W), with a barrel-to-4-pin cable, so Tailscale and the d7 Telegram alerts still get out during an outage (b5). `[OWNER]` purchase; A3 is repeated with the house power off to prove the alert arrives. |
 | Q4 | Backup target (g2). | **Decided:** weekly pull to the Windows PC over Tailscale as the primary off-host copy, 8 weekly sets; an encrypted USB drive may be added later (g2). |
 | Q5 | Keep the old Tailscale address `100.112.66.11` for the laptop (f1). | **Decided: yes**, moved at h6 so the phone bookmark keeps working; later the owner may also bookmark `http://justowling:3000`, which needs that origin in `SCREENER_CORS_ORIGINS` (f1). |
-| Q6 | External heartbeat provider (j2). | **Proposed, owner to confirm:** Healthchecks.io hosted free plan. Phone is Android with Do Not Disturb bypass (decided 14-12-26). Alternatives and why rejected are in j2. |
+| Q6 | External heartbeat provider (j2). | **Decided 14-12-26:** Healthchecks.io hosted free plan. Phone is Android with Do Not Disturb bypass (decided 14-12-26). Alternatives and why rejected are in j2. |
 | Q7 | Dedicated exec host (`P4a`) egress to `hc-ping.com` for `mysite-exec-watch` only (Step 11 a1 amendment), so the exec host has its own dead-man's-switch check. | **Open, decide at the `P4a` hardware purchase.** Default if accepted: allow it for the watch unit only; exec itself stays Hyperliquid and Telegram only. If refused, the laptop's checks plus the PC backstop are the only external signal for that host. |
 
 ## Review log (r1 → r2, owner review 10-12-26)
