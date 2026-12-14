@@ -4,7 +4,7 @@ description: "Ops SPEC: move the justowling production stack from the owner's Wi
 keywords: linux, laptop, server, 24/7, headless, debian 13, trixie, ubuntu 24.04, systemd, cgroup v2, slice, memorymax, tlp, charge threshold, battery, dc ups, power-watch, ac power on, ac recovery, rj45, nvme, tbw, ext4, noatime, tailscale, nftables, magicdns, environmentfile 0600, systemd-creds, unattended-upgrades, chrony, sync-main, watch-api, live checkout, d-37, d-42, step 11, exec host, host_role, migration, cutover, sqlite backup, sha256 manifest, rollback
 date: 10-12-26
 revision: r2.2 (14-12-26, adds section (j) external heartbeat); previously r2.1 (10-12-26) — owner review r2 (1 CRITICAL, 1 HIGH, 1 MEDIUM) patched on top of r2; see "Review log"
-status: VALIDATED-DRAFT (PENDING SPIKES AND POST-MERGE SYNC). No PLAN, no code. Q1 = A (laptop runs P3 only, dedicated exec host from P4a); Q2–Q5 decided 10-12-26.
+status: VALIDATED-DRAFT (PENDING SPIKES AND POST-MERGE SYNC). No PLAN, no code. Q1 = B (one Linux laptop runs P3 and P4* co-hosted with same-box isolation, amending D-42 and Step 11, 14-12-26); Q2–Q6 decided 10/14-12-26.
 ---
 
 # Ops: 24/7 Linux laptop server for the site and the quant platform
@@ -45,7 +45,7 @@ disagrees with a higher source, the higher source wins and the row below says so
 
 | # | Research says | Higher source / verified fact says | Used |
 |---|---|---|---|
-| K1 | One laptop runs production **and** Steps 9–11 including `mysite-exec` live, isolated by `exec-isolated.slice`. | D-42 item 4 (draft) and Step 11 a1: the live exec host "runs only the `mysite-exec*` units"; default host a home mini-PC on UPS. Step 11 Q2 allows the (co-hosted) Windows PC to run `live` for `P3` only; `P4*` needs `host_class = linux`, which a co-hosted Linux laptop would satisfy by accident. | Laptop = the "PC" role for Steps 1–10 and `P3` live (same risk the owner accepted in Q2). `P4*` needs a **dedicated** exec host. New preflight field `host_role ∈ {cohosted_p3, dedicated_exec}`; `P4*` requires `dedicated_exec` `[STEP-11 SYNC]`. **Owner Q1 = A (10-12-26).** |
+| K1 | One laptop runs production **and** Steps 9–11 including `mysite-exec` live, isolated by `exec-isolated.slice`. | D-42 item 4 (draft) and Step 11 a1: the live exec host "runs only the `mysite-exec*` units"; default host a home mini-PC on UPS. Step 11 Q2 allows a co-hosted host for `P3` only; `P4*` needed a dedicated box under Q1 = A. | **Owner Q1 = B (14-12-26, supersedes 10-12-26 A):** one Linux laptop (`justowling`) runs Steps 1–11 including **`P3` and `P4*` live**, isolated by `exec-isolated.slice`, separate `/var/lib/my_site_exec*` roots, and Healthchecks.io off-host alerting (Q6), amending D-42 and Step 11 `[STEP-11 SYNC]`. |
 | K2 | Inventory: api, web, watch-api, pair-collector + archive, narrative-bot, attention-refresh, collector, sync-main. | `main`: also `mysite-collector-doctor` (daily, offline) and the Windows Firewall rule `mysite-collector-browser-block`; `mysite-htf-refresh`, `mysite-perp-collector`, `mysite-route-feeder` were **retired** into the supervisor at the RFC-005 cutover (06-12-26) and must not come back as units. | Full inventory in a2 from `register-*.ps1`, `current-state.md` and the live task list (h1 reads it from the PC, never from docs). |
 | K3 | `mysite-sync-main.timer` runs `git pull --ff-only`. | `scripts/pc-sync/sync-main.ps1` also stages a web build under a lock, swaps and smoke-checks it with rollback, runs `uv sync --frozen --group xreader` only when the lock changed, restarts only after success, keeps per-step progress files, backs off 15 m / 1 h / 4 h / daily and alerts once a day; `test_live_checkout_safeguards_shape.py` pins all of it. D-28 and D-37 name the script and the Windows path. | A Linux port with the **same contract** (d5) and its own guard; D-28 / D-37 amended to name both (i1). A bare `git pull` timer is rejected. |
 | K4 | `mysite-api.service` gets `WatchdogSec=`. | `WatchdogSec=` kills a service that never calls `sd_notify(WATCHDOG=1)`; uvicorn and `api.main` do not. | No `WatchdogSec=`. Liveness stays `probe_api_health.py` + a timer (d6), as on Windows. |
@@ -85,25 +85,15 @@ disagrees with a higher source, the higher source wins and the row below says so
 
 | Machine | Role after cutover | Runs |
 |---|---|---|
-| **Laptop** (`justowling`, Debian 13) | Production host = "the PC" in Steps 1–11. `host_role = cohosted_p3`. | API + supervisor, web, collectors, narrative bot, timers, `mysite-research-worker` (Steps 1–8), exec `dry_run` / `testnet` / `shadow_paper` (Steps 9–10), and **`P3` micro-live only** (Q1 option A). |
+| **Laptop** (`justowling`, Debian 13) | Production host = "the PC" in Steps 1–11. `host_role = cohosted_p3`. | API + supervisor, web, collectors, narrative bot, timers, `mysite-research-worker` (Steps 1–8), exec `dry_run` / `testnet` / `shadow_paper` (Steps 9–10), and **`P3` + `P4*` live** (Q1 = B, 14-12-26). |
 | Windows PC | Development workstation. | Agent worktrees, owner browser, Claude Code. No `mysite-*` task enabled (h8). Never a second writer. |
-| Dedicated exec host (later, `P4*` only) | Step 11 a1 unchanged: only `mysite-exec*`. `host_role = dedicated_exec`. | Pulls the feed from the laptop over Tailscale; the laptop is its off-host backstop (Step 11 a6). Hardware and spend are a separate owner decision (D-42 Q1). |
+| Dedicated exec host | *Not used (Q1 = B, 14-12-26).* | `dedicated_exec` remains only as an unused preflight profile; no second box is bought for `P4*`. |
 
-Why `P3` may run on the shared laptop but `P4*` may not: on one box a power loss, kernel panic or NIC failure takes
-down `mysite-exec`, `mysite-exec-watch` and the PC-side backstop together, so nobody is told that positions are open.
-The owner accepted that for `P3` on the Windows PC (Step 11 Q2); it is not acceptable once tranches grow. The DC-UPS
-power watch (g3) narrows but does not close that gap: a house-wide outage also takes the router down.
+Under **Q1 = B (14-12-26)**, one physical Linux laptop (`justowling`) runs the site/research stack and all live tranches (`P3` and `P4*`), with same-box isolation (`mysite-exec` and `mysite-exec-watch` under their own Linux users, `exec-isolated.slice`, and separate `/var/lib/my_site_exec*` roots) so the web/API/research processes cannot touch trading keys or stop `mysite-exec`.
 
-**Watchdog during co-hosted `P3` (stated explicitly).** On the laptop only the local `mysite-exec-watch.service` (and the
-same-host `probe_api_health.py` exec target, Step 11 a6) runs 24/7. A host cannot watch itself: if the laptop hangs,
-loses power past the battery bridge or drops off the network, no alert about open positions is sent. The DC-UPS power
-watch (d7) covers a power cut with an orderly, alerted shutdown; it does not cover a kernel hang or a network loss.
-This is the residual risk the owner accepted for `P3` (Q1 = A). A **true second-host watchdog is mandatory from `P4a`**:
-the dedicated exec host and the laptop then watch each other (the laptop keeps the PC-side backstop of Step 11 a6), and
-`arm(live)` for `P4a` requires `host_role = dedicated_exec` plus a fresh off-host backstop heartbeat
-`[STEP-11 SYNC]`.
+**Watchdog and residual risk (stated explicitly).** On the laptop, `mysite-exec-watch.service` (and the same-host `probe_api_health.py` exec target, Step 11 a6) runs 24/7, and the DC-UPS power watch (d7) covers a power cut with an orderly, alerted shutdown. Because everything shares one physical machine, a kernel panic or hardware failure on that laptop affects both the site/research stack and live execution; the owner accepts this residual risk for all tranches (`Q1 = B`).
 
-**External backstop (section (j)).** From r2.2 a free off-host dead-man's-switch (outbound HTTPS pings from `mysite-watch-api`, `mysite-power-watch` and `mysite-boot-report`) alerts the owner's phone when the laptop goes silent, independent of the Windows PC and of the house power. It narrows the `P3` residual risk above (a hang or network loss now produces an alert within about 10 minutes) and supplies the independent second-host leg that `P4a` requires. It does not replace `mysite-exec-watch`, whose 100 s alert latency for open positions stays the primary control.
+**External backstop (section (j)).** A free off-host dead-man's-switch (Healthchecks.io, Q6; outbound HTTPS pings from `mysite-watch-api`, `mysite-power-watch` and `mysite-boot-report`) alerts the owner's phone when the laptop goes silent, independent of the Windows PC and of the house power (within ~8–10 minutes). It replaces the second-host watchdog requirement in D-42 and Step 11 `[STEP-11 SYNC]`. It does not replace `mysite-exec-watch`, whose 100 s alert latency for open positions stays the primary control.
 
 ### a2. What runs where (Windows today → Linux unit)
 
@@ -122,7 +112,7 @@ the dedicated exec host and the laptop then watch each other (the laptop keeps t
 | Windows Firewall rule `mysite-collector-browser-block` | nftables `meta skuid` rule for the harvest browser's user | only if the collector is ever enabled | — | `[SPIKE]` |
 | — (Step 1, not yet deployed) | `mysite-research-worker.service` | simple, `Nice=10` | research-batch | `[STEP-1 SYNC]` |
 | `deploy/register-exec-task.ps1` (Step 10, testnet / shadow) | `mysite-exec-paper.service` | simple | exec-isolated | `[STEP-10 SYNC]` |
-| Step 11 units | `mysite-exec{,-watch,-tca}.service`, `mysite-exec-tca.timer` | Step 11 a2 | exec-isolated | `P3` only on this host |
+| Step 11 units | `mysite-exec{,-watch,-tca}.service`, `mysite-exec-tca.timer` | Step 11 a2 | exec-isolated | `P3` and `P4*` on this host (`Q1 = B`) |
 | — (new) | `mysite-power-watch.service` | simple, 30 s loop | prod-core | g3 |
 | — (new) | `mysite-backup.service` + `.timer` | oneshot, weekly | research-batch | g2 |
 | — (new) | `mysite-boot-report.service` | oneshot after `network-online.target`, `User=mysite-watch` | prod-core | j4 |
@@ -539,11 +529,11 @@ rules, chosen by `host_role`:
 
 | `host_role` | When | Allowed non-loopback listeners (`ss -ltnup`) | `P` tranches it can arm |
 |---|---|---|---|
-| `cohosted_p3` | any non-exec `mysite-*` unit enabled (this laptop) | at most `100.x:3000` owned by `mysite-web`, `100.x:8000` owned by `mysite-api`, and sockets owned by `tailscaled` (a `:22` socket is allowed only if `tailscaled` owns it, and is never required, since Tailscale SSH may live in its netstack). Any `sshd`, any other owner, or any of these on another address fails. | `P3` only |
-| `dedicated_exec` | only `mysite-exec*` units enabled | none except `tailscaled` (Step 11 a1 unchanged) | `P3`, `P4*` |
+| `cohosted_p3` | any non-exec `mysite-*` unit enabled (this laptop) | at most `100.x:3000` owned by `mysite-web`, `100.x:8000` owned by `mysite-api`, and sockets owned by `tailscaled` (a `:22` socket is allowed only if `tailscaled` owns it, and is never required, since Tailscale SSH may live in its netstack). Any `sshd`, any other owner, or any of these on another address fails. | `P3`, `P4*` (`Q1 = B`) |
+| `dedicated_exec` | only `mysite-exec*` units enabled (optional future profile) | none except `tailscaled` (Step 11 a1 unchanged) | `P3`, `P4*` |
 
 In both roles every exec unit keeps `SocketBindDeny=any` and the preflight checks the running exec processes own no
-listening socket. `arm(live)` for a `P4*` tranche refuses `cohosted_p3` with `host-role-not-dedicated`.
+listening socket. `cohosted_p3` allows `P3` and `P4*` (`Q1 = B`, 14-12-26).
 
 ### f5. Time
 
@@ -625,12 +615,12 @@ uplink all fail, the owner's phone is still alerted by the provider when the pin
 
 | Item | Change |
 |---|---|
-| New **D-43** (draft) "Linux laptop is the production host" | The site and Steps 1–10 run on one always-on headless Linux laptop at home, Tailscale-only, under `deploy/systemd/` units; the Windows PC is a dev workstation. Live exec on that host only for `P3`; `P4*` on a dedicated host with an off-host watchdog (Q1 = A). No cloud, no paid hosting, D-1 unchanged. |
+| New **D-43** (draft) "Linux laptop is the production host" | The site and Steps 1–11 run on one always-on headless Linux laptop at home, Tailscale-only, under `deploy/systemd/` units; the Windows PC is a dev workstation. Live exec on that host runs `P3` and `P4*` with same-box isolation and Healthchecks.io off-host alerting (**Q1 = B**, 14-12-26); no second dedicated exec host. No cloud, no paid hosting, D-1 unchanged. |
 | D-37 | Live checkout becomes `/opt/my_site` on the laptop, updated only by `mysite-sync-main`; the Windows path is retired at h8. |
 | D-28 | "the PC must fast-forward via `sync-main.ps1`" reads "the production host must fast-forward via its sync-main (PowerShell on Windows, the d5 port on Linux)". |
 | D-36 | Unchanged ("owner PC" now means the production host). |
-| D-42 item 4 / Step 11 Q2 | Add: a shared Linux production host counts like the Windows PC in Q2 (`P3` only); `P4*` requires `host_role = dedicated_exec` `[STEP-11 SYNC]`. |
-| New **D-45** (draft) "External dead-man's-switch heartbeat" | An outbound-only heartbeat to an external monitoring service is allowed and required for the production host (and from `P4a` for the dedicated exec host); it is not hosting and not an inbound path, D-1 and the hard stops are unchanged; the ping key is a bearer secret handled per e1 and j2; the exec units get no new network path for it. `[STEP-11 SYNC]` `a1` outbound list gains `hc-ping.com` for `mysite-exec-watch` on the dedicated host only (Q7). |
+| D-42 item 4 / Step 11 Q2 | Amend: one co-hosted Linux production laptop (`justowling`) runs `P3` and `P4*` with `exec-isolated.slice`, separate `/var/lib/my_site_exec*` roots, and Healthchecks.io off-host alerting (**Q1 = B**, 14-12-26); no second dedicated exec host required `[STEP-11 SYNC]`. |
+| New **D-45** (draft) "External dead-man's-switch heartbeat" | An outbound-only heartbeat to an external monitoring service is allowed and required for the production host; it is not hosting and not an inbound path, D-1 and the hard stops are unchanged; the ping key is a bearer secret handled per e1 and j2; the exec units get no new network path for it (`Q7` dropped under **Q1 = B**, 14-12-26). |
 | `deploy/README.md` | TL;DR and "PC does not have to be always on" rewritten for the laptop; a Linux section (units, env files, firewall, preflight, rollback). Hard-stop box unchanged. `[PLAN VERIFY: test_readme_pins_required_operator_facts]` |
 | `CLAUDE.md` / `AGENTS.md` | Their "Owner standing permissions" name `sync-main.ps1` and "the PC checkout"; the wording change needs the owner's diff check before merge (their own rule). |
 | `north-star.md` | Unchanged. |
@@ -672,10 +662,8 @@ Heartbeat guards are in j6 and run with the others.
 
 ### i4. Non-goals
 
-Cloud or paid hosting of the site; a VPS of any kind for anything but a Step 11 dedicated exec host with spend approval
-(D-42); a public URL, Funnel, `tailscale serve`, port forwarding; OpenSSH on the host; `systemd-creds`/TPM sealing and
-full-disk encryption (r1); Kubernetes, Docker or any container runtime; a desktop environment; Wi-Fi as a link; running
-`P4*` live on the shared laptop; a Tokyo relay host (≈ 230–260 ms RTT Namur–Tokyo is fine for daily and 4-hourly
+Cloud or paid hosting of the site; a VPS of any kind (no second dedicated exec host under Q1 = B); a public URL, Funnel, `tailscale serve`, port forwarding; OpenSSH on the host; `systemd-creds`/TPM sealing and
+full-disk encryption (r1); Kubernetes, Docker or any container runtime; a desktop environment; Wi-Fi as a link; a Tokyo relay host (≈ 230–260 ms RTT Namur–Tokyo is fine for daily and 4-hourly
 cadences; only sub-second strategies would need it, and they are out of scope); automatic reboots; moving agent
 worktrees onto the server.
 
@@ -709,8 +697,7 @@ Every alert path in this spec runs on the monitored host or on the Windows PC: `
 a dev workstation that is not always on and shares the owner's house power. Real incident that motivated it
 (10-12-26): the owner's PC lost power at 00:47, the stack stayed down until 07:28 and no alert reached the owner,
 because the Telegram sender died with the host. Gaps this closes for the laptop: kernel hang, NIC or uplink loss,
-battery bridge exhausted with the router also down, the PC backstop being off, and a stalled systemd timer. It is the
-"true second-host watchdog" that a1 requires from `P4a`, at the cost of an outbound HTTPS request every 2 minutes.
+battery bridge exhausted with the router also down, the PC backstop being off, and a stalled systemd timer. It replaces the second-host watchdog requirement from `P4a` (Q1 = B, 14-12-26), at the cost of an outbound HTTPS request every 2 minutes.
 
 D-1 and the hard stops are untouched: no inbound port, no Funnel, no hosting of the site anywhere. An outbound ping to a
 monitoring service is not hosting (Telegram is already an outbound third-party dependency). Needs an explicit mention in
@@ -721,7 +708,7 @@ D-45 (i1) so the "no cloud" wording cannot be read against it.
 | Item | Decision |
 |---|---|
 | Provider | Healthchecks.io hosted, free plan (`https://hc-ping.com/`), 20 checks, native Telegram, ntfy and email integrations, "downtime lasted" in recovery messages, EU hosting, BSD-licensed self-host exit path with the same ping API. Better Stack's free tier has no Telegram or webhooks, Cronitor discards POST bodies, UptimeRobot has no free heartbeats, and a self-hosted Kuma needs a VPS that this spec forbids. **Decided 14-12-26 (Q6).** |
-| Checks (per machine, named by hostname) | `justowling-host` (the host, network and the systemd timer are alive) and `justowling-api` (the probe passed). From `P4a` the dedicated exec host adds `<exec-host>-host`. Each machine pings only its own checks, so the Windows PC never masks the laptop. |
+| Checks (per machine, named by hostname) | `justowling-host` (the host, network and the systemd timer are alive) and `justowling-api` (the probe passed). Each machine pings only its own checks, so the Windows PC never masks the laptop. |
 | Schedule | Simple, period 2 min, **grace 8 min**. Detection about 8 to 10 min after silence. X5 (auto power-on and all units active within 5 min) is shorter than the grace, so a brief outage that self-heals sends no external alert; the d7 `urgent` Telegram still fires on battery. |
 | Check settings | "Only POST" allowed methods (blocks link-preview bots), `?create=1` never used. |
 | Alert paths (owner, in the provider UI) | (1) **Telegram** (full detail), (2) **ntfy priority 5 (urgent)** to an Android app channel with "Override Do Not Disturb" enabled, topic name a random 128-bit string, no hostnames or IPs in messages (free ntfy.sh topics are unauthenticated), (3) **email** with hourly reminders while down. Android is the owner's phone (decided 14-12-26). Optional later: Pushover Emergency (repeats until acknowledged; price and terms not verified). Telegram does not repeat while down; the owner also sets the Telegram alert chat to bypass Android Do Not Disturb `[OWNER]`. |
@@ -784,7 +771,7 @@ this cadence), so the journal line and the Telegram message are the durable reco
 | H5 | Unplug the router for 11 min (laptop on AC). | Same alerts as H4. |
 | H6 | A3 (pull AC to the test threshold). | Immediate `/fail` at the shutdown, d7 Telegram, orderly stop, auto power-on, recovery message, boot report says `battery_orderly`. |
 | H7 | Hard-reset the laptop. | After boot the report says `abrupt`; after `systemctl reboot` it says `planned_reboot`. |
-| H8 | `P4a` rollout check (Step 11): both checks UP, and one H4 drill passed within the last 30 days. | Recorded in the rollout checklist; an owner gate, not read by `arm(live)` (the exec host gets no new network path for it). |
+| H8 | `P4a` rollout check (Step 11): both laptop checks (`justowling-host`, `justowling-api`) UP, and one H4 drill passed within the last 30 days. | Recorded in the rollout checklist; an owner gate, not read by `arm(live)`. |
 
 ### j8. Non-goals
 
@@ -795,13 +782,13 @@ heartbeat for the Windows PC.
 
 | # | Question | Status |
 |---|---|---|
-| Q1 | Where live trading runs once the laptop is the server: (A) laptop for `P3`, dedicated box for `P4*`; (B) laptop for all tranches, amending D-42 and Step 11; (C) no live on the laptop. | **Decided 10-12-26: A.** D-42 and Step 11 stay as written; the laptop replaces the Windows PC as the allowed co-hosted `P3` host; the second box is bought only when a strategy reaches `P4a`. Preflight roles `cohosted_p3` / `dedicated_exec` (f4) and the `P3` watchdog limit (a1) added at the owner's request. |
+| Q1 | Where live trading runs once the laptop is the server: (A) laptop for `P3`, dedicated box for `P4*`; (B) laptop for all tranches, amending D-42 and Step 11; (C) no live on the laptop. | **Decided 14-12-26: B** (supersedes 10-12-26 A). One Linux server laptop (`justowling`) runs all tranches `P3` and `P4*` with same-box isolation (`exec-isolated.slice`, separate `/var/lib/my_site_exec*` roots) and Healthchecks.io off-host alerting (Q6); no second dedicated exec host. Amends D-42 item 4 and Step 11 a1/L14 `[STEP-11 SYNC]`. |
 | Q2 | Which laptop (b2). | **Decided 10-12-26:** refurbished Dell Latitude 5450 (Core Ultra 5 135U, 32 GB DDR5, 2 TB Kingston KC3000 or Samsung 990 PRO TLC+DRAM): Intel I219 NIC, Dell AC Recovery, 50/55 % via `dell_laptop`. Backup choice: refurbished ThinkPad T14 Gen 5 AMD (Ryzen 7 PRO 8840U) for a better EU deal or more 16-thread headroom. Purchase is `[OWNER]`; b1 R7 checks apply to either. |
 | Q3 | Router UPS (b2, b5, g3). | **Decided: yes.** A 12 V DC mini-UPS (≈ €35–€50) for the RUT241 (9–30 VDC, < 6.5 W), with a barrel-to-4-pin cable, so Tailscale and the d7 Telegram alerts still get out during an outage (b5). `[OWNER]` purchase; A3 is repeated with the house power off to prove the alert arrives. |
 | Q4 | Backup target (g2). | **Decided:** weekly pull to the Windows PC over Tailscale as the primary off-host copy, 8 weekly sets; an encrypted USB drive may be added later (g2). |
 | Q5 | Keep the old Tailscale address `100.112.66.11` for the laptop (f1). | **Decided: yes**, moved at h6 so the phone bookmark keeps working; later the owner may also bookmark `http://justowling:3000`, which needs that origin in `SCREENER_CORS_ORIGINS` (f1). |
 | Q6 | External heartbeat provider (j2). | **Decided 14-12-26:** Healthchecks.io hosted free plan. Phone is Android with Do Not Disturb bypass (decided 14-12-26). Alternatives and why rejected are in j2. |
-| Q7 | Dedicated exec host (`P4a`) egress to `hc-ping.com` for `mysite-exec-watch` only (Step 11 a1 amendment), so the exec host has its own dead-man's-switch check. | **Open, decide at the `P4a` hardware purchase.** Default if accepted: allow it for the watch unit only; exec itself stays Hyperliquid and Telegram only. If refused, the laptop's checks plus the PC backstop are the only external signal for that host. |
+| Q7 | Dedicated exec host (`P4a`) egress to `hc-ping.com` for `mysite-exec-watch` only (Step 11 a1 amendment). | **Dropped 14-12-26 (superseded by Q1 = B).** No separate `P4a` dedicated exec host exists, so `mysite-exec-watch` needs no `hc-ping.com` egress. |
 
 ## Review log (r1 → r2, owner review 10-12-26)
 
