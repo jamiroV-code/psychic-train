@@ -30,13 +30,14 @@ PASS_STAGES = (
     "keywords",
     "coins",
     "eligible",
+    "backlog",
     "deliver",
 )
 
 _RUN_ERROR_RE = re.compile(r"^run:error:[A-Za-z0-9_]{1,60}$")
 _ALNUM_UNDERSCORE_RE = re.compile(r"[^A-Za-z0-9_]+")
 
-_SENT_OUTCOMES = frozenset({"sent", "coin:sent"})
+_SENT_OUTCOMES = frozenset({"sent", "coin:sent", "coin:pair_sent"})
 _QUEUED_OUTCOMES = frozenset({"queued", "coin:queued_quiet", "coin:not_due"})
 _HELD_OUTCOMES = frozenset({"held", "coin:held_trends"})
 _INVALID_OUTCOMES = frozenset({"invalid", "coin:invalid", "def:invalid", "kw:invalid"})
@@ -80,10 +81,11 @@ class K:
     kw_provider_error = "kw:provider_error"
     kw_invalid = "kw:invalid"
 
-    # Step 10: coin eligibility, stage, and delivery keys
+    # Step 10 & Slice B step 38: coin eligibility, stage, backlog, and delivery keys
     coin_no_allowed_narratives = "coin:no_allowed_narratives"
     coin_ledger_missing = "coin:ledger_missing"
-    coin_class_unknown = "coin:class_unknown"
+    coin_class_card = "coin:class_card"
+    coin_no_enrichment = "coin:no_enrichment"
     coin_already_placed = "coin:already_placed"
     coin_attempted_today = "coin:attempted_today"
     coin_expired_twice = "coin:expired_twice"
@@ -93,19 +95,26 @@ class K:
     coin_provider_error = "coin:provider_error"
     coin_invalid = "coin:invalid"
 
+    backlog_pair_open = "backlog:pair_open"
+    backlog_no_proposal = "backlog:no_proposal"
+    backlog_cap = "backlog:cap"
+    backlog_not_needed = "backlog:not_needed"
+
     coin_sent = "coin:sent"
+    coin_pair_sent = "coin:pair_sent"
     coin_queued_quiet = "coin:queued_quiet"
     coin_not_due = "coin:not_due"
     coin_no_telegram = "coin:no_telegram"
     coin_send_failed = "coin:send_failed"
 
-    # Step 10: delivery note keys
+    # Step 10 & Slice B step 38: delivery note keys
     deliver_not_proposed = "deliver:not_proposed"
     deliver_queued_quiet = "deliver:queued_quiet"
     deliver_not_due = "deliver:not_due"
     deliver_no_telegram = "deliver:no_telegram"
     deliver_send_failed = "deliver:send_failed"
     deliver_new = "deliver:new"
+    deliver_pair = "deliver:pair_new"
     deliver_migrated = "deliver:migrated"
 
     # Step 10: exact five-entry coin delivery mapping (SG-15, F3)
@@ -115,6 +124,10 @@ class K:
         deliver_not_due: coin_not_due,
         deliver_no_telegram: coin_no_telegram,
         deliver_send_failed: coin_send_failed,
+    }
+    # Slice B step 38: separate pair delivery mapping (A5)
+    PAIR_DELIVERY = {
+        deliver_pair: coin_pair_sent,
     }
 
     # Step 10: stage stop keys

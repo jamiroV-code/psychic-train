@@ -136,8 +136,10 @@ def test_registry_cross_check_every_used_key_is_declared_and_every_declared_stag
     for attr in used_attrs:
         assert hasattr(K, attr), f"K.{attr} is used in llm_onboarding_run.py but not declared on K"
 
-    # Keys referenced indirectly via K.COIN_DELIVERY or K.STOP_REASONS count as used
-    indirect_keys: set[str] = set(K.COIN_DELIVERY.values()) | set(K.STOP_REASONS.values())
+    # Keys referenced indirectly via K.COIN_DELIVERY, K.PAIR_DELIVERY or K.STOP_REASONS count as used
+    indirect_keys: set[str] = (
+        set(K.COIN_DELIVERY.values()) | set(K.PAIR_DELIVERY.values()) | set(K.STOP_REASONS.values())
+    )
 
     # Every declared string constant on K must be used either directly or via COIN_DELIVERY / STOP_REASONS
     for attr, val in K.__dict__.items():
@@ -152,7 +154,7 @@ def test_conservation_entries_equal_counts():
     res = PassResult()
     res.skip(K.coin_already_placed, symbol="BTC", stage="coin")
     res.skip(K.coin_already_placed, symbol="ETH", stage="coin")
-    res.skip(K.coin_class_unknown, symbol="UNK", stage="coin")
+    res.note_key(K.coin_no_enrichment, detail="UNK")
     res.note_key(K.deliver_new, rec_id="r1")
     res.stop(K.stop_budget, reason="budget-exhausted", stage="coin")
 
@@ -161,6 +163,11 @@ def test_conservation_entries_equal_counts():
     assert sum(res.skip_counts.values()) == len(skip_and_note_entries)
     assert len(res.stops) == len(stop_entries)
     assert res.counts["checked"] == len(res.candidates)
+
+
+def test_every_new_backlog_branch_has_an_adjacent_key():
+    src = textwrap.dedent(inspect.getsource(Runner.backlog))
+    assert scan_function_source(src, "backlog") == []
 
 
 def test_mutation_removing_a_key_fails_the_guard():

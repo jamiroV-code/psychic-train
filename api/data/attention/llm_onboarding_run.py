@@ -272,6 +272,9 @@ class Runner:
         if rec.get("migrated"):
             res.note_key(K.deliver_migrated, rec_id=rec["id"], at=now_iso)
             return True
+        if rec["kind"] == "pair":
+            res.note_key(K.deliver_pair, rec_id=rec["id"], at=now_iso)
+            return True
         res.note_key(K.deliver_new, rec_id=rec["id"], at=now_iso)
         return True
 
@@ -366,6 +369,8 @@ class Runner:
             stop = self.definitions(res) or self.keywords(res) or self.coins(res)
             if stop:
                 res.reason = stop
+            else:
+                self.backlog(res)
         except Exception as exc:  # noqa: BLE001 - central error conversion (AC-A1)
             logger.exception("llm onboarding: daily pass raised")
             res.outcome = "error"
@@ -645,6 +650,21 @@ class Runner:
                 res.sent.append(rec["id"])
         return None
 
+    def slots_used(self, day: str) -> int:
+        """Daily shared card cap count: coin/pair records created on `day` + migrated proposed due on `day`."""
+        used = 0
+        for r in st.all_records():
+            if r["kind"] in ("coin", "pair"):
+                created_day = st.parse_iso(r["history"][0]["at"]).astimezone(BRUSSELS_TZ).date().isoformat()
+                if created_day == day:
+                    used += 1
+                    continue
+            if r.get("migrated") and r["state"] == "proposed":
+                da = st.parse_iso((r.get("telegram") or {}).get("deliver_after"))
+                if da is not None and da.astimezone(BRUSSELS_TZ).date().isoformat() == day:
+                    used += 1
+        return used
+
     # --- coins (FR-1) ------------------------------------------------------------------------------------------------
     def eligible(self, res: PassResult | None = None) -> list[tuple[str, str, dict]]:
         """(coin id, symbol, ledger entry) oldest first (`first_seen`, then symbol), capped by today's remaining slots."""
@@ -661,8 +681,7 @@ class Runner:
         placed = set(web_queries.placed_symbols())
         req = st.requeued().get("coin", {})
         today = self._today_brussels()
-        made_today = sum(1 for r in st.all_records() if r["kind"] == "coin" and
-                         st.parse_iso(r["history"][0]["at"]).astimezone(BRUSSELS_TZ).date().isoformat() == today)
+        made_today = self.slots_used(today)
         from api.data.attention import coin_class
         owner_rules = self._owner_rules()
         ov_cls = coin_class.overlay_classes()
@@ -675,10 +694,7 @@ class Runner:
             if e["state"] != "member":
                 res.skip(K.coin_not_member(e["state"]), symbol=sym, stage="coin")
                 continue
-            if cls == "unknown":
-                res.skip(K.coin_class_unknown, symbol=sym, stage="coin")
-                continue
-            if cls != "normal":
+            if cls not in ("normal", "unknown"):
                 res.skip(K.coin_class(cls), symbol=sym, stage="coin")
                 continue
             if sym in placed:
@@ -697,15 +713,21 @@ class Runner:
             if sum(r["state"] == "expired" for r in recs) >= 2:
                 res.skip(K.coin_expired_twice, symbol=sym, stage="coin")
                 continue
-            out.append((cid, sym, e))
+            entry_out = {**e, "class_pending": True} if cls == "unknown" else e
+            out.append((cid, sym, entry_out))
         out.sort(key=lambda t: (t[2].get("first_seen") or "", t[1]))
         slots = max(0, self.s.max_coins_per_day - made_today)
+        kept = out[:slots]
+        for _, sym, ent in kept:
+            if ent.get("class_pending"):
+                res.note_key(K.coin_class_card, detail=sym)
         for _, sym, _ in out[slots:]:
             res.skip(K.coin_daily_cap, symbol=sym, stage="coin")
-        return out[:slots]
+        return kept
 
     def coins(self, res: PassResult) -> str | None:
         gate_noted = False
+        enr_coins = (onboarding_store.read_json("enrichment.json") or {}).get("coins") or {}
         for cid, sym, entry in self.eligible(res=res):
             self.beat()
             detail = self.d.fetch_detail(cid)
@@ -714,7 +736,7 @@ class Runner:
                 continue
             name = detail.get("name") or sym
             ctx = self.coin_context(sym, cid, name)
-            if ctx.site_class != "normal":
+            if ctx.site_class not in ("normal", "unknown"):
                 res.skip(K.coin_site_class(ctx.site_class), symbol=sym, stage="coin")
                 continue
             wiki_title = ctx.wiki_titles.get(sym) or name
@@ -747,8 +769,10 @@ class Runner:
                 res.skip(K.coin_provider_error, symbol=sym, stage="coin", detail=str(r.error or ""))
                 continue
             v = va.validate_coin(r.data, pack, ctx) if r.ok else None
+            class_pending = bool(entry.get("class_pending") or ctx.site_class == "unknown")
             rec = st.create("coin", sym, now=self.now(), mode=self.s.mode, coingecko_id=cid, name=name,
-                            member_since=entry.get("first_seen"), provider=r.provider, model=r.model,
+                            member_since=entry.get("first_seen"), class_pending=class_pending,
+                            provider=r.provider, model=r.model,
                             prompt_version=pr.PROMPT_VERSION, evidence_pack=pack,
                             evidence_sha256=ev.pack_sha256(pack), raw_answer_sha256=r.raw_sha256)
             res.created.append(rec["id"])
@@ -764,13 +788,77 @@ class Runner:
                 continue
             validation = {"passed": v.passed, "flags": v.flags, "dropped_parts": v.dropped_parts,
                           "trends_verdict": v.trends_verdict, "trends_state": v.trends_state}
-            st.update(rec, proposal=v.proposal, validation=validation)
+            enr = enr_coins.get(cid) if isinstance(enr_coins, dict) else None
+            st.update(rec, proposal=v.proposal, validation=validation, enrichment=enr)
+            if enr is None:
+                res.note_key(K.coin_no_enrichment, detail=sym)
             if self.deliver(rec, res=res):
                 res.sent.append(rec["id"])
             dkey = res.delivery.get(rec["id"])
             if dkey in K.COIN_DELIVERY:
                 res.record_candidate(sym, stage="coin", outcome=K.COIN_DELIVERY[dkey])
         return None
+
+    def backlog(self, res: PassResult) -> None:
+        """Pair-identity backlog for already-placed members without a verified bar market (AC-B10)."""
+        led, _ = onboarding_store.read_ledger()
+        if not led:
+            res.skip(K.coin_ledger_missing, stage="backlog")
+            return
+        from api.data.attention import enrichment_probe
+        from api.data.pair_trading import collector, identity
+        placed = set(web_queries.placed_symbols())
+        reg = identity.load_registry()
+        bar_sources = collector.collected_sources()
+        enr_coins = (onboarding_store.read_json("enrichment.json") or {}).get("coins") or {}
+        req = st.requeued().get("pair", {})
+        today = self._today_brussels()
+        candidates = sorted(
+            ((cid, e) for cid, e in led["coins"].items() if e.get("state") == "member" and e.get("symbol") in placed),
+            key=lambda item: (item[1].get("first_seen") or "", item[1]["symbol"]),
+        )
+        for cid, e in candidates:
+            sym = e["symbol"]
+            coin_reg = identity._entry(reg, cid)
+            has_bar = coin_reg is not None and any(
+                m.status == "verified" and m.valid_to is None and m.source_id in bar_sources
+                for m in coin_reg.markets
+            )
+            if has_bar:
+                res.skip(K.backlog_not_needed, symbol=sym, stage="backlog")
+                continue
+            after = req.get(sym, "")
+            recs = [r for r in st.records_for("pair", sym) if r["history"][0]["at"] > after]
+            if any(r["state"] in st.BLOCKING for r in recs):
+                res.skip(K.backlog_pair_open, symbol=sym, stage="backlog")
+                continue
+            if any(st.parse_iso(r["history"][0]["at"]).astimezone(BRUSSELS_TZ).date().isoformat() == today
+                   for r in recs):
+                res.skip(K.coin_attempted_today, symbol=sym, stage="backlog")
+                continue
+            if sum(r["state"] == "expired" for r in recs) >= 2:
+                res.skip(K.coin_expired_twice, symbol=sym, stage="backlog")
+                continue
+            enr = enr_coins.get(cid) if isinstance(enr_coins, dict) else None
+            if not isinstance(enr, dict) or enrichment_probe.new_rows(enr, reg) == 0:
+                res.skip(K.backlog_no_proposal, symbol=sym, stage="backlog")
+                continue
+            if self.slots_used(today) >= self.s.max_coins_per_day:
+                res.skip(K.backlog_cap, symbol=sym, stage="backlog")
+                continue
+            rec = st.create(
+                "pair", sym, now=self.now(), mode=self.s.mode, coingecko_id=cid,
+                member_since=e.get("first_seen"),
+                proposal={"markets": list(enr.get("markets") or [])},
+                enrichment=enr,
+            )
+            res.created.append(rec["id"])
+            if self.deliver(rec, res=res):
+                res.sent.append(rec["id"])
+            dkey = res.delivery.get(rec["id"])
+            outcome = K.PAIR_DELIVERY.get(dkey) or K.COIN_DELIVERY.get(dkey)
+            if outcome:
+                res.record_candidate(sym, stage="backlog", outcome=outcome)
 
     # --- apply (FR-13, FR-14) ---------------------------------------------------------------------------------------
     def provenance(self, rec: dict) -> str:
@@ -779,6 +867,130 @@ class Runner:
 
     def _current(self, name: str) -> dict:
         return ov.read_approved(name) or ov.empty(name)
+
+    def class_metadata_change(
+        self,
+        rec: dict,
+        *,
+        class_obj: dict | None = None,
+        include_enrichment: bool = False,
+    ) -> dict | None:
+        """Shared merge helper for `coin_metadata.json`: keeps any stored confirmed class and updates only new fields."""
+        import copy as _copy
+
+        sym = rec["symbol"]
+        cur = self._current(ov.COIN_METADATA)
+        existing = _copy.deepcopy((cur.get("entries") or {}).get(sym) or {})
+        cid = rec.get("coingecko_id") or existing.get("coin_id")
+        if not cid:
+            return None
+        merged = dict(existing)
+        merged["coin_id"] = cid
+        merged["proposal_id"] = rec["id"]
+        merged["decided_at"] = st.now_iso(self.now())
+        if class_obj is not None:
+            merged["class"] = class_obj
+        if include_enrichment and isinstance(rec.get("enrichment"), dict):
+            enr = rec["enrichment"]
+            merged["defillama_slug"] = enr.get("defillama_slug")
+            merged["contracts"] = list(enr.get("contracts") or [])
+            merged["repos"] = list(enr.get("repos") or [])
+        return {**cur, "entries": {**cur["entries"], sym: merged}}
+
+    def apply_class(self, rec: dict, value: str, kind: str) -> bool:
+        """Single write path for class confirmation on a still-open coin card (A2-4)."""
+        now_iso = st.now_iso(self.now())
+        class_obj = {
+            "value": value,
+            "kind": kind,
+            "reason": "owner class decision via Telegram",
+            "decided_by": "owner",
+            "decided_at": now_iso,
+        }
+        doc = self.class_metadata_change(rec, class_obj=class_obj)
+        if doc is None:
+            self.alert(f"Class apply failed for proposal {rec['id']} ({rec['symbol']}): missing coin_id")
+            return False
+        st.update(rec, class_apply={"result": "pending", "at": now_iso})
+        if self.s.mode != "live":
+            sym = rec["symbol"]
+            would = {ov.COIN_METADATA: {"entries": {sym: doc["entries"][sym]}}}
+            st.update(rec, class_apply={"result": "recorded_shadow", "at": now_iso, "would_apply": would})
+            return True
+        result = ov.apply_all({ov.COIN_METADATA: doc})
+        if not result.ok:
+            err = result.error or "write failed"
+            st.update(rec, class_apply={"result": "failed", "at": now_iso, "error": err[:200]})
+            self.alert(f"Class apply failed for proposal {rec['id']} ({rec['symbol']}): {err}"[:400])
+            return False
+        st.update(rec, class_apply={"result": "applied", "at": now_iso, "files": result.files})
+        return True
+
+    def pair_identity_change(self, rec: dict) -> tuple[dict | None, list[str]]:
+        """Build updated `pair_identity.json` doc from `rec["enrichment"]` (snapshot only) minus committed rows."""
+        enr = rec.get("enrichment") if isinstance(rec.get("enrichment"), dict) else None
+        raw_markets = list((enr or {}).get("markets") or (rec.get("proposal") or {}).get("markets") or [])
+        if not raw_markets:
+            return None, []
+        cid = rec.get("coingecko_id")
+        sym = rec["symbol"]
+        if not cid:
+            return None, []
+        from api.data.pair_trading import identity, sources
+        from api.scripts import pair_trading_identity_probe as probe_mod
+
+        committed = identity.load_registry(overlay=False)
+        alt_ids = {aid for c in committed.coins.values() for aid in c.alt_ids}
+        if cid in alt_ids:
+            return None, [f"pair_identity skipped: {cid} collides with a committed alt_id (needs owner alt_id edit)"]
+        known_sources = sources.load()
+        committed_doc = committed.model_dump()
+        verified_rows = []
+        for m in raw_markets:
+            if not isinstance(m, dict) or m.get("status") != "verified":
+                continue
+            if m.get("source_id") not in known_sources:
+                continue
+            row = {k: v for k, v in m.items() if k != "price_diff_pct"}
+            verified_rows.append(row)
+        if not verified_rows:
+            return None, []
+        proposal_doc = {
+            "coins": {
+                cid: {
+                    "symbol": sym,
+                    "alt_ids": [],
+                    "lineage": [],
+                    "markets": verified_rows,
+                }
+            }
+        }
+        approved_keys = {(cid, m["source_id"], m["market"]) for m in verified_rows}
+        for d in probe_mod.differences(committed_doc, proposal_doc):
+            if d["kind"] == "coin-added" and d["key"][0] == cid:
+                approved_keys.add(tuple(d["key"]))
+        merged_reg = probe_mod.apply_approved(committed_doc, proposal_doc, approved_keys)
+        comm_coin = committed.coins.get(cid)
+        comm_keys = {(m.source_id, m.market) for m in comm_coin.markets} if comm_coin else set()
+        new_mkts = [
+            m for m in (merged_reg.get("coins", {}).get(cid, {}).get("markets") or [])
+            if m.get("status") == "verified" and (m.get("source_id"), m.get("market")) not in comm_keys
+        ]
+        if not new_mkts:
+            return None, []
+        cur = self._current(ov.PAIR_IDENTITY)
+        existing = (cur.get("entries") or {}).get(cid) or {}
+        have = {(m.get("source_id"), m.get("market")) for m in (existing.get("markets") or []) if isinstance(m, dict)}
+        combined = list(existing.get("markets") or []) + [
+            m for m in new_mkts if (m.get("source_id"), m.get("market")) not in have
+        ]
+        entry = {
+            "symbol": sym,
+            "markets": combined,
+            "proposal_id": rec["id"],
+            "decided_at": st.now_iso(self.now()),
+        }
+        return {**cur, "entries": {**cur["entries"], cid: entry}}, []
 
     def coin_changes(self, rec: dict, narratives: list[str]) -> tuple[dict[str, dict], list[str], list[str]]:
         """(changes, failures, notes) for a coin approval or owner pick. Only choices + provenance are written."""
@@ -804,6 +1016,15 @@ class Runner:
         else:
             notes.append(f"not tracked on /narrative history ({narratives[0] if narratives else '-'} has no "
                          f"history narrative)")
+        meta_doc = self.class_metadata_change(rec, include_enrichment=True)
+        if meta_doc is not None:
+            changes[ov.COIN_METADATA] = meta_doc
+        action = (rec.get("decision") or {}).get("action")
+        if action != "approve_narrative":
+            pi_doc, pi_notes = self.pair_identity_change(rec)
+            notes.extend(pi_notes)
+            if pi_doc is not None:
+                changes[ov.PAIR_IDENTITY] = pi_doc
         gt = p.get("google_trends")
         km = ctx.keywords
         trends_state = va.recheck_trends(sym, rec.get("name", sym), gt, ctx)
@@ -848,11 +1069,13 @@ class Runner:
         if rec["state"] != "approved":
             return rec
         now, mode = self.now(), self.s.mode
+        now_iso = st.now_iso(now)
         kind = rec["kind"]
+        st.update(rec, apply={"result": "pending", "at": now_iso})
         if kind == "definition":
             cur = self._current(ov.DEFINITIONS)
             doc = {**cur, "definitions": {**cur["definitions"], rec["narrative_id"]: {
-                "text": rec["proposal"]["definition"], "proposal_id": rec["id"], "approved_at": st.now_iso(now)}}}
+                "text": rec["proposal"]["definition"], "proposal_id": rec["id"], "approved_at": now_iso}}}
             result = ov.apply_all({ov.DEFINITIONS: doc})
             return self._finish(rec, result, notes=["definition stored (feeds the model prompt only)"])
         if kind == "narrative-keyword":
@@ -869,6 +1092,35 @@ class Runner:
                 return self._shadow(rec, changes)
             return self._finish(rec, ov.apply_all(changes))
         decision = rec.get("decision") or {}
+        if decision.get("action") == "exclude":
+            cls_val = decision.get("class_value") or "stablecoin"
+            class_obj = {
+                "value": cls_val,
+                "kind": "excluded",
+                "reason": decision.get("reason_code") or "wrong-class",
+                "decided_by": "owner",
+                "decided_at": now_iso,
+            }
+            meta_doc = self.class_metadata_change(rec, class_obj=class_obj)
+            if meta_doc is None:
+                return self._fail(rec, "missing coin_id for class exclusion")
+            changes = {ov.COIN_METADATA: meta_doc}
+            if mode != "live":
+                return self._shadow(rec, changes)
+            return self._finish(rec, ov.apply_all(changes))
+        if kind == "pair":
+            pi_doc, notes = self.pair_identity_change(rec)
+            changes: dict[str, dict] = {}
+            if pi_doc is not None:
+                changes[ov.PAIR_IDENTITY] = pi_doc
+            meta_doc = self.class_metadata_change(rec, include_enrichment=True)
+            if meta_doc is not None:
+                changes[ov.COIN_METADATA] = meta_doc
+            if not changes:
+                return self._fail(rec, "no verified pair identity rows to apply")
+            if mode != "live":
+                return self._shadow(rec, changes, notes)
+            return self._finish(rec, ov.apply_all(changes), notes)
         picked = decision.get("picked")
         p = rec["proposal"]
         narratives = ([picked["primary"], *picked["secondaries"]] if picked else
@@ -881,7 +1133,16 @@ class Runner:
         return self._finish(rec, ov.apply_all(changes), notes)
 
     def _shadow(self, rec: dict, changes: dict, notes: list[str] | None = None) -> dict:
-        would = {name: doc for name, doc in changes.items()}
+        sym = rec.get("symbol")
+        cid = rec.get("coingecko_id")
+        would: dict[str, dict] = {}
+        for name, doc in changes.items():
+            if name == ov.COIN_METADATA and sym and sym in (doc.get("entries") or {}):
+                would[name] = {"entries": {sym: doc["entries"][sym]}}
+            elif name == ov.PAIR_IDENTITY and cid and cid in (doc.get("entries") or {}):
+                would[name] = {"entries": {cid: doc["entries"][cid]}}
+            else:
+                would[name] = doc
         st.transition(rec, "recorded_shadow", actor="system", reason="shadow: recorded only", now=self.now(),
                       apply={"at": st.now_iso(self.now()), "result": "recorded_shadow", "files": [],
                              "would_apply": would, "notes": notes or []})
