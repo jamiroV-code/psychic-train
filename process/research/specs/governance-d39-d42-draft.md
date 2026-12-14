@@ -368,7 +368,7 @@ default; VPS only with spend approval), see the D-42 execution scope table. Stil
 ## D-45 External dead-man's-switch heartbeat (DRAFT, owner to approve; specified in the ops spec section (j))
 
 - **Decision:** the production host (the Linux laptop) and, from `P4a`, the dedicated exec host each send an outbound-only
-  heartbeat to an external monitoring service (proposed: Healthchecks.io free plan). The service alerts the owner's phone
+  heartbeat to an external monitoring service (Healthchecks.io free plan, Q6 approved 14-12-26). The service alerts the owner's phone
   (Android) through Telegram, ntfy at urgent priority with Do Not Disturb override, and email when the pings stop.
 - **Why:** every other alert path runs on the monitored host or on the Windows PC, so a power cut, hang or uplink loss
   is silent (incident 10-12-26: PC down 00:47 to 07:28, nobody told). It is the independent second-host watchdog that D-42
