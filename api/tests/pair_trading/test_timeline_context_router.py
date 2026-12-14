@@ -86,6 +86,17 @@ def test_another_spread_window_is_422(api):
     assert r.status_code == 422 and "z_l is one of 20, 60, 90 days" in r.text
 
 
+@pytest.mark.parametrize("c_l", [20, 60])
+def test_every_return_window_is_accepted_from_the_query_string(api, c_l):
+    body = get(channels="corr,vol-ratio", tf="4h", tile="2026-10", long="SHIB", short="PEPE", c_l=c_l).json()
+    assert all(ch["window"].startswith(f"{c_l} d · 4h bars") for ch in body["channels"])
+
+
+def test_another_return_window_is_422(api):
+    r = get(channels="corr", tf="4h", tile="2026-10", long="SHIB", short="PEPE", c_l=30)
+    assert r.status_code == 422 and "c_l is one of 20, 60 days" in r.text
+
+
 def test_asof_resolves_month_against_asof_and_truncates(api):
     body = get(channels="pair-ratio,corr", tf="4h", tile="2026-10", long="SHIB", short="PEPE",
                asof="2026-10-20T13:00:00Z").json()

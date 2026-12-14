@@ -26,7 +26,6 @@ import os
 import re
 import threading
 import time
-import warnings
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -107,18 +106,18 @@ def rolling_spread(a, b, n_bars: int, hedge: str = "unit", z_fit: str = "same"
     if T < n_bars + lag:
         code[:] = SHORT
         return z, beta, valid, code
-    A, B = sliding_window_view(a, n_bars), sliding_window_view(b, n_bars)
-    n = np.sum(~np.isnan(A), axis=1)
-    with np.errstate(invalid="ignore", divide="ignore"), warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)
-        ma, mb = np.nanmean(A, axis=1), np.nanmean(B, axis=1)
-        dy, dx = A - ma[:, None], B - mb[:, None]
-        sxx = np.nansum(dx * dx, axis=1)
-        bt = np.ones(len(A)) if hedge == "unit" else np.nansum(dx * dy, axis=1) / sxx
-        r = dy - bt[:, None] * dx                   # centred spread residuals inside the window
-        sd = np.sqrt(np.nansum(r * r, axis=1) / (n - 1))
-        smax = np.nanmax(np.abs(A - bt[:, None] * B), axis=1)
-        bmax = np.nanmax(np.abs(B), axis=1)
+    A, M = _masked_windows(a, bad, n_bars)
+    B, _ = _masked_windows(b, bad, n_bars)
+    n = M.sum(axis=1)
+    ma, dy = _centred(A, M, n)
+    mb, dx = _centred(B, M, n)
+    sxx = (dx * dx).sum(axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        bt = np.ones(len(A)) if hedge == "unit" else (dx * dy).sum(axis=1) / sxx
+        r = dy - bt[:, None] * dx                   # centred spread residuals inside the window (0 where missing)
+        sd = np.sqrt((r * r).sum(axis=1) / (n - 1))
+        smax = np.abs(A - bt[:, None] * B).max(axis=1)
+        bmax = np.abs(B).max(axis=1)
         sd_b = np.sqrt(sxx / (n - 1))
     ends = np.arange(n_bars - 1, T)                 # the bar each window ends at
     fit_for = ends + lag                            # bar t uses the window ending at t (same) or t - 1 (prior)
@@ -163,29 +162,42 @@ def simple_returns_pct(closes) -> np.ndarray:
     return out
 
 
+def _masked_windows(v: np.ndarray, bad: np.ndarray, width: int):
+    """Windows of `v` with the missing values as 0 and their mask: the NaN-aware reductions without the copies
+    `np.nan*` makes per call. Every sum adds the same values in the same order as `np.nansum` on the NaN windows,
+    so the results are bit for bit those of the `np.nan*` form (checked in `test_timeline_context.py`)."""
+    return sliding_window_view(np.where(bad, 0.0, v), width), sliding_window_view(~bad, width)
+
+
+def _centred(Z: np.ndarray, M: np.ndarray, n: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The window means (`np.nanmean`) and the centred values, 0 where a value is missing."""
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mean = Z.sum(axis=1) / n
+    return mean, np.where(M, Z - mean[:, None], 0.0)
+
+
 def _paired_moments(rl, rs, n_ret: int):
-    rl, rs = _f64(rl).copy(), _f64(rs).copy()
+    rl, rs = _f64(rl), _f64(rs)
     bad = np.isnan(rl) | np.isnan(rs)
-    rl[bad] = np.nan
-    rs[bad] = np.nan
-    X, Y = sliding_window_view(rl, n_ret), sliding_window_view(rs, n_ret)
-    n = np.sum(~np.isnan(X), axis=1)
-    with np.errstate(invalid="ignore", divide="ignore"), warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)
-        dx, dy = X - np.nanmean(X, axis=1)[:, None], Y - np.nanmean(Y, axis=1)[:, None]
-        sxx, syy, sxy = np.nansum(dx * dx, axis=1), np.nansum(dy * dy, axis=1), np.nansum(dx * dy, axis=1)
-        flat_x = np.sqrt(sxx / (n - 1)) <= FLAT * np.maximum(1.0, np.nanmax(np.abs(X), axis=1))
-        flat_y = np.sqrt(syy / (n - 1)) <= FLAT * np.maximum(1.0, np.nanmax(np.abs(Y), axis=1))
+    X, M = _masked_windows(rl, bad, n_ret)
+    Y, _ = _masked_windows(rs, bad, n_ret)
+    n = M.sum(axis=1)
+    _, dx = _centred(X, M, n)
+    _, dy = _centred(Y, M, n)
+    sxx, syy, sxy = (dx * dx).sum(axis=1), (dy * dy).sum(axis=1), (dx * dy).sum(axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        flat_x = np.sqrt(sxx / (n - 1)) <= FLAT * np.maximum(1.0, np.abs(X).max(axis=1))
+        flat_y = np.sqrt(syy / (n - 1)) <= FLAT * np.maximum(1.0, np.abs(Y).max(axis=1))
     return bad, n, sxx, syy, sxy, flat_x | flat_y
 
 
-def _rolling_pair(rl, rs, n_ret: int, measure) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def _rolling_pair(rl, rs, n_ret: int, measure, moments=None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     T = len(rl)
     out, valid, code = np.full(T, np.nan), np.zeros(T, dtype=np.int64), _codes(T)
     if T < n_ret:
         code[:] = SHORT
         return out, valid, code
-    bad, n, sxx, syy, sxy, flat = _paired_moments(rl, rs, n_ret)
+    bad, n, sxx, syy, sxy, flat = moments if moments is not None else _paired_moments(rl, rs, n_ret)
     with np.errstate(invalid="ignore", divide="ignore"):
         vals = measure(sxx, syy, sxy)
     for j in range(len(n)):
@@ -208,16 +220,17 @@ def _rolling_pair(rl, rs, n_ret: int, measure) -> tuple[np.ndarray, np.ndarray, 
     return out, valid, code
 
 
-def rolling_corr(rl, rs, n_ret: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def rolling_corr(rl, rs, n_ret: int, moments=None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """L1b `corr` (frozen 3.4, D2-6): Pearson correlation of the legs' paired simple returns over the `n_ret`
-    returns ending at each bar; equal to Phase 08 `mean_pair_correlation([r_long, r_short])` on those values."""
-    return _rolling_pair(rl, rs, n_ret, lambda sxx, syy, sxy: sxy / np.sqrt(sxx * syy))
+    returns ending at each bar; equal to Phase 08 `mean_pair_correlation([r_long, r_short])` on those values.
+    `moments`: `_paired_moments(rl, rs, n_ret)` when the caller already has them (shared with `vol-ratio`)."""
+    return _rolling_pair(rl, rs, n_ret, lambda sxx, syy, sxy: sxy / np.sqrt(sxx * syy), moments)
 
 
-def rolling_vol_ratio(rl, rs, n_ret: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def rolling_vol_ratio(rl, rs, n_ret: int, moments=None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """L1b `vol-ratio`: Phase 08 `volatility(r_long) / volatility(r_short)` (sample sd, n - 1) on the paired
     returns of the window; `zero_variance` when either leg is flat (its log axis cannot take 0)."""
-    return _rolling_pair(rl, rs, n_ret, lambda sxx, syy, sxy: np.sqrt(sxx / syy))
+    return _rolling_pair(rl, rs, n_ret, lambda sxx, syy, sxy: np.sqrt(sxx / syy), moments)
 
 
 def _strict_code(state: str) -> str:
@@ -305,7 +318,8 @@ BTC_SERIES = "btc-reference"
 BARS_PER_DAY = {"1h": 24, "4h": 6, "1d": 1}
 Z_WINDOW_DAYS = (20, 60, 90)
 Z_DEFAULT_DAYS = 60
-L1B_DAYS = 20                                               # corr and vol-ratio window (frozen 3.4)
+L1B_WINDOW_DAYS = (20, 60)                                  # corr and vol-ratio window: 20 d default, 60 d option
+L1B_DEFAULT_DAYS = 20                                       # (frozen 3.4, PLAN D2-8)
 HEDGES = ("unit", "ols")
 Z_FITS = ("same", "prior")                                  # `same` is the default (FZ-1)
 ANCHORED = ("pair-ratio", "leg-changes")
@@ -353,6 +367,13 @@ def _iso(t) -> str:
     return pd.Timestamp(t).tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _isos(times) -> list[str]:
+    """`_iso` of many instants at once."""
+    if not len(times):
+        return []
+    return pd.DatetimeIndex(times).tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ").tolist()
+
+
 def _utc(t) -> str:
     return pd.Timestamp(t).tz_convert("UTC").strftime("%Y-%m-%d %H:%M UTC")
 
@@ -371,6 +392,7 @@ class TileQuery:
     anchor: str | None = None
     legs: tuple[Leg, Leg] | None = None
     z_l: int = Z_DEFAULT_DAYS
+    c_l: int = L1B_DEFAULT_DAYS
     hedge: str = "unit"
     z_fit: str = "same"
     asof: pd.Timestamp | None = None
@@ -388,6 +410,8 @@ def check_query(q: TileQuery) -> None:
         raise ContextInputError("tf is one of 1h, 4h, 1d.")
     if q.z_l not in Z_WINDOW_DAYS:
         raise ContextInputError("z_l is one of 20, 60, 90 (days).")
+    if q.c_l not in L1B_WINDOW_DAYS:
+        raise ContextInputError("c_l is one of 20, 60 (days).")
     if q.hedge not in HEDGES:
         raise ContextInputError("hedge is unit or ols.")
     if q.z_fit not in Z_FITS:
@@ -608,13 +632,15 @@ def _line(key: str, label: str, pts: _Points, tile_start: pd.Timestamp, state: s
     point of the run."""
     vals: list[float | None] = []
     gaps: list[ContextGap] = []
-    run: list | None = None                             # [code, phrase, start, end]
-    prev = tile_start
-    for t, v, c, ph in zip(pts.times, pts.values, pts.codes, pts.phrases):
-        if c is None and np.isfinite(v):
-            vals.append(float(v))
+    run: list | None = None                             # [code, phrase, start, end] (ISO strings)
+    times = _isos(pts.times)
+    prev = _iso(tile_start)
+    ok = np.isfinite(pts.values)
+    for t, v, good, c, ph in zip(times, pts.values.tolist(), ok.tolist(), pts.codes, pts.phrases):
+        if c is None and good:
+            vals.append(v)
             if run:
-                gaps.append(ContextGap(start=_iso(run[2]), end=_iso(run[3]), reason_code=run[0], phrase=run[1]))
+                gaps.append(ContextGap(start=run[2], end=run[3], reason_code=run[0], phrase=run[1]))
                 run = None
         else:
             vals.append(None)
@@ -623,12 +649,12 @@ def _line(key: str, label: str, pts: _Points, tile_start: pd.Timestamp, state: s
                 run[3] = t
             else:
                 if run:
-                    gaps.append(ContextGap(start=_iso(run[2]), end=_iso(run[3]), reason_code=run[0], phrase=run[1]))
+                    gaps.append(ContextGap(start=run[2], end=run[3], reason_code=run[0], phrase=run[1]))
                 run = [code, ph, prev, t]
         prev = t
     if run:
-        gaps.append(ContextGap(start=_iso(run[2]), end=_iso(run[3]), reason_code=run[0], phrase=run[1]))
-    return ContextLine(key=key, label=label, times=[_iso(t) for t in pts.times], values=vals, gaps=gaps, state=state,
+        gaps.append(ContextGap(start=run[2], end=run[3], reason_code=run[0], phrase=run[1]))
+    return ContextLine(key=key, label=label, times=times, values=vals, gaps=gaps, state=state,
                        reason=reason, prov=prov, label_note=note, sources=list(dict.fromkeys(sources)))
 
 
@@ -641,12 +667,18 @@ def _channel(key: str, lines: list[ContextLine], window: str, extra: dict | None
 def _leg_codes(series: list[tuple[_Series, Leg]], n: int) -> tuple[np.ndarray, list[str]]:
     """Per bar: why a value of these legs is missing (the first leg without a US-dollar close names it)."""
     codes, phrases = _codes(n), [""] * n
-    for i in range(n):
-        for s, leg in series:
-            if np.isnan(s.close[i]):
-                code = CONVERSION if not np.isnan(s.native[i]) else UNPRICED
-                codes[i], phrases[i] = code, _phrase(code, leg=leg.symbol)
-                break
+    todo = np.ones(n, dtype=bool)                       # no earlier leg has named this bar yet
+    for s, leg in series:
+        miss = todo & np.isnan(s.close[:n])
+        conv = miss & ~np.isnan(s.native[:n])
+        for code, m in ((CONVERSION, conv), (UNPRICED, miss & ~conv)):
+            idx = np.nonzero(m)[0]
+            if len(idx):
+                ph = _phrase(code, leg=leg.symbol)
+                codes[idx] = code
+                for i in idx.tolist():
+                    phrases[i] = ph
+        todo &= ~miss
     return codes, phrases
 
 
@@ -655,7 +687,13 @@ def _with_leg_codes(codes: np.ndarray, leg_codes: np.ndarray, leg_ph: list[str],
     codes = codes.copy()
     m = (codes == UNPRICED) & np.array([c is not None for c in leg_codes])
     codes[m] = leg_codes[m]
-    return codes, [leg_ph[i] if m[i] else _phrase(c, **kw) for i, c in enumerate(codes)]
+    memo: dict = {}
+
+    def phrase(c):
+        if c not in memo:
+            memo[c] = _phrase(c, **kw)
+        return memo[c]
+    return codes, [leg_ph[i] if mi else phrase(c) for i, (mi, c) in enumerate(zip(m.tolist(), codes))]
 
 
 def _not_collected(pts_codes: np.ndarray, closes: list[pd.Timestamp], step: pd.Timedelta, phrases: list[str]
@@ -694,7 +732,7 @@ def build_context_tile(q: TileQuery, now: datetime, *, universe: universe_data.P
     leg_ids = [q.legs[0].coin_id, q.legs[1].coin_id] if q.legs else []
     fp_ids = list(dict.fromkeys([*leg_ids, *coin_ids, *([BTC_SERIES] if "btc-vs-average" in want else [])]))
     key = (tuple(sorted(want)), tuple(leg_ids), q.tf, q.tile,
-           resolved.instant.value if want & set(ANCHORED) else None, q.z_l, q.hedge, q.z_fit,
+           resolved.instant.value if want & set(ANCHORED) else None, q.z_l, q.c_l, q.hedge, q.z_fit,
            None if q.asof is None else q.asof.value, anchors.newest_close(q.tf, clock).value,
            anchors.newest_close("1d", clock).value, tuple(coin_ids), str(cache.cache_root()),
            fingerprints(fp_ids, (q.tf, "1d", "1h")))
@@ -712,7 +750,7 @@ def _compute(q: TileQuery, resolved: anchors.AnchorResolved, now: datetime, coin
     rows = sources.load()
     want = set(q.channels)
     bpd = BARS_PER_DAY[q.tf]
-    n_z, n_ret = q.z_l * bpd, L1B_DAYS * bpd
+    n_z, n_ret = q.z_l * bpd, q.c_l * bpd
     look = max(n_z + 1 if want & {"spread-standardized", "hedge-ratio"} else 0,
                n_ret + 1 if want & {"corr", "vol-ratio"} else 0)
     g = _Grid.make(q.tf, start, end, look, cap, now)
@@ -851,7 +889,7 @@ def _spread(q: TileQuery, start, g: _Grid, tier, n_z: int, states) -> list[Conte
 
 
 def _returns(q: TileQuery, start, g: _Grid, tier, n_ret: int, states) -> list[ContextChannel]:
-    window = f"{L1B_DAYS} d · {q.tf} bars · {RETURN_TYPE}"
+    window = f"{q.c_l} d · {q.tf} bars · {RETURN_TYPE}"
     want = [k for k in ("corr", "vol-ratio") if k in q.channels]
     if q.legs is None:
         return [_channel(k, [_line(k, f"{k} · {window}", _whole(NO_LEGS, g.times), start, "unavailable-input",
@@ -863,11 +901,12 @@ def _returns(q: TileQuery, start, g: _Grid, tier, n_ret: int, states) -> list[Co
     prov = ", ".join(p for p in (sl.prov, ss.prov) if p) or None
     rl, rs = simple_returns_pct(sl.close), simple_returns_pct(ss.close)
     leg_codes, leg_ph = _leg_codes([(sl, legs[0]), (ss, legs[1])], len(g.grid))
+    moments = _paired_moments(rl, rs, n_ret) if len(rl) >= n_ret else None    # computed once for both channels
     out = []
     for key in want:
-        vals, valid, codes = (rolling_corr if key == "corr" else rolling_vol_ratio)(rl, rs, n_ret)
-        codes, ph = _with_leg_codes(codes, leg_codes, leg_ph, days=L1B_DAYS)
-        extra = {"bars_used": [int(v) for v in valid[g.keep]], "bars_expected": n_ret, "window_days": L1B_DAYS,
+        vals, valid, codes = (rolling_corr if key == "corr" else rolling_vol_ratio)(rl, rs, n_ret, moments)
+        codes, ph = _with_leg_codes(codes, leg_codes, leg_ph, days=q.c_l)
+        extra = {"bars_used": [int(v) for v in valid[g.keep]], "bars_expected": n_ret, "window_days": q.c_l,
                  "return_type": RETURN_TYPE}
         out.append(_channel(key, [_line(key, f"{key} · {window}", _points(g, vals, codes, ph), start, st, prov,
                                         sources=sl.sids + ss.sids)],

@@ -61,7 +61,7 @@ describe("calendar tiles (D2-3)", () => {
   });
 
   it("merges tiles in time order, with each line's gaps and the per-point extra columns", () => {
-    const q: ContextQuery = { channels: ["spread-standardized"], tf: "4h", anchor: null, long: "A", short: "B", z_l: 60,
+    const q: ContextQuery = { channels: ["spread-standardized"], tf: "4h", anchor: null, long: "A", short: "B", z_l: 60, c_l: 20,
                               hedge: "unit", z_fit: "same", asof: null };
     const merged = mergeTiles([contextAnswer(q, "2026-12"), contextAnswer(q, "2026-11")]);
     const ch = merged.get("spread-standardized")!;

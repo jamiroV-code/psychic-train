@@ -29,7 +29,7 @@ const flushFrames = () => act(() => {
 });
 
 const Q: ContextQuery = { channels: ["pair-ratio", "corr", "hedge-ratio"], tf: "4h", anchor: null, long: "PEPE",
-                          short: "SHIB", z_l: 60, hedge: "unit", z_fit: "same", asof: null };
+                          short: "SHIB", z_l: 60, c_l: 20, hedge: "unit", z_fit: "same", asof: null };
 
 function context(merged = mergeTiles(["2026-11", "2026-12"].map((t) => contextAnswer(Q, t))),
                  onCursor?: (t: number | null) => void): TimetableContext {
@@ -182,7 +182,7 @@ describe("no verdict words (T2-1)", () => {
     const { plot } = mount({ data: bigTimeline(200, 6, 3), start: WIN, ctx });
     plot.dispatchEvent(new TestPointerEvent("pointermove", { clientX: 300, bubbles: true }));
     flushFrames();
-    render(<TimelineContextControls settings={{ ctx: "pair-ratio", l1b: ["corr"], anchor: null, zL: 60, hedge: "unit", zFit: "same",
+    render(<TimelineContextControls settings={{ ctx: "pair-ratio", l1b: ["corr"], anchor: null, zL: 60, cL: 20, hedge: "unit", zFit: "same",
                                                 asof: "2026-11-30T00:00:00Z" }} hasLegs anchorShown="2026-11-01T00:00:00Z"
                                     onChange={vi.fn()} />);
     render(<TimelineContextTable l1={merged.get("spread-standardized")!} l1b={ctx.l1b} window={WIN} anchorMs={null} />);

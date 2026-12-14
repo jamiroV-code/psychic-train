@@ -64,6 +64,7 @@ export function getTimelineContext(q: ContextQuery, tile: string, signal?: Abort
     params.set("short", q.short);
   }
   if (q.z_l !== 60) params.set("z_l", String(q.z_l));
+  if (q.c_l !== 20) params.set("c_l", String(q.c_l));
   if (q.hedge !== "unit") params.set("hedge", q.hedge);
   if (q.z_fit !== "same") params.set("z_fit", q.z_fit);
   if (q.asof) params.set("asof", q.asof);

@@ -2,17 +2,19 @@
 
 // Context controls before Slice 3's control deck (PLAN D2-9, D2-11): plain native controls above L1. The L1 series
 // (`tl_ctx`) with disabled options stating why, the anchor (`tl_anchor`), the L1b channel or a stack of up to three
-// (`tl_l1b`), the spread window, hedge and fit timing (`tl_z_l`, `tl_hedge`, `tl_z_fit`) and "As known on" (`tl_asof`,
+// (`tl_l1b`), the spread window, hedge and fit timing (`tl_z_l`, `tl_hedge`, `tl_z_fit`), the correlation and
+// volatility-ratio window (`tl_c_l`) and "As known on" (`tl_asof`,
 // a UTC date-time or live). Defaults are left out of the URL by the caller. Styling, Shift+A and the key map are
 // Slice 3's.
 import { useEffect, useState } from "react";
-import { L1B_KEYS, L1_KEYS, LEG_KEYS, type ContextKey, type Hedge, type ZFit, type ZWindow } from "@/lib/types/pair-trading/timeline-context";
+import { L1B_KEYS, L1_KEYS, LEG_KEYS, type CWindow, type ContextKey, type Hedge, type ZFit, type ZWindow } from "@/lib/types/pair-trading/timeline-context";
 
 export interface ContextSettings {
   ctx: ContextKey;
   l1b: ContextKey[];
   anchor: string | null;
   zL: ZWindow;
+  cL: CWindow;
   hedge: Hedge;
   zFit: ZFit;
   asof: string | null;
@@ -88,6 +90,12 @@ export function TimelineContextControls({ settings, hasLegs, anchorShown, onChan
         Spread window{" "}
         <select data-testid="pt-tl-ctx-zl" value={settings.zL} onChange={(e) => onChange({ zL: Number(e.target.value) as ZWindow })}>
           {[20, 60, 90].map((d) => <option key={d} value={d}>{d} days</option>)}
+        </select>
+      </label>
+      <label>
+        Correlation and volatility-ratio window{" "}
+        <select data-testid="pt-tl-ctx-cl" value={settings.cL} onChange={(e) => onChange({ cL: Number(e.target.value) as CWindow })}>
+          {[20, 60].map((d) => <option key={d} value={d}>{d} days</option>)}
         </select>
       </label>
       <label>

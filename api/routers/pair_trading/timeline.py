@@ -210,15 +210,19 @@ async def timeline_context_tile(channels: str = Query(..., min_length=1, max_len
                                 long: str | None = Query(None, pattern=SYMBOL_PATTERN),
                                 short: str | None = Query(None, pattern=SYMBOL_PATTERN),
                                 z_l: int = Query(timeline_context.Z_DEFAULT_DAYS),
+                                c_l: int = Query(timeline_context.L1B_DEFAULT_DAYS),
                                 hedge: Literal["unit", "ols"] = Query("unit"),
                                 z_fit: Literal["same", "prior"] = Query("same"),
                                 asof: str | None = Query(None, max_length=40)) -> Response:
     """One calendar tile of L1 and L1b context channels (Timetable v2 Slice 2, frozen 7.2): `channels` a comma list
-    of `ContextKey`s, `tile` an ISO week (1h), month (4h) or quarter (1d). Bars are read from the store on a worker
+    of `ContextKey`s, `tile` an ISO week (1h), month (4h) or quarter (1d); `z_l` the spread window (20, 60, 90 days)
+    and `c_l` the corr and vol-ratio window (20 or 60 days). Bars are read from the store on a worker
     thread and finished tiles are cached (D2-15). A reserved key (`perp-funding`, `perp-open-interest`), a tile of
     another tier, a future anchor or a custom anchor after `asof` is a 422."""
     if z_l not in timeline_context.Z_WINDOW_DAYS:        # an int Literal never matches a query string, so checked here
         raise HTTPException(status_code=422, detail=f"z_l is one of {', '.join(map(str, timeline_context.Z_WINDOW_DAYS))} days")
+    if c_l not in timeline_context.L1B_WINDOW_DAYS:
+        raise HTTPException(status_code=422, detail=f"c_l is one of {', '.join(map(str, timeline_context.L1B_WINDOW_DAYS))} days")
     snap, _ = await _snapshot()                          # the universe the stubs use, in memory: no file read on the loop
     now = _now()
     pu = snap.universe
@@ -227,7 +231,7 @@ async def timeline_context_tile(channels: str = Query(..., min_length=1, max_len
         timeline_context.Leg(long, long_id), timeline_context.Leg(short, short_id))
     asof_iso, _ = _asof(asof)
     q = timeline_context.TileQuery(channels=tuple(_list(channels)), tf=tf, tile=tile, anchor=anchor, legs=legs,
-                                   z_l=z_l, hedge=hedge, z_fit=z_fit,
+                                   z_l=z_l, c_l=c_l, hedge=hedge, z_fit=z_fit,
                                    asof=None if asof_iso is None else pd.Timestamp(asof_iso))
     phase = server_timing.recorder()
 

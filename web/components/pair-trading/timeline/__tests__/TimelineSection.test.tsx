@@ -314,7 +314,7 @@ describe("Timeline view", () => {
     expect(calls.context.length).toBeGreaterThan(0);
     for (const c of calls.context) {
       expect(c.tile).toMatch(/^\d{4}-\d{2}$/);
-      expect(c.q).toMatchObject({ tf: "4h", channels: ["pair-ratio", "corr"], long: "PEPE", short: "SHIB", z_l: 60, hedge: "unit",
+      expect(c.q).toMatchObject({ tf: "4h", channels: ["pair-ratio", "corr"], long: "PEPE", short: "SHIB", z_l: 60, c_l: 20, hedge: "unit",
                                   z_fit: "same", anchor: null, asof: null });
     }
   });
@@ -340,6 +340,25 @@ describe("Timeline view", () => {
     expect(asked.every((c) => c.q.channels[0] === "spread-standardized")).toBe(true);
     await waitFor(() => expect(lastUrl()).toContain("tl_ctx=spread-standardized"));
     expect(calls.timeline).toHaveLength(1);
+  });
+
+  it("the 60-day correlation window asks new tiles, never the stubs, and survives in the URL (D2-8)", async () => {
+    nav.query = "long=PEPE&short=SHIB&tl_c_l=60";
+    window.history.replaceState(null, "", `/pair-trading/timeline?${nav.query}`);
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    await settle();
+    expect(calls.context.length).toBeGreaterThan(0);
+    expect(calls.context.every((c) => c.q.c_l === 60)).toBe(true);
+    expect(screen.getByTestId("pt-tl-ctx-cl")).toHaveValue("60");
+    const n = calls.context.length;
+    fireEvent.change(screen.getByTestId("pt-tl-ctx-cl"), { target: { value: "20" } });
+    await settle();
+    const asked = calls.context.slice(n);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every((c) => c.q.c_l === 20)).toBe(true);
+    expect(calls.timeline).toHaveLength(1);
+    await waitFor(() => expect(lastUrl()).not.toContain("tl_c_l"));
   });
 
   it("a tier change asks only for that tier's tiles, never the stubs (T2-7, D2-4)", async () => {

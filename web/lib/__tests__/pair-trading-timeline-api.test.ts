@@ -77,7 +77,7 @@ describe("Timetable v2 clients", () => {
 
   it("getTimelineContext asks one tile with its channels and leaves the defaults out", async () => {
     let fetchMock = respond();
-    await getTimelineContext({ channels: ["pair-ratio", "corr"], tf: "1h", anchor: null, long: "FIL", short: "POL", z_l: 60,
+    await getTimelineContext({ channels: ["pair-ratio", "corr"], tf: "1h", anchor: null, long: "FIL", short: "POL", z_l: 60, c_l: 20,
                                hedge: "unit", z_fit: "same", asof: null }, "2026-W50");
     let u = query(fetchMock);
     expect(u.pathname).toBe("/api/pair-trading/timeline/context");
@@ -85,10 +85,10 @@ describe("Timetable v2 clients", () => {
                                                          short: "POL" });
     fetchMock = respond();
     await getTimelineContext({ channels: ["spread-standardized"], tf: "4h", anchor: "2026-11-10T10:00Z", long: "FIL", short: null,
-                               z_l: 90, hedge: "ols", z_fit: "prior", asof: "2026-11-20T00:00:00Z" }, "2026-11");
+                               z_l: 90, c_l: 60, hedge: "ols", z_fit: "prior", asof: "2026-11-20T00:00:00Z" }, "2026-11");
     u = query(fetchMock);
     expect(Object.fromEntries(u.searchParams)).toEqual({ channels: "spread-standardized", tf: "4h", tile: "2026-11",
-                                                         anchor: "2026-11-10T10:00Z", z_l: "90", hedge: "ols", z_fit: "prior",
+                                                         anchor: "2026-11-10T10:00Z", z_l: "90", c_l: "60", hedge: "ols", z_fit: "prior",
                                                          asof: "2026-11-20T00:00:00Z" });
   });
 });

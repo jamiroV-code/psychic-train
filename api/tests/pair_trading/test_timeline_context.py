@@ -4,10 +4,12 @@
 from __future__ import annotations
 
 import math
+import warnings
 from decimal import Decimal, getcontext
 
 import numpy as np
 import pytest
+from numpy.lib.stride_tricks import sliding_window_view as swv
 
 from api.analytics.cointegration.stats import ols_fit
 from api.analytics.pair_trading import conditions
@@ -345,3 +347,35 @@ def test_index_and_change_series():
 
 def test_every_emitted_code_has_a_phrase():
     assert set(tc.CODES) == set(tc.PHRASES)
+
+
+# --- the masked window sums equal the np.nan* form bit for bit -------------------------------------------------------
+
+def _nan_moments(rl, rs, n_ret):
+    """The `np.nan*` form the masked sums replace (PR 298 first version), kept here as the reference."""
+    rl, rs = np.array(rl, dtype="float64"), np.array(rs, dtype="float64")
+    bad = np.isnan(rl) | np.isnan(rs)
+    rl[bad] = np.nan
+    rs[bad] = np.nan
+    X, Y = swv(rl, n_ret), swv(rs, n_ret)
+    n = np.sum(~np.isnan(X), axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        dx, dy = X - np.nanmean(X, axis=1)[:, None], Y - np.nanmean(Y, axis=1)[:, None]
+        return n, np.nansum(dx * dx, axis=1), np.nansum(dy * dy, axis=1), np.nansum(dx * dy, axis=1)
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_masked_window_sums_equal_the_nan_functions_bit_for_bit(seed):
+    rng = np.random.default_rng(seed)
+    T, N = int(rng.integers(60, 700)), int(rng.integers(5, 50))
+    rl, rs = rng.normal(0, 0.8, T), rng.normal(0, 1.3, T)
+    rl[rng.random(T) < 0.15] = np.nan
+    rs[: int(T * 0.2)] = np.nan
+    rs[int(T * 0.5): int(T * 0.6)] = 0.3
+    _, n, sxx, syy, sxy, _ = tc._paired_moments(rl, rs, N)
+    ref = _nan_moments(rl, rs, N)
+    ok = n > 0                                           # an empty window is a coverage gap in both forms
+    assert np.array_equal(n, ref[0])
+    for got, want in zip((sxx, syy, sxy), ref[1:]):
+        assert np.array_equal(got[ok], want[ok])

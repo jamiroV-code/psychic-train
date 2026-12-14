@@ -6,7 +6,7 @@
 // picks (D2-3, D2-13; they replace the Phase 07 conditions lane, D2-10); the ledger from `/timeline/ledger` pages
 // (D1b-2); event detail from `/timeline/events`, prefetched per tile and fetched on demand into an LRU cache (10.3).
 // This view's URL keys: `tl_from`, `tl_to`, `tl_lanes` (written at most once per 250 ms), `tl_ctx`, `tl_anchor`,
-// `tl_l1b`, `tl_z_l`, `tl_hedge`, `tl_z_fit` and `tl_asof` (parsed and written only by `view-params.ts`); defaults
+// `tl_l1b`, `tl_z_l`, `tl_c_l`, `tl_hedge`, `tl_z_fit` and `tl_asof` (parsed and written only by `view-params.ts`); defaults
 // are left out. The web computes no figure.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -40,6 +40,7 @@ import {
 } from "@/lib/types/pair-trading/timeline";
 import {
   L1B_KEYS, L1_KEYS, LEG_KEYS, type ContextKey, type ContextQuery, type ContextSeriesResponse, type Hedge, type ZFit,
+  type CWindow,
   type ZWindow,
 } from "@/lib/types/pair-trading/timeline-context";
 import type { ChartHealth } from "@/lib/types/screener";
@@ -121,6 +122,7 @@ export function readSettings(p: { get(k: string): string | null }): { ctx: Conte
     l1b: strip.length ? L1B_KEYS.filter((k) => strip.includes(k)) : DEFAULT_L1B,
     anchor: anchor && anchor.length <= 40 ? anchor : null,
     zL: pick<ZWindow>(p.get("tl_z_l"), [20, 60, 90], 60),
+    cL: pick<CWindow>(p.get("tl_c_l"), [20, 60], 20),
     hedge: pick<Hedge>(p.get("tl_hedge"), ["unit", "ols"], "unit"),
     zFit: pick<ZFit>(p.get("tl_z_fit"), ["same", "prior"], "same"),
     asof: readAsof(p).asof,
@@ -144,6 +146,7 @@ function writeUrl({ win, layers, s }: UrlState) {
   set("tl_anchor", s.anchor);
   set("tl_l1b", s.l1b.join(",") === DEFAULT_L1B.join(",") ? null : s.l1b.join(","));
   set("tl_z_l", s.zL === 60 ? null : String(s.zL));
+  set("tl_c_l", s.cL === 20 ? null : String(s.cL));
   set("tl_hedge", s.hedge === "unit" ? null : s.hedge);
   set("tl_z_fit", s.zFit === "same" ? null : s.zFit);
   writeAsof(q, s.asof);
@@ -320,13 +323,13 @@ export function TimelineSection({
   });
 
   // Context tiles (D2-3, D2-15): calendar tiles at the current tier, keyed by tier, tile, channels, anchor, legs, z_l,
-  // hedge, z_fit and asof. Every tile carries the L1 series and the L1b channels even while a layer is hidden, so a
+  // c_l, hedge, z_fit and asof. Every tile carries the L1 series and the L1b channels even while a layer is hidden, so a
   // layer toggle never requests. A failed tile is retried once after 5 s; loaded tiles stay with a dated note.
   const channels = useMemo(() => [ctx, ...settings.l1b.filter((k) => k !== ctx)], [ctx, settings.l1b]);
   const ctxQuery = useMemo<ContextQuery>(() => ({
     channels, tf: tier, anchor: settings.anchor, long: selection.long, short: selection.short, z_l: settings.zL,
-    hedge: settings.hedge, z_fit: settings.zFit, asof,
-  }), [channels, tier, settings.anchor, selection.long, selection.short, settings.zL, settings.hedge, settings.zFit, asof]);
+    c_l: settings.cL, hedge: settings.hedge, z_fit: settings.zFit, asof,
+  }), [channels, tier, settings.anchor, selection.long, selection.short, settings.zL, settings.cL, settings.hedge, settings.zFit, asof]);
   const ctxKey = `${JSON.stringify(ctxQuery)}:${dataVersion}`;
   useEffect(() => {
     tiles.current = new Map();

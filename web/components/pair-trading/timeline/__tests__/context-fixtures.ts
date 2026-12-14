@@ -45,7 +45,7 @@ export function contextAnswer(q: ContextQuery, tile: string, newest = Date.UTC(2
           ? [{ start: iso(GAP_CLOSES[0] - step), end: iso(GAP_CLOSES.at(-1)!), reason_code: "context_not_collected" as const,
                phrase: "not collected 2026-12-01 20:00 UTC to 2026-12-02 04:00 UTC" }]
           : [];
-      return { key: lk, label: lineKeys.length > 1 ? (k ? q.short ?? "short" : q.long ?? "long") : `${key} · 20 d · ${q.tf} bars · simple returns`,
+      return { key: lk, label: lineKeys.length > 1 ? (k ? q.short ?? "short" : q.long ?? "long") : `${key} · ${q.c_l} d · ${q.tf} bars · simple returns`,
                times: times.map(iso), values, gaps, state: "ok" as const, reason: null, prov: "Binance PEPEUSDT",
                label_note: key === "share-above-average" ? "today's coin list" : null, sources: ["binance-spot"] };
     });
@@ -55,7 +55,7 @@ export function contextAnswer(q: ContextQuery, tile: string, newest = Date.UTC(2
         : {};
     return { key, family: ["corr", "vol-ratio", "volume-relative", "hedge-ratio"].includes(key) ? "co-movement" : "context",
              unit: key === "pair-ratio" ? "index, anchor = 100" : "percent", axis: "primary", scale: "linear", reference: 100,
-             window: key === "corr" ? `20 d · ${q.tf} bars · simple returns` : null, lines, extra };
+             window: key === "corr" ? `${q.c_l} d · ${q.tf} bars · simple returns` : null, lines, extra };
   };
   return {
     tf: q.tf, tile, tile_start: iso(from), tile_end: iso(to), asof: q.asof, newest_close: iso(cap),

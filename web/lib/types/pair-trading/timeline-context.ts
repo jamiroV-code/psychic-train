@@ -77,6 +77,8 @@ export interface ContextSeriesResponse {
 }
 
 export type ZWindow = 20 | 60 | 90;
+/** The `corr` and `vol-ratio` return window in days: 20 by default, 60 as the option (frozen 3.4, PLAN D2-8). */
+export type CWindow = 20 | 60;
 export type Hedge = "unit" | "ols";
 export type ZFit = "same" | "prior";
 
@@ -88,6 +90,7 @@ export interface ContextQuery {
   long: string | null;
   short: string | null;
   z_l: ZWindow;
+  c_l: CWindow;
   hedge: Hedge;
   z_fit: ZFit;
   asof: string | null;

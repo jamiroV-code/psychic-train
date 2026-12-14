@@ -99,6 +99,23 @@ test.describe("/pair-trading/timeline context (Timetable v2 Slice 2)", () => {
     await expect(page.getByTestId("pt-tl-asof-banner")).toHaveCount(0);
   });
 
+  test("the 60-day correlation window asks its own tiles and writes tl_c_l; the stubs are not asked again (D2-8)", async ({ page }) => {
+    const ctx = page.waitForResponse(isContext);
+    await open(page, "&tl_l1b=corr,vol-ratio");
+    await ctx;
+    await page.waitForLoadState("networkidle");
+    let stubs = 0;
+    page.on("response", (r) => { if (isStubs(r)) stubs += 1; });
+    const wide = page.waitForResponse((r) => isContext(r) && new URL(r.url()).searchParams.get("c_l") === "60");
+    await page.getByTestId("pt-tl-ctx-cl").selectOption("60");
+    const body = (await (await wide).json()) as ContextSeriesResponse;
+    const corr = body.channels.find((c) => c.key === "corr");
+    expect(corr?.window).toMatch(/^60 d · (1h|4h|1d) bars · simple returns$/);
+    expect(body.channels.find((c) => c.key === "vol-ratio")?.window).toBe(corr?.window);
+    await expect(page).toHaveURL(/tl_c_l=60/);
+    expect(stubs).toBe(0);
+  });
+
   test("the L1 and L1b chips toggle with no request; no verdict word on the page (T2-7, T2-1)", async ({ page }) => {
     const ctx = page.waitForResponse(isContext);
     await open(page);

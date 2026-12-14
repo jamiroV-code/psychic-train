@@ -203,6 +203,37 @@ def test_spread_tiles_equal_the_whole_series_computation():
         assert ch.extra["bars_expected"] == 60 * 24 and ch.extra["hedge"] == "ols" and ch.extra["z_fit"] == "prior"
 
 
+@pytest.mark.parametrize("c_l", [20, 60])
+def test_corr_and_vol_ratio_tiles_equal_the_whole_series_at_each_window(c_l):
+    """The L1b return window is 20 d by default with a 60 d option (frozen 3.4, PLAN D2-8); each tile agrees with
+    one computation on the whole series and names its window in the label."""
+    fl, fs = frame("long-usd"), frame("short-usd")
+    grid = pd.date_range(START_1H, END_1H - H, freq="1h")
+    rl = tc.simple_returns_pct(fl["close_usd"].reindex(grid).to_numpy(dtype="float64"))
+    rs = tc.simple_returns_pct(fs["close_usd"].reindex(grid).to_numpy(dtype="float64"))
+    for key, fn in (("corr", tc.rolling_corr), ("vol-ratio", tc.rolling_vol_ratio)):
+        vals, _, _ = fn(rl, rs, c_l * 24)
+        whole = {iso(t + H): (None if np.isnan(v) else float(v)) for t, v in zip(grid, vals)}
+        for w in ("2026-W45", "2026-W46"):
+            r = tile([key], tile_id=w, c_l=c_l)
+            got = series(r, key)
+            assert got and all(got[t] == pytest.approx(whole[t], rel=1e-12, abs=1e-12) if whole[t] is not None
+                               else got[t] is None for t in got)
+            ch = r.channels[0]
+            assert ch.window == f"{c_l} d · 1h bars · simple returns"
+            assert ch.extra["window_days"] == c_l and ch.extra["bars_expected"] == c_l * 24
+
+
+def test_the_60_day_return_window_differs_from_the_20_day_one():
+    a, b = tile(["corr"], tile_id="2026-W46"), tile(["corr"], tile_id="2026-W46", c_l=60)
+    assert b.channels is not a.channels and series(a, "corr") != series(b, "corr")
+
+
+def test_another_return_window_is_refused():
+    with pytest.raises(tc.ContextInputError, match="c_l is one of 20, 60"):
+        tile(["corr"], tile_id="2026-W46", c_l=30)
+
+
 def test_a_missing_leg_bar_reads_unpriced_and_a_missing_conversion_reads_the_conversion_gap():
     week = (START_1H + 500 * H).isocalendar()                          # bar 500 is missing on the short leg
     r = tile(["spread-standardized"], tile_id=f"{week[0]}-W{week[1]:02d}", z_l=20)
