@@ -54,6 +54,7 @@ export interface TimetableProps {
   selectedId: string | null;
   onOpen: (target: OpenTarget, trigger: HTMLElement) => void;
   conditions?: ConditionsResponse | null;
+  conditionsNote?: string | null;   // the conditions lane's phrase while it has no figures and no lane state
   compact?: boolean;
   labelWidth?: number;
   interactive?: boolean;      // gestures, crosshair and readout strip
@@ -291,7 +292,7 @@ function Mark({ m, selectedId, active, onOpen, onKey, register }: {
 // --- the component -------------------------------------------------------------------------------------------------
 
 export function Timetable({
-  lanes, window: win, range, width, today, selectedId, onOpen, conditions = null, compact = false,
+  lanes, window: win, range, width, today, selectedId, onOpen, conditions = null, conditionsNote = null, compact = false,
   labelWidth = compact ? 112 : 168, interactive = false, reduced = false, tier = "1d", onWindow,
 }: TimetableProps) {
   timetableProbe.renders++;
@@ -523,7 +524,7 @@ export function Timetable({
     }
     const seg: GapSegment = ctx && !health
       ? { from: win.from, to: win.to, label: "not covered: no history carried", tone: "uncovered" }
-      : { from: win.from, to: win.to, label: health ?? "source unavailable", tone: "unavailable" };
+      : { from: win.from, to: win.to, label: health ?? conditionsNote ?? "source unavailable", tone: "unavailable" };
     return { y, height, ro, gaps: placeGaps([seg], sx, width, y + height / 2, taken) };
   };
 

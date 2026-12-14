@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { TimelineSection } from "@/components/pair-trading/timeline/TimelineSection";
+import { CONDITIONS_FAILED, CONDITIONS_LOADING, TimelineSection } from "@/components/pair-trading/timeline/TimelineSection";
 import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
 import { timeline, LISTING } from "./fixtures";
 import { eventsAnswer, ledgerAnswer, toV2 } from "./fixtures-v2";
@@ -23,8 +23,9 @@ interface Calls {
 let calls: Calls;
 let replace: MockInstance<History["replaceState"]>;
 
-function mount({ v1 = timeline(), data, ctx = null, reduced = false, pageSize = 100 }: {
+function mount({ v1 = timeline(), data, ctx = null, reduced = false, pageSize = 100, conditionsImpl }: {
   v1?: TimelineResponse; data?: TimelineResponseV2; ctx?: ConditionsResponse | null; reduced?: boolean; pageSize?: number;
+  conditionsImpl?: (call: number) => Promise<ConditionsResponse>;
 } = {}) {
   const v2 = data ?? toV2(v1);
   calls = { timeline: [], events: [], ledger: [], conditions: [] };
@@ -37,9 +38,27 @@ function mount({ v1 = timeline(), data, ctx = null, reduced = false, pageSize = 
       fetchTimeline={(q) => { calls.timeline.push(q); return Promise.resolve(v2); }}
       fetchEvents={(ids) => { calls.events.push([...ids]); return Promise.resolve(eventsAnswer(v1, ids)); }}
       fetchLedger={(_q, page) => { calls.ledger.push(page); return Promise.resolve(ledgerAnswer(v2, page, pageSize)); }}
-      fetchConditions={(tf) => { calls.conditions.push(tf); return ctx ? Promise.resolve(ctx) : Promise.reject(new Error("no figures")); }}
+      fetchConditions={(tf) => {
+        calls.conditions.push(tf);
+        if (conditionsImpl) return conditionsImpl(calls.conditions.length);
+        return ctx ? Promise.resolve(ctx) : Promise.reject(new Error("no figures"));
+      }}
     />,
   );
+}
+
+function conditionsFixture(): ConditionsResponse {
+  return {
+    tf: "1d", btc_vs_average: [{ interval: "1d", length: 200, bars_used: 200,
+      close: { value: 1, state: "ok", reason: "", prov: null, unavailable_since: null },
+      average: { value: 1, state: "ok", reason: "", prov: null, unavailable_since: null },
+      distance_pct: { value: 3.85, state: "ok", reason: "", prov: null, unavailable_since: null },
+      bar_time: "2026-12-09T00:00:00Z", window: { interval: "1d", bars: 200, start: "2026-05-23T00:00:00Z", end: "2026-12-09T00:00:00Z" } }],
+    share_above_average: { share: { value: 54.5, state: "ok", reason: "", prov: null, unavailable_since: null }, above: 6,
+      computable: 11, left_out: 0, length: 200, coins: { used: 11, left_out: 0, left_out_states: {}, total: 11 },
+      window: { interval: "1d", bars: 200, start: "2026-05-23T00:00:00Z", end: "2026-12-09T00:00:00Z" } },
+    generated_at: "2026-12-09T12:00:00Z",
+  } as unknown as ConditionsResponse;
 }
 
 const windowText = () => screen.getByTestId("pt-tl-window").textContent;
@@ -299,17 +318,7 @@ describe("Timeline view", () => {
   });
 
   it("the conditions lane shows Phase 08 numbers at their own time and names what it does not carry (T1b-6)", async () => {
-    const ctx = {
-      tf: "1d", btc_vs_average: [{ interval: "1d", length: 200, bars_used: 200,
-        close: { value: 1, state: "ok", reason: "", prov: null, unavailable_since: null },
-        average: { value: 1, state: "ok", reason: "", prov: null, unavailable_since: null },
-        distance_pct: { value: 3.85, state: "ok", reason: "", prov: null, unavailable_since: null },
-        bar_time: "2026-12-09T00:00:00Z", window: { interval: "1d", bars: 200, start: "2026-05-23T00:00:00Z", end: "2026-12-09T00:00:00Z" } }],
-      share_above_average: { share: { value: 54.5, state: "ok", reason: "", prov: null, unavailable_since: null }, above: 6,
-        computable: 11, left_out: 0, length: 200, coins: { used: 11, left_out: 0, left_out_states: {}, total: 11 },
-        window: { interval: "1d", bars: 200, start: "2026-05-23T00:00:00Z", end: "2026-12-09T00:00:00Z" } },
-      generated_at: "2026-12-09T12:00:00Z",
-    } as unknown as ConditionsResponse;
+    const ctx = conditionsFixture();
     mount({ ctx });
     const lane = await screen.findByTestId("pt-tl-lane-conditions");
     const readout = await within(lane).findByTestId("pt-tl-conditions-readout");
@@ -324,6 +333,45 @@ describe("Timeline view", () => {
     mount({ v1 });
     const lane = await screen.findByTestId("pt-tl-lane-conditions");
     expect(within(lane).getByTestId("pt-tl-gap")).toHaveTextContent("source unavailable");
+  });
+
+  it("the conditions lane reads loading while its request runs, not source unavailable", async () => {
+    mount({ conditionsImpl: () => new Promise<ConditionsResponse>(() => {}) });
+    const lane = await screen.findByTestId("pt-tl-lane-conditions");
+    expect(within(lane).getByTestId("pt-tl-gap")).toHaveTextContent(CONDITIONS_LOADING);
+    expect(within(lane).getByTestId("pt-tl-gap")).not.toHaveTextContent("source unavailable");
+  });
+
+  it("a failed conditions request is retried once after 5 s and its figures then show", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mount({ conditionsImpl: (n) => (n === 1 ? Promise.reject(new Error("timed out")) : Promise.resolve(conditionsFixture())) });
+      const lane = await screen.findByTestId("pt-tl-lane-conditions");
+      await act(async () => { await Promise.resolve(); });
+      expect(calls.conditions).toEqual(["1d"]);
+      expect(within(lane).queryByTestId("pt-tl-conditions-readout")).toBeNull();
+      await act(async () => { vi.advanceTimersByTime(5_000); });
+      expect(calls.conditions).toEqual(["1d", "1d"]);
+      expect(await within(lane).findByTestId("pt-tl-conditions-readout")).toHaveTextContent("BTC vs 200-bar average (1d): +3.85%");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("two failed conditions requests name the failed request, never a source state", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mount({ conditionsImpl: () => Promise.reject(new Error("timed out")) });
+      const lane = await screen.findByTestId("pt-tl-lane-conditions");
+      await act(async () => { await Promise.resolve(); });
+      await act(async () => { vi.advanceTimersByTime(5_000); });
+      await waitFor(() => expect(within(lane).getByTestId("pt-tl-gap")).toHaveTextContent(CONDITIONS_FAILED));
+      expect(calls.conditions).toEqual(["1d", "1d"]);
+      await act(async () => { vi.advanceTimersByTime(60_000); });
+      expect(calls.conditions).toEqual(["1d", "1d"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("roving tabindex: one mark in the tab order, arrows, Home and End move focus", async () => {

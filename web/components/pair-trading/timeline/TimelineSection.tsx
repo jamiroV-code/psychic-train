@@ -35,6 +35,9 @@ const DEFAULT_PRESET: Preset = "90D";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const FALLBACK_W = 960;
 const CONDITIONS_TF = "1d";        // the interval the Phase 07 lane embedded (owner decision B-2)
+const CONDITIONS_RETRY_MS = 5_000; // one retry after a failed conditions request (a cold API can miss the 10 s timeout)
+export const CONDITIONS_LOADING = "loading the figures";
+export const CONDITIONS_FAILED = "not loaded: the request failed";
 const LanesView = memo(Timetable);
 
 export interface TimelineFetchers {
@@ -107,6 +110,7 @@ export function TimelineSection({
   const [lanes, setLanes] = useState<LaneId[]>(() => readLanes(initial.current.lanes));
   const [data, setData] = useState<TimelineResponseV2 | null>(null);
   const [conditions, setConditions] = useState<ConditionsResponse | null>(null);
+  const [conditionsNote, setConditionsNote] = useState<string>(CONDITIONS_LOADING);
   const [error, setError] = useState<string | null>(null);
   const [win, setWin] = useState<Win | null>(null);
   const [preset, setPreset] = useState<Preset | null>(DEFAULT_PRESET);
@@ -141,13 +145,26 @@ export function TimelineSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchTimeline is a fixed dependency of the mount
   }, [query, dataVersion, refetchGen]);
 
-  // The conditions lane: once per mount and per data version (D1b-1); a failure leaves the lane's named state.
+  // The conditions lane: once per mount and per data version (D1b-1). A failed request is retried once after
+  // CONDITIONS_RETRY_MS; figures already shown stay until new ones arrive; with none, the lane names the failure
+  // (a request that failed is not a source that is unavailable).
   useEffect(() => {
     let live = true;
-    fetchConditions(CONDITIONS_TF)
-      .then((c) => { if (live) setConditions(c); })
-      .catch(() => { if (live) setConditions(null); });
-    return () => { live = false; };
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const attempt = (retriesLeft: number) => {
+      fetchConditions(CONDITIONS_TF)
+        .then((c) => { if (live) setConditions(c); })
+        .catch(() => {
+          if (!live) return;
+          if (retriesLeft > 0) retry = setTimeout(() => attempt(retriesLeft - 1), CONDITIONS_RETRY_MS);
+          else setConditionsNote(CONDITIONS_FAILED);
+        });
+    };
+    attempt(1);
+    return () => {
+      live = false;
+      if (retry !== undefined) clearTimeout(retry);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchConditions is a fixed dependency of the mount
   }, [dataVersion]);
 
@@ -348,7 +365,7 @@ export function TimelineSection({
           </ul>
           <div className="pt-tl-stage" data-board-surface="comparison" ref={setPlot}>
             <LanesView lanes={laneModels} window={win} range={span} width={plotWidth} today={today} selectedId={selectedId}
-                       conditions={conditions} onOpen={onOpen} interactive reduced={reduced} tier={data.tf} onWindow={onWindow} />
+                       conditions={conditions} conditionsNote={conditionsNote} onOpen={onOpen} interactive reduced={reduced} tier={data.tf} onWindow={onWindow} />
             <div className="pt-tl-minimap-row">
               <span className="pt-tl-minimap-label">Overview</span>
               <TimelineBrushMinimap span={span} window={win} events={built.order} width={plotWidth} onMove={(w) => move(w)} />
