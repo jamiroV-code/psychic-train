@@ -103,7 +103,7 @@ Still open (owner):
   narrative-sync rows of Steps 1, 2, 5, 7, 8, 9 and governance against it. Handover: `narrative-zero-cost-pipeline_08-12-26/handover_14-12-26.md`.
 - **Pair Trading finalization**: 8 class-2 tags still wait for it (S1-01, S1-10, S2-01, S2-04, S5-01, S5-03, S9-01,
   S9-02). Re-read `bar_store.py` (RETENTION, `_key`), `co_movement.py` :65-90 and :226-245, `pair_context.py:60`,
-  `universe.py`, `sources.json` when it lands. PT-UI-1 (draft PR 295) adds the section Quant Mode, keymap and epoch bus
+  `universe.py`, `sources.json` when it lands. PT-UI-1 (merged 14-12-26: PR #295, review fixes PR #296) added the section Quant Mode, keymap and epoch bus
   that Steps 3-4 must reuse. Handover: `pair-trading-handover_14-12-26/pair-trading-handover_14-12-26.md` (project
   files); the frozen timetable and UI specs were synced to Step 1 r5 on branch `claude/pair-trading-spec-sync-14-12-26`.
 - `sources.json`: `hyperliquid-perp`, `binance-usdm`, `bybit-linear` are still `pending`. Steps 5 and 9 must gate the
