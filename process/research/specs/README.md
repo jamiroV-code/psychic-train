@@ -1,0 +1,23 @@
+# Quant upgrade documents (synced 14-12-26)
+
+Every quant step branch (`claude/quant-step*`), the ops branch and `claude/momentum-factor-spec` carry the **same full
+set** of documents in this folder, so any one branch has everything. The working copies live in the project files;
+this folder mirrors them as of 14-12-26.
+
+| Document | What it is | Step branch |
+|---|---|---|
+| `governance-d39-d42-draft.md` | Governance D-39..D-42, D-44 (momentum, approved 14-12-26), Pair Trading sync | cross-step (all) |
+| `narrative-sync_14-12-26.md` | Narrative slice A/B sync summary across the step specs | cross-step (all) |
+| `momentum-factor_SPEC_14-12-26.md` | Momentum factor spec r1.2 (validated; Q2–Q9 decided; addenda in Steps 1, 2, 5, 6, 7, 8, 9) | `claude/momentum-factor-spec` + all |
+| `momentum-factor-research-source_14-12-26.md` | The owner's momentum research (source of the spec) | `claude/momentum-factor-spec` + all |
+| `step-01-bitemporal-lakehouse-spec.md` | Step 1 lakehouse (+ addendum A3) | `claude/quant-step1-specs` |
+| `step-02-catalog-transforms-spec.md` | Step 2 catalog and transforms (+ MF-3) | `claude/quant-step2-catalog-spec` |
+| — | Steps 3 and 4: no spec written yet | — |
+| `step-05-backtest-engine-spec.md` | Step 5 backtest engine (+ MF-4) | `claude/quant-step5-backtest-spec` |
+| `step-06-validation-cpcv-dsr-spec.md` | Step 6 validation, CPCV, DSR (+ MF-5) | `claude/quant-step6-validation-spec` |
+| `step-07-ai-firewall-dsl-spec.md` | Step 7 AI firewall and DSL (+ MF-7a) | `claude/quant-step7-ai-firewall-spec` |
+| `step-08-ai-discovery-dossiers-spec.md` | Step 8 AI discovery and dossiers (+ MF-7b) | `claude/quant-step8-ai-discovery-spec` |
+| `step-09-execution-core-allocator-spec.md` | Step 9 execution core and allocator (+ MF guard) | `claude/quant-step9-exec-core-spec` |
+| `step-10-nautilus-hyperliquid-paper-spec.md` | Step 10 Nautilus / Hyperliquid paper trading | `claude/quant-step10-nautilus-hl-spec` |
+| `step-11-live-rollout-tca-decay-spec.md` | Step 11 live rollout, TCA, decay | `claude/quant-step11-live-tca-decay-spec` |
+| `ops-linux-laptop-server-spec.md` | Ops: Linux laptop server (claims D-43) | `claude/ops-linux-laptop-server-spec` |
