@@ -1,0 +1,111 @@
+---
+name: handover:quant-platform-upgrade
+description: "Start here for the quant platform upgrade (Steps 1-11, governance D-39..D-45, momentum factor): what it is, step order, where every file lives, decisions, open items, rules."
+date: 14-12-26
+---
+
+# Handover: quant platform upgrade (Steps 1-11 + governance)
+
+Written 14-12-26, 16:00 Brussels. Repo `jamiroV-code/psychic-train` (public), owner j. Nothing of the upgrade is built
+yet: every document below is a validated spec. No PLAN, no code. Read the repo's `CLAUDE.md` first.
+
+## 1. What the upgrade is
+
+It turns the site from a market tracker into a solo-quant research, backtest and Hyperliquid execution platform. It
+follows the owner's research roadmap ("Institutional Quantitative Engineering Roadmap for justowling", 09-12-26, not on
+`main`; see section 3). Every step goes through RIPER-5 (`process/MASTER-PLAN.md`): RESEARCH > INNOVATE > PLAN > PVL >
+EXECUTE tests-first > EVL > owner preview > merge.
+
+## 2. Step order and status
+
+There is no separate step-plan file. The order lives in each spec's `status:` line ("Depends on ...") and in the
+governance draft. Every spec is VALIDATED-DRAFT (PENDING POST-MERGE SYNC), no PLAN, no code.
+
+| Step | What | Spec (rev) | Depends on |
+|---|---|---|---|
+| 0 | Governance D-39..D-42 (+ D-44, D-45) | `governance-d39-d42-draft.md` (r3 + syncs) | owner approval of each D |
+| 1 | Bitemporal lakehouse (DuckDB + DuckLake, ALFRED, deep OHLCV, research worker) + addendum A3 (momentum data) | `step-01-bitemporal-lakehouse-spec.md` (r5) | D-39 |
+| 2 | Series catalog + causal transforms (+ MF-3) | `step-02-catalog-transforms-spec.md` (r3) | Step 1, D-39 |
+| 3-4 | Frontend: Lightweight Charts N-pane stack, epoch sync, site-wide Quant Mode, workspaces, keyboard | **no spec yet** (roadmap section 4 and Phase 1). Overlaps PT-UI-1 Quant Mode/keymap/epoch bus (Pair Trading handover) | Step 2 |
+| 5 | Backtest engine, perp realism (+ MF-4 `xs_factor`) | `step-05-backtest-engine-spec.md` (r3) | Step 1 (+ `lake_perp_mirror`), D-40 |
+| 6 | Validation: CPCV, DSR, PBO, trial ledger, `/backtest` (+ MF-5) | `step-06-validation-cpcv-dsr-spec.md` (r2.2) | Steps 1, 2, 5, D-40 |
+| 7 | AI firewall (three zones) + causal DSL (+ MF-7a) | `step-07-ai-firewall-dsl-spec.md` (r2.1) | Steps 1, 2, 5, 6, D-41 |
+| 8 | AI discovery + dossiers (+ MF-7b) | `step-08-ai-discovery-dossiers-spec.md` (r2.1) | Steps 1, 2, 5, 6, 7, D-40, D-41 |
+| 9 | Execution core + allocator, `api/execution/` (+ MF guard) | `step-09-execution-core-allocator-spec.md` (r2) | Steps 1, 5, (6), D-42 |
+| 10 | NautilusTrader + Hyperliquid paper/testnet soak | `step-10-nautilus-hyperliquid-paper-spec.md` (r2) | Step 9, D-42 |
+| 11 | Micro-live rollout, TCA, decay monitors | `step-11-live-rollout-tca-decay-spec.md` (r2.1) | Steps 9, 10, D-42 |
+| ops | Single Linux laptop production host (D-43, D-45 heartbeat) | `ops-linux-laptop-server-spec.md` (r2.2) | spikes; amends D-42 and Step 11 |
+| MF | Momentum factor, slices MF-0..MF-7 woven into Steps 1, 2, 5-9 | `momentum-factor_SPEC_14-12-26.md` (r1.2), sequencing in its section 14 | D-39, D-40, D-44 |
+
+## 3. Where every file lives
+
+**GitHub (source of truth).** Folder `process/research/specs/` on each of these 11 branches. All carry the same full set
+(tree `a0856fd0` before this handover was added), with `README.md` as the index:
+`claude/quant-step1-specs`, `claude/quant-step2-catalog-spec`, `claude/quant-step5-backtest-spec`,
+`claude/quant-step6-validation-spec`, `claude/quant-step7-ai-firewall-spec`, `claude/quant-step8-ai-discovery-spec`,
+`claude/quant-step9-exec-core-spec`, `claude/quant-step10-nautilus-hl-spec`, `claude/quant-step11-live-tca-decay-spec`,
+`claude/ops-linux-laptop-server-spec`, `claude/momentum-factor-spec`.
+The folder holds the 9 step specs, the governance draft, `narrative-sync_14-12-26.md`, the momentum spec, the owner's
+momentum research (`momentum-factor-research-source_14-12-26.md`), the ops spec and this handover.
+
+**Project files (old project, copies synced to GitHub on 14-12-26):**
+- `quant-platform-step{1,2,5,6,7,8,9,10,11}_09-12-26/` : one spec each; step 1's folder also holds
+  `governance-d39-d42-draft.md`, `narrative-sync_14-12-26.md` and this handover.
+- `momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`; `ops-linux-laptop-server_10-12-26/ops-linux-laptop-server-spec.md`.
+- The roadmap upload: `uploads/hearth/6b0b8f14-f18f-4757-aa3f-057fc3580b4f` (792 KB, Markdown). **Not on GitHub.** Keep
+  a copy if the project files go away; Steps 3-4 must be specified from its section 4 and Phase 1.
+- Momentum validator review r1.2: `uploads/hearth/68dbdcb7-...`; handover brief `feedback1.md`: `uploads/hearth/e6cd8ca1-...`.
+
+## 4. Decisions made and still open
+
+Made (all 14-12-26): momentum Q2-Q9 all as recommended (Q2 A `/research/momentum`, Q3 A 4h grid, Q4 A funding columns,
+Q5 A, Q6 A early capture, Q7 A Binance USD-M validation, Q8 B no blended score, Q9 A); **D-44 approved** (record in
+`decisions.md` with the MF-2a PR). Ops Q1 = B (one Linux laptop runs P3 and P4*). Narrative class 4 items: "apply all
+three" (S1-07, S1-08, S8-04; see `narrative-sync_14-12-26.md`).
+
+Still open (owner):
+1. **D-39, D-40, D-41, D-42** are drafts. Nothing is in `decisions.md` or `north-star.md`. Only D-39 gates Step 1.
+2. **D-43** (Linux laptop is production) and **D-45** (Healthchecks.io heartbeat) are drafts in the ops spec / governance.
+3. Governance open question: confirm the D-40 monitoring route list (now 14 `page.tsx` routes incl. `/pair-trading/timeline`).
+4. Step 10 owner prerequisites (mainnet deposit for the testnet faucet, testnet USDC).
+
+## 5. Start here (first actions, in order)
+
+1. **MF-0 step-zero spikes** (report only, cloud machine, not the 8 GB PC). Can start now.
+2. **MF-1a: start recording Hyperliquid data early.** Hyperliquid `candleSnapshot` serves only the last 5000 candles
+   (208 days at 1h, 833 days at 4h) and hourly contexts (`metaAndAssetCtxs`: OI, premium, impact spread) have no
+   history at all. Every day without capture loses 1h history for good. Do the day-one backfill (1d, 4h, 1h) to the
+   archive, then archive-only forward capture (bars, all-perp funding, hourly contexts) at 300 weight/min, before the
+   lake exists (Q6 = A, an early archive-only use of D-39). Momentum spec 4.1-4.3 and section 14.
+3. Get D-39 approved, then Step 1 PLAN (with addendum A3 = MF-1b).
+4. MF-2a ("Trailing returns" columns) lands with PT-UI-2 on the Pair Trading side; the `/equities` panel may go first.
+
+## 6. Dependencies on other work
+
+- **Narrative slice B** merged (PR #294, `1c6bb9fd`). Its 12-item recheck of the quant specs is **done and pushed**
+  (commit "docs(specs): slice B recheck against merged 1c6bb9fd", 14-12-26 13:11 UTC, on all 11 branches). The patch
+  `narrative-zero-cost-pipeline_08-12-26/quant-specs-sliceB-recheck_14-12-26.patch` is now history; do not re-apply it.
+  Results: `narrative-sync_14-12-26.md`, section "Slice B merged".
+- **Narrative P0** (zero-cost pipeline) is ready to build (PLAN in the same folder). When it merges, re-check the
+  narrative-sync rows of Steps 1, 2, 5, 7, 8, 9 and governance against it. Handover: `narrative-zero-cost-pipeline_08-12-26/handover_14-12-26.md`.
+- **Pair Trading finalization**: 8 class-2 tags still wait for it (S1-01, S1-10, S2-01, S2-04, S5-01, S5-03, S9-01,
+  S9-02). Re-read `bar_store.py` (RETENTION, `_key`), `co_movement.py` :65-90 and :226-245, `pair_context.py:60`,
+  `universe.py`, `sources.json` when it lands. PT-UI-1 (draft PR 295) adds the section Quant Mode, keymap and epoch bus
+  that Steps 3-4 must reuse. Handover: `pair-trading-handover_14-12-26/pair-trading-handover_14-12-26.md` (project
+  files); the frozen timetable and UI specs were synced to Step 1 r5 on branch `claude/pair-trading-spec-sync-14-12-26`.
+- `sources.json`: `hyperliquid-perp`, `binance-usdm`, `bybit-linear` are still `pending`. Steps 5 and 9 must gate the
+  Hyperliquid mapping on that approval.
+
+## 7. Standing rules from j
+
+- **Sync rule:** any change that matters for the quant upgrade (Steps 1-11, governance) updates the affected step specs,
+  the governance draft and the step order together, in the same piece of work, then pushes the updated documents to
+  **every** branch in section 3 (`process/research/specs/`, plus the README index). Other threads (momentum, Pair
+  Trading, ops, narrative) edit the same files: re-read the branch before writing, check all 11 branches share one
+  specs tree, merge by hand and never overwrite their edits.
+- Naming: `collected_at`, `backfilled`, `method`; never `first_seen`.
+- $0 budget: no paid APIs, no live provider calls from tests, no secrets anywhere.
+- Never push to `main`, never force-push; docs go on `claude/...` branches; merges only by PR with evidenced gates.
+  CLAUDE.md or AGENTS.md changes need j's diff check.
+- Never touch j's live checkout `C:\Users\jamir\Documents\my_site`. Read-only probes go through Remote Control from TEMP.
+- Keep token use low: short replies, few subagents.
