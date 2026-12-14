@@ -159,11 +159,11 @@ D-36: lake jobs are PC supervisor datasets only. D-37: the lake lives under `<SC
 - **Pair Trading sync (14-12-26):** `/pair-trading/timeline` (on `main` since Phase 07, rebuilt by Timetable v2
   Slices 1a and 1b) joins the monitoring list above. The Pair Trading UI upgrade ships a **section-scoped Quant
   Mode** before Steps 3–4 (owner decision QU-6; `pair-trading-ui-upgrade_12-12-26` spec 4.3 and 8.7; build slice
-  PT-UI-1, planned, not yet on `main`). It is CSS only: the `q` key or a pill sets `data-quant-mode` on `<html>` at
+  PT-UI-1, merged to `main` 14-12-26: PR #295, merge `19546b1`; review fixes PR #296, merge `bee0712`). It is CSS only: the `q` key or a pill sets `data-quant-mode` on `<html>` at
   ≥ 1024 px, the choice is stored per device and the attribute is removed when the section unmounts. It hides the
-  rail but keeps `AppNav`, `<FreshnessStrip />`, every `<ChartStatus />` and one CoinGecko attribution mounted, and
+  rail (`AppNav`'s `.app-rail`: visibility hidden, width 0) but keeps `AppNav`, `<FreshnessStrip />`, every `<ChartStatus />` and one CoinGecko attribution mounted, and
   it adds **no transform**. It comes with a keymap registry (`web/lib/pair-trading/keymap.ts`), a palette and an
-  epoch bus. Steps 3–4 adopt all four: they move the switch into the root layout, keep the `data-quant-mode`
+  epoch bus (`web/components/pair-trading/shared/epoch-sync.ts`; its island half joins in PT-UI-2). Steps 3–4 adopt all four: they move the switch into the root layout, keep the `data-quant-mode`
   attribute and lift the registry site-wide. The verdict-free transforms this decision allows on monitoring routes
   arrive only with those steps.
 
@@ -322,7 +322,7 @@ that the D-39..D-42 guard tables and the step specs rely on:
 | `api/main.py` lifespan starts the timeline index prewarm (skipped when `SCREENER_REFRESH_WORKER=0`) | Steps 2, 6 and 8 still add one `include_router` each; nothing else in `api/main.py` changes for them. |
 | `api/pyproject.toml`: `orjson==3.11.9` (main) and `hypothesis==6.173.2` (group `dev`) | Baseline, not a step addition: the lock-diff gates (Step 2 S2-G14, Step 5 `polars`, Step 6 H20, Step 9 E17, Step 10 E15) compare against `main` at each step's PLAN. |
 | `/api/pair-trading/timeline` serves only the v2 columnar contract | No quant step reads it. Timetable v2's research export (Slice 7) maps to Step 1's canonical row; see the Step 1 "Pair Trading ids" row. |
-| Section Quant Mode, keymap registry, palette and epoch bus (PT-UI-1, planned) | D-40 "Pair Trading sync" note; Step 6 C7. |
+| Section Quant Mode, keymap registry, palette and epoch bus (PT-UI-1, merged 14-12-26: PR #295, review fixes PR #296) | D-40 "Pair Trading sync" note; Step 6 C7. |
 
 ## Open questions (owner: j)
 
