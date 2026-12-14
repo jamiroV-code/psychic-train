@@ -164,14 +164,18 @@ def _coin_url(template: str, coin_id: str) -> str:
     return template.format(coin_id=quote(str(coin_id), safe=""))
 
 
-def _onboarding_get(client, url, params, sleep):
-    """One paced request: a refusal stops onboarding until the next scheduled run."""
-    return get_with_retry(client, url, sleep=sleep, retries=0, base=BACKOFF_BASE_SECONDS,
-                          timeout=TIMEOUT_SECONDS, pacer=PACER, params=params,
+def _onboarding_get(client, url, params, sleep, *, retries: int = 0,
+                    retry_after_cap: float = RETRY_AFTER_CAP_SECONDS, pacer: Pacer | None = None):
+    """One paced request (with optional 429 retries and custom pacer)."""
+    return get_with_retry(client, url, sleep=sleep, retries=retries, base=BACKOFF_BASE_SECONDS,
+                          timeout=TIMEOUT_SECONDS, pacer=pacer if pacer is not None else PACER,
+                          retry_after_cap=retry_after_cap, retry_statuses=(429,), params=params,
                           headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
 
 
 DESCRIPTION_MAX = 1500
+MAX_PLATFORMS = 12
+MAX_REPOS = 8
 
 
 def clean_description(raw) -> str:
@@ -184,14 +188,43 @@ def clean_description(raw) -> str:
     return " ".join(text.split())[:DESCRIPTION_MAX]
 
 
-def fetch_coin_detail(coin_id: str, *, client: httpx.Client, sleep=time.sleep) -> tuple[dict | None, str]:
+def _extract_extras(body: dict) -> tuple[dict[str, str], list[str]]:
+    raw_plat = body.get("platforms")
+    platforms: dict[str, str] = {}
+    if isinstance(raw_plat, dict):
+        for chain, addr in raw_plat.items():
+            if len(platforms) >= MAX_PLATFORMS:
+                break
+            if isinstance(chain, str) and isinstance(addr, str) and chain.strip() and addr.strip():
+                platforms[chain.strip()[:60]] = addr.strip()[:128]
+    links = body.get("links")
+    repos_url = links.get("repos_url") if isinstance(links, dict) else None
+    raw_repos = repos_url.get("github") if isinstance(repos_url, dict) else None
+    repos: list[str] = []
+    if isinstance(raw_repos, list):
+        for u in raw_repos:
+            if len(repos) >= MAX_REPOS:
+                break
+            if isinstance(u, str):
+                s = u.strip()
+                if s.startswith("https://") and len(s) <= 200 and s not in repos:
+                    repos.append(s)
+    return platforms, repos
+
+
+def fetch_coin_detail(coin_id: str, *, client: httpx.Client, sleep=time.sleep, retries: int = 0,
+                      retry_after_cap: float = RETRY_AFTER_CAP_SECONDS, pacer: Pacer | None = None,
+                      extras: bool = False) -> tuple[dict | None, str]:
     """T223 classifier evidence and the LLM evidence pack: ({categories, name, asset_platform_id, description},
-    "ok"), or (None, "capped" | "unavailable"). Never raises; nothing else of the answer is kept. The description is
-    `description.en` with HTML stripped and capped. The live shape is UNVERIFIED until probe P-O0."""
+    "ok"), or (None, "capped" | "unavailable"). When `extras=True`, also includes `platforms` and `repos`.
+    Never raises; nothing else of the answer is kept."""
     try:
-        resp = _onboarding_get(client, _coin_url(DETAIL_URL, coin_id),
-                    {"localization": "false", "tickers": "false", "market_data": "false", "community_data": "false",
-                     "developer_data": "false", "sparkline": "false"}, sleep)
+        resp = _onboarding_get(
+            client, _coin_url(DETAIL_URL, coin_id),
+            {"localization": "false", "tickers": "false", "market_data": "false", "community_data": "false",
+             "developer_data": "false", "sparkline": "false"},
+            sleep, retries=retries, retry_after_cap=retry_after_cap, pacer=pacer,
+        )
         if resp.status_code == 429:
             return None, "capped"
         if resp.status_code >= 400:
@@ -201,20 +234,30 @@ def fetch_coin_detail(coin_id: str, *, client: httpx.Client, sleep=time.sleep) -
             return None, "unavailable"
         platform = body.get("asset_platform_id")
         desc = body.get("description")
-        return {"categories": [c for c in body["categories"] if isinstance(c, str)],
-                "name": str(body.get("name") or ""), "asset_platform_id": platform if isinstance(platform, str)
-                else None, "description": clean_description(desc.get("en") if isinstance(desc, dict) else None)}, "ok"
+        out = {"categories": [c for c in body["categories"] if isinstance(c, str)],
+               "name": str(body.get("name") or ""), "asset_platform_id": platform if isinstance(platform, str)
+               else None, "description": clean_description(desc.get("en") if isinstance(desc, dict) else None)}
+        if extras:
+            platforms, repos = _extract_extras(body)
+            out["platforms"] = platforms
+            out["repos"] = repos
+        return out, "ok"
     except Exception:  # noqa: BLE001 - fail closed; the caller records `unknown`
         return None, "unavailable"
 
 
-def fetch_price_stats(coin_id: str, *, client: httpx.Client, sleep=time.sleep) -> tuple[dict | None, str]:
+def fetch_price_stats(coin_id: str, *, client: httpx.Client, sleep=time.sleep, retries: int = 0,
+                      retry_after_cap: float = RETRY_AFTER_CAP_SECONDS,
+                      pacer: Pacer | None = None) -> tuple[dict | None, str]:
     """T223: derived daily price numbers over PRICE_DAYS days ({price_min, price_max, n_days, last_price}, "ok");
     the series itself is never returned. (None, "capped" | "unavailable") otherwise; never raises."""
     from api.data.attention.coin_class import price_stats
     try:
-        resp = _onboarding_get(client, _coin_url(CHART_URL, coin_id),
-                    {"vs_currency": "usd", "days": PRICE_DAYS, "interval": "daily"}, sleep)
+        resp = _onboarding_get(
+            client, _coin_url(CHART_URL, coin_id),
+            {"vs_currency": "usd", "days": PRICE_DAYS, "interval": "daily"},
+            sleep, retries=retries, retry_after_cap=retry_after_cap, pacer=pacer,
+        )
         if resp.status_code == 429:
             return None, "capped"
         if resp.status_code >= 400:

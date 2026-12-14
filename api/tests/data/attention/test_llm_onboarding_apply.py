@@ -75,7 +75,7 @@ def test_shadow_records_would_apply_and_writes_nothing():
 def test_picker_apply_uses_owner_pick():
     r = f.runner("live", api=f.FakeApi())
     rec = f.sent_coin(r)
-    f.press(r, rec, "r")
+    f.press(r, rec, "en")
     rec = st.load(rec["id"])
     i = rec["picking"]["offered"].index("defi")
     f.press(r, rec, "t", i)
@@ -146,8 +146,14 @@ def test_no_reasoning_or_evidence_reaches_site_files():
         p = ov.approved_path(name)
         if p.exists():
             text = p.read_text(encoding="utf-8")
-            assert "evidence" not in text and "quote" not in text and "confidence" not in text
-            json.loads(text)
+            doc = json.loads(text)
+            assert "quote" not in text and "confidence" not in text and "reasoning" not in text
+            if name != ov.PAIR_IDENTITY:
+                assert "evidence" not in text
+            else:
+                for entry in (doc.get("entries") or {}).values():
+                    for m in entry.get("markets") or []:
+                        assert isinstance(m.get("evidence", {}).get("ref"), str)
 
 
 def test_mode_flip_without_restart(tmp_path):
@@ -258,5 +264,14 @@ def test_apply_duplicate_trends_name_at_apply_time_is_reported_not_written():
 
 
 def test_apply_file_order_unchanged():
-    assert ov.FILES == (ov.DEFINITIONS, ov.DISCOVERY, ov.HISTORY, ov.TRENDS, ov.WIKI, ov.QUERIES)
+    assert ov.FILES == (
+        ov.DEFINITIONS,
+        ov.DISCOVERY,
+        ov.HISTORY,
+        ov.COIN_METADATA,
+        ov.PAIR_IDENTITY,
+        ov.TRENDS,
+        ov.WIKI,
+        ov.QUERIES,
+    )
 

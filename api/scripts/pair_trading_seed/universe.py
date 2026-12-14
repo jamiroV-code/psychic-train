@@ -96,7 +96,7 @@ def seed(today: date) -> dict:
         p.parent.mkdir(parents=True, exist_ok=True)
         cache._atomic_write_json(doc, p)
     sources.load()
-    identity.load_registry()
+    identity.load_registry(overlay=False)
     now = datetime.combine(today, time(12, 0), tzinfo=timezone.utc)
     resp = universe_analytics.build_universe(today, now)
     return {"as_of": resp.as_of.value, "count": resp.count, "parity_match": resp.parity.match,

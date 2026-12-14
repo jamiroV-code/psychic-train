@@ -91,11 +91,16 @@ def classify(symbol: str, rules: dict) -> str:
     return "normal"
 
 
-def ledger_reason(entry: dict, probation_days: int) -> tuple[str, str] | None:
-    """T223: why the onboarding ledger keeps a coin OUT under `enforce`, or None. State first, then the class
-    (the owner's `confirmed_classes` are already merged into the entry by the caller)."""
+def ledger_reason(entry: dict, probation_days: int, rank: int = 105) -> tuple[str, str] | None:
+    """T223/Slice B: why the onboarding ledger keeps a coin OUT under `enforce`, or None. State first, then the class
+    (the owner's `confirmed_classes` and overlay classes are already merged into the entry by the caller)."""
     if entry.get("state") == "watching":
-        return ("watching", f"in probation, {entry.get('consecutive_top100', 0)} of {probation_days} days")
+        from api.data.attention import coin_ledger
+        rec = coin_ledger.recent_of(entry)
+        if rec:
+            hits = sum(1 for x in rec if x["r"] is not None and x["r"] <= rank)
+            return ("watching", f"in probation, {hits} of the last {len(rec)} days at rank {rank} or better")
+        return ("watching", f"in probation, {entry.get('consecutive_top100', 0)} of {probation_days} days at rank {rank} or better")
     if entry.get("state") == "inactive":
         return ("inactive", "left the exit band")
     cls = entry.get("class")
@@ -107,7 +112,8 @@ def ledger_reason(entry: dict, probation_days: int) -> tuple[str, str] | None:
 
 
 def build(rows: list[dict], rules: dict, venues: dict[str, tradeable_markets.VenueList] | None = None,
-          today=None, *, ledger: dict | None = None, mode: str = "shadow", probation_days: int = 14) -> Universe:
+          today=None, *, ledger: dict | None = None, mode: str = "shadow", probation_days: int = 14,
+          probation_rank: int = 105, overlay_excluded: dict[str, str] | None = None) -> Universe:
     """`venues` None: the stored lists, point in time at `today` (None = the UTC date).
 
     T223: with `mode == "enforce"` and a `ledger`, the order is force_include, then the owner class lists and
@@ -135,10 +141,12 @@ def build(rows: list[dict], rules: dict, venues: dict[str, tradeable_markets.Ven
             pass
         elif cls != "normal":
             out = CLASS_REASON[cls]
+        elif overlay_excluded and s in overlay_excluded and overlay_excluded[s] in CLASS_REASON:
+            out = CLASS_REASON[overlay_excluded[s]]
         elif s in nt:
             out = ("not-tradeable-config", nt[s])
         elif gated and isinstance(r.get("id"), str) and isinstance(gated.get(r["id"]), dict) and (
-                why := ledger_reason(gated[r["id"]], probation_days)):
+                why := ledger_reason(gated[r["id"]], probation_days, probation_rank)):
             out = why
         else:
             checked += 1

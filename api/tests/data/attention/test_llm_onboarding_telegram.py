@@ -25,13 +25,19 @@ def test_message_format_and_buttons():
     _, text, markup, _ = api.sent[0]
     assert f.SYM in text and "[SHADOW]" in text and "qwen3.8-27b" in text and len(text) <= 4096
     datas = [b["callback_data"] for row in markup["inline_keyboard"] for b in row]
-    assert all(d.startswith("nl:") and len(d.encode()) <= 64 for d in datas)
+    labels = [b["text"] for row in markup["inline_keyboard"] for b in row]
+    assert labels == ["Approve All", "Edit Narrative", "Approve Narrative Only", "Reject / Exclude"]
+    assert all(d.startswith("nl:") and len(d.encode()) <= 64 and tg.CB_RE.fullmatch(d) for d in datas)
     assert rec["telegram"]["nonce"] in datas[0]
 
 
 def test_callback_data_cap_asserted():
     with pytest.raises(AssertionError):
         tg.callback_data("a", "0" * 10, "0" * 4, "x" * 60)
+    for act, arg in (("a", None), ("en", None), ("an", None), ("r", None), ("cn", None),
+                     ("cx", "st"), ("cx", "wr"), ("cx", "cm"), ("cx", "tf")):
+        d = tg.callback_data(act, "0" * 10, "0" * 4, arg)
+        assert len(d.encode("utf-8")) <= 64 and tg.CB_RE.fullmatch(d)
 
 
 def test_long_evidence_is_trimmed_to_4096():
@@ -81,7 +87,7 @@ def test_off_mode_answers_and_changes_nothing():
 
 
 def _open_picker(r, rec):
-    assert f.press(r, rec, "r") == "picker"
+    assert f.press(r, rec, "en") == "picker"
     return st.load(rec["id"])
 
 

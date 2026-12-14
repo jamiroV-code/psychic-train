@@ -75,3 +75,82 @@ def test_evidence_summary_is_capped_and_sanitized():
     cats = [f"Cat\u202e{i}" for i in range(40)]
     _, summary = cc.classify("X", ev(cats, "N", WIDE), S)
     assert len(summary["categories"]) == cc.MAX_CATEGORIES and "\u202e" not in "".join(summary["categories"])
+
+
+def test_resolve_order_owner_lists_then_confirmed_then_overlay_then_auto():
+    from types import SimpleNamespace
+    owner_rules = {"classes": {"stablecoin": ["OWN"]}}
+    cfg = SimpleNamespace(confirmed_classes={"OWN": "normal", "CONF": "wrapped_staked"})
+    overlay = {"OWN": "normal", "CONF": "normal", "OVL": "commodity_backed"}
+
+    assert cc.resolve("OWN", "normal", owner_rules, cfg, overlay) == ("stablecoin", "owner")
+    assert cc.resolve("CONF", "normal", owner_rules, cfg, overlay) == ("wrapped_staked", "confirmed")
+    assert cc.resolve("OVL", "normal", owner_rules, cfg, overlay) == ("commodity_backed", "overlay")
+    assert cc.resolve("AUTO", "tokenized_fund", owner_rules, cfg, overlay) == ("tokenized_fund", "auto")
+
+
+def test_overlay_confirmation_and_exclusion_values(tmp_path, monkeypatch):
+    from api.data.attention import llm_onboarding_overlay as ov
+
+    monkeypatch.setattr(ov, "ROOT_OVERRIDE", tmp_path / "llm_onboarding")
+    ov.reset_caches()
+    doc = ov.empty(ov.COIN_METADATA)
+    doc["entries"]["CONF1"] = {
+        "coin_id": "conf-1",
+        "class": {"value": "normal", "kind": "confirmed", "reason": "ok", "decided_by": "owner",
+                  "decided_at": "2026-12-12T00:00:00Z"},
+        "proposal_id": "p1",
+        "decided_at": "2026-12-12T00:00:00Z",
+    }
+    doc["entries"]["EXCL1"] = {
+        "coin_id": "excl-1",
+        "class": {"value": "stablecoin", "kind": "excluded", "reason": "pegged", "decided_by": "owner",
+                  "decided_at": "2026-12-12T00:00:00Z"},
+        "proposal_id": "p2",
+        "decided_at": "2026-12-12T00:00:00Z",
+    }
+    assert ov.apply_all({ov.COIN_METADATA: doc}).ok
+    classes = cc.overlay_classes()
+    assert classes["CONF1"] == ("normal", "confirmed")
+    assert classes["EXCL1"] == ("stablecoin", "excluded")
+    ov.reset_caches()
+
+
+def test_overlay_is_read_through_one_shared_helper(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from api.data.attention import llm_onboarding_overlay as ov
+
+    monkeypatch.setattr(ov, "ROOT_OVERRIDE", tmp_path / "llm_onboarding")
+    ov.reset_caches()
+    # Corrupt overlay file -> overlay_classes() never raises and returns {}
+    p = ov.approved_path(ov.COIN_METADATA)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("{corrupt", encoding="utf-8")
+    assert cc.overlay_classes() == {}
+
+    # effective_class applies the shared order
+    owner_rules = {"classes": {"stablecoin": ["OWN"]}}
+    cfg = SimpleNamespace(confirmed_classes={"CONF": "wrapped_staked"})
+    ov_map = {"OVL": ("normal", "confirmed"), "EXCL": ("commodity_backed", "excluded")}
+    assert cc.effective_class("OWN", "unknown", "auto", owner_rules, cfg, ov_map) == ("stablecoin", "owner")
+    assert cc.effective_class("CONF", "unknown", "auto", owner_rules, cfg, ov_map) == ("wrapped_staked", "confirmed")
+    assert cc.effective_class("OVL", "unknown", "auto", owner_rules, cfg, ov_map) == ("normal", "overlay")
+    assert cc.effective_class("EXCL", "normal", "auto", owner_rules, cfg, ov_map) == ("commodity_backed", "overlay")
+    assert cc.effective_class("PLAIN", "normal", "auto", owner_rules, cfg, ov_map) == ("normal", "auto")
+    ov.reset_caches()
+
+
+def test_resolver_stays_pure(monkeypatch):
+    from types import SimpleNamespace
+    from api.data.attention import llm_onboarding_overlay as ov
+
+    def _boom(*_a, **_k):
+        raise AssertionError("resolve must not perform I/O")
+
+    monkeypatch.setattr(ov, "read_approved", _boom)
+    cfg = SimpleNamespace(confirmed_classes={})
+    assert cc.resolve("X", "normal", {"classes": {}}, cfg, {"X": "wrapped_staked"}) == ("wrapped_staked", "overlay")
+    assert cc.effective_class("X", "unknown", "auto", {"classes": {}}, cfg, {"X": ("normal", "confirmed")}) == (
+        "normal", "overlay"
+    )
+

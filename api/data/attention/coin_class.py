@@ -82,11 +82,54 @@ def classify(symbol: str, evidence: dict | None, settings) -> tuple[str, dict]:
     return cls, sanitize(summary)
 
 
-def resolve(symbol: str, auto_class: str, owner_rules: dict, settings) -> tuple[str, str]:
-    """(class, class_source): owner lists, then confirmed, then the automatic class."""
-    for name, syms in (owner_rules.get("classes") or {}).items():
+def _overlay_value(entry) -> str | None:
+    if isinstance(entry, tuple) and entry:
+        return entry[0] if isinstance(entry[0], str) else None
+    return entry if isinstance(entry, str) else None
+
+
+def resolve(symbol: str, auto_class: str, owner_rules: dict, settings,
+            overlay_classes: dict | None = None) -> tuple[str, str]:
+    """(class, class_source): owner lists, then confirmed, then overlay, then the automatic class. Pure (no I/O)."""
+    for name, syms in ((owner_rules or {}).get("classes") or {}).items():
         if symbol in syms:
             return name, "owner"
-    if symbol in settings.confirmed_classes:
+    if settings is not None and symbol in settings.confirmed_classes:
         return settings.confirmed_classes[symbol], "confirmed"
+    if overlay_classes and symbol in overlay_classes:
+        val = _overlay_value(overlay_classes[symbol])
+        if val:
+            return val, "overlay"
     return auto_class, "auto"
+
+
+def effective_class(symbol: str, entry_class: str, entry_source: str, owner_rules: dict, settings,
+                    overlay_classes: dict | None = None) -> tuple[str, str]:
+    """Shared read-time class resolution: owner lists -> confirmed -> overlay -> stored entry. Pure (no I/O)."""
+    for name, syms in ((owner_rules or {}).get("classes") or {}).items():
+        if symbol in syms:
+            return name, "owner"
+    if settings is not None and symbol in settings.confirmed_classes:
+        return settings.confirmed_classes[symbol], "confirmed"
+    if overlay_classes and symbol in overlay_classes:
+        val = _overlay_value(overlay_classes[symbol])
+        if val:
+            return val, "overlay"
+    return entry_class, entry_source
+
+
+def overlay_classes() -> dict[str, tuple[str, str]]:
+    """Symbol -> (class_value, kind) from the PC-local `coin_metadata.json` overlay. Never raises."""
+    try:
+        from api.data.attention import llm_onboarding_overlay as ov
+        doc = ov.read_approved(ov.COIN_METADATA)
+        if not isinstance(doc, dict):
+            return {}
+        out: dict[str, tuple[str, str]] = {}
+        for sym, e in (doc.get("entries") or {}).items():
+            cls = e.get("class") if isinstance(e, dict) else None
+            if isinstance(cls, dict) and isinstance(cls.get("value"), str) and isinstance(cls.get("kind"), str):
+                out[sym] = (cls["value"], cls["kind"])
+        return out
+    except Exception:  # noqa: BLE001 - a broken overlay never breaks class resolution
+        return {}

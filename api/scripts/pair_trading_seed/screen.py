@@ -134,7 +134,7 @@ def _registries(anchor: pd.Timestamp) -> None:
                                             "checked_at": "2026-11-22"},
              "listing_start": listing, "valid_from": None, "valid_to": None}]}
     cache._atomic_write_json(reg, identity.path())
-    identity.load_registry()
+    identity.load_registry(overlay=False)
 
 
 def _universe_rows() -> list[dict]:

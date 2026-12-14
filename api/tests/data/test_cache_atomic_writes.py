@@ -417,3 +417,24 @@ def test_json_writer_replace_failure_leaves_nothing(name, isolated_cache):
         write()
     assert not path_fn().exists()
     assert _temps(isolated_cache) == []
+
+
+def test_atomic_to_parquet_default_call_is_unchanged_and_forwards_a_schema(isolated_cache):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    p_default = isolated_cache / "default.parquet"
+    cache._atomic_to_parquet(_v1(), p_default)
+    pd.testing.assert_frame_equal(pd.read_parquet(p_default), _v1())
+
+    schema = pa.schema([
+        pa.field("a", pa.int32()),
+        pa.field("tags", pa.list_(pa.string())),
+    ])
+    df = pd.DataFrame({"a": pd.array([], dtype="Int32"), "tags": pd.Series([], dtype="object")})
+    p_schema = isolated_cache / "with_schema.parquet"
+    cache._atomic_to_parquet(df, p_schema, schema=schema)
+    got = pq.read_schema(p_schema)
+    assert got.field("a").type == pa.int32()
+    assert got.field("tags").type == pa.list_(pa.string())
+

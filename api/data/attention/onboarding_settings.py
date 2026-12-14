@@ -20,19 +20,32 @@ SYMBOL_RE = re.compile(r"[A-Z0-9_]{1,24}")
 INT_KEYS = {"probation_days": (1, 365), "exit_band_rank": (101, 250), "exit_days": (1, 365),
             "resolver_max_coins_per_run": (0, 100), "classify_max_coins_per_run": (0, 100),
             "identity_min_days": (1, 365), "wiki_min_days": (1, 365), "price_min_days": (1, 365)}
+OPTIONAL_INT_KEYS = {
+    "probation_hits": (1, 365, 11),
+    "probation_rank": (101, 250, 105),
+    "probation_span_days": (1, 365, 12),
+    "class_tries_per_day": (1, 50, 3),
+    "enrichment_max_coins_per_run": (0, 50, 5),
+}
 FLOAT_KEYS = {"stable_band_pct": (0.0, 50.0), "identity_min_corr": (-1.0, 1.0)}
 MAP_KEYS = ("confirmed_classes", "blocked_sources")
 KEYS = {"mode", *INT_KEYS, *FLOAT_KEYS, *MAP_KEYS}
+ALL_KEYS = KEYS | set(OPTIONAL_INT_KEYS)
 
 
 @dataclass(frozen=True)
 class Settings:
     mode: str = DEFAULT_MODE
     probation_days: int = 14
+    probation_hits: int = 11
+    probation_rank: int = 105
+    probation_span_days: int = 12
     exit_band_rank: int = 120
     exit_days: int = 7
     resolver_max_coins_per_run: int = 5
     classify_max_coins_per_run: int = 15
+    class_tries_per_day: int = 3
+    enrichment_max_coins_per_run: int = 5
     stable_band_pct: float = 2.0
     price_min_days: int = 14
     identity_min_days: int = 60
@@ -48,7 +61,7 @@ class Settings:
 def validate(doc) -> Settings:
     if not isinstance(doc, dict):
         raise ValueError("coin onboarding settings: the file must hold one JSON object")
-    unknown = sorted(set(doc) - KEYS)
+    unknown = sorted(set(doc) - ALL_KEYS)
     if unknown:
         raise ValueError(f"coin onboarding settings: unknown keys {', '.join(unknown)}")
     missing = sorted(KEYS - set(doc))
@@ -60,6 +73,20 @@ def validate(doc) -> Settings:
         v = doc[k]
         if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
             raise ValueError(f"coin onboarding settings: {k} must be a whole number from {lo} to {hi}")
+    opt_ints: dict[str, int] = {}
+    for k, (lo, hi, default) in OPTIONAL_INT_KEYS.items():
+        if k in doc:
+            v = doc[k]
+            if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+                raise ValueError(f"coin onboarding settings: {k} must be a whole number from {lo} to {hi}")
+            opt_ints[k] = v
+        else:
+            opt_ints[k] = default
+        resolved = opt_ints[k]
+        if k in ("probation_hits", "probation_span_days") and resolved > doc["probation_days"]:
+            raise ValueError(f"coin onboarding settings: {k} must be at most probation_days ({doc['probation_days']})")
+        if k == "probation_rank" and resolved > doc["exit_band_rank"]:
+            raise ValueError(f"coin onboarding settings: {k} must be at most exit_band_rank ({doc['exit_band_rank']})")
     for k, (lo, hi) in FLOAT_KEYS.items():
         v = doc[k]
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:
@@ -75,7 +102,7 @@ def validate(doc) -> Settings:
             for s, v in bs.items()):
         raise ValueError(f"coin onboarding settings: blocked_sources must map a symbol to a list of "
                          f"{', '.join(SOURCES)}")
-    return Settings(mode=doc["mode"], **{k: doc[k] for k in INT_KEYS},
+    return Settings(mode=doc["mode"], **{k: doc[k] for k in INT_KEYS}, **opt_ints,
                     **{k: float(doc[k]) for k in FLOAT_KEYS},
                     confirmed_classes=dict(cc), blocked_sources={s: tuple(v) for s, v in bs.items()})
 

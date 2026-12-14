@@ -99,3 +99,84 @@ def test_reference_override_gives_symbol_only_rows_and_a_missing_date(seeded, tm
     assert [c.symbol for c in resp.coins] == _eligible() == ["SHIB", "MNT"]
     assert all(c.coin_id is None and c.price_source.state == "no-market-data-source" for c in resp.coins)
     assert resp.as_of.state == "missing" and resp.as_of.value is None
+
+
+def test_pair_trading_list_equals_the_discovery_eligible_list_with_overlays(seeded, tmp_path, monkeypatch):
+    from api.data.attention import llm_onboarding_overlay as ov
+
+    monkeypatch.setattr(ov, "ROOT_OVERRIDE", tmp_path / "llm_ov")
+    ov.reset_caches()
+    doc = ov.empty(ov.COIN_METADATA)
+    doc["entries"] = {
+        "PEPE": {
+            "coin_id": "pepe",
+            "proposal_id": "rec-pepe-1",
+            "decided_at": "2026-11-17T00:00:00Z",
+            "class": {
+                "value": "stablecoin",
+                "kind": "excluded",
+                "reason": "owner",
+                "decided_by": "owner",
+                "decided_at": "2026-11-17T00:00:00Z",
+            },
+        }
+    }
+    res = ov.apply_all({ov.COIN_METADATA: doc})
+    assert res.ok, res.error
+    expected = _eligible()
+    resp = ua.build_universe(T, NOW)
+    assert "PEPE" not in expected
+    assert [c.symbol for c in resp.coins] == expected
+    assert resp.parity.match
+    ov.reset_caches()
+
+
+def test_overlay_exclusion_removes_the_coin_from_both_lists_in_shadow_and_enforce(seeded, tmp_path, monkeypatch):
+    from api.data.attention import llm_onboarding_overlay as ov, onboarding_settings, onboarding_store
+
+    monkeypatch.setattr(ov, "ROOT_OVERRIDE", tmp_path / "llm_ov")
+    ov.reset_caches()
+    doc = ov.empty(ov.COIN_METADATA)
+    doc["entries"] = {
+        "PEPE": {
+            "coin_id": "pepe",
+            "proposal_id": "rec-pepe-2",
+            "decided_at": "2026-11-17T00:00:00Z",
+            "class": {
+                "value": "wrapped_staked",
+                "kind": "excluded",
+                "reason": "owner",
+                "decided_by": "owner",
+                "decided_at": "2026-11-17T00:00:00Z",
+            },
+        }
+    }
+    assert ov.apply_all({ov.COIN_METADATA: doc}).ok
+
+    # Shadow mode
+    assert "PEPE" not in _eligible()
+    assert "PEPE" not in [c.symbol for c in ua.build_universe(T, NOW).coins]
+
+    # Enforce mode
+    s = json.loads(onboarding_settings.SETTINGS_PATH.read_text())
+    p = tmp_path / "onboarding.json"
+    p.write_text(json.dumps({**s, "mode": "enforce"}))
+    monkeypatch.setattr(onboarding_settings, "SETTINGS_PATH", p)
+    onboarding_store.write_ledger({
+        "rule_version": 2,
+        "last_advanced_date": "2026-11-16",
+        "coins": {
+            r["id"]: {
+                "symbol": r["symbol"], "state": "member", "first_seen": "2026-10-01",
+                "last_in_top100": "2026-11-16", "last_in_top120": "2026-11-16",
+                "consecutive_top100": 14, "consecutive_outside120": 0,
+                "class": "normal", "class_evidence": {}, "class_source": "auto",
+                "seeded": False, "updated": "2026-11-16", "resolver": {},
+            }
+            for r in ROWS
+        },
+    })
+    assert "PEPE" not in _eligible()
+    assert [c.symbol for c in ua.build_universe(T, NOW).coins] == _eligible()
+    ov.reset_caches()
+

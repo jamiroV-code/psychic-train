@@ -25,11 +25,13 @@ MAX_CALLBACK_BYTES = 64
 MAX_TICKS = 3                           # V3: 1 primary + 2 secondaries
 NOTE_WINDOW = timedelta(minutes=15)
 NOTE_MAX = 200
-COIN_REASONS = {"wn": "wrong narrative", "wt": "wrong Trends name", "wc": "wrong class", "nr": "not a real project",
-                "ot": "other"}
+COIN_REASONS = {"wn": "wrong narrative", "wt": "wrong Trends name", "wc": "wrong class", "sw": "stable or wrapped",
+                "nr": "not a real project", "ot": "other"}
+PAIR_REASONS = {"bm": "wrong market", "nn": "not needed", "ot": "other"}
 TEXT_REASONS = {"wm": "wrong meaning", "tv": "too vague", "ot": "other"}
-REASON_CODES = {"wn": "wrong-narrative", "wt": "wrong-trends-name", "wc": "wrong-class", "nr": "not-a-real-project",
-                "ot": "other", "wm": "wrong-meaning", "tv": "too-vague"}
+REASON_CODES = {"wn": "wrong-narrative", "wt": "wrong-trends-name", "wc": "wrong-class", "sw": "stable-or-wrapped",
+                "nr": "not-a-real-project", "ot": "other", "wm": "wrong-meaning", "tv": "too-vague",
+                "bm": "wrong-market", "nn": "not-needed"}
 CB_RE = re.compile(r"nl:([a-z]{1,2}):([0-9a-f]{10}):([0-9a-f]{4})(?::([0-9a-z]{1,4}))?")
 
 
@@ -75,52 +77,163 @@ def _quote_lines(label: str, evidence: list[dict]) -> list[str]:
     return [f'- {label}: "{clean(e["quote"])}" [{src.get(e.get("source"), e.get("source"))}]' for e in evidence]
 
 
+CLASS_CODES = {
+    "st": ("stablecoin", "stable"),
+    "wr": ("wrapped_staked", "wrapped"),
+    "cm": ("commodity_backed", "commodity"),
+    "tf": ("tokenized_fund", "fund"),
+}
+
+
+def class_exclude_keyboard(rec: dict, *, include_confirm: bool = False, include_back: bool = False) -> dict:
+    pid, n = rec["id"], rec["telegram"]["nonce"]
+    rows: list[list[dict]] = []
+    if include_confirm:
+        rows.append([
+            _btn("Confirm normal", callback_data("cn", pid, n)),
+            _btn("Exclude: stable", callback_data("cx", pid, n, "st")),
+        ])
+        rows.append([
+            _btn("Exclude: wrapped", callback_data("cx", pid, n, "wr")),
+            _btn("Exclude: commodity", callback_data("cx", pid, n, "cm")),
+            _btn("Exclude: fund", callback_data("cx", pid, n, "tf")),
+        ])
+    else:
+        rows.append([
+            _btn("Exclude: stable", callback_data("cx", pid, n, "st")),
+            _btn("Exclude: wrapped", callback_data("cx", pid, n, "wr")),
+        ])
+        rows.append([
+            _btn("Exclude: commodity", callback_data("cx", pid, n, "cm")),
+            _btn("Exclude: fund", callback_data("cx", pid, n, "tf")),
+        ])
+    if include_back:
+        rows.append([_btn("◀ Back", callback_data("b", pid, n))])
+    return {"inline_keyboard": rows}
+
+
 def proposal_keyboard(rec) -> dict:
     n = rec["telegram"]["nonce"]
-    return {"inline_keyboard": [[_btn("Approve", callback_data("a", rec["id"], n)),
-                                 _btn("Reject…", callback_data("r", rec["id"], n))]]}
+    pid = rec["id"]
+    if rec.get("kind") == "coin":
+        if rec.get("class_pending"):
+            return class_exclude_keyboard(rec, include_confirm=True)
+        return {"inline_keyboard": [
+            [_btn("Approve All", callback_data("a", pid, n)),
+             _btn("Edit Narrative", callback_data("en", pid, n))],
+            [_btn("Approve Narrative Only", callback_data("an", pid, n)),
+             _btn("Reject / Exclude", callback_data("r", pid, n))],
+        ]}
+    return {"inline_keyboard": [[_btn("Approve", callback_data("a", pid, n)),
+                                 _btn("Reject…", callback_data("r", pid, n))]]}
+
+
+def _market_lines(enr: dict | None, fallback_markets: list[dict] | None = None) -> list[str]:
+    from api.data.pair_trading import collector
+    mkts = (enr.get("markets") if isinstance(enr, dict) else None) or fallback_markets or []
+    if not mkts:
+        return ["- Markets: none proposed"]
+    collected = collector.collected_sources()
+    lines = ["- Markets:"]
+    has_collected_verified = False
+    for m in mkts:
+        if not isinstance(m, dict):
+            continue
+        sid = str(m.get("source_id") or "?")
+        mkt = str(m.get("market") or "?")
+        ev = m.get("evidence") if isinstance(m.get("evidence"), dict) else {}
+        method = str(ev.get("method") or m.get("status") or "?")
+        diff = m.get("price_diff_pct")
+        diff_txt = f" - {diff:+.2f}% vs CoinGecko" if isinstance(diff, (int, float)) else ""
+        extra = " (no bars collected on this venue)" if sid == "hyperliquid-perp" else ""
+        lines.append(f"- {sid} {mkt} - rule {method}{diff_txt}{extra}")
+        if m.get("status") == "verified" and sid in collected:
+            has_collected_verified = True
+    if not has_collected_verified:
+        lines.append("- Warning: no proposed market is on a collected bar venue")
+    return lines
+
+
+def _data_line(enr: dict | None) -> str:
+    if not isinstance(enr, dict):
+        return "- Data: no enrichment snapshot"
+    slug = enr.get("defillama_slug") or "none"
+    n_c = len(enr.get("contracts") or [])
+    n_r = len(enr.get("repos") or [])
+    return (f"- Data: DefiLlama slug {clean(slug)}; "
+            f"{n_c} contracts (from CoinGecko, unverified); {n_r} repos (from CoinGecko, unverified)")
+
+
+def _snapshot_volume(symbol: str) -> str:
+    try:
+        from api.data.attention import universe_store
+        snap = universe_store.read_latest() or {}
+        for r in snap.get("coins") or []:
+            if isinstance(r, dict) and str(r.get("symbol", "")).upper() == symbol:
+                v = r.get("volume_24h")
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    return f"${v:,.0f}"
+    except Exception:  # noqa: BLE001
+        pass
+    return "n/a"
 
 
 def render_proposal(rec: dict, runner) -> tuple[str, dict]:
+    enr = rec.get("enrichment") if isinstance(rec.get("enrichment"), dict) else None
+    if rec["kind"] == "pair":
+        lines = [
+            f"Pair identity proposal {rec['id']}{_shadow(rec)}",
+            f"- Coin: {rec['symbol']} ({rec.get('coingecko_id', '')}), universe member since {rec.get('member_since') or '?'}",
+        ]
+        lines += _market_lines(enr, (rec.get("proposal") or {}).get("markets"))
+        if enr is not None:
+            lines.append(_data_line(enr))
+        return _fit(lines, [f"Expires {(rec.get('expires_at') or '?')[:10]}"]), proposal_keyboard(rec)
     p, v = rec["proposal"], rec.get("validation") or {}
     names = runner.names()
     flags = v.get("flags", [])
 
     def nm(i):
         return f"{names.get(i, i)} ({i})"
-    lines = [f"Narrative proposal {rec['id']}{_shadow(rec)}",
-             f"Coin: {rec['symbol']} ({rec.get('coingecko_id', '')}), universe member since {rec.get('member_since') or '?'}",
-             f"Primary: {nm(p['primary_narrative']['id'])}",
-             "Secondary: " + (", ".join(nm(s["id"]) for s in p["secondary_narratives"]) or "none")]
+    lines = [
+        f"Narrative proposal {rec['id']}{_shadow(rec)}",
+        f"- Coin: {rec['symbol']} ({rec.get('coingecko_id', '')}), universe member since {rec.get('member_since') or '?'}",
+        f"- 24h volume: {_snapshot_volume(rec['symbol'])}",
+        f"- Primary: {nm(p['primary_narrative']['id'])}",
+        "- Secondary: " + (", ".join(nm(s["id"]) for s in p["secondary_narratives"]) or "none"),
+    ]
     cls = p.get("coin_class")
-    lines.append(f"Class: {cls['value']} ({'matches' if 'class-agrees' in flags else 'DIFFERS from'} site class)"
-                 if cls else "Class: not proposed")
+    site_cls = "unknown" if rec.get("class_pending") else (enr.get("class") if enr else "automatic")
+    lines.append(f"- Class: {cls['value']} ({'matches' if 'class-agrees' in flags else 'DIFFERS from'} {site_cls})"
+                 if cls else f"- Class: {site_cls}")
+    lines += _market_lines(enr)
+    lines.append(_data_line(enr))
     gt = p.get("google_trends")
     if gt:
         q = " (common word, qualified per T160)" if gt.get("ambiguous_name") else ""
         t_state = v.get("trends_state")
         check = "unconfirmed (optional)" if t_state == "unconfirmed" else (v.get("trends_verdict") or "-")
-        lines.append(f'Google Trends: {gt["kind"]} "{clean(gt["value"])}"{q}, check: {check}')
+        lines.append(f'- Google Trends: {gt["kind"]} "{clean(gt["value"])}"{q}, check: {check}')
     else:
-        lines.append("Google Trends: owner entry kept")
-    lines.append(f"Wikipedia: {clean(p['wikipedia_title'])}, check: ok" if p.get("wikipedia_title") else "Wikipedia: none")
-    lines.append(f"Subreddit: r/{p['subreddit']} (info only, not applied)" if p.get("subreddit") else "Subreddit: none")
+        lines.append("- Google Trends: owner entry kept")
+    lines.append(f"- Wikipedia: {clean(p['wikipedia_title'])}, check: ok" if p.get("wikipedia_title") else "- Wikipedia: none")
+    lines.append(f"- Subreddit: r/{p['subreddit']} (info only, not applied)" if p.get("subreddit") else "- Subreddit: none")
     conf = p["confidence"] + (" (LOW CONFIDENCE)" if p["confidence"] == "low" else "")
     hint = next((f for f in flags if f.startswith("hint-")), None)
-    lines.append(f"Confidence: {conf}" + (f" | Rule-based hint: {hint[5:]}" if hint else ""))
+    lines.append(f"- Confidence: {conf}" + (f" | Rule-based hint: {hint[5:]}" if hint else ""))
     hid = runner.s.correspondence.get(p["primary_narrative"]["id"])
-    lines.append(f"/narrative history: {hid}" if hid else
-                 f"/narrative history: not tracked ({p['primary_narrative']['id']} has no history narrative)")
+    lines.append(f"- /narrative history: {hid}" if hid else
+                 f"- /narrative history: not tracked ({p['primary_narrative']['id']} has no history narrative)")
     other = [f for f in flags if f.startswith("normalized")] + list(v.get("dropped_parts", []))
     if other:
-        lines.append("Flags: " + "; ".join(clean(x) for x in other))
-    lines.append("Evidence:")
+        lines.append("- Flags: " + "; ".join(clean(x) for x in other))
+    lines.append("- Evidence:")
     lines += _quote_lines(p["primary_narrative"]["id"], p["primary_narrative"]["evidence"])
     for s in p["secondary_narratives"]:
         lines += _quote_lines(s["id"], s["evidence"])
     sugg = p.get("new_narrative_suggestion")
-    lines.append(f"New narrative idea (never applied): {clean(sugg['name'])}: {clean(sugg['definition'])}"
-                 if sugg else "New narrative idea (never applied): none")
+    lines.append(f"- New narrative idea (never applied): {clean(sugg['name'])}: {clean(sugg['definition'])}"
+                 if sugg else "- New narrative idea (never applied): none")
     return _fit(lines, [_model(rec)]), proposal_keyboard(rec)
 
 
@@ -145,7 +258,7 @@ def render_keyword(rec: dict, runner) -> tuple[str, dict]:
 
 
 def render(rec: dict, runner) -> tuple[str, dict]:
-    return {"coin": render_proposal, "definition": render_definition,
+    return {"coin": render_proposal, "pair": render_proposal, "definition": render_definition,
             "narrative-keyword": render_keyword}[rec["kind"]](rec, runner)
 
 
@@ -190,11 +303,26 @@ def render_primary_step(rec: dict, runner) -> tuple[str, dict]:
             {"inline_keyboard": [row, [_btn("Confirm", callback_data("pc", pid, n)), _btn("Back", callback_data("b", pid, n))]]})
 
 
+def _reasons_for(kind: str) -> dict[str, str]:
+    if kind == "coin":
+        return COIN_REASONS
+    if kind == "pair":
+        return PAIR_REASONS
+    return TEXT_REASONS
+
+
 def render_reason_step(rec: dict) -> tuple[str, dict]:
     n, pid = rec["telegram"]["nonce"], rec["id"]
-    reasons = COIN_REASONS if rec["kind"] == "coin" else TEXT_REASONS
+    reasons = _reasons_for(rec["kind"])
     rows = [[_btn(label, callback_data("rr", pid, n, code))] for code, label in reasons.items()]
     return (f"Reject proposal {pid}: pick a reason (you can then reply with a short note).", {"inline_keyboard": rows})
+
+
+def render_class_step(rec: dict) -> tuple[str, dict]:
+    return (
+        f"Exclude {rec['symbol']} (proposal {rec['id']}): pick the coin class.",
+        class_exclude_keyboard(rec, include_confirm=False, include_back=True),
+    )
 
 
 # --- update handling ---------------------------------------------------------------------------------------------
@@ -294,14 +422,38 @@ def _callback(cq: dict, ctx: Ctx) -> str:
         _answer(ctx, cq["id"], "This keyboard changed, use the latest message.")
         return "stale"
     step = (rec.get("picking") or {}).get("step")
-    if rec["state"] == "sent" and step != "reason":
-        if action == "a":
-            return _approve(rec, ctx, cq)
-        if action == "r":
-            return _open_reject(rec, ctx, cq)
+    if rec["state"] == "sent" and step not in ("reason", "class"):
+        if rec["kind"] == "coin" and rec.get("class_pending"):
+            if action == "cn":
+                return _class_confirm(rec, ctx, cq)
+            if action == "cx" and arg in CLASS_CODES:
+                return _class_exclude(rec, ctx, cq, arg, "wrong-class")
+        else:
+            if action == "a":
+                return _approve(rec, ctx, cq)
+            if action == "an" and rec["kind"] == "coin":
+                return _approve_narrative(rec, ctx, cq)
+            if action == "en" and rec["kind"] == "coin":
+                return _open_picker(rec, ctx, cq)
+            if action == "r":
+                return _open_reject(rec, ctx, cq)
     elif rec["state"] == "sent" and step == "reason":
-        if action == "rr" and arg in TEXT_REASONS:
+        if action == "rr" and arg in _reasons_for(rec["kind"]):
+            if rec["kind"] == "coin" and arg in ("wc", "sw"):
+                st.update(rec, picking={"step": "class", "reason_code": REASON_CODES[arg]}, telegram=_rotate(rec))
+                _edit(ctx, rec, render_class_step(rec))
+                _answer(ctx, cq["id"])
+                return "class-step"
             return _reject(rec, ctx, cq, arg)
+    elif rec["state"] == "sent" and step == "class":
+        if action == "cx" and arg in CLASS_CODES:
+            rc = (rec.get("picking") or {}).get("reason_code") or "wrong-class"
+            return _class_exclude(rec, ctx, cq, arg, rc)
+        if action == "b":
+            st.update(rec, picking={"step": "reason"}, telegram=_rotate(rec))
+            _edit(ctx, rec, render_reason_step(rec))
+            _answer(ctx, cq["id"])
+            return "reason"
     elif rec["state"] == "picking":
         return _picker(rec, ctx, cq, action, arg)
     _answer(ctx, cq["id"], "This keyboard changed, use the latest message.")
@@ -314,27 +466,65 @@ def _rotate(rec: dict, **fields) -> dict:
 
 def _approve(rec: dict, ctx: Ctx, cq: dict) -> str:
     runner, now = ctx.runner, ctx.runner.now()
-    st.transition(rec, "approved", actor="owner", reason="approve", now=now, telegram=_rotate(rec),
-                  decision={"action": "approve", "at": st.now_iso(now), "reason_code": None, "reason_text": None,
+    act = "approve_all" if rec["kind"] == "coin" else "approve"
+    st.transition(rec, "approved", actor="owner", reason=act, now=now, telegram=_rotate(rec),
+                  decision={"action": act, "at": st.now_iso(now), "reason_code": None, "reason_text": None,
                             "rejected_choice": None, "picked": None})
     _answer(ctx, cq["id"], "Approved.")
     runner.apply_safely(rec)
     return "approved"
 
 
-def _open_reject(rec: dict, ctx: Ctx, cq: dict) -> str:
+def _approve_narrative(rec: dict, ctx: Ctx, cq: dict) -> str:
     runner, now = ctx.runner, ctx.runner.now()
-    if rec["kind"] != "coin":
-        st.update(rec, picking={"step": "reason"}, telegram=_rotate(rec))
-        _edit(ctx, rec, render_reason_step(rec))
-        _answer(ctx, cq["id"])
-        return "reason"
+    st.transition(rec, "approved", actor="owner", reason="approve_narrative", now=now, telegram=_rotate(rec),
+                  decision={"action": "approve_narrative", "at": st.now_iso(now), "reason_code": None,
+                            "reason_text": None, "rejected_choice": None, "picked": None})
+    _answer(ctx, cq["id"], "Narrative approved.")
+    runner.apply_safely(rec)
+    return "approved"
+
+
+def _class_confirm(rec: dict, ctx: Ctx, cq: dict) -> str:
+    runner = ctx.runner
+    ok = runner.apply_class(rec, "normal", "confirmed")
+    if not ok:
+        _answer(ctx, cq["id"], "Class confirmation failed.", True)
+        return "failed"
+    st.update(rec, class_pending=False, telegram=_rotate(rec))
+    _edit(ctx, rec, render(rec, runner))
+    _answer(ctx, cq["id"], "Class confirmed.")
+    return "class-confirmed"
+
+
+def _class_exclude(rec: dict, ctx: Ctx, cq: dict, code: str, reason_code: str) -> str:
+    runner, now = ctx.runner, ctx.runner.now()
+    cls_val, _ = CLASS_CODES[code]
+    st.transition(rec, "approved", actor="owner", reason=f"exclude:{cls_val}", now=now, telegram=_rotate(rec),
+                  picking=None,
+                  decision={"action": "exclude", "at": st.now_iso(now), "reason_code": reason_code,
+                            "class_value": cls_val, "reason_text": None, "rejected_choice": None, "picked": None})
+    _answer(ctx, cq["id"], f"Excluded ({cls_val}).")
+    runner.apply_safely(rec)
+    return "excluded"
+
+
+def _open_picker(rec: dict, ctx: Ctx, cq: dict) -> str:
+    runner, now = ctx.runner, ctx.runner.now()
     offered = [i for i, _ in runner.offered()]
-    st.transition(rec, "picking", actor="owner", reason="reject: picker opened", now=now, telegram=_rotate(rec),
+    st.transition(rec, "picking", actor="owner", reason="edit narrative: picker opened", now=now,
+                  telegram=_rotate(rec),
                   picking={"step": "list", "offered": offered, "ticked": [], "page": 0, "primary": None})
     _edit(ctx, rec, render_picker(rec, runner))
     _answer(ctx, cq["id"])
     return "picker"
+
+
+def _open_reject(rec: dict, ctx: Ctx, cq: dict) -> str:
+    st.update(rec, picking={"step": "reason"}, telegram=_rotate(rec))
+    _edit(ctx, rec, render_reason_step(rec))
+    _answer(ctx, cq["id"])
+    return "reason"
 
 
 def _reject(rec: dict, ctx: Ctx, cq: dict, code: str) -> str:
@@ -360,7 +550,24 @@ def _picker(rec: dict, ctx: Ctx, cq: dict, action: str, arg: str | None) -> str:
     step = pk.get("step")
     if step == "reason":
         if action == "rr" and arg in COIN_REASONS:
+            if arg in ("wc", "sw"):
+                st.transition(rec, "picking", actor="owner", reason="class step", now=now, telegram=_rotate(rec),
+                              picking={**pk, "step": "class", "reason_code": REASON_CODES[arg]})
+                _edit(ctx, rec, render_class_step(rec))
+                _answer(ctx, cq["id"])
+                return "class-step"
             return _reject(rec, ctx, cq, arg)
+        _answer(ctx, cq["id"], "This keyboard changed, use the latest message.")
+        return "stale"
+    if step == "class":
+        if action == "cx" and arg in CLASS_CODES:
+            return _class_exclude(rec, ctx, cq, arg, pk.get("reason_code") or "wrong-class")
+        if action == "b":
+            st.transition(rec, "picking", actor="owner", reason="back to reason", now=now, telegram=_rotate(rec),
+                          picking={**pk, "step": "reason"})
+            _edit(ctx, rec, render_reason_step(rec))
+            _answer(ctx, cq["id"])
+            return "reason"
         _answer(ctx, cq["id"], "This keyboard changed, use the latest message.")
         return "stale"
     if step == "list":
@@ -479,10 +686,11 @@ def _command(text: str, ctx: Ctx) -> str:
             doc.setdefault("definition", {})[nid] = st.now_iso(now)
         elif re.fullmatch(r"[A-Z0-9_]{1,24}", target.upper()):
             sym = target.upper()
-            for r in st.records_for("coin", sym):
-                if "requeued" in st.TRANSITIONS.get(r["state"], ()):
-                    st.close_requeued(r, now, actor="owner")
-            doc.setdefault("coin", {})[sym] = st.now_iso(now)
+            for kind_name in ("coin", "pair"):
+                for r in st.records_for(kind_name, sym):
+                    if "requeued" in st.TRANSITIONS.get(r["state"], ()):
+                        st.close_requeued(r, now, actor="owner")
+                doc.setdefault(kind_name, {})[sym] = st.now_iso(now)
         else:
             _say(ctx, "Usage: requeue <SYMBOL> or requeue def:<narrative-id>")
             return "usage"

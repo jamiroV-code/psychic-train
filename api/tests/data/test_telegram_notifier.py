@@ -258,3 +258,87 @@ def test_telegram_notifier_import_graph_unchanged():
             mod = node.module or ""
             assert not mod.startswith("api.data.attention"), mod
 
+
+def _make_store(_tmp_path):
+    return SupervisorStore()
+
+
+def _make_notifier(store: SupervisorStore, sent: list[str]) -> TelegramNotifier:
+    import json as _json
+
+    def transport(req: httpx.Request) -> httpx.Response:
+        body = _json.loads(req.content.decode("utf-8"))
+        sent.append(str(body.get("text") or ""))
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": len(sent)}})
+
+    return TelegramNotifier(store, bot_token=TOKEN, chat_id=CHAT_ID, transport=httpx.MockTransport(transport))
+
+
+def test_digest_names_each_newly_inactive_coin_once(isolated_cache, tmp_path):
+    from api.data.attention import onboarding_store
+
+    store = _make_store(tmp_path)
+    sent = []
+    notifier = _make_notifier(store, sent)
+    onboarding_store.append_log("2026-07-15", [
+        {"source": "ledger", "action": "inactive", "coin_id": "c1", "symbol": "EX1"},
+    ])
+    res = notifier.maybe_send_daily_digest(now_utc=datetime(2026, 7, 15, 8, 0, tzinfo=timezone.utc))
+    assert res["sent"] is True
+    assert "Left the universe (inactive, stored bars kept): EX1" in sent[-1]
+
+    # Next day with no new inactive coins does not repeat EX1
+    res2 = notifier.maybe_send_daily_digest(now_utc=datetime(2026, 7, 16, 8, 0, tzinfo=timezone.utc))
+    assert res2["sent"] is True
+    assert "EX1" not in sent[-1]
+
+
+def test_a_skipped_digest_still_names_the_coin_once_through_the_cursor(isolated_cache, tmp_path):
+    from api.data.attention import onboarding_store
+
+    store = _make_store(tmp_path)
+    sent = []
+    notifier = _make_notifier(store, sent)
+    onboarding_store.append_log("2026-07-14", [
+        {"source": "ledger", "action": "inactive", "coin_id": "c1", "symbol": "SKIP1"},
+    ])
+    # Digest skipped on 07-14, runs on 07-15 -> still names SKIP1
+    res = notifier.maybe_send_daily_digest(now_utc=datetime(2026, 7, 15, 8, 0, tzinfo=timezone.utc))
+    assert res["sent"] is True
+    assert "Left the universe (inactive, stored bars kept): SKIP1" in sent[-1]
+
+
+def test_cursor_advances_only_after_a_successful_send(isolated_cache, tmp_path, monkeypatch):
+    from api.data.attention import onboarding_store
+
+    store = _make_store(tmp_path)
+    sent = []
+    notifier = _make_notifier(store, sent)
+    onboarding_store.append_log("2026-07-15", [
+        {"source": "ledger", "action": "inactive", "coin_id": "c1", "symbol": "FAIL1"},
+    ])
+    monkeypatch.setattr(notifier, "send_text", lambda text: {"sent": False, "reason": "net"})
+    res = notifier.maybe_send_daily_digest(now_utc=datetime(2026, 7, 15, 8, 0, tzinfo=timezone.utc))
+    assert res["sent"] is False
+    assert onboarding_store.read_json("exit_digest_cursor.json") is None
+
+
+def test_digest_import_failure_degrades_to_no_line(isolated_cache, tmp_path, monkeypatch):
+    import builtins
+
+    store = _make_store(tmp_path)
+    notifier = _make_notifier(store, [])
+    orig_import = builtins.__import__
+
+    def fail_gates(name, globals=None, locals=None, fromlist=(), level=0):
+        if "llm_onboarding_gates" in name or (fromlist and "llm_onboarding_gates" in fromlist):
+            raise ImportError("simulated missing gates")
+        return orig_import(name, globals, locals, fromlist, level)
+
+    monkeypatch.setattr(builtins, "__import__", fail_gates)
+    msg = notifier.build_digest_message(now_utc=datetime(2026, 7, 13, 8, 0, tzinfo=timezone.utc))  # Monday
+    assert "Daily Freshness Digest" in msg
+    assert "Onboarding gates:" not in msg
+    assert "Left the universe" not in msg
+
+

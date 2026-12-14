@@ -28,19 +28,31 @@ ROOT_OVERRIDE: Path | None = None
 
 DISCOVERY = "discovery_placements.json"
 HISTORY = "history_narratives.json"
+COIN_METADATA = "coin_metadata.json"
+PAIR_IDENTITY = "pair_identity.json"
 TRENDS = "trends_keywords.json"
 WIKI = "wiki_articles.json"
 QUERIES = "attention_queries.json"
 DEFINITIONS = "definitions.json"
-FILES = (DEFINITIONS, DISCOVERY, HISTORY, TRENDS, WIKI, QUERIES)   # also the fixed apply order
+FILES = (DEFINITIONS, DISCOVERY, HISTORY, COIN_METADATA, PAIR_IDENTITY, TRENDS, WIKI, QUERIES)   # fixed apply order
 SCHEMAS = {DISCOVERY: "llm-approved-discovery-v1", HISTORY: "llm-approved-history-v1",
+           COIN_METADATA: "llm-approved-coin-metadata-v1", PAIR_IDENTITY: "llm-approved-pair-identity-v1",
            TRENDS: "llm-approved-trends-v1", WIKI: "llm-approved-wiki-v1", QUERIES: "llm-approved-queries-v1",
            DEFINITIONS: "llm-approved-definitions-v1"}
 MAX_BYTES = 1_000_000
+MAX_BYTES_BY_FILE = {COIN_METADATA: 4_000_000, PAIR_IDENTITY: 4_000_000}
+CLASS_VALUES = frozenset({"normal", "stablecoin", "wrapped_staked", "commodity_backed", "tokenized_fund"})
+CLASS_KINDS = frozenset({"confirmed", "excluded"})
+MAX_CONTRACTS = 12
+MAX_REPOS = 8
 TEXT_MAX = 200
 SYMBOL_RE = re.compile(r"[A-Z0-9_]{1,24}")
 ID_RE = re.compile(r"[a-z0-9-]{1,40}")
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _max_bytes(name: str) -> int:
+    return MAX_BYTES_BY_FILE.get(name, MAX_BYTES)
 
 _lock = threading.Lock()
 _seen: dict[str, tuple[tuple, dict | None]] = {}   # path -> ((mtime_ns, size), doc or None when invalid)
@@ -130,6 +142,84 @@ def _query_ok(e) -> bool:
             and web_queries.overlay_entry_ok("A", {"name": e["name"], "cashtag_only": e["cashtag_only"]}))
 
 
+def _coin_metadata_ok(e) -> bool:
+    from api.data.attention import coin_ledger
+    if not isinstance(e, dict):
+        return False
+    allowed = {"coin_id", "proposal_id", "decided_at", "class", "defillama_slug", "contracts", "repos"}
+    required = {"coin_id", "proposal_id", "decided_at"}
+    if not required.issubset(e) or not set(e).issubset(allowed):
+        return False
+    if not isinstance(e["coin_id"], str) or not coin_ledger.ID_RE.fullmatch(e["coin_id"]):
+        return False
+    if not _text(e["proposal_id"], 40) or not _text(e["decided_at"], 40):
+        return False
+    cls = e.get("class")
+    if cls is not None:
+        if (not isinstance(cls, dict)
+                or set(cls) != {"value", "kind", "reason", "decided_by", "decided_at"}
+                or cls["value"] not in CLASS_VALUES
+                or cls["kind"] not in CLASS_KINDS
+                or not _text(cls["reason"])
+                or cls["decided_by"] != "owner"
+                or not _text(cls["decided_at"], 40)):
+            return False
+    slug = e.get("defillama_slug")
+    if slug is not None and not _text(slug, 120):
+        return False
+    contracts = e.get("contracts", [])
+    if not isinstance(contracts, list) or len(contracts) > MAX_CONTRACTS:
+        return False
+    for c in contracts:
+        if (not isinstance(c, dict) or set(c) != {"chain", "address", "origin", "verified"}
+                or not _text(c["chain"], 60) or not _text(c["address"], 128)
+                or c["origin"] != "coingecko" or c["verified"] is not False):
+            return False
+    repos = e.get("repos", [])
+    if not isinstance(repos, list) or len(repos) > MAX_REPOS:
+        return False
+    for r in repos:
+        if (not isinstance(r, dict) or set(r) != {"url", "origin", "verified"}
+                or not _text(r["url"], 200) or not r["url"].startswith("https://")
+                or r["origin"] != "coingecko" or r["verified"] is not False):
+            return False
+    return True
+
+
+def _check_pair_identity(doc: dict) -> None:
+    from pydantic import ValidationError
+    from api.data.attention import coin_ledger
+    from api.data.pair_trading import sources
+    from api.models.pair_trading.universe import Market
+
+    entries = doc.get("entries")
+    if not isinstance(entries, dict):
+        _bad("entries must be an object")
+    known = sources.load()
+    for cid, e in entries.items():
+        if not isinstance(cid, str) or not coin_ledger.ID_RE.fullmatch(cid):
+            _bad("invalid pair identity coin id")
+        if not isinstance(e, dict) or set(e) != {"symbol", "markets", "proposal_id", "decided_at"}:
+            _bad("invalid pair identity entry")
+        if (not isinstance(e["symbol"], str) or not SYMBOL_RE.fullmatch(e["symbol"])
+                or not _text(e["proposal_id"], 40) or not _text(e["decided_at"], 40)
+                or not isinstance(e["markets"], list)):
+            _bad("invalid pair identity fields")
+        for row in e["markets"]:
+            if not isinstance(row, dict):
+                _bad("invalid pair identity market")
+            try:
+                m = Market.model_validate(row)
+            except ValidationError:
+                _bad("invalid pair identity market")
+            if m.status != "verified":
+                _bad("pair identity market must be verified")
+            if not m.evidence.method or not m.evidence.checked_at or not _text(m.evidence.ref, 500):
+                _bad("pair identity market needs method, evidence and checked_at")
+            if m.source_id not in known:
+                _bad("pair identity market uses unknown source")
+
+
 def validate(name: str, doc) -> dict:
     """The document unchanged when valid for `name`, else ValueError (message names no value)."""
     if not isinstance(doc, dict) or doc.get("schema") != SCHEMAS.get(name):
@@ -173,6 +263,14 @@ def validate(name: str, doc) -> dict:
                     or set(d) != {"text", "proposal_id", "approved_at"} or not _text(d["text"])
                     or "\n" in d["text"] or not _text(d["proposal_id"], 40) or not isinstance(d["approved_at"], str)):
                 _bad("invalid definition")
+    elif name == COIN_METADATA:
+        if set(doc) != {"schema", "entries"}:
+            _bad("coin metadata file must be {schema, entries}")
+        _check_keyed(doc, _coin_metadata_ok)
+    elif name == PAIR_IDENTITY:
+        if set(doc) != {"schema", "entries"}:
+            _bad("pair identity file must be {schema, entries}")
+        _check_pair_identity(doc)
     else:
         if set(doc) != {"schema", "entries"}:
             _bad("file must be {schema, entries}")
@@ -219,7 +317,7 @@ def read_approved(name: str) -> dict | None:
             else:
                 try:
                     raw = path.read_bytes()
-                    if len(raw) > MAX_BYTES:
+                    if len(raw) > _max_bytes(name):
                         _bad("file over the size cap")
                     doc = validate(name, json.loads(raw.decode("utf-8")))
                     _last_good[sk] = doc
@@ -356,17 +454,27 @@ def apply_all(changes: dict[str, dict], *, writer=None) -> ApplyResult:
     """Write every changed approved file in FILES order, or none. On any failure the before-images are restored
     (a file absent before is removed) and verified by hash. No subprocess, no network."""
     write = writer or _write_bytes
+    encoded: dict[str, bytes] = {}
     try:
         for name, doc in changes.items():
             validate(name, doc)
+            data = encode(doc)
+            if len(data) > _max_bytes(name):
+                return ApplyResult(False, error=f"file over the size cap: {name}")
+            encoded[name] = data
     except ValueError as exc:
         return ApplyResult(False, error=f"invalid change: {exc}")
     order = [n for n in FILES if n in changes]
+    for name in order:
+        read_approved(name)
+    bad = [n for n in order if n in invalid_files()]
+    if bad:
+        return ApplyResult(False, error=f"target file invalid: {', '.join(bad)}")
     before = {n: file_bytes(n) for n in order}
     written: list[str] = []
     try:
         for name in order:
-            write(encode(changes[name]), approved_path(name))
+            write(encoded[name], approved_path(name))
             written.append(name)
     except Exception as exc:  # noqa: BLE001 - restore, then report
         restore_failed = []

@@ -140,15 +140,67 @@ def _fetcher(ctx: Context, sid: str):
 
 # --- series --------------------------------------------------------------------------------------------------------
 
-def series(kind: str = "bars") -> list[tuple[str, str, Market]]:
+def collected_sources(rows: dict[str, sources.SourceRow] | None = None) -> set[str]:
+    """Bar source ids that have a fetcher in `DEFAULT_FETCHERS` and are approved for collection."""
+    rows = sources.load() if rows is None else rows
+    return {sid for sid, row in rows.items()
+            if row.family == "bars" and sid in DEFAULT_FETCHERS and sources.permits(sid, "collect", rows)}
+
+
+_LEDGER_FAIL_LOGGED = False
+INACTIVE_GRACE = timedelta(hours=24)
+
+
+def _parse_iso_utc(raw: str | None) -> datetime | None:
+    if not isinstance(raw, str) or not raw:
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def _inactive_over_grace(now: datetime) -> set[str]:
+    """CoinGecko ids inactive for >= 24 hours; fail open on unreadable/missing ledger (logged once per job run)."""
+    global _LEDGER_FAIL_LOGGED
+    try:
+        from api.data.attention import onboarding_store
+        doc, state = onboarding_store.read_ledger_cached()
+    except Exception as exc:  # noqa: BLE001 - fail open on ledger read failure
+        if not _LEDGER_FAIL_LOGGED:
+            _LEDGER_FAIL_LOGGED = True
+            log.warning("collector: onboarding ledger read failed (%s); collecting all series", exc)
+        return set()
+    if state == "corrupt":
+        if not _LEDGER_FAIL_LOGGED:
+            _LEDGER_FAIL_LOGGED = True
+            log.warning("collector: onboarding ledger unreadable (%s); collecting all series", state)
+        return set()
+    if state != "ok" or not isinstance(doc, dict):
+        return set()
+    skip: set[str] = set()
+    for cid, entry in (doc.get("coins") or {}).items():
+        if not isinstance(entry, dict) or entry.get("state") != "inactive":
+            continue
+        since = _parse_iso_utc(entry.get("inactive_since"))
+        if since is not None and now >= since + INACTIVE_GRACE:
+            skip.add(cid)
+    return skip
+
+
+def series(kind: str = "bars", *, now: datetime | None = None) -> list[tuple[str, str, Market]]:
     """`(coin_or_reference_id, source_id, market)` for every verified market on an approved source with a fetcher:
     universe coins for `bars`, the conversion references for `conversion`."""
     reg = identity.load_registry()
     rows = sources.load()
     block = reg.coins if kind == "bars" else {k: v for k, v in reg.references.items() if k in fx_kraken.REFERENCE.values()}
     family = "bars" if kind == "bars" else "conversion"
+    skip = _inactive_over_grace(now or datetime.now(timezone.utc)) if kind == "bars" else set()
     out = []
     for cid, coin in block.items():
+        if cid in skip:
+            continue
         for m in coin.markets:
             row = rows.get(m.source_id)
             if (m.status == "verified" and m.valid_to is None and row and row.family == family
@@ -198,6 +250,8 @@ def _sweep(interval: str, kind: str) -> Callable[[Context], JobResult]:
     step = timedelta(seconds=bar_store.STEP_S[interval])
 
     def run(ctx: Context) -> JobResult:
+        global _LEDGER_FAIL_LOGGED
+        _LEDGER_FAIL_LOGGED = False
         now = ctx.now()
         res = JobResult(ok=True)
         failed_sources: dict[str, str] = {}
@@ -205,7 +259,7 @@ def _sweep(interval: str, kind: str) -> Callable[[Context], JobResult]:
         attempts: dict[str, int] = {}
         successes: dict[str, int] = {}
         first_error: dict[str, str] = {}
-        for cid, sid, m in series(kind):
+        for cid, sid, m in series(kind, now=now):
             if ctx.stopping():
                 break
             ctx.pulse()
@@ -245,10 +299,12 @@ def _sweep(interval: str, kind: str) -> Callable[[Context], JobResult]:
 
 def _backfill(ctx: Context) -> JobResult:
     """One chunk per series and interval towards the retention start, while the host uses under half its share."""
+    global _LEDGER_FAIL_LOGGED
+    _LEDGER_FAIL_LOGGED = False
     now = ctx.now()
     res = JobResult(ok=True)
     full: set[str] = set()
-    for cid, sid, m in series("bars"):
+    for cid, sid, m in series("bars", now=now):
         if ctx.stopping():
             break
         ctx.pulse()

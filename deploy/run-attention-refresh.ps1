@@ -54,14 +54,22 @@ $steps = @(
     @{ Name = 'hyperliquid_volume'; Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'hyperliquid_volume') },
     @{ Name = 'trends';             Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', '--with', 'pytrends==4.9.2', 'python', $script, '--sources', 'trends') },
     @{ Name = 'onboarding';         Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', '--with', 'pytrends==4.9.2', 'python', $script, '--sources', 'classify,resolve_wiki,resolve_trends') },
+    @{ Name = 'venue_lists';        Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'venue_lists') },
+    @{ Name = 'enrichment';         Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'enrichment') },
+    @{ Name = 'pit';                Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'pit') },
     @{ Name = 'reddit';             Fatal = $false; Gate = 'reddit'; Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'reddit') }
 )
 $stepLogDir = Join-Path $script:MySiteLogDir 'attention-refresh-steps'
+
+# Demo key inherited from the task environment is captured and cleared immediately; it reaches only `enrichment`.
+$demoKey = [Environment]::GetEnvironmentVariable('PAIR_TRADING_COINGECKO_DEMO_KEY', 'Process')
+[Environment]::SetEnvironmentVariable('PAIR_TRADING_COINGECKO_DEMO_KEY', $null, 'Process')
 
 if ($DryRun) {
     Write-Host "DRY RUN (nothing started)"
     Write-Host "SCREENER_DATA_ROOT  = $(if ($effectiveDataRoot) { $effectiveDataRoot } else { '(default: user-local data root)' })"
     Write-Host "SCREENER_CACHE_ROOT = $effectiveCacheRoot"
+    Write-Host "Demo key variable = $(if (-not [string]::IsNullOrWhiteSpace($demoKey)) { 'set' } else { 'not set' })"
     Write-Host ("gate   social switch      : {0} {1}" -f $config.UvPath, (($uvRun + @('python', 'api/scripts/social_gate.py')) -join ' '))
     foreach ($s in $steps) {
         $gateNote = if ($s.Gate) { " (only when the owner switch is on, gate=$($s.Gate))" } else { '' }
@@ -138,6 +146,8 @@ foreach ($s in $steps) {
             }
             $stepEnv = @{ X_BEARER_TOKEN = $keys['X_BEARER_TOKEN']; X_LIVE = '1' }
         }
+    } elseif ($s.Name -eq 'enrichment' -and -not [string]::IsNullOrWhiteSpace($demoKey)) {
+        $stepEnv = @{ PAIR_TRADING_COINGECKO_DEMO_KEY = $demoKey }
     }
     Write-MySiteLog "attention refresh step $($s.Name): start"
     $code = Invoke-AttentionStep -Name $s.Name -UvArgs $s.Args -StepEnv $stepEnv
@@ -157,6 +167,7 @@ if ($socialEnabled) {
     }
 }
 $keys = $null
+$demoKey = $null
 
 Write-MySiteLog "attention refresh step verify: start"
 $code = Invoke-AttentionStep -Name 'verify' -UvArgs ($uvRun + @('python', 'api/scripts/attention_extra.py', '--log-dir', $stepLogDir))
