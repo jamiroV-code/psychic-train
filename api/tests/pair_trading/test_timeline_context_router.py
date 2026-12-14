@@ -75,6 +75,17 @@ def test_long_without_short_is_422(api):
     assert get(channels="pair-ratio", tf="1h", tile="2026-W47", long="SHIB").status_code == 422
 
 
+@pytest.mark.parametrize("z_l", [20, 60, 90])
+def test_every_spread_window_is_accepted_from_the_query_string(api, z_l):
+    body = get(channels="spread-standardized", tf="4h", tile="2026-10", long="SHIB", short="PEPE", z_l=z_l).json()
+    assert f"{z_l} d" in body["channels"][0]["window"]
+
+
+def test_another_spread_window_is_422(api):
+    r = get(channels="spread-standardized", tf="4h", tile="2026-10", long="SHIB", short="PEPE", z_l=30)
+    assert r.status_code == 422 and "z_l is one of 20, 60, 90 days" in r.text
+
+
 def test_asof_resolves_month_against_asof_and_truncates(api):
     body = get(channels="pair-ratio,corr", tf="4h", tile="2026-10", long="SHIB", short="PEPE",
                asof="2026-10-20T13:00:00Z").json()

@@ -209,7 +209,7 @@ async def timeline_context_tile(channels: str = Query(..., min_length=1, max_len
                                 anchor: str | None = Query(None, max_length=40),
                                 long: str | None = Query(None, pattern=SYMBOL_PATTERN),
                                 short: str | None = Query(None, pattern=SYMBOL_PATTERN),
-                                z_l: Literal[20, 60, 90] = Query(timeline_context.Z_DEFAULT_DAYS),
+                                z_l: int = Query(timeline_context.Z_DEFAULT_DAYS),
                                 hedge: Literal["unit", "ols"] = Query("unit"),
                                 z_fit: Literal["same", "prior"] = Query("same"),
                                 asof: str | None = Query(None, max_length=40)) -> Response:
@@ -217,8 +217,11 @@ async def timeline_context_tile(channels: str = Query(..., min_length=1, max_len
     of `ContextKey`s, `tile` an ISO week (1h), month (4h) or quarter (1d). Bars are read from the store on a worker
     thread and finished tiles are cached (D2-15). A reserved key (`perp-funding`, `perp-open-interest`), a tile of
     another tier, a future anchor or a custom anchor after `asof` is a 422."""
+    if z_l not in timeline_context.Z_WINDOW_DAYS:        # an int Literal never matches a query string, so checked here
+        raise HTTPException(status_code=422, detail=f"z_l is one of {', '.join(map(str, timeline_context.Z_WINDOW_DAYS))} days")
+    snap, _ = await _snapshot()                          # the universe the stubs use, in memory: no file read on the loop
     now = _now()
-    pu = universe_data.load(now.date())
+    pu = snap.universe
     long_id, short_id = _legs(pu, long, short)
     legs = None if long is None or short is None or long_id is None or short_id is None else (
         timeline_context.Leg(long, long_id), timeline_context.Leg(short, short_id))
