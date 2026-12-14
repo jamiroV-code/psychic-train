@@ -535,7 +535,7 @@ Execute start: not started; it starts when the owner sends the envelope as a wor
 
 ## Resume and Execution Handoff
 
-- **Last completed step:** step 27 (WP3 complete).
+- **Last completed step:** step 35 (WP4 complete).
 - **PVL done:** two validators (owner choice, 13-12-26), four cycles (`results-b.tsv`): 23, 15, 5 and 3 items, FAIL-level 5, 3, 2 and 0, all applied (r3 to r6). The owner accepted r6 on 13-12-26 23:36 UTC; the Validate Contract above is written (Gate CONDITIONAL).
 - **Builder:** the owner sends `narrative-onboarding-followup-b_REF_14-12-26.md` (this folder; first line `ROLE: WORKER`) as a session's first message; that envelope is the worker's EXECUTE approval.
 - **Base drift (checked 14-12-26):** `main` moved from 91eb1ed to 5d4b4b7e (PR #292, Pair Trading timeline v2); no Touchpoints file changed, so every anchor holds; step 1 re-checks.

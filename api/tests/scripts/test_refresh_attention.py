@@ -145,7 +145,7 @@ def test_default_sources_and_runners_are_pinned():
     assert set(refresh_attention.RUNNERS) == {
         "universe", "wikipedia", "coingecko", "exchange_volume", "hyperliquid_volume",
         "trends", "reddit", "xsearch", "categories", "signals", "ledger", "classify",
-        "resolve_wiki", "resolve_trends", "venue_lists"}
+        "resolve_wiki", "resolve_trends", "venue_lists", "enrichment"}
     for key, fn in refresh_attention.RUNNERS.items():
         assert fn.__name__ == "_run_" + key
 
@@ -1035,5 +1035,160 @@ class TestVenueListsStep:
         assert "classify: ok 0/0, stopped on HTTP 429" in out
         assert "venue_lists: ok 3/3" in out
         assert ran == [TODAY]
+
+
+@pytest.mark.usefixtures("no_net")
+class TestClassifyRetriesAndOverlay:
+    def ledger(self, **coins):
+        ob.write_ledger({"rule_version": 2, "last_advanced_date": TODAY.isoformat(), "seeded_at": "2026-10-01",
+                         "coins": coins})
+
+    def test_classify_retries_a_429_up_to_class_tries_per_day_and_records_the_tries(
+        self, isolated_cache, tmp_path, monkeypatch
+    ):
+        cls_settings(tmp_path, monkeypatch, class_tries_per_day=3)
+        self.ledger(**{"w-1": cls_entry("WONE")})
+        calls = []
+
+        def handler(req: httpx.Request):
+            calls.append(str(req.url))
+            if "/coins/w-1" in str(req.url) and "market_chart" not in str(req.url):
+                if len(calls) < 3:
+                    return httpx.Response(429, headers={"Retry-After": "1"})
+                return httpx.Response(200, json={"categories": ["DeFi"], "name": "Wone"})
+            return httpx.Response(200, json={"prices": [[1_700_000_000_000 + i * 86_400_000, 10.0 + i] for i in range(20)]})
+
+        assert led_run(["--sources", "classify"], handler=handler) == 0
+        e = ob.read_ledger()[0]["coins"]["w-1"]
+        assert e["class"] == "normal"
+        assert e["class_evidence"]["tries_day"] == TODAY.isoformat()
+        assert e["class_evidence"]["tries"] >= 1
+
+    def test_classify_does_not_exceed_the_per_day_tries_across_two_runs_on_one_day(
+        self, isolated_cache, tmp_path, monkeypatch
+    ):
+        cls_settings(tmp_path, monkeypatch, class_tries_per_day=2)
+        self.ledger(**{"w-1": cls_entry("WONE")})
+        calls = []
+
+        def always_429(req: httpx.Request):
+            calls.append(str(req.url))
+            return httpx.Response(429, headers={"Retry-After": "1"})
+
+        led_run(["--sources", "classify"], handler=always_429)
+        first_calls = len(calls)
+        assert first_calls == 2  # 1 initial + 1 retry = 2 tries
+        e = ob.read_ledger()[0]["coins"]["w-1"]
+        assert e["class_evidence"]["tries"] == 2 and e["class_evidence"]["tries_day"] == TODAY.isoformat()
+
+        # Second run same day: 0 remaining tries -> skipped, no new calls
+        led_run(["--sources", "classify"], handler=always_429)
+        assert len(calls) == first_calls
+
+    def test_classify_tries_reset_on_a_new_day(self, isolated_cache, tmp_path, monkeypatch):
+        cls_settings(tmp_path, monkeypatch, class_tries_per_day=2)
+        e_prev = {**cls_entry("WONE"), "class_evidence": {"tries": 2, "tries_day": (TODAY - timedelta(days=1)).isoformat()}}
+        self.ledger(**{"w-1": e_prev})
+        calls = []
+        assert led_run(["--sources", "classify"], handler=cls_handler(calls)) == 0
+        assert len(calls) == 2
+        e = ob.read_ledger()[0]["coins"]["w-1"]
+        assert e["class"] == "normal" and e["class_evidence"]["tries_day"] == TODAY.isoformat()
+
+    def test_classify_never_writes_class_source_overlay_and_skips_overlay_classified_coins(
+        self, isolated_cache, tmp_path, monkeypatch
+    ):
+        from api.data.attention import llm_onboarding_overlay as ov
+
+        monkeypatch.setattr(ov, "ROOT_OVERRIDE", tmp_path / "llm_onboarding")
+        ov.reset_caches()
+        doc = ov.empty(ov.COIN_METADATA)
+        doc["entries"]["WONE"] = {
+            "coin_id": "w-1",
+            "class": {"value": "normal", "kind": "confirmed", "reason": "owner", "decided_by": "owner",
+                      "decided_at": "2026-10-15T00:00:00Z"},
+            "proposal_id": "p1",
+            "decided_at": "2026-10-15T00:00:00Z",
+        }
+        assert ov.apply_all({ov.COIN_METADATA: doc}).ok
+        self.ledger(**{"w-1": cls_entry("WONE")})
+        calls = []
+        assert led_run(["--sources", "classify"], handler=cls_handler(calls)) == 0
+        assert calls == []
+        led, state = ob.read_ledger()
+        assert state == "ok"
+        assert led["coins"]["w-1"]["class_source"] in ("auto", "owner", "confirmed")
+        ov.reset_caches()
+
+    def test_classify_cap_stays_classify_max_coins_per_run(self, isolated_cache, tmp_path, monkeypatch):
+        cls_settings(tmp_path, monkeypatch, classify_max_coins_per_run=1, class_tries_per_day=3)
+        self.ledger(**{"w-1": cls_entry("WONE"), "w-2": cls_entry("WTWO")})
+        calls = []
+        assert led_run(["--sources", "classify"], handler=cls_handler(calls)) == 0
+        coins = ob.read_ledger()[0]["coins"]
+        assert coins["w-1"]["class"] == "normal" and coins["w-2"]["class"] == "unknown"
+
+
+@pytest.mark.usefixtures("no_net")
+class TestEnrichmentStep:
+    def test_enrichment_step_line_and_exit_code_neutral(self, isolated_cache, monkeypatch, capsys):
+        from api.data.attention import enrichment_probe
+
+        ob.write_ledger({
+            "rule_version": 2,
+            "last_advanced_date": TODAY.isoformat(),
+            "seeded_at": "2026-10-01",
+            "coins": {"w-1": cls_entry("WONE")},
+        })
+        monkeypatch.setattr(
+            enrichment_probe,
+            "run",
+            lambda led, settings, **kw: {
+                "schema": enrichment_probe.SCHEMA,
+                "as_of": TODAY.isoformat(),
+                "stopped": None,
+                "keyed": True,
+                "limited": False,
+                "coins": {"w-1": {"symbol": "WONE"}},
+            },
+        )
+        assert led_run(["--sources", "enrichment"]) == 0
+        out = capsys.readouterr().out
+        assert "enrichment: ok 1 coins" in out
+
+    def test_enrichment_step_reads_the_key_from_the_environment_only(self, isolated_cache, monkeypatch, capsys):
+        from api.data.attention import enrichment_probe
+
+        secret = "CG-ENV-ONLY-555"
+        monkeypatch.setenv("PAIR_TRADING_COINGECKO_DEMO_KEY", secret)
+        ob.write_ledger({
+            "rule_version": 2,
+            "last_advanced_date": TODAY.isoformat(),
+            "seeded_at": "2026-10-01",
+            "coins": {"w-1": cls_entry("WONE")},
+        })
+        seen_kwargs = {}
+
+        def fake_run(led, settings, **kw):
+            seen_kwargs.update(kw)
+            return {"schema": enrichment_probe.SCHEMA, "as_of": TODAY.isoformat(),
+                    "stopped": None, "keyed": True, "limited": False, "coins": {}}
+
+        monkeypatch.setattr(enrichment_probe, "run", fake_run)
+        assert led_run(["--sources", "enrichment"]) == 0
+        out = capsys.readouterr()
+        assert secret not in out.out and secret not in out.err
+        assert "key" not in seen_kwargs
+
+    def test_enrichment_step_dry_run(self, isolated_cache, monkeypatch, capsys):
+        from api.data.attention import enrichment_probe
+
+        called = []
+        monkeypatch.setattr(enrichment_probe, "run", lambda *a, **k: called.append(1))
+        assert led_run(["--dry-run", "--sources", "enrichment"]) == 0
+        assert called == []
+        assert "enrichment: dry run, nothing fetched or written" in capsys.readouterr().out
+
+
 
 

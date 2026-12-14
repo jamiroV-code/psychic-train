@@ -113,6 +113,12 @@ def _read_map() -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def saved_choice(symbol: str) -> dict | None:
+    """Read-only lookup of a symbol's stored DefiLlama protocol/chain choice; None if absent. No network."""
+    choice = _read_map().get(str(symbol).upper())
+    return dict(choice) if isinstance(choice, dict) else None
+
+
 def _save_choice(sym: str, choice: dict | None) -> None:
     saved = _read_map()
     saved[sym] = choice

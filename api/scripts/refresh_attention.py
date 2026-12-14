@@ -588,16 +588,27 @@ def _run_classify(symbols, client, today, sleep) -> str:
                   key=lambda c: (coins[c]["state"] != "watching", str(coins[c]["class_evidence"].get("checked") or ""), c))
     tried = known = 0
     stopped = False
+    dirty = False
     deadline = _clock() + ONBOARDING_TIME_BUDGET_S
     budget_stop = False
     for cid in todo[:settings.classify_max_coins_per_run]:
         if _clock() >= deadline:
             budget_stop = True
             break
-        detail, st = coingecko_attention.fetch_coin_detail(cid, client=client, sleep=sleep)
+        ev_prev = coins[cid].get("class_evidence") or {}
+        tries_today = int(ev_prev.get("tries") or 0) if ev_prev.get("tries_day") == day else 0
+        remaining = max(0, settings.class_tries_per_day - tries_today)
+        if remaining <= 0:
+            continue
+        retry_n = max(0, remaining - 1)
+        detail, st = coingecko_attention.fetch_coin_detail(cid, client=client, sleep=sleep, retries=retry_n)
         prices, pst = (None, "skipped") if detail is None else coingecko_attention.fetch_price_stats(
-            cid, client=client, sleep=sleep)
+            cid, client=client, sleep=sleep, retries=retry_n)
         if "capped" in (st, pst):
+            coins[cid]["class_evidence"] = onboarding_store.sanitize(
+                {**ev_prev, "tries": tries_today + remaining, "tries_day": day}
+            )
+            dirty = True
             stopped = True
             break
         tried += 1
@@ -605,12 +616,18 @@ def _run_classify(symbols, client, today, sleep) -> str:
                     else {"categories": None, "error": st if detail is None else pst})
         cls, summary = coin_class.classify(coins[cid]["symbol"], evidence, settings)
         known += cls != "unknown"
-        coins[cid].update({"class": cls, "class_evidence": {**summary, "checked": day}, "class_source": "auto",
-                           "updated": day})
+        coins[cid].update({
+            "class": cls,
+            "class_evidence": onboarding_store.sanitize({**summary, "checked": day,
+                                                         "tries": tries_today + 1, "tries_day": day}),
+            "class_source": "auto",
+            "updated": day,
+        })
         log.append({"source": "classify", "action": "applied" if cls != "unknown" else "pending", "coin_id": cid,
                     "symbol": coins[cid]["symbol"], "class": cls})
-    if log:
+    if log or dirty:
         onboarding_store.write_ledger(led)
+    if log:
         onboarding_store.append_log(day, log)
         from api.data.attention import narrative_proposals
         narrative_proposals.refresh(led)
@@ -619,6 +636,7 @@ def _run_classify(symbols, client, today, sleep) -> str:
 
 WIKI_OVERLAY, QUERIES_OVERLAY, PENDING_FILE = "wiki_articles_auto.json", "attention_queries_auto.json", "pending.json"
 ONBOARDING_TIME_BUDGET_S = 180  # per network step; three steps fit the owner-applied 12-minute workflow step
+ENRICHMENT_TIME_BUDGET_S = 180  # run-wide deadline for enrichment (probe + adapter CoinGecko calls)
 
 
 def _onboarding_document(name: str, key: str) -> dict:
@@ -840,14 +858,34 @@ def _run_venue_lists(symbols, client, today, sleep) -> str:
     return f"ok {ok_count}/{total}" + (", rate limited" if rl else "")
 
 
+def _run_enrichment(symbols, client, today, sleep) -> str:
+    """Slice B AC-B5/AC-B12: enrich watching coins and unverified members. Fixed-token status only."""
+    from api.data.attention import enrichment_probe, web_queries
+    settings, _ = onboarding_settings.safe_load()
+    if settings is None:
+        return "unavailable settings"
+    led, state = onboarding_store.read_ledger()
+    if led is None:
+        return f"unavailable {'corrupt' if state == 'corrupt' else 'no'} ledger"
+    placed = set(web_queries.placed_symbols())
+    doc = enrichment_probe.run(led, settings, today=today, sleep=sleep, budget_s=ENRICHMENT_TIME_BUDGET_S, placed=placed)
+    n = len(doc.get("coins") or {})
+    suffix = ""
+    if doc.get("stopped"):
+        suffix = ", stopped on HTTP 429" if "429" in str(doc["stopped"]) else ", stopped"
+    elif doc.get("limited"):
+        suffix = ", limited keyless"
+    return f"ok {n} coins{suffix}"
+
+
 RUNNERS = {"universe": _run_universe, "wikipedia": _run_wikipedia, "coingecko": _run_coingecko,
            "exchange_volume": _run_exchange_volume, "hyperliquid_volume": _run_hyperliquid_volume,
            "trends": _run_trends, "reddit": _run_reddit, "xsearch": _run_xsearch,
            "categories": _run_categories, "signals": _run_signals, "ledger": _run_ledger, "classify": _run_classify,
            "resolve_wiki": _run_resolve_wiki, "resolve_trends": _run_resolve_trends,
-           "venue_lists": _run_venue_lists}
+           "venue_lists": _run_venue_lists, "enrichment": _run_enrichment}
 # T223/Slice B: onboarding steps print one fixed-token line each and never decide the exit code.
-ONBOARDING_STEPS = ("ledger", "classify", "resolve_wiki", "resolve_trends", "venue_lists")
+ONBOARDING_STEPS = ("ledger", "classify", "resolve_wiki", "resolve_trends", "venue_lists", "enrichment")
 NO_COINGECKO_STEPS = ("ledger", "venue_lists", "pit")
 
 
