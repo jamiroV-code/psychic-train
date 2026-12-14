@@ -263,13 +263,13 @@ and zone modules import none of them. New: Zone 3 path never readable by Zone 1 
      owner action, dry-run first, with kill switches the API can trigger but not bypass. Venues, wallets, sleeves,
      limits and rollout phases are fixed by the Step 9–11 SPECs (execution scope table below); each still needs its
      own owner approval.
-  4. **Host option:** the `deploy/README.md` hard stop "Do NOT move this to a cloud host or anything paid" is relaxed
-     **only** for a private Linux execution host reachable solely over Tailscale, using `deploy/systemd/` units. The
-     other hard stops stay: no Tailscale Funnel, no port forwarding/dynamic DNS/subnet router/exit node, no bind to
-     `0.0.0.0`. D-1 and "no public endpoint" unchanged. The host runs only the `mysite-exec*` units, binds no IP
-     socket, and reaches only Hyperliquid, Telegram and the PC's tailnet address. Default host: a home Linux
-     mini-PC on UPS; a rented Tailscale-only VPS only with the owner's spend approval, same units and preflight gate.
-     The Windows PC may run `live` for the Phase 3 tranche only (Step 11 r2.1, Q1–Q2).
+  4. **Host option (amended 14-12-26, Ops Q1 = B):** all live tranches (`P3` and `P4*`) run co-hosted on the single home
+     Linux server laptop (`justowling`) reachable solely over Tailscale, using `deploy/systemd/` units,
+     `exec-isolated.slice`, separate `/var/lib/my_site_exec*` roots, and Healthchecks.io off-host alerting (D-45). No
+     second dedicated exec host or VPS is used. The hard stops stay: no cloud or paid hosting, no Tailscale Funnel, no
+     port forwarding/dynamic DNS/subnet router/exit node, no bind to `0.0.0.0`. D-1 and "no public endpoint" unchanged.
+     `mysite-exec` binds no IP socket and reaches only Hyperliquid, Telegram and the laptop's tailnet address. The
+     Windows PC may run `live` for the Phase 3 tranche only (Step 11 r2.1, Q2).
 - **Date:** DD-MM-26. **Reason:** roadmap §1.3/§6; isolation keeps a fault in research or display from reaching an
   order; determinism makes every order auditable.
 - **Alternatives:** execution inside the API (rejected: blast radius; "CORS is not authentication", Perp S3 note);
@@ -283,7 +283,7 @@ and zone modules import none of them. New: Zone 3 path never readable by Zone 1 
 | Non-goal "Trade execution or order placement" | Scoped exception for `mysite-exec` only. | No order from any other process, route, model or LLM. |
 | Non-goal "Public deployment or a publicly reachable URL"; D-1 | Kept. | Tailscale-only; all other `deploy/README.md` hard stops. |
 | Non-goal "Auth, billing, multi-tenancy or any second user" | Kept. | One user. |
-| `deploy/README.md` "Do NOT move this to a cloud host or anything paid" | Relaxed for a Tailscale-only Linux execution host only. | Funnel, port forwarding, `0.0.0.0` binds stay forbidden. |
+| `deploy/README.md` "Do NOT move this to a cloud host or anything paid" | Kept (Ops Q1 = B, 14-12-26: single home Linux laptop, no VPS). | Funnel, port forwarding, `0.0.0.0` binds, cloud/paid hosting stay forbidden. |
 | D-33 | Kept for pages. | Pages never show size, leverage or levels. |
 | D-28, D-36, D-37 | Kept. | No execution job on GitHub; nothing runs from the live checkout. |
 
@@ -297,7 +297,7 @@ and zone modules import none of them. New: Zone 3 path never readable by Zone 1 
 | Limits | Firewall F1–F7; kill switches at 2 % / 4 % daily loss and 10 % drawdown on flow-neutral NAV units; capital tranches hard-coded in code: Phase 3 $500–$2,000 equity, $2,000 gross notional cap, 1.0×; Phase 4 $5k → $12.5k → $25k at 1.0×, one signed step at a time after ≥ 30 days, ≥ 20 fills, zero incidents and a passing 30-day TCA. Raising a ceiling is a code PR. |
 | Rollout phases | Dry run (Step 9) → Phase 1 testnet ≥ 14 days + drills → Phase 2 mainnet-data shadow 42 days (Step 10) → Phase 3 micro-live → Phase 4 tranches (Step 11). |
 | Package location (open question 1) | `api/execution/` (Step 9 r2 X1). |
-| Paid host (open question 1) | Home mini-PC by default; a Tailscale-only VPS only with the owner's spend approval. |
+| Paid host (open question 1) | Superseded 14-12-26 by Ops Q1 = B: single home Linux laptop (`justowling`) for `P3` and `P4*`; no second box or VPS. |
 | Feedback loops | TCA and alpha-decay reports are read-only; nothing changes rule sets, Step 5 constants or the lake automatically. A decay breach only throttles (Tier 1). |
 
 **Guards:** new AST import-boundary guard modelled on `test_import_boundary.py`: the execution package imports no LLM
@@ -327,8 +327,7 @@ that the D-39..D-42 guard tables and the step specs rely on:
 ## Open questions (owner: j)
 
 Resolved 09-12-26 and removed: the FRED API key (approved, DPAPI) and the separate `experiments_queue.py` allowlist
-entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/execution/`) and paid host (home mini-PC
-default; VPS only with spend approval), see the D-42 execution scope table. Still open, does not block Step 1:
+entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/execution/`) and paid host (superseded 14-12-26 by Ops Q1 = B: single home Linux laptop for `P3` and `P4*`), see the D-42 execution scope table. Still open, does not block Step 1:
 
 1. D-40: roadmap counts "10 monitoring pages"; this draft enumerates 11 routes + `/system`. Confirm the list.
 
@@ -367,15 +366,15 @@ default; VPS only with spend approval), see the D-42 execution scope table. Stil
 
 ## D-45 External dead-man's-switch heartbeat (DRAFT, owner to approve; specified in the ops spec section (j))
 
-- **Decision:** the production host (the Linux laptop) and, from `P4a`, the dedicated exec host each send an outbound-only
+- **Decision:** the single Linux production laptop (`justowling`) sends an outbound-only
   heartbeat to an external monitoring service (Healthchecks.io free plan, Q6 approved 14-12-26). The service alerts the owner's phone
   (Android) through Telegram, ntfy at urgent priority with Do Not Disturb override, and email when the pings stop.
 - **Why:** every other alert path runs on the monitored host or on the Windows PC, so a power cut, hang or uplink loss
-  is silent (incident 10-12-26: PC down 00:47 to 07:28, nobody told). It is the independent second-host watchdog that D-42
-  and Step 11 require from `P4a`.
+  is silent (incident 10-12-26: PC down 00:47 to 07:28, nobody told). It provides the independent off-host alerting for
+  the single Linux laptop across `P3` and `P4*` (Ops Q1 = B, 14-12-26).
 - **Boundaries:** outbound HTTPS only, no inbound port, no hosting of the site, D-1 and the deploy hard stops unchanged.
   The ping key is a bearer secret in `/etc/my_site/heartbeat.env` (root, 0600), read by three units only. No exec unit
-  gets a new network path except, if ops Q7 is accepted, `mysite-exec-watch` on the dedicated host.
+  gets a new network path (`Q7` dropped under Ops Q1 = B).
 - **Touches:** ops spec (j), a1, a2, d6, d7, e1, g3, i1 to i5; Step 11 a1, a6 and Hard Exit Gate L14; D-42 item 4 wording.
 - **Supersedes:** `process/general-plans/active/external-heartbeat_10-12-26/` (Windows drafts on `main`).
 
