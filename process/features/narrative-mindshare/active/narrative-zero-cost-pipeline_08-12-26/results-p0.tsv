@@ -2,3 +2,4 @@
 iteration	timestamp	gaps_found	fail_count	concern_count	applied	saturation_status	loop_status	notes
 0	2026-12-14T13:00:00Z	TBD	0	0	0	ACTIVE	baseline	PLAN-P0 r1 plus P-10 note; outer PVL, two validators
 1	2026-12-14T12:43:13Z	30	8	22	30	ACTIVE	CONTINUE	cycle 1: A REVISE (3 FAIL, 9 CONCERN), B REVISE (5 FAIL, 13 CONCERN); all applied (r2)
+2	2026-12-14T12:49:10Z	10	0	10	10	ACTIVE	CONTINUE	cycle 2: A CONDITIONAL (5), B CONDITIONAL (5); all cycle-1 items closed; all applied (r3)
