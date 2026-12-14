@@ -26,15 +26,18 @@ carries a reason from a closed list.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 from statistics import mean, median
+from typing import NamedTuple
 
 from api.analytics.attention import narratives, universe_classes
 from api.analytics.attention import universe as universe_mod
 from api.analytics.attention.universe import load_universe_rows
 from api.analytics.chart_health import chart_health_for_status
-from api.data.attention import onboarding_settings, onboarding_store, source_catalog, universe_store
+from api.data.attention import onboarding_settings, onboarding_store, scoring_settings, source_catalog, universe_store
 from api.data.attention import registry
 from api.models.discovery import (DiscoveryCategory, DiscoveryCoin, DiscoveryExcluded, DiscoveryExcludedCoin,
                                   DiscoveryHiddenNarrative, DiscoveryResponse, DiscoverySource, DiscoveryVenueList)
@@ -51,9 +54,9 @@ FALLBACK_SERIES = "coingecko"
 WEIGHT_SUM_TOLERANCE = 0.01
 GROUP_RISING_SHARE = 0.5
 # Per-version keys: top-level for the current version, and in each `weights_history` entry for older ones.
-VERSION_KEYS = ("source_weights", "source_groups", "early_sources", "fallback_coverage_only")
-CONFIG_KEYS = {"source_weights", "source_groups", "early_sources", "fallback_coverage_only", "weights_version",
-               "weights_history",
+VERSION_KEYS = ("source_weights", "source_groups", "early_sources", "fallback_coverage_only", "source_settings")
+CONFIG_KEYS = {"source_weights", "source_groups", "early_sources", "fallback_coverage_only", "source_settings",
+               "weights_version", "weights_history",
                "exchange_sub_weights", "rising_threshold_pct", "trigger_pct", "min_covered_weight",
                "min_history_days", "winsor_percentile", "recent_days", "max_source_lag_days", "universe_rules",
                "fetch_side", "source_impl", "x_discovery_mode", "x_rotation_points", "x_rotation_max_lag_days"}
@@ -86,7 +89,7 @@ def _check_weights(name: str, weights, known, sum_100: bool = True) -> None:
         raise ValueError(f"discovery config: {name} must give some source a weight > 0")
 
 
-def _check_version(name: str, v: dict) -> None:
+def _check_version(name: str, v: dict, recent: int = 7) -> None:
     """source_weights, source_groups, early_sources and fallback_coverage_only of one weights version."""
     known = source_catalog.KNOWN_SOURCES
     _check_weights(f"{name}source_weights", v.get("source_weights"), known, sum_100=False)
@@ -104,12 +107,23 @@ def _check_version(name: str, v: dict) -> None:
         raise ValueError(f"discovery config: {name}early_sources must list known source ids")
     if not isinstance(v.get("fallback_coverage_only", False), bool):
         raise ValueError(f"discovery config: {name}fallback_coverage_only must be true or false")
+    ver_num = v.get("weights_version", 1)
+    if isinstance(ver_num, int) and not isinstance(ver_num, bool) and ver_num >= 4 and "source_settings" not in v:
+        raise ValueError(f"discovery config: {name}weights_version {ver_num} requires source_settings")
     if "source_settings" not in v:
         used = set(v.get("source_weights") or ()) | seen | set(early)
         later = sorted(used - set(source_catalog.V3_SOURCES))
         if later:
             raise ValueError(
                 f"discovery config: {name}cannot use later source {', '.join(later)} without source_settings"
+            )
+    else:
+        scoring_settings.validate_source_settings(v["source_settings"], version_name=name, recent=recent)
+        bad_early = sorted(set(early) - set(source_catalog.EARLY_ELIGIBLE))
+        if bad_early:
+            raise ValueError(
+                f"discovery config: {name}early_sources with source_settings must be in EARLY_ELIGIBLE: "
+                f"{', '.join(bad_early)}"
             )
 
 
@@ -150,6 +164,33 @@ def weights_for_day(cfg: dict, day: date) -> dict:
     return {"weights_version": v["weights_version"], "source_weights": v["source_weights"],
             "source_groups": v.get("source_groups", {}), "early_sources": v.get("early_sources", []),
             "fallback_coverage_only": v.get("fallback_coverage_only", False)}
+
+
+def _version_for_day(cfg: dict, day: date) -> dict:
+    for h in cfg.get("weights_history", []):
+        if day <= date.fromisoformat(h["until"]):
+            return h
+    return cfg
+
+
+def settings_for_day(cfg: dict, day: date) -> dict[str, scoring_settings.SourceSettings]:
+    """Per-source scoring settings in force on `day` (same version selection as `weights_for_day`)."""
+    return scoring_settings.settings_map(_version_for_day(cfg, day))
+
+
+def has_source_settings_for_day(cfg: dict, day: date) -> bool:
+    return "source_settings" in _version_for_day(cfg, day)
+
+
+def store_owner_map(cfg: dict) -> dict[str, str]:
+    owners: dict[str, str] = {}
+    for src, stores in source_impls(cfg).items():
+        for st in stores:
+            owners[st] = src
+    for st in EXCHANGE_SERIES.values():
+        owners[st] = SLOT
+    owners[FALLBACK_SERIES] = SLOT
+    return owners
 
 
 def fetch_sides(cfg: dict) -> dict[str, str]:
@@ -293,15 +334,19 @@ def _as_of(points: list[tuple[date, float]], end: date) -> str:
     return min(end, max(d for d, _ in points)).isoformat()
 
 
-def _series_source(label, data, series, symbol, end, recent, window, max_lag) -> DiscoverySource | None:
+def _series_source(label, data, series, symbol, end, recent, window, max_lag, *,
+                   k: float = 0.0) -> DiscoverySource | None:
     sr = data[(series, symbol)]
     if sr.state != "ok":
         return None
-    c = _source_change(sr.points, end, recent, window, max_lag)
+    c = _source_change(sr.points, end, recent, window, max_lag) if k == 0 else scoring_settings.smoothed_change(
+        sr.points, end, recent, window, max_lag, k
+    )
     return None if c is None else DiscoverySource(source=label, change=c, as_of=_as_of(sr.points, end))
 
 
-def pick_source_impl(src, cfg, data, symbol, end, recent, window, max_lag) -> tuple[str, DiscoverySource] | None:
+def pick_source_impl(src, cfg, data, symbol, end, recent, window, max_lag, *,
+                     k: float = 0.0) -> tuple[str, DiscoverySource] | None:
     """The first of `src`'s `source_impl` stores that yields a change, and that change: that one store feeds the
     whole window, points of two methods are never mixed (AC14). X in rotation mode uses `_rotation_change` with
     `x_rotation_max_lag_days`; every other source keeps the window and `max_source_lag_days`."""
@@ -311,7 +356,7 @@ def pick_source_impl(src, cfg, data, symbol, end, recent, window, max_lag) -> tu
         if sr is None:
             continue
         if not rotation:
-            s = _series_source(src, data, impl, symbol, end, recent, window, max_lag)
+            s = _series_source(src, data, impl, symbol, end, recent, window, max_lag, k=k)
         elif sr.state in ("ok", "insufficient-history"):   # the 3 points replace the history gate for X
             c = _rotation_change(sr.points, end, int(x_setting(cfg, "x_rotation_points")),
                                  int(x_setting(cfg, "x_rotation_max_lag_days")))
@@ -323,8 +368,9 @@ def pick_source_impl(src, cfg, data, symbol, end, recent, window, max_lag) -> tu
     return None
 
 
-def _weighted_source(src, cfg, data, symbol, end, recent, window, max_lag) -> DiscoverySource | None:
-    picked = pick_source_impl(src, cfg, data, symbol, end, recent, window, max_lag)
+def _weighted_source(src, cfg, data, symbol, end, recent, window, max_lag, *,
+                     k: float = 0.0) -> DiscoverySource | None:
+    picked = pick_source_impl(src, cfg, data, symbol, end, recent, window, max_lag, k=k)
     return None if picked is None else picked[1]
 
 
@@ -342,12 +388,14 @@ def _exchange_slot(symbol, sub_weights, data, end, recent, window, max_lag) -> D
                            as_of=max(m.as_of for _, m in members), members=[m for _, m in members])
 
 
-def _rising_weight(found: list[tuple[str, float, DiscoverySource]], groups: dict, thr: float) -> float:
+def _rising_weight(found: list[tuple[str, float, DiscoverySource]], groups: dict, thr: float,
+                   source_thresholds: dict[str, float] | None = None) -> float:
     """Ungrouped sources count on their own; a group counts its available weight once, if half of it is rising."""
     group_of = {m: g for g, members in groups.items() for m in members}
     rising, per_group = 0.0, {}
     for src, w, s in found:
-        up = _is_rising(s.change, thr)
+        src_thr = source_thresholds.get(src, thr) if source_thresholds else thr
+        up = _is_rising(s.change, src_thr)
         if src in group_of:
             tot = per_group.setdefault(group_of[src], [0.0, 0.0])
             tot[0] += w
@@ -357,16 +405,27 @@ def _rising_weight(found: list[tuple[str, float, DiscoverySource]], groups: dict
     return rising + sum(tot for tot, up in per_group.values() if up >= GROUP_RISING_SHARE * tot)
 
 
-def _coin(symbol, cfg, data, end, recent, window, max_lag, frozen=None
-          ) -> tuple[float, float, float, bool, list, int] | None:
-    """(raw change %, covered weight, rising weight, trigger, sources, weights version) or None when no source
-    is usable. `end` is the scored day and picks the weights version. `frozen` (history only, T175): source ->
-    DiscoverySource already recorded for `end`, used instead of recomputing that source from `data`."""
+def _breadth_for_day(src_store: str, symbol: str, as_of: date) -> int:
+    rows = registry.clean_rows(src_store, symbol)
+    sketches = {d: r.extra["voice_sketch"] for d, r in rows.items() if r.extra.get("voice_sketch")}
+    return scoring_settings.union_breadth(sketches, as_of)
+
+
+def _gather(symbol, cfg, data, end, recent, window, max_lag, frozen=None, *,
+            breadth=None, applicable=None) -> tuple[list[tuple[str, float, DiscoverySource]], list[tuple[str, float]], dict]:
     wv = weights_for_day(cfg, end)
-    found = []
+    has_settings = has_source_settings_for_day(cfg, end)
+    day_settings = settings_for_day(cfg, end) if has_settings else {}
+    found: list[tuple[str, float, DiscoverySource]] = []
+    not_applicable: list[tuple[str, float]] = []
     for src, w in wv["source_weights"].items():
         if w <= 0:
             continue
+        if applicable is not None and source_catalog.by_id(src).applicability != "always":
+            if not applicable(src, symbol):
+                not_applicable.append((src, w))
+                continue
+        impl_store = src
         if src == SLOT:
             s = _exchange_slot(symbol, cfg["exchange_sub_weights"], data, end, recent, window, max_lag)
             if s is None:
@@ -376,21 +435,105 @@ def _coin(symbol, cfg, data, end, recent, window, max_lag, frozen=None
         elif frozen and src in frozen:
             s = frozen[src]
         else:
-            s = _weighted_source(src, cfg, data, symbol, end, recent, window, max_lag)
+            k_val = day_settings[src].smoothing_k if (has_settings and src in day_settings) else 0.0
+            picked = pick_source_impl(src, cfg, data, symbol, end, recent, window, max_lag, k=k_val)
+            if picked is None:
+                s = None
+            else:
+                impl_store, s = picked
         if s is not None:
+            floor = day_settings[src].breadth_floor if (has_settings and src in day_settings) else 0
+            if floor > 0 and breadth is not None:
+                b = breadth(impl_store, symbol, end)
+                if b is not None and b < floor:
+                    s = s.model_copy(update={"state": "low-breadth"})
             found.append((src, w, s))
-    if not found:
+    return found, not_applicable, wv
+
+
+@dataclass(frozen=True)
+class AggregateView:
+    rising_threshold_pct: float
+    source_thresholds: Mapping[str, float]
+    trigger_pct: float
+    min_covered_weight: float
+
+
+class Aggregate(NamedTuple):
+    change: float
+    covered: float
+    rising: float
+    trigger: bool
+    sources: list[DiscoverySource]
+    weights_version: int
+    applicable_weight: float
+    not_applicable: list[str]
+
+
+def aggregate_view(cfg: dict, day: date) -> AggregateView:
+    src_thrs = (
+        {src: s.rising_threshold_pct for src, s in settings_for_day(cfg, day).items() if s.rising_threshold_pct is not None}
+        if has_source_settings_for_day(cfg, day) else {}
+    )
+    return AggregateView(
+        rising_threshold_pct=float(cfg["rising_threshold_pct"]),
+        source_thresholds=src_thrs,
+        trigger_pct=float(cfg["trigger_pct"]),
+        min_covered_weight=float(cfg["min_covered_weight"]),
+    )
+
+
+def _aggregate(found: list[tuple[str, float, DiscoverySource]], not_applicable: list[tuple[str, float]],
+               wv: dict, cfg_view: AggregateView) -> Aggregate | None:
+    counted = [(src, w, s) for src, w, s in found if getattr(s, "state", None) != "low-breadth"]
+    if not counted:
         return None
-    covered = sum(w for _, w, _ in found)
-    thr = float(cfg["rising_threshold_pct"])
-    voters = [f for f in found if not f[2].coverage_only]
-    rising = _rising_weight(voters, wv["source_groups"], thr)
+    covered = sum(w for _, w, _ in counted)
+    if covered <= 0:
+        return None
+    thr = cfg_view.rising_threshold_pct
+    src_thrs = cfg_view.source_thresholds
+    voters = [f for f in counted if not f[2].coverage_only]
+    rising = _rising_weight(voters, wv["source_groups"], thr, src_thrs)
     early = wv["early_sources"]
-    early_ok = not early or any(src in early and _is_rising(s.change, thr) for src, _, s in voters)
-    trigger = (early_ok and rising * 100.0 >= float(cfg["trigger_pct"]) * covered
-               and covered >= float(cfg["min_covered_weight"]))
-    return (sum(w * s.change for _, w, s in found) / covered, covered, rising, trigger, [s for _, _, s in found],
-            wv["weights_version"])
+    early_ok = not early or any(
+        src in early and _is_rising(s.change, src_thrs.get(src, thr) if src_thrs else thr)
+        for src, _, s in voters
+    )
+    trigger = (
+        early_ok
+        and rising * 100.0 >= cfg_view.trigger_pct * covered
+        and covered >= cfg_view.min_covered_weight
+    )
+    not_app_names = [src for src, _ in not_applicable]
+    applicable_weight = sum(w for w in wv["source_weights"].values() if w > 0) - sum(w for _, w in not_applicable)
+    return Aggregate(
+        sum(w * s.change for _, w, s in counted) / covered,
+        covered,
+        rising,
+        trigger,
+        [s for _, _, s in found],
+        wv["weights_version"],
+        applicable_weight,
+        not_app_names,
+    )
+
+
+def _coin_full(symbol, cfg, data, end, recent, window, max_lag, frozen=None, *,
+               breadth=None, applicable=None) -> Aggregate | None:
+    found, not_applicable, wv = _gather(symbol, cfg, data, end, recent, window, max_lag, frozen,
+                                          breadth=breadth, applicable=applicable)
+    return _aggregate(found, not_applicable, wv, aggregate_view(cfg, end))
+
+
+def _coin(symbol, cfg, data, end, recent, window, max_lag, frozen=None, *,
+          breadth=None, applicable=None) -> tuple[float, float, float, bool, list, int] | None:
+    """(raw change %, covered weight, rising weight, trigger, sources, weights version) or None when no source
+    is usable. `end` is the scored day and picks the weights version. `frozen` (history only, T175): source ->
+    DiscoverySource already recorded for `end`, used instead of recomputing that source from `data`."""
+    agg = _coin_full(symbol, cfg, data, end, recent, window, max_lag, frozen,
+                     breadth=breadth, applicable=applicable)
+    return None if agg is None else tuple(agg[:6])
 
 
 def _empty(window, as_of, cats_asof, status, reason, usize=0, esize=0, cats=None, **extra) -> DiscoveryResponse:
@@ -536,10 +679,22 @@ def build_discovery(window: int, *, today: date, probe_path: Path | None = None,
              "tradeability_data_suspect": u.data_suspect}
 
     series = series_names(cfg)
-    data = {(src, sym): registry.read_series(src, sym, today, probe_path, known_at_time=known_at_time)
-            for src in series for sym in eligible}
+    if has_source_settings_for_day(cfg, end):
+        day_settings = settings_for_day(cfg, end)
+        owners = store_owner_map(cfg)
+        data = {
+            (src, sym): registry.read_series(
+                src, sym, today, probe_path, known_at_time=known_at_time,
+                min_days=scoring_settings.gate_points(day_settings[owners[src]].history_gate, window),
+            )
+            for src in series for sym in eligible
+        }
+    else:
+        data = {(src, sym): registry.read_series(src, sym, today, probe_path, known_at_time=known_at_time)
+                for src in series for sym in eligible}
     recent, max_lag = int(cfg["recent_days"]), int(cfg["max_source_lag_days"])
-    coins = {s: _coin(s, cfg, data, end, recent, window, max_lag) for s in eligible}
+    breadth_cb = _breadth_for_day if has_source_settings_for_day(cfg, end) else None
+    coins = {s: _coin_full(s, cfg, data, end, recent, window, max_lag, breadth=breadth_cb) for s in eligible}
     if not any(coins.values()):
         return _empty(window, as_of, cats_asof, "no-data", "no-attention-data", len(u.rows), len(eligible), **flags,
                       **_excluded(u, nm, set()))
@@ -547,11 +702,14 @@ def build_discovery(window: int, *, today: date, probe_path: Path | None = None,
     out = []
     for nid, in_narrative in nm.visible.items():
         used = [(s, coins[s]) for s in eligible if s in in_narrative and coins[s]]
-        raws = [c[0] for _, c in used]
+        raws = [c.change for _, c in used]
         cap = _percentile(raws, float(cfg["winsor_percentile"])) if raws else None
-        rows = [DiscoveryCoin(symbol=s, change=min(c[0], cap), raw_change=c[0], covered_weight=c[1],
-                              rising_weight=c[2], trigger=c[3], sources=c[4], primary=nm.primary.get(s) == nid,
-                              volume_24h=u.volume[s], thin_volume=u.thin[s], tradeability=u.tradeability[s])
+        rows = [DiscoveryCoin(symbol=s, change=min(c.change, cap), raw_change=c.change, covered_weight=c.covered,
+                              rising_weight=c.rising, trigger=c.trigger, sources=c.sources,
+                              primary=nm.primary.get(s) == nid,
+                              volume_24h=u.volume[s], thin_volume=u.thin[s], tradeability=u.tradeability[s],
+                              not_applicable=c.not_applicable,
+                              applicable_weight=(c.applicable_weight if c.not_applicable else None))
                 for s, c in used]
         rows.sort(key=lambda r: r.change, reverse=True)
         changes = [r.change for r in rows]

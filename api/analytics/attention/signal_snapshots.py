@@ -71,11 +71,20 @@ def _record(res, day: date, window: int, cfg: dict, h: str, nsha: str) -> dict:
     coins: dict[str, dict] = {}
     for cat in res.categories:
         for c in cat.coins:
+            srcs = [
+                {"source": s.source, "change": s.change, "as_of": s.as_of,
+                 **({"state": s.state} if getattr(s, "state", None) else {})}
+                for s in c.sources
+            ]
+            extra_coin = {}
+            if getattr(c, "not_applicable", None):
+                extra_coin["not_applicable"] = list(c.not_applicable)
+                if getattr(c, "applicable_weight", None) is not None:
+                    extra_coin["applicable_weight"] = c.applicable_weight
             row = coins.setdefault(c.symbol, {
                 "date": day.isoformat(), "window": window, "symbol": c.symbol, "category_ids": [],
                 "score": c.raw_change, "covered_weight": c.covered_weight, "rising_weight": c.rising_weight,
-                "trigger": c.trigger,
-                "sources": [{"source": s.source, "change": s.change, "as_of": s.as_of} for s in c.sources]})
+                "trigger": c.trigger, "sources": srcs, **extra_coin})
             row["category_ids"].append(cat.id)
     for row in coins.values():
         row["category_ids"].sort()

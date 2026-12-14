@@ -88,11 +88,12 @@ class _Stored:
     def count(self, day: date) -> int:
         return bisect_right(self.dates, day)
 
-    def at(self, day: date) -> SourceSeries:
+    def at(self, day: date, min_days: int | None = None) -> SourceSeries:
         if self.no_evidence:
             return SourceSeries(self.source, self.symbol, [], "no-evidence")
         n = self.count(day)
-        if n < self.min_days:
+        gate = self.min_days if min_days is None else int(min_days)
+        if n < gate:
             return SourceSeries(self.source, self.symbol, [], "insufficient-history" if n else "unavailable")
         return SourceSeries(self.source, self.symbol, self.points[:n], "ok")
 
@@ -226,10 +227,24 @@ def _cached(key: tuple, compute):
 
 
 def _score_day(symbol: str, day: date, cfg: dict, stored, window: int, frozen: dict):
-    data = {(src, sym): s.at(day) for (src, sym), s in stored.items() if sym == symbol}
+    from api.analytics.attention import discovery
+    from api.data.attention import scoring_settings
+    if discovery.has_source_settings_for_day(cfg, day):
+        day_settings = discovery.settings_for_day(cfg, day)
+        owners = discovery.store_owner_map(cfg)
+        data = {
+            (src, sym): (
+                s.at(day, min_days=scoring_settings.gate_points(day_settings[owners[src]].history_gate, window))
+                if isinstance(s, _Stored) else s.at(day)
+            )
+            for (src, sym), s in stored.items() if sym == symbol
+        }
+    else:
+        data = {(src, sym): s.at(day) for (src, sym), s in stored.items() if sym == symbol}
     snap = frozen.get((day, symbol))
+    breadth_cb = discovery._breadth_for_day if discovery.has_source_settings_for_day(cfg, day) else None
     return _coin(symbol, cfg, data, day, int(cfg["recent_days"]), window, int(cfg["max_source_lag_days"]),
-                 frozen={TRENDS: snap} if snap is not None else None)
+                 frozen={TRENDS: snap} if snap is not None else None, breadth=breadth_cb)
 
 
 def _days(end: date, window: int) -> list[date]:
