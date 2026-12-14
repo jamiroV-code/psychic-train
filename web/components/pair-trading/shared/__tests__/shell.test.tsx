@@ -185,6 +185,20 @@ describe("keymap, key list and palette (UI-8)", () => {
     key("x");
     expect(nav.replace).toHaveBeenCalledTimes(2);
   });
+
+  it("swap and Clear keep the Timeline and view keys in the URL (D-10)", async () => {
+    nav.path = "/pair-trading/timeline";
+    nav.query = "long=SHIB&short=MNT&tl_from=2026-11-01&tl_to=2026-12-01&tl_lanes=l1,l2&tl_asof=2026-12-11T16:00:00Z&pt_tab=pairs";
+    render(<Shell />);
+    fireEvent.click(await screen.findByTestId("pt-swap-legs"));
+    expect(nav.replace).toHaveBeenLastCalledWith(
+      "/pair-trading/timeline?long=MNT&short=SHIB&tl_from=2026-11-01&tl_to=2026-12-01&tl_lanes=l1,l2&tl_asof=2026-12-11T16:00:00Z&pt_tab=pairs",
+      { scroll: false });
+    fireEvent.click(within(screen.getByTestId("pt-long-leg")).getByRole("button", { name: "Clear" }));
+    expect(nav.replace).toHaveBeenLastCalledWith(
+      "/pair-trading/timeline?short=MNT&tl_from=2026-11-01&tl_to=2026-12-01&tl_lanes=l1,l2&tl_asof=2026-12-11T16:00:00Z&pt_tab=pairs",
+      { scroll: false });
+  });
 });
 
 describe("selection bar edges (UI-2)", () => {

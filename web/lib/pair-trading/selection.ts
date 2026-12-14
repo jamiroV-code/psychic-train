@@ -158,6 +158,18 @@ export function serializeSelection(s: Selection): string {
 
 export type SelectionUpdate = Partial<Omit<Selection, "notes">>;
 
+/** The query keys this module owns; every other key (`tl_*`, `pt_*`, ...) belongs to a view. */
+export const SELECTION_KEYS: readonly string[] = ["long", "short", "narr", "anchor", "tf", "mode", "wl", "n", "chart", "cm"];
+
+/** The query after a selection change: the selection keys rewritten as `serializeSelection` writes them, every other
+ *  key of the current query kept as it is and in its order (PT-UI-1 review, D-10: Clear and swap on the Timeline used
+ *  to drop `tl_from`, `tl_to`, `tl_lanes` and `tl_asof`). */
+export function selectionQuery(current: Iterable<[string, string]>, next: Selection): string {
+  const q = new URLSearchParams(serializeSelection(next));
+  for (const [k, v] of current) if (!SELECTION_KEYS.includes(k)) q.append(k, v);
+  return q.toString().replace(/%2C/g, ",").replace(/%3A/g, ":");
+}
+
 /**
  * The selection from the URL plus a writer that replaces the query (no scroll). Uses `useSearchParams`, so every
  * component calling it must render inside a `<Suspense>` boundary.
@@ -173,10 +185,10 @@ export function usePairSelection(universe?: ReadonlySet<string>): {
   const update = useCallback(
     (change: SelectionUpdate) => {
       const next = parseSelection(new URLSearchParams(serializeSelection({ ...selection, ...change })), universe);
-      const qs = serializeSelection(next);
+      const qs = selectionQuery(params, next);
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     },
-    [selection, universe, router, pathname],
+    [params, selection, universe, router, pathname],
   );
   return { selection, update };
 }

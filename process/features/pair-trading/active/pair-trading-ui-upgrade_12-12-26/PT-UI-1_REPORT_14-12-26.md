@@ -109,7 +109,7 @@ Exit gate (once after the last edit, `13c85870`):
 - **D-7.** In Dusk, `--pt-ink-*` resolve on `.pt-section` to the Paper series values outside plot surfaces (they are set from `--series-*`, which turn Dusk only under `data-board-surface="comparison"`; this predates the slice). The selection bar is now a leg surface that re-reads the inks, so the 5.1 Dusk pairs hold there. Coin-table rows and leg buttons still draw the Paper inks in Dusk; follow-up for PT-UI-2's table rebuild.
 - **D-8.** A filled leg button shows its edge as a 3 px outline (solid long, dashed short); the browser draws the dash pattern, so it is close to but not exactly 2/2.
 - **D-9 (UI-60).** The site-wide `ChartStatus` prints Brussels time with its zone label ("02:39 CET"), as the site's `FreshnessStrip` does; spec 5.4 names only the strip, but `ChartStatus` is a shared site component outside this slice, so it stays and the E2E leaves it out. Served reason text prints ISO instants ending in `Z` ("first collected bar 2026-12-14T00:00:00Z", from `api/`), which the E2E accepts as UTC. Island axis ticks are on a UTC scale without a suffix (tick rules are PT-UI-2's, UI-66). Three section prints dropped " UTC" from the first time of a range or printed a raw ISO instant; they now print UTC on both ends (Screen data span, Pair "Since anchor" heading, Screen chart summary).
-- **D-10.** `selection.ts`'s writer keeps only selection keys, so Clear and swap drop `tl_*` and `pt_*` keys from the URL (as Clear did before). `selection.ts` is frozen; follow-up for its owner.
+- **D-10.** `selection.ts`'s writer keeps only selection keys, so Clear and swap drop `tl_*` and `pt_*` keys from the URL (as Clear did before). `selection.ts` is frozen; follow-up for its owner. **Fixed in review (owner decision 14-12-26, 03:09 UTC):** `selection.ts` gains `selectionQuery`, so `update` rewrites only the selection keys and keeps every other key in place; this is the one owner-approved exception to the P1-1 frozen list. Tests: `selection.test.ts` (2) and `shell.test.tsx` (swap and Clear on the Timeline keep `tl_*` and `pt_*`). Re-run: tsc clean; `pnpm test` 126 files, 1,222 passed.
 - **D-11.** `HatchDefs` has one set of patterns drawn in `--an-ink-3`, which follows the theme, instead of one set per theme.
 - **D-12.** Two shell unit tests were corrected before they passed: the swap test used a symbol outside the fixture list, and the key list closes with its Close button in jsdom (Zag's Escape handling is proven by the Drawer unit test and the E2E).
 - **D-13.** `MatrixCanvas` keeps the 5.2 ramp and plot inks as constants (canvas needs colour values; `tokens.test.ts` checks them against `globals.css`) and places a served r into the fixed, stated 5.2 bins.
@@ -125,7 +125,7 @@ None.
 - `LegEvidencePanel.tsx` error line to `BlockFailed` (UI-55), and the Timeline's errors to `kind` phrasing in Timetable Slice 3 (D-P1-4).
 - Dusk leg inks on table rows and buttons (D-7), PT-UI-2.
 - Owner decision: `ChartStatus` Brussels clock inside the section (D-9); API reason text with ISO instants.
-- `selection.ts` writer dropping other keys (D-10).
+- ~~`selection.ts` writer dropping other keys (D-10).~~ Fixed in review.
 - A timetable URL key for a selected event (D-6).
 - CLS record for Quant Mode on a hard load.
 
