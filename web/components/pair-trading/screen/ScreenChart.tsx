@@ -7,6 +7,7 @@ import {
   axisGeometry,
   fmtAxisPct,
   fmtPct,
+  fmtUtc,
   type ChartSeries,
   type Clipped,
   type Legs,
@@ -48,7 +49,7 @@ export function ScreenChart({ data, series, legs, hidden }: {
   const props = useMemo<ScreenChartProps>(() => {
     const g = axisGeometry(data.lines, legs, hidden);
     const summary =
-      `Percent return since ${data.anchor_resolved.instant} for ${series.length} coins on ${data.tf} bars ` +
+      `Percent return since ${fmtUtc(data.anchor_resolved.instant)} for ${series.length} coins on ${data.tf} bars ` +
       `(${data.mode === "btc" ? "relative to BTC" : "in US dollars"}); axis ${fmtAxisPct(g.lo)} to ${fmtAxisPct(g.hi)}` +
       `${g.top.length + g.bottom.length ? `; clipped: ${[...g.top, ...g.bottom].map((c) => c.symbol).join(", ")}` : ""}.`;
     return {

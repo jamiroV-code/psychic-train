@@ -47,7 +47,7 @@ describe("SinceAnchorBox", () => {
   it("shows the mockup's three figures, the costs line and the ratio sentence", () => {
     render(<SinceAnchorBox data={pairResponse()} />);
     const box = screen.getByTestId("pt-since-box");
-    expect(box.querySelector("h3")!.textContent).toBe("Since anchor (2026-11-01 00:00 → 11-20 20:00 UTC)");
+    expect(box.querySelector("h3")!.textContent).toBe("Since anchor (2026-11-01 00:00 UTC → 11-20 20:00 UTC)");
     expect(screen.getByTestId("pt-fig-long").textContent).toBe("Long SOL$95.43 → $68.12 −28.61%");
     expect(screen.getByTestId("pt-fig-short").textContent).toBe("Short ETH$2,252.94 → $1,605.69 −28.73%");
     expect(screen.getByTestId("pt-fig-ratio").textContent).toBe("Ratio SOL/ETH0.042356 → 0.042426 +0.17%");

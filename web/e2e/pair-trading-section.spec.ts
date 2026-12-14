@@ -151,3 +151,151 @@ test.describe("Pair Trading section (Phase 09)", () => {
     await expect(page.getByTestId("pairs-table")).toBeVisible();
   });
 });
+
+/** Text a reader sees in `el`: closed disclosures keep only their summary, source-text elements are left out. */
+async function shownText(page: Page, testId: string): Promise<string> {
+  return page.getByTestId(testId).evaluate((el) => {
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll("details:not([open])").forEach((d) =>
+      d.querySelectorAll(":scope > :not(summary)").forEach((n) => n.remove()));
+    copy.querySelectorAll("[data-source-text]").forEach((n) => n.remove());
+    return copy.textContent ?? "";
+  });
+}
+
+// PT-UI-1 (PLAN step 11; D-P1-6): the shell, Quant Mode, the loading and failed states, UTC times and the keys, on
+// the seeded stack at 1440 x 900 with the browser in Brussels time. Nothing is injected, so no restore is needed.
+test.describe("Pair Trading shell (PT-UI-1)", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, timezoneId: "Europe/Brussels" });
+
+  test("view tabs: three named tabs, at least 24 px high and 8 px apart, the current one underlined, query kept (UI-61)",
+    async ({ page }) => {
+      await page.goto(`/pair-trading/pair?${LEGS}&tl_asof=2026-12-01T00:00:00Z`);
+      const links = page.getByTestId("pt-section-nav").getByRole("link");
+      await expect(links).toHaveText(["Screen", "Pair", "Timeline"]);
+      const boxes = await links.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+      for (const b of boxes) expect(b.height).toBeGreaterThanOrEqual(24);
+      for (let i = 1; i < boxes.length; i++) expect(boxes[i].x - (boxes[i - 1].x + boxes[i - 1].width)).toBeGreaterThanOrEqual(8);
+      await expect(links.nth(1)).toHaveAttribute("aria-current", "page");
+      expect(await links.nth(1).evaluate((e) => [getComputedStyle(e).borderBottomWidth, getComputedStyle(e).fontWeight]))
+        .toEqual(["2px", "700"]);
+      await expect(links.nth(0)).not.toHaveAttribute("aria-current", "page");
+      await expect(links.nth(2)).toHaveAttribute("href", /long=SHIB&short=PEPE&tl_asof=2026-12-01T00:00:00Z/);
+    });
+
+  test("Quant Mode: guards stay mounted, the rail leaves the focus walk, 1,408 px wide, persisted, gone after leaving (UI-45)",
+    async ({ page }) => {
+      const hydration: string[] = [];
+      page.on("console", (m) => { if (m.type() === "error" && /hydrat/i.test(m.text())) hydration.push(m.text()); });
+      await openView(page, "/pair-trading");
+      const census = () => page.evaluate(() => ({
+        nav: document.querySelectorAll(".app-rail nav[aria-label='Main']").length,
+        strip: document.querySelectorAll("[data-testid='freshness-strip']").length,
+        status: document.querySelectorAll(".chart-status").length,
+        attribution: document.querySelectorAll("[data-testid='pt-coingecko-attribution']").length,
+        alerts: document.querySelectorAll("[data-testid='freshness-strip'] [role='alert']").length,
+      }));
+      const width = () => page.getByTestId("pt-section").evaluate((e) => Math.round(e.getBoundingClientRect().width));
+      await expect(page.locator(".chart-status").first()).toBeAttached();
+      const before = await census();
+      expect(before).toMatchObject({ nav: 1, strip: 1, attribution: 1 });
+      expect(before.status).toBeGreaterThan(0);
+      expect(await width()).toBe(1194);   // R2: 1440 - 214 rail - 2 x 16 padding
+
+      await page.getByTestId("pt-quant-mode").click();
+      await expect(page.locator("html")).toHaveAttribute("data-quant-mode", "true");
+      await expect(page.getByTestId("pt-quant-mode")).toHaveAttribute("aria-pressed", "true");
+      expect(await census()).toEqual(before);
+      expect(await width()).toBe(1408);
+      await expect(page.locator(".app-rail")).toHaveCSS("visibility", "hidden");
+      await page.locator("body").evaluate((b) => (b as HTMLElement).focus());
+      for (let i = 0; i < 30; i++) {
+        await page.keyboard.press("Tab");
+        expect(await page.evaluate(() => document.activeElement?.closest(".app-rail") !== null), `tab ${i}`).toBe(false);
+      }
+
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute("data-quant-mode", "true");
+      await expect(page.getByTestId("pt-quant-mode")).toHaveAttribute("aria-pressed", "true");
+      expect(hydration).toEqual([]);
+      await page.locator("body").evaluate((b) => (b as HTMLElement).focus());
+      await page.keyboard.press("q");
+      await expect(page.locator("html")).toHaveAttribute("data-quant-mode", "false");
+      await page.keyboard.press("q");
+      await expect(page.locator("html")).toHaveAttribute("data-quant-mode", "true");
+
+      // Leaving the section by a client navigation unmounts the section and removes the attribute.
+      await page.evaluate(() => {
+        // Next.js exposes its app router on window.next; a test-only handle for a client navigation.
+        const next = (window as unknown as { next: { router: { push: (href: string) => void } } }).next;
+        next.router.push("/screener");
+      });
+      await expect(page).toHaveURL(/\/screener/);
+      await expect(page.locator("html")).not.toHaveAttribute("data-quant-mode", /.*/);
+      await expect(page.locator(".app-rail")).toHaveCSS("visibility", "visible");
+    });
+
+  test("a request that does not answer: skeleton, 'Still loading, N s' after 3 s, then one plain note with UTC time and Retry (UI-55)",
+    async ({ page }) => {
+      await page.route(/\/api\/pair-trading\/screen(\?|$)/, () => { /* never answers */ });
+      await page.goto(`/pair-trading?${LEGS}`);
+      await expect(page.getByTestId("pt-screen-loading")).toBeVisible();
+      await expect(page.getByTestId("pt-screen-loading-slow")).toHaveText(/^Still loading, \d+ s$/, { timeout: 8_000 });
+      const note = page.getByTestId("pt-screen-error");
+      await expect(note).toContainText("The chart did not load: the server did not answer within 10 s.", { timeout: 15_000 });
+      const shown = await shownText(page, "pt-screen-error");
+      expect(shown).toMatch(/\(\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\)/);
+      for (const bad of ["API request", "ms:", "/api/"]) expect(shown).not.toContain(bad);
+      await expect(note.locator("details")).not.toHaveAttribute("open", /.*/);
+      await expect(note.locator("summary")).toHaveText("Technical details");
+      await expect(note.getByRole("button", { name: "Retry" })).toBeVisible();
+      await expect(page.getByTestId("pt-since-SHIB")).toHaveText("not loaded");
+    });
+
+  test("every time the section prints ends in UTC, with the browser in Brussels (UI-60)", async ({ page }) => {
+    for (const href of ["/pair-trading", "/pair-trading/pair"]) {
+      await openView(page, href);
+      await expect(page.getByTestId("pt-headlines-updated")).not.toHaveText(/not yet/);
+      // The site-wide ChartStatus keeps its Brussels clock with its zone label, as the FreshnessStrip does (UI spec 5.4;
+      // both are site components outside this slice). Chart axis ticks (SVG text of the islands, on a UTC scale; their
+      // tick rules are PT-UI-2's, UI-66) are left out too. Everything else the section prints must end in UTC.
+      const text = await page.getByTestId("pt-section").evaluate((el) => {
+        const copy = el.cloneNode(true) as HTMLElement;
+        copy.querySelectorAll("[data-testid='freshness-strip'], .chart-status, [data-source-text], script, svg text")
+          .forEach((n) => n.remove());
+        return copy.textContent ?? "";
+      });
+      // A time is followed by " UTC", or is a served ISO-8601 instant ending in Z (server reason text, api/** is
+      // outside this slice); a local time ("02:00 CET", "17:00") fails.
+      const times = [...text.matchAll(/\b\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(.{0,4})/g)];
+      expect(times.length, href).toBeGreaterThan(0);
+      expect(times.filter((m) => !m[1].startsWith(" UTC") && !m[1].startsWith("Z")).map((m) => m[0]), href).toEqual([]);
+    }
+  });
+
+  test("keys: g p goes to Pair, ? lists the keys, Ctrl+K jumps to a view, single keys idle in a text field (UI-8)",
+    async ({ page }) => {
+      await openView(page, "/pair-trading");
+      await page.locator("body").evaluate((b) => (b as HTMLElement).focus());
+      await page.keyboard.press("g");
+      await page.keyboard.press("p");
+      await expect(page).toHaveURL(/\/pair-trading\/pair\?.*long=SHIB.*short=PEPE/);
+      await expect(page.getByTestId("pt-section-status")).toBeVisible();
+      await page.locator("body").evaluate((b) => (b as HTMLElement).focus());
+      await page.keyboard.press("Shift+?");
+      const list = page.getByTestId("pt-key-list");
+      await expect(list).toBeVisible();
+      await expect(list.getByRole("switch", { name: "Single-key shortcuts" })).toBeChecked();
+      await page.keyboard.press("Escape");
+      await expect(list).toBeHidden();
+      await page.keyboard.press("Control+k");
+      const box = page.getByRole("combobox", { name: "Coin or view" });
+      await expect(box).toBeFocused();
+      await page.keyboard.type("q");
+      await expect(page.locator("html")).toHaveAttribute("data-quant-mode", "false");
+      await box.fill("Timeline");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/pair-trading\/timeline\?.*long=SHIB/);
+      await noForbiddenWords(page, "keys and palette");
+    });
+});

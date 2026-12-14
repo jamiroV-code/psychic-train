@@ -1,6 +1,6 @@
 "use client";
 
-// Market context bar (UI spec 6.14; P1-9): one passive line, at most 32 px high, from the `/conditions` response the
+// Market context bar (UI spec 6.14; P1-9): one read-only line, at most 32 px high, from the `/conditions` response the
 // page already loads. BTC against its average, the share of coins above their own average, the return spread across
 // coins, co-movement and volatility, each with its window, and the closed-code phrase where a value is missing. One
 // neutral style for every value: nothing is coloured, marked or ordered by its value. Built here, mounted in PT-UI-2

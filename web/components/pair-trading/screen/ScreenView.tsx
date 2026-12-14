@@ -61,7 +61,7 @@ function Header({ data }: { data: ScreenResponse }) {
       </p>
       <p data-testid="pt-data-span" className="pt-meta">
         {joinLabels(drawn.map((l) => l.source_id), labels) || "No source"} {data.tf} bars,{" "}
-        {fmtUtc(data.anchor_resolved.instant).replace(" UTC", "")} → {fmtUtc(newest)}, in US dollars
+        {fmtUtc(data.anchor_resolved.instant)} → {fmtUtc(newest)}, in US dollars
         {fx ? ` via ${fx}` : ""}
       </p>
     </>
