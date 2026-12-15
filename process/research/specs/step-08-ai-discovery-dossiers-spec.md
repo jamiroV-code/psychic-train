@@ -588,3 +588,10 @@ owner Q2 = A (14-12-26); D-44 approved 14-12-26.
   starts, MF-6 registers the domain itself. Same vocabulary rules (no `LABEL_PATTERN` word; long / short, maker /
   taker), same "Hypothetical research result" header, a non-dismissable governance strip.
 - Gates: MF spec AC-MF-30..AC-MF-34 and AC-MF-38.
+
+## Note: Step 8A (15-12-26)
+
+`step-08a-research-agent-spec.md` (draft r1.1, D-46 draft) builds a scheduled research agent on this step. If D-46 is
+approved it lifts two non-goals here for Step 8A only (scheduled proposer runs; a paid provider), adds initiator
+`research_agent`, schema 6, `Zone1LedgerView` readers and a Zone-2 budget gate item. Every change is tagged
+`[STEP-8 SYNC]` there; this step's own scope is unchanged.
