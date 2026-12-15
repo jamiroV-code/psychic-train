@@ -74,6 +74,72 @@ def test_stale_lock_is_taken_over(tmp_path):
     assert not textlog.guard_path(data).exists()
 
 
+def test_stale_takeover_keeps_lock_present_for_prechecked_contender(tmp_path, monkeypatch):
+    data = tmp_path / "log.jsonl"
+    lock = _plant(data)
+    contender_passed_guard = threading.Event()
+    resume_contender = threading.Event()
+    contender_read_lock = threading.Event()
+    replacement_observed = threading.Event()
+    outcomes: list[str] = []
+    original_check_guard = textlog._check_guard
+    original_read_lock = textlog._read_lock
+    original_rewrite = textlog._rewrite
+
+    def pause_after_guard_check(guard_path, reason, problems):
+        original_check_guard(guard_path, reason, problems)
+        if threading.current_thread().name == "prechecked-contender":
+            contender_passed_guard.set()
+            assert resume_contender.wait(timeout=5)
+
+    def observe_read_lock(path):
+        state = original_read_lock(path)
+        if (
+            path == lock
+            and threading.current_thread().name == "prechecked-contender"
+            and resume_contender.is_set()
+        ):
+            contender_read_lock.set()
+        return state
+
+    def observe_rewrite(path, body):
+        assert path == lock
+        assert path.exists()
+        original_rewrite(path, body)
+        assert path.exists()
+        replacement_observed.set()
+        resume_contender.set()
+        assert contender_read_lock.wait(timeout=5)
+
+    def contend():
+        try:
+            with locked(data, takeover=True):
+                outcomes.append("won")
+        except LockHeld as held:
+            outcomes.append(held.reason)
+
+    monkeypatch.setattr(textlog, "_check_guard", pause_after_guard_check)
+    monkeypatch.setattr(textlog, "_read_lock", observe_read_lock)
+    monkeypatch.setattr(textlog, "_rewrite", observe_rewrite)
+    thread = threading.Thread(target=contend, name="prechecked-contender")
+    thread.start()
+    assert contender_passed_guard.wait(timeout=5)
+    try:
+        with locked(data, takeover=True) as handle:
+            assert handle.append("winner")
+            outcomes.append("won")
+    finally:
+        resume_contender.set()
+    thread.join(timeout=5)
+
+    assert not thread.is_alive()
+    assert replacement_observed.is_set()
+    assert outcomes.count("won") == 1
+    assert outcomes.count("lock-present") == 1
+    assert len(outcomes) == 2
+    assert data.read_text(encoding="utf-8") == "winner\n"
+
+
 def test_handle_refuses_write_after_lock_taken_away(tmp_path):
     data = tmp_path / "log.jsonl"
     lock = textlog.lock_path(data)
@@ -391,17 +457,16 @@ def test_denied_lock_create_is_held(tmp_path, monkeypatch):
     assert not textlog.guard_path(data).exists()
 
 
-def test_denied_stale_lock_delete_leaves_no_acquired_lock(tmp_path, monkeypatch):
+def test_denied_stale_lock_replacement_keeps_lock_and_cleans_guard(tmp_path, monkeypatch):
     data = tmp_path / "log.jsonl"
     lock = _plant(data)
     before = lock.read_bytes()
 
-    def deny(p: Path) -> None:
-        if _is_lock_path(p):
-            raise PermissionError(13, "denied", str(p))
-        p.unlink()
+    def deny(path: Path, _body: bytes) -> None:
+        assert path == lock
+        raise PermissionError(13, "denied", str(path))
 
-    monkeypatch.setattr(textlog, "_unlink", deny)
+    monkeypatch.setattr(textlog, "_rewrite", deny)
     with pytest.raises(LockHeld) as held:
         with locked(data, takeover=True):
             pass
