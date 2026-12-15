@@ -90,6 +90,7 @@ def seed(today, facts: dict) -> dict:
     """Extend the fixture; `facts` is the manifest so far. Returns the Phase 08 facts."""
     now = datetime.now(timezone.utc).replace(microsecond=0)
     before = pair_seed.guarded(facts)
+    screen.clear_cache()
     written = _strip_trade_count(now)
     try:
         _coingecko(now)

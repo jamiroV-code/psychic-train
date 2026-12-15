@@ -5,7 +5,7 @@ ordering and paging work on that selection. No I/O; every step is a vectorised N
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -145,3 +145,67 @@ def page(pos: np.ndarray, number: int, size: int = PAGE_SIZE) -> tuple[np.ndarra
     """(rows of page `number` (1-based), page count)."""
     pages = max(1, math.ceil(len(pos) / size))
     return pos[(number - 1) * size:number * size], pages
+
+
+# --- Screen events group (PT-UI-2b1 D-P2b-6; UI spec 7.1 group 4) ---------------------------------------------------
+
+_UNLOCK = KINDS.index("unlock")
+DAY_MS = 86_400_000
+
+
+def _coin_lut(snap: IndexSnapshot, coins: Sequence[str]) -> np.ndarray:
+    """Snapshot coin code -> index in `coins` (-1: not asked)."""
+    lut = np.full(max(len(snap.coins), 1), -1, dtype=np.int64)
+    index = {c: i for i, c in enumerate(snap.coins)}
+    for j, cid in enumerate(coins):
+        if cid in index:
+            lut[index[cid]] = j
+    return lut
+
+
+def coin_family_counts(snap: IndexSnapshot, pos: np.ndarray, coins: Sequence[str],
+                       families: Sequence[str]) -> np.ndarray:
+    """Rows of `pos` (already windowed and `known_mask`ed) per (coin, family), int64 `[len(coins), len(families)]`.
+    A row counts once for each coin in its tags (the timetable's membership, `tag_ptr`/`tag_coin`); a row whose
+    tags name no asked coin (a market-wide row without coin tags) counts for none. One `bincount`."""
+    out_shape = (len(coins), len(families))
+    if not len(pos) or not len(coins) or not len(families):
+        return np.zeros(out_shape, dtype=np.int64)
+    fam_lut = np.full(len(FAMILIES), -1, dtype=np.int64)
+    for j, f in enumerate(families):
+        fam_lut[FAMILIES.index(f)] = j
+    fam = fam_lut[snap.family[pos]]
+    keep = fam >= 0
+    pos, fam = pos[keep], fam[keep]
+    lo, hi = snap.tag_ptr[pos].astype(np.int64), snap.tag_ptr[pos + 1].astype(np.int64)
+    n = hi - lo
+    if not n.sum():
+        return np.zeros(out_shape, dtype=np.int64)
+    row = np.repeat(np.arange(len(pos), dtype=np.int64), n)
+    off = np.arange(int(n.sum()), dtype=np.int64) - np.repeat(np.cumsum(n) - n, n)
+    coin = _coin_lut(snap, coins)[snap.tag_coin[np.repeat(lo, n) + off].astype(np.int64)]
+    hit = coin >= 0
+    pair = np.unique(row[hit] * len(coins) + coin[hit])               # a coin tagged twice on one row counts once
+    cell = (pair % len(coins)) * len(families) + fam[pair // len(coins)]
+    return np.bincount(cell, minlength=len(coins) * len(families)).reshape(out_shape)
+
+
+def next_unlocks(snap: IndexSnapshot, coins: Sequence[str], at_ms: int, asof_ms: int | None) -> np.ndarray:
+    """Per coin, the position of its next scheduled unlock, -1 for none: the coin's `unlock` rows kept by
+    `known_mask` at `asof` with `end_ms` on or after the UTC day start of `at` (Pair evidence's `(end or date) >=
+    today`: a month or quarter unlock still open counts, so does one dated today); earliest start, ties by `id_ord`."""
+    out = np.full(len(coins), -1, dtype=np.int64)
+    pos = np.flatnonzero(snap.kind == _UNLOCK).astype(np.int64)
+    if not len(pos) or not len(coins):
+        return out
+    day0 = at_ms - at_ms % DAY_MS
+    pos = pos[known_mask(snap, pos, asof_ms) & (snap.end_ms[pos] >= day0)]
+    coin = _coin_lut(snap, coins)[snap.coin[pos].astype(np.int64)]
+    pos, coin = pos[coin >= 0], coin[coin >= 0]
+    if not len(pos):
+        return out
+    o = np.lexsort((snap.id_ord[pos], snap.start_ms[pos], coin))
+    pos, coin = pos[o], coin[o]
+    first = np.r_[True, coin[1:] != coin[:-1]]
+    out[coin[first]] = pos[first]
+    return out

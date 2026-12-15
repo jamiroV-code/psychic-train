@@ -34,7 +34,9 @@ def _shape(node):
                                                                    "bar_time")}
     if isinstance(node, list):
         return [_shape(v) for v in node[:1]]
-    return type(node).__name__ if node is not None else "null"
+    if node is None or isinstance(node, float):     # a per-coin value or quartile is a number or null (PT-UI-2b1)
+        return "float|null"
+    return type(node).__name__
 
 
 def test_default_tf_is_1h_and_every_number_is_dated_with_window_and_counts():

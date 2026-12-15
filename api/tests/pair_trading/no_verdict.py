@@ -25,6 +25,7 @@ from api.models.pair_trading.headlines import HeadlinesResponse                 
 from api.models.pair_trading.timeline import EvidenceResponse, TimelineResponseV2                  # Phase 07
 from api.models.pair_trading.timeline import LedgerPage, TimelineEventsResponse                    # Slice 1a
 from api.models.pair_trading.timeline import ContextSeriesResponse                                  # Slice 2
+from api.models.pair_trading.screen import ScreenEventsResponse                                      # PT-UI-2b1
 
 FIELD_WORDS = ("sentiment", "score", "rank", "signal", "verdict", "rating", "confidence", "bullish", "bearish",
                "recommend", "suggest", "pick", "leader", "laggard", "outperform", "importance", "pressure",
@@ -114,6 +115,10 @@ _CONTEXT_ALL = ("pair-ratio,leg-changes,spread-standardized,btc-vs-average,share
 SEEDED_REQUESTS += (("/api/pair-trading/timeline/context",                                          # Slice 2
                      {"channels": _CONTEXT_ALL, "tf": "1h", "tile": "2026-W47", "long": "SHIB", "short": "PEPE"}),
                     ("/api/pair-trading/timeline/context", {"channels": _CONTEXT_ALL, "tf": "1d", "tile": "2026-Q4"}))
+SECTION_MODELS += (ScreenEventsResponse,)                                                          # PT-UI-2b1
+SEEDED_REQUESTS += (("/api/pair-trading/screen/events", {"start": "2026-11-01", "end": "2026-12-31"}),  # PT-UI-2b1
+                    ("/api/pair-trading/screen/events",                                            # PT-UI-2b1
+                     {"start": "2026-11-01", "end": "2026-12-31", "asof": "2026-11-16"}))
 # Response headers the section sends (Slice 1a): checked against the word lists like any computed value.
 RESPONSE_HEADERS = ("server-timing", "timing-allow-origin")
 

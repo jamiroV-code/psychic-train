@@ -30,6 +30,7 @@ INTERNAL = {"attention-universe", "attention-narratives"}
 CONFORM = {
     # The unlock size, served by `/timeline/events` since Slice 1b (`/timeline` carries stubs only).
     ("coingecko-supply", r"^/api/pair-trading/timeline/events\?.*\$\.items\[\d+\]\.record\.size$"),
+    ("coingecko-supply", r"^/api/pair-trading/screen/events\?.*\$\.rows\[\d+\]\.next_unlock\.size$"),   # PT-UI-2b1
     ("binance-usdm", r"^/api/pair-trading/universe\?.*\$\.coins\[\d+\]\.price_source$"),
     ("binance-spot", r"^/api/pair-trading/universe\?.*\$\.coins\[\d+\]\.price_source$"),
     ("bybit-linear", r"^/api/pair-trading/universe\?.*\$\.coins\[\d+\]\.price_source$"),
@@ -44,7 +45,15 @@ CONFORM = {
 # context tile's chart health, Slice 2).
 SUMMARY = (r"^/api/pair-trading/evidence\?\S* \$\.chart_health\.",
            r"^/api/pair-trading/timeline/context\?\S* \$\.chart_health\.",
-           r"^/api/pair-trading/section\S* \$\.headlines_24h\.")       # PT-UI-2a: the count over every lane
+           r"^/api/pair-trading/section\S* \$\.headlines_24h\.",       # PT-UI-2a: the count over every lane
+           # PT-UI-2b1 (planner decision 15-12-26): cross-coin summaries over values that name their own sources
+           # (each row's prov, the status rows): the Screen and co-movement distributions, the Conditions
+           # cross-section, and the Screen events group's per-coin family counts and chart health, whose
+           # sources and their states the response's `families[]` blocks list.
+           r"^/api/pair-trading/screen(/co-movement)?\?\S* \$\.distribution\.",
+           r"^/api/pair-trading/conditions\?\S* \$\.cross_section\.",
+           r"^/api/pair-trading/screen/events\?\S* \$\.rows\[\d+\]\.headlines\.",
+           r"^/api/pair-trading/screen/events\?\S* \$\.chart_health\.")
 REF_KEYS = ("source_id", "fx_source_id", "publisher_id", "venue_id")
 
 

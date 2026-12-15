@@ -93,3 +93,14 @@ class Coverage(BaseModel):
     hidden: int
     unavailable: int
     total: int
+
+
+class Distribution(BaseModel):
+    """A cross-section of one column (PT-UI-2b1 D-P2b-2): the five quartile points over the `n` values used, linear
+    interpolation. `n = 0` gives every point `None`, never 0. Python computes it; the web only places it."""
+    min: float | None
+    q25: float | None
+    median: float | None
+    q75: float | None
+    max: float | None
+    n: int
