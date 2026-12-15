@@ -49,10 +49,10 @@ Note every extra file you open in report heading 11.
 Owner questions: OQ-P1b-1 to OQ-P1b-3 are listed in the plan. Build the recommended answers (night slot, switch-on bars, terms through the list cards). If the owner changes one, the planner sends a patch; no step waits on the owner.
 
 Tests (owner rule, 15-12-26):
-- Tests first, red before the edit; earlier gates stay green.
+- Tests first, red first; earlier gates stay green.
 - After each step, run ONLY the test files that step touched, plus $PARITY where the gate names it. Do not run the full suite per step.
-- PYT = `uv run --project api --frozen python -m pytest`; $PARITY = the three v3 parity files.
-- The full suite runs once, at step 55. CI runs it on every push.
+- PYT = `uv run --project api --frozen python -m pytest --tb=short --no-header -rfE`; read only `2>&1 | tail -n 60`. $PARITY = the v3 parity trio.
+- Full suite once, at step 55; CI runs it on every push.
 - Parametrize ids are fixed strings (no uuid4, no random, no time): pytest-xdist is on.
 - Tests exercise the REAL wiring. Steps 32 to 37 call `run(...)` directly; the through-`main` runner tests are in step 43. Gate tests use a real temp sources.json with ids that exist in the committed file; never spy on or patch `gated_client`, and never patch the function under test.
 - Never skip, xfail or delete a test to get green; pins keep `==`.
