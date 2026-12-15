@@ -318,3 +318,20 @@ def test_time_budget_returns_partial_and_continues(isolated_cache, tmp_path, mon
             )
     assert ei.value.reason == "budget"
     assert calls == []
+
+
+def test_p06_documented_sample_shape_and_shipped_defaults():
+    """Step 26: P-06 not run yet; pin shipped defaults and documented one-row sample shape."""
+    from api.data.attention import perp_fetch, perp_symbols
+
+    assert perp_fetch.BINANCE_OI_DAY_OFFSET == 0
+    assert perp_fetch.PREMIUM_WEIGHT == 10
+    assert "P-06 not run" in perp_symbols.P06_SCALE_UNIT_NOTE
+    sample_row = {
+        "symbol": "1000PEPEUSDT",
+        "sumOpenInterest": "123456.0",
+        "sumOpenInterestValue": "2469120.0",
+        "timestamp": _ts(date(2026, 12, 14)),
+    }
+    parsed = perp_fetch.parse_open_interest_hist([sample_row], date(2026, 12, 15))
+    assert parsed == {date(2026, 12, 14): (2469120.0, 123456.0)}

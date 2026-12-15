@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
@@ -30,6 +31,11 @@ BINANCE_PREMIUM_INDEX_URL = "https://fapi.binance.com/fapi/v1/premiumIndex"
 BINANCE_OI_HIST_URL = "https://fapi.binance.com/futures/data/openInterestHist"
 BINANCE_TAKER_RATIO_URL = "https://fapi.binance.com/futures/data/takerlongshortRatio"
 BINANCE_LONG_SHORT_URL = "https://fapi.binance.com/futures/data/globalLongShortAccountRatio"
+
+HL_SOURCE_ID = "hyperliquid-activity"
+HL_INFO_URL = "https://api.hyperliquid.xyz/info"
+HL_KEY = "api.hyperliquid.xyz"
+HL_META_WEIGHT = 20
 
 USER_AGENT = "my-site-perp-oi/1.0 (+https://github.com/jamiroV-code/psychic-train)"
 _RETRY_STATUSES = (500, 502, 503)
@@ -111,7 +117,8 @@ def _fetch_json(
 
     sleep_fn = sleep or (lambda _: None)
     now_dt = now or datetime.now(timezone.utc)
-    pacer = LedgerPacer(ledger_key, weight=weight, caller=caller, timeout_s=60.0)
+    pacer_clock = (lambda: now_dt.timestamp()) if now is not None else time.time
+    pacer = LedgerPacer(ledger_key, weight=weight, caller=caller, timeout_s=60.0, clock=pacer_clock)
     headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
     try:
         resp = http_retry.get_with_retry(
@@ -357,3 +364,93 @@ def fetch_long_short_ratio(
     if payload is None:
         return None
     return parse_ratio_hist(payload, today, value_key="longShortRatio", day_offset=day_offset)
+
+
+# --- Hyperliquid parser and fetcher ---
+
+
+@dataclass(frozen=True)
+class HlAssetCtx:
+    name: str
+    open_interest: float
+    oracle_px: float
+    funding: float | None
+    day_ntl_vlm: float | None
+
+
+def parse_hl_meta_and_ctxs(payload: object) -> dict[str, HlAssetCtx] | None:
+    """Parse Hyperliquid `metaAndAssetCtxs` `[meta, ctxs]` into `{name: HlAssetCtx}`."""
+    if not isinstance(payload, list) or len(payload) != 2:
+        return None
+    meta, ctxs = payload[0], payload[1]
+    if not isinstance(meta, dict) or not isinstance(ctxs, list):
+        return None
+    universe = meta.get("universe")
+    if not isinstance(universe, list) or len(universe) != len(ctxs):
+        return None
+    out: dict[str, HlAssetCtx] = {}
+    for item, ctx in zip(universe, ctxs):
+        if not isinstance(item, dict) or not isinstance(ctx, dict):
+            continue
+        name = str(item.get("name") or "").strip()
+        if not name or ":" in name or item.get("isDelisted") is True:
+            continue
+        try:
+            oi = float(ctx["openInterest"])
+            px = float(ctx["oraclePx"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not (math.isfinite(oi) and oi > 0.0 and math.isfinite(px) and px > 0.0):
+            continue
+        funding: float | None = None
+        if ctx.get("funding") is not None:
+            try:
+                fv = float(ctx["funding"])
+                if math.isfinite(fv):
+                    funding = fv
+            except (TypeError, ValueError):
+                funding = None
+        day_vlm: float | None = None
+        if ctx.get("dayNtlVlm") is not None:
+            try:
+                vv = float(ctx["dayNtlVlm"])
+                if math.isfinite(vv) and vv > 0.0:
+                    day_vlm = vv
+            except (TypeError, ValueError):
+                day_vlm = None
+        out[name] = HlAssetCtx(
+            name=name,
+            open_interest=oi,
+            oracle_px=px,
+            funding=funding,
+            day_ntl_vlm=day_vlm,
+        )
+    return out
+
+
+def fetch_hl_ctx(
+    *,
+    client: httpx.Client | None = None,
+    sleep=None,
+    now: datetime | None = None,
+    deadline: float | None = None,
+    monotonic: Callable[[], float] | None = None,
+    notes: list[str] | None = None,
+) -> dict[str, HlAssetCtx] | None:
+    payload = _fetch_json(
+        source_id=HL_SOURCE_ID,
+        url=HL_INFO_URL,
+        ledger_key=HL_KEY,
+        weight=HL_META_WEIGHT,
+        method="POST",
+        json_body={"type": "metaAndAssetCtxs"},
+        client=client,
+        sleep=sleep,
+        now=now,
+        deadline=deadline,
+        monotonic=monotonic,
+        notes=notes,
+    )
+    if payload is None:
+        return None
+    return parse_hl_meta_and_ctxs(payload)

@@ -6,10 +6,11 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+import time
 
 import httpx
 
-from api.data.attention import perp_fetch, perp_symbols, store, web_evidence
+from api.data.attention import perp_fetch, perp_symbols, source_halt, store, web_evidence
 
 STORE_OI_BINANCE = "perp_oi_binance"
 STORE_FUNDING_BINANCE = "funding_binance"
@@ -21,6 +22,8 @@ STORE_HL_VOLUME_CTX = "hl_volume_ctx"
 
 SEED_LIMIT = 30
 DAILY_LIMIT = 2
+PERP_OI_TIME_BUDGET_S = 300
+_VALID_STOPPED = frozenset({"none", "http-418", "http-429", "budget"})
 
 
 @dataclass(frozen=True)
@@ -200,3 +203,171 @@ def collect_binance(
             break
 
     return VenueResult(written=written, eligible=eligible, context=context, na=na, stopped=stopped)
+
+
+def collect_hyperliquid(
+    symbols: Iterable[str],
+    today: date,
+    now: datetime,
+    *,
+    client: httpx.Client | None = None,
+    sleep=None,
+    deadline: float | None = None,
+    monotonic: Callable[[], float] | None = None,
+    universe_counts: Mapping[str, int] | None = None,
+    notes: list[str] | None = None,
+) -> VenueResult:
+    """Collect Hyperliquid perp OI, funding, and volume context in a single POST."""
+    yesterday = today - timedelta(days=1)
+    now_iso = now.astimezone(timezone.utc).isoformat()
+    uniq = _unique_symbols(symbols, universe_counts)
+
+    try:
+        ctxs = perp_fetch.fetch_hl_ctx(
+            client=client,
+            sleep=sleep,
+            now=now,
+            deadline=deadline,
+            monotonic=monotonic,
+            notes=notes,
+        )
+    except perp_fetch.SourceStopped as exc:
+        return VenueResult(written=0, eligible=0, context=0, na=0, stopped=exc.reason)
+
+    if ctxs is None:
+        return VenueResult(written=0, eligible=0, context=0, na=0, stopped="none")
+
+    names = list(ctxs.keys())
+    written = 0
+    eligible = 0
+    context = 0
+    na = 0
+
+    for sym in uniq:
+        resolved = perp_symbols.resolve(sym, "hyperliquid", names)
+        if resolved is None:
+            na += 1
+            continue
+        eligible += 1
+        ctx = ctxs[resolved.native]
+        usd_oi = ctx.open_interest * ctx.oracle_px
+        base_oi = ctx.open_interest * resolved.scale
+
+        written += web_evidence.commit_points(
+            STORE_OI_HYPERLIQUID,
+            sym,
+            [
+                (
+                    yesterday,
+                    usd_oi,
+                    False,
+                    "hyperliquid",
+                    {"window_end_utc": now_iso, "base_oi": base_oi, "scale": resolved.scale},
+                )
+            ],
+            now=now,
+            method="hl-meta-and-ctxs",
+            positive=True,
+        )
+
+        if ctx.funding is not None:
+            context += web_evidence.commit_points(
+                STORE_FUNDING_HYPERLIQUID,
+                sym,
+                [(yesterday, ctx.funding, False, "hyperliquid", {"window_end_utc": now_iso})],
+                now=now,
+                method="hl-meta-and-ctxs",
+                signed=True,
+            )
+
+        if ctx.day_ntl_vlm is not None:
+            context += web_evidence.commit_points(
+                STORE_HL_VOLUME_CTX,
+                sym,
+                [(yesterday, ctx.day_ntl_vlm, False, "hyperliquid", {"window_end_utc": now_iso})],
+                now=now,
+                method="hl-meta-and-ctxs",
+                positive=True,
+            )
+
+    return VenueResult(written=written, eligible=eligible, context=context, na=na, stopped="none")
+
+
+def _norm_stopped(reason: str) -> str:
+    return reason if reason in _VALID_STOPPED else "budget"
+
+
+def run(
+    symbols: Iterable[str],
+    client: httpx.Client | None,
+    today: date,
+    sleep,
+    *,
+    now: datetime | None = None,
+    monotonic: Callable[[], float] | None = None,
+    universe_counts: Mapping[str, int] | None = None,
+    budget_s: float = PERP_OI_TIME_BUDGET_S,
+) -> str:
+    """Run Binance and Hyperliquid perp OI collectors and return a fixed-token summary line."""
+    now_dt = now or datetime(today.year, today.month, today.day, 7, 30, tzinfo=timezone.utc)
+    halted, halt_reason = source_halt.is_halted("perp_oi", now=now_dt)
+    if halted:
+        tok = halt_reason if halt_reason in _VALID_STOPPED else "none"
+        return f"skipped binance=0/0 hl=0/0 context=0 na=0 stopped={tok}"
+
+    clock = monotonic or time.monotonic
+    deadline = clock() + float(budget_s)
+    sym_list = list(symbols)
+
+    bn_ok = True
+    try:
+        bn = collect_binance(
+            sym_list,
+            today,
+            now_dt,
+            client=client,
+            sleep=sleep,
+            deadline=deadline,
+            monotonic=clock,
+            universe_counts=universe_counts,
+        )
+    except Exception:
+        bn_ok = False
+        bn = VenueResult(0, 0, 0, 0, "none")
+
+    hl_ok = True
+    try:
+        # Hyperliquid is a single POST; always attempt it even if Binance hit its loop budget.
+        hl = collect_hyperliquid(
+            sym_list,
+            today,
+            now_dt,
+            client=client,
+            sleep=sleep,
+            deadline=None,
+            monotonic=clock,
+            universe_counts=universe_counts,
+        )
+    except Exception:
+        hl_ok = False
+        hl = VenueResult(0, 0, 0, 0, "none")
+
+    stopped = "none"
+    if bn.stopped != "none":
+        stopped = _norm_stopped(bn.stopped)
+    elif hl.stopped != "none":
+        stopped = _norm_stopped(hl.stopped)
+
+    if not bn_ok and not hl_ok:
+        status = "unavailable"
+    elif stopped != "none" or not bn_ok or not hl_ok:
+        status = "partial"
+    else:
+        status = "ok"
+
+    total_ctx = bn.context + hl.context
+    total_na = min(bn.na, hl.na) if (bn.eligible or bn.na) and (hl.eligible or hl.na) else (bn.na + hl.na)
+    return (
+        f"{status} binance={bn.written}/{bn.eligible} hl={hl.written}/{hl.eligible} "
+        f"context={total_ctx} na={total_na} stopped={stopped}"
+    )
