@@ -129,9 +129,13 @@ API_ROOT = ATTENTION.parents[1]
 
 
 def _production_sources():
+    # The project's own code only: `api/.venv` sits under API_ROOT and third-party packages (execnet ships a
+    # `gateway_base.py`) are not production sources of this repo.
     for path in API_ROOT.rglob("*.py"):
-        if "tests" not in path.relative_to(API_ROOT).parts:
-            yield path, path.read_text(encoding="utf-8")
+        parts = path.relative_to(API_ROOT).parts
+        if "tests" in parts or "site-packages" in parts or any(p.startswith(".") for p in parts[:-1]):
+            continue
+        yield path, path.read_text(encoding="utf-8")
 
 
 def test_relay_and_selftest_have_no_logging_fixture_or_tls_bypass():

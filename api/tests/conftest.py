@@ -26,6 +26,22 @@ import pytest
 from api.data import cache
 
 
+def pytest_xdist_auto_num_workers(config):
+    """How many workers `-n auto` (set in api/pyproject.toml addopts) starts.
+
+    CI uses every core it has. Anywhere else the default is half the logical cores, because the owner's PC also
+    serves the live site and its collectors and a test run must not starve them. `PYTEST_XDIST_AUTO_NUM_WORKERS`
+    overrides both, and `-n 0` runs the suite in this one process (use it with `pdb` or to profile one test).
+    """
+    override = os.environ.get("PYTEST_XDIST_AUTO_NUM_WORKERS", "").strip()
+    if override.isdigit():
+        return int(override)
+    cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+    if os.environ.get("CI", "").lower() == "true":
+        return cpus
+    return max(1, cpus // 2)
+
+
 @pytest.fixture(autouse=True)
 def _clear_telegram_env(monkeypatch):
     """Ensure ambient Telegram/LLM credentials and the narrative-bot gate never leak into automated tests."""
