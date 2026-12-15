@@ -132,12 +132,24 @@ class UniverseResponse(BaseModel):
     parity: Parity
 
 
+class HeadlineCount(BaseModel):
+    """The shell's one-line headline count (UI spec 4.1, PT-UI-2a D-P2-7): items stored in the window
+    `(window_start, window_end]` (by `first_seen_at`, every lane, round-ups included) and how many of the approved
+    headline lanes had a successful run in it. A failure is a named state with no value, never 0."""
+    stored: Sourced[int]
+    window_start: str
+    window_end: str
+    lanes_collected: int
+    lanes_approved: int
+
+
 class SectionResponse(BaseModel):
     generated_at: str
     sources: list[SourceStatus]
     universe_as_of: Sourced[str]
     eligible_count: Sourced[int]
     identity_status: Literal["proposed", "reviewed"]
+    headlines_24h: HeadlineCount
 
 
 class IdentityMarket(BaseModel):

@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 
 from api.analytics.attention.discovery import eligible_discovery_symbols
-from api.analytics.pair_trading import coin_list
+from api.analytics.pair_trading import coin_list, headlines
 from api.data.pair_trading import identity, sources
 from api.data.pair_trading import universe as universe_data
 from api.models.pair_trading.common import Provenance, SourceStatus, Sourced
@@ -193,7 +193,8 @@ def build_section(today: date, now: datetime) -> SectionResponse:
     ctx = _context(today)
     statuses = _statuses(ctx, now)
     return SectionResponse(generated_at=_iso(now), sources=statuses, universe_as_of=_as_of(ctx),
-                           eligible_count=_eligible_count(ctx), identity_status=ctx.reg.status)
+                           eligible_count=_eligible_count(ctx), identity_status=ctx.reg.status,
+                           headlines_24h=headlines.stored_count(now))
 
 
 def _identity_market(ctx: _Ctx, coin_id: str | None, m: Market) -> IdentityMarket:

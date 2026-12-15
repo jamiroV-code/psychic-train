@@ -113,6 +113,28 @@ def get(item_id: str) -> dict | None:
     return next((i for p in _month_files() for i in _items(p) if i.get("id") == item_id), None)
 
 
+def _months(since: datetime, until: datetime) -> list[str]:
+    """The `YYYY-MM` months from `since` to `until`, both included."""
+    out, y, m = [], since.year, since.month
+    while (y, m) <= (until.year, until.month):
+        out.append(f"{y:04d}-{m:02d}")
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+def count_first_seen(since: str, until: str) -> int:
+    """Stored items (every lane, round-ups included) whose `first_seen_at` lies in `(since, until]`. Opens only the
+    month files the window touches: items are filed by their `first_seen_at` month."""
+    lo, hi = _t(since), _t(until)
+    n = 0
+    for month in _months(lo, hi):
+        for it in _items(root() / f"items-{month}.json"):
+            seen = it.get("first_seen_at")
+            if isinstance(seen, str) and lo < _t(seen) <= hi:
+                n += 1
+    return n
+
+
 def write_tagging_state(rules_hash: str, collectable: dict[str, bool]) -> None:
     _write_json({"rules_hash": rules_hash, "collectable": collectable}, root() / "tagging_state.json")
 
