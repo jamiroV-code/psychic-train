@@ -5,6 +5,7 @@ import { CoinDetail } from "@/components/pair-trading/coin/CoinDetail";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { useScreen } from "@/components/pair-trading/screen/ScreenProvider";
 import { ColumnGroupChips, useColumnGroup } from "@/components/pair-trading/screen/ColumnGroupChips";
+import { useScreenEvents } from "@/components/pair-trading/screen/ScreenEventsProvider";
 import {
   ScreenTableLinkProvider, SparkCell, screenColumns, sparkDomain, sparkHeader, type Column, type TableCtx,
 } from "@/components/pair-trading/screen/ScreenColumns";
@@ -28,7 +29,6 @@ const LEG_ON = {
   long: { background: PT_INK.long, borderColor: PT_INK.long, color: PT_ON_INK, fontWeight: 600 },
   short: { background: PT_INK.short, borderColor: PT_INK.short, color: PT_ON_INK, fontWeight: 600 },
 } as const;
-const NO_EVENTS = { data: null, error: null, loading: false };
 
 function inFilter(coin: UniverseCoin, narr: string[]): boolean {
   if (narr.length === 0) return true;
@@ -113,6 +113,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const coMove = useCoMove();
+  const events = useScreenEvents(screenState !== null && group === "4");   // group 4 only (UI spec 5.3)
   const cmData = coMove?.data ?? null;
   const cmBySymbol = useMemo(() => new Map((cmData?.rows ?? []).map((r) => [r.symbol, r])), [cmData]);
   const cmCols = useMemo(() => (cmData ? cmColumns(cmData, selection.long ?? selection.short) : []),
@@ -120,11 +121,12 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
   const columns = useMemo<Column[]>(() => {
     if (!data) return [];
     const ctx: TableCtx = {
-      universe: data, screen: screenState, cmCols, events: NO_EVENTS,
+      universe: data, screen: screenState, cmCols,
+      events: { data: events.data, error: events.error, loading: events.loading },
       cm: coMove ? { data: cmData, error: coMove.error } : null,
     };
     return screenColumns(ctx);
-  }, [data, screenState, cmCols, coMove, cmData]);
+  }, [data, screenState, cmCols, coMove, cmData, events.data, events.error, events.loading]);
   const domain = useMemo(() => sparkDomain(screenState?.data ?? null), [screenState?.data]);
 
   const filter = useMemo(() => narrativeFilter(data, selection.narr), [data, selection.narr]);
@@ -229,6 +231,17 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
         <BlockFailed block="Co-movement" error={coMove.error} at={coMove.failedAt ?? Date.now()} onRetry={coMove.reload}
                      shownLoadedAt={cmData?.generated_at ?? null} testId="pt-cm-list-error" />
       ))}
+      {group === "4" && events.error && (
+        <BlockFailed block="Events and supply" error={events.error} at={events.failedAt ?? Date.now()} onRetry={events.retry}
+                     shownLoadedAt={events.data?.generated_at ?? null} testId="pt-ev-error" />
+      )}
+      {group === "4" && events.data?.headlines_reason === "headlines_not_retained" && (
+        <p data-testid="pt-ev-retention" className="pt-meta" role="note">
+          {events.data.counted_from
+            ? `Headlines before ${formatWhen(events.data.counted_from)} are not retained: the counts start there, after the anchor (headlines_not_retained).`
+            : "No headline of this window is retained (headlines_not_retained)."}
+        </p>
+      )}
       {(brushed || picked) && (
         <p data-testid="pt-brush-note" className="pt-meta">
           Showing the {inBrush.length} coins inside the brushed rectangle.{" "}
