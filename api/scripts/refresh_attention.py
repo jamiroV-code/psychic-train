@@ -997,17 +997,45 @@ def _run_dex_activity(symbols, client, today, sleep) -> str:
         return f"unavailable {type(exc).__name__}"
 
 
+def _run_telegram_channels(symbols, client, today, sleep) -> str:
+    """P1b: Telegram public channel preview collector. Fixed-token status only."""
+    from api.data.attention import telegram_channels
+    from api.scripts import social_gate
+    enabled, reason = social_gate.source_enabled("attention_telegram_channels")
+    if not enabled:
+        return f"skipped {reason}"
+    try:
+        return telegram_channels.run(symbols, client, today, sleep, universe_counts=_universe_counts())
+    except Exception as exc:
+        return f"unavailable {type(exc).__name__}"
+
+
+def _run_news_gov(symbols, client, today, sleep) -> str:
+    """P1b: RSS/newsletters, Discourse forums, and HN Algolia collector. Fixed-token status only."""
+    from api.data.attention import news_gov
+    from api.scripts import social_gate
+    enabled, reason = social_gate.source_enabled("attention_news_gov")
+    if not enabled:
+        return f"skipped {reason}"
+    try:
+        return news_gov.run(symbols, client, today, sleep, universe_counts=_universe_counts())
+    except Exception as exc:
+        return f"unavailable {type(exc).__name__}"
+
+
 RUNNERS = {"universe": _run_universe, "wikipedia": _run_wikipedia, "coingecko": _run_coingecko,
            "exchange_volume": _run_exchange_volume, "hyperliquid_volume": _run_hyperliquid_volume,
            "trends": _run_trends, "reddit": _run_reddit, "xsearch": _run_xsearch,
            "categories": _run_categories, "signals": _run_signals, "ledger": _run_ledger, "classify": _run_classify,
            "resolve_wiki": _run_resolve_wiki, "resolve_trends": _run_resolve_trends,
            "venue_lists": _run_venue_lists, "enrichment": _run_enrichment, "pit": _run_pit,
-           "close_archive": _run_close_archive, "perp_oi": _run_perp_oi, "dex_activity": _run_dex_activity}
+           "close_archive": _run_close_archive, "perp_oi": _run_perp_oi, "dex_activity": _run_dex_activity,
+           "telegram_channels": _run_telegram_channels, "news_gov": _run_news_gov}
 # T223/Slice B: onboarding steps print one fixed-token line each and never decide the exit code.
 ONBOARDING_STEPS = ("ledger", "classify", "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit",
-                    "close_archive", "perp_oi", "dex_activity")
-NO_COINGECKO_STEPS = ("ledger", "venue_lists", "pit", "close_archive", "perp_oi", "dex_activity")
+                    "close_archive", "perp_oi", "dex_activity", "telegram_channels", "news_gov")
+NO_COINGECKO_STEPS = ("ledger", "venue_lists", "pit", "close_archive", "perp_oi", "dex_activity",
+                      "telegram_channels", "news_gov")
 
 
 def _snapshot_signals(run, symbols, client, today, sleep) -> None:
