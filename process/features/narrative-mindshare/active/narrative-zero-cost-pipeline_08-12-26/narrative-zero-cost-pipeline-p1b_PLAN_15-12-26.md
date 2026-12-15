@@ -384,6 +384,8 @@ Full suite: one `PYT api -q` run at step 55 (timeout 45 minutes).
 | OQ-P1b-2 | The readers start only when your approved list has at least 30 Telegram channels, 10 news feeds and 8 forums (the first proposal has 37, 38 and 15). If the list later drops below that, the reader stops and tells you once a week. Accept? | Yes. Below that, the data of a coin would rest on too few voices |
 | OQ-P1b-3 | When you approve the list cards in Telegram, each line shows which site's terms apply. Do you accept that approving a card means you read those terms, and that the four terms records are then switched to approved in one change you review? | Yes |
 
+**Owner answers (15-12-26, 07:00 UTC):** OQ-P1b-1, OQ-P1b-2 and OQ-P1b-3 all accepted as recommended (decision card). Build them as written.
+
 Plain fact for the owner (not a question): the list approval cards apply only when the LLM onboarding bot mode is `live`. In `live`, coin, pair and definition cards also apply for real, so check that you accept that before you switch on (switch-on step 2).
 
 ## Validate Contract
