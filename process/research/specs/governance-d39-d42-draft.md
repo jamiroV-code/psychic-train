@@ -379,6 +379,25 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
 - **Touches:** ops spec (j), a1, a2, d6, d7, e1, g3, i1 to i5; Step 11 a1, a6 and Hard Exit Gate L14; D-42 item 4 wording.
 - **Supersedes:** `process/general-plans/active/external-heartbeat_10-12-26/` (Windows drafts on `main`).
 
+## D-46 Scheduled research agent and capped paid LLM spend (DRAFT, owner to approve; specified in `step-08a-research-agent-spec.md` r1.1)
+
+- **Decision (draft):** the Step 8 proposer may also run as a scheduled, budget-capped research agent
+  (`mysite-research-agent`, Step 8A) on the Linux production laptop. It proposes only: Zone 1 only, no lake access,
+  no Zone-2/3 outcome, no third-party names in prompts; Zone-2 validations and Zone-3 unlocks stay owner-run, with a
+  fixed Zone-2 budget per zone plan. Paid LLM use is allowed for research only, through `llm_client.py` with
+  Anthropic (`api.anthropic.com`) as a third provider host, under a hard local dollar cap in an owner file (default
+  5 USD a month, maximum 25). Narrative onboarding stays on free providers.
+- **Why:** owner, 15-12-26: research upload "Autonomous Quant AI Agent Design" and "as cheap as possible, this is the
+  only thing I will pay for besides the server laptop, don't overdo it".
+- **Supersedes:** the 0 USD rule for research LLM calls only; D-41's alternative "paid provider (rejected: D-38)" for
+  research; Step 8 non-goals "scheduled or unattended proposer runs" and "Cloudflare or a paid provider for
+  discovery" (lifted for Step 8A only).
+- **Touches:** D-41 (scheduled mode, Anthropic host), Step 7 check 4 (one non-TTY `zone1` caller, placebo ledger),
+  Step 8 (initiator `research_agent`, schema 6, gate item), ops spec (unit, user, env file, AGENT profile).
+- **Must not be weakened:** D-2, D-31, D-38, D-40, D-42; the worker's network ban; the zone firewall; owner-only
+  Zone-2/3 actions; the single provider-host home.
+- **Status:** draft, owner to approve before Step 8A PLAN.
+
 ## Narrative sync log (14-12-26)
 
 Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de466750). Slice A = PR #289, merge commit 91eb1ed5 (pre-slice-A parent 5c391563). Slice B (branch `claude/narrative-onboarding-followup-b`, PLAN-B 13-12-26) is planned, not built, so class 3 rows describe the plan and must be rechecked after it merges. Class: 1 resolved by slice A, 2 unchanged by slice A and still pending Pair Trading or slice B, 3 affected by slice B, 4 real conflict or needed spec change. Summary and recheck list: `quant-platform-step1_09-12-26/narrative-sync_14-12-26.md`. The status line is unchanged.
