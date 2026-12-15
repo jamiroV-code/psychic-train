@@ -1,7 +1,7 @@
 ---
 name: PT-UI-2b2_PLAN_15-12-26
 description: "PT-UI-2b2 of the Pair Trading UI upgrade: the Screen table itself, web only. One Screen deck line and the chart within UI-59's 400 px, the coin table with two pinned columns and four column groups (keys 1 to 4 and chips, `pt_cols`), `RangeTrack` cells from 2b1's `distribution` blocks, the since-anchor sparkline, group 4 from `GET /screen/events`, the scatter panel with two-way brushing, the coin-table copy (Long and Short words, one registry line per venue), and the Conditions dot strips from `cross_section`. Exit UI-11, UI-13, UI-15, UI-16, UI-59 (Screen half), UI-63, UI-56 (Screen blocks), UI-62 (new plot stages) and P2b2-1 to P2b2-12."
-status: draft (owner decisions pending)
+status: accepted 15-12-26 (owner card "Accept all nine")
 created: 15-12-26
 ---
 
@@ -34,7 +34,7 @@ Each step: its failing tests first, then the code, then only the tests that step
 
 ## Entry gate (to EXECUTE)
 
-- Owner accepts D-P2b2-1 to D-P2b2-9 (or changes them).
+- Owner accepts D-P2b2-1 to D-P2b2-9: done 15-12-26.
 - Branch `claude/pt-ui-2b2-screen-table` exists on origin: `main` (`a390763`) plus one commit with this PLAN and its REF.
 - Step 0 rows R1 to R6 recorded in the report.
 
@@ -138,7 +138,7 @@ E2E failures are compared with R1's baseline by name; a new failure is a blocker
 |---|---|---|
 | PLAN | done 15-12-26 | this file |
 | PVL | done 15-12-26 | section "PVL" |
-| Owner decisions D-P2b2-1 to D-P2b2-9 | pending | planner thread |
+| Owner decisions D-P2b2-1 to D-P2b2-9 | accepted 15-12-26 | owner card "Accept all nine", 10:28 UTC |
 | Step 0 | not started | |
 | Steps 1 to 9 | not started | |
 | Review | not started | |
