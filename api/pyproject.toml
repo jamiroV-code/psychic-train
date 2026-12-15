@@ -25,6 +25,7 @@ dependencies = [
 dev = [
     "pytest>=8.3",
     "hypothesis==6.173.2",
+    "pytest-xdist==3.8.0",
 ]
 # W8d2 (SPEC rules 17-20, AC41, AC53): the X reader. Never installed by default or in CI; the owner's 24/7 host
 # installs it with `uv sync --project api --frozen --group xreader`. twscrape is pinned by its full commit (the
@@ -53,10 +54,13 @@ testpaths = ["tests"]
 pythonpath = [".."]
 # RFC-005: opt-in real-network gate. Deselected by default; run explicitly
 # with `-m integration`.
+# Parallel by default (pytest-xdist): `-n auto` sizes itself in api/tests/conftest.py (every core on CI, half
+# elsewhere; PYTEST_XDIST_AUTO_NUM_WORKERS overrides). `--dist worksteal` rebalances the long Hypothesis and
+# subprocess tests across idle workers. Pass `-n 0` for a single-process run (pdb, profiling one test).
 markers = [
     "integration: hits the real exchange over the network (deselected by default)",
 ]
-addopts = "-m 'not integration'"
+addopts = "-m 'not integration' -n auto --dist worksteal"
 
 [build-system]
 requires = ["hatchling"]
