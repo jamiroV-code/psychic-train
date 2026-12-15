@@ -23,7 +23,8 @@ CASES = {
 
 
 def reference(values):
-    s = pd.Series([v for v in values if v is not None], dtype="float64").replace([math.inf, -math.inf], math.nan).dropna()
+    s = pd.Series([v for v in values if v is not None], dtype="float64")
+    s = s.replace([math.inf, -math.inf], math.nan).dropna()
     q = s.quantile([0.25, 0.5, 0.75], interpolation="linear")
     return dict(min=float(s.min()), q25=float(q.iloc[0]), median=float(q.iloc[1]), q75=float(q.iloc[2]),
                 max=float(s.max()), n=int(s.count()))

@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from api.models.pair_trading.common import Coverage, SourceStatus, Sourced, ValueState
+from api.models.pair_trading.common import Coverage, Distribution, SourceStatus, Sourced, ValueState
 
 
 class AnchorOut(BaseModel):
@@ -68,6 +68,7 @@ class ScreenResponse(BaseModel):
     unavailable_by_state: dict[str, int]
     universe_as_of: str | None
     btc_series: str = "btc-reference"
+    distribution: dict[str, Distribution]                # PT-UI-2b1 D-P2b-3: key `change` (ok, no BTC, no own-start)
 
 
 # --- co-movement with BTC (Phase 03 Step CM6; REF 17.4; CR-CM-1) ---------------------------------------------------
@@ -125,6 +126,7 @@ class CoMoveResponse(BaseModel):
     coverage: Coverage
     history_times: list[str]
     universe_as_of: str | None
+    distribution: dict[str, Distribution]                # PT-UI-2b1 D-P2b-3: one key per numeric column
 
 
 class CoMoveGridCell(BaseModel):

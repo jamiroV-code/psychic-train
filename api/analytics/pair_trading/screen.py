@@ -31,6 +31,7 @@ import pandas as pd
 from api.analytics.attention import narratives
 from api.analytics.pair_trading import anchors
 from api.analytics.pair_trading.anchors import AnchorError
+from api.analytics.pair_trading.distribution import distribution
 from api.data import cache
 from api.data.attention import llm_onboarding_overlay as ov
 from api.data.attention import universe_store
@@ -183,6 +184,7 @@ def _compute(resolved: anchors.AnchorResolved, n: int, mode: str, pu: universe_d
     late: list[OwnStartRow] = []
     by_state: dict[str, int] = {}
     covered: dict[str, int] = {}
+    changes: list[float] = []                                # D-P2b-2: ok, not BTC, not own-start
     for c in visible:
         s = read.get(c.coin_id) if c.coin_id else None
         line = _line(c, s, resolved, mode, btc, btc_key, n, step)
@@ -194,6 +196,8 @@ def _compute(resolved: anchors.AnchorResolved, n: int, mode: str, pu: universe_d
                 late.append(OwnStartRow(**row.model_dump(), own_start_date=line.own_start.date))
             else:
                 same.append(row)
+                if line.state == "ok" and not line.is_btc_reference:
+                    changes.append(row.change.value)
         else:
             by_state[line.state] = by_state.get(line.state, 0) + 1
     drawn = len(same) + len(late)
@@ -205,7 +209,7 @@ def _compute(resolved: anchors.AnchorResolved, n: int, mode: str, pu: universe_d
         anchor_resolved=AnchorOut(instant=_iso(a), kind=resolved.kind, requested=resolved.requested,
                                   rounded=resolved.rounded, tf=resolved.tf),
         tf=resolved.tf, mode=mode, times=times, lines=lines, list_=same, own_start_list=late, coverage=cov,
-        unavailable_by_state=by_state, universe_as_of=pu.as_of)
+        unavailable_by_state=by_state, universe_as_of=pu.as_of, distribution={"change": distribution(changes)})
 
 
 def _line(c, s: bar_store.UsdBarSeries | None, resolved, mode, btc, btc_key, n, step) -> ScreenLine:

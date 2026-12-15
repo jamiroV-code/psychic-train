@@ -21,6 +21,7 @@ import pandas as pd
 
 from api.analytics.pair_trading import anchors, coin_list
 from api.analytics.pair_trading.anchors import AnchorError
+from api.analytics.pair_trading.distribution import distribution
 from api.analytics.pair_trading.screen import BTC_SERIES, cached, narrative_filter
 from api.data import cache
 from api.data.pair_trading import bar_store, identity, sources
@@ -369,7 +370,27 @@ def _compute(tf, window, pu, shown, with_symbol, now) -> CoMoveResponse:
     return CoMoveResponse(
         generated_at=_iso(now), sources=sources.status_rows(total=total, covered=covered, now=now, rows=rows),
         tf=tf, window=window, coverage_rule=COVERAGE_RULE, reference=reference, with_leg=with_symbol,
-        rows=out_rows, coverage=cov, history_times=[_iso(t) for t in hist_times], universe_as_of=pu.as_of)
+        rows=out_rows, coverage=cov, history_times=[_iso(t) for t in hist_times], universe_as_of=pu.as_of,
+        distribution=_distributions(out_rows, with_symbol))
+
+
+DIST_CORR = ("corr_btc", "corr_btc_7d", "corr_btc_90d")
+DIST_NUM = ("corr_btc_change_vs_90d", "beta_btc", "residual_vol_per_day", "ratio_vol_per_day")
+
+
+def _distributions(out_rows: list[CoMoveRow], with_symbol: str | None) -> dict:
+    """PT-UI-2b1 D-P2b-2/3: one cross-section per numeric column over the response's rows, `ok` values only, never the
+    BTC reference row; `corr_with_leg` (only with a leg) never the leg's own row. Correlations over `r`."""
+    rows = [r for r in out_rows if not r.is_btc_reference]
+
+    def ok(v):
+        return v is not None and v.state == "ok"
+    out = {k: distribution(getattr(r, k).value.r for r in rows if ok(getattr(r, k))) for k in DIST_CORR}
+    out |= {k: distribution(getattr(r, k).value for r in rows if ok(getattr(r, k))) for k in DIST_NUM}
+    if with_symbol is not None:
+        out["corr_with_leg"] = distribution(r.corr_with_leg.value.r for r in rows
+                                            if r.symbol != with_symbol and ok(r.corr_with_leg))
+    return out
 
 
 def build_co_movement_grid(symbol: str, now: datetime, *,
