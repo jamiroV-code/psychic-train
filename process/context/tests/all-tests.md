@@ -414,6 +414,15 @@ All new P0 tests call `deny_network(` and use `httpx.MockTransport` where HTTP i
 - **Close Archive (`close_1d`) & Guards:** `test_close_archive.py`, `test_close_fetch.py`, `test_refresh_attention_close_archive.py`, `test_p0_guards.py`.
 - **Baseline Compare Procedure:** Save out-of-tree JUnit XML before edits (`--junitxml=$env:P0_BASELINE_DIR\api.xml`), run post-edit `--junitxml=$env:P0_BASELINE_DIR\after.xml`, and verify `baseline_compare.py` exits `0` with no new failing IDs and no file pass-count drops.
 
+## Zero-cost narrative pipeline P1a tests (15-12-26)
+
+All new P1a tests call `deny_network(` and use `httpx.MockTransport` where HTTP is exercised:
+- **Registration, Budget & Halt:** `test_p1a_probe_scripts.py`, `test_p1a_registration.py`, `api/tests/pair_trading/test_p1a_source_rows.py`, `test_p1a_extra_keys.py`, `api/tests/pair_trading/test_p1a_budget_rows.py`, `test_source_halt.py`, `test_http_retry.py` (POST).
+- **Perp OI & Hyperliquid:** `test_perp_symbols.py`, `test_perp_fetch.py`, `test_perp_oi_binance.py`, `test_hl_ctx.py` (incl. `registry.rolling_points` 30-day read-back), `test_perp_oi_run.py`.
+- **DEX Activity & Contracts Bootstrap:** `test_dex_pools.py`, `test_dex_fetch.py`, `test_dex_activity_run.py`, `test_dex_contracts.py`, `test_dex_contracts_card.py`.
+- **Switches, Launcher, Panel & Guards:** `api/tests/data/test_p1a_dataset_specs.py`, `api/tests/scripts/test_attention_source_gate.py`, `api/tests/scripts/test_refresh_attention_p1a.py`, `api/tests/deploy/test_attention_refresh_deploy_shape.py`, `api/tests/analytics/attention/test_sources_p1a.py`, `api/tests/tooling_guards/test_p1a_guards.py`.
+- **Owner-only live probes (never run by agents or CI):** `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/p05_dexscreener_probe.py` and `p06_futures_probe.py`.
+
 ## Update Triggers
 
 Update this file when:
