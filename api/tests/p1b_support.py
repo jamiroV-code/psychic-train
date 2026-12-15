@@ -22,6 +22,9 @@ class FakeClock:
         self._now = float(start)
         self.slept: list[float] = []
 
+    def __call__(self) -> float:
+        return self._now
+
     def time(self) -> float:
         return self._now
 

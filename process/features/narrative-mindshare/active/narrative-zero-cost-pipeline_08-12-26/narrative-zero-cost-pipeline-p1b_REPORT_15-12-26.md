@@ -4,7 +4,7 @@
 `narrative-zero-cost-pipeline-p1b` (P1b: keyless voice sources — Telegram public channel previews & `news_gov` RSS/Discourse/HN, collect and register only; no scoring change, no `discovery.json` edit)
 
 ## 2. Outcome
-`partial` (WP2 complete)
+`partial` (WP3 complete)
 
 ## 3. Summary
 - Cloned `claude/narrative-p1b-voices` into fresh workspace `C:\Users\jamir\Documents\my_site-narrative-p1b` with `core.autocrlf=input` and merged `origin/main` (`f321b62c`, PR #300 P1a + PR #301 pytest-xdist merged) cleanly at `7acd2477`.
@@ -28,23 +28,28 @@
   - `api/data/attention/{tg_parse,news_parse,voice_day}.py` (pure stdlib parsers + syndication dedupe & day aggregator)
   - `api/tests/data/attention/{test_tg_parse,test_news_parse,test_voice_day}.py` (new), `api/tests/tooling_guards/test_pc_collector_guards.py` (`PURE_MODULES`)
   - Fixed `api/tests/data/attention/fixtures/p1b/{tg_page_drift,tg_page_empty}.html` (swapped wrapper presence)
+- **WP3 (steps 26–31):**
+  - `api/data/attention/{tg_fetch,news_fetch,voice_commit}.py` (keyless fetchers + `BoundedClient` + `FeedPacer` + completeness/median/bad-streak/forwards)
+  - `api/tests/data/attention/{test_tg_fetch,test_news_fetch,test_voice_commit}.py` (new), `api/tests/p1b_support.py` (`FakeClock.__call__`)
 
 ## 5. Commits
 - Branch: `claude/narrative-p1b-voices`
 - `7acd2477` — Merge `origin/main` (`f321b62c`) into `claude/narrative-p1b-voices` (`6c34846d`)
 - `807dc843` — P1b WP0: foundation, carry-overs (WP0a/b/c), seeds, fixtures, owner probes
 - `ff3f378c` — P1b WP1: registration, extra keys, voice list overlays, source/budget rows, dataset specs, source gate (Draft PR #303 opened)
+- `1a18f5ec` — P1b WP2: pure tg_parse, news_parse, voice_day + PURE_MODULES guards
 
 ## 6. Tests run
 | Command | Result | UTC Timestamp | Commit SHA |
 |---|---|---|---|
 | WP0 gate (`test_enrichment_probe_gate`, `test_enrichment_probe`, `test_dex_contracts`, `test_refresh_attention_close_archive_snapshot`, `test_refresh_attention_close_archive`, `test_close_fetch`, `test_p1b_hygiene`, `test_dex_contracts_card`, `test_dex_activity_run`, `test_p1b_probe_scripts`, `$PARITY`) | `all passed` (`32 passed` after 1 mock-dict fix; base main PR #300 `f321b62c`) | 2026-12-15T07:37:30Z | `807dc843` |
 | WP1 gate (7 new WP1 test files + 6 pin-moved test files + `$PARITY`) | `174 passed` (after fixing `V3_SOURCES` set order & `StoreSpec.name` in `test_p1b_registration.py`) | 2026-12-15T07:43:30Z | `ff3f378c` |
-| WP2 gate (`test_pc_collector_guards`, `test_tg_parse`, `test_news_parse`, `test_voice_day`, `$PARITY`) | `100 passed` | 2026-12-15T07:49:32Z | working tree |
+| WP2 gate (`test_pc_collector_guards`, `test_tg_parse`, `test_news_parse`, `test_voice_day`, `$PARITY`) | `100 passed` | 2026-12-15T07:49:32Z | `1a18f5ec` |
+| WP3 gate (`test_voice_commit`, `test_tg_fetch`, `test_news_fetch`, `$PARITY`) | `81 passed` | 2026-12-15T07:56:35Z | working tree |
 
 ## 7. Tests NOT run
 - Owner-only live probes `p02_telegram_probe.py` and `p11_news_probe.py`: never run by agents or CI.
-- WP3–WP7 tests: not yet implemented.
+- WP4–WP7 tests: not yet implemented.
 
 ## 8. Deviations
 - None yet.
