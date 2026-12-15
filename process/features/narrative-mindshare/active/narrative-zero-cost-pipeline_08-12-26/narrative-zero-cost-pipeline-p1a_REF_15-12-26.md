@@ -3,7 +3,7 @@ You are a WORKER (direct lane): do not orchestrate or spawn sessions; load only 
 
 Agent: Gemini (as for P0). AGENTS.md's role block and owner permissions bind you; its Claude-only items do not apply.
 
-Workspace: your own clone or worktree of jamiroV-code/psychic-train on the task branch.
+Same session as P0: start only after P0 is done (PR #297 merged, CI green on the merge SHA). This envelope replaces the P0 one; P0 files and instructions no longer apply. Workspace: a NEW worktree `~/Documents/my_site-narrative-p1a` on the task branch; never reuse the P0 folder.
 - Run only git, gh, the plan's test commands and the pre-merge commands. Never run the bot, a refresh script, the launcher, a scheduled task, the probe scripts, or anything that calls a provider.
 - For gh, pass -R jamiroV-code/psychic-train. If you cannot push or open the PR, stop and report.
 - Run `grep`/`wc`/`sed` commands in Git Bash.
@@ -37,10 +37,7 @@ Forbidden:
 - CLAUDE.md, AGENTS.md, process/MASTER-PLAN.md, process/context/current-state.md.
 - Every other task-folder file.
 
-Branch: claude/narrative-p1a-market (on origin, carrying the plan; check it out, do not create another).
-- It is based on the P0 head. P0 is PR #297.
-- If #297 is merged when you start, first merge origin/main into this branch. Never rebase or force-push.
-- If #297 is not merged yet, build on the branch as it is, and merge origin/main after #297 merges, before step 52.
+Branch: claude/narrative-p1a-market (on origin, carries the plan; check it out, do not create another). It is based on the P0 head: first merge origin/main into it (P0 is in main). Never rebase or force-push.
 
 Read:
 1. AGENTS.md first.
