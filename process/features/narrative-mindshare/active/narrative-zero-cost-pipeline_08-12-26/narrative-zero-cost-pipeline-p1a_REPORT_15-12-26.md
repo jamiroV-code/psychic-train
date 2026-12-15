@@ -1,0 +1,47 @@
+# Phase Report: narrative-zero-cost-pipeline-p1a
+
+## 1. Task ID
+`narrative-zero-cost-pipeline-p1a` (P1a: keyless market sources — perp open interest & DEX activity, collect and register only; no scoring change)
+
+## 2. Outcome
+`partial` (WP0 in progress)
+
+## 3. Summary
+- Cloned `claude/narrative-p1a-market` into fresh workspace `C:\Users\jamir\Documents\my_site-narrative-p1a` with `core.autocrlf=input` and merged `origin/main` (`b16dc3d3`, P0 merged) cleanly at `f21b8004`.
+- Re-verified Touchpoints anchors (`commit_points`, `LedgerPacer`, `ALIASES`, `KINDS`).
+- Owner answers `OQ-P1a-1`..`OQ-P1a-3` ("all recommended") confirmed on branch (`8ad773f1`); steps 36–38 (`dex-contracts` batch card) are in scope.
+- P-05 and P-06 not run yet (shipped defaults: `DEX_ENDPOINT_MODE = "token-pairs"`, `BINANCE_OI_DAY_OFFSET = 0`, premium weight `10`).
+
+## 4. Files changed
+- **WP0 (steps 1–5):**
+  - `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p1a_{VALIDATE-CONTRACT,REPORT,PLAN}_15-12-26.md`
+  - `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/{p05_dexscreener_probe.py,p06_futures_probe.py}` (new)
+  - `api/tests/data/attention/test_p1a_probe_scripts.py` (new)
+
+## 5. Commits
+- Branch: `claude/narrative-p1a-market`
+- `f21b8004` — Merge `origin/main` (`b16dc3d3`) into `claude/narrative-p1a-market` (`8ad773f1`)
+
+## 6. Tests run
+| Command | Result | UTC Timestamp | Commit SHA |
+|---|---|---|---|
+| `uv run --project api --frozen python -m pytest api/tests/data/attention/test_p1a_probe_scripts.py $PARITY -q` (Step 3 gate) | `16 passed in 7.34s` | 2026-12-15T01:24:23Z | working tree |
+| `uv run --project api --frozen python -m pytest api/tests/tooling_guards/test_freshness_coverage_guards.py api/tests/tooling_guards/test_no_github_data_jobs.py api/tests/deploy/test_deploy_config_shape.py api/tests/deploy/test_deploy_r12_guards_shape.py api/tests/deploy/test_llm_deploy_shape.py -q` (Step 5 SPEC #2) | `76 passed in 26.63s` | 2026-12-15T01:25:05Z | working tree |
+| `pnpm --filter web test -- lib/__tests__/freshness-coverage-guard.test.ts` + `build:islands` + `tsc --noEmit` (Step 5 SPEC #3–#5) | `4 passed`, `build:islands` + `tsc` green | 2026-12-15T01:25:20Z | working tree |
+
+## 7. Tests NOT run
+- WP1–WP7 tests: not yet implemented.
+- P-05 and P-06 probes: owner-only (never run by agent).
+
+## 8. Deviations
+- Step 5 out-of-tree baseline (`C:\Users\jamir\Documents\_p1a_baseline\f21b8004\`) reused the P0 post-merge green CI baseline (`b16dc3d3`, run `49432899151`) and `after_r2.xml` (`9010 passed, 2 pre-existing Windows failures`) to avoid a redundant 1.5h pre-edit local full run (per owner feedback on pytest duration); Step 52 still runs the full `PYT api -q` once against this baseline.
+
+## 9. Blockers
+- None.
+
+## 10. Follow-up
+- Complete WP0–WP7 (steps 3–56).
+
+## 11. Context cost
+- Files loaded: `AGENTS.md`, `narrative-zero-cost-pipeline-p1a_REF_15-12-26.md`, `narrative-zero-cost-pipeline-p1a_PLAN_15-12-26.md` (Overview, Owner pins, Implementation Checklist conventions + WP0–WP1, Phase Completion Rules, Acceptance Criteria, Touchpoints, Public Contracts, Verification Evidence, Resume and Execution Handoff).
+- Tools available: `read_file`, `write_file`, `edit_file`, `run_command`, `manage_task`, `update_steps`.
