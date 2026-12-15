@@ -50,10 +50,7 @@ Read:
 
 Note every extra file you open in report heading 11.
 
-Owner question that blocks part of the work: OQ-P1a-1 (the `dex-contracts` batch card) blocks ONLY steps 36 to 38.
-- Build steps 1 to 35 and 39 to 56 without waiting.
-- If the owner has not answered by step 52, stop at `review` and ask.
-- If the owner defers it, follow the plan's defer branch: skip steps 36 to 38, mark them not applicable, keep `proposal=none`.
+Owner questions: all answered 15-12-26 ("all recommended", see the plan's Owner Questions): build steps 36 to 38 (the `dex-contracts` card); no step waits on the owner.
 
 Tests:
 - Tests first, seen red before the edit; earlier gates stay green.
