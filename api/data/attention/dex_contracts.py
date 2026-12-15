@@ -39,6 +39,7 @@ def collect_platforms(
     budget_s: float = DEX_PLATFORMS_BUDGET_S,
     cap: int = DEX_PLATFORMS_PER_RUN,
     ledger: Mapping | None = None,
+    factory: Callable[[], httpx.Client] | None = None,
     monotonic: Callable[[], float] | None = None,
 ) -> dict:
     """Fetch CoinGecko `asset_platform_id` and `platforms` for placed coins (capped per run, resumable)."""
@@ -96,15 +97,9 @@ def collect_platforms(
     sleep_fn = sleep or (lambda _: None)
 
     cg_pacer = http_retry.Pacer(probe_mod.KEYED_PAUSE)
-    own_client = client is None
-    if own_client:
-        cg_client = enrichment_probe._build_cg_client(
-            lambda: httpx.Client(timeout=15.0, headers={"User-Agent": USER_AGENT}),
-            key,
-            probe_mod.COINGECKO_KEY_HEADER,
-        )
-    else:
-        cg_client = client
+    # R-1: always build the keyed & source-gated CoinGecko client (never reuse a shared unkeyed runner client).
+    mk = factory or (lambda: httpx.Client(timeout=15.0, headers={"User-Agent": USER_AGENT}))
+    cg_client = enrichment_probe._build_cg_client(mk, key, probe_mod.COINGECKO_KEY_HEADER)
 
     fetched = 0
     stopped = False
@@ -149,8 +144,7 @@ def collect_platforms(
             }
             fetched += 1
     finally:
-        if own_client:
-            cg_client.close()
+        cg_client.close()
 
     remaining = [cid for cid, _ in todo if cid not in coins_map]
     complete = (len(remaining) == 0) and not stopped
@@ -177,7 +171,7 @@ def reference_price(
     if isinstance(enrichment_doc, Mapping):
         coins = enrichment_doc.get("coins")
         if isinstance(coins, Mapping) and coin_id and coin_id in coins:
-            raw = coins[coin_id].get("price_usd") if isinstance(coins[coin_id], Mapping) else None
+            raw = coins[coin_id].get("coingecko_usd") if isinstance(coins[coin_id], Mapping) else None
             if raw is not None:
                 try:
                     v = float(raw)
@@ -216,6 +210,7 @@ def build_proposal(
     )
 
     items: list[dict] = []
+    rejected: list[dict] = []
     unmapped = 0
 
     for coin_id, info in sorted(coins.items()):
@@ -238,6 +233,7 @@ def build_proposal(
 
         ref = reference_price(sym, today, coin_id=str(coin_id), enrichment_doc=enrichment_doc)
         if ref is None:
+            rejected.append({"symbol": sym, "chain": "", "address": "", "reason": "no_ref_price"})
             continue
 
         coin_items: list[dict] = []
@@ -248,13 +244,19 @@ def build_proposal(
             ds_chain = dex_pools.map_chain(str(cg_platform))
             if ds_chain is None:
                 unmapped += 1
+                rejected.append({"symbol": sym, "chain": str(cg_platform).strip().lower(), "address": addr, "reason": "unmapped_platform"})
                 continue
             raw_pairs = fetcher(ds_chain, [addr])
             if not raw_pairs:
+                rejected.append({"symbol": sym, "chain": str(cg_platform).strip().lower(), "address": addr, "reason": "no_pool"})
                 continue
             qpools = dex_pools.qualifying_pools(raw_pairs, addr, ds_chain)
+            if not qpools:
+                rejected.append({"symbol": sym, "chain": str(cg_platform).strip().lower(), "address": addr, "reason": "below_50k"})
+                continue
             good_pools = [p for p in qpools if dex_pools.price_ok(p.price_usd, ref)]
             if not good_pools:
+                rejected.append({"symbol": sym, "chain": str(cg_platform).strip().lower(), "address": addr, "reason": "price_mismatch"})
                 continue
             best = max(good_pools, key=lambda p: p.liquidity_usd)
             diff_pct = abs(float(best.price_usd) - ref) / ref * 100.0
@@ -275,7 +277,7 @@ def build_proposal(
     if not items:
         return None
     bid = batch_id or f"dex-{today.strftime('%Y%m%d')}"
-    return {"batch_id": bid[:40], "unmapped": unmapped, "items": items}
+    return {"batch_id": bid[:40], "unmapped": unmapped, "items": items, "rejected": rejected}
 
 
 def merged_metadata_doc(

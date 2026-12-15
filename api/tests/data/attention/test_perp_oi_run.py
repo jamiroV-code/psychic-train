@@ -15,7 +15,7 @@ from api.data.pair_trading import sources
 from api.tests.network_guard import deny_network
 
 SUMMARY_RE = re.compile(
-    r"^(ok|partial|skipped|unavailable) binance=\d+/\d+ hl=\d+/\d+ context=\d+ na=\d+ stopped=(none|http-418|http-429|budget)$"
+    r"^(ok|partial|skipped|unavailable) binance=\d+/\d+ hl=\d+/\d+ context=\d+ na=\d+ ambig=\d+ stopped=(none|http-418|http-429|budget)$"
 )
 
 
@@ -69,7 +69,7 @@ def test_summary_line_is_fixed_tokens_only(isolated_cache, tmp_path, monkeypatch
 
     transport = httpx.MockTransport(handler)
     with httpx.Client(transport=transport) as client:
-        line = perp_oi.run(["BTC"], client, today, lambda _: None)
+        line = perp_oi.run(["BTC"], client, today, lambda _: None, universe_counts={"BTC": 1})
 
     assert SUMMARY_RE.fullmatch(line), line
     assert line.startswith("ok binance=1/1 hl=1/1 ")
@@ -95,7 +95,7 @@ def test_partial_on_budget_and_the_second_venue_still_runs(isolated_cache, tmp_p
 
     transport = httpx.MockTransport(handler)
     with httpx.Client(transport=transport) as client:
-        line = perp_oi.run(["BTC"], client, today, lambda _: None, monotonic=lambda: next(ticks, 400.0))
+        line = perp_oi.run(["BTC"], client, today, lambda _: None, monotonic=lambda: next(ticks, 400.0), universe_counts={"BTC": 1})
 
     assert SUMMARY_RE.fullmatch(line), line
     assert line.startswith("partial ")
@@ -123,7 +123,7 @@ def test_a_failure_of_one_venue_does_not_stop_the_other(isolated_cache, tmp_path
 
     transport = httpx.MockTransport(handler)
     with httpx.Client(transport=transport) as client:
-        line = perp_oi.run(["BTC"], client, today, lambda _: None)
+        line = perp_oi.run(["BTC"], client, today, lambda _: None, universe_counts={"BTC": 1})
 
     assert SUMMARY_RE.fullmatch(line), line
     assert "binance=0/0" in line
@@ -140,8 +140,61 @@ def test_halted_source_skips_without_a_request(isolated_cache, tmp_path, monkeyp
     calls = []
     transport = httpx.MockTransport(lambda req: (calls.append(req.url), httpx.Response(200, json=[]))[1])
     with httpx.Client(transport=transport) as client:
-        line = perp_oi.run(["BTC"], client, today, lambda _: None, now=now)
+        line = perp_oi.run(["BTC"], client, today, lambda _: None, now=now, universe_counts={"BTC": 1})
 
     assert SUMMARY_RE.fullmatch(line), line
     assert line.startswith("skipped ")
     assert calls == []
+
+
+def test_run_refuses_when_universe_counts_is_none(isolated_cache, tmp_path, monkeypatch):
+    from api.data.attention import perp_oi
+
+    _approved_both(tmp_path, monkeypatch)
+    calls = []
+    transport = httpx.MockTransport(lambda req: (calls.append(req.url), httpx.Response(200, json=[]))[1])
+    with httpx.Client(transport=transport) as client:
+        line = perp_oi.run(["BTC"], client, date(2026, 12, 15), lambda _: None)
+    assert SUMMARY_RE.fullmatch(line), line
+    assert line.startswith("skipped ")
+    assert calls == []
+
+
+def test_na_is_intersection_of_unlisted_and_ambiguous_has_own_token(isolated_cache, tmp_path, monkeypatch):
+    from api.data.attention import perp_oi
+
+    _approved_both(tmp_path, monkeypatch)
+    today = date(2026, 12, 15)
+    d1 = date(2026, 12, 14)
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.host == "fapi.binance.com":
+            if req.url.path.endswith("/premiumIndex"):
+                return httpx.Response(
+                    200,
+                    json=[
+                        {"symbol": "BNONLYUSDT", "lastFundingRate": "0.0001"},
+                        {"symbol": "PEPEUSDT", "lastFundingRate": "0.0001"},
+                        {"symbol": "1000PEPEUSDT", "lastFundingRate": "0.0001"},
+                    ],
+                    headers={"content-type": "application/json"},
+                )
+            return httpx.Response(200, json=[], headers={"content-type": "application/json"})
+        if req.url.host == "api.hyperliquid.xyz":
+            return httpx.Response(
+                200,
+                json=[
+                    {"universe": [{"name": "HLONLY"}]},
+                    [{"openInterest": "10", "oraclePx": "10", "funding": "0.0", "dayNtlVlm": "100"}],
+                ],
+                headers={"content-type": "application/json"},
+            )
+        return httpx.Response(404)
+
+    transport = httpx.MockTransport(handler)
+    syms = ["BNONLY", "HLONLY", "NEITHER", "PEPE"]
+    with httpx.Client(transport=transport) as client:
+        line = perp_oi.run(syms, client, today, lambda _: None, universe_counts={s: 1 for s in syms})
+    assert SUMMARY_RE.fullmatch(line), line
+    assert "na=1 " in line  # only NEITHER is unlisted on both venues
+    assert "ambig=1 " in line  # PEPE is ambiguous on Binance (PEPEUSDT + 1000PEPEUSDT)

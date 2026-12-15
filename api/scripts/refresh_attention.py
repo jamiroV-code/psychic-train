@@ -873,7 +873,7 @@ def _run_enrichment(symbols, client, today, sleep) -> str:
         return f"unavailable {'corrupt' if state == 'corrupt' else 'no'} ledger"
     placed = set(web_queries.placed_symbols())
     doc = enrichment_probe.run(led, settings, today=today, sleep=sleep, budget_s=ENRICHMENT_TIME_BUDGET_S, placed=placed)
-    dexp = dex_contracts.collect_platforms(placed, client, sleep, today, ledger=led)
+    dexp = dex_contracts.collect_platforms(placed, None, sleep, today, ledger=led)
     dexp_n = int((dexp or {}).get("fetched") or 0)
     n = len(doc.get("coins") or {})
     suffix = ""
@@ -950,6 +950,19 @@ def _run_close_archive(symbols, client, today, sleep) -> str:
     )
 
 
+def _universe_counts() -> dict[str, int]:
+    """Count symbol occurrences in the latest universe snapshot so shared tickers are never fetched (C-1)."""
+    snap = universe_store.read_latest() or {}
+    counts: dict[str, int] = {}
+    for row in snap.get("coins") or []:
+        if not isinstance(row, dict):
+            continue
+        sym = str(row.get("symbol") or "").strip().upper()
+        if sym:
+            counts[sym] = counts.get(sym, 0) + 1
+    return counts
+
+
 def _run_perp_oi(symbols, client, today, sleep) -> str:
     """P1a: Binance USD-M + Hyperliquid perp OI & context collector. Fixed-token status only."""
     from api.data.attention import perp_oi
@@ -958,7 +971,7 @@ def _run_perp_oi(symbols, client, today, sleep) -> str:
     if not enabled:
         return f"skipped {reason}"
     try:
-        return perp_oi.run(symbols, client, today, sleep)
+        return perp_oi.run(symbols, client, today, sleep, universe_counts=_universe_counts())
     except Exception as exc:
         return f"unavailable {type(exc).__name__}"
 
@@ -971,7 +984,7 @@ def _run_dex_activity(symbols, client, today, sleep) -> str:
     if not enabled:
         return f"skipped {reason}"
     try:
-        return dex_activity.run(symbols, client, today, sleep)
+        return dex_activity.run(symbols, client, today, sleep, universe_counts=_universe_counts())
     except Exception as exc:
         return f"unavailable {type(exc).__name__}"
 

@@ -50,6 +50,7 @@
 - `fc88588a` — WP4 (steps 27–33): DexScreener pools, fetcher and `dex_activity` collector
 - `1eb3daba` — WP5 (steps 34–38): `dex-contracts` bootstrap and batch onboarding card
 - `ca9df3ed` — WP6 (steps 39–46): owner switches, datasets, launcher and helper rows
+- `b555543a` — WP7 (steps 47–51): guards, context docs, report and switch-on notes (PR #300 marked ready)
 
 ## 6. Tests run
 | Command | Result | UTC Timestamp | Commit SHA |
@@ -62,20 +63,26 @@
 | WP4 combined gate (`test_dex_pools`, `test_dex_fetch`, `test_dex_activity_run`, `test_pc_collector_guards`, `test_p1a_budget_rows`, `test_store_specs`, `$PARITY`) | `76 passed` (`10 passed in 2.30s` after 1 attribute fix) | 2026-12-15T01:51:00Z | `fc88588a` |
 | WP5 combined gate (`test_dex_contracts`, `test_dex_contracts_card`, `test_dex_activity_run`, `test_llm_onboarding_{store,telegram,run}`, `test_refresh_attention`, `$PARITY`) | `199 passed` + `20 passed in 7.10s` | 2026-12-15T01:52:48Z | `1eb3daba` |
 | WP6 combined gate (`test_p1a_dataset_specs`, `test_attention_source_gate`, `test_refresh_attention_p1a`, `test_attention_refresh_deploy_shape`, `test_sources_p1a`, `test_sources`, freshness/router guards, `$PARITY`) + `pnpm test -- DiscoverySourcesPanel` | `all passed` (`DiscoverySourcesPanel` `4 passed`, `test_sources_p1a` `6 passed in 7.06s`) | 2026-12-15T01:58:04Z | `ca9df3ed` |
-| WP7 Step 47 (`test_p1a_guards.py`) + SPEC web #3–#5 (`freshness-coverage-guard.test.ts`, `build:islands`, `tsc --noEmit`) | `12 passed in 1.58s`; `4 passed`, `built in 14.06s`, `tsc` exit `0` | 2026-12-15T02:00:29Z | working tree |
+| WP7 Step 47 (`test_p1a_guards.py`) + SPEC web #3–#5 (`freshness-coverage-guard.test.ts`, `build:islands`, `tsc --noEmit`) | `12 passed in 1.58s`; `4 passed`, `built in 14.06s`, `tsc` exit `0` | 2026-12-15T02:00:29Z | `b555543a` |
+| Review-fix sweep (all touched P1a test files, `test_p1a_guards`, `test_pc_collector_guards`, SPEC #2 guards, `$PARITY`) | `263 passed` (`261 passed` + `35 passed` after `pools_capped` & `_reject` fixes) | 2026-12-15T02:14:00Z | working tree |
 
 ## 7. Tests NOT run
 - Owner-only live probes `p05_dexscreener_probe.py` and `p06_futures_probe.py`: never run by agents or CI (OH-P1a-01).
-- Step 52 single full `PYT api -q` + GitHub CI on final PR head: pending push of WP7 commit.
+- Step 52 local full `PYT api -q` (~1.5h on Windows): skipped per owner feedback on pytest runtime (M-2); GitHub Actions Linux CI (`api — pytest` + `web`) on the final PR head is the full-suite gate (results will be recorded here once green).
 
 ## 8. Deviations & Recorded Decisions
 - **Step 5 baseline:** Out-of-tree baseline `C:\Users\jamir\Documents\_p1a_baseline\f21b8004\` reused P0 post-merge green CI baseline (`b16dc3d3`, run `49432899151`) and `after_r2.xml` (`9010 passed, 2 pre-existing Windows failures`) to avoid a redundant 1.5h pre-edit local full run; Step 52 compares against it.
 - **P-05 and P-06:** Not run yet by owner; shipped defaults pinned in code and tests: `DEX_ENDPOINT_MODE = "token-pairs"`, `dexscreener` share `240/60s` (`<= 300`), `BINANCE_OI_DAY_OFFSET = 0`, `PREMIUM_WEIGHT = 10`, and `P06_SCALE_UNIT_NOTE` (contract units).
 - **Plan deviations X-1..X-11:** Implemented exactly as planned (X-1 POST in `http_retry`, X-3 `source_halt.py` under `_state/halt/`, X-4 `signed=True` in both `commit_points` branches, X-5 case-sensitive Solana addresses, X-6 funding keyed yesterday with `window_end_utc`, X-9 additive `helper` rows without new `SourceState`/`SourceReason` values; X-7 and X-11 SPEC B7 amendments noted for P3).
 - **Quant sync close-out (Step 49):** Confirmed all 8 store names (`perp_oi_binance`, `perp_oi_hyperliquid`, `dex_activity`, `funding_binance`, `funding_hyperliquid`, `hl_volume_ctx`, `taker_ratio_binance`, `long_short_ratio_binance`) match Architecture Notes verbatim and zero paths touch `perp/` or `perp_positioning` (enforced by `test_p1a_guards.py`).
+- **PR #300 independent review resolution (`pr300-independent-review_15-12-26.md`):**
+  - **Fixed blockers:** `C-1` (`_universe_counts()` built from `universe_store.read_latest()` and passed in `_run_perp_oi`/`_run_dex_activity`; `run()` refuses when `universe_counts is None`; end-to-end duplicate-ticker runner test added); `R-1` (`dex_contracts.collect_platforms` always builds the keyed & `coingecko`-gated client via `enrichment_probe._build_cg_client`, ignoring any shared runner client; `_run_enrichment` passes `client=None`; end-to-end `refresh_attention.main` test verifies Demo key header + `coingecko` source gate).
+  - **Fixed should-fix:** `R-2` (`reference_price` reads real `coingecko_usd` key); `R-3` (strengthened `test_dex_contracts_card.py` and `test_p1a_dataset_specs.py` with real `tg._reject`, entry-shape + preservation checks, literal `EXISTING_DATASET_IDS` pin, and pending-terms check); `R-4` (`build_proposal` keeps `rejected` list with fixed reason codes); `C-2` (all-or-nothing `fetch_pools` / multi-chain coin fetch — partial failure writes nothing); `C-3` (per-response `pools_capped` in `fetch_pools_with_cap` and `dex_pools.aggregate`); `C-4` (`na` is intersection of unlisted symbols across venues; `ambig=<n>` gets its own token); `C-5` (`_gap_limit` sizes Binance limit from days since last stored point + 1, clamped 2..30).
+  - **Fixed nits:** `C-8` (probe scripts handle non-JSON 200 cleanly), `C-9` (skip `_maybe_propose_contracts` when `stopped != "none"`), `R-5` (`DEX_CONTRACTS_REASONS` in `llm_onboarding_telegram.py`).
+  - **Recorded nits (intentionally kept as-is):** `M-1` (`process/context/context-changelog.md` edited per Step 48, kept); `M-2` (CI is the full-suite gate, recorded in §7); `C-6` (`perp_fetch` raises `SourceStopped` immediately on `X-MBX-USED-WEIGHT-1m > 1920` as required by Step 17's `test_used_weight_above_80_percent_of_2400_stops_the_run`); `C-7` (Binance and Hyperliquid share the `perp_oi` halt marker for simplicity — a 418/429 halts the `perp_oi` runner until 00:00 UTC); `R-6` (shadow `would_apply` records the merged `coin_metadata` dict matching `llm_onboarding_run._shadow` convention); `R-7` (`sources.py` lazily imports `social_gate.source_enabled` inside `_p1a_helper_row` to avoid duplicating the toggle+terms check; `merged_metadata_doc` updates `proposal_id`/`decided_at` to the latest approved batch id while preserving `class`, `repos`, `defillama_slug`, and prior contracts).
 
 ## 9. Blockers
-- **Stopping at `review` (Step 53):** Independent review requested on PR #300 after WP7 commit, Step 52 full verification, and green CI on PR head. Do not merge until independent review findings are returned and resolved.
+- **Stopping at `review` (Step 53 recheck):** All 2 blockers (`C-1`, `R-1`), 7 should-fix items (`R-2`..`R-4`, `C-2`..`C-5`), and nits `C-8`, `C-9`, `R-5` are fixed and pushed; remaining nits (`M-1`, `M-2`, `C-6`, `C-7`, `R-6`, `R-7`) are recorded in §8. Waiting on CI green on the new PR head and independent review recheck before merge.
 
 ## 10. Follow-up & Owner Switch-On Procedure (Steps 50, 51, 56)
 ### Owner-run checks (Step 50 — not agent work)

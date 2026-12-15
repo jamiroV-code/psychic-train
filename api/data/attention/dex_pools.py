@@ -181,7 +181,7 @@ def aggregate(
         buy_share=buys / total,
         liquidity_usd=liq,
         pools=len(deduped),
-        pools_capped=bool(pools_capped or len(deduped) >= CAPPED_POOL_COUNT),
+        pools_capped=bool(pools_capped),
     )
 
 

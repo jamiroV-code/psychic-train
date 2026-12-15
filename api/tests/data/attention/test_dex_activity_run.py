@@ -89,7 +89,7 @@ def test_reads_contracts_only_from_the_approved_overlay(isolated_cache, tmp_path
 
     transport = httpx.MockTransport(handler)
     with httpx.Client(transport=transport) as client:
-        line = dex_activity.run(["UNI", "FOO"], client, date(2026, 12, 15), lambda _: None)
+        line = dex_activity.run(["UNI", "FOO"], client, date(2026, 12, 15), lambda _: None, universe_counts={"UNI": 1, "FOO": 1})
 
     assert SUMMARY_RE.fullmatch(line), line
     assert "coins=1/1" in line
@@ -105,7 +105,7 @@ def test_native_coin_without_contracts_is_not_applicable_and_writes_nothing(isol
     calls = []
     transport = httpx.MockTransport(lambda req: (calls.append(req.url), httpx.Response(200, json=[]))[1])
     with httpx.Client(transport=transport) as client:
-        line = dex_activity.run(["BTC"], client, date(2026, 12, 15), lambda _: None)
+        line = dex_activity.run(["BTC"], client, date(2026, 12, 15), lambda _: None, universe_counts={"BTC": 1})
 
     assert SUMMARY_RE.fullmatch(line), line
     assert "coins=0/0" in line
@@ -125,7 +125,7 @@ def test_value_is_rolling_with_window_end_utc_keyed_yesterday(isolated_cache, tm
         lambda req: httpx.Response(200, json=[_pair("ethereum", "0xp1", "0xUniAddr", 30, 20, 80_000.0)], headers={"content-type": "application/json"})
     )
     with httpx.Client(transport=transport) as client:
-        dex_activity.run(["UNI"], client, today, lambda _: None, now=now)
+        dex_activity.run(["UNI"], client, today, lambda _: None, now=now, universe_counts={"UNI": 1})
 
     ev = web_evidence.read_rows("dex_activity", "UNI")[date(2026, 12, 14)]
     assert ev.extra["window_end_utc"] == now.isoformat()
@@ -151,7 +151,7 @@ def test_summed_over_contracts_of_one_coin_on_different_chains(isolated_cache, t
 
     transport = httpx.MockTransport(handler)
     with httpx.Client(transport=transport) as client:
-        dex_activity.run(["UNI"], client, date(2026, 12, 15), lambda _: None)
+        dex_activity.run(["UNI"], client, date(2026, 12, 15), lambda _: None, universe_counts={"UNI": 1})
 
     assert dict(store.read_points("dex_activity", "UNI"))[date(2026, 12, 14)] == 100.0
     ev = web_evidence.read_rows("dex_activity", "UNI")[date(2026, 12, 14)]
@@ -185,7 +185,7 @@ def test_rolling_read_back_through_registry_rolling_points(isolated_cache, tmp_p
             lambda req, n=i: httpx.Response(200, json=[_pair("ethereum", "0xp1", "0xUniAddr", 10 + n, 5)], headers={"content-type": "application/json"})
         )
         with httpx.Client(transport=transport) as client:
-            dex_activity.run(["UNI"], client, day, lambda _: None, now=now)
+            dex_activity.run(["UNI"], client, day, lambda _: None, now=now, universe_counts={"UNI": 1})
 
     pts = registry.rolling_points("dex_activity", "UNI", start_day + timedelta(days=10))
     assert len(pts) == 10
@@ -200,7 +200,7 @@ def test_summary_line_is_fixed_tokens_only(isolated_cache, tmp_path, monkeypatch
         lambda req: httpx.Response(200, json=[_pair("ethereum", "0xp1", "0xUniAddr", 10, 5)], headers={"content-type": "application/json"})
     )
     with httpx.Client(transport=transport) as client:
-        line = dex_activity.run(["UNI"], client, date(2026, 12, 15), lambda _: None)
+        line = dex_activity.run(["UNI"], client, date(2026, 12, 15), lambda _: None, universe_counts={"UNI": 1})
 
     assert SUMMARY_RE.fullmatch(line), line
     assert line.endswith("proposal=none")
@@ -215,7 +215,7 @@ def test_partial_on_budget(isolated_cache, tmp_path, monkeypatch):
     calls = []
     transport = httpx.MockTransport(lambda req: (calls.append(req.url), httpx.Response(200, json=[]))[1])
     with httpx.Client(transport=transport) as client:
-        line = dex_activity.run(["UNI"], client, date(2026, 12, 15), lambda _: None, monotonic=lambda: next(ticks, 200.0))
+        line = dex_activity.run(["UNI"], client, date(2026, 12, 15), lambda _: None, monotonic=lambda: next(ticks, 200.0), universe_counts={"UNI": 1})
 
     assert SUMMARY_RE.fullmatch(line), line
     assert line.startswith("partial ")
@@ -233,8 +233,60 @@ def test_halted_source_skips_without_a_request(isolated_cache, tmp_path, monkeyp
     calls = []
     transport = httpx.MockTransport(lambda req: (calls.append(req.url), httpx.Response(200, json=[]))[1])
     with httpx.Client(transport=transport) as client:
-        line = dex_activity.run(["UNI"], client, date(2026, 12, 15), lambda _: None, now=now)
+        line = dex_activity.run(["UNI"], client, date(2026, 12, 15), lambda _: None, now=now, universe_counts={"UNI": 1})
 
     assert SUMMARY_RE.fullmatch(line), line
     assert line.startswith("skipped ")
     assert calls == []
+
+
+def test_run_refuses_when_universe_counts_is_none(isolated_cache, tmp_path, monkeypatch):
+    from api.data.attention import dex_activity
+
+    _approved_dex(tmp_path, monkeypatch)
+    _write_approved_contracts({"UNI": [("ethereum", "0xUniAddr")]})
+    calls = []
+    transport = httpx.MockTransport(lambda req: (calls.append(req.url), httpx.Response(200, json=[]))[1])
+    with httpx.Client(transport=transport) as client:
+        line = dex_activity.run(["UNI"], client, date(2026, 12, 15), lambda _: None)
+    assert line.startswith("skipped ")
+    assert calls == []
+
+
+def test_partial_fetch_failure_on_multi_chain_coin_writes_nothing(isolated_cache, tmp_path, monkeypatch):
+    from api.data.attention import dex_activity
+
+    _approved_dex(tmp_path, monkeypatch)
+    _write_approved_contracts({"UNI": [("ethereum", "0xUniEth"), ("arbitrum-one", "0xUniArb")]})
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if "/ethereum/" in req.url.path:
+            return httpx.Response(200, json=[_pair("ethereum", "0xp1", "0xUniEth", 30, 10)], headers={"content-type": "application/json"})
+        return httpx.Response(500, text="server error")
+
+    transport = httpx.MockTransport(handler)
+    with httpx.Client(transport=transport) as client:
+        line = dex_activity.run(["UNI"], client, date(2026, 12, 15), lambda _: None, universe_counts={"UNI": 1})
+    assert "coins=0/1" in line
+    assert store.read_points("dex_activity", "UNI") == []
+
+
+def test_pools_capped_is_checked_per_response_not_merged(isolated_cache, tmp_path, monkeypatch):
+    from api.data.attention import dex_activity
+
+    _approved_dex(tmp_path, monkeypatch)
+    _write_approved_contracts({"UNI": [("ethereum", "0xUniEth1"), ("ethereum", "0xUniEth2")]})
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if "0xUniEth1" in req.url.path:
+            return httpx.Response(200, json=[_pair("ethereum", f"0xp1_{i}", "0xUniEth1", 2, 1) for i in range(18)], headers={"content-type": "application/json"})
+        if "0xUniEth2" in req.url.path:
+            return httpx.Response(200, json=[_pair("ethereum", f"0xp2_{i}", "0xUniEth2", 2, 1) for i in range(18)], headers={"content-type": "application/json"})
+        return httpx.Response(200, json=[], headers={"content-type": "application/json"})
+
+    transport = httpx.MockTransport(handler)
+    with httpx.Client(transport=transport) as client:
+        dex_activity.run(["UNI"], client, date(2026, 12, 15), lambda _: None, universe_counts={"UNI": 1})
+    ev = web_evidence.read_rows("dex_activity", "UNI")[date(2026, 12, 14)]
+    assert ev.extra["pools"] == 36
+    assert ev.extra["pools_capped"] is False

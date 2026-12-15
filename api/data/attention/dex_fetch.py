@@ -13,7 +13,7 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 
-from api.data.attention import http_retry, source_halt
+from api.data.attention import dex_pools, http_retry, source_halt
 from api.data.attention.ledger_pacer import LedgerPacer, LedgerRefused
 from api.data.attention.perp_fetch import SourceStopped
 from api.data.pair_trading import sources
@@ -112,7 +112,7 @@ def _fetch_one(
     return _normalize_pairs(payload)
 
 
-def fetch_pools(
+def fetch_pools_with_cap(
     chain: str,
     addresses: Sequence[str],
     *,
@@ -123,12 +123,16 @@ def fetch_pools(
     monotonic: Callable[[], float] | None = None,
     mode: str | None = None,
     notes: list[str] | None = None,
-) -> list[dict] | None:
-    """Fetch DexScreener pairs for `addresses` on `chain` using the active endpoint mode."""
+) -> tuple[list[dict], bool] | None:
+    """Fetch DexScreener pairs for `addresses` on `chain` and track per-response 30-pool capping.
+
+    All-or-nothing per call: if any address or batch request fails (5xx, non-JSON, wrong shape),
+    returns None so the caller never commits a partial pool set as a full day (C-2).
+    """
     clean_chain = str(chain or "").strip().lower()
     clean_addrs = [str(a).strip() for a in addresses if str(a).strip()]
     if not clean_chain or not clean_addrs:
-        return []
+        return [], False
 
     active_mode = DEX_ENDPOINT_MODE if mode is None else mode
     if active_mode not in ("token-pairs", "tokens"):
@@ -144,7 +148,7 @@ def fetch_pools(
             urls.append(f"{DEX_BASE_URL}/tokens/v1/{quote(clean_chain, safe='')}/{chunk}")
 
     out: list[dict] = []
-    any_ok = False
+    any_capped = False
     for url in urls:
         pairs = _fetch_one(
             url,
@@ -156,7 +160,35 @@ def fetch_pools(
             notes=notes,
         )
         if pairs is None:
-            continue
-        any_ok = True
+            return None
+        if dex_pools.is_capped(pairs):
+            any_capped = True
         out.extend(pairs)
-    return out if any_ok else None
+    return out, any_capped
+
+
+def fetch_pools(
+    chain: str,
+    addresses: Sequence[str],
+    *,
+    client: httpx.Client | None = None,
+    sleep=None,
+    now: datetime | None = None,
+    deadline: float | None = None,
+    monotonic: Callable[[], float] | None = None,
+    mode: str | None = None,
+    notes: list[str] | None = None,
+) -> list[dict] | None:
+    """Fetch DexScreener pairs for `addresses` on `chain` using the active endpoint mode."""
+    res = fetch_pools_with_cap(
+        chain,
+        addresses,
+        client=client,
+        sleep=sleep,
+        now=now,
+        deadline=deadline,
+        monotonic=monotonic,
+        mode=mode,
+        notes=notes,
+    )
+    return None if res is None else res[0]

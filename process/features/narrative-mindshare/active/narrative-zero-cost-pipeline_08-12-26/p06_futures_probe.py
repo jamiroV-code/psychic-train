@@ -74,7 +74,14 @@ def main(
                 if used is not None and used > WEIGHT_STOP_THRESHOLD:
                     print(f"STOP {ep} {sym} used_weight={used} > {WEIGHT_STOP_THRESHOLD}")
                     return 2
-                rows = resp.json() if resp.status_code == 200 else []
+                if resp.status_code == 200:
+                    try:
+                        rows = resp.json()
+                    except ValueError:
+                        print(f"STOP {ep} {sym} non-json status={resp.status_code}")
+                        return 2
+                else:
+                    rows = []
                 if not isinstance(rows, list):
                     rows = []
                 keys = sorted(rows[0].keys()) if rows and isinstance(rows[0], dict) else []
@@ -98,7 +105,14 @@ def main(
         if used_after is not None and used_after > WEIGHT_STOP_THRESHOLD:
             print(f"STOP premiumIndex used_weight={used_after} > {WEIGHT_STOP_THRESHOLD}")
             return 2
-        prem = resp.json() if resp.status_code == 200 else []
+        if resp.status_code == 200:
+            try:
+                prem = resp.json()
+            except ValueError:
+                print(f"STOP premiumIndex non-json status={resp.status_code}")
+                return 2
+        else:
+            prem = []
         if not isinstance(prem, list):
             prem = []
         prem_syms = {str(r.get("symbol", "")).upper() for r in prem if isinstance(r, dict)}
@@ -117,7 +131,14 @@ def main(
         if _stop_status(hl_resp.status_code):
             print(f"STOP hyperliquid metaAndAssetCtxs status={hl_resp.status_code}")
             return 2
-        hl_body = hl_resp.json() if hl_resp.status_code == 200 else []
+        if hl_resp.status_code == 200:
+            try:
+                hl_body = hl_resp.json()
+            except ValueError:
+                print(f"STOP hyperliquid metaAndAssetCtxs non-json status={hl_resp.status_code}")
+                return 2
+        else:
+            hl_body = []
         universe = (hl_body[0].get("universe") or []) if isinstance(hl_body, list) and len(hl_body) >= 2 and isinstance(hl_body[0], dict) else []
         ctxs = hl_body[1] if isinstance(hl_body, list) and len(hl_body) >= 2 and isinstance(hl_body[1], list) else []
         hl_names = {str(u.get("name", "")).upper(): i for i, u in enumerate(universe) if isinstance(u, dict)}

@@ -64,13 +64,18 @@ def test_kind_dex_contracts_is_a_known_store_kind():
 
 
 def test_one_open_record_per_batch_and_a_rejected_batch_can_be_redrafted_once_data_changes(isolated_cache):
+    from api.data.attention import dex_activity
+
     now = datetime(2026, 12, 15, 8, 0, tzinfo=timezone.utc)
     rec = st.create("dex-contracts", "dex-20261215", now=now, mode="live", proposal=_sample_proposal())
     assert st.subject(rec) == "dex-20261215"
     assert st.open_for("dex-contracts", "dex-20261215") is not None
+    # A second check while open returns 'open' and creates no second record
+    assert dex_activity._maybe_propose_contracts(["TOK0"], {}, date(2026, 12, 15), now, client=None, sleep=lambda _: None) == "open"
+    assert len([r for r in st.all_records() if r["kind"] == "dex-contracts"]) == 1
 
     st.transition(rec, "sent", actor="system", reason="sent", now=now)
-    st.transition(rec, "rejected", actor="owner", reason="bad", now=now)
+    st.transition(rec, "rejected", actor="owner", reason="wrong-contract", now=now)
     assert st.open_for("dex-contracts", "dex-20261215") is None
 
     rec2 = st.create("dex-contracts", "dex-20261216", now=now + timedelta(days=1), mode="live", proposal=_sample_proposal(batch_id="dex-20261216"))
@@ -92,6 +97,29 @@ def test_render_lists_each_line_within_the_telegram_limit(isolated_cache):
 
 def test_approve_applies_all_entries_in_one_apply_all(isolated_cache):
     now = datetime(2026, 12, 15, 8, 0, tzinfo=timezone.utc)
+    # Seed an existing entry with class, repos, and defillama_slug to verify they survive Runner.apply_decision
+    seed = {
+        "schema": ov.SCHEMAS[ov.COIN_METADATA],
+        "entries": {
+            "TOK0": {
+                "coin_id": "token-0",
+                "proposal_id": "earlier-prop",
+                "decided_at": "2026-12-01T00:00:00Z",
+                "defillama_slug": "tok0-proto",
+                "class": {
+                    "value": "normal",
+                    "kind": "confirmed",
+                    "reason": "existing",
+                    "decided_by": "owner",
+                    "decided_at": "2026-12-01T00:00:00Z",
+                },
+                "repos": [{"url": "https://github.com/tok0/core", "origin": "coingecko", "verified": False}],
+                "contracts": [],
+            }
+        },
+    }
+    assert ov.apply_all({ov.COIN_METADATA: seed}).ok
+
     rec = st.create("dex-contracts", "dex-20261215", now=now, mode="live", proposal=_sample_proposal(n_items=3))
     st.transition(rec, "sent", actor="system", reason="sent", now=now)
     st.transition(rec, "approved", actor="owner", reason="ok", now=now)
@@ -100,16 +128,35 @@ def test_approve_applies_all_entries_in_one_apply_all(isolated_cache):
     assert out["state"] == "applied"
     doc = ov.read_approved(ov.COIN_METADATA)
     assert set(doc["entries"].keys()) == {"TOK0", "TOK1", "TOK2"}
+    for sym, entry in doc["entries"].items():
+        assert entry["coin_id"].startswith("token-")
+        assert len(entry["proposal_id"]) <= 40
+        assert len(entry["contracts"]) <= ov.MAX_CONTRACTS
+        assert entry["contracts"][0]["chain"] == "ethereum"
+        assert entry["contracts"][0]["origin"] == "coingecko"
+        assert entry["contracts"][0]["verified"] is False
+    assert doc["entries"]["TOK0"]["defillama_slug"] == "tok0-proto"
+    assert doc["entries"]["TOK0"]["class"]["value"] == "normal"
+    assert doc["entries"]["TOK0"]["repos"][0]["url"] == "https://github.com/tok0/core"
 
 
 def test_reject_writes_nothing(isolated_cache):
     now = datetime(2026, 12, 15, 8, 0, tzinfo=timezone.utc)
     rec = st.create("dex-contracts", "dex-20261215", now=now, mode="live", proposal=_sample_proposal())
     st.transition(rec, "sent", actor="system", reason="sent", now=now)
-    st.transition(rec, "rejected", actor="owner", reason="no", now=now)
+    # Verify contract-specific reject reasons and render_reason_step (R-3, R-5)
+    reasons = tg._reasons_for("dex-contracts")
+    assert "wa" in reasons and "ll" in reasons and "po" in reasons
+    reason_text, kb = tg.render_reason_step(rec)
+    assert rec["id"] in reason_text
+    assert any("wrong contract" in b["text"] for row in kb["inline_keyboard"] for b in row)
+    # Drive the real telegram._reject transition
     runner = _dummy_runner(now, mode="live")
-    out = runner.apply_decision(rec)
-    assert out["state"] == "rejected"
+    fake_api = SimpleNamespace(answer_callback=lambda *a, **kw: None)
+    tg._reject(rec, SimpleNamespace(runner=runner, api=fake_api), {"id": "cb1"}, "wa")
+    loaded = st.load(rec["id"])
+    assert loaded["state"] == "rejected"
+    assert loaded["decision"]["reason_code"] == "wrong-contract"
     assert ov.read_approved(ov.COIN_METADATA) is None
 
 
@@ -205,8 +252,8 @@ def test_dex_activity_step_creates_one_batch_card_through_the_real_store(isolate
     }
     transport = httpx.MockTransport(lambda req: httpx.Response(200, json=[pair], headers={"content-type": "application/json"}))
     with httpx.Client(transport=transport) as client:
-        line1 = dex_activity.run(["UNI"], client, today, lambda _: None, now=now)
-        line2 = dex_activity.run(["UNI"], client, today, lambda _: None, now=now)
+        line1 = dex_activity.run(["UNI"], client, today, lambda _: None, now=now, universe_counts={"UNI": 1})
+        line2 = dex_activity.run(["UNI"], client, today, lambda _: None, now=now, universe_counts={"UNI": 1})
 
     assert "proposal=sent" in line1
     assert "proposal=open" in line2

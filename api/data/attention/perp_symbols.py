@@ -98,8 +98,8 @@ def hyperliquid_candidates(universe_sym: str, names: Iterable[str]) -> list[str]
     return out
 
 
-def resolve(universe_sym: str, venue: str, listed: Iterable[str]) -> Resolved | None:
-    """Resolve `universe_sym` on `venue` against `listed`; None if absent or ambiguous."""
+def resolve_status(universe_sym: str, venue: str, listed: Iterable[str]) -> tuple[Resolved | None, str]:
+    """Resolve `universe_sym` on `venue` and return `(Resolved | None, 'ok' | 'unlisted' | 'ambiguous')`."""
     v = venue.strip().lower()
     if v == "binance":
         cands = binance_candidates(universe_sym, listed)
@@ -107,11 +107,19 @@ def resolve(universe_sym: str, venue: str, listed: Iterable[str]) -> Resolved | 
         cands = hyperliquid_candidates(universe_sym, listed)
     else:
         raise ValueError(f"unsupported perp venue: {venue!r}")
-    if len(cands) != 1:
-        return None
+    if len(cands) == 0:
+        return None, "unlisted"
+    if len(cands) > 1:
+        return None, "ambiguous"
     native = cands[0]
     scale = scale_for(native)
-    return Resolved(native=native, scale=scale, note="scaled" if scale > 1 else "plain")
+    return Resolved(native=native, scale=scale, note="scaled" if scale > 1 else "plain"), "ok"
+
+
+def resolve(universe_sym: str, venue: str, listed: Iterable[str]) -> Resolved | None:
+    """Resolve `universe_sym` on `venue` against `listed`; None if absent or ambiguous."""
+    res, _ = resolve_status(universe_sym, venue, listed)
+    return res
 
 
 def perp_names(venue: str, today: date) -> frozenset[str] | None:

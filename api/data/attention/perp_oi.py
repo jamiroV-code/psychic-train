@@ -33,6 +33,18 @@ class VenueResult:
     context: int
     na: int
     stopped: str = "none"
+    unlisted: frozenset[str] = frozenset()
+    ambiguous: frozenset[str] = frozenset()
+    listed_ok: bool = False
+
+
+def _gap_limit(existing: list[tuple[date, float]], today: date) -> int:
+    """Compute Binance history limit: 30 when empty, else days since last stored point + 1 (clamped 2..30)."""
+    if not existing:
+        return SEED_LIMIT
+    last_day = max(d for d, _ in existing)
+    gap = (today - last_day).days
+    return min(SEED_LIMIT, max(DAILY_LIMIT, gap + 1))
 
 
 def _unique_symbols(
@@ -89,13 +101,17 @@ def collect_binance(
     written = 0
     eligible = 0
     context = 0
-    na = 0
+    unlisted: set[str] = set()
+    ambiguous: set[str] = set()
     stopped = "none"
 
     for sym in uniq:
-        resolved = perp_symbols.resolve(sym, "binance", listed_keys)
+        resolved, rstatus = perp_symbols.resolve_status(sym, "binance", listed_keys)
         if resolved is None:
-            na += 1
+            if rstatus == "ambiguous":
+                ambiguous.add(sym)
+            else:
+                unlisted.add(sym)
             continue
         eligible += 1
         usdt_sym = f"{resolved.native}USDT"
@@ -112,7 +128,7 @@ def collect_binance(
             )
 
         existing = store.read_points(STORE_OI_BINANCE, sym)
-        limit = DAILY_LIMIT if existing else SEED_LIMIT
+        limit = _gap_limit(existing, today)
 
         try:
             oi_map = perp_fetch.fetch_oi_hist(
@@ -202,7 +218,16 @@ def collect_binance(
             stopped = exc.reason
             break
 
-    return VenueResult(written=written, eligible=eligible, context=context, na=na, stopped=stopped)
+    return VenueResult(
+        written=written,
+        eligible=eligible,
+        context=context,
+        na=len(unlisted),
+        stopped=stopped,
+        unlisted=frozenset(unlisted),
+        ambiguous=frozenset(ambiguous),
+        listed_ok=True,
+    )
 
 
 def collect_hyperliquid(
@@ -241,12 +266,16 @@ def collect_hyperliquid(
     written = 0
     eligible = 0
     context = 0
-    na = 0
+    unlisted: set[str] = set()
+    ambiguous: set[str] = set()
 
     for sym in uniq:
-        resolved = perp_symbols.resolve(sym, "hyperliquid", names)
+        resolved, rstatus = perp_symbols.resolve_status(sym, "hyperliquid", names)
         if resolved is None:
-            na += 1
+            if rstatus == "ambiguous":
+                ambiguous.add(sym)
+            else:
+                unlisted.add(sym)
             continue
         eligible += 1
         ctx = ctxs[resolved.native]
@@ -290,7 +319,16 @@ def collect_hyperliquid(
                 positive=True,
             )
 
-    return VenueResult(written=written, eligible=eligible, context=context, na=na, stopped="none")
+    return VenueResult(
+        written=written,
+        eligible=eligible,
+        context=context,
+        na=len(unlisted),
+        stopped="none",
+        unlisted=frozenset(unlisted),
+        ambiguous=frozenset(ambiguous),
+        listed_ok=True,
+    )
 
 
 def _norm_stopped(reason: str) -> str:
@@ -310,10 +348,12 @@ def run(
 ) -> str:
     """Run Binance and Hyperliquid perp OI collectors and return a fixed-token summary line."""
     now_dt = now or datetime(today.year, today.month, today.day, 7, 30, tzinfo=timezone.utc)
+    if universe_counts is None:
+        return "skipped binance=0/0 hl=0/0 context=0 na=0 ambig=0 stopped=none"
     halted, halt_reason = source_halt.is_halted("perp_oi", now=now_dt)
     if halted:
         tok = halt_reason if halt_reason in _VALID_STOPPED else "none"
-        return f"skipped binance=0/0 hl=0/0 context=0 na=0 stopped={tok}"
+        return f"skipped binance=0/0 hl=0/0 context=0 na=0 ambig=0 stopped={tok}"
 
     clock = monotonic or time.monotonic
     deadline = clock() + float(budget_s)
@@ -366,8 +406,16 @@ def run(
         status = "ok"
 
     total_ctx = bn.context + hl.context
-    total_na = min(bn.na, hl.na) if (bn.eligible or bn.na) and (hl.eligible or hl.na) else (bn.na + hl.na)
+    if bn.listed_ok and hl.listed_ok:
+        total_na = len(bn.unlisted & hl.unlisted)
+    elif bn.listed_ok:
+        total_na = len(bn.unlisted)
+    elif hl.listed_ok:
+        total_na = len(hl.unlisted)
+    else:
+        total_na = 0
+    total_ambig = len(bn.ambiguous | hl.ambiguous)
     return (
         f"{status} binance={bn.written}/{bn.eligible} hl={hl.written}/{hl.eligible} "
-        f"context={total_ctx} na={total_na} stopped={stopped}"
+        f"context={total_ctx} na={total_na} ambig={total_ambig} stopped={stopped}"
     )

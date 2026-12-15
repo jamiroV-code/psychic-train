@@ -62,6 +62,16 @@ def _stop_status(status: int) -> bool:
     return status in (418, 429) or status >= 500
 
 
+def _safe_json_list(resp: httpx.Response) -> list | None:
+    if resp.status_code != 200:
+        return []
+    try:
+        body = resp.json()
+    except ValueError:
+        return None
+    return body if isinstance(body, list) else None
+
+
 def main(
     *,
     client: httpx.Client | None = None,
@@ -83,9 +93,10 @@ def main(
             if _stop_status(resp.status_code):
                 print(f"STOP token-pairs {sym} status={resp.status_code}")
                 return 2
-            pairs = resp.json() if resp.status_code == 200 else []
-            if not isinstance(pairs, list):
-                pairs = []
+            pairs = _safe_json_list(resp)
+            if pairs is None:
+                print(f"STOP token-pairs {sym} non-json status={resp.status_code}")
+                return 2
             n, base_n, liq_n, max_liq, addrs = _summarize_pairs(chain, addr, pairs)
             tp_addrs[sym] = addrs
             max_pool_count = max(max_pool_count, n)
@@ -106,9 +117,10 @@ def main(
             if _stop_status(resp.status_code):
                 print(f"STOP tokens {label} status={resp.status_code}")
                 return 2
-            pairs = resp.json() if resp.status_code == 200 else []
-            if not isinstance(pairs, list):
-                pairs = []
+            pairs = _safe_json_list(resp)
+            if pairs is None:
+                print(f"STOP tokens {label} non-json status={resp.status_code}")
+                return 2
             for sym, c, addr in REFERENCE_TOKENS:
                 if c != chain:
                     continue

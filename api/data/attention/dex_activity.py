@@ -133,6 +133,8 @@ def run(
 ) -> str:
     """Collect rolling 24h DEX activity for approved-contract coins and return a fixed-token summary."""
     now_dt = now or datetime(today.year, today.month, today.day, 7, 30, tzinfo=timezone.utc)
+    if universe_counts is None:
+        return "skipped coins=0/0 pools=0 na=0 stopped=none proposal=none"
     halted, halt_reason = source_halt.is_halted("dex_activity", now=now_dt)
     if halted:
         tok = halt_reason if halt_reason in _VALID_STOPPED else "none"
@@ -160,12 +162,13 @@ def run(
         eligible += 1
         coin_pools: list[dex_pools.DexPool] = []
         any_capped = False
+        coin_failed = False
         try:
             by_chain: dict[str, list[str]] = {}
             for ds_chain, addr in contracts:
                 by_chain.setdefault(ds_chain, []).append(addr)
             for ds_chain, addrs in by_chain.items():
-                raw_pairs = dex_fetch.fetch_pools(
+                fetched = dex_fetch.fetch_pools_with_cap(
                     ds_chain,
                     addrs,
                     client=client,
@@ -174,9 +177,11 @@ def run(
                     deadline=deadline,
                     monotonic=clock,
                 )
-                if raw_pairs is None:
-                    continue
-                if dex_pools.is_capped(raw_pairs):
+                if fetched is None:
+                    coin_failed = True
+                    break
+                raw_pairs, resp_capped = fetched
+                if resp_capped:
                     any_capped = True
                 for addr in addrs:
                     coin_pools.extend(dex_pools.qualifying_pools(raw_pairs, addr, ds_chain))
@@ -184,6 +189,8 @@ def run(
             stopped = exc.reason if exc.reason in _VALID_STOPPED else "budget"
             break
 
+        if coin_failed:
+            continue
         day = dex_pools.aggregate(coin_pools, pools_capped=any_capped)
         if day is None:
             continue
@@ -208,7 +215,10 @@ def run(
             written += w
             total_pools += day.pools
 
-    proposal_tok = _maybe_propose_contracts(uniq, approved, today, now_dt, client=client, sleep=sleep)
+    if stopped == "none":
+        proposal_tok = _maybe_propose_contracts(uniq, approved, today, now_dt, client=client, sleep=sleep)
+    else:
+        proposal_tok = "none"
     status = "partial" if stopped != "none" else "ok"
     return (
         f"{status} coins={written}/{eligible} pools={total_pools} "

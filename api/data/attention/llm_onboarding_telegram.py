@@ -29,9 +29,11 @@ COIN_REASONS = {"wn": "wrong narrative", "wt": "wrong Trends name", "wc": "wrong
                 "nr": "not a real project", "ot": "other"}
 PAIR_REASONS = {"bm": "wrong market", "nn": "not needed", "ot": "other"}
 TEXT_REASONS = {"wm": "wrong meaning", "tv": "too vague", "ot": "other"}
+DEX_CONTRACTS_REASONS = {"wa": "wrong contract", "ll": "low liquidity", "po": "price off", "ot": "other"}
 REASON_CODES = {"wn": "wrong-narrative", "wt": "wrong-trends-name", "wc": "wrong-class", "sw": "stable-or-wrapped",
                 "nr": "not-a-real-project", "ot": "other", "wm": "wrong-meaning", "tv": "too-vague",
-                "bm": "wrong-market", "nn": "not-needed"}
+                "bm": "wrong-market", "nn": "not-needed", "wa": "wrong-contract", "ll": "low-liquidity",
+                "po": "price-off"}
 CB_RE = re.compile(r"nl:([a-z]{1,2}):([0-9a-f]{10}):([0-9a-f]{4})(?::([0-9a-z]{1,4}))?")
 
 
@@ -327,6 +329,8 @@ def _reasons_for(kind: str) -> dict[str, str]:
         return COIN_REASONS
     if kind == "pair":
         return PAIR_REASONS
+    if kind == "dex-contracts":
+        return DEX_CONTRACTS_REASONS
     return TEXT_REASONS
 
 

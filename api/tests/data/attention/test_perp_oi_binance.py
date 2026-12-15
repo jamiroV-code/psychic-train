@@ -312,3 +312,34 @@ def test_context_stores_are_in_evidence_required_and_not_in_any_v3_read():
         assert name in all_ctx
     v3_stores = {s for entry in source_catalog.CATALOG if entry.in_v3 for s in entry.stores}
     assert ctx.isdisjoint(v3_stores)
+
+
+def test_gap_after_missed_days_requests_gap_limit_and_refills_as_backfilled(isolated_cache, tmp_path, monkeypatch):
+    from api.data.attention import perp_oi
+
+    _approved_binance(tmp_path, monkeypatch)
+    # Seed day 2026-12-09 (6 days before 2026-12-15 -> gap=6 -> limit=7)
+    d_old = date(2026, 12, 9)
+    now_old = datetime(2026, 12, 10, 7, 30, tzinfo=timezone.utc)
+    web_evidence.commit_point("perp_oi_binance", "BTC", d_old, 8000.0, now=now_old, method="binance-oi-hist-1d", positive=True)
+
+    today = date(2026, 12, 15)
+    now = datetime(2026, 12, 15, 7, 30, tzinfo=timezone.utc)
+    seen: list[tuple[str, int]] = []
+    rows = [
+        {"symbol": "BTCUSDT", "sumOpenInterest": "100", "sumOpenInterestValue": str(9000 + i), "timestamp": _ts(today - timedelta(days=i))}
+        for i in range(1, 6)
+    ]
+    transport = _make_binance_transport(
+        premium=[{"symbol": "BTCUSDT", "lastFundingRate": "0.0001"}],
+        oi_by_sym={"BTCUSDT": rows},
+        seen_limits=seen,
+    )
+    with httpx.Client(transport=transport) as client:
+        res = perp_oi.collect_binance(["BTC"], today, now, client=client, sleep=lambda _: None)
+
+    assert seen == [("BTCUSDT", 7)]
+    assert res.written == 5
+    ev = web_evidence.read_rows("perp_oi_binance", "BTC")
+    assert ev[date(2026, 12, 14)].backfilled is False
+    assert ev[date(2026, 12, 12)].backfilled is True

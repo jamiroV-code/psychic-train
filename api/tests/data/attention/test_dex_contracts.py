@@ -128,6 +128,7 @@ def test_candidate_needs_a_base_pool_of_50k_and_a_price_within_tolerance(isolate
     assert len(prop["items"]) == 1
     assert prop["items"][0]["address"] == "0xGoodAddr"
     assert prop["items"][0]["chain"] == "arbitrum-one"
+    assert any(r["address"] == "0xForgedAddr" and r["reason"] == "price_mismatch" for r in prop["rejected"])
 
 
 def test_price_reference_order_is_close_1d_then_enrichment_then_skip(isolated_cache):
@@ -135,7 +136,8 @@ def test_price_reference_order_is_close_1d_then_enrichment_then_skip(isolated_ca
 
     today = date(2026, 12, 15)
     _seed_close("AAA", date(2026, 12, 14), 5.0, today)
-    enr = {"coins": {"aaa-id": {"price_usd": 99.0}, "bbb-id": {"price_usd": 2.5}}}
+    # Matches enrichment_probe.py:258 real schema (`coingecko_usd`)
+    enr = {"coins": {"aaa-id": {"coingecko_usd": 99.0}, "bbb-id": {"coingecko_usd": 2.5}}}
 
     # close_1d wins over enrichment
     assert dex_contracts.reference_price("AAA", today, coin_id="aaa-id", enrichment_doc=enr) == pytest.approx(5.0)
@@ -234,9 +236,12 @@ def test_platforms_file_is_capped_at_40_coins_per_run_and_resumes(isolated_cache
         )
 
     transport = httpx.MockTransport(handler)
-    with httpx.Client(transport=transport) as client:
-        r1 = dex_contracts.collect_platforms(placed, client, lambda _: None, date(2026, 12, 15), ledger=ledger, cap=40)
-        r2 = dex_contracts.collect_platforms(placed, client, lambda _: None, date(2026, 12, 15), ledger=ledger, cap=40)
+    r1 = dex_contracts.collect_platforms(
+        placed, None, lambda _: None, date(2026, 12, 15), ledger=ledger, cap=40, factory=lambda: httpx.Client(transport=transport)
+    )
+    r2 = dex_contracts.collect_platforms(
+        placed, None, lambda _: None, date(2026, 12, 15), ledger=ledger, cap=40, factory=lambda: httpx.Client(transport=transport)
+    )
 
     assert r1["fetched"] == 40
     assert r1["complete"] is False
@@ -342,3 +347,51 @@ def test_enrichment_runner_calls_collect_platforms_with_its_real_arguments(isola
     assert len(seen) == 1
     assert seen[0][0] == {"UNI"}
     assert seen[0][1] == date(2026, 12, 15)
+
+
+def test_enrichment_runner_sends_demo_key_and_passes_coingecko_source_gate(isolated_cache, monkeypatch, capsys):
+    from api.data.attention import dex_contracts, enrichment_probe, onboarding_settings, web_queries
+    from api.data.pair_trading import sources as pt_sources
+    from api.scripts import pair_trading_identity_probe as probe_mod, refresh_attention
+
+    monkeypatch.setenv(probe_mod.COINGECKO_KEY_ENV, "demo-secret-key-123")
+    monkeypatch.setattr(onboarding_settings, "safe_load", lambda: (object(), "ok"))
+    monkeypatch.setattr(onboarding_store, "read_ledger", lambda: ({"coins": {"uniswap": {"symbol": "UNI"}}}, "ok"))
+    monkeypatch.setattr(web_queries, "placed_symbols", lambda: ["UNI"])
+    monkeypatch.setattr(enrichment_probe, "run", lambda *a, **kw: {"coins": {}, "stopped": None, "limited": False})
+
+    seen_headers: list[dict] = []
+    gate_calls: list[tuple[str, str]] = []
+    orig_gated = pt_sources.gated_client
+
+    def spy_gated(sid, scope, factory, *a, **kw):
+        gate_calls.append((sid, scope))
+        return orig_gated(sid, scope, factory, *a, **kw)
+
+    monkeypatch.setattr(pt_sources, "gated_client", spy_gated)
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen_headers.append(dict(req.headers))
+        return httpx.Response(
+            200,
+            json={"id": "uniswap", "name": "Uniswap", "categories": [], "asset_platform_id": "ethereum", "platforms": {"ethereum": "0xUni"}},
+            headers={"content-type": "application/json"},
+        )
+
+    transport = httpx.MockTransport(handler)
+    orig_build = enrichment_probe._build_cg_client
+
+    def fake_build(factory, key, key_header):
+        return orig_build(lambda: httpx.Client(transport=transport), key, key_header)
+
+    monkeypatch.setattr(enrichment_probe, "_build_cg_client", fake_build)
+
+    # Pass a shared unkeyed client to refresh_attention.main (as production does) — collect_platforms must ignore it!
+    shared_transport = httpx.MockTransport(lambda req: (_ for _ in ()).throw(AssertionError("must not use shared client")))
+    with httpx.Client(transport=shared_transport) as shared_client:
+        rc = refresh_attention.main(["--sources", "enrichment"], client=shared_client, today=date(2026, 12, 15), sleep=lambda _: None)
+    assert rc == 0
+    assert "dexp=1" in capsys.readouterr().out
+    assert ("coingecko", "collect") in gate_calls
+    assert len(seen_headers) == 1
+    assert seen_headers[0].get(probe_mod.COINGECKO_KEY_HEADER.lower()) == "demo-secret-key-123"
