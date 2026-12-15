@@ -110,7 +110,7 @@ describe("ScreenView", () => {
     expect(screen.getByTestId("pt-anchor-month").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByTestId("pt-tf-1h").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByTestId("pt-mode-usd").getAttribute("aria-pressed")).toBe("true");
-    expect(fetch).toHaveBeenCalledWith({ anchor: null, tf: null, mode: "usd", narr: [] });
+    expect(fetch).toHaveBeenCalledWith({ anchor: null, tf: null, mode: "usd", narr: [] }, expect.any(AbortSignal));
     expect(nav.replace).not.toHaveBeenCalled();
     expect(screen.getByTestId("pt-anchor-resolved").textContent).toBe("= 2026-11-01 00:00 UTC");
     expect(screen.getByTestId("pt-screen-header").textContent).toBe("Screen · 5 coins · coin list of 2026-11-16");
@@ -123,7 +123,7 @@ describe("ScreenView", () => {
     const fetch = vi.fn((_q: ScreenQuery) => Promise.resolve(base()));
     renderScreen(fetch);
     await screen.findByTestId("pt-counts");
-    expect(fetch).toHaveBeenLastCalledWith({ anchor: null, tf: null, mode: "usd", narr: ["memecoins"] });
+    expect(fetch).toHaveBeenLastCalledWith({ anchor: null, tf: null, mode: "usd", narr: ["memecoins"] }, expect.any(AbortSignal));
     fireEvent.click(screen.getByTestId("pt-anchor-week"));
     expect(nav.replace).toHaveBeenLastCalledWith("/pair-trading?narr=memecoins,gone&anchor=week", { scroll: false });
     fireEvent.click(screen.getByTestId("pt-mode-btc"));

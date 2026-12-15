@@ -142,6 +142,11 @@ export function sectionResponse(): SectionResponse {
     universe_as_of: ok("2026-11-16"),
     eligible_count: { value: 5, state: "ok", reason: "", prov: PROV, unavailable_since: null },
     identity_status: "proposed",
+    headlines_24h: {
+      stored: { value: 14, state: "ok", reason: "", prov: { ...PROV, source_id: "gdelt-crypto", source_label: "GDELT" },
+                unavailable_since: null },
+      window_start: "2026-11-16T06:00:00Z", window_end: "2026-11-17T06:00:00Z", lanes_collected: 3, lanes_approved: 5,
+    },
   };
 }
 

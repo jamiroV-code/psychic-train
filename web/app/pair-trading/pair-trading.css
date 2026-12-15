@@ -1720,6 +1720,105 @@
   margin-left: auto;
   min-height: 24px;
 }
+.pt-context-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.pt-context-row > .pt-context-bar {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pt-context-bar--loading {
+  color: var(--ink-3);
+}
+
+/* PT-UI-2a: the shell's one-line rows (legs with "As known on", the headline count, the banner), the /pair-trading
+   tab row, the live-only note and the plot stages. Every shell row stays one line. */
+.pt-shell-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+}
+.pt-shell-row > .pt-legs {
+  flex: 1 1 auto;
+}
+.pt-asof {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+}
+.app-main .pt-section .pt-asof button {
+  min-height: 24px;
+}
+.pt-asof-banner {
+  margin: var(--sp-1) 0;
+  padding: var(--sp-1) var(--sp-2);
+  border-left: 3px solid var(--an-ink-1);
+  color: var(--ink-1);
+  font-size: var(--fs-2xs);
+}
+.pt-count-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: var(--sp-1) 0;
+  min-height: 24px;
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+}
+.pt-asof-na {
+  color: var(--ink-2);
+  font-size: var(--fs-2xs);
+  font-style: italic;
+  white-space: nowrap;
+}
+.pt-screentabs {
+  margin-top: var(--sp-1);
+}
+.pt-headlines-more {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--fs-2xs);
+  color: var(--ink-2);
+}
+.app-main .pt-section .pt-headlines-more button {
+  min-height: 24px;
+}
+/* Every plot stage is a comparison surface (UI-62): its ground is the theme's plot ground, dark in Dusk. */
+.pt-section .pt-plot-stage[data-board-surface="comparison"] {
+  background: var(--an-bg);
+}
+.pt-market-series__stage {
+  position: relative;
+}
+.pt-market-series__band {
+  position: relative;
+  margin: 0 0 var(--sp-2);
+}
+.pt-market-series__band svg {
+  display: block;
+  overflow: visible;
+}
+.pt-market-series__legend {
+  font-size: var(--fs-2xs);
+  color: var(--ink-1);
+}
+.pt-market-series__crosshair {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: var(--an-axis);
+  pointer-events: none;
+  z-index: 1;
+}
 
 /* Drawer and dialogs (6.9) on the Skeleton Dialog: right 420 px, a bottom sheet under 768 px, a centred dialog for
    the key list and the palette. */

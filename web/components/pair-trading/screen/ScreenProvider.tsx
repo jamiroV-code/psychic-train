@@ -25,7 +25,7 @@ const ScreenContext = createContext<ScreenState | null>(null);
 
 export interface ScreenProviderProps {
   children: ReactNode;
-  fetchData?: (q: ScreenQuery) => Promise<ScreenResponse>;
+  fetchData?: (q: ScreenQuery, signal?: AbortSignal) => Promise<ScreenResponse>;
 }
 
 /**
@@ -56,9 +56,10 @@ export function ScreenProvider({ children, fetchData = fetchScreen }: ScreenProv
   useEffect(() => {
     if (!ready) return;
     let live = true;
+    const ctl = new AbortController();               // leaving the tab aborts the request (PT-UI-2a D-P2-3)
     const [anchor, tf, mode, n] = JSON.parse(key) as [string | null, string | null, string, string[]];
     setLoading(true);
-    fetchData({ anchor, tf, mode, narr: n })
+    fetchData({ anchor, tf, mode, narr: n }, ctl.signal)
       .then((d) => {
         if (!live) return;
         setData(d);
@@ -73,6 +74,7 @@ export function ScreenProvider({ children, fetchData = fetchScreen }: ScreenProv
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
+      ctl.abort();
     };
   }, [key, ready, fetchData, dataVersion, attempt]);
 

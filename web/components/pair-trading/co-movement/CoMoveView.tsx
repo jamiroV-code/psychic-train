@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
+import { AsofNotApplied } from "@/components/pair-trading/shared/AsofNotApplied";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { btcVolLine } from "@/components/pair-trading/co-movement/CoMoveColumns";
 import { useCoMove } from "@/components/pair-trading/co-movement/CoMoveProvider";
@@ -58,7 +59,8 @@ function Scatter({ props }: { props: ScatterProps }) {
   useEffect(() => {
     handle.current?.update?.(props);
   }, [props]);
-  return <div ref={ref} data-testid="pt-cm-scatter-host" style={{ width: "100%", minHeight: 360 }} />;
+  return <div ref={ref} data-testid="pt-cm-scatter-host" className="pt-plot-stage" data-board-surface="comparison"
+              style={{ width: "100%", minHeight: 360 }} />;
 }
 
 function notDrawn(data: CoMoveResponse) {
@@ -136,6 +138,7 @@ export function CoMoveView() {
                 serverTime={data.generated_at}
                 testId="pt-cm-chart-status"
               />
+              <AsofNotApplied />
             </div>
             <Scatter props={props} />
           </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
+import { AsofNotApplied } from "@/components/pair-trading/shared/AsofNotApplied";
 import { loadIslands } from "@/lib/island-loader";
 import {
   axisGeometry,
@@ -114,8 +115,10 @@ export function ScreenChart({ data, series, legs, hidden }: {
           serverTime={data.generated_at}
           testId="pt-screen-chart-status"
         />
+        <AsofNotApplied />
       </div>
-      <div ref={ref} data-testid="pt-chart-host" style={{ width: "100%", minHeight: 380 }} />
+      <div ref={ref} data-testid="pt-chart-host" className="pt-plot-stage" data-board-surface="comparison"
+           style={{ width: "100%", minHeight: 380 }} />
     </div>
   );
 }

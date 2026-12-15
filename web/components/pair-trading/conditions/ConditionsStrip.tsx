@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { useConditions } from "@/components/pair-trading/conditions/ConditionsProvider";
+import { AsofNotApplied } from "@/components/pair-trading/shared/AsofNotApplied";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
 import { ValueCell } from "@/components/pair-trading/ValueCell";
@@ -83,15 +85,19 @@ function health(sources: SourceStatus[]): ChartHealth {
   return { state: bad.length ? "warning" : "current", reasons: bad.map((s) => `${s.source_id}:${s.state}`) };
 }
 
-function useLoad<T>(load: () => Promise<T>, key: string) {
+/** One request per `key`, data version and retry; aborted when superseded or unmounted (a closed tab), and a late
+ *  answer sets no state. `enabled` false makes no request (the page's shared load serves the block). */
+function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, key: string, enabled = true) {
   const { dataVersion } = useLiveData();
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [failedAt, setFailedAt] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
-    load()
+    const ctl = new AbortController();
+    load(ctl.signal)
       .then((d) => {
         if (!live) return;
         setData(d);
@@ -104,9 +110,10 @@ function useLoad<T>(load: () => Promise<T>, key: string) {
       });
     return () => {
       live = false;
+      ctl.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` carries the request identity
-  }, [key, dataVersion, attempt]);
+  }, [key, dataVersion, attempt, enabled]);
   return { data, error, failedAt, retry: () => setAttempt((n) => n + 1) };
 }
 
@@ -164,9 +171,9 @@ function Numbers({ data }: { data: ConditionsResponse }) {
 
 /** CoinGecko global figures (row 6) and category figures (row 7), dated and labelled. */
 export function ConditionsMarketBlock({ fetchData = fetchConditionsMarket }: {
-  fetchData?: () => Promise<ConditionsMarketResponse>;
+  fetchData?: (signal?: AbortSignal) => Promise<ConditionsMarketResponse>;
 }) {
-  const { data, error, failedAt, retry } = useLoad(fetchData, "market");
+  const { data, error, failedAt, retry } = useLoad((signal) => fetchData(signal), "market");
   const g = data?.global_figures;
   const when = (v: Sourced<number>) => (v.prov?.observed_at ? ` (${formatWhen(v.prov.observed_at)} via CoinGecko)` : "");
   return (
@@ -233,17 +240,20 @@ export function ConditionsMarketBlock({ fetchData = fetchConditionsMarket }: {
  */
 export function ConditionsStrip({ withMarket = false, fetchData = fetchConditions, fetchMarket }: {
   withMarket?: boolean;
-  fetchData?: (tf: string | null) => Promise<ConditionsResponse>;
-  fetchMarket?: () => Promise<ConditionsMarketResponse>;
+  fetchData?: (tf: string | null, signal?: AbortSignal) => Promise<ConditionsResponse>;
+  fetchMarket?: (signal?: AbortSignal) => Promise<ConditionsMarketResponse>;
 }) {
   const { selection } = usePairSelection();
-  const tf = selection.tf ?? "1h";
-  const { data, error, failedAt, retry } = useLoad(() => fetchData(tf), tf);
+  const shared = useConditions();                   // the page's one `/conditions` request (UI-47), when there is one
+  const tf = shared?.tf ?? selection.tf ?? "1h";
+  const own = useLoad((signal) => fetchData(tf, signal), tf, shared === null);
+  const { data, error, failedAt, retry } = shared ?? own;
   return (
     <section aria-label="Market measures" data-testid="pt-conditions" className="pt-conditions"
       style={{ border: "1px solid var(--sh-rule-soft)", margin: "6px 0", padding: "4px 0" }}>
       <div className="pt-chart-head" style={{ padding: "0 10px" }}>
         <span className="pt-chart-head__title" data-testid="pt-conditions-tf">Market measures, {data?.tf ?? tf} bars</span>
+        <AsofNotApplied />
         {data && (
           <ChartStatus health={data.chart_health ?? health(data.sources.filter((s) => s.covered > 0))}
             source={data.sources.filter((s) => s.covered > 0).map((s) => s.label).join(", ") || null}
