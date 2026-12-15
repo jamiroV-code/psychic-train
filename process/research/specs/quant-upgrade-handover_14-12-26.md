@@ -41,6 +41,7 @@ governance draft. Every spec is VALIDATED-DRAFT (PENDING POST-MERGE SYNC), no PL
 | 6 | Validation: CPCV, DSR, PBO, trial ledger, `/backtest` (+ MF-5) | `step-06-validation-cpcv-dsr-spec.md` (r2.2) | Steps 1, 2, 5, D-40 |
 | 7 | AI firewall (three zones) + causal DSL (+ MF-7a) | `step-07-ai-firewall-dsl-spec.md` (r2.1) | Steps 1, 2, 5, 6, D-41 |
 | 8 | AI discovery + dossiers (+ MF-7b) | `step-08-ai-discovery-dossiers-spec.md` (r2.1) | Steps 1, 2, 5, 6, 7, D-40, D-41 |
+| 8A | Autonomous research agent (scheduled controller, Zone-1 inspections, rationed Zone-2 nominations, placebo, capped paid LLM spend) | `step-08a-research-agent-spec.md` (r1.1, draft) | Steps 1, 2, 5, 6, 7, 8, D-40, D-41, D-46 |
 | 9 | Execution core + allocator, `api/execution/` (+ MF guard) | `step-09-execution-core-allocator-spec.md` (r2) | Steps 1, 5, (6), D-42 |
 | 10 | NautilusTrader + Hyperliquid paper/testnet soak | `step-10-nautilus-hyperliquid-paper-spec.md` (r2) | Step 9, D-42 |
 | 11 | Micro-live rollout, TCA, decay monitors | `step-11-live-rollout-tca-decay-spec.md` (r2.1) | Steps 9, 10, D-42 |
@@ -122,3 +123,13 @@ Still open (owner):
   CLAUDE.md or AGENTS.md changes need j's diff check.
 - Never touch j's live checkout `C:\Users\jamir\Documents\my_site`. Read-only probes go through Remote Control from TEMP.
 - Keep token use low: short replies, few subagents.
+
+## 8. Addendum 15-12-26: Step 8A research agent
+
+j uploaded the research "Autonomous Quant AI Agent Design" (15-12-26) and asked for a deep spec on top of Steps 7-8.
+Result: `step-08a-research-agent-spec.md` r1.1 (draft, independent review applied) and draft **D-46** in the
+governance draft. Owner direction 15-12-26: paid LLM use is allowed for research only, "as cheap as possible, the only
+thing I will pay for besides the server laptop, don't overdo it" (default cap 5 USD a month). Open owner items: D-46,
+the caps, strategist model, nomination rate (spec "Open questions"). Found while checking main: narrative P0's
+`test_p0_guards.py` pins `SQLITE_CONNECT_ALLOWLIST` at 6 and `DUCKDB_CONNECT_ALLOWLIST` at 2; Steps 1, 6, 9 and 10
+add openers, so their PLANs must raise those counts in the same change.

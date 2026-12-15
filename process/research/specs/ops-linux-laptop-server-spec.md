@@ -841,3 +841,10 @@ follow-up RESEARCH (project copies) for new tasks. External:
 [Teltonika RUT241 flyer 2025](https://teltonika-networks.com/cdn/products/2024/06/667aa67385e600-84379338/data-and-flyer/rut241-flyer-2025-v15.pdf); everything else (tariffs, TCO, idle watts,
 battery ageing figures, laptop prices, Namur–Tokyo RTT) is taken from the owner's research document and marked as an
 estimate.
+
+## Note: Step 8A (15-12-26)
+
+`step-08a-research-agent-spec.md` (draft r1.1) section (i) adds, if D-46 is approved: user `mysite-agent` (group
+`mysite-research`), `mysite-research-agent.service` + `.timer` under `research-batch.slice`, env file
+`/etc/my_site/agent.env` (Anthropic and Groq keys), and an AGENT profile in `test_systemd_units_guard.py`. Outbound
+stays unfiltered as in (f).
