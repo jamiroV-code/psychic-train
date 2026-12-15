@@ -31,25 +31,39 @@ async function laneText(page: Page): Promise<string> {
 }
 
 test.describe("Pair Trading headline lanes (Phase 05b)", () => {
-  test("lanes are named separately on both views, each with its status, with no verdict words", async ({ page }) => {
-    for (const url of ["/pair-trading", "/pair-trading/pair?long=PEPE&short=SHIB"]) {
-      await page.goto(url);
-      const lane = page.getByTestId("pt-headlines");
-      await expect(lane).toBeVisible();
-      for (const id of LANES) {
-        await expect(page.getByTestId(`pt-headlines-list-${id}`)).toBeVisible();
-        await expect(page.getByTestId(`pt-headlines-status-${id}`)).toBeAttached();
-      }
-      await expect(page.getByTestId("pt-headlines-list-official").getByTestId("pt-headline-item").first())
-        .toBeVisible();
-      const text = await laneText(page);
-      expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
+  // PT-UI-2a (QU-3, UI spec 7.9): the lanes live on the Headlines tab; on the Pair page the leg evidence's "Tagged
+  // headlines" blocks are the headlines until PT-UI-4's evidence tab. Same assertions as before the move.
+  test("lanes are named separately on the Headlines tab, each with its status, with no verdict words", async ({ page }) => {
+    await page.goto("/pair-trading?pt_tab=headlines");
+    const lane = page.getByTestId("pt-headlines");
+    await expect(lane).toBeVisible();
+    for (const id of LANES) {
+      await expect(page.getByTestId(`pt-headlines-list-${id}`)).toBeVisible();
+      await expect(page.getByTestId(`pt-headlines-status-${id}`)).toBeAttached();
     }
+    await expect(page.getByTestId("pt-headlines-list-official").getByTestId("pt-headline-item").first())
+      .toBeVisible();
+    const text = await laneText(page);
+    expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
+  });
+
+  test("the Pair page's headlines are the leg evidence's Tagged headlines, one block per leg", async ({ page }) => {
+    await page.goto("/pair-trading/pair?long=PEPE&short=SHIB");
+    await expect(page.getByTestId("pt-headlines")).toHaveCount(0);
+    for (const side of ["long", "short"]) {
+      await expect(page.locator(`#pt-leg-evidence-${side}-headlines`)).toBeVisible();
+    }
+    const text = (await page.getByTestId("pt-leg-evidence").evaluate((el) => {
+      const copy = el.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll("[data-source-text]").forEach((n) => n.remove());
+      return copy.textContent ?? "";
+    })).toLowerCase();
+    expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
   });
 
   test("a new item appears after one interval without reload; the interval and update time hold", async ({ page }) => {
     await page.clock.install();
-    await page.goto("/pair-trading");
+    await page.goto("/pair-trading?pt_tab=headlines");
     const official = page.getByTestId("pt-headlines-list-official");
     await expect(official.getByTestId("pt-headline-item").first()).toBeVisible();
     await page.getByTestId("pt-headlines-interval").selectOption("60");
@@ -66,7 +80,7 @@ test.describe("Pair Trading headline lanes (Phase 05b)", () => {
   });
 
   test("my two legs: the three named coin states", async ({ page }) => {
-    await page.goto("/pair-trading?long=PEPE&short=SHIB");
+    await page.goto("/pair-trading?long=PEPE&short=SHIB&pt_tab=headlines");
     await page.getByTestId("pt-headlines-scope-legs").check();
     const protocol = page.getByTestId("pt-headlines-list-protocol");
     await expect(protocol.locator("[data-testid=pt-headlines-coin-state][data-coin=SHIB]"))
@@ -74,7 +88,7 @@ test.describe("Pair Trading headline lanes (Phase 05b)", () => {
     await expect(page.getByTestId("pt-headlines-list-publisher")
       .locator("[data-testid=pt-headlines-coin-state][data-coin=PEPE]"))
       .toHaveAttribute("data-state", "no-headlines-in-period");
-    await page.goto("/pair-trading?long=QZX&short=PEPE");
+    await page.goto("/pair-trading?long=QZX&short=PEPE&pt_tab=headlines");
     await page.getByTestId("pt-headlines-scope-legs").check();
     await expect(page.getByTestId("pt-headlines-list-official")
       .locator("[data-testid=pt-headlines-coin-state][data-coin=QZX]"))
@@ -82,7 +96,7 @@ test.describe("Pair Trading headline lanes (Phase 05b)", () => {
   });
 
   test("one publisher story with its count, and round-ups hidden on request", async ({ page }) => {
-    await page.goto("/pair-trading");
+    await page.goto("/pair-trading?pt_tab=headlines");
     const publisher = page.getByTestId("pt-headlines-list-publisher");
     await expect(publisher.getByTestId("pt-headline-item")).toHaveCount(2);
     await expect(publisher.getByText("also reported by 1 other source")).toHaveCount(2);

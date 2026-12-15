@@ -20,6 +20,6 @@ export function screenQuery(q: ScreenQuery): string {
 }
 
 /** GET /api/pair-trading/screen: percent return since the anchor per coin, in US dollars or relative to BTC. */
-export function fetchScreen(q: ScreenQuery): Promise<ScreenResponse> {
-  return getJson<ScreenResponse>(`/api/pair-trading/screen${screenQuery(q)}`);
+export function fetchScreen(q: ScreenQuery, signal?: AbortSignal): Promise<ScreenResponse> {
+  return getJson<ScreenResponse>(`/api/pair-trading/screen${screenQuery(q)}`, signal);
 }

@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { CoinStatePhrase } from "@/components/pair-trading/headlines/CoinStatePhrase";
 import { utc } from "@/components/pair-trading/headlines/RefreshControl";
@@ -43,10 +46,26 @@ function Item({ item }: { item: HeadlineItem }) {
   );
 }
 
-/** One lane's list with its own ChartStatus; lanes are never mixed. */
+/** Items shown at first and added per click (UI spec 7.9, UI-58). */
+export const LANE_STEP = 20;
+
+/** One lane's list with its own ChartStatus; lanes are never mixed. `/headlines` serves a lane oldest first, so the
+ *  lane shows the 20 newest served items (the end of the list, in served order) and "Show 20 more" adds the 20
+ *  before them (UI spec 7.9; no new request, PT-UI-2a D-P2-10). Focus stays on the button; when the last click shows
+ *  the rest and the button goes, focus moves to the first item that click added. */
 export function HeadlineList({ lane, label, items, rows, health, collectedAt, states }: HeadlineListProps) {
   const down = rows.length > 0 && rows.every((r) => r.state !== "ok");
   const phrases = Object.entries(states ?? {});
+  const [limit, setLimit] = useState(LANE_STEP);
+  const listId = useId();
+  const list = useRef<HTMLUListElement | null>(null);
+  const focusFirst = useRef(false);
+  const shown = items.slice(Math.max(0, items.length - limit));
+  const more = items.length > shown.length;
+  useEffect(() => {
+    if (focusFirst.current && !more) list.current?.querySelector<HTMLElement>("li a")?.focus();
+    focusFirst.current = false;
+  }, [limit, more]);
   return (
     <section className="pt-headlines-list" data-testid={`pt-headlines-list-${lane}`} aria-label={label}>
       <header className="pt-headlines-head">
@@ -56,7 +75,24 @@ export function HeadlineList({ lane, label, items, rows, health, collectedAt, st
       </header>
       {phrases.map(([sym, st]) => <CoinStatePhrase key={sym} symbol={sym} state={st} />)}
       {items.length === 0 && phrases.length === 0 && <p className="pt-meta">No items in this period.</p>}
-      {items.length > 0 && <ul>{items.map((i) => <Item key={i.id} item={i} />)}</ul>}
+      {items.length > 0 && <ul id={listId} ref={list}>{shown.map((i) => <Item key={i.id} item={i} />)}</ul>}
+      {items.length > LANE_STEP && (
+        <p className="pt-headlines-more" data-testid={`pt-headlines-more-${lane}`}>
+          <span data-testid={`pt-headlines-count-${lane}`}>Showing {shown.length} of {items.length}</span>
+          {more && (
+            <>
+              {" · "}
+              <button type="button" aria-controls={listId} data-testid={`pt-headlines-show-more-${lane}`}
+                      onClick={() => {
+                        focusFirst.current = true;
+                        setLimit((n) => n + LANE_STEP);
+                      }}>
+                Show {LANE_STEP} more
+              </button>
+            </>
+          )}
+        </p>
+      )}
     </section>
   );
 }

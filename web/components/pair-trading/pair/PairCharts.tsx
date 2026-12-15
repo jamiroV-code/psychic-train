@@ -88,7 +88,8 @@ export function RatioChart({
           testId={`${testId}-status`}
         />
       </div>
-      <div ref={ref} className="analytic-plot" data-testid={`${testId}-host`} style={{ width: "100%", minHeight: height }} />
+      <div ref={ref} className="analytic-plot pt-plot-stage" data-board-surface="comparison" data-testid={`${testId}-host`}
+           style={{ width: "100%", minHeight: height }} />
     </div>
   );
 }

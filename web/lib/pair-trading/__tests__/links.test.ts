@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  keepQueryHref, linkState, pairAtEventHref, readLinkState, rowHref, timelineAtEventHref, viewHref,
+  EVIDENCE_HEADLINES_ID, evidenceHeadlinesHref, keepQueryHref, keepQueryTabHref, linkState, pairAtEventHref, readLinkState,
+  rowHref, tabHref, timelineAtEventHref, viewHref,
 } from "@/lib/pair-trading/links";
+import { parseViewParams } from "@/lib/pair-trading/view-params";
 
 const FROM = "long=ARB&short=OP&narr=layer-2&anchor=month&tf=4h&mode=btc&wl=0.25&n=2500&cm=4h-90d"
   + "&tl_from=2026-11-01&tl_to=2026-12-01&tl_asof=2026-12-11T16:00:00Z";
@@ -66,5 +68,35 @@ describe("links.ts round trips (UI-5, UI spec 8.1)", () => {
       .toBe("/pair-trading/pair?long=ARB&narr=a,b&pt_tab=pairs&tl_asof=2026-12-11T16:00:00Z");
     expect(keepQueryHref("/pair-trading", new URLSearchParams("tl_asof=yesterday"))).toBe("/pair-trading");
     expect(keepQueryHref("/pair-trading", new URLSearchParams(""))).toBe("/pair-trading");
+  });
+
+  it("tabHref opens a /pair-trading tab with the selection and tl_asof kept; Screen writes no pt_tab (PT-UI-2a)", () => {
+    for (const tab of ["screen", "conditions", "headlines"] as const) {
+      const href = tabHref(tab, state);
+      const { path, state: back } = readLinkState(href);
+      expect(path).toBe("/pair-trading");
+      expect(back).toEqual({ ...state, range: null });
+      expect(parseViewParams(new URLSearchParams(href.split("?")[1])).tab).toBe(tab);
+      expect(href.includes("pt_tab=")).toBe(tab !== "screen");
+    }
+    expect(tabHref("screen", linkState(new URLSearchParams("")))).toBe("/pair-trading");
+    expect(tabHref("headlines", linkState(new URLSearchParams("")))).toBe("/pair-trading?pt_tab=headlines");
+  });
+
+  it("keepQueryTabHref keeps every key of the query and only changes pt_tab (the tab row, D-P2-3)", () => {
+    const cur = new URLSearchParams("long=ARB&pt_cols=2&tl_from=2026-11-01&pt_tab=pairs&tl_asof=2026-12-11T16:00:00Z");
+    expect(keepQueryTabHref("headlines", cur))
+      .toBe("/pair-trading?long=ARB&pt_cols=2&tl_from=2026-11-01&pt_tab=headlines&tl_asof=2026-12-11T16:00:00Z");
+    expect(keepQueryTabHref("screen", cur)).toBe("/pair-trading?long=ARB&pt_cols=2&tl_from=2026-11-01&tl_asof=2026-12-11T16:00:00Z");
+    expect(keepQueryTabHref("conditions", new URLSearchParams(""))).toBe("/pair-trading?pt_tab=conditions");
+  });
+
+  it("evidenceHeadlinesHref opens the Pair page at the leg evidence's Tagged headlines (PT-UI-2a D-P2-8)", () => {
+    const href = evidenceHeadlinesHref(state);
+    const [base, hash] = href.split("#");
+    expect(hash).toBe(EVIDENCE_HEADLINES_ID);
+    const { path, state: back } = readLinkState(base);
+    expect(path).toBe("/pair-trading/pair");
+    expect(back).toEqual({ ...state, range: null });
   });
 });

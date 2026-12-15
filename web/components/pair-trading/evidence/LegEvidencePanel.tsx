@@ -10,6 +10,8 @@ import { useSearchParams } from "next/navigation";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { EvidenceBlock } from "@/components/pair-trading/supply/EvidenceBlock";
+import { BlockFailed, toError } from "@/components/pair-trading/shared/BlockState";
+import { AsofNotApplied } from "@/components/pair-trading/shared/AsofNotApplied";
 import { TimelineEventLedger } from "@/components/pair-trading/timeline/TimelineEventLedger";
 import { TimelineInspectorDrawer } from "@/components/pair-trading/timeline/TimelineInspectorDrawer";
 import { TimelineSwimlanesSvg, type OpenTarget } from "@/components/pair-trading/timeline/TimelineSwimlanesSvg";
@@ -42,7 +44,7 @@ export interface LegEvidencePanelProps {
 
 function Block({ id, title, sources, children }: { id: string; title: string; sources: string[]; children: ReactNode }) {
   return (
-    <section className="pt-leg-block" data-testid={id}>
+    <section className="pt-leg-block" data-testid={id} id={id}>
       <h4>{title}</h4>
       {children}
       <p className="pt-leg-block__source">Source: {sources.length ? sources.join(", ") : "none"}</p>
@@ -181,7 +183,8 @@ export function LegEvidencePanel({ fetchEvidence = getEvidence }: LegEvidencePan
   const params = useSearchParams();
   const { dataVersion } = useLiveData();
   const [data, setData] = useState<EvidenceResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ error: Error; at: number } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const { long, short } = selection;
 
   useEffect(() => {
@@ -189,10 +192,10 @@ export function LegEvidencePanel({ fetchEvidence = getEvidence }: LegEvidencePan
     let live = true;
     fetchEvidence(long, short)
       .then((d) => { if (live) { setData(d); setError(null); } })
-      .catch((err: unknown) => { if (live) setError(err instanceof Error ? err.message : String(err)); });
+      .catch((err: unknown) => { if (live) setError({ error: toError(err), at: Date.now() }); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the legs carry the request identity
-  }, [long, short, dataVersion]);
+  }, [long, short, dataVersion, attempt]);
 
   if (!long || !short) {
     return (
@@ -208,10 +211,14 @@ export function LegEvidencePanel({ fetchEvidence = getEvidence }: LegEvidencePan
         <h2 id="pt-leg-evidence-title">Leg evidence</h2>
         {data && <ChartStatus health={data.chart_health} source="Pair Trading evidence" asOf={data.generated_at}
                               testId="pt-leg-evidence-status" />}
+        <AsofNotApplied />
         <Link className="pt-leg-evidence__link" data-testid="pt-leg-evidence-timeline-link"
               href={`/pair-trading/timeline${query ? `?${query}` : ""}`}>Open on the Timeline</Link>
       </header>
-      {error && <p className="pt-meta" data-testid="pt-leg-evidence-error">Evidence could not be updated: {error}</p>}
+      {error && (
+        <BlockFailed block="Leg evidence" error={error.error} at={error.at} onRetry={() => setAttempt((n) => n + 1)}
+                     shownLoadedAt={data?.generated_at ?? null} testId="pt-leg-evidence-error" />
+      )}
       {!data ? (!error && <p className="pt-meta">Loading the leg evidence…</p>) : (
         <>
           <Strip data={data} />
