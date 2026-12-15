@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useConditions } from "@/components/pair-trading/conditions/ConditionsProvider";
+import { DotStrip } from "@/components/pair-trading/conditions/DotStrip";
+import { useUniverseOptional } from "@/components/pair-trading/coins/UniverseProvider";
 import { AsofNotApplied } from "@/components/pair-trading/shared/AsofNotApplied";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
@@ -169,6 +171,33 @@ function Numbers({ data }: { data: ConditionsResponse }) {
   );
 }
 
+/** The per-coin values behind return spread, relative volume and volatility as dot strips (UI spec 7.4; PT-UI-2b2
+ *  D-P2b2-8): served `cross_section` arrays only; the legs in their inks. Absent on an older answer. */
+function CrossSection({ data }: { data: ConditionsResponse }) {
+  const universe = useUniverseOptional();
+  const { selection } = usePairSelection();
+  const cs = data.cross_section;
+  if (!cs) return null;
+  const coins = universe?.data?.coins ?? [];
+  const symbols = new Map(coins.filter((c) => c.coin_id).map((c) => [c.coin_id!, c.symbol]));
+  const idOf = (s: string | null) => (s ? coins.find((c) => c.symbol === s)?.coin_id ?? null : null);
+  const legs = { long: idOf(selection.long), short: idOf(selection.short) };
+  const strip = (key: "return_pct" | "relative_volume" | "volatility", label: string, f: (x: number) => string) => (
+    <div className="pt-cond-strip" key={key}>
+      <span className="pt-muted pt-cond-strip__name">{label}</span>
+      <DotStrip values={cs[key]} coinIds={cs.coin_ids} dist={cs.distribution[key]} symbols={symbols} legs={legs}
+                format={f} label={label} testId={`pt-cond-strip-${key}`} />
+    </div>
+  );
+  return (
+    <div className="pt-cond-strips" data-testid="pt-cond-strips" aria-label="Per-coin values across the coins">
+      {strip("return_pct", `Window return per coin, ${cs.window.bars} bars of ${cs.window.interval}`, pct)}
+      {strip("relative_volume", "Volume vs own recent average per coin", ratio)}
+      {strip("volatility", "Volatility per bar per coin", (x) => `${x.toFixed(3)}%`)}
+    </div>
+  );
+}
+
 /** CoinGecko global figures (row 6) and category figures (row 7), dated and labelled. */
 export function ConditionsMarketBlock({ fetchData = fetchConditionsMarket }: {
   fetchData?: (signal?: AbortSignal) => Promise<ConditionsMarketResponse>;
@@ -271,6 +300,7 @@ export function ConditionsStrip({ withMarket = false, fetchData = fetchCondition
         <div style={{ padding: "0 10px" }}><BlockLoading block="Market measures" rows={2} testId="pt-conditions-loading" /></div>
       )}
       {data && <Numbers data={data} />}
+      {data && <CrossSection data={data} />}
       {withMarket && <div style={{ padding: "0 10px" }}><ConditionsMarketBlock fetchData={fetchMarket} /></div>}
     </section>
   );

@@ -2,15 +2,16 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { CoinDetail } from "@/components/pair-trading/coin/CoinDetail";
-import { MarketCell } from "@/components/pair-trading/coins/MarketCell";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
-import { ValueCell } from "@/components/pair-trading/ValueCell";
-import { AggregatePriceCell } from "@/components/pair-trading/conditions/AggregatePriceCell";
-import { SinceAnchorCell, sinceAnchorValues } from "@/components/pair-trading/screen/SinceAnchorCell";
 import { useScreen } from "@/components/pair-trading/screen/ScreenProvider";
+import { ColumnGroupChips, useColumnGroup } from "@/components/pair-trading/screen/ColumnGroupChips";
+import { useScreenEvents } from "@/components/pair-trading/screen/ScreenEventsProvider";
+import {
+  ScreenTableLinkProvider, SparkCell, screenColumns, sparkDomain, sparkHeader, type Column, type TableCtx,
+} from "@/components/pair-trading/screen/ScreenColumns";
 import { btcVolLine, cmColumns, cmFootnotes } from "@/components/pair-trading/co-movement/CoMoveColumns";
 import { useCoMove } from "@/components/pair-trading/co-movement/CoMoveProvider";
-import { BlockFailed, BlockLoading, BlockRefused, NotLoaded, serverWords } from "@/components/pair-trading/shared/BlockState";
+import { BlockFailed, BlockLoading, BlockRefused, serverWords } from "@/components/pair-trading/shared/BlockState";
 import { legEdgeClass } from "@/components/pair-trading/shared/LegEdge";
 import { useKeyBinding } from "@/components/pair-trading/shared/SectionKeys";
 import { brushFilter, cmCaption } from "@/lib/pair-trading/co-movement";
@@ -34,14 +35,19 @@ function inFilter(coin: UniverseCoin, narr: string[]): boolean {
   return narr.some((id) => (id === UNASSIGNED ? coin.unassigned : coin.narratives.includes(id)));
 }
 
+/** The registry summary, one line per venue (UI-63): "Binance USD-M: 51 verified · 3 unverified · 18 without a row". */
 function Coverage({ data }: { data: UniverseResponse }) {
   return (
-    <p data-testid="pt-coverage" className="pt-meta">
-      Registry rows (before approval):{" "}
-      {data.coverage_by_source
-        .map((c) => `${c.label} ${c.verified} verified, ${c.unverified} unverified, ${c.absent} without a row`)
-        .join(" · ")}
-    </p>
+    <div data-testid="pt-coverage" className="pt-meta pt-registry">
+      <span className="pt-registry__head">Registry rows before approval</span>
+      <ul className="pt-registry__list">
+        {data.coverage_by_source.map((c) => (
+          <li key={c.source_id} data-testid={`pt-coverage-${c.source_id}`}>
+            {c.label}: {c.verified} verified · {c.unverified} unverified · {c.absent} without a row
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -61,23 +67,67 @@ function narrativeFilter(data: UniverseResponse | null, narr: string[]) {
   return { active, notes };
 }
 
+function NarrativeChips({ data, active, onToggle }: {
+  data: UniverseResponse; active: string[]; onToggle: (id: string) => void;
+}) {
+  const unassignedCount = data.coins.filter((c) => c.unassigned).length;
+  return (
+    <div role="group" aria-label="Narrative filter" data-testid="pt-narr-filter" className="pt-chips">
+      {data.narratives_as_of.value === null ? (
+        <span data-testid="pt-narratives-unavailable">
+          narratives unavailable ({VALUE_STATE_PHRASE[data.narratives_as_of.state]})
+        </span>
+      ) : (
+        <>
+          {data.narratives.map((n) => (
+            <button key={n.id} type="button" aria-pressed={active.includes(n.id)} data-testid={`pt-narr-${n.id}`}
+                    onClick={() => onToggle(n.id)}>
+              {n.name} ({n.count})
+            </button>
+          ))}
+          <button type="button" aria-pressed={active.includes(UNASSIGNED)} data-testid={`pt-narr-${UNASSIGNED}`}
+                  onClick={() => onToggle(UNASSIGNED)}>
+            Unassigned ({unassignedCount})
+          </button>
+          {unavailableSince(data.narratives_as_of) ? (
+            <span data-testid="pt-narratives-since" className="pt-muted">({unavailableSince(data.narratives_as_of)})</span>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
+
 /**
- * The coin list: every coin of the narrative eligible list with its narratives and one cell per price source.
- * Must render inside `<Suspense>` (reads the selection from the URL). The web app computes nothing.
+ * The coin list: every coin of the narrative eligible list, two pinned columns (the coin with its leg buttons, the
+ * since-anchor sparkline) and one of four column groups (UI spec 7.1; PT-UI-2b2). Must render inside `<Suspense>`
+ * (reads the selection from the URL). The web app computes nothing; it places served values.
  */
 export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
   const { data, error, failedAt, loading, symbols, reload } = useUniverse();
   const { selection, update } = usePairSelection(symbols);
+  const [group, setGroup] = useColumnGroup();
   const [detail, setDetail] = useState<string | null>(null);
   const screenState = useScreen();
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
-  const [showMarkets, setShowMarkets] = useState(false);
-  const since = useMemo(() => sinceAnchorValues(screenState?.data ?? null), [screenState?.data]);
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
   const coMove = useCoMove();
+  const events = useScreenEvents(screenState !== null && group === "4");   // group 4 only (UI spec 5.3)
   const cmData = coMove?.data ?? null;
   const cmBySymbol = useMemo(() => new Map((cmData?.rows ?? []).map((r) => [r.symbol, r])), [cmData]);
-  const cols = useMemo(() => (cmData ? cmColumns(cmData, selection.long ?? selection.short) : []),
+  const cmCols = useMemo(() => (cmData ? cmColumns(cmData, selection.long ?? selection.short) : []),
     [cmData, selection.long, selection.short]);
+  const columns = useMemo<Column[]>(() => {
+    if (!data) return [];
+    const ctx: TableCtx = {
+      universe: data, screen: screenState, cmCols,
+      events: { data: events.data, error: events.error, loading: events.loading },
+      cm: coMove ? { data: cmData, error: coMove.error } : null,
+    };
+    return screenColumns(ctx);
+  }, [data, screenState, cmCols, coMove, cmData, events.data, events.error, events.loading]);
+  const domain = useMemo(() => sparkDomain(screenState?.data ?? null), [screenState?.data]);
 
   const filter = useMemo(() => narrativeFilter(data, selection.narr), [data, selection.narr]);
   const shown = useMemo(
@@ -96,6 +146,10 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
   useKeyBinding({ keys: "l", label: "Set the focused coin row as the long leg", run: chooseFromRow("long") });
   useKeyBinding({ keys: "s", label: "Set the focused coin row as the short leg", run: chooseFromRow("short") });
 
+  const link = useMemo(() => ({
+    rows: shown, columns, legs: { long: selection.long, short: selection.short }, picked, setPicked, hover, setHover,
+  }), [shown, columns, selection.long, selection.short, picked, hover]);
+
   if (!data) {
     if (error) {
       return <BlockFailed block="The coin list" error={error} at={failedAt ?? Date.now()} onRetry={reload} testId="pt-api-error" />;
@@ -105,19 +159,33 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
 
   const toggle = (id: string) =>
     update({ narr: filter.active.includes(id) ? filter.active.filter((n) => n !== id) : [...filter.active, id] });
-  const unassignedCount = data.coins.filter((c) => c.unassigned).length;
-  const names = new Map(data.narratives.map((n) => [n.id, n.name]));
-  const sourceCols = data.coins[0]?.markets ?? [];
+  const groupCols = columns.filter((c) => c.group === group);
   const brushed = coMove?.brush && cmData ? new Set(brushFilter(cmData.rows, coMove.brush).map((r) => r.symbol)) : null;
-  const inBrush = brushed ? shown.filter((c) => brushed.has(c.symbol)) : shown;
-  const sortCol = cols.find((col) => col.key === sort?.key);
-  const rows = !sort ? inBrush : sort.key === "since" ? sortByValue(inBrush, (c) => since.get(c.symbol), sort.dir)
-    : sortCol ? sortByValue(inBrush, (c) => { const r = cmBySymbol.get(c.symbol); return r ? sortCol.value(r) : null; },
-      sort.dir) : inBrush;
-  const noValue = sortCol ? inBrush.filter((c) => { const r = cmBySymbol.get(c.symbol); return !r || sortCol.value(r) === null; }).length
-    : sort?.key === "since" ? inBrush.filter((c) => typeof since.get(c.symbol) !== "number").length : 0;
+  const inBrush = shown.filter((c) => (!brushed || brushed.has(c.symbol)) && (!picked || picked.has(c.symbol)));
+  const sortCol = columns.find((col) => col.key === sort?.key && col.value);
+  const rows = sort && sortCol?.value ? sortByValue(inBrush, sortCol.value, sort.dir) : inBrush;
+  const noValue = sortCol?.value ? inBrush.filter((c) => sortCol.value!(c) === null).length : 0;
   const sortBy = (key: string) =>
     setSort((s) => (s?.key === key ? (s.dir === "desc" ? { key, dir: "asc" } : null) : { key, dir: "desc" }));
+  const clearBrush = () => {
+    coMove?.setBrush(null);
+    setPicked(null);
+  };
+
+  const rowCells = (c: UniverseCoin): ReactNode[] => {
+    const r = cmBySymbol.get(c.symbol);
+    if (group !== "2" || !r || !NO_SERIES.has(r.state)) return groupCols.map((col) => col.cell(c));
+    // A coin whose own state draws nothing reads it once across the value columns (owner mockup); the Series and
+    // "Co-movement with <LEG>" columns keep their own cells.
+    const keep = (key: string) => key === "series" || key === "leg";
+    const values = groupCols.filter((col) => !keep(col.key));
+    return [
+      <td key="none" colSpan={values.length} data-testid={`pt-cm-none-${c.symbol}`} data-state={r.state} className="pt-muted">
+        {VALUE_STATE_PHRASE[r.state]} · counted in the unavailable coins
+      </td>,
+      ...groupCols.filter((col) => keep(col.key)).map((col) => col.cell(c)),
+    ];
+  };
 
   return (
     <section aria-label="Coin list" data-testid="pt-coin-list" className="pt-coin-list">
@@ -125,52 +193,18 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
         <BlockFailed block="The coin list" error={error} at={failedAt ?? Date.now()} onRetry={reload}
                      shownLoadedAt={data.generated_at} testId="pt-api-error" />
       )}
-      <div className="pt-narratives">
-        <span className="pt-narratives__label">Narratives:</span>
-        <div role="group" aria-label="Narrative filter" data-testid="pt-narr-filter" className="pt-chips">
-        {data.narratives_as_of.value === null ? (
-          <span data-testid="pt-narratives-unavailable">
-            narratives unavailable ({VALUE_STATE_PHRASE[data.narratives_as_of.state]})
-          </span>
-        ) : (
-          <>
-            {data.narratives.map((n) => (
-              <button
-                key={n.id}
-                type="button"
-                aria-pressed={filter.active.includes(n.id)}
-                data-testid={`pt-narr-${n.id}`}
-                onClick={() => toggle(n.id)}
-              >
-                {n.name} ({n.count})
-              </button>
-            ))}
-            <button
-              type="button"
-              aria-pressed={filter.active.includes(UNASSIGNED)}
-              data-testid={`pt-narr-${UNASSIGNED}`}
-              onClick={() => toggle(UNASSIGNED)}
-            >
-              Unassigned ({unassignedCount})
-            </button>
-            {unavailableSince(data.narratives_as_of) ? (
-              <span data-testid="pt-narratives-since" className="pt-muted">
-                ({unavailableSince(data.narratives_as_of)})
-              </span>
-            ) : null}
-          </>
-        )}
+      <ScreenTableLinkProvider value={link}>{chart}</ScreenTableLinkProvider>
+      <div className="pt-table-headrow">
+        <ColumnGroupChips group={group} onPick={setGroup} />
+        <div className="pt-narratives">
+          <span className="pt-narratives__label">Narratives:</span>
+          <NarrativeChips data={data} active={filter.active} onToggle={toggle} />
+          <button type="button" onClick={reload}>Reload list</button>
         </div>
-        <button type="button" onClick={reload}>
-          Reload list
-        </button>
       </div>
       {filter.notes.map((n) => (
-        <p key={n} role="note" data-testid="pt-narr-note" className="pt-meta">
-          {n}
-        </p>
+        <p key={n} role="note" data-testid="pt-narr-note" className="pt-meta">{n}</p>
       ))}
-      {chart}
       <p data-testid="pt-shown-counts" className="pt-meta">
         Showing <span data-testid="pt-shown">{shown.length}</span>, hidden{" "}
         <span data-testid="pt-hidden">{data.count - shown.length}</span>, total{" "}
@@ -180,7 +214,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
       {detail && <CoinDetail symbol={detail} onClose={() => setDetail(null)} />}
       {screenState && (
         <p data-testid="pt-list-order" className="pt-meta">
-          {sort ? `sorted by ${sort.key === "since" ? "Since anchor" : sortCol?.header ?? sort.key} (${sort.dir === "asc" ? "low to high" : "high to low"}); ${noValue} rows without a value last` : "universe order"} · click a header to sort
+          {sort ? `sorted by ${sortCol?.label ?? sort.key} (${sort.dir === "asc" ? "low to high" : "high to low"}); ${noValue} rows without a value last` : "universe order"} · click a header to sort
         </p>
       )}
       {cmData && (
@@ -197,127 +231,91 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
         <BlockFailed block="Co-movement" error={coMove.error} at={coMove.failedAt ?? Date.now()} onRetry={coMove.reload}
                      shownLoadedAt={cmData?.generated_at ?? null} testId="pt-cm-list-error" />
       ))}
-      {brushed && (
-        <p data-testid="pt-brush-note" className="pt-meta">
-          Showing the {inBrush.length} coins inside the brushed rectangle.{" "}
-          <button type="button" data-testid="pt-brush-clear" onClick={() => coMove?.setBrush(null)}>Clear</button>
+      {group === "4" && events.error && (
+        <BlockFailed block="Events and supply" error={events.error} at={events.failedAt ?? Date.now()} onRetry={events.retry}
+                     shownLoadedAt={events.data?.generated_at ?? null} testId="pt-ev-error" />
+      )}
+      {group === "4" && events.data?.headlines_reason === "headlines_not_retained" && (
+        <p data-testid="pt-ev-retention" className="pt-meta" role="note">
+          {events.data.counted_from
+            ? `Headlines before ${formatWhen(events.data.counted_from)} are not retained: the counts start there, after the anchor (headlines_not_retained).`
+            : "No headline of this window is retained (headlines_not_retained)."}
         </p>
       )}
-      {screenState && (
-        <button type="button" data-testid="pt-toggle-markets" aria-pressed={showMarkets}
-          onClick={() => setShowMarkets((v) => !v)} style={{ marginBottom: 6 }}>
-          {showMarkets ? "Show fewer columns" : "Show more columns"}
-        </button>
+      {(brushed || picked) && (
+        <p data-testid="pt-brush-note" className="pt-meta">
+          Showing the {inBrush.length} coins inside the brushed rectangle.{" "}
+          <button type="button" data-testid="pt-brush-clear" onClick={clearBrush}>Clear</button>
+        </p>
       )}
-      <div className={screenState ? "pt-table-scroll" : undefined} data-testid="pt-coin-table-scroll">
-      <table data-testid="pt-coin-table" className="pt-table" data-markets={screenState && !showMarkets ? "hidden" : undefined}>
+      <div className="pt-table-scroll" data-testid="pt-coin-table-scroll">
+      <table data-testid="pt-coin-table" className="pt-table pt-coin-table" data-group={group}>
         <thead>
           <tr>
-            <th>Symbol</th>
-            <th className="pt-src">Name</th>
-            <th className="pt-src">Market-value position</th>
-            <th>Narratives</th>
-            {screenState && (
-              <th aria-sort={sort?.key === "since" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
-                <button type="button" data-testid="pt-sort-since" className="pt-sort" onClick={() => sortBy("since")}>
-                  Since anchor
-                </button>
-              </th>
-            )}
-            {sourceCols.map((m) => (
-              <th key={m.source_id} className="pt-src">{m.label}</th>
-            ))}
-            {cols.map((col) => (
-              <th key={col.key} aria-sort={sort?.key === col.key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
-                {col.key === "series" ? col.header : (
+            <th className="pt-pin pt-pin--coin" scope="col">Coin</th>
+            {screenState && <th className="pt-pin pt-pin--spark" scope="col" data-testid="pt-spark-head">{sparkHeader(domain)}</th>}
+            {groupCols.map((col) => (
+              <th key={col.key} scope="col" title={col.title}
+                  aria-sort={sort?.key === col.key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+                {col.value ? (
                   <button type="button" data-testid={`pt-sort-${col.key}`} className="pt-sort" onClick={() => sortBy(col.key)}>
-                    {col.header}
+                    {col.label}
                   </button>
-                )}
+                ) : col.label}
+                {col.headNote}
               </th>
             ))}
-            <th className="pt-src">Price source</th>
-            <th>Legs</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((c) => (
-            <tr key={c.symbol} data-testid={`pt-coin-row-${c.symbol}`} data-pt-symbol={c.symbol}>
-              <td className={legEdgeClass(selection.long === c.symbol ? "long" : selection.short === c.symbol ? "short" : null)
-                || undefined}>
-                <button type="button" onClick={() => setDetail(c.symbol)} data-testid={`pt-detail-${c.symbol}`}
-                  className="pt-symbol"
-                  title={c.name.value ?? undefined}>
-                  {c.symbol}
-                </button>
-                {c.lineage.map((l) => (
-                  <span key={l.prior_symbol} data-testid={`pt-rename-${c.symbol}`} className="pt-muted" style={{ marginLeft: 6 }}>
-                    {l.change === "rename" ? "renamed" : "redenominated"} from {l.prior_symbol}
+          {rows.map((c) => {
+            const leg = selection.long === c.symbol ? "long" : selection.short === c.symbol ? "short" : null;
+            return (
+              <tr key={c.symbol} data-testid={`pt-coin-row-${c.symbol}`} data-pt-symbol={c.symbol}
+                  data-hover={hover === c.symbol ? "true" : undefined}
+                  onMouseEnter={() => setHover(c.symbol)} onMouseLeave={() => setHover(null)}
+                  onFocus={() => setHover(c.symbol)}>
+                <td className={`pt-pin pt-pin--coin ${legEdgeClass(leg)}`.trim()}>
+                  <button type="button" onClick={() => setDetail(c.symbol)} data-testid={`pt-detail-${c.symbol}`}
+                    className="pt-symbol"
+                    title={c.name.value ? `${c.name.value}${unavailableSince(c.name) ? ` (${unavailableSince(c.name)})` : ""}` : undefined}>
+                    {c.symbol}
+                  </button>
+                  {c.lineage.map((l) => (
+                    <span key={l.prior_symbol} data-testid={`pt-rename-${c.symbol}`} className="pt-muted" style={{ marginLeft: 6 }}>
+                      {l.change === "rename" ? "renamed" : "redenominated"} from {l.prior_symbol}
+                    </span>
+                  ))}
+                  <span className="pt-leg-buttons">
+                    <button
+                      type="button"
+                      aria-pressed={selection.long === c.symbol}
+                      data-testid={`pt-choose-long-${c.symbol}`}
+                      className={`pt-leg-button ${selection.long === c.symbol ? legEdgeClass("long") : ""}`}
+                      style={screenState && selection.long === c.symbol ? LEG_ON.long : undefined}
+                      onClick={() => update({ long: c.symbol, short: selection.short === c.symbol ? null : selection.short })}
+                      aria-label={`Set ${c.symbol} as the long leg`}
+                    >
+                      Long
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={selection.short === c.symbol}
+                      data-testid={`pt-choose-short-${c.symbol}`}
+                      className={`pt-leg-button ${selection.short === c.symbol ? legEdgeClass("short") : ""}`}
+                      style={screenState && selection.short === c.symbol ? LEG_ON.short : undefined}
+                      onClick={() => update({ short: c.symbol, long: selection.long === c.symbol ? null : selection.long })}
+                      aria-label={`Set ${c.symbol} as the short leg`}
+                    >
+                      Short
+                    </button>
                   </span>
-                ))}
-              </td>
-              <td className="pt-src">
-                <ValueCell value={c.name} />
-              </td>
-              <td className="pt-src">{c.market_cap_rank}</td>
-              <td>
-                {data.narratives_as_of.value === null
-                  ? "narratives unavailable"
-                  : c.unassigned
-                    ? "Unassigned"
-                    : c.narratives.map((id) => names.get(id) ?? id).join(", ")}
-              </td>
-              {screenState && <SinceAnchorCell symbol={c.symbol} screen={screenState} />}
-              {c.markets.map((m) => (
-                <MarketCell key={m.source_id} symbol={c.symbol} cell={m} />
-              ))}
-              {(() => {
-                const r = cmBySymbol.get(c.symbol);
-                const cell = (col: (typeof cols)[number]) => (
-                  <td key={col.key} data-testid={`pt-cm-${col.key}-${c.symbol}`}>
-                    {r ? col.cell(r) : coMove?.error ? <NotLoaded /> : "loading"}
-                  </td>
-                );
-                // A coin whose own state draws nothing reads it once across the value columns (owner mockup); the
-                // Series and "Co-movement with <LEG>" columns always keep their own cells.
-                if (!r || !NO_SERIES.has(r.state)) return cols.map(cell);
-                const valueCols = cols.filter((col) => col.key !== "series" && col.key !== "leg");
-                return [
-                  <td key="none" colSpan={valueCols.length} data-testid={`pt-cm-none-${c.symbol}`} data-state={r.state}
-                    className="pt-muted">
-                    {VALUE_STATE_PHRASE[r.state]} · counted in the unavailable coins
-                  </td>,
-                  ...cols.filter((col) => col.key === "series" || col.key === "leg").map(cell),
-                ];
-              })()}
-              <td className="pt-src">
-                <ValueCell value={c.price_source} testId={`pt-price-source-${c.symbol}`} />
-                <AggregatePriceCell symbol={c.symbol} />
-              </td>
-              <td>
-                <button
-                  type="button"
-                  aria-pressed={selection.long === c.symbol}
-                  data-testid={`pt-choose-long-${c.symbol}`}
-                  className={`pt-leg-button ${selection.long === c.symbol ? legEdgeClass("long") : ""}`}
-                  style={screenState && selection.long === c.symbol ? LEG_ON.long : undefined}
-                  onClick={() => update({ long: c.symbol, short: selection.short === c.symbol ? null : selection.short })}
-                >
-                  {screenState ? <span aria-label="Choose as long leg">L</span> : "Choose as long leg"}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={selection.short === c.symbol}
-                  data-testid={`pt-choose-short-${c.symbol}`}
-                  className={`pt-leg-button ${selection.short === c.symbol ? legEdgeClass("short") : ""}`}
-                  style={screenState && selection.short === c.symbol ? LEG_ON.short : undefined}
-                  onClick={() => update({ short: c.symbol, long: selection.long === c.symbol ? null : selection.long })}
-                >
-                  {screenState ? <span aria-label="Choose as short leg">S</span> : "Choose as short leg"}
-                </button>
-              </td>
-            </tr>
-          ))}
+                </td>
+                {screenState && <SparkCell symbol={c.symbol} screen={screenState} domain={domain} />}
+                {rowCells(c)}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       </div>

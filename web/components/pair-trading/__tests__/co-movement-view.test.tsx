@@ -69,7 +69,7 @@ function renderPage(fetchCm: (q: CoMoveQuery) => Promise<CoMoveResponse>) {
 }
 
 beforeEach(() => {
-  nav.query = "";
+  nav.query = "pt_cols=2";                       // PT-UI-2b2: the co-movement columns are group 2
   nav.replace.mockReset();
   island.props = [];
 });
@@ -79,7 +79,7 @@ describe("co-movement columns, tab and drawer", () => {
     renderPage(() => Promise.resolve(data()));
     const cell = await screen.findByTestId("pt-cm-corr-SHIB");
     expect(cell.textContent).toBe("0.88 (0.87–0.90)");
-    expect(screen.getByTestId("pt-cm-used-SHIB").textContent).toBe("720/720");
+    expect(screen.queryByTestId("pt-cm-used-SHIB")).toBeNull();              // bar coverage is in group 3
     const series = screen.getByTestId("pt-cm-series-SHIB");
     expect(series.textContent).toBe("Binance SHIBUSDT");                  // the usual conversion is not repeated
     expect(series.querySelector("span")?.getAttribute("title")).toBe("Binance spot SHIBUSDT → Bitstamp (conversion) USDT/USD");
@@ -100,7 +100,7 @@ describe("co-movement columns, tab and drawer", () => {
   });
 
   it("N2: a row whose BTC input is missing keeps its leg column and Series; only no-series rows merge", async () => {
-    nav.query = "long=SHIB";
+    nav.query = "long=SHIB&pt_cols=2";
     const btcMissing = none("unavailable-input", "BTC series (btc-reference): not-collected-yet");
     renderPage(() => Promise.resolve(data({ with_leg: "SHIB", rows: [
       cmRow("SHIB", 0.8, 0.04),
@@ -120,7 +120,7 @@ describe("co-movement columns, tab and drawer", () => {
   });
 
   it("the chosen legs' buttons are filled in the leg colours (palette tokens)", async () => {
-    nav.query = "long=SHIB&short=POL";
+    nav.query = "long=SHIB&short=POL&pt_cols=2";
     renderPage(() => Promise.resolve(data()));
     await screen.findByTestId("pt-cm-corr-SHIB");
     expect(screen.getByTestId("pt-choose-long-SHIB").style.background).toBe("var(--series-1)");
@@ -134,7 +134,14 @@ describe("co-movement columns, tab and drawer", () => {
     renderPage(() => Promise.resolve(data()));
     expect((await screen.findByTestId("pt-cm-corr-MNT")).textContent).toBe("reference (1.00)");
     expect(screen.getByTestId("pt-cm-resid-MNT").textContent).toBe("reference series");
-    expect(screen.getByTestId("pt-cm-ratio-MNT").textContent).toBe("reference series");
+  });
+
+  it("group 3 holds the volatility ratio and the bar coverage; the BTC row reads reference series", async () => {
+    nav.query = "pt_cols=3";
+    renderPage(() => Promise.resolve(data()));
+    expect((await screen.findByTestId("pt-cm-ratio-MNT")).textContent).toBe("reference series");
+    expect(screen.getByTestId("pt-cm-used-SHIB").textContent).toBe("720/720");
+    expect(screen.queryByTestId("pt-cm-corr-SHIB")).toBeNull();
   });
 
   it("a state cell reads its phrase with bars used and needed and the first stored bar", async () => {
@@ -167,7 +174,7 @@ describe("co-movement columns, tab and drawer", () => {
   });
 
   it("choosing a leg adds the 'Co-movement with <LEG>' column", async () => {
-    nav.query = "long=SHIB";
+    nav.query = "long=SHIB&pt_cols=2";
     const fetch = vi.fn((_q: CoMoveQuery) => Promise.resolve(data({ with_leg: "SHIB" })));
     renderPage(fetch);
     await screen.findByTestId("pt-cm-corr-SHIB");
@@ -232,6 +239,10 @@ describe("co-movement columns, tab and drawer", () => {
     const note = await screen.findByTestId("pt-cm-list-error");
     expect(shownText(note)).toContain("Co-movement did not load: the server did not answer within 10 s.");
     expect(shownText(note)).not.toContain("/api/");
+    expect(screen.getAllByTestId("pt-cm-list-error")).toHaveLength(1);                         // UI-56: one note
+    expect(screen.getByTestId("pt-cm-pending-SHIB").textContent).toBe("not loaded");           // the stand-in cell
+    const cells = [...screen.getByTestId("pt-coin-table").querySelectorAll("td")].map((td) => td.textContent ?? "");
+    expect(cells.filter((t) => /did not load|failed at/.test(t))).toEqual([]);
   });
 
   it("rendered copy has no forbidden or co-movement word", async () => {

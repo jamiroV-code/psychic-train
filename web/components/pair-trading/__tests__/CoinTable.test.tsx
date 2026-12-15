@@ -39,16 +39,32 @@ beforeEach(() => {
 
 describe("CoinTable", () => {
   it("lists every coin with counts and coverage", async () => {
+    nav.query = "pt_cols=3";                                   // PT-UI-2b2: venue cells live in group 3
     renderWith(() => Promise.resolve(universeResponse()));
     const table = await screen.findByTestId("pt-coin-table");
     expect(within(table).getAllByTestId(/^pt-coin-row-/).map((r) => r.dataset.testid)).toEqual([
       "pt-coin-row-SHIB", "pt-coin-row-PUMP", "pt-coin-row-POL", "pt-coin-row-MNT", "pt-coin-row-QZX"]);
     expect(screen.getByTestId("pt-shown-counts").textContent).toBe("Showing 5, hidden 0, total 5");
-    expect(screen.getByTestId("pt-coverage").textContent).toContain("Binance USD-M 0 verified");
+    const lines = within(screen.getByTestId("pt-coverage")).getAllByRole("listitem").map((li) => li.textContent);
+    expect(lines[0]).toMatch(/^Binance USD-M: 0 verified · \d+ unverified · \d+ without a row$/);   // UI-63: one per venue
+    expect(lines).toHaveLength(universeResponse().coverage_by_source.length);
     expect(screen.getByText("Market-value position")).toBeInTheDocument();
   });
 
+  it("the leg buttons read Long and Short, name the coin and keep aria-pressed (UI-63)", async () => {
+    nav.query = "long=SHIB";
+    renderWith(() => Promise.resolve(universeResponse()));
+    const long = await screen.findByTestId("pt-choose-long-SHIB");
+    const short = screen.getByTestId("pt-choose-short-SHIB");
+    expect([long.textContent, short.textContent]).toEqual(["Long", "Short"]);
+    expect(long).toHaveAccessibleName("Set SHIB as the long leg");
+    expect(short).toHaveAccessibleName("Set SHIB as the short leg");
+    expect(long).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Set PUMP as the short leg" })).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("verified cell shows the market name, quote and unit factor", async () => {
+    nav.query = "pt_cols=3";
     renderWith(() => Promise.resolve(universeResponse()));
     const cell = await screen.findByTestId("pt-cell-SHIB-binance-usdm");
     expect(cell.dataset.state).toBe("ok");
@@ -59,12 +75,14 @@ describe("CoinTable", () => {
   });
 
   it("unverified cell shows the phrase and no market name", async () => {
+    nav.query = "pt_cols=3";
     renderWith(() => Promise.resolve(universeResponse()));
     const cell = await screen.findByTestId("pt-cell-PUMP-binance-usdm");
     expect(cell.textContent).toBe("identity unverified");
   });
 
   it("legacy cell is marked and the renamed coin is one row with the marker", async () => {
+    nav.query = "pt_cols=3";
     renderWith(() => Promise.resolve(universeResponse()));
     expect((await screen.findByTestId("pt-cell-POL-binance-spot")).textContent).toBe(
       "legacy market, identity unverified");
@@ -73,11 +91,12 @@ describe("CoinTable", () => {
   });
 
   it("no-market coin reads no market data source; unapproved source reads source not approved", async () => {
+    nav.query = "pt_cols=3";
     renderWith(() => Promise.resolve(universeResponse()));
     expect((await screen.findByTestId("pt-price-source-QZX")).textContent).toBe("no market data source");
     expect(screen.getByTestId("pt-cell-QZX-binance-usdm").textContent).toBe("no market data source");
     expect(screen.getByTestId("pt-cell-QZX-hyperliquid-perp").textContent).toBe("source not approved");
-    expect(within(screen.getByTestId("pt-coin-row-QZX")).getByText("missing")).toBeInTheDocument();
+    expect(screen.getByTestId("pt-detail-QZX").getAttribute("title")).toBeNull();   // the name is the title (missing)
   });
 
   it("filters by narrative and lists Unassigned coins as a group", async () => {
@@ -113,8 +132,8 @@ describe("CoinTable", () => {
       "(source unavailable since 2026-11-16 20:00 UTC)");
     expect(screen.getByTestId("pt-narr-unassigned")).toBeInTheDocument();
     expect(screen.queryByTestId("pt-narratives-unavailable")).toBeNull();
-    expect(within(screen.getByTestId("pt-coin-row-SHIB")).getByText(/source unavailable since 2026-11-16 20:00 UTC/))
-      .toBeInTheDocument();
+    expect(screen.getByTestId("pt-detail-SHIB").getAttribute("title")).toBe(        // PT-UI-2b2: the name is the title
+      "SHIB (source unavailable since 2026-11-16 20:00 UTC)");
   });
 
   it("an API error keeps the last data with a dated plain-language note (UI-55)", async () => {

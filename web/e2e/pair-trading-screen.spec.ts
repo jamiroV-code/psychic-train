@@ -53,7 +53,7 @@ test.describe("/pair-trading", () => {
 
   test("shows count and list date; the no-market coin is listed with its phrase", async ({ page }) => {
     const f = facts();
-    await page.goto("/pair-trading");
+    await page.goto("/pair-trading?pt_cols=3");                      // PT-UI-2b2: venue and price cells are group 3
     await expect(page.getByTestId("pt-count")).toHaveText(String(f.count));
     await expect(page.getByTestId("pt-list-date")).toHaveText(f.as_of);
     await expect(page.getByTestId("pt-total")).toHaveText(String(f.count));
@@ -62,7 +62,7 @@ test.describe("/pair-trading", () => {
   });
 
   test("unverified cell shows no market name or figure; rename marker; unit factor", async ({ page }) => {
-    await page.goto("/pair-trading");
+    await page.goto("/pair-trading?pt_cols=3");
     const unverified = page.getByTestId("pt-cell-PUMP-binance-usdm");
     await expect(unverified).toHaveText("identity unverified");
     await expect(unverified).not.toContainText("PUMPUSDT");
@@ -84,6 +84,7 @@ test.describe("/pair-trading", () => {
     await expect(page.getByTestId("pt-shown")).toHaveText(String(f.narrative_count));
     await expect(page.getByTestId("pt-hidden")).toHaveText(String(f.count - f.narrative_count));
     await page.getByTestId(`pt-narr-${f.narrative}`).click();
+    await expect(page.getByTestId("pt-shown")).toHaveText(String(f.count));   // the URL settles before the next chip
     await page.getByTestId("pt-narr-unassigned").click();
     await expect(page.getByTestId("pt-shown")).toHaveText(String(f.unassigned_count));
     await expect(page.getByTestId("pt-coin-row-QZX")).toBeVisible();
@@ -192,6 +193,7 @@ test.describe("/pair-trading Screen (Phase 03)", () => {
     await page.getByTestId("pt-anchor-day").click();
     await expect(page).toHaveURL(/anchor=day/);
     await expect(page.getByTestId("pt-anchor-resolved")).toHaveText(`= ${new Date().toISOString().slice(0, 10)} 00:00 UTC`);
+    await page.getByTestId("pt-anchor-more").locator("summary").click();    // PT-UI-2b2: "Last n bars" is behind More
     await page.getByTestId("pt-anchor-bars-n").fill("6");
     await page.getByTestId("pt-anchor-bars").click();
     await expect(page).toHaveURL(/anchor=bars:6/);
@@ -238,6 +240,7 @@ test.describe("/pair-trading Screen (Phase 03)", () => {
       const f = screenFacts();
       await page.goto(`/pair-trading?anchor=${f.anchor}`);
       await page.getByTestId("pt-choose-long-TRX").click();
+      await expect(page).toHaveURL(/long=TRX/);                        // the second leg reads the URL the first wrote
       await page.getByTestId("pt-choose-short-ADA").click();
       await expect(page.getByTestId("pt-line-label-TRX")).toContainText("TRX long");
       await expect(page.getByTestId("pt-line-label-TRX")).toHaveAttribute("data-kind", "long");
@@ -298,15 +301,17 @@ test.describe("/pair-trading Screen (Phase 03)", () => {
     async ({ page }) => {
       const f = screenFacts();
       const trx = f.co_movement.rows.TRX;
-      await page.goto("/pair-trading");
+      await page.goto("/pair-trading?pt_cols=2");                    // PT-UI-2b2: the co-movement columns are group 2
       await page.getByTestId("pt-tab-co-movement").click();
       await expect(page).toHaveURL(/chart=co-movement/);
       await page.reload();
       await expect(page.getByTestId("pt-tab-co-movement")).toHaveAttribute("aria-selected", "true");
       await expect(page.getByTestId("pt-cm-scatter")).toBeVisible();
-      await expect(page.getByTestId("pt-cm-corr-TRX")).toHaveText(
+      await expect(page.getByTestId("pt-cm-corr-TRX")).toContainText(  // the track's "· of n coins" follows (D-P2b2-3)
         `${trx.r!.toFixed(2)} (${trx.low!.toFixed(2)}–${trx.high!.toFixed(2)})`);
-      await expect(page.getByTestId("pt-cm-beta-TRX")).toHaveText(trx.beta!.toFixed(2));
+      await expect(page.getByTestId("pt-track-corr-TRX-value")).toHaveText(trx.r!.toFixed(2));
+      await expect(page.getByTestId("pt-cm-corr-TRX")).toContainText(/· of \d+ coins$/);
+      await expect(page.getByTestId("pt-cm-beta-TRX")).toContainText(trx.beta!.toFixed(2));
       await expect(page.getByTestId("pt-btc-vol")).toHaveText(
         `BTC vol 7d ${vol(f.co_movement.btc_vol["7d"]!)}/day · 90d ${vol(f.co_movement.btc_vol["90d"]!)}/day`);
       await expect(page.getByTestId("pt-cm-not-drawn-ADA")).toContainText("not enough history");
@@ -396,10 +401,94 @@ test.describe("/pair-trading market measures (Phase 08)", () => {
     await page.goto("/pair-trading?pt_tab=conditions");
     await expect(page.getByTestId("pt-cg-global")).toContainText("via CoinGecko");
     await page.getByTestId("pt-tab-screen").click();                     // the aggregate price is a coin-table cell
+    await page.getByTestId("pt-cols-3").click();                         // PT-UI-2b2: in group 3
     await expect(page.getByTestId(`pt-cg-aggregate-${f.no_market}`)).toContainText("CoinGecko aggregate:");
     await expect(page.getByTestId(`pt-cg-aggregate-${f.no_market}`)).toContainText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/);
     await expect(page.getByTestId(`pt-cg-aggregate-${f.market_coin}`)).toHaveCount(0);
     const text = await visibleText(page);
     expect([...FORBIDDEN_WORDS, ...COMOVE_WORDS, ...STATE_WORDS].filter((w) => text.includes(w))).toEqual([]);
+  });
+});
+
+// --- PT-UI-2b2: the Screen table (UI-11, UI-16, UI-63; D-P2b2-4) -----------------------------------------------------
+
+const shownRows = (page: import("@playwright/test").Page) =>
+  page.getByTestId("pt-coin-table").locator("tbody tr").evaluateAll((rows) => rows.map((r) =>
+    (r as HTMLElement).dataset.ptSymbol));
+
+test.describe("/pair-trading Screen table (PT-UI-2b2)", () => {
+  test("column groups by chip and key write pt_cols; the pinned columns and the sort stay (UI-11)", async ({ page }) => {
+    await page.goto("/pair-trading");
+    await expect(page.getByTestId("pt-since-TRX")).toBeVisible();
+    await page.getByTestId("pt-sort-since").click();
+    await expect(page.getByTestId("pt-list-order")).toContainText("sorted by Since anchor");
+    const sorted = await shownRows(page);
+    await page.locator("body").press("2");
+    await expect(page).toHaveURL(/pt_cols=2/);
+    await expect(page.getByTestId("pt-cm-corr-TRX")).toBeVisible();
+    await expect(page.getByTestId("pt-since-TRX")).toHaveCount(0);
+    for (const id of ["pt-detail-TRX", "pt-spark-TRX", "pt-choose-long-TRX"]) await expect(page.getByTestId(id)).toBeVisible();
+    expect(await shownRows(page)).toEqual(sorted);
+    await expect(page.getByTestId("pt-list-order")).toContainText("sorted by Since anchor");
+    await page.getByTestId("pt-cols-3").click();
+    await expect(page).toHaveURL(/pt_cols=3/);
+    await expect(page.getByTestId("pt-cm-ratio-TRX")).toBeVisible();
+    await page.getByTestId("pt-cols-1").click();
+    await expect(page).not.toHaveURL(/pt_cols/);
+    await expect(page.getByTestId("pt-since-TRX")).toBeVisible();
+  });
+
+  test("Long and Short words name the coin; the registry summary is one line per venue (UI-63)", async ({ page }) => {
+    await page.goto("/pair-trading");
+    const long = page.getByTestId("pt-choose-long-TRX");
+    await expect(long).toHaveText("Long");
+    await expect(long).toHaveAccessibleName("Set TRX as the long leg");
+    await expect(page.getByTestId("pt-choose-short-TRX")).toHaveAccessibleName("Set TRX as the short leg");
+    const lines = page.getByTestId("pt-coverage").getByRole("listitem");
+    expect(await lines.count()).toBeGreaterThan(1);
+    for (const t of await lines.allTextContents()) {
+      expect(t).toMatch(/^[^:]+: \d+ verified · \d+ unverified · \d+ without a row$/);
+    }
+  });
+
+  test("group 4 asks /screen/events with the anchor and the newest close; counts read as served or a phrase", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (r) => { if (r.url().includes("/api/pair-trading/screen/events")) asked.push(r.url()); });
+    await page.goto("/pair-trading");
+    await expect(page.getByTestId("pt-since-TRX")).toBeVisible();
+    expect(asked).toEqual([]);                                       // only while group 4 is open
+    await page.getByTestId("pt-cols-4").click();
+    await expect(page.getByTestId("pt-ev-unlock-TRX")).not.toHaveText("loading");
+    expect(asked).toHaveLength(1);
+    const q = new URL(asked[0]).searchParams;
+    expect(q.get("start")).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+    expect(q.get("end")! > q.get("start")!).toBe(true);
+    for (const f of ["exchange", "official", "news", "protocol", "service-status"]) {
+      await expect(page.getByTestId(`pt-ev-${f}-TRX`)).toHaveText(/^(\d+|source unavailable|not retained)$/);
+    }
+    const text = await visibleText(page);
+    expect([...FORBIDDEN_WORDS, "soon", "days left", "countdown"].filter((w) => text.includes(w))).toEqual([]);
+  });
+
+  test("the scatter places served values; a point and a row link both ways; Clear restores the rows (UI-16)", async ({ page }) => {
+    await page.goto("/pair-trading");
+    await expect(page.getByTestId("pt-since-TRX")).toBeVisible();
+    await page.getByTestId("pt-scatter-toggle").click();
+    const host = page.getByTestId("pt-scatter-host");
+    await expect(host).toHaveAttribute("data-board-surface", "comparison");
+    await expect(page.getByTestId("pt-scatter-plot").locator("path, polyline")).toHaveCount(0);   // no fitted line
+    const point = page.locator('[data-testid^="pt-scatter-point-"]').first();
+    await expect(point).toBeVisible();
+    const symbol = (await point.getAttribute("data-symbol"))!;
+    const all = (await shownRows(page)).length;
+    await point.click();
+    expect(await shownRows(page)).toEqual([symbol]);
+    await expect(page.getByTestId("pt-brush-note")).toContainText("Showing the 1 coins");
+    await page.getByTestId(`pt-coin-row-${symbol}`).hover();
+    await expect(page.getByTestId(`pt-scatter-point-${symbol}`)).toHaveAttribute("data-hover", "true");
+    await expect(page.getByTestId("pt-scatter-readout-coin")).toHaveText(symbol);
+    await expect(page.getByTestId("pt-scatter-readout-x")).not.toHaveText("");
+    await page.getByTestId("pt-brush-clear").click();
+    expect((await shownRows(page)).length).toBe(all);
   });
 });
