@@ -950,17 +950,43 @@ def _run_close_archive(symbols, client, today, sleep) -> str:
     )
 
 
+def _run_perp_oi(symbols, client, today, sleep) -> str:
+    """P1a: Binance USD-M + Hyperliquid perp OI & context collector. Fixed-token status only."""
+    from api.data.attention import perp_oi
+    from api.scripts import social_gate
+    enabled, reason = social_gate.source_enabled("attention_perp_oi")
+    if not enabled:
+        return f"skipped {reason}"
+    try:
+        return perp_oi.run(symbols, client, today, sleep)
+    except Exception as exc:
+        return f"unavailable {type(exc).__name__}"
+
+
+def _run_dex_activity(symbols, client, today, sleep) -> str:
+    """P1a: DexScreener 24h DEX activity collector. Fixed-token status only."""
+    from api.data.attention import dex_activity
+    from api.scripts import social_gate
+    enabled, reason = social_gate.source_enabled("attention_dex_activity")
+    if not enabled:
+        return f"skipped {reason}"
+    try:
+        return dex_activity.run(symbols, client, today, sleep)
+    except Exception as exc:
+        return f"unavailable {type(exc).__name__}"
+
+
 RUNNERS = {"universe": _run_universe, "wikipedia": _run_wikipedia, "coingecko": _run_coingecko,
            "exchange_volume": _run_exchange_volume, "hyperliquid_volume": _run_hyperliquid_volume,
            "trends": _run_trends, "reddit": _run_reddit, "xsearch": _run_xsearch,
            "categories": _run_categories, "signals": _run_signals, "ledger": _run_ledger, "classify": _run_classify,
            "resolve_wiki": _run_resolve_wiki, "resolve_trends": _run_resolve_trends,
            "venue_lists": _run_venue_lists, "enrichment": _run_enrichment, "pit": _run_pit,
-           "close_archive": _run_close_archive}
+           "close_archive": _run_close_archive, "perp_oi": _run_perp_oi, "dex_activity": _run_dex_activity}
 # T223/Slice B: onboarding steps print one fixed-token line each and never decide the exit code.
 ONBOARDING_STEPS = ("ledger", "classify", "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit",
-                    "close_archive")
-NO_COINGECKO_STEPS = ("ledger", "venue_lists", "pit", "close_archive")
+                    "close_archive", "perp_oi", "dex_activity")
+NO_COINGECKO_STEPS = ("ledger", "venue_lists", "pit", "close_archive", "perp_oi", "dex_activity")
 
 
 def _snapshot_signals(run, symbols, client, today, sleep) -> None:

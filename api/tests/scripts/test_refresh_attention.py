@@ -142,10 +142,12 @@ def test_universe_failure_keeps_old_file_and_counts_error(isolated_cache, capsys
 
 def test_default_sources_and_runners_are_pinned():
     assert refresh_attention.DEFAULT_SOURCES == ("wikipedia", "coingecko", "universe", "ledger", "signals")
+    # Pin move (P1a step 41): P1a registers two runners (`perp_oi`, `dex_activity`).
     assert set(refresh_attention.RUNNERS) == {
         "universe", "wikipedia", "coingecko", "exchange_volume", "hyperliquid_volume",
         "trends", "reddit", "xsearch", "categories", "signals", "ledger", "classify",
-        "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit", "close_archive"}
+        "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit", "close_archive",
+        "perp_oi", "dex_activity"}
     for key, fn in refresh_attention.RUNNERS.items():
         assert fn.__name__ == "_run_" + key
 

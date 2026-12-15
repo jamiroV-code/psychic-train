@@ -59,6 +59,8 @@ LABELS = {
     "binance": "Binance volume", "coinbase": "Coinbase volume", "kraken": "Kraken volume",
     "hyperliquid": "Hyperliquid volume", FALLBACK_SERIES: "CoinGecko (volume fallback)",
     "universe": "Top-100 universe", "narratives": "Narratives file",
+    "perp_oi": "Perp open interest (Binance, Hyperliquid)",
+    "dex_activity": "DEX activity (DexScreener)",
 }
 COVERAGE_ONLY_LABEL = "CoinGecko volume (coverage only)"   # T204: the fallback no longer votes
 
@@ -669,6 +671,76 @@ def _narratives_row() -> DiscoverySourceRow:
                               ))
 
 
+def _p1a_helper_row(
+    sid: str,
+    system_id: str,
+    store_names: tuple[str, ...],
+    eligible: list[str],
+    today: date,
+) -> DiscoverySourceRow:
+    """Additive helper row for P1a market sources (`perp_oi`, `dex_activity`, X-9); never weighted."""
+    from api.data.attention import registry
+    from api.scripts import social_gate
+
+    enabled, reason_text = social_gate.source_enabled(system_id)
+    if not enabled:
+        return DiscoverySourceRow(
+            id=sid,
+            label=LABELS[sid],
+            kind="helper",
+            weight=None,
+            state="off",
+            newest=None,
+            history_days=0,
+            coins_with_data=0,
+            eligible_size=len(eligible),
+            note=reason_text,
+            reason="parked",
+            chart_health=chart_health_for_status(
+                "off", source=sid, reason="parked", dataset_id=system_id,
+            ),
+        )
+
+    ok_coins: set[str] = set()
+    max_days = 0
+    newest: date | None = None
+    for sym in eligible:
+        for st_name in store_names:
+            series = registry.read_series(st_name, sym, today)
+            if series.points:
+                max_days = max(max_days, len(series.points))
+                d_last = series.points[-1][0]
+                newest = d_last if newest is None or d_last > newest else newest
+                if series.state == "ok":
+                    ok_coins.add(sym)
+
+    if ok_coins:
+        state, reason, note = "ok", "", ""
+    elif max_days > 0:
+        state, reason = "insufficient-history", "insufficient_history"
+        note = f"{max_days}/{registry.MIN_HISTORY_DAYS} days"
+    else:
+        state, reason, note = "unavailable", "no_stored_data", "no stored data"
+
+    newest_iso = newest.isoformat() if newest is not None else None
+    return DiscoverySourceRow(
+        id=sid,
+        label=LABELS[sid],
+        kind="helper",
+        weight=None,
+        state=state,
+        newest=newest_iso,
+        history_days=max_days,
+        coins_with_data=len(ok_coins),
+        eligible_size=len(eligible),
+        note=note,
+        reason=reason,
+        chart_health=chart_health_for_status(
+            state, source=sid, as_of=newest_iso, reason=reason or None, dataset_id=system_id,
+        ),
+    )
+
+
 def _trends_keyword(eligible: list[str]) -> DiscoveryTrendsKeyword:
     """Read from the keyword file with the runner's own rule (`keyword_status`), so the two cannot disagree."""
     km, _ = trends_keywords.safe_load_merged()
@@ -760,6 +832,8 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
                                   if not (isinstance(r, dict) and isinstance(r.get("rank"), int) and r["rank"] > 100)]}
     out.append(_helper("universe", snap, "coins", "top-100 snapshot"))
     out.append(_narratives_row())
+    out.append(_p1a_helper_row("perp_oi", "attention_perp_oi", ("perp_oi_binance", "perp_oi_hyperliquid"), eligible, today))
+    out.append(_p1a_helper_row("dex_activity", "attention_dex_activity", ("dex_activity",), eligible, today))
 
     weighted = [r for r in out if r.kind == "weighted" and (r.weight or 0) > 0]
     live = [r for r in weighted if r.state == "ok"]

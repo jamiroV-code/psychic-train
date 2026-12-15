@@ -467,7 +467,7 @@ Execute start: not started.
 
 ## Resume and Execution Handoff
 
-- **Last completed step:** step 38 (WP5 complete).
+- **Last completed step:** step 46 (WP6 complete).
 - **Next:** PVL (vc-validate-agent, sonnet) on this file, then the owner's gate, then a WORKER envelope (first line exactly `ROLE: WORKER`, a file `narrative-zero-cost-pipeline-p1a_REF_<date>.md` in this folder), or "ENTER EXECUTE MODE for process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p1a_PLAN_15-12-26.md". The plan validator is `node .claude/skills/vc-generate-plan/scripts/validate-plan-artifact.mjs --strict <plan path>`.
 - **Before EXECUTE starts:** P0 (PR #297) is merged or the branch is based on its head; the owner has the P-05 and P-06 commands (step 4); the owner answered OQ-P1a-1 only if steps 36 to 38 are to run (steps 1 to 35 and 39 to 56 do not wait).
 - **Process rules for EXECUTE:** commits only on `claude/narrative-p1a-market`, never on main; never touch the owner's live checkout; no live probe by an agent; $0; no secrets in files, commits, prompts or logs; LF endings; stop at `review` on any doubt.
