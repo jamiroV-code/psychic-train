@@ -37,7 +37,7 @@ Branch: claude/narrative-p1b-voices (on origin; it carries the plan and lists). 
 
 Read:
 1. AGENTS.md first.
-2. The plan, by section: process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p1b_PLAN_15-12-26.md (147 KB; get line ranges with `grep -n '^## \|^### ' <plan>`).
+2. The plan, by section: process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p1b_PLAN_15-12-26.md (get line ranges with `grep -n '^## \|^### ' <plan>`).
    - At start: Overview, Owner pins, Decisions taken, the Implementation Checklist conventions, WP0, Phase Completion Rules, and Resume and Execution Handoff.
    - Before each package: only that package's section.
    - Other sections only when a step cites them.
@@ -49,7 +49,7 @@ Note every extra file you open in report heading 11.
 Owner questions: OQ-P1b-1 to OQ-P1b-3 are listed in the plan. Build the recommended answers (night slot, switch-on bars, terms through the list cards). If the owner changes one, the planner sends a patch; no step waits on the owner.
 
 Tests (owner rule, 15-12-26):
-- Tests first, red first; earlier gates stay green.
+- Tests first (red first); earlier gates stay green.
 - After each step, run ONLY the test files that step touched, plus $PARITY where the gate names it. Do not run the full suite per step.
 - PYT = `uv run --project api --frozen python -m pytest --tb=short --no-header -rfE`; read only `2>&1 | tail -n 60`. $PARITY = the v3 parity trio.
 - Full suite once, at step 55; CI runs it on every push.
