@@ -19,6 +19,7 @@ this folder mirrors them as of 14-12-26.
 | `step-06-validation-cpcv-dsr-spec.md` | Step 6 validation, CPCV, DSR (+ MF-5) | `claude/quant-step6-validation-spec` |
 | `step-07-ai-firewall-dsl-spec.md` | Step 7 AI firewall and DSL (+ MF-7a) | `claude/quant-step7-ai-firewall-spec` |
 | `step-08-ai-discovery-dossiers-spec.md` | Step 8 AI discovery and dossiers (+ MF-7b) | `claude/quant-step8-ai-discovery-spec` |
+| `step-08a-research-agent-spec.md` | Step 8A autonomous research agent on top of Steps 7-8 (draft D-46, capped paid LLM spend) | cross-step (all) |
 | `step-09-execution-core-allocator-spec.md` | Step 9 execution core and allocator (+ MF guard) | `claude/quant-step9-exec-core-spec` |
 | `step-10-nautilus-hyperliquid-paper-spec.md` | Step 10 Nautilus / Hyperliquid paper trading | `claude/quant-step10-nautilus-hl-spec` |
 | `step-11-live-rollout-tca-decay-spec.md` | Step 11 live rollout, TCA, decay | `claude/quant-step11-live-tca-decay-spec` |
