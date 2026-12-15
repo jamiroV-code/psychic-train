@@ -12,12 +12,14 @@ from datetime import datetime
 import pandas as pd
 
 from api.analytics.pair_trading import governance, screen_events, timeline_select, timeline_wire
+from api.analytics.pair_trading import screen as screen_analytics
 from api.analytics.pair_trading import supply as supply_analytics
 from api.analytics.pair_trading import timeline as v1
-from api.analytics.pair_trading.timeline_index import KINDS, IndexSnapshot, StatusOverlay
-from api.data.pair_trading import bar_store, identity, sources
+from api.analytics.pair_trading.timeline_index import KINDS, IndexSnapshot, StatusOverlay, iso_ms
+from api.data.pair_trading import bar_store, headline_store, identity, sources
 from api.data.pair_trading import universe as universe_data
-from api.models.pair_trading.collection import CoinIntervalBars, CoinSupply, CoverageCoin, CoverageFamily
+from api.models.pair_trading.collection import (CoinIntervalBars, CoinSupply, CoverageCoin, CoverageFamily,
+                                                CoverageResponse)
 from api.models.pair_trading.common import SourceStatus
 
 INTERVALS = bar_store.FETCHED
@@ -141,11 +143,13 @@ _VOTE = KINDS.index("governance-vote")
 
 def headline_families(snap: IndexSnapshot, status: StatusOverlay | None, now: datetime
                       ) -> tuple[list[CoverageFamily], list[dict], int, int]:
-    """Stored headlines per family (the 2b1 family rule, `screen_events.FAMILY_SOURCES`) over the retention window
-    `[snap.retention_cutoff_ms, now]`: the timetable's overlap rule, the newest version of each item, votes left
-    out, each item once (the snapshot's `family` facet, not per tagged coin). A family with no `ok` or `stale`
-    source is `null`, never 0. Returns (families, their source status rows, window start ms, window end ms)."""
-    lo, hi = int(snap.retention_cutoff_ms), int(now.timestamp() * 1000)
+    """Stored headlines per family (the 2b1 family rule, `screen_events.FAMILY_SOURCES`) over the headline retention
+    window `[now - KEEP_DAYS, now]` (the snapshot's `retention_cutoff_ms` rule, taken at the request's clock so the
+    window does not move with a snapshot rebuild): the timetable's overlap rule, the newest version of each item,
+    votes left out, each item once (the snapshot's `family` facet, not per tagged coin). A family with no `ok` or
+    `stale` source is `null`, never 0. Returns (families, their source status rows, window start ms, end ms)."""
+    hi = int(now.timestamp() * 1000)
+    lo = hi - headline_store.KEEP_DAYS * 86_400_000
     pos = timeline_select.window(snap, lo, hi)
     pos = pos[timeline_select.known_mask(snap, pos, None) & (snap.kind[pos] != _VOTE)]
     counts = timeline_select.facet_counts(snap, pos)["family"]
@@ -159,3 +163,27 @@ def headline_families(snap: IndexSnapshot, status: StatusOverlay | None, now: da
                                   states=[state[s] for s in ss if s in state], counted=counted,
                                   count=counts.get(f, 0) if counted else None))
     return out, rows, lo, hi
+
+
+def build_coverage(snap: IndexSnapshot, status: StatusOverlay | None, now: datetime) -> CoverageResponse:
+    """The `/coverage` body. The bar part is cached like `/screen` (store token; keyed to the minute, since
+    `expected` moves with the retention window); supply, governance and the headline families are read per request."""
+    minute = now.replace(second=0, microsecond=0)
+    bars = screen_analytics.cached(("coverage", minute.isoformat()), INTERVALS, lambda: bar_coverage(now))
+    coins, supply_sources = coin_rows(now, bars)
+    families, family_rows, lo, hi = headline_families(snap, status, now)
+    rows = sources.load()
+    covered: dict[str, int] = {}
+    for c in coins:
+        if c.state == "ok" and c.source_id:
+            covered[c.source_id] = covered.get(c.source_id, 0) + 1
+    bar_rows = sources.status_rows(total=len(coins), covered=covered, now=now,
+                                   rows={sid: r for sid, r in rows.items() if r.family == "bars"})
+    seen: set[str] = set()
+    statuses = []
+    for s in [*bar_rows, *supply_sources, *(SourceStatus(**r) for r in family_rows)]:
+        if s.source_id not in seen:
+            seen.add(s.source_id)
+            statuses.append(s)
+    return CoverageResponse(generated_at=_iso(pd.Timestamp(now)), sources=statuses, coins=coins,
+                            headline_families=families, window_from=iso_ms(lo), window_to=iso_ms(hi))

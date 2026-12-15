@@ -10,14 +10,19 @@ from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 import pytest
+from fastapi.testclient import TestClient
 
 from api.analytics.pair_trading import coverage, timeline_index
 from api.analytics.pair_trading import supply as supply_analytics
 from api.analytics.pair_trading.timeline_index import FAMILIES, KINDS
 from api.data.pair_trading import bar_store, sources
 from api.data.pair_trading import universe as universe_data
-from api.tests.pair_trading.fixtures.bars.helpers import bars
+from api.main import app
+from api.routers.pair_trading import timeline as timeline_router
 from api.tests.pair_trading import timeline_v2_world as w
+from api.tests.pair_trading.fixtures.bars.helpers import bars
+
+client = TestClient(app)
 
 NOW = datetime(2026, 11, 16, 23, 0, tzinfo=timezone.utc)          # the seeded stack's clock
 SHIB = ("shiba-inu", "binance-usdm", "1000SHIBUSDT")
@@ -206,3 +211,43 @@ def test_families_without_a_usable_source_are_null_never_zero(world):
     assert by["protocol"].sources == ["github-releases", "github-advisories"]
     assert by["protocol"].states == ["source-unavailable", "source-unavailable"]
     assert (by["official"].count, by["service-status"].count) == (None, None)  # never collected
+
+
+# --- step 4: the route (D-P2c-2, D-P2c-6; P2c1-3) ------------------------------------------------------------------
+
+def _get():
+    r = client.get("/api/pair-trading/coverage")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_route_serves_coins_families_window_and_sources(world, monkeypatch):
+    monkeypatch.setattr(timeline_router, "_now", lambda: WNOW)
+    _w("1m", NOW - timedelta(hours=1), 10)
+    body = _get()
+    assert [c["symbol"] for c in body["coins"]] == [c.symbol for c in universe_data.load(WNOW.date()).coins]
+    shib = next(c for c in body["coins"] if c["symbol"] == "SHIB")
+    one = shib["intervals"][0]
+    assert (one["interval"], one["source_id"], one["stored"], one["retention_days"]) == ("1m", "binance-usdm", 10, 31)
+    assert one["expected"] == coverage.expected_bars(pd.Timestamp(one["first_bar"]), pd.Timestamp(one["last_bar"]),
+                                                     WNOW, "1m")
+    fams = {f["family"]: f for f in body["headline_families"]}
+    assert (fams["exchange"]["count"], fams["protocol"]["count"]) == (3, None)
+    assert body["window_from"] == timeline_index.iso_ms(w.ms("2026-12-10T12:00:00Z") - 90 * 86_400_000)
+    assert body["window_to"] == "2026-12-10T12:00:00Z"
+    ids = [s["source_id"] for s in body["sources"]]
+    assert len(ids) == len(set(ids)) and {"binance-usdm", "curated-unlock-schedules", "gdelt-crypto"} <= set(ids)
+    assert next(c for c in body["coins"] if c["symbol"] == "PEPE")["governance"] == "mapped"
+
+
+def test_route_reads_no_bar_file(world, monkeypatch):
+    monkeypatch.setattr(timeline_router, "_now", lambda: WNOW)
+    _w("1m", NOW - timedelta(hours=1), 10)
+
+    def boom(*_a, **_k):
+        raise AssertionError("a bar file was read")
+    for name in ("_read_files", "_scan_parts", "_connect", "read_bars", "read_usd_bars", "series_stats"):
+        monkeypatch.setattr(bar_store, name, boom)
+    monkeypatch.setattr(pd, "read_parquet", boom)
+    shib = next(c for c in _get()["coins"] if c["symbol"] == "SHIB")
+    assert shib["intervals"][0]["stored"] == 10
