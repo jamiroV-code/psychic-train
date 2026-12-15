@@ -29,6 +29,8 @@ DISABLED_EXIT = 3
 SOURCE_REQUIRED_ROWS: dict[str, tuple[str, ...]] = {
     "attention_perp_oi": ("binance-usdm-activity", "hyperliquid-activity"),
     "attention_dex_activity": ("dexscreener-pairs",),
+    "attention_telegram_channels": ("telegram-preview",),
+    "attention_news_gov": ("news-feeds", "discourse-forums", "hn-algolia"),
 }
 
 

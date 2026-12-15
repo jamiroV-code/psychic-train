@@ -15,7 +15,7 @@ from pathlib import Path
 from api.data.attention import llm_onboarding_overlay as ov
 from api.data.attention import onboarding_store
 
-KINDS = ("coin", "pair", "definition", "narrative-keyword", "dex-contracts")
+KINDS = ("coin", "pair", "definition", "narrative-keyword", "dex-contracts", "channel-list", "feed-list")
 STATES = ("proposed", "invalid", "held", "needs_naming", "sent", "picking", "approved", "rejected", "expired",
           "recorded_shadow", "applied", "failed", "requeued")
 TRANSITIONS = {
@@ -128,7 +128,7 @@ def create(kind: str, key: str, *, now: datetime, mode: str, reason: str = "elig
     rec[
         "symbol" if kind in ("coin", "pair")
         else "narrative_id" if kind == "definition"
-        else "batch_id" if kind == "dex-contracts"
+        else "batch_id" if kind in ("dex-contracts", "channel-list", "feed-list")
         else "history_narrative_id"
     ] = key
     rec.update(fields)

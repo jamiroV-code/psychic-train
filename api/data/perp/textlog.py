@@ -209,14 +209,18 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _create_lock(lock: Path) -> str:
-    token = secrets.token_hex(16)
+def _lock_body(token: str) -> bytes:
     body = json.dumps(
         {"pid": os.getpid(), "started_utc": _now_iso(), "token": token},
         separators=(",", ":"),
     ) + "\n"
+    return body.encode("utf-8")
+
+
+def _create_lock(lock: Path) -> str:
+    token = secrets.token_hex(16)
     try:
-        _create_excl(lock, body.encode("utf-8"))
+        _create_excl(lock, _lock_body(token))
     except FileExistsError:
         raise LockHeld("lock-present") from None
     except OSError:
@@ -278,6 +282,12 @@ def _release_own(lock: Path, token: str, problems: list[str]) -> None:
         time.sleep(_POLL_SECONDS)
 
 
+def _confirm_token(lock: Path, token: str) -> None:
+    now = _read_lock(lock)
+    if now.state != "ok" or now.token != token:
+        raise LockHeld("token-lost-after-create")
+
+
 def _take_over(
     lock: Path, guard: Path, seen: _LockState, problems: list[str], stale_seconds: float
 ) -> str:
@@ -289,6 +299,8 @@ def _take_over(
         raise LockHeld("guard-present") from None
     except OSError:
         raise LockHeld("guard-held") from None
+    succeeded = False
+    token: str | None = None
     try:
         now = _read_lock(lock)
         if now.state == "denied":
@@ -299,16 +311,22 @@ def _take_over(
             raise LockHeld("lock-token-mismatch")
         if not _is_stale(now.started, stale_seconds):
             raise LockHeld(_HELD_FOR[now.state])
+        token = secrets.token_hex(16)
         try:
-            _unlink(lock)
-        except FileNotFoundError:
-            pass
+            _rewrite(lock, _lock_body(token))
         except OSError:
             raise LockHeld("lock-present") from None
-        return _create_lock(lock)
+        if _after_create_hook is not None:
+            _after_create_hook(lock)
+        _confirm_token(lock, token)
+        succeeded = True
+        return token
     finally:
         if not _delete_own(guard):
             problems.append(PROBLEM_GUARD_LEFT)
+            if succeeded and token is not None:
+                _release_own(lock, token, problems)
+                raise LockHeld("guard-held")
 
 
 def _confirm(lock: Path, guard: Path, token: str, problems: list[str]) -> None:
@@ -334,12 +352,14 @@ def _acquire_once(
     state = _read_lock(lock)
     if state.state == "missing":
         token = _create_lock(lock)
+        _confirm(lock, guard, token, problems)
+        return token
     elif not takeover or state.state == "denied" or not _is_stale(state.started, stale_seconds):
         raise LockHeld(_HELD_FOR[state.state])
     else:
         token = _take_over(lock, guard, state, problems, stale_seconds)
-    _confirm(lock, guard, token, problems)
-    return token
+        _confirm_token(lock, token)
+        return token
 
 
 # --- public API -------------------------------------------------------------

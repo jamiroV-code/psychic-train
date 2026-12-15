@@ -423,6 +423,16 @@ All new P1a tests call `deny_network(` and use `httpx.MockTransport` where HTTP 
 - **Switches, Launcher, Panel & Guards:** `api/tests/data/test_p1a_dataset_specs.py`, `api/tests/scripts/test_attention_source_gate.py`, `api/tests/scripts/test_refresh_attention_p1a.py`, `api/tests/deploy/test_attention_refresh_deploy_shape.py`, `api/tests/analytics/attention/test_sources_p1a.py`, `api/tests/tooling_guards/test_p1a_guards.py`.
 - **Owner-only live probes (never run by agents or CI):** `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/p05_dexscreener_probe.py` and `p06_futures_probe.py`.
 
+## Zero-cost narrative pipeline P1b tests (15-12-26)
+
+All new P1b tests call `deny_network(` and use `httpx.MockTransport` + `FakeClock` via `api/tests/p1b_support.py` and sentinel fixtures in `api/tests/data/attention/fixtures/p1b/`:
+- **WP0 Carry-Overs & Probes:** `test_enrichment_probe_gate.py`, `api/tests/scripts/test_refresh_attention_close_archive_snapshot.py`, `test_p1b_hygiene.py`, `test_p1b_probe_scripts.py`.
+- **Registration, Overlays, Budget & Gate:** `test_p1b_registration.py`, `test_p1b_extra_keys.py`, `test_voice_list_overlays.py`, `api/tests/pair_trading/test_p1b_source_rows.py`, `api/tests/pair_trading/test_p1b_budget_rows.py`, `api/tests/data/test_p1b_dataset_specs.py`, `api/tests/scripts/test_p1b_source_gate.py`.
+- **Pure Parsers, Aggregator, Fetchers & Commit:** `test_tg_parse.py`, `test_news_parse.py`, `test_voice_day.py`, `test_tg_fetch.py`, `test_news_fetch.py`, `test_voice_commit.py`.
+- **Collectors, Privacy, Lists & Cards:** `test_telegram_channels_run.py`, `test_news_gov_run.py`, `test_p1b_privacy_and_ledger.py`, `test_voice_lists.py`, `test_voice_list_cards.py`, `api/tests/scripts/test_propose_list_change.py`.
+- **Runners, Night Launcher, Panel & Guards:** `api/tests/scripts/test_refresh_attention_p1b.py`, `api/tests/deploy/test_attention_voices_deploy_shape.py`, `api/tests/deploy/test_register_attention_voices_tasks_shape.py`, `api/tests/analytics/attention/test_sources_p1b.py`, `api/tests/tooling_guards/test_p1b_guards.py`.
+- **Owner-only live probes (never run by agents or CI):** `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/p02_telegram_probe.py` and `p11_news_probe.py`.
+
 ## Update Triggers
 
 Update this file when:

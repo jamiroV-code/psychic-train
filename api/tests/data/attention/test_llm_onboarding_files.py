@@ -89,6 +89,7 @@ def test_two_new_files_have_schema_ids():
 
 
 def test_apply_order_puts_the_two_new_files_after_history():
+    # Pin move (P1b step 13): append TELEGRAM_CHANNELS and NEWS_SOURCES.
     assert ov.FILES == (
         ov.DEFINITIONS,
         ov.DISCOVERY,
@@ -98,6 +99,8 @@ def test_apply_order_puts_the_two_new_files_after_history():
         ov.TRENDS,
         ov.WIKI,
         ov.QUERIES,
+        ov.TELEGRAM_CHANNELS,
+        ov.NEWS_SOURCES,
     )
 
 
@@ -282,6 +285,19 @@ def test_apply_all_eight_files_failure_injected_per_file_restores_every_file():
         ov.QUERIES: {
             "schema": ov.SCHEMAS[ov.QUERIES],
             "entries": {"QQQX": {"name": "Qqqx", "cashtag_only": False, "source": "owner", "resolved_at": "2026-12-12"}},
+        },
+        ov.TELEGRAM_CHANNELS: {
+            "schema": ov.SCHEMAS[ov.TELEGRAM_CHANNELS],
+            "entries": {
+                "chan_one": {"label": "One", "kind": "research", "niche": "market research", "terms_host": "telegram.org", "proposal_id": "p1", "decided_at": "2026-12-15T00:00:00Z", "canary": True},
+                "chan_two": {"label": "Two", "kind": "research", "niche": "market research", "terms_host": "telegram.org", "proposal_id": "p1", "decided_at": "2026-12-15T00:00:00Z", "canary": True},
+            },
+        },
+        ov.NEWS_SOURCES: {
+            "schema": ov.SCHEMAS[ov.NEWS_SOURCES],
+            "entries": {
+                "forum-uni": {"label": "Uniswap", "kind": "discourse", "niche": "governance forum", "url": "https://gov.uniswap.org/", "terms_host": "gov.uniswap.org", "origin": "forum", "proposal_id": "p1", "decided_at": "2026-12-15T00:00:00Z"},
+            },
         },
     }
 

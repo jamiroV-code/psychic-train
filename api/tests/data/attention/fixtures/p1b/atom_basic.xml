@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>SENTINEL-AUTHOR Atom</title>
+  <entry>
+    <title>SENTINEL-TEXT Ethereum ETH upgrade</title>
+    <id>urn:uuid:1</id>
+    <link href="https://sentinel.invalid/SENTINEL-URL/atom1"/>
+    <published>2026-12-14T16:30:00Z</published>
+    <author><name>SENTINEL-AUTHOR</name></author>
+    <summary>SENTINEL-TEXT $ETH proposal</summary>
+  </entry>
+  <entry>
+    <title>SENTINEL-TEXT Prior day atom</title>
+    <id>urn:uuid:0</id>
+    <link href="https://sentinel.invalid/SENTINEL-URL/atom0"/>
+    <published>2026-12-13T18:00:00Z</published>
+    <author><name>SENTINEL-AUTHOR</name></author>
+    <summary>SENTINEL-TEXT older atom</summary>
+  </entry>
+</feed>

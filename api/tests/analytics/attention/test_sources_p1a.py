@@ -31,7 +31,7 @@ def live(isolated_cache, tmp_path, monkeypatch):
 def test_two_helper_rows_are_added_after_the_existing_rows_with_state_off_while_the_switch_is_off(live):
     resp = src.build_sources(TODAY)
     ids = [r.id for r in resp.sources]
-    assert ids[-2:] == ["perp_oi", "dex_activity"]
+    assert ids[-4:] == ["perp_oi", "dex_activity", "telegram_channels", "news_gov"]
     for sid in ("perp_oi", "dex_activity"):
         r = row(resp, sid)
         assert r.kind == "helper"
@@ -56,7 +56,7 @@ def test_rows_never_enter_live_or_total_sources_or_live_weight(live, monkeypatch
 
 def test_existing_rows_and_their_order_are_unchanged(live):
     ids = [r.id for r in src.build_sources(TODAY).sources]
-    assert ids[:-2] == [
+    assert ids[:-4] == [
         "wikipedia", "trends", "reddit", "xsearch", "exchange_activity", "github_dev", "defillama",
         "binance", "coinbase", "kraken", "hyperliquid", "coingecko", "universe", "narratives",
     ]

@@ -61,6 +61,8 @@ LABELS = {
     "universe": "Top-100 universe", "narratives": "Narratives file",
     "perp_oi": "Perp open interest (Binance, Hyperliquid)",
     "dex_activity": "DEX activity (DexScreener)",
+    "telegram_channels": "Telegram channels (public preview)",
+    "news_gov": "News, newsletters, forums and Hacker News",
 }
 COVERAGE_ONLY_LABEL = "CoinGecko volume (coverage only)"   # T204: the fallback no longer votes
 
@@ -834,6 +836,8 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
     out.append(_narratives_row())
     out.append(_p1a_helper_row("perp_oi", "attention_perp_oi", ("perp_oi_binance", "perp_oi_hyperliquid"), eligible, today))
     out.append(_p1a_helper_row("dex_activity", "attention_dex_activity", ("dex_activity",), eligible, today))
+    out.append(_p1a_helper_row("telegram_channels", "attention_telegram_channels", ("telegram_channels",), eligible, today))
+    out.append(_p1a_helper_row("news_gov", "attention_news_gov", ("news_gov",), eligible, today))
 
     weighted = [r for r in out if r.kind == "weighted" and (r.weight or 0) > 0]
     live = [r for r in weighted if r.state == "ok"]

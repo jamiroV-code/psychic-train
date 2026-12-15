@@ -1,0 +1,18 @@
+{
+  "nbHits": 1,
+  "nbPages": 1,
+  "hitsPerPage": 1000,
+  "page": 0,
+  "hits": [
+    {
+      "objectID": "9001",
+      "created_at": "2026-12-14T06:00:00Z",
+      "created_at_i": 1797228000,
+      "author": "SENTINEL-AUTHOR",
+      "title": "SENTINEL-TEXT Bitcoin BTC paper",
+      "url": "https://sentinel.invalid/SENTINEL-URL/hn1",
+      "points": 88,
+      "num_comments": 24
+    }
+  ]
+}

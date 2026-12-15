@@ -40,7 +40,7 @@ def test_perp_oi_stores_are_the_two_venue_stores():
 def test_perp_oi_and_dex_activity_are_pc_side():
     assert source_catalog.by_id("perp_oi").fetch_side == "pc_side"
     assert source_catalog.by_id("dex_activity").fetch_side == "pc_side"
-    assert source_catalog.by_id("news_gov").fetch_side == "github"
+    assert source_catalog.by_id("news_gov").fetch_side == "pc_side"
 
 
 def test_catalog_context_stores_are_the_five_context_stores():

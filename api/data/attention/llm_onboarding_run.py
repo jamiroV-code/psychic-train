@@ -260,7 +260,12 @@ class Runner:
         from api.data.attention import llm_onboarding_telegram as tg
         rec["mode_at_send"] = self.s.mode
         rec["expires_at"] = st.expires_at(self.now(), self.s.expiry_days)
-        text, markup = tg.render(rec, self)
+        try:
+            text, markup = tg.render(rec, self)
+        except tg.CardTooLargeError:
+            st.transition(rec, "invalid", actor="system", reason="too-large", now=self.now())
+            res.note_key(K.deliver_too_large, rec_id=rec["id"], at=now_iso)
+            return False
         try:
             mid = self.d.api.send_message(self.d.chat_id, text, markup)
         except Exception as exc:  # noqa: BLE001 - stay proposed, retried next pass (FR-8, B5)
@@ -1082,6 +1087,21 @@ class Runner:
             if mode != "live":
                 return self._shadow(rec, changes)
             return self._finish(rec, ov.apply_all(changes))
+        if kind in ("channel-list", "feed-list"):
+            exp = st.parse_iso(rec.get("expires_at")) if rec.get("expires_at") else None
+            if exp is not None and now >= exp:
+                return self._fail(rec, f"{kind} batch expired")
+            from api.data.attention import voice_lists
+            list_name = "telegram" if kind == "channel-list" else "news"
+            overlay_name = voice_lists.LIST_TO_OVERLAY[list_name]
+            try:
+                merged = voice_lists.merged_doc(list_name, self._current(overlay_name), rec["proposal"], decided_at=now_iso)
+            except ValueError as exc:
+                return self._fail(rec, str(exc))
+            changes = {overlay_name: merged}
+            if mode != "live":
+                return self._shadow(rec, changes)
+            return self._finish(rec, ov.apply_all(changes))
         if kind == "definition":
             cur = self._current(ov.DEFINITIONS)
             doc = {**cur, "definitions": {**cur["definitions"], rec["narrative_id"]: {
@@ -1149,6 +1169,14 @@ class Runner:
                 would[name] = {"entries": {sym: doc["entries"][sym]}}
             elif name == ov.PAIR_IDENTITY and cid and cid in (doc.get("entries") or {}):
                 would[name] = {"entries": {cid: doc["entries"][cid]}}
+            elif name in (ov.TELEGRAM_CHANNELS, ov.NEWS_SOURCES) and isinstance(rec.get("proposal"), dict):
+                p = rec["proposal"]
+                would[name] = {
+                    "batch_id": p.get("batch_id"),
+                    "add": sorted((p.get("add") or {}).keys()),
+                    "remove": list(p.get("remove") or []),
+                    "update": sorted((p.get("update") or {}).keys()),
+                }
             else:
                 would[name] = doc
         st.transition(rec, "recorded_shadow", actor="system", reason="shadow: recorded only", now=self.now(),
