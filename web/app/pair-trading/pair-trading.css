@@ -2153,3 +2153,54 @@
 .pt-screen-details > summary {
   cursor: pointer;
 }
+
+/* Screen scatter (PT-UI-2b2 D-P2b2-6, UI-16): positions only; legs in their inks and edges; no fitted line. */
+.pt-scatter {
+  margin: 0 0 var(--sp-2);
+}
+.pt-scatter__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  font-size: var(--fs-sm);
+}
+.pt-scatter__stage {
+  height: 220px;
+  margin-top: var(--sp-1);
+}
+.pt-scatter__plot {
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+.pt-scatter__plot:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.pt-scatter__axis {
+  stroke: var(--an-ink-3);
+  stroke-width: 1;
+}
+.pt-scatter__tick {
+  fill: var(--an-ink-2);
+  font-size: 11px;
+}
+.pt-scatter__point {
+  fill: var(--an-ink-3);
+  cursor: pointer;
+}
+.pt-scatter__point[data-picked="true"] {
+  stroke: var(--an-ink-1);
+  stroke-width: 1.5;
+}
+.pt-scatter__point[data-hover="true"],
+.pt-scatter__plot:focus-visible .pt-scatter__point[data-focus="true"] {
+  stroke: var(--an-ink-1);
+  stroke-width: 2.5;
+}
+.pt-scatter__brush {
+  fill: none;
+  stroke: var(--an-ink-2);
+  stroke-dasharray: 3 2;
+}

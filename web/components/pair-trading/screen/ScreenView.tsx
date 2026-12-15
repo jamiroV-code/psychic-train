@@ -6,6 +6,7 @@ import { CoMoveView } from "@/components/pair-trading/co-movement/CoMoveView";
 import { Group, SegButton } from "@/components/pair-trading/screen/Segmented";
 import { ScreenChart } from "@/components/pair-trading/screen/ScreenChart";
 import { useScreen } from "@/components/pair-trading/screen/ScreenProvider";
+import { ScreenScatter } from "@/components/pair-trading/screen/ScreenScatter";
 import { BlockFailed, BlockLoading, BlockRefused, serverWords } from "@/components/pair-trading/shared/BlockState";
 import { VALUE_STATE_PHRASE, formatWhen, valueReason } from "@/lib/pair-trading/format-value-state";
 import {
@@ -197,6 +198,7 @@ export function ScreenView() {
   const universe = useUniverse();
   const { selection, update } = usePairSelection(universe.symbols);
   const screen = useScreen();
+  const [scatter, setScatter] = useState(false);                 // closed by default (D-P2b2-6)
   if (!screen) return null;
   const { data, error, failedAt, loading, hidden, reload } = screen;
   const legs = { long: selection.long, short: selection.short };
@@ -213,12 +215,18 @@ export function ScreenView() {
         </SegButton>
       </div>
       {returns && <Controls />}
+      <button type="button" className="pt-scatter-toggle" data-testid="pt-scatter-toggle" aria-expanded={scatter}
+              aria-controls="pt-scatter-panel" onClick={() => setScatter((v) => !v)}>
+        Scatter
+      </button>
     </div>
   );
+  const panel = scatter && <div id="pt-scatter-panel"><ScreenScatter /></div>;
   if (!returns) {
     return (
       <section aria-label="Screen" data-testid="pt-screen" className="pt-screen-view">
         {deck}
+        {panel}
         <CoMoveView />
         {data && <Below data={data} hidden={hidden} />}
       </section>
@@ -227,6 +235,7 @@ export function ScreenView() {
   return (
     <section aria-label="Screen" data-testid="pt-screen" className="pt-screen-view">
       {deck}
+      {panel}
       {error && (serverWords(error) ? (
         <BlockRefused words={serverWords(error)!} at={failedAt ?? Date.now()} shownLoadedAt={data?.generated_at ?? null}
                       testId="pt-screen-error" />
