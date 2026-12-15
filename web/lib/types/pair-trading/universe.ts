@@ -101,6 +101,18 @@ export interface SectionResponse {
   universe_as_of: Sourced<string>;
   eligible_count: Sourced<number>;
   identity_status: "proposed" | "reviewed";
+  /** The shell's one-line headline count (PT-UI-2a D-P2-7), computed in Python. */
+  headlines_24h: HeadlineCount;
+}
+
+/** Items stored in `(window_start, window_end]` by `first_seen_at`, every lane; a failure is a named state with a
+ *  null value, never 0. */
+export interface HeadlineCount {
+  stored: Sourced<number>;
+  window_start: string;
+  window_end: string;
+  lanes_collected: number;
+  lanes_approved: number;
 }
 
 /** A registry row with its state; `market` and `multiplier` are null unless the row is verified. */

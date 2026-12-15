@@ -24,6 +24,7 @@ const CHART_COMPONENT_FILES = [
   "components/pair-trading/conditions/ConditionsStrip.tsx",
   "components/pair-trading/timeline/TimelineContextLayer.tsx",     // Timetable v2 Slice 2: L1 (frozen 3.2 rule 5)
   "components/pair-trading/timeline/TimelineCoMovementStrip.tsx",  // Timetable v2 Slice 2: L1b
+  "components/pair-trading/conditions/MarketSeriesPanel.tsx",      // PT-UI-2a: Conditions tab market series
 ];
 
 function walkFiles(dir: string, suffix: string): string[] {

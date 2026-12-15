@@ -38,8 +38,17 @@ concurrency:
 
 jobs:
   api:
-    name: api — pytest
+    # ~9,100 tests: two machines, each running its half in parallel on every core (pytest-xdist `-n auto` from
+    # api/pyproject.toml addopts). API_TEST_SHARD picks the half in api/tests/conftest.py by a stable hash of the
+    # test id. fail-fast off so one red half never hides the other half's result.
+    name: api — pytest (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    env:
+      API_TEST_SHARD: ${{ matrix.shard }}/2
     steps:
       - uses: actions/checkout@v4
 

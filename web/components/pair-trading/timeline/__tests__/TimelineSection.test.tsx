@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { CONTEXT_RETRY_MS, TimelineSection } from "@/components/pair-trading/timeline/TimelineSection";
+import { AsofBanner, AsofControl, AsofProvider } from "@/components/pair-trading/shared/AsofControl";
 import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
 import { timeline, LISTING } from "./fixtures";
 import { eventsAnswer, ledgerAnswer, toV2 } from "./fixtures-v2";
@@ -8,11 +9,11 @@ import { ANCHOR_ISO, contextAnswer } from "./context-fixtures";
 import type { TimelineQuery, TimelineResponse, TimelineResponseV2 } from "@/lib/types/pair-trading/timeline";
 import type { ContextQuery, ContextSeriesResponse } from "@/lib/types/pair-trading/timeline-context";
 
-const nav = vi.hoisted(() => ({ query: "long=PEPE&short=SHIB" }));
+const nav = vi.hoisted(() => ({ query: "long=PEPE&short=SHIB", replace: (href: string) => { void href; } }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(nav.query),
   usePathname: () => "/pair-trading/timeline",
-  useRouter: () => ({ replace: vi.fn() }),
+  useRouter: () => ({ replace: (href: string) => nav.replace(href) }),
 }));
 
 interface Calls {
@@ -24,9 +25,11 @@ interface Calls {
 let calls: Calls;
 let replace: MockInstance<History["replaceState"]>;
 
-function mount({ v1 = timeline(), data, reduced = false, pageSize = 100, contextImpl }: {
+function mount({ v1 = timeline(), data, reduced = false, pageSize = 100, contextImpl, shell = false }: {
   v1?: TimelineResponse; data?: TimelineResponseV2; reduced?: boolean; pageSize?: number;
   contextImpl?: (q: ContextQuery, tile: string, call: number) => Promise<ContextSeriesResponse>;
+  /** Mount with the section shell's "As known on" control and banner (PT-UI-2a D-P2-4). */
+  shell?: boolean;
 } = {}) {
   const v2 = data ?? toV2(v1);
   calls = { timeline: [], events: [], ledger: [], context: [] };
@@ -34,7 +37,7 @@ function mount({ v1 = timeline(), data, reduced = false, pageSize = 100, context
     matches: reduced && q.includes("reduce"), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn(),
     addListener: vi.fn(), removeListener: vi.fn(), onchange: null, dispatchEvent: vi.fn(),
   }));
-  return render(
+  const section = () => (
     <TimelineSection
       fetchTimeline={(q) => { calls.timeline.push(q); return Promise.resolve(v2); }}
       fetchEvents={(ids, _s, asof) => { calls.events.push({ ids: [...ids], asof }); return Promise.resolve(eventsAnswer(v1, ids)); }}
@@ -43,8 +46,17 @@ function mount({ v1 = timeline(), data, reduced = false, pageSize = 100, context
         calls.context.push({ q, tile });
         return contextImpl ? contextImpl(q, tile, calls.context.length) : Promise.resolve(contextAnswer(q, tile));
       }}
-    />,
+    />
   );
+  // A new element each time, so a rerender re-reads the mocked `useSearchParams` as the app router's context would.
+  const tree = () => (shell ? <AsofProvider><AsofControl /><AsofBanner />{section()}</AsofProvider> : section());
+  const r = render(tree());
+  // The shell's `router.replace`: the URL changes and the page renders again without a remount, as in the app router.
+  nav.replace = (href: string) => {
+    nav.query = href.split("?")[1] ?? "";
+    r.rerender(tree());
+  };
+  return r;
 }
 
 const windowText = () => screen.getByTestId("pt-tl-window").textContent;
@@ -377,37 +389,53 @@ describe("Timeline view", () => {
     expect(calls.timeline).toHaveLength(1);
   });
 
-  it("tl_asof goes on every request, shows the banner and survives in the URL (T2-6, TT-26)", async () => {
+  it("tl_asof goes on every request, shows the shell banner and survives in the URL (T2-6, TT-26)", async () => {
     nav.query = "long=PEPE&short=SHIB&tl_asof=2026-12-05T00:00:00Z";
     window.history.replaceState(null, "", `/pair-trading/timeline?${nav.query}`);
-    mount();
+    mount({ shell: true });
     await screen.findByTestId("pt-tl-lanes");
     await screen.findByTestId("pt-tl-ledger-row-l-pepe");
     await settle();
-    expect(screen.getByTestId("pt-tl-asof-banner")).toHaveTextContent(
-      "As known on 2026-12-05 00:00 UTC. Events and values first seen later are hidden.");
+    expect(screen.getByTestId("pt-asof-banner")).toHaveTextContent(
+      /^As known on 2026-12-05 00:00 UTC\. Events and values first seen later are hidden\.$/);
+    expect(screen.queryByTestId("pt-tl-asof-banner")).toBeNull();
     expect(calls.timeline.every((q) => q.asof === "2026-12-05T00:00:00Z")).toBe(true);
     expect(calls.ledger.every((l) => l.asof === "2026-12-05T00:00:00Z")).toBe(true);
     expect(calls.events.length).toBeGreaterThan(0);
     expect(calls.events.every((e) => e.asof === "2026-12-05T00:00:00Z")).toBe(true);
     expect(calls.context.every((c) => c.q.asof === "2026-12-05T00:00:00Z")).toBe(true);
-    await waitFor(() => expect(lastUrl()).toContain("tl_asof=2026-12-05T00%3A00%3A00Z"));
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));           // the Timeline's own writer runs
+    await waitFor(() => expect(lastUrl()).toContain("tl_from="));
+    expect(lastUrl()).toContain("tl_asof=2026-12-05T00%3A00%3A00Z");             // and leaves tl_asof as it is
   });
 
-  it("live sends no asof anywhere; Live clears tl_asof (T2-6)", async () => {
-    mount();
+  it("the banner adds the share sentence while the Timeline shows the share (D-P2-4)", async () => {
+    nav.query = "tl_asof=2026-12-05T00:00:00Z&tl_ctx=share-above-average";
+    window.history.replaceState(null, "", `/pair-trading/timeline?${nav.query}`);
+    mount({ shell: true });
+    await screen.findByTestId("pt-tl-lanes");
+    expect(screen.getByTestId("pt-asof-banner")).toHaveTextContent(
+      /^As known on 2026-12-05 00:00 UTC\. Events and values first seen later are hidden\. The share uses today's coin list\.$/);
+  });
+
+  it("live sends no asof; the shell control sets and clears tl_asof and the Timeline follows without a remount (P2a-3, R3)", async () => {
+    mount({ shell: true });
     await screen.findByTestId("pt-tl-ledger-row-l-pepe");
     await settle();
-    expect(screen.queryByTestId("pt-tl-asof-banner")).toBeNull();
+    expect(screen.queryByTestId("pt-asof-banner")).toBeNull();
     expect(calls.timeline.every((q) => !q.asof)).toBe(true);
     expect(calls.events.every((e) => !e.asof)).toBe(true);
     expect(calls.context.every((c) => c.q.asof === null)).toBe(true);
-    fireEvent.change(screen.getByTestId("pt-tl-ctx-asof"), { target: { value: "2026-12-03T10:00" } });
-    fireEvent.click(screen.getByTestId("pt-tl-ctx-asof-set"));
+    expect(screen.queryByTestId("pt-tl-ctx-asof")).toBeNull();                  // one control only: the shell's
+    const lanes = screen.getByTestId("pt-tl-lanes");
+    fireEvent.change(screen.getByTestId("pt-asof-input"), { target: { value: "2026-12-03T10:00" } });
+    fireEvent.click(screen.getByTestId("pt-asof-set"));
     await waitFor(() => expect(calls.timeline.at(-1)?.asof).toBe("2026-12-03T10:00:00Z"));
-    fireEvent.click(screen.getByTestId("pt-tl-ctx-live"));
+    await waitFor(() => expect(calls.context.at(-1)?.q.asof).toBe("2026-12-03T10:00:00Z"));
+    expect(screen.getByTestId("pt-tl-lanes")).toBe(lanes);                      // the same mounted view
+    fireEvent.click(screen.getByTestId("pt-asof-live"));
     await waitFor(() => expect(calls.timeline.at(-1)?.asof).toBeNull());
-    await waitFor(() => expect(lastUrl()).not.toContain("tl_asof"));
+    expect(nav.query).not.toContain("tl_asof");
   });
 
   it("Anchor L1 here in the inspector writes tl_anchor at the event's t0 (TT-18, D2-11)", async () => {

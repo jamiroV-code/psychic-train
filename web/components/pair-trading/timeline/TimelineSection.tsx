@@ -6,11 +6,13 @@
 // picks (D2-3, D2-13; they replace the Phase 07 conditions lane, D2-10); the ledger from `/timeline/ledger` pages
 // (D1b-2); event detail from `/timeline/events`, prefetched per tile and fetched on demand into an LRU cache (10.3).
 // This view's URL keys: `tl_from`, `tl_to`, `tl_lanes` (written at most once per 250 ms), `tl_ctx`, `tl_anchor`,
-// `tl_l1b`, `tl_z_l`, `tl_c_l`, `tl_hedge`, `tl_z_fit` and `tl_asof` (parsed and written only by `view-params.ts`); defaults
-// are left out. The web computes no figure.
+// `tl_l1b`, `tl_z_l`, `tl_c_l`, `tl_hedge`, `tl_z_fit`; defaults are left out. `tl_asof` is the shell's (PT-UI-2a
+// D-P2-4): read from the URL on every render through `view-params.ts`, never written here, and its banner is the
+// shell's, which this view tells when the share is shown. The web computes no figure.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChartStatus } from "@/components/chart/ChartStatus";
+import { useAsofShareShown } from "@/components/pair-trading/shared/AsofControl";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { TimelineBrushMinimap } from "@/components/pair-trading/timeline/TimelineBrushMinimap";
 import { CONTEXT_NAME, TimelineContextControls, type ContextSettings } from "@/components/pair-trading/timeline/TimelineContextControls";
@@ -33,7 +35,7 @@ import {
 } from "@/lib/api/pair-trading/timeline";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import { SOURCE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
-import { readAsof, writeAsof } from "@/lib/pair-trading/view-params";
+import { readAsof } from "@/lib/pair-trading/view-params";
 import {
   LANE_KINDS, type EventKind, type LaneId, type LedgerPage, type TimelineEventV2, type TimelineEventsResponse,
   type TimelineQuery, type TimelineResponseV2, type TimelineTier,
@@ -125,7 +127,6 @@ export function readSettings(p: { get(k: string): string | null }): { ctx: Conte
     cL: pick<CWindow>(p.get("tl_c_l"), [20, 60], 20),
     hedge: pick<Hedge>(p.get("tl_hedge"), ["unit", "ols"], "unit"),
     zFit: pick<ZFit>(p.get("tl_z_fit"), ["same", "prior"], "same"),
-    asof: readAsof(p).asof,
   };
 }
 
@@ -149,7 +150,7 @@ function writeUrl({ win, layers, s }: UrlState) {
   set("tl_c_l", s.cL === 20 ? null : String(s.cL));
   set("tl_hedge", s.hedge === "unit" ? null : s.hedge);
   set("tl_z_fit", s.zFit === "same" ? null : s.zFit);
-  writeAsof(q, s.asof);
+  // `tl_asof` stays as the shell wrote it: the writer starts from the current URL and leaves the key alone.
   window.history.replaceState(window.history.state, "", `${u.pathname}?${q.toString()}`);
 }
 
@@ -211,7 +212,7 @@ export function TimelineSection({
   const cursorClose = useRef<number | null>(null);
   dataRef.current = data;
 
-  const asof = settingsUrl.asof;
+  const asof = readAsof(params).asof;
   const hasLegs = Boolean(selection.long && selection.short);
   // Q2: pair-ratio with both legs, else BTC against its average; a leg series without legs falls back to it.
   const ctx: ContextKey = settingsUrl.ctx && (hasLegs || !LEG_KEYS.includes(settingsUrl.ctx)) ? settingsUrl.ctx
@@ -402,6 +403,9 @@ export function TimelineSection({
       return next.length ? next : cur;
     });
   };
+  const shareShown = (layers.includes("l1") && ctx === "share-above-average")
+    || (layers.includes("l1b") && settings.l1b.includes("share-above-average"));
+  useAsofShareShown(shareShown);
 
   if (error && !data) {
     return (
@@ -418,8 +422,6 @@ export function TimelineSection({
     return d && shownKinds.has(d.ev.kind) ? [d] : [];
   });
   const openItems = open ? open.ids.flatMap((id) => { const d = detailed(id); return d ? [d] : []; }) : [];
-  const shareShown = ctx === "share-above-average";
-
   return (
     <section className="pt-timeline" data-testid="pt-timeline" data-motion={reduced ? "reduced" : "full"} aria-labelledby="pt-tl-title">
       <header className="pt-tl-head">
@@ -435,12 +437,6 @@ export function TimelineSection({
           </p>
         )}
       </header>
-      {asof && (
-        <p className="pt-tl-asof-banner" role="status" data-testid="pt-tl-asof-banner">
-          As known on {asof.slice(0, 16).replace("T", " ")} UTC. Events and values first seen later are hidden.
-          {shareShown ? " The share uses today's coin list." : ""}
-        </p>
-      )}
       {error && <p className="pt-meta" data-testid="pt-tl-stale">Last update failed; showing the data from {data?.generated_at}.</p>}
       {tileNote && (
         <p className="pt-meta" data-testid="pt-tl-tile-note">

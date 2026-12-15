@@ -30,7 +30,7 @@ const CoMoveContext = createContext<CoMoveState | null>(null);
 
 export interface CoMoveProviderProps {
   children: ReactNode;
-  fetchData?: (q: CoMoveQuery) => Promise<CoMoveResponse>;
+  fetchData?: (q: CoMoveQuery, signal?: AbortSignal) => Promise<CoMoveResponse>;
   fetchGrid?: (symbol: string) => Promise<CoMoveGridResponse>;
 }
 
@@ -63,9 +63,10 @@ export function CoMoveProvider({ children, fetchData = fetchCoMovement, fetchGri
   useEffect(() => {
     if (!ready) return;
     let live = true;
+    const ctl = new AbortController();               // leaving the tab aborts the request (PT-UI-2a D-P2-3)
     const [cm, n, w] = JSON.parse(key) as [string, string[], string | null];
     setLoading(true);
-    fetchData({ cm, narr: n, with: w })
+    fetchData({ cm, narr: n, with: w }, ctl.signal)
       .then((d) => {
         if (!live) return;
         setData(d);
@@ -80,6 +81,7 @@ export function CoMoveProvider({ children, fetchData = fetchCoMovement, fetchGri
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
+      ctl.abort();
     };
   }, [key, ready, fetchData, dataVersion, attempt]);
 

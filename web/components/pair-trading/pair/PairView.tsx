@@ -11,6 +11,7 @@ import {
 } from "@/components/pair-trading/pair/pair-format";
 import { SinceAnchorBox } from "@/components/pair-trading/pair/SinceAnchorBox";
 import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
+import { AsofNotApplied } from "@/components/pair-trading/shared/AsofNotApplied";
 import { fetchPair, fetchPairActivity, fetchPairContext } from "@/lib/api/pair-trading/pair";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import type { PairActivityResponse, PairContextResponse, PairResponse } from "@/lib/types/pair-trading/pair";
@@ -110,6 +111,7 @@ export function PairView({ fetchers = REAL }: { fetchers?: PairFetchers }) {
               onClick={() => update({ tf: t === "1h" ? null : t })}>{t}</button>
           ))}
         </span>
+        <AsofNotApplied />
       </div>
       <LoadState s={pair} what="The pair" testId="pt-pair-error" />
       {d && (

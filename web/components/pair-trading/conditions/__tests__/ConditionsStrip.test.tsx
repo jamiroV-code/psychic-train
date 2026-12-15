@@ -142,7 +142,7 @@ describe("ConditionsStrip", () => {
     const fetchData = vi.fn((tf: string | null) => Promise.resolve(conditions(tf as ConditionsResponse["tf"])));
     renderStrip(fetchData);
     expect(await screen.findByTestId("pt-conditions-tf")).toHaveTextContent("Market measures, 4h bars");
-    expect(fetchData).toHaveBeenCalledWith("4h");
+    expect(fetchData).toHaveBeenCalledWith("4h", expect.any(AbortSignal));
     const strip = screen.getByTestId("pt-conditions");
     expect(within(strip).queryAllByRole("button")).toHaveLength(0);
     expect(within(strip).queryAllByRole("combobox")).toHaveLength(0);

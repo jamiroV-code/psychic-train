@@ -16,7 +16,7 @@ date: 06-12-26
 | Install web deps (fresh checkout) | `cd web && pnpm install --frozen-lockfile` (inside `web/`, never the repo root) |
 | Run API (dev) | `uv run --project api uvicorn api.main:app --reload --host 127.0.0.1 --port 8000` |
 | Run web (dev) | `pnpm --filter web dev` |
-| Backend tests | `uv run --project api pytest api/ -q` (network tests opt-in: `-m integration`) |
+| Backend tests | `uv run --project api pytest api/ -q` (network tests opt-in: `-m integration`). Runs in parallel by default (pytest-xdist via `addopts`): every core on CI, half the cores elsewhere so the PC keeps headroom for the live site; `PYTEST_XDIST_AUTO_NUM_WORKERS=<k>` sets the count, `-n 0` runs one process (pdb, one quick test). Agents: add `--tb=short --no-header -rfE` and read only the tail (`2>&1 | tail -n 60`): the pass dots, headers and long tracebacks are tokens with no information; open the full traceback of one failing test only when the short one is not enough. |
 | Frontend unit tests | `pnpm --filter web test` |
 | Typecheck | `pnpm --filter web exec tsc --noEmit` |
 | Chart islands | `pnpm --filter web build:islands` |

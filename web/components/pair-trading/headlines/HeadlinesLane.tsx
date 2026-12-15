@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { HeadlineList } from "@/components/pair-trading/headlines/HeadlineList";
 import { REFRESH_KEY, RefreshControl, readRefreshS } from "@/components/pair-trading/headlines/RefreshControl";
+import { AsofNotApplied } from "@/components/pair-trading/shared/AsofNotApplied";
 import { BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
 import { fetchHeadlines } from "@/lib/api/pair-trading/headlines";
 import { usePairSelection } from "@/lib/pair-trading/selection";
@@ -32,7 +33,7 @@ const LEG_SCOPES: Record<"long" | "short", readonly PairScope[]> = {
 type LegStates = Partial<Record<HeadlineLane, Record<string, HeadlineCoinState>>>;
 
 export interface HeadlinesPanelProps {
-  fetchData?: (q: HeadlinesQuery) => Promise<HeadlinesResponse>;
+  fetchData?: (q: HeadlinesQuery, signal?: AbortSignal) => Promise<HeadlinesResponse>;
   long?: string;
   short?: string;
 }
@@ -49,11 +50,17 @@ export function HeadlinesPanel({ fetchData = fetchHeadlines, long, short }: Head
   const [hideRoundups, setHideRoundups] = useState(false);
   const legs = scope === "legs" && long && short ? { long, short } : null;
   const seq = useRef(0);
+  const inFlight = useRef<AbortController | null>(null);
 
+  // A newer load or leaving the Headlines tab aborts the running requests; a late answer sets no state (P2a-11).
   const load = useCallback(async () => {
     const mine = ++seq.current;
+    inFlight.current?.abort();
+    const ctl = new AbortController();
+    inFlight.current = ctl;
+    const signal = ctl.signal;
     try {
-      const main = await fetchData({ hide_roundups: hideRoundups, ...(legs ?? {}) });
+      const main = await fetchData({ hide_roundups: hideRoundups, ...(legs ?? {}) }, signal);
       const states: LegStates = {};
       if (legs) {
         const lanes = new Set(main.sources.map((r) => FAMILY_LANE[r.family]).filter(Boolean));
@@ -64,7 +71,7 @@ export function HeadlinesPanel({ fetchData = fetchHeadlines, long, short }: Head
             if (main.items.some((i) => i.lane === lane && i.pair_scope && LEG_SCOPES[leg].includes(i.pair_scope))) {
               continue;
             }
-            asks.push(fetchData({ coin: symbol, lane, hide_roundups: hideRoundups }).then((r) => {
+            asks.push(fetchData({ coin: symbol, lane, hide_roundups: hideRoundups }, signal).then((r) => {
               if (r.coin_state) (states[lane] ??= {})[symbol] = r.coin_state;
             }));
           }
@@ -89,6 +96,10 @@ export function HeadlinesPanel({ fetchData = fetchHeadlines, long, short }: Head
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => () => {
+    seq.current += 1;                                   // unmounted: any answer still on its way is stale
+    inFlight.current?.abort();
+  }, []);
   useEffect(() => {
     const id = setInterval(() => void latest.current(), seconds * 1000);
     return () => clearInterval(id);
@@ -102,6 +113,7 @@ export function HeadlinesPanel({ fetchData = fetchHeadlines, long, short }: Head
   return (
     <details open className="pt-headlines" data-testid="pt-headlines">
       <summary>Headlines and announcements</summary>
+      <AsofNotApplied />
       <div className="pt-headlines-controls">
         <fieldset className="pt-headlines-scope">
           <legend>Coins</legend>
@@ -149,7 +161,8 @@ export function HeadlinesPanel({ fetchData = fetchHeadlines, long, short }: Head
   );
 }
 
-/** Mounted once in the section layout; reads the leg selection (must render inside `<Suspense>`). */
+/** The Headlines tab's content (UI spec 7.9; QU-3): the lanes with the leg selection, mounted only on
+ *  `/pair-trading?pt_tab=headlines` (never at the bottom of a route). Reads the URL: render inside `<Suspense>`. */
 export function HeadlinesLane() {
   const { symbols } = useUniverse();
   const { selection } = usePairSelection(symbols);
