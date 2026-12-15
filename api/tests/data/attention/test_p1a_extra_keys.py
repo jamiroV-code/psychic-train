@@ -92,6 +92,8 @@ def test_commit_points_unsigned_default_still_refuses_negative(isolated_cache):
 
 def test_negative_funding_value_is_restored_after_a_crash(isolated_cache, monkeypatch):
     # First call writes evidence row, then crashes before writing value parquet
+    orig_write = web_evidence._write_value
+
     def crash(*a, **kw):
         raise OSError("disk hiccup")
 
@@ -104,7 +106,7 @@ def test_negative_funding_value_is_restored_after_a_crash(isolated_cache, monkey
     assert DAY in web_evidence.read_rows("funding_hyperliquid", "BTC")
     assert store.read_points("funding_hyperliquid", "BTC") == []
 
-    monkeypatch.undo()
+    monkeypatch.setattr(web_evidence, "_write_value", orig_write)
     ok = web_evidence.commit_point(
         "funding_hyperliquid", "BTC", DAY, -0.00015,
         now=NOW, method="hl-ctx", provider="hyperliquid-perp", signed=True,
