@@ -1,0 +1,48 @@
+# Phase Report: narrative-zero-cost-pipeline-p1b
+
+## 1. Task ID
+`narrative-zero-cost-pipeline-p1b` (P1b: keyless voice sources — Telegram public channel previews & `news_gov` RSS/Discourse/HN, collect and register only; no scoring change, no `discovery.json` edit)
+
+## 2. Outcome
+`partial` (WP0 complete)
+
+## 3. Summary
+- Cloned `claude/narrative-p1b-voices` into fresh workspace `C:\Users\jamir\Documents\my_site-narrative-p1b` with `core.autocrlf=input` and merged `origin/main` (`f321b62c`, PR #300 P1a + PR #301 pytest-xdist merged) cleanly at `7acd2477`.
+- Verified all Touchpoints anchors and LISTS r2 companion file.
+- Owner answers `OQ-P1b-1`..`OQ-P1b-3` ("all accepted": night slot, switch-on bars, terms through list cards) recorded on branch (`6c34846d`).
+- P-02 and P-11 probes not run yet (shipped defaults: `TELEGRAM_PAGE_CAP = 5`, `FEED_MAX_BYTES = 4_000_000`, `DISCOURSE_PAGE_CAP = 2`, `HN_WINDOW_CAP = 8`).
+
+## 4. Files changed
+- **WP0 (steps 1–9):**
+  - `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p1b_{VALIDATE-CONTRACT,REPORT,PLAN}_15-12-26.md`
+  - `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/{p02_telegram_probe.py,p11_news_probe.py}` (new)
+  - `api/data/attention/list_seeds/{telegram_channels,news_feeds,discourse_forums}.seed.json` (new, verbatim from LISTS r2)
+  - `api/tests/p1b_support.py` (new), `api/tests/data/attention/fixtures/p1b/*` (14 synthetic sentinel fixtures)
+  - `api/data/attention/enrichment_probe.py` (`GATE_REFUSED`, `coingecko-coin-detail` gate with no fallback), `api/scripts/refresh_attention.py` (`_run_enrichment` gate token, `_run_close_archive` uses `_universe_counts()`), `api/data/attention/dex_contracts.py` (remove unused `timezone`), `api/data/attention/dex_activity.py` (`mode=llm_onboarding_settings.current()[0].mode`)
+  - `api/tests/data/attention/{test_enrichment_probe_gate,test_p1b_hygiene,test_p1b_probe_scripts}.py` (new), `api/tests/scripts/test_refresh_attention_close_archive_snapshot.py` (new)
+
+## 5. Commits
+- Branch: `claude/narrative-p1b-voices`
+- `7acd2477` — Merge `origin/main` (`f321b62c`) into `claude/narrative-p1b-voices` (`6c34846d`)
+
+## 6. Tests run
+| Command | Result | UTC Timestamp | Commit SHA |
+|---|---|---|---|
+| WP0 gate (`test_enrichment_probe_gate`, `test_enrichment_probe`, `test_dex_contracts`, `test_refresh_attention_close_archive_snapshot`, `test_refresh_attention_close_archive`, `test_close_fetch`, `test_p1b_hygiene`, `test_dex_contracts_card`, `test_dex_activity_run`, `test_p1b_probe_scripts`, `$PARITY`) | `all passed` (`32 passed` after 1 mock-dict fix; base main PR #300 `f321b62c`) | 2026-12-15T07:37:30Z | working tree |
+
+## 7. Tests NOT run
+- Owner-only live probes `p02_telegram_probe.py` and `p11_news_probe.py`: never run by agents or CI.
+- WP1–WP7 tests: not yet implemented.
+
+## 8. Deviations
+- None yet.
+
+## 9. Blockers
+- None.
+
+## 10. Follow-up
+- Complete WP0–WP7 (steps 1–58 in order 1–31, 38, 32–37, 39–58).
+
+## 11. Context cost
+- Files loaded: `AGENTS.md`, `narrative-zero-cost-pipeline-p1b_REF_15-12-26.md`, `narrative-zero-cost-pipeline-p1b_PLAN_15-12-26.md` (Overview, Goals, Owner pins, Architecture Notes, Decisions, WP0, Phase Completion Rules, AC, Touchpoints, Public Contracts, Blast Radius, Goal Block, Resume/Handoff), `narrative-zero-cost-pipeline-p1b_LISTS_15-12-26.md`.
+- Tools used: `read_file`, `write_file`, `edit_file`, `run_command`, `manage_task`.

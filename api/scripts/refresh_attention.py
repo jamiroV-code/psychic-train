@@ -873,6 +873,8 @@ def _run_enrichment(symbols, client, today, sleep) -> str:
         return f"unavailable {'corrupt' if state == 'corrupt' else 'no'} ledger"
     placed = set(web_queries.placed_symbols())
     doc = enrichment_probe.run(led, settings, today=today, sleep=sleep, budget_s=ENRICHMENT_TIME_BUDGET_S, placed=placed)
+    if doc.get("stopped") == enrichment_probe.GATE_REFUSED:
+        return "skipped no terms record dexp=0"
     dexp = dex_contracts.collect_platforms(placed, None, sleep, today, ledger=led)
     dexp_n = int((dexp or {}).get("fetched") or 0)
     n = len(doc.get("coins") or {})
@@ -917,21 +919,19 @@ def _run_close_archive(symbols, client, today, sleep) -> str:
     from api.data.attention import close_archive
 
     now = datetime.now(timezone.utc)
+    universe_counts = _universe_counts()
     snap = universe_store.read_latest() or {}
     rows = snap.get("coins") or []
-    universe_counts: dict[str, int] = {}
     coin_ids: dict[str, str] = {}
-    for row in rows:
-        if not isinstance(row, dict):
-            continue
-        sym = str(row.get("symbol") or "").strip().upper()
-        if not sym:
-            continue
-        universe_counts[sym] = universe_counts.get(sym, 0) + 1
-        cid = row.get("id")
-        if cid and sym not in coin_ids:
-            coin_ids[sym] = str(cid)
-    coin_ids = {s: c for s, c in coin_ids.items() if universe_counts.get(s, 0) == 1}
+    if universe_counts is not None:
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            sym = str(row.get("symbol") or "").strip().upper()
+            cid = row.get("id")
+            if sym and cid and sym not in coin_ids:
+                coin_ids[sym] = str(cid)
+        coin_ids = {s: c for s, c in coin_ids.items() if universe_counts.get(s, 0) == 1}
     res = close_archive.archive_day(
         today,
         symbols,

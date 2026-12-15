@@ -1,0 +1,29 @@
+{
+  "users": [
+    {
+      "id": 43,
+      "username": "SENTINEL-AUTHOR",
+      "name": "SENTINEL-AUTHOR"
+    }
+  ],
+  "topic_list": {
+    "more_topics_url": null,
+    "per_page": 30,
+    "topics": [
+      {
+        "id": 99,
+        "title": "SENTINEL-TEXT old topic",
+        "created_at": "2026-12-13T10:00:00.000Z",
+        "last_posted_at": "2026-12-13T11:00:00.000Z",
+        "views": 50,
+        "like_count": 2,
+        "posters": [
+          {
+            "user_id": 43,
+            "description": "Original Poster"
+          }
+        ]
+      }
+    ]
+  }
+}

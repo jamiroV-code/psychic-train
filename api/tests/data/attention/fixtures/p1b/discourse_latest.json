@@ -1,0 +1,43 @@
+{
+  "users": [
+    {
+      "id": 42,
+      "username": "SENTINEL-AUTHOR",
+      "name": "SENTINEL-AUTHOR"
+    }
+  ],
+  "topic_list": {
+    "more_topics_url": "/latest?no_definitions=true&page=1",
+    "per_page": 30,
+    "topics": [
+      {
+        "id": 101,
+        "title": "SENTINEL-TEXT $UNI governance vote",
+        "created_at": "2026-12-14T15:00:00.000Z",
+        "last_posted_at": "2026-12-14T16:00:00.000Z",
+        "views": 250,
+        "like_count": 12,
+        "posters": [
+          {
+            "user_id": 42,
+            "description": "Original Poster"
+          }
+        ]
+      },
+      {
+        "id": 100,
+        "title": "SENTINEL-TEXT $AAVE proposal",
+        "created_at": "2026-12-14T08:00:00.000Z",
+        "last_posted_at": "2026-12-14T09:00:00.000Z",
+        "views": 120,
+        "like_count": 5,
+        "posters": [
+          {
+            "user_id": 42,
+            "description": "Original Poster"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -77,7 +77,7 @@ def _maybe_propose_contracts(
     sleep,
 ) -> str:
     """Create at most one open `dex-contracts` batch card per day when platforms are complete."""
-    from api.data.attention import dex_contracts, llm_onboarding_store as st, onboarding_store
+    from api.data.attention import dex_contracts, llm_onboarding_settings, llm_onboarding_store as st, onboarding_store
 
     all_recs = [r for r in st.all_records() if r.get("kind") == "dex-contracts"]
     if any(r.get("state") in st.OPEN for r in all_recs):
@@ -109,11 +109,12 @@ def _maybe_propose_contracts(
     )
     if proposal is None:
         return "none"
+    bot_mode = llm_onboarding_settings.current()[0].mode
     st.create(
         "dex-contracts",
         proposal["batch_id"],
         now=now_dt,
-        mode="shadow",
+        mode=bot_mode,
         reason="dex-contracts-bootstrap",
         proposal=proposal,
     )

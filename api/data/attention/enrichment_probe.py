@@ -133,15 +133,17 @@ def _attach_price_diffs(markets: list[dict], prices: dict[str, dict[str, float]]
     return out
 
 
-def _build_cg_client(factory: Callable[[], httpx.Client], key: str | None, key_header: str) -> httpx.Client:
+GATE_REFUSED = "coingecko gate refused"
+
+
+def _build_cg_client(factory: Callable[[], httpx.Client], key: str | None, key_header: str) -> httpx.Client | None:
     def _mk() -> httpx.Client:
         c = factory()
         if key:
             c.headers[key_header] = key
         return c
 
-    gated = sources.gated_client("coingecko", "collect", _mk)
-    return gated if gated is not None else _mk()
+    return sources.gated_client("coingecko-coin-detail", "collect", _mk)
 
 
 def run(ledger: dict, settings, *, today: date, factory: Callable[[], httpx.Client] | None = None,
@@ -177,6 +179,19 @@ def run(ledger: dict, settings, *, today: date, factory: Callable[[], httpx.Clie
         onboarding_store.write_json(FILENAME, onboarding_store.sanitize(doc))
         return doc
 
+    cg_client = _build_cg_client(mk, key, probe_mod.COINGECKO_KEY_HEADER)
+    if cg_client is None:
+        return {
+            "schema": SCHEMA,
+            "as_of": today.isoformat(),
+            "probe_started_at": now_fn().strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "stopped": GATE_REFUSED,
+            "keyed": keyed,
+            "limited": limited,
+            "coins": {},
+            "checked": prev_checked,
+        }
+
     reg_committed = identity.load_registry(overlay=False)
     res = probe_mod.probe(
         coins_map,
@@ -194,7 +209,6 @@ def run(ledger: dict, settings, *, today: date, factory: Callable[[], httpx.Clie
     checked = {cid: v for cid, v in prev_checked.items() if cid in (ledger.get("coins") or {})}
 
     cg_pacer = http_retry.Pacer(probe_mod.KEYED_PAUSE) if keyed else cg.PACER
-    cg_client = _build_cg_client(mk, key, probe_mod.COINGECKO_KEY_HEADER)
     try:
         for cid, sym in selected:
             led_entry = (ledger.get("coins") or {}).get(cid) or {}

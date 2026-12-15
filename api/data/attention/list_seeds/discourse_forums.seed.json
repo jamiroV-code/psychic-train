@@ -1,0 +1,20 @@
+{
+  "schema": "llm-approved-news-sources-v1",
+  "entries": {
+    "forum-uniswap": {"label": "Uniswap governance", "kind": "discourse", "niche": "governance forum", "url": "https://gov.uniswap.org/", "terms_host": "gov.uniswap.org", "origin": "forum"},
+    "forum-aave": {"label": "Aave governance", "kind": "discourse", "niche": "governance forum", "url": "https://governance.aave.com/", "terms_host": "governance.aave.com", "origin": "forum"},
+    "forum-arbitrum": {"label": "Arbitrum forum", "kind": "discourse", "niche": "governance forum", "url": "https://forum.arbitrum.foundation/", "terms_host": "forum.arbitrum.foundation", "origin": "forum"},
+    "forum-optimism": {"label": "Optimism governance", "kind": "discourse", "niche": "governance forum", "url": "https://gov.optimism.io/", "terms_host": "gov.optimism.io", "origin": "forum"},
+    "forum-compound": {"label": "Compound forum", "kind": "discourse", "niche": "governance forum", "url": "https://www.comp.xyz/", "terms_host": "comp.xyz", "origin": "forum"},
+    "forum-lido": {"label": "Lido research forum", "kind": "discourse", "niche": "governance forum", "url": "https://research.lido.fi/", "terms_host": "research.lido.fi", "origin": "forum"},
+    "forum-sky": {"label": "Sky forum", "kind": "discourse", "niche": "governance forum", "url": "https://forum.skyeco.com/", "terms_host": "forum.skyeco.com", "origin": "forum"},
+    "forum-ens": {"label": "ENS discussion", "kind": "discourse", "niche": "governance forum", "url": "https://discuss.ens.domains/", "terms_host": "discuss.ens.domains", "origin": "forum"},
+    "forum-gnosis": {"label": "Gnosis forum", "kind": "discourse", "niche": "governance forum", "url": "https://forum.gnosis.io/", "terms_host": "forum.gnosis.io", "origin": "forum"},
+    "forum-polygon": {"label": "Polygon forum", "kind": "discourse", "niche": "governance forum", "url": "https://forum.polygon.technology/", "terms_host": "forum.polygon.technology", "origin": "forum"},
+    "forum-dydx": {"label": "dYdX forum", "kind": "discourse", "niche": "governance forum", "url": "https://dydx.forum/", "terms_host": "dydx.forum", "origin": "forum"},
+    "forum-balancer": {"label": "Balancer forum", "kind": "discourse", "niche": "governance forum", "url": "https://forum.balancer.fi/", "terms_host": "forum.balancer.fi", "origin": "forum"},
+    "forum-starknet": {"label": "Starknet community", "kind": "discourse", "niche": "governance forum", "url": "https://community.starknet.io/", "terms_host": "community.starknet.io", "origin": "forum"},
+    "forum-celo": {"label": "Celo forum", "kind": "discourse", "niche": "governance forum", "url": "https://forum.celo.org/", "terms_host": "forum.celo.org", "origin": "forum"},
+    "forum-1inch": {"label": "1inch governance", "kind": "discourse", "niche": "governance forum", "url": "https://gov.1inch.network/", "terms_host": "gov.1inch.network", "origin": "forum"}
+  }
+}

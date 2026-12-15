@@ -1,0 +1,18 @@
+{
+  "nbHits": 1,
+  "nbPages": 1,
+  "hitsPerPage": 1000,
+  "page": 0,
+  "hits": [
+    {
+      "objectID": "9002",
+      "created_at": "2026-12-14T18:00:00Z",
+      "created_at_i": 1797271200,
+      "author": "SENTINEL-AUTHOR",
+      "title": "SENTINEL-TEXT Ethereum ETH scaling",
+      "url": "https://sentinel.invalid/SENTINEL-URL/hn2",
+      "points": 45,
+      "num_comments": 11
+    }
+  ]
+}
