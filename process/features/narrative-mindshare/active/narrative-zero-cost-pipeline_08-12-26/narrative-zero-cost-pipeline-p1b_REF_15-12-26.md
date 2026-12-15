@@ -90,6 +90,6 @@ Hot spots (most PVL findings):
 - **Feeds:** 4 MB cap on decoded bytes; DOCTYPE/ENTITY refused by the byte pre-scan and expat handlers; UTF-16/32 BOM refused; redirects never followed.
 - **90% rule:** a day below 90% coverage, a failed canary or more than 20% suspended writes nothing, not even positives. A partial page set is a channel that did not reach the day start.
 - **Lists:** closed `kind` set; `project` and `exchange` refused with `xk`; at most 5 news-wire, 20 aggregator. Cards apply only in bot mode `live`.
-- **Callback data:** the new verb `kp` fits `CB_RE` and 64 bytes; offered kinds stored on the record.
+- **Callback:** verb `kp` fits `CB_RE`; offered kinds stored on the record.
 - **Deploy scripts:** no words merge, stash, rebase, authorization, bearer, credential, password, and no literal `https://`, even in comments (glob guards). One task, two UTC triggers, a lock, late-start cut-off 06:30 UTC.
 - **Store names** in `commit_points` are literals or constants; explicit `positive=True`. Every named pin move happens in its step.
