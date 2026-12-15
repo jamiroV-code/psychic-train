@@ -451,7 +451,7 @@ Execute start: not started.
 
 ## Resume and Execution Handoff
 
-- **Last completed step:** step 31 (WP3 complete).
+- **Last completed step:** step 37 (WP4 + step 38 complete).
 - **Next:** PVL cycle 3 (vc-validate-agent, sonnet) on this file; after it passes, write the standalone `narrative-zero-cost-pipeline-p1b_VALIDATE-CONTRACT_<date>.md` in the P1a shape; then the owner's gate, then a WORKER envelope (first line exactly `ROLE: WORKER`, a file `narrative-zero-cost-pipeline-p1b_REF_<date>.md` in this folder), or "ENTER EXECUTE MODE for process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p1b_PLAN_15-12-26.md". The plan validator is `node .claude/skills/vc-generate-plan/scripts/validate-plan-artifact.mjs --strict <plan path>`.
 - **Before EXECUTE starts:** PR #300 is merged or the branch is based on its head; the LISTS companion file exists; the owner has the P-02 and P-11 commands (step 8).
 - **Context to load first (WORKER set):** `CLAUDE.md`, the envelope, this plan by section (`grep -n '^## \|^### WP\|^### Pin' <plan>`): Overview, Owner pins, the conventions paragraph, WP0, Phase Completion Rules, this handoff; before each package only its section. `process/context/all-context.md` and `process/context/tests/all-tests.md` are opened at step 51.
