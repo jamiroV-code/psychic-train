@@ -6,15 +6,17 @@ summaries (`bar_store.series_stats`) and `expected` equals the retention rule wr
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 import pytest
 
 from api.analytics.pair_trading import coverage
+from api.analytics.pair_trading import supply as supply_analytics
 from api.data.pair_trading import bar_store
 from api.data.pair_trading import universe as universe_data
 from api.tests.pair_trading.fixtures.bars.helpers import bars
+from api.tests.pair_trading import timeline_v2_world as w
 
 NOW = datetime(2026, 11, 16, 23, 0, tzinfo=timezone.utc)          # the seeded stack's clock
 SHIB = ("shiba-inu", "binance-usdm", "1000SHIBUSDT")
@@ -90,3 +92,44 @@ def test_intervals_coins_without_bars_name_their_state(store, tmp_path, monkeypa
     p.write_text(json.dumps(ident))
     monkeypatch.setenv("PAIR_TRADING_IDENTITY_PATH", str(p))
     assert _coins()["SKY"].state == "identity-unverified"
+
+
+# --- step 2: supply and governance per coin (D-P2c-3, P2c1-4) -----------------------------------------------------
+
+def _rows(now=NOW):
+    rows, _ = coverage.coin_rows(now, coverage.bar_coverage(now))
+    return {c.symbol: c for c in rows}
+
+
+def test_supply_equals_supply_coverage_per_coin(seeded, tmp_path, monkeypatch):
+    w.setup(monkeypatch)
+    w.spaces(tmp_path, monkeypatch, {})
+    w.curated_day(date(2026, 11, 10), {"pepe": [w.unlock_ev("a", "2026-12-20", checked="2026-11-05")]},
+                  extra={"shiba-inu": None})                       # effective: checked and approved before the day
+    coins = _rows()
+    symbols = {c.coin_id: c.symbol for c in universe_data.load(NOW.date()).coins if c.coin_id}
+    served = {r.coin_id: r for r in supply_analytics.coverage(NOW, symbols).coins}
+    assert set(served) == {"pepe", "shiba-inu"}
+    for c in coins.values():
+        if c.coin_id in served:
+            assert c.supply is not None and c.supply.source_id == supply_analytics.CURATED
+            assert (c.supply.coverage, c.supply.curation) == (served[c.coin_id].coverage, served[c.coin_id].curation)
+        else:
+            assert c.supply is None                                  # not in the newest manifest
+    assert coins["PEPE"].supply.coverage.state == "has-schedule"
+    assert coins["SHIB"].supply.curation.reason == "no-file"
+
+
+def test_governance_follows_the_space_map(seeded, tmp_path, monkeypatch):
+    w.spaces(tmp_path, monkeypatch, {"pepe": [("pepe.eth", "verified")], "sky": [("sky.eth", "unverified")]})
+    coins = _rows()
+    assert coins["PEPE"].governance == "mapped"
+    assert coins["SKY"].governance == "not-mapped"                  # an unverified row maps no space
+    assert {c.governance for s, c in coins.items() if s != "PEPE"} == {"not-mapped"}
+
+
+@pytest.mark.parametrize("body", ['{"status": "reviewed", "spaces": {"pepe": [{"space_id": ""}]}}', "{not json"])
+def test_governance_map_unreadable_for_every_coin(seeded, tmp_path, monkeypatch, body):
+    p = w.spaces(tmp_path, monkeypatch, {})
+    p.write_text(body)
+    assert {c.governance for c in _rows().values()} == {"map-unreadable"}

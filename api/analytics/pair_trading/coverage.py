@@ -11,9 +11,12 @@ from datetime import datetime
 
 import pandas as pd
 
+from api.analytics.pair_trading import governance
+from api.analytics.pair_trading import supply as supply_analytics
 from api.data.pair_trading import bar_store, identity, sources
 from api.data.pair_trading import universe as universe_data
-from api.models.pair_trading.collection import CoinIntervalBars, CoverageCoin
+from api.models.pair_trading.collection import CoinIntervalBars, CoinSupply, CoverageCoin
+from api.models.pair_trading.common import SourceStatus
 
 INTERVALS = bar_store.FETCHED
 
@@ -103,3 +106,29 @@ def bar_coverage(now: datetime) -> list[CoverageCoin]:
         out.append(CoverageCoin(coin_id=c.coin_id, symbol=c.symbol, state=state, source_id=sid, market=market,
                                 intervals=ivs, supply=None, governance="not-mapped"))
     return out
+
+
+def supply_by_coin(now: datetime, coins: list[CoverageCoin]) -> tuple[dict[str, CoinSupply], list[SourceStatus]]:
+    """Each coin's schedule coverage and curation from `/supply/coverage`'s own function (one rule), and its source
+    status rows."""
+    resp = supply_analytics.coverage(now, {c.coin_id: c.symbol for c in coins if c.coin_id})
+    return ({r.coin_id: CoinSupply(source_id=supply_analytics.CURATED, coverage=r.coverage, curation=r.curation)
+             for r in resp.coins}, resp.sources)
+
+
+def governance_by_coin(coins: list[CoverageCoin]) -> dict[str | None, str]:
+    """`mapped` with a verified space in the governance space map, `not-mapped` otherwise; `map-unreadable` for
+    every coin when the map cannot be read or parsed (`SpaceMapError` is a `ValueError`)."""
+    try:
+        m = governance.load_spaces()
+    except (OSError, ValueError):
+        return {c.coin_id: "map-unreadable" for c in coins}
+    return {c.coin_id: "mapped" if c.coin_id and governance.space_for(c.coin_id, m) else "not-mapped" for c in coins}
+
+
+def coin_rows(now: datetime, coins: list[CoverageCoin]) -> tuple[list[CoverageCoin], list[SourceStatus]]:
+    """The bar rows with each coin's supply and governance facts; the supply source status rows."""
+    supply, supply_sources = supply_by_coin(now, coins)
+    gov = governance_by_coin(coins)
+    return ([c.model_copy(update={"supply": supply.get(c.coin_id) if c.coin_id else None,
+                                  "governance": gov[c.coin_id]}) for c in coins], supply_sources)
