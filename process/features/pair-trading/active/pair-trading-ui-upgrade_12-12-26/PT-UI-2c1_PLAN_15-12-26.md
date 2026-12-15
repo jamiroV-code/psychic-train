@@ -98,13 +98,28 @@ E2E failures are compared by name with the known baseline (`pair:140`, `pair:221
 | Step | State | Evidence |
 |---|---|---|
 | PLAN, PVL | done 15-12-26 | this file |
-| Owner decisions D-P2c-1 to D-P2c-6 | pending | planner thread |
-| Step 0, Steps 1 to 8, Review | not started | |
+| Owner decisions D-P2c-1 to D-P2c-6 | accepted (the worker envelope records the owner's acceptance) | `PT-UI-2c1_REF_15-12-26.md` |
+| Step 0 | done 15-12-26 | report heading 3 |
+| Steps 1 to 7 | done 15-12-26 | commits `7fdf4f3a` to `d6184a88` |
+| Step 8 (exit gate) | done 15-12-26: green except the known baseline (`pair:221`, `headlines:82`) and flaky E2E (`onchain:291`, `onchain:462`, `timetable-context:33`, `system-status:6`, the last passing alone on the branch and on main) | report heading 6 |
+| Review | not started (draft PR open) | |
 
 ## Verification evidence
 
 | Step | Command | Result | Commit |
 |---|---|---|---|
+| 0 (R1) | touched pytest files + tooling guards; `tsc`; vitest `components/pair-trading` on `c7a9b35` | 429 passed, 74 AC-20 setup errors (run overlapped another pytest; alone the case passes); clean; 398 passed | `097e48b4` |
+| 1 | `test_coverage_router.py -k intervals` | 4 passed | `7fdf4f3a` |
+| 2 | `-k "supply or governance"` | 4 passed | `253f6a06` |
+| 3 | `-k families` | 2 passed | `1a15e225` |
+| 4 | `test_coverage_router.py`, `test_universe_router.py`; no-verdict files + `test_section_source_failure.py` | 26 passed; 230 passed (fix cycle 1: the request clock) | `630af6b0` |
+| 5 | `tsc --noEmit` | clean | `a82f786c` |
+| 6 | vitest `coverage` + `pt-ui-2a` | 25 passed | `6fbf6054` |
+| 7 | E2E `pair-trading-section.spec.ts` | 22 passed (fix cycle 1: Strict Mode request count) | `d6184a88` |
+| 8 | `pytest api/tests/pair_trading api/tests/tooling_guards` | 2460 passed, 1 skipped | `d6184a88` |
+| 8 | `tsc --noEmit`; vitest `components/pair-trading lib/pair-trading lib/__tests__` | clean; 92 files, 922 passed | `d6184a88` |
+| 8 | full `pnpm test:e2e` | 199 passed, 6 failed (baseline and flaky, report heading 6) | `d6184a88` |
+| 8 | untouched-files diff; `git diff --check` | empty; clean | `d6184a88` |
 
 ## Handoffs
 
