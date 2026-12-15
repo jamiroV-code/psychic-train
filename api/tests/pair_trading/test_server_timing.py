@@ -93,3 +93,30 @@ def test_phase_and_generation_are_no_ops_outside_a_request():
     with server_timing.phase("slice"):
         pass
     server_timing.set_generation(3)
+
+
+# --- PT-UI-2b1 D-P2b-7: the Screen routes ---------------------------------------------------------------------
+
+def test_screen_events_sends_the_timetable_s_five_metrics(client):
+    r = client.get("/api/pair-trading/screen/events", params={"start": "2026-11-01", "end": "2026-11-16"})
+    assert r.status_code == 200
+    metrics = _metrics(r.headers["server-timing"])
+    assert [n for n, _ in metrics] == ["snap", "slice", "facets", "ser", "tot"]
+    assert metrics[0][1]["desc"] == f'"g{r.json()["snapshot_gen"]}"'
+
+
+@pytest.mark.parametrize("path,params", [("/api/pair-trading/screen", {"anchor": "week"}),
+                                         ("/api/pair-trading/screen/co-movement", {})])
+def test_screen_routes_send_read_and_compute_on_a_miss_and_compute_on_a_hit(client, path, params):
+    from api.analytics.pair_trading import screen as screen_analytics
+    screen_analytics.clear_cache()
+    miss = client.get(path, params=params)
+    assert miss.status_code == 200
+    m = _metrics(miss.headers["server-timing"])
+    assert [n for n, _ in m] == ["read", "compute", "tot"]
+    dur = {n: float(p["dur"]) for n, p in m}
+    assert 0 <= dur["read"] <= dur["compute"] <= dur["tot"]
+    hit = client.get(path, params=params)
+    assert [n for n, _ in _metrics(hit.headers["server-timing"])] == ["compute", "tot"]
+    for h in nv.RESPONSE_HEADERS:
+        assert not nv.hits(miss.headers.get(h, ""), nv.VALUE_WORDS), h

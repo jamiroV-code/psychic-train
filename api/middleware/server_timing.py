@@ -6,10 +6,11 @@ back). On `http.response.start` the header is appended through `MutableHeaders(s
 
     Server-Timing: snap;dur=0.12;desc="g7", slice;dur=0.41, facets;dur=0.30, ser;dur=0.95, tot;dur=1.90
 
-exactly these five names in this order when a handler recorded phases (`desc` carries only the snapshot
-generation); `tot` alone otherwise. `Timing-Allow-Origin` echoes the request's `Origin` only when it exactly matches a
-configured CORS origin, with `Vary: Origin`; never `*`, never the list. Added last in `main.py`, so it is the
-outermost layer and sees CORS preflight responses too.
+exactly these five names in this order when a handler recorded any of them (`desc` carries only the snapshot
+generation). Other routes (PT-UI-2b1 D-P2b-7: the Screen routes' `read` and `compute`) print the phases they recorded
+in recording order, then `tot`; `tot` alone when nothing was recorded. `Timing-Allow-Origin` echoes the request's
+`Origin` only when it exactly matches a configured CORS origin, with `Vary: Origin`; never `*`, never the list. Added
+last in `main.py`, so it is the outermost layer and sees CORS preflight responses too.
 """
 from __future__ import annotations
 
@@ -37,6 +38,8 @@ class Timing:
         tot = f"tot;dur={(time.perf_counter() - self.t0) * 1000:.2f}"
         if not self.phases:
             return tot
+        if not any(name in self.phases for name in PHASES):
+            return ", ".join([*(f"{n};dur={d:.2f}" for n, d in self.phases.items()), tot])
         parts = []
         for name in PHASES:
             part = f"{name};dur={self.phases.get(name, 0.0):.2f}"

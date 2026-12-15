@@ -37,7 +37,8 @@ def screen(anchor: str | None = Query(None, max_length=40), tf: str | None = Que
            mode: str | None = Query(None, max_length=4), narr: str | None = Query(None, max_length=2000)
            ) -> ScreenResponse:
     try:
-        return screen_analytics.build_screen(anchor or None, tf or None, mode or None, _narr(narr), _now())
+        with server_timing.phase("compute"):                # PT-UI-2b1 D-P2b-7: the whole build, cache lookup included
+            return screen_analytics.build_screen(anchor or None, tf or None, mode or None, _narr(narr), _now())
     except AnchorError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -51,7 +52,8 @@ def co_movement(tf: str | None = Query(None, max_length=4), window: str | None =
                 with_: str | None = Query(None, alias="with", pattern=SYMBOL_PATTERN)) -> CoMoveResponse:
     """Co-movement with BTC per coin (REF 17.4): 422 for a bad value (and `1d` over `7d`), 404 for an unknown leg."""
     try:
-        return co_movement_analytics.build_co_movement(tf or None, window or None, _narr(narr), with_, _now())
+        with server_timing.phase("compute"):
+            return co_movement_analytics.build_co_movement(tf or None, window or None, _narr(narr), with_, _now())
     except AnchorError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except co_movement_analytics.LegNotFound as exc:

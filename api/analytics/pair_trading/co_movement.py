@@ -26,6 +26,7 @@ from api.analytics.pair_trading.screen import BTC_SERIES, cached, narrative_filt
 from api.data import cache
 from api.data.pair_trading import bar_store, identity, sources
 from api.data.pair_trading import universe as universe_data
+from api.middleware import server_timing
 from api.models.pair_trading.common import CARRIES_VALUE, Coverage, Provenance, Sourced
 from api.models.pair_trading.screen import (CoMoveGridCell, CoMoveGridResponse, CoMoveReference, CoMoveResponse,
                                             CoMoveRow, CorrValue, WindowSpan)
@@ -304,7 +305,8 @@ def _compute(tf, window, pu, shown, with_symbol, now) -> CoMoveResponse:
     leg = next((c for c in pu.coins if c.symbol == with_symbol), None) if with_symbol else None
     ids = list(dict.fromkeys([c.coin_id for c in visible if c.coin_id]
                              + ([leg.coin_id] if leg is not None and leg.coin_id else []) + [BTC_SERIES]))
-    read = _read(ids, tf, now)
+    with server_timing.phase("read"):                       # PT-UI-2b1 D-P2b-7: a miss only
+        read = _read(ids, tf, now)
     rows = sources.load()
     btc = read[BTC_SERIES]
     bkey = _btc_key(btc)

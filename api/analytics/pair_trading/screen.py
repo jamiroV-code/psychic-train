@@ -37,6 +37,7 @@ from api.data.attention import llm_onboarding_overlay as ov
 from api.data.attention import universe_store
 from api.data.pair_trading import bar_store, identity, sources
 from api.data.pair_trading import universe as universe_data
+from api.middleware import server_timing
 from api.models.pair_trading.common import CARRIES_VALUE, Coverage, Provenance, Sourced
 from api.models.pair_trading.screen import (AnchorOut, OwnStart, OwnStartRow, ScreenLine, ScreenListRow,
                                             ScreenResponse)
@@ -174,7 +175,8 @@ def _compute(resolved: anchors.AnchorResolved, n: int, mode: str, pu: universe_d
     times = [_iso(a + i * step) for i in range(n + 1)]
     visible = [c for c in pu.coins if shown(c.symbol)]
     ids = list(dict.fromkeys([c.coin_id for c in visible if c.coin_id] + [BTC_SERIES]))
-    read = bar_store.read_usd_bars_many(ids, resolved.tf, a, end, now=now)
+    with server_timing.phase("read"):                       # PT-UI-2b1 D-P2b-7: a miss only
+        read = bar_store.read_usd_bars_many(ids, resolved.tf, a, end, now=now)
     rows = sources.load()
     btc = read[BTC_SERIES]
     btc_key = (btc.source_id, btc.market.market) if btc.market is not None else None
