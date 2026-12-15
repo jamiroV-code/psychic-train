@@ -2,7 +2,7 @@
 // keys 1 to 4 write `pt_cols` (the default omitted); the pinned coin and sparkline stay; the sort stays; the since
 // cell places the served change on the served distribution; the sparkline breaks at nulls and dots a lone value.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Suspense } from "react";
 import { CoinTable } from "@/components/pair-trading/coins/CoinTable";
 import { UniverseProvider } from "@/components/pair-trading/coins/UniverseProvider";
@@ -92,8 +92,10 @@ describe("Screen table: groups and pinned columns", () => {
   it("keys 1 to 4 switch the group; they idle in a text field (UI-11)", async () => {
     render(tree());
     await screen.findByTestId("pt-since-SHIB");
-    fireEvent.keyDown(document.body, { key: "4" });
-    expect(nav.replace).toHaveBeenLastCalledWith("/pair-trading?pt_cols=4", { scroll: false });
+    await waitFor(() => {                                   // the key binds in an effect after the first render
+      fireEvent.keyDown(document.body, { key: "4" });
+      expect(nav.replace).toHaveBeenLastCalledWith("/pair-trading?pt_cols=4", { scroll: false });
+    });
     const input = document.createElement("input");
     document.body.appendChild(input);
     nav.replace.mockReset();

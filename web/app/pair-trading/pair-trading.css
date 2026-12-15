@@ -2107,3 +2107,12 @@
   align-items: center;
   gap: var(--sp-2);
 }
+
+/* Registry summary, one line per venue (PT-UI-2b2 D-P2b2-7, UI-63). */
+.pt-registry__head {
+  display: block;
+}
+.pt-registry__list {
+  margin: 0;
+  padding-left: 16px;
+}

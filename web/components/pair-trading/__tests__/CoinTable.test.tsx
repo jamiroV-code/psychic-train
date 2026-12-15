@@ -45,8 +45,22 @@ describe("CoinTable", () => {
     expect(within(table).getAllByTestId(/^pt-coin-row-/).map((r) => r.dataset.testid)).toEqual([
       "pt-coin-row-SHIB", "pt-coin-row-PUMP", "pt-coin-row-POL", "pt-coin-row-MNT", "pt-coin-row-QZX"]);
     expect(screen.getByTestId("pt-shown-counts").textContent).toBe("Showing 5, hidden 0, total 5");
-    expect(screen.getByTestId("pt-coverage").textContent).toContain("Binance USD-M 0 verified");
+    const lines = within(screen.getByTestId("pt-coverage")).getAllByRole("listitem").map((li) => li.textContent);
+    expect(lines[0]).toMatch(/^Binance USD-M: 0 verified · \d+ unverified · \d+ without a row$/);   // UI-63: one per venue
+    expect(lines).toHaveLength(universeResponse().coverage_by_source.length);
     expect(screen.getByText("Market-value position")).toBeInTheDocument();
+  });
+
+  it("the leg buttons read Long and Short, name the coin and keep aria-pressed (UI-63)", async () => {
+    nav.query = "long=SHIB";
+    renderWith(() => Promise.resolve(universeResponse()));
+    const long = await screen.findByTestId("pt-choose-long-SHIB");
+    const short = screen.getByTestId("pt-choose-short-SHIB");
+    expect([long.textContent, short.textContent]).toEqual(["Long", "Short"]);
+    expect(long).toHaveAccessibleName("Set SHIB as the long leg");
+    expect(short).toHaveAccessibleName("Set SHIB as the short leg");
+    expect(long).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Set PUMP as the short leg" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("verified cell shows the market name, quote and unit factor", async () => {

@@ -184,6 +184,12 @@ export function screenColumns(ctx: TableCtx): Column[] {
     format: col.format,
     cell: (c) => cmCell(ctx, col, c, cmByCoin),
   });
+  // Before the first co-movement answer (loading or failed), one stand-in column per group keeps the cells' place:
+  // "loading", or the short "not loaded" mark under the block's one failure note (UI-56).
+  const shown: readonly CmColumn[] = cmCols.length || !cm ? cmCols : [
+    { key: "pending", group: "2", header: "Co-movement with BTC", value: () => null, cell: () => null },
+    { key: "pending-3", group: "3", header: "Ratio vol vs BTC per day", value: () => null, cell: () => null },
+  ];
 
   // 1 Change
   if (screen) {
@@ -206,7 +212,7 @@ export function screenColumns(ctx: TableCtx): Column[] {
   });
 
   // 2 Co-movement
-  cols.push(...cmCols.filter((col) => col.group === "2").map(cmColumn));
+  cols.push(...shown.filter((col) => col.group === "2").map(cmColumn));
 
   // 3 Liquidity and volatility
   for (const m of universe.coins[0]?.markets ?? []) {
@@ -218,7 +224,7 @@ export function screenColumns(ctx: TableCtx): Column[] {
       },
     });
   }
-  cols.push(...cmCols.filter((col) => col.group === "3").map(cmColumn));
+  cols.push(...shown.filter((col) => col.group === "3").map(cmColumn));
   cols.push({
     key: "position", group: "3", label: "Market-value position",
     cell: (c) => <td key="position" data-testid={`pt-position-${c.symbol}`}>{c.market_cap_rank}</td>,

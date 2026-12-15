@@ -220,6 +220,10 @@ describe("ScreenView", () => {
     expect(shownText(note)).toContain("The chart did not load: the server answered with an error.");
     expect(shownText(note)).not.toContain("boom");
     expect(screen.getByTestId("pt-since-SHIB").textContent).toBe("not loaded");
+    expect(screen.getByTestId("pt-spark-SHIB").textContent).toBe("not loaded");                // the pinned line too
+    expect(screen.getAllByTestId("pt-screen-error")).toHaveLength(1);
+    const cells = [...screen.getByTestId("pt-coin-table").querySelectorAll("td")].map((td) => td.textContent ?? "");
+    expect(cells.filter((t) => /did not load|failed at/.test(t))).toEqual([]);                 // UI-56
   });
 
   it("a pending /screen request reads 'loading'", async () => {

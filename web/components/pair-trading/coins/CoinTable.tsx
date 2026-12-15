@@ -35,14 +35,19 @@ function inFilter(coin: UniverseCoin, narr: string[]): boolean {
   return narr.some((id) => (id === UNASSIGNED ? coin.unassigned : coin.narratives.includes(id)));
 }
 
+/** The registry summary, one line per venue (UI-63): "Binance USD-M: 51 verified · 3 unverified · 18 without a row". */
 function Coverage({ data }: { data: UniverseResponse }) {
   return (
-    <p data-testid="pt-coverage" className="pt-meta">
-      Registry rows (before approval):{" "}
-      {data.coverage_by_source
-        .map((c) => `${c.label} ${c.verified} verified, ${c.unverified} unverified, ${c.absent} without a row`)
-        .join(" · ")}
-    </p>
+    <div data-testid="pt-coverage" className="pt-meta pt-registry">
+      <span className="pt-registry__head">Registry rows before approval</span>
+      <ul className="pt-registry__list">
+        {data.coverage_by_source.map((c) => (
+          <li key={c.source_id} data-testid={`pt-coverage-${c.source_id}`}>
+            {c.label}: {c.verified} verified · {c.unverified} unverified · {c.absent} without a row
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -276,8 +281,9 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
                       className={`pt-leg-button ${selection.long === c.symbol ? legEdgeClass("long") : ""}`}
                       style={screenState && selection.long === c.symbol ? LEG_ON.long : undefined}
                       onClick={() => update({ long: c.symbol, short: selection.short === c.symbol ? null : selection.short })}
+                      aria-label={`Set ${c.symbol} as the long leg`}
                     >
-                      {screenState ? <span aria-label="Choose as long leg">L</span> : "Choose as long leg"}
+                      Long
                     </button>
                     <button
                       type="button"
@@ -286,8 +292,9 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
                       className={`pt-leg-button ${selection.short === c.symbol ? legEdgeClass("short") : ""}`}
                       style={screenState && selection.short === c.symbol ? LEG_ON.short : undefined}
                       onClick={() => update({ short: c.symbol, long: selection.long === c.symbol ? null : selection.long })}
+                      aria-label={`Set ${c.symbol} as the short leg`}
                     >
-                      {screenState ? <span aria-label="Choose as short leg">S</span> : "Choose as short leg"}
+                      Short
                     </button>
                   </span>
                 </td>

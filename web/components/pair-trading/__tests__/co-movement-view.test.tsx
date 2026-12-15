@@ -239,6 +239,10 @@ describe("co-movement columns, tab and drawer", () => {
     const note = await screen.findByTestId("pt-cm-list-error");
     expect(shownText(note)).toContain("Co-movement did not load: the server did not answer within 10 s.");
     expect(shownText(note)).not.toContain("/api/");
+    expect(screen.getAllByTestId("pt-cm-list-error")).toHaveLength(1);                         // UI-56: one note
+    expect(screen.getByTestId("pt-cm-pending-SHIB").textContent).toBe("not loaded");           // the stand-in cell
+    const cells = [...screen.getByTestId("pt-coin-table").querySelectorAll("td")].map((td) => td.textContent ?? "");
+    expect(cells.filter((t) => /did not load|failed at/.test(t))).toEqual([]);
   });
 
   it("rendered copy has no forbidden or co-movement word", async () => {
