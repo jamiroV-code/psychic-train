@@ -18,6 +18,7 @@ request it explicitly.
 from __future__ import annotations
 
 import os
+import zlib
 os.environ.setdefault("SCREENER_REFRESH_WORKER", "0")
 # No fallback provider unless a test sets one: the suite must never reach Gate.io, MEXC or KuCoin.
 os.environ.setdefault("SCREENER_FALLBACK_PROVIDERS", "")
@@ -40,6 +41,38 @@ def pytest_xdist_auto_num_workers(config):
     if os.environ.get("CI", "").lower() == "true":
         return cpus
     return max(1, cpus // 2)
+
+
+def shard_of(nodeid: str, count: int) -> int:
+    """1-based shard for a test id: a stable CRC32 of the id, so every process (each xdist worker collects on its
+    own) and every CI machine agrees on the split without coordinating."""
+    return zlib.crc32(nodeid.encode("utf-8")) % count + 1
+
+
+def parse_shard(value: str) -> tuple[int, int] | None:
+    """`API_TEST_SHARD="k/n"` -> (k, n); empty -> None (run everything). Anything else is a usage error."""
+    value = value.strip()
+    if not value:
+        return None
+    k, sep, n = value.partition("/")
+    if not (sep and k.isdigit() and n.isdigit() and 1 <= int(k) <= int(n)):
+        raise pytest.UsageError(f"API_TEST_SHARD must look like 'k/n' with 1 <= k <= n, got {value!r}")
+    return int(k), int(n)
+
+
+def pytest_collection_modifyitems(config, items):
+    """CI splits the suite across machines (`.github/workflows/ci.yml` matrix sets API_TEST_SHARD). Locally the
+    variable is unset and every test runs."""
+    shard = parse_shard(os.environ.get("API_TEST_SHARD", ""))
+    if shard is None:
+        return
+    k, n = shard
+    keep, drop = [], []
+    for item in items:
+        (keep if shard_of(item.nodeid, n) == k else drop).append(item)
+    if drop:
+        config.hook.pytest_deselected(items=drop)
+        items[:] = keep
 
 
 @pytest.fixture(autouse=True)

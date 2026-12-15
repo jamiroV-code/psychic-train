@@ -74,3 +74,33 @@ def test_auto_worker_count(monkeypatch, env, cpus, expected):
     else:
         monkeypatch.setattr(os, "cpu_count", lambda: cpus)
     assert root_conftest.pytest_xdist_auto_num_workers(None) == expected
+
+
+def _ci_api_job() -> dict:
+    yaml = pytest.importorskip("yaml")
+    return yaml.safe_load((WORKFLOWS / "ci.yml").read_text(encoding="utf-8"))["jobs"]["api"]
+
+
+def test_ci_splits_the_api_suite_into_two_shards_that_all_report():
+    job = _ci_api_job()
+    shards = job["strategy"]["matrix"]["shard"]
+    assert shards == [1, 2]
+    assert job["strategy"]["fail-fast"] is False
+    assert job["env"]["API_TEST_SHARD"] == "${{ matrix.shard }}/" + str(len(shards))
+
+
+@pytest.mark.parametrize("count", [1, 2, 3])
+def test_shards_cover_every_test_exactly_once(count):
+    ids = [f"tests/m{i % 37}.py::test_{i}[{i * 7}]" for i in range(2000)]
+    buckets = {k: [n for n in ids if root_conftest.shard_of(n, count) == k] for k in range(1, count + 1)}
+    assert sorted(n for b in buckets.values() for n in b) == sorted(ids)
+    for b in buckets.values():                       # a stable hash spreads tests evenly
+        assert abs(len(b) - len(ids) / count) < 0.1 * len(ids)
+
+
+def test_shard_value_parsing():
+    assert root_conftest.parse_shard("") is None
+    assert root_conftest.parse_shard(" 2/2 ") == (2, 2)
+    for bad in ("0/2", "3/2", "2", "a/b", "1/0", "1-2"):
+        with pytest.raises(pytest.UsageError):
+            root_conftest.parse_shard(bad)
