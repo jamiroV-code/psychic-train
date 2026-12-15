@@ -40,7 +40,7 @@ def test_evidence_row_has_all_fields():
     assert commit(method="xsearch_web-a1-v1") is True
     names = {f.name for f in fields(ev.EvidenceRow)}
     assert names == {"date", "value", "n", "span_hours", "capped", "pagecap", "spike", "method", "collected_at",
-                     "backfilled"}
+                     "backfilled", "source", "extra"}
     row = ev.read_rows(SRC, "SOL")[DAY]
     assert row.value == 12.0 and row.n == 12 and row.span_hours == 24.0 and row.method == "xsearch_web-a1-v1"
     assert row.collected_at == NOW and row.backfilled is False and row.spike is False

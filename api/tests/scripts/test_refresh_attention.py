@@ -145,7 +145,7 @@ def test_default_sources_and_runners_are_pinned():
     assert set(refresh_attention.RUNNERS) == {
         "universe", "wikipedia", "coingecko", "exchange_volume", "hyperliquid_volume",
         "trends", "reddit", "xsearch", "categories", "signals", "ledger", "classify",
-        "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit"}
+        "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit", "close_archive"}
     for key, fn in refresh_attention.RUNNERS.items():
         assert fn.__name__ == "_run_" + key
 

@@ -67,21 +67,33 @@ class _Stored:
     def __init__(self, source: str, symbol: str, probed: bool, min_days: int):
         self.source, self.symbol, self.min_days = source, symbol, min_days
         self.points: list[tuple[date, float]] = []
-        if probed or source in LIVE_STORES:
+        self.no_evidence = False
+        if registry.is_evidence_required(source):
             try:
-                self.points = sorted(store.read_points(source, symbol))
+                raw_pts = sorted(store.read_points(source, symbol))
             except store.StoreReadError:
-                self.points = []
-        if source in LIVE_STORES:
-            self.points = registry._known_at_time(source, symbol, self.points)
+                raw_pts = []
+            self.points, err = registry.strict_points(source, symbol, raw_pts)
+            self.no_evidence = err is not None
+        else:
+            if probed or source in LIVE_STORES:
+                try:
+                    self.points = sorted(store.read_points(source, symbol))
+                except store.StoreReadError:
+                    self.points = []
+            if source in LIVE_STORES:
+                self.points = registry._known_at_time(source, symbol, self.points)
         self.dates = [d for d, _ in self.points]
 
     def count(self, day: date) -> int:
         return bisect_right(self.dates, day)
 
-    def at(self, day: date) -> SourceSeries:
+    def at(self, day: date, min_days: int | None = None) -> SourceSeries:
+        if self.no_evidence:
+            return SourceSeries(self.source, self.symbol, [], "no-evidence")
         n = self.count(day)
-        if n < self.min_days:
+        gate = self.min_days if min_days is None else int(min_days)
+        if n < gate:
             return SourceSeries(self.source, self.symbol, [], "insufficient-history" if n else "unavailable")
         return SourceSeries(self.source, self.symbol, self.points[:n], "ok")
 
@@ -197,8 +209,11 @@ def _signature(cfg: dict, symbols: list[str], probe_path: Path | None, window: i
     days = _days(end, window)
     pulls = _file_ids(store.pull_archive_path(TRENDS, trends_pull_date(d)) for d in days)
     snaps = _file_ids(signal_snapshots.snapshot_dir() / f"{d.isoformat()}_w{window}.json" for d in days)
-    evidence = _file_ids(web_evidence.evidence_path(src, sym) for src in sorted(series_names(cfg) & LIVE_STORES)
-                         for sym in symbols)
+    evidence = _file_ids(
+        web_evidence.evidence_path(src, sym)
+        for src in sorted(s for s in series_names(cfg) if s in LIVE_STORES or registry.is_evidence_required(s))
+        for sym in symbols
+    )
     return (json.dumps(cfg, sort_keys=True), tuple(sorted(probed)), tuple(files), pulls, snaps, evidence)
 
 
@@ -212,10 +227,32 @@ def _cached(key: tuple, compute):
 
 
 def _score_day(symbol: str, day: date, cfg: dict, stored, window: int, frozen: dict):
-    data = {(src, sym): s.at(day) for (src, sym), s in stored.items() if sym == symbol}
+    from api.analytics.attention import discovery
+    from api.data.attention import scoring_settings
+    if discovery.has_source_settings_for_day(cfg, day):
+        wv = discovery.weights_for_day(cfg, day)
+        raw_settings = wv.get("source_settings") or {}
+        day_settings = discovery.settings_for_day(cfg, day)
+        owners = discovery.store_owner_map(cfg)
+        data = {}
+        for (src, sym), s in stored.items():
+            if sym != symbol:
+                continue
+            if isinstance(s, _Stored):
+                owner = owners.get(src)
+                if owner and isinstance(raw_settings.get(owner), dict) and "history_gate" in raw_settings[owner]:
+                    min_d = scoring_settings.gate_points(day_settings[owner].history_gate, window)
+                    data[(src, sym)] = s.at(day, min_days=min_d)
+                else:
+                    data[(src, sym)] = s.at(day)
+            else:
+                data[(src, sym)] = s.at(day)
+    else:
+        data = {(src, sym): s.at(day) for (src, sym), s in stored.items() if sym == symbol}
     snap = frozen.get((day, symbol))
+    breadth_cb = discovery._breadth_for_day if discovery.has_source_settings_for_day(cfg, day) else None
     return _coin(symbol, cfg, data, day, int(cfg["recent_days"]), window, int(cfg["max_source_lag_days"]),
-                 frozen={TRENDS: snap} if snap is not None else None)
+                 frozen={TRENDS: snap} if snap is not None else None, breadth=breadth_cb)
 
 
 def _days(end: date, window: int) -> list[date]:

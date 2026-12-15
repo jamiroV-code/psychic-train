@@ -1,0 +1,1716 @@
+{
+  "messages": [
+    {
+      "id": 0,
+      "split": "dev",
+      "text": "she did a trx workout at the gym",
+      "expected": []
+    },
+    {
+      "id": 1,
+      "split": "dev",
+      "text": "bullish on $TRX token breakout",
+      "expected": [
+        "TRX"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "dev",
+      "text": "the ondo festival starts on friday",
+      "expected": []
+    },
+    {
+      "id": 3,
+      "split": "holdout",
+      "text": "bullish on $ONDO token breakout",
+      "expected": [
+        "ONDO"
+      ]
+    },
+    {
+      "id": 4,
+      "split": "holdout",
+      "text": "morpho butterflies live in the canopy",
+      "expected": []
+    },
+    {
+      "id": 5,
+      "split": "dev",
+      "text": "bullish on $MORPHO token breakout",
+      "expected": [
+        "MORPHO"
+      ]
+    },
+    {
+      "id": 6,
+      "split": "dev",
+      "text": "the icp report was filed yesterday",
+      "expected": []
+    },
+    {
+      "id": 7,
+      "split": "dev",
+      "text": "bullish on $ICP token breakout",
+      "expected": [
+        "ICP"
+      ]
+    },
+    {
+      "id": 8,
+      "split": "holdout",
+      "text": "my shib puppy loves the park",
+      "expected": []
+    },
+    {
+      "id": 9,
+      "split": "holdout",
+      "text": "bullish on $SHIB token breakout",
+      "expected": [
+        "SHIB"
+      ]
+    },
+    {
+      "id": 10,
+      "split": "dev",
+      "text": "pepe cooked dinner for us",
+      "expected": []
+    },
+    {
+      "id": 11,
+      "split": "dev",
+      "text": "bullish on $PEPE token breakout",
+      "expected": [
+        "PEPE"
+      ]
+    },
+    {
+      "id": 12,
+      "split": "dev",
+      "text": "we booked a cozy bnb by the lake",
+      "expected": []
+    },
+    {
+      "id": 13,
+      "split": "holdout",
+      "text": "bullish on $BNB token breakout",
+      "expected": [
+        "BNB"
+      ]
+    },
+    {
+      "id": 14,
+      "split": "holdout",
+      "text": "the cro team met at noon",
+      "expected": []
+    },
+    {
+      "id": 15,
+      "split": "dev",
+      "text": "bullish on $CRO token breakout",
+      "expected": [
+        "CRO"
+      ]
+    },
+    {
+      "id": 16,
+      "split": "dev",
+      "text": "the steel hbar beam arrived",
+      "expected": []
+    },
+    {
+      "id": 17,
+      "split": "dev",
+      "text": "bullish on $HBAR token breakout",
+      "expected": [
+        "HBAR"
+      ]
+    },
+    {
+      "id": 18,
+      "split": "holdout",
+      "text": "click the link in the email",
+      "expected": []
+    },
+    {
+      "id": 19,
+      "split": "holdout",
+      "text": "bullish on $LINK token breakout",
+      "expected": [
+        "LINK"
+      ]
+    },
+    {
+      "id": 20,
+      "split": "dev",
+      "text": "the apt remark made everyone laugh",
+      "expected": []
+    },
+    {
+      "id": 21,
+      "split": "dev",
+      "text": "bullish on $APT token breakout",
+      "expected": [
+        "APT"
+      ]
+    },
+    {
+      "id": 22,
+      "split": "dev",
+      "text": "the sol system orbits quietly",
+      "expected": []
+    },
+    {
+      "id": 23,
+      "split": "holdout",
+      "text": "bullish on $SOL token breakout",
+      "expected": [
+        "SOL"
+      ]
+    },
+    {
+      "id": 24,
+      "split": "holdout",
+      "text": "a sky full of stars tonight",
+      "expected": []
+    },
+    {
+      "id": 25,
+      "split": "dev",
+      "text": "bullish on $SKY token breakout",
+      "expected": [
+        "SKY"
+      ]
+    },
+    {
+      "id": 26,
+      "split": "dev",
+      "text": "pi is roughly 3.14159",
+      "expected": []
+    },
+    {
+      "id": 27,
+      "split": "dev",
+      "text": "bullish on $PI token breakout",
+      "expected": [
+        "PI"
+      ]
+    },
+    {
+      "id": 28,
+      "split": "holdout",
+      "text": "the meeting is at 9am jst",
+      "expected": []
+    },
+    {
+      "id": 29,
+      "split": "holdout",
+      "text": "bullish on $JST token breakout",
+      "expected": [
+        "JST"
+      ]
+    },
+    {
+      "id": 30,
+      "split": "dev",
+      "text": "near the train station",
+      "expected": []
+    },
+    {
+      "id": 31,
+      "split": "dev",
+      "text": "bullish on $NEAR token breakout",
+      "expected": [
+        "NEAR"
+      ]
+    },
+    {
+      "id": 32,
+      "split": "dev",
+      "text": "add one gram of salt",
+      "expected": []
+    },
+    {
+      "id": 33,
+      "split": "holdout",
+      "text": "bullish on $GRAM token breakout",
+      "expected": [
+        "GRAM"
+      ]
+    },
+    {
+      "id": 34,
+      "split": "holdout",
+      "text": "the rain stopped before noon",
+      "expected": []
+    },
+    {
+      "id": 35,
+      "split": "dev",
+      "text": "bullish on $RAIN token breakout",
+      "expected": [
+        "RAIN"
+      ]
+    },
+    {
+      "id": 36,
+      "split": "dev",
+      "text": "size m fits well",
+      "expected": []
+    },
+    {
+      "id": 37,
+      "split": "dev",
+      "text": "bullish on $M token breakout",
+      "expected": [
+        "M"
+      ]
+    },
+    {
+      "id": 38,
+      "split": "holdout",
+      "text": "please cc the manager",
+      "expected": []
+    },
+    {
+      "id": 39,
+      "split": "holdout",
+      "text": "bullish on $CC token breakout",
+      "expected": [
+        "CC"
+      ]
+    },
+    {
+      "id": 40,
+      "split": "dev",
+      "text": "the candle was lit early",
+      "expected": []
+    },
+    {
+      "id": 41,
+      "split": "dev",
+      "text": "bullish on $LIT token breakout",
+      "expected": [
+        "LIT"
+      ]
+    },
+    {
+      "id": 42,
+      "split": "dev",
+      "text": "the night was calm and cold",
+      "expected": []
+    },
+    {
+      "id": 43,
+      "split": "holdout",
+      "text": "bullish on $NIGHT token breakout",
+      "expected": [
+        "NIGHT"
+      ]
+    },
+    {
+      "id": 44,
+      "split": "holdout",
+      "text": "the horse is in the stable",
+      "expected": []
+    },
+    {
+      "id": 45,
+      "split": "dev",
+      "text": "bullish on $STABLE token breakout",
+      "expected": [
+        "STABLE"
+      ]
+    },
+    {
+      "id": 46,
+      "split": "dev",
+      "text": "one more thing before we leave",
+      "expected": []
+    },
+    {
+      "id": 47,
+      "split": "dev",
+      "text": "crypto trader buying $ONE coin",
+      "expected": [
+        "ONE"
+      ]
+    },
+    {
+      "id": 48,
+      "split": "holdout",
+      "text": "the op replied in the thread",
+      "expected": []
+    },
+    {
+      "id": 49,
+      "split": "holdout",
+      "text": "crypto trader buying $OP coin",
+      "expected": [
+        "OP"
+      ]
+    },
+    {
+      "id": 50,
+      "split": "dev",
+      "text": "a ton of work remains today",
+      "expected": []
+    },
+    {
+      "id": 51,
+      "split": "dev",
+      "text": "crypto trader buying $TON coin",
+      "expected": [
+        "TON"
+      ]
+    },
+    {
+      "id": 52,
+      "split": "dev",
+      "text": "connect the dot on the map",
+      "expected": []
+    },
+    {
+      "id": 53,
+      "split": "holdout",
+      "text": "crypto trader buying $DOT coin",
+      "expected": [
+        "DOT"
+      ]
+    },
+    {
+      "id": 54,
+      "split": "holdout",
+      "text": "gas prices at the pump rose",
+      "expected": []
+    },
+    {
+      "id": 55,
+      "split": "dev",
+      "text": "crypto trader buying $GAS coin",
+      "expected": [
+        "GAS"
+      ]
+    },
+    {
+      "id": 56,
+      "split": "dev",
+      "text": "water flow increased after snowmelt",
+      "expected": []
+    },
+    {
+      "id": 57,
+      "split": "dev",
+      "text": "crypto trader buying $FLOW coin",
+      "expected": [
+        "FLOW"
+      ]
+    },
+    {
+      "id": 58,
+      "split": "holdout",
+      "text": "an atom of truth in that",
+      "expected": []
+    },
+    {
+      "id": 59,
+      "split": "holdout",
+      "text": "crypto trader buying $ATOM coin",
+      "expected": [
+        "ATOM"
+      ]
+    },
+    {
+      "id": 60,
+      "split": "dev",
+      "text": "Mina sent the quarterly file",
+      "expected": []
+    },
+    {
+      "id": 61,
+      "split": "dev",
+      "text": "crypto trader buying $MINA coin",
+      "expected": [
+        "MINA"
+      ]
+    },
+    {
+      "id": 62,
+      "split": "dev",
+      "text": "AAVE as a linguistics term",
+      "expected": []
+    },
+    {
+      "id": 63,
+      "split": "holdout",
+      "text": "crypto trader buying $AAVE coin",
+      "expected": [
+        "AAVE"
+      ]
+    },
+    {
+      "id": 64,
+      "split": "holdout",
+      "text": "TIA after a mini-stroke warning",
+      "expected": []
+    },
+    {
+      "id": 65,
+      "split": "dev",
+      "text": "crypto trader buying $TIA coin",
+      "expected": [
+        "TIA"
+      ]
+    },
+    {
+      "id": 66,
+      "split": "dev",
+      "text": "Fil from accounting called",
+      "expected": []
+    },
+    {
+      "id": 67,
+      "split": "dev",
+      "text": "crypto trader buying $FIL coin",
+      "expected": [
+        "FIL"
+      ]
+    },
+    {
+      "id": 68,
+      "split": "holdout",
+      "text": "arb is short for arbitrary here",
+      "expected": []
+    },
+    {
+      "id": 69,
+      "split": "holdout",
+      "text": "crypto trader buying $ARB coin",
+      "expected": [
+        "ARB"
+      ]
+    },
+    {
+      "id": 70,
+      "split": "dev",
+      "text": "sui generis legal phrasing",
+      "expected": []
+    },
+    {
+      "id": 71,
+      "split": "dev",
+      "text": "crypto trader buying $SUI coin",
+      "expected": [
+        "SUI"
+      ]
+    },
+    {
+      "id": 72,
+      "split": "dev",
+      "text": "ens is a latin suffix",
+      "expected": []
+    },
+    {
+      "id": 73,
+      "split": "holdout",
+      "text": "crypto trader buying $ENS coin",
+      "expected": [
+        "ENS"
+      ]
+    },
+    {
+      "id": 74,
+      "split": "holdout",
+      "text": "check https://example.com/rain/one/ton for details",
+      "expected": []
+    },
+    {
+      "id": 75,
+      "split": "dev",
+      "text": "bonjour tout le monde comment allez vous",
+      "expected": []
+    },
+    {
+      "id": 76,
+      "split": "dev",
+      "text": "the cat sat on the mat",
+      "expected": []
+    },
+    {
+      "id": 77,
+      "split": "dev",
+      "text": "rainy weather near the river",
+      "expected": []
+    },
+    {
+      "id": 78,
+      "split": "holdout",
+      "text": "one two three four five",
+      "expected": []
+    },
+    {
+      "id": 79,
+      "split": "holdout",
+      "text": "xyz abc def ghi jkl",
+      "expected": []
+    },
+    {
+      "id": 80,
+      "split": "dev",
+      "text": "another plain sentence with no ticker",
+      "expected": []
+    },
+    {
+      "id": 81,
+      "split": "dev",
+      "text": "BTC is up 1% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 82,
+      "split": "dev",
+      "text": "ETH is up 1% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 83,
+      "split": "holdout",
+      "text": "XRP is up 1% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 84,
+      "split": "holdout",
+      "text": "plain note 0: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 85,
+      "split": "dev",
+      "text": "watching wallet 0 with no coins",
+      "expected": []
+    },
+    {
+      "id": 86,
+      "split": "dev",
+      "text": "BTC is up 2% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 87,
+      "split": "dev",
+      "text": "ETH is up 2% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 88,
+      "split": "holdout",
+      "text": "XRP is up 2% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 89,
+      "split": "holdout",
+      "text": "plain note 1: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 90,
+      "split": "dev",
+      "text": "watching wallet 1 with no coins",
+      "expected": []
+    },
+    {
+      "id": 91,
+      "split": "dev",
+      "text": "BTC is up 3% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 92,
+      "split": "dev",
+      "text": "ETH is up 3% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 93,
+      "split": "holdout",
+      "text": "XRP is up 3% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 94,
+      "split": "holdout",
+      "text": "plain note 2: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 95,
+      "split": "dev",
+      "text": "watching wallet 2 with no coins",
+      "expected": []
+    },
+    {
+      "id": 96,
+      "split": "dev",
+      "text": "BTC is up 4% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 97,
+      "split": "dev",
+      "text": "ETH is up 4% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 98,
+      "split": "holdout",
+      "text": "XRP is up 4% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 99,
+      "split": "holdout",
+      "text": "plain note 3: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 100,
+      "split": "dev",
+      "text": "watching wallet 3 with no coins",
+      "expected": []
+    },
+    {
+      "id": 101,
+      "split": "dev",
+      "text": "BTC is up 5% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 102,
+      "split": "dev",
+      "text": "ETH is up 5% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 103,
+      "split": "holdout",
+      "text": "XRP is up 5% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 104,
+      "split": "holdout",
+      "text": "plain note 4: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 105,
+      "split": "dev",
+      "text": "watching wallet 4 with no coins",
+      "expected": []
+    },
+    {
+      "id": 106,
+      "split": "dev",
+      "text": "BTC is up 6% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 107,
+      "split": "dev",
+      "text": "ETH is up 6% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 108,
+      "split": "holdout",
+      "text": "XRP is up 6% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 109,
+      "split": "holdout",
+      "text": "plain note 5: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 110,
+      "split": "dev",
+      "text": "watching wallet 5 with no coins",
+      "expected": []
+    },
+    {
+      "id": 111,
+      "split": "dev",
+      "text": "BTC is up 7% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 112,
+      "split": "dev",
+      "text": "ETH is up 7% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 113,
+      "split": "holdout",
+      "text": "XRP is up 7% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 114,
+      "split": "holdout",
+      "text": "plain note 6: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 115,
+      "split": "dev",
+      "text": "watching wallet 6 with no coins",
+      "expected": []
+    },
+    {
+      "id": 116,
+      "split": "dev",
+      "text": "BTC is up 8% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 117,
+      "split": "dev",
+      "text": "ETH is up 8% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 118,
+      "split": "holdout",
+      "text": "XRP is up 8% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 119,
+      "split": "holdout",
+      "text": "plain note 7: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 120,
+      "split": "dev",
+      "text": "watching wallet 7 with no coins",
+      "expected": []
+    },
+    {
+      "id": 121,
+      "split": "dev",
+      "text": "BTC is up 9% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 122,
+      "split": "dev",
+      "text": "ETH is up 9% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 123,
+      "split": "holdout",
+      "text": "XRP is up 9% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 124,
+      "split": "holdout",
+      "text": "plain note 8: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 125,
+      "split": "dev",
+      "text": "watching wallet 8 with no coins",
+      "expected": []
+    },
+    {
+      "id": 126,
+      "split": "dev",
+      "text": "BTC is up 10% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 127,
+      "split": "dev",
+      "text": "ETH is up 10% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 128,
+      "split": "holdout",
+      "text": "XRP is up 10% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 129,
+      "split": "holdout",
+      "text": "plain note 9: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 130,
+      "split": "dev",
+      "text": "watching wallet 9 with no coins",
+      "expected": []
+    },
+    {
+      "id": 131,
+      "split": "dev",
+      "text": "BTC is up 11% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 132,
+      "split": "dev",
+      "text": "ETH is up 11% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 133,
+      "split": "holdout",
+      "text": "XRP is up 11% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 134,
+      "split": "holdout",
+      "text": "plain note 10: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 135,
+      "split": "dev",
+      "text": "watching wallet 10 with no coins",
+      "expected": []
+    },
+    {
+      "id": 136,
+      "split": "dev",
+      "text": "BTC is up 12% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 137,
+      "split": "dev",
+      "text": "ETH is up 12% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 138,
+      "split": "holdout",
+      "text": "XRP is up 12% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 139,
+      "split": "holdout",
+      "text": "plain note 11: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 140,
+      "split": "dev",
+      "text": "watching wallet 11 with no coins",
+      "expected": []
+    },
+    {
+      "id": 141,
+      "split": "dev",
+      "text": "BTC is up 13% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 142,
+      "split": "dev",
+      "text": "ETH is up 13% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 143,
+      "split": "holdout",
+      "text": "XRP is up 13% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 144,
+      "split": "holdout",
+      "text": "plain note 12: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 145,
+      "split": "dev",
+      "text": "watching wallet 12 with no coins",
+      "expected": []
+    },
+    {
+      "id": 146,
+      "split": "dev",
+      "text": "BTC is up 14% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 147,
+      "split": "dev",
+      "text": "ETH is up 14% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 148,
+      "split": "holdout",
+      "text": "XRP is up 14% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 149,
+      "split": "holdout",
+      "text": "plain note 13: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 150,
+      "split": "dev",
+      "text": "watching wallet 13 with no coins",
+      "expected": []
+    },
+    {
+      "id": 151,
+      "split": "dev",
+      "text": "BTC is up 15% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 152,
+      "split": "dev",
+      "text": "ETH is up 15% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 153,
+      "split": "holdout",
+      "text": "XRP is up 15% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 154,
+      "split": "holdout",
+      "text": "plain note 14: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 155,
+      "split": "dev",
+      "text": "watching wallet 14 with no coins",
+      "expected": []
+    },
+    {
+      "id": 156,
+      "split": "dev",
+      "text": "BTC is up 16% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 157,
+      "split": "dev",
+      "text": "ETH is up 16% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 158,
+      "split": "holdout",
+      "text": "XRP is up 16% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 159,
+      "split": "holdout",
+      "text": "plain note 15: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 160,
+      "split": "dev",
+      "text": "watching wallet 15 with no coins",
+      "expected": []
+    },
+    {
+      "id": 161,
+      "split": "dev",
+      "text": "BTC is up 17% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 162,
+      "split": "dev",
+      "text": "ETH is up 17% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 163,
+      "split": "holdout",
+      "text": "XRP is up 17% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 164,
+      "split": "holdout",
+      "text": "plain note 16: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 165,
+      "split": "dev",
+      "text": "watching wallet 16 with no coins",
+      "expected": []
+    },
+    {
+      "id": 166,
+      "split": "dev",
+      "text": "BTC is up 18% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 167,
+      "split": "dev",
+      "text": "ETH is up 18% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 168,
+      "split": "holdout",
+      "text": "XRP is up 18% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 169,
+      "split": "holdout",
+      "text": "plain note 17: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 170,
+      "split": "dev",
+      "text": "watching wallet 17 with no coins",
+      "expected": []
+    },
+    {
+      "id": 171,
+      "split": "dev",
+      "text": "BTC is up 19% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 172,
+      "split": "dev",
+      "text": "ETH is up 19% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 173,
+      "split": "holdout",
+      "text": "XRP is up 19% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 174,
+      "split": "holdout",
+      "text": "plain note 18: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 175,
+      "split": "dev",
+      "text": "watching wallet 18 with no coins",
+      "expected": []
+    },
+    {
+      "id": 176,
+      "split": "dev",
+      "text": "BTC is up 20% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 177,
+      "split": "dev",
+      "text": "ETH is up 20% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 178,
+      "split": "holdout",
+      "text": "XRP is up 20% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 179,
+      "split": "holdout",
+      "text": "plain note 19: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 180,
+      "split": "dev",
+      "text": "watching wallet 19 with no coins",
+      "expected": []
+    },
+    {
+      "id": 181,
+      "split": "dev",
+      "text": "BTC is up 21% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 182,
+      "split": "dev",
+      "text": "ETH is up 21% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 183,
+      "split": "holdout",
+      "text": "XRP is up 21% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 184,
+      "split": "holdout",
+      "text": "plain note 20: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 185,
+      "split": "dev",
+      "text": "watching wallet 20 with no coins",
+      "expected": []
+    },
+    {
+      "id": 186,
+      "split": "dev",
+      "text": "BTC is up 22% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 187,
+      "split": "dev",
+      "text": "ETH is up 22% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 188,
+      "split": "holdout",
+      "text": "XRP is up 22% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 189,
+      "split": "holdout",
+      "text": "plain note 21: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 190,
+      "split": "dev",
+      "text": "watching wallet 21 with no coins",
+      "expected": []
+    },
+    {
+      "id": 191,
+      "split": "dev",
+      "text": "BTC is up 23% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 192,
+      "split": "dev",
+      "text": "ETH is up 23% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 193,
+      "split": "holdout",
+      "text": "XRP is up 23% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 194,
+      "split": "holdout",
+      "text": "plain note 22: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 195,
+      "split": "dev",
+      "text": "watching wallet 22 with no coins",
+      "expected": []
+    },
+    {
+      "id": 196,
+      "split": "dev",
+      "text": "BTC is up 24% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 197,
+      "split": "dev",
+      "text": "ETH is up 24% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 198,
+      "split": "holdout",
+      "text": "XRP is up 24% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 199,
+      "split": "holdout",
+      "text": "plain note 23: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 200,
+      "split": "dev",
+      "text": "watching wallet 23 with no coins",
+      "expected": []
+    },
+    {
+      "id": 201,
+      "split": "dev",
+      "text": "BTC is up 25% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 202,
+      "split": "dev",
+      "text": "ETH is up 25% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 203,
+      "split": "holdout",
+      "text": "XRP is up 25% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 204,
+      "split": "holdout",
+      "text": "plain note 24: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 205,
+      "split": "dev",
+      "text": "watching wallet 24 with no coins",
+      "expected": []
+    },
+    {
+      "id": 206,
+      "split": "dev",
+      "text": "BTC is up 26% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 207,
+      "split": "dev",
+      "text": "ETH is up 26% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 208,
+      "split": "holdout",
+      "text": "XRP is up 26% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 209,
+      "split": "holdout",
+      "text": "plain note 25: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 210,
+      "split": "dev",
+      "text": "watching wallet 25 with no coins",
+      "expected": []
+    },
+    {
+      "id": 211,
+      "split": "dev",
+      "text": "BTC is up 27% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 212,
+      "split": "dev",
+      "text": "ETH is up 27% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 213,
+      "split": "holdout",
+      "text": "XRP is up 27% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 214,
+      "split": "holdout",
+      "text": "plain note 26: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 215,
+      "split": "dev",
+      "text": "watching wallet 26 with no coins",
+      "expected": []
+    },
+    {
+      "id": 216,
+      "split": "dev",
+      "text": "BTC is up 28% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 217,
+      "split": "dev",
+      "text": "ETH is up 28% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 218,
+      "split": "holdout",
+      "text": "XRP is up 28% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 219,
+      "split": "holdout",
+      "text": "plain note 27: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 220,
+      "split": "dev",
+      "text": "watching wallet 27 with no coins",
+      "expected": []
+    },
+    {
+      "id": 221,
+      "split": "dev",
+      "text": "BTC is up 29% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 222,
+      "split": "dev",
+      "text": "ETH is up 29% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 223,
+      "split": "holdout",
+      "text": "XRP is up 29% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 224,
+      "split": "holdout",
+      "text": "plain note 28: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 225,
+      "split": "dev",
+      "text": "watching wallet 28 with no coins",
+      "expected": []
+    },
+    {
+      "id": 226,
+      "split": "dev",
+      "text": "BTC is up 30% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 227,
+      "split": "dev",
+      "text": "ETH is up 30% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 228,
+      "split": "holdout",
+      "text": "XRP is up 30% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 229,
+      "split": "holdout",
+      "text": "plain note 29: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 230,
+      "split": "dev",
+      "text": "watching wallet 29 with no coins",
+      "expected": []
+    },
+    {
+      "id": 231,
+      "split": "dev",
+      "text": "BTC is up 31% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 232,
+      "split": "dev",
+      "text": "ETH is up 31% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 233,
+      "split": "holdout",
+      "text": "XRP is up 31% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 234,
+      "split": "holdout",
+      "text": "plain note 30: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 235,
+      "split": "dev",
+      "text": "watching wallet 30 with no coins",
+      "expected": []
+    },
+    {
+      "id": 236,
+      "split": "dev",
+      "text": "BTC is up 32% today",
+      "expected": [
+        "BTC"
+      ]
+    },
+    {
+      "id": 237,
+      "split": "dev",
+      "text": "ETH is up 32% today",
+      "expected": [
+        "ETH"
+      ]
+    },
+    {
+      "id": 238,
+      "split": "holdout",
+      "text": "XRP is up 32% today",
+      "expected": [
+        "XRP"
+      ]
+    },
+    {
+      "id": 239,
+      "split": "holdout",
+      "text": "plain note 31: one ton of rain near the sky",
+      "expected": []
+    },
+    {
+      "id": 240,
+      "split": "dev",
+      "text": "watching wallet 31 with no coins",
+      "expected": []
+    }
+  ]
+}

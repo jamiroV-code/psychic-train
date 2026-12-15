@@ -17,7 +17,8 @@ THIS = Path(__file__).resolve()
 # Built from split strings so this file never holds the names it bans.
 BANNED = ("x" + "scrape", "klox" + "eld", "gunk" + "onchi")
 PURE_MODULES = [API_DIR / "data" / "attention" / f for f in
-                ("density.py", "pc_pace.py", "web_queries.py", "web_evidence.py", "pc_adapter.py")]
+                ("density.py", "pc_pace.py", "web_queries.py", "web_evidence.py", "pc_adapter.py",
+                 "source_catalog.py", "scoring_settings.py", "coin_matcher.py", "spacing.py")]
 PC_FILES = PURE_MODULES + [API_DIR / "scripts" / "probe_pc_sources.py", API_DIR / "data" / "attention_queries.json"]
 NETWORK_ROOTS = ("requests", "httpx", "socket", "ssl", "urllib", "http", "asyncio", "importlib", "playwright",
                  "aiohttp", "websocket", "websockets", "subprocess", "selenium", "ftplib", "smtplib")

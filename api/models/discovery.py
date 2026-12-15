@@ -19,6 +19,14 @@ class DiscoverySource(BaseModel):
     as_of: str             # newest stored day the change is anchored to (ISO date)
     members: list["DiscoverySource"] = []   # exchange_activity only: one entry per exchange with data
     coverage_only: bool = False   # CoinGecko volume fallback under T204: counts toward coverage, never rising
+    state: Literal["low-breadth"] | None = None
+
+    @model_serializer(mode="wrap")
+    def _serialize_source(self, handler):
+        row = handler(self)
+        if row.get("state") is None:
+            row.pop("state", None)
+        return row
 
 
 class DiscoveryCoin(BaseModel):
@@ -34,6 +42,16 @@ class DiscoveryCoin(BaseModel):
     thin_volume: bool = False         # volume under universe_rules.thin_volume_label_below_usd: a label only
     tradeability: Literal["tradeable", "unverified"] = "unverified"   # unverified = tradeability unknown: no fresh
     # venue list has the coin and not every tracked list is loaded (never excludes)
+    not_applicable: list[str] = []
+    applicable_weight: float | None = None
+
+    @model_serializer(mode="wrap")
+    def _serialize_coin(self, handler):
+        row = handler(self)
+        if not row.get("not_applicable"):
+            row.pop("not_applicable", None)
+            row.pop("applicable_weight", None)
+        return row
 
 
 class DiscoveryCategory(BaseModel):

@@ -18,7 +18,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[3]
 DEPLOY = REPO / "deploy"
 SOURCE_SETS = {"default", "categories", "xsearch", "exchange_volume", "hyperliquid_volume", "trends",
-               "classify,resolve_wiki,resolve_trends", "venue_lists", "enrichment", "pit", "reddit"}
+               "classify,resolve_wiki,resolve_trends", "venue_lists", "enrichment", "pit", "close_archive", "reddit"}
 
 
 def _code(name: str) -> str:
@@ -231,7 +231,7 @@ def test_switch_on_without_keys_alerts_and_keys_resolve_it(tmp_path):
 
 def test_every_new_step_is_non_fatal_and_frozen():
     code = _code("run-attention-refresh.ps1")
-    for name in ("venue_lists", "enrichment", "pit"):
+    for name in ("venue_lists", "enrichment", "pit", "close_archive"):
         matches = [ln for ln in code.splitlines() if re.search(rf"Name\s*=\s*'{name}'", ln)]
         assert len(matches) == 1, name
         ln = matches[0]
@@ -239,6 +239,7 @@ def test_every_new_step_is_non_fatal_and_frozen():
     assert code.index("Name = 'onboarding'") < code.index("Name = 'venue_lists'")
     assert code.index("Name = 'venue_lists'") < code.index("Name = 'enrichment'")
     assert code.index("Name = 'enrichment'") < code.index("Name = 'pit'")
+    assert code.index("Name = 'pit'") < code.index("Name = 'close_archive'")
 
 
 def test_demo_key_is_taken_out_of_the_task_environment_first():
@@ -285,4 +286,21 @@ def test_demo_key_static_plumbing_is_enrichment_only_never_logged_and_cleared():
     assert "$demoKey = $null" in code
     assert code.index("foreach ($s in $steps) {") < code.index("$demoKey = $null")
     assert code.index("$demoKey = $null") < code.index("Invoke-AttentionStep -Name 'verify'")
+
+
+def test_the_v3_freeze_stays_in_the_default_step_first():
+    from api.scripts import refresh_attention
+
+    code = _code("run-attention-refresh.ps1")
+    names = re.findall(r"Name\s*=\s*'([^']+)'", code)
+    assert names[0] == "default"
+    assert "signals" in refresh_attention.DEFAULT_SOURCES
+
+
+def test_no_shadow_freeze_step_is_registered_in_p0():
+    from api.scripts import refresh_attention
+
+    assert "signals_shadow" not in refresh_attention.RUNNERS
+    assert "shadow_freeze" not in refresh_attention.RUNNERS
+    assert "signals_shadow" not in _launcher_source_sets()
 

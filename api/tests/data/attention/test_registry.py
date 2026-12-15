@@ -147,3 +147,81 @@ def test_known_at_time_honours_the_lag_map_for_live_stores(attention_cache, monk
     s = registry.read_series(src, "SOL", today=TODAY, known_at_time=True)
     assert [d for d, _ in s.points] == [d1, d2]
     assert registry.read_series(src, "SOL", today=TODAY).state == "insufficient-history"  # no probe record needed
+
+
+def test_scorer_reads_only_counted_points_of_the_newest_segment(attention_cache, monkeypatch):
+    from datetime import datetime, timezone
+
+    from api.data.attention import web_evidence
+
+    t0 = datetime(2026, 12, 1, 6, 40, tzinfo=timezone.utc)
+    # Segment 1 (2 points), then 4-day gap -> Segment 2 (2 points, plus 1 context-only point)
+    times_vals = [
+        (t0, 1.0),
+        (t0 + timedelta(days=1), 2.0),
+        (t0 + timedelta(days=6), 10.0),          # new segment 2
+        (t0 + timedelta(days=7, hours=3), 11.0), # out-of-band context only (stored counted=True to prove recompute!)
+        (t0 + timedelta(days=8), 12.0),          # k=2 from day 6 -> counted
+    ]
+    pts = [(t.date(), v) for t, v in times_vals]
+    ev_rows = {
+        t.date(): web_evidence.EvidenceRow(
+            date=t.date(),
+            value=v,
+            n=1,
+            span_hours=24.0,
+            capped=False,
+            pagecap=False,
+            spike=False,
+            method="m",
+            collected_at=t,
+            backfilled=False,
+            extra={"window_end_utc": t.isoformat(), "counted": True},
+        )
+        for t, v in times_vals
+    }
+    monkeypatch.setattr(registry, "read_series", lambda source, sym, today, min_days=None: type(
+        "_S", (), {"points": pts, "state": "ok", "as_of": pts[-1][0], "source": source, "counts_from": None}
+    )())
+    monkeypatch.setattr(web_evidence, "read_rows", lambda source, sym: ev_rows)
+
+    out = registry.rolling_points("test_rolling", "SOL", (t0 + timedelta(days=8)).date())
+    assert out == [((t0 + timedelta(days=6)).date(), 10.0), ((t0 + timedelta(days=8)).date(), 12.0)]
+
+
+def test_a_series_without_window_end_is_refused_for_rolling_stores(attention_cache, monkeypatch):
+    from datetime import datetime, timezone
+
+    import pytest
+
+    from api.data.attention import web_evidence
+
+    t0 = datetime(2026, 12, 1, 6, 40, tzinfo=timezone.utc)
+    pts = [(t0.date(), 1.0)]
+    ev_rows = {
+        t0.date(): web_evidence.EvidenceRow(
+            date=t0.date(),
+            value=1.0,
+            n=1,
+            span_hours=24.0,
+            capped=False,
+            pagecap=False,
+            spike=False,
+            method="m",
+            collected_at=t0,
+            backfilled=False,
+            extra={},
+        )
+    }
+    monkeypatch.setattr(registry, "read_series", lambda source, sym, today, min_days=None: type(
+        "_S", (), {"points": pts, "state": "ok", "as_of": pts[-1][0], "source": source, "counts_from": None}
+    )())
+    monkeypatch.setattr(web_evidence, "read_rows", lambda source, sym: ev_rows)
+
+    with pytest.raises(ValueError, match="window_end_utc"):
+        registry.rolling_points("test_rolling", "SOL", t0.date())
+
+
+def test_existing_hyperliquid_volume_is_not_touched():
+    spec = next(s for s in registry.STORE_SPECS if s.name == "hyperliquid_volume")
+    assert spec.kind != "rolling"

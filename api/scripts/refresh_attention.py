@@ -911,15 +911,54 @@ def _run_pit(symbols, client, today, sleep) -> str:
     return f"{'written' if wrote else 'kept'} {len(df)} rows{bad_note}"
 
 
+def _run_close_archive(symbols, client, today, sleep) -> str:
+    from api.data.attention import close_archive
+
+    now = datetime.now(timezone.utc)
+    snap = universe_store.read_latest() or {}
+    rows = snap.get("coins") or []
+    universe_counts: dict[str, int] = {}
+    coin_ids: dict[str, str] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        sym = str(row.get("symbol") or "").strip().upper()
+        if not sym:
+            continue
+        universe_counts[sym] = universe_counts.get(sym, 0) + 1
+        cid = row.get("id")
+        if cid and sym not in coin_ids:
+            coin_ids[sym] = str(cid)
+    coin_ids = {s: c for s, c in coin_ids.items() if universe_counts.get(s, 0) == 1}
+    res = close_archive.archive_day(
+        today,
+        symbols,
+        now,
+        coin_ids=coin_ids,
+        universe_counts=universe_counts,
+    )
+    rep = close_archive.coverage_report(today, (3, 7, 14, 30), tier_counts=res["tiers"])
+    h3 = (rep.get("horizons") or {}).get(3, {"covered": 0, "total": 0})
+    h3_pct = round(h3["covered"] * 100 / h3["total"]) if h3.get("total") else 0
+    t = res["tiers"]
+    return (
+        f"written {res['written']} rows, "
+        f"tiers ohlcv={t['ohlcv']} pair={t['pair_bars']} fetch={t['fetch']}, "
+        f"missing={len(res['missing'])}, coverage h3={h3_pct}%"
+    )
+
+
 RUNNERS = {"universe": _run_universe, "wikipedia": _run_wikipedia, "coingecko": _run_coingecko,
            "exchange_volume": _run_exchange_volume, "hyperliquid_volume": _run_hyperliquid_volume,
            "trends": _run_trends, "reddit": _run_reddit, "xsearch": _run_xsearch,
            "categories": _run_categories, "signals": _run_signals, "ledger": _run_ledger, "classify": _run_classify,
            "resolve_wiki": _run_resolve_wiki, "resolve_trends": _run_resolve_trends,
-           "venue_lists": _run_venue_lists, "enrichment": _run_enrichment, "pit": _run_pit}
+           "venue_lists": _run_venue_lists, "enrichment": _run_enrichment, "pit": _run_pit,
+           "close_archive": _run_close_archive}
 # T223/Slice B: onboarding steps print one fixed-token line each and never decide the exit code.
-ONBOARDING_STEPS = ("ledger", "classify", "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit")
-NO_COINGECKO_STEPS = ("ledger", "venue_lists", "pit")
+ONBOARDING_STEPS = ("ledger", "classify", "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit",
+                    "close_archive")
+NO_COINGECKO_STEPS = ("ledger", "venue_lists", "pit", "close_archive")
 
 
 def _snapshot_signals(run, symbols, client, today, sleep) -> None:

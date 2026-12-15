@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from api.data import cache
-from api.data.attention import (coingecko_attention, exchange_volume, reddit, store, trends, web_evidence,
-                                 wikipedia, xsearch)
+from api.data.attention import (coingecko_attention, exchange_volume, reddit, source_catalog, spacing, store, trends,
+                                 web_evidence, wikipedia, xsearch)
 from api.data.attention.types import MIN_HISTORY_DAYS, SourceSeries
 
 FETCHERS = {
@@ -23,27 +24,52 @@ FETCHERS = {
 # Fetchers with no weight on purpose: same volume group as exchange_volume, so it adds no independent signal.
 EXCLUDED_SOURCES = {"hyperliquid_volume": "same volume group as exchange_volume"}
 
-# Weighted Discovery source -> the methods (stores) that can feed it (SPEC AC14, Annex B). The first is the
-# official-API store fetched on GitHub; the others are written by the PC worker. Each is its own series; a window
-# reads one method only (`reddit_stream.pick_impl`), so the Reddit live methods are never mixed with the feeds.
-SOURCE_IMPLS = {"xsearch": ("xsearch", "xsearch_web"),
-                "reddit": ("reddit", "reddit_web", "reddit_stream", "reddit_live_browser", "reddit_live_gql")}
-# Stores written by the in-API PC worker on the owner's host (W8c, W8c2, W8d, W8e, finish plan RC-1). They have no
-# separate probe step: a stored file is itself the evidence that the worker ran there, so the probe-record gate
-# does not apply.
-PC_STORES = frozenset({"xsearch_web", "reddit_web", "reddit_stream", "reddit_live_browser", "reddit_live_gql"})
+@dataclass(frozen=True)
+class StoreSpec:
+    name: str
+    evidence_required: bool = False
+    known_lag_days: int | None = None
+    probe_exempt: bool = False
+    kind: str = "registry"
 
-# Spot exchange volume (Binance, Coinbase, Kraken) and DefiLlama fees, fetched daily by the PC worker
-# `spot_volume_refresh`: same reasoning, a stored file is the evidence. Unlike PC_STORES these are plain registry
-# series (fetch side `github`).
-WORKER_FETCHED_STORES = frozenset({"exchange_volume", "coinbase_volume", "kraken_volume", "defillama"})
-PROBE_EXEMPT = PC_STORES | WORKER_FETCHED_STORES
 
-# Known-lag per method (finish plan contract C4): a point counts as known at collection time only when its evidence
-# row was collected no later than this many days after its day. Every source, the live methods included, uses 1;
-# the history consumer (`discovery_history`) reads the same map through `known_lag_days`.
+STORE_SPECS: tuple[StoreSpec, ...] = (
+    StoreSpec("wikipedia", kind="registry"),
+    StoreSpec("coingecko", kind="registry"),
+    StoreSpec("trends", kind="registry"),
+    StoreSpec("reddit", kind="registry"),
+    StoreSpec("xsearch", kind="registry"),
+    StoreSpec("hyperliquid_volume", kind="registry"),
+    StoreSpec("github_dev", kind="registry"),
+    StoreSpec("exchange_volume", probe_exempt=True, kind="worker"),
+    StoreSpec("coinbase_volume", probe_exempt=True, kind="worker"),
+    StoreSpec("kraken_volume", probe_exempt=True, kind="worker"),
+    StoreSpec("defillama", probe_exempt=True, kind="worker"),
+    StoreSpec("xsearch_web", probe_exempt=True, kind="pc"),
+    StoreSpec("reddit_web", probe_exempt=True, kind="pc"),
+    StoreSpec("reddit_stream", probe_exempt=True, kind="pc"),
+    StoreSpec("reddit_live_browser", known_lag_days=1, probe_exempt=True, kind="pc"),
+    StoreSpec("reddit_live_gql", known_lag_days=1, probe_exempt=True, kind="pc"),
+    StoreSpec("close_1d", known_lag_days=1, probe_exempt=True, evidence_required=True, kind="label"),
+)
+
+# Weighted Discovery source -> the methods (stores) that can feed it (SPEC AC14, Annex B).
+SOURCE_IMPLS = source_catalog.source_impls_default()
+PC_STORES = frozenset(s.name for s in STORE_SPECS if s.kind == "pc")
+WORKER_FETCHED_STORES = frozenset(s.name for s in STORE_SPECS if s.kind == "worker")
+PROBE_EXEMPT = frozenset(s.name for s in STORE_SPECS if s.probe_exempt)
+EVIDENCE_REQUIRED = frozenset(s.name for s in STORE_SPECS if s.evidence_required)
+
 DEFAULT_KNOWN_LAG_DAYS = 1
-KNOWN_LAG_DAYS = {"reddit_live_browser": 1, "reddit_live_gql": 1}
+KNOWN_LAG_DAYS = {s.name: s.known_lag_days for s in STORE_SPECS if s.known_lag_days is not None}
+
+
+def is_evidence_required(source: str) -> bool:
+    return any(s.name == source and s.evidence_required for s in STORE_SPECS)
+
+
+def is_probe_exempt(source: str) -> bool:
+    return any(s.name == source and s.probe_exempt for s in STORE_SPECS)
 
 
 def known_lag_days(source: str) -> int:
@@ -93,11 +119,47 @@ def _known_at_time(source: str, symbol: str, pts: list[tuple[date, float]]) -> l
     return out
 
 
+def clean_rows(source: str, symbol: str) -> dict[date, web_evidence.EvidenceRow]:
+    """Evidence rows that are neither backfilled nor collected after known_lag_days."""
+    try:
+        rows = web_evidence.read_rows(source, symbol)
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    lag = known_lag_days(source)
+    return {
+        d: r for d, r in rows.items()
+        if not r.backfilled and r.collected_at.date() <= d + timedelta(days=lag)
+    }
+
+
+def strict_points(source: str, symbol: str, pts: list[tuple[date, float]]) -> tuple[list[tuple[date, float]], str | None]:
+    """Strict evidence check for EVIDENCE_REQUIRED stores: missing/unreadable sidecar or missing row -> error."""
+    if not pts:
+        return [], None
+    try:
+        rows = web_evidence.read_rows(source, symbol)
+    except (OSError, ValueError, KeyError, TypeError):
+        return [], "unreadable evidence sidecar"
+    if not rows:
+        return [], "missing evidence sidecar"
+    lag = known_lag_days(source)
+    out: list[tuple[date, float]] = []
+    for d, v in pts:
+        r = rows.get(d)
+        if r is None:
+            return [], f"missing evidence row for {d.isoformat()}"
+        if r.backfilled or r.collected_at.date() > d + timedelta(days=lag):
+            continue
+        out.append((d, v))
+    return out, None
+
+
 def read_series(source: str, symbol: str, today: date | None = None,
-                probe_path: Path | None = None, *, known_at_time: bool = False) -> SourceSeries:
+                probe_path: Path | None = None, *, known_at_time: bool = False,
+                min_days: int | None = None) -> SourceSeries:
     """Read one series from the store. A source without a probe record is not-probed (PC stores excepted).
     `known_at_time` keeps only the points known the day after them (backfilled values excluded)."""
-    if source not in PROBE_EXEMPT and source not in load_probe_records(probe_path):
+    if not is_probe_exempt(source) and source not in load_probe_records(probe_path):
         return SourceSeries(source, symbol, [], "not-probed", "no probe record")
     try:
         pts = store.read_points(source, symbol)
@@ -105,10 +167,41 @@ def read_series(source: str, symbol: str, today: date | None = None,
         return SourceSeries(source, symbol, [], "unavailable", str(exc))
     if today is not None:
         pts = [p for p in pts if p[0] < today]
-    if known_at_time:
+    if is_evidence_required(source):
+        if not pts:
+            return SourceSeries(source, symbol, [], "unavailable", "no stored data")
+        pts, err = strict_points(source, symbol, pts)
+        if err is not None:
+            return SourceSeries(source, symbol, [], "no-evidence", err)
+    elif known_at_time:
         pts = _known_at_time(source, symbol, pts)
     if not pts:
         return SourceSeries(source, symbol, [], "unavailable", "no stored data")
-    if len(pts) < MIN_HISTORY_DAYS:
-        return SourceSeries(source, symbol, pts, "insufficient-history", f"{len(pts)} days")
+    gate = MIN_HISTORY_DAYS if min_days is None else int(min_days)
+    if len(pts) < gate:
+        cf = pts[-1][0] + timedelta(days=gate - len(pts)) if min_days is not None else None
+        return SourceSeries(source, symbol, pts, "insufficient-history", f"{len(pts)} days", counts_from=cf)
     return SourceSeries(source, symbol, pts, "ok", "")
+
+
+def rolling_points(
+    source: str,
+    symbol: str,
+    today: date,
+    *,
+    max_gap_days: int = 3,
+) -> list[tuple[date, float]]:
+    """Read strict points + evidence window_end_utc, apply spacing, and return counted points of newest segment."""
+    series = read_series(source, symbol, today)
+    if not series.points:
+        return []
+    ev_rows = web_evidence.read_rows(source, symbol)
+    dated: list[tuple[datetime, float]] = []
+    for d, val in series.points:
+        row = ev_rows.get(d)
+        raw_end = row.extra.get("window_end_utc") if row is not None else None
+        if not isinstance(raw_end, str) or not raw_end:
+            raise ValueError(f"{source}/{symbol}/{d}: missing window_end_utc")
+        dated.append((datetime.fromisoformat(raw_end), float(val)))
+    spaced = spacing.counted_points(dated, max_gap_days=max_gap_days)
+    return [(p.window_end.date(), p.value) for p in spacing.latest_segment(spaced)]

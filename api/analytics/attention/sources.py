@@ -582,6 +582,26 @@ class _Series:
     def __init__(self, source: str, coins: list[str], end: date, max_lag: int, gate: int = MIN_HISTORY_DAYS):
         scans = {c: _scan(source, c) for c in coins}
         self.gate = gate
+        self.no_evidence = False
+        self.not_applicable = False
+        if registry.is_evidence_required(source) and any(n > 0 for n, _ in scans.values()):
+            filtered: dict[str, tuple[int, date | None]] = {}
+            saw_no_evidence = False
+            for c, (n, d) in scans.items():
+                if n <= 0:
+                    filtered[c] = (0, None)
+                    continue
+                ser = registry.read_series(source, c, today=end + timedelta(days=1), min_days=gate)
+                if ser.state == "no-evidence":
+                    saw_no_evidence = True
+                    filtered[c] = (0, None)
+                elif ser.points:
+                    filtered[c] = (len(ser.points), ser.points[-1][0])
+                else:
+                    filtered[c] = (0, None)
+            scans = filtered
+            if saw_no_evidence and not any(n > 0 for n, _ in scans.values()):
+                self.no_evidence = True
         self.history_days = max((n for n, _ in scans.values()), default=0)
         stored = [d for _, d in scans.values() if d is not None]
         self.newest = max(stored, default=None)
@@ -596,6 +616,10 @@ def _state(store_id: str, s: _Series, probed: bool, x_live: bool) -> tuple[str, 
         return "off", "X search is off (X_LIVE not set): dry run only", "x_live_off"
     if not probed:
         return "not-probed", "not probed yet", "not_probed"
+    if getattr(s, "not_applicable", False):
+        return "unavailable", "not applicable", "not_applicable"
+    if getattr(s, "no_evidence", False):
+        return "unavailable", "no evidence", "no_evidence"
     if s.usable:
         return "ok", "", ""
     if s.stale:
