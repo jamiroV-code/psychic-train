@@ -1,0 +1,2 @@
+cycle	time_utc	findings	fail	concern	verdict	note
+0	03:03	0	0	0	BASELINE	PLAN r1 written by plan agent; validator 0 fail 0 warn
