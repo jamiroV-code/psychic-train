@@ -206,10 +206,14 @@ def write_bars(coin_id: str, source_id: str, market: str, interval: str, rows, *
         raise StoreError("bar_store: rows name another source or market than the series")
     quotes = set(f["quote"])
     d = series_dir(coin_id, source_id, market, interval)
-    existing = sorted(d.glob("*.parquet"))
-    if existing:                                    # a series' quote never changes: read outside the lock
-        with _connect() as conn:
-            stored = conn.execute("SELECT quote FROM read_parquet(?) LIMIT 1", [str(existing[0])]).fetchone()
+    if any(d.glob("*.parquet")):
+        # A series' quote never changes, but the read still takes the series lock: DuckDB reads a file's footer and
+        # its row groups in separate opens, so a writer's `os.replace` between them made it fail with
+        # "TProtocolException: Invalid data" (seen with 8 concurrent writers under CPU load).
+        with budget._Lock(path=d / LOCK):
+            existing = sorted(d.glob("*.parquet"))
+            with _connect() as conn:
+                stored = conn.execute("SELECT quote FROM read_parquet(?) LIMIT 1", [str(existing[0])]).fetchone()
         if stored:
             quotes.add(stored[0])
     if len(quotes) != 1:
