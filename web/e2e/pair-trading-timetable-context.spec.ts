@@ -92,11 +92,12 @@ test.describe("/pair-trading/timeline context (Timetable v2 Slice 2)", () => {
     const shown = ((await (await past).json()) as TimelineResponseV2).stubs;
     expect(shown.id).not.toContain(id);
     expect(shown.known_ms.every((k) => k <= Date.parse(asof))).toBe(true);
-    await expect(page.getByTestId("pt-tl-asof-banner")).toContainText("As known on");
+    // PT-UI-2a D-P2-4: the banner and Live are the section shell's; same assertions as Slice 2.
+    await expect(page.getByTestId("pt-asof-banner")).toContainText("As known on");
     await expect(page.getByTestId(`pt-tl-mark-${id}`)).toHaveCount(0);
-    await page.getByTestId("pt-tl-ctx-live").click();
+    await page.getByTestId("pt-asof-live").click();
     await expect(page).not.toHaveURL(/tl_asof=/);
-    await expect(page.getByTestId("pt-tl-asof-banner")).toHaveCount(0);
+    await expect(page.getByTestId("pt-asof-banner")).toHaveCount(0);
   });
 
   test("the 60-day correlation window asks its own tiles and writes tl_c_l; the stubs are not asked again (D2-8)", async ({ page }) => {
