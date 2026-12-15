@@ -157,3 +157,10 @@ Read:
 - read only: `timeline_index.py` (snapshot fields, `_headline_row`, `_unlock_row`, `SchedCov`, `CoverageInputs`), `timeline_select.py`, `timeline_wire.py` (`status_rows`, `_tagged`, `event_item`), `timeline_supply.sourced`, `timeline.py` constants, `evidence._unlocks`, `supply.coverage_of` and `unlock_record`, `headlines.LANE_SOURCES`, `server_timing.py`, the timetable router helpers, `timeline_v2_world.py`, and the gate tests (`no_verdict.py`, `test_section_source_failure.py`, `test_section_staleness.py` header).
 
 Root context docs opened: none.
+
+## 12 Review follow-up (planner, cloud, 15-12-26)
+
+- B-1 decided by the planner: a mix (option 3). `families[]` is columnar `{family, sources: [ids], states: [...], counted}`: the block lists its source ids, so AC-20 reads every change inside it as naming the source (a `{source_id, state}` row list would have counted the ids as served values in the section seed). Four `SUMMARY` patterns in `test_section_source_failure.py`: `/screen` and `/screen/co-movement` `$.distribution.`, `/conditions` `$.cross_section.`, `/screen/events` `$.rows[i].headlines.` and `$.chart_health.`. These are cross-coin summaries over values whose own provenance or status rows name the source; the same treatment as the evidence and context chart health and PR #299's `headlines_24h`.
+- Deviations accepted: the `test_conditions_router.py` shape helper (number or null), dates derived from the snapshot (parity tested), the scripted import line.
+- Observation kept as designed: a multi-coin headline counts for each tagged coin (D-P2b-6), where `/timeline` draws it on the market-wide row; 2b2 states the rule in the group 4 help text.
+- Checks: `test_section_source_failure.py` 117 passed (9 min 38 s); `test_screen_events.py` 17 passed; no-verdict and route tests 116 passed; `tsc --noEmit` clean.

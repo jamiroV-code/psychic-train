@@ -165,8 +165,10 @@ FamilySourceState = Literal["ok", "stale", "source-unavailable", "source-not-app
 
 
 class HeadlineFamily(BaseModel):
+    """One headline family's sources, columnar (AC-20: the block lists its source ids, as an evidence block does)."""
     family: ScreenEventFamily
-    sources: dict[str, FamilySourceState]       # each headline-lane source of the family -> its state
+    sources: list[str]                          # the family's headline-lane source ids, lane order
+    states: list[FamilySourceState]             # each of those sources' state, same order
     counted: bool                               # at least one source `ok` or `stale`; false: `null` in every row
 
 

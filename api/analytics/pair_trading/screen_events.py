@@ -89,7 +89,8 @@ def build_screen_events(snap: IndexSnapshot, status: StatusOverlay | None, start
         wanted = {s for ss in FAMILY_SOURCES.values() for s in ss}
         family_rows = timeline_wire.status_rows(snap, status, now, total=len(snap.universe.coins), wanted=wanted)
         state = {r["source_id"]: v1.SOURCE_STATE[r["state"]] for r in family_rows}
-        families = [HeadlineFamily(family=f, sources={s: state[s] for s in ss if s in state},
+        families = [HeadlineFamily(family=f, sources=[s for s in ss if s in state],
+                                   states=[state[s] for s in ss if s in state],
                                    counted=any(state.get(s) in COUNTED_STATES for s in ss))
                     for f, ss in FAMILY_SOURCES.items()]
         srcs = timeline_wire.status_rows(snap, status, now, total=len(snap.universe.coins),
@@ -107,7 +108,7 @@ def build_screen_events(snap: IndexSnapshot, status: StatusOverlay | None, start
                                         unlock_note=None if unlock is not None else _unlock_note(snap, cid,
                                                                                                curated_state)))
         supply_down = not snap.coverage.supply_ok
-        not_ok = sorted({st for f in families for st in f.sources.values() if st != "ok"}
+        not_ok = sorted({st for f in families for st in f.states if st != "ok"}
                         | ({"source-unavailable"} if supply_down else set()))
         word = ("unavailable" if supply_down and not counted.any() else "warning" if not_ok else "ok")
         health = chart_health_for_status(word, source="pair_trading_screen_events", as_of=_iso(now),

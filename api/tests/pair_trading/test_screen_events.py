@@ -102,8 +102,8 @@ def test_counts_equal_window_known_mask_and_tags(world):
     counted = {f: fam[f]["counted"] for f in FAMS}
     assert counted == {"exchange": True, "official": False, "news": True, "protocol": False,
                        "service-status": False}
-    assert fam["protocol"]["sources"] == {"github-releases": "source-unavailable",
-                                          "github-advisories": "source-unavailable"}
+    assert fam["protocol"]["sources"] == ["github-releases", "github-advisories"]
+    assert fam["protocol"]["states"] == ["source-unavailable", "source-unavailable"]
     lo, hi = w.ms("2026-11-20T00:00:00Z"), w.ms("2026-12-10T00:00:00Z")
     rows = by_coin(body)
     for cid in ("pepe", "shiba-inu"):

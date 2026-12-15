@@ -39,7 +39,15 @@ CONFORM = {
 # Panel-level summaries that read the state of the areas below them (Phase 07 evidence chart health; the Timetable
 # context tile's chart health, Slice 2).
 SUMMARY = (r"^/api/pair-trading/evidence\?\S* \$\.chart_health\.",
-           r"^/api/pair-trading/timeline/context\?\S* \$\.chart_health\.")
+           r"^/api/pair-trading/timeline/context\?\S* \$\.chart_health\.",
+           # PT-UI-2b1 (planner decision 15-12-26): cross-coin summaries over values that name their own sources
+           # (each row's prov, the status rows): the Screen and co-movement distributions, the Conditions
+           # cross-section, and the Screen events group's per-coin family counts and chart health, whose
+           # sources and their states the response's `families[]` blocks list.
+           r"^/api/pair-trading/screen(/co-movement)?\?\S* \$\.distribution\.",
+           r"^/api/pair-trading/conditions\?\S* \$\.cross_section\.",
+           r"^/api/pair-trading/screen/events\?\S* \$\.rows\[\d+\]\.headlines\.",
+           r"^/api/pair-trading/screen/events\?\S* \$\.chart_health\.")
 REF_KEYS = ("source_id", "fx_source_id", "publisher_id", "venue_id")
 
 

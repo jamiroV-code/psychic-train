@@ -79,7 +79,9 @@ export type FamilySourceState = "ok" | "stale" | "source-unavailable" | "source-
 
 export interface HeadlineFamily {
   family: ScreenEventFamily;
-  sources: Record<string, FamilySourceState>;
+  /** The family's headline-lane source ids; `states` is in the same order. */
+  sources: string[];
+  states: FamilySourceState[];
   counted: boolean;
 }
 
