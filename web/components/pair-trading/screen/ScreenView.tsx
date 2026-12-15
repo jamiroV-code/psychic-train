@@ -76,7 +76,7 @@ function Controls() {
   const tf = selection.tf ?? "1h";
   const anchor = selection.anchor ?? "month";
   return (
-    <div data-testid="pt-screen-controls" className="pt-controls">
+    <>
       <Group label="Interval">
         {INTERVALS.map((t) => (
           <SegButton key={t} on={tf === t} testId={`pt-tf-${t}`} onClick={() => update({ tf: t })}>{t}</SegButton>
@@ -89,22 +89,6 @@ function Controls() {
           </SegButton>
         ))}
       </Group>
-      <Group label="Last">
-        <input type="number" min={1} max={2000} value={bars} aria-label="Number of bars" data-testid="pt-anchor-bars-n"
-          onChange={(e) => setBars(e.target.value)} />
-        <SegButton on={anchor.startsWith("bars:")} testId="pt-anchor-bars"
-          onClick={() => { if (/^[1-9]\d{0,5}$/.test(bars)) update({ anchor: `bars:${bars}` }); }}>
-          bars
-        </SegButton>
-      </Group>
-      <Group label="Custom date and time (UTC)">
-        <input type="datetime-local" value={custom} aria-label="Custom date and time (UTC)"
-          data-testid="pt-anchor-custom-input" onChange={(e) => setCustom(e.target.value)} />
-        <SegButton on={/T/.test(anchor)} testId="pt-anchor-custom"
-          onClick={() => { if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(custom)) update({ anchor: `${custom}Z` }); }}>
-          Use
-        </SegButton>
-      </Group>
       <Group label="Mode">
         <SegButton on={selection.mode === "usd"} testId="pt-mode-usd" onClick={() => update({ mode: "usd" })}>
           US dollars
@@ -113,7 +97,28 @@ function Controls() {
           Relative to BTC
         </SegButton>
       </Group>
-    </div>
+      <details className="pt-more" data-testid="pt-anchor-more" open={anchor.startsWith("bars:") || /T/.test(anchor) || undefined}>
+        <summary>More</summary>
+        <div className="pt-more__body">
+          <Group label="Last">
+            <input type="number" min={1} max={2000} value={bars} aria-label="Number of bars" data-testid="pt-anchor-bars-n"
+              onChange={(e) => setBars(e.target.value)} />
+            <SegButton on={anchor.startsWith("bars:")} testId="pt-anchor-bars"
+              onClick={() => { if (/^[1-9]\d{0,5}$/.test(bars)) update({ anchor: `bars:${bars}` }); }}>
+              bars
+            </SegButton>
+          </Group>
+          <Group label="Custom date and time (UTC)">
+            <input type="datetime-local" value={custom} aria-label="Custom date and time (UTC)"
+              data-testid="pt-anchor-custom-input" onChange={(e) => setCustom(e.target.value)} />
+            <SegButton on={/T/.test(anchor)} testId="pt-anchor-custom"
+              onClick={() => { if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(custom)) update({ anchor: `${custom}Z` }); }}>
+              Use
+            </SegButton>
+          </Group>
+        </div>
+      </details>
+    </>
   );
 }
 
@@ -164,7 +169,30 @@ function Lists({ data }: { data: ScreenResponse }) {
   );
 }
 
-/** The Screen view above the coin list (owner mockup 2026-11-21). The web app computes nothing. */
+/** The view's facts below the chart (PT-UI-2b2 D-P2b2-5): one muted line (the resolved anchor and the counts) and a
+ *  "Details" disclosure with the header, source, coverage and span lines and the per-coin lists. */
+function Below({ data, hidden }: { data: ScreenResponse; hidden: ReadonlySet<string> }) {
+  return (
+    <>
+      <p className="pt-meta pt-screen-summary">
+        <span data-testid="pt-anchor-resolved">
+          = {fmtUtc(data.anchor_resolved.instant)}
+          {data.anchor_resolved.rounded && ` (${data.anchor_resolved.requested} rounded up to the next ${data.tf} bar)`}
+        </span>
+        {" · "}
+        <span data-testid="pt-counts">{countsLine(data, hidden)}</span>
+      </p>
+      <details className="pt-meta pt-screen-details" data-testid="pt-screen-details">
+        <summary>Details</summary>
+        <Header data={data} />
+        <Lists data={data} />
+      </details>
+    </>
+  );
+}
+
+/** The Screen view above the coin list (owner mockup 2026-11-21): one deck line (chart tabs, interval, anchor, mode,
+ *  "More"), the chart, then the facts below it, so the chart starts within UI-59's budget. Computes nothing. */
 export function ScreenView() {
   const universe = useUniverse();
   const { selection, update } = usePairSelection(universe.symbols);
@@ -172,37 +200,33 @@ export function ScreenView() {
   if (!screen) return null;
   const { data, error, failedAt, loading, hidden, reload } = screen;
   const legs = { long: selection.long, short: selection.short };
-  const tabs = (
-    <div role="tablist" aria-label="Chart" data-testid="pt-chart-tabs" className="pt-tabs">
-      <SegButton role="tab" on={selection.chart === "returns"} testId="pt-tab-returns" onClick={() => update({ chart: "returns" })}>
-        Returns since anchor
-      </SegButton>
-      <SegButton role="tab" on={selection.chart === "co-movement"} testId="pt-tab-co-movement"
-        onClick={() => update({ chart: "co-movement" })}>
-        Co-movement with BTC
-      </SegButton>
+  const returns = selection.chart !== "co-movement";
+  const deck = (
+    <div data-testid="pt-screen-controls" className="pt-controls pt-deck">
+      <div role="tablist" aria-label="Chart" data-testid="pt-chart-tabs" className="pt-tabs">
+        <SegButton role="tab" on={selection.chart === "returns"} testId="pt-tab-returns" onClick={() => update({ chart: "returns" })}>
+          Returns since anchor
+        </SegButton>
+        <SegButton role="tab" on={selection.chart === "co-movement"} testId="pt-tab-co-movement"
+          onClick={() => update({ chart: "co-movement" })}>
+          Co-movement with BTC
+        </SegButton>
+      </div>
+      {returns && <Controls />}
     </div>
   );
-  if (selection.chart === "co-movement") {
+  if (!returns) {
     return (
       <section aria-label="Screen" data-testid="pt-screen" className="pt-screen-view">
-        {data && <Header data={data} />}
-        {tabs}
+        {deck}
         <CoMoveView />
+        {data && <Below data={data} hidden={hidden} />}
       </section>
     );
   }
   return (
     <section aria-label="Screen" data-testid="pt-screen" className="pt-screen-view">
-      {data && <Header data={data} />}
-      {tabs}
-      <Controls />
-      {data && (
-        <p data-testid="pt-anchor-resolved" className="pt-meta">
-          = {fmtUtc(data.anchor_resolved.instant)}
-          {data.anchor_resolved.rounded && ` (${data.anchor_resolved.requested} rounded up to the next ${data.tf} bar)`}
-        </p>
-      )}
+      {deck}
       {error && (serverWords(error) ? (
         <BlockRefused words={serverWords(error)!} at={failedAt ?? Date.now()} shownLoadedAt={data?.generated_at ?? null}
                       testId="pt-screen-error" />
@@ -213,7 +237,6 @@ export function ScreenView() {
       {!data && !error && (loading ? <BlockLoading block="The chart" testId="pt-screen-loading" /> : <p className="pt-meta">No chart.</p>)}
       {data && (
         <>
-          <p data-testid="pt-counts" className="pt-meta">{countsLine(data, hidden)}</p>
           <div className="analytic-plot pt-plot">
             <ScreenChart data={data} series={toSeries(data, legs, hidden)} legs={legs} hidden={hidden} />
             <p data-testid="pt-legend" className="pt-meta">
@@ -223,7 +246,7 @@ export function ScreenView() {
             </p>
             <p data-testid="pt-caption" className="pt-meta">{captionFor(data.mode, data.tf)}</p>
           </div>
-          <Lists data={data} />
+          <Below data={data} hidden={hidden} />
         </>
       )}
     </section>

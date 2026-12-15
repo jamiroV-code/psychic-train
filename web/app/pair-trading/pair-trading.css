@@ -2116,3 +2116,40 @@
   margin: 0;
   padding-left: 16px;
 }
+
+/* Screen deck (PT-UI-2b2 D-P2b2-5, UI-59): the chart tabs and the controls on one compact line; "Last n bars" and the
+   custom anchor behind "More"; the view's facts below the chart. */
+.pt-deck {
+  gap: var(--sp-1) var(--sp-4);
+  margin: 0 0 var(--sp-1);
+}
+.pt-deck .pt-tabs {
+  margin: 0;
+  gap: var(--sp-4);
+  border-bottom: 0;
+}
+.app-main .pt-section .pt-deck .pt-tabs button.pt-tab.pt-tab {
+  min-height: 32px;
+  padding: 4px 0;
+  font-size: var(--fs-sm);
+}
+.pt-more > summary {
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.pt-more[open] > .pt-more__body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  margin-top: var(--sp-1);
+}
+.pt-screen-view .pt-plot {
+  margin-top: 0;
+}
+.pt-screen-summary {
+  margin: var(--sp-1) 0;
+}
+.pt-screen-details > summary {
+  cursor: pointer;
+}

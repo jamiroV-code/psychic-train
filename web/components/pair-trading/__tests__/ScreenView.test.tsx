@@ -118,6 +118,28 @@ describe("ScreenView", () => {
     expect(document.querySelector("[data-testid^=pt-headline]")).toBeNull();
   });
 
+  it("one deck line above the chart; the facts and lists below it; bars and custom behind More (D-P2b2-5)", async () => {
+    renderScreen(() => Promise.resolve(base()));
+    await screen.findByTestId("pt-counts");
+    const before = (a: string, b: string) =>
+      (screen.getByTestId(a).compareDocumentPosition(screen.getByTestId(b)) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    const deck = screen.getByTestId("pt-screen-controls");
+    expect(within(deck).getByTestId("pt-chart-tabs")).toBeInTheDocument();
+    expect(within(deck).getByTestId("pt-tf-1h")).toBeInTheDocument();
+    for (const id of ["pt-chart-tabs", "pt-screen-controls"]) expect(before(id, "pt-chart-host")).toBe(true);
+    for (const id of ["pt-anchor-resolved", "pt-counts", "pt-screen-header", "pt-data-span", "pt-own-start-list",
+      "pt-unavailable-list", "pt-coin-table", "pt-narr-filter", "pt-col-groups"]) {
+      expect(before("pt-chart-host", id)).toBe(true);
+    }
+    const details = screen.getByTestId("pt-screen-details");
+    expect(details.hasAttribute("open")).toBe(false);
+    expect(within(details).getByTestId("pt-screen-header")).toBeInTheDocument();
+    const more = screen.getByTestId("pt-anchor-more");
+    expect(more.hasAttribute("open")).toBe(false);
+    expect(within(more).getByTestId("pt-anchor-bars-n")).toBeInTheDocument();
+    expect(within(more).getByTestId("pt-anchor-custom-input")).toBeInTheDocument();
+  });
+
   it("a control writes the URL; a stale narrative id is not sent", async () => {
     nav.query = "narr=memecoins,gone";
     const fetch = vi.fn((_q: ScreenQuery) => Promise.resolve(base()));
