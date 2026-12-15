@@ -31,6 +31,7 @@ _COUNT_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*([KMBkmb])?\s*$")
 _FWD_POST_RE = re.compile(r"^/([A-Za-z][A-Za-z0-9_]{3,31})/(\d+)/?$")
 _DATA_POST_RE = re.compile(r"^([A-Za-z0-9_]+)/(\d+)$")
 _TG_HOSTS = frozenset({"t.me", "www.t.me", "telegram.me", "www.telegram.me"})
+_VOID_TAGS = frozenset({"br", "img", "meta", "link", "hr", "input", "source", "wbr"})
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,7 @@ class Msg:
     link: str | None = field(repr=False)
     forwarded_from: str | None = None
     service: bool = False
+    is_forward: bool = False
 
 
 @dataclass(frozen=True)
@@ -139,7 +141,20 @@ class _TgHTMLParser(HTMLParser):
         self._fwd_depth = -1
         self._skip_emoji_depth = -1
 
+    def handle_startendtag(self, tag: str, attrs_list: list[tuple[str, str | None]]) -> None:
+        if tag.lower() in _VOID_TAGS:
+            if tag.lower() == "br" and self._msg is not None and self._text_depth >= 0:
+                self._msg["text_parts"].append(" ")  # type: ignore[union-attr]
+            return
+        self.handle_starttag(tag, attrs_list)
+        self.handle_endtag(tag)
+
     def handle_starttag(self, tag: str, attrs_list: list[tuple[str, str | None]]) -> None:
+        tlow = tag.lower()
+        if tlow in _VOID_TAGS:
+            if tlow == "br" and self._msg is not None and self._text_depth >= 0:
+                self._msg["text_parts"].append(" ")  # type: ignore[union-attr]
+            return
         self._depth += 1
         attrs = {k: (v or "") for k, v in attrs_list}
         tokens = set(attrs.get("class", "").split())
@@ -165,6 +180,7 @@ class _TgHTMLParser(HTMLParser):
                 "preview_link": None,
                 "first_ext_link": None,
                 "forwarded_from": None,
+                "is_forward": False,
             }
             self._msg_depth = self._depth
             return
@@ -194,10 +210,12 @@ class _TgHTMLParser(HTMLParser):
 
         if self._fwd_depth < 0 and c["forwarded_from"] in tokens:
             self._fwd_depth = self._depth
+            self._msg["is_forward"] = True
 
         if tag == "a":
             href = attrs.get("href")
             if self._fwd_depth >= 0 or c["forwarded_from_name"] in tokens:
+                self._msg["is_forward"] = True
                 handle = _extract_forward_handle(href)
                 if handle is not None and self._msg["forwarded_from"] is None:
                     self._msg["forwarded_from"] = handle
@@ -306,6 +324,7 @@ def parse_page(
                 link=None if raw["service"] else (str(link) if link else None),
                 forwarded_from=raw["forwarded_from"],  # type: ignore[arg-type]
                 service=bool(raw["service"]),
+                is_forward=bool(raw["is_forward"]),
             )
         )
 

@@ -10,13 +10,15 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from api.data.attention import density, http_retry, news_parse, source_halt
+from api.data.attention import density, http_retry, llm_onboarding_overlay as ov, news_parse, source_halt
 from api.data.attention.ledger_pacer import LedgerPacer, LedgerRefused
 from api.data.attention.perp_fetch import SourceStopped
 from api.data.pair_trading import sources
 
 USER_AGENT = "my-site-news-feeds/1.0 (+https://github.com/jamiroV-code/psychic-train)"
 FEED_MAX_BYTES = 4_000_000
+FORUM_MAX_BYTES = 2_000_000
+HN_MAX_BYTES = 2_000_000
 DISCOURSE_PAGE_CAP = 2
 HN_WINDOW_CAP = 8
 HN_HITS_PER_PAGE = 1000
@@ -143,15 +145,14 @@ def _moved_target(location: str | None) -> str | None:
     p = urlsplit(location.strip())
     if p.scheme.lower() != "https" or not p.hostname:
         return None
-    return f"{p.hostname.lower()}{p.path or '/'}"
+    query = f"?{p.query}" if p.query else ""
+    return f"{p.hostname.lower()}{p.path or '/'}{query}"
 
 
 def _entry_host_ok(entry: Mapping[str, object], url: str) -> bool:
     host = (urlsplit(url).hostname or "").lower()
     terms_host = str(entry.get("terms_host") or "").strip().lower()
-    if not host or not terms_host:
-        return False
-    return host == terms_host
+    return ov._host_matches_terms(host, terms_host)
 
 
 def fetch_feed(
@@ -180,7 +181,7 @@ def fetch_feed(
 
         marker = entry_marker_name(entry_id)
         if source_halt.is_halted(marker, now_dt)[0]:
-            return FeedRead("not-reached", ())
+            return FeedRead("blocked", ())
 
         _check_deadline(deadline, monotonic)
         pacer = FeedPacer(FEED_LEDGER_KEY, weight=1, caller="news_gov", timeout_s=60.0, clock=clock)
@@ -212,7 +213,7 @@ def fetch_feed(
             return FeedRead("gone", ())
         if resp.status_code in (403, 418, 429):
             source_halt.halt(marker, now_dt, reason=f"http_{resp.status_code}")
-            return FeedRead("not-reached", ())
+            return FeedRead("blocked", ())
         if resp.status_code != 200:
             return FeedRead("failed", ())
 
@@ -245,6 +246,7 @@ def fetch_forum(
     deadline: float | None = None,
     monotonic: Callable[[], float] | None = None,
     page_cap: int = DISCOURSE_PAGE_CAP,
+    max_bytes: int = FORUM_MAX_BYTES,
 ) -> ForumRead:
     """Fetch Discourse `/latest.json` pages for one approved forum entry."""
     now_dt = now or datetime.now(timezone.utc)
@@ -260,9 +262,10 @@ def fetch_forum(
 
         marker = entry_marker_name(forum_id)
         if source_halt.is_halted(marker, now_dt)[0]:
-            return ForumRead("not-reached", ())
+            return ForumRead("blocked", ())
 
         pacer = FeedPacer(FORUM_LEDGER_KEY, weight=1, caller="news_gov", timeout_s=60.0, clock=clock)
+        bounded = BoundedClient(gated, max_bytes=max_bytes)
         day_start, day_end = density.window(day)
         seen_ids: set[int] = set()
         day_topics: list[news_parse.ForumTopic] = []
@@ -272,7 +275,7 @@ def fetch_forum(
             url = f"{base_url}/latest.json" if page_num == 0 else f"{base_url}/latest.json?page={page_num}"
             try:
                 resp = http_retry.get_with_retry(
-                    gated,
+                    bounded,  # type: ignore[arg-type]
                     url,
                     sleep=sleep,
                     retries=1,
@@ -285,7 +288,7 @@ def fetch_forum(
                 )
             except LedgerRefused as exc:
                 raise SourceStopped("budget") from exc
-            except httpx.HTTPError:
+            except (OversizedBodyError, httpx.HTTPError):
                 return ForumRead("failed", ())
 
             if resp.status_code in (301, 308):
@@ -295,7 +298,7 @@ def fetch_forum(
                 return ForumRead("gone", ())
             if resp.status_code in (403, 418, 429):
                 source_halt.halt(marker, now_dt, reason=f"http_{resp.status_code}")
-                return ForumRead("failed", ())
+                return ForumRead("blocked", ())
             if resp.status_code != 200:
                 return ForumRead("not-reached" if page_num > 0 else "failed", ())
 
@@ -338,6 +341,7 @@ def fetch_hn(
     deadline: float | None = None,
     monotonic: Callable[[], float] | None = None,
     window_cap: int = HN_WINDOW_CAP,
+    max_bytes: int = HN_MAX_BYTES,
 ) -> HnRead:
     """Fetch one closed UTC day of Hacker News stories via Algolia half-open window bisection."""
     now_dt = now or datetime.now(timezone.utc)
@@ -351,6 +355,7 @@ def fetch_hn(
             return HnRead("not-reached", (), 0)
 
         pacer = LedgerPacer(HN_LEDGER_KEY, weight=1, caller="news_gov", timeout_s=60.0, clock=clock)
+        bounded = BoundedClient(gated, max_bytes=max_bytes)
         day_start_dt, day_end_dt = density.window(day)
         start_ts = int(day_start_dt.timestamp())
         end_ts = int(day_end_dt.timestamp())
@@ -366,7 +371,7 @@ def fetch_hn(
             _check_deadline(deadline, monotonic)
             try:
                 resp = http_retry.get_with_retry(
-                    gated,
+                    bounded,  # type: ignore[arg-type]
                     HN_URL,
                     sleep=sleep,
                     retries=1,
@@ -380,7 +385,7 @@ def fetch_hn(
                 )
             except LedgerRefused:
                 return HnRead("not-reached", (), windows_used)
-            except httpx.HTTPError:
+            except (OversizedBodyError, httpx.HTTPError):
                 return HnRead("failed", (), windows_used)
 
             windows_used += 1

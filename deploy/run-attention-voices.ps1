@@ -69,7 +69,7 @@ if ($DryRun) {
 function Invoke-VoiceStep {
     param(
         [Parameter(Mandatory = $true)][string]$Name,
-        [Parameter(Mandatory = $true)][string[]]$Args
+        [Parameter(Mandatory = $true)][string[]]$UvArgs
     )
     New-Item -ItemType Directory -Force -Path $stepLogDir | Out-Null
     $stepLog = Join-Path $stepLogDir "$Name.log"
@@ -79,7 +79,7 @@ function Invoke-VoiceStep {
         $prevEap = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
         try {
-            $output = & $config.UvPath @Args 2>&1
+            $output = & $config.UvPath @UvArgs 2>&1
             $code = $LASTEXITCODE
         } finally {
             $ErrorActionPreference = $prevEap
@@ -137,7 +137,7 @@ try {
             Write-MySiteLog "$($s.Name): skipped: disabled by owner (gate rc=$gateRc)"
             continue
         }
-        Invoke-VoiceStep -Name $s.Name -Args $s.Args | Out-Null
+        Invoke-VoiceStep -Name $s.Name -UvArgs $s.Args | Out-Null
     }
 } finally {
     if ($null -ne $lockStream) {

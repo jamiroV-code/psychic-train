@@ -640,3 +640,80 @@ def test_a_candidate_is_not_proposed_when_every_default_kind_is_full(tmp_path, m
     c, reqs = counted_client(lambda req: httpx.Response(200, text="", headers={"Content-Type": "text/html"}))
     assert voice_lists.maybe_propose_candidates("telegram_channels", DAY, NOW, client=c, sleep=clock.sleep, clock=clock) == "none"
     assert reqs == []
+
+
+def test_discourse_moved_to_latest_json_strips_path_for_update_url():
+    entries = {
+        "feed-a": _news_entry("rss", host="a.example.com", canary=True),
+        "feed-b": _news_entry("rss", host="b.example.com", canary=True),
+        "forum-c": {
+            "label": "Forum C", "kind": "discourse", "niche": "governance forum",
+            "url": "https://c.example.com/", "terms_host": "c.example.com", "origin": "forum",
+            "proposal_id": "nf-1", "decided_at": "2026-12-15T00:00:00+00:00",
+        },
+    }
+    write_lists(news={"schema": ov.SCHEMAS[ov.NEWS_SOURCES], "entries": entries})
+    for off in range(3):
+        _write_comp(
+            "news_gov",
+            DAY - timedelta(days=off),
+            {"feed-a": "reached", "feed-b": "reached", "forum-c": "moved"},
+            moved_to={"forum-c": "sub.c.example.com/latest.json?no_definitions=true"},
+        )
+    # Removals must skip forum-c since it qualifies for update-url (C-3)
+    st_ok = {f"feed-{i}": "reached" for i in range(5)}
+    st_ok["forum-c"] = "moved"
+    assert voice_lists.maybe_propose_removals(
+        "news", "news_gov", DAY, NOW, canary_ok=True, states=st_ok
+    ) == "none"
+    # Updates strips /latest.json and query -> https://sub.c.example.com/ (C-2)
+    assert voice_lists.maybe_propose_updates("news_gov", DAY, NOW) == "sent"
+    recs = [r for r in st.all_records() if r["kind"] == "feed-list"]
+    assert len(recs) == 1
+    assert recs[0]["proposal"]["update"]["forum-c"]["new_url"] == "https://sub.c.example.com/"
+
+
+@pytest.mark.parametrize("mode", ["off", "shadow"])
+def test_auto_proposals_require_live_bot_mode(monkeypatch, mode):
+    from types import SimpleNamespace
+    monkeypatch.setattr(llm_onboarding_settings, "current", lambda: (SimpleNamespace(mode=mode), False))
+    entries = {f"chan_{i:02d}": _tg_entry(canary=(i < 2)) for i in range(10)}
+    write_lists(telegram={"schema": ov.SCHEMAS[ov.TELEGRAM_CHANNELS], "entries": entries})
+    for off in range(3):
+        _write_comp("telegram_channels", DAY - timedelta(days=off), {f"chan_{i:02d}": ("gone" if i == 9 else "reached") for i in range(10)})
+    assert voice_lists.maybe_propose_removals("telegram", "telegram_channels", DAY, NOW, canary_ok=True, states={"chan_09": "gone"}) == "none"
+    assert voice_lists.maybe_propose_updates("news_gov", DAY, NOW) == "none"
+    assert voice_lists.maybe_propose_candidates("telegram_channels", DAY, NOW) == "none"
+    assert st.all_records() == []
+
+
+def test_dead_canary_returns_canary_dead():
+    entries = {f"chan_{i:02d}": _tg_entry(canary=(i < 2)) for i in range(10)}
+    write_lists(telegram={"schema": ov.SCHEMAS[ov.TELEGRAM_CHANNELS], "entries": entries})
+    for off in range(3):
+        _write_comp("telegram_channels", DAY - timedelta(days=off), {f"chan_{i:02d}": ("gone" if i == 0 else "reached") for i in range(10)})
+    st_ok = {f"chan_{i:02d}": ("gone" if i == 0 else "reached") for i in range(10)}
+    assert voice_lists.maybe_propose_removals("telegram", "telegram_channels", DAY, NOW, canary_ok=True, states=st_ok) == "canary-dead"
+
+
+def test_canary_count_error_maps_to_canary_reason_code():
+    err = voice_lists._map_overlay_error(ValueError("llm overlay: news sources must have 2 to 3 rss canaries"))
+    assert err.reason_code == "canary"
+
+
+def test_candidate_probes_are_capped_per_run(tmp_path, monkeypatch):
+    import httpx
+    from api.tests.p1b_support import FakeClock, approve_rows, counted_client
+    approve_rows(tmp_path, monkeypatch, ["telegram-preview"])
+    write_lists(
+        telegram={
+            "schema": ov.SCHEMAS[ov.TELEGRAM_CHANNELS],
+            "entries": {"chan_a": _tg_entry(canary=True), "chan_b": _tg_entry(canary=True)},
+        }
+    )
+    handles = [f"cand_{i}" for i in range(6)]
+    voice_commit.record_forwards("telegram_channels", DAY, {"c1": handles, "c2": handles, "c3": handles})
+    clock = FakeClock()
+    c, reqs = counted_client(lambda req: httpx.Response(404))
+    assert voice_lists.maybe_propose_candidates("telegram_channels", DAY, NOW, client=c, sleep=clock.sleep, clock=clock) == "none"
+    assert len(reqs) == voice_lists.MAX_CANDIDATE_PROBES_PER_RUN

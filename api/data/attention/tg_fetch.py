@@ -11,6 +11,7 @@ import httpx
 
 from api.data.attention import density, http_retry, source_halt, tg_parse
 from api.data.attention.ledger_pacer import LedgerPacer, LedgerRefused
+from api.data.attention.news_fetch import BoundedClient, OversizedBodyError
 from api.data.attention.perp_fetch import SourceStopped
 from api.data.pair_trading import sources
 
@@ -58,10 +59,12 @@ def _fetch_one_page(
     pacer: LedgerPacer,
     sleep: Callable[[float], None],
     now: datetime,
+    max_bytes: int = tg_parse.TG_MAX_BYTES,
 ) -> httpx.Response | None:
+    bounded = BoundedClient(gated, max_bytes=max_bytes)
     try:
         resp = http_retry.get_with_retry(
-            gated,
+            bounded,  # type: ignore[arg-type]
             url,
             sleep=sleep,
             retries=1,
@@ -74,7 +77,7 @@ def _fetch_one_page(
         )
     except LedgerRefused as exc:
         raise SourceStopped("budget") from exc
-    except httpx.HTTPError:
+    except (OversizedBodyError, httpx.HTTPError):
         return None
     finally:
         gated.cookies.clear()
@@ -101,6 +104,7 @@ def read_channel(
     deadline: float | None = None,
     monotonic: Callable[[], float] | None = None,
     page_cap: int = TELEGRAM_PAGE_CAP,
+    max_bytes: int = tg_parse.TG_MAX_BYTES,
 ) -> ChannelRead:
     """Read a public Telegram channel preview backwards until `day` start is reached or exhausted."""
     now_dt = now or datetime.now(timezone.utc)
@@ -121,7 +125,7 @@ def read_channel(
         for _ in range(page_cap):
             _check_deadline(deadline, monotonic)
             url = first_url if before_id is None else f"{first_url}?before={before_id}"
-            resp = _fetch_one_page(gated, url, pacer=pacer, sleep=sleep, now=now_dt)
+            resp = _fetch_one_page(gated, url, pacer=pacer, sleep=sleep, now=now_dt, max_bytes=max_bytes)
             pages += 1
             if resp is None:
                 return ChannelRead("failed", pages, (), ())
@@ -152,8 +156,9 @@ def read_channel(
                 seen_ids.add(m.id)
                 if m.service:
                     continue
-                if m.forwarded_from is not None:
-                    forwards.add(m.forwarded_from)
+                if m.is_forward or m.forwarded_from is not None:
+                    if m.forwarded_from is not None:
+                        forwards.add(m.forwarded_from)
                     continue
                 day_msgs.append(m)
 

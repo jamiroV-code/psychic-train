@@ -26,7 +26,7 @@ COMPLETENESS_KEYS: frozenset[str] = frozenset({
     "late",
     "retry",
 })
-BAD_STATES: frozenset[str] = frozenset({"gone", "moved", "shallow", "failed", "capped"})
+BAD_STATES: frozenset[str] = frozenset({"gone", "moved", "shallow", "failed", "capped", "drift", "empty", "blocked"})
 MAX_FORWARD_HANDLES = 200
 FORWARD_RETENTION_DAYS = 14
 _HANDLE_RE = re.compile(r"^[a-z][a-z0-9_]{3,31}$")

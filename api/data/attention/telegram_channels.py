@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from datetime import date, datetime, timedelta, timezone
+import logging
 import time
 
 import httpx
@@ -50,6 +51,9 @@ def _map_stopped(reason: str) -> str:
     return "budget"
 
 
+_LOGGER = logging.getLogger(__name__)
+
+
 def _notify_below_bar(notifier: TelegramNotifier | None, now_dt: datetime) -> None:
     try:
         n = notifier or TelegramNotifier(SupervisorStore(), hysteresis_threshold=1)
@@ -61,8 +65,8 @@ def _notify_below_bar(notifier: TelegramNotifier | None, now_dt: datetime) -> No
             repeat_after_seconds=604800,
             now_utc=now_dt,
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        _LOGGER.warning("below-bar note failed: %s", type(exc).__name__)
 
 
 def run(
@@ -138,7 +142,7 @@ def run(
     canary_ok = False
     states: dict[str, str] = {}
 
-    # 1. Canaries first
+    # 1. Canaries first (double-read intentionally: canary checks views class before full channel sweep)
     for ch in canaries:
         try:
             c_state = tg_fetch.read_canary(
@@ -268,10 +272,9 @@ def run(
                 if dv is None and not voice_day.zero_ok(canary_ok, cov_ok, med):
                     continue
                 row = voice_commit.build_row(day, dv, "telegram_preview", (reached, listed_effective))
-                web_evidence.commit_points(
+                written += web_evidence.commit_points(
                     STORE_TELEGRAM, sym, [row], now=now_dt, method="telegram-preview-day", positive=False
                 )
-                written += 1
             day_written = True
 
     voice_commit.write_completeness(

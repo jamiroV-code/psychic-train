@@ -23,7 +23,7 @@ _ATOM_NS = "http://www.w3.org/2005/Atom"
 _CONTENT_NS = "http://purl.org/rss/1.0/modules/content/"
 _DC_NS = "http://purl.org/dc/elements/1.1/"
 _ALLOWED_ENCODINGS = frozenset({"utf-8", "us-ascii", "iso-8859-1"})
-_XML_DECL_RE = re.compile(rb"^\s*<\?xml\b([^?]*)\?>", re.IGNORECASE)
+_XML_DECL_RE = re.compile(rb"\s*<\?xml\b([^?]*)\?>", re.IGNORECASE)
 _ENC_ATTR_RE = re.compile(rb"""encoding\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
 
 

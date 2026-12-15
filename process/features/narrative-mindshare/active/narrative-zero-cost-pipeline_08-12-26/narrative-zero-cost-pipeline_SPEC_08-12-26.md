@@ -673,7 +673,6 @@ The highest of RESEARCH R11, with the owner-visible effect:
   - Criteria rewritten with reference values (golden vectors) and concrete limits; scenarios now name the existing tests they extend; Hybrid and Agent-Probe scenarios carry their reasons.
   - Open questions grew from 11 to 17, each with options, consequences and a recommendation; Q12 to Q15 are new, Q3b and Q3c split out of Q3.
   - Added: Owner Decisions (standing), Decisions Handed To PLAN (PL-1 to PL-15), source table, budgets and schedule, failure modes, calibration protocol, dated timeline.
-- **v2.3 (15-12-26) amendment A-P1b-1**: (a) Coverage rule updated to 90% of effective listed channels/feeds (`reached * 10 >= listed_effective * 9`), open removal cards leave denominator, >20% suspended or start after 06:30 UTC skips, trailing 28-day median < 5 or no-history; (b) Voice independence closed kind set and exclusion of official project/exchange channels (at most 5 news-wire).
 - **v2.1 (08-12-26, evening)**, folding in slice C of the owner's follow-up directive (B17):
   - Owner Decisions: the mandate, the three slices, the point-in-time record from slice B, the weekly calibration run, and the parts of the directive that confirm existing requirements.
   - Q13's recommendation changes from a pull request to Telegram approval with a PC-local versioned weights file (mandate); Q9 reworded; notes on Q6 (Arctic Shift and D-32), Q7 (anchor batching), Q8 (named buckets), Q10 (later list changes in Telegram), Q12 (Monid and keyed slots) and Q14 (winsorised mean and median).
@@ -685,6 +684,7 @@ The highest of RESEARCH R11, with the owner-visible effect:
   - The owner's quality guardrails recorded: G-UI for the P3 to P5 pages (checked against main 8b406b9) and G-GV for the golden vectors and pre-merge gates; both added to Constraints.
   - Text that waited on an answer now states it: the night-slot line in the daily pipeline, the keys constraint (Q12), In Scope (Q3b, Q6), PL-2 (Q12), PL-13 (not needed under Q6 A) and PL-14 (G-UI). D-31 notes slice B's rolling probation.
   - No acceptance criterion was added or removed (still 20).
+- **v2.3 (15-12-26) amendment A-P1b-1**: (a) Coverage rule updated to 90% of effective listed channels/feeds (`reached * 10 >= listed_effective * 9`), open removal cards leave denominator, >20% suspended or start after 06:30 UTC skips, trailing 28-day median < 5 or no-history; (b) Voice independence closed kind set and exclusion of official project/exchange channels (at most 5 news-wire).
 
 ### B17. Follow-up directive delta (08-12-26)
 
