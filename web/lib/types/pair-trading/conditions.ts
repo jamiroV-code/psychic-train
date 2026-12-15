@@ -1,6 +1,7 @@
 // Mirror of api/models/pair_trading/conditions.py (Phase 08): dated market-condition numbers and CoinGecko
 // figures. No field names a market state, judges a value or proposes a timeframe.
 import type { BarInterval, SourceStatus, Sourced } from "@/lib/types/pair-trading/common";
+import type { Distribution } from "@/lib/types/pair-trading/screen";
 import type { ChartHealth } from "@/lib/types/screener";
 
 export interface ConditionsWindow {
@@ -61,6 +62,16 @@ export interface ConditionsParameters {
   btc_intervals: BarInterval[];
 }
 
+/** PT-UI-2b1 D-P2b-4: per-coin inputs of the served cross-coin numbers, universe order, null where not `ok`. */
+export interface ConditionsCrossSection {
+  window: ConditionsWindow;
+  coin_ids: string[];
+  return_pct: (number | null)[];
+  relative_volume: (number | null)[];
+  volatility: (number | null)[];
+  distribution: Record<string, Distribution>;
+}
+
 export interface ConditionsResponse {
   tf: BarInterval;
   btc_vs_average: BtcAverage[];
@@ -75,6 +86,7 @@ export interface ConditionsResponse {
   generated_at: string;
   sources: SourceStatus[];
   chart_health?: ChartHealth | null;
+  cross_section?: ConditionsCrossSection | null;
 }
 
 export interface MarketShare {

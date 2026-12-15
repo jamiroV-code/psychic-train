@@ -1,5 +1,6 @@
 // Mirror of the co-movement models in api/models/pair_trading/screen.py (Phase 03; contracts REF 17.4).
 import type { Coverage, Sourced, SourceStatus, ValueState } from "@/lib/types/pair-trading/common";
+import type { Distribution } from "@/lib/types/pair-trading/screen";
 
 export interface CorrValue {
   r: number;
@@ -49,6 +50,8 @@ export interface CoMoveResponse {
   coverage: Coverage;
   history_times: string[];
   universe_as_of: string | null;
+  /** PT-UI-2b1 D-P2b-3: one key per numeric column (`corr_with_leg` only with a leg). */
+  distribution?: Record<string, Distribution>;
 }
 
 export interface CoMoveGridCell {
