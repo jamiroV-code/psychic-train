@@ -202,9 +202,9 @@ git diff --check origin/main
 | PLAN | done 14-12-26 | this file |
 | PVL | done 14-12-26 | section "PVL" |
 | Owner decisions D-P2-1 to D-P2-11 | done 14-12-26: D-P2-1 by card (22:38 UTC); D-P2-2 to D-P2-11 by review `feedback6.md` (22:59 UTC), conditions applied, D-P2-7 modified | planner thread |
-| Step 0 | not started | |
-| Steps 1 to 9 | not started | |
-| EVL and review | not started | |
+| Step 0 | done 14/15-12-26: R2, R3, R6, R7 recorded; R1 taken from the PLAN's cloud list; R4, R5 not measured (memory) | report headings 6, 7 |
+| Steps 1 to 9 | built 15-12-26, draft PR; stopped at review on B-1 (UI-59) and B-2 (AC-20 vs D-P2-7) | report headings 2, 9 |
+| EVL and review | not started; full E2E not run locally (memory under 1.5 GB) | report heading 7 |
 | Owner preview | not started | |
 | Merge and live check | not started | |
 
@@ -212,6 +212,13 @@ git diff --check origin/main
 
 | Step | Command | Result | Commit |
 |---|---|---|---|
+| 4a | `pytest test_section_headline_count.py` | 7 passed | `5dbc7d44` |
+| 1-8 | `pnpm exec tsc --noEmit`; `pnpm test` | no error; 129 files, 1,278 passed | `064051e3` |
+| exit | `pytest api/tests/tooling_guards` | 202 passed | `5dbc7d44` |
+| exit | `pytest api/tests/pair_trading -k "section or headline"` | 440 passed, 3 failed (router field set fixed; B-2 x2) | `26fe4daa` |
+| exit | `pnpm build:islands` | built; no island file changed | `26fe4daa` |
+| 9 | E2E D-P2-11 files; then `pair-trading-section.spec.ts -g "PT-UI-2a"` | 56 passed / 3 failed (2 R1 baseline, 1 fixed); 8 passed / 1 failed (UI-59, B-1) | `064051e3`; report commit |
+| exit | `git diff` gates (api list, P2a-1 list, timeline list, `--check`) | as expected, no output | `26fe4daa` |
 
 ## Handoffs to later slices
 
