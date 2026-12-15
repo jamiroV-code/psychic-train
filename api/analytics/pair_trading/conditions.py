@@ -31,14 +31,15 @@ import numpy as np
 import pandas as pd
 
 from api.analytics.pair_trading import anchors
+from api.analytics.pair_trading.distribution import distribution
 from api.analytics.pair_trading.screen import BTC_SERIES, cached
 from api.data import cache
 from api.data.pair_trading import bar_store, identity, sources
 from api.data.pair_trading import universe as universe_data
 from api.models.pair_trading.common import CARRIES_VALUE, Provenance, Sourced
-from api.models.pair_trading.conditions import (BtcAverage, CoinCounts, ConditionsParameters, ConditionsResponse,
-                                                ConditionsWindow, CrossCoinNumber, ShareAboveAverage,
-                                                WithMedianNumber)
+from api.models.pair_trading.conditions import (BtcAverage, CoinCounts, ConditionsCrossSection, ConditionsParameters,
+                                                ConditionsResponse, ConditionsWindow, CrossCoinNumber,
+                                                ShareAboveAverage, WithMedianNumber)
 
 LENGTH = 200
 WINDOW = 30
@@ -391,7 +392,8 @@ def _compute(tf: str, pu: universe_data.PairUniverse, now: datetime) -> Conditio
     wins = [_coin_window(cid, s, end, WINDOW, ("open_usd", "close_usd")) for cid, s in coins.items()]
     ok = [w for w in wins if w.state == "ok"]
     st, reason = _cross_state(wins)
-    disp = dispersion([window_return_pct(w.rows["open_usd"].iloc[0], w.rows["close_usd"].iloc[-1]) for w in ok])
+    ret_pct = {w.cid: window_return_pct(w.rows["open_usd"].iloc[0], w.rows["close_usd"].iloc[-1]) for w in ok}
+    disp = dispersion(list(ret_pct.values()))
     rets = {w.cid: bar_returns_pct(w.rows["close_usd"].tolist()) for w in ok}
     flat = [cid for cid, r in rets.items() if np.std(r) == 0]
     co_wins = [_CoinWindow(w.cid, w.series, "unavailable-input", None) if w.cid in flat else w for w in wins]
@@ -463,4 +465,16 @@ def _compute(tf: str, pu: universe_data.PairUniverse, now: datetime) -> Conditio
         parameters=ConditionsParameters(length=LENGTH, window=WINDOW, lookback=LOOKBACK, min_bars=MIN_BARS,
                                         btc_intervals=list(BTC_INTERVALS)),
         universe_as_of=pu.as_of, generated_at=_iso(pd.Timestamp(now)),
-        sources=sources.status_rows(total=len(pu.coins), covered=dict(covered), now=now, rows=rows))
+        sources=sources.status_rows(total=len(pu.coins), covered=dict(covered), now=now, rows=rows),
+        cross_section=_cross_section(ids, ret_pct, rv, vols, _win(tf, WINDOW, end)))
+
+
+def _cross_section(ids: list[str], ret_pct: dict[str, float], rv: dict[str, Measure], vols: dict[str, Measure],
+                   window: ConditionsWindow) -> ConditionsCrossSection:
+    """PT-UI-2b1 D-P2b-4: the exact per-coin inputs of the served dispersion and medians, `None` where not `ok`."""
+    def col(d: dict[str, Measure]) -> list[float | None]:
+        return [d[c].value if c in d and d[c].state == "ok" else None for c in ids]
+    cols = {"return_pct": [ret_pct.get(c) for c in ids], "relative_volume": col(rv), "volatility": col(vols)}
+    cols = {k: [None if v is None else float(v) for v in vs] for k, vs in cols.items()}
+    return ConditionsCrossSection(window=window, coin_ids=ids, **cols,
+                                  distribution={k: distribution(vs) for k, vs in cols.items()})

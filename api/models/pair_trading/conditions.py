@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from api.models.pair_trading.common import BarInterval, SourceStatus, Sourced
+from api.models.pair_trading.common import BarInterval, Distribution, SourceStatus, Sourced
 from api.models.screener import ChartHealth
 
 _SOURCE_TEXT = {"source_text": True}
@@ -73,6 +73,17 @@ class ConditionsParameters(BaseModel):
     btc_intervals: list[BarInterval]
 
 
+class ConditionsCrossSection(BaseModel):
+    """Per-coin inputs of the served cross-coin numbers (PT-UI-2b1 D-P2b-4), columnar, in universe order: every
+    universe coin with a coin id. `null` where that coin's measure is not `ok` (its state is counted in `coins`)."""
+    window: ConditionsWindow                   # the return and volatility window (`return_dispersion.window`)
+    coin_ids: list[str]
+    return_pct: list[float | None]             # window return, percent: the inputs of `return_dispersion`
+    relative_volume: list[float | None]        # the inputs of `relative_volume.universe_median`
+    volatility: list[float | None]             # percent per bar: the inputs of `volatility.universe_median`
+    distribution: dict[str, Distribution]      # keys return_pct, relative_volume, volatility
+
+
 class ConditionsResponse(BaseModel):
     tf: BarInterval
     btc_vs_average: list[BtcAverage]
@@ -87,6 +98,7 @@ class ConditionsResponse(BaseModel):
     generated_at: str
     sources: list[SourceStatus]
     chart_health: ChartHealth | None = None
+    cross_section: ConditionsCrossSection | None = None   # PT-UI-2b1 D-P2b-3/4
 
 
 # --- CoinGecko rows 6 and 7 (`/conditions/market`) and row 5 (`/conditions/aggregate-prices`) -------------------
