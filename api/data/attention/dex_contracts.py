@@ -15,19 +15,39 @@ from api.data.attention import (
     coingecko_attention as cg,
     dex_fetch,
     dex_pools,
-    enrichment_probe,
     http_retry,
     llm_onboarding_overlay as ov,
     onboarding_store,
     store,
 )
-from api.data.pair_trading import budget
+from api.data.pair_trading import budget, sources
 
 DEX_PLATFORMS_FILE = "dex_platforms.json"
 DEX_PLATFORMS_PER_RUN = 40
 DEX_PLATFORMS_BUDGET_S = 120
 MAX_CLOSE_AGE_DAYS = 3
+COINGECKO_DETAIL_SOURCE_ID = "coingecko-coin-detail"
 USER_AGENT = "my-site-dex-contracts/1.0 (+https://github.com/jamiroV-code/psychic-train)"
+
+
+def _default_cg_factory() -> httpx.Client:
+    return httpx.Client(timeout=15.0, headers={"User-Agent": USER_AGENT})
+
+
+def _gated_cg_client(
+    factory: Callable[[], httpx.Client] | None,
+    key: str,
+    key_header: str,
+) -> httpx.Client | None:
+    """Build a Demo-keyed CoinGecko client strictly through `sources.gated_client("coingecko-coin-detail", "collect")`."""
+    base_factory = factory or _default_cg_factory
+
+    def _mk_keyed() -> httpx.Client:
+        c = base_factory()
+        c.headers[key_header] = key
+        return c
+
+    return sources.gated_client(COINGECKO_DETAIL_SOURCE_ID, "collect", _mk_keyed)
 
 
 def collect_platforms(
@@ -97,9 +117,10 @@ def collect_platforms(
     sleep_fn = sleep or (lambda _: None)
 
     cg_pacer = http_retry.Pacer(probe_mod.KEYED_PAUSE)
-    # R-1: always build the keyed & source-gated CoinGecko client (never reuse a shared unkeyed runner client).
-    mk = factory or (lambda: httpx.Client(timeout=15.0, headers={"User-Agent": USER_AGENT}))
-    cg_client = enrichment_probe._build_cg_client(mk, key, probe_mod.COINGECKO_KEY_HEADER)
+    # F-1 / R-1: strictly gate through `coingecko-coin-detail` with no ungated fallback.
+    cg_client = _gated_cg_client(factory, key, probe_mod.COINGECKO_KEY_HEADER)
+    if cg_client is None:
+        return {"fetched": 0, "complete": False, "skipped_gate": True, "coins": coins_map}
 
     fetched = 0
     stopped = False

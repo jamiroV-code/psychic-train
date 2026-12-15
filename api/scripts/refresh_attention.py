@@ -950,17 +950,25 @@ def _run_close_archive(symbols, client, today, sleep) -> str:
     )
 
 
-def _universe_counts() -> dict[str, int]:
-    """Count symbol occurrences in the latest universe snapshot so shared tickers are never fetched (C-1)."""
-    snap = universe_store.read_latest() or {}
+def _universe_counts() -> dict[str, int] | None:
+    """Count symbol occurrences in the latest universe snapshot so shared tickers are never fetched (C-1, F-2).
+
+    Returns None when the snapshot is missing or has no coins list, causing P1a runners to skip cleanly.
+    """
+    snap = universe_store.read_latest()
+    if not isinstance(snap, dict):
+        return None
+    rows = snap.get("coins")
+    if not isinstance(rows, list) or not rows:
+        return None
     counts: dict[str, int] = {}
-    for row in snap.get("coins") or []:
+    for row in rows:
         if not isinstance(row, dict):
             continue
         sym = str(row.get("symbol") or "").strip().upper()
         if sym:
             counts[sym] = counts.get(sym, 0) + 1
-    return counts
+    return counts or None
 
 
 def _run_perp_oi(symbols, client, today, sleep) -> str:

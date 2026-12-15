@@ -49,6 +49,8 @@ def test_both_names_are_onboarding_style_steps_that_never_decide_the_exit_code()
 
 
 def test_main_dispatches_perp_oi_with_symbols_client_today_sleep(isolated_cache, monkeypatch, capsys):
+    from api.data.attention import universe_store
+
     seen = []
 
     def spy_run(symbols, client, today, sleep, *, universe_counts=None):
@@ -56,6 +58,7 @@ def test_main_dispatches_perp_oi_with_symbols_client_today_sleep(isolated_cache,
         return "ok binance=0/0 hl=0/0 context=0 na=0 ambig=0 stopped=none"
 
     monkeypatch.setattr(social_gate, "source_enabled", lambda sid, **kw: (True, "enabled by owner"))
+    monkeypatch.setattr(universe_store, "read_latest", lambda: {"coins": [{"id": "bitcoin", "symbol": "BTC"}, {"id": "ethereum", "symbol": "ETH"}]})
     monkeypatch.setattr(perp_oi, "run", spy_run)
     transport = httpx.MockTransport(lambda req: httpx.Response(200, json=[]))
     today = date(2026, 12, 15)
@@ -69,10 +72,12 @@ def test_main_dispatches_perp_oi_with_symbols_client_today_sleep(isolated_cache,
     assert seen[0][0] == ["BTC", "ETH"]
     assert seen[0][1] is client
     assert seen[0][2] == today
-    assert isinstance(seen[0][4], dict)
+    assert seen[0][4] == {"BTC": 1, "ETH": 1}
 
 
 def test_main_dispatches_dex_activity_the_same_way(isolated_cache, monkeypatch, capsys):
+    from api.data.attention import universe_store
+
     seen = []
 
     def spy_run(symbols, client, today, sleep, *, universe_counts=None):
@@ -80,6 +85,7 @@ def test_main_dispatches_dex_activity_the_same_way(isolated_cache, monkeypatch, 
         return "ok coins=0/0 pools=0 na=0 stopped=none proposal=none"
 
     monkeypatch.setattr(social_gate, "source_enabled", lambda sid, **kw: (True, "enabled by owner"))
+    monkeypatch.setattr(universe_store, "read_latest", lambda: {"coins": [{"id": "uniswap", "symbol": "UNI"}]})
     monkeypatch.setattr(dex_activity, "run", spy_run)
     transport = httpx.MockTransport(lambda req: httpx.Response(200, json=[]))
     today = date(2026, 12, 15)
@@ -91,7 +97,7 @@ def test_main_dispatches_dex_activity_the_same_way(isolated_cache, monkeypatch, 
     assert seen[0][0] == ["UNI"]
     assert seen[0][1] is client
     assert seen[0][2] == today
-    assert isinstance(seen[0][4], dict)
+    assert seen[0][4] == {"UNI": 1}
 
 
 def test_dry_run_prints_the_two_names_and_fetches_nothing(isolated_cache, capsys):
@@ -149,63 +155,6 @@ def test_runner_skips_when_the_terms_row_is_pending(isolated_cache, tmp_path, mo
     assert "perp_oi: skipped no terms record" in out
     assert "dex_activity: skipped no terms record" in out
     assert calls == []
-
-
-def test_shared_ticker_in_universe_snapshot_is_never_fetched_or_written_through_runners(
-    isolated_cache, tmp_path, monkeypatch, capsys
-):
-    from api.data.attention import llm_onboarding_overlay as ov, store, universe_store
-
-    _approved_sources(tmp_path, monkeypatch, status="approved", collect=True)
-    toggles = tmp_path / "toggles.json"
-    toggles.write_text(json.dumps({"attention_perp_oi": True, "attention_dex_activity": True}), encoding="utf-8")
-    monkeypatch.setattr("api.data.dataset_registry.default_toggles_path", lambda: toggles)
-    # Write a real universe snapshot with duplicate ticker DUP (2 coins sharing symbol DUP)
-    monkeypatch.setattr(
-        universe_store,
-        "read_latest",
-        lambda: {"coins": [{"id": "dup-1", "symbol": "DUP"}, {"id": "dup-2", "symbol": "DUP"}]},
-    )
-    ov.apply_all(
-        {
-            ov.COIN_METADATA: {
-                "schema": ov.SCHEMAS[ov.COIN_METADATA],
-                "entries": {
-                    "DUP": {
-                        "coin_id": "dup-1",
-                        "proposal_id": "p1",
-                        "decided_at": "2026-12-14T00:00:00Z",
-                        "contracts": [{"chain": "ethereum", "address": "0xDup", "origin": "coingecko", "verified": False}],
-                    }
-                },
-            }
-        }
-    )
-
-    seen_urls: list[str] = []
-
-    def handler(req: httpx.Request) -> httpx.Response:
-        seen_urls.append(str(req.url))
-        if req.url.path.endswith("/premiumIndex"):
-            return httpx.Response(200, json=[{"symbol": "DUPUSDT", "lastFundingRate": "0.0001"}], headers={"content-type": "application/json"})
-        if req.url.host == "api.hyperliquid.xyz":
-            return httpx.Response(
-                200,
-                json=[{"universe": [{"name": "DUP"}]}, [{"openInterest": "10", "oraclePx": "10", "funding": "0.0", "dayNtlVlm": "100"}]],
-                headers={"content-type": "application/json"},
-            )
-        return httpx.Response(200, json=[], headers={"content-type": "application/json"})
-
-    transport = httpx.MockTransport(handler)
-    with httpx.Client(transport=transport) as client:
-        rc = refresh_attention.main(["--sources", "perp_oi,dex_activity", "--symbols", "DUP"], client=client, today=date(2026, 12, 15), sleep=lambda _: None)
-    assert rc == 0
-    capsys.readouterr()
-    # No per-coin Binance OI/ratio request and no DexScreener request for DUP; zero writes
-    assert not any("openInterestHist" in u or "api.dexscreener.com" in u for u in seen_urls), seen_urls
-    assert store.read_points("perp_oi_binance", "DUP") == []
-    assert store.read_points("perp_oi_hyperliquid", "DUP") == []
-    assert store.read_points("dex_activity", "DUP") == []
 
 
 def test_runner_skips_when_the_row_is_approved_but_collect_scope_is_false(isolated_cache, tmp_path, monkeypatch, capsys):
@@ -279,3 +228,23 @@ def test_shared_ticker_in_universe_snapshot_is_never_fetched_or_written_through_
     assert store.read_points("perp_oi_binance", "DUP") == []
     assert store.read_points("perp_oi_hyperliquid", "DUP") == []
     assert store.read_points("dex_activity", "DUP") == []
+
+
+def test_missing_universe_snapshot_skips_both_runners_with_no_requests(isolated_cache, tmp_path, monkeypatch, capsys):
+    from api.data.attention import universe_store
+
+    _approved_sources(tmp_path, monkeypatch, status="approved", collect=True)
+    toggles = tmp_path / "toggles.json"
+    toggles.write_text(json.dumps({"attention_perp_oi": True, "attention_dex_activity": True}), encoding="utf-8")
+    monkeypatch.setattr("api.data.dataset_registry.default_toggles_path", lambda: toggles)
+    monkeypatch.setattr(universe_store, "read_latest", lambda: None)
+
+    calls = []
+    transport = httpx.MockTransport(lambda req: (calls.append(req.url), httpx.Response(200, json=[]))[1])
+    with httpx.Client(transport=transport) as client:
+        rc = refresh_attention.main(["--sources", "perp_oi,dex_activity", "--symbols", "BTC"], client=client, today=date(2026, 12, 15), sleep=lambda _: None)
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "perp_oi: skipped " in out
+    assert "dex_activity: skipped " in out
+    assert calls == []

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import date, datetime, timezone
+from pathlib import Path
 
 import httpx
 import pytest
@@ -349,9 +350,35 @@ def test_enrichment_runner_calls_collect_platforms_with_its_real_arguments(isola
     assert seen[0][1] == date(2026, 12, 15)
 
 
-def test_enrichment_runner_sends_demo_key_and_passes_coingecko_source_gate(isolated_cache, monkeypatch, capsys):
-    from api.data.attention import dex_contracts, enrichment_probe, onboarding_settings, web_queries
+def _write_cg_sources(tmp_path: Path, monkeypatch, *, approve: bool) -> None:
     from api.data.pair_trading import sources as pt_sources
+
+    doc = json.loads(Path(pt_sources.__file__).with_name("sources.json").read_text(encoding="utf-8"))
+    for row in doc.get("sources", []):
+        if row.get("id") == "coingecko-coin-detail":
+            scope = dict((row.get("approval") or {}).get("scope") or {})
+            scope["collect"] = bool(approve)
+            if approve:
+                row["approval"] = {
+                    "status": "approved",
+                    "date": "2026-12-14",
+                    "scope": scope,
+                    "record_ref": "test-approval",
+                }
+            else:
+                row["approval"] = {
+                    "status": "pending",
+                    "date": None,
+                    "scope": scope,
+                    "record_ref": None,
+                }
+    p = tmp_path / "sources.json"
+    p.write_text(json.dumps(doc), encoding="utf-8")
+    monkeypatch.setenv("PAIR_TRADING_SOURCES_PATH", str(p))
+
+
+def test_enrichment_runner_sends_demo_key_and_passes_coingecko_source_gate(isolated_cache, tmp_path, monkeypatch, capsys):
+    from api.data.attention import dex_contracts, enrichment_probe, onboarding_settings, web_queries
     from api.scripts import pair_trading_identity_probe as probe_mod, refresh_attention
 
     monkeypatch.setenv(probe_mod.COINGECKO_KEY_ENV, "demo-secret-key-123")
@@ -361,14 +388,6 @@ def test_enrichment_runner_sends_demo_key_and_passes_coingecko_source_gate(isola
     monkeypatch.setattr(enrichment_probe, "run", lambda *a, **kw: {"coins": {}, "stopped": None, "limited": False})
 
     seen_headers: list[dict] = []
-    gate_calls: list[tuple[str, str]] = []
-    orig_gated = pt_sources.gated_client
-
-    def spy_gated(sid, scope, factory, *a, **kw):
-        gate_calls.append((sid, scope))
-        return orig_gated(sid, scope, factory, *a, **kw)
-
-    monkeypatch.setattr(pt_sources, "gated_client", spy_gated)
 
     def handler(req: httpx.Request) -> httpx.Response:
         seen_headers.append(dict(req.headers))
@@ -379,19 +398,26 @@ def test_enrichment_runner_sends_demo_key_and_passes_coingecko_source_gate(isola
         )
 
     transport = httpx.MockTransport(handler)
-    orig_build = enrichment_probe._build_cg_client
-
-    def fake_build(factory, key, key_header):
-        return orig_build(lambda: httpx.Client(transport=transport), key, key_header)
-
-    monkeypatch.setattr(enrichment_probe, "_build_cg_client", fake_build)
+    monkeypatch.setattr(dex_contracts, "_default_cg_factory", lambda: httpx.Client(transport=transport))
 
     # Pass a shared unkeyed client to refresh_attention.main (as production does) — collect_platforms must ignore it!
     shared_transport = httpx.MockTransport(lambda req: (_ for _ in ()).throw(AssertionError("must not use shared client")))
+
+    # 1) With `coingecko-coin-detail` pending -> zero CoinGecko requests and dexp=0 (F-1)
+    (tmp_path / "pending").mkdir(exist_ok=True)
+    _write_cg_sources(tmp_path / "pending", monkeypatch, approve=False)
     with httpx.Client(transport=shared_transport) as shared_client:
-        rc = refresh_attention.main(["--sources", "enrichment"], client=shared_client, today=date(2026, 12, 15), sleep=lambda _: None)
-    assert rc == 0
+        rc0 = refresh_attention.main(["--sources", "enrichment"], client=shared_client, today=date(2026, 12, 15), sleep=lambda _: None)
+    assert rc0 == 0
+    assert "dexp=0" in capsys.readouterr().out
+    assert seen_headers == []
+
+    # 2) With `coingecko-coin-detail` approved -> exactly 1 request carrying the Demo key header and dexp=1 (F-1)
+    (tmp_path / "approved").mkdir(exist_ok=True)
+    _write_cg_sources(tmp_path / "approved", monkeypatch, approve=True)
+    with httpx.Client(transport=shared_transport) as shared_client:
+        rc1 = refresh_attention.main(["--sources", "enrichment"], client=shared_client, today=date(2026, 12, 15), sleep=lambda _: None)
+    assert rc1 == 0
     assert "dexp=1" in capsys.readouterr().out
-    assert ("coingecko", "collect") in gate_calls
     assert len(seen_headers) == 1
     assert seen_headers[0].get(probe_mod.COINGECKO_KEY_HEADER.lower()) == "demo-secret-key-123"

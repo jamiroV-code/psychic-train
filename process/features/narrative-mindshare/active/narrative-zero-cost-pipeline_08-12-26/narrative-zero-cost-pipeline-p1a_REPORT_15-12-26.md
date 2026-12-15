@@ -51,6 +51,7 @@
 - `1eb3daba` — WP5 (steps 34–38): `dex-contracts` bootstrap and batch onboarding card
 - `ca9df3ed` — WP6 (steps 39–46): owner switches, datasets, launcher and helper rows
 - `b555543a` — WP7 (steps 47–51): guards, context docs, report and switch-on notes (PR #300 marked ready)
+- `a2afbf27` — PR #300 independent review fixes (C-1, R-1, R-2..R-4, C-2..C-5, C-8, C-9, R-5)
 
 ## 6. Tests run
 | Command | Result | UTC Timestamp | Commit SHA |
@@ -80,6 +81,10 @@
   - **Fixed should-fix:** `R-2` (`reference_price` reads real `coingecko_usd` key); `R-3` (strengthened `test_dex_contracts_card.py` and `test_p1a_dataset_specs.py` with real `tg._reject`, entry-shape + preservation checks, literal `EXISTING_DATASET_IDS` pin, and pending-terms check); `R-4` (`build_proposal` keeps `rejected` list with fixed reason codes); `C-2` (all-or-nothing `fetch_pools` / multi-chain coin fetch — partial failure writes nothing); `C-3` (per-response `pools_capped` in `fetch_pools_with_cap` and `dex_pools.aggregate`); `C-4` (`na` is intersection of unlisted symbols across venues; `ambig=<n>` gets its own token); `C-5` (`_gap_limit` sizes Binance limit from days since last stored point + 1, clamped 2..30).
   - **Fixed nits:** `C-8` (probe scripts handle non-JSON 200 cleanly), `C-9` (skip `_maybe_propose_contracts` when `stopped != "none"`), `R-5` (`DEX_CONTRACTS_REASONS` in `llm_onboarding_telegram.py`).
   - **Recorded nits (intentionally kept as-is):** `M-1` (`process/context/context-changelog.md` edited per Step 48, kept); `M-2` (CI is the full-suite gate, recorded in §7); `C-6` (`perp_fetch` raises `SourceStopped` immediately on `X-MBX-USED-WEIGHT-1m > 1920` as required by Step 17's `test_used_weight_above_80_percent_of_2400_stops_the_run`); `C-7` (Binance and Hyperliquid share the `perp_oi` halt marker for simplicity — a 418/429 halts the `perp_oi` runner until 00:00 UTC); `R-6` (shadow `would_apply` records the merged `coin_metadata` dict matching `llm_onboarding_run._shadow` convention); `R-7` (`sources.py` lazily imports `social_gate.source_enabled` inside `_p1a_helper_row` to avoid duplicating the toggle+terms check; `merged_metadata_doc` updates `proposal_id`/`decided_at` to the latest approved batch id while preserving `class`, `repos`, `defillama_slug`, and prior contracts).
+- **PR #300 Recheck 1 resolution (`pr300-recheck1_15-12-26.md`):**
+  - **F-1:** `dex_contracts.py` now strictly gates CoinGecko calls through `sources.gated_client("coingecko-coin-detail", "collect", _mk_keyed)` with no ungated fallback (returns `fetched=0, skipped_gate=True` when refused); `enrichment_probe.py` left untouched. Tested with temp `PAIR_TRADING_SOURCES_PATH` (pending → 0 requests, `dexp=0`; approved → 1 request with Demo key header, `dexp=1`).
+  - **F-2:** `refresh_attention._universe_counts()` returns `None` when `universe_store.read_latest()` is missing or `coins` is empty, so both runners skip with zero requests (`_run_close_archive` left untouched). Tested end-to-end through `refresh_attention.main`.
+  - **Cleanups:** `N-1` (removed duplicate test definition in `test_refresh_attention_p1a.py`), `N-2` (removed unused imports in `test_dex_contracts.py`), `N-3` (added owner terms-commit test-update note in §10).
 
 ## 9. Blockers
 - **Stopping at `review` (Step 53 recheck):** All 2 blockers (`C-1`, `R-1`), 7 should-fix items (`R-2`..`R-4`, `C-2`..`C-5`), and nits `C-8`, `C-9`, `R-5` are fixed and pushed; remaining nits (`M-1`, `M-2`, `C-6`, `C-7`, `R-6`, `R-7`) are recorded in §8. Waiting on CI green on the new PR head and independent review recheck before merge.
@@ -95,7 +100,7 @@
 
 ### Switch-on procedure in order (Step 51 — owner actions only)
 1. Run P-05 and P-06 and confirm/update constants if needed (`DEX_ENDPOINT_MODE`, `BINANCE_OI_DAY_OFFSET`, `PREMIUM_WEIGHT`).
-2. Approve the terms rows in `api/data/pair_trading/sources.json` (`binance-usdm-activity`, `hyperliquid-activity`, `dexscreener-pairs`: `approval.status = "approved"`, `date`, `scope.collect = true`, `record_ref`) in one reviewed commit (note: the two `*-activity` rows are shared with Pair Trading phase 04).
+2. Approve the terms rows in `api/data/pair_trading/sources.json` (`binance-usdm-activity`, `hyperliquid-activity`, `dexscreener-pairs`: `approval.status = "approved"`, `date`, `scope.collect = true`, `record_ref`) in one reviewed commit (note: the two `*-activity` rows are shared with Pair Trading phase 04; this same commit must also update the committed-pending assertions in `test_p1a_dataset_specs.py::test_a_disabled_dataset_never_runs_in_the_supervisor`, `test_p1a_source_rows.py`, and `test_attention_source_gate.py`, per N-3).
 3. Set the onboarding bot to `live` mode and approve the `dex-contracts` batch card so `coin_metadata.json` receives the verified contracts.
 4. Enable `attention_perp_oi` and then `attention_dex_activity` in `<data root>/state/system_toggles.json` (`{"attention_perp_oi": true}`, then `{"attention_dex_activity": true}`).
 5. Verify the next morning run prints the first live lines; each source's gate clock starts on its first live day.
