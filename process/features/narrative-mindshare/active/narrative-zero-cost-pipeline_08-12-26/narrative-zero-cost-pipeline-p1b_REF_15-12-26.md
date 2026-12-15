@@ -37,7 +37,7 @@ Branch: claude/narrative-p1b-voices (on origin; it carries the plan and lists). 
 
 Read:
 1. AGENTS.md first.
-2. The plan, by section: process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p1b_PLAN_15-12-26.md (about 147 KB; get line ranges with `grep -n '^## \|^### ' <plan>`).
+2. The plan, by section: process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p1b_PLAN_15-12-26.md (147 KB; get line ranges with `grep -n '^## \|^### ' <plan>`).
    - At start: Overview, Owner pins, Decisions taken, the Implementation Checklist conventions, WP0, Phase Completion Rules, and Resume and Execution Handoff.
    - Before each package: only that package's section.
    - Other sections only when a step cites them.
