@@ -9,12 +9,12 @@ export interface CoMoveQuery {
 }
 
 /** GET /api/pair-trading/screen/co-movement: correlation of returns with BTC and the related figures per coin. */
-export function fetchCoMovement(q: CoMoveQuery): Promise<CoMoveResponse> {
+export function fetchCoMovement(q: CoMoveQuery, signal?: AbortSignal): Promise<CoMoveResponse> {
   const [tf, window] = q.cm.split("-");
   const p = new URLSearchParams({ tf, window });
   if (q.narr.length) p.set("narr", q.narr.join(","));
   if (q.with) p.set("with", q.with);
-  return getJson<CoMoveResponse>(`/api/pair-trading/screen/co-movement?${p.toString().replace(/%2C/g, ",")}`);
+  return getJson<CoMoveResponse>(`/api/pair-trading/screen/co-movement?${p.toString().replace(/%2C/g, ",")}`, signal);
 }
 
 /** GET /api/pair-trading/screen/co-movement/grid?symbol=: one coin's 3 x 3 grid and rolling 30-day line. */

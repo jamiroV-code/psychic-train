@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useUniverseOptional } from "@/components/pair-trading/coins/UniverseProvider";
 import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
 import { CollectionStatus } from "@/components/pair-trading/status/CollectionStatus";
@@ -17,10 +17,15 @@ export interface SectionStatusProps {
   fetchCollection?: () => Promise<CollectionResponse>;
 }
 
-/** One line (UI spec 4.1): list count and date, identity registry, then the Sources and Collection disclosures.
- *  Load order (5.3): `/section` starts once the view's first request (the coin list) has settled, and
- *  `/collection` only when its disclosure opens. */
-export function SectionStatus({ fetchData = fetchSection, fetchCollection = fetchCollectionDefault }: SectionStatusProps) {
+export interface SectionLoad {
+  data: SectionResponse | null;
+  failure: { error: Error; at: number } | null;
+  retry: () => void;
+}
+
+/** Load order (UI spec 5.3): `/section` starts once the view's first request (the coin list) has settled. One
+ *  request per page and retry; a late answer after unmount sets no state. `enabled` false makes no request. */
+function useSectionLoad(fetchData: () => Promise<SectionResponse>, enabled = true): SectionLoad {
   const universe = useUniverseOptional();
   const ready = !universe || universe.data !== null || universe.error !== null;
   const [data, setData] = useState<SectionResponse | null>(null);
@@ -28,7 +33,7 @@ export function SectionStatus({ fetchData = fetchSection, fetchCollection = fetc
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !enabled) return;
     let live = true;
     fetchData()
       .then((d) => {
@@ -40,8 +45,32 @@ export function SectionStatus({ fetchData = fetchSection, fetchCollection = fetc
     return () => {
       live = false;
     };
-  }, [fetchData, ready, attempt]);
+  }, [fetchData, ready, attempt, enabled]);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  return { data, failure, retry };
+}
+
+const SectionContext = createContext<SectionLoad | null>(null);
+
+/** The shell's one `/section` response, shared by the section status and the headline count line (PT-UI-2a D-P2-7). */
+export function useSection(): SectionLoad | null {
+  return useContext(SectionContext);
+}
+
+export function SectionDataProvider({ children, fetchData = fetchSection }: {
+  children: ReactNode; fetchData?: () => Promise<SectionResponse>;
+}) {
+  const load = useSectionLoad(fetchData);
+  return <SectionContext.Provider value={load}>{children}</SectionContext.Provider>;
+}
+
+/** One line (UI spec 4.1): list count and date, identity registry, then the Sources and Collection disclosures.
+ *  Reads the shell's shared `/section` load when there is one, else loads it itself; `/collection` loads only when
+ *  its disclosure opens. */
+export function SectionStatus({ fetchData = fetchSection, fetchCollection = fetchCollectionDefault }: SectionStatusProps) {
+  const shared = useSection();
+  const own = useSectionLoad(fetchData, shared === null);
+  const { data, failure, retry } = shared ?? own;
 
   if (!data) {
     return (

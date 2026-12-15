@@ -95,7 +95,8 @@ def test_narratives_unavailable_state(seeded, tmp_path, monkeypatch):
 
 def test_section_returns_date_count_and_one_status_row_per_source_and_no_view_list(seeded):
     body = client.get("/api/pair-trading/section").json()
-    assert set(body) == {"generated_at", "sources", "universe_as_of", "eligible_count", "identity_status"}
+    assert set(body) == {"generated_at", "sources", "universe_as_of", "eligible_count", "identity_status",
+                         "headlines_24h"}                                              # PT-UI-2a D-P2-7
     assert body["universe_as_of"]["value"] == SNAPSHOT_DATE
     assert body["eligible_count"]["value"] == client.get("/api/pair-trading/universe").json()["count"]
     assert body["eligible_count"]["state"] == "ok" and body["eligible_count"]["prov"]["observed_at"] == SNAPSHOT_DATE

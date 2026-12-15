@@ -2,10 +2,9 @@
 
 // Context controls before Slice 3's control deck (PLAN D2-9, D2-11): plain native controls above L1. The L1 series
 // (`tl_ctx`) with disabled options stating why, the anchor (`tl_anchor`), the L1b channel or a stack of up to three
-// (`tl_l1b`), the spread window, hedge and fit timing (`tl_z_l`, `tl_hedge`, `tl_z_fit`), the correlation and
-// volatility-ratio window (`tl_c_l`) and "As known on" (`tl_asof`,
-// a UTC date-time or live). Defaults are left out of the URL by the caller. Styling, Shift+A and the key map are
-// Slice 3's.
+// (`tl_l1b`), the spread window, hedge and fit timing (`tl_z_l`, `tl_hedge`, `tl_z_fit`) and the correlation and
+// volatility-ratio window (`tl_c_l`). "As known on" (`tl_asof`) is the section shell's control (PT-UI-2a D-P2-4).
+// Defaults are left out of the URL by the caller. Styling, Shift+A and the key map are Slice 3's.
 import { useEffect, useState } from "react";
 import { L1B_KEYS, L1_KEYS, LEG_KEYS, type CWindow, type ContextKey, type Hedge, type ZFit, type ZWindow } from "@/lib/types/pair-trading/timeline-context";
 
@@ -17,7 +16,6 @@ export interface ContextSettings {
   cL: CWindow;
   hedge: Hedge;
   zFit: ZFit;
-  asof: string | null;
 }
 
 export const CONTEXT_NAME: Readonly<Record<ContextKey, string>> = {
@@ -33,18 +31,11 @@ export const CONTEXT_NAME: Readonly<Record<ContextKey, string>> = {
 };
 const MAX_STACK = 3;
 
-/** `YYYY-MM-DDTHH:MM` (a datetime-local value read as UTC) -> `YYYY-MM-DDTHH:MM:00Z`; null when malformed. */
-export function utcInstant(local: string): string | null {
-  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local) && !Number.isNaN(Date.parse(`${local}:00Z`)) ? `${local}:00Z` : null;
-}
-
 export function TimelineContextControls({ settings, hasLegs, anchorShown, onChange }: {
   settings: ContextSettings; hasLegs: boolean; anchorShown: string | null; onChange: (next: Partial<ContextSettings>) => void;
 }) {
   const [anchorText, setAnchorText] = useState(settings.anchor ?? "");
-  const [asofText, setAsofText] = useState(settings.asof ? settings.asof.slice(0, 16) : "");
   useEffect(() => setAnchorText(settings.anchor ?? ""), [settings.anchor]);
-  useEffect(() => setAsofText(settings.asof ? settings.asof.slice(0, 16) : ""), [settings.asof]);
   const why = (k: ContextKey) => (!hasLegs && LEG_KEYS.includes(k) ? " (choose both legs)" : "");
   const toggleStrip = (k: ContextKey) => {
     const on = settings.l1b.includes(k);
@@ -112,17 +103,6 @@ export function TimelineContextControls({ settings, hasLegs, anchorShown, onChan
           <option value="prior">prior window</option>
         </select>
       </label>
-      <form className="pt-tl-ctx-asof" onSubmit={(e) => {
-        e.preventDefault();
-        onChange({ asof: utcInstant(asofText) });
-      }}>
-        <label>
-          As known on (UTC){" "}
-          <input type="datetime-local" data-testid="pt-tl-ctx-asof" value={asofText} onChange={(e) => setAsofText(e.target.value)} />
-        </label>
-        <button type="submit" data-testid="pt-tl-ctx-asof-set">Set</button>
-        <button type="button" data-testid="pt-tl-ctx-live" disabled={!settings.asof} onClick={() => onChange({ asof: null })}>Live</button>
-      </form>
     </div>
   );
 }

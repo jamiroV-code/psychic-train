@@ -171,7 +171,7 @@ describe("co-movement columns, tab and drawer", () => {
     const fetch = vi.fn((_q: CoMoveQuery) => Promise.resolve(data({ with_leg: "SHIB" })));
     renderPage(fetch);
     await screen.findByTestId("pt-cm-corr-SHIB");
-    expect(fetch).toHaveBeenLastCalledWith({ cm: "1h-30d", narr: [], with: "SHIB" });
+    expect(fetch).toHaveBeenLastCalledWith({ cm: "1h-30d", narr: [], with: "SHIB" }, expect.any(AbortSignal));
     expect(screen.getByText("Co-movement with SHIB")).toBeInTheDocument();
   });
 

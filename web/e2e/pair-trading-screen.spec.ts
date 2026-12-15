@@ -130,7 +130,8 @@ test.describe("/pair-trading", () => {
     await expect(page.getByTestId("pt-section-nav").locator("a")).toHaveText(["Screen", "Pair", "Timeline"]);
     await expect(page.getByTestId("pt-section-nav").locator('a[aria-current="page"]')).toHaveText("Screen");
     await expect(page.locator('main [data-testid^="pt-ratio"]')).toHaveCount(0);
-    await expect(page.getByTestId("pt-headlines")).toHaveCount(1);   // Phase 05b builds the headlines block
+    await expect(page.getByTestId("pt-headlines")).toHaveCount(0);   // PT-UI-2a: the lanes moved to the Headlines tab
+    await expect(page.getByTestId("pt-headline-count")).toBeVisible();   // the shell's one-line count instead
     await expect(page.locator('main [data-testid^="pt-supply"]')).toHaveCount(0);   // Phase 08 builds the conditions strip
     await expect(page.locator("main").getByText(/open in pair view/i)).toHaveCount(0);
     await expect(page.locator("main").getByText(/coming soon/i)).toHaveCount(0);
@@ -363,7 +364,7 @@ const STATE_WORDS = ["regime", "risk-on", "risk-off", "trending", "choppy", "fav
 test.describe("/pair-trading market measures (Phase 08)", () => {
   test("the strip shows the manifest BTC figure, a dated value per number and not enough history at 1d", async ({ page }) => {
     const f = conditionsFacts();
-    await page.goto("/pair-trading");
+    await page.goto("/pair-trading?pt_tab=conditions");                  // PT-UI-2a: the strip is on the Conditions tab
     const strip = page.getByTestId("pt-conditions");
     await expect(page.getByTestId("pt-cond-btc-1h-value")).toHaveText(condPct(f.btc_1h.distance_pct));
     await expect(page.getByTestId("pt-cond-btc-1h-date")).toHaveText(f.btc_1h.bar_time.slice(0, 16).replace("T", " ") + " UTC");
@@ -379,21 +380,22 @@ test.describe("/pair-trading market measures (Phase 08)", () => {
   });
 
   test("the page's tf drives the strip and nothing in the strip changes tf", async ({ page }) => {
-    await page.goto("/pair-trading?tf=4h");
+    await page.goto("/pair-trading?tf=4h&pt_tab=conditions");
     await expect(page.getByTestId("pt-conditions-tf")).toHaveText("Market measures, 4h bars");
     const strip = page.getByTestId("pt-conditions");
     await expect(strip.getByRole("button")).toHaveCount(0);
     await expect(strip.getByRole("combobox")).toHaveCount(0);
     await expect(strip.locator("a")).toHaveCount(0);
-    await page.goto("/pair-trading?tf=1h");
+    await page.goto("/pair-trading?tf=1h&pt_tab=conditions");
     await expect(page.getByTestId("pt-conditions-tf")).toHaveText("Market measures, 1h bars");
   });
 
   test("CoinGecko figures are dated and the aggregate price is shown for the no-market coin only", async ({ page }) => {
     const f = conditionsFacts();
     test.skip(!f.coingecko_seeded, "CoinGecko copies are seeded only where DPAPI exists (Windows)");
-    await page.goto("/pair-trading");
+    await page.goto("/pair-trading?pt_tab=conditions");
     await expect(page.getByTestId("pt-cg-global")).toContainText("via CoinGecko");
+    await page.getByTestId("pt-tab-screen").click();                     // the aggregate price is a coin-table cell
     await expect(page.getByTestId(`pt-cg-aggregate-${f.no_market}`)).toContainText("CoinGecko aggregate:");
     await expect(page.getByTestId(`pt-cg-aggregate-${f.no_market}`)).toContainText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/);
     await expect(page.getByTestId(`pt-cg-aggregate-${f.market_coin}`)).toHaveCount(0);

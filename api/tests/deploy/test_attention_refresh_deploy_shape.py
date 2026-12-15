@@ -17,8 +17,10 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[3]
 DEPLOY = REPO / "deploy"
+# Pin move (P1a step 43): P1a adds `perp_oi` and `dex_activity` steps.
 SOURCE_SETS = {"default", "categories", "xsearch", "exchange_volume", "hyperliquid_volume", "trends",
-               "classify,resolve_wiki,resolve_trends", "venue_lists", "enrichment", "pit", "close_archive", "reddit"}
+               "classify,resolve_wiki,resolve_trends", "venue_lists", "enrichment", "pit", "close_archive",
+               "perp_oi", "dex_activity", "reddit"}
 
 
 def _code(name: str) -> str:
@@ -231,7 +233,7 @@ def test_switch_on_without_keys_alerts_and_keys_resolve_it(tmp_path):
 
 def test_every_new_step_is_non_fatal_and_frozen():
     code = _code("run-attention-refresh.ps1")
-    for name in ("venue_lists", "enrichment", "pit", "close_archive"):
+    for name in ("venue_lists", "enrichment", "pit", "close_archive", "perp_oi", "dex_activity"):
         matches = [ln for ln in code.splitlines() if re.search(rf"Name\s*=\s*'{name}'", ln)]
         assert len(matches) == 1, name
         ln = matches[0]
@@ -240,6 +242,95 @@ def test_every_new_step_is_non_fatal_and_frozen():
     assert code.index("Name = 'venue_lists'") < code.index("Name = 'enrichment'")
     assert code.index("Name = 'enrichment'") < code.index("Name = 'pit'")
     assert code.index("Name = 'pit'") < code.index("Name = 'close_archive'")
+    assert code.index("Name = 'close_archive'") < code.index("Name = 'perp_oi'")
+    assert code.index("Name = 'perp_oi'") < code.index("Name = 'dex_activity'")
+    assert code.index("Name = 'dex_activity'") < code.index("Name = 'reddit'")
+
+
+def test_perp_oi_and_dex_activity_steps_are_gated_per_source():
+    code = _code("run-attention-refresh.ps1")
+    assert "Gate = 'perp_oi'" in code
+    assert "Gate = 'dex_activity'" in code
+    assert "if ($s.Gate -in 'perp_oi', 'dex_activity')" in code
+    p1a_idx = code.index("if ($s.Gate -in 'perp_oi', 'dex_activity')")
+    social_idx = code.index("if (-not $socialEnabled)")
+    assert p1a_idx < social_idx, "per-source P1a gate must sit before the $socialEnabled check"
+    assert "Invoke-AttentionStep -Name \"gate_$($s.Name)\"" in code
+
+
+def test_launcher_text_has_lf_endings_in_the_repo():
+    raw = (DEPLOY / "run-attention-refresh.ps1").read_bytes()
+    assert b"\r" not in raw
+
+
+def test_launcher_dry_run_lists_the_gates_and_the_real_sources_json_permits_none(tmp_path):
+    from api.data.pair_trading import sources as pt_sources
+
+    rows = pt_sources.load()
+    for sid in ("binance-usdm-activity", "hyperliquid-activity", "dexscreener-pairs"):
+        assert pt_sources.permits(sid, "collect", rows) is False
+    if os.name == "nt":
+        proc, _ = _run_launcher(tmp_path / "dry", gate_rc=3, dry_run=True)
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        assert "attention_perp_oi" in proc.stdout
+        assert "attention_dex_activity" in proc.stdout
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the launcher behaviour test requires Windows PowerShell")
+def test_mysite_collector_off_does_not_block_perp_oi_when_its_gate_is_on(tmp_path):
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    if powershell is None:
+        pytest.skip("Windows PowerShell is not installed")
+    local = tmp_path / "localappdata"
+    (local / "my_site").mkdir(parents=True)
+    fake_bin = tmp_path / "fake-bin"
+    fake_bin.mkdir(parents=True)
+    (fake_bin / "fake_uv.py").write_text(
+        "import json, os, sys\n"
+        "args = sys.argv[1:]\n"
+        "rec = {'args': args, 'env': {k: os.environ.get(k) for k in ('REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET',"
+        " 'X_BEARER_TOKEN', 'X_LIVE', 'PAIR_TRADING_COINGECKO_DEMO_KEY')}}\n"
+        "open(os.environ['FAKE_UV_RECORD'], 'a', encoding='utf-8').write(json.dumps(rec) + '\\n')\n"
+        "if 'api/scripts/social_gate.py' in args:\n"
+        "    if 'attention_perp_oi' in args:\n"
+        "        sys.exit(0)\n"
+        "    sys.exit(3)\n"
+        "sys.exit(0)\n",
+        encoding="ascii",
+    )
+    fake_uv = fake_bin / "uv.cmd"
+    fake_uv.write_text('@echo off\n"%FAKE_UV_PYTHON%" "%FAKE_UV_SCRIPT%" %*\nexit /b %errorlevel%\n', encoding="ascii")
+    (local / "my_site" / "deploy.psd1").write_text(
+        "@{\n"
+        f"    RepoRoot = {_ps_literal(str(tmp_path))}\n"
+        f"    UvPath = {_ps_literal(str(fake_uv))}\n"
+        "    PnpmPath = 'x'\n    TailscaleExe = 'x'\n    ApiPort = 18123\n    WebPort = 18124\n    MaxWaitSeconds = 1\n"
+        f"    DataRoot = {_ps_literal(str(tmp_path / 'data'))}\n    CacheRoot = ''\n"
+        "}\n",
+        encoding="utf-8-sig",
+    )
+    record = tmp_path / "uv.jsonl"
+    env = {
+        **os.environ,
+        "LOCALAPPDATA": str(local),
+        "TEMP": str(tmp_path),
+        "TMP": str(tmp_path),
+        "FAKE_UV_PYTHON": sys.executable,
+        "FAKE_UV_SCRIPT": str(fake_bin / "fake_uv.py"),
+        "FAKE_UV_RECORD": str(record),
+        "PAIR_TRADING_COINGECKO_DEMO_KEY": "dummy-cg-demo-not-real",
+    }
+    cmd = [powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(DEPLOY / "run-attention-refresh.ps1")]
+    proc = subprocess.run(cmd, cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120, check=False)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    calls = [json.loads(ln) for ln in record.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    ran_sources = _sources(calls)
+    assert "perp_oi" in ran_sources
+    assert "dex_activity" not in ran_sources
+    assert "reddit" not in ran_sources
+    perp_call = next(c for c in calls if "perp_oi" in c["args"] and "refresh_attention.py" in " ".join(c["args"]))
+    assert perp_call["env"]["PAIR_TRADING_COINGECKO_DEMO_KEY"] is None
+    assert perp_call["env"]["X_BEARER_TOKEN"] is None
 
 
 def test_demo_key_is_taken_out_of_the_task_environment_first():

@@ -1072,6 +1072,16 @@ class Runner:
         now_iso = st.now_iso(now)
         kind = rec["kind"]
         st.update(rec, apply={"result": "pending", "at": now_iso})
+        if kind == "dex-contracts":
+            exp = st.parse_iso(rec.get("expires_at")) if rec.get("expires_at") else None
+            if exp is not None and now >= exp:
+                return self._fail(rec, "dex-contracts batch expired")
+            from api.data.attention import dex_contracts
+            merged = dex_contracts.merged_metadata_doc(self._current(ov.COIN_METADATA), rec["proposal"], decided_at=now_iso)
+            changes = {ov.COIN_METADATA: merged}
+            if mode != "live":
+                return self._shadow(rec, changes)
+            return self._finish(rec, ov.apply_all(changes))
         if kind == "definition":
             cur = self._current(ov.DEFINITIONS)
             doc = {**cur, "definitions": {**cur["definitions"], rec["narrative_id"]: {

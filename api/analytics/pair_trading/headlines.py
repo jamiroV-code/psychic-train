@@ -16,7 +16,8 @@ from api.analytics.pair_trading import coin_list
 from api.data.pair_trading import announcements_bybit, headline_store, sources
 from api.data.pair_trading import status_incidents
 from api.data.pair_trading import universe as universe_data
-from api.models.pair_trading.common import Provenance, SourceStatus
+from api.models.pair_trading.common import Provenance, SourceStatus, Sourced
+from api.models.pair_trading.universe import HeadlineCount
 from api.models.pair_trading.events import EventRecord
 from api.models.pair_trading.headlines import (CoverageGap, HeadlineCoinState, HeadlineItem, HeadlinesResponse,
                                                LaneCoverage)
@@ -184,3 +185,38 @@ def announcement_coverage(now: datetime | None = None) -> dict[str, LaneCoverage
                                 last_collected_at=oks[-1]["at"] if oks else None, gaps=gaps, baseline_at=baseline,
                                 span=span)
     return out
+
+
+COUNT_WINDOW = timedelta(hours=24)
+
+
+def stored_count(now: datetime) -> HeadlineCount:
+    """The shell's headline count (PT-UI-2a D-P2-7): items whose `first_seen_at` lies in `(now - 24 h, now]`, every
+    lane, round-ups included. A lane is approved when one of its sources is not `not-approved`, and collected when one
+    of its approved sources has an `ok` run in the window. `ok` with the count when at least one approved lane is
+    collected; `source-unavailable` with no value, since the newest earlier `ok` run, when none is; the never-collected
+    state with no value when no approved source ever had an `ok` run. Never 0 for a failure."""
+    start = now - COUNT_WINDOW
+    states = {r.source_id: r.state for r in source_rows(now, 0)}
+    labels = {sid: r.label for sid, r in sources.load().items()}
+    approved = {lane: [s for s in ids if s in states and states[s] != "not-approved"]
+                for lane, ids in LANE_SOURCES.items()}
+    approved = {lane: ids for lane, ids in approved.items() if ids}
+    ok_runs = [(sid, _t(r["at"])) for ids in approved.values() for sid in ids
+               for r in headline_store.runs(sid) if r.get("ok") and isinstance(r.get("at"), str)]
+    in_window = [(sid, t) for sid, t in ok_runs if start < t <= now]
+    collected = sum(1 for ids in approved.values() if any(sid in ids for sid, _ in in_window))
+    window = {"window_start": iso(start), "window_end": iso(now), "lanes_collected": collected,
+              "lanes_approved": len(approved)}
+    if collected:
+        sid, t = max(in_window, key=lambda x: x[1])
+        value = headline_store.count_first_seen(iso(start), iso(now))
+        prov = Provenance(source_id=sid, source_label=labels.get(sid, sid), observed_at=iso(t), fetched_at=iso(t))
+        return HeadlineCount(stored=Sourced[int](value=value, state="ok", prov=prov), **window)
+    before = [t for _, t in ok_runs if t <= start]
+    if before:
+        since = iso(max(before))
+        return HeadlineCount(stored=Sourced[int](value=None, state="source-unavailable", unavailable_since=since,
+                                                 reason="no headline lane collected in the last 24 hours"), **window)
+    return HeadlineCount(stored=Sourced[int](value=None, state="not-collected-yet",
+                                             reason="no headline source has been collected yet"), **window)

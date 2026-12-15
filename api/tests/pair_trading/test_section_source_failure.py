@@ -15,6 +15,7 @@ from datetime import timedelta
 
 import pytest
 
+from api.analytics.pair_trading import headlines
 from api.data.pair_trading import sources
 from api.scripts.pair_trading_seed import section
 from api.tests.pair_trading.conftest import REAL_SOURCES
@@ -35,11 +36,16 @@ CONFORM = {
     ("bybit-linear", r"^/api/pair-trading/universe\?.*\$\.coins\[\d+\]\.price_source$"),
     ("bybit-spot", r"^/api/pair-trading/universe\?.*\$\.coins\[\d+\]\.price_source$"),
     ("hyperliquid-perp", r"^/api/pair-trading/universe\?.*\$\.coins\[\d+\]\.price_source$"),
+    # The shell's headline count (PT-UI-2a D-P2-7, owner review 14-12-26): a count of stored items over every headline
+    # lane. It stays `ok` while any approved lane was collected in the window; one lane's failure shows in
+    # `lanes_collected` and in that lane's own status row, never as a 0. Its provenance names the newest collected run.
+    *((sid, r"^/api/pair-trading/section\S*\$\.headlines_24h\.stored$") for sid in headlines.HEADLINE_SOURCES),
 }
 # Panel-level summaries that read the state of the areas below them (Phase 07 evidence chart health; the Timetable
 # context tile's chart health, Slice 2).
 SUMMARY = (r"^/api/pair-trading/evidence\?\S* \$\.chart_health\.",
            r"^/api/pair-trading/timeline/context\?\S* \$\.chart_health\.",
+           r"^/api/pair-trading/section\S* \$\.headlines_24h\.",       # PT-UI-2a: the count over every lane
            # PT-UI-2b1 (planner decision 15-12-26): cross-coin summaries over values that name their own sources
            # (each row's prov, the status rows): the Screen and co-movement distributions, the Conditions
            # cross-section, and the Screen events group's per-coin family counts and chart health, whose

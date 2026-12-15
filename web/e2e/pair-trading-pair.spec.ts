@@ -182,7 +182,10 @@ test.describe("/pair-trading/pair (Phase 04)", () => {
     await expect(page.getByTestId("pt-leg-evidence-strip").getByTestId("pt-tl-lanes")).toHaveCount(1);
     // The Phase 06 supply block appears on Pair only inside the leg evidence panel.
     await expect(page.locator('main [data-testid^="pt-evidence"]:not([data-testid="pt-leg-evidence"] *)')).toHaveCount(0);
-    await expect(page.getByTestId("pt-headlines")).toHaveCount(1);   // Phase 05b builds the headlines block
+    // PT-UI-2a: no lanes at the bottom; the shell's count line links to the leg evidence's Tagged headlines.
+    await expect(page.getByTestId("pt-headlines")).toHaveCount(0);
+    await expect(page.getByTestId("pt-headline-count-link")).toHaveAttribute("href", /\/pair-trading\/pair\?.*#pt-leg-evidence-long-headlines$/);
+    await expect(page.locator("#pt-leg-evidence-long-headlines")).toBeVisible();
     await expect(page.locator("main").getByText(/mockup|real data:|example marker|what is real on this image/i)).toHaveCount(0);
     const text = await visibleText(page);
     expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
@@ -201,7 +204,7 @@ test.describe("/pair-trading/pair market measures (Phase 08)", () => {
     const c = JSON.parse(fs.readFileSync(path.join(__dirname, ".pair-trading-manifest.json"), "utf-8")).conditions;
     const ids = ["pt-cond-btc-1h-value", "pt-cond-share-value", "pt-cond-dispersion-value", "pt-cond-co-movement-value",
       "pt-cond-volume-median", "pt-cond-volatility-median"];
-    await page.goto("/pair-trading?tf=1h");
+    await page.goto("/pair-trading?tf=1h&pt_tab=conditions");
     await expect(page.getByTestId("pt-cond-btc-1h-value")).toHaveText(`${c.btc_1h.distance_pct >= 0 ? "+" : ""}${c.btc_1h.distance_pct.toFixed(2)}%`);
     const onScreen = await Promise.all(ids.map((id) => page.getByTestId(id).textContent()));
     await page.goto(url(facts().pairs.two_quote));

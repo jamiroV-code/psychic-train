@@ -136,7 +136,7 @@ def test_attestation_exact_frame_matches_independent_hmac_and_is_redacted(tmp_pa
 
 
 @pytest.mark.parametrize("field,value", [("label", "beta"), ("proxy_id", str(UUID(int=2))),
-    ("identity_revision", str(uuid4())), ("backend", "httpx"), ("request_nonce", "2" * 64),
+    ("identity_revision", str(UUID(int=3))), ("backend", "httpx"), ("request_nonce", "2" * 64),
     ("admission_expires_at", "2026-11-04T14:00:00+00:00"), ("query", "$BTC"),
     ("kv", {"product": "Top"}), ("kv", {"product": "Latest", "cursor": ""}),
     ("kv", {"product": "Latest", "cursor": "continuation"}), ("attestation_tag", "0" * 64),

@@ -13,6 +13,11 @@ Read this file only when you need the history of a decision, a past finding, or 
 
 ---
 
+## 2026-12-15 — Zero-cost narrative pipeline P1a (branch claude/narrative-p1a-market, PR #300)
+
+- Added keyless market-source collectors (`perp_oi` for Binance USD-M + Hyperliquid `metaAndAssetCtxs`; `dex_activity` for DexScreener) plus CoinGecko platform bootstrap and deterministic `dex-contracts` batch onboarding card.
+- Registered 8 new `evidence_required` stores under `attention/`, 2 new budget ledger rows (`binance_futures_data`, `dexscreener`), 1 pending `sources.json` row (`dexscreener-pairs`), 2 disabled `DatasetSpec` rows (`attention_perp_oi`, `attention_dex_activity`), per-source `--system` gating in `social_gate.py`, launcher steps in `deploy/run-attention-refresh.ps1`, and 2 additive `helper` rows in `api/analytics/attention/sources.py`. All sources ship off and pending owner approval; `discovery.json` and v3 scoring are untouched.
+
 ## 2026-12-07 — UPDATE PROCESS: narrative onboarding closeout
 
 - Archived `llm-narrative-onboarding_07-12-26` to `narrative-mindshare/completed/` with REPORT (PRs #255–#259, #261). Added D-36 (no GitHub data collection), D-37 (live-checkout rule), D-38 (LLM provider). architecture.md no longer claims GitHub nightly jobs.

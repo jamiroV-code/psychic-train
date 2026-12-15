@@ -8,7 +8,7 @@
 // views (PT-UI-2, PT-UI-3).
 
 import { parseSelection, serializeSelection, type ParamSource, type Selection } from "@/lib/pair-trading/selection";
-import { readAsof, writeAsof } from "@/lib/pair-trading/view-params";
+import { readAsof, writeAsof, type Tab } from "@/lib/pair-trading/view-params";
 
 export const VIEW_HREF = {
   screen: "/pair-trading",
@@ -88,4 +88,31 @@ export function timelineAtEventHref(state: LinkState, range: TimelineRange): str
 export function pairAtEventHref(state: LinkState, t0Ms: number): string {
   const anchor = new Date(Math.trunc(t0Ms)).toISOString().replace(/\.000Z$/, "Z");
   return viewHref("pair", { ...state, selection: { ...state.selection, anchor } });
+}
+
+/** A `/pair-trading` tab (UI spec 4.2; PT-UI-2a D-P2-3) with the selection and `tl_asof` kept. Screen, the default
+ *  tab, writes no `pt_tab`. */
+export function tabHref(tab: Tab, state: LinkState): string {
+  const q = new URLSearchParams(query(state, null));
+  if (tab !== "screen") q.set("pt_tab", tab);
+  const s = q.toString().replace(/%2C/g, ",").replace(/%3A/g, ":");
+  return s ? `${VIEW_HREF.screen}?${s}` : VIEW_HREF.screen;
+}
+
+/** A `/pair-trading` tab link from the current query (the tab row, the context bar's button): every key kept as it is,
+ *  `pt_tab` set (Screen deletes it), a malformed `tl_asof` dropped as in `keepQueryHref`. */
+export function keepQueryTabHref(tab: Tab, current: ParamSource & Iterable<[string, string]>): string {
+  const q = new URLSearchParams([...current]);
+  if (tab === "screen") q.delete("pt_tab");
+  else q.set("pt_tab", tab);
+  return keepQueryHref(VIEW_HREF.screen, q);
+}
+
+/** The id of the long leg's "Tagged headlines" block on the Pair page (`LegEvidencePanel`, PT-UI-2a D-P2-8). */
+export const EVIDENCE_HEADLINES_ID = "pt-leg-evidence-long-headlines";
+
+/** The Pair page at its leg evidence's "Tagged headlines" blocks, the selection and `tl_asof` kept (the count line's
+ *  target on the Pair page until PT-UI-4 builds the evidence Headlines tab). */
+export function evidenceHeadlinesHref(state: LinkState): string {
+  return `${viewHref("pair", state)}#${EVIDENCE_HEADLINES_ID}`;
 }

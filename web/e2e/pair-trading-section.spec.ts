@@ -52,7 +52,7 @@ async function visibleText(page: Page): Promise<string> {
 }
 
 async function openView(page: Page, href: string) {
-  await page.goto(`${href}?${LEGS}`);
+  await page.goto(`${href}${href.includes("?") ? "&" : "?"}${LEGS}`);
   await expect(page.getByTestId("pt-section")).toBeVisible();
   await expect(page.getByTestId("pt-section-status")).toBeVisible();
 }
@@ -75,96 +75,6 @@ function representatives(): string[] {
 // Each injection is one `uv run` and every state is read on all three views: minutes, not the 30 s default.
 test.describe.configure({ mode: "serial", timeout: 900_000 });
 
-test.describe("Pair Trading section (Phase 09)", () => {
-  test.afterEach(() => {
-    inject("--restore");
-  });
-
-  test("three views, status panel and headlines beside each, selection kept across views and reload", async ({ page }) => {
-    for (const v of VIEWS) {
-      await openView(page, v.href);
-      const nav = page.getByTestId("pt-section-nav");
-      await expect(nav.locator("a")).toHaveText(VIEWS.map((x) => x.label));
-      await expect(page.getByTestId("pt-headlines")).toBeAttached();
-      await noForbiddenWords(page, `baseline ${v.label}`);
-    }
-    await page.goto(`/pair-trading?${LEGS}`);
-    for (const v of VIEWS.slice(1)) {
-      await page.getByTestId("pt-section-nav").getByRole("link", { name: v.label, exact: true }).click();
-      await expect(page).toHaveURL(new RegExp(`${v.href}\\?.*long=SHIB.*short=PEPE`));
-      await page.reload();
-      await expect(page).toHaveURL(new RegExp(`${v.href}\\?.*long=SHIB.*short=PEPE`));
-    }
-  });
-
-  test("each family's source failed: every view opens and the status panel names it unavailable since", async ({ page }) => {
-    const reps = representatives();
-    expect(reps.length).toBeGreaterThanOrEqual(8);
-    await openView(page, "/pair-trading");
-    const navBaseline = await page.getByTestId("pt-section-nav").textContent();
-    for (const sid of reps) {
-      inject("--fail", sid);
-      for (const v of VIEWS) {
-        await openView(page, v.href);
-        const row = page.getByTestId(`pt-status-row-${sid}`);
-        await expect(row, `${sid} on ${v.label}`).toHaveAttribute("data-state", "unavailable");
-        await expect(row.locator("td").nth(4), `${sid} since on ${v.label}`).not.toHaveText("");
-        await expect(page.getByTestId("pt-section-nav")).toHaveText(navBaseline ?? "");
-        await noForbiddenWords(page, `${sid} failed, ${v.label}`);
-      }
-      inject("--restore");
-    }
-  });
-
-  test("a failed area reads 'source unavailable since' with its last value", async ({ page }) => {
-    inject("--fail", "coingecko-global");
-    await openView(page, "/pair-trading");
-    await expect(page.getByTestId("pt-conditions")).toContainText(/source unavailable since \d{4}-\d{2}-\d{2}/);
-    await noForbiddenWords(page, "coingecko-global failed");
-  });
-
-  test("conversion store dropped: converted figures read conversion unavailable; nothing at a factor of 1", async ({ page }) => {
-    inject("--drop", "kraken-spot");
-    for (const v of VIEWS) {
-      await openView(page, v.href);
-      await noForbiddenWords(page, `kraken-spot dropped, ${v.label}`);
-    }
-    await openView(page, "/pair-trading");
-    await expect(page.getByTestId("pt-status-row-kraken-spot")).toBeAttached();
-    expect(await visibleText(page)).toContain("conversion unavailable");
-  });
-
-  test("a source aged past its threshold reads stale in the status panel on every view", async ({ page }) => {
-    const s = sections()["binance-spot"];
-    expect(s.stale_after_seconds).toBeGreaterThan(0);
-    inject("--age", "binance-spot", "--by", String((s.stale_after_seconds ?? 0) + 3600));
-    for (const v of VIEWS) {
-      await openView(page, v.href);
-      await expect(page.getByTestId("pt-status-row-binance-spot"), v.label).toHaveAttribute("data-state", "stale");
-      await noForbiddenWords(page, `binance-spot stale, ${v.label}`);
-    }
-  });
-
-  test("/pairs is unchanged", async ({ page }) => {
-    await page.goto("/pairs");
-    await expect(page).toHaveURL(/\/pairs$/);
-    await expect(page.getByTestId("pairs-table")).toBeVisible();
-  });
-});
-
-/** Text a reader sees in `el`: closed disclosures keep only their summary, source-text elements are left out. */
-async function shownText(page: Page, testId: string): Promise<string> {
-  return page.getByTestId(testId).evaluate((el) => {
-    const copy = el.cloneNode(true) as HTMLElement;
-    copy.querySelectorAll("details:not([open])").forEach((d) =>
-      d.querySelectorAll(":scope > :not(summary)").forEach((n) => n.remove()));
-    copy.querySelectorAll("[data-source-text]").forEach((n) => n.remove());
-    return copy.textContent ?? "";
-  });
-}
-
-// PT-UI-1 (PLAN step 11; D-P1-6): the shell, Quant Mode, the loading and failed states, UTC times and the keys, on
-// the seeded stack at 1440 x 900 with the browser in Brussels time. Nothing is injected, so no restore is needed.
 test.describe("Pair Trading shell (PT-UI-1)", () => {
   test.use({ viewport: { width: 1440, height: 900 }, timezoneId: "Europe/Brussels" });
 
@@ -253,9 +163,10 @@ test.describe("Pair Trading shell (PT-UI-1)", () => {
     });
 
   test("every time the section prints ends in UTC, with the browser in Brussels (UI-60)", async ({ page }) => {
-    for (const href of ["/pair-trading", "/pair-trading/pair"]) {
+    for (const href of ["/pair-trading", "/pair-trading/pair", "/pair-trading?pt_tab=headlines"]) {
       await openView(page, href);
-      await expect(page.getByTestId("pt-headlines-updated")).not.toHaveText(/not yet/);
+      await expect(page.getByTestId("pt-headline-count")).toContainText("Headlines:");
+      if (href.includes("headlines")) await expect(page.getByTestId("pt-headlines-updated")).not.toHaveText(/not yet/);
       // The site-wide ChartStatus keeps its Brussels clock with its zone label, as the FreshnessStrip does (UI spec 5.4;
       // both are site components outside this slice). Chart axis ticks (SVG text of the islands, on a UTC scale; their
       // tick rules are PT-UI-2's, UI-66) are left out too. Everything else the section prints must end in UTC.
@@ -299,3 +210,264 @@ test.describe("Pair Trading shell (PT-UI-1)", () => {
       await noForbiddenWords(page, "keys and palette");
     });
 });
+
+// --- PT-UI-2a: tabs, the context bar, "As known on", the headline count, layout budgets ---------------------------
+
+const ASOF = "2026-11-20T00:00:00Z";
+const BANNER = "As known on 2026-11-20 00:00 UTC. Events and values first seen later are hidden.";
+const NA = "live values; 'as known on' does not apply here";
+const DUSK_PLOT_GROUND = "rgb(29, 27, 24)";      // Dusk --an-bg (globals.css)
+
+test.describe("PT-UI-2a tabs", () => {
+  test("Screen, Conditions, Headlines: links that keep every key, one /conditions request, only the open tab mounted",
+    async ({ page }) => {
+      const asked: string[] = [];
+      page.on("request", (r) => { if (/\/api\/pair-trading\/(conditions|headlines)(\?|$)/.test(r.url())) asked.push(r.url()); });
+      await openView(page, "/pair-trading?pt_tab=conditions");
+      const tabs = page.getByTestId("pt-screen-tabs").locator("a");
+      await expect(tabs).toHaveText(["Screen", "Conditions", "Headlines"]);
+      await expect(page.getByTestId("pt-screen-tabs").locator('a[aria-current="page"]')).toHaveText("Conditions");
+      await expect(page.getByTestId("pt-context-bar")).toBeVisible();
+      await expect(page.getByTestId("pt-conditions")).toBeVisible();
+      await expect(page.getByTestId("pt-market-series")).toBeVisible();
+      await expect(page.getByTestId("pt-coin-table")).toHaveCount(0);
+      expect(asked.filter((u) => u.includes("/conditions")).length).toBe(1);     // UI-47: bar and tab share it
+      expect(asked.filter((u) => u.includes("/headlines"))).toEqual([]);         // P2a-6: no lanes outside their tab
+      const bar = await page.getByTestId("pt-context-bar").boundingBox();
+      expect(bar?.height ?? 99).toBeLessThanOrEqual(32);
+      await page.getByTestId("pt-tab-headlines").click();
+      await expect(page).toHaveURL(/pt_tab=headlines/);
+      await expect(page).toHaveURL(/long=SHIB.*short=PEPE|short=PEPE.*long=SHIB/);
+      await expect(page.getByTestId("pt-headlines")).toBeVisible();
+      await expect(page.getByTestId("pt-conditions")).toHaveCount(0);
+      await page.getByTestId("pt-tab-screen").click();
+      await expect(page).not.toHaveURL(/pt_tab=/);
+      await expect(page.getByTestId("pt-coin-table")).toBeVisible();
+      await noForbiddenWords(page, "tabs");
+    });
+
+  test("a tab not built yet opens Screen with one note and the URL is kept", async ({ page }) => {
+    await openView(page, "/pair-trading?pt_tab=pairs");
+    await expect(page.getByTestId("pt-tab-note")).toHaveText("The Pairs tab is not built yet; showing Screen.");
+    await expect(page.getByTestId("pt-coin-table")).toBeVisible();
+    await expect(page).toHaveURL(/pt_tab=pairs/);
+  });
+
+  test("the context bar's button opens the Conditions tab with every key kept", async ({ page }) => {
+    await openView(page, "/pair-trading");
+    await page.getByTestId("pt-context-open").click();
+    await expect(page).toHaveURL(/pt_tab=conditions/);
+    await expect(page).toHaveURL(/long=SHIB/);
+    await expect(page.getByTestId("pt-conditions")).toBeVisible();
+  });
+
+  test("a failed /conditions request: one note per block, no cell repeats it (UI-56)", async ({ page }) => {
+    await page.route("**/api/pair-trading/conditions?**", (r) => r.fulfill({ status: 500, body: "{}" }));
+    await openView(page, "/pair-trading?pt_tab=conditions");
+    await expect(page.getByTestId("pt-context-bar-error")).toHaveCount(1);
+    await expect(page.getByTestId("pt-conditions-error")).toHaveCount(1);
+    await expect(page.locator("main td, main [role='cell']").filter({ hasText: /failed at|did not load/ })).toHaveCount(0);
+  });
+});
+
+test.describe("PT-UI-2a as known on", () => {
+  test("one control on every page writes tl_asof; the banner, the live-only notes, kept by every view link, Live clears it",
+    async ({ page }) => {
+      await openView(page, "/pair-trading");
+      await page.getByTestId("pt-asof-input").fill("2026-11-20T00:00");
+      await page.getByTestId("pt-asof-set").click();
+      await expect(page).toHaveURL(/tl_asof=2026-11-20T00(:|%3A)00(:|%3A)00Z/);
+      await expect(page.getByTestId("pt-asof-banner")).toHaveText(BANNER);
+      const notes = page.getByTestId("pt-asof-na");
+      await expect(notes.first()).toHaveText(NA);
+      expect(await notes.count()).toBeGreaterThanOrEqual(3);           // context bar, Screen chart, count line
+      for (const v of VIEWS) {
+        await page.getByTestId("pt-section-nav").getByRole("link", { name: v.label, exact: true }).click();
+        await expect(page).toHaveURL(new RegExp(`${v.href}\\?.*tl_asof=2026-11-20T00`));
+        await expect(page.getByTestId("pt-asof-banner")).toContainText(BANNER);
+        await expect(page.getByTestId("pt-asof")).toHaveCount(1);
+        await expect(page.getByTestId("pt-tl-ctx-asof")).toHaveCount(0);   // P2a-3: the shell's control is the only one
+      }
+      // P2a-3: the Timeline asks again with the shell's new value, without a reload of the page.
+      let reloaded = false;
+      page.on("load", () => { reloaded = true; });                    // a client URL change fires no load event
+      const stubs = page.waitForRequest((r) => new URL(r.url()).pathname === "/api/pair-trading/timeline"
+        && new URL(r.url()).searchParams.get("asof") === "2026-11-25T12:00:00Z");
+      await page.getByTestId("pt-asof-input").fill("2026-11-25T12:00");
+      await page.getByTestId("pt-asof-set").click();
+      await stubs;
+      expect(reloaded).toBe(false);
+      await page.getByTestId("pt-asof-live").click();
+      await expect(page).not.toHaveURL(/tl_asof=/);
+      await expect(page.getByTestId("pt-asof-banner")).toHaveCount(0);
+      await expect(page.getByTestId("pt-asof-na")).toHaveCount(0);
+    });
+
+  test("the Conditions series carry asof and the banner adds the share sentence", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (r) => { if (r.url().includes("/api/pair-trading/timeline/context")) asked.push(r.url()); });
+    await openView(page, `/pair-trading?pt_tab=conditions&tl_asof=${ASOF}`);
+    await expect(page.getByTestId("pt-market-series-share-above-average")).toBeVisible();
+    await expect(page.getByTestId("pt-asof-banner")).toHaveText(`${BANNER} The share uses today's coin list.`);
+    expect(asked.length).toBeGreaterThan(0);
+    for (const u of asked) {
+      const q = new URL(u).searchParams;
+      expect(q.get("asof")).toBe(ASOF);
+      expect(q.get("tf")).toBe("1d");
+      expect(q.get("long")).toBeNull();
+    }
+  });
+});
+
+test.describe("PT-UI-2a headlines", () => {
+  test("the count line on every page links to the Headlines tab, on the Pair page to the leg evidence", async ({ page }) => {
+    for (const v of VIEWS) {
+      await openView(page, v.href);
+      const link = page.getByTestId("pt-headline-count-link");
+      await expect(link).toContainText(/^Headlines:/);
+      await expect(link).toHaveAttribute("href", v.href === "/pair-trading/pair"
+        ? /^\/pair-trading\/pair\?.*#pt-leg-evidence-long-headlines$/ : /^\/pair-trading\?.*pt_tab=headlines/);
+    }
+    await openView(page, "/pair-trading");
+    await page.getByTestId("pt-headline-count-link").click();
+    await expect(page.getByTestId("pt-headlines")).toBeVisible();
+  });
+});
+
+test.describe("PT-UI-2a layout budgets", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("no view or tab is taller than 6,000 px (UI-58)", async ({ page }) => {
+    for (const href of ["/pair-trading", "/pair-trading?pt_tab=conditions", "/pair-trading?pt_tab=headlines",
+                        "/pair-trading/pair", "/pair-trading/timeline"]) {
+      await openView(page, href);
+      await page.waitForLoadState("networkidle");
+      const h = await page.evaluate(() => document.documentElement.scrollHeight);
+      expect(h, href).toBeLessThanOrEqual(6000);
+    }
+  });
+
+  // UI-59's Screen-tab half (the chart within 400 px, 340 px in Quant Mode) moved to PT-UI-2b, which rebuilds the
+  // Screen view's own rows above the chart. 2a holds the shell to the 4.1 rows, measured on the E2E seed: the shell
+  // ends by 260 px (165 in Quant Mode) on every view, and the /pair-trading tab content starts by 340 px (245).
+  for (const palette of ["paper", "dusk"] as const) {
+    test(`the shell rows fit the PT-UI-2a budget; plot stages on the plot ground (${palette}; UI-62)`,
+      async ({ page }) => {
+        await page.addInitScript((mode) => localStorage.setItem("justowling.palette", mode), palette);
+        for (const quant of [false, true]) {
+          await page.addInitScript((q) => localStorage.setItem("pt.quantMode", String(q)), quant);
+          for (const href of ["/pair-trading", "/pair-trading/pair", "/pair-trading/timeline"]) {
+            await openView(page, href);
+            await expect(page.getByTestId("pt-headline-count")).toBeVisible();
+            const end = await page.locator(".pt-shell-meta").evaluate((el) => el.getBoundingClientRect().bottom + window.scrollY);
+            expect(end, `${href}, ${palette}, quant ${quant}`).toBeLessThanOrEqual(quant ? 165 : 260);
+          }
+          await openView(page, "/pair-trading");
+          const panel = page.getByTestId("pt-tabpanel-screen");
+          await expect(page.getByTestId("pt-chart-host")).toBeVisible();
+          const top = await panel.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+          expect(top, `${palette}, quant ${quant}`).toBeLessThanOrEqual(quant ? 245 : 340);
+        }
+        const hosts = page.locator('[data-testid="pt-chart-host"], [data-testid="pt-cm-scatter-host"]');
+        for (const el of await hosts.all()) {
+          await expect(el).toHaveAttribute("data-board-surface", "comparison");
+          if (palette === "dusk") await expect(el).toHaveCSS("background-color", DUSK_PLOT_GROUND);
+        }
+      });
+  }
+});
+
+// Last in this serial file: its scenarios fail and age seeded sources, and one of them is a date-dependent R1 baseline
+// failure; in serial mode a failure skips every later test, so the shell and PT-UI-2a tests run first.
+test.describe("Pair Trading section (Phase 09)", () => {
+  test.afterEach(() => {
+    inject("--restore");
+  });
+
+  test("three views, status panel and headlines beside each, selection kept across views and reload", async ({ page }) => {
+    for (const v of VIEWS) {
+      await openView(page, v.href);
+      const nav = page.getByTestId("pt-section-nav");
+      await expect(nav.locator("a")).toHaveText(VIEWS.map((x) => x.label));
+      // PT-UI-2a: no lanes at the bottom of a view; the shell's one-line count (UI-46).
+      await expect(page.getByTestId("pt-headlines")).toHaveCount(0);
+      await expect(page.getByTestId("pt-headline-count")).toContainText("Headlines");
+      await noForbiddenWords(page, `baseline ${v.label}`);
+    }
+    await page.goto(`/pair-trading?${LEGS}`);
+    for (const v of VIEWS.slice(1)) {
+      await page.getByTestId("pt-section-nav").getByRole("link", { name: v.label, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`${v.href}\\?.*long=SHIB.*short=PEPE`));
+      await page.reload();
+      await expect(page).toHaveURL(new RegExp(`${v.href}\\?.*long=SHIB.*short=PEPE`));
+    }
+  });
+
+  test("each family's source failed: every view opens and the status panel names it unavailable since", async ({ page }) => {
+    const reps = representatives();
+    expect(reps.length).toBeGreaterThanOrEqual(8);
+    await openView(page, "/pair-trading");
+    const navBaseline = await page.getByTestId("pt-section-nav").textContent();
+    for (const sid of reps) {
+      inject("--fail", sid);
+      for (const v of VIEWS) {
+        await openView(page, v.href);
+        const row = page.getByTestId(`pt-status-row-${sid}`);
+        await expect(row, `${sid} on ${v.label}`).toHaveAttribute("data-state", "unavailable");
+        await expect(row.locator("td").nth(4), `${sid} since on ${v.label}`).not.toHaveText("");
+        await expect(page.getByTestId("pt-section-nav")).toHaveText(navBaseline ?? "");
+        await noForbiddenWords(page, `${sid} failed, ${v.label}`);
+      }
+      inject("--restore");
+    }
+  });
+
+  test("a failed area reads 'source unavailable since' with its last value", async ({ page }) => {
+    inject("--fail", "coingecko-global");
+    await openView(page, "/pair-trading?pt_tab=conditions");          // PT-UI-2a: the strip is on the Conditions tab
+    await expect(page.getByTestId("pt-conditions")).toContainText(/source unavailable since \d{4}-\d{2}-\d{2}/);
+    await noForbiddenWords(page, "coingecko-global failed");
+  });
+
+  test("conversion store dropped: converted figures read conversion unavailable; nothing at a factor of 1", async ({ page }) => {
+    inject("--drop", "kraken-spot");
+    for (const v of VIEWS) {
+      await openView(page, v.href);
+      await noForbiddenWords(page, `kraken-spot dropped, ${v.label}`);
+    }
+    await openView(page, "/pair-trading");
+    await expect(page.getByTestId("pt-status-row-kraken-spot")).toBeAttached();
+    expect(await visibleText(page)).toContain("conversion unavailable");
+  });
+
+  test("a source aged past its threshold reads stale in the status panel on every view", async ({ page }) => {
+    const s = sections()["binance-spot"];
+    expect(s.stale_after_seconds).toBeGreaterThan(0);
+    inject("--age", "binance-spot", "--by", String((s.stale_after_seconds ?? 0) + 3600));
+    for (const v of VIEWS) {
+      await openView(page, v.href);
+      await expect(page.getByTestId("pt-status-row-binance-spot"), v.label).toHaveAttribute("data-state", "stale");
+      await noForbiddenWords(page, `binance-spot stale, ${v.label}`);
+    }
+  });
+
+  test("/pairs is unchanged", async ({ page }) => {
+    await page.goto("/pairs");
+    await expect(page).toHaveURL(/\/pairs$/);
+    await expect(page.getByTestId("pairs-table")).toBeVisible();
+  });
+});
+
+/** Text a reader sees in `el`: closed disclosures keep only their summary, source-text elements are left out. */
+async function shownText(page: Page, testId: string): Promise<string> {
+  return page.getByTestId(testId).evaluate((el) => {
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll("details:not([open])").forEach((d) =>
+      d.querySelectorAll(":scope > :not(summary)").forEach((n) => n.remove()));
+    copy.querySelectorAll("[data-source-text]").forEach((n) => n.remove());
+    return copy.textContent ?? "";
+  });
+}
+
+// PT-UI-1 (PLAN step 11; D-P1-6): the shell, Quant Mode, the loading and failed states, UTC times and the keys, on
+// the seeded stack at 1440 x 900 with the browser in Brussels time. Nothing is injected, so no restore is needed.
