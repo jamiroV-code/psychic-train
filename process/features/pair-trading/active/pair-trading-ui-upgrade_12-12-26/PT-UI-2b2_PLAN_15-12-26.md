@@ -139,14 +139,30 @@ E2E failures are compared with R1's baseline by name; a new failure is a blocker
 | PLAN | done 15-12-26 | this file |
 | PVL | done 15-12-26 | section "PVL" |
 | Owner decisions D-P2b2-1 to D-P2b2-9 | accepted 15-12-26 | owner card "Accept all nine", 10:28 UTC |
-| Step 0 | not started | |
-| Steps 1 to 9 | not started | |
-| Review | not started | |
+| Step 0 | done 15-12-26 (R3 measured in step 8; R1's E2E baseline taken from the 2a report) | report heading 3 |
+| Steps 1 to 8 | done 15-12-26 | commits `8c546295` to `9a5826d9` |
+| Step 9 (exit gate) | done 15-12-26: green except one known date-window baseline E2E failure | report heading 6 |
+| Review | not started (draft PR open) | |
 
 ## Verification evidence
 
 | Step | Command | Result | Commit |
 |---|---|---|---|
+| 0 (R1) | `tsc --noEmit`; `vitest run components/pair-trading lib/pair-trading` on main | clean; 44 files, 511 passed | `a3907634` |
+| 1 | `vitest run` screen-columns + ScreenColumns | 13 passed | `8c546295` |
+| 2 | `vitest run` CoinTable, co-movement-view, screen-table, ScreenColumns | passed | `acc503b9` |
+| 3 | same files + ScreenView | passed | `88138728` |
+| 4 | `vitest run` screen-events + CoinTable | passed (6 new) | `9c888418` |
+| 5 | `vitest run` ScreenView | passed | `9f3947c4` |
+| 6 | `vitest run` screen-scatter; `tsc --noEmit` | 6 passed; clean | `ca458b7d` |
+| 7 | `vitest run components/pair-trading/conditions`; `tsc --noEmit` | 21 passed; clean | `a050a846` |
+| 8 | E2E `pair-trading-screen.spec.ts` + `pair-trading-section.spec.ts` (3 runs, 2 fix cycles) | run 1: 37 passed, 3 failed (chart host at 476 px, two test races); run 2: 46 passed, 1 failed (a leg-click race); run 3 (screen spec): 26 passed | `9a5826d9` |
+| 9 | `tsc --noEmit` | clean | `9a5826d9` |
+| 9 | `vitest run components/pair-trading lib/pair-trading lib/__tests__` | 91 files, 916 passed | `9a5826d9` |
+| 9 | `pytest api/tests/tooling_guards` | 241 passed | `9a5826d9` |
+| 9 | full `pnpm test:e2e` | 200 passed, 4 failed (Dusk contrast of pinned cells: fixed; onchain AC-11 and timeline TT-18: passed on rerun; `pair-trading-pair.spec.ts:221`: 2a's R1 date-window baseline) | `9a5826d9` |
+| 9 | rerun contrast, onchain, pair, timetable-context specs | 66 passed, 1 failed (`pair:221`, baseline) | `6147c2ae` |
+| 9 | untouched-files diff vs merge base; `git diff --check` | empty; clean | `6147c2ae` |
 
 ## Handoffs to later slices
 
