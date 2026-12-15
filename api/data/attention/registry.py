@@ -51,6 +51,14 @@ STORE_SPECS: tuple[StoreSpec, ...] = (
     StoreSpec("reddit_live_browser", known_lag_days=1, probe_exempt=True, kind="pc"),
     StoreSpec("reddit_live_gql", known_lag_days=1, probe_exempt=True, kind="pc"),
     StoreSpec("close_1d", known_lag_days=1, probe_exempt=True, evidence_required=True, kind="label"),
+    StoreSpec("perp_oi_binance", probe_exempt=True, evidence_required=True, kind="market"),
+    StoreSpec("perp_oi_hyperliquid", probe_exempt=True, evidence_required=True, kind="rolling"),
+    StoreSpec("funding_binance", probe_exempt=True, evidence_required=True, kind="rolling"),
+    StoreSpec("funding_hyperliquid", probe_exempt=True, evidence_required=True, kind="rolling"),
+    StoreSpec("hl_volume_ctx", probe_exempt=True, evidence_required=True, kind="rolling"),
+    StoreSpec("dex_activity", probe_exempt=True, evidence_required=True, kind="rolling"),
+    StoreSpec("taker_ratio_binance", probe_exempt=True, evidence_required=True, kind="market"),
+    StoreSpec("long_short_ratio_binance", probe_exempt=True, evidence_required=True, kind="market"),
 )
 
 # Weighted Discovery source -> the methods (stores) that can feed it (SPEC AC14, Annex B).

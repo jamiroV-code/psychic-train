@@ -58,6 +58,8 @@ $steps = @(
     @{ Name = 'enrichment';         Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'enrichment') },
     @{ Name = 'pit';                Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'pit') },
     @{ Name = 'close_archive';      Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'close_archive') },
+    @{ Name = 'perp_oi';            Fatal = $false; Gate = 'perp_oi';      Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'perp_oi') },
+    @{ Name = 'dex_activity';       Fatal = $false; Gate = 'dex_activity'; Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'dex_activity') },
     @{ Name = 'reddit';             Fatal = $false; Gate = 'reddit'; Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'reddit') }
 )
 $stepLogDir = Join-Path $script:MySiteLogDir 'attention-refresh-steps'
@@ -72,6 +74,8 @@ if ($DryRun) {
     Write-Host "SCREENER_CACHE_ROOT = $effectiveCacheRoot"
     Write-Host "Demo key variable = $(if (-not [string]::IsNullOrWhiteSpace($demoKey)) { 'set' } else { 'not set' })"
     Write-Host ("gate   social switch      : {0} {1}" -f $config.UvPath, (($uvRun + @('python', 'api/scripts/social_gate.py')) -join ' '))
+    Write-Host ("gate   perp_oi switch     : {0} {1}" -f $config.UvPath, (($uvRun + @('python', 'api/scripts/social_gate.py', '--system', 'attention_perp_oi')) -join ' '))
+    Write-Host ("gate   dex_activity switch: {0} {1}" -f $config.UvPath, (($uvRun + @('python', 'api/scripts/social_gate.py', '--system', 'attention_dex_activity')) -join ' '))
     foreach ($s in $steps) {
         $gateNote = if ($s.Gate) { " (only when the owner switch is on, gate=$($s.Gate))" } else { '' }
         Write-Host ("step {0,-18} fatal={1} : {2} {3}{4}" -f $s.Name, $s.Fatal, $config.UvPath, ($s.Args -join ' '), $gateNote)
@@ -129,7 +133,13 @@ $exit = 0
 $failedStep = ''
 foreach ($s in $steps) {
     $stepEnv = @{}
-    if ($s.Gate) {
+    if ($s.Gate -in 'perp_oi', 'dex_activity') {
+        $srcGateArgs = $uvRun + @('python', 'api/scripts/social_gate.py', '--system', "attention_$($s.Name)")
+        if ((Invoke-AttentionStep -Name "gate_$($s.Name)" -UvArgs $srcGateArgs) -ne 0) {
+            Skip-AttentionStep -Name $s.Name -Why 'disabled by owner'
+            continue
+        }
+    } elseif ($s.Gate) {
         if (-not $socialEnabled) {
             Skip-AttentionStep -Name $s.Name -Why 'disabled by owner'
             continue

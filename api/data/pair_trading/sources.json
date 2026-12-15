@@ -342,6 +342,29 @@
       "stale_after_seconds": null
     },
     {
+      "id": "dexscreener-pairs",
+      "label": "DexScreener token pairs",
+      "family": "activity",
+      "hosts": [
+        "api.dexscreener.com"
+      ],
+      "docs_url": "https://docs.dexscreener.com/api/reference",
+      "key_required": false,
+      "phase": "narrative-p1a",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
       "id": "defillama-emissions",
       "label": "DefiLlama emissions",
       "family": "unlocks",

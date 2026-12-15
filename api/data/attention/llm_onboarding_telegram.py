@@ -29,9 +29,11 @@ COIN_REASONS = {"wn": "wrong narrative", "wt": "wrong Trends name", "wc": "wrong
                 "nr": "not a real project", "ot": "other"}
 PAIR_REASONS = {"bm": "wrong market", "nn": "not needed", "ot": "other"}
 TEXT_REASONS = {"wm": "wrong meaning", "tv": "too vague", "ot": "other"}
+DEX_CONTRACTS_REASONS = {"wa": "wrong contract", "ll": "low liquidity", "po": "price off", "ot": "other"}
 REASON_CODES = {"wn": "wrong-narrative", "wt": "wrong-trends-name", "wc": "wrong-class", "sw": "stable-or-wrapped",
                 "nr": "not-a-real-project", "ot": "other", "wm": "wrong-meaning", "tv": "too-vague",
-                "bm": "wrong-market", "nn": "not-needed"}
+                "bm": "wrong-market", "nn": "not-needed", "wa": "wrong-contract", "ll": "low-liquidity",
+                "po": "price-off"}
 CB_RE = re.compile(r"nl:([a-z]{1,2}):([0-9a-f]{10}):([0-9a-f]{4})(?::([0-9a-z]{1,4}))?")
 
 
@@ -257,9 +259,28 @@ def render_keyword(rec: dict, runner) -> tuple[str, dict]:
     return _fit(lines, [_model(rec)]), proposal_keyboard(rec)
 
 
+def render_dex_contracts(rec: dict, runner) -> tuple[str, dict]:
+    p = rec["proposal"]
+    bid = rec.get("batch_id") or p.get("batch_id") or rec["id"]
+    items = list(p.get("items") or [])
+    header = [
+        f"DEX contracts batch {clean(str(bid))} ({len(items)} items){_shadow(rec)}",
+        f"Proposal {rec['id']} (deterministic; no model involved)",
+    ]
+    max_shown = 30
+    body = [
+        f"- {clean(str(it['symbol']))} {clean(str(it['chain']))} {clean(str(it['address']))[:14]}... "
+        f"${int(it['liquidity_usd']):,} ({it['price_diff_pct']}%)"
+        for it in items[:max_shown]
+    ]
+    if len(items) > max_shown:
+        body.append(f"... and {len(items) - max_shown} more")
+    return _fit(header + body, []), proposal_keyboard(rec)
+
+
 def render(rec: dict, runner) -> tuple[str, dict]:
     return {"coin": render_proposal, "pair": render_proposal, "definition": render_definition,
-            "narrative-keyword": render_keyword}[rec["kind"]](rec, runner)
+            "narrative-keyword": render_keyword, "dex-contracts": render_dex_contracts}[rec["kind"]](rec, runner)
 
 
 def render_picker(rec: dict, runner) -> tuple[str, dict]:
@@ -308,6 +329,8 @@ def _reasons_for(kind: str) -> dict[str, str]:
         return COIN_REASONS
     if kind == "pair":
         return PAIR_REASONS
+    if kind == "dex-contracts":
+        return DEX_CONTRACTS_REASONS
     return TEXT_REASONS
 
 

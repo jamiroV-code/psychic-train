@@ -127,7 +127,7 @@ CATALOG: tuple[SourceEntry, ...] = (
         late=False,
         stores=("dex_activity",),
         impls=(),
-        fetch_side="github",
+        fetch_side="pc_side",
         applicability="map:dex",
         breadth_kind="daily_count",
         in_v3=False,
@@ -137,9 +137,9 @@ CATALOG: tuple[SourceEntry, ...] = (
         kind="market",
         early_eligible=True,
         late=False,
-        stores=("perp_oi",),
+        stores=("perp_oi_binance", "perp_oi_hyperliquid"),
         impls=(),
-        fetch_side="github",
+        fetch_side="pc_side",
         applicability="map:perp",
         breadth_kind=None,
         in_v3=False,
@@ -200,6 +200,16 @@ KNOWN_SOURCES: tuple[str, ...] = tuple(entry.id for entry in CATALOG)
 V3_SOURCES: tuple[str, ...] = tuple(entry.id for entry in CATALOG if entry.in_v3)
 EARLY_ELIGIBLE: tuple[str, ...] = tuple(entry.id for entry in CATALOG if entry.early_eligible)
 LATE_SOURCES: tuple[str, ...] = tuple(entry.id for entry in CATALOG if entry.late)
+CONTEXT_STORES: dict[str, tuple[str, ...]] = {
+    "perp_oi": (
+        "funding_binance",
+        "funding_hyperliquid",
+        "hl_volume_ctx",
+        "taker_ratio_binance",
+        "long_short_ratio_binance",
+    ),
+    "dex_activity": (),
+}
 
 
 def by_id(source_id: str) -> SourceEntry:

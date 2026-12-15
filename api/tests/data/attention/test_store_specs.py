@@ -12,6 +12,16 @@ TODAY_PC_STORES = frozenset({"xsearch_web", "reddit_web", "reddit_stream", "redd
 TODAY_WORKER_STORES = frozenset({"exchange_volume", "coinbase_volume", "kraken_volume", "defillama"})
 TODAY_PROBE_EXEMPT = TODAY_PC_STORES | TODAY_WORKER_STORES
 P0_NEW_STORES = frozenset({"close_1d"})
+P1A_NEW_STORES = frozenset({
+    "perp_oi_binance",
+    "perp_oi_hyperliquid",
+    "funding_binance",
+    "funding_hyperliquid",
+    "hl_volume_ctx",
+    "dex_activity",
+    "taker_ratio_binance",
+    "long_short_ratio_binance",
+})
 V3_STORES = frozenset({"wikipedia", "coingecko", "trends", "reddit", "xsearch", "hyperliquid_volume", "github_dev"})
 
 
@@ -25,7 +35,7 @@ def test_derived_probe_exempt_equals_todays_set_plus_declared_new_stores():
 
     assert hasattr(registry, "STORE_SPECS")
     assert TODAY_PROBE_EXEMPT <= registry.PROBE_EXEMPT
-    assert (registry.PROBE_EXEMPT - TODAY_PROBE_EXEMPT) <= P0_NEW_STORES
+    assert (registry.PROBE_EXEMPT - TODAY_PROBE_EXEMPT) <= P0_NEW_STORES | P1A_NEW_STORES
 
 
 def test_derived_pc_stores_and_worker_stores_equal_todays_frozensets():

@@ -864,7 +864,7 @@ def _run_venue_lists(symbols, client, today, sleep) -> str:
 
 def _run_enrichment(symbols, client, today, sleep) -> str:
     """Slice B AC-B5/AC-B12: enrich watching coins and unverified members. Fixed-token status only."""
-    from api.data.attention import enrichment_probe, web_queries
+    from api.data.attention import dex_contracts, enrichment_probe, web_queries
     settings, _ = onboarding_settings.safe_load()
     if settings is None:
         return "unavailable settings"
@@ -873,13 +873,15 @@ def _run_enrichment(symbols, client, today, sleep) -> str:
         return f"unavailable {'corrupt' if state == 'corrupt' else 'no'} ledger"
     placed = set(web_queries.placed_symbols())
     doc = enrichment_probe.run(led, settings, today=today, sleep=sleep, budget_s=ENRICHMENT_TIME_BUDGET_S, placed=placed)
+    dexp = dex_contracts.collect_platforms(placed, None, sleep, today, ledger=led)
+    dexp_n = int((dexp or {}).get("fetched") or 0)
     n = len(doc.get("coins") or {})
     suffix = ""
     if doc.get("stopped"):
         suffix = ", stopped on HTTP 429" if "429" in str(doc["stopped"]) else ", stopped"
     elif doc.get("limited"):
         suffix = ", limited keyless"
-    return f"ok {n} coins{suffix}"
+    return f"ok {n} coins{suffix} dexp={dexp_n}"
 
 
 def _run_pit(symbols, client, today, sleep) -> str:
@@ -948,17 +950,64 @@ def _run_close_archive(symbols, client, today, sleep) -> str:
     )
 
 
+def _universe_counts() -> dict[str, int] | None:
+    """Count symbol occurrences in the latest universe snapshot so shared tickers are never fetched (C-1, F-2).
+
+    Returns None when the snapshot is missing or has no coins list, causing P1a runners to skip cleanly.
+    """
+    snap = universe_store.read_latest()
+    if not isinstance(snap, dict):
+        return None
+    rows = snap.get("coins")
+    if not isinstance(rows, list) or not rows:
+        return None
+    counts: dict[str, int] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        sym = str(row.get("symbol") or "").strip().upper()
+        if sym:
+            counts[sym] = counts.get(sym, 0) + 1
+    return counts or None
+
+
+def _run_perp_oi(symbols, client, today, sleep) -> str:
+    """P1a: Binance USD-M + Hyperliquid perp OI & context collector. Fixed-token status only."""
+    from api.data.attention import perp_oi
+    from api.scripts import social_gate
+    enabled, reason = social_gate.source_enabled("attention_perp_oi")
+    if not enabled:
+        return f"skipped {reason}"
+    try:
+        return perp_oi.run(symbols, client, today, sleep, universe_counts=_universe_counts())
+    except Exception as exc:
+        return f"unavailable {type(exc).__name__}"
+
+
+def _run_dex_activity(symbols, client, today, sleep) -> str:
+    """P1a: DexScreener 24h DEX activity collector. Fixed-token status only."""
+    from api.data.attention import dex_activity
+    from api.scripts import social_gate
+    enabled, reason = social_gate.source_enabled("attention_dex_activity")
+    if not enabled:
+        return f"skipped {reason}"
+    try:
+        return dex_activity.run(symbols, client, today, sleep, universe_counts=_universe_counts())
+    except Exception as exc:
+        return f"unavailable {type(exc).__name__}"
+
+
 RUNNERS = {"universe": _run_universe, "wikipedia": _run_wikipedia, "coingecko": _run_coingecko,
            "exchange_volume": _run_exchange_volume, "hyperliquid_volume": _run_hyperliquid_volume,
            "trends": _run_trends, "reddit": _run_reddit, "xsearch": _run_xsearch,
            "categories": _run_categories, "signals": _run_signals, "ledger": _run_ledger, "classify": _run_classify,
            "resolve_wiki": _run_resolve_wiki, "resolve_trends": _run_resolve_trends,
            "venue_lists": _run_venue_lists, "enrichment": _run_enrichment, "pit": _run_pit,
-           "close_archive": _run_close_archive}
+           "close_archive": _run_close_archive, "perp_oi": _run_perp_oi, "dex_activity": _run_dex_activity}
 # T223/Slice B: onboarding steps print one fixed-token line each and never decide the exit code.
 ONBOARDING_STEPS = ("ledger", "classify", "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit",
-                    "close_archive")
-NO_COINGECKO_STEPS = ("ledger", "venue_lists", "pit", "close_archive")
+                    "close_archive", "perp_oi", "dex_activity")
+NO_COINGECKO_STEPS = ("ledger", "venue_lists", "pit", "close_archive", "perp_oi", "dex_activity")
 
 
 def _snapshot_signals(run, symbols, client, today, sleep) -> None:

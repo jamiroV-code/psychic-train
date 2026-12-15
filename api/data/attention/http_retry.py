@@ -136,8 +136,8 @@ def retry_delay(resp: httpx.Response, attempt: int, base: float, *, cap: float, 
 def get_with_retry(client: httpx.Client, url: str, *, sleep, retries: int, base: float, timeout: float,
                    pacer: Pacer | None = None, params: dict | None = None, headers: dict | None = None,
                    retry_after_cap: float = 120.0, retry_statuses: tuple[int, ...] = (429,),
-                   follow_redirects: bool | None = None) -> httpx.Response:
-    """GET, retrying `retry_statuses` (default HTTP 429 only) up to `retries` times."""
+                   follow_redirects: bool | None = None, method: str = "GET", json=None) -> httpx.Response:
+    """GET or POST, retrying `retry_statuses` (default HTTP 429 only) up to `retries` times."""
     kwargs: dict = {"timeout": timeout}
     if params is not None:
         kwargs["params"] = params
@@ -145,10 +145,13 @@ def get_with_retry(client: httpx.Client, url: str, *, sleep, retries: int, base:
         kwargs["headers"] = headers
     if follow_redirects is not None:
         kwargs["follow_redirects"] = follow_redirects
+    is_post = method.upper() == "POST"
+    if is_post and json is not None:
+        kwargs["json"] = json
     for attempt in range(retries + 1):
         if pacer is not None:
             pacer.wait(sleep)
-        resp = client.get(url, **kwargs)
+        resp = client.post(url, **kwargs) if is_post else client.get(url, **kwargs)
         rep = getattr(pacer, "report", None)
         if rep is not None:
             rep(resp)
