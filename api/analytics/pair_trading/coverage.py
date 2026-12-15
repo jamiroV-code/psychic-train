@@ -11,11 +11,13 @@ from datetime import datetime
 
 import pandas as pd
 
-from api.analytics.pair_trading import governance
+from api.analytics.pair_trading import governance, screen_events, timeline_select, timeline_wire
 from api.analytics.pair_trading import supply as supply_analytics
+from api.analytics.pair_trading import timeline as v1
+from api.analytics.pair_trading.timeline_index import KINDS, IndexSnapshot, StatusOverlay
 from api.data.pair_trading import bar_store, identity, sources
 from api.data.pair_trading import universe as universe_data
-from api.models.pair_trading.collection import CoinIntervalBars, CoinSupply, CoverageCoin
+from api.models.pair_trading.collection import CoinIntervalBars, CoinSupply, CoverageCoin, CoverageFamily
 from api.models.pair_trading.common import SourceStatus
 
 INTERVALS = bar_store.FETCHED
@@ -132,3 +134,28 @@ def coin_rows(now: datetime, coins: list[CoverageCoin]) -> tuple[list[CoverageCo
     gov = governance_by_coin(coins)
     return ([c.model_copy(update={"supply": supply.get(c.coin_id) if c.coin_id else None,
                                   "governance": gov[c.coin_id]}) for c in coins], supply_sources)
+
+
+_VOTE = KINDS.index("governance-vote")
+
+
+def headline_families(snap: IndexSnapshot, status: StatusOverlay | None, now: datetime
+                      ) -> tuple[list[CoverageFamily], list[dict], int, int]:
+    """Stored headlines per family (the 2b1 family rule, `screen_events.FAMILY_SOURCES`) over the retention window
+    `[snap.retention_cutoff_ms, now]`: the timetable's overlap rule, the newest version of each item, votes left
+    out, each item once (the snapshot's `family` facet, not per tagged coin). A family with no `ok` or `stale`
+    source is `null`, never 0. Returns (families, their source status rows, window start ms, window end ms)."""
+    lo, hi = int(snap.retention_cutoff_ms), int(now.timestamp() * 1000)
+    pos = timeline_select.window(snap, lo, hi)
+    pos = pos[timeline_select.known_mask(snap, pos, None) & (snap.kind[pos] != _VOTE)]
+    counts = timeline_select.facet_counts(snap, pos)["family"]
+    wanted = {s for ss in screen_events.FAMILY_SOURCES.values() for s in ss}
+    rows = timeline_wire.status_rows(snap, status, now, total=len(snap.universe.coins), wanted=wanted)
+    state = {r["source_id"]: v1.SOURCE_STATE[r["state"]] for r in rows}
+    out = []
+    for f, ss in screen_events.FAMILY_SOURCES.items():
+        counted = any(state.get(s) in screen_events.COUNTED_STATES for s in ss)
+        out.append(CoverageFamily(family=f, sources=[s for s in ss if s in state],
+                                  states=[state[s] for s in ss if s in state], counted=counted,
+                                  count=counts.get(f, 0) if counted else None))
+    return out, rows, lo, hi

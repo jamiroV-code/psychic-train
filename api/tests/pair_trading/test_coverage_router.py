@@ -11,9 +11,10 @@ from datetime import date, datetime, timedelta, timezone
 import pandas as pd
 import pytest
 
-from api.analytics.pair_trading import coverage
+from api.analytics.pair_trading import coverage, timeline_index
 from api.analytics.pair_trading import supply as supply_analytics
-from api.data.pair_trading import bar_store
+from api.analytics.pair_trading.timeline_index import FAMILIES, KINDS
+from api.data.pair_trading import bar_store, sources
 from api.data.pair_trading import universe as universe_data
 from api.tests.pair_trading.fixtures.bars.helpers import bars
 from api.tests.pair_trading import timeline_v2_world as w
@@ -133,3 +134,75 @@ def test_governance_map_unreadable_for_every_coin(seeded, tmp_path, monkeypatch,
     p = w.spaces(tmp_path, monkeypatch, {})
     p.write_text(body)
     assert {c.governance for c in _rows().values()} == {"map-unreadable"}
+
+
+# --- step 3: headline families over the retention window (D-P2c-4, P2c1-5) ----------------------------------------
+
+WNOW = w.utc(2026, 12, 10, 12)
+
+
+@pytest.fixture
+def world(seeded, tmp_path, monkeypatch):
+    w.setup(monkeypatch)
+    w.spaces(tmp_path, monkeypatch, {"pepe": [("pepe.eth", "verified")]})
+    w.write_items([
+        w.item("both", published="2026-12-01T09:30:00Z", first_seen="2026-12-01T09:35:00Z", scope="market-wide",
+               event="other", coins=(("pepe", "PEPE"), ("shiba-inu", "SHIB"))),
+        w.item("wide", published="2026-12-01T10:00:00Z", first_seen="2026-12-01T10:01:00Z", scope="market-wide",
+               event="other"),
+        w.item("pepe-l", published="2026-12-02T00:00:00Z", first_seen="2026-12-02T00:05:00Z",
+               coins=(("pepe", "PEPE"),)),
+        w.item("news1", lane="publisher", publisher="gdelt-crypto", published="2026-12-03T08:00:00Z",
+               first_seen="2026-12-03T08:10:00Z", event=None, coins=(("pepe", "PEPE"),)),
+        w.item("rel1", lane="protocol", publisher="github-releases", published="2026-12-04T08:00:00Z",
+               first_seen="2026-12-04T08:10:00Z", event=None, coins=(("pepe", "PEPE"),)),
+        w.item("vote1", lane="protocol", publisher="snapshot-governance", published="2026-12-02T08:00:00Z",
+               first_seen="2026-12-02T08:05:00Z", event=None, coins=(("pepe", "pepe.eth"),), rule="source-tag",
+               starts="2026-12-02T08:00:00Z", ends="2026-12-06T08:00:00Z", state="closed"),
+    ], month="2026-12")
+    w.write_items([w.item("old", published="2026-09-01T00:00:00Z", first_seen="2026-09-01T00:05:00Z",
+                          coins=(("pepe", "PEPE"),))], month="2026-09")
+    at = w.iso(WNOW - timedelta(hours=1))
+    for sid in ("bybit-announcements", "bybit-instrument-changes", "gdelt-crypto"):
+        sources.record_status(sid, ok=True, at=at)
+    sources.record_status("github-releases", ok=False, at=at)
+    sources.record_status("github-advisories", ok=False, at=at)
+    m = w.manager(WNOW)
+    timeline_index.reset_manager(m)
+    return m
+
+
+def hand_count(snap, lo, hi):
+    """Each live, non-vote item overlapping [lo, hi] once, by its family (R3 written out)."""
+    out = dict.fromkeys(coverage.screen_events.FAMILIES, 0)
+    for q in range(snap.n):
+        if not (snap.start_ms[q] <= hi and snap.end_ms[q] >= lo) or KINDS[snap.kind[q]] == "governance-vote":
+            continue
+        if snap.superseded_ms[q] != timeline_index.INT64_MAX or snap.tombstone[q]:
+            continue
+        fam = FAMILIES[snap.family[q]]
+        if fam in out:
+            out[fam] += 1
+    return out
+
+
+def test_families_count_each_item_once_and_match_the_hand_count(world):
+    snap = world.current
+    fams, rows, lo, hi = coverage.headline_families(snap, world.status, WNOW)
+    assert lo == snap.retention_cutoff_ms and hi == w.ms("2026-12-10T12:00:00Z")
+    by = {f.family: f for f in fams}
+    hand = hand_count(snap, lo, hi)
+    assert hand["exchange"] == 3 and hand["news"] == 1             # both, wide, pepe-l; `old` is before the cutoff
+    for f in fams:
+        assert f.count == (hand[f.family] if f.counted else None), f.family
+    assert by["exchange"].count == 3 and by["news"].count == 1
+    assert {r["source_id"] for r in rows} >= {"bybit-announcements", "gdelt-crypto", "github-releases"}
+
+
+def test_families_without_a_usable_source_are_null_never_zero(world):
+    fams, _, _, _ = coverage.headline_families(world.current, world.status, WNOW)
+    by = {f.family: f for f in fams}
+    assert (by["protocol"].counted, by["protocol"].count) == (False, None)    # rel1 exists, the lane failed
+    assert by["protocol"].sources == ["github-releases", "github-advisories"]
+    assert by["protocol"].states == ["source-unavailable", "source-unavailable"]
+    assert (by["official"].count, by["service-status"].count) == (None, None)  # never collected
