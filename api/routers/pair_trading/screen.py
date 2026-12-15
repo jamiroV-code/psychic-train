@@ -11,11 +11,15 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import Response
 
 from api.analytics.pair_trading import co_movement as co_movement_analytics
 from api.analytics.pair_trading import screen as screen_analytics
+from api.analytics.pair_trading import screen_events as screen_events_analytics
+from api.analytics.pair_trading import timeline as timeline_analytics
 from api.analytics.pair_trading.anchors import AnchorError
-from api.models.pair_trading.screen import CoMoveGridResponse, CoMoveResponse, ScreenResponse
+from api.middleware import server_timing
+from api.models.pair_trading.screen import CoMoveGridResponse, CoMoveResponse, ScreenEventsResponse, ScreenResponse
 
 router = APIRouter()
 
@@ -61,3 +65,35 @@ def co_movement_grid(symbol: str = Query(..., pattern=SYMBOL_PATTERN)) -> CoMove
         return co_movement_analytics.build_co_movement_grid(symbol, _now())
     except co_movement_analytics.LegNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+def _instant(name: str, raw: str) -> int:
+    """An ISO date (its 00:00 UTC) or date-time instant -> epoch ms; 422 otherwise."""
+    try:
+        t = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        raise HTTPException(status_code=422, detail=f"{name} must be an ISO date or date-time") from None
+    t = t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+    return int(t.timestamp() * 1000)
+
+
+@router.get("/screen/events", response_model=ScreenEventsResponse)
+async def screen_events(start: str = Query(..., max_length=40), end: str = Query(..., max_length=40),
+                        asof: str | None = Query(None, max_length=40)) -> Response:
+    """The Screen events group (PT-UI-2b1 D-P2b-5): per coin, stored headlines in `[start, end]` by family and the
+    next scheduled unlock with its size, from the Timetable read model's pinned snapshot (no bar or file read).
+    422: a bad instant, `start >= end`, or a span over the timetable's `MAX_DAYS`."""
+    # the timetable router imports `SYMBOL_PATTERN` from here, so its helpers are imported inside the handler
+    from api.routers.pair_trading.timeline import _asof, _now as _timeline_now, _snapshot
+    lo, hi = _instant("start", start), _instant("end", end)
+    if lo >= hi:
+        raise HTTPException(status_code=422, detail="start must be before end")
+    if hi - lo > timeline_analytics.MAX_DAYS * 86_400_000:
+        raise HTTPException(status_code=422, detail=f"the window spans at most {timeline_analytics.MAX_DAYS} days")
+    asof_iso, asof_ms = _asof(asof)
+    snap, status = await _snapshot()
+    model = screen_events_analytics.build_screen_events(snap, status, lo, hi, asof_iso, asof_ms, _timeline_now(),
+                                                        server_timing.phase)
+    with server_timing.phase("ser"):
+        body = model.model_dump_json()
+    return Response(body, media_type="application/json")

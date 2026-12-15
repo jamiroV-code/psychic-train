@@ -8,6 +8,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.models.pair_trading.common import Coverage, Distribution, SourceStatus, Sourced, ValueState
+from api.models.pair_trading.timeline import UnlocksReason
+from api.models.screener import ChartHealth
 
 
 class AnchorOut(BaseModel):
@@ -154,3 +156,47 @@ class CoMoveGridResponse(BaseModel):
     market: str | None
     fx_source_id: str | None
     is_btc_reference: bool
+
+
+# --- Screen events group (PT-UI-2b1 D-P2b-5, D-P2b-6; UI spec 7.1 group 4) -----------------------------------------
+
+ScreenEventFamily = Literal["exchange", "official", "news", "protocol", "service-status"]
+FamilySourceState = Literal["ok", "stale", "source-unavailable", "source-not-approved", "not-collected-yet"]
+
+
+class HeadlineFamily(BaseModel):
+    family: ScreenEventFamily
+    sources: dict[str, FamilySourceState]       # each headline-lane source of the family -> its state
+    counted: bool                               # at least one source `ok` or `stale`; false: `null` in every row
+
+
+class NextUnlock(BaseModel):
+    id: str                                     # `/timeline/events` id
+    start: str                                  # = that event's `record.start`
+    end: str | None                             # = that event's `record.end`
+    prec: Literal["day", "month", "quarter"]
+    size: Sourced[float]                        # = that event's `record.size` at the same `asof` (% of circulating)
+
+
+class ScreenEventsRow(BaseModel):
+    coin_id: str
+    symbol: str
+    headlines: dict[str, int | None] | None     # family -> stored rows in the window; null: not counted or not retained
+    next_unlock: NextUnlock | None
+    unlock_note: UnlocksReason | None           # why `next_unlock` is null
+
+
+class ScreenEventsResponse(BaseModel):
+    """`GET /screen/events?start&end&asof`: from the Timetable read model's pinned snapshot, no bar or file read."""
+    snapshot_gen: int
+    index_as_of: str
+    asof: str | None
+    start: str
+    end: str
+    counted_from: str | None                    # set when the window starts before the retention cutoff
+    headlines_reason: Literal["headlines_not_retained"] | None
+    families: list[HeadlineFamily]
+    rows: list[ScreenEventsRow]                 # universe order, coins with a coin id
+    generated_at: str
+    sources: list[SourceStatus]
+    chart_health: ChartHealth
