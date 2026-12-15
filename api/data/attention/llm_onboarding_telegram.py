@@ -30,10 +30,13 @@ COIN_REASONS = {"wn": "wrong narrative", "wt": "wrong Trends name", "wc": "wrong
 PAIR_REASONS = {"bm": "wrong market", "nn": "not needed", "ot": "other"}
 TEXT_REASONS = {"wm": "wrong meaning", "tv": "too vague", "ot": "other"}
 DEX_CONTRACTS_REASONS = {"wa": "wrong contract", "ll": "low liquidity", "po": "price off", "ot": "other"}
+LIST_REASONS = {"wl": "wrong list entry", "tm": "terms problem", "dp": "duplicate",
+                "xk": "project or exchange", "ot": "other"}
 REASON_CODES = {"wn": "wrong-narrative", "wt": "wrong-trends-name", "wc": "wrong-class", "sw": "stable-or-wrapped",
                 "nr": "not-a-real-project", "ot": "other", "wm": "wrong-meaning", "tv": "too-vague",
                 "bm": "wrong-market", "nn": "not-needed", "wa": "wrong-contract", "ll": "low-liquidity",
-                "po": "price-off"}
+                "po": "price-off", "wl": "wrong-list-entry", "tm": "terms-problem", "dp": "duplicate",
+                "xk": "project-or-exchange"}
 CB_RE = re.compile(r"nl:([a-z]{1,2}):([0-9a-f]{10}):([0-9a-f]{4})(?::([0-9a-z]{1,4}))?")
 
 
@@ -278,9 +281,58 @@ def render_dex_contracts(rec: dict, runner) -> tuple[str, dict]:
     return _fit(header + body, []), proposal_keyboard(rec)
 
 
+class CardTooLargeError(ValueError):
+    """Raised when a voice-list card exceeds Telegram's 4096-character limit (never silently truncated)."""
+
+
+def _render_voice_list(rec: dict, _runner, title: str) -> tuple[str, dict]:
+    from api.data.attention import voice_lists
+    p = rec["proposal"]
+    header = [
+        f"{title} {clean(p.get('batch_id', ''))} (proposal {rec['id']}){_shadow(rec)}",
+        "approve = you reviewed the terms of every line",
+    ]
+    if p.get("update"):
+        header.append("new address: check it is the same publisher")
+    if p.get("remove"):
+        header.append(
+            f"after approval the list has {p.get('size_after', '?')} entries, "
+            f"switch-on bar is {p.get('switch_on_bar', '?')}"
+        )
+    body = voice_lists.batch_lines(p)
+    text = "\n".join(header + body)
+    if len(text) > TELEGRAM_MAX_MESSAGE_LEN:
+        raise CardTooLargeError("too-large")
+    kb = proposal_keyboard(rec)
+    offered = p.get("offered_kinds") if p.get("candidate") else None
+    if isinstance(offered, list) and offered:
+        n, pid = rec["telegram"]["nonce"], rec["id"]
+        cur_kind = p.get("kind")
+        kind_rows, row = [], []
+        for idx, k in enumerate(offered):
+            label = ("✅ " if k == cur_kind else "") + str(k)
+            row.append(_btn(label, callback_data("kp", pid, n, idx)))
+            if len(row) == 2:
+                kind_rows.append(row)
+                row = []
+        if row:
+            kind_rows.append(row)
+        kb = {"inline_keyboard": kind_rows + kb["inline_keyboard"]}
+    return text, kb
+
+
+def render_channel_list(rec: dict, runner) -> tuple[str, dict]:
+    return _render_voice_list(rec, runner, "Telegram channel list")
+
+
+def render_feed_list(rec: dict, runner) -> tuple[str, dict]:
+    return _render_voice_list(rec, runner, "News & forums list")
+
+
 def render(rec: dict, runner) -> tuple[str, dict]:
     return {"coin": render_proposal, "pair": render_proposal, "definition": render_definition,
-            "narrative-keyword": render_keyword, "dex-contracts": render_dex_contracts}[rec["kind"]](rec, runner)
+            "narrative-keyword": render_keyword, "dex-contracts": render_dex_contracts,
+            "channel-list": render_channel_list, "feed-list": render_feed_list}[rec["kind"]](rec, runner)
 
 
 def render_picker(rec: dict, runner) -> tuple[str, dict]:
@@ -331,6 +383,8 @@ def _reasons_for(kind: str) -> dict[str, str]:
         return PAIR_REASONS
     if kind == "dex-contracts":
         return DEX_CONTRACTS_REASONS
+    if kind in ("channel-list", "feed-list"):
+        return LIST_REASONS
     return TEXT_REASONS
 
 
@@ -460,6 +514,15 @@ def _callback(cq: dict, ctx: Ctx) -> str:
                 return _open_picker(rec, ctx, cq)
             if action == "r":
                 return _open_reject(rec, ctx, cq)
+            if action == "kp" and rec["kind"] in ("channel-list", "feed-list"):
+                offered = (rec.get("proposal") or {}).get("offered_kinds")
+                if arg is not None and arg.isdigit() and isinstance(offered, list) and int(arg) < len(offered):
+                    picked_kind = offered[int(arg)]
+                    new_prop = {**rec["proposal"], "kind": picked_kind}
+                    st.update(rec, proposal=new_prop, telegram=_rotate(rec))
+                    _edit(ctx, rec, render(rec, runner))
+                    _answer(ctx, cq["id"], f"Kind: {picked_kind}")
+                    return "kind-picked"
     elif rec["state"] == "sent" and step == "reason":
         if action == "rr" and arg in _reasons_for(rec["kind"]):
             if rec["kind"] == "coin" and arg in ("wc", "sw"):

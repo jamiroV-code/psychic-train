@@ -4,7 +4,7 @@
 `narrative-zero-cost-pipeline-p1b` (P1b: keyless voice sources — Telegram public channel previews & `news_gov` RSS/Discourse/HN, collect and register only; no scoring change, no `discovery.json` edit)
 
 ## 2. Outcome
-`partial` (WP4 + step 38 complete)
+`partial` (WP5 complete)
 
 ## 3. Summary
 - Cloned `claude/narrative-p1b-voices` into fresh workspace `C:\Users\jamir\Documents\my_site-narrative-p1b` with `core.autocrlf=input` and merged `origin/main` (`f321b62c`, PR #300 P1a + PR #301 pytest-xdist merged) cleanly at `7acd2477`.
@@ -35,6 +35,10 @@
   - `api/data/attention/llm_onboarding_store.py` (`channel-list`, `feed-list` in `KINDS` & `batch_id` mapping)
   - `api/data/attention/{voice_lists,telegram_channels,news_gov}.py` (new)
   - `api/tests/data/attention/{test_voice_lists,test_telegram_channels_run,test_news_gov_run,test_p1b_privacy_and_ledger}.py` (new)
+- **WP5 (steps 39–42):**
+  - `api/data/attention/{llm_onboarding_telegram,llm_onboarding_run}.py` (`channel-list`/`feed-list` render, `CardTooLargeError`, `kp` kind-pick callback, `LIST_REASONS` `wl/tm/dp/xk/ot`, live-only apply + narrowed shadow)
+  - `api/scripts/propose_list_change.py` (new, `--initial telegram|news|both` only)
+  - `api/tests/data/attention/test_voice_list_cards.py` (new), `api/tests/scripts/test_propose_list_change.py` (new), `api/tests/data/attention/test_voice_lists.py` (extended with Step 42 auto-proposal tests)
 
 ## 5. Commits
 - Branch: `claude/narrative-p1b-voices`
@@ -43,6 +47,7 @@
 - `ff3f378c` — P1b WP1: registration, extra keys, voice list overlays, source/budget rows, dataset specs, source gate (Draft PR #303 opened)
 - `1a18f5ec` — P1b WP2: pure tg_parse, news_parse, voice_day + PURE_MODULES guards
 - `42fa524d` — P1b WP3: tg_fetch, news_fetch, voice_commit
+- `57a5769e` — P1b WP4 + step 38: voice_lists, telegram_channels, news_gov, privacy & ledger tests
 
 ## 6. Tests run
 | Command | Result | UTC Timestamp | Commit SHA |
@@ -51,11 +56,12 @@
 | WP1 gate (7 new WP1 test files + 6 pin-moved test files + `$PARITY`) | `174 passed` (after fixing `V3_SOURCES` set order & `StoreSpec.name` in `test_p1b_registration.py`) | 2026-12-15T07:43:30Z | `ff3f378c` |
 | WP2 gate (`test_pc_collector_guards`, `test_tg_parse`, `test_news_parse`, `test_voice_day`, `$PARITY`) | `100 passed` | 2026-12-15T07:49:32Z | `1a18f5ec` |
 | WP3 gate (`test_voice_commit`, `test_tg_fetch`, `test_news_fetch`, `$PARITY`) | `81 passed` | 2026-12-15T07:56:35Z | `42fa524d` |
-| Step 38 + WP4 gate (`test_voice_lists`, `test_llm_onboarding_store`, `test_telegram_channels_run`, `test_news_gov_run`, `test_p1b_privacy_and_ledger`, `test_voice_day`, `$PARITY`) | `34 + 32 + 14 + 6 + 10 = 96 passed` | 2026-12-15T08:07:29Z | working tree |
+| Step 38 + WP4 gate (`test_voice_lists`, `test_llm_onboarding_store`, `test_telegram_channels_run`, `test_news_gov_run`, `test_p1b_privacy_and_ledger`, `test_voice_day`, `$PARITY`) | `34 + 32 + 14 + 6 + 10 = 96 passed` | 2026-12-15T08:07:29Z | `57a5769e` |
+| WP5 gate (`test_voice_lists`, `test_voice_list_cards`, `test_propose_list_change`, `test_dex_contracts_card`, `test_llm_onboarding_{store,telegram,apply}`) | `55 + 61 = 116 passed` | 2026-12-15T08:14:30Z | working tree |
 
 ## 7. Tests NOT run
 - Owner-only live probes `p02_telegram_probe.py` and `p11_news_probe.py`: never run by agents or CI.
-- WP5 (steps 39–42)–WP7 tests: not yet implemented.
+- WP6–WP7 tests: not yet implemented.
 
 ## 8. Deviations
 - None yet.

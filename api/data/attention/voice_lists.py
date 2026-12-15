@@ -547,7 +547,7 @@ def maybe_propose_removals(
             break
 
     if not due:
-        return "none"
+        return "open" if has_open_record(list_name) else "none"
 
     _expire_open_candidate_only(list_name, now)
     if has_open_record(list_name):
