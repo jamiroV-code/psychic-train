@@ -156,8 +156,12 @@ def test_render_worst_case_is_refused_or_split_never_cut():
     r_huge = st.create("channel-list", "tg-20261216", now=NOW, mode="live", proposal=p_huge)
     with pytest.raises(tg.CardTooLargeError):
         tg.render(r_huge, runner)
-    res_obj = SimpleNamespace(note_key=lambda *a, **k: None)
+    from api.data.attention.llm_onboarding_record import K
+    from api.data.attention.llm_onboarding_run import PassResult
+
+    res_obj = PassResult()
     assert runner.deliver(r_huge, res_obj) is False
+    assert res_obj.delivery == {r_huge["id"]: K.deliver_too_large}
     assert st.load(r_huge["id"])["state"] == "invalid"
     assert st.load(r_huge["id"])["history"][-1]["reason"] == "too-large"
     assert api.sent == []

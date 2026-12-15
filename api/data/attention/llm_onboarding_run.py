@@ -264,6 +264,7 @@ class Runner:
             text, markup = tg.render(rec, self)
         except tg.CardTooLargeError:
             st.transition(rec, "invalid", actor="system", reason="too-large", now=self.now())
+            res.note_key(K.deliver_too_large, rec_id=rec["id"], at=now_iso)
             return False
         try:
             mid = self.d.api.send_message(self.d.chat_id, text, markup)

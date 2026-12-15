@@ -113,6 +113,7 @@ class K:
     deliver_not_due = "deliver:not_due"
     deliver_no_telegram = "deliver:no_telegram"
     deliver_send_failed = "deliver:send_failed"
+    deliver_too_large = "deliver:too_large"
     deliver_new = "deliver:new"
     deliver_pair = "deliver:pair_new"
     deliver_migrated = "deliver:migrated"
