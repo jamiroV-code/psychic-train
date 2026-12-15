@@ -13,6 +13,11 @@ Read this file only when you need the history of a decision, a past finding, or 
 
 ---
 
+## 2026-12-15 — Zero-cost narrative pipeline P1b (branch claude/narrative-p1b-voices, PR #303)
+
+- Added keyless voice-source collectors (`telegram_channels` for public `t.me/s/<channel>` previews; `news_gov` for RSS/Atom feeds, Discourse forums, and Hacker News Algolia) using stdlib-only parsers (`html.parser`, `xml.parsers.expat`), syndication dedupe (`voice_day.py`), and completeness/forward-tally tracking (`voice_commit.py`).
+- Registered 2 `evidence_required` stores (`telegram_channels`, `news_gov`), 4 pending `sources.json` rows (`telegram-preview`, `news-feeds`, `discourse-forums`, `hn-algolia`), 4 budget ledger rows (`telegram_preview`, `news_feeds`, `discourse`, `hn_algolia`), 2 disabled `DatasetSpec` rows (`attention_telegram_channels`, `attention_news_gov`), curated list overlays (`telegram_channels.json`, `news_sources.json`), Telegram batch cards (`channel-list`, `feed-list` with `kp` kind pick and `wl/tm/dp/xk/ot` reasons), one-time seeding script `api/scripts/propose_list_change.py`, night launcher `deploy/run-attention-voices.ps1` + UTC task `deploy/register-attention-voices-tasks.ps1`, and 2 additive `helper` rows in `api/analytics/attention/sources.py`. Recorded SPEC amendment `A-P1b-1`. All sources ship off and pending owner approval; `discovery.json` and v3 scoring are untouched.
+
 ## 2026-12-15 — Zero-cost narrative pipeline P1a (branch claude/narrative-p1a-market, PR #300)
 
 - Added keyless market-source collectors (`perp_oi` for Binance USD-M + Hyperliquid `metaAndAssetCtxs`; `dex_activity` for DexScreener) plus CoinGecko platform bootstrap and deterministic `dex-contracts` batch onboarding card.
