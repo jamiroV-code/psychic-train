@@ -347,9 +347,9 @@ test.describe("PT-UI-2a layout budgets", () => {
     }
   });
 
-  // UI-59's Screen-tab half (the chart within 400 px, 340 px in Quant Mode) moved to PT-UI-2b, which rebuilds the
-  // Screen view's own rows above the chart. 2a holds the shell to the 4.1 rows, measured on the E2E seed: the shell
-  // ends by 260 px (165 in Quant Mode) on every view, and the /pair-trading tab content starts by 340 px (245).
+  // The shell holds the 4.1 rows, measured on the E2E seed: it ends by 260 px (165 in Quant Mode) on every view, and
+  // the /pair-trading tab content starts by 340 px (245). UI-59's Screen-tab half (PT-UI-2b2 D-P2b2-5): the Screen
+  // chart host starts by 400 px (340 in Quant Mode), in both themes.
   for (const palette of ["paper", "dusk"] as const) {
     test(`the shell rows fit the PT-UI-2a budget; plot stages on the plot ground (${palette}; UI-62)`,
       async ({ page }) => {
@@ -367,8 +367,13 @@ test.describe("PT-UI-2a layout budgets", () => {
           await expect(page.getByTestId("pt-chart-host")).toBeVisible();
           const top = await panel.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
           expect(top, `${palette}, quant ${quant}`).toBeLessThanOrEqual(quant ? 245 : 340);
+          const chart = await page.getByTestId("pt-chart-host").evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+          expect(chart, `UI-59 chart host, ${palette}, quant ${quant}`).toBeLessThanOrEqual(quant ? 340 : 400);
         }
-        const hosts = page.locator('[data-testid="pt-chart-host"], [data-testid="pt-cm-scatter-host"]');
+        await page.getByTestId("pt-scatter-toggle").click();                       // PT-UI-2b2: the scatter's stage
+        await expect(page.getByTestId("pt-scatter-host")).toBeVisible();
+        const hosts = page.locator('[data-testid="pt-chart-host"], [data-testid="pt-cm-scatter-host"], [data-testid="pt-scatter-host"]');
+        expect(await hosts.count()).toBeGreaterThanOrEqual(2);
         for (const el of await hosts.all()) {
           await expect(el).toHaveAttribute("data-board-surface", "comparison");
           if (palette === "dusk") await expect(el).toHaveCSS("background-color", DUSK_PLOT_GROUND);
