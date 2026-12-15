@@ -4,7 +4,7 @@
 `narrative-zero-cost-pipeline-p1a` (P1a: keyless market sources — perp open interest & DEX activity, collect and register only; no scoring change)
 
 ## 2. Outcome
-`partial` (WP3 complete)
+`partial` (WP4 complete)
 
 ## 3. Summary
 - Cloned `claude/narrative-p1a-market` into fresh workspace `C:\Users\jamir\Documents\my_site-narrative-p1a` with `core.autocrlf=input` and merged `origin/main` (`b16dc3d3`, P0 merged) cleanly at `f21b8004`.
@@ -26,6 +26,9 @@
 - **WP3 (steps 22–26):**
   - `api/data/attention/perp_fetch.py` (`HlAssetCtx`, `parse_hl_meta_and_ctxs`, `fetch_hl_ctx`), `api/data/attention/perp_oi.py` (`collect_hyperliquid`, `run`, `PERP_OI_TIME_BUDGET_S`)
   - `api/tests/data/attention/test_hl_ctx.py` (new), `api/tests/data/attention/test_perp_oi_run.py` (new), `api/tests/data/attention/test_perp_fetch.py` (Step 26 P-06 default/sample pin)
+- **WP4 (steps 27–33):**
+  - `api/data/attention/dex_pools.py` (new, pure), `api/data/attention/dex_fetch.py` (new), `api/data/attention/dex_activity.py` (new)
+  - `api/tests/tooling_guards/test_pc_collector_guards.py` (`PURE_MODULES` += `dex_pools.py`), `api/tests/data/attention/test_dex_pools.py` (new), `api/tests/data/attention/test_dex_fetch.py` (new), `api/tests/data/attention/test_dex_activity_run.py` (new)
 
 ## 5. Commits
 - Branch: `claude/narrative-p1a-market`
@@ -33,6 +36,7 @@
 - `977ce217` — WP0 (steps 1–5): validate contract, report, owner P-05/P-06 probes and tests
 - `e3ecff55` — WP1 (steps 6–14): registration, budget rows, source halt and POST retry (Draft PR #300 opened)
 - `f9eaa748` — WP2 (steps 15–21): Binance perp OI and context collector
+- `52cda4d8` — WP3 (steps 22–26): Hyperliquid collector, `perp_oi.run` and P-06 note
 
 ## 6. Tests run
 | Command | Result | UTC Timestamp | Commit SHA |
@@ -43,9 +47,10 @@
 | `PYT` WP1 combined gate (registration, source rows, extra keys, budget rows, source halt, http_retry, store specs, ledger pacer, wikimedia, coingecko, onboarding) | `277 passed` (after 3 test-assertion fixes: `28 passed in 62.65s` incl. `$PARITY`) | 2026-12-15T01:34:44Z | working tree |
 | `PYT` WP2 combined gate (`test_perp_symbols`, `test_perp_fetch`, `test_perp_oi_binance`, `test_ledger_pacer`, `test_evidence_required`, `test_pc_collector_guards`, `test_store_specs`, `$PARITY`) | `101 passed` (`99 passed` + `11 passed in 4.42s` after 2 test-assertion fixes) | 2026-12-15T01:41:30Z | working tree |
 | `PYT` WP3 combined gate (`test_hl_ctx`, `test_perp_oi_run`, `test_perp_fetch`, `test_perp_symbols`, `test_perp_oi_binance`, `test_spacing`, `test_exchange_volume`, `test_store_specs`, `$PARITY`) | `103 passed in 19.19s` | 2026-12-15T01:45:05Z | working tree |
+| `PYT` WP4 combined gate (`test_dex_pools`, `test_dex_fetch`, `test_dex_activity_run`, `test_pc_collector_guards`, `test_p1a_budget_rows`, `test_store_specs`, `$PARITY`) | `all passed` (`test_dex_fetch` `10 passed in 2.30s` after 1 attribute fix) | 2026-12-15T01:51:00Z | working tree |
 
 ## 7. Tests NOT run
-- WP4–WP7 tests: not yet implemented.
+- WP5–WP7 tests: not yet implemented.
 - P-05 and P-06 probes: owner-only (never run by agent).
 
 ## 8. Deviations
@@ -55,7 +60,7 @@
 - None.
 
 ## 10. Follow-up
-- Complete WP4–WP7 (steps 27–56).
+- Complete WP5–WP7 (steps 34–56).
 
 ## 11. Context cost
 - Files loaded: `AGENTS.md`, `narrative-zero-cost-pipeline-p1a_REF_15-12-26.md`, `narrative-zero-cost-pipeline-p1a_PLAN_15-12-26.md` (Overview, Owner pins, Implementation Checklist conventions + WP0–WP1, Phase Completion Rules, Acceptance Criteria, Touchpoints, Public Contracts, Verification Evidence, Resume and Execution Handoff).
