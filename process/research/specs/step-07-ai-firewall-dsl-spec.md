@@ -525,3 +525,10 @@ The existing prefixes already cover `ohlcv:*:*:1d:*` (`daily_native`) and `ohlcv
 sub-daily (expected 24 and 3 per day; `how ∈ {sum, mean, last}` with the existing coverage rules, so a daily funding
 `sum` needs every period and is null otherwise). No cross-sectional DSL operator is added (a later Step 7 revision
 would have to re-price the complexity caps). Gate: MF spec AC-MF-37.
+
+## Note: Step 8A (15-12-26)
+
+`step-08a-research-agent-spec.md` (draft r1.1) needs, if approved: `n_inspect_runs` in `N_eff_z1` (like prescreen
+runs), one non-TTY `zone1` caller (`api/research_agent/cycle.py`, `dsl_eval` and `zone1_inspect` only), a placebo-ledger
+exception for the worker, a Zone-2 budget per plan in `zone_plan.py validate`, and OI in `LEAF_CALENDARS` for two
+agent families. All tagged `[STEP-7 SYNC]` there.
