@@ -157,14 +157,25 @@ No E2E run is needed (no page changes); CI runs `api — pytest` and the web job
 | PVL | done 15-12-26 | section "PVL" |
 | Owner decisions D-P2b-1 to D-P2b-8 | accepted 15-12-26 with review patches | owner review file "feedback please.md"; section "PVL" cycle 2 |
 | PVL cycle 2 | done 15-12-26 | section "PVL" |
-| Step 0 | not started | |
-| Steps 1 to 9 | not started | |
-| Review | not started | |
+| Step 0 | done 15-12-26: R2 to R7 recorded (none stops); R1 not run separately | report heading 6 |
+| Steps 1 to 9 | steps 1 to 8 built 15-12-26 (one commit each); step 9 exit gate: section suite 26 failed (B-1) | report headings 2, 6, 9 |
+| Review | stopped at review on B-1 (AC-20 walk against the new fields' shapes) | report heading 9 |
 
 ## Verification evidence
 
 | Step | Command | Result | Commit |
 |---|---|---|---|
+| 1 | `pytest test_distribution.py` | 15 passed | `753f3a40` |
+| 2 | distribution, screen, co-movement tests | 80 passed | `4854cf2c` |
+| 3 | conditions tests | 45 passed | `fdfc14e7` |
+| 4 | `test_timeline_select_screen.py`, `test_timeline_select.py` | 8 + 4 passed | `76f2f912` |
+| 5 | `test_screen_events.py` | 17 passed | `fd7ed4d8` |
+| 6 | `test_server_timing.py` | 10 passed | `85c6528a` |
+| 7 | no-verdict, paths; source failure `-k coingecko-supply` | 91 passed; 2 passed | `e7378e50` |
+| 8 | `pnpm exec tsc --noEmit` | exit 0 | `0295163d` |
+| 9 | `pytest api/tests/tooling_guards` | 213 passed | `0295163d` |
+| 9 | `pytest api/tests/pair_trading` | 2,114 passed, 26 failed (B-1), 1 skipped | `0295163d` |
+| 9 | `git diff` gates (web, untouched list, `--check`) | as expected | `0295163d` |
 
 ## Handoffs to later slices
 
