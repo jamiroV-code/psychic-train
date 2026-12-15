@@ -125,6 +125,7 @@ Full E2E failures, by name against the PLAN's baseline:
   - `pt-ui-2a.test.tsx` and the E2E tab list now include Coverage.
   - The E2E counts answered `/coverage` requests. The dev server's Strict Mode mounts the tab twice and aborts the first request.
   - The UI-58 height test now includes the Coverage tab.
+  - The first version of the CoverageTab test returned the mock from `beforeEach`. Vitest treats a returned function as a teardown and awaited its never-settling promise, so the worker died after each test. The hook now uses braces.
 - **Process.**
   - While checking the R1 AC-20 errors I ran `git stash` around a test run, and an edit landed in between. I restored it with `git checkout` plus `git stash pop` plus `git apply`, with no loss. I will not use stash again.
   - The PLAN's phase-loop row said "pending" for D-P2c-1 to D-P2c-6. I relied on the envelope, which says the owner accepted them.
