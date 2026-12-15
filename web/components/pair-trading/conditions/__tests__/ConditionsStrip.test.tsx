@@ -90,6 +90,25 @@ beforeEach(() => {
 });
 
 describe("ConditionsStrip", () => {
+  it("draws the served cross-section of return, volume and volatility as dot strips; none on an older answer", async () => {
+    const dist = { min: -1, q25: 0, median: 1, q75: 2, max: 3, n: 3 };
+    const cross = { window: win("1h", 30), coin_ids: ["a", "b", "c", "d"], return_pct: [-1, 1, null, 3],
+      relative_volume: [0.5, 1, 2, null], volatility: [null, null, null, null],
+      distribution: { return_pct: dist, relative_volume: { ...dist, min: 0.5, max: 2 },
+        volatility: { min: null, q25: null, median: null, q75: null, max: null, n: 0 } } };
+    const { unmount } = renderStrip(() => Promise.resolve(conditions("1h", { cross_section: cross })));
+    const strips = await screen.findByTestId("pt-cond-strips");
+    expect(within(strips).getAllByRole("img")).toHaveLength(2);
+    expect(screen.getByTestId("pt-cond-strip-return_pct").querySelectorAll("circle")).toHaveLength(3);
+    expect(screen.getByTestId("pt-cond-strip-return_pct-n").textContent).toBe("of 3 coins · 1 without a value");
+    expect(screen.getByTestId("pt-cond-strip-volatility").textContent).toBe("no coin with this number · 4 without a value");
+    expect(strips.innerHTML).not.toMatch(/threshold|band/);
+    unmount();
+    renderStrip(() => Promise.resolve(conditions()));
+    await screen.findByTestId("pt-cond-share-value");
+    expect(screen.queryByTestId("pt-cond-strips")).toBeNull();
+  });
+
   it("renders each number with its name, value and date", async () => {
     renderStrip((tf) => Promise.resolve(conditions((tf ?? "1h") as ConditionsResponse["tf"])));
     expect(await screen.findByTestId("pt-cond-btc-1h-value")).toHaveTextContent("+3.85%");

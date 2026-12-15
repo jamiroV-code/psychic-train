@@ -2204,3 +2204,38 @@
   stroke: var(--an-ink-2);
   stroke-dasharray: 3 2;
 }
+
+/* Conditions dot strips (PT-UI-2b2 D-P2b2-8): served per-coin values on the range-track scale; no threshold line. */
+.pt-cond-strips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-5);
+  padding: var(--sp-2) 10px 0;
+}
+.pt-cond-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-xs);
+}
+.pt-dot-strip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.pt-dot-strip__plot:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.pt-dot-strip__dot {
+  fill: var(--an-ink-3);
+  fill-opacity: 0.8;
+}
+.pt-dot-strip__values > summary {
+  cursor: pointer;
+}
+.pt-dot-strip__values ul {
+  margin: 0;
+  padding-left: 16px;
+}
