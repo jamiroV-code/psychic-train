@@ -76,8 +76,48 @@ def _maybe_propose_contracts(
     client: httpx.Client | None,
     sleep,
 ) -> str:
-    """Hook for Step 38 (dex-contracts batch card); returns 'none', 'open', or 'sent'."""
-    return "none"
+    """Create at most one open `dex-contracts` batch card per day when platforms are complete."""
+    from api.data.attention import dex_contracts, llm_onboarding_store as st, onboarding_store
+
+    all_recs = [r for r in st.all_records() if r.get("kind") == "dex-contracts"]
+    if any(r.get("state") in st.OPEN for r in all_recs):
+        return "open"
+    today_prefix = today.isoformat()
+    if any(
+        r.get("history") and str(r["history"][0].get("at") or "").startswith(today_prefix)
+        for r in all_recs
+    ):
+        return "none"
+
+    missing = [s for s in eligible_symbols if s not in approved]
+    if not missing:
+        return "none"
+    platforms_doc = onboarding_store.read_json(dex_contracts.DEX_PLATFORMS_FILE)
+    if not isinstance(platforms_doc, Mapping) or not platforms_doc.get("complete"):
+        return "none"
+
+    enr_doc = onboarding_store.read_json("enrichment.json")
+    approved_doc = ov.read_approved(ov.COIN_METADATA)
+    proposal = dex_contracts.build_proposal(
+        platforms_doc,
+        today=today,
+        approved_metadata=approved_doc,
+        enrichment_doc=enr_doc if isinstance(enr_doc, Mapping) else None,
+        client=client,
+        sleep=sleep,
+        now=now_dt,
+    )
+    if proposal is None:
+        return "none"
+    st.create(
+        "dex-contracts",
+        proposal["batch_id"],
+        now=now_dt,
+        mode="shadow",
+        reason="dex-contracts-bootstrap",
+        proposal=proposal,
+    )
+    return "sent"
 
 
 def run(

@@ -257,9 +257,28 @@ def render_keyword(rec: dict, runner) -> tuple[str, dict]:
     return _fit(lines, [_model(rec)]), proposal_keyboard(rec)
 
 
+def render_dex_contracts(rec: dict, runner) -> tuple[str, dict]:
+    p = rec["proposal"]
+    bid = rec.get("batch_id") or p.get("batch_id") or rec["id"]
+    items = list(p.get("items") or [])
+    header = [
+        f"DEX contracts batch {clean(str(bid))} ({len(items)} items){_shadow(rec)}",
+        f"Proposal {rec['id']} (deterministic; no model involved)",
+    ]
+    max_shown = 30
+    body = [
+        f"- {clean(str(it['symbol']))} {clean(str(it['chain']))} {clean(str(it['address']))[:14]}... "
+        f"${int(it['liquidity_usd']):,} ({it['price_diff_pct']}%)"
+        for it in items[:max_shown]
+    ]
+    if len(items) > max_shown:
+        body.append(f"... and {len(items) - max_shown} more")
+    return _fit(header + body, []), proposal_keyboard(rec)
+
+
 def render(rec: dict, runner) -> tuple[str, dict]:
     return {"coin": render_proposal, "pair": render_proposal, "definition": render_definition,
-            "narrative-keyword": render_keyword}[rec["kind"]](rec, runner)
+            "narrative-keyword": render_keyword, "dex-contracts": render_dex_contracts}[rec["kind"]](rec, runner)
 
 
 def render_picker(rec: dict, runner) -> tuple[str, dict]:

@@ -15,7 +15,7 @@ from pathlib import Path
 from api.data.attention import llm_onboarding_overlay as ov
 from api.data.attention import onboarding_store
 
-KINDS = ("coin", "pair", "definition", "narrative-keyword")
+KINDS = ("coin", "pair", "definition", "narrative-keyword", "dex-contracts")
 STATES = ("proposed", "invalid", "held", "needs_naming", "sent", "picking", "approved", "rejected", "expired",
           "recorded_shadow", "applied", "failed", "requeued")
 TRANSITIONS = {
@@ -97,7 +97,7 @@ def all_records() -> list[dict]:
 
 
 def subject(rec: dict) -> str:
-    return rec.get("symbol") or rec.get("narrative_id") or rec.get("history_narrative_id") or ""
+    return rec.get("symbol") or rec.get("narrative_id") or rec.get("history_narrative_id") or rec.get("batch_id") or ""
 
 
 def records_for(kind: str, key: str) -> list[dict]:
@@ -125,7 +125,12 @@ def create(kind: str, key: str, *, now: datetime, mode: str, reason: str = "elig
                                                                "deliver_after": None},
            "decision": None, "picking": None, "apply": None, "expires_at": None, "held_since": None,
            "redraft_count": 0, "history": []}
-    rec["symbol" if kind in ("coin", "pair") else "narrative_id" if kind == "definition" else "history_narrative_id"] = key
+    rec[
+        "symbol" if kind in ("coin", "pair")
+        else "narrative_id" if kind == "definition"
+        else "batch_id" if kind == "dex-contracts"
+        else "history_narrative_id"
+    ] = key
     rec.update(fields)
     entry = {"state": "proposed", "at": now_iso(now), "actor": "system", "reason": reason}
     rec["history"].append(entry)
