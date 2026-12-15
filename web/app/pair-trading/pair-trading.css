@@ -331,17 +331,64 @@
   white-space: normal;
   max-width: 130px;
 }
-[data-testid="pt-coin-table"] td:nth-child(4),
-[data-testid="pt-coin-table"] td:first-child {
+/* Pinned columns (PT-UI-2b2 D-P2b2-2): the coin with its leg buttons and the since-anchor sparkline stay in view while
+   the group columns scroll. Opaque grounds so a scrolled cell never shows through. */
+.pt-coin-table .pt-pin {
+  position: sticky;
+  z-index: 1;
+  background: var(--an-bg);
+}
+.pt-coin-table .pt-pin--coin {
+  left: 0;
+  min-width: 150px;
+  max-width: 190px;
   white-space: normal;
-  max-width: 200px;
 }
-[data-testid="pt-coin-table"] td:first-child {
-  max-width: 90px;
+.pt-coin-table .pt-pin--spark {
+  left: 150px;
+  width: 96px;
+  border-right: 1px solid var(--sh-rule);
 }
-[data-markets="hidden"] td[data-testid^="pt-cell-"],
-[data-markets="hidden"] .pt-src {
-  display: none;
+.pt-coin-table tbody tr:hover > td.pt-pin,
+.pt-coin-table tbody tr[data-hover="true"] > td {
+  background: var(--sh-1);
+}
+.pt-coin-table .pt-leg-buttons {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 6px;
+}
+.pt-table-headrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 6px 0 2px;
+}
+.pt-table-headrow .pt-narratives {
+  margin: 0;
+}
+.pt-col-groups__key {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+.pt-tracked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pt-range-n {
+  color: var(--ink-3);
+}
+.pt-coverage-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pt-coverage-bar {
+  width: 48px;
+  height: 6px;
+  accent-color: var(--ink-3);
 }
 .app-main .pt-section .pt-table td button.pt-symbol {
   font-weight: 600;

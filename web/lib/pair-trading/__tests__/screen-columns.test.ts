@@ -44,8 +44,9 @@ describe("screen-columns helpers", () => {
   });
 
   it("the unlock size names its supply date, or its state phrase (never 0)", () => {
-    const prov = { source_id: "coingecko-supply", source_label: "CoinGecko supply", observed_at: "2026-11-27T10:00:00Z",
-      fetched_at: null };
+    const prov = { source_id: "coingecko-supply", source_label: "CoinGecko supply", venue: null,
+      observed_at: "2026-11-27T10:00:00Z", fetched_at: null, unit: "percent", quote: null, fx_source_id: null,
+      fx_observed_at: null };
     expect(unlockSize({ value: 0.25, state: "ok", reason: "", prov, unavailable_since: null }))
       .toBe("0.25 % of circulating, supply of 2026-11-27");
     expect(unlockSize({ value: 0.25, state: "stale", reason: "", prov, unavailable_since: null }))
