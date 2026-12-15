@@ -365,6 +365,94 @@
       "stale_after_seconds": null
     },
     {
+      "id": "telegram-preview",
+      "label": "Telegram public channel previews",
+      "family": "voices",
+      "hosts": [
+        "t.me"
+      ],
+      "docs_url": "https://telegram.org/tos",
+      "key_required": false,
+      "phase": "narrative-p1b",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "news-feeds",
+      "label": "Curated RSS and newsletter feeds",
+      "family": "voices",
+      "hosts": [],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "narrative-p1b",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "discourse-forums",
+      "label": "Curated Discourse governance forums",
+      "family": "voices",
+      "hosts": [],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "narrative-p1b",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "hn-algolia",
+      "label": "Hacker News Algolia search API",
+      "family": "voices",
+      "hosts": [
+        "hn.algolia.com"
+      ],
+      "docs_url": "https://hn.algolia.com/api",
+      "key_required": false,
+      "phase": "narrative-p1b",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
       "id": "defillama-emissions",
       "label": "DefiLlama emissions",
       "family": "unlocks",

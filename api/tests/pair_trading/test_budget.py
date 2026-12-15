@@ -193,6 +193,12 @@ P1A_SHARES = {
     "binance_futures_data": (900, 300, 1000),
     "dexscreener": (240, 60, 300),
 }
+P1B_SHARES = {
+    "telegram_preview": (1, 2, 1),
+    "news_feeds": (1, 2, 1),
+    "discourse": (30, 10, 50),
+    "hn_algolia": (100, 3600, 10000),
+}
 
 
 def test_committed_share_file_holds_the_owner_approved_rows():
@@ -203,15 +209,18 @@ def test_committed_share_file_holds_the_owner_approved_rows():
         "fapi.binance.com": (240, 60), "api.hyperliquid.xyz": (120, 60),     # probe verification: O-19, 2026-11-21
         **{h: (6, 60) for h in PHASE05A_STATUS_HOSTS},                       # Phase 05a CR-P05-2, owner 2026-12-09
         **{h: v[:2] for h, v in PHASE05B_SHARES.items()},                    # Phase 05b CR-P05-12, owner 2026-12-09
-        **{h: v[:2] for h, v in P1A_SHARES.items()}}                         # P1a rows are owner-approved additions
+        **{h: v[:2] for h, v in P1A_SHARES.items()},                         # P1a rows are owner-approved additions
+        **{h: v[:2] for h, v in P1B_SHARES.items()}}                         # P1b rows are owner-approved additions
     cg = rows["api.coingecko.com"].windows
     assert (cg[1].share, cg[1].calendar) == (9500, "utc-month")
     assert all(r.added_by == "02" for h, r in rows.items()
-               if h not in PHASE05A_STATUS_HOSTS and h not in PHASE05B_SHARES and h not in P1A_SHARES)
+               if h not in PHASE05A_STATUS_HOSTS and h not in PHASE05B_SHARES and h not in P1A_SHARES and h not in P1B_SHARES)
     assert all((rows[h].added_by, rows[h].unit, rows[h].windows[0].documented_limit, rows[h].approved_on)  # Phase 05b
                == ("05", "requests", v[2], "2026-12-09") for h, v in PHASE05B_SHARES.items())          # Phase 05b
     assert all((rows[h].added_by, rows[h].unit, rows[h].windows[0].documented_limit, rows[h].approved_on)
                == ("narrative-p1a", "requests", v[2], "2026-12-14") for h, v in P1A_SHARES.items())
+    assert all((rows[h].added_by, rows[h].unit, rows[h].windows[0].documented_limit, rows[h].approved_on)
+               == ("narrative-p1b", "requests", v[2], "2026-12-14") for h, v in P1B_SHARES.items())
     assert rows["www.sec.gov"].windows[0].share + rows["data.sec.gov"].windows[0].share <= 60            # Phase 05b
     assert all((rows[h].added_by, rows[h].unit, rows[h].windows[0].documented_limit, rows[h].approved_on)  # Phase 05a
                == ("05", "requests", 60, "2026-12-09") for h in PHASE05A_STATUS_HOSTS)                 # Phase 05a

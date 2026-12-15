@@ -269,6 +269,74 @@
       "added_by": "narrative-p1a",
       "approval_ref": "process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline_INNOVATE-P1_14-12-26.md P1-3 (owner 2026-12-14 23:21 UTC)",
       "approved_on": "2026-12-14"
+    },
+    "telegram_preview": {
+      "documented_limit": 1,
+      "unit": "requests",
+      "window_seconds": 2,
+      "share": 1,
+      "windows": [
+        {
+          "documented_limit": 1500,
+          "share": 1500,
+          "window": "utc-day"
+        }
+      ],
+      "halt": "utc-day",
+      "limit_ref": "no documented limit; self-imposed per SPEC FR-13 (BC-30, unverified)",
+      "added_by": "narrative-p1b",
+      "approval_ref": "process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline_INNOVATE-P1_14-12-26.md P1-3 (owner 2026-12-14 23:21 UTC)",
+      "approved_on": "2026-12-14"
+    },
+    "news_feeds": {
+      "documented_limit": 1,
+      "unit": "requests",
+      "window_seconds": 2,
+      "share": 1,
+      "windows": [
+        {
+          "documented_limit": 300,
+          "share": 300,
+          "window": "utc-day"
+        }
+      ],
+      "limit_ref": "no documented limit; self-imposed per SPEC FR-13 (BC-30, unverified)",
+      "added_by": "narrative-p1b",
+      "approval_ref": "process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline_INNOVATE-P1_14-12-26.md P1-3 (owner 2026-12-14 23:21 UTC)",
+      "approved_on": "2026-12-14"
+    },
+    "discourse": {
+      "documented_limit": 50,
+      "unit": "requests",
+      "window_seconds": 10,
+      "share": 30,
+      "windows": [
+        {
+          "documented_limit": 200,
+          "share": 120,
+          "window_seconds": 60
+        },
+        {
+          "documented_limit": 200,
+          "share": 200,
+          "window": "utc-day"
+        }
+      ],
+      "limit_ref": "Discourse admin settings docs (50 requests per 10 seconds, 200 per minute)",
+      "added_by": "narrative-p1b",
+      "approval_ref": "process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline_INNOVATE-P1_14-12-26.md P1-3 (owner 2026-12-14 23:21 UTC)",
+      "approved_on": "2026-12-14"
+    },
+    "hn_algolia": {
+      "documented_limit": 10000,
+      "unit": "requests",
+      "window_seconds": 3600,
+      "share": 100,
+      "halt": "utc-day",
+      "limit_ref": "https://hn.algolia.com/api (10,000 requests per hour per IP)",
+      "added_by": "narrative-p1b",
+      "approval_ref": "process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline_INNOVATE-P1_14-12-26.md P1-3 (owner 2026-12-14 23:21 UTC)",
+      "approved_on": "2026-12-14"
     }
   }
 }

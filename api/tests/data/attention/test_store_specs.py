@@ -22,6 +22,7 @@ P1A_NEW_STORES = frozenset({
     "taker_ratio_binance",
     "long_short_ratio_binance",
 })
+P1B_NEW_STORES = frozenset({"telegram_channels", "news_gov"})
 V3_STORES = frozenset({"wikipedia", "coingecko", "trends", "reddit", "xsearch", "hyperliquid_volume", "github_dev"})
 
 
@@ -35,7 +36,7 @@ def test_derived_probe_exempt_equals_todays_set_plus_declared_new_stores():
 
     assert hasattr(registry, "STORE_SPECS")
     assert TODAY_PROBE_EXEMPT <= registry.PROBE_EXEMPT
-    assert (registry.PROBE_EXEMPT - TODAY_PROBE_EXEMPT) <= P0_NEW_STORES | P1A_NEW_STORES
+    assert (registry.PROBE_EXEMPT - TODAY_PROBE_EXEMPT) <= P0_NEW_STORES | P1A_NEW_STORES | P1B_NEW_STORES
 
 
 def test_derived_pc_stores_and_worker_stores_equal_todays_frozensets():

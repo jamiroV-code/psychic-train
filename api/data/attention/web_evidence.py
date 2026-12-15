@@ -64,6 +64,7 @@ _FORBIDDEN_EXTRA_SUBSTRINGS = ("author", "user", "name", "text")
 _ALLOWED_EXTRA_KEYS = frozenset({
     "window_end_utc", "counted", "voice_sketch", "provider",
     "base_oi", "scale", "buy_share", "liquidity_usd", "pools", "buys", "sells", "pools_capped",
+    "voices", "top3_share", "mentions", "listed", "reached", "views", "reactions",
 })
 
 
@@ -132,12 +133,24 @@ def validate_extra(extra: dict | None) -> dict:
             if num < 0 or num > 1:
                 raise ValueError("buy_share must be between 0 and 1")
             out[k] = num
-        elif k in ("pools", "buys", "sells"):
+        elif k in ("pools", "buys", "sells", "voices", "mentions", "views", "reactions", "reached"):
             out[k] = _non_neg_int(v, k)
+        elif k == "listed":
+            n = _non_neg_int(v, k)
+            if n < 1:
+                raise ValueError("listed must be at least 1")
+            out[k] = n
+        elif k == "top3_share":
+            num = _finite_num(v, k)
+            if num < 0 or num > 1:
+                raise ValueError("top3_share must be between 0 and 1")
+            out[k] = num
         elif k == "pools_capped":
             if not isinstance(v, bool):
                 raise ValueError("pools_capped must be a bool")
             out[k] = v
+    if "reached" in out and "listed" in out and out["reached"] > out["listed"]:
+        raise ValueError("reached must not exceed listed")
     return out
 
 

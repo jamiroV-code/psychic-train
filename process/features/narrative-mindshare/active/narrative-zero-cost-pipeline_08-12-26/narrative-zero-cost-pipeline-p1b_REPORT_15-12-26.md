@@ -4,7 +4,7 @@
 `narrative-zero-cost-pipeline-p1b` (P1b: keyless voice sources — Telegram public channel previews & `news_gov` RSS/Discourse/HN, collect and register only; no scoring change, no `discovery.json` edit)
 
 ## 2. Outcome
-`partial` (WP0 complete)
+`partial` (WP1 complete)
 
 ## 3. Summary
 - Cloned `claude/narrative-p1b-voices` into fresh workspace `C:\Users\jamir\Documents\my_site-narrative-p1b` with `core.autocrlf=input` and merged `origin/main` (`f321b62c`, PR #300 P1a + PR #301 pytest-xdist merged) cleanly at `7acd2477`.
@@ -20,19 +20,25 @@
   - `api/tests/p1b_support.py` (new), `api/tests/data/attention/fixtures/p1b/*` (14 synthetic sentinel fixtures)
   - `api/data/attention/enrichment_probe.py` (`GATE_REFUSED`, `coingecko-coin-detail` gate with no fallback), `api/scripts/refresh_attention.py` (`_run_enrichment` gate token, `_run_close_archive` uses `_universe_counts()`), `api/data/attention/dex_contracts.py` (remove unused `timezone`), `api/data/attention/dex_activity.py` (`mode=llm_onboarding_settings.current()[0].mode`)
   - `api/tests/data/attention/{test_enrichment_probe_gate,test_p1b_hygiene,test_p1b_probe_scripts}.py` (new), `api/tests/scripts/test_refresh_attention_close_archive_snapshot.py` (new)
+- **WP1 (steps 10–18):**
+  - `api/data/attention/{source_catalog,registry,web_evidence,llm_onboarding_overlay}.py`, `api/data/pair_trading/{sources,budget_shares}.json`, `api/data/dataset_registry.py`, `api/scripts/social_gate.py`
+  - New tests: `api/tests/data/attention/{test_p1b_registration,test_p1b_extra_keys,test_voice_list_overlays}.py`, `api/tests/pair_trading/{test_p1b_source_rows,test_p1b_budget_rows}.py`, `api/tests/data/test_p1b_dataset_specs.py`, `api/tests/scripts/test_p1b_source_gate.py`
+  - Pin moves: `api/tests/data/attention/{test_p1a_registration,test_store_specs,test_llm_onboarding_files,test_llm_onboarding_apply}.py`, `api/tests/pair_trading/test_budget.py`, `api/tests/data/test_p1a_dataset_specs.py`
 
 ## 5. Commits
 - Branch: `claude/narrative-p1b-voices`
 - `7acd2477` — Merge `origin/main` (`f321b62c`) into `claude/narrative-p1b-voices` (`6c34846d`)
+- `807dc843` — P1b WP0: foundation, carry-overs (WP0a/b/c), seeds, fixtures, owner probes
 
 ## 6. Tests run
 | Command | Result | UTC Timestamp | Commit SHA |
 |---|---|---|---|
-| WP0 gate (`test_enrichment_probe_gate`, `test_enrichment_probe`, `test_dex_contracts`, `test_refresh_attention_close_archive_snapshot`, `test_refresh_attention_close_archive`, `test_close_fetch`, `test_p1b_hygiene`, `test_dex_contracts_card`, `test_dex_activity_run`, `test_p1b_probe_scripts`, `$PARITY`) | `all passed` (`32 passed` after 1 mock-dict fix; base main PR #300 `f321b62c`) | 2026-12-15T07:37:30Z | working tree |
+| WP0 gate (`test_enrichment_probe_gate`, `test_enrichment_probe`, `test_dex_contracts`, `test_refresh_attention_close_archive_snapshot`, `test_refresh_attention_close_archive`, `test_close_fetch`, `test_p1b_hygiene`, `test_dex_contracts_card`, `test_dex_activity_run`, `test_p1b_probe_scripts`, `$PARITY`) | `all passed` (`32 passed` after 1 mock-dict fix; base main PR #300 `f321b62c`) | 2026-12-15T07:37:30Z | `807dc843` |
+| WP1 gate (7 new WP1 test files + 6 pin-moved test files + `$PARITY`) | `174 passed` (after fixing `V3_SOURCES` set order & `StoreSpec.name` in `test_p1b_registration.py`) | 2026-12-15T07:43:30Z | working tree |
 
 ## 7. Tests NOT run
 - Owner-only live probes `p02_telegram_probe.py` and `p11_news_probe.py`: never run by agents or CI.
-- WP1–WP7 tests: not yet implemented.
+- WP2–WP7 tests: not yet implemented.
 
 ## 8. Deviations
 - None yet.

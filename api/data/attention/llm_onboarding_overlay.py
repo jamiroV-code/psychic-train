@@ -12,12 +12,14 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import ipaddress
 import json
 import logging
 import re
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from api.data import cache
 
@@ -34,11 +36,29 @@ TRENDS = "trends_keywords.json"
 WIKI = "wiki_articles.json"
 QUERIES = "attention_queries.json"
 DEFINITIONS = "definitions.json"
-FILES = (DEFINITIONS, DISCOVERY, HISTORY, COIN_METADATA, PAIR_IDENTITY, TRENDS, WIKI, QUERIES)   # fixed apply order
+TELEGRAM_CHANNELS = "telegram_channels.json"
+NEWS_SOURCES = "news_sources.json"
+FILES = (
+    DEFINITIONS, DISCOVERY, HISTORY, COIN_METADATA, PAIR_IDENTITY, TRENDS, WIKI, QUERIES,
+    TELEGRAM_CHANNELS, NEWS_SOURCES,
+)   # fixed apply order
 SCHEMAS = {DISCOVERY: "llm-approved-discovery-v1", HISTORY: "llm-approved-history-v1",
            COIN_METADATA: "llm-approved-coin-metadata-v1", PAIR_IDENTITY: "llm-approved-pair-identity-v1",
            TRENDS: "llm-approved-trends-v1", WIKI: "llm-approved-wiki-v1", QUERIES: "llm-approved-queries-v1",
-           DEFINITIONS: "llm-approved-definitions-v1"}
+           DEFINITIONS: "llm-approved-definitions-v1",
+           TELEGRAM_CHANNELS: "llm-approved-telegram-channels-v1",
+           NEWS_SOURCES: "llm-approved-news-sources-v1"}
+TG_HANDLE_RE = re.compile(r"[a-z0-9_]{4,32}")
+TG_NICHE_RE = re.compile(r"[a-z0-9 -]{2,40}")
+NEWS_ID_RE = re.compile(r"[a-z0-9-]{2,24}")
+TG_KINDS = frozenset({
+    "news-wire", "research", "onchain", "trader", "defi",
+    "memecoin", "airdrop", "ecosystem-community", "asia-desk", "aggregator",
+})
+TG_MAX_ENTRIES = 50
+TG_KIND_CAPS = {"news-wire": 5, "aggregator": 20}
+TG_DEFAULT_KIND_CAP = 20
+NEWS_KIND_CAPS = {"rss": 15, "newsletter": 40, "discourse": 15}
 MAX_BYTES = 1_000_000
 MAX_BYTES_BY_FILE = {COIN_METADATA: 4_000_000, PAIR_IDENTITY: 4_000_000}
 CLASS_VALUES = frozenset({"normal", "stablecoin", "wrapped_staked", "commodity_backed", "tokenized_fund"})
@@ -220,6 +240,115 @@ def _check_pair_identity(doc: dict) -> None:
                 _bad("pair identity market uses unknown source")
 
 
+def _host_matches_terms(url_host: str, terms_host: str) -> bool:
+    uh = url_host.lower().rstrip(".")
+    th = terms_host.lower().rstrip(".")
+    return bool(uh and th) and (uh == th or uh.endswith("." + th))
+
+
+def _is_forbidden_host(host: str) -> bool:
+    h = host.lower().rstrip(".")
+    if not h or h == "localhost" or h.endswith((".local", ".internal")):
+        return True
+    try:
+        ipaddress.ip_address(h)
+        return True
+    except ValueError:
+        return False
+
+
+def _check_telegram_channels(doc: dict) -> None:
+    entries = doc.get("entries")
+    if not isinstance(entries, dict):
+        _bad("telegram channels entries must be a dict")
+    if len(entries) > TG_MAX_ENTRIES:
+        _bad("telegram channels exceeds max size")
+    kind_counts: dict[str, int] = {}
+    canaries = 0
+    allowed_keys = {"label", "kind", "niche", "terms_host", "proposal_id", "decided_at", "canary"}
+    required_keys = {"label", "kind", "niche", "terms_host", "proposal_id", "decided_at"}
+    for handle, e in entries.items():
+        if not isinstance(handle, str) or not TG_HANDLE_RE.fullmatch(handle):
+            _bad("invalid telegram handle")
+        if not isinstance(e, dict) or not required_keys.issubset(e) or not set(e).issubset(allowed_keys):
+            _bad("invalid telegram entry keys")
+        kind = e.get("kind")
+        if not isinstance(kind, str) or kind not in TG_KINDS:
+            _bad("disallowed telegram channel kind (xk)")
+        if not _text(e["label"], 60):
+            _bad("invalid telegram label")
+        if not isinstance(e["niche"], str) or not TG_NICHE_RE.fullmatch(e["niche"]):
+            _bad("invalid telegram niche")
+        if e["terms_host"] != "telegram.org":
+            _bad("telegram terms_host must be telegram.org")
+        if not _text(e["proposal_id"], 40) or not _text(e["decided_at"], 40):
+            _bad("invalid telegram provenance")
+        if "canary" in e:
+            if type(e["canary"]) is not bool:
+                _bad("telegram canary must be bool")
+            if e["canary"]:
+                canaries += 1
+        kind_counts[kind] = kind_counts.get(kind, 0) + 1
+        cap = TG_KIND_CAPS.get(kind, TG_DEFAULT_KIND_CAP)
+        if kind_counts[kind] > cap:
+            _bad("telegram kind cap exceeded")
+    if entries and not (2 <= canaries <= 3):
+        _bad("telegram channels must have 2 to 3 canaries")
+
+
+def _check_news_sources(doc: dict) -> None:
+    entries = doc.get("entries")
+    if not isinstance(entries, dict):
+        _bad("news sources entries must be a dict")
+    kind_counts: dict[str, int] = {}
+    rss_canaries = 0
+    allowed_keys = {"label", "kind", "niche", "url", "terms_host", "origin", "proposal_id", "decided_at", "canary"}
+    required_keys = {"label", "kind", "niche", "url", "terms_host", "origin", "proposal_id", "decided_at"}
+    for sid, e in entries.items():
+        if not isinstance(sid, str) or not NEWS_ID_RE.fullmatch(sid):
+            _bad("invalid news source id")
+        if not isinstance(e, dict) or not required_keys.issubset(e) or not set(e).issubset(allowed_keys):
+            _bad("invalid news entry keys")
+        kind = e.get("kind")
+        if kind not in NEWS_KIND_CAPS:
+            _bad("invalid news source kind (xk)")
+        origin = e.get("origin")
+        if kind in ("rss", "newsletter") and origin != "independent":
+            _bad("disallowed news origin (xk)")
+        if kind == "discourse" and origin != "forum":
+            _bad("disallowed forum origin (xk)")
+        if not _text(e["label"], 60):
+            _bad("invalid news label")
+        if not isinstance(e["niche"], str) or not TG_NICHE_RE.fullmatch(e["niche"]):
+            _bad("invalid news niche")
+        if not _text(e["proposal_id"], 40) or not _text(e["decided_at"], 40):
+            _bad("invalid news provenance")
+        url = e.get("url")
+        if not isinstance(url, str) or len(url) > 300:
+            _bad("invalid news url")
+        parsed = urlsplit(url)
+        if parsed.scheme != "https" or parsed.username or parsed.password or parsed.port is not None or parsed.fragment:
+            _bad("invalid news url syntax")
+        host = parsed.hostname or ""
+        if _is_forbidden_host(host):
+            _bad("forbidden news host")
+        if kind == "discourse" and parsed.path not in ("", "/"):
+            _bad("discourse url must have no path beyond /")
+        terms_host = e.get("terms_host")
+        if not isinstance(terms_host, str) or not _host_matches_terms(host, terms_host):
+            _bad("news terms_host must match url host or parent domain")
+        if "canary" in e:
+            if type(e["canary"]) is not bool:
+                _bad("news canary must be bool")
+            if e["canary"] and kind == "rss":
+                rss_canaries += 1
+        kind_counts[kind] = kind_counts.get(kind, 0) + 1
+        if kind_counts[kind] > NEWS_KIND_CAPS[kind]:
+            _bad("news kind cap exceeded")
+    if kind_counts.get("rss", 0) > 0 and not (2 <= rss_canaries <= 3):
+        _bad("news sources must have 2 to 3 rss canaries")
+
+
 def validate(name: str, doc) -> dict:
     """The document unchanged when valid for `name`, else ValueError (message names no value)."""
     if not isinstance(doc, dict) or doc.get("schema") != SCHEMAS.get(name):
@@ -271,6 +400,14 @@ def validate(name: str, doc) -> dict:
         if set(doc) != {"schema", "entries"}:
             _bad("pair identity file must be {schema, entries}")
         _check_pair_identity(doc)
+    elif name == TELEGRAM_CHANNELS:
+        if set(doc) != {"schema", "entries"}:
+            _bad("telegram channels file must be {schema, entries}")
+        _check_telegram_channels(doc)
+    elif name == NEWS_SOURCES:
+        if set(doc) != {"schema", "entries"}:
+            _bad("news sources file must be {schema, entries}")
+        _check_news_sources(doc)
     else:
         if set(doc) != {"schema", "entries"}:
             _bad("file must be {schema, entries}")
