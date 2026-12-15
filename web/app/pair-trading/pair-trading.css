@@ -1542,6 +1542,17 @@
 .pt-shell-top .pt-qm {
   margin-left: auto;
 }
+/* The view tabs sit on the title line (4.1): no rule or margin of their own there. The FreshnessStrip takes its own
+   line below them; in Quant Mode (below) its one bar line joins the title line between the tabs and the pill. */
+.pt-shell-top > .pt-viewtabs {
+  margin: 0;
+  border-bottom: 0;
+}
+.pt-shell-top > .freshness-strip {
+  flex: 1 1 100%;
+  order: 3;
+  margin: 0;
+}
 
 /* View tabs (UI-61): each link at least 24 px high, at least 8 px apart; the current view by a 2 px underline in
    --an-ink-1 and bold weight, not by colour alone. */
@@ -1719,6 +1730,8 @@
 .app-main .pt-section .pt-context-bar__open {
   margin-left: auto;
   min-height: 24px;
+  position: sticky;        /* PT-UI-2a: stays in view at the end of the line while the figures scroll under it */
+  right: 0;
 }
 .pt-context-row {
   display: flex;
@@ -1744,6 +1757,47 @@
 }
 .pt-shell-row > .pt-legs {
   flex: 1 1 auto;
+}
+/* One line: the legs bar and "As known on" lose their outer margins, and their controls are 32 px high here. */
+.pt-section .pt-shell-row > .pt-legs {
+  margin: 0;
+  padding: 2px var(--sp-2);
+}
+.app-main .pt-section .pt-shell-row button,
+.app-main .pt-section .pt-shell-row input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+  min-height: 32px;
+}
+.app-main .pt-section .pt-shell-row input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+  padding: 2px var(--sp-2);
+}
+.app-main .pt-section .pt-shell-row button {
+  padding-block: 0;
+}
+.pt-shell-row {
+  margin: var(--sp-2) 0 var(--sp-1);
+}
+/* The section status and the headline count share one line (4.1); an open status disclosure takes the full width. */
+.pt-shell-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-4);
+}
+.pt-shell-meta > .pt-status-line {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.pt-shell-meta > .pt-status-line:has(details[open]) {
+  flex-basis: 100%;
+}
+.pt-shell-meta > .pt-count-line {
+  margin: 0;
+}
+/* The FreshnessStrip's two fixed lines that explain the clock fold behind the count button (QuantModeToggle) unless
+   it is opened; the bar, the alert items and every alert role stay in view. */
+.pt-section:not([data-qm-strip="open"]) .freshness-strip__zone,
+.pt-section:not([data-qm-strip="open"]) .freshness-strip__help {
+  display: none;
 }
 .pt-asof {
   display: inline-flex;
@@ -1969,6 +2023,16 @@
   }
   html[data-quant-mode="true"] .pt-section .freshness-strip__bar {
     min-height: 28px;
+    margin: 0;
+  }
+  html[data-quant-mode="true"] .pt-section .pt-shell-top > .freshness-strip {
+    flex: 1 1 320px;
+    order: 1;
+    min-height: 0;
+    padding-block: 2px;
+  }
+  html[data-quant-mode="true"] .pt-section .pt-shell-top > .pt-qm {
+    order: 2;
   }
   html[data-quant-mode="true"] .pt-section:not([data-qm-strip="open"]) .freshness-strip__items,
   html[data-quant-mode="true"] .pt-section:not([data-qm-strip="open"]) .freshness-strip__zone,

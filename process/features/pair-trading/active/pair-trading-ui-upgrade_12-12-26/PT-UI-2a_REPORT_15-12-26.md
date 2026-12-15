@@ -139,3 +139,25 @@ Machine: the owner PC (Windows 10, 8 GB), worktree `my_site-pt-ui-2a`. Free memo
 ## 11. Context cost
 
 Read: the envelope, the PLAN, `U` 4.1, 4.2, 5.3, 5.4, 6.14, 7.1 (first bullet), 7.4 (first bullet), 7.9, 9.1, 11, 12 (row 5), 13 (the named rows), 17 and 18, `T` 4.5, PT-UI-1 report headings 8 and 10, the blast-radius files, and read-only `common.py`, `context-tiles.ts`, `view-params.ts`, `timeline.ts` (client) and the freshness guard. For B-2 also `test_section_source_failure.py`, `test_seed_section.py` and `sources.py` (`_state`). Root context docs opened: none.
+
+## 12. Review follow-up (planner, cloud, 15-12-26)
+
+The owner delegated both blockers and chose, by card (02:03 UTC), to have the fixes made in the cloud.
+
+- **B-1 decided: UI-59's Screen-tab half moves to PT-UI-2b; 2a holds the shell to the 4.1 rows (new P2a-12).**
+  - Measured at 1440 × 900 on the E2E seed, the shell alone ended at 483 px (420 in Quant Mode), so no change to the Screen view could reach 400 (340).
+  - The 60 px between the two UI-59 budgets is the strip fold of Quant Mode, so the strip keeps its badge, clock and alert items in normal mode.
+  - The rows now are:
+    - the title with the view tabs and the Quant Mode pill;
+    - the FreshnessStrip (its own line; in Quant Mode its bar sits on the title line);
+    - the legs with "As known on" (32 px controls, no outer margin);
+    - the section status with the count line.
+  - Outside Quant Mode, only the strip's two fixed lines that explain the clock (zone and help) fold, behind the same count button (`QuantModeToggle.tsx`). The context bar's Conditions button stays in view at the end of its scrolling line.
+  - Result: the Screen tab content starts at 330 px (233 in Quant Mode). The Pair view starts at 258 (161) and the Timeline at 268 (171). The Screen chart now starts at 746 px (649); 2b gets about 70 px (100) for the Screen rows above it (PLAN handoffs).
+- **B-2 decided: the count is a summary over lanes in the AC-20 test.** `SUMMARY` gains `/section $.headlines_24h.`, and `CONFORM` gains `$.headlines_24h.stored` for every `headlines.HEADLINE_SOURCES` id. A lane's failure shows in `lanes_collected` and in its status row, never as 0. `test_section_source_failure.py`: 117 passed (11 min 44 s).
+- **Full E2E on `63f5431` (cloud):** 174 passed, 7 failed, 18 did not run.
+  - Five failures are the R1 baseline: pair:140, pair:221, section:121, supply:44, supply:82. headlines:68 passed.
+  - onchain:291 passes alone on this head and on main, so it is flaky.
+  - timeline:42 was new: the taller shell pushed the Timeline's eighth row past the mount band (viewport ± one viewport). It passes with the tighter shell.
+  - The 18 that did not run sat behind section:121 in the serial file, including every PT-UI-1 and PT-UI-2a section test. The Phase 09 block now runs last, so those run first. `pair-trading-section.spec.ts` plus `pair-trading-timeline.spec.ts`: 23 passed, 1 failed (section:121 baseline), 3 did not run (after it).
+- **Checks on the fix:** `tsc --noEmit` no error; vitest `components/pair-trading lib/pair-trading lib/__tests__` 85 files, 877 passed; `pytest api/tests/pair_trading -k "section or headline"` without the AC-20 file 326 passed (with it, above, 117); `pytest api/tests/tooling_guards` 202 passed; `git diff --check` clean.

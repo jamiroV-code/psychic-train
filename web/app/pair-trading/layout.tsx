@@ -16,10 +16,11 @@ import "./pair-trading.css";
 
 export const metadata = { title: "Pair Trading" };
 
-// Section shell (UI spec 4.1): the Quant Mode boot script first (it applies the stored mode before the section
-// paints), then one line each for the title with the Quant Mode pill, the FreshnessStrip, the section status, the
-// view tabs, the leg selection bar with the "As known on" control, the headline count (PT-UI-2a: the lanes moved to
-// the Headlines tab, QU-3) and, while `tl_asof` is set, its banner; then the view and the one CoinGecko attribution.
+// Section shell (UI spec 4.1; every row that is not the view stays one line high): the Quant Mode boot script first
+// (it applies the stored mode before the section paints), then the title with the view tabs and the Quant Mode pill,
+// the FreshnessStrip (its own line; in Quant Mode its bar sits on the title line), the leg selection bar with the "As known on" control, the section status with the headline
+// count (PT-UI-2a: the lanes moved to the Headlines tab, QU-3) and, while `tl_asof` is set, its banner; then the view
+// and the one CoinGecko attribution.
 // One `/section` request feeds the section status and the count line. The section keymap (`?` lists it) and the jump
 // palette wrap it all. Components that read the URL (useSearchParams) render inside <Suspense>; next build requires it.
 // The leg and chart identities are set here once as --pt-ink-* (lib/pair-trading/chart-ink.ts).
@@ -34,11 +35,10 @@ export default function PairTradingLayout({ children }: { children: ReactNode })
             <SectionKeys>
               <div className="pt-shell-top">
                 <h1>Pair Trading</h1>
+                <SectionNav />
                 <QuantModeToggle />
+                <FreshnessStrip domain="pair_trading" />
               </div>
-              <FreshnessStrip domain="pair_trading" />
-              <SectionStatus />
-              <SectionNav />
               <div className="pt-shell-row">
                 <Suspense fallback={null}>
                   <SelectionBar />
@@ -47,9 +47,12 @@ export default function PairTradingLayout({ children }: { children: ReactNode })
                   <AsofControl />
                 </Suspense>
               </div>
-              <Suspense fallback={null}>
-                <HeadlineCountLine />
-              </Suspense>
+              <div className="pt-shell-meta">
+                <SectionStatus />
+                <Suspense fallback={null}>
+                  <HeadlineCountLine />
+                </Suspense>
+              </div>
               <Suspense fallback={null}>
                 <AsofBanner />
               </Suspense>

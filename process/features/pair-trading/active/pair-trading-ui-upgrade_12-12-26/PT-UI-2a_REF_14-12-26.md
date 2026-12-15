@@ -2,7 +2,7 @@ ROLE: WORKER
 You are a WORKER: direct lane. Do not orchestrate or spawn sessions or subagents; load only the files below. This overrides any orchestrator wording elsewhere. omp does not show you CLAUDE.md; its hard rules are below.
 
 Task: PT-UI-2a, first of three PT-UI-2 PRs: the /pair-trading tab row (Screen, Conditions, Headlines) with the market context bar on one shared /conditions request; the Conditions tab (market measures plus the timetable's btc-vs-average and share-above-average series); the Headlines tab (lanes moved out of the layout, 20 per lane then "Show 20 more") and the shell's one-line headline count (computed in Python on /section); the section-wide "As known on" control and banner replacing the Timeline's own; live-only notes; plot stages on the comparison surface; load order (PLAN steps 0 to 9).
-Acceptance: UI-10, UI-17, UI-46, UI-47 (/pair-trading half), UI-56, UI-58, UI-59 (Screen tab half), UI-62 (UI spec section 13) and P2a-1 to P2a-11 (PLAN) green; every existing gate green or within the R1 baseline; one draft PR open; report written.
+Acceptance: UI-10, UI-17, UI-46, UI-47 (/pair-trading half), UI-56, UI-58, UI-62 (UI spec section 13) and P2a-1 to P2a-12 (PLAN; UI-59 moved to 2b at review) green; every existing gate green or within the R1 baseline; one draft PR open; report written.
 Approval: this envelope is the owner's ENTER EXECUTE MODE for PT-UI-2a (PVL done; D-P2-1 to D-P2-11 accepted by the owner 14-12-26, review conditions written into the PLAN).
 
 Branch: `claude/pt-ui-2a-tabs` on origin: `main` after PR #298 plus one commit with the PLAN and this envelope. Check it out; do not branch from `main` again.

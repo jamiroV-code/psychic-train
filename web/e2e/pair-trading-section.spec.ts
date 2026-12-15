@@ -75,98 +75,6 @@ function representatives(): string[] {
 // Each injection is one `uv run` and every state is read on all three views: minutes, not the 30 s default.
 test.describe.configure({ mode: "serial", timeout: 900_000 });
 
-test.describe("Pair Trading section (Phase 09)", () => {
-  test.afterEach(() => {
-    inject("--restore");
-  });
-
-  test("three views, status panel and headlines beside each, selection kept across views and reload", async ({ page }) => {
-    for (const v of VIEWS) {
-      await openView(page, v.href);
-      const nav = page.getByTestId("pt-section-nav");
-      await expect(nav.locator("a")).toHaveText(VIEWS.map((x) => x.label));
-      // PT-UI-2a: no lanes at the bottom of a view; the shell's one-line count (UI-46).
-      await expect(page.getByTestId("pt-headlines")).toHaveCount(0);
-      await expect(page.getByTestId("pt-headline-count")).toContainText("Headlines");
-      await noForbiddenWords(page, `baseline ${v.label}`);
-    }
-    await page.goto(`/pair-trading?${LEGS}`);
-    for (const v of VIEWS.slice(1)) {
-      await page.getByTestId("pt-section-nav").getByRole("link", { name: v.label, exact: true }).click();
-      await expect(page).toHaveURL(new RegExp(`${v.href}\\?.*long=SHIB.*short=PEPE`));
-      await page.reload();
-      await expect(page).toHaveURL(new RegExp(`${v.href}\\?.*long=SHIB.*short=PEPE`));
-    }
-  });
-
-  test("each family's source failed: every view opens and the status panel names it unavailable since", async ({ page }) => {
-    const reps = representatives();
-    expect(reps.length).toBeGreaterThanOrEqual(8);
-    await openView(page, "/pair-trading");
-    const navBaseline = await page.getByTestId("pt-section-nav").textContent();
-    for (const sid of reps) {
-      inject("--fail", sid);
-      for (const v of VIEWS) {
-        await openView(page, v.href);
-        const row = page.getByTestId(`pt-status-row-${sid}`);
-        await expect(row, `${sid} on ${v.label}`).toHaveAttribute("data-state", "unavailable");
-        await expect(row.locator("td").nth(4), `${sid} since on ${v.label}`).not.toHaveText("");
-        await expect(page.getByTestId("pt-section-nav")).toHaveText(navBaseline ?? "");
-        await noForbiddenWords(page, `${sid} failed, ${v.label}`);
-      }
-      inject("--restore");
-    }
-  });
-
-  test("a failed area reads 'source unavailable since' with its last value", async ({ page }) => {
-    inject("--fail", "coingecko-global");
-    await openView(page, "/pair-trading?pt_tab=conditions");          // PT-UI-2a: the strip is on the Conditions tab
-    await expect(page.getByTestId("pt-conditions")).toContainText(/source unavailable since \d{4}-\d{2}-\d{2}/);
-    await noForbiddenWords(page, "coingecko-global failed");
-  });
-
-  test("conversion store dropped: converted figures read conversion unavailable; nothing at a factor of 1", async ({ page }) => {
-    inject("--drop", "kraken-spot");
-    for (const v of VIEWS) {
-      await openView(page, v.href);
-      await noForbiddenWords(page, `kraken-spot dropped, ${v.label}`);
-    }
-    await openView(page, "/pair-trading");
-    await expect(page.getByTestId("pt-status-row-kraken-spot")).toBeAttached();
-    expect(await visibleText(page)).toContain("conversion unavailable");
-  });
-
-  test("a source aged past its threshold reads stale in the status panel on every view", async ({ page }) => {
-    const s = sections()["binance-spot"];
-    expect(s.stale_after_seconds).toBeGreaterThan(0);
-    inject("--age", "binance-spot", "--by", String((s.stale_after_seconds ?? 0) + 3600));
-    for (const v of VIEWS) {
-      await openView(page, v.href);
-      await expect(page.getByTestId("pt-status-row-binance-spot"), v.label).toHaveAttribute("data-state", "stale");
-      await noForbiddenWords(page, `binance-spot stale, ${v.label}`);
-    }
-  });
-
-  test("/pairs is unchanged", async ({ page }) => {
-    await page.goto("/pairs");
-    await expect(page).toHaveURL(/\/pairs$/);
-    await expect(page.getByTestId("pairs-table")).toBeVisible();
-  });
-});
-
-/** Text a reader sees in `el`: closed disclosures keep only their summary, source-text elements are left out. */
-async function shownText(page: Page, testId: string): Promise<string> {
-  return page.getByTestId(testId).evaluate((el) => {
-    const copy = el.cloneNode(true) as HTMLElement;
-    copy.querySelectorAll("details:not([open])").forEach((d) =>
-      d.querySelectorAll(":scope > :not(summary)").forEach((n) => n.remove()));
-    copy.querySelectorAll("[data-source-text]").forEach((n) => n.remove());
-    return copy.textContent ?? "";
-  });
-}
-
-// PT-UI-1 (PLAN step 11; D-P1-6): the shell, Quant Mode, the loading and failed states, UTC times and the keys, on
-// the seeded stack at 1440 x 900 with the browser in Brussels time. Nothing is injected, so no restore is needed.
 test.describe("Pair Trading shell (PT-UI-1)", () => {
   test.use({ viewport: { width: 1440, height: 900 }, timezoneId: "Europe/Brussels" });
 
@@ -439,17 +347,26 @@ test.describe("PT-UI-2a layout budgets", () => {
     }
   });
 
+  // UI-59's Screen-tab half (the chart within 400 px, 340 px in Quant Mode) moved to PT-UI-2b, which rebuilds the
+  // Screen view's own rows above the chart. 2a holds the shell to the 4.1 rows, measured on the E2E seed: the shell
+  // ends by 260 px (165 in Quant Mode) on every view, and the /pair-trading tab content starts by 340 px (245).
   for (const palette of ["paper", "dusk"] as const) {
-    test(`the Screen chart starts within 400 px, 340 px in Quant Mode; plot stages on the plot ground (${palette}; UI-59, UI-62)`,
+    test(`the shell rows fit the PT-UI-2a budget; plot stages on the plot ground (${palette}; UI-62)`,
       async ({ page }) => {
         await page.addInitScript((mode) => localStorage.setItem("justowling.palette", mode), palette);
         for (const quant of [false, true]) {
           await page.addInitScript((q) => localStorage.setItem("pt.quantMode", String(q)), quant);
+          for (const href of ["/pair-trading", "/pair-trading/pair", "/pair-trading/timeline"]) {
+            await openView(page, href);
+            await expect(page.getByTestId("pt-headline-count")).toBeVisible();
+            const end = await page.locator(".pt-shell-meta").evaluate((el) => el.getBoundingClientRect().bottom + window.scrollY);
+            expect(end, `${href}, ${palette}, quant ${quant}`).toBeLessThanOrEqual(quant ? 165 : 260);
+          }
           await openView(page, "/pair-trading");
-          const host = page.getByTestId("pt-chart-host");
-          await expect(host).toBeVisible();
-          const top = await host.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
-          expect(top, `${palette}, quant ${quant}`).toBeLessThanOrEqual(quant ? 340 : 400);
+          const panel = page.getByTestId("pt-tabpanel-screen");
+          await expect(page.getByTestId("pt-chart-host")).toBeVisible();
+          const top = await panel.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+          expect(top, `${palette}, quant ${quant}`).toBeLessThanOrEqual(quant ? 245 : 340);
         }
         const hosts = page.locator('[data-testid="pt-chart-host"], [data-testid="pt-cm-scatter-host"]');
         for (const el of await hosts.all()) {
@@ -459,3 +376,98 @@ test.describe("PT-UI-2a layout budgets", () => {
       });
   }
 });
+
+// Last in this serial file: its scenarios fail and age seeded sources, and one of them is a date-dependent R1 baseline
+// failure; in serial mode a failure skips every later test, so the shell and PT-UI-2a tests run first.
+test.describe("Pair Trading section (Phase 09)", () => {
+  test.afterEach(() => {
+    inject("--restore");
+  });
+
+  test("three views, status panel and headlines beside each, selection kept across views and reload", async ({ page }) => {
+    for (const v of VIEWS) {
+      await openView(page, v.href);
+      const nav = page.getByTestId("pt-section-nav");
+      await expect(nav.locator("a")).toHaveText(VIEWS.map((x) => x.label));
+      // PT-UI-2a: no lanes at the bottom of a view; the shell's one-line count (UI-46).
+      await expect(page.getByTestId("pt-headlines")).toHaveCount(0);
+      await expect(page.getByTestId("pt-headline-count")).toContainText("Headlines");
+      await noForbiddenWords(page, `baseline ${v.label}`);
+    }
+    await page.goto(`/pair-trading?${LEGS}`);
+    for (const v of VIEWS.slice(1)) {
+      await page.getByTestId("pt-section-nav").getByRole("link", { name: v.label, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`${v.href}\\?.*long=SHIB.*short=PEPE`));
+      await page.reload();
+      await expect(page).toHaveURL(new RegExp(`${v.href}\\?.*long=SHIB.*short=PEPE`));
+    }
+  });
+
+  test("each family's source failed: every view opens and the status panel names it unavailable since", async ({ page }) => {
+    const reps = representatives();
+    expect(reps.length).toBeGreaterThanOrEqual(8);
+    await openView(page, "/pair-trading");
+    const navBaseline = await page.getByTestId("pt-section-nav").textContent();
+    for (const sid of reps) {
+      inject("--fail", sid);
+      for (const v of VIEWS) {
+        await openView(page, v.href);
+        const row = page.getByTestId(`pt-status-row-${sid}`);
+        await expect(row, `${sid} on ${v.label}`).toHaveAttribute("data-state", "unavailable");
+        await expect(row.locator("td").nth(4), `${sid} since on ${v.label}`).not.toHaveText("");
+        await expect(page.getByTestId("pt-section-nav")).toHaveText(navBaseline ?? "");
+        await noForbiddenWords(page, `${sid} failed, ${v.label}`);
+      }
+      inject("--restore");
+    }
+  });
+
+  test("a failed area reads 'source unavailable since' with its last value", async ({ page }) => {
+    inject("--fail", "coingecko-global");
+    await openView(page, "/pair-trading?pt_tab=conditions");          // PT-UI-2a: the strip is on the Conditions tab
+    await expect(page.getByTestId("pt-conditions")).toContainText(/source unavailable since \d{4}-\d{2}-\d{2}/);
+    await noForbiddenWords(page, "coingecko-global failed");
+  });
+
+  test("conversion store dropped: converted figures read conversion unavailable; nothing at a factor of 1", async ({ page }) => {
+    inject("--drop", "kraken-spot");
+    for (const v of VIEWS) {
+      await openView(page, v.href);
+      await noForbiddenWords(page, `kraken-spot dropped, ${v.label}`);
+    }
+    await openView(page, "/pair-trading");
+    await expect(page.getByTestId("pt-status-row-kraken-spot")).toBeAttached();
+    expect(await visibleText(page)).toContain("conversion unavailable");
+  });
+
+  test("a source aged past its threshold reads stale in the status panel on every view", async ({ page }) => {
+    const s = sections()["binance-spot"];
+    expect(s.stale_after_seconds).toBeGreaterThan(0);
+    inject("--age", "binance-spot", "--by", String((s.stale_after_seconds ?? 0) + 3600));
+    for (const v of VIEWS) {
+      await openView(page, v.href);
+      await expect(page.getByTestId("pt-status-row-binance-spot"), v.label).toHaveAttribute("data-state", "stale");
+      await noForbiddenWords(page, `binance-spot stale, ${v.label}`);
+    }
+  });
+
+  test("/pairs is unchanged", async ({ page }) => {
+    await page.goto("/pairs");
+    await expect(page).toHaveURL(/\/pairs$/);
+    await expect(page.getByTestId("pairs-table")).toBeVisible();
+  });
+});
+
+/** Text a reader sees in `el`: closed disclosures keep only their summary, source-text elements are left out. */
+async function shownText(page: Page, testId: string): Promise<string> {
+  return page.getByTestId(testId).evaluate((el) => {
+    const copy = el.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll("details:not([open])").forEach((d) =>
+      d.querySelectorAll(":scope > :not(summary)").forEach((n) => n.remove()));
+    copy.querySelectorAll("[data-source-text]").forEach((n) => n.remove());
+    return copy.textContent ?? "";
+  });
+}
+
+// PT-UI-1 (PLAN step 11; D-P1-6): the shell, Quant Mode, the loading and failed states, UTC times and the keys, on
+// the seeded stack at 1440 x 900 with the browser in Brussels time. Nothing is injected, so no restore is needed.

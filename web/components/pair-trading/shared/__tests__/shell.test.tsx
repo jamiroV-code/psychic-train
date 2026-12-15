@@ -78,7 +78,7 @@ describe("Quant Mode (UI-45, P1-4)", () => {
     expect(screen.getByRole("button", { name: "Quant mode" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("folds the FreshnessStrip lines behind a count button in Quant Mode; it never unmounts them", () => {
+  it("folds the FreshnessStrip's help lines, and in Quant Mode every line but the bar, behind a count button", () => {
     render(
       <main className="pt-section" data-testid="sec">
         <section data-testid="freshness-strip">
@@ -91,7 +91,7 @@ describe("Quant Mode (UI-45, P1-4)", () => {
         <QuantModeToggle />
       </main>,
     );
-    expect(screen.queryByTestId("pt-qm-fold")).toBeNull();
+    expect(screen.getByTestId("pt-qm-fold").textContent).toBe("Freshness lines (1)");     // the help line only
     fireEvent.click(screen.getByRole("button", { name: "Quant mode" }));
     const fold = screen.getByTestId("pt-qm-fold");
     expect(fold.textContent).toBe("Freshness lines (3)");
