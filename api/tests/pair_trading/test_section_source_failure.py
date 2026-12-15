@@ -29,6 +29,7 @@ INTERNAL = {"attention-universe", "attention-narratives"}
 CONFORM = {
     # The unlock size, served by `/timeline/events` since Slice 1b (`/timeline` carries stubs only).
     ("coingecko-supply", r"^/api/pair-trading/timeline/events\?.*\$\.items\[\d+\]\.record\.size$"),
+    ("coingecko-supply", r"^/api/pair-trading/screen/events\?.*\$\.rows\[\d+\]\.next_unlock\.size$"),   # PT-UI-2b1
     ("binance-usdm", r"^/api/pair-trading/universe\?.*\$\.coins\[\d+\]\.price_source$"),
     ("binance-spot", r"^/api/pair-trading/universe\?.*\$\.coins\[\d+\]\.price_source$"),
     ("bybit-linear", r"^/api/pair-trading/universe\?.*\$\.coins\[\d+\]\.price_source$"),

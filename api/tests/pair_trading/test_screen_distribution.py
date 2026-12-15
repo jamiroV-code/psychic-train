@@ -145,3 +145,10 @@ def test_negative_zero_is_served_as_zero(cm_store):
     assert d.n == len(neg)
     for k in POINTS:
         assert getattr(d, k) == 0.0 and math.copysign(1, getattr(d, k)) == 1
+
+
+def test_distribution_keys_pass_the_co_movement_word_lists(cm_store):
+    from api.tests.pair_trading import no_verdict as nv
+    b = client.get("/api/pair-trading/screen/co-movement", params={"with": "FUL"}).json()
+    for k in [*b["distribution"], "change", *next(iter(b["distribution"].values()))]:
+        assert not nv.hits(k, nv.FIELD_WORDS + nv.COMOVE_WORDS), k
