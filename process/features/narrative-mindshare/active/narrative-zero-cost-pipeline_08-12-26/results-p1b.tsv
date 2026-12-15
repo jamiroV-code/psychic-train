@@ -2,3 +2,4 @@ cycle	time_utc	findings	fail	concern	verdict	note
 0	03:03	0	0	0	BASELINE	PLAN r1 written by plan agent; validator 0 fail 0 warn
 1	03:15	60	15	33	BLOCKED	A: 9 FAIL/17 CONCERN/8 NIT; B: 6 FAIL/16 CONCERN/4 NIT (HN 1000 cap, seeds not buildable, independence rule, dedupe, feed cap, mandate, missed pins)
 2	04:57	32	2	14	CONDITIONAL	A: 2 FAIL (bot mode live not enforce; KINDS gate order)/6 CONCERN/8 NIT; B: 0 FAIL/8 CONCERN/8 NIT; cycle-1: 57 of 60 fixed, 3 partial
+3	05:10	9	1	2	CONDITIONAL	combined validator; 31 of 32 cycle-2 fixed; C3-1 run-vs-main gate order, C3-2 render limit order, C3-3 weekly note path; all exact-fix texts applied by planner in r4 -> Gate PASS
