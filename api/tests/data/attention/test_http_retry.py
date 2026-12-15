@@ -195,3 +195,74 @@ def test_pacer_report_hook_optional_on_plain_pacer():
     )
     assert resp.status_code == 200
 
+
+def test_default_call_is_still_a_get():
+    class _GetOnly:
+        def get(self, url, **kw):
+            return httpx.Response(200, text="ok")
+
+    resp = http_retry.get_with_retry(
+        _GetOnly(), "https://example.invalid/x",
+        sleep=lambda _: None, retries=0, base=0.0, timeout=1.0,
+    )
+    assert resp.status_code == 200
+
+
+def test_method_post_uses_client_post_with_json():
+    seen = []
+
+    def h(req: httpx.Request) -> httpx.Response:
+        seen.append((req.method, req.content.decode("utf-8")))
+        return httpx.Response(200, json={"ok": True})
+
+    resp = http_retry.get_with_retry(
+        _client(h), "https://example.invalid/info",
+        sleep=lambda _: None, retries=0, base=0.0, timeout=1.0,
+        method="POST", json={"type": "metaAndAssetCtxs"},
+    )
+    assert resp.status_code == 200
+    assert seen == [("POST", '{"type":"metaAndAssetCtxs"}')]
+
+
+def test_pacer_report_hook_runs_for_post():
+    reported = []
+
+    class _P:
+        def wait(self, sleep):
+            pass
+
+        def report(self, resp):
+            reported.append(resp.status_code)
+
+    resp = http_retry.get_with_retry(
+        _client(lambda r: httpx.Response(200)), "https://example.invalid/info",
+        sleep=lambda _: None, retries=0, base=0.0, timeout=1.0,
+        pacer=_P(), method="POST", json={"a": 1},
+    )
+    assert resp.status_code == 200 and reported == [200]
+
+
+def test_post_429_retries_through_the_pacer_and_is_counted():
+    waits = 0
+    calls = 0
+
+    class _P:
+        def wait(self, sleep):
+            nonlocal waits
+            waits += 1
+
+        def report(self, resp):
+            pass
+
+    def h(r):
+        nonlocal calls
+        calls += 1
+        return httpx.Response(429) if calls == 1 else httpx.Response(200)
+
+    resp = http_retry.get_with_retry(
+        _client(h), "https://example.invalid/info",
+        sleep=lambda _: None, retries=1, base=0.0, timeout=1.0,
+        pacer=_P(), method="POST", json={"a": 1},
+    )
+    assert resp.status_code == 200 and waits == 2 and calls == 2
+

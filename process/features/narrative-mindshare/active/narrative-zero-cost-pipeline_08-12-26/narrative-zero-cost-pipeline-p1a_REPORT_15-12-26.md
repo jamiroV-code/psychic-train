@@ -4,7 +4,7 @@
 `narrative-zero-cost-pipeline-p1a` (P1a: keyless market sources — perp open interest & DEX activity, collect and register only; no scoring change)
 
 ## 2. Outcome
-`partial` (WP0 in progress)
+`partial` (WP1 complete)
 
 ## 3. Summary
 - Cloned `claude/narrative-p1a-market` into fresh workspace `C:\Users\jamir\Documents\my_site-narrative-p1a` with `core.autocrlf=input` and merged `origin/main` (`b16dc3d3`, P0 merged) cleanly at `f21b8004`.
@@ -17,10 +17,14 @@
   - `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p1a_{VALIDATE-CONTRACT,REPORT,PLAN}_15-12-26.md`
   - `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/{p05_dexscreener_probe.py,p06_futures_probe.py}` (new)
   - `api/tests/data/attention/test_p1a_probe_scripts.py` (new)
+- **WP1 (steps 6–14):**
+  - `api/data/attention/source_catalog.py`, `api/data/attention/registry.py`, `api/data/pair_trading/sources.json`, `api/data/attention/web_evidence.py`, `api/data/pair_trading/budget_shares.json`, `api/data/attention/source_halt.py` (new), `api/data/attention/http_retry.py`
+  - `api/tests/data/attention/test_store_specs.py` (pin move: `P1A_NEW_STORES`), `api/tests/pair_trading/test_budget.py` (pin move: `P1A_SHARES`), `api/tests/data/attention/test_http_retry.py`, `api/tests/data/attention/test_p1a_registration.py` (new), `api/tests/pair_trading/test_p1a_source_rows.py` (new), `api/tests/data/attention/test_p1a_extra_keys.py` (new), `api/tests/pair_trading/test_p1a_budget_rows.py` (new), `api/tests/data/attention/test_source_halt.py` (new)
 
 ## 5. Commits
 - Branch: `claude/narrative-p1a-market`
 - `f21b8004` — Merge `origin/main` (`b16dc3d3`) into `claude/narrative-p1a-market` (`8ad773f1`)
+- `977ce217` — WP0 (steps 1–5): validate contract, report, owner P-05/P-06 probes and tests
 
 ## 6. Tests run
 | Command | Result | UTC Timestamp | Commit SHA |
@@ -28,9 +32,10 @@
 | `uv run --project api --frozen python -m pytest api/tests/data/attention/test_p1a_probe_scripts.py $PARITY -q` (Step 3 gate) | `16 passed in 7.34s` | 2026-12-15T01:24:23Z | working tree |
 | `uv run --project api --frozen python -m pytest api/tests/tooling_guards/test_freshness_coverage_guards.py api/tests/tooling_guards/test_no_github_data_jobs.py api/tests/deploy/test_deploy_config_shape.py api/tests/deploy/test_deploy_r12_guards_shape.py api/tests/deploy/test_llm_deploy_shape.py -q` (Step 5 SPEC #2) | `76 passed in 26.63s` | 2026-12-15T01:25:05Z | working tree |
 | `pnpm --filter web test -- lib/__tests__/freshness-coverage-guard.test.ts` + `build:islands` + `tsc --noEmit` (Step 5 SPEC #3–#5) | `4 passed`, `build:islands` + `tsc` green | 2026-12-15T01:25:20Z | working tree |
+| `PYT` WP1 combined gate (registration, source rows, extra keys, budget rows, source halt, http_retry, store specs, ledger pacer, wikimedia, coingecko, onboarding) | `277 passed` (after 3 test-assertion fixes: `28 passed in 62.65s` incl. `$PARITY`) | 2026-12-15T01:34:44Z | working tree |
 
 ## 7. Tests NOT run
-- WP1–WP7 tests: not yet implemented.
+- WP2–WP7 tests: not yet implemented.
 - P-05 and P-06 probes: owner-only (never run by agent).
 
 ## 8. Deviations
@@ -40,7 +45,7 @@
 - None.
 
 ## 10. Follow-up
-- Complete WP0–WP7 (steps 3–56).
+- Complete WP2–WP7 (steps 15–56).
 
 ## 11. Context cost
 - Files loaded: `AGENTS.md`, `narrative-zero-cost-pipeline-p1a_REF_15-12-26.md`, `narrative-zero-cost-pipeline-p1a_PLAN_15-12-26.md` (Overview, Owner pins, Implementation Checklist conventions + WP0–WP1, Phase Completion Rules, Acceptance Criteria, Touchpoints, Public Contracts, Verification Evidence, Resume and Execution Handoff).

@@ -247,6 +247,28 @@
       "added_by": "05",
       "approval_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md CR-P05-12 (owner 2026-12-09)",
       "approved_on": "2026-12-09"
+    },
+    "binance_futures_data": {
+      "documented_limit": 1000,
+      "unit": "requests",
+      "window_seconds": 300,
+      "share": 900,
+      "halt": "utc-day",
+      "limit_ref": "https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Open-Interest-Statistics (1000 requests per 5 minutes)",
+      "added_by": "narrative-p1a",
+      "approval_ref": "process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline_INNOVATE-P1_14-12-26.md P1-3 (owner 2026-12-14 23:21 UTC)",
+      "approved_on": "2026-12-14"
+    },
+    "dexscreener": {
+      "documented_limit": 300,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 240,
+      "halt": "utc-day",
+      "limit_ref": "https://docs.dexscreener.com/api/reference (300 requests per minute)",
+      "added_by": "narrative-p1a",
+      "approval_ref": "process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline_INNOVATE-P1_14-12-26.md P1-3 (owner 2026-12-14 23:21 UTC)",
+      "approved_on": "2026-12-14"
     }
   }
 }

@@ -61,7 +61,22 @@ class EvidenceRow:
 
 _HEX16_RE = re.compile(r"^[0-9a-f]{16}$")
 _FORBIDDEN_EXTRA_SUBSTRINGS = ("author", "user", "name", "text")
-_ALLOWED_EXTRA_KEYS = frozenset({"window_end_utc", "counted", "voice_sketch", "provider"})
+_ALLOWED_EXTRA_KEYS = frozenset({
+    "window_end_utc", "counted", "voice_sketch", "provider",
+    "base_oi", "scale", "buy_share", "liquidity_usd", "pools", "buys", "sells", "pools_capped",
+})
+
+
+def _finite_num(v, key: str) -> float:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        raise ValueError(f"{key} must be a finite number")
+    return float(v)
+
+
+def _non_neg_int(v, key: str) -> int:
+    if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+        raise ValueError(f"{key} must be a non-negative integer")
+    return v
 
 
 def validate_extra(extra: dict | None) -> dict:
@@ -102,6 +117,27 @@ def validate_extra(extra: dict | None) -> dict:
             if not isinstance(v, str) or len(v) > 40:
                 raise ValueError("provider must be a string up to 40 chars")
             out[k] = v
+        elif k in ("base_oi", "liquidity_usd"):
+            num = _finite_num(v, k)
+            if num < 0:
+                raise ValueError(f"{k} must be non-negative")
+            out[k] = num
+        elif k == "scale":
+            num = _finite_num(v, k)
+            if num <= 0:
+                raise ValueError("scale must be positive")
+            out[k] = num
+        elif k == "buy_share":
+            num = _finite_num(v, k)
+            if num < 0 or num > 1:
+                raise ValueError("buy_share must be between 0 and 1")
+            out[k] = num
+        elif k in ("pools", "buys", "sells"):
+            out[k] = _non_neg_int(v, k)
+        elif k == "pools_capped":
+            if not isinstance(v, bool):
+                raise ValueError("pools_capped must be a bool")
+            out[k] = v
     return out
 
 
@@ -119,8 +155,10 @@ def read_rows(source: str, symbol: str) -> dict[date, EvidenceRow]:
     return {r.date: r for r in rows}
 
 
-def _storable_value(value) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0
+def _storable_value(value, *, signed: bool = False) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return False
+    return True if signed else value >= 0
 
 
 def _write_value(source: str, symbol: str, day: date, value: float, now: datetime) -> bool:
@@ -160,7 +198,8 @@ def commit_day(source: str, symbol: str, day: date, result: density.DayResult | 
     return _write_value(source, symbol, day, value, now)
 
 
-def commit_points(source: str, symbol: str, rows, *, now: datetime, method: str, positive: bool = False) -> int:
+def commit_points(source: str, symbol: str, rows, *, now: datetime, method: str, positive: bool = False,
+                  signed: bool = False) -> int:
     """Batch-commit completed coin-days and evidence rows (first write wins). Returns days written."""
     existing = read_rows(source, symbol)
     stored = {d for d, _ in store.read_points(source, symbol)}
@@ -172,10 +211,14 @@ def commit_points(source: str, symbol: str, rows, *, now: datetime, method: str,
             continue
         seen_days.add(day)
         if day in existing:
-            if day not in stored and _storable_value(existing[day].value) and (not positive or existing[day].value > 0):
+            if (
+                day not in stored
+                and _storable_value(existing[day].value, signed=signed)
+                and (not positive or existing[day].value > 0)
+            ):
                 to_write.append((day, float(existing[day].value)))
             continue
-        if day in stored or not _storable_value(value) or (positive and float(value) <= 0):
+        if day in stored or not _storable_value(value, signed=signed) or (positive and float(value) <= 0):
             continue
         clean_extra = validate_extra(extra)
         prov = str(provider or "")
@@ -201,9 +244,9 @@ def commit_points(source: str, symbol: str, rows, *, now: datetime, method: str,
 
 def commit_point(source: str, symbol: str, day: date, value: float, *, now: datetime, method: str,
                  backfilled: bool = False, provider: str = "", extra: dict | None = None,
-                 positive: bool = False) -> bool:
+                 positive: bool = False, signed: bool = False) -> bool:
     """Store one completed non-density coin-day and its evidence row (first write wins)."""
     return commit_points(
         source, symbol, [(day, value, backfilled, provider, extra)],
-        now=now, method=method, positive=positive,
+        now=now, method=method, positive=positive, signed=signed,
     ) == 1
