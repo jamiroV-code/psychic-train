@@ -1,249 +1,168 @@
 # Zero-cost narrative pipeline P1b: seed lists and response shapes
 
-- **Status:** draft r1, 15-12-26. The owner approves these lists once, as one Telegram batch card per list (PLAN-P1b WP5). Until then nothing here is collected.
-- **How it was made:** every entry was checked with one real request from the cloud (honest User-Agent, at least 2 s apart). Only structure, counts, dates and ids were recorded. No message text, title or username is stored here.
-- **List rule (design decision, 15-12-26):** the Telegram voice list holds independent voices only: news desks, research, analysts, on-chain analytics, community and trader commentary. Official project channels (for example toncoin, bnbchain, arbitrum, seinetwork) and exchange announcement channels are not independent voices, because a project always mentions its own coin and exchange listings fire together. They are moved to the "Excluded by rule" table in r2. Exchange listings are already captured by `tradeable_markets`.
-- **r2 pending:** a second pass grows the Telegram list toward 45 independent channels and the newsletters toward 25.
+- **Status:** r2, 15-12-26 (r1 had tables only; PVL cycle 1 found it not buildable). The owner approves these lists once, as batch cards (PLAN-P1b WP5). Until then nothing here is collected.
+- **How it was made:** two research passes, every entry checked with one real request from the cloud (honest User-Agent, at least 2 s apart, redirects not followed). Only structure, counts, dates and ids were recorded. No message text, title or username is stored here.
+- **What the three JSON blocks are:** the seed files, copied verbatim by PLAN step 3 to `api/data/attention/list_seeds/telegram_channels.seed.json`, `news_feeds.seed.json` and `discourse_forums.seed.json`. Each is `{schema, entries}` in the overlay entry shape of PLAN step 13 without `proposal_id` and `decided_at` (the batch builder stamps those). The builder never derives or edits them.
+- **Voice independence (SPEC amendment A-P1b-1, owner decision 1):** every Telegram entry has a `kind` from the closed set `news-wire`, `research`, `onchain`, `trader`, `defi`, `memecoin`, `airdrop`, `ecosystem-community`, `asia-desk`, `aggregator`. Kinds `project` and `exchange` are refused (reason code `xk`); at most 5 `news-wire`, 15 `aggregator`, 20 of any other kind. Official project channels and exchange notice channels are in the Excluded table. News entries carry `origin` (`independent` for feeds and newsletters, `forum` for Discourse); project-run blogs (`origin` project) are refused the same way. Discourse forums are single-protocol by nature and stay (SPEC: governance forums are an early source).
+- **Fields:** `label` (a name only where the identity is known, else the handle), `kind`, `niche` (free text, display only), `url` (news), `terms_host` (the host whose terms the owner reads; `telegram.org` for every Telegram entry; shown on every card line), `origin` (news), `canary` (3 Telegram canaries and 3 RSS canaries marked).
+- **Cross-source overlap (owner decision 4):** cointelegraph, the block and coindesk appear in Telegram and in RSS. Each source counts them separately; nothing is merged across sources.
 
+## Seed file 1: Telegram channels (37 entries)
 
-Probed 2026-12-15 (UTC) with the honest UA, 2 s spacing. Niches are assigned from channel/outlet identity and handles; message content was not read or stored. Request totals: see shapes.md. Telegram ppd = (messages-1)/span of the 20-message first page, so it is a 1-day-or-less estimate for busy channels.
+```json
+{
+  "schema": "llm-approved-telegram-channels-v1",
+  "entries": {
+    "wublockchainenglish": {"label": "Wu Blockchain", "kind": "asia-desk", "niche": "asia market news desk", "terms_host": "telegram.org"},
+    "cointelegraph": {"label": "Cointelegraph", "kind": "news-wire", "niche": "general news wire", "terms_host": "telegram.org", "canary": true},
+    "watcherguru": {"label": "Watcher Guru", "kind": "news-wire", "niche": "headline wire", "terms_host": "telegram.org"},
+    "the_block_crypto": {"label": "The Block", "kind": "news-wire", "niche": "news and research outlet", "terms_host": "telegram.org"},
+    "coindeskglobal": {"label": "CoinDesk Global", "kind": "news-wire", "niche": "general news wire", "terms_host": "telegram.org"},
+    "www_bitcoin_com": {"label": "Bitcoin.com News", "kind": "news-wire", "niche": "bitcoin news wire", "terms_host": "telegram.org"},
+    "onecryptofeed": {"label": "onecryptofeed", "kind": "aggregator", "niche": "news aggregator", "terms_host": "telegram.org"},
+    "cryptodifferlite": {"label": "cryptodifferlite", "kind": "aggregator", "niche": "news aggregator", "terms_host": "telegram.org"},
+    "cryptofuse3": {"label": "cryptofuse3", "kind": "aggregator", "niche": "news and airdrop aggregator", "terms_host": "telegram.org"},
+    "ahboyashreads": {"label": "ahboyashreads", "kind": "aggregator", "niche": "curated daily reads", "terms_host": "telegram.org"},
+    "unfolded": {"label": "unfolded", "kind": "aggregator", "niche": "news aggregator", "terms_host": "telegram.org"},
+    "web3newsfeed": {"label": "web3newsfeed", "kind": "aggregator", "niche": "web3 news aggregator", "terms_host": "telegram.org"},
+    "thecryptoexpress": {"label": "thecryptoexpress", "kind": "aggregator", "niche": "market news aggregator", "terms_host": "telegram.org"},
+    "treenewsfeed": {"label": "Tree News Feed", "kind": "aggregator", "niche": "short headline aggregator", "terms_host": "telegram.org"},
+    "cryptoranknews": {"label": "CryptoRank News", "kind": "aggregator", "niche": "data vendor news desk", "terms_host": "telegram.org"},
+    "coingeckonews": {"label": "CoinGecko News", "kind": "aggregator", "niche": "data vendor news channel", "terms_host": "telegram.org"},
+    "coincodex": {"label": "CoinCodex", "kind": "aggregator", "niche": "market data and news channel", "terms_host": "telegram.org"},
+    "layergg": {"label": "layergg", "kind": "ecosystem-community", "niche": "news and ecosystem desk", "terms_host": "telegram.org"},
+    "cryptodep": {"label": "cryptodep", "kind": "aggregator", "niche": "project news and partnerships", "terms_host": "telegram.org"},
+    "glassnode": {"label": "Glassnode", "kind": "onchain", "niche": "on-chain analytics", "terms_host": "telegram.org", "canary": true},
+    "cryptoquant_official": {"label": "CryptoQuant", "kind": "onchain", "niche": "on-chain analytics", "terms_host": "telegram.org", "canary": true},
+    "cryptoquant_alert": {"label": "CryptoQuant Alerts", "kind": "onchain", "niche": "on-chain alerts", "terms_host": "telegram.org"},
+    "drops_analytics": {"label": "drops_analytics", "kind": "onchain", "niche": "whale flows", "terms_host": "telegram.org"},
+    "onchainlens": {"label": "onchainlens", "kind": "onchain", "niche": "on-chain flow tracker", "terms_host": "telegram.org"},
+    "defimon_alerts": {"label": "defimon_alerts", "kind": "onchain", "niche": "defi security alerts", "terms_host": "telegram.org"},
+    "officer_cia": {"label": "officer_cia", "kind": "research", "niche": "web3 security commentary", "terms_host": "telegram.org"},
+    "cryptonarratives1": {"label": "cryptonarratives1", "kind": "research", "niche": "market narratives commentary", "terms_host": "telegram.org"},
+    "cookiesreads": {"label": "cookiesreads", "kind": "research", "niche": "research highlights digest", "terms_host": "telegram.org"},
+    "coinbureau": {"label": "Coin Bureau", "kind": "research", "niche": "research and education desk", "terms_host": "telegram.org"},
+    "venture": {"label": "venture", "kind": "research", "niche": "vc funding digest", "terms_host": "telegram.org"},
+    "eightblocks": {"label": "eightblocks", "kind": "research", "niche": "research news", "terms_host": "telegram.org"},
+    "defimillion": {"label": "defimillion", "kind": "defi", "niche": "defi tips and signals", "terms_host": "telegram.org"},
+    "defiprime": {"label": "defiprime", "kind": "defi", "niche": "defi news and yields", "terms_host": "telegram.org"},
+    "airdropdetective": {"label": "airdropdetective", "kind": "airdrop", "niche": "airdrop and launch tracker", "terms_host": "telegram.org"},
+    "airdropinspector": {"label": "airdropinspector", "kind": "airdrop", "niche": "airdrop tracker", "terms_host": "telegram.org"},
+    "airdrops_io": {"label": "Airdrops.io", "kind": "airdrop", "niche": "airdrop tracker", "terms_host": "telegram.org"},
+    "icodrops": {"label": "ICO Drops", "kind": "airdrop", "niche": "ico and launch tracker", "terms_host": "telegram.org"}
+  }
+}
+```
 
-## Telegram (27 kept; target 40 to 50 NOT reached, see Coverage notes)
+Counts by kind: news-wire 5, aggregator 12, onchain 6, research 6, airdrop 4, defi 2, asia-desk 1, ecosystem-community 1; trader and memecoin are empty (the searchable candidates were paid, signal or pump channels, or answered a redirect). Canaries (views and reactions on 100 percent of page-1 messages): glassnode, cryptoquant_official, cointelegraph. Handles are stored lower-case (t.me handles are case-insensitive).
 
-| handle | niche | preview ok | msgs on page 1 | newest (UTC) | est posts/day | views | reactions | note |
-|---|---|---|---|---|---|---|---|---|
-| wublockchainenglish | asia-english-desk | yes | 20 | 2026-12-15T02:33:26Z | 6.7 | yes (20/20) | no (0/20) | Wu Blockchain; identity inferred from handle, content not reviewed; oldest on page 2026-12-12T06:50:45Z |
-| cointelegraph | general-news | yes | 14 | 2026-12-15T01:41:57Z | 19.9 | yes (14/14) | yes (14/14) | general-news; wire. Also in RSS list (same outlet, cross-source overlap); oldest on page 2026-12-14T10:02:24Z |
-| watcherguru | general-news | yes | 17 | 2026-12-15T02:14:00Z | 28.9 | yes (17/17) | yes (17/17) | general-news; high volume headline wire; oldest on page 2026-12-14T12:57:08Z |
-| the_block_crypto | general-news | yes | 20 | 2026-12-15T00:01:32Z | 6.0 | yes (20/20) | yes (16/20) | general-news; identity of handle (official The Block?) NOT verified; oldest on page 2026-12-11T20:17:19Z |
-| onecryptofeed | general-news | yes | 20 | 2026-12-15T00:08:44Z | 46.3 | yes (20/20) | yes (3/20) | general-news; aggregator, 20 msgs cover well under 1 day; oldest on page 2026-12-14T14:17:12Z |
-| cryptodifferlite | general-news | yes | 20 | 2026-12-15T02:34:59Z | 14.9 | yes (20/20) | no (0/20) | general-news; aggregator, 20 msgs cover under 1 day; oldest on page 2026-12-13T19:58:57Z |
-| glassnode | onchain-analytics | yes | 17 | 2026-12-14T21:00:39Z | 4.1 | yes (17/17) | yes (17/17) | ; oldest on page 2026-12-10T23:00:46Z |
-| cryptoquant_official | onchain-analytics | yes | 15 | 2026-12-14T08:21:26Z | 1.0 | yes (15/15) | yes (15/15) | ; oldest on page 2026-11-30T10:39:05Z |
-| cryptoquant_alert | onchain-analytics | yes | 20 | 2026-12-15T02:10:13Z | 4.7 | yes (20/20) | yes (20/20) | alert-style, may be templated; check for price-tick-only content before approval; oldest on page 2026-12-11T01:20:33Z |
-| drops_analytics | onchain-whale-flows | yes | 20 | 2026-12-14T22:38:27Z | 3.5 | yes (20/20) | yes (20/20) | alerts style; content not reviewed; oldest on page 2026-12-09T11:45:11Z |
-| arbitrum | l2-ecosystem | yes | 20 | 2026-12-14T19:06:50Z | 3.7 | yes (20/20) | no (0/20) | ; oldest on page 2026-12-09T15:38:58Z |
-| toncoin | l1-ton | yes | 19 | 2026-12-09T18:23:32Z | 0.1 | yes (17/19) | yes (17/19) | low volume; oldest on page 2026-04-08T17:07:54Z |
-| bnbchain | l1-bnb | yes | 18 | 2026-12-09T13:04:59Z | 0.2 | yes (18/18) | yes (18/18) | low volume; oldest on page 2026-09-01T12:01:56Z |
-| seinetwork | l1-sei | yes | 20 | 2026-12-14T14:24:22Z | 0.5 | yes (20/20) | yes (20/20) | ; oldest on page 2026-11-03T15:49:33Z |
-| hyperliquid_announcements | derivatives-dex | yes | 20 | 2026-12-08T03:49:45Z | 0.2 | yes (20/20) | yes (20/20) | low volume (announcements); oldest on page 2026-09-18T06:46:01Z |
-| bybit_announcements | exchange-listings-derivatives | yes | 20 | 2026-12-14T22:00:01Z | 3.5 | yes (20/20) | yes (20/20) | ; oldest on page 2026-12-09T13:30:01Z |
-| binance_announcements | exchange-listings | yes | 20 | 2026-12-14T05:01:45Z | 3.9 | yes (20/20) | yes (20/20) | ; oldest on page 2026-12-09T07:01:42Z |
-| bitget_announcements | exchange-listings | yes | 20 | 2026-12-14T16:26:09Z | 5.9 | yes (20/20) | yes (20/20) | ; oldest on page 2026-12-11T10:35:41Z |
-| kucoin_news | exchange-listings | yes | 20 | 2026-12-14T15:32:59Z | 13.3 | yes (20/20) | yes (20/20) | high volume exchange notices; oldest on page 2026-12-13T05:21:48Z |
-| upbit_news | exchange-listings-korea | yes | 20 | 2026-12-15T02:23:23Z | 3.8 | yes (20/20) | no (0/20) | Korean market listings; English posts assumed, not checked; oldest on page 2026-12-10T01:53:17Z |
-| defimillion | defi-signals | yes | 20 | 2026-12-11T06:14:59Z | 1.5 | yes (20/20) | yes (13/20) | near-duplicate of icospeaksnews (same newest timestamp); signal-adjacent, vet before approval; oldest on page 2026-11-28T09:42:30Z |
-| alpha_feed | defi-airdrop-education | yes | 20 | 2026-12-09T16:16:24Z | 0.2 | yes (11/20) | yes (10/20) | promotional, low volume (0.2/day); vet before approval; oldest on page 2026-08-19T17:11:01Z |
-| airdropdetective | airdrop-launch-tracker | yes | 20 | 2026-12-12T13:00:12Z | 0.3 | yes (20/20) | no (0/20) | ; oldest on page 2026-10-13T15:00:19Z |
-| cryptofuse3 | aggregator-airdrop-news | yes | 20 | 2026-12-15T01:07:50Z | 37.9 | yes (20/20) | yes (19/20) | possible near-duplicate of crypto_fdnew (rejected); high volume; oldest on page 2026-12-14T13:06:49Z |
-| cryptodep | project-news-partnerships | yes | 20 | 2026-12-14T19:05:00Z | 3.2 | yes (20/20) | no (0/20) | niche inferred from search snippet title, not reviewed; oldest on page 2026-12-08T18:31:14Z |
-| web3key_eng | web3-news | yes | 18 | 2026-12-14T13:21:57Z | 0.2 | yes (18/18) | no (0/18) | low volume; niche inferred from handle; oldest on page 2026-09-16T17:41:48Z |
-| eightblocks | research-news | yes | 10 | 2026-12-11T17:21:11Z | 0.3 | yes (10/10) | yes (10/10) | preview shows only 10 msgs on page 1; niche not verified; oldest on page 2026-11-11T15:16:47Z |
+## Seed file 2: news feeds and newsletters (15 rss, 23 newsletters)
 
-## News RSS (15 kept; target 12 to 15)
+```json
+{
+  "schema": "llm-approved-news-sources-v1",
+  "entries": {
+    "news-coindesk": {"label": "CoinDesk", "kind": "rss", "niche": "general news", "url": "https://www.coindesk.com/arc/outboundfeeds/rss/", "terms_host": "coindesk.com", "origin": "independent", "canary": true},
+    "news-cointelegraph": {"label": "Cointelegraph", "kind": "rss", "niche": "general news", "url": "https://cointelegraph.com/rss", "terms_host": "cointelegraph.com", "origin": "independent", "canary": true},
+    "news-decrypt": {"label": "Decrypt", "kind": "rss", "niche": "general news", "url": "https://decrypt.co/feed", "terms_host": "decrypt.co", "origin": "independent", "canary": true},
+    "news-theblock": {"label": "The Block", "kind": "rss", "niche": "general news", "url": "https://www.theblock.co/rss.xml", "terms_host": "theblock.co", "origin": "independent"},
+    "news-cryptoslate": {"label": "CryptoSlate", "kind": "rss", "niche": "general news", "url": "https://cryptoslate.com/feed/", "terms_host": "cryptoslate.com", "origin": "independent"},
+    "news-beincrypto": {"label": "BeInCrypto", "kind": "rss", "niche": "general news", "url": "https://beincrypto.com/feed/", "terms_host": "beincrypto.com", "origin": "independent"},
+    "news-thedefiant": {"label": "The Defiant", "kind": "rss", "niche": "defi news", "url": "https://thedefiant.io/api/feed", "terms_host": "thedefiant.io", "origin": "independent"},
+    "news-dlnews": {"label": "DL News", "kind": "rss", "niche": "defi news", "url": "https://www.dlnews.com/arc/outboundfeeds/rss/", "terms_host": "dlnews.com", "origin": "independent"},
+    "news-cryptobriefing": {"label": "Crypto Briefing", "kind": "rss", "niche": "general news", "url": "https://cryptobriefing.com/feed/", "terms_host": "cryptobriefing.com", "origin": "independent"},
+    "news-bitcoinist": {"label": "Bitcoinist", "kind": "rss", "niche": "bitcoin news", "url": "https://bitcoinist.com/feed/", "terms_host": "bitcoinist.com", "origin": "independent"},
+    "news-protos": {"label": "Protos", "kind": "rss", "niche": "general news", "url": "https://protos.com/feed/", "terms_host": "protos.com", "origin": "independent"},
+    "news-unchained": {"label": "Unchained", "kind": "rss", "niche": "general news", "url": "https://unchainedcrypto.com/feed/", "terms_host": "unchainedcrypto.com", "origin": "independent"},
+    "news-blockworks": {"label": "Blockworks", "kind": "rss", "niche": "general news", "url": "https://blockworks.com/feed", "terms_host": "blockworks.com", "origin": "independent"},
+    "news-bitcoinmagazine": {"label": "Bitcoin Magazine", "kind": "rss", "niche": "bitcoin news", "url": "https://bitcoinmagazine.com/feed", "terms_host": "bitcoinmagazine.com", "origin": "independent"},
+    "news-utoday": {"label": "U.Today", "kind": "rss", "niche": "general news", "url": "https://u.today/rss.php", "terms_host": "u.today", "origin": "independent"},
+    "nl-bankless": {"label": "Bankless", "kind": "newsletter", "niche": "defi newsletter", "url": "https://www.bankless.com/rss/feed", "terms_host": "bankless.com", "origin": "independent"},
+    "nl-cryptohayes": {"label": "Crypto Hayes", "kind": "newsletter", "niche": "macro newsletter", "url": "https://cryptohayes.substack.com/feed", "terms_host": "substack.com", "origin": "independent"},
+    "nl-vitalik": {"label": "Vitalik Buterin blog", "kind": "newsletter", "niche": "ethereum research blog", "url": "https://vitalik.eth.limo/feed.xml", "terms_host": "vitalik.eth.limo", "origin": "independent"},
+    "nl-bitcoinops": {"label": "Bitcoin Optech", "kind": "newsletter", "niche": "bitcoin protocol newsletter", "url": "https://bitcoinops.org/feed.xml", "terms_host": "bitcoinops.org", "origin": "independent"},
+    "nl-coinmetrics": {"label": "Coin Metrics State of the Network", "kind": "newsletter", "niche": "on-chain research", "url": "https://coinmetrics.substack.com/feed", "terms_host": "substack.com", "origin": "independent"},
+    "nl-chainalysis": {"label": "Chainalysis blog", "kind": "newsletter", "niche": "on-chain analytics blog", "url": "https://www.chainalysis.com/blog/feed/", "terms_host": "chainalysis.com", "origin": "independent"},
+    "nl-delphi": {"label": "Delphi Digital", "kind": "newsletter", "niche": "research newsletter", "url": "https://delphidigital.substack.com/feed", "terms_host": "substack.com", "origin": "independent"},
+    "nl-glassnode": {"label": "Glassnode Insights", "kind": "newsletter", "niche": "on-chain research", "url": "https://research.glassnode.com/rss/", "terms_host": "glassnode.com", "origin": "independent"},
+    "nl-checkonchain": {"label": "Checkonchain", "kind": "newsletter", "niche": "on-chain research", "url": "https://newsletter.checkonchain.com/feed", "terms_host": "checkonchain.com", "origin": "independent"},
+    "nl-bowtiedbull": {"label": "BowTied Bull", "kind": "newsletter", "niche": "market newsletter", "url": "https://bowtiedbull.io/feed", "terms_host": "bowtiedbull.io", "origin": "independent"},
+    "nl-sightbringer": {"label": "Signal Core", "kind": "newsletter", "niche": "market newsletter", "url": "https://sightbringer.substack.com/feed", "terms_host": "substack.com", "origin": "independent"},
+    "nl-blockchainbacker": {"label": "Blockchain Backer", "kind": "newsletter", "niche": "market newsletter", "url": "https://blockchainbacker.substack.com/feed", "terms_host": "substack.com", "origin": "independent"},
+    "nl-arbletter": {"label": "ARB Letter", "kind": "newsletter", "niche": "market newsletter", "url": "https://arbletter.arbitrageandy.us/feed", "terms_host": "arbitrageandy.us", "origin": "independent"},
+    "nl-pomp": {"label": "The Pomp Letter", "kind": "newsletter", "niche": "market newsletter", "url": "https://pomp.substack.com/feed", "terms_host": "substack.com", "origin": "independent"},
+    "nl-willywoo": {"label": "Bitcoin Vector Lite", "kind": "newsletter", "niche": "bitcoin analytics", "url": "https://willywoo.substack.com/feed", "terms_host": "substack.com", "origin": "independent"},
+    "nl-defieducation": {"label": "DeFi Education", "kind": "newsletter", "niche": "defi newsletter", "url": "https://defieducation.substack.com/feed", "terms_host": "substack.com", "origin": "independent"},
+    "nl-10x": {"label": "10x Research", "kind": "newsletter", "niche": "market research", "url": "https://post.10xresearch.com/feed", "terms_host": "10xresearch.com", "origin": "independent"},
+    "nl-temporos": {"label": "Temporos Research", "kind": "newsletter", "niche": "market research", "url": "https://www.temporosresearch.com/feed", "terms_host": "temporosresearch.com", "origin": "independent"},
+    "nl-bitcoinstrategy": {"label": "BitcoinStrategy", "kind": "newsletter", "niche": "bitcoin analytics", "url": "https://bitcoinstrategy.substack.com/feed", "terms_host": "substack.com", "origin": "independent"},
+    "nl-techdev": {"label": "TechDev Newsletter", "kind": "newsletter", "niche": "macro and ta", "url": "https://newsletter.techdev52.com/feed", "terms_host": "techdev52.com", "origin": "independent"},
+    "nl-ecoinometrics": {"label": "Ecoinometrics", "kind": "newsletter", "niche": "bitcoin analytics", "url": "https://ecoinometrics.substack.com/feed", "terms_host": "substack.com", "origin": "independent"},
+    "nl-bitcoindata": {"label": "Bitcoin Data Newsletter", "kind": "newsletter", "niche": "bitcoin analytics", "url": "https://www.bitcoindatanewsletter.com/feed", "terms_host": "bitcoindatanewsletter.com", "origin": "independent"},
+    "nl-edofarina": {"label": "Edo Farina Crypto", "kind": "newsletter", "niche": "xrp newsletter", "url": "https://edofarina.substack.com/feed", "terms_host": "substack.com", "origin": "independent"}
+  }
+}
+```
 
-| id | outlet | feed URL | format | items | newest | content-type | doctype | KB | note |
-|---|---|---|---|---|---|---|---|---|---|
-| news-coindesk | CoinDesk | https://www.coindesk.com/arc/outboundfeeds/rss/ | RSS2 | 25 | 2026-12-14 | application/xml | no | 28.4 |  |
-| news-cointelegraph | Cointelegraph | https://cointelegraph.com/rss | RSS2 | 30 | 2026-12-15 | application/xml; charset=utf-8 | no | 51.4 |  |
-| news-decrypt | Decrypt | https://decrypt.co/feed | RSS2 | 38 | 2026-12-14 | application/xml | no | 42.3 |  |
-| news-theblock | The Block | https://www.theblock.co/rss.xml | RSS2 | 20 | 2026-12-14 | text/xml; charset=UTF-8 | no | 31.1 |  |
-| news-cryptoslate | CryptoSlate | https://cryptoslate.com/feed/ | RSS2 | 10 | 2026-12-15 | application/rss+xml; charset=UTF-8 | no | 16.3 |  |
-| news-beincrypto | BeInCrypto | https://beincrypto.com/feed/ | RSS2 | 12 | 2026-12-15 | application/rss+xml; charset=UTF-8 | no | 84.2 |  |
-| news-thedefiant | The Defiant | https://thedefiant.io/api/feed | RSS2 | 100 | 2026-12-16 | application/rss+xml; charset=utf-8 | no | 137.4 | newest pubDate is a scheduled future date (2026-12-16); latest already-published item 2026-12-15; 100 items |
-| news-dlnews | DL News | https://www.dlnews.com/arc/outboundfeeds/rss/ | RSS2 | 40 | 2026-12-01 | application/xml; charset=utf-8 | no | 267.2 | slow: newest 2026-12-01 (14 days), 267 KB |
-| news-cryptobriefing | Crypto Briefing | https://cryptobriefing.com/feed/ | RSS2 | 30 | 2026-12-15 | application/rss+xml; charset=UTF-8 | no | 32.2 |  |
-| news-bitcoinist | Bitcoinist | https://bitcoinist.com/feed/ | RSS2 | 8 | 2026-12-14 | application/rss+xml; charset=UTF-8 | no | 136.8 |  |
-| news-protos | Protos | https://protos.com/feed/ | RSS2 | 10 | 2026-12-14 | application/rss+xml; charset=UTF-8 | no | 96.8 |  |
-| news-unchained | Unchained | https://unchainedcrypto.com/feed/ | RSS2 | 10 | 2026-12-14 | application/rss+xml; charset=UTF-8 | no | 101.3 |  |
-| news-blockworks | Blockworks | https://blockworks.com/feed | Atom | 50 | 2026-12-15 | text/xml | no | 54.7 | Atom; original /feed 308 to blockworks.com/feed; no namespaces |
-| news-bitcoinmagazine | Bitcoin Magazine | https://bitcoinmagazine.com/feed | RSS2 | 10 | 2026-12-14 | application/rss+xml; charset=UTF-8 | no | 85.3 | original /.rss/full/ 301 to /feed |
-| news-utoday | U.Today | https://u.today/rss.php | RSS2 | 94 | 2026-12-15 | application/rss+xml; charset=utf-8 | no | 55.7 | first try on /rss 301; final URL /rss.php; 94 items |
+Canaries (RSS): news-coindesk, news-cointelegraph, news-decrypt. Dropped by the independence rule: `nl-lido` (Lido blog) and `nl-ethblog` (Ethereum Foundation blog) are project-run. Depth risk: the night run needs the oldest item of a feed to be older than the day start (about 28.5 hours back at the 04:30 retry); feeds with 8 to 12 items (bitcoinist, cryptoslate, protos, unchained, bitcoinmagazine, beincrypto) may be too shallow. P-11 prints the measured depth; a feed that stays shallow is suspended after 3 days and proposed for removal by the runner. `nl-delphi` (2.04 MB) and `nl-cryptohayes` (1.25 MB) are within the 4 MB cap.
 
-## Newsletters (10 kept; target 25 to 40 NOT reached; voice = outlet; limit 45 days)
+## Seed file 3: Discourse forums (15 entries)
 
-| id | outlet | feed URL | format | items | newest | content-type | doctype | KB | note |
-|---|---|---|---|---|---|---|---|---|---|
-| nl-bankless | Bankless | https://www.bankless.com/rss/feed | RSS2 | 100 | 2026-12-14 | text/xml;charset=UTF-8 | no | 80.7 | 100 items; the feed is bankless.com/rss/feed |
-| nl-cryptohayes | Crypto Hayes (Substack) | https://cryptohayes.substack.com/feed | RSS2 | 20 | 2026-12-14 | application/xml; charset=utf-8 | no | 1247.5 | 1.2 MB body, exceeds a small size cap; full content:encoded |
-| nl-vitalik | Vitalik Buterin blog | https://vitalik.eth.limo/feed.xml | RSS2 | 180 | 2026-12-07 | text/xml; charset=utf-8 | no | 51.0 | single-author blog, newest 2026-12-07, 180 items; thin coin coverage |
-| nl-bitcoinops | Bitcoin Optech | https://bitcoinops.org/feed.xml | Atom | 10 | 2026-12-14 | application/xml | no | 573.3 | Atom, 573 KB; dev/protocol focus, Bitcoin-centric |
-| nl-coinmetrics | Coin Metrics State of the Network (Substack) | https://coinmetrics.substack.com/feed | RSS2 | 20 | 2026-12-10 | application/xml; charset=utf-8 | no | 1032.8 | 1.0 MB body |
-| nl-chainalysis | Chainalysis blog | https://www.chainalysis.com/blog/feed/ | RSS2 | 10 | 2026-12-14 | application/rss+xml; charset=UTF-8 | no | 14.2 | vendor blog, 14 KB |
-| nl-delphi | Delphi Digital (Substack) | https://delphidigital.substack.com/feed | RSS2 | 20 | 2026-12-09 | application/xml; charset=utf-8 | no | 2038.1 | 2.0 MB body; needs a size cap above 2 MB or a skip |
-| nl-glassnode | Glassnode Insights | https://research.glassnode.com/rss/ | RSS2 | 15 | 2026-12-14 | application/rss+xml; charset=utf-8 | no | 258.4 | original URL 301 to research.glassnode.com/rss/ |
-| nl-lido | Lido blog | https://blog.lido.fi/rss/ | RSS2 | 15 | 2026-12-11 | application/rss+xml; charset=utf-8 | no | 185.1 | Ghost; newest 2026-12-11 |
-| nl-ethblog | Ethereum Foundation blog | https://blog.ethereum.org/en/feed.xml | RSS2 | 653 | 2026-12-09 | application/xml | no | 526.9 | 653 items, 527 KB; no namespaces; protocol-only |
+```json
+{
+  "schema": "llm-approved-news-sources-v1",
+  "entries": {
+    "forum-uniswap": {"label": "Uniswap governance", "kind": "discourse", "niche": "governance forum", "url": "https://gov.uniswap.org/", "terms_host": "gov.uniswap.org", "origin": "forum"},
+    "forum-aave": {"label": "Aave governance", "kind": "discourse", "niche": "governance forum", "url": "https://governance.aave.com/", "terms_host": "governance.aave.com", "origin": "forum"},
+    "forum-arbitrum": {"label": "Arbitrum forum", "kind": "discourse", "niche": "governance forum", "url": "https://forum.arbitrum.foundation/", "terms_host": "forum.arbitrum.foundation", "origin": "forum"},
+    "forum-optimism": {"label": "Optimism governance", "kind": "discourse", "niche": "governance forum", "url": "https://gov.optimism.io/", "terms_host": "gov.optimism.io", "origin": "forum"},
+    "forum-compound": {"label": "Compound forum", "kind": "discourse", "niche": "governance forum", "url": "https://www.comp.xyz/", "terms_host": "comp.xyz", "origin": "forum"},
+    "forum-lido": {"label": "Lido research forum", "kind": "discourse", "niche": "governance forum", "url": "https://research.lido.fi/", "terms_host": "research.lido.fi", "origin": "forum"},
+    "forum-sky": {"label": "Sky forum", "kind": "discourse", "niche": "governance forum", "url": "https://forum.skyeco.com/", "terms_host": "forum.skyeco.com", "origin": "forum"},
+    "forum-ens": {"label": "ENS discussion", "kind": "discourse", "niche": "governance forum", "url": "https://discuss.ens.domains/", "terms_host": "discuss.ens.domains", "origin": "forum"},
+    "forum-gnosis": {"label": "Gnosis forum", "kind": "discourse", "niche": "governance forum", "url": "https://forum.gnosis.io/", "terms_host": "forum.gnosis.io", "origin": "forum"},
+    "forum-polygon": {"label": "Polygon forum", "kind": "discourse", "niche": "governance forum", "url": "https://forum.polygon.technology/", "terms_host": "forum.polygon.technology", "origin": "forum"},
+    "forum-dydx": {"label": "dYdX forum", "kind": "discourse", "niche": "governance forum", "url": "https://dydx.forum/", "terms_host": "dydx.forum", "origin": "forum"},
+    "forum-balancer": {"label": "Balancer forum", "kind": "discourse", "niche": "governance forum", "url": "https://forum.balancer.fi/", "terms_host": "forum.balancer.fi", "origin": "forum"},
+    "forum-starknet": {"label": "Starknet community", "kind": "discourse", "niche": "governance forum", "url": "https://community.starknet.io/", "terms_host": "community.starknet.io", "origin": "forum"},
+    "forum-celo": {"label": "Celo forum", "kind": "discourse", "niche": "governance forum", "url": "https://forum.celo.org/", "terms_host": "forum.celo.org", "origin": "forum"},
+    "forum-1inch": {"label": "1inch governance", "kind": "discourse", "niche": "governance forum", "url": "https://gov.1inch.network/", "terms_host": "gov.1inch.network", "origin": "forum"}
+  }
+}
+```
 
-## Discourse forums (15 kept; target 12 to 15)
+Forum hosts are the final hosts after redirects (sky and 1inch moved). `gov.curve.finance` answered 403 and is rejected. Page N of a forum is `/latest.json?page=N`.
 
-| id | forum host | coin/protocol | topics | newest last_posted_at | users array | note |
-|---|---|---|---|---|---|---|
-| uniswap | gov.uniswap.org | Uniswap (UNI) | 30 | 2026-12-13T13:11:41Z | yes (70) |  |
-| aave | governance.aave.com | Aave (AAVE) | 30 | 2026-12-14T21:03:04Z | yes (27) |  |
-| arbitrum | forum.arbitrum.foundation | Arbitrum (ARB) | 30 | 2026-12-08T19:23:57Z | yes (49) |  |
-| optimism | gov.optimism.io | Optimism (OP) | 30 | 2026-12-15T02:33:50Z | yes (51) |  |
-| compound | www.comp.xyz | Compound (COMP) | 30 | 2026-12-14T17:00:34Z | yes (39) |  |
-| lido | research.lido.fi | Lido (LDO) | 30 | 2026-12-14T19:39:57Z | yes (58) |  |
-| sky | forum.skyeco.com | Sky/Maker (SKY, MKR) | 30 | 2026-12-15T00:45:49Z | yes (46) | original host redirected (301); host shown is the final one |
-| ens | discuss.ens.domains | ENS | 30 | 2026-12-14T19:01:16Z | yes (43) |  |
-| gnosis | forum.gnosis.io | Gnosis (GNO) | 30 | 2026-12-14T15:22:38Z | yes (60) |  |
-| polygon | forum.polygon.technology | Polygon (POL) | 30 | 2026-12-09T08:08:10Z | yes (14) |  |
-| dydx | dydx.forum | dYdX (DYDX) | 30 | 2026-12-15T01:00:42Z | yes (29) |  |
-| balancer | forum.balancer.fi | Balancer (BAL) | 30 | 2026-12-12T17:28:23Z | yes (32) |  |
-| starknet | community.starknet.io | Starknet (STRK) | 30 | 2026-12-14T15:27:11Z | yes (51) |  |
-| celo | forum.celo.org | Celo (CELO) | 30 | 2026-12-14T22:31:31Z | yes (57) |  |
-| 1inch | gov.1inch.network | 1inch (1INCH) | 30 | 2026-12-14T23:06:47Z | yes (28) | original host redirected (301); host shown is the final one |
+## Excluded by rule (never in a seed; named in a PLAN test)
 
-## Rejected
-
-| candidate | reason |
+| handle | reason |
 |---|---|
-| tg:aave | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:airdropalert | stale: newest post 2025-04-25 (598 days) |
-| tg:airdropsio | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:ambcrypto | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:aptos_announcements | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:arkhamintelligence | stale: newest post 2026-10-20 (56 days) |
-| tg:avalancheavax | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:bankless | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:base_chain | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:beincrypto | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:berachain | stale: newest post 2025-11-19 (390 days) |
-| tg:binanceexchange | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:bingx_official | 200 but 1 message on page; stale/placeholder (newest 2025-06-09T20:36:16Z) |
-| tg:bitcoinmagazine | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:bitcoinmagazine_news | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:bitcoinsistemi | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:bitfinex | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:bitgetglobal | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:blockbeats_en | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:bybitenglish | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:cardano | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:celestia | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:chainlink | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:chainlinkofficial | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:coin_bureau | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:coinbaseofficial | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:coindesk | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:coinex_en | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:coingecko | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:coinglass | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:coinglass_official | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:coinjournal | fresh (2026-12-14) but would be a 6th general news wire; reserve |
-| tg:coinmarketcap_announcements | stale: newest post 2022-06-14 (1645 days) |
-| tg:coinpedia | stale: newest post 2026-11-18 (26 days) |
-| tg:cosmosproject | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:crypto_fdnew | near-duplicate of cryptofuse3 (37.6 vs 37.9 posts/day, newest 8 s apart); airdrop-quiz style |
-| tg:cryptoinsiderslive | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:cryptonews_en | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:cryptopanic | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:cryptorank_io | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:cryptorank_news | stale: newest post 2024-10-25 (780 days) |
-| tg:cryptoslate | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:curvefinance | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:dailyhodl | 200 but 1 message on page; stale/placeholder (newest 2024-02-04T15:36:17Z) |
-| tg:dappradar | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:decryptmedia | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:defillama | stale: newest post 2026-11-22 (23 days) |
-| tg:defiyield | stale: newest post 2021-09-26 (1906 days) |
-| tg:delphi_digital | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:deribit | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:dexscreener | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:dextoolstracker | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:dropstab | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:dropstab_news | stale: newest post 2021-05-31 (2023 days) |
-| tg:dydx | stale: newest post 2024-07-29 (869 days) |
-| tg:dydxprotocol | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:eigenlayer | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:ens_domains | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:ethena_labs | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:ethereum_daily | stale: newest post 2026-09-08 (98 days) |
-| tg:ethereumfoundation | 200 but 1 message on page; stale/placeholder (newest 2016-08-14T11:35:41Z) |
-| tg:foresightnews_en | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:gateio_news | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:gmx_io | stale: newest post 2026-11-17 (27 days) |
-| tg:gnosischain | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:icoanalytics | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:icospeaksnews | near-duplicate of defimillion (same newest timestamp to the second); fresh 2026-12-11 |
-| tg:injectiveprotocol | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:jupiterexchange | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:kraken | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:krakenfx | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:l2beat | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:layer3xyz | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:layerzero_official | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:lidofinance | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:lookonchain | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:makerdao | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:messaricrypto | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:mexc_announcements | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:morpho_labs | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:nansen_ai | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:near_protocol | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:odailyofficial | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:okx_announcements | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:okx_en | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:optimismfnd | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:panewslab | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:pendle_fi | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:phemex_official | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:polkadotofficial | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:polygonofficial | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:pump_fun | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:santimentfeed | stale: newest post 2022-11-26 (1479 days) |
-| tg:scroll_zkp | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:solana | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:solanafloor | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:starknet | stale: newest post 2025-11-27 (382 days) |
-| tg:suinetwork | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:suinetwork_official | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:synthetix_io | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:theblockcrypto | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:thedefiant | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:thedefireport | stale: newest post 2026-03-18 (272 days) |
-| tg:thorchain | stale: newest post 2026-11-30 (15 days) |
-| tg:tokenpost_en | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:tokenterminal | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:tonblockchain | stale: newest post 2024-06-01 (927 days) |
-| tg:tondev_news | stale: newest post 2026-06-15 (182 days) |
-| tg:tree_of_alpha | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:uniswapofficial | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:whale_alert | stale (2020) tick bot style |
-| tg:wormholecrypto | 302 redirect to the t.me profile: handle missing, wrong, or preview disabled (indistinguishable) |
-| tg:zksync | stale: newest post 2024-06-11 (917 days) |
-| feed:nl-a16zcrypto | HTTP 301 |
-| feed:nl-a16zfrontier | HTTP 301 |
-| feed:nl-blockworksresearch | HTTP 000; no response in 15 s |
-| feed:nl-chainlinkblog | HTTP 301 |
-| feed:nl-coinbasebase | HTTP 403 |
-| feed:nl-dailygwei | stale: newest 2022-10-12 (1525 days) |
-| feed:nl-defiignas | stale: newest 2022-01-18 (1792 days) |
-| feed:nl-dragonfly | stale: newest 2025-03-11 (644 days) |
-| feed:nl-galaxy | HTTP 301 |
-| feed:nl-kaiko | HTTP 301 |
-| feed:nl-lynalden | HTTP 403 |
-| feed:nl-messari | stale: newest 2019-12-03 (2568 days) |
-| feed:nl-milkroad | HTTP 404 |
-| feed:nl-opcollective | HTTP 403 |
-| feed:nl-paradigm | HTTP 404 |
-| feed:nl-rekt | HTTP 500 |
-| feed:nl-solana | HTTP 429 (rate limit) |
-| feed:nl-thedefireport | stale: newest 2024-06-06 (921 days) |
-| feed:nl-tokenterminal | stale: newest 2023-01-30 (1414 days) |
-| feed:nl-uniswapblog | HTTP 404 |
-| feed:nl-web3isgoinggreat | HTTP 308 |
-| feed:nl-weekinethereum | HTTP 000; no response in 15 s |
-| discourse:curve (gov.curve.finance) | 403 on /latest.json after following a 301 from gov.curve.fi |
+| arbitrum, toncoin, bnbchain, seinetwork, hyperliquid_announcements | official project channels (kind `project`, code `xk`) |
+| bybit_announcements, binance_announcements, bitget_announcements, kucoin_news, upbit_news | exchange notice channels (kind `exchange`, code `xk`) |
+| alpha_feed | promotional, 0.2 posts/day |
+| laevitas, msgeth, misttrack_alert | bot-rate data or alert feeds (about 470, 68 and 770 posts/day), no reactions |
+
+## Held out of the seed by the PLAN author (listed by research r2, not in the JSON)
+
+| handle | reason |
+|---|---|
+| theblockbeats | 251 posts/day: five pages (about 100 messages) never reach the day start, so it would be permanently not reached; a candidate again only if the page cap is raised |
+| binanceresearch | run by an exchange: the same independence concern as the exchange channels |
+| web3key_eng | 0.2 posts/day, below the 0.3 threshold research used |
+
+## Rejected (summary of both passes)
+
+- Telegram: 159 probed handles answered a 302 to the profile page (87 in pass 1, 72 in pass 2; missing, wrong or preview disabled, indistinguishable), many more were stale (months to years) or had 0.0 to 0.3 posts/day, and several were a near duplicate of a kept channel (cryptoworldnews of watcherguru, crypto_fdnew of cryptofuse3, icospeaksnews of defimillion). Eight fresh general wires are in reserve because the wire cap is reached (coingape, cryptodotnews, utoday_en, cryptobriefing, cryptopotato, cryptoslatenews, cryptodaily, bitcoinmagazinetelegram), plus coinjournal.
+- Newsletters: stale (2019 to 2025), HTTP 301, 308, 403, 404, 429, 500, or no answer in 15 s. Four fresh feeds are in reserve because their crypto focus is unconfirmed (nl-generalist, nl-thepivot, nl-marmot, nl-thebitcoinlayer).
+- Discourse: curve (403 after a 301). The full per-handle list of both passes is in the research request logs, not repeated here.
 
 ## Coverage notes
 
-Shortfall: Telegram kept 27 of the 40 to 50 target and newsletters kept 10 of 25 to 40. Search surfaced almost no verified handles/feeds, guessed handles mostly 302 (hit rate about 25 percent), and the 220-request budget was spent (see shapes.md). More candidates should be added in a second pass before the owner approves; the structure below shows the intended spread.
-Telegram niche spread: general-news 5 (cap), on-chain analytics 3, whale/flow 1, L1/L2 ecosystems 4 (arbitrum, ton, bnb, sei), derivatives/exchanges 6 (hyperliquid, bybit, binance, bitget, kucoin, upbit), DeFi signals/airdrop trackers 3-4, Asia-English 1 (Wu Blockchain; upbit_news Korea), misc project news 3. Missing: governance digests, developer/infra news, research desks, memecoin/new-listing watchers (dexscreener, pump.fun handles failed with 302).
-Near-duplicate pairs: defimillion + icospeaksnews (identical newest second) and crypto_fdnew + cryptofuse3 (same rate, 8 s apart); one of each kept/rejected as listed. Cross-source overlap: cointelegraph is both a Telegram channel and an RSS outlet; binance/bybit/kucoin/upbit/bitget announcements are listing notices that all fire on the same coin on the same day (correlated, not independent).
-Telegram first page is 20 messages: for aggregators at 15-46 posts/day that is under one UTC day, so backfill past yesterday 00:00 UTC needs `?before=` paging. Low-volume channels (0.1-0.3/day) will mostly yield a 0 for a day.
-Newsletters are mostly publisher blogs, protocol-heavy (Optech, EF blog, Vitalik). Dead or stale (2019 to 2025): Messari, Token Terminal, The DeFi Report, Ignas, Daily Gwei, Dragonfly. Several feeds are very large (up to 2 MB), so the parser size cap must be decided (suggest 3 MB or per-feed override).
-Discourse: 15 kept (13 on the first try plus sky and 1inch after following a 301; curve 403 after redirect, rejected). All return `users` and `more_topics_url`.
+- 37 independent Telegram channels (target 40 to 50 not reached; trader and memecoin niches are empty). With the 30-channel switch-on bar the list has 7 spare; the runner proposes candidate additions from the forwarded-from tally.
+- 38 feeds and newsletters and 15 forums against the news switch-on bar (10 feeds and 8 forums).
+- Telegram first page is 20 messages: aggregators at 15 to 46 posts/day need `?before=` paging inside the closed day (page cap 5). Low-volume channels (0.1 to 0.3 posts/day) mostly yield a measured 0.
+- Aggregator, vendor-run and fund-run channels (cryptoranknews, coingeckonews, coincodex, venture) are kept as independent voices by research judgement; the owner sees each on the card.
+- Several r2 kinds and niches come from directory labels or handles only; message content was not read.
 
 ## Response shapes (structure only, for fixtures)
 
@@ -355,7 +274,11 @@ URL used (yesterday 2026-12-14 00:00 UTC = 1797206400, today 2026-12-15 00:00 UT
 - Hit fields seen: `objectID`, `created_at`, `created_at_i`, `author`, `title`, `url` (present on 965 of 1000; missing for text posts), `story_text` (present on 98 of 1000), `points`, `num_comments`, `story_id`, `updated_at`, `children` (array of child ids, 454 of 1000), `_tags`, `_highlightResult`. Response-level keys: `exhaustive`, `exhaustiveNbHits`, `exhaustiveTypo`, `hitsPerPage`, `nbHits`, `nbPages`, `page`, `processingTimeMS`, `processingTimingsMS`, `query`, `serverTimeMS`, `hits`, `params` absent.
 - `created_at_i` of all hits fell inside [yesterday 00:00, today 00:00). The numericFilters value must be percent-encoded (`>=` as `%3E%3D`, comma as `%2C`).
 
-### 5. Request log summary
+- **PLAN r2 rule for the day fetch (owner decision 3):** split the closed UTC day into windows, start with 2 x 12 h, bisect a window until `len(hits) == nbHits` and `nbHits <= 1000`, cap 8 windows; over the cap the day is not reached. No page parameter is used.
+
+## Request summaries
+
+### Pass 1 (r1)
 
 - Total requests: 216 (215 in `scripts/request-log.tsv` plus the initial reachability test of `https://t.me/s/telegram`, which returned 200). Budget 220.
 - Breakdown by outcome: 200 x102, 302 x87 (all Telegram missing/preview-off), 301 x12 and 308 x3 (feed/forum moves; not followed automatically), 403 x4, 404 x3, 429 x1, 500 x1, no response x2.
@@ -364,3 +287,10 @@ URL used (yesterday 2026-12-14 00:00 UTC = 1797206400, today 2026-12-15 00:00 UT
 - Rate: the script enforces at least 2.05 s between request starts within a run (max 0.49 requests per second). The log timestamps are written when a request finishes, so completion-to-completion gaps vary; the smallest logged gap was 0.55 s because a fast response followed a slow one. Between two script runs launched in the same shell command (feeds2 then forums, hn_split then forums2) the first request of the second run was not delayed, so those boundary gaps may have been under 2 s. No retry was needed for timeouts.
 - Browser UA, cookies, login, keys: none used. Redirects were not followed automatically (curl without -L); the 302 body from t.me carries a `set-cookie` that was ignored.
 - Raw bodies were cached outside the research folder (`/tmp/p1b-raw`) and not included in these files.
+
+
+### Pass 2 (r2)
+
+- Probed 2026-12-15 (UTC), honest UA, no redirect following, 15 s timeout, 2.05 s between request starts. Script requests: 175 (t.me/s 146, feeds 29); statuses 200 x99, 302 x72 (all t.me/s), 301 x2, 308 x1, 404 x1; no timeouts, no retries. Handles and feeds already probed in pass 1 were not requested again.
+- Non-script fetches: 11 directory or listicle pages through the WebFetch tool (its own User-Agent; tgstat and telemetr answered 403, two others 522 and 404), above the stated caps of 6 (Telegram) and 4 (Substack) directory pages. Total about 186 of 200 requests. WebSearch: 6 searches (cap 10).
+- Process note: the directory pages are not in the request log; message content was never read or stored.
