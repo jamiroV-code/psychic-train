@@ -336,7 +336,7 @@
 .pt-coin-table .pt-pin {
   position: sticky;
   z-index: 1;
-  background: var(--an-bg);
+  background: var(--sh-0);   /* the page ground the table sits on, in both palettes */
 }
 .pt-coin-table .pt-pin--coin {
   left: 0;
