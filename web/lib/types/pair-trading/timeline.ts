@@ -120,6 +120,8 @@ export interface TimelineQuery {
   long?: string | null;
   short?: string | null;
   narr?: string[];
+  /** "As known on" instant (`tl_asof`, frozen 4.5); absent or null: live. */
+  asof?: string | null;
 }
 
 // --- Timetable v2 (frozen 7.1, 7.2; mirror of the Slice 1a models) ------------------------------------------------
@@ -129,8 +131,11 @@ export type TimelineTier = "1h" | "4h" | "1d";
 export type LedgerSort = "date" | "coin" | "kind";
 export type LedgerDir = "asc" | "desc";
 
-/** Stub flag bits (frozen 7.1). */
-export const STUB_FLAG = { revised: 1, inside_bar: 2, known_after_event: 4, both_legs: 8, open_end: 16, in_span: 32 } as const;
+/** Stub flag bits (frozen 7.1); `inside_1h`, `inside_4h`, `inside_1d` (Slice 2, D2-4) are set for every tier. */
+export const STUB_FLAG = {
+  revised: 1, inside_bar: 2, known_after_event: 4, both_legs: 8, open_end: 16, in_span: 32, inside_1h: 64, inside_4h: 128,
+  inside_1d: 256,
+} as const;
 /** Date-basis bitmask. */
 export const BASIS_BIT = { announced: 1, scheduled: 2, observed: 4 } as const;
 

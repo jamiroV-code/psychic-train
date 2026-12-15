@@ -15,6 +15,9 @@ export type TimelineInspectorDrawerProps = {
   focusId: string | null;
   onPick: (id: string) => void;
   onClose: () => void;
+  /** "Anchor L1 here (t0 = 100)" (Slice 2, D2-11): anchors L1 at the event's t0, the last 1h close at or before its
+   *  effective time (frozen 4.4); the Timeline passes it, the Pair page does not. */
+  onAnchor?: (instant: string) => void;
 } & ({ items: DetailedEvent[]; events?: never; who?: never }
   | { events: TimelineEvent[]; who: (ev: TimelineEvent) => string; items?: never });
 
@@ -79,8 +82,15 @@ function Facts({ ev, detail, missing }: DetailedEvent) {
   );
 }
 
+const HOUR_MS = 3_600_000;
+
+/** An event's t0 (frozen 4.4): the last 1h bar close at or before its effective time, as a `tl_anchor` instant. */
+export function eventT0(startMs: number): string {
+  return `${new Date(Math.floor(startMs / HOUR_MS) * HOUR_MS).toISOString().slice(0, 16)}Z`;
+}
+
 export function TimelineInspectorDrawer(props: TimelineInspectorDrawerProps) {
-  const { focusId, onPick, onClose } = props;
+  const { focusId, onPick, onClose, onAnchor } = props;
   const items = props.items ?? detailedFromV1(props.events, props.who);
   const heading = useRef<HTMLHeadingElement>(null);
   const picked = items.length === 1 ? items[0] : null;
@@ -105,6 +115,12 @@ export function TimelineInspectorDrawer(props: TimelineInspectorDrawerProps) {
         </h3>
         <button type="button" className="pt-tl-inspector__close" onClick={onClose} aria-label="Close the details">×</button>
       </header>
+      {picked && onAnchor && (
+        <button type="button" className="pt-tl-inspector__anchor" data-testid="pt-tl-inspector-anchor"
+                onClick={() => onAnchor(eventT0(picked.ev.startMs))}>
+          Anchor L1 here (t0 = 100)
+        </button>
+      )}
       {picked ? <Facts {...picked} /> : (
         <ul className="pt-tl-members">
           {items.map(({ ev, detail }) => (

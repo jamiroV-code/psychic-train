@@ -4,13 +4,14 @@
 // tier is that width, so a zoom asks for its own tiles. The loaded range is the visible window ± one width. Panning
 // that keeps the window ± half a width inside the loaded tiles makes no request; leaving it asks only for the tiles
 // not yet held. Every request has its own AbortController and a superseded one is aborted. An error keeps what was
-// loaded and returns a dated note. Generic: in Slice 1b the one resource is event-detail prefetch; Slice 2 adds
-// context tiles.
+// loaded and returns a dated note. Generic: event-detail prefetch keeps the window-width tiles; the context layers
+// (Slice 2, D2-3) pass `tilesFor` for calendar tiles with their own ids.
 import { useEffect, useRef, useState } from "react";
 import type { Win } from "@/components/pair-trading/timeline/layout";
 
 export interface Tile {
   tier: number;             // tile width, ms
+  id?: string;              // a calendar tile's own id (`2026-W50`); the key when present
   index: number;
   from: number;
   to: number;
@@ -29,9 +30,11 @@ export interface TileLoaderOptions<T> {
   enabled: boolean;
   load: (tile: Tile, signal: AbortSignal) => Promise<T>;
   onLoad: (tile: Tile, data: T) => void;
+  /** The tiles covering [from, to] ∩ range (default: window-width tiles aligned to the range start). */
+  tilesFor?: (from: number, to: number, range: Win) => Tile[];
 }
 
-const tileKey = (t: Pick<Tile, "tier" | "index">) => `${t.tier}:${t.index}`;
+const tileKey = (t: Pick<Tile, "tier" | "index" | "id">) => t.id ?? `${t.tier}:${t.index}`;
 
 /** The aligned tiles that cover [from, to] ∩ range at this tier. */
 export function tilesCovering(from: number, to: number, range: Win, tier: number): Tile[] {
@@ -60,9 +63,10 @@ export function useTileLoader<T>(o: TileLoaderOptions<T>): TileNote | null {
     }
     const w = o.window.to - o.window.from;
     const have = (t: Tile) => held.current.has(tileKey(t)) || flying.current.has(tileKey(t));
-    const need = tilesCovering(o.window.from - w / 2, o.window.to + w / 2, o.range, w);
+    const cover = o.tilesFor ?? ((from: number, to: number, range: Win) => tilesCovering(from, to, range, w));
+    const need = cover(o.window.from - w / 2, o.window.to + w / 2, o.range);
     if (need.every(have)) return;
-    const wanted = tilesCovering(o.window.from - w, o.window.to + w, o.range, w);
+    const wanted = cover(o.window.from - w, o.window.to + w, o.range);
     const keep = new Set(wanted.map(tileKey));
     for (const [k, c] of flying.current) {
       if (!keep.has(k)) {

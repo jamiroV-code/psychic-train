@@ -158,8 +158,10 @@ LedgerSort = Literal["date", "coin", "kind"]
 LedgerDir = Literal["asc", "desc"]
 RevisionChange = Literal["moved", "resized", "added", "removed"]
 # Stub flag bits (frozen 7.1) and the date-basis bitmask; `in_span` stays 0 until spans exist (Slice 6).
+# `inside_bar` (2) is set for the request's `tf`; `inside_1h`, `inside_4h`, `inside_1d` (Slice 2, D2-4) by the same
+# rule for every tier, so the client reads the current tier's bit and a tier change makes no stubs request.
 STUB_FLAGS: dict[str, int] = {"revised": 1, "inside_bar": 2, "known_after_event": 4, "both_legs": 8, "open_end": 16,
-                              "in_span": 32}
+                              "in_span": 32, "inside_1h": 64, "inside_4h": 128, "inside_1d": 256}
 BASIS_BITS: dict[str, int] = {"announced": 1, "scheduled": 2, "observed": 4}
 
 
@@ -176,7 +178,7 @@ class EventStubs(BaseModel):
     basis: list[int]                   # bitmask announced=1, scheduled=2, observed=4
     scale: list[float | None]          # unlock draw_scale; None: size unavailable or not an unlock
     size_pct: list[float | None]       # unlock size, percent of circulating supply
-    flags: list[int]                   # revised=1, inside_bar=2, known_after_event=4, both_legs=8, open_end=16, in_span=32
+    flags: list[int]                   # STUB_FLAGS bits: revised=1, inside_bar=2, ..., inside_1h=64, inside_4h=128, inside_1d=256
 
     @model_validator(mode="after")
     def _parallel(self):
@@ -369,6 +371,81 @@ class LegEvidence(BaseModel):
 
 class EvidenceResponse(BaseModel):
     legs: list[LegEvidence]            # long, then short
+    generated_at: str
+    sources: list[SourceStatus]
+    chart_health: ChartHealth | None = None
+
+
+# --- Timetable v2 Slice 2: context tiles (frozen 3.3, 3.4, 5.1, 5.2, 7.2, 7.4; PLAN D2-1 to D2-15) ---------------
+
+ContextKey = Literal["pair-ratio", "leg-changes", "spread-standardized", "btc-vs-average", "share-above-average",
+                     "corr", "vol-ratio", "volume-relative", "hedge-ratio"]
+CONTEXT_KEYS: tuple[str, ...] = get_args(ContextKey)
+L1_KEYS: tuple[str, ...] = ("pair-ratio", "leg-changes", "spread-standardized", "btc-vs-average",
+                            "share-above-average")
+L1B_KEYS: tuple[str, ...] = ("corr", "vol-ratio", "volume-relative", "hedge-ratio")
+RESERVED_CONTEXT_KEYS: tuple[str, ...] = ("perp-funding", "perp-open-interest")   # listed, refused: "not built"
+ContextCode = Literal["context_short_history", "context_leg_unpriced", "context_conversion_gap",
+                      "context_not_collected", "window_coverage_below_80pct", "bars_not_retained",
+                      "legs_not_chosen", "zero_variance"]
+
+
+class ContextGap(BaseModel):
+    """A run of bars without a value: from the close of the last bar with a value (or the tile start) to the close
+    of the last bar of the run, with its closed code and phrase (frozen 7.4)."""
+    start: str
+    end: str
+    reason_code: ContextCode
+    phrase: str
+
+
+class ContextLine(BaseModel):
+    key: str                           # `ratio`, `long`, `short`, `z`, `beta`, `distance`, `share`, ...
+    label: str
+    times: list[str]                   # bar closes, ISO-8601 Z (frozen 4.1); the anchor point is the anchor instant
+    values: list[float | None]         # None inside a gap, never 0, NaN or infinity
+    gaps: list[ContextGap]
+    state: ValueState                  # the series' source state (ok, stale, source-unavailable, ...)
+    reason: str | None = None          # Phase 08 reason text where a strict-family value is missing, or the state's
+    prov: str | None = None            # "<source label> <market>" of each series read, ", " joined
+    label_note: str | None = None      # stated with the legend and the readout in every mode (D2-7)
+    sources: list[str] = Field(default_factory=list)    # source ids of every series read (market and conversion)
+
+
+ContextExtra = dict[str, list[float | int | None] | list[str | None] | int | float | str | None]
+
+
+class ContextChannel(BaseModel):
+    key: ContextKey
+    family: Literal["context", "co-movement"]   # L1 or L1b
+    unit: str
+    axis: Literal["primary", "strip"]
+    scale: Literal["linear", "log"]
+    reference: float | None            # the reference line (100, 0 or 1); None: none
+    window: str | None = None          # "60 d · 1h bars · ols hedge · same fit", "20 d · 1h bars · simple returns"
+    lines: list[ContextLine]
+    extra: ContextExtra = Field(default_factory=dict)   # β and bar counts (spread), coin counts (share)
+
+
+class ContextAnchor(BaseModel):
+    instant: str                       # resolved once on the 1h grid (D2-1); every tier divides by this point
+    kind: Literal["day", "week", "month", "bars", "custom"]
+    requested: str
+    rounded: bool
+    tf: Literal["1h"]
+    retained: bool                     # False: older than the 1h retention, anchored series read bars_not_retained
+
+
+class ContextSeriesResponse(BaseModel):
+    """`GET /timeline/context` (frozen 7.2): one calendar tile of context channels at one tier."""
+    tf: TimelineTier
+    tile: str                          # ISO week `2026-W50` (1h), month `2026-12` (4h), quarter `2026-Q4` (1d)
+    tile_start: str
+    tile_end: str                      # exclusive
+    asof: str | None                   # "as known on" instant; None: live
+    newest_close: str | None           # the last bar close any series of the tile could hold (now or asof)
+    anchor_resolved: ContextAnchor
+    channels: list[ContextChannel]
     generated_at: str
     sources: list[SourceStatus]
     chart_health: ChartHealth | None = None

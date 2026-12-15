@@ -101,5 +101,6 @@ def test_close_archive_runner_passes_coin_ids_and_universe_counts(isolated_cache
     assert rc == 0
     assert captured["coin_ids"]["BTC"] == "bitcoin"
     assert captured["coin_ids"]["SOL"] == "solana"
+    assert "DUP" not in captured["coin_ids"]
     assert captured["universe_counts"]["SOL"] == 1
     assert captured["universe_counts"]["DUP"] == 2
