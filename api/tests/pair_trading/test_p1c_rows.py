@@ -27,10 +27,12 @@ def test_p1c_source_rows_are_pending_until_owner_approves(monkeypatch, sid):
     assert KEBAB_RE.fullmatch(sid)
     assert row.phase == "narrative-p1c"
     assert row.key_required is False
-    assert row.approval["status"] == "pending"
-    assert row.approval["date"] is None
-    assert row.approval["record_ref"] is None
-    for action in ("collect", "retain", "display", "retain_raw"):
+    # OH-P1c-1: owner approved both P1c rows for collect on 2026-12-16.
+    assert row.approval["status"] == "approved"
+    assert row.approval["date"] == "2026-12-16"
+    assert row.approval["record_ref"] == "owner-switch-on-approval-p1c-16-12-26"
+    assert sources.permits(sid, "collect", rows) is True
+    for action in ("retain", "display", "retain_raw"):
         assert sources.permits(sid, action, rows) is False
 
 

@@ -52,6 +52,9 @@ STATUS_ONLY |= {sid: "named only in the evidence lane source list; no seeded ite
 # Narrative P1b voice sources (collect-only in attention/voices, not served in the Pair Trading section).
 STATUS_ONLY |= {sid: "narrative P1b voice source; collect-only, not served in pair-trading" for sid in (
     "telegram-preview", "news-feeds", "discourse-forums", "hn-algolia")}
+# Narrative P1c sources (collect-only: OI archive backfill + DEX volume context, not served in the Pair Trading section).
+STATUS_ONLY |= {sid: "narrative P1c source; collect-only, not served in pair-trading" for sid in (
+    "binance-vision-archive", "defillama-dex-volume")}
 # Stores outside `cache/pair_trading/`. `attention-narratives` reads a committed config file, so it has no store
 # this helper may move.
 EXTERNAL_STORES = {"attention-universe": ("attention", "universe.json")}

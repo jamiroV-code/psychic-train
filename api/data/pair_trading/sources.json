@@ -463,15 +463,15 @@
       "key_required": false,
       "phase": "narrative-p1c",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "approved",
+        "date": "2026-12-16",
         "scope": {
-          "collect": false,
+          "collect": true,
           "retain": false,
           "display": false,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "owner-switch-on-approval-p1c-16-12-26"
       },
       "stale_after_seconds": null
     },
@@ -486,15 +486,15 @@
       "key_required": false,
       "phase": "narrative-p1c",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "approved",
+        "date": "2026-12-16",
         "scope": {
-          "collect": false,
+          "collect": true,
           "retain": false,
           "display": false,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "owner-switch-on-approval-p1c-16-12-26"
       },
       "stale_after_seconds": null
     },
