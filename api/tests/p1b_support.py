@@ -43,7 +43,8 @@ class FakeClock:
         return datetime.fromtimestamp(self._now, tz=timezone.utc)
 
 
-_P1B_SOURCE_IDS = frozenset({"telegram-preview", "news-feeds", "discourse-forums", "hn-algolia"})
+_P1B_SOURCE_IDS = frozenset({"telegram-preview", "news-feeds", "discourse-forums", "hn-algolia",
+                             "binance-vision-archive", "defillama-dex-volume"})  # + P1c rows (OH-P1c-1)
 
 
 def approve_rows(
