@@ -98,8 +98,11 @@ E2E failures are compared by name with the known baseline (`pair:140`, `pair:221
 |---|---|---|
 | PLAN, PVL | done 16-12-26 | this file |
 | Owner decisions D-B-1 to D-B-8 | accepted 16-12-26 | owner card, 01:03 UTC |
-| Part 1 steps 1 to 4 | built 16-12-26; vitest and tsc green; part check (E2E, islands build) not run: stopped on free memory 0.3-0.5 GB | `bundle-B_REPORT_16-12-26.md`; `f8cf671d` to `894e3079` |
-| Parts 2 and 3, exit gate, review | not started | |
+| Part 1 steps 1 to 4 | built and checked 16-12-26 (paused 03:55–05:00 UTC on free memory) | `bundle-B_REPORT_16-12-26.md`; `f8cf671d` to `aeab6bb3` |
+| Part 2 steps 5 to 8 | built and checked 16-12-26 | `1e35df57` to `91c01db8` |
+| Part 3 steps 9 to 15 | built and checked 16-12-26 | `5ab28aa7`, `051f3830` |
+| Exit gate | run 16-12-26 on `47a4fb32` (main `e848ddfa` merged); results in the report | `bundle-B_REPORT_16-12-26.md` |
+| Review, merge | open: draft PR #309 | |
 
 ## Handoffs
 

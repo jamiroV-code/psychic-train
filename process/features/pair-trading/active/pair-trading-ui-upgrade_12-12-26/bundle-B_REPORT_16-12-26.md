@@ -1,6 +1,6 @@
 ---
 name: bundle-B-report
-description: "Worker report for Bundle B (PT-UI-2c2, Timetable Slice 3, PT-UI-3). Interim: Part 1 code is built and its unit tests pass. The run stopped on the envelope's memory rule (free memory 0.3-0.5 GB for many minutes) before Part 1's E2E check and before Parts 2 and 3."
+description: "Worker report for Bundle B (PT-UI-2c2, Timetable Slice 3, PT-UI-3): all three parts built, part checks green, exit gate recorded below."
 date: 16-12-26
 metadata:
   domain: pair-trading
@@ -8,62 +8,70 @@ metadata:
   branch: claude/bundle-b
 ---
 
-# Bundle B report (interim: stopped on low memory)
+# Bundle B report
 
 ## Outcome
 
-**Stopped at review on the memory rule.**
-- **Part 1 (PT-UI-2c2):** steps 1 to 4 are built, committed and pushed. The steps' vitest and `tsc` are green. The part check (the islands build and the screen, section and supply E2E specs) has **not run**: free memory was below 1.5 GB for most of the session and fell to 0.3–0.5 GB for many minutes before the check could start (03:55–03:59 UTC).
-- **Parts 2 and 3:** not started.
-- **Next:** resume on this branch from Part 1's check when the PC has memory, or run the check in the cloud.
+All three parts are built on `claude/bundle-b` (draft PR #309), and every part check passed. **The exit gate is not complete:** the full E2E was still running when the owner had to leave, and it already shows one new failure in this bundle's own spec (screen:114, UI-19 drawer: the sorted row order differs after the drawer closes). The run paused once on the memory rule (03:55 to 05:00 UTC).
 
-## What was built (Part 1)
+## Per part
 
-| Step | Commit | What |
+| Part | Commits | What |
 |---|---|---|
-| 1 | `f8cf671d` | **Coin drawer** (`coin/CoinDrawer.tsx`): it replaces the inline `CoinDetail`, which is deleted.<br>• Opened from the coin name in the Screen and Coverage tables. `pt_coin` holds the open coin, so the table keeps its sort and scroll and focus returns to the name.<br>• Header: "Set as long", "Set as short", "Open in timetable". Below it, the price line (the Screen answer's since-anchor line with `ChartStatus`).<br>• Five disclosures, closed on open: identity (one `<dl>` per registry row; evidence links named "host · method · checked date" with a Copy button, never the raw URL; lineage), markets per venue, co-movement (`CoMoveBlock` plus a readout strip printing the exact r under the pointer), supply (`SupplyBlock`), and the five newest headlines (`/headlines?coin=`).<br>• The parts that make requests load when first opened.<br>• Treasury holders show the first 10, then "Show all n" (UI-67). |
-| 2 | `c24c09ee` | **Island contract** (UI-51):<br>• `EpochSyncProvider` gives one bus per page (mounted in `app/pair-trading/page.tsx`).<br>• The three island handles gain `setCursor`; the screen and ratio islands report the bar under the pointer through `onCursor`, at most once per frame.<br>• `ScreenChart` and `CoMoveView` subscribe their handles to the bus.<br>• **Tick rules** (UI-66): the x-tick count follows the plot width; under 640 px the screen island's end labels move to a line under the plot. |
-| 3 | `0b2443f0` | E2E for UI-66 (tick and end-label boxes at 375, 390, 768 and 1440 px, on `/pair-trading` and the Pair page). Written, **not run**. |
-| 4 | `894e3079` | **Leg-selection race** (D-B-3): `usePairSelection().update` accepts a function of the latest selection, which starts from its writer's pending write until the URL renders. The leg buttons (table, drawer) and swap use it. |
+| 1 PT-UI-2c2 | `f8cf671d` `c24c09ee` `0b2443f0` `894e3079` `aeab6bb3` | Coin drawer from the Screen and Coverage tables (`pt_coin`, five lazy disclosures, treasury "Show all n"); one epoch-sync bus with `setCursor`/`onCursor` on the islands (UI-51); x ticks by width and narrow end labels (UI-66); the leg-selection race fixed with a function-form `update` (D-B-3). |
+| 2 Timetable Slice 3 | `1e35df57` `1a35cca2` `c72502cf` `2a3c3cea` `91c01db8` | Colour is the leg only (`color`/`currentColor`, other coins neutral) and a both-legs item is drawn on both leg rows with a double ring (TT-31, TT-33); token contrast and CVD test (TT-32); the 9.2 key map as a pure `keyTarget` plus mark actions (TT-35); polite status region, 500 ms (TT-36); scope control sent to the server (TT-37, TT-38); every `tl_*` round-trips and a filled "filters on · reset" (TT-39); 1Y preset, the 731-day range asked once, the hatched `headlines_not_retained` band on headlines and governance and the cutoff in the counts (TT-72, D-B-4). |
+| 3 PT-UI-3 | `5ab28aa7` `051f3830` | `/screen/pairs` and `/screen/co-movement/matrix` (sync `def`, `screen.cached`, fingerprints); `distribution_short_history` (D-B-7); Pairs and Co-movement tabs (D-B-8) with set editor, Python sort and pages, range track with the `share_below` sentence, ratio sparkline, ⇄ and "Open pair"/"Open in timetable"; matrix on `MatrixCanvas` with readout, inspector links, twin table, `pt_cmo`, `pt_cmd`. |
 
-## Checks run
+Step 0: R2 `/headlines?coin=` exists. R3 every reused function imports without I/O beyond bar reads (`rolling_spread`, `co_movement_stats`, `spread_vol`, `pair._prices`/`_ratio_on`; `scipy` 1.18.1 is installed). R4 `share_below` for 435 pairs cold, L = 90, `ols`: **1,450 ms** on this PC (spec: 219 ms in the cloud), under the 2 s stop line; most of it is `rolling_spread`'s per-bar Python loop. R5 `/timeline` did not serve the cutoff: one field added.
 
-| Command | Result | UTC | SHA |
+## Checks run (UTC, 16-12-26)
+
+| Check | Result | Time | SHA |
 |---|---|---|---|
-| vitest: `coin`, `EvidenceBlock`, `CoinTable`, `co-movement-view`, `SectionShell`, `coverage` | 6 files, 67 passed | 03:07 | pre-`f8cf671d` |
-| vitest: `ScreenView` (incl. the UI-51 render counter), `co-movement-view`, `shared` | 77 passed; `ScreenView` 20 passed | 03:1x | `c24c09ee` |
-| vitest: `components/pair-trading lib/pair-trading` | 564 passed, 2 failed (see deviations) | 03:20 to 03:28 | pre-`894e3079` |
-| vitest: `PairView`, `shell`, `CoinTable`, `lib/pair-trading` after the fix | 15 files, 201 passed | 03:3x | `894e3079` |
-| `tsc --noEmit` after each step | clean | 03:0x to 03:3x | each step |
+| Part 1: `build:islands`; vitest `components/pair-trading lib/pair-trading` | OK; 566 passed | 05:11–05:21 | `398df0f2` |
+| Part 1 E2E screen, section, supply | 47 passed, 2 failed → fixed (test scope); rerun 52 passed, 1 failed (cold API) → 4 passed | 05:21–05:47 | `aeab6bb3` |
+| Part 2 vitest `components/pair-trading/timeline lib/pair-trading` | 309 passed | 06:1x | `1a35cca2` |
+| pytest timeline router + wire | 96 passed | 06:1x | `1a35cca2` |
+| Part 2 E2E timeline, timetable-context, timetable-gestures, contrast | 45 passed, 1 failed (hover after page scroll) → 1 passed | 06:24–06:36 | `c72502cf` |
+| Part 3 pytest pair scan + matrix | 43 passed | 06:39 | pre-`5ab28aa7` |
+| Part 3 pytest source failure, no-verdict, timeline wire | 228 passed (after 2 fix cycles) | 07:13–07:24 | `91c01db8` |
+| Part 3 E2E section, screen, contrast | 83 passed, 1 failed (test-id clash) → 11 passed | 07:24–07:43 | `051f3830` |
+| Exit gate | see below | | `47a4fb32` (main `e848ddfa` merged) |
 
-**Not run:**
-- R1's baseline (cancelled: no memory). The unit baseline is the PT-UI-2c1 exit gate on main's code (vitest 922 passed, tsc clean, pytest pair_trading + guards 2460 passed).
-- R2: read only. `/headlines?coin=` exists; items are taken as served, five first.
-- R3 to R5: not reached.
-- Part 1's E2E and `build:islands`.
+
+**Exit gate on `47a4fb32` (main `e848ddfa` merged):**
+
+| Check | Result | UTC |
+|---|---|---|
+| `pytest api/tests` | 9,909 passed, 32 failed, 35 skipped. Every failure is outside pair trading and fails again when run alone (perp seed "unique prefixed directory beneath temp", attention proxy health, browser lock, narrative seed duckdb, cycle wiring). Treated as unrelated: environment or main. | 07:43–08:21 |
+| `tsc --noEmit` | clean | 08:25 |
+| `build:islands` | OK | 08:26 |
+| `vitest run` (all) | 139 files, 1,365 passed | 08:25–08:28 |
+| Full E2E | **incomplete**: started 08:29; failures seen before the stop: `chart-comparison:51` (equities 375 px, outside this bundle), `onchain:291` (baseline flaky), `pair:221` (baseline), **`screen:114` UI-19 (new: row order after the drawer closes)** | 08:29– |
+| Untouched diff, `git diff --check` | only the D-B-4 field (`timeline_wire.py`) and the D-B-7 code (`supervisor_adapters.py`); check clean | 08:3x |
+
+**To finish:** fix `screen:114` (UI-19: the drawer must keep the table's sort), rerun the full E2E, then mark the PR ready.
 
 ## Deviations
 
-- **Open coin key.** `pt_coin` was already defined in `view-params.ts`; the drawer reads and writes it through `writeViewParams`.
-- **Two hosts.** There are two drawer hosts, one in the Screen table and one in the Coverage tab, so the drawer has the Screen tab's providers. Only one tab is mounted at a time.
-- **Price line outside Screen.** Outside the Screen tab, the drawer's price line makes one `/screen` request with the URL's anchor, interval and mode, and no narrative filter.
-- **Evidence method words.** Methods print as words ("venue announcement", not "venue-announcement"). The screen E2E assertion is updated to match.
-- **Scatter cursor.** The scatter island has no time axis. Its `setCursor` does nothing and it never calls `onCursor`; the handle exists so the bus treats the three islands alike.
-- **Ratio island padding.** The ratio island's right pad without right ticks is now 28 px (was 16), so the last x label stays inside the host. This affects the Pair page; the PLAN applies the tick rules to all three islands.
-- **Race fix scope.** Only function-form changes build on the pending write. My first version made every write compose, which broke `PairView.test.tsx` (in `pair/**`, Untouched) and `shell.test.tsx`; I reverted both test edits and narrowed the fix.
-- **Commit order.** The tick-rule island code landed in step 2's commit; step 3's commit holds its E2E.
-- **Tool slip.** One `sed` edit (the drawer sparkline width), where the edit tool should have been used.
+- **Leg ink without a token.** A `--pt-tl-ink` custom property broke UI-1 (pair-trading.css defines only the two tints); marks use `color` and `currentColor` instead.
+- **Retention cutoff served from the request time** (`now − KEEP_DAYS`), not the snapshot's build time: AC-20 compares whole payloads after each snapshot rebuild, and the build-time instant moved. The two differ by at most the snapshot's age.
+- **Every tab is built**, so the "tab not built yet" note and `openTab` are removed with their tests; an unknown `pt_tab` is already dropped with a note by `view-params.ts`.
+- **Screen chart tabs renamed** `pt-chart-tab-*`: `pt-tab-co-movement` named both the chart tab and the new tab link.
+- **Scope buttons** are named "Scope: All" etc.: "All" clashed with the window preset.
+- **UI-64 at 375 px** asserts the drawer adds no page width. The page itself is wider than 375 px (site rail, as-of form, status table): pre-existing.
+- **Matrix inspector** shows the cell readout and both links; the rolling r is reached through "Open in timetable" (L1b) rather than drawn in the inspector.
+- **Tool slip.** One `sed` edit in Part 1 (drawer sparkline width) and one `sd` rename of three test ids, where the edit tool should have been used.
+- `web/e2e/artifacts/p07-timeline-*-v2.png` are rewritten by the E2E run and left uncommitted.
 
 ## Gate choices
 
-None yet: no new API values in Part 1.
+- New routes in `PHASE_01_PATHS`, `SECTION_MODELS`, `SEEDED_REQUESTS` (4 requests), `COMOVE_MODELS`, `COMOVE_PATHS`.
+- AC-20: each scan row names its legs' sources (`rows[].sources`). The matrix is one `SUMMARY` pattern: a cross-coin table over every coin's own series, named by the response's status rows. No `CONFORM` row.
+- "passive" appears nowhere; no verdict word in copy (the Pairs intro first said "no ranking" and was reworded).
 
 ## Follow-ups
 
-- **Resume:** Part 1's check:
-  ```
-  pnpm build:islands
-  E2E pair-trading-screen.spec.ts pair-trading-section.spec.ts pair-trading-supply.spec.ts
-  ```
-  Then Parts 2 and 3 in PLAN order. They need the PC's free memory above 1.5 GB, or the cloud.
-- **Part 2 starting point:** Timetable Slice 3. Every criterion (TT-31 to TT-39, TT-72) is open. `Timetable.tsx` already draws one neutral ink with kind by shape. The key map, live region, scope control, picker reasons, the "filters on" marker, the 1Y preset and the retention band are not built.
+- `rolling_spread` per-bar loop: vectorising it would bring R4 near the spec's 219 ms.
+- Page width at 375 px (site rail, as-of form, status table): a responsive slice.
+- `s` (event view) in the key map waits for Slice 6.
