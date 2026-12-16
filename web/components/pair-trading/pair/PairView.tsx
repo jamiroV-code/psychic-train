@@ -21,6 +21,7 @@ import { CANVASES, parseViewParams, readAsof, writeViewParams, type Canvas } fro
 import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
 import { AsofNotApplied } from "@/components/pair-trading/shared/AsofNotApplied";
 import { Splitter } from "@/components/pair-trading/shared/Splitter";
+import { useHoldSection } from "@/components/pair-trading/status/SectionStatus";
 import { fetchPair, fetchPairActivity, fetchPairContext } from "@/lib/api/pair-trading/pair";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import type { PairActivityResponse, PairContextResponse, PairResponse } from "@/lib/types/pair-trading/pair";
@@ -122,6 +123,8 @@ export function PairView({ fetchers = REAL, canvasFoot = null }: { fetchers?: Pa
   const ready = long !== null && short !== null;
   const pair = useLoad<PairResponse>(ready ? `${long}|${short}|${anchor}|${tf}|${wl}|${n}|${dataVersion}` : null,
     () => fetchers.pair({ long: long!, short: short!, anchor, tf, wl, n }));
+  // Load order (UI-56): the section status sources wait for this view's own first request, `/pair`.
+  useHoldSection(!ready || pair.data !== null || pair.error !== null);
   const activity = useLoad<PairActivityResponse>(ready ? `${long}|${short}` : null,
     () => fetchers.activity(long!, short!));
   const context = useLoad<PairContextResponse>(ready ? `${long}|${short}|${cm}|${wl}` : null,

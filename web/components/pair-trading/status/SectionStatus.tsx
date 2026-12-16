@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useUniverseOptional } from "@/components/pair-trading/coins/UniverseProvider";
 import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
 import { CollectionStatus } from "@/components/pair-trading/status/CollectionStatus";
@@ -23,9 +23,53 @@ export interface SectionLoad {
   retry: () => void;
 }
 
-/** Load order (UI spec 5.3): `/section` starts once the view's first request (the coin list) has settled. One
- *  request per page and retry; a late answer after unmount sets no state. `enabled` false makes no request. */
-function useSectionLoad(fetchData: () => Promise<SectionResponse>, enabled = true): SectionLoad {
+/** The view gate (UI spec 5.3, UI-56): a view whose own first request is not the coin list (the Pair page's `/pair`)
+ *  holds `/section` until that request settles. One-shot: once `/section` has started, later holds change nothing. */
+interface ViewGate {
+  hold(): () => void;
+  isOpen(): boolean;
+}
+const ViewGateContext = createContext<ViewGate | null>(null);
+
+function useViewGate(): { gate: ViewGate; opened: number } {
+  const holds = useRef(0);
+  const open = useRef(false);
+  const [opened, setOpened] = useState(0);
+  const gate = useMemo<ViewGate>(() => ({
+    hold() {
+      if (open.current) return () => {};
+      holds.current += 1;
+      let done = false;
+      return () => {
+        if (done) return;
+        done = true;
+        holds.current -= 1;
+        if (holds.current === 0) setOpened((n) => n + 1);
+      };
+    },
+    isOpen() {
+      if (holds.current === 0) open.current = true;
+      return open.current;
+    },
+  }), []);
+  return { gate, opened };
+}
+
+/** Hold the section status sources until this view's first request has settled (`settled` true releases). */
+export function useHoldSection(settled: boolean): void {
+  const gate = useContext(ViewGateContext);
+  // A layout effect, so the hold is in place before the provider's passive effect decides to start `/section`.
+  useLayoutEffect(() => {
+    if (settled || !gate) return;
+    return gate.hold();
+  }, [settled, gate]);
+}
+
+/** Load order (UI spec 5.3): `/section` starts once the view's first request (the coin list, or the view's own held
+ *  request) has settled. One request per page and retry; a late answer after unmount sets no state. `enabled` false
+ *  makes no request. */
+function useSectionLoad(fetchData: () => Promise<SectionResponse>, enabled = true,
+                        view: { gate: ViewGate; opened: number } | null = null): SectionLoad {
   const universe = useUniverseOptional();
   const ready = !universe || universe.data !== null || universe.error !== null;
   const [data, setData] = useState<SectionResponse | null>(null);
@@ -33,7 +77,7 @@ function useSectionLoad(fetchData: () => Promise<SectionResponse>, enabled = tru
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!ready || !enabled) return;
+    if (!ready || !enabled || (view && !view.gate.isOpen())) return;
     let live = true;
     fetchData()
       .then((d) => {
@@ -45,7 +89,8 @@ function useSectionLoad(fetchData: () => Promise<SectionResponse>, enabled = tru
     return () => {
       live = false;
     };
-  }, [fetchData, ready, attempt, enabled]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `view.opened` re-checks the gate; the gate itself is stable
+  }, [fetchData, ready, attempt, enabled, view?.opened]);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   return { data, failure, retry };
 }
@@ -60,8 +105,13 @@ export function useSection(): SectionLoad | null {
 export function SectionDataProvider({ children, fetchData = fetchSection }: {
   children: ReactNode; fetchData?: () => Promise<SectionResponse>;
 }) {
-  const load = useSectionLoad(fetchData);
-  return <SectionContext.Provider value={load}>{children}</SectionContext.Provider>;
+  const view = useViewGate();
+  const load = useSectionLoad(fetchData, true, view);
+  return (
+    <ViewGateContext.Provider value={view.gate}>
+      <SectionContext.Provider value={load}>{children}</SectionContext.Provider>
+    </ViewGateContext.Provider>
+  );
 }
 
 /** One line (UI spec 4.1): list count and date, identity registry, then the Sources and Collection disclosures.

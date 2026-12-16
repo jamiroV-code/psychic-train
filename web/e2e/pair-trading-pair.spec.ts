@@ -349,3 +349,37 @@ test.describe("Pair Trading's own islands entry (UI-69)", () => {
     expect(pair).not.toContain("spread-chart.js");
   });
 });
+
+test.describe("/pair-trading/pair load order and budgets (UI-56, UI-59)", () => {
+  test("/pair starts before /section; a failed block shows one note and no cell repeats it (UI-56)", async ({ page }) => {
+    const order: string[] = [];
+    page.on("request", (r) => {
+      const p = new URL(r.url()).pathname;
+      if (/\/api\/pair-trading\/(pair|section)$/.test(p)) order.push(p.split("/").pop()!);
+    });
+    await page.route("**/api/pair-trading/pair/activity*", (r) => r.fulfill({ status: 503, body: "{}" }));
+    await page.goto(`${url(facts().pairs.two_quote)}&pt_ev=activity`);
+    await expect(page.getByTestId("pt-activity-error")).toHaveCount(1);
+    await expect(page.getByTestId("pt-activity-error")).toContainText("Trading activity did not load");
+    await expect.poll(() => order.includes("section")).toBe(true);
+    expect(order.indexOf("pair")).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf("pair")).toBeLessThan(order.indexOf("section"));
+    const cells = await page.locator("main td, main dd").allInnerTexts();
+    expect(cells.filter((c) => /failed at|did not load/i.test(c))).toEqual([]);
+  });
+
+  for (const palette of ["paper", "dusk"] as const) {
+    test(`the first chart starts by 400 px, 340 in Quant Mode, at 1440 x 900 (${palette}; UI-59)`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.addInitScript((mode) => localStorage.setItem("justowling.palette", mode), palette);
+      for (const quant of [false, true]) {
+        await page.addInitScript((q) => localStorage.setItem("pt.quantMode", String(q)), quant);
+        await page.goto(url(facts().pairs.two_quote));
+        const host = page.getByTestId("pt-ratio-chart-host");
+        await expect(host).toBeVisible();
+        const top = await host.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+        expect(top, `${palette}, quant ${quant}`).toBeLessThanOrEqual(quant ? 340 : 400);
+      }
+    });
+  }
+});
