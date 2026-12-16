@@ -4,9 +4,11 @@
 // with the same parameters the timetable sends (`tl_z_l`, `tl_c_l`, `tl_hedge`, `tl_z_fit`, the anchor and `tl_asof`),
 // merged by the timetable's own `mergeTiles` and drawn by its own geometry (`contextGeometry`, `ContextPaths`,
 // `stripGeometry`): no second computation and no second path, so both pages show identical values. The readout
-// prints the served values at the last bar. The distribution strip draws the served `z_hist` (Step 10).
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+// prints the served values at the last bar. Under it, the distribution strip draws the served `z_hist` (UI-32), so z
+// has one home on the page.
+import { useEffect, useMemo, useState } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
+import { DistributionStrip, servedZHist } from "@/components/pair-trading/pair/DistributionStrip";
 import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
 import { contextTiles, lastAt, mergeTiles, valueAt, type MergedChannel } from "@/components/pair-trading/timeline/context-tiles";
 import { ContextPaths, contextGeometry } from "@/components/pair-trading/timeline/TimelineContextLayer";
@@ -31,11 +33,9 @@ export interface SpreadCanvasProps {
   /** The present (ms): the newest window end; `tl_asof` when set. */
   now: number;
   fetchContext?: typeof getTimelineContext;
-  /** Drawn under the z line (the distribution strip). */
-  children?: (tiles: readonly ContextSeriesResponse[]) => ReactNode;
 }
 
-export function SpreadCanvas({ query, now, fetchContext = getTimelineContext, children }: SpreadCanvasProps) {
+export function SpreadCanvas({ query, now, fetchContext = getTimelineContext }: SpreadCanvasProps) {
   const q = useMemo<ContextQuery>(() => ({ ...query, channels: SPREAD_CHANNELS }), [query]);
   const win = useMemo(() => ({ from: now - SPAN_DAYS[q.tf] * DAY_MS, to: now }), [now, q.tf]);
   const [tiles, setTiles] = useState<ContextSeriesResponse[] | null>(null);
@@ -85,7 +85,7 @@ export function SpreadCanvas({ query, now, fetchContext = getTimelineContext, ch
               <StripPaths strip={sGeom} top={SPREAD_HEIGHT + 8} width={width} />
             </svg>
           </div>
-          {children?.(tiles)}
+          <DistributionStrip h={servedZHist(tiles)} width={width} />
         </>
       )}
     </section>

@@ -44,7 +44,7 @@ from api.data.pair_trading import bar_store, identity, sources, usd_conversion
 from api.data.pair_trading import universe as universe_data
 from api.models.pair_trading.common import CARRIES_VALUE
 from api.models.pair_trading.timeline import (CONTEXT_KEYS, L1B_KEYS, RESERVED_CONTEXT_KEYS, ContextAnchor,
-                                              ContextChannel, ContextGap, ContextLine, ContextSeriesResponse)
+                                              ContextChannel, ContextGap, ContextLine, ContextSeriesResponse, ZHist)
 
 FLAT = 1e-12                                        # relative flatness test (frozen 5.1), scale invariant
 SHORT = "context_short_history"
@@ -85,6 +85,30 @@ def _codes(n: int) -> np.ndarray:
 def _short_mask(first: int, lag: int, width: int, total: int) -> np.ndarray:
     """Bars before a full window of history exists since the first paired value (a recent listing)."""
     return np.arange(total) - lag - first + 1 < width
+
+
+Z_HIST_DAYS = 365
+Z_HIST_EDGES: tuple[float, ...] = tuple(-4.0 + 0.5 * k for k in range(17))   # 16 bins inside, two open tails (D-C-6)
+
+
+def daily_z(a, b, z_days: int, hedge: str, z_fit: str, days: int = Z_HIST_DAYS) -> np.ndarray:
+    """The pair's daily z over the trailing `days` (UI-32): `rolling_spread` on daily ln closes with a `z_days`-bar
+    window at the request's hedge and fit, the last `days` values (NaN where z is missing)."""
+    return rolling_spread(a, b, z_days, hedge, z_fit)[0][-days:]
+
+
+def z_histogram(z, window_days: int = Z_HIST_DAYS) -> dict:
+    """`z_hist` (UI spec 7.7, UI-32, D-C-6): counts of the finite daily z values in 18 fixed bins: below −4, the
+    sixteen half-unit bins from −4 (left edge in, right edge out), and 4 and above. `today_bin` is the bin of the last
+    value, None when it is missing. `missing` = days in the window without a value. No band, no threshold."""
+    z = np.asarray(z, dtype="float64")
+    ok = np.isfinite(z)
+    bins = np.searchsorted(np.array(Z_HIST_EDGES), z[ok], side="right")
+    counts = np.bincount(bins, minlength=len(Z_HIST_EDGES) + 1)
+    today = int(np.searchsorted(np.array(Z_HIST_EDGES), z[-1], side="right")) if len(z) and ok[-1] else None
+    n = int(ok.sum())
+    return {"edges": list(Z_HIST_EDGES), "counts": [int(c) for c in counts], "today_bin": today, "n": n,
+            "missing": window_days - n, "window_days": window_days}
 
 
 def rolling_spread(a, b, n_bars: int, hedge: str = "unit", z_fit: str = "same"
@@ -767,6 +791,8 @@ def _compute(q: TileQuery, resolved: anchors.AnchorResolved, now: datetime, coin
         channels += _anchored(q, resolved, anchor_ok, start, end, cap, g, tier, now, states)
     if want & {"spread-standardized", "hedge-ratio"}:
         channels += _spread(q, start, g, tier, n_z, states)
+        if "spread-standardized" in want and q.legs and start < cap <= end:
+            _attach_z_hist(q, channels, anchors.newest_close("1d", clock), rows, now)
     if want & {"corr", "vol-ratio"}:
         channels += _returns(q, start, g, tier, n_ret, states)
     if want & {"volume-relative", "btc-vs-average", "share-above-average"}:
@@ -886,6 +912,20 @@ def _spread(q: TileQuery, start, g: _Grid, tier, n_z: int, states) -> list[Conte
                                         sources=sl.sids + ss.sids)],
                             windows[key], extra))
     return out
+
+
+def _attach_z_hist(q: TileQuery, channels: list[ContextChannel], dcap, rows, now) -> None:
+    """`z_hist` (UI-32, D-C-6) in the spread channel's `extra` of the tile that holds the newest close: the pair's daily
+    z over the trailing 365 days at the request's `z_l`, `hedge` and `z_fit`, from the legs' own 1d bars."""
+    legs = q.legs
+    g = _Grid.make("1d", dcap, dcap, Z_HIST_DAYS + q.z_l + 1, dcap, now)
+    got = _read([legs[0].coin_id, legs[1].coin_id], "1d", dcap, now)
+    sl, ss = (_on_grid(got.get(leg.coin_id), g.grid, rows) for leg in legs)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        z = daily_z(np.log(sl.close), np.log(ss.close), q.z_l, q.hedge, q.z_fit)
+    for ch in channels:
+        if ch.key == "spread-standardized":
+            ch.extra["z_hist"] = ZHist(**z_histogram(z))
 
 
 def _returns(q: TileQuery, start, g: _Grid, tier, n_ret: int, states) -> list[ContextChannel]:

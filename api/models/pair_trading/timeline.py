@@ -470,7 +470,19 @@ class ContextLine(BaseModel):
     sources: list[str] = Field(default_factory=list)    # source ids of every series read (market and conversion)
 
 
-ContextExtra = dict[str, list[float | int | None] | list[str | None] | int | float | str | None]
+class ZHist(BaseModel):
+    """The pair's daily z over the trailing 365 days in 18 fixed bins (UI spec 7.7, UI-32, D-C-6): `edges` −4 to +4 by
+    0.5; `counts[0]` below −4, `counts[17]` at 4 and above. `today_bin` None when today's z is missing. Counts as
+    computed; the web draws them as served."""
+    edges: list[float]
+    counts: list[int]
+    today_bin: int | None
+    n: int
+    missing: int
+    window_days: int
+
+
+ContextExtra = dict[str, list[float | int | None] | list[str | None] | int | float | str | ZHist | None]
 
 
 class ContextChannel(BaseModel):

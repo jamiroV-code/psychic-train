@@ -176,3 +176,14 @@
     width: 100%;
   }
 }
+/* Distribution strip (UI-32): counts as served in neutral ink; today's bin outlined. No band, no threshold. */
+.pt-dist {
+  margin: var(--sp-2) 0 0;
+}
+.pt-dist__bar {
+  fill: var(--an-ink-2);
+}
+.pt-dist__bar--today {
+  stroke: var(--an-ink-1);
+  stroke-width: 2;
+}

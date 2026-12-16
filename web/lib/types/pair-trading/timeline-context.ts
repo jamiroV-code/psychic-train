@@ -39,7 +39,18 @@ export interface ContextLine {
   sources: string[];               // source ids of every series read (market and conversion)
 }
 
-export type ContextExtra = Record<string, (number | null)[] | (string | null)[] | number | string | null>;
+/** The pair's daily z over the trailing 365 days in 18 fixed bins (UI spec 7.7, UI-32): `edges` −4 to +4 by 0.5,
+ *  `counts[0]` below −4 and `counts[17]` at 4 and above, `today_bin` null when today's z is missing. Drawn as served. */
+export interface ZHist {
+  edges: number[];
+  counts: number[];
+  today_bin: number | null;
+  n: number;
+  missing: number;
+  window_days: number;
+}
+
+export type ContextExtra = Record<string, (number | null)[] | (string | null)[] | number | string | ZHist | null>;
 
 export interface ContextChannel {
   key: ContextKey;

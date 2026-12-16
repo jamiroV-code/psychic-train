@@ -107,7 +107,7 @@ export function mergeTiles(tiles: readonly ContextSeriesResponse[]): Map<Context
       });
       for (const [k, v] of Object.entries(ch.extra)) {
         if (Array.isArray(v)) (m.extra[k] ??= []).push(...(v as (number | string | null)[]));
-        else m.scalars[k] = v;
+        else if (v === null || typeof v !== "object") m.scalars[k] = v;   // `z_hist` is read from its tile (UI-32)
       }
     }
   }
