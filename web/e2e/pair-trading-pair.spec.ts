@@ -254,3 +254,35 @@ test.describe("/pair-trading/pair market measures (Phase 08)", () => {
     await snap(page, "pair-evidence");
   });
 });
+
+test.describe("/pair-trading/pair workbench canvas (PT-UI-4)", () => {
+  test("anchor default month; Anchor here writes tl_anchor and the timetable reads it (UI-30)", async ({ page }) => {
+    await page.goto(url(facts().pairs.two_quote));
+    await expect(page.getByTestId("pt-canvas-anchor")).toContainText("month (default)");
+    await expect(page.getByTestId("pt-pair-header")).toContainText("This month");
+    const host = page.getByTestId("pt-ratio-chart-host");
+    await expect(host.locator("path").first()).toBeVisible();
+    const box = (await host.boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2);
+    await page.mouse.move(box.x + box.width * 0.55, box.y + box.height / 2);
+    await page.getByTestId("pt-anchor-here").click();
+    await expect(page).toHaveURL(/tl_anchor=\d{4}-\d{2}-\d{2}T\d{2}(%3A|:)\d{2}Z/);
+    const anchor = decodeURIComponent(new URL(page.url()).searchParams.get("tl_anchor") ?? "");
+    await expect(page.getByTestId("pt-canvas-anchor")).toContainText(anchor);
+    await page.goto(`/pair-trading/timeline?${new URL(page.url()).searchParams.toString()}`);
+    await expect(page.getByTestId("pt-tl-ctx-anchor-shown")).toContainText(anchor.slice(0, 10));
+  });
+
+  test("canvas modes: Ratio, Legs and Spread z; the spread reads /timeline/context (UI-29)", async ({ page }) => {
+    await page.goto(url(facts().pairs.two_quote));
+    await page.getByTestId("pt-canvas-legs").click();
+    await expect(page).toHaveURL(/pt_canvas=legs/);
+    await expect(page.getByTestId("pt-legs-chart-status")).toBeVisible();
+    const asked = page.waitForRequest((r) => r.url().includes("/api/pair-trading/timeline/context?")
+      && r.url().includes("spread-standardized"));
+    await page.getByTestId("pt-canvas-spread-z").click();
+    await asked;
+    await expect(page.getByTestId("pt-spread-readout-z")).toBeVisible();
+    await expect(page.getByTestId("pt-spread-stage")).toHaveAttribute("data-board-surface", "comparison");
+  });
+});

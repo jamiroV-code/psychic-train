@@ -163,8 +163,9 @@ test.describe("RFC-004 unified freshness strip and ChartStatus across all pages"
       } else {
         await expect(page.locator('[data-testid="pt-ratio-chart"] path').first()).toBeVisible();
         await expect(page.getByTestId("pt-ratio-chart-status")).toBeVisible();
-        await expect(page.getByTestId("pt-legs-chart-status")).toBeVisible();
         await expect(page.getByTestId("pt-ratio-inset-status")).toBeVisible();
+        await page.getByTestId("pt-canvas-legs").click();            // PT-UI-4: one canvas mode at a time
+        await expect(page.getByTestId("pt-legs-chart-status")).toBeVisible();
       }
 
       const strip = page.getByTestId("freshness-strip");
