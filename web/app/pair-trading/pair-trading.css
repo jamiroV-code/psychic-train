@@ -2482,3 +2482,21 @@
   margin: var(--sp-4) 0 var(--sp-1);
   font-size: var(--fs-md);
 }
+/* Window splitter (UI spec 6.13): a 24 px hit area with a visible 2 px rule; the canvas share is `--pt-canvas` on the
+   workbench, written in rAF while dragging. */
+.pt-splitter {
+  flex: none;
+  width: 24px;
+  display: flex;
+  justify-content: center;
+  cursor: col-resize;
+  touch-action: none;
+}
+.pt-splitter__rule {
+  width: 2px;
+  background: var(--control-rule);
+}
+.pt-splitter:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
