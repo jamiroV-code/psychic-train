@@ -58,7 +58,7 @@ function useViewGate(): { gate: ViewGate; opened: number } {
 /** Hold the section status sources until this view's first request has settled (`settled` true releases). */
 export function useHoldSection(settled: boolean): void {
   const gate = useContext(ViewGateContext);
-  // A layout effect, so the hold is in place before the provider's passive effect decides to start `/section`.
+  // A layout effect, so the hold is in place before the provider's `useEffect` decides to start `/section`.
   useLayoutEffect(() => {
     if (settled || !gate) return;
     return gate.hold();
