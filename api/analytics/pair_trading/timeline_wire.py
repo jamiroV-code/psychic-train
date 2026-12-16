@@ -22,7 +22,7 @@ from api.analytics.pair_trading.screen import narrative_filter
 from api.analytics.pair_trading.timeline_index import INT64_MAX, KINDS, PRECS, IndexSnapshot, StatusOverlay
 from api.data.pair_trading import headline_store, sources
 from api.models.pair_trading.headlines import CoverageGap, LaneCoverage
-from api.models.pair_trading.timeline import EVENT_KINDS, LANE_KINDS, KindCoverage, STUB_FLAGS
+from api.models.pair_trading.timeline import EVENT_KINDS, FAMILY_KINDS, LANE_KINDS, KindCoverage, STUB_FLAGS
 
 OPTIONS = orjson.OPT_SERIALIZE_NUMPY | orjson.OPT_NON_STR_KEYS
 BAR_MS = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
@@ -30,7 +30,7 @@ _ITEMS = "\x00ITEMS\x00"
 _ITEMS_JSON = orjson.dumps(_ITEMS)
 _KIND = {k: i for i, k in enumerate(KINDS)}
 _UNLOCK = _KIND["unlock"]
-_WIDE = _KIND["market-wide"]
+MARKET_PREFIX = "market-wide:"
 
 
 def _refuse(obj):
@@ -68,6 +68,7 @@ class ViewParams:
     asof_ms: int | None = None
     tf: str = "1d"
     span_h: int | None = None
+    news: str = "legs"                          # `legs`: news only on the pinned legs' rows (TT-41); `all`
 
     @property
     def lo_ms(self) -> int:
@@ -109,14 +110,44 @@ def scope_of(snap: IndexSnapshot, p: ViewParams) -> Scope:
 def query(snap: IndexSnapshot, p: ViewParams, sc: Scope, **kw) -> timeline_select.TimelineQuery:
     index = _coin_index(snap)
     codes = {index[c] for c in sc.ids if c in index}
-    if "market-wide" in p.kinds:
-        codes |= {i for i, c in enumerate(snap.coins) if c.startswith("market-wide:")}
+    codes |= {i for i, c in enumerate(snap.coins) if c.startswith(MARKET_PREFIX)}   # the kind mask keeps the right ones
+    news = None if p.news == "all" else frozenset(index[c] for c, _ in sc.legs if c in index)
     return timeline_select.TimelineQuery(lo_ms=p.lo_ms, hi_ms=p.hi_ms, kinds=frozenset(_KIND[k] for k in p.kinds),
-                                         coins=frozenset(codes), asof_ms=p.asof_ms, **kw)
+                                         coins=frozenset(codes), news_coins=news, asof_ms=p.asof_ms, **kw)
 
 
 def _coin_index(snap: IndexSnapshot) -> dict[str, int]:
     return {c: i for i, c in enumerate(snap.coins)}
+
+
+def _market_lut(snap: IndexSnapshot) -> np.ndarray:
+    """Per snapshot coin code: True for a market-wide row key (`market-wide:<source id>`)."""
+    return np.fromiter((c.startswith(MARKET_PREFIX) for c in snap.coins), dtype=bool, count=len(snap.coins))
+
+
+_FAMILY_SOURCES: dict[str, tuple[str, ...]] = {
+    "exchange": headlines.LANE_SOURCES["exchange-announcement"], "official": headlines.LANE_SOURCES["official"],
+    "news": headlines.LANE_SOURCES["publisher"], "protocol": headlines.LANE_SOURCES["protocol"],
+    "service-status": headlines.LANE_SOURCES["service-status"], "supply": tuple(v1.supply.SUPPLY_SOURCES)}
+_STATE_RANK = ("ok", "stale", "not-collected-yet", "source-not-approved", "source-unavailable")
+
+
+def families(p: ViewParams, sc: Scope, srcs: list[dict]) -> list[dict]:
+    """`families` (frozen 7.1): per family with a kind asked for, the best state among its sources and which coins
+    it is drawn for. News without legs under `news=legs` is drawn for none, reason `legs_not_chosen` (TT-41)."""
+    states = {r["source_id"]: v1.SOURCE_STATE.get(r["state"], "source-unavailable") for r in srcs}
+    out = []
+    for fam, kinds in FAMILY_KINDS.items():
+        asked = [k for k in kinds if k in p.kinds]
+        if not asked:
+            continue
+        got = [states[s] for s in _FAMILY_SOURCES[fam] if s in states]
+        state = min(got, key=_STATE_RANK.index) if got else "source-not-approved"
+        drawn, reason = "all", None
+        if fam == "news" and p.news == "legs":
+            drawn, reason = ("legs", None) if sc.legs else ("none", "legs_not_chosen")
+        out.append({"family": fam, "kinds": asked, "state": state, "drawn": drawn, "reason": reason})
+    return out
 
 
 # --- status rows (no I/O: the overlay and the registry the snapshot holds) ----------------------------------------------
@@ -143,7 +174,7 @@ def status_rows(snap: IndexSnapshot, status: StatusOverlay | None, now: datetime
 
 
 def _timeline_sources() -> set[str]:
-    return (set(v1.ANNOUNCEMENT_SOURCES) | {governance.SOURCE_ID} | set(v1.supply.SUPPLY_SOURCES)
+    return (set(headlines.HEADLINE_SOURCES) | {governance.SOURCE_ID} | set(v1.supply.SUPPLY_SOURCES)
             | set(sources.INTERNAL_SOURCES))
 
 
@@ -167,6 +198,15 @@ def _lane_coverage(snap: IndexSnapshot, states: Mapping[str, str]) -> dict[str, 
                                 last_collected_at=lr.last_ok if lr else None, gaps=_gaps(lr) if lr else [],
                                 baseline_at=lr.baseline if lr else None, span=lr.span if lr else "not-covered")
     return out
+
+
+def _source_coverage(snap: IndexSnapshot, sid: str, states: Mapping[str, str]) -> LaneCoverage:
+    """`_lane_coverage` for one headline source outside the announcement lane (official, publisher, protocol)."""
+    lr = snap.coverage.lanes.get(sid)
+    return LaneCoverage(source_id=sid, state=states.get(sid, "not-approved"),
+                        first_collected_at=lr.first_ok if lr else None, last_collected_at=lr.last_ok if lr else None,
+                        gaps=_gaps(lr) if lr else [], baseline_at=lr.baseline if lr else None,
+                        span=lr.span if lr else "not-covered")
 
 
 def _vote_coverage(snap: IndexSnapshot, coin_ids: Iterable[str], now: datetime) -> dict[str, LaneCoverage]:
@@ -213,7 +253,8 @@ def rows_and_lanes(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewPar
     coin, kind = snap.coin[pos], snap.kind[pos]
     present = set((np.unique(coin.astype(np.int64) * 256 + kind)).tolist()) if len(pos) else set()
     has = lambda cid, k: cid in code and code[cid] * 256 + _KIND[k] in present   # noqa: E731
-    with_events = {snap.coins[c] for c in np.unique(coin[kind != _WIDE]).tolist()} if len(pos) else set()
+    on_market = _market_lut(snap)[coin] if len(pos) else np.zeros(0, dtype=bool)
+    with_events = {snap.coins[c] for c in np.unique(coin[~on_market]).tolist()} if len(pos) else set()
 
     rows_st = status_rows(snap, status, now, total=0, wanted={sid for sid, r in snap.registry.items()
                                                                if r.family in headlines.FAMILIES})
@@ -263,17 +304,21 @@ def rows_and_lanes(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewPar
     rows = [{"row_id": c, "coin_id": c, "symbol": sc.symbol.get(c), "source_id": None, "pinned": pinned.get(c),
              "coverage": coverage(c)} for c in row_coins]
     wide_rows = []
-    if "market-wide" in wanted and len(pos):
-        wide_codes = sorted({snap.coins[c] for c in np.unique(coin[kind == _WIDE]).tolist()})
-        for key in wide_codes:
+    if len(pos) and on_market.any():
+        # One row per market-wide source with a selected event (official notices, status incidents, multi-coin
+        # stories and the exchange's market-wide notices, frozen 3.5); a coverage note per kind drawn on it.
+        wide_codes = np.unique(coin[on_market]).tolist()
+        for c in sorted(wide_codes, key=lambda c: snap.coins[c]):
+            key = snap.coins[c]
             sid = key.split(":", 1)[1]
-            cv = ann_lanes.get(sid)
-            kc = memo.get(("wide", sid), lambda: v1._span(
-                "market-wide", v1.SOURCE_STATE[cv.state], cv.first_collected_at, cv.last_collected_at, cv.gaps, True,
-                lo, hi)) if cv is not None and cov_in.headlines_ok else memo.get(("failed", "market-wide"),
-                                                                                 lambda: v1._failed("market-wide"))
+            cv = ann_lanes.get(sid) or _source_coverage(snap, sid, states)
+            notes = []
+            for k in (k for k in wanted if code[key] * 256 + _KIND[k] in present):
+                notes.append(memo.get(("wide", sid, k), lambda: v1._span(
+                    k, v1.SOURCE_STATE[cv.state], cv.first_collected_at, cv.last_collected_at, cv.gaps, True,
+                    lo, hi)) if cov_in.headlines_ok else memo.get(("failed", k), lambda: v1._failed(k)))
             wide_rows.append({"row_id": key, "coin_id": None, "symbol": None, "source_id": sid, "pinned": None,
-                              "coverage": [kc]})
+                              "coverage": notes})
 
     rest = [c for c in sc.visible if c not in set(row_coins)]
     sched_ok = cov_in.supply_ok
@@ -337,6 +382,7 @@ def project(snap: IndexSnapshot, pos: np.ndarray, *, row_lut: np.ndarray, legs: 
     if legs[0] is not None and legs[1] is not None:
         both = np.isin(pos, _tagged(snap, legs[0])) & np.isin(pos, _tagged(snap, legs[1]))
         flags |= np.where(both, STUB_FLAGS["both_legs"], 0)
+    flags |= np.where(_market_lut(snap)[snap.coin[pos]], STUB_FLAGS["market_row"], 0)
     # in_span (32) stays 0 until multi-family spans exist (Slice 6); `span_h` is accepted and echoed only.
     if asof_ms is None:
         size, scale = snap.live_size_pct[pos], snap.live_scale[pos]
@@ -366,6 +412,7 @@ def timeline_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewP
     with phase("facets"):
         rl = rows_and_lanes(snap, status, p, sc, pos, now)
         srcs = status_rows(snap, status, now, total=sc.total, wanted=_timeline_sources())
+        fams = families(p, sc, srcs)
     with phase("ser"):
         code = _coin_index(snap)
         legs = (code.get(p.long) if p.long else None, code.get(p.short) if p.short else None)
@@ -373,7 +420,8 @@ def timeline_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewP
                         asof_ms=p.asof_ms)
         body = encode({
             "range": {"start": p.start, "end": p.end, "default": p.default, "max_days": v1.MAX_DAYS},
-            "kinds": list(p.kinds), "scope": p.scope, "tf": p.tf, "asof": p.asof, "rows": rl["rows"],
+            "kinds": list(p.kinds), "scope": p.scope, "news": p.news, "families": fams, "tf": p.tf, "asof": p.asof,
+            "rows": rl["rows"],
             "market_wide_rows": rl["market_wide_rows"], "counts": rl["counts"], "lane_health": rl["lane_health"],
             "draw_scale_limits": {"measure": "pct_circulating", "lower_pct": v1.LOWER_PCT, "upper_pct": v1.UPPER_PCT},
             "kind_codes": {i: k for i, k in enumerate(EVENT_KINDS)}, "prec_codes": dict(enumerate(PRECS)),

@@ -50,7 +50,8 @@ def test_shape_default_range_sources_health_and_stub_parity(store):
     body = client.get(URL, params={"long": "PEPE", "short": "SHIB"}).json()
     assert body["generated_at"] == "2026-11-16T23:00:00Z" and body["sources"]
     assert body["range"] == {"start": "2026-08-18", "end": "2027-02-14", "default": True, "max_days": 731}
-    assert body["kinds"] == ["unlock", "listing", "delisting", "governance-vote", "market-wide"]
+    assert body["kinds"] == ["unlock", "listing", "delisting", "governance-vote", "market-wide", "official-notice",
+                             "news", "protocol-release", "security-advisory", "service-incident"]
     assert [(r["coin_id"], r["pinned"]) for r in body["rows"][:2]] == [("pepe", "long"), ("shiba-inu", "short")]
     st = body["stubs"]
     by = dict(zip(st["id"], zip(st["kind"], st["row"])))

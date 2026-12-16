@@ -253,7 +253,8 @@ def _timeline_payload(reason=None):
                        known_ms=[1796169600000], prec=[0], basis=[0], scale=[None], size_pct=[None], flags=[0])
     return TimelineResponseV2(
         range=TimelineRange(start="2026-12-01", end="2026-12-31", default=False, max_days=731),
-        kinds=["governance-vote"], scope="all", tf="1d", asof=None, rows=[row], market_wide_rows=[],
+        kinds=["governance-vote"], scope="all", news="legs", families=[], tf="1d", asof=None, rows=[row],
+        market_wide_rows=[],
         counts=TimelineCounts(coins_shown=1, coins_with_schedule_nothing_in_range=0, coins_without_schedule_source=0,
                               coins_schedule_source_unavailable=0, hidden_by_filter=0, total=1),
         lane_health=[], draw_scale_limits=DrawScaleLimits(lower_pct=0.05, upper_pct=50.0),

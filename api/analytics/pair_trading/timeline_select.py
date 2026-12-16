@@ -26,6 +26,7 @@ class TimelineQuery:
     hi_ms: int                                  # window end, inclusive
     kinds: frozenset[int]                       # kind codes the view asks for
     coins: frozenset[int] | None = None         # coin codes allowed (rows of the scope plus market-wide); None: all
+    news_coins: frozenset[int] | None = None    # `news` rows only on these coin codes (the legs, TT-41); None: any
     asof_ms: int | None = None                  # None: live
     facets: Mapping[str, frozenset[str]] = field(default_factory=dict)
     sort: str = "date"
@@ -70,6 +71,8 @@ def select(snap: IndexSnapshot, q: TimelineQuery) -> np.ndarray:
     m = _lut(q.kinds, len(KINDS))[snap.kind[pos]]
     if q.coins is not None:
         m &= _lut(q.coins, len(snap.coins))[snap.coin[pos]]
+    if q.news_coins is not None:
+        m &= (snap.kind[pos] != _NEWS) | _lut(q.news_coins, len(snap.coins))[snap.coin[pos]]
     m &= known_mask(snap, pos, q.asof_ms)
     return pos[m]
 
@@ -150,6 +153,7 @@ def page(pos: np.ndarray, number: int, size: int = PAGE_SIZE) -> tuple[np.ndarra
 # --- Screen events group (PT-UI-2b1 D-P2b-6; UI spec 7.1 group 4) ---------------------------------------------------
 
 _UNLOCK = KINDS.index("unlock")
+_NEWS = KINDS.index("news")
 DAY_MS = 86_400_000
 
 

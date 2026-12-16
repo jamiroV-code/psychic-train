@@ -8,11 +8,13 @@ import pytest
 
 from api.analytics.pair_trading import governance
 from api.data.pair_trading import headline_store
+from api.models.pair_trading.timeline import EVENT_KINDS
 from api.scripts.pair_trading_seed import timeline as seed_timeline
 
 TODAY = date(2026, 12, 9)
 FULL = {
     "kinds": ["delisting", "governance-vote", "listing", "market-wide", "unlock"],
+    "served_kinds": sorted(EVENT_KINDS),
     "month_events": ["filecoin:relock"], "vote_periods": ["v1"], "market_wide_rows": 1,
     "revised_unlocks": ["filecoin:moves"], "bases": ["announced", "observed", "scheduled"],
     "empty_leg": {"unlock": "no-unlock-schedule-in-source"},
@@ -42,6 +44,13 @@ def test_check_fails_when_a_designed_state_is_removed(key):
 def test_check_names_a_missing_kind(kind):
     broken = {**FULL, "kinds": [k for k in FULL["kinds"] if k != kind]}
     assert f"an event of kind {kind}" in seed_timeline.check(broken)
+
+
+@pytest.mark.parametrize("kind", ["official-notice", "news", "protocol-release", "security-advisory",
+                                  "service-incident"])
+def test_check_names_a_missing_served_headline_kind(kind):
+    broken = {**FULL, "served_kinds": [k for k in FULL["served_kinds"] if k != kind]}
+    assert seed_timeline.check(broken) == [f"a served event of kind {kind}"]
 
 
 def test_counts_need_both_schedule_conditions():

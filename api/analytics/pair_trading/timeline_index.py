@@ -36,6 +36,8 @@ from api.data import cache
 from api.data.attention import llm_onboarding_overlay as ov
 from api.data.pair_trading import headline_store, identity, sources, supply_archive, unlock_schedules
 from api.data.pair_trading import universe as universe_data
+from api.models.pair_trading.common import Provenance
+from api.models.pair_trading.events import EventRecord
 from api.models.pair_trading.headlines import HeadlineItem
 from api.models.pair_trading.timeline import EVENT_KINDS, EventDetail, TimelineEvent
 
@@ -50,10 +52,8 @@ CHECK_EVERY_S = 2.0      # discovery check interval (4.4 step 2): 1 s widened to
 HOT_DEBOUNCE_S = 15.0                        # hot-only changes wait this long after the last hot rebuild
 RETRY_DELAYS_S = (0.01, 0.02, 0.04)          # Windows PermissionError (WinError 5, 32)
 
-# Dictionaries. The first five kinds are the ones the view ships (`EVENT_KINDS`); the rest are indexed with their
-# family now (frozen 4.3) and exposed from Slice 4.
-KINDS: tuple[str, ...] = (*EVENT_KINDS, "official-notice", "news", "protocol-release", "security-advisory",
-                          "service-incident")
+# Dictionaries. Every kind the view ships (`EVENT_KINDS`, the headline five exposed from Slice 4), in code order.
+KINDS: tuple[str, ...] = EVENT_KINDS
 FAMILIES: tuple[str, ...] = ("exchange", "official", "news", "protocol", "service-status", "supply")
 PRECS: tuple[str, ...] = ("instant", "day", "month", "quarter")
 BASIS = {"announced": 1, "scheduled": 2, "observed": 4}
@@ -308,14 +308,19 @@ def _headline_row(it: dict, ctx: Context, rows: _Rows) -> None:
             kind, family = _LANE_KIND[lane]
         else:
             return
-        rec, tev = None, None
         single = {t["coin_id"] for t in it.get("coins") or [] if isinstance(t, dict) and t.get("coin_id")}
-        coin = ctx.code(next(iter(single)) if len(single) == 1 else market_key(str(it.get("publisher_id"))))
+        one = next(iter(single)) if len(single) == 1 else None
+        coin = ctx.code(one or market_key(str(it.get("publisher_id"))))
         if kind == "service-incident" and _ms(it.get("starts_at")) is not None:
             start = _ms(it["starts_at"])
             end = _ms(it.get("ends_at")) or INT64_MAX                              # a running incident: open end
         else:
             start, end = _ms(it.get("scheduled_for")) or _ms(it.get("published_at")), None
+        rec, tev = _headline_record(it, kind, one, start, end), None
+        if rec is not None:
+            tev = TimelineEvent(record=rec, date_basis=v1._basis(rec), draw_scale=None, title=it.get("title"),
+                                url=it.get("url"), detail=EventDetail(source_state=it.get("source_state"))
+                                if it.get("source_state") else None)
     if known is None or start is None:                  # a time the site cannot prove is never invented (4.4 step 6)
         rows.anomalies += 1
         return
@@ -330,6 +335,21 @@ def _headline_row(it: dict, ctx: Context, rows: _Rows) -> None:
              prec="instant", basis=basis, revised=False, tokens=math.nan, rev_seq=0, tomb=False, tags=tags or (coin,),
              amount=None, detail=detail,
              frag=_revision_frag(rev_seq=0, change=None, removed=False, start=start, end=end, known=known, ann=ann))
+
+
+def _headline_record(it: dict, kind: str, coin_id: str | None, start: int | None,
+                     end: int | None) -> EventRecord | None:
+    """The Timeline record of a stored headline of the Slice 4 kinds (frozen 3.5): the item's own times, its
+    publisher as provenance, `end` only for a closed incident (a running one stays open, flag `open_end`)."""
+    if start is None:
+        return None
+    return EventRecord(
+        id=it["id"], kind=kind, coin_id=coin_id, date_precision="instant", start=iso_ms(start),
+        end=iso_ms(end) if end not in (None, INT64_MAX) else None, announced_at=it.get("published_at"),
+        scheduled_for=it.get("scheduled_for"), observed_at=it.get("first_seen_at"), size=None, size_measure=None,
+        revision=None,
+        prov=Provenance(source_id=str(it.get("publisher_id")), source_label=str(it.get("publisher_label")),
+                        observed_at=it.get("published_at"), fetched_at=it.get("first_seen_at")))
 
 
 def build_headlines(src: Source, raw: bytes, ctx: Context, deps: tuple) -> PartitionColumns:
@@ -1025,7 +1045,7 @@ class IndexManager:
         run_docs = runs.extra["runs"] if runs is not None else {}
         lanes = {sid: lane_runs(run_docs.get(sid, ()), rows[sid].stale_after_seconds if sid in rows else None,
                                 by_time=sid == governance.SOURCE_ID)
-                 for sid in (*headlines.ANNOUNCEMENT_SOURCES, governance.SOURCE_ID)}
+                 for sid in dict.fromkeys((*headlines.HEADLINE_SOURCES, governance.SOURCE_ID))}
         coverage = CoverageInputs(
             lanes=MappingProxyType(lanes), spaces=spaces,
             sched=MappingProxyType(sched), headlines_ok=not bad("headlines"),
