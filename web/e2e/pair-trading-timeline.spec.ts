@@ -69,8 +69,9 @@ test.describe("/pair-trading/timeline (Phase 07)", () => {
     const f = facts();
     await open(page);
     await page.getByRole("button", { name: "All", exact: true }).click();
-    const ids = await page.getByTestId(/^pt-tl-ledger-row-/).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id));
-    expect(ids).toEqual(f.agenda);
+    // The ledger follows the window (TT-47): it re-asks after the window's days change, so wait for that page.
+    await expect.poll(() => page.getByTestId(/^pt-tl-ledger-row-/).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id)))
+      .toEqual(f.agenda);
     const vote = f.vote_periods[0];
     await page.getByTestId(`pt-tl-ledger-row-${vote}`).click();
     await expect(page.getByTestId(`pt-tl-mark-${vote}`)).toHaveAttribute("aria-pressed", "true");
