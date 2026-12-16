@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Suspense } from "react";
 import { CoinTable } from "@/components/pair-trading/coins/CoinTable";
 import { UniverseProvider } from "@/components/pair-trading/coins/UniverseProvider";
@@ -20,6 +20,7 @@ vi.mock("@/lib/api/pair-trading/universe", () => ({
   fetchSection: vi.fn(),
   fetchUniverse: vi.fn(),
 }));
+vi.mock("@/lib/api/pair-trading/screen", () => ({ fetchScreen: () => new Promise(() => undefined) }));
 
 function renderWith(fetchData: () => Promise<UniverseResponse>) {
   return render(
@@ -216,19 +217,23 @@ describe("CoinTable", () => {
     expect(nav.replace).toHaveBeenLastCalledWith("/pair-trading?short=SHIB", { scroll: false });
   });
 
-  it("opens the identity drawer from a row", async () => {
+  it("a coin name opens the drawer through pt_coin; the drawer shows the identity rows (Bundle B D-B-1)", async () => {
     renderWith(() => Promise.resolve(universeResponse()));
     fireEvent.click(await screen.findByTestId("pt-detail-POL"));
-    const drawer = await screen.findByTestId("pt-coin-detail-markets");
+    expect(nav.replace).toHaveBeenLastCalledWith("/pair-trading?pt_coin=POL", { scroll: false });
+    cleanup();
+    nav.query = "pt_coin=POL";
+    renderWith(() => Promise.resolve(universeResponse()));
+    const drawer = await screen.findByTestId("pt-coin-detail-markets", {}, { timeout: 3000 });
     expect(drawer.textContent).toContain("POLUSDT");
     expect(screen.getByTestId("pt-coin-detail-lineage").textContent).toContain("Renamed from MATIC on 2024-09-10");
   });
 
   it("rendered copy contains no forbidden word", async () => {
-    const { container } = renderWith(() => Promise.resolve(universeResponse()));
-    fireEvent.click(await screen.findByTestId("pt-detail-POL"));
-    await screen.findByTestId("pt-coin-detail-markets");
-    expect(forbiddenIn(container)).toEqual([]);
+    nav.query = "pt_coin=POL";
+    renderWith(() => Promise.resolve(universeResponse()));
+    await screen.findByTestId("pt-coin-detail-markets", {}, { timeout: 3000 });
+    expect(forbiddenIn(document.body)).toEqual([]);
   });
 
   it("the copy check goes red on a planted word and ignores data-source-text", () => {

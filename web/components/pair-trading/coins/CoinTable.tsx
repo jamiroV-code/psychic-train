@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { CoinDetail } from "@/components/pair-trading/coin/CoinDetail";
+import { CoinDrawerHost, useCoinDrawer } from "@/components/pair-trading/coin/CoinDrawer";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { useScreen } from "@/components/pair-trading/screen/ScreenProvider";
 import { ColumnGroupChips, useColumnGroup } from "@/components/pair-trading/screen/ColumnGroupChips";
@@ -107,7 +107,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
   const { data, error, failedAt, loading, symbols, reload } = useUniverse();
   const { selection, update } = usePairSelection(symbols);
   const [group, setGroup] = useColumnGroup();
-  const [detail, setDetail] = useState<string | null>(null);
+  const drawer = useCoinDrawer();
   const screenState = useScreen();
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
@@ -211,7 +211,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
         <span data-testid="pt-total">{data.count}</span>
       </p>
       <Coverage data={data} />
-      {detail && <CoinDetail symbol={detail} onClose={() => setDetail(null)} />}
+      <CoinDrawerHost />
       {screenState && (
         <p data-testid="pt-list-order" className="pt-meta">
           {sort ? `sorted by ${sortCol?.label ?? sort.key} (${sort.dir === "asc" ? "low to high" : "high to low"}); ${noValue} rows without a value last` : "universe order"} · click a header to sort
@@ -276,7 +276,8 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
                   onMouseEnter={() => setHover(c.symbol)} onMouseLeave={() => setHover(null)}
                   onFocus={() => setHover(c.symbol)}>
                 <td className={`pt-pin pt-pin--coin ${legEdgeClass(leg)}`.trim()}>
-                  <button type="button" onClick={() => setDetail(c.symbol)} data-testid={`pt-detail-${c.symbol}`}
+                  <button type="button" onClick={() => drawer.open(c.symbol)} data-testid={`pt-detail-${c.symbol}`}
+                    data-pt-coin-opener={c.symbol} aria-haspopup="dialog"
                     className="pt-symbol"
                     title={c.name.value ? `${c.name.value}${unavailableSince(c.name) ? ` (${unavailableSince(c.name)})` : ""}` : undefined}>
                     {c.symbol}

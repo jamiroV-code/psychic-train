@@ -140,4 +140,24 @@ describe("EvidenceBlock", () => {
     expect(fetchEvidence).toHaveBeenCalledTimes(2);
     expect(screen.queryByTestId("pt-evidence-error")).toBeNull();
   });
+
+  it("treasury holders: the first 10 as served, then 'Show all n' with the right n (UI-67)", async () => {
+    const entries = Array.from({ length: 12 }, (_, i) => ({ name: `Holder ${i + 1}`, symbol: null, country: null,
+      total_holdings: 100 - i, total_entry_value_usd: null, percentage_of_total_supply: null }));
+    mount(evidence({ treasury: [holding({ entries })] }));
+    const block = await screen.findByTestId("pt-evidence-treasury-companies");
+    const names = () => [...block.querySelectorAll("tbody tr td:first-child")].map((td) => td.textContent);
+    expect(names()).toEqual(entries.slice(0, 10).map((e) => e.name));
+    const all = screen.getByTestId("pt-evidence-treasury-all-companies");
+    expect(all.textContent).toBe("Show all 12");
+    fireEvent.click(all);
+    expect(names()).toEqual(entries.map((e) => e.name));
+    expect(screen.queryByTestId("pt-evidence-treasury-all-companies")).toBeNull();
+  });
+
+  it("ten or fewer holders show no 'Show all'", async () => {
+    mount(evidence());
+    await screen.findByTestId("pt-evidence-treasury-companies");
+    expect(screen.queryByTestId("pt-evidence-treasury-all-companies")).toBeNull();
+  });
 });

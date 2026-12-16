@@ -34,6 +34,7 @@ const FORBIDDEN_WORDS = [
 async function openDrawer(page: Page, symbol: string) {
   await page.goto("/pair-trading");
   await page.getByTestId(`pt-detail-${symbol}`).click();
+  await page.getByTestId("pt-coin-drawer-supply").locator("summary").click();   // Bundle B: a drawer disclosure
   await expect(page.getByTestId("pt-supply-block")).toBeVisible();
   await expect(page.getByTestId("pt-supply-curation")).toBeVisible();
 }

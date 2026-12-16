@@ -395,35 +395,62 @@
   color: var(--ink-1);
 }
 
-/* Identity drawer. */
-.pt-drawer {
-  margin: var(--sp-3) 0;
-  padding: var(--sp-3) var(--sp-4);
-  background: var(--sh-1);
-  border: 1px solid var(--sh-rule);
-  border-left: 3px solid var(--accent);
-  border-radius: var(--radius-md);
+/* Coin drawer (UI spec 7.6; Bundle B D-B-1; UI-64): no part wider than the drawer, so the page never scrolls sideways. */
+.pt-coin-drawer {
   font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
-.pt-drawer__head {
+.pt-coin-drawer svg,
+.pt-coin-drawer table {
+  max-width: 100%;
+}
+.pt-coin-drawer .pt-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.pt-coin-drawer__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
+  gap: var(--sp-2);
   margin-bottom: var(--sp-2);
 }
-.pt-drawer__head strong {
-  font-size: var(--fs-md);
-  color: var(--ink-1);
-}
-.pt-drawer h4 {
-  margin: var(--sp-3) 0 var(--sp-1);
+.pt-coin-drawer h4 {
+  margin: var(--sp-2) 0 var(--sp-1);
   font-size: var(--fs-md);
   font-weight: 600;
 }
-.pt-drawer ul {
+.pt-drawer-part {
+  border-top: 1px solid var(--sh-rule-soft);
+  padding: var(--sp-1) 0;
+}
+.pt-drawer-part > summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 24px;
+}
+.pt-drawer-list {
   margin: var(--sp-1) 0;
   padding-left: var(--sp-4);
+}
+.pt-dl {
+  display: grid;
+  grid-template-columns: minmax(7em, max-content) minmax(0, 1fr);
+  gap: 2px var(--sp-2);
+  margin: var(--sp-2) 0;
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px dashed var(--sh-rule-soft);
+}
+.pt-dl dt {
+  color: var(--ink-2);
+}
+.pt-dl dd {
+  margin: 0;
+  min-width: 0;
+}
+.pt-copy {
+  font-size: var(--fs-xs);
 }
 .pt-spark {
   width: fit-content;

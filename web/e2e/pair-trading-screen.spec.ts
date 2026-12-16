@@ -105,10 +105,57 @@ test.describe("/pair-trading", () => {
   test("the identity drawer shows evidence and lineage", async ({ page }) => {
     await page.goto("/pair-trading");
     await page.getByTestId("pt-detail-POL").click();
+    await page.getByTestId("pt-coin-drawer-identity").locator("summary").click();  // Bundle B: a drawer disclosure
     await expect(page.getByTestId("pt-coin-detail-markets")).toContainText("POLUSDT");
-    await expect(page.getByTestId("pt-coin-detail-markets")).toContainText("venue-announcement");
+    await expect(page.getByTestId("pt-coin-detail-markets")).toContainText("venue announcement");
     await expect(page.getByTestId("pt-coin-detail-lineage")).toContainText("Renamed from MATIC");
   });
+
+  test("the coin drawer opens and closes without losing scroll or sort; focus returns (UI-19)", async ({ page }) => {
+    await page.goto("/pair-trading");
+    await page.getByTestId("pt-sort-since").click();
+    await expect(page.getByTestId("pt-list-order")).toContainText("sorted by");
+    const order = () => page.getByTestId("pt-coin-table").locator("tbody tr")
+      .evaluateAll((rows) => rows.map((r) => (r as HTMLElement).dataset.ptSymbol));
+    const before = await order();
+    const opener = page.getByTestId("pt-detail-POL");
+    await opener.scrollIntoViewIfNeeded();
+    const y = await page.evaluate(() => window.scrollY);
+    await opener.click();
+    await expect(page.getByTestId("pt-coin-drawer")).toBeVisible();
+    await expect(page).toHaveURL(/pt_coin=POL/);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("pt-coin-drawer")).toHaveCount(0);
+    await expect(page).not.toHaveURL(/pt_coin=/);
+    await expect(opener).toBeFocused();
+    expect(await order()).toEqual(before);
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - y)).toBeLessThanOrEqual(2);
+  });
+
+  test("under 768 px the drawer is a bottom sheet with no sideways page scroll; at 1440 x 900 its closed content fits 1.5 viewports (UI-19, UI-64)",
+    async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto("/pair-trading?pt_coin=POL");
+      const sheet = page.getByTestId("pt-coin-drawer");
+      await expect(sheet).toBeVisible();
+      await page.getByTestId("pt-coin-drawer-identity").locator("summary").click();
+      await expect(page.getByTestId("pt-coin-detail-markets")).toBeVisible();
+      const box = (await sheet.boundingBox())!;
+      expect(box.y + box.height).toBeGreaterThanOrEqual(811);                     // anchored to the bottom
+      expect(box.height).toBeLessThanOrEqual(812 * 0.85 + 1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+      const wide = await sheet.evaluate((el) => [...el.querySelectorAll("*")]
+        .filter((n) => n.getBoundingClientRect().right > el.getBoundingClientRect().right + 1).length);
+      expect(wide).toBe(0);
+      const links = page.getByTestId("pt-coin-detail-markets").getByRole("link");
+      for (const t of await links.allTextContents()) expect(t).not.toMatch(/https?:\/\//);   // named, never raw
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto("/pair-trading?pt_coin=POL");
+      const body = page.getByTestId("pt-coin-drawer-body");
+      await expect(body).toBeVisible();
+      expect((await body.boundingBox())!.height).toBeLessThanOrEqual(900 * 1.5);
+      expect((await sheet.boundingBox())!.width).toBeLessThanOrEqual(420);
+    });
 
   test("the status panel lists each source with a state", async ({ page }) => {
     const f = facts();
@@ -329,6 +376,7 @@ test.describe("/pair-trading Screen (Phase 03)", () => {
       await expect.poll(async () => JSON.parse((await page.getByTestId("pt-cm-scatter")
         .getAttribute("data-dots")) ?? "[]").find((d: { symbol: string }) => d.symbol === "TRX")?.kind).toBe("long");
       await page.getByTestId("pt-detail-TRX").click();
+      await page.getByTestId("pt-coin-drawer-comove").locator("summary").click();   // Bundle B: a drawer disclosure
       await expect(page.getByTestId("pt-cm-grid")).toBeVisible();
       await expect(page.getByTestId("pt-cm-sparkline")).toBeVisible();
       await expect(page.getByTestId("pt-cm-change")).toContainText("Change vs 90d");

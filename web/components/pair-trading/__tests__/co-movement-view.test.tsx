@@ -51,6 +51,12 @@ function data(extra: Partial<CoMoveResponse> = {}) {
   ], extra);
 }
 
+/** Open a coin-drawer part (a closed disclosure when the drawer opens; Bundle B D-B-1). */
+function openPart(d: HTMLElement) {
+  (d as HTMLDetailsElement).open = true;
+  fireEvent(d, new Event("toggle"));
+}
+
 const emptyScreen = (): Promise<ScreenResponse> => new Promise(() => undefined);
 
 function renderPage(fetchCm: (q: CoMoveQuery) => Promise<CoMoveResponse>) {
@@ -216,8 +222,9 @@ describe("co-movement columns, tab and drawer", () => {
   });
 
   it("the drawer shows the 3 x 3 grid, the sparkline with its break and the change vs 90d", async () => {
+    nav.query = "pt_cols=2&pt_coin=SHIB";                                 // Bundle B D-B-1: the coin drawer
     renderPage(() => Promise.resolve(data()));
-    fireEvent.click(await screen.findByTestId("pt-detail-SHIB"));
+    openPart(await screen.findByTestId("pt-coin-drawer-comove"));
     expect((await screen.findByTestId("pt-cm-cell-1h-30d")).textContent).toBe("0.80 (0.75–0.85)");
     expect(screen.getByTestId("pt-cm-used-1h-30d").textContent).toBe("700/720");
     expect(screen.getByTestId("pt-cm-cell-1d-7d").textContent).toBe("not covered, not shown: daily returns over 7 days");
@@ -246,11 +253,12 @@ describe("co-movement columns, tab and drawer", () => {
   });
 
   it("rendered copy has no forbidden or co-movement word", async () => {
-    nav.query = "chart=co-movement";
-    const { container } = renderPage(() => Promise.resolve(data()));
+    nav.query = "chart=co-movement&pt_coin=SHIB";
+    renderPage(() => Promise.resolve(data()));
     await screen.findByTestId("pt-cm-caption");
-    fireEvent.click(screen.getByTestId("pt-detail-SHIB"));
+    openPart(await screen.findByTestId("pt-coin-drawer-comove"));
     await screen.findByTestId("pt-cm-grid");
+    const container = document.body;                                       // the drawer sits in a portal
     expect(forbiddenIn(container)).toEqual([]);
     const text = (container.textContent ?? "").toLowerCase().replace("past data only; not a forecast.", "");
     expect(COMOVE_WORDS.filter((w) => text.includes(w))).toEqual([]);

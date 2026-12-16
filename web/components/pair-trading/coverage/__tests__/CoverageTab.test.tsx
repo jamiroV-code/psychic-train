@@ -9,6 +9,11 @@ import type { CoinIntervalBars, CoverageResponse } from "@/lib/types/pair-tradin
 
 const api = vi.hoisted(() => ({ collection: vi.fn() }));
 vi.mock("@/lib/api/pair-trading/collection", () => ({ fetchCollection: api.collection }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(""),
+  usePathname: () => "/pair-trading",
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+}));
 
 function iv(interval: CoinIntervalBars["interval"], over: Partial<CoinIntervalBars> = {}): CoinIntervalBars {
   const days = { "1m": 31, "15m": 90, "1h": 730, "1d": null }[interval];
@@ -76,8 +81,9 @@ describe("CoverageTab", () => {
     render(<CoverageTab fetchData={() => Promise.resolve(answer())} />);
     await screen.findByTestId("pt-coverage-table");
     const tab = screen.getByTestId("pt-coverage");
-    // the one disclosure summary ("Collection") opens telemetry; nothing else is a control
-    expect(within(tab).queryAllByRole("button").map((b) => b.textContent)).toEqual([]);
+    // the one disclosure summary ("Collection") opens telemetry; the coin names open the coin drawer; nothing else
+    expect(within(tab).queryAllByRole("button").filter((b) => !b.hasAttribute("data-pt-coin-opener"))
+      .map((b) => b.textContent)).toEqual([]);
     expect(tab.textContent).not.toMatch(/retry|re-run|collect now|restart/i);
     expect(screen.getByTestId("pt-cov-system-link")).toHaveAttribute("href", "/system");
   });
