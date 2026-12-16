@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { ChartStatus } from "@/components/chart/ChartStatus";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { HeadlinesPanel } from "@/components/pair-trading/headlines/HeadlinesLane";
 import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
@@ -86,7 +87,11 @@ export function SupplyTab({ data }: { data: EvidenceResponse }) {
   const day = data.generated_at.slice(0, 10);
   return (
     <div className="pt-ev-supply" data-testid="pt-ev-supply">
-      <p className="pt-meta" data-testid="pt-ev-supply-price-date">Supply in US dollars: {priceDateLabel(day)}.</p>
+      <div className="pt-chart-head">
+        <p className="pt-meta" data-testid="pt-ev-supply-price-date">Supply in US dollars: {priceDateLabel(day)}.</p>
+        <ChartStatus health={data.chart_health} source={`Pair Trading supply evidence, ${priceDateLabel(day)}`}
+                     asOf={data.generated_at} testId="pt-ev-supply-status" />
+      </div>
       {data.legs.map((l) => <SupplyLeg key={l.side} leg={l} />)}
     </div>
   );

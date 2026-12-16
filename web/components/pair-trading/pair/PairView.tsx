@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
-import { ActivityTable } from "@/components/pair-trading/pair/ActivityTable";
+import { ActivityCards } from "@/components/pair-trading/pair/ActivityCards";
 import { CanvasWidthPresets, useCanvasWidth } from "@/components/pair-trading/pair/CanvasWidth";
 import { ContextBlock } from "@/components/pair-trading/pair/ContextBlock";
 import { EvidenceColumn, type EvidenceColumnProps } from "@/components/pair-trading/pair/EvidenceColumn";
@@ -268,7 +268,7 @@ export function PairView({ fetchers = REAL, canvasFoot = null }: { fetchers?: Pa
           </>}
           activity={<>
             <LoadState s={activity} what="Trading activity" testId="pt-activity-error" />
-            {activity.data && <ActivityTable data={activity.data} />}
+            {activity.data && <ActivityCards data={activity.data} />}
           </>} />
       </div>
       </div>

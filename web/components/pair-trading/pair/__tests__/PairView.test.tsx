@@ -118,7 +118,7 @@ describe("PairView branches", () => {
     const { container } = renderView();
     await screen.findByTestId("pt-context");
     expect(screen.getByTestId("pt-ev-tab-context")).toHaveAttribute("aria-selected", "true");
-    expect(screen.queryByTestId("pt-activity")).toBeNull();                       // its own tab
+    expect(screen.queryByTestId("pt-activity-cards")).toBeNull();                 // its own tab
     expect(screen.getByTestId("pt-pair-header").textContent).toContain("Anchor This month");
     expect(screen.getByTestId("pt-ratio-chart-host")).toBeTruthy();
     expect(screen.getByTestId("pt-ratio-inset-host")).toBeTruthy();
@@ -182,7 +182,7 @@ describe("PairView branches", () => {
     const note = await screen.findByTestId("pt-activity-error");
     expect(activity).toHaveBeenCalledTimes(1);
     fireEvent.click(note.querySelector("button")!);
-    await screen.findByTestId("pt-activity");
+    await screen.findByTestId("pt-activity-cards");
     expect(activity).toHaveBeenCalledTimes(2);
     expect(screen.queryByTestId("pt-activity-error")).toBeNull();
   });

@@ -192,3 +192,48 @@
 .pt-q4-slot {
   min-width: 0;
 }
+/* Activity cards (UI-65): one card per venue row, a via-CoinGecko card indented under its exchange card. */
+.pt-activity-cards {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.pt-activity-card {
+  border: 1px solid var(--sh-rule);
+  border-radius: var(--radius-sm);
+  padding: var(--sp-2);
+  background: var(--sh-0);
+  min-width: 0;
+}
+.pt-activity-card--sub {
+  margin-left: var(--sp-4);
+}
+.pt-activity-card h5 {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-sm);
+}
+.pt-activity-card .pt-dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2px var(--sp-2);
+  margin: 0;
+  font-size: var(--fs-xs);
+}
+.pt-activity-card dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* The full table in the drawer: a labelled, focusable scroll region with a sticky Venue column. */
+.pt-scroll-region {
+  overflow: auto;
+  max-width: 100%;
+}
+.pt-scroll-region:focus-visible {
+  outline: 2px solid var(--focus);
+}
+.pt-scroll-region .pt-pair-table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--sh-1);
+}
