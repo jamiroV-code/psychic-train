@@ -73,24 +73,11 @@ def test_approved_row_fetches_monthly_then_daily_and_excludes_from_clean_rows(
     def handler(req: httpx.Request) -> httpx.Response:
         url = str(req.url)
         seen.append(url)
-        if "/monthly/metrics/1000PEPEUSDT/1000PEPEUSDT-metrics-2026-11.zip" in url:
-            body = _metrics_zip(
-                "1000PEPEUSDT-metrics-2026-11.csv",
-                "1000PEPEUSDT",
-                [date(2026, 11, 29), date(2026, 11, 30)],
-                oi="2000.0",
-                oi_val="9000000.0",
-            )
-            return httpx.Response(200, content=body)
-        if "/daily/metrics/1000PEPEUSDT/1000PEPEUSDT-metrics-2026-12-01.zip" in url:
-            body = _metrics_zip(
-                "1000PEPEUSDT-metrics-2026-12-01.csv",
-                "1000PEPEUSDT",
-                [date(2026, 12, 1)],
-                oi="2100.0",
-                oi_val="9500000.0",
-            )
-            return httpx.Response(200, content=body)
+        for d in (date(2026, 11, 29), date(2026, 11, 30), date(2026, 12, 1)):
+            tok = f"1000PEPEUSDT-metrics-{d.isoformat()}"
+            if f"/daily/metrics/1000PEPEUSDT/{tok}.zip" in url:
+                body = _metrics_zip(f"{tok}.csv", "1000PEPEUSDT", [d], oi="2000.0", oi_val="9000000.0")
+                return httpx.Response(200, content=body)
         return httpx.Response(404)
 
     clock = FakeClock(datetime(2026, 12, 4, 1, 0, tzinfo=timezone.utc).timestamp())
@@ -109,12 +96,11 @@ def test_approved_row_fetches_monthly_then_daily_and_excludes_from_clean_rows(
 
     assert res.stopped == "none"
     assert res.total_written == 3
-    assert any("/monthly/metrics/1000PEPEUSDT/1000PEPEUSDT-metrics-2026-11.zip" in u for u in seen)
+    # R-1: Binance Vision has no monthly metrics archives; crossing a month boundary uses daily only.
+    assert not any("/monthly/" in u for u in seen)
+    assert any("/daily/metrics/1000PEPEUSDT/1000PEPEUSDT-metrics-2026-11-29.zip" in u for u in seen)
+    assert any("/daily/metrics/1000PEPEUSDT/1000PEPEUSDT-metrics-2026-11-30.zip" in u for u in seen)
     assert any("/daily/metrics/1000PEPEUSDT/1000PEPEUSDT-metrics-2026-12-01.zip" in u for u in seen)
-    # Monthly comes before daily.
-    monthly_idx = [i for i, u in enumerate(seen) if "/monthly/" in u]
-    daily_idx = [i for i, u in enumerate(seen) if "/daily/" in u]
-    assert max(monthly_idx) < min(daily_idx)
 
     rows = web_evidence.read_rows("perp_oi_binance", "PEPE")
     assert set(rows) == {date(2026, 11, 29), date(2026, 11, 30), date(2026, 12, 1)}
@@ -414,35 +400,40 @@ def test_s5_35_planned_requests_wait_once_with_zero_budget_refusals(
 def test_s5_rerun_after_full_fill_and_known_404_makes_zero_requests(
     isolated_cache, tmp_path, monkeypatch
 ):
+    import json
     from api.data.attention import oi_archive
 
     approve_rows(tmp_path, monkeypatch, ["binance-vision-archive"])
-    today = date(2026, 12, 5)
+    today = date(2026, 12, 16)
+    # Seed a legacy monthly entry in _oi_archive_404.json to verify it is ignored.
+    p404 = oi_archive._known_404_path()
+    p404.parent.mkdir(parents=True, exist_ok=True)
+    p404.write_text(json.dumps({"BTCUSDT": ["2026-11"]}), encoding="utf-8")
+
+    # Days: 12-06 (old, >7d before 12-16 -> 404 cached), 12-07..12-13 (200), 12-14 (recent, <=7d -> 404 NOT cached).
     seen: list[str] = []
 
     def handler(req: httpx.Request) -> httpx.Response:
         url = str(req.url)
         seen.append(url)
-        if "2026-12-01" in url:
-            return httpx.Response(
-                200,
-                content=_metrics_zip("BTCUSDT-metrics-2026-12-01.csv", "BTCUSDT", [date(2026, 12, 1)]),
-            )
-        if "2026-12-02" in url:
-            return httpx.Response(
-                200,
-                content=_metrics_zip("BTCUSDT-metrics-2026-12-02.csv", "BTCUSDT", [date(2026, 12, 2)]),
-            )
-        # 2026-12-03 returns 404 -> recorded as known-404.
+        if "2026-12-06" in url or "2026-12-14" in url:
+            return httpx.Response(404)
+        for day_num in range(7, 14):
+            tok = f"BTCUSDT-metrics-2026-12-{day_num:02d}"
+            if tok in url:
+                return httpx.Response(
+                    200,
+                    content=_metrics_zip(f"{tok}.csv", "BTCUSDT", [date(2026, 12, day_num)]),
+                )
         return httpx.Response(404)
 
-    clock = FakeClock(datetime(2026, 12, 5, 1, 0, tzinfo=timezone.utc).timestamp())
+    clock = FakeClock(datetime(2026, 12, 16, 1, 0, tzinfo=timezone.utc).timestamp())
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         r1 = oi_archive.backfill(
             ["BTC"],
             today=today,
             now=clock.utc(),
-            days=4,
+            days=10,
             client=client,
             universe_counts={"BTC": 1},
             listed_markets=["BTCUSDT"],
@@ -450,17 +441,18 @@ def test_s5_rerun_after_full_fill_and_known_404_makes_zero_requests(
             sleep=clock.sleep,
         )
     assert r1.stopped == "none"
-    assert r1.total_written == 2
-    assert len(seen) == 3  # 12-01, 12-02 (written) and 12-03 (404)
+    assert r1.total_written == 7
+    assert len(seen) == 9  # 12-06..12-14
 
-    # Re-run makes ZERO requests: 12-01 and 12-02 are already stored, 12-03 is known-404.
+    # Re-run: 12-06 (old 404) is cached & skipped, 12-07..12-13 are stored & skipped,
+    # ONLY 12-14 (recent 404 within 7 days of today) is retried!
     seen.clear()
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         r2 = oi_archive.backfill(
             ["BTC"],
             today=today,
             now=clock.utc(),
-            days=4,
+            days=10,
             client=client,
             universe_counts={"BTC": 1},
             listed_markets=["BTCUSDT"],
@@ -468,5 +460,28 @@ def test_s5_rerun_after_full_fill_and_known_404_makes_zero_requests(
             sleep=clock.sleep,
         )
     assert r2.stopped == "none"
-    assert r2.total_planned == 0
+    assert len(seen) == 1
+    assert "2026-12-14" in seen[0]
+
+    # Once 12-14 is filled too, a third run makes ZERO requests.
+    web_evidence.commit_point(
+        "perp_oi_binance", "BTC", date(2026, 12, 14), 5_000_000.0,
+        now=clock.utc(), method="binance-metrics-archive", backfilled=True,
+        provider="binance-vision", extra={"base_oi": 100.0, "scale": 1}, positive=True,
+    )
+    seen.clear()
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        r3 = oi_archive.backfill(
+            ["BTC"],
+            today=today,
+            now=clock.utc(),
+            days=10,
+            client=client,
+            universe_counts={"BTC": 1},
+            listed_markets=["BTCUSDT"],
+            clock=clock,
+            sleep=clock.sleep,
+        )
+    assert r3.stopped == "none"
+    assert r3.total_planned == 0
     assert seen == []
