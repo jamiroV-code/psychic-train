@@ -188,15 +188,10 @@ export function PairView({ fetchers = REAL, canvasFoot = null }: { fetchers?: Pa
             onClick={anchorHere}>Anchor here</button>
           {keys.tlAnchor && <button type="button" data-testid="pt-anchor-reset" onClick={() => keys.setAnchor(null)}>default</button>}
         </span>
-        <CanvasWidthPresets value={width} onPick={setWidth} />
         <AsofNotApplied />
       </div>
       <LoadState s={pair} what="The pair" testId="pt-pair-error" />
-      {d && (
-        <p className="pt-meta" data-testid="pt-pair-header">
-          {headerLine(d.anchor_resolved, d.legs.long, d.legs.short, d.sources)}
-        </p>
-      )}
+      {/* The first chart starts right under the controls (UI-59): the anchor line and the width presets sit under it. */}
       <div className="pt-workbench" ref={bench} data-testid="pt-workbench" data-full={width === "full" || undefined}>
       <div className="pt-workbench__canvas" id="pt-canvas" data-testid="pt-canvas" data-mode={keys.canvas}>
       {keys.canvas === "spread-z" && <SpreadCanvas query={spreadQuery} now={now} fetchContext={fetchers.spread} />}
@@ -233,6 +228,12 @@ export function PairView({ fetchers = REAL, canvasFoot = null }: { fetchers?: Pa
               {d.legs.short.symbol} {d.short_change.value !== null ? fmtSignedPctDigits(d.short_change.value, 1) : "no value"}
             </p>
           </section>}
+          <div className="pt-canvas-meta">
+            <p className="pt-meta" data-testid="pt-pair-header">
+              {headerLine(d.anchor_resolved, d.legs.long, d.legs.short, d.sources)}
+            </p>
+            <CanvasWidthPresets value={width} onPick={setWidth} />
+          </div>
           <SinceAnchorBox data={d} />
         </>
       )}
