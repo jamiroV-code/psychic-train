@@ -440,6 +440,15 @@ All new P1c tests call `deny_network(` and use `httpx.MockTransport` + `FakeCloc
 - **OI Archive Backfill:** `api/tests/data/attention/test_oi_archive_parse.py` (pure parser, `PURE_MODULES`), `api/tests/data/attention/test_oi_archive.py` (`backfilled=True`, `registry.clean_rows` exclusion, 404/418/429, `read_archive` caps), `api/tests/scripts/test_backfill_oi_archive.py` (`--dry-run`, fixed tokens, exit codes).
 - **DefiLlama DEX Volume Context (`dex_volume_ctx`):** `api/tests/data/attention/test_defillama_dex.py`, `api/tests/data/test_spot_volume_refresh_p1c.py` (real `refresh_once` wiring), `api/tests/analytics/attention/test_sources_p1c.py` (helper row), `api/tests/tooling_guards/test_p1c_guards.py` (honest UA, no `first_seen`, no perp transport/cache, no `CACHE_ROOT`, no raw `os.replace(`/`.to_parquet(`).
 
+## Zero-cost narrative pipeline P2 tests (16-12-26)
+
+All new P2 tests call `deny_network(` and use `httpx.MockTransport` + `FakeClock` + fake env key values:
+- **WP0 Registration & Stream Keys:** `api/tests/data/attention/test_p2_registration.py` (4 pending `sources.json` rows, 4 `budget_shares.json` rows, `StoreSpec`s, disabled `DatasetSpec`s, `social_gate`, panel helper rows), `api/tests/deploy/test_stream_keys_shape.py` (`deploy/set-stream-keys.ps1`, `Import-StreamKeys` caller isolation, banned guard words).
+- **WP1 GitHub Dev:** `api/tests/data/attention/test_github_dev.py` (`gh_parse.py` in `PURE_MODULES`, human filter, 28d window, 401/403 halt, fork skip, partial-page refusal, first-run backfill).
+- **WP2 YouTube & Farcaster:** `api/tests/data/attention/test_p2_voices.py` (`youtube_channels.json` / `farcaster_channels.json` overlays & empty seeds, `yt_parse.py` / `fc_parse.py` in `PURE_MODULES`, quota cap <= 2000, no `search.list`, 402/403 `skipped plan`, salted `fid` hash).
+- **WP3 TikTok Monid:** `api/tests/data/attention/test_tiktok_rotated.py` (`monid_parse.py` in `PURE_MODULES`, strict shape validation, deterministic rotation, `window_end_utc`, salted creator hashes, non-slot days missing).
+- **WP4 Runners, Launcher & Guards:** `api/tests/scripts/test_refresh_attention_p2.py` (through `refresh_attention.main`), `api/tests/deploy/test_attention_voices_deploy_shape.py` (6-step voices launcher), `api/tests/tooling_guards/test_p2_guards.py`.
+
 ## Update Triggers
 
 Update this file when:

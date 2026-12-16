@@ -244,7 +244,7 @@ CREDENTIAL_WORDS = ("authorization", "bearer", "credential", "securestring", "pa
 
 def _securestring_allowed(path: Path) -> bool:
     return path.name in ("set-lse-key.ps1", "set-telegram-key.ps1", "set-llm-keys.ps1", "set-attention-keys.ps1",
-                         "_common.ps1")
+                         "set-stream-keys.ps1", "_common.ps1")
 
 
 X_TOKEN_ENV_ALLOWED = ("_common.ps1", "set-attention-keys.ps1", "run-attention-refresh.ps1")
@@ -354,6 +354,7 @@ def test_no_credentials_or_literal_remote_hosts_in_deploy_scripts():
             rest = rest.replace(_function_body(path.read_text(encoding="utf-8"), "Import-TelegramConfig"), "")
             rest = rest.replace(_function_body(path.read_text(encoding="utf-8"), "Import-LlmKeys"), "")
             rest = rest.replace(_function_body(path.read_text(encoding="utf-8"), "Import-AttentionKeys"), "")
+            rest = rest.replace(_function_body(path.read_text(encoding="utf-8"), "Import-StreamKeys"), "")
             assert "securestring" not in rest.lower(), "_common.ps1 uses securestring outside DPAPI import helpers"
         for m in re.finditer(r"https?://", code):
             assert code[m.end():m.end() + 1] == "$", f"{path.name}: URL must take a variable host: {code[m.start():m.end() + 20]!r}"
