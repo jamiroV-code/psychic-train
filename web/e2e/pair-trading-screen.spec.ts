@@ -113,8 +113,9 @@ test.describe("/pair-trading", () => {
 
   test("the coin drawer opens and closes without losing scroll or sort; focus returns (UI-19)", async ({ page }) => {
     await page.goto("/pair-trading");
+    await expect(page.getByTestId("pt-since-TRX")).toBeVisible();   // the screen has loaded: the sort has values
     await page.getByTestId("pt-sort-since").click();
-    await expect(page.getByTestId("pt-list-order")).toContainText("sorted by");
+    await expect(page.getByTestId("pt-list-order")).toContainText("sorted by Since anchor");
     const order = () => page.getByTestId("pt-coin-table").locator("tbody tr")
       .evaluateAll((rows) => rows.map((r) => (r as HTMLElement).dataset.ptSymbol));
     const before = await order();

@@ -150,8 +150,10 @@ test.describe("Timetable v2 Slice 3: look and interaction (Bundle B)", () => {
   const presets = (page: Page) => page.getByRole("group", { name: "Window presets" });
 
   test("key map: ] moves in time, Shift+A anchors, Escape closes the inspector then leaves to the deck (TT-35)", async ({ page }) => {
+    test.setTimeout(90_000);                                   // a cold dev server can take over 30 s to draw the marks
     await open(page);
     const first = page.locator('.pt-tl-marks [tabindex="0"]');
+    await expect(first).toBeVisible({ timeout: 60_000 });
     await first.focus();
     const startKey = await page.locator(":focus").getAttribute("data-testid");
     await page.keyboard.press("]");
