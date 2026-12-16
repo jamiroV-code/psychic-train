@@ -233,6 +233,19 @@ class EmissionSegment(BaseModel):
     prov: Provenance
 
 
+class PlannedLine(BaseModel):
+    """A future scheduled item of a pinned leg (frozen 3.9, TT-45): an unlock at its date or a governance vote at its
+    end. The server sends every one in the range; the view draws at most 8 (D-C-4). Never a countdown."""
+    id: str                            # the event id, as in the stubs
+    kind: Literal["unlock", "governance-vote"]
+    coin_id: str
+    symbol: str | None
+    side: Literal["long", "short"]
+    at: str                            # ISO instant: the unlock's start, the vote's end
+    prec: DatePrecision
+    source_id: str
+
+
 class TimelineResponseV2(BaseModel):
     """`GET /timeline?v=2` (frozen 7.1): columnar stubs over the full query range from one immutable snapshot."""
     range: TimelineRange
@@ -259,6 +272,7 @@ class TimelineResponseV2(BaseModel):
     # request, frozen Q8): L2 and L3 draw the `headlines_not_retained` band from the range start to here (D-B-4, TT-72).
     headlines_retained_from: str
     emission_segments: list[EmissionSegment]   # coins in scope; only when `unlock` is asked for (TT-43)
+    planned: list[PlannedLine]                 # the pinned legs' future scheduled items, date order (TT-45)
 
 
 class EventRevision(BaseModel):

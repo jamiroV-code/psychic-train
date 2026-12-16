@@ -19,7 +19,7 @@ from api.analytics.chart_health import chart_health_for_status
 from api.analytics.pair_trading import governance, headlines, timeline_select, timeline_supply
 from api.analytics.pair_trading import timeline as v1
 from api.analytics.pair_trading.screen import narrative_filter
-from api.analytics.pair_trading.timeline_index import INT64_MAX, KINDS, PRECS, IndexSnapshot, StatusOverlay
+from api.analytics.pair_trading.timeline_index import INT64_MAX, KINDS, PRECS, IndexSnapshot, StatusOverlay, iso_ms
 from api.data.pair_trading import headline_store, sources
 from api.models.pair_trading.headlines import CoverageGap, LaneCoverage
 from api.models.pair_trading.timeline import EVENT_KINDS, FAMILY_KINDS, LANE_KINDS, KindCoverage, STUB_FLAGS
@@ -145,6 +145,33 @@ def emission(snap: IndexSnapshot, p: ViewParams, sc: Scope, now: datetime) -> li
     coins = [c for c in sc.ids if c in per]
     return timeline_supply.emission_segments({c: per[c][1] for c in coins}, {c: per[c][0] for c in coins},
                                              p.start, p.end)
+
+
+_PLANNED = {"unlock": v1.supply.CURATED, "governance-vote": governance.SOURCE_ID}
+
+
+def planned(snap: IndexSnapshot, p: ViewParams, sc: Scope, now: datetime) -> list[dict]:
+    """`planned` (frozen 3.9, TT-45, D-C-4): the pinned legs' unlocks and governance vote ends after the present
+    (`asof`, else now), known at `asof`, inside the range, in date order (ties by id). Uncapped; no legs, none."""
+    kinds = [k for k in _PLANNED if k in p.kinds]
+    index = _coin_index(snap)
+    side = {index[c]: s for c, s in sc.legs if c in index}
+    if not kinds or not side:
+        return []
+    at = p.asof_ms if p.asof_ms is not None else int(now.timestamp() * 1000)
+    pos = timeline_select.select(snap, timeline_select.TimelineQuery(
+        lo_ms=p.lo_ms, hi_ms=p.hi_ms, kinds=frozenset(_KIND[k] for k in kinds), coins=frozenset(side),
+        asof_ms=p.asof_ms))
+    when = np.where(snap.kind[pos] == _KIND["governance-vote"], snap.end_ms[pos], snap.start_ms[pos])
+    keep = (when > at) & (when >= p.lo_ms) & (when <= p.hi_ms)
+    rows = sorted(zip(when[keep].tolist(), pos[keep].tolist()), key=lambda t: (t[0], snap.id[t[1]]))
+    out = []
+    for ms, k in rows:
+        kind, code = KINDS[snap.kind[k]], int(snap.coin[k])
+        cid = snap.coins[code]
+        out.append({"id": snap.id[k], "kind": kind, "coin_id": cid, "symbol": sc.symbol.get(cid), "side": side[code],
+                    "at": iso_ms(ms), "prec": PRECS[snap.prec[k]], "source_id": _PLANNED[kind]})
+    return out
 
 
 def families(p: ViewParams, sc: Scope, srcs: list[dict]) -> list[dict]:
@@ -429,6 +456,7 @@ def timeline_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewP
         srcs = status_rows(snap, status, now, total=sc.total, wanted=_timeline_sources())
         fams = families(p, sc, srcs)
         segments = emission(snap, p, sc, now)
+        lines = planned(snap, p, sc, now)
     with phase("ser"):
         code = _coin_index(snap)
         legs = (code.get(p.long) if p.long else None, code.get(p.short) if p.short else None)
@@ -444,7 +472,7 @@ def timeline_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewP
             "stubs": stubs, "snapshot_gen": snap.gen, "index_as_of": snap.index_as_of, "generated_at": _iso(now),
             "sources": srcs, "chart_health": rl["chart_health"],
             "headlines_retained_from": _iso(now - timedelta(days=headline_store.KEEP_DAYS)),
-            "emission_segments": segments})
+            "emission_segments": segments, "planned": lines})
     return body
 
 

@@ -164,7 +164,8 @@ def _stub_order(now: datetime, start: str, end: str, long: str, short: str) -> d
         body = json.loads(timeline_wire.timeline_payload(m.current, m.status, p, now))
         codes = body["kind_codes"]
         return {"order": body["stubs"]["id"], "kinds": sorted({codes[str(k)] for k in body["stubs"]["kind"]}),
-                "emission": [s["event_id"] for s in body["emission_segments"]]}
+                "emission": [s["event_id"] for s in body["emission_segments"]],
+                "planned": [p["id"] for p in body["planned"]]}
     finally:
         m.close()
 
@@ -196,6 +197,7 @@ def _read_back(now: datetime, resp, ev, ids: dict[str, str], v2: dict) -> dict:
         "kinds": sorted({e.record.kind for e in events}),
         "served_kinds": served,
         "emission_segments": v2["emission"],
+        "planned": v2["planned"],
         "month_events": sorted(e.record.id for e in events if e.record.date_precision in ("month", "quarter")),
         "vote_periods": [e.record.id for e in votes],
         "market_wide_rows": len(resp.market_wide_rows),
@@ -225,6 +227,7 @@ def check(facts: dict) -> list[str]:
     want.update({
         "a month- or quarter-precision event": bool(facts.get("month_events")),
         "an emission segment of a step-change unlock": bool(facts.get("emission_segments")),
+        "a planned line for a leg": bool(facts.get("planned")),
         "a vote period": bool(facts.get("vote_periods")),
         "a market-wide row": facts.get("market_wide_rows", 0) >= 1,
         "a revised unlock": bool(facts.get("revised_unlocks")),
