@@ -312,6 +312,35 @@ def test_ledger_pages_union_equals_the_window_id_set(many, sort, direction, face
         assert ids == stubs["stubs"]["id"]                                   # server date order, both routes
 
 
+@pytest.mark.parametrize("facets", [None, "kind:listing", "coin:pepe,coin:mantle"])
+@pytest.mark.parametrize("asof", [None, "2026-11-12T00:00:00Z"])
+def test_ledger_id_set_is_independent_of_sort_and_page(many, facets, asof):
+    """TT-73: every sort and direction pages through the same id set, each id once, with the same counts; only the
+    order differs, and reversing the direction reverses the order."""
+    q = {"start": "2026-11-01", "end": "2026-11-30", **({"asof": asof} if asof else {}),
+         **({"facets": facets} if facets else {})}
+
+    def walk(sort, direction):
+        ids, page, pages, counts = [], 1, 1, set()
+        while page <= pages:
+            body = client.get(LEDGER, params={**q, "sort": sort, "dir": direction, "page": page}).json()
+            ids += body["ids"]
+            pages = body["pages"]
+            counts.add((body["total"], body["in_window"], body["pages"]))
+            page += 1
+        assert len(counts) == 1 and len(ids) == len(set(ids))
+        return ids, counts.pop()
+
+    runs = {(s, d): walk(s, d) for s in ("date", "coin", "kind") for d in ("asc", "desc")}
+    first_ids, first_counts = runs["date", "asc"]
+    if facets is None and asof is None:
+        assert len(first_ids) > 100                                          # the walk crosses a page boundary
+    for (s, d), (ids, counts) in runs.items():
+        assert set(ids) == set(first_ids) and counts == first_counts, (s, d)
+    for s in ("date", "coin", "kind"):
+        assert runs[s, "desc"][0] == runs[s, "asc"][0][::-1], s
+
+
 # --- T1a-18: CPU cap -----------------------------------------------------------------------------------------------
 
 def test_loop_side_cpu_stays_within_10_ms_p95_on_the_20000_event_fixture(seeded, tmp_path, monkeypatch):
