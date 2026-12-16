@@ -314,3 +314,64 @@ def test_oversized_archive_rejected_by_read_archive_caps(isolated_cache, tmp_pat
     assert res.total_written == 0
     assert res.coins[0].errors >= 1
     assert store.read_points("perp_oi_binance", "BTC") == []
+
+
+def test_coin_with_no_live_point_leaves_yesterday_for_live_collector(
+    isolated_cache, tmp_path, monkeypatch
+):
+    from api.data.attention import oi_archive
+
+    approve_rows(tmp_path, monkeypatch, ["binance-vision-archive"])
+    today = date(2026, 12, 10)
+    yesterday = date(2026, 12, 9)
+    two_days_ago = date(2026, 12, 8)
+    seen: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        url = str(req.url)
+        seen.append(url)
+        if "2026-12-08" in url:
+            return httpx.Response(
+                200,
+                content=_metrics_zip("BTCUSDT-metrics-2026-12-08.csv", "BTCUSDT", [two_days_ago]),
+            )
+        if "2026-12-09" in url:
+            return httpx.Response(
+                200,
+                content=_metrics_zip("BTCUSDT-metrics-2026-12-09.csv", "BTCUSDT", [yesterday]),
+            )
+        return httpx.Response(404)
+
+    clock = FakeClock(datetime(2026, 12, 10, 1, 0, tzinfo=timezone.utc).timestamp())
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        res = oi_archive.backfill(
+            ["BTC"],
+            today=today,
+            now=clock.utc(),
+            days=3,
+            client=client,
+            universe_counts={"BTC": 1},
+            listed_markets=["BTCUSDT"],
+            clock=clock,
+            sleep=clock.sleep,
+        )
+
+    assert res.stopped == "none"
+    assert not any("2026-12-09" in u for u in seen)
+    rows_after_backfill = web_evidence.read_rows("perp_oi_binance", "BTC")
+    assert two_days_ago in rows_after_backfill
+    assert yesterday not in rows_after_backfill
+
+    # A later live commit for D-1 lands cleanly with backfilled=False.
+    written = web_evidence.commit_points(
+        "perp_oi_binance",
+        "BTC",
+        [(yesterday, 6_000_000.0, False, "binance", {"base_oi": 120.0, "scale": 1})],
+        now=clock.utc(),
+        method="binance-fapi",
+        positive=True,
+    )
+    assert written == 1
+    rows_after_live = web_evidence.read_rows("perp_oi_binance", "BTC")
+    assert rows_after_live[yesterday].backfilled is False
+    assert set(registry.clean_rows("perp_oi_binance", "BTC")) == {yesterday}

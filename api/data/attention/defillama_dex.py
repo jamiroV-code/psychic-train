@@ -169,7 +169,7 @@ def collect_for_symbols(
             skipped += 1
             continue
 
-        rows = [(d, val, False, PROVIDER, {}) for d, val in pts]
+        rows = [(d, val, d < yesterday, PROVIDER, {}) for d, val in pts]
         w = web_evidence.commit_points(STORE_NAME, sym, rows, now=now_utc, method=METHOD, positive=True)
         written += w
         if w > 0:

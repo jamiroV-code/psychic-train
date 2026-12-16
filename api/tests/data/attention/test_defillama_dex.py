@@ -87,6 +87,9 @@ def test_protocol_and_chain_paths_and_closed_days_only(isolated_cache, tmp_path,
         assert date(2026, 12, 16) not in pts
         rows = web_evidence.read_rows("dex_volume_ctx", sym)
         assert all(r.method == "defillama-dex-volume" for r in rows.values())
+        assert rows[date(2026, 12, 14)].backfilled is True
+        assert rows[date(2026, 12, 15)].backfilled is False
+        assert set(registry.clean_rows("dex_volume_ctx", sym)) == {date(2026, 12, 15)}
 
 
 def test_http_402_stops_run_with_no_retry(isolated_cache, tmp_path, monkeypatch):

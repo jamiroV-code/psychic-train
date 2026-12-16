@@ -141,9 +141,9 @@ def load_binance_perp_markets(today: date) -> list[str] | None:
 def _window_for_symbol(symbol: str, today: date, days: int) -> tuple[date, date] | None:
     clamped = max(1, min(int(days), MAX_DAYS))
     start_day = today - timedelta(days=clamped)
-    yesterday = today - timedelta(days=1)
+    cutoff = today - timedelta(days=2)  # always leave yesterday to the live collector
     first_live = first_live_day(symbol)
-    end_day = min(yesterday, first_live - timedelta(days=1)) if first_live is not None else yesterday
+    end_day = min(cutoff, first_live - timedelta(days=1)) if first_live is not None else cutoff
     if start_day > end_day:
         return None
     return start_day, end_day
