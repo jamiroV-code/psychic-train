@@ -20,6 +20,7 @@ PHASE05A_APPROVED_IDS = {"bybit-announcements", "bybit-instrument-changes", "sta
 PHASE05B_APPROVED_IDS = {"sec-press", "sec-filings", "sec-submissions", "fed-press", "fed-speeches",   # Phase 05b
                          "cftc-press", "bls-latest", "ecb-press", "gdelt-crypto", "rekt-news",          # (CR-P05-11)
                          "github-releases", "github-advisories", "snapshot-governance"}               # (R-1, G-b)
+NARRATIVE_P1B_APPROVED_IDS = {"telegram-preview", "news-feeds", "discourse-forums", "hn-algolia"}  # P1b (OH-P1b-06)
 
 
 def _row(sid, status="pending", **scope):
@@ -57,6 +58,10 @@ def test_real_file_rows_pending_except_probe_and_internal():
                                                "retain_raw": False}                                 # Phase 05a
     assert PHASE05B_APPROVED_IDS <= approved                                # Phase 05b (CR-P05-11)
     approved -= PHASE05B_APPROVED_IDS                                       # Phase 05b (CR-P05-11)
+    assert NARRATIVE_P1B_APPROVED_IDS <= approved                           # P1b (OH-P1b-06, owner 2026-12-16)
+    approved -= NARRATIVE_P1B_APPROVED_IDS                                  # P1b (OH-P1b-06)
+    for sid in NARRATIVE_P1B_APPROVED_IDS:
+        assert rows[sid].approval["scope"] == {"collect": True, "retain": False, "display": False, "retain_raw": False}
     for sid in PHASE05B_APPROVED_IDS:                                       # Phase 05b (CR-P05-11)
         r = rows[sid]                                                       # Phase 05b
         assert (r.phase, r.approval["date"], r.key_required) == ("05", "2026-12-09", False)      # Phase 05b
