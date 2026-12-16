@@ -584,6 +584,9 @@ class IndexSnapshot:
     retention_cutoff_ms: int
     dictionaries: Mapping[str, tuple[str, ...]]
     ingest_anomalies: int
+    # Per curated archive day, in day order: (known from, ms; coin id -> (archive day, its step-change rows)), the
+    # input of `emission_segments` "as known on" (TT-43).
+    steps: tuple[tuple[int, Mapping[str, tuple[str, tuple[Mapping, ...]]]], ...] = ()
 
     @property
     def n(self) -> int:
@@ -598,6 +601,17 @@ def _concat(parts: list[PartitionColumns], name: str, dtype) -> np.ndarray:
     return np.concatenate(arrs).astype(dtype, copy=False) if arrs else np.zeros(0, dtype=dtype)
 
 
+def _steps(unlock_parts: list[PartitionColumns]) -> tuple[tuple[int, Mapping], ...]:
+    """Each archive day's step-change rows per coin (the coin's newest effective schedule up to that day)."""
+    out = []
+    for p in unlock_parts:
+        per = {cid: (c.day.isoformat(), timeline_supply.step_changes((c.entry or {}).get("events")))
+               for cid, c in p.extra["chain"].items()}
+        out.append((_day_ms(p.extra["day"]) + DAY_MS,
+                    MappingProxyType({cid: v for cid, v in per.items() if v[1]})))
+    return tuple(out)
+
+
 def _recorded(unlock_parts: list[PartitionColumns], ctx: Context) -> Mapping[int, tuple[np.ndarray, tuple[str, ...]]]:
     days: dict[int, list[date]] = {}
     for p in unlock_parts:
@@ -610,7 +624,8 @@ def _recorded(unlock_parts: list[PartitionColumns], ctx: Context) -> Mapping[int
 def assemble(parts: list[PartitionColumns], *, gen: int, now: datetime, ctx: Context,
              states: Mapping[str, tuple[str, str]], universe: UniverseView, coverage: CoverageInputs,
              supply_archive: timeline_supply.SupplyArchive, supply_hist: Mapping[int, timeline_supply.SupplyHistory],
-             recorded: Mapping, fingerprints: Mapping[str, tuple], split_ms: int = SHORT_MS) -> IndexSnapshot:
+             recorded: Mapping, fingerprints: Mapping[str, tuple], split_ms: int = SHORT_MS,
+             steps: tuple = ()) -> IndexSnapshot:
     """Concatenate, sort, resolve revisions, size live unlocks and index intervals (4.3, 4.5, 4.6)."""
     rows = [p for p in parts if p.n]
     ids = tuple(i for p in rows for i in p.id)
@@ -682,7 +697,7 @@ def assemble(parts: list[PartitionColumns], *, gen: int, now: datetime, ctx: Con
         coin_order=_ro(coin_order), universe=universe, registry=MappingProxyType(dict(ctx.rows)), coverage=coverage,
         retention_cutoff_ms=now_ms - headline_store.KEEP_DAYS * DAY_MS,
         dictionaries=MappingProxyType({"kind": KINDS, "family": FAMILIES, "prec": PRECS}),
-        ingest_anomalies=sum(p.anomalies for p in parts), **cols)
+        ingest_anomalies=sum(p.anomalies for p in parts), steps=steps, **cols)
 
 
 def _flat_fps(fp: tuple) -> Iterable[tuple]:
@@ -1058,7 +1073,8 @@ class IndexManager:
         self.builds += 1
         snap = assemble([parts[k] for k in order], gen=self._gen, now=now, ctx=ctx, states=states, universe=view,
                         coverage=coverage, supply_archive=archive, supply_hist=hist,
-                        recorded=_recorded(unlock_parts, ctx), fingerprints={k: s.fp for k, s in found.items()})
+                        recorded=_recorded(unlock_parts, ctx), fingerprints={k: s.fp for k, s in found.items()},
+                        steps=_steps(unlock_parts))
         log.info("timeline index: generation %d published in %.3f s (%d rows, %d ingest anomalies)", snap.gen,
                  time.perf_counter() - t0, snap.n, snap.ingest_anomalies)
         self._publish(snap)

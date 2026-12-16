@@ -260,7 +260,7 @@ def _timeline_payload(reason=None):
         lane_health=[], draw_scale_limits=DrawScaleLimits(lower_pct=0.05, upper_pct=50.0),
         kind_codes={3: "governance-vote"}, prec_codes={0: "instant"}, stubs=stubs, snapshot_gen=1,
         index_as_of="2026-12-09T00:00:00Z", generated_at="2026-12-09T00:00:00Z", sources=[],
-        headlines_retained_from="2026-09-10T00:00:00Z").model_dump(mode="json")
+        headlines_retained_from="2026-09-10T00:00:00Z", emission_segments=[]).model_dump(mode="json")
 
 
 def _events_payload(title="Raise the bearish buffer", source_state="closed", recipient="Team"):

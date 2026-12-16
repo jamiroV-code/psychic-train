@@ -14,7 +14,7 @@ from api.scripts.pair_trading_seed import timeline as seed_timeline
 TODAY = date(2026, 12, 9)
 FULL = {
     "kinds": ["delisting", "governance-vote", "listing", "market-wide", "unlock"],
-    "served_kinds": sorted(EVENT_KINDS),
+    "served_kinds": sorted(EVENT_KINDS), "emission_segments": ["filecoin:step"],
     "month_events": ["filecoin:relock"], "vote_periods": ["v1"], "market_wide_rows": 1,
     "revised_unlocks": ["filecoin:moves"], "bases": ["announced", "observed", "scheduled"],
     "empty_leg": {"unlock": "no-unlock-schedule-in-source"},

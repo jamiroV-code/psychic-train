@@ -132,6 +132,21 @@ _FAMILY_SOURCES: dict[str, tuple[str, ...]] = {
 _STATE_RANK = ("ok", "stale", "not-collected-yet", "source-not-approved", "source-unavailable")
 
 
+def emission(snap: IndexSnapshot, p: ViewParams, sc: Scope, now: datetime) -> list[dict]:
+    """`emission_segments` for the coins in scope from the newest schedule known at `asof` (live: now); none when
+    `unlock` is not asked for (TT-43)."""
+    if "unlock" not in p.kinds:
+        return []
+    at = p.asof_ms if p.asof_ms is not None else int(now.timestamp() * 1000)
+    known = [per for known_ms, per in snap.steps if known_ms <= at]
+    if not known:
+        return []
+    per = known[-1]
+    coins = [c for c in sc.ids if c in per]
+    return timeline_supply.emission_segments({c: per[c][1] for c in coins}, {c: per[c][0] for c in coins},
+                                             p.start, p.end)
+
+
 def families(p: ViewParams, sc: Scope, srcs: list[dict]) -> list[dict]:
     """`families` (frozen 7.1): per family with a kind asked for, the best state among its sources and which coins
     it is drawn for. News without legs under `news=legs` is drawn for none, reason `legs_not_chosen` (TT-41)."""
@@ -413,6 +428,7 @@ def timeline_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewP
         rl = rows_and_lanes(snap, status, p, sc, pos, now)
         srcs = status_rows(snap, status, now, total=sc.total, wanted=_timeline_sources())
         fams = families(p, sc, srcs)
+        segments = emission(snap, p, sc, now)
     with phase("ser"):
         code = _coin_index(snap)
         legs = (code.get(p.long) if p.long else None, code.get(p.short) if p.short else None)
@@ -427,7 +443,8 @@ def timeline_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewP
             "kind_codes": {i: k for i, k in enumerate(EVENT_KINDS)}, "prec_codes": dict(enumerate(PRECS)),
             "stubs": stubs, "snapshot_gen": snap.gen, "index_as_of": snap.index_as_of, "generated_at": _iso(now),
             "sources": srcs, "chart_health": rl["chart_health"],
-            "headlines_retained_from": _iso(now - timedelta(days=headline_store.KEEP_DAYS))})
+            "headlines_retained_from": _iso(now - timedelta(days=headline_store.KEEP_DAYS)),
+            "emission_segments": segments})
     return body
 
 

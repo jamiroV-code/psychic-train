@@ -10,7 +10,7 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel, Field, model_validator
 
-from api.models.pair_trading.common import SourceStatus, ValueState
+from api.models.pair_trading.common import Provenance, SourceStatus, ValueState
 from api.models.pair_trading.conditions import ConditionsResponse
 from api.models.pair_trading.events import EventKind, EventRecord
 from api.models.pair_trading.headlines import CoverageGap, HeadlineItem
@@ -219,6 +219,20 @@ class TimelineFamily(BaseModel):
     reason: str | None = None          # one PAIR_TRADING_CLOSED_CODES code: `legs_not_chosen` for news without legs
 
 
+class EmissionSegment(BaseModel):
+    """One stated emission rate of a `step-change` unlock (frozen 3.7, TT-43): from its step to the next step, or an
+    open end after the last one. `tokens_per_year` is the curated text as stated, never recomputed (D-C-3)."""
+    coin_id: str
+    event_id: str                      # the step's unlock id (`<coin>:<event_id>`, as in the stubs)
+    start: str                         # ISO date of the step
+    end: str | None                    # ISO date of the next step; None with `open_end`
+    open_end: bool
+    tokens_per_year: str               # decimal text as stated
+    rate_basis: str | None = None
+    source_id: str
+    prov: Provenance
+
+
 class TimelineResponseV2(BaseModel):
     """`GET /timeline?v=2` (frozen 7.1): columnar stubs over the full query range from one immutable snapshot."""
     range: TimelineRange
@@ -244,6 +258,7 @@ class TimelineResponseV2(BaseModel):
     # Headlines first seen before this instant are not kept (store retention `headline_store.KEEP_DAYS` before the
     # request, frozen Q8): L2 and L3 draw the `headlines_not_retained` band from the range start to here (D-B-4, TT-72).
     headlines_retained_from: str
+    emission_segments: list[EmissionSegment]   # coins in scope; only when `unlock` is asked for (TT-43)
 
 
 class EventRevision(BaseModel):

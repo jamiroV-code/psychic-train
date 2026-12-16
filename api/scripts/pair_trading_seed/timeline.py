@@ -153,9 +153,9 @@ def seed(today: date, facts: dict) -> dict:
     return _read_back(now, resp, ev, ids, _stub_order(now, start, end, ids[LONG], ids[SHORT]))
 
 
-def _stub_order(now: datetime, start: str, end: str, long: str, short: str) -> tuple[list[str], list[str]]:
-    """The v2 stub ids for the default range with the legs pinned (one snapshot built on the seeded files) and the
-    kinds they hold."""
+def _stub_order(now: datetime, start: str, end: str, long: str, short: str) -> dict:
+    """From the v2 payload for the default range with the legs pinned (one snapshot built on the seeded files): the
+    stub ids, the kinds they hold and the served emission segments."""
     m = timeline_index.IndexManager(now=lambda: now)
     try:
         m.refresh(force=True)
@@ -163,7 +163,8 @@ def _stub_order(now: datetime, start: str, end: str, long: str, short: str) -> t
                                      kinds=tuple(EVENT_KINDS))
         body = json.loads(timeline_wire.timeline_payload(m.current, m.status, p, now))
         codes = body["kind_codes"]
-        return body["stubs"]["id"], sorted({codes[str(k)] for k in body["stubs"]["kind"]})
+        return {"order": body["stubs"]["id"], "kinds": sorted({codes[str(k)] for k in body["stubs"]["kind"]}),
+                "emission": [s["event_id"] for s in body["emission_segments"]]}
     finally:
         m.close()
 
@@ -173,8 +174,8 @@ def _style(e) -> str:
     return "observed" if r.observed_at else "scheduled" if r.scheduled_for else "announced"
 
 
-def _read_back(now: datetime, resp, ev, ids: dict[str, str], stubs: tuple[list[str], list[str]]) -> dict:
-    order, served = stubs
+def _read_back(now: datetime, resp, ev, ids: dict[str, str], v2: dict) -> dict:
+    order, served = v2["order"], v2["kinds"]
     rows = {r.coin_id: r for r in resp.rows}
     events = [e for r in resp.rows + resp.market_wide_rows for e in r.events]
     long_row, short_row = rows.get(ids[LONG]), rows.get(ids[SHORT])
@@ -194,6 +195,7 @@ def _read_back(now: datetime, resp, ev, ids: dict[str, str], stubs: tuple[list[s
         "agenda_holds_the_composed_events": set(resp.agenda) <= set(order),
         "kinds": sorted({e.record.kind for e in events}),
         "served_kinds": served,
+        "emission_segments": v2["emission"],
         "month_events": sorted(e.record.id for e in events if e.record.date_precision in ("month", "quarter")),
         "vote_periods": [e.record.id for e in votes],
         "market_wide_rows": len(resp.market_wide_rows),
@@ -222,6 +224,7 @@ def check(facts: dict) -> list[str]:
     want.update({f"a served event of kind {k}": k in facts.get("served_kinds", []) for k in EVENT_KINDS})
     want.update({
         "a month- or quarter-precision event": bool(facts.get("month_events")),
+        "an emission segment of a step-change unlock": bool(facts.get("emission_segments")),
         "a vote period": bool(facts.get("vote_periods")),
         "a market-wide row": facts.get("market_wide_rows", 0) >= 1,
         "a revised unlock": bool(facts.get("revised_unlocks")),
