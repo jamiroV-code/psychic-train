@@ -135,6 +135,12 @@ def test_bad_streak_counts_consecutive_days_of_gone_moved_shallow_failed_and_cap
         voice_commit.write_completeness("news_gov", d, _sample_doc(states={"feed1": st}))
     assert voice_commit.bad_streak("news_gov", "feed1", DAY) == 5
 
+    # drift, empty, and blocked also count toward bad_streak
+    for off, st in ((0, "drift"), (1, "empty"), (2, "blocked")):
+        d = DAY - timedelta(days=off)
+        voice_commit.write_completeness("telegram_channels", d, _sample_doc(states={"ch1": st}))
+    assert voice_commit.bad_streak("telegram_channels", "ch1", DAY) == 3
+
 
 def test_a_late_document_does_not_count_in_the_bad_streak():
     voice_commit.write_completeness("news_gov", DAY, _sample_doc(states={"feed1": "gone"}, late=False))

@@ -359,3 +359,10 @@ def test_no_model_is_involved():
     prop = voice_lists.initial_batch("telegram", today=date(2026, 12, 15))[0]
     rec = st.create("channel-list", prop["batch_id"], now=NOW, mode="live", proposal=prop)
     assert rec["provider"] is None and rec["model"] is None
+
+
+def test_render_refuses_disallowed_kind():
+    p = {"batch_id": "tg-20261215", "list": "telegram", "add": {"bad": {"kind": "project", "terms_host": "telegram.org"}}, "remove": [], "update": {}}
+    rec = st.create("channel-list", "tg-20261215", now=NOW, mode="live", proposal=p)
+    with pytest.raises(ValueError, match="xk"):
+        tg.render(rec, _dummy_runner())

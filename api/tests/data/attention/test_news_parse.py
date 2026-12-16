@@ -104,6 +104,7 @@ def test_utf16_bom_body_and_nul_byte_are_refused():
     assert news_parse.parse_feed(b"\xfe\xff\x00<\x00r\x00s\x00s\x00>") is None
     assert news_parse.parse_feed(b"<rss>\x00</rss>") is None
     assert news_parse.parse_feed(b'<?xml version="1.0" encoding="UTF-16"?><rss><channel/></rss>') is None
+    assert news_parse.parse_feed(b'\xef\xbb\xbf<?xml version="1.0" encoding="UTF-16"?><rss><channel/></rss>') is None
 
 
 def test_body_over_the_cap_is_refused():

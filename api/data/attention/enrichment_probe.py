@@ -192,24 +192,24 @@ def run(ledger: dict, settings, *, today: date, factory: Callable[[], httpx.Clie
             "checked": prev_checked,
         }
 
-    reg_committed = identity.load_registry(overlay=False)
-    res = probe_mod.probe(
-        coins_map,
-        factory=mk,
-        sleep=sleep,
-        clock=now_fn,
-        stop=deadline,
-        acquire_timeout_s=deadline.left,
-    )
-    new_coins = {cid: sym for cid, sym in coins_map.items() if cid not in reg_committed.coins}
-    prop = probe_mod.propose(reg_committed, res, today.isoformat(), new_coins=new_coins)
-
-    stopped = res.stopped
-    out_coins: dict[str, dict] = {}
-    checked = {cid: v for cid, v in prev_checked.items() if cid in (ledger.get("coins") or {})}
-
-    cg_pacer = http_retry.Pacer(probe_mod.KEYED_PAUSE) if keyed else cg.PACER
     try:
+        reg_committed = identity.load_registry(overlay=False)
+        res = probe_mod.probe(
+            coins_map,
+            factory=mk,
+            sleep=sleep,
+            clock=now_fn,
+            stop=deadline,
+            acquire_timeout_s=deadline.left,
+        )
+        new_coins = {cid: sym for cid, sym in coins_map.items() if cid not in reg_committed.coins}
+        prop = probe_mod.propose(reg_committed, res, today.isoformat(), new_coins=new_coins)
+
+        stopped = res.stopped
+        out_coins: dict[str, dict] = {}
+        checked = {cid: v for cid, v in prev_checked.items() if cid in (ledger.get("coins") or {})}
+
+        cg_pacer = http_retry.Pacer(probe_mod.KEYED_PAUSE) if keyed else cg.PACER
         for cid, sym in selected:
             led_entry = (ledger.get("coins") or {}).get(cid) or {}
             prop_coin = (prop.get("coins") or {}).get(cid) or {}

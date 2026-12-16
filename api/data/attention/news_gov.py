@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from datetime import date, datetime, timedelta, timezone
+import logging
 import time
 
 import httpx
@@ -51,6 +52,9 @@ def _map_stopped(reason: str) -> str:
     return "budget"
 
 
+_LOGGER = logging.getLogger(__name__)
+
+
 def _notify_below_bar(notifier: TelegramNotifier | None, now_dt: datetime) -> None:
     try:
         n = notifier or TelegramNotifier(SupervisorStore(), hysteresis_threshold=1)
@@ -62,8 +66,8 @@ def _notify_below_bar(notifier: TelegramNotifier | None, now_dt: datetime) -> No
             repeat_after_seconds=604800,
             now_utc=now_dt,
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        _LOGGER.warning("below-bar note failed: %s", type(exc).__name__)
 
 
 def run(
@@ -107,7 +111,7 @@ def run(
     susp = voice_lists.suspended_ids("news") & set(entries.keys())
     suspended_count = len(susp)
     listed_effective = listed_total - suspended_count
-    if suspended_count * 10 > len(entries) * 2:
+    if suspended_count * 10 > listed_total * 2:
         return "skipped suspended-share"
     if listed_effective < MIN_EFFECTIVE_UNITS:
         return "skipped effective-below-floor"
@@ -320,10 +324,9 @@ def run(
                 if dv is None and not voice_day.zero_ok(canary_ok, cov_ok, med):
                     continue
                 row = voice_commit.build_row(day, dv, "news_feeds", (reached, listed_effective))
-                web_evidence.commit_points(
+                written += web_evidence.commit_points(
                     STORE_NEWS, sym, [row], now=now_dt, method="news-feeds-day", positive=False
                 )
-                written += 1
             day_written = True
 
     voice_commit.write_completeness(
@@ -346,11 +349,11 @@ def run(
 
     proposal_token = "none"
     if stopped == "none":
-        proposal_token = voice_lists.maybe_propose_removals(
-            "news", STORE_NEWS, day, now_dt, canary_ok=canary_ok, states=states
-        )
+        proposal_token = voice_lists.maybe_propose_updates(STORE_NEWS, day, now_dt)
         if proposal_token == "none":
-            proposal_token = voice_lists.maybe_propose_updates(STORE_NEWS, day, now_dt)
+            proposal_token = voice_lists.maybe_propose_removals(
+                "news", STORE_NEWS, day, now_dt, canary_ok=canary_ok, states=states
+            )
 
     status = "ok" if day_written else "partial"
     assert stopped in _VALID_STOPPED

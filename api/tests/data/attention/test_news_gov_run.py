@@ -441,3 +441,57 @@ def test_late_start_suspended_share_and_below_bar_note_follow_the_telegram_rules
     )
     assert news_gov.run(["BTC"], c, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"BTC": 1}) == "skipped suspended-share"
     assert reqs == []
+
+
+def test_forum_moved_3_days_proposes_update_url_not_removal(tmp_path, monkeypatch):
+    approve_rows(tmp_path, monkeypatch, ["news-feeds", "discourse-forums", "hn-algolia"])
+    _patch_small_bar(monkeypatch, feeds=8, forums=2, floor=3)
+    _patch_table(monkeypatch, "BTC")
+    _make_news_overlay(n_feeds=8, n_forums=2)
+    # Seed 2 prior moved days for forum-1
+    for off in (1, 2):
+        voice_commit.write_completeness(
+            "news_gov",
+            DAY - timedelta(days=off),
+            {
+                "listed_total": 11, "listed_effective": 11, "suspended": 0, "reached": 10,
+                "states": {"forum-1": "moved"}, "moved_to": {"forum-1": "sub.forum1.example.com/latest.json"},
+                "canary": True, "reason": "ok", "day_written": True, "late": False, "retry": False,
+            },
+        )
+    clock = FakeClock()
+    c, _ = counted_client(
+        lambda req: httpx.Response(301, headers={"Location": "https://sub.forum1.example.com/latest.json"})
+        if req.url.host == "forum1.example.com"
+        else _default_handler(req)
+    )
+    line = news_gov.run(["BTC"], c, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"BTC": 1})
+    assert line.startswith("ok ") and "proposal=sent" in line
+    recs = [r for r in st.all_records() if r["kind"] == "feed-list"]
+    assert len(recs) == 1
+    assert recs[0]["proposal"]["remove"] == []
+    assert recs[0]["proposal"]["update"]["forum-1"]["new_url"] == "https://sub.forum1.example.com/"
+
+
+def test_feed_blocked_403_for_3_days_proposes_removal(tmp_path, monkeypatch):
+    approve_rows(tmp_path, monkeypatch, ["news-feeds", "discourse-forums", "hn-algolia"])
+    _patch_small_bar(monkeypatch, feeds=8, forums=2, floor=3)
+    _patch_table(monkeypatch, "BTC")
+    _make_news_overlay(n_feeds=8, n_forums=2)
+    for off in (1, 2):
+        voice_commit.write_completeness(
+            "news_gov",
+            DAY - timedelta(days=off),
+            {
+                "listed_total": 11, "listed_effective": 11, "suspended": 0, "reached": 10,
+                "states": {"feed-7": "blocked"}, "moved_to": {},
+                "canary": True, "reason": "ok", "day_written": True, "late": False, "retry": False,
+            },
+        )
+    clock = FakeClock()
+    c, _ = counted_client(lambda req: httpx.Response(403) if req.url.host == "feed7.example.com" else _default_handler(req))
+    line = news_gov.run(["BTC"], c, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"BTC": 1})
+    assert line.startswith("ok ") and "proposal=sent" in line
+    recs = [r for r in st.all_records() if r["kind"] == "feed-list"]
+    assert len(recs) == 1
+    assert recs[0]["proposal"]["remove"] == ["feed-7"]

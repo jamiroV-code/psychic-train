@@ -262,3 +262,42 @@ def test_a_canary_page_without_views_is_drift(tmp_path, monkeypatch):
     no_views = _fx("tg_page_newest.html").replace("tgme_widget_message_views", "renamed_views_class")
     client, _ = counted_client(lambda req: _html_resp(no_views))
     assert tg_fetch.read_canary("cointelegraph", client=client, sleep=clock.sleep, clock=clock, now=NOW) == "drift"
+
+
+def test_hidden_name_forward_is_skipped_from_mentions_and_forwards(tmp_path, monkeypatch):
+    approve_rows(tmp_path, monkeypatch, ["telegram-preview"])
+    clock = FakeClock(1_797_294_900.0)
+    html = (
+        '<section class="tgme_channel_history">'
+        '<div class="tgme_widget_message" data-post="chan/60">'
+        '<div class="tgme_widget_message_forwarded_from">'
+        '<span class="tgme_widget_message_forwarded_from_name">Private User</span>'
+        '</div>'
+        '<div class="tgme_widget_message_text">$BTC private forward</div>'
+        '<span class="tgme_widget_message_views">10</span>'
+        '<time datetime="2026-12-14T12:00:00+00:00"></time>'
+        '</div></section>'
+    )
+    client, _ = counted_client(lambda req: _html_resp(html))
+    res = tg_fetch.read_channel("chan", DAY, client=client, sleep=clock.sleep, clock=clock, now=NOW)
+    assert res.state == "reached"
+    assert res.messages == ()
+    assert res.forwards == ()
+
+
+def test_oversized_telegram_stream_is_refused(tmp_path, monkeypatch):
+    approve_rows(tmp_path, monkeypatch, ["telegram-preview"])
+    clock = FakeClock(1_797_294_900.0)
+    chunk = b"a" * 65_536
+    reads = [0]
+
+    class _Huge(httpx.SyncByteStream):
+        def __iter__(self):
+            for _ in range(50):
+                reads[0] += len(chunk)
+                yield chunk
+
+    client, _ = counted_client(lambda req: httpx.Response(200, headers={"Content-Type": "text/html"}, stream=_Huge()))
+    res = tg_fetch.read_channel("chan", DAY, client=client, sleep=clock.sleep, clock=clock, now=NOW, max_bytes=100_000)
+    assert res.state == "failed"
+    assert reads[0] <= 100_000 + len(chunk)
