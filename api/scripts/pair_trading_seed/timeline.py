@@ -108,13 +108,16 @@ def _notices(now: datetime) -> list[dict]:
 
 def _headline_kinds(at: datetime) -> list[dict]:
     """One item per Slice 4 headline kind (TT-40): news and a release on the long leg, an advisory on the short leg,
-    an official notice and a running exchange incident in the market-wide band."""
+    an official notice and a running exchange incident in the market-wide band. Each on its own day, so a 10-day
+    window draws every one as its own mark (none clusters with another)."""
     fil = [{"coin_id": "filecoin", "symbol": "FIL", "rule": "cashtag", "matched_text": "$FIL"}]
     pol = [{"coin_id": "polygon-ecosystem-token", "symbol": "POL", "rule": "cashtag", "matched_text": "$POL"}]
     out = [_item("fil-news1", lane="publisher", publisher="gdelt-crypto", label="GDELT", tags=fil,
-                 title="Filecoin storage deal volume reported", url="https://news.example/fil-news1", at=at),
+                 title="Filecoin storage deal volume reported", url="https://news.example/fil-news1",
+                 at=at - timedelta(days=6)),
            _item("fil-rel1", lane="protocol", publisher="github-releases", label="GitHub releases", tags=fil,
-                 title="lotus v1.30.0", url="https://github.com/filecoin-project/lotus/releases/tag/v1.30.0", at=at),
+                 title="lotus v1.30.0", url="https://github.com/filecoin-project/lotus/releases/tag/v1.30.0",
+                 at=at - timedelta(days=4)),
            _item("pol-adv1", lane="protocol", publisher="github-advisories", label="GitHub advisories", tags=pol,
                  title="Advisory: bor RPC input handling", url="https://github.com/advisories/seed-pol-adv1",
                  at=at - timedelta(days=1)),
@@ -123,7 +126,7 @@ def _headline_kinds(at: datetime) -> list[dict]:
                  at=at - timedelta(days=2)),
            _item("kraken-inc1", lane="service-status", publisher="status-kraken", label="Kraken status", tags=[],
                  title="Degraded funding gateway", url="https://status.kraken.com/incidents/seed-inc1",
-                 at=at - timedelta(days=1), state="investigating", starts=_iso(at - timedelta(days=1)))]
+                 at=at - timedelta(days=5), state="investigating", starts=_iso(at - timedelta(days=5)))]
     for it in out[3:]:
         it["scope"] = "market-wide"
     return out

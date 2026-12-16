@@ -44,7 +44,7 @@ test.describe("/pair-trading/timeline context (Timetable v2 Slice 2)", () => {
 
   test("Anchor L1 here writes tl_anchor and the anchor point reads 100 in the twin table (TT-18, TT-29)", async ({ page }) => {
     await open(page, "&tl_from=2026-11-15&tl_to=2026-12-12");
-    const mark = page.locator("[data-mark]").first();
+    const mark = page.locator(".pt-tl-mark[data-mark]").first();          // one event (a cluster opens a list)
     await expect(mark).toBeVisible();
     await mark.click();
     await page.getByTestId("pt-tl-inspector-anchor").click();

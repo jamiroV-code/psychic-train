@@ -56,6 +56,7 @@ test.describe("/pair-trading/timeline (Phase 07)", () => {
     }
     await expect(page.getByTestId("pt-tl-l1")).toBeAttached();                 // Slice 2: L1 replaces the conditions lane
     await expect(page.getByTestId("pt-tl-l1b")).toBeAttached();
+    await page.getByTestId("pt-tl-lane-supply").scrollIntoViewIfNeeded();     // rows mount in view (frozen 10.4)
     const rows = page.getByTestId("pt-tl-lane-supply").getByTestId(/^pt-tl-row-supply:/);
     await expect(rows.nth(0)).toHaveAttribute("data-pinned", "long");
     await expect(rows.nth(1)).toHaveAttribute("data-pinned", "short");
@@ -201,10 +202,12 @@ test.describe("Timetable v2 Slice 3: look and interaction (Bundle B)", () => {
     await page.getByRole("button", { name: "Scope: Legs" }).click();
     await asked;
     await expect(page).toHaveURL(/tl_scope=legs/);
+    await page.getByTestId("pt-tl-lane-supply").scrollIntoViewIfNeeded();     // rows mount in view (frozen 10.4)
     const rows = page.getByTestId("pt-tl-lane-supply").getByTestId(/^pt-tl-row-supply:/);
     await expect(rows).toHaveCount(2);
     await page.reload();
     await expect(page.getByRole("button", { name: "Scope: Legs" })).toHaveAttribute("aria-pressed", "true");
+    await page.getByTestId("pt-tl-lane-supply").scrollIntoViewIfNeeded();
     await expect(page.getByTestId("pt-tl-lane-supply").getByTestId(/^pt-tl-row-supply:/)).toHaveCount(2);
     await page.getByTestId("pt-tl-filters-reset").click();
     await expect(page.getByTestId("pt-tl-filters-reset")).toHaveCount(0);
@@ -232,9 +235,11 @@ test.describe("Timetable v2 Slice 3: look and interaction (Bundle B)", () => {
 
 test.describe("Timetable v2 Slice 4: layers 2 to 4 depth (Bundle C)", () => {
   const wide = () => `&tl_from=${isoAdd(-30)}&tl_to=${isoAdd(60)}`;
+  // The seeded Slice 4 items sit on separate days (timeline seed `_headline_kinds`): a 10-day window keeps each apart.
+  const near = () => `&tl_from=${isoAdd(-9)}&tl_to=${isoAdd(1)}`;
 
   test("the headline kinds draw their shapes: official in the market-wide band, incidents as periods (TT-40, TT-44)", async ({ page }) => {
-    await open(page, wide());
+    await open(page, near());
     const shape = (id: string) => page.getByTestId(`pt-tl-mark-${id}`);
     await expect(shape("sec-off1")).toHaveAttribute("data-shape", "tick-round");
     await expect(shape("fil-news1")).toHaveAttribute("data-shape", "dot");
@@ -242,7 +247,10 @@ test.describe("Timetable v2 Slice 4: layers 2 to 4 depth (Bundle C)", () => {
     await expect(shape("pol-adv1")).toHaveAttribute("data-shape", "ring");
     await expect(shape("kraken-inc1")).toHaveAttribute("data-shape", "bar");
     await expect(shape("kraken-inc1")).toHaveAttribute("data-open-end", "true");
+    await open(page, `&tl_from=${isoAdd(15)}&tl_to=${isoAdd(25)}`);           // the seeded one-off cliff at day 20
+    await page.getByTestId("pt-tl-lane-supply").scrollIntoViewIfNeeded();
     await expect(shape("filecoin:team-cliff")).toHaveAttribute("data-shape", "diamond-stem");
+    await open(page, near());
     await expect(shape("sec-off1")).toHaveAttribute("aria-label", /^official notice, .*market-wide/);
     await expect(page.getByTestId("pt-tl-mark-defs")).toBeAttached();
   });
@@ -260,6 +268,7 @@ test.describe("Timetable v2 Slice 4: layers 2 to 4 depth (Bundle C)", () => {
   test("a step-change rate is a stated band; future items of the legs are dated scheduled lines, never a countdown (TT-43, TT-45, TT-46)", async ({ page }) => {
     const f = facts();
     await open(page, wide());
+    await page.getByTestId("pt-tl-lane-supply").scrollIntoViewIfNeeded();
     const band = page.getByTestId(`pt-tl-emission-${f.emission_segments[0]}`);
     await expect(band).toContainText(/tokens a year \(stated\)/);
     const lines = page.locator(".pt-tl-scheduled");
