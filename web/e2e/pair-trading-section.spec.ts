@@ -297,7 +297,8 @@ test.describe("PT-UI-2c1 Coverage tab", () => {
       const ok = tab.locator('td[data-testid^="pt-cov-"][data-state="ok"]').first();
       await expect(ok).toHaveAttribute("aria-label", /bars stored, kept .*, first bar \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/);
       await expect(tab.getByTestId("pt-cov-families")).toContainText("Stored headlines");
-      expect(await tab.getByRole("button").allTextContents()).toEqual([]);   // no retry or refresh for the collector
+      // no retry or refresh for the collector; the coin names open the coin drawer (Bundle B D-B-1)
+      expect(await tab.locator("button:not([data-pt-coin-opener])").allTextContents()).toEqual([]);
       await expect(tab.getByTestId("pt-cov-system-link")).toHaveAttribute("href", "/system");
       await tab.getByTestId("pt-collection").locator("summary").click();
       await expect.poll(() => asked.filter((u) => u.includes("/collection")).length).toBe(1);
@@ -396,7 +397,9 @@ test.describe("Bundle B tick rules (UI-66)", () => {
     test(`no x tick labels overlap or clip; the leg end labels never overlap (${width} px)`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await openView(page, "/pair-trading");
-      await expect(page.getByTestId("pt-line-label-SHIB")).toBeAttached();
+      await page.getByTestId("pt-chart-host").scrollIntoViewIfNeeded();
+      // a cold seeded API can take its first answers beyond the default wait (the page shows "Still loading, N s")
+      await expect(page.getByTestId("pt-chart-host").locator(".pt-screen__tick--x").first()).toBeVisible({ timeout: 90_000 });
       const s = await boxes(page, "pt-chart-host", ".pt-screen__tick--x");
       expect(s.items.length, "screen x ticks").toBeGreaterThanOrEqual(2);
       noOverlap(s.items, `screen ${width}`);

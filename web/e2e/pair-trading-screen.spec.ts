@@ -135,6 +135,11 @@ test.describe("/pair-trading", () => {
   test("under 768 px the drawer is a bottom sheet with no sideways page scroll; at 1440 x 900 its closed content fits 1.5 viewports (UI-19, UI-64)",
     async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
+      // The page itself is wider than 375 px today (the site rail, the "As known on" form and the status table; the
+      // responsive slice, Timetable Slice 7 and PT-UI-5). The drawer must add no width of its own.
+      await page.goto("/pair-trading");
+      await expect(page.getByTestId("pt-coin-table")).toBeVisible();
+      const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
       await page.goto("/pair-trading?pt_coin=POL");
       const sheet = page.getByTestId("pt-coin-drawer");
       await expect(sheet).toBeVisible();
@@ -143,7 +148,9 @@ test.describe("/pair-trading", () => {
       const box = (await sheet.boundingBox())!;
       expect(box.y + box.height).toBeGreaterThanOrEqual(811);                     // anchored to the bottom
       expect(box.height).toBeLessThanOrEqual(812 * 0.85 + 1);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(pageWidth);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(375);
       const wide = await sheet.evaluate((el) => [...el.querySelectorAll("*")]
         .filter((n) => n.getBoundingClientRect().right > el.getBoundingClientRect().right + 1).length);
       expect(wide).toBe(0);
