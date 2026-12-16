@@ -9,6 +9,8 @@ from typing import Literal
 from pydantic import BaseModel
 
 from api.models.pair_trading.common import SourceStatus, Sourced
+from api.models.pair_trading.screen import FamilySourceState, ScreenEventFamily
+from api.models.pair_trading.supply import CurationState, ScheduleCoverage
 
 
 class IntervalCoverage(BaseModel):
@@ -65,3 +67,59 @@ class CollectionResponse(BaseModel):
     conversion: list[ConversionCoverage]
     budget: list[HostUse]
     collector: CollectorStatus
+
+
+# --- PT-UI-2c1 (D-P2c-2 to D-P2c-4): `/coverage`, the Coverage tab -------------------------------------------------
+
+CoverageInterval = Literal["1m", "15m", "1h", "1d"]
+
+
+class CoinIntervalBars(BaseModel):
+    """One interval of a coin's primary series, from its series summary (no bar file read). Missing is `null`,
+    never 0: an interval with no stored bar reads `not-collected-yet`."""
+    interval: CoverageInterval
+    source_id: str                             # the series' source (AC-20: the row names it)
+    state: Literal["ok", "not-collected-yet"]
+    first_bar: str | None                      # ts_open, ISO-8601 Z
+    last_bar: str | None
+    stored: int | None                         # bars in the series summary
+    expected: int | None                       # bars from max(first_bar, now - retention) to last_bar, inclusive
+    retention_days: int | None                 # `bar_store.RETENTION`; None for 1d (kept without limit)
+    gap_count: int | None                      # holes inside the stored span (`bar_store.series_stats`' rule)
+
+
+class CoinSupply(BaseModel):
+    """The coin's schedule coverage and curation exactly as `/supply/coverage` serves them."""
+    source_id: str                             # the curated schedule source (AC-20: the block names it)
+    coverage: ScheduleCoverage
+    curation: CurationState
+
+
+class CoverageCoin(BaseModel):
+    coin_id: str | None
+    symbol: str
+    # `ok`: at least one interval stored; otherwise why the coin has no bars (no primary series, or none stored)
+    state: Literal["ok", "no-market-data-source", "identity-unverified", "not-collected-yet"]
+    source_id: str | None                      # the primary series (`bar_store.primary_series`), None without one
+    market: str | None
+    intervals: list[CoinIntervalBars]          # 1m, 15m, 1h, 1d; empty without a primary series
+    supply: CoinSupply | None                  # None: the coin is not in the newest supply manifest
+    governance: Literal["mapped", "not-mapped", "map-unreadable"]
+
+
+class CoverageFamily(BaseModel):
+    """Stored headlines of one family over the retention window, each item once (columnar sources, as 2b1)."""
+    family: ScreenEventFamily
+    sources: list[str]
+    states: list[FamilySourceState]
+    counted: bool
+    count: int | None                          # None when `counted` is false, never 0
+
+
+class CoverageResponse(BaseModel):
+    generated_at: str
+    sources: list[SourceStatus]
+    coins: list[CoverageCoin]                  # universe order
+    headline_families: list[CoverageFamily]
+    window_from: str                           # headline retention cutoff, ISO-8601 Z
+    window_to: str
