@@ -20,13 +20,15 @@ def _no_network(monkeypatch):
 
 @pytest.mark.parametrize("sid", P1B_SOURCE_IDS, ids=list(P1B_SOURCE_IDS))
 def test_new_source_rows_are_pending_until_the_owner_approves(monkeypatch, sid):
+    # OH-P1b-06: owner approved the four P1b rows for collect on 2026-12-16.
     monkeypatch.delenv("PAIR_TRADING_SOURCES_PATH", raising=False)
     rows = sources.load()
     assert sid in rows
     row = rows[sid]
-    assert row.approval["status"] == "pending"
-    assert row.approval["record_ref"] is None
-    for action in ("collect", "retain", "display", "retain_raw"):
+    assert row.approval["status"] == "approved"
+    assert row.approval["record_ref"] == "owner-switch-on-approval-p1b-16-12-26"
+    assert sources.permits(sid, "collect", rows) is True
+    for action in ("retain", "display", "retain_raw"):
         assert sources.permits(sid, action, rows) is False
 
 

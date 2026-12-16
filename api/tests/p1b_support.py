@@ -43,6 +43,9 @@ class FakeClock:
         return datetime.fromtimestamp(self._now, tz=timezone.utc)
 
 
+_P1B_SOURCE_IDS = frozenset({"telegram-preview", "news-feeds", "discourse-forums", "hn-algolia"})
+
+
 def approve_rows(
     tmp_path: Path,
     monkeypatch,
@@ -52,11 +55,12 @@ def approve_rows(
     collect: bool = True,
     filename: str = "sources.json",
 ) -> Path:
-    """Copy the real committed `sources.json`, update `ids`, and point `PAIR_TRADING_SOURCES_PATH` at it."""
+    """Copy the real committed `sources.json`, update `ids` (other P1b rows start pending), and set `PAIR_TRADING_SOURCES_PATH`."""
     id_set = set(ids)
     doc = json.loads(Path(pt_sources.__file__).with_name("sources.json").read_text(encoding="utf-8"))
     for row in doc.get("sources", []):
-        if row.get("id") in id_set:
+        rid = row.get("id")
+        if rid in id_set:
             scope = dict((row.get("approval") or {}).get("scope") or {})
             scope["collect"] = bool(collect) if status == "approved" else False
             if status == "approved":
@@ -73,6 +77,15 @@ def approve_rows(
                     "scope": scope,
                     "record_ref": None,
                 }
+        elif rid in _P1B_SOURCE_IDS:
+            scope = dict((row.get("approval") or {}).get("scope") or {})
+            scope["collect"] = False
+            row["approval"] = {
+                "status": "pending",
+                "date": None,
+                "scope": scope,
+                "record_ref": None,
+            }
     dest = tmp_path / filename
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(doc), encoding="utf-8")
