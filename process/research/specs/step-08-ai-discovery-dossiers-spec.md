@@ -595,3 +595,8 @@ owner Q2 = A (14-12-26); D-44 approved 14-12-26.
 approved it lifts two non-goals here for Step 8A only (scheduled proposer runs; a paid provider), adds initiator
 `research_agent`, schema 6, `Zone1LedgerView` readers and a Zone-2 budget gate item. Every change is tagged
 `[STEP-8 SYNC]` there; this step's own scope is unchanged.
+
+r1.2 (16-12-26, owner review) adds: the Zone-2 Romano-Wolf run uses `B_z2 = max(10,000, ceil(40·M/α))` draws so the
+Bonferroni item `p ≤ α/M` is not decided by Monte Carlo noise (other runs keep `B = 2,000`); `zone2_budget` in
+`gate_json` records `B_z2`; agent marks carry `lineage_id`; job kind `zone1_profile`; a shadow ledger beside the
+placebo ledger; every Groq call of the agent stays within this step's client caps, with its own daily quota.
