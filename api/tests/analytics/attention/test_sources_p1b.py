@@ -31,7 +31,8 @@ def live(isolated_cache, tmp_path, monkeypatch):
 def test_two_helper_rows_follow_the_p1a_rows_with_state_off_while_the_switch_is_off(live):
     resp = src.build_sources(TODAY)
     ids = [r.id for r in resp.sources]
-    assert ids[-4:] == ["perp_oi", "dex_activity", "telegram_channels", "news_gov"]
+    # Pin move (P1c step 9): append dex_volume_ctx.
+    assert ids[-5:] == ["perp_oi", "dex_activity", "telegram_channels", "news_gov", "dex_volume_ctx"]
     for sid in ("telegram_channels", "news_gov"):
         r = _row(resp, sid)
         assert r.kind == "helper"

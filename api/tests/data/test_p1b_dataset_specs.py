@@ -85,4 +85,5 @@ def test_creator_pause_cascade_still_holds():
 
 def test_existing_dataset_rows_are_literally_unchanged():
     ids = frozenset(s.dataset_id for s in dr.DEFAULT_SPECS)
-    assert ids == EXISTING_WITH_P1A | {"attention_telegram_channels", "attention_news_gov"}
+    # Pin move (P1c step 7): add attention_dex_volume_ctx.
+    assert ids == EXISTING_WITH_P1A | {"attention_telegram_channels", "attention_news_gov", "attention_dex_volume_ctx"}
