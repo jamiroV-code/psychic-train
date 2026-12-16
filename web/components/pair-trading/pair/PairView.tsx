@@ -1,17 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { ActivityTable } from "@/components/pair-trading/pair/ActivityTable";
+import { CanvasWidthPresets, useCanvasWidth } from "@/components/pair-trading/pair/CanvasWidth";
 import { ContextBlock } from "@/components/pair-trading/pair/ContextBlock";
+import { EvidenceColumn, type EvidenceColumnProps } from "@/components/pair-trading/pair/EvidenceColumn";
 import { LegsChart, RatioChart, ratioTitle } from "@/components/pair-trading/pair/PairCharts";
 import {
-  EMPTY_TEXT, EVENTS_SENTENCE, TFS, fmtSignedPctDigits, headerLine, splitText, utc,
+  EMPTY_TEXT, TFS, fmtSignedPctDigits, headerLine, splitText, utc,
 } from "@/components/pair-trading/pair/pair-format";
 import { SinceAnchorBox } from "@/components/pair-trading/pair/SinceAnchorBox";
 import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
 import { AsofNotApplied } from "@/components/pair-trading/shared/AsofNotApplied";
+import { Splitter } from "@/components/pair-trading/shared/Splitter";
 import { fetchPair, fetchPairActivity, fetchPairContext } from "@/lib/api/pair-trading/pair";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import type { PairActivityResponse, PairContextResponse, PairResponse } from "@/lib/types/pair-trading/pair";
@@ -20,6 +23,9 @@ export interface PairFetchers {
   pair: typeof fetchPair;
   activity: typeof fetchPairActivity;
   context: typeof fetchPairContext;
+  /** The evidence column's own requests (Supply and Events tabs); the real clients when absent. */
+  evidence?: EvidenceColumnProps["fetchEvidence"];
+  timeline?: EvidenceColumnProps["fetchTimeline"];
 }
 
 const REAL: PairFetchers = { pair: fetchPair, activity: fetchPairActivity, context: fetchPairContext };
@@ -65,9 +71,11 @@ function LoadState({ s, what, testId }: { s: Loaded<unknown>; what: string; test
   return !s.data && s.loading ? <BlockLoading block={what} testId={`${testId}-loading`} /> : null;
 }
 
-/** Pair view (Phase 04 Step E3): the chosen legs' ratio with gaps at real width, each leg since the anchor, the
- *  three figures, leg context, the 48-hour inset, per-venue activity and the events placeholder. */
-export function PairView({ fetchers = REAL }: { fetchers?: PairFetchers }) {
+/** The Pair workbench (UI spec 7.7; Phase 04 Step E3): the deck, then the canvas column (the ratio with gaps at real
+ *  width, each leg since the anchor, the three figures, the 48-hour inset and, under them, `canvasFoot`: the leg
+ *  evidence with the compact timetable slot), the splitter, and the evidence column (Context, Activity, Supply,
+ *  Headlines, Events). The canvas share is `--pt-canvas` on the workbench (6.13). */
+export function PairView({ fetchers = REAL, canvasFoot = null }: { fetchers?: PairFetchers; canvasFoot?: ReactNode }) {
   const { symbols } = useUniverse();
   const { selection, update } = usePairSelection(symbols);
   const { long, short, anchor, tf, wl, n, cm } = selection;
@@ -81,6 +89,8 @@ export function PairView({ fetchers = REAL }: { fetchers?: PairFetchers }) {
     () => fetchers.context(long!, short!, cm, wl));
   const [amount, setAmount] = useState(String(n));
   useEffect(() => setAmount(String(n)), [n]);
+  const [width, setWidth] = useCanvasWidth();
+  const bench = useRef<HTMLDivElement>(null);
 
   if (!ready) {
     return <p className="pt-pair-empty" data-testid="pt-pair-empty">{EMPTY_TEXT}</p>;
@@ -111,14 +121,19 @@ export function PairView({ fetchers = REAL }: { fetchers?: PairFetchers }) {
               onClick={() => update({ tf: t === "1h" ? null : t })}>{t}</button>
           ))}
         </span>
+        <CanvasWidthPresets value={width} onPick={setWidth} />
         <AsofNotApplied />
       </div>
       <LoadState s={pair} what="The pair" testId="pt-pair-error" />
       {d && (
+        <p className="pt-meta" data-testid="pt-pair-header">
+          {headerLine(d.anchor_resolved, d.legs.long, d.legs.short, d.sources)}
+        </p>
+      )}
+      <div className="pt-workbench" ref={bench} data-testid="pt-workbench" data-full={width === "full" || undefined}>
+      <div className="pt-workbench__canvas" id="pt-canvas" data-testid="pt-canvas">
+      {d && (
         <>
-          <p className="pt-meta" data-testid="pt-pair-header">
-            {headerLine(d.anchor_resolved, d.legs.long, d.legs.short, d.sources)}
-          </p>
           <section className="pt-pair-box" aria-label="Ratio">
             <RatioChart
               times={d.ratio.times}
@@ -153,8 +168,6 @@ export function PairView({ fetchers = REAL }: { fetchers?: PairFetchers }) {
           <SinceAnchorBox data={d} />
         </>
       )}
-      <LoadState s={context} what="The leg context" testId="pt-context-error" />
-      {context.data && <ContextBlock data={context.data} />}
       {d && (
         <section className="pt-pair-box" aria-label="Ratio, last 48 hours">
           <RatioChart
@@ -179,12 +192,21 @@ export function PairView({ fetchers = REAL }: { fetchers?: PairFetchers }) {
           )}
         </section>
       )}
-      <LoadState s={activity} what="Trading activity" testId="pt-activity-error" />
-      {activity.data && <ActivityTable data={activity.data} />}
-      <section className="pt-pair-box pt-pair-events" data-testid="pt-events" aria-label="Events in this window">
-        <h3>Events in this window <span className="pt-pair-tag">Placeholder</span></h3>
-        <p className="pt-meta">{EVENTS_SENTENCE}</p>
-      </section>
+      {canvasFoot}
+      </div>
+      <Splitter value={width} container={bench} controls="pt-canvas" onCommit={setWidth} />
+      <div className="pt-workbench__evidence">
+        <EvidenceColumn long={long!} short={short!} fetchEvidence={fetchers.evidence} fetchTimeline={fetchers.timeline}
+          context={<>
+            <LoadState s={context} what="The leg context" testId="pt-context-error" />
+            {context.data && <ContextBlock data={context.data} />}
+          </>}
+          activity={<>
+            <LoadState s={activity} what="Trading activity" testId="pt-activity-error" />
+            {activity.data && <ActivityTable data={activity.data} />}
+          </>} />
+      </div>
+      </div>
     </div>
   );
 }

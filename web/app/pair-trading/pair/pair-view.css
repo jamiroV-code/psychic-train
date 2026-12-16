@@ -103,15 +103,76 @@
   color: var(--ink-2);
   font-weight: 400;
 }
-.pt-pair-tag {
-  margin-left: var(--sp-2);
-  border: 1px solid var(--sh-rule);
-  border-radius: var(--radius-sm);
-  padding: 0 var(--sp-1);
-  font-size: var(--fs-xs);
-  font-weight: 400;
-  color: var(--ink-2);
+/* Pair workbench (UI spec 7.7): canvas column, splitter, evidence column. The canvas share is --pt-canvas (Splitter,
+   written in rAF while dragging); "full" hides the evidence column. Stacked under 1024 px. */
+.pt-workbench {
+  --pt-canvas: 68%;
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
 }
-.pt-pair-events {
-  border-style: dashed;
+.pt-workbench__canvas {
+  flex: 0 0 calc(var(--pt-canvas) - 12px);
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.pt-workbench__evidence {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.pt-workbench[data-full] .pt-workbench__evidence {
+  display: none;
+}
+.pt-workbench[data-full] .pt-workbench__canvas {
+  flex-basis: calc(100% - 24px);
+}
+.pt-ev__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  border-bottom: 1px solid var(--sh-rule);
+  margin-bottom: var(--sp-2);
+}
+.pt-ev__tabs [role="tab"] {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: var(--sp-1) var(--sp-2);
+  background: none;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.pt-ev__tabs [role="tab"][aria-selected="true"] {
+  border-bottom-color: var(--ink-1);
+  color: var(--ink-1);
+  font-weight: 600;
+}
+.pt-ev__panel {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.pt-ev-events__list {
+  margin: 0;
+  padding-left: var(--sp-4);
+  font-size: var(--fs-sm);
+}
+@media (max-width: 1023px) {
+  .pt-workbench {
+    flex-direction: column;
+  }
+  .pt-workbench__canvas,
+  .pt-workbench[data-full] .pt-workbench__canvas {
+    flex-basis: auto;
+    width: 100%;
+  }
+  .pt-workbench .pt-splitter {
+    display: none;
+  }
+  .pt-workbench[data-full] .pt-workbench__evidence {
+    display: block;
+  }
+  .pt-workbench__evidence {
+    width: 100%;
+  }
 }

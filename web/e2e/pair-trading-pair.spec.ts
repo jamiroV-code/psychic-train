@@ -138,8 +138,9 @@ test.describe("/pair-trading/pair (Phase 04)", () => {
   });
 
   test("activity table: venue rows apart, via CoinGecko directly under its venue row, named states, no totals", async ({ page }) => {
-    await page.goto(url(facts().pairs.two_quote));
-    const long = page.getByTestId("pt-activity-long");
+    await page.goto(`${url(facts().pairs.two_quote)}&pt_ev=activity`);
+    await page.getByTestId("pt-activity-show-table").click();          // UI-65: the full table lives in the drawer
+    const long = page.getByTestId("pt-activity-table").getByTestId("pt-activity-long");
     const rows = long.locator("table").first().locator("tbody > tr");
     await expect(rows.nth(0).locator("th")).toHaveText("Binance spot");
     await expect(rows.nth(1).locator("th")).toHaveText("Binance via CoinGecko");
@@ -171,11 +172,15 @@ test.describe("/pair-trading/pair (Phase 04)", () => {
     await expect(page.getByTestId("pt-context-long-corr")).toHaveText("not enough history");
   });
 
-  test("events placeholder, attribution, nothing unbuilt, no mockup text, no verdict word", async ({ page }) => {
+  test("events in the Events tab, no placeholder, attribution, nothing unbuilt, no mockup text, no verdict word (UI-57)", async ({ page }) => {
     await page.goto(url(facts().pairs.two_quote));
+    await expect(page.getByText("Placeholder")).toHaveCount(0);
+    await page.getByTestId("pt-ev-tab-events").click();
+    await expect(page).toHaveURL(/pt_ev=events/);
     const events = page.getByTestId("pt-events");
-    await expect(events).toContainText("Placeholder");
-    await expect(events.locator('[data-testid*="marker"]')).toHaveCount(0);
+    await expect(events).toContainText("dated event");
+    await expect(events).not.toContainText("nothing is collected");
+    await expect(page.getByTestId("pt-events-timetable-link")).toHaveAttribute("href", /\/pair-trading\/timeline\?.*tl_scope=legs/);
     await expect(page.getByText(/Powered by CoinGecko/)).toBeVisible();
     await expect(page.getByTestId("pt-section-nav").getByText("Timeline")).toHaveCount(1);   // Phase 07: built
     await expect(page.getByTestId("pt-leg-evidence")).toHaveCount(1);                       // Phase 07: built
@@ -200,19 +205,22 @@ test.describe("/pair-trading/pair (Phase 04)", () => {
 });
 
 test.describe("/pair-trading/pair market measures (Phase 08)", () => {
-  test("the strip on Pair shows the same numbers as on Screen for the same tf", async ({ page }) => {
-    const c = JSON.parse(fs.readFileSync(path.join(__dirname, ".pair-trading-manifest.json"), "utf-8")).conditions;
-    const ids = ["pt-cond-btc-1h-value", "pt-cond-share-value", "pt-cond-dispersion-value", "pt-cond-co-movement-value",
-      "pt-cond-volume-median", "pt-cond-volatility-median"];
-    await page.goto("/pair-trading?tf=1h&pt_tab=conditions");
-    await expect(page.getByTestId("pt-cond-btc-1h-value")).toHaveText(`${c.btc_1h.distance_pct >= 0 ? "+" : ""}${c.btc_1h.distance_pct.toFixed(2)}%`);
+  test("the Pair page carries the one-line context bar, not the strip; its numbers equal the Screen's bar (UI spec 7.7)", async ({ page }) => {
+    const ids = ["pt-context-btc", "pt-context-share", "pt-context-dispersion", "pt-context-co-movement", "pt-context-volatility"];
+    await page.goto("/pair-trading?tf=1h&long=FIL&short=POL");
+    await expect(page.getByTestId("pt-context-bar")).toBeVisible();
     const onScreen = await Promise.all(ids.map((id) => page.getByTestId(id).textContent()));
     await page.goto(url(facts().pairs.two_quote));
-    await expect(page.getByTestId("pt-conditions-tf")).toHaveText("Market measures, 1h bars");
-    await expect(page.getByTestId("pt-cond-btc-1h-value")).toHaveText(onScreen[0] ?? "");
+    const bar = page.getByTestId("pt-context-bar");
+    await expect(bar).toBeVisible();
+    expect((await bar.boundingBox())?.height ?? 99).toBeLessThanOrEqual(32);
     expect(await Promise.all(ids.map((id) => page.getByTestId(id).textContent()))).toEqual(onScreen);
+    await expect(page.getByTestId("pt-conditions")).toHaveCount(0);                  // ConditionsStrip is gone here
     await expect(page.getByTestId("pt-cg-market")).toHaveCount(0);
     await expect(page.getByTestId("pt-section-nav").locator("a")).toHaveText(["Screen", "Pair", "Timeline"]);
+    await page.getByTestId("pt-context-open").click();
+    await expect(page).toHaveURL(/\/pair-trading\?.*pt_tab=conditions/);
+    await expect(page.getByTestId("pt-conditions")).toBeVisible();
     const text = (await page.getByTestId("pt-conditions").textContent() ?? "").toLowerCase();
     expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
   });
