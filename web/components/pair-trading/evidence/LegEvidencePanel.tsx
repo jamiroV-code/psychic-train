@@ -1,15 +1,16 @@
 "use client";
 
-// Per-leg evidence on the Pair view (Phase 07; REF 10 row 07, AC-9): for the long and the short leg, next unlocks,
-// tagged headlines, other supply evidence (the Phase 06 block, unchanged), narrative and the dated events. The
-// two legs' dated events are drawn by the Timeline's swim-lane component in compact mode with their ledger rows.
-// Every empty block states its reason; nothing is an empty box. Test ids use `pt-leg-evidence-*`.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+// Per-leg evidence on the Pair view (Phase 07; REF 10 row 07, AC-9; UI spec 7.7): for the long and the short leg, next
+// unlocks, tagged headlines, other supply evidence, narrative and the dated events. One home per list (PT-UI-4):
+// "Next unlocks", "Tagged headlines" and "Other supply evidence" are one line per leg with the count and a link to
+// the evidence tab that holds the list (Supply, Headlines); "Narrative" and "Dated events" stay in full. Every empty
+// block states its reason; nothing is an empty box. The compact timetable slot (frozen Q4, D-C-7) is reserved here
+// with the fixed props `{long, short, range, anchor, onAnchorChange}`. Test ids use `pt-leg-evidence-*`.
+import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { useLiveData } from "@/components/screener/LiveProvider";
-import { EvidenceBlock } from "@/components/pair-trading/supply/EvidenceBlock";
 import { BlockFailed, toError } from "@/components/pair-trading/shared/BlockState";
 import { AsofNotApplied } from "@/components/pair-trading/shared/AsofNotApplied";
 import { TimelineEventLedger } from "@/components/pair-trading/timeline/TimelineEventLedger";
@@ -21,8 +22,8 @@ import { KIND_PHRASE, buildLanes } from "@/components/pair-trading/timeline/type
 import { getEvidence } from "@/lib/api/pair-trading/timeline";
 import { formatWhen, unavailableSince } from "@/lib/pair-trading/format-value-state";
 import { usePairSelection } from "@/lib/pair-trading/selection";
+import { parseViewParams, writeViewParams, type EvidenceTab } from "@/lib/pair-trading/view-params";
 import { EVENT_KINDS, type EvidenceResponse, type LegEvidence, type TimelineEvent } from "@/lib/types/pair-trading/timeline";
-import type { SupplyEvidenceResponse } from "@/lib/types/pair-trading/supply";
 
 const REASON: Readonly<Record<string, string>> = {
   "no-unlock-schedule-in-source": "no unlock schedule in the source",
@@ -38,8 +39,45 @@ const REASON: Readonly<Record<string, string>> = {
 };
 const LABEL_W = 112;
 
+/** The compact timetable slot's props (UI spec 7.7, frozen Q4, D-C-7): fixed, so Timetable Slice 5 fills the slot with
+ *  `PairTimetable` without a layout change. `range` in ISO dates; `anchor` is `tl_anchor` (null: the default). */
+export interface Q4SlotProps {
+  long: string;
+  short: string;
+  range: { start: string; end: string };
+  anchor: string | null;
+  onAnchorChange: (anchor: string | null) => void;
+}
+/** The slot's reserved height (UI-33); its label column is 168 px (112 px compact, 64 px under 768 px). */
+export const Q4_MIN_HEIGHT = 260;
+
 export interface LegEvidencePanelProps {
   fetchEvidence?: (long: string, short: string) => Promise<EvidenceResponse>;
+  /** The compact timetable in the Q4 slot; absent: the two legs' dated events in the swim-lane strip. */
+  slot?: ComponentType<Q4SlotProps>;
+}
+
+/** A link to an evidence tab of this page (`pt_ev`), every other key kept. */
+function useTabHref(): (tab: EvidenceTab) => string {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  return (tab) => {
+    const q = new URLSearchParams(params.toString());
+    const { notes: _notes, ...view } = parseViewParams(q);
+    const qs = writeViewParams(q, { ...view, ev: tab }).toString();
+    return `${pathname}${qs ? `?${qs}` : ""}#pt-evidence`;
+  };
+}
+
+/** One line for a list that lives in an evidence tab: the count and the link, or the stated reason (UI spec 7.7). */
+function CountLine({ id, count, noun, reason, tab, label }: {
+  id: string; count: number; noun: string; reason: ReactNode; tab: string; label: string;
+}) {
+  return count > 0 ? (
+    <p className="pt-leg-block__count" data-testid={`${id}-count`}>
+      {count} {noun}{count === 1 ? "" : "s"} · <Link href={tab} data-testid={`${id}-link`} scroll={false}>{label}</Link>
+    </p>
+  ) : <Reason id={`${id}-reason`}>{reason}</Reason>;
 }
 
 function Block({ id, title, sources, children }: { id: string; title: string; sources: string[]; children: ReactNode }) {
@@ -58,12 +96,9 @@ function Reason({ id, children }: { id: string; children: ReactNode }) {
 
 function LegColumn({ leg }: { leg: LegEvidence }) {
   const p = `pt-leg-evidence-${leg.side}`;
-  const supplyDoc = useMemo<SupplyEvidenceResponse>(() => ({
-    coin_id: leg.coin_id, symbol: leg.symbol, borrow: leg.supply.borrow, treasury: leg.supply.treasury,
-    not_built: leg.supply.not_built, generated_at: "", sources: [], chart_health: null,
-  }), [leg]);
-  const fetchSupply = useCallback(() => Promise.resolve(supplyDoc), [supplyDoc]);
+  const href = useTabHref();
   const d = leg.dated_events;
+  const supplyCount = leg.supply.borrow.length + leg.supply.treasury.length;
   return (
     <div className="pt-leg-col" data-testid={p}>
       <h3>
@@ -71,40 +106,21 @@ function LegColumn({ leg }: { leg: LegEvidence }) {
         {leg.side} leg · <strong>{leg.symbol}</strong>
       </h3>
       <Block id={`${p}-unlocks`} title="Next unlocks" sources={leg.unlocks.sources}>
-        {leg.unlocks.items.length ? (
-          <ul>
-            {leg.unlocks.items.map((u) => (
-              <li key={u.id}>
-                <span className="pt-leg-block__date">{u.end && u.date_precision !== "day" ? `${u.date} to ${u.end} (date: ${u.date_precision})` : u.date}</span>{" "}
-                {u.tokens ? `${u.tokens} tokens` : "token amount not stated"} ·{" "}
-                {u.pct_circulating.value !== null ? `${u.pct_circulating.value.toFixed(2)}% of circulating supply` : "size unavailable"}
-                {u.recipient_label && <> · <span data-source-text="">{u.recipient_label}</span></>}
-                <span className="pt-muted"> · checked {u.checked_at}</span>
-              </li>
-            ))}
-          </ul>
-        ) : <Reason id={`${p}-unlocks-reason`}>{REASON[leg.unlocks.reason ?? ""]}</Reason>}
+        <CountLine id={`${p}-unlocks`} count={leg.unlocks.items.length} noun="upcoming unlock" tab={href("supply")}
+                   label="in the Supply tab" reason={REASON[leg.unlocks.reason ?? ""]} />
+        {leg.unlocks.items[0] && <p className="pt-muted" data-testid={`${p}-unlocks-next`}>next {leg.unlocks.items[0].date}</p>}
       </Block>
       <Block id={`${p}-headlines`} title="Tagged headlines" sources={leg.headlines.sources.slice(0, 4).concat(
         leg.headlines.sources.length > 4 ? [`and ${leg.headlines.sources.length - 4} more`] : [])}>
-        {leg.headlines.items.length ? (
-          <ul>
-            {leg.headlines.items.map((h) => (
-              <li key={h.id}>
-                <a href={h.url} target="_blank" rel="noreferrer noopener" data-source-text="">{h.title}</a>
-                <span className="pt-muted"> {h.publisher_label} · {formatWhen(h.published_at)}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <Reason id={`${p}-headlines-reason`}>
-            {REASON[leg.headlines.reason ?? ""]} ({formatWhen(leg.headlines.period_start)} to {formatWhen(leg.headlines.period_end)})
-          </Reason>
-        )}
+        <CountLine id={`${p}-headlines`} count={leg.headlines.items.length} noun="tagged headline" tab={href("headlines")}
+                   label="in the Headlines tab"
+                   reason={<>{REASON[leg.headlines.reason ?? ""]} ({formatWhen(leg.headlines.period_start)} to {formatWhen(leg.headlines.period_end)})</>} />
       </Block>
       <Block id={`${p}-supply`} title="Other supply evidence" sources={leg.supply.sources}>
-        {leg.supply.reason && <Reason id={`${p}-supply-reason`}>{REASON[leg.supply.reason]}</Reason>}
-        <EvidenceBlock symbol={leg.symbol} fetchEvidence={fetchSupply} />
+        {leg.supply.reason ? <Reason id={`${p}-supply-reason`}>{REASON[leg.supply.reason]}</Reason> : (
+          <CountLine id={`${p}-supply`} count={supplyCount} noun="supply evidence item" tab={href("supply")}
+                     label="in the Supply tab" reason="no borrow sample or treasury list for this coin" />
+        )}
       </Block>
       <Block id={`${p}-narrative`} title="Narrative" sources={leg.narrative.sources}>
         {leg.narrative.items.length ? (
@@ -178,7 +194,30 @@ function Strip({ data }: { data: EvidenceResponse }) {
   );
 }
 
-export function LegEvidencePanel({ fetchEvidence = getEvidence }: LegEvidencePanelProps) {
+/** The reserved Q4 slot (UI-33): fixed height and label column, filled by `slot` or the dated-events strip. */
+function Q4Slot({ data, slot: Slot }: { data: EvidenceResponse; slot?: ComponentType<Q4SlotProps> }) {
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const anchor = params.get("tl_anchor");
+  const range = useMemo(() => ({ start: data.legs[0].dated_events.window_start, end: data.legs[0].dated_events.window_end }),
+                        [data]);
+  const onAnchorChange = (next: string | null) => {
+    const q = new URLSearchParams(params.toString());
+    if (next) q.set("tl_anchor", next);
+    else q.delete("tl_anchor");
+    const qs = q.toString().replace(/%3A/g, ":");
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+  return (
+    <div className="pt-q4-slot" data-testid="pt-q4-slot" style={{ minHeight: Q4_MIN_HEIGHT }}>
+      {Slot ? <Slot long={data.legs[0].symbol} short={data.legs[1].symbol} range={range} anchor={anchor}
+                    onAnchorChange={onAnchorChange} /> : <Strip data={data} />}
+    </div>
+  );
+}
+
+export function LegEvidencePanel({ fetchEvidence = getEvidence, slot }: LegEvidencePanelProps) {
   const { selection } = usePairSelection();
   const params = useSearchParams();
   const { dataVersion } = useLiveData();
@@ -221,7 +260,7 @@ export function LegEvidencePanel({ fetchEvidence = getEvidence }: LegEvidencePan
       )}
       {!data ? (!error && <p className="pt-meta">Loading the leg evidence…</p>) : (
         <>
-          <Strip data={data} />
+          <Q4Slot data={data} slot={slot} />
           <div className="pt-leg-evidence__cols">
             {data.legs.map((l) => <LegColumn key={l.side} leg={l} />)}
           </div>

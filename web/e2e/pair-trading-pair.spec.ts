@@ -235,8 +235,11 @@ test.describe("/pair-trading/pair market measures (Phase 08)", () => {
       await expect(long.getByTestId(`pt-leg-evidence-long-${b}`)).toContainText("Source:");
       await expect(long.getByTestId(`pt-leg-evidence-long-${b}-reason`)).toHaveCount(0);
     }
-    await expect(long.getByTestId("pt-leg-evidence-long-headlines")).toContainText("UTC");
-    await expect(page.getByTestId("pt-evidence-borrow-bybit-margin").first()).toContainText("2026");
+    await expect(long.getByTestId("pt-leg-evidence-long-headlines-count")).toContainText("in the Headlines tab");
+    await expect(page.getByTestId("pt-evidence-borrow-bybit-margin")).toHaveCount(0);           // one home per list
+    await long.getByTestId("pt-leg-evidence-long-supply-link").click();
+    await expect(page).toHaveURL(/pt_ev=supply/);
+    await expect(page.getByTestId("pt-ev-supply").getByTestId("pt-evidence-borrow-bybit-margin").first()).toContainText("2026");
     const short = page.getByTestId("pt-leg-evidence-short");
     for (const [b, phrase] of Object.entries(SHORT_REASON)) {
       if (t.evidence_uncovered_reasons[b]) {

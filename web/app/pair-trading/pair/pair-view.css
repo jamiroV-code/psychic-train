@@ -187,3 +187,8 @@
   stroke: var(--an-ink-1);
   stroke-width: 2;
 }
+/* The compact timetable slot (frozen Q4, UI-33): its height is reserved before anything loads, so filling it never
+   shifts the page. */
+.pt-q4-slot {
+  min-width: 0;
+}
