@@ -58,6 +58,7 @@ FAMILIES: tuple[str, ...] = ("exchange", "official", "news", "protocol", "servic
 PRECS: tuple[str, ...] = ("instant", "day", "month", "quarter")
 BASIS = {"announced": 1, "scheduled": 2, "observed": 4}
 F_REVISED, F_KNOWN_AFTER, F_OPEN_END = 1, 4, 16
+UKIND = {"one-off": 1, "step-change": 2}      # curated unlock kinds the view shapes apart (TT-44, TT-43)
 _KIND = {k: i for i, k in enumerate(KINDS)}
 _FAMILY = {f: i for i, f in enumerate(FAMILIES)}
 _PREC = {p: i for i, p in enumerate(PRECS)}
@@ -158,6 +159,7 @@ class PartitionColumns:
     tokens: np.ndarray
     rev_seq: np.ndarray
     tombstone: np.ndarray
+    ukind: np.ndarray                           # uint8: the curated unlock kind (UKIND codes), 0 for other rows
     tag_ptr: np.ndarray                         # int32[n + 1]: row i tags tag_coin[tag_ptr[i]:tag_ptr[i + 1]]
     tag_coin: np.ndarray
     amount: tuple[str | None, ...]              # unlock amount as stated (exact size in the detail)
@@ -174,13 +176,14 @@ class _Rows:
         self.cols: dict[str, list] = {k: [] for k in ("id", "start_ms", "end_ms", "known_ms", "ann_ms", "kind",
                                                        "family", "coin", "prec", "basis", "iflags", "tokens",
                                                        "rev_seq", "tombstone", "amount", "detail_segs",
-                                                       "rev_frag")}
+                                                       "rev_frag", "ukind")}
         self.tags: list[tuple[int, ...]] = []
         self.anomalies = 0
 
     def add(self, *, id: str, start: int, end: int, known: int, ann: int | None, kind: str, family: str,
             coin: int, prec: str, basis: int, revised: bool, tokens: float, rev_seq: int, tomb: bool,
-            tags: tuple[int, ...], amount: str | None, detail: tuple[bytes, ...], frag: bytes) -> None:
+            tags: tuple[int, ...], amount: str | None, detail: tuple[bytes, ...], frag: bytes,
+            ukind: int = 0) -> None:
         if end < start:                                    # ingest validation (4.4 step 6): stored as a point
             end = start
             self.anomalies += 1
@@ -191,7 +194,7 @@ class _Rows:
                      ("ann_ms", INT64_MIN if ann is None else ann), ("kind", _KIND[kind]),
                      ("family", _FAMILY[family]), ("coin", coin), ("prec", _PREC[prec]), ("basis", basis),
                      ("iflags", flags), ("tokens", tokens), ("rev_seq", rev_seq), ("tombstone", tomb),
-                     ("amount", amount), ("detail_segs", detail), ("rev_frag", frag)):
+                     ("amount", amount), ("detail_segs", detail), ("rev_frag", frag), ("ukind", ukind)):
             c[k].append(v)
         self.tags.append(tags)
 
@@ -207,7 +210,8 @@ class _Rows:
             kind=arr("kind", np.uint8), family=arr("family", np.uint8), coin=arr("coin", np.uint16),
             prec=arr("prec", np.uint8), basis=arr("basis", np.uint8), iflags=arr("iflags", np.uint8),
             tokens=arr("tokens", np.float64), rev_seq=arr("rev_seq", np.uint16),
-            tombstone=arr("tombstone", bool), tag_ptr=_ro(ptr), tag_coin=_ro(np.array(flat, dtype=np.uint16)),
+            tombstone=arr("tombstone", bool), ukind=arr("ukind", np.uint8), tag_ptr=_ro(ptr),
+            tag_coin=_ro(np.array(flat, dtype=np.uint16)),
             amount=tuple(c["amount"]), detail_segs=tuple(c["detail_segs"]), rev_frag=tuple(c["rev_frag"]),
             anomalies=self.anomalies, extra=MappingProxyType(dict(extra or {})))
 
@@ -406,7 +410,7 @@ def _unlock_row(rows: _Rows, ctx: Context, cid: str, ev: Mapping, *, day: date, 
              prec=ev["date_precision"], basis=basis, revised=change is not None, tokens=float(tok) if tok else math.nan,
              rev_seq=seq, tomb=tomb, tags=(code,), amount=amount, detail=detail,
              frag=_revision_frag(rev_seq=seq, change=change, removed=tomb, start=start, end=end, known=known,
-                                 ann=ann))
+                                 ann=ann), ukind=UKIND.get(ev.get("kind") or "", 0))
     return True
 
 
@@ -561,6 +565,7 @@ class IndexSnapshot:
     iflags: np.ndarray
     tokens: np.ndarray
     rev_seq: np.ndarray
+    ukind: np.ndarray
     superseded_ms: np.ndarray
     tombstone: np.ndarray
     tag_ptr: np.ndarray
@@ -643,7 +648,7 @@ def assemble(parts: list[PartitionColumns], *, gen: int, now: datetime, ctx: Con
     cols = {name: take(_concat(rows, name, dt)) for name, dt in (
         ("end_ms", np.int64), ("known_ms", np.int64), ("ann_ms", np.int64), ("kind", np.uint8),
         ("family", np.uint8), ("coin", np.uint16), ("prec", np.uint8), ("basis", np.uint8), ("iflags", np.uint8),
-        ("tokens", np.float64), ("tombstone", bool))}
+        ("tokens", np.float64), ("tombstone", bool), ("ukind", np.uint8))}
     start, rev_seq, id_ord = take(start), take(rev_seq), take(id_ord_raw)
     sid = tuple(ids[i] for i in order)
     # tags: re-gather in the sorted order

@@ -9,7 +9,7 @@ import pytest
 
 from api.analytics.pair_trading import timeline_supply, timeline_wire
 from api.analytics.pair_trading.supply import CURATED
-from api.models.pair_trading.timeline import EmissionSegment, TimelineResponseV2
+from api.models.pair_trading.timeline import STUB_FLAGS, EmissionSegment, TimelineResponseV2
 from api.scripts.pair_trading_seed import supply as supply_seed
 from api.tests.pair_trading import timeline_v2_world as w
 
@@ -72,7 +72,10 @@ NOW = datetime(2026, 12, 5, 12, tzinfo=timezone.utc)
 def world(seeded, tmp_path, monkeypatch):
     w.setup(monkeypatch)
     w.spaces(tmp_path, monkeypatch, {})
-    w.curated_day(date(2026, 12, 1), {"pepe": [_step("p1", "2026-10-01", per_year="250000")],
+    w.curated_day(date(2026, 12, 1), {"pepe": [_step("p1", "2026-10-01", per_year="250000"),
+                                               _step("cliff", "2026-12-20", tokens="500", kind="one-off"),
+                                               supply_seed.event("pub", kind=None, kind_text="per the published plan",
+                                                                 date="2026-12-24", tokens="40")],
                                       "mantle": [_step("m1", "2026-11-01", per_year="1000")]})
     m = w.manager(NOW)
     yield m
@@ -97,3 +100,12 @@ def test_the_payload_serves_segments_for_the_coins_in_scope_and_as_known_on(worl
         datetime(2026, 11, 30, tzinfo=timezone.utc).timestamp() * 1000))["emission_segments"]
     assert before == []                                         # the archive day is known from 2026-12-02 00:00 UTC
     assert _payload(world, kinds=("listing",))["emission_segments"] == []   # supply not asked: no bands
+
+
+def test_stub_flags_tell_one_off_and_step_change_unlocks_apart(world):
+    st = _payload(world, scope="legs")["stubs"]
+    flags = dict(zip(st["id"], st["flags"]))
+    one, step = STUB_FLAGS["one_off"], STUB_FLAGS["step_change"]
+    assert flags["pepe:cliff"] & one and not flags["pepe:cliff"] & step
+    assert flags["pepe:p1"] & step and not flags["pepe:p1"] & one
+    assert not flags["pepe:pub"] & (one | step)                 # kind as published: neither

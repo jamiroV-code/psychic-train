@@ -171,8 +171,11 @@ RevisionChange = Literal["moved", "resized", "added", "removed"]
 # rule for every tier, so the client reads the current tier's bit and a tier change makes no stubs request.
 # `market_row` (512, Slice 4): the stub's `row` indexes `market_wide_rows`, not `rows`; with the headline kinds a
 # market-wide row holds more than the `market-wide` kind, so the kind alone no longer says which list `row` is in.
+# `one_off` (1024) and `step_change` (2048), Slice 4: the curated unlock kind, so a one-off draws a diamond on a cliff
+# stem (TT-44) and a step sits at the start of its emission band (TT-43); neither for other unlocks.
 STUB_FLAGS: dict[str, int] = {"revised": 1, "inside_bar": 2, "known_after_event": 4, "both_legs": 8, "open_end": 16,
-                              "in_span": 32, "inside_1h": 64, "inside_4h": 128, "inside_1d": 256, "market_row": 512}
+                              "in_span": 32, "inside_1h": 64, "inside_4h": 128, "inside_1d": 256, "market_row": 512,
+                              "one_off": 1024, "step_change": 2048}
 BASIS_BITS: dict[str, int] = {"announced": 1, "scheduled": 2, "observed": 4}
 
 

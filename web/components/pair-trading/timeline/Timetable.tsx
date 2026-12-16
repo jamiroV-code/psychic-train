@@ -18,9 +18,10 @@ import {
 } from "@/components/pair-trading/timeline/layout";
 import { layoutRow, packIntervals } from "@/components/pair-trading/timeline/placement";
 import {
-  KIND_PHRASE, LANE_LABEL, basisStyle, dateText, isSpan, markKey, markLabel, shortName, type TimetableEvent, type TimetableLane,
-  type TimetableRow,
+  KIND_PHRASE, LANE_LABEL, basisStyle, dateText, isOpenEnd, isSpan, markKey, markLabel, markShape, shortName, type TimetableEvent,
+  type TimetableLane, type TimetableRow,
 } from "@/components/pair-trading/timeline/types";
+import { MARK_SYMBOLS, markSymbolId } from "@/components/pair-trading/timeline/MarkDefs";
 import { ContextPaths, L1_HEIGHT, TimelineContextLayer, contextGeometry } from "@/components/pair-trading/timeline/TimelineContextLayer";
 import { L1B_HEIGHT, StripPaths, TimelineCoMovementStrip, stripGeometry } from "@/components/pair-trading/timeline/TimelineCoMovementStrip";
 import { lastAt, valueAt, type MergedChannel } from "@/components/pair-trading/timeline/context-tiles";
@@ -40,7 +41,6 @@ const ROW_MIN_COMPACT = 34;
 const GAP_LABEL_H = 16;
 const NEAR_PX = 12;
 const NOTE_ONLY: readonly CoverageNote[] = ["no-event-in-range", "schedule-has-no-events"];
-const SHAPE = { unlock: "diamond", listing: "circle", delisting: "square", "market-wide": "tick", "governance-vote": "bar" } as const;
 
 /** Test-only counters: renders of the lanes (TT-10, TT-12), placement runs (TT-9), nearest-target comparisons. */
 export const timetableProbe = { renders: 0, layouts: 0, cmp: { n: 0 } };
@@ -191,7 +191,8 @@ export function keyTarget(order: readonly OrderEntry[], laneOf: (row: number) =>
   }
 }
 
-function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: number, compact: boolean, ctxHeight: number) {
+function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: number, rangeTo: number, compact: boolean,
+                     ctxHeight: number) {
   timetableProbe.layouts++;
   const lx = (ms: number) => (ms - origin) * pxPerMs;
   let y = AXIS_H + ctxHeight;
@@ -214,7 +215,9 @@ function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: n
         return { key: evs.length > 1 ? `cluster:${markKey(evs[0])}` : markKey(evs[0]), ids: evs.map((e) => e.id), events: evs, x: t.x, y: t.y,
                  displaced: t.displaced };
       });
-      const spansRaw = spanEvents.map((e) => ({ id: markKey(e), ev: e, x0: lx(e.startMs), x1: Math.max(lx(e.endMs!), lx(e.startMs) + TARGET) }));
+      // An open end (a running incident) runs to the range end, where its arrow says the end is not known yet.
+      const spansRaw = spanEvents.map((e) => ({ id: markKey(e), ev: e, x0: lx(e.startMs),
+                                                x1: Math.max(lx(e.endMs ?? rangeTo), lx(e.startMs) + TARGET) }));
       const { track, tracks } = packIntervals(spansRaw.map((s) => ({ id: s.id, x0: s.x0, x1: s.x1 })));
       const pointTracks = points.length ? 1 : 0;
       const height = Math.max(compact ? ROW_MIN_COMPACT : ROW_MIN, PAD * 2 + (pointTracks + tracks) * TRACK_H);
@@ -284,25 +287,17 @@ interface MountedMark {
   leg: "long" | "short" | "both" | null;
 }
 
+/** A point mark's glyph: its shape's <symbol> (MarkDefs). An unlock's diamond grows with its draw scale (12 px wide
+ *  at the low limit, 24 px at the high one); a one-off's cliff stem keeps the symbol's proportion. */
 function Glyph({ ev }: { ev: TimetableEvent }) {
-  if (ev.kind === "unlock") {
-    const s = 8 + (ev.scale ?? 0) * 12;
-    return (
-      <svg className="pt-tl-glyph" width={s + 4} height={s + 4} viewBox={`0 0 ${s + 4} ${s + 4}`} aria-hidden="true">
-        <path d={`M${(s + 4) / 2} 2 L${s + 2} ${(s + 4) / 2} L${(s + 4) / 2} ${s + 2} L2 ${(s + 4) / 2} Z`} />
-      </svg>
-    );
-  }
-  if (ev.kind === "listing") {
-    return <svg className="pt-tl-glyph" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" /></svg>;
-  }
-  if (ev.kind === "delisting") {
-    return <svg className="pt-tl-glyph" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" /></svg>;
-  }
+  const shape = markShape(ev);
+  if (shape === "bar" || shape === "bracket") return null;
+  const box = MARK_SYMBOLS[shape];
+  const k = ev.kind === "unlock" ? (12 + (ev.scale ?? 0) * 12) / box.w : 1;
   return (
-    <svg className="pt-tl-glyph" width="12" height="24" viewBox="0 0 12 24" aria-hidden="true">
-      <path d="M6 1 V23" className="pt-tl-glyph__stem" />
-      <path d="M1 1 H11 L6 7 Z" />
+    <svg className="pt-tl-glyph" width={box.w * k} height={box.h * k} viewBox={`0 0 ${box.w} ${box.h}`} aria-hidden="true"
+         data-symbol={shape}>
+      <use href={`#${markSymbolId(shape)}`} />
     </svg>
   );
 }
@@ -342,17 +337,20 @@ function Mark({ m, selectedId, active, onOpen, onKey, register, onInside }: {
   }
   const ev = m.events[0];
   const basis = basisStyle(ev);
-  const shape = ev.prec === "month" || ev.prec === "quarter" ? "bracket" : SHAPE[ev.kind];
+  const shape = markShape(ev);
+  const open = m.span && isOpenEnd(ev);
   return (
     <button type="button" {...common} className={`pt-tl-mark pt-tl-mark--${shape}${m.span ? " pt-tl-mark--span" : ""}`}
             data-testid={`pt-tl-mark-${ev.id}${ev.mirror ? "-both" : ""}`} data-id={ev.id} data-kind={ev.kind} data-shape={shape} data-basis={basis}
             data-leg={m.leg ?? undefined}
             data-precision={ev.prec} data-track={m.span ? m.track : undefined} data-label={m.side === "right" ? undefined : m.side}
+            data-open-end={open || undefined}
             data-hover-side={m.side === "hidden" ? m.hoverSide : undefined} aria-label={ev.name}
             style={{ "--x": `${m.x}px`, top: m.top, width: m.span ? m.width : TARGET, height: TARGET - 4 } as CSSProperties}>
       {m.span ? (
         <span className="pt-tl-span-scale" aria-hidden="true">
           {shape === "bracket" ? <span className="pt-tl-bracket" /> : <span className="pt-tl-bar" />}
+          {open && <span className="pt-tl-open-end" data-testid={`pt-tl-open-end-${ev.id}`} />}
         </span>
       ) : <Glyph ev={ev} />}
       {m.label && <span className="pt-tl-mark__label">{m.label}</span>}
@@ -371,8 +369,8 @@ export function Timetable({
   const pxPerMs = width / (win.to - win.from);
   const ctxL1 = context?.showL1 ? L1_HEIGHT : 0;
   const ctxHeight = context ? ctxL1 + (context.showL1b ? L1B_HEIGHT : 0) : 0;
-  const geo = useMemo(() => layoutLanes(lanes, pxPerMs, range.from, compact, ctxHeight),
-                      [lanes, pxPerMs, range.from, compact, ctxHeight]);
+  const geo = useMemo(() => layoutLanes(lanes, pxPerMs, range.from, range.to, compact, ctxHeight),
+                      [lanes, pxPerMs, range.from, range.to, compact, ctxHeight]);
   const offset = (win.from - range.from) * pxPerMs;
   const scale = useMemo(() => makeScale(win, width), [win, width]);
   const sx = (ms: number) => (ms - win.from) * pxPerMs;

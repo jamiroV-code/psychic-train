@@ -19,7 +19,8 @@ from api.analytics.chart_health import chart_health_for_status
 from api.analytics.pair_trading import governance, headlines, timeline_select, timeline_supply
 from api.analytics.pair_trading import timeline as v1
 from api.analytics.pair_trading.screen import narrative_filter
-from api.analytics.pair_trading.timeline_index import INT64_MAX, KINDS, PRECS, IndexSnapshot, StatusOverlay, iso_ms
+from api.analytics.pair_trading.timeline_index import (INT64_MAX, KINDS, PRECS, UKIND, IndexSnapshot, StatusOverlay,
+                                                       iso_ms)
 from api.data.pair_trading import headline_store, sources
 from api.models.pair_trading.headlines import CoverageGap, LaneCoverage
 from api.models.pair_trading.timeline import EVENT_KINDS, FAMILY_KINDS, LANE_KINDS, KindCoverage, STUB_FLAGS
@@ -425,6 +426,9 @@ def project(snap: IndexSnapshot, pos: np.ndarray, *, row_lut: np.ndarray, legs: 
         both = np.isin(pos, _tagged(snap, legs[0])) & np.isin(pos, _tagged(snap, legs[1]))
         flags |= np.where(both, STUB_FLAGS["both_legs"], 0)
     flags |= np.where(_market_lut(snap)[snap.coin[pos]], STUB_FLAGS["market_row"], 0)
+    uk = snap.ukind[pos]
+    flags |= np.where(uk == UKIND["one-off"], STUB_FLAGS["one_off"], 0)
+    flags |= np.where(uk == UKIND["step-change"], STUB_FLAGS["step_change"], 0)
     # in_span (32) stays 0 until multi-family spans exist (Slice 6); `span_h` is accepted and echoed only.
     if asof_ms is None:
         size, scale = snap.live_size_pct[pos], snap.live_scale[pos]

@@ -20,7 +20,40 @@ export const KIND_PHRASE: Readonly<Record<EventKind, string>> = {
   delisting: "delisting",
   "governance-vote": "governance vote",
   "market-wide": "market-wide notice",
+  "official-notice": "official notice",
+  news: "news",
+  "protocol-release": "protocol release",
+  "security-advisory": "security advisory",
+  "service-incident": "service incident",
 };
+
+/** The kind as the name says it: an unlock names its curated kind when the server flags one (TT-44, TT-43). */
+export function kindPhrase(ev: Pick<TimetableEvent, "kind" | "flags">): string {
+  if (ev.kind === "unlock" && ev.flags & STUB_FLAG.one_off) return "one-off unlock";
+  if (ev.kind === "unlock" && ev.flags & STUB_FLAG.step_change) return "step-change unlock";
+  return KIND_PHRASE[ev.kind];
+}
+
+/** The drawn shape per kind (frozen 3.5, 3.7; TT-40, TT-44): colour is the leg only, so the shape carries the kind.
+ *  A month or quarter date is a bracket whatever its kind. */
+export type MarkShape =
+  | "diamond" | "diamond-stem" | "circle" | "square" | "tick" | "tick-round" | "dot" | "hexagon" | "ring" | "bar"
+  | "bracket";
+
+export function markShape(ev: Pick<TimetableEvent, "kind" | "flags" | "prec">): MarkShape {
+  if (ev.prec === "month" || ev.prec === "quarter") return "bracket";
+  switch (ev.kind) {
+    case "unlock": return ev.flags & STUB_FLAG.one_off ? "diamond-stem" : "diamond";
+    case "listing": return "circle";
+    case "delisting": return "square";
+    case "market-wide": return "tick";
+    case "official-notice": return "tick-round";
+    case "news": return "dot";
+    case "protocol-release": return "hexagon";
+    case "security-advisory": return "ring";
+    case "service-incident": case "governance-vote": return "bar";
+  }
+}
 
 /** One drawn event: the stub's columns plus its row's label (`who`) and accessible name, both built once per
  *  response (DF-3). `endMs` is the drawn end: a day-dated end runs to the last second of its day. */
@@ -76,8 +109,13 @@ export const BASIS_PHRASE: Readonly<Record<BasisStyle, string>> = {
   dashed: "announced",
 };
 
-/** A span event (vote period, month or quarter date) is drawn across its dates; everything else is a point. */
+/** A running incident (frozen 3.5): its end is not known yet; it is drawn to the range end with an arrow. */
+export const isOpenEnd = (ev: Pick<TimetableEvent, "flags">) => (ev.flags & STUB_FLAG.open_end) !== 0;
+
+/** A span event (vote period, service incident, month or quarter date) is drawn across its dates; everything else is
+ *  a point. An incident without an end is a span to the range end (open end). */
 export function isSpan(ev: TimetableEvent): boolean {
+  if (ev.kind === "service-incident") return ev.endMs !== null || isOpenEnd(ev);
   return ev.endMs !== null && (ev.kind === "governance-vote" || ev.prec === "month" || ev.prec === "quarter");
 }
 
@@ -89,6 +127,7 @@ export function dateText(ev: TimetableEvent): string {
   if (ev.prec === "quarter") return `${start.slice(0, 4)}-Q${Math.floor((Number(start.slice(5, 7)) - 1) / 3) + 1} (date: quarter)`;
   if (ev.prec === "day") return start.slice(0, 10);
   if (ev.endMs !== null && ev.exactEnd) return `${formatWhen(start)} to ${formatWhen(iso(ev.endMs))}`;
+  if (isOpenEnd(ev)) return `${formatWhen(start)}, no end stated yet`;
   return formatWhen(start);
 }
 
@@ -108,8 +147,8 @@ export function rowLabel(row: Pick<TimelineRow, "coin_id" | "symbol" | "source_i
 export function markName(ev: Omit<TimetableEvent, "name" | "who">, who: string): string {
   const e = ev as TimetableEvent;
   const size = sizeText(e);
-  return `${KIND_PHRASE[e.kind]}, ${dateText(e)}, ${who}, ${BASIS_PHRASE[basisStyle(e)]}${size ? `, ${size}` : ""}${
-    isRevised(e) ? ", revised" : ""}`;
+  return `${kindPhrase(e)}, ${dateText(e)}, ${who}, ${BASIS_PHRASE[basisStyle(e)]}${size ? `, ${size}` : ""}${
+    e.flags & STUB_FLAG.both_legs ? ", concerns both legs" : ""}${isRevised(e) ? ", revised" : ""}`;
 }
 
 /** The short text drawn next to a mark: the coarse date, the size and "revised". */

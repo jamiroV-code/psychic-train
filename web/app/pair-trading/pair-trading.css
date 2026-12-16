@@ -1034,8 +1034,29 @@
 .pt-tl-mark[data-basis="dashed"] .pt-tl-glyph {
   stroke-dasharray: 2.5 2;
 }
-.pt-tl-mark--tick .pt-tl-glyph__stem {
+/* Symbol parts (MarkDefs): a stem is a line; the news dot is solid whatever the basis; the advisory ring is a thick
+   stroke with nothing inside. The glyph's fill, stroke and dash pass into the <use> copy by inheritance. */
+.pt-tl-glyph__stem {
   fill: none;
+}
+.pt-tl-glyph__solid {
+  fill: currentColor;
+}
+.pt-tl-glyph__ring {
+  fill: none;
+  stroke-width: 3;
+}
+/* A running incident (no end stated yet): the bar runs to the range end and an arrow closes it. */
+.pt-tl-open-end {
+  position: absolute;
+  right: -7px;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform: translateY(-50%);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  border-left: 8px solid currentColor;
 }
 .pt-tl-bar {
   display: block;
