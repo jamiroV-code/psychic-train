@@ -7,7 +7,7 @@
 // at each zoom and on new data, never on a pan; culling picks the mounted slice at each commit (10.4). Colour is the
 // leg only (frozen 8.1): kind by shape, date basis by outline, a both-legs item ringed on both leg rows. No verdict.
 import {
-  useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent,
+  useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent,
 } from "react";
 import { ReadoutStrip, useReadout } from "@/components/pair-trading/shared/ReadoutStrip";
 import { nearest, useCrosshair } from "@/components/pair-trading/shared/useCrosshair";
@@ -73,6 +73,9 @@ export interface TimetableProps {
   onReset?: () => void;
   /** Escape on a mark (the inspector closed): leave to the control deck. */
   onLeave?: () => void;
+  /** The headline store's retention cutoff (ms, as served): headlines and governance draw the hatched
+   *  `headlines_not_retained` band from the range start to it (TT-72). */
+  retainedFrom?: number | null;
 }
 
 export interface TimetableContext {
@@ -92,6 +95,9 @@ export interface TimetableContext {
 }
 
 const INSIDE_PHRASE = "this bar's close includes prices after the event";
+/** `headlines_not_retained` (frozen Q8): the lanes whose items come from the headline store. */
+export const RETENTION_PHRASE = "headlines first seen more than 90 days ago are not kept";
+const RETENTION_LANES: readonly string[] = ["headlines", "governance"];
 
 // --- layout at a zoom (placement; independent of the pan) ----------------------------------------------------------
 
@@ -359,6 +365,7 @@ function Mark({ m, selectedId, active, onOpen, onKey, register, onInside }: {
 export function Timetable({
   lanes, window: win, range, width, today, selectedId, onOpen, context = null, compact = false,
   labelWidth = compact ? 112 : 168, interactive = false, reduced = false, tier = "1d", onWindow, onAnchor, onReset, onLeave,
+  retainedFrom = null,
 }: TimetableProps) {
   timetableProbe.renders++;
   const pxPerMs = width / (win.to - win.from);
@@ -369,6 +376,8 @@ export function Timetable({
   const offset = (win.from - range.from) * pxPerMs;
   const scale = useMemo(() => makeScale(win, width), [win, width]);
   const sx = (ms: number) => (ms - win.from) * pxPerMs;
+  const hatchId = `pt-tl-hatch-${useId().replace(/:/g, "")}`;
+  const retained = retainedFrom !== null && retainedFrom > range.from ? Math.min(retainedFrom, range.to) : null;
 
   const root = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
@@ -663,6 +672,11 @@ export function Timetable({
         </div>
         <div ref={plot} className="pt-tl-plot" data-testid="pt-tl-plot" style={{ height: geo.height, width }}>
           <svg className="pt-tl-svg" width={width} height={geo.height} aria-hidden="true">
+            <defs>
+              <pattern id={hatchId} patternUnits="userSpaceOnUse" width={6} height={6} patternTransform="rotate(45)">
+                <line className="pt-tl-hatch" x1={0} y1={0} x2={0} y2={6} />
+              </pattern>
+            </defs>
             {geo.lanes.map((lg, i) => (
               <g key={lg.lane.id}>
                 <rect className={`pt-tl-band pt-tl-band--${i % 2 ? "odd" : "even"}`} x={0} y={lg.top} width={width} height={lg.height} />
@@ -685,6 +699,11 @@ export function Timetable({
                 <rect ref={outline} className="pt-tl-inside" data-testid="pt-tl-inside" x={selectedBox?.a ?? 0} y={AXIS_H + 1}
                       width={Math.max(2, selectedBox?.w ?? 0)} height={L1_HEIGHT - 2} style={{ display: selectedBox ? undefined : "none" }} />
               )}
+              {retained && geo.lanes.filter((lg) => RETENTION_LANES.includes(lg.lane.id)).map((lg) => (
+                <rect key={`retention-${lg.lane.id}`} className="pt-tl-retention" data-testid={`pt-tl-retention-${lg.lane.id}`}
+                      x={sx(range.from)} y={lg.top + HEAD_H} width={sx(retained) - sx(range.from)} height={lg.height - HEAD_H}
+                      fill={`url(#${hatchId})`} />
+              ))}
               {geo.lanes.map((lg) => (
                 <g key={lg.lane.id}>
                   {lg.rows.filter((r) => view.rows.has(r.index)).map((r) => (
@@ -723,6 +742,12 @@ export function Timetable({
           {geo.lanes.map((lg) => (
             <div key={lg.lane.id} className="pt-tl-lane" data-testid={`pt-tl-lane-${lg.lane.id}`} data-lane={lg.lane.id}
                  style={{ top: lg.top, height: lg.height }}>
+              {retained && RETENTION_LANES.includes(lg.lane.id) && sx(retained) > 0 && sx(range.from) < width && (
+                <span className="pt-tl-retention-label" data-testid={`pt-tl-retention-label-${lg.lane.id}`}
+                      style={{ left: Math.max(0, sx(range.from)) + 4 }}>
+                  {RETENTION_PHRASE} (before {isoDate(retained)})
+                </span>
+              )}
               {lg.rows.filter((r) => view.rows.has(r.index)).map((r) => (
                 <div key={r.row.key} className="pt-tl-row" data-testid={`pt-tl-row-${r.row.key}`} data-label={r.row.label}
                      data-pinned={r.row.pinned ?? undefined} style={{ top: r.top - lg.top, height: r.height }}>

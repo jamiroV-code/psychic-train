@@ -82,6 +82,23 @@ def test_kinds_filter_and_explicit_range(store):
     assert body["range"] == {"start": "2026-11-01", "end": "2026-11-30", "default": False, "max_days": 731}
 
 
+def test_scope_changes_rows_and_counts_server_side(store):
+    """TT-37: `scope` narrows the rows, the stubs and the counts on the server; the counts still add up."""
+    got = {sc: client.get(URL, params={"long": "PEPE", "short": "SHIB", "scope": sc}).json()
+           for sc in ("all", "legs", "long", "short")}
+    assert {sc: b["scope"] for sc, b in got.items()} == {sc: sc for sc in got}
+    assert [r["coin_id"] for r in got["legs"]["rows"]] == ["pepe", "shiba-inu"]
+    assert [r["coin_id"] for r in got["long"]["rows"]] == ["pepe"]
+    assert [r["coin_id"] for r in got["short"]["rows"]] == ["shiba-inu"]
+    assert "p1" in got["long"]["stubs"]["id"] and "p1" not in got["short"]["stubs"]["id"]
+    assert got["all"]["counts"]["hidden_by_filter"] < got["legs"]["counts"]["hidden_by_filter"] \
+        < got["long"]["counts"]["hidden_by_filter"]
+    for b in got.values():
+        c = b["counts"]
+        assert (c["coins_shown"] + c["coins_with_schedule_nothing_in_range"] + c["coins_without_schedule_source"]
+                + c["coins_schedule_source_unavailable"]) == c["total"] - c["hidden_by_filter"]
+
+
 def test_missing_legs_are_allowed(store):
     body = client.get(URL).json()
     assert all(r["pinned"] is None for r in body["rows"])

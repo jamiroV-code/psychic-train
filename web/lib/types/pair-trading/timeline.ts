@@ -122,6 +122,8 @@ export interface TimelineQuery {
   narr?: string[];
   /** "As known on" instant (`tl_asof`, frozen 4.5); absent or null: live. */
   asof?: string | null;
+  /** `tl_scope` (frozen 7.1): sent only with both legs; `all` is left out. */
+  scope?: TimelineScope;
 }
 
 // --- Timetable v2 (frozen 7.1, 7.2; mirror of the Slice 1a models) ------------------------------------------------
@@ -184,6 +186,9 @@ export interface TimelineResponseV2 {
   generated_at: string;
   sources: SourceStatus[];
   chart_health: ChartHealth | null;
+  /** Headlines first seen before this instant are not kept (frozen Q8): L2 and L3 draw the `headlines_not_retained`
+   *  band from the range start to here (TT-72). */
+  headlines_retained_from: string;
 }
 
 export interface EventRevision {

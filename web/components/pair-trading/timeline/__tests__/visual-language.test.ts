@@ -139,8 +139,9 @@ describe("marks (TT-31, TT-33)", () => {
     expect(pepe.dataset.leg).toBe("long");
     expect(marks.filter((m) => m.dataset.id?.startsWith("v")).every((m) => m.dataset.leg === undefined)).toBe(true);
     const css = readFileSync(path.resolve(__dirname, "../../../../app/pair-trading/pair-trading.css"), "utf-8");
-    expect(css).toMatch(/\.pt-tl-mark\[data-leg="long"\][^{]*\{\s*--pt-tl-ink: var\(--pt-ink-long\);/);
-    expect(css).toMatch(/\.pt-tl-mark\[data-leg="short"\][^{]*\{\s*--pt-tl-ink: var\(--pt-ink-short\);/);
+    expect(css).toMatch(/button\.pt-tl-mark\.pt-tl-mark\[data-leg="long"\][^{]*\{\s*color: var\(--pt-ink-long\);/);
+    expect(css).toMatch(/button\.pt-tl-mark\.pt-tl-mark\[data-leg="short"\][^{]*\{\s*color: var\(--pt-ink-short\);/);
+    expect(css).toMatch(/\.pt-tl-glyph \{[^}]*stroke: currentColor;/);
   });
 
   it("a both-legs item draws the double ring on both leg rows and is one event", async () => {

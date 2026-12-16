@@ -16,6 +16,10 @@ const BITS = { announced: 1, scheduled: 2, observed: 4 } as const;
 
 const rowV2 = ({ events: _events, ...row }: TimelineRow): TimelineRowV2 => row;
 
+/** The store's retention cutoff as the server serves it: 90 days before `generated_at`. */
+export const retainedFrom = (generatedAt: string) =>
+  new Date(Date.parse(generatedAt) - 90 * 86_400_000).toISOString().replace(".000Z", "Z");
+
 /** The v1 response's events as v2 stubs, with every other field carried over. */
 export function toV2(v1: TimelineResponse, over: Partial<TimelineResponseV2> = {}): TimelineResponseV2 {
   const all: { e: TimelineEvent; row: number }[] = [];
@@ -42,7 +46,7 @@ export function toV2(v1: TimelineResponse, over: Partial<TimelineResponseV2> = {
       flags: col(({ e }) => (e.record.revision ? STUB_FLAG.revised : 0)),
     },
     snapshot_gen: 1, index_as_of: v1.generated_at, generated_at: v1.generated_at, sources: v1.sources,
-    chart_health: v1.chart_health, ...over,
+    chart_health: v1.chart_health, headlines_retained_from: retainedFrom(v1.generated_at), ...over,
   };
 }
 
@@ -108,5 +112,6 @@ export function bigTimeline(n: number, rowCount: number, seed = 11): TimelineRes
       size_pct: ev.map((e) => e.size), flags: ev.map(() => 0),
     },
     snapshot_gen: 1, index_as_of: "2026-12-09T12:00:00Z", generated_at: "2026-12-09T12:00:00Z", sources: [], chart_health: null,
+    headlines_retained_from: retainedFrom("2026-12-09T12:00:00Z"),
   };
 }

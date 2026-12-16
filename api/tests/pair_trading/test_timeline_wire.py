@@ -138,6 +138,13 @@ def _payload(m, **kw):
     return _strict(wire.timeline_payload(m.current, m.status, _params(**kw), NOW))
 
 
+def test_the_response_serves_the_headline_retention_cutoff(world):
+    """D-B-4, TT-72: `headlines_retained_from` is the snapshot's cutoff, KEEP_DAYS before its build, by first sight."""
+    from api.data.pair_trading import headline_store
+    assert headline_store.KEEP_DAYS == 90
+    assert _payload(world)["headlines_retained_from"] == "2026-09-11T12:00:00Z"   # NOW - 90 days
+
+
 def test_only_row_and_the_query_bits_change_with_scope_legs_tier_and_span(world):
     base = _payload(world)
     variants = [_payload(world, long="pepe", short="shiba-inu"), _payload(world, tf="1h"), _payload(world, tf="4h"),

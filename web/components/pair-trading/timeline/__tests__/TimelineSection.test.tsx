@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { CONTEXT_RETRY_MS, TimelineSection } from "@/components/pair-trading/timeline/TimelineSection";
+import { CONTEXT_RETRY_MS, STATUS_MS, TimelineSection } from "@/components/pair-trading/timeline/TimelineSection";
 import { AsofBanner, AsofControl, AsofProvider } from "@/components/pair-trading/shared/AsofControl";
 import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
 import { timeline, LISTING } from "./fixtures";
 import { eventsAnswer, ledgerAnswer, toV2 } from "./fixtures-v2";
 import { ANCHOR_ISO, contextAnswer } from "./context-fixtures";
+import { DAY_MS, toMs } from "@/components/pair-trading/timeline/layout";
 import type { TimelineQuery, TimelineResponse, TimelineResponseV2 } from "@/lib/types/pair-trading/timeline";
 import type { ContextQuery, ContextSeriesResponse } from "@/lib/types/pair-trading/timeline-context";
 
@@ -25,11 +26,13 @@ interface Calls {
 let calls: Calls;
 let replace: MockInstance<History["replaceState"]>;
 
-function mount({ v1 = timeline(), data, reduced = false, pageSize = 100, contextImpl, shell = false }: {
+function mount({ v1 = timeline(), data, reduced = false, pageSize = 100, contextImpl, shell = false, timelineImpl }: {
   v1?: TimelineResponse; data?: TimelineResponseV2; reduced?: boolean; pageSize?: number;
   contextImpl?: (q: ContextQuery, tile: string, call: number) => Promise<ContextSeriesResponse>;
   /** Mount with the section shell's "As known on" control and banner (PT-UI-2a D-P2-4). */
   shell?: boolean;
+  /** The `/timeline` answer per query (default: `data`, or the v1 fixture as v2). */
+  timelineImpl?: (q: TimelineQuery, base: TimelineResponseV2) => TimelineResponseV2;
 } = {}) {
   const v2 = data ?? toV2(v1);
   calls = { timeline: [], events: [], ledger: [], context: [] };
@@ -39,7 +42,7 @@ function mount({ v1 = timeline(), data, reduced = false, pageSize = 100, context
   }));
   const section = () => (
     <TimelineSection
-      fetchTimeline={(q) => { calls.timeline.push(q); return Promise.resolve(v2); }}
+      fetchTimeline={(q) => { calls.timeline.push(q); return Promise.resolve(timelineImpl ? timelineImpl(q, v2) : v2); }}
       fetchEvents={(ids, _s, asof) => { calls.events.push({ ids: [...ids], asof }); return Promise.resolve(eventsAnswer(v1, ids)); }}
       fetchLedger={(q, page) => { calls.ledger.push({ page, asof: q.asof }); return Promise.resolve(ledgerAnswer(v2, page, pageSize)); }}
       fetchContext={(q, tile) => {
@@ -88,7 +91,104 @@ describe("Timeline view", () => {
     expect(head.slice(0, 2).map((r) => r.dataset.pinned)).toEqual(["long", "short"]);
     const supply = within(screen.getByTestId("pt-tl-lane-supply")).getAllByTestId(/^pt-tl-row-[a-z]+:/);
     expect(supply.map((r) => r.dataset.label)).toEqual(["PEPE", "SHIB", "AAVE", "SUI"]);
-    expect(calls.timeline[0]).toEqual({ long: "PEPE", short: "SHIB", narr: [], asof: null });
+    expect(calls.timeline[0]).toEqual({ long: "PEPE", short: "SHIB", narr: [], asof: null, scope: "all" });
+  });
+
+  it("scope: sent to the server with both legs, kept in tl_scope; without legs its options are disabled and say why (TT-37, TT-38)", async () => {
+    const first = mount();
+    await screen.findByTestId("pt-tl-lanes");
+    fireEvent.click(screen.getByTestId("pt-tl-scope-legs"));
+    await waitFor(() => expect(calls.timeline.at(-1)?.scope).toBe("legs"));
+    expect(screen.getByTestId("pt-tl-scope-legs")).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(lastUrl()).toContain("tl_scope=legs"));
+    first.unmount();
+    replace.mockRestore();
+    nav.query = "tl_scope=long";
+    window.history.replaceState(null, "", "/pair-trading/timeline?tl_scope=long");
+    replace = vi.spyOn(window.history, "replaceState");
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    const legs = screen.getByTestId("pt-tl-scope-legs");
+    expect(legs).toBeDisabled();
+    expect(document.getElementById(legs.getAttribute("aria-describedby")!)).toHaveTextContent("choose both legs");
+    expect(calls.timeline.at(-1)?.scope).toBe("all");               // no legs: the server gets All, never a 422
+  });
+
+  it("the polite status region names window, layer, scope and anchor changes once they settle (TT-36)", async () => {
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    const region = screen.getByTestId("pt-tl-status");
+    expect(region).toHaveAttribute("role", "status");
+    expect(region).toHaveAttribute("aria-live", "polite");
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "30D" }));
+      fireEvent.click(screen.getByTestId("pt-tl-layer-supply"));
+      fireEvent.click(screen.getByTestId("pt-tl-scope-long"));
+      act(() => { vi.advanceTimersByTime(STATUS_MS - 50); });
+      expect(region.textContent).toBe("");                          // debounced
+      act(() => { vi.advanceTimersByTime(100); });
+      expect(region.textContent).toMatch(/^Window \d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}\. Layers: [^.]+\. Scope: Long$/);
+      expect(region.textContent).not.toContain("Supply");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("every tl_* filter round-trips through the URL; the filters-on marker resets them in one click (TT-39)", async () => {
+    const q = "long=PEPE&short=SHIB&tl_lanes=l1,headlines&tl_scope=short&tl_ctx=leg-changes&tl_anchor=2026-12-01T00:00Z"
+      + "&tl_l1b=corr,vol-ratio&tl_z_l=90&tl_c_l=60&tl_hedge=ols&tl_z_fit=prior";
+    nav.query = q;
+    window.history.replaceState(null, "", `/pair-trading/timeline?${q}`);
+    mount();
+    await screen.findByTestId("pt-tl-lanes");
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    const written = new URL(lastUrl(), "http://x").searchParams;
+    for (const [k, v] of new URLSearchParams(q)) expect(written.get(k), k).toBe(v);
+    fireEvent.click(screen.getByTestId("pt-tl-filters-reset"));
+    await waitFor(() => expect(screen.queryByTestId("pt-tl-filters-reset")).toBeNull());
+    await waitFor(() => {
+      const after = new URL(lastUrl(), "http://x").searchParams;
+      expect([...after.keys()].filter((k) => k.startsWith("tl_") && k !== "tl_from" && k !== "tl_to")).toEqual([]);
+    });
+  });
+
+  it("1Y asks once for the 731-day range and shows a year; the headlines and governance lanes hatch what is not kept (TT-72)", async () => {
+    mount({
+      data: toV2(timeline(), { headlines_retained_from: "2026-10-01T00:00:00Z" }),
+      timelineImpl: (q, base) => (q.start && q.end
+        ? { ...base, range: { start: q.start, end: q.end, default: false, max_days: 731 } } : base),
+    });
+    await screen.findByTestId("pt-tl-lanes");
+    expect(screen.getByTestId("pt-tl-retention-note")).toHaveTextContent("headlines first seen more than 90 days ago are not kept");
+    expect(screen.getByTestId("pt-tl-retention-headlines")).toBeInTheDocument();
+    expect(screen.getByTestId("pt-tl-retention-governance")).toBeInTheDocument();
+    expect(screen.queryByTestId("pt-tl-retention-supply")).toBeNull();
+    fireEvent.click(within(screen.getByRole("group", { name: "Window presets" })).getByRole("button", { name: "All" }));
+    expect(screen.getByTestId("pt-tl-retention-label-headlines")).toHaveTextContent("before 2026-10-01");
+    const band = screen.getByTestId("pt-tl-retention-headlines");
+    expect(Number(band.getAttribute("width"))).toBeGreaterThan(0);
+
+    fireEvent.click(within(screen.getByRole("group", { name: "Window presets" })).getByRole("button", { name: "1Y" }));
+    await waitFor(() => expect(calls.timeline.at(-1)?.start).toBeDefined());
+    const q = calls.timeline.at(-1)!;
+    expect((toMs(q.end!) - toMs(q.start!)) / DAY_MS).toBe(731);
+    expect(q.end).toBe("2027-03-09");                                  // where the default range ends
+    await waitFor(() => expect(windowText()).toBe("2026-03-09 to 2027-03-09"));
+    expect(within(screen.getByRole("group", { name: "Window presets" })).getByRole("button", { name: "1Y" }))
+      .toHaveAttribute("aria-pressed", "true");
+    const wideCalls = calls.timeline.filter((t) => t.start).length;
+    fireEvent.click(within(screen.getByRole("group", { name: "Window presets" })).getByRole("button", { name: "1Y" }));
+    await settle();
+    expect(calls.timeline.filter((t) => t.start).length).toBe(wideCalls);   // asked once
+  });
+
+  it("a URL window before the default range asks for the 731-day range and opens there", async () => {
+    nav.query = "long=PEPE&short=SHIB&tl_from=2026-01-01&tl_to=2026-02-01";
+    mount({ timelineImpl: (q, base) => (q.start && q.end
+      ? { ...base, range: { start: q.start, end: q.end, default: false, max_days: 731 } } : base) });
+    await waitFor(() => expect(windowText()).toBe("2026-01-01 to 2026-02-01"));
+    expect(calls.timeline.at(-1)?.start).toBe("2025-03-08");
   });
 
   it("tells kinds apart by shape and date basis by outline, prints sizes, spans and revisions", async () => {
@@ -218,7 +318,7 @@ describe("Timeline view", () => {
     expect(windowText()).toBe("2026-12-01 to 2026-12-16");
     fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
     expect(windowText()).toBe("2026-11-24 to 2026-12-24");
-    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Window presets" })).getByRole("button", { name: "All" }));
     expect(windowText()).toBe("2026-09-10 to 2027-03-09");
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
     expect(windowText()).toBe("2026-10-25 to 2027-01-23");

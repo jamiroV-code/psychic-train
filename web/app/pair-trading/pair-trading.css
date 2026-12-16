@@ -592,6 +592,16 @@
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
+/* The filled "filters on · reset" marker (frozen 4.2, TT-39): one click back to every filter's default. */
+.app-main .pt-section .pt-tl-toolbar button.pt-tl-filters {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: var(--fs-sm);
+  background: var(--an-ink-1);
+  color: var(--an-bg);
+  border: 1px solid var(--an-ink-1);
+  border-radius: var(--radius-sm);
+}
 .pt-tl-window {
   font-size: var(--fs-sm);
   font-weight: 600;
@@ -832,6 +842,24 @@
 .pt-tl-gapband--unavailable line {
   stroke-dasharray: 1.5 3.5;
 }
+/* `headlines_not_retained` (TT-72): a hatched band on the headlines and governance lanes before the store's cutoff;
+   stored items stay drawn over it. */
+.pt-tl-hatch {
+  stroke: var(--an-axis);
+  stroke-opacity: 0.5;
+  stroke-width: 1.5;
+}
+.pt-tl-retention-label {
+  position: absolute;
+  top: 4px;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: var(--an-bg);
+  color: var(--an-ink-2);
+  font-size: var(--fs-sm);
+  pointer-events: none;
+  white-space: nowrap;
+}
 .pt-tl-today {
   stroke: var(--an-ink-2);
   stroke-dasharray: 2 3;
@@ -941,7 +969,7 @@
   pointer-events: auto;
   cursor: pointer;
   border-radius: var(--radius-sm);
-  color: var(--an-ink-1);
+  color: var(--an-ink-2);
   left: 0;
   transform: translate3d(calc(var(--x) * var(--k) + var(--tx)), 0, 0);
 }
@@ -975,24 +1003,20 @@
   font-weight: inherit;
   z-index: 2;
 }
-/* Colour encodes the leg only (frozen 8.1, TT-31): other coins neutral --an-ink-2, the long leg's row its ink, the short
-   leg's row its ink; a both-legs item neutral --an-ink-1 with the double ring on both leg rows (TT-33). Kind is the
-   shape, date basis the outline. */
-.pt-tl-mark,
-.pt-tl-cluster {
-  --pt-tl-ink: var(--an-ink-2);
+/* Colour encodes the leg only (frozen 8.1, TT-31): the glyph draws in the mark's `color` (currentColor): other coins
+   neutral --an-ink-2 (above), the long leg's row its ink, the short leg's row its ink; a both-legs item neutral
+   --an-ink-1 with the double ring on both leg rows (TT-33). Kind is the shape, date basis the outline. */
+.app-main .pt-section .pt-tl-marks button.pt-tl-mark.pt-tl-mark[data-leg="long"],
+.app-main .pt-section .pt-tl-marks button.pt-tl-cluster.pt-tl-cluster[data-leg="long"] {
+  color: var(--pt-ink-long);
 }
-.pt-tl-mark[data-leg="long"],
-.pt-tl-cluster[data-leg="long"] {
-  --pt-tl-ink: var(--pt-ink-long);
+.app-main .pt-section .pt-tl-marks button.pt-tl-mark.pt-tl-mark[data-leg="short"],
+.app-main .pt-section .pt-tl-marks button.pt-tl-cluster.pt-tl-cluster[data-leg="short"] {
+  color: var(--pt-ink-short);
 }
-.pt-tl-mark[data-leg="short"],
-.pt-tl-cluster[data-leg="short"] {
-  --pt-tl-ink: var(--pt-ink-short);
-}
-.pt-tl-mark[data-leg="both"],
-.pt-tl-cluster[data-leg="both"] {
-  --pt-tl-ink: var(--an-ink-1);
+.app-main .pt-section .pt-tl-marks button.pt-tl-mark.pt-tl-mark[data-leg="both"],
+.app-main .pt-section .pt-tl-marks button.pt-tl-cluster.pt-tl-cluster[data-leg="both"] {
+  color: var(--an-ink-1);
 }
 .app-main .pt-section .pt-tl-marks button.pt-tl-mark.pt-tl-mark[data-leg="both"]:not([aria-pressed="true"]),
 .app-main .pt-section .pt-tl-marks button.pt-tl-cluster.pt-tl-cluster[data-leg="both"]:not([aria-pressed="true"]) {
@@ -1000,12 +1024,12 @@
 }
 .pt-tl-glyph {
   fill: var(--an-bg);
-  stroke: var(--pt-tl-ink);
+  stroke: currentColor;
   stroke-width: 1.5;
   overflow: visible;
 }
 .pt-tl-mark[data-basis="filled"] .pt-tl-glyph {
-  fill: var(--pt-tl-ink);
+  fill: currentColor;
 }
 .pt-tl-mark[data-basis="dashed"] .pt-tl-glyph {
   stroke-dasharray: 2.5 2;
@@ -1018,12 +1042,12 @@
   width: 100%;
   height: 10px;
   box-sizing: border-box;
-  border: 1.5px solid var(--pt-tl-ink);
+  border: 1.5px solid currentColor;
   border-radius: 5px;
   background: var(--an-bg);
 }
 .pt-tl-mark[data-basis="filled"] .pt-tl-bar {
-  background: var(--pt-tl-ink);
+  background: currentColor;
 }
 .pt-tl-mark[data-basis="dashed"] .pt-tl-bar,
 .pt-tl-mark[data-basis="dashed"] .pt-tl-bracket {
@@ -1035,7 +1059,7 @@
   right: 1px;
   top: 4px;
   bottom: 4px;
-  border: 1.5px solid var(--pt-tl-ink);
+  border: 1.5px solid currentColor;
   border-top-width: 0;
   border-bottom-width: 0;
   border-radius: 2px;
@@ -1046,7 +1070,7 @@
   left: 0;
   right: 0;
   top: 50%;
-  border-top: 1.5px solid var(--pt-tl-ink);
+  border-top: 1.5px solid currentColor;
 }
 .pt-tl-mark[data-basis="dashed"] .pt-tl-bracket::after {
   border-top-style: dashed;
