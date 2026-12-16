@@ -34,13 +34,14 @@ import { LANE_LABEL } from "@/components/pair-trading/timeline/types";
 import { createUrlWriter, type UrlWriter } from "@/components/pair-trading/timeline/useGesturePipeline";
 import { useTileLoader, type Tile } from "@/components/pair-trading/timeline/useTileLoader";
 import {
-  MAX_EVENT_IDS, getTimeline, getTimelineContext, getTimelineEvents, getTimelineLedger,
+  LEDGER_DEFAULT, MAX_EVENT_IDS, getTimeline, getTimelineContext, getTimelineEvents, getTimelineLedger, type LedgerOptions,
 } from "@/lib/api/pair-trading/timeline";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import { SOURCE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
 import { readAsof } from "@/lib/pair-trading/view-params";
 import {
-  LANE_KINDS, type EventKind, type LaneId, type LedgerPage, type NewsScope, type TimelineEventV2, type TimelineEventsResponse,
+  LANE_KINDS, type EventKind, type LaneId, type LedgerPage, type LedgerSort, type NewsScope, type TimelineEventV2,
+  type TimelineEventsResponse,
   type TimelineQuery, type TimelineResponseV2, type TimelineScope, type TimelineTier,
 } from "@/lib/types/pair-trading/timeline";
 import {
@@ -97,7 +98,7 @@ const DEFAULT_L1B: ContextKey[] = ["corr"];
 export interface TimelineFetchers {
   fetchTimeline?: (q: TimelineQuery, signal?: AbortSignal) => Promise<TimelineResponseV2>;
   fetchEvents?: (ids: readonly string[], signal?: AbortSignal, asof?: string | null) => Promise<TimelineEventsResponse>;
-  fetchLedger?: (q: TimelineQuery, page: number, signal?: AbortSignal) => Promise<LedgerPage>;
+  fetchLedger?: (q: TimelineQuery, page: number, signal?: AbortSignal, opts?: LedgerOptions) => Promise<LedgerPage>;
   fetchContext?: (q: ContextQuery, tile: string, signal?: AbortSignal) => Promise<ContextSeriesResponse>;
 }
 
@@ -200,6 +201,9 @@ function writeUrl({ win, layers, s }: UrlState) {
   window.history.replaceState(window.history.state, "", `${u.pathname}?${q.toString()}`);
 }
 
+/** The window-linked ledger waits this long after the window's days change before it asks (a pan crosses many days). */
+const LEDGER_PAUSE_MS = 250;
+const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const isAbort = (err: unknown) => err instanceof Error && err.name === "AbortError";
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -251,6 +255,9 @@ export function TimelineSection({
   const [open, setOpen] = useState<OpenTarget | null>(null);
   const [ledger, setLedger] = useState<LedgerPage | null>(null);
   const [page, setPage] = useState(1);
+  // Ledger (frozen 7.3, TT-47): the visible window by default, or the whole query range; sort and facets on the server.
+  const [ledgerWhole, setLedgerWhole] = useState(false);
+  const [ledgerOpts, setLedgerOpts] = useState<LedgerOptions>(LEDGER_DEFAULT);
   const [detailTick, setDetailTick] = useState(0);
   const [refetchGen, setRefetchGen] = useState(0);
   const [tileTick, setTileTick] = useState(0);
@@ -373,21 +380,36 @@ export function TimelineSection({
     }
   }, [fetchEvents, apply, asof]);
 
-  // Ledger: one server page (100 ids, date order) over the query range; its details fetched for the page.
-  useEffect(() => setPage(1), [data]);
+  // Ledger: one server page (100 ids) over the visible window's UTC days (or the whole range), in the server's order;
+  // its details fetched for the page. A window move re-asks only when its days change, after a short pause.
+  const winDays = win && !ledgerWhole ? `${utcDay(win.from)}|${utcDay(win.to - 1)}` : null;
+  const ledgerShown = useRef(false);                                   // the first page is asked at once
+  ledgerShown.current = ledger !== null;
+  const ledgerQuery = useMemo<TimelineQuery>(() => {
+    if (!winDays) return query;
+    const [start, end] = winDays.split("|");
+    return { ...query, start, end };
+  }, [query, winDays]);
+  useEffect(() => setPage(1), [data, ledgerQuery, ledgerOpts]);
   useEffect(() => {
     if (!data) return;
     const ctl = new AbortController();
-    fetchLedger(query, page, ctl.signal)
-      .then((p) => {
-        if (ctl.signal.aborted) return;
-        setLedger(p);
-        fetchDetails(p.ids);
-      })
-      .catch(() => undefined);
-    return () => ctl.abort();
+    const t = setTimeout(() => {
+      fetchLedger(ledgerQuery, page, ctl.signal, ledgerOpts)
+        .then((p) => {
+          if (ctl.signal.aborted) return;
+          setLedger(p);
+          fetchDetails(p.ids);
+        })
+        .catch(() => undefined);
+    }, winDays && ledgerShown.current ? LEDGER_PAUSE_MS : 0);
+    return () => { clearTimeout(t); ctl.abort(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchLedger is a fixed dependency of the mount
-  }, [data, page]);
+  }, [data, page, ledgerQuery, ledgerOpts]);
+  const onLedgerSort = useCallback((sort: LedgerSort) => setLedgerOpts((o) => (
+    { ...o, sort, dir: o.sort === sort && o.dir === "asc" ? "desc" : "asc" })), []);
+  const onLedgerFacet = useCallback((f: string) => setLedgerOpts((o) => (
+    { ...o, facets: o.facets.includes(f) ? o.facets.filter((x) => x !== f) : [...o.facets, f] })), []);
 
   // Event-detail tiles (D1b-6): each tile's first 200 ids in stub order are prefetched; the rest load on demand.
   const tileNote = useTileLoader<TimelineEventsResponse | null>({
@@ -681,7 +703,12 @@ export function TimelineSection({
                                   anchorMs={anchorShown && (ctx === "pair-ratio" || ctx === "leg-changes") ? Date.parse(anchorShown) : null} />
           )}
           <TimelineEventLedger rows={ledgerRows} selectedId={selectedId} onSelect={select}
-                               pager={ledger ? { page: ledger.page, pages: ledger.pages, onPage: setPage } : undefined} />
+                               pager={ledger ? { page: ledger.page, pages: ledger.pages, onPage: setPage } : undefined}
+                               controls={ledger ? {
+                                 whole: ledgerWhole, onWhole: setLedgerWhole, shown: ledger.total, ofTotal: built.order.length,
+                                 sort: ledgerOpts.sort, dir: ledgerOpts.dir, onSort: onLedgerSort,
+                                 facetCounts: ledger.facet_counts, facets: ledgerOpts.facets, onFacet: onLedgerFacet,
+                               } : undefined} />
         </>
       )}
       <p role="status" aria-live="polite" className="visually-hidden" data-testid="pt-tl-status">{status}</p>

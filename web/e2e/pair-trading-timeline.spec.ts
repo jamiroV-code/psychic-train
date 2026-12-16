@@ -280,3 +280,28 @@ test.describe("Timetable v2 Slice 4: layers 2 to 4 depth (Bundle C)", () => {
     expect(text).not.toMatch(COUNTDOWN);
   });
 });
+
+test.describe("/pair-trading/timeline ledger (Timetable v2 Slice 5)", () => {
+  test("the ledger follows the window with N of M; Whole range lists the range; sorting is asked of the server (TT-47, TT-73)", async ({ page }) => {
+    const asked: URL[] = [];
+    page.on("request", (r) => { if (r.url().includes("/api/pair-trading/timeline/ledger")) asked.push(new URL(r.url())); });
+    await open(page);
+    const count = page.getByTestId("pt-tl-ledger-count");
+    await expect(count).toContainText(/^\d+ of \d+ in this window$/);
+    const [from, to] = ((await page.getByTestId("pt-tl-window").textContent()) ?? "").split(" to ");
+    const windowed = asked.at(-1)!;
+    expect(windowed.searchParams.get("start")).toBe(from);
+    expect(windowed.searchParams.get("end")! <= to).toBe(true);
+    const [n, m] = ((await count.textContent()) ?? "").match(/\d+/g)!.map(Number);
+    expect(n).toBeLessThanOrEqual(m);
+    await page.getByTestId("pt-tl-ledger-whole").check();
+    await expect(count).toHaveText(new RegExp(`^${m} of ${m} in the whole range$`));
+    expect(asked.at(-1)!.searchParams.has("start")).toBe(false);
+    const before = await page.getByTestId(/^pt-tl-ledger-row-/).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id));
+    await page.getByTestId("pt-tl-ledger-sort-kind").click();
+    await expect.poll(() => asked.at(-1)!.searchParams.get("sort")).toBe("kind");
+    await expect(page.getByTestId("pt-tl-ledger-sort-kind").locator("xpath=..")).toHaveAttribute("aria-sort", "ascending");
+    await expect.poll(async () => (await page.getByTestId(/^pt-tl-ledger-row-/).evaluateAll(
+      (els) => els.map((e) => (e as HTMLElement).dataset.id))).sort().join()).toBe([...before].sort().join());
+  });
+});

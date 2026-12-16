@@ -1410,6 +1410,31 @@
   margin-bottom: var(--sp-1);
   font-size: var(--fs-2xs);
 }
+/* Ledger controls (TT-47): count, whole-range toggle and facets on one wrapping row; sort buttons look like headers. */
+.pt-tl-ledger__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-3);
+  margin-bottom: var(--sp-1);
+  font-size: var(--fs-2xs);
+}
+.pt-tl-ledger__facets fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+  border: 0;
+  margin: var(--sp-1) 0 0;
+  padding: 0;
+}
+.pt-tl-ledger__sort {
+  all: unset;
+  cursor: pointer;
+  font-weight: inherit;
+}
+.pt-tl-ledger__sort:focus-visible {
+  outline: 2px solid var(--focus);
+}
 .pt-tl-minimap__window {
   position: absolute;
   top: 0;
