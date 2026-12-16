@@ -1,15 +1,15 @@
 ---
 name: research:step-08a-research-agent-spec
-description: "Step 8A SPEC: the autonomous research agent on top of Steps 7 and 8. A scheduled, budget-capped controller on the Linux laptop runs short research cycles (deterministic bandit planner, Zone-1 inspection jobs run by the network-free worker, a strategist call, mechanical gates, a critic on nominations only) and feeds Step 8's proposal protocol. The worker stays the frozen referee; the agent never sees Zone-2/3 results or third-party names; Zone-2 validations are owner-run, rationed and capped per plan with a Bonferroni gate item; a monthly zero-alpha placebo must admit nothing. Cheapest paid tier: Groq free for analysis, Claude Sonnet 5.5 and Opus 5.5 through the Batch API, under a hard local dollar cap (default 5 USD a month). Draft decision D-46."
+description: "Step 8A SPEC: the autonomous research agent on top of Steps 7 and 8. A scheduled, budget-capped controller on the Linux laptop runs short research cycles (deterministic bandit planner, Zone-1 inspection jobs run by the network-free worker, a strategist call, mechanical gates, a critic on nominations only) and feeds Step 8's proposal protocol. The worker stays the frozen referee; the agent never sees Zone-2/3 results or third-party names; Zone-2 validations are owner-run, rationed and capped per plan with a Bonferroni gate item; a monthly zero-alpha placebo must admit nothing. Cheapest paid tier: Groq free for analysis, Claude Sonnet 5.5 and Opus 5.5 through the Batch API, under a hard local dollar cap (default 5 USD a month). Draft decision D-46. r1.2 applies the owner review of 16-12-26 (lineage rule, target-blind plan profile, pacing over 26 weeks, 2 cycles a day, Zone-2 B of 10,000, target-only placebo, base set B with UMask 0007)."
 keywords: step 8a, research agent, autonomous discovery, controller, frozen referee, propose don't judge, bandit planner, thompson sampling, edge families, zone1_inspect, inspection recipes, n_eff, critic, nomination, zone 2 rationing, zone 2 budget, bonferroni, placebo, red team, motif memory, veto, playbook, llm_client, anthropic provider, batch api, groq, spend cap, usd budget, systemd timer, mysite-agent, d-46, d-41, d-38
 date: 15-12-26
-revision: r1.1 (15-12-26) — independent review r1 (1 CRITICAL, 5 HIGH, 8 MEDIUM) applied, see Review log. r1 (15-12-26) first draft from the owner's research upload "Autonomous Quant AI Agent Design" (15-12-26) and owner direction "as cheap as possible, the only thing I pay for besides the server laptop, don't overdo it" (15-12-26).
-status: DRAFT r1.1 (independent review applied; owner review pending). No PLAN, no code. Depends on Steps 1 (r5), 2 (r3), 5 (r3), 6 (r2.2), 7 (r2.1), 8 (r2.1), D-40, D-41 and the new draft D-46. Lands after Step 8 merges; independent of Steps 9-11 and of Steps 3-4.
+revision: r1.2 (16-12-26) — owner review r1.1 (3 CRITICAL, 4 HIGH, 1 MEDIUM) applied, see Review log. r1.1 (15-12-26) — independent review r1 (1 CRITICAL, 5 HIGH, 8 MEDIUM) applied, see Review log. r1 (15-12-26) first draft from the owner's research upload "Autonomous Quant AI Agent Design" (15-12-26) and owner direction "as cheap as possible, the only thing I pay for besides the server laptop, don't overdo it" (15-12-26).
+status: DRAFT r1.2 (owner review 16-12-26 applied; D-46 approval pending). No PLAN, no code. Depends on Steps 1 (r5), 2 (r3), 5 (r3), 6 (r2.2), 7 (r2.1), 8 (r2.1), D-40, D-41 and the new draft D-46. Lands after Step 8 merges; independent of Steps 9-11 and of Steps 3-4.
 ---
 
 # Step 8A: autonomous research agent (controller on top of Steps 7 and 8)
 
-**STATUS: DRAFT r1.1 (independent review applied; owner review pending).** No PLAN, no code. Tags: `[STEP-n SYNC]` = must match that step's merged code;
+**STATUS: DRAFT r1.2 (owner review 16-12-26 applied; D-46 approval pending).** No PLAN, no code. Tags: `[STEP-n SYNC]` = must match that step's merged code;
 `[PLAN VERIFY]` = a fact PLAN confirms before relying on it; `[OWNER]` = an owner decision this spec needs;
 `[OPS SYNC]` = an addition to `ops-linux-laptop-server-spec.md`.
 
@@ -31,15 +31,18 @@ part that judges (the **referee**), and the controller never sees a judgement it
   dossier, writes the playbook. Nothing the agent does reaches a monitoring page, the direction engine, a rule set or
   `mysite-exec`.
 
-New statistical safeguards for a search that never stops: every Zone-1 inspection counts in `N_eff` like a prescreen
-run; Zone-2 nominations are rationed (default 2 a week); each zone plan gets a fixed Zone-2 budget (default 12
-validations) and a Bonferroni item `p ≤ 0.05 / 12` joins the revision-1 dossier gate; a monthly **zero-alpha placebo** campaign must admit no
-candidate.
+New statistical safeguards for a search that never stops: target-blind summaries are computed once per plan at no
+`N_eff` cost, and every inspection that touches a target or relates two series counts in `N_eff` like a prescreen
+run; trial and inspection budgets are paced evenly over the plan's life (default 26 weeks); refined children of a
+working rule compete inside their lineage, while different edges must stay below `|ρ| = 0.65`; Zone-2 nominations
+are rationed (default 2 a week); each zone plan gets a fixed Zone-2 budget (default 12 validations, at most 25) and a
+Bonferroni item `p ≤ 0.05 / 12`, on 10,000 bootstrap draws, joins the revision-1 dossier gate; a monthly
+**zero-alpha placebo** campaign must admit no candidate.
 
 Cost (owner, 15-12-26: as cheap as possible): analysis on **Groq free**; strategy on **Claude Sonnet 5.5** and
 critique on **Claude Opus 5.5**, both through the **Message Batches API** (half price) with prompt caching; a **hard
-local dollar cap** checked before every paid call (default 5 USD a month, 0.50 USD a day; expected spend at most about 4
-USD a month at 4 cycles a day). Setting the cap to 0 runs a reduced agent on Groq only.
+local dollar cap** checked before every paid call (default 5 USD a month, 0.50 USD a day; at 2 cycles a day the worst
+case, placebo included, is 4.34 USD a month and the expected spend about 2.5 to 3.1 USD). Setting the cap to 0 runs a reduced agent on Groq only.
 
 What the owner's research proposes and this spec **does not** adopt, with reasons, is in section (k).
 
@@ -57,7 +60,7 @@ Live Execution" (15-12-26, "the research" below).
 | A3 | Analyst runs "deep Zone-1 MCP queries" on the lake (distributions, regime splits, cointegration). | Step 8: nothing that talks to a network reads the lake. | Inspections are worker jobs (`zone1_inspect`, closed recipe list); the agent reads their results from the ledger. Each run counts in `N_eff` (section (c)). |
 | A4 | Critic picks candidates and submits Zone-2 validation (max 2-3 a week). | Step 7: Zone-2 runs only from the owner CLI `zone_plan.py validate` (TTY). | The agent **nominates**; the owner runs `validate`. Rationing is enforced at nomination (section (e)). |
 | A5 | Owner rejection tags ("rejected: funding-drag") feed the critic immediately. | Step 8 / "Propose, Don't Judge": the controller must not see validation outcomes. A dossier decision is a Zone-2 outcome. | Owner tags never reach the agent within the plan they came from. The owner may fold lessons into the playbook only when a new zone plan starts (section (h)). |
-| A6 | Semantic mechanism diversity via paid embeddings. | Cost rule; Step 7 already has leaf-grounded AST similarity. | A closed `mechanism_family` enum on every proposal plus bandit quotas; Zone-1 return correlation ≤ 0.65 against the agent's own Zone-1 survivors (section (d)). No embeddings. |
+| A6 | Semantic mechanism diversity via paid embeddings. | Cost rule; Step 7 already has leaf-grounded AST similarity. | A closed `mechanism_family` enum on every proposal plus bandit quotas; Zone-1 return correlation ≤ 0.65 against other lineages and nominated trials (section (d)). No embeddings. |
 | A7 | e-LOND online e-values. | Step 8 gates use p-values (Romano-Wolf, `B = 2,000`). Converting Zone-2 results to e-values is not specified anywhere; reshaped LOND falls below the bootstrap p floor after a few validations. | A fixed Zone-2 budget per plan with a Bonferroni gate item, valid under any dependence (section (f)). |
 | A8 | Hourly EMAs, intraday seasonality, wallet order-flow, PEAD, liquidation cascades. | Step 7 DSL is daily-only (Step 8 non-goal: sub-daily DSL); the lake holds no wallet, earnings or liquidation data. | Families needing missing data or sub-daily DSL are `blocked` in the family registry; the agent never asks for a collector (section (d)). |
 | A9 | Six-phase rollout ending in micro-live trading. | D-42 (draft): execution is BTC and ETH, long-only, through Steps 9-11 and their own approvals. | Step 8A ends at dossiers. A dossier on another instrument stays research until a new owner decision (section (k)). |
@@ -70,8 +73,10 @@ Live Execution" (15-12-26, "the research" below).
 | F1 | `api/data/attention/llm_client.py`: `PROVIDER_HOSTS = ("api.cloudflare.com", "api.groq.com")` (:42), `DEFAULT_RESERVE = 1600.0` (:47), `class Budget` (:118) counts calls and Cloudflare neurons, no dollars. Importers outside tests: `llm_onboarding_bot.py`, `llm_onboarding_validate.py`. | Adding Anthropic means a third host in `PROVIDER_HOSTS` and a dollar meter (section (g)). Step 8 adds `llm_discovery_client.py` as the one extra importer; Step 8A adds none (it calls through `llm_discovery_client`). |
 | F2 | `api/data/telegram_notifier.py`: `httpx`, redirects off, redacted, Brussels quiet hours 23-07, daily digest; no-ops without `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID`. | The digest goes through it from `mysite-api` (A10). |
 | F3 | Narrative P0 (PR #297, `b16dc3d`) adds `api/tests/tooling_guards/test_p0_guards.py`; `test_frozen_allowlists_did_not_grow` pins `len(SQLITE_CONNECT_ALLOWLIST) == 6` and `len(DUCKDB_CONNECT_ALLOWLIST) == 2`. P0 adds no LLM call and no provider host. | Step 8A adds **no** SQLite or DuckDB opener (all agent tables live in `experiments.sqlite3` through `experiments_queue.py`, spend state in a JSON file). Steps 1, 6, 9 and 10 do add openers: their PLANs must raise these pinned counts in the same change `[STEP-1/6/9/10 SYNC]`. |
-| F4 | Groq rate-limit page (read 15-12-26): `openai/gpt-oss-120b` and `qwen/qwen3.8-27b` at 10 RPM, 100 RPD, 8K TPM, 200K TPD, stated as Developer-plan base limits; free-plan limits are only on the account page. Step 8 F12 (09-12-26) had recorded 30 RPM, 1K RPD. | The Groq share stays ≤ 40 calls a day (≤ 20 per model) `[PLAN VERIFY: the account's own free-plan limits page]`. |
-| F5 | Anthropic first-party prices (Claude API skill table, cached 03-11-26): Haiku 5.5 0.10 / 0.50 USD per million input / output tokens (≤ 100K prompt), Sonnet 5.5 2 / 10, Opus 5.5 4 / 20, Fable 5.2 8 / 40; Message Batches at 50 %. Sonnet 5.5 cache reads 0.10, Opus 5.5 cache reads 0.20. | Cost model in (g) `[PLAN VERIFY: live pricing page; whether batch and cache discounts stack]`. |
+| F4 | Groq rate-limit page (read 15-12-26): `openai/gpt-oss-120b` and `qwen/qwen3.8-27b` at 10 RPM, 100 RPD, 8K TPM, 200K TPD, stated as Developer-plan base limits; free-plan limits are only on the account page. Step 8 F12 (09-12-26) had recorded 30 RPM, 1K RPD. | The agent has its own Groq quota (≤ 20 calls a day) and every call stays within Step 8's client caps (≤ 9,000 characters in, ≤ 1,000 out), far below 8K tokens a minute; inspection results reach the analyst only as ≤ 2.5 KB projections (section (c)) `[PLAN VERIFY: the account's own free-plan limits page]`. |
+| F5 | Anthropic first-party prices (Claude API skill table, cached 03-11-26): Haiku 5.5 0.10 / 0.50 USD per million input / output tokens (≤ 100K prompt), Sonnet 5.5 2 / 10, Opus 5.5 4 / 20, Fable 5.2 8 / 40; Message Batches at 50 %. Sonnet 5.5 cache reads 0.10, Opus 5.5 cache reads 0.20. | Cost model in (g) `[PLAN VERIFY: live pricing page; whether batch and cache discounts stack]`. On Sonnet 5.5 and Opus 5.5 `budget_tokens` returns 400 and thinking cannot be disabled: `max_tokens` bounds thinking plus answer, effort sets depth (section (g)). |
+| F7 | `api/data/dataset_registry.py` (`DatasetSpec`: `dataset_id`, `domain`, `provider`, …) has no venue or metric field. Step 1's `series_id` grammar is `{family}:{source_id}:{instrument}:{interval}:{field}` with instrument `[A-Za-z0-9._-]+`. | The alias table takes `source` and `field` from the Step 1 grammar's code-owned registry (R3). |
+| F8 | Step 7 `compile_backtest(ast, *, campaign, legs, polarity, …)` takes the legs from the campaign; the DSL AST is one signal. | `pairs_cointegration` exists only in owner-defined 2-leg campaigns (section (d)). |
 | F6 | Ops spec r2.2: one laptop runs production, research and exec; slices `prod-core`, `research-batch` (worker, backup), `exec-isolated`; `discovery.env` holds `GROQ_API_KEY` for the Step 8 CLI; `mysite-research-worker` has no network and no keys. | New unit under `research-batch.slice` with its own user and env file `[OPS SYNC]` (section (i)). |
 
 ---
@@ -80,7 +85,7 @@ Live Execution" (15-12-26, "the research" below).
 
 | Role | Process | Network | Lake | Sees | Writes |
 |---|---|---|---|---|---|
-| Controller | `mysite-research-agent` (timer, short-lived, Linux user `mysite-agent`) | LLM hosts only, via `llm_client` | **Never** | `Zone1LedgerView` (Step 8) + inspection results + playbook + family registry | agent tables, `proposals`, `dsl_rejections`, `zone1` jobs (`dsl_eval`, `zone1_inspect`), `nominations` |
+| Controller | `mysite-research-agent` (timer, short-lived, Linux user `mysite-agent`) | LLM hosts only, via `llm_client` | **Never** | `Zone1LedgerView` (Step 8) + plan profile + inspection results + playbook + family registry | agent tables, `proposals`, `dsl_rejections`, `zone1` jobs (`dsl_eval`, `zone1_inspect`, `zone1_profile`), `nominations` |
 | Analyst (model) | inside the controller | Groq | Never | Zone-1 inspection results and the cycle brief | nothing directly (its output is parsed) |
 | Strategist (model) | inside the controller | Anthropic Batch (or Groq when the cap is 0) | Never | evidence sheet, motif statistics, playbook, DSL card, campaign contract | nothing directly |
 | Critic (model) | inside the controller, nominations only | Anthropic Batch | Never | one candidate's proposal and its Zone-1 statistics | nothing directly |
@@ -90,15 +95,21 @@ Live Execution" (15-12-26, "the research" below).
 Rules:
 - **R1.** The controller imports none of `catalog_store`, `zone_gateway`, `duckdb`, `api.analytics.backtest.data`,
   `research_worker` (Step 8 guard 1, extended to `api/research_agent/**`).
-- **R2.** The controller reads only through `Zone1LedgerView`, extended with `inspection_results(plan_id)`,
+- **R2.** The controller reads only through `Zone1LedgerView`, extended with `inspection_results(plan_id)`, `plan_profile(plan_id)`,
   `agent_state(plan_id)` and `zone1_ast_canonical(plan_id)` (Zone-1 strings only; the similarity gate still compares
   against every zone in code and returns only its code) `[STEP-8 SYNC: guard 3's allowed-table list gains the agent
   tables]`. It never selects from `validation_reports`, `romano_wolf_reports`, `zone3_*`, `dossiers`,
   `dossier_decisions` or non-`zone1` trial statistics (Step 8 S8-G3 canaries, extended).
 - **R3.** Models never see a name that a third party controls. Each prompt references series by **alias**
-  (`s001`, `s002`, ...) from a per-plan alias table `{alias: family, interval, field, unit, instrument}` built from the
-  plan's metadata snapshot, where `instrument` is the Step 5 `normalize_instrument` form re-checked against
-  `^[A-Z0-9]{1,16}$` (anything else ⇒ the series is left out of the agent's table). `series_id`, `display_name`
+  (`s001`, `s002`, ...) from a per-plan alias table `{alias: family, source, instrument, interval, field, unit}` built
+  from the plan's metadata snapshot. `family`, `source`, `interval` and `field` are the components of the Step 1
+  `series_id` grammar (`{family}:{source_id}:{instrument}:{interval}:{field}`), and each must be a member of the
+  code-owned Step 1 registry (closed enums in code, never read from a feed): `source` tells Hyperliquid perp from
+  Binance spot, `field` is the metric key. (`api/data/dataset_registry.py` on `main` has no venue or metric field, so
+  the Step 1 grammar is the source of these enums `[STEP-1 SYNC]`.) `instrument` is the Step 1 normalized form
+  re-checked against `^[A-Za-z0-9._-]{1,24}$`, so HIP-3 names (`xyz.AAPL`, momentum spec §4.1), `BRK.B` and FRED codes
+  (`WALCL`) pass; anything else ⇒ the series is left out of the agent's table. A 24-character token from that
+  alphabet cannot carry an instruction of any length. `series_id`, `display_name`
   and any feed text (narrative titles, coin names, headlines) never enter a prompt. The model answers with aliases;
   the controller maps them back. This closes the indirect prompt-injection path the research warns about.
   `[STEP-8 SYNC: for `initiator = 'research_agent'` the mechanism check matches aliases, not display names]`
@@ -112,60 +123,110 @@ Rules:
 
 ## (b) The cycle state machine (`api/research_agent/cycle.py`)
 
-A **cycle** produces at most `proposals_per_cycle` (default 2) proposals for one campaign. Because Batch answers can
-take up to 24 hours, a cycle is a persisted state machine, advanced by each timer run (every 30 minutes; each run
-does at most one step per open cycle, then exits within `run_wall_seconds`, default 120).
+A **cycle** produces at most `proposals_per_cycle` (default 1, maximum 2) proposals for one campaign. Because Batch
+answers can take up to 24 hours, a cycle is a persisted state machine. The timer fires every 30 minutes; each run
+advances **every** open cycle through **all** transitions that are ready and do not wait on someone else (a worker
+job, a Batch answer, a trial), then exits. A run never starts a paid send after `run_wall_seconds` (default 240) and
+the unit stops it at `RuntimeMaxSec=300`; an interrupted run leaves every cycle in its last committed state.
 
 States (append-only `agent_cycles` rows, one row per transition, hash-chained like Step 6 tables):
 
 1. `planned`: the planner picked `(plan_id, campaign_id, mechanism_family, mode)` (section (d)); `mode ∈ {new,
    mutate, crossover}` with parent trial ids for the last two.
-2. `inspecting`: up to `inspections_per_cycle` (default 2) `zone1_inspect` jobs enqueued (section (c)).
-3. `analysing`: inspections complete; one analyst call (Groq, synchronous) turns their results into an **evidence
-   sheet** (strict schema: up to 8 findings, each `{alias, recipe, statistic, value, horizon_days, direction ∈ {+, −, 0}}`).
-   A finding that cites a series or recipe not in the inputs is dropped (`evidence-unsupported`).
-4. `drafting`: one strategist request submitted (Batch, or synchronous Groq at cap 0).
-5. `checking`: answer parsed; each proposal runs Step 8's mechanical checks in order, then the 8A checks of section
-   (d). Rejections append `dsl_rejections` with `initiator = 'research_agent'`, a new value distinct from Step 8's
-   owner-run `llm_agent` `[STEP-8 SYNC]`.
+2. `inspecting`: up to `inspections_per_cycle` (default 1, maximum 2) `zone1_inspect` jobs enqueued (section (c));
+   a `mutate` cycle normally needs none and goes straight on.
+3. `analysing`: inspections complete; one analyst call (Groq, synchronous) turns the compact projections of their
+   results and of the plan profile (section (c)) into an **evidence sheet** (strict schema: up to 8 findings, each
+   `{alias, recipe, statistic, value, horizon_days, direction ∈ {+, −, 0}}`). A finding that cites a series or recipe
+   not in the inputs is dropped (`evidence-unsupported`).
+4. `drafting`: the strategist request is prepared. To share one Batch and its cached prefix, a drafting cycle waits
+   until every cycle started the same day is in `drafting` or `batch_gather_minutes` (default 90) have passed; then
+   one run submits all waiting requests as one Batch (synchronous Groq at cap 0).
+5. `checking`: answer parsed (section (d), wire format); each proposal runs Step 8's mechanical checks in order, then
+   the 8A checks of section (d). Rejections append `dsl_rejections` with `initiator = 'research_agent'`, a new value
+   distinct from Step 8's owner-run `llm_agent` `[STEP-8 SYNC]`.
 6. `enqueued`: accepted proposals get their `proposals` row and one `zone1` `dsl_eval` job each (Step 8 step 4,
    `jobs.initiator = 'research_agent'`, plus `jobs.cycle_id`).
 7. `awaiting_trials`: waits until every enqueued trial is `completed`, `failed` or `excluded` (or 48 hours).
 8. `closed` (`completed | expired | failed`): `expired` when a Batch answer did not arrive within 26 hours;
-   `failed` with a fixed code. Closing updates the bandit and motif statistics from the completed Zone-1 trials.
+   `failed` with a fixed code. Closing updates the bandit, lineage and motif statistics from the completed Zone-1
+   trials.
 
-Limits: at most `open_cycles_max` (default 2) cycles open at once; at most `cycles_per_day` (default 4) started per
-UTC day; three consecutive `failed` cycles, or any `ledger-integrity`, set `paused` (owner clears it with
-`python -m api.research_agent resume`). A kill switch is the owner file's `mode: off` (read at the start of every run).
+**Start and pace.** All of a day's cycles start together in the first run after 07:00 Europe/Brussels, so
+`open_cycles_max = cycles_per_day` (default 2, maximum 4). A cycle starts only if the plan's weekly allowances
+(section (c), pacing) still hold room for it. `cycles_per_day` is a ceiling, not a target.
 
-## (c) Zone-1 inspections (`zone1_inspect` job kind, worker only)
+**Failures.** Three consecutive `failed` cycles, or any `ledger-integrity`, set `paused` (owner clears it with
+`python -m api.research_agent resume`). Two codes do **not** count toward the three: `output-truncated` (the answer
+stopped at `max_tokens`) and `model-refusal` (`stop_reason = refusal`). Neither is retried automatically (a retry
+would spend again for the same likely result); both close the cycle `failed` with their code, and three of either in
+7 days put a warning in the digest so the owner can raise `max_tokens` or read the prompts. A kill switch is the owner
+file's `mode: off` (read at the start of every run).
 
-The agent's "deep data access" happens here, inside the referee, as data, with every look counted.
+**Shadow mode** (`mode: shadow`, used for the AG-G7 soak). Cycles run the full state machine, including
+`zone1_inspect` and `dsl_eval` jobs, against the **synthetic placebo panel** (section (l)) in its own ledger
+`state/research/experiments_shadow.sqlite3` (opened by `experiments_queue.py`, F3). Shadow never touches the real
+lake, the real ledger, the real `N_eff` or real allowances, and nothing from it carries over to `live` (no bandit,
+lineage or motif state). Spend is real and counted. Considered and rejected: shadow cycles that run real Zone-1
+inspections without counting them. Those would be uncounted looks at the real Zone 1.
 
-- **Closed recipe list** (each a pure function of Zone-1 data through `ZoneGateway`, Step 2 feature ops and Step 6
-  diagnostics; no recipe takes free text or a formula):
+## (c) Zone-1 inspections, the plan profile and pacing
 
-  | Recipe | Input | Output (stored in `jobs.result_json`) |
-  |---|---|---|
-  | `distribution` | 1 series | quantiles, mean, std, skew, kurtosis, share missing, by year |
-  | `regime_split` | 1 series, regime axis (Step 6 axes) | per-regime count, mean, std |
-  | `rank_ic` | 1 feature (registered op on 1 series), campaign target | Spearman IC and ICIR at 1/3/7/14/30 days (Step 6 diagnostics) |
-  | `dependence` | 2 series | Spearman, distance correlation, KSG MI (Step 7 prescreen primitives) |
-  | `lead_lag` | 2 series | pre-whitened CCF at lags −10..10 days (Step 2 op) |
-  | `cointegration` | 2 price series | Engle-Granger statistic and half-life (Step 2 `kalman_beta` residual) `[STEP-2 SYNC: residual stationarity test; add ADF if absent]` |
-  | `funding_profile` | 1 perp | funding level, persistence (AR(1)), sign share, by regime |
+The agent's "deep data access" happens inside the referee, as data, with every look at a target counted.
+
+**Plan profile (target-blind, once per plan, 0 `N_eff`).** At the plan's first agent cycle the agent enqueues one
+`zone1_profile` worker job. It computes, over Zone 1 only and from the plan's series-metadata snapshot (Step 8 C10):
+
+| Part | Series | Content |
+|---|---|---|
+| `distribution` | every series that is not a campaign leg | quantiles, mean, std, skew, kurtosis, share missing, by year |
+| `regime_split` | every series that is not a campaign leg, each Step 6 regime axis | per-regime count, mean, std |
+| `funding_profile` | every perp funding series of an instrument that is not a campaign leg | level, persistence (AR(1)), sign share, by regime |
+| `missingness` | every series, legs included | count, first and last day, share missing, longest gap |
+
+For campaign legs (the target instruments, their bars and their own funding) it records `missingness` only: their
+moments, regimes and funding are statistics of the target and are inspected only through counted recipes. No part
+relates one series to another or to a target, so no part can rank a signal; the profile adds **nothing** to `N_eff`.
+It is stored once (`jobs.result_json`, ≤ 2 MB), its `sha256` is pinned on the plan, and a later campaign whose legs
+differ gets its own profile job (same rules).
+
+**Counted inspections (`zone1_inspect`).** Only recipes that touch a target or relate two series:
+
+| Recipe | Input | Output (stored in `jobs.result_json`) |
+|---|---|---|
+| `rank_ic` | 1 feature (registered op on 1 series), campaign target | Spearman IC and ICIR at 1/3/7/14/30 days (Step 6 diagnostics) |
+| `target_regime_split` | campaign target returns, regime axis (Step 6 axes) | per-regime count, mean, std of the target |
+| `target_distribution` | campaign target returns (or a leg's funding) | the `distribution` or `funding_profile` content for a leg |
+| `dependence` | 2 series | Spearman, distance correlation, KSG MI (Step 7 prescreen primitives) |
+| `lead_lag` | 2 series | pre-whitened CCF at lags −10..10 days (Step 2 op) |
+| `cointegration` | 2 price series | Engle-Granger statistic and half-life (Step 2 `kalman_beta` residual) `[STEP-2 SYNC: residual stationarity test; add ADF if absent]` |
+
 - **Accounting.** A completed `zone1_inspect` run counts as **one unseen look** in `N_eff_z1`, exactly like a Step 7
   prescreen run: `N_eff_z1 = K_onc + n_unknown + n_excluded + n_prescreen_runs + n_inspect_runs`, clamped to
   `[1, N_raw_z1 + n_prescreen_runs + n_inspect_runs]` `[STEP-7/8 SYNC]`. Reports record `n_inspect_runs_z1` in
-  `n_eff_ref_json`. Recipes that touch no target (`distribution`, `regime_split` of a non-target series) still count:
-  simple, and conservative.
-- **Caps.** `inspections_per_cycle ≤ 2`; `inspections_per_plan` default 150, maximum 300 (each look raises the DSR
-  hurdle; the digest shows the current hurdle so the owner sees the cost); results ≤ 64 KB each; cached by
-  `(recipe, args_sha256, plan_id)`, so a repeat is served from the ledger and **not** counted again.
+  `n_eff_ref_json`. Pairwise recipes between two non-target series count too: they steer the search, and counting
+  them is the conservative choice.
+- **Caps.** `inspections_per_cycle` default 1, maximum 2; `inspections_per_plan` default 150, maximum 300; results
+  ≤ 64 KB each in the ledger; cached by `(recipe, args_sha256, plan_id)`, so a repeat is served from the ledger and
+  **not** counted again. The digest shows the current DSR hurdle so the owner sees the cost of each look.
+- **Compact projection (what a model sees).** A deterministic function per recipe (`prompts.project_*`, code, no
+  model) reduces each result and the plan profile to a fixed-field summary of ≤ 2.5 KB: top-k rows by a fixed key,
+  values rounded to 3 significant digits, no free text. The analyst prompt is built from these projections and must
+  fit Step 8's Groq client caps (prompt ≤ 9,000 characters, `max_tokens` ≤ 1,000), which keeps a call far below
+  Groq's 8K tokens a minute (F4); lowest-priority items are dropped first, and the drop is logged.
 - **Never** a recipe on a Zone-2 or Zone-3 day: the gateway is opened with `zone='zone1'` (Step 7), and each result
   stores `max(event_ts)` < `z1_end` (checked).
 
-## (d) Planner, families, diversity and memory (`api/research_agent/planner.py`, `memory.py`)
+**Pacing over the plan's life.** A zone plan lasts months (new plans need new history), so the agent spreads its
+budgets evenly instead of spending them in the first weeks. `plan_horizon_weeks` (owner file, default 26, 8 to 52).
+Each Monday 00:00 UTC, with `w = max(1, plan_horizon_weeks − weeks since the plan's first agent cycle)`:
+`trial_allowance = floor((agent_trials_per_plan − agent trials so far) / w)` and
+`inspection_allowance = floor((inspections_per_plan − inspections so far) / w)`. Unused allowance rolls forward by
+construction. At the defaults (2 cycles a day, 1 proposal, 1 inspection on `new` and `crossover` cycles) the agent
+uses about 13 trials and 6 inspections a week, so both caps last the 26 weeks. A cycle whose week has no inspection
+allowance left runs on the plan profile and cached results; one whose week has no trial allowance does not start.
+
+## (d) Planner, families, lineages and memory (`api/research_agent/planner.py`, `memory.py`)
 
 **Family registry** (`api/research_agent/families.py`, code, versioned): a closed enum of mechanism families from the
 research's evidence table, each with required leaf kinds and an `executable_under_d42` flag. Availability is
@@ -180,7 +241,7 @@ computed per zone plan from its series-metadata snapshot (Step 8 C10); a family 
 | `deleveraging_rebound` | 2 | OI, funding | blocked until OI is in `LEAF_CALENDARS` `[STEP-7 SYNC]`; no liquidation series |
 | `cross_asset_lead_lag` | 2 | ALFRED/ETF/equities + crypto | available once Step 1 lands |
 | `regime_conditioned` | 2 | any + `if_regime` | available |
-| `pairs_cointegration` | 2 | 2 price series, `btc_beta` hedge | available (≤ 4 legs, Step 5) |
+| `pairs_cointegration` | 2 | a campaign with 2 legs, `btc_beta` hedge | only in a campaign the owner defined with 2 legs: Step 7's `compile_backtest(ast, *, campaign, legs, …)` takes the legs from the campaign, not from the AST, so the agent cannot create a pair `[STEP-7 SYNC / PLAN VERIFY: a 2-leg Step 5 basket campaign with one DSL signal; otherwise a pre-built spread series]` |
 | `conditioning_filter` | 3 | narrative, on-chain, attention | **filter only**: these leaves may appear only inside `if_regime` conditions, never on the signal path (`tier3-root-leaf`) |
 | `wallet_order_flow`, `pead_equities`, `intraday_seasonality`, `short_horizon_reversion` | — | missing data or sub-daily DSL | `blocked` (never planned) |
 | `xs_momentum_crypto` | — | a cross-sectional operator the DSL lacks | not an agent family: the momentum spec's pre-registered campaign and MF-7b own it |
@@ -190,8 +251,14 @@ computed per zone plan from its series-metadata snapshot (Step 8 C10); a family 
 tier 1 ≥ 50 %, tier 2 ≥ 25 %, tier 3 ≤ 10 %, and every available family ≥ 1 cycle in 20 (anti path-collapse). A
 **success** is a completed Zone-1 trial whose own raw statistic, read from `Zone1LedgerView.zone1_trials`, clears a
 fixed screen: net-of-cost (Step 5 headline cell) daily Sharpe t-statistic `SR̂ · √T ≥ 2.0`, not `ruined`, and not
-`correlated`. DSR and PBO are never used by the planner or for ranking (Step 6: they are confidence statements, never
-an objective). The screen is a search heuristic, never a gate.
+`correlated` (below). DSR and PBO are never used by the planner or for ranking (Step 6: they are confidence
+statements, never an objective). The screen is a search heuristic, never a gate.
+
+**Lineages.** Every agent trial has a `lineage_id`. A `new` trial starts a lineage (its own trial id). A `mutate`
+child joins its parent's lineage. A `crossover` child joins the lineage of its base parent (the first parent the
+planner names). `lineage_trials_max` (default 12) caps the trials of one lineage, so the agent cannot hill-climb one
+edge on Zone 1 for the rest of the plan. Every trial stays in the ledger and counts in ONC `N_eff_z1`, which already
+discounts correlated siblings.
 
 **8A proposal checks** (after Step 8's checks, each with a code and a `dsl_rejections` row):
 - `family-missing` / `family-blocked`: `mechanism_family` absent from the enum or not available in this plan;
@@ -201,28 +268,52 @@ an objective). The screen is a search heuristic, never a gate.
   free text;
 - `cost-profile-missing`: `cost_and_horizon` lacks holding days, expected turnover per month, maker/taker intent or
   funding sign;
-- `too-correlated`: after the Zone-1 trial completes, the worker appends an `agent_trial_marks(trial_id,
-  correlated, rho_max)` row (chained) when its Zone-1 daily returns have `|ρ| > 0.65` with any earlier
-  `research_agent` survivor of the plan; it stays a trial (it counts) but is excluded from the bandit's success count
-  and from nomination.
-- `plan-trial-cap`: the plan already holds `agent_trials_per_plan` (default 350) `research_agent` trials. The agent
-  then stops proposing in that plan, so the Zone-1 Romano-Wolf family stays within Step 8's `N ≤ 500` budget
-  together with owner trials `[STEP-8 SYNC]`.
+- `lineage-cap`: the lineage already holds `lineage_trials_max` trials;
+- `plan-trial-cap`: the plan already holds `agent_trials_per_plan` (default 350) `research_agent` trials, or the
+  week's trial allowance (section (c)) is spent. The agent then stops proposing, so the Zone-1 Romano-Wolf family
+  stays within Step 8's `N ≤ 500` budget together with owner trials `[STEP-8 SYNC]`.
+
+**Correlation mark (`too-correlated`).** After a Zone-1 trial completes, the worker appends an
+`agent_trial_marks(trial_id, lineage_id, correlated, rho_max, rho_against)` row (chained). The trial is `correlated`
+when its Zone-1 daily returns have `|ρ| > 0.65` with any trial in the comparison set:
+- every success of **other** lineages of the plan, and
+- every **nominated** trial of the plan, its own lineage included (the same edge never takes two Zone-2 slots).
+
+Its own lineage's un-nominated ancestors and siblings are **not** in the set: a refined child of a working rule is
+expected to correlate 0.75 to 0.90 with its parent. A `correlated` trial stays a trial (it counts) but is not a bandit
+success and cannot be nominated.
+
+**Lineage candidate.** Each lineage has at most one active nomination candidate: its non-correlated success with the
+highest Zone-1 net t-statistic. A child that beats its parent supersedes it as the candidate; the parent stays a
+trial and a success for the bandit, but is no longer offered for nomination. Once a lineage's candidate is nominated,
+later children of that lineage that correlate with it are `correlated` (rule above).
 
 **Motif memory** (AlphaMemo-style, derived and recomputable, not chained): `agent_motifs(plan_id, family,
 edit_motif, n, n_success, n_rejected_by_code)`, where `edit_motif` is the canonical diff between a child AST and its
-parent (operator swapped, window changed, leaf swapped, condition added). A motif with `n ≥ 8` and `n_success = 0`
-is **vetoed** for the rest of the plan (the planner never proposes it again; asymmetric: a successful motif is only a
-soft prior). Built from Zone-1 outcomes only.
+parent (operator swapped, window changed, leaf swapped, condition added); `n_success` counts children that are
+successes under the lineage rule above. A motif with `n ≥ 8` and `n_success = 0` is **vetoed** for the rest of the
+plan (the planner never proposes it again; asymmetric: a successful motif is only a soft prior). Built from Zone-1
+outcomes only.
 
-**Mutation and crossover** (`mode`): parents are Zone-1 survivors of the plan; the strategist is told the parent
+**Mutation and crossover** (`mode`): parents are Zone-1 successes of the plan; the strategist is told the parent
 ASTs and which node to change. The child still passes Step 7's similarity gate (> 0.70 rejected), so small tweaks
 of a parent cannot multiply.
 
+**Strategist wire format.** Anthropic strict structured outputs reject recursive schemas, so the answer is flat
+JSON (requested through `output_config.format`, since forced `tool_choice` returns 400 on Sonnet 5.5 and Opus 5.5):
+`{proposals: [{mechanism_family, mode, parent_trial_ids, hypothesis ≤ 600, counterparty: {type, text ≤ 200},
+cost_and_horizon: {...}, polarity, nodes, root}]}`. `nodes` is a list of at most 7 flat objects
+`{op, alias, inputs, params}`: `op` is Step 7's operator enum plus `leaf`; a `leaf` node has `alias` (pattern
+`^s[0-9]{3}$`) and no inputs; an operator node has `inputs` = indices of earlier nodes only (so the list is a DAG in
+topological order, with no recursion) and `params` = numbers; `root` is the index of the output node. The controller
+turns the list into Step 7 DSL text and Step 7's own parser and compiler validate it (arity, ≤ 7 nodes, ≤ 3 params,
+leaf calendars); any failure is a Step 8 mechanical rejection. `[STEP-7 SYNC: operator enum; PLAN VERIFY: strict-mode
+limits on enums and nullable fields, and structured outputs inside a Batch request]`
+
 ## (e) Nominations: rationing the Zone-2 slots
 
-- After a Zone-1 trial is a bandit success and not `correlated`, it may become a **nomination candidate**. Each week
-  (Monday 00:00 UTC) the agent ranks candidates by their Zone-1 t-statistic and sends at most
+- Each lineage's active candidate (section (d)) is a **nomination candidate**. Each week (Monday 00:00 UTC) the
+  agent ranks candidates by their Zone-1 t-statistic and sends at most
   `critic_reviews_per_week` (default 3)
   to the critic.
 - **Critic** (Opus 5.5 Batch; Groq at cap 0): sees the proposal, the AST, Zone-1 statistics and cost split, and the
@@ -242,22 +333,27 @@ A search that never ends must not win by volume. Within one zone plan, Step 8's 
 from the candidates validated **so far**, so the first candidates face a small family. Step 8A closes that gap with a
 fixed budget decided before any validation.
 
-- `zone2_budget_per_plan` `M` (default 12, owner file, fixed when the plan's first `zone2_validate` report is written)
-  caps **all** Zone-2 validations of the plan, owner-started or nominated. `zone_plan.py validate` refuses the
-  `M + 1`-th with `zone2-budget-exhausted` `[STEP-7 SYNC]`.
+- `zone2_budget_per_plan` `M` (default 12, bound `1 ≤ M ≤ 25`, owner file, fixed when the plan's first
+  `zone2_validate` report is written) caps **all** Zone-2 validations of the plan, owner-started or nominated.
+  `zone_plan.py validate` refuses the `M + 1`-th with `zone2-budget-exhausted` `[STEP-7 SYNC]`.
 - Gate item: the candidate's **unadjusted** Zone-2 bootstrap p-value (the marginal p from the same Romano-Wolf
-  computation, stored per member) must satisfy `p ≤ α / M` (`α = 0.05`; 0.0042 at `M = 12`). Bonferroni over a fixed
-  `M` controls the plan's family-wise error under any dependence and any validation order. With Step 8's `B = 2,000`
-  the smallest bootstrap p is `1/2,001 ≈ 0.0005 < 0.0042`, so the gate is always reachable.
-- The revision-1 dossier `gate_json` gains `zone2_budget: {M, k, p_single, threshold, pass}` (`k` = this candidate's
-  position in the plan's validation order, computed in the same transaction that appends the Zone-2 report);
-  `approve_zone3` requires `pass = true` in addition to Step 8's items `[STEP-8 SYNC]`.
+  computation, stored per member, `p = (1 + hits) / (B + 1)`) must satisfy `p ≤ α / M` (`α = 0.05`; 0.0042 at
+  `M = 12`). Bonferroni over a fixed `M` controls the plan's family-wise error under any dependence and any
+  validation order.
+- **Bootstrap draws in Zone 2.** Step 8's `B = 2,000` leaves the pass/fail call near `α / M` to Monte Carlo noise
+  (at `p ≈ 0.0042` the standard error is about 0.0015, a third of the threshold). The Zone-2 Romano-Wolf run therefore
+  uses `B_z2 = max(10,000, ceil(40 · M / α))` draws (10,000 at `M ≤ 12`, 20,000 at `M = 25`; standard error about
+  0.0006 at `M = 12`); every other Step 8 Romano-Wolf run keeps `B = 2,000` `[STEP-8 SYNC]`. The Zone-2 family holds at most `M ≤ 25` members, so
+  the extra draws cost seconds. The smallest p is `1 / (B_z2 + 1) < α / 25 = 0.002`, so the gate is always reachable.
+- The revision-1 dossier `gate_json` gains `zone2_budget: {M, k, B_z2, p_single, threshold, pass}` (`k` = this
+  candidate's position in the plan's validation order, computed in the same transaction that appends the Zone-2
+  report); `approve_zone3` requires `pass = true` in addition to Step 8's items `[STEP-8 SYNC]`.
 - Across plans: each plan has its own sealed Zone 3 (Step 7), and new plans are rare (they need new history). The
   spec does not chain an error budget across plans; the digest shows the cumulative count of Zone-2 validations ever
   run, so the owner sees the total search.
 - Considered and rejected: online LOND across all plans. With the required reshaping for arbitrary dependence its
-  level falls below the bootstrap floor (`≈ 0.0005`) after about six validations without a discovery, which would
-  block every later candidate.
+  level falls below the bootstrap floor after about six validations without a discovery, which would block every
+  later candidate.
 
 ## (g) Models, providers and the dollar cap
 
@@ -265,14 +361,18 @@ fixed budget decided before any validation.
 
 | Field | Default | Bound |
 |---|---|---|
-| `mode` | `off` | `off`, `shadow` (cycles run, nothing is enqueued), `live` |
-| `cycles_per_day` | 4 | ≤ 12 (≤ 4 when `usd_cap_month` is 0) |
+| `mode` | `off` | `off`, `shadow` (full cycles on the synthetic panel, own ledger, section (b)), `live` |
+| `cycles_per_day` | 2 | 1 to 4 (≤ 2 when `usd_cap_month` is 0) |
+| `proposals_per_cycle` | 1 | 1 to 2 |
+| `inspections_per_cycle` | 1 | 0 to 2 |
+| `plan_horizon_weeks` | 26 | 8 to 52 |
 | `analyst` | Groq `openai/gpt-oss-120b` | Groq models only |
-| `strategist` | Anthropic `claude-sonnet-5-5`, Batch, effort `medium` | Groq or Anthropic |
-| `critic` | Anthropic `claude-opus-5-5`, Batch, effort `high` | a different model from the strategist |
+| `strategist` | Anthropic `claude-sonnet-5-5`, Batch, effort `medium`, `max_tokens` 4,096 | Groq or Anthropic |
+| `critic` | Anthropic `claude-opus-5-5`, Batch, effort `high`, `max_tokens` 6,144 | a different model from the strategist |
 | `usd_cap_month` | 5.00 | 0 to 25 |
 | `usd_cap_day` | 0.50 | ≤ `usd_cap_month` / 5 |
-| `groq_calls_per_day` | 30 | ≤ 40 including Step 8's proposer and narrative's Groq use |
+| `groq_calls_per_day` | 10 | ≤ 20: the agent's own quota (below) |
+| `zone2_budget_per_plan` | 12 | 1 to 25 (section (f)) |
 
 **Provider change (draft D-46).** `llm_client.py` gains provider kind `anthropic`: host `api.anthropic.com` joins
 `PROVIDER_HOSTS`, so it stays the single provider-host home. The adapter uses the official `anthropic` Python SDK
@@ -280,40 +380,73 @@ fixed budget decided before any validation.
 the SDK is imported lazily and only in `llm_client.py` (new guard), from a new dependency group `agent` installed only
 on the laptop (like `xreader`). Narrative settings cannot name an `anthropic` provider (validator refusal), so
 narrative onboarding never spends money. `[PLAN VERIFY: SDK version, custom http_client support, batch result
-schema]`. Keys: `ANTHROPIC_API_KEY` (Console, pay-as-you-go, commercial terms; never a consumer-plan token) and
-`GROQ_API_KEY`, both only in `/etc/my_site/agent.env` (section (i)).
+schema, `output_config` (format and effort) inside Batch requests]`. Keys: `ANTHROPIC_API_KEY` (Console,
+pay-as-you-go, commercial terms; never a consumer-plan token) and `GROQ_API_KEY`, both only in
+`/etc/my_site/agent.env` (section (i)).
+
+**Output budgets and stop reasons.** On Sonnet 5.5 and Opus 5.5 thinking cannot be switched off or given its own
+token budget (`budget_tokens` returns 400); `max_tokens` is the one ceiling for thinking plus the answer, and effort
+sets the depth. The strict answer schemas keep the JSON itself small (strategist ≤ about 1,500 tokens for 2
+proposals, critic ≤ about 800), so the defaults leave at least 2,500 (strategist) and 5,300 (critic) tokens for
+thinking. Every response's `stop_reason` is checked before its content is read: `max_tokens` ⇒ `output-truncated`,
+`refusal` ⇒ `model-refusal`, neither retried (section (b)). The AG-G7 soak records thinking and output tokens per
+call; if their p95 exceeds 75 % of `max_tokens`, the owner raises it in the file (the cost estimate rises with it).
 
 **Dollar meter** (`llm_client.UsdBudget`, new, file-backed JSON at `/var/lib/my_site/state/research/agent_spend.json`,
 atomic writes through `cache._atomic_write_bytes`; no SQLite, F3):
-- Before every paid send (including a Batch submit and any retry): estimated cost = `prompt_tokens × in_price +
-  max_tokens × out_price` (batch factor applied; cache read price for the cached prefix). Refused with
-  `usd-cap-day` / `usd-cap-month` if `spent + open_reservations + estimate > cap`. The estimate uses the full
-  `max_tokens` and assumes **no** cache hit (Batch cache hits are best-effort), so a call can never overshoot the cap.
-- Each estimate is held as a **reservation** until its request reaches a terminal state (answered, errored, expired,
-  cancelled). Then actual cost from the `usage` (input, cache read, cache write, output tokens) replaces it, is
-  recorded per call in `agent_calls` and added to the meter. An expired or cancelled Batch request keeps its
-  reservation as spent unless the batch results report it unbilled.
+- **Pre-send reservation.** Before any HTTP call that can cost money (Batch create, synchronous call, retry after a
+  transport error), the meter writes and fsyncs a reservation `{custom_id, role, estimate, state: reserved,
+  created_utc}`; `custom_id` is deterministic (`ag-<cycle_id>-<role>-<attempt>`, ≤ 64 characters, `[A-Za-z0-9_-]`).
+  The estimate = `prompt_tokens × in_price + max_tokens × out_price` (batch factor applied, **no** cache hit assumed),
+  so a call can never overshoot. Refused with `usd-cap-day` / `usd-cap-month` if `spent + open_reservations +
+  estimate > cap`. After the call returns, the Batch id is recorded on its reservations (`state: submitted`).
+- **Settlement.** When a request reaches a terminal state (answered, errored, expired, cancelled), actual cost from
+  its `usage` (input, cache read, cache write, output tokens) replaces the estimate, is recorded per call in
+  `agent_calls` and added to the meter. An expired or cancelled request keeps its reservation as spent unless the
+  results report it unbilled.
+- **Crash recovery.** Every run starts by reconciling: it lists the account's recent batches
+  (`messages.batches.list`) and reads the results of ended ones, matching results to reservations by `custom_id`. A
+  `reserved` entry with no Batch id stays counted as spent; it is released only when no ended batch created after it
+  holds its `custom_id` and 26 hours have passed (every Batch has ended by then). A `custom_id` is never re-sent
+  while its reservation is open, so a crash cannot submit the same request twice. `[PLAN VERIFY: list and results
+  fields in the SDK]`
 - Prices live in a small code table with the date they were checked; PLAN updates it from the live pricing page.
 - The provider-side spend limit in the Anthropic Console is set by the owner to 2 × `usd_cap_month` as a second
   fence `[OWNER]`.
 
-**Cost model (estimate, F5 prices, to be measured in shadow mode).** Strategist: ~9K stable prefix (playbook, DSL
-card, family registry) + ~4K variable input + ≤ 2.5K output (thinking included, effort `medium`) on Sonnet 5.5 Batch
-⇒ about 0.017 USD per cycle when the prefix is a cache hit, about 0.026 USD when it is not. At 4 cycles a day: about
-2.0 to 3.1 USD a month. Critic: ~20K in + ≤ 4K out on Opus 5.5 Batch ⇒ about 0.08 USD per review, ≤ 3 a week ⇒ about
-1.0 USD a month at most. Analyst on Groq: 0. **Expected about 3 to 4 USD a month**, under the 5 USD cap. When the cap
-binds, new cycles wait for the next day or month (never cut mid-call).
-Cheaper settings: strategist `claude-haiku-5-5` (about 20 times cheaper per token, weaker), or `usd_cap_month: 0`.
+**Cost model (estimate, F5 prices, measured in the shadow soak).** Batch prices: Sonnet 5.5 1 / 5 USD per million
+input / output tokens, Opus 5.5 2 / 10. Worst case = no cache hit and every call using its full `max_tokens`.
 
-**Groq-only mode (`usd_cap_month: 0`).** Step 8's client caps apply unchanged (prompt ≤ 9,000 characters,
-`max_tokens` ≤ 1,000, ≥ 60 s between calls): the strategist and critic get a reduced brief (DSL card summary,
-≤ 10 evidence findings, no playbook body, only its 20 numbered rules), one proposal per call, `cycles_per_day` ≤ 4,
-critic reviews ≤ 2 a week, all within `groq_calls_per_day`. Quality is expected to be lower; it exists so the agent
+| Item | Per call, worst | Per month, worst | Per month, expected |
+|---|---|---|---|
+| Strategist: ~13K in, ≤ 4,096 out, 2 cycles a day (≈ 61) | 0.034 USD | 2.04 USD | 1.0 to 1.6 USD |
+| Critic: ~20K in, ≤ 6,144 out, ≤ 3 reviews a week (≈ 13) | 0.10 USD | 1.33 USD | about 0.9 USD |
+| Placebo: 20 cycles + ≤ 3 critic reviews, monthly (section (l)) | — | 0.97 USD | about 0.6 USD |
+| Analyst (Groq free) | 0 | 0 | 0 |
+| **Total** | | **4.34 USD** | **2.5 to 3.1 USD** |
+
+The 5 USD cap therefore holds even in the worst case. Day: 2 cycles ≈ 0.07 USD, the Monday critic batch ≤ 0.30,
+placebo days add ≤ 3 cycles ≈ 0.10: ≤ 0.47 under the 0.50 day cap. When the cap binds, new work waits for the next
+day or month (never cut mid-call). **4 cycles a day** buys little: the weekly trial allowance (section (c)) is the
+real limit, so extra cycles would mostly wait. Raising it needs a larger `agent_trials_per_plan`, which Step 8's
+`N ≤ 500` bounds. If the owner still sets 4, the file requires `usd_cap_month ≥ 8` and `usd_cap_day ≥ 0.75` (worst
+case 6.38 USD a month). Cheaper settings: strategist `claude-haiku-5-5` (not recommended: weaker hypotheses spend the
+scarce trial and `N_eff` budget), or `usd_cap_month: 0`.
+
+**Groq.** Every Groq call goes through Step 8's client caps (prompt ≤ 9,000 characters, `max_tokens` ≤ 1,000,
+≥ 60 s between calls), so a call stays far under 8K tokens a minute (F4). The agent has its **own** daily quota
+`groq_calls_per_day` (default 10, at most 20), counted in its own state file; it never reads another service's
+counters. Groq limits are per account, so the fixed quotas must add up: agent ≤ 20 + Step 8 CLI ≤ 20 + the narrative
+bot's own daily cap ≤ the account's lowest per-model daily limit `[PLAN VERIFY: narrative's Groq cap on main and the
+account's free-plan limits page]`.
+
+**Groq-only mode (`usd_cap_month: 0`).** The strategist and critic get a reduced brief (DSL card summary, ≤ 10
+evidence findings, no playbook body, only its 20 numbered rules), one proposal per call, `cycles_per_day` ≤ 2,
+critic reviews ≤ 2 a week, all within the agent's Groq quota. Quality is expected to be lower; it exists so the agent
 can run at 0 USD.
 
-**Prompt caching.** One stable prefix per role (tools schema, playbook, DSL card, family registry), byte-identical
-across cycles; volatile content after the last breakpoint. A run that submits several cycles' strategist requests
-batches them together.
+**Prompt caching.** One stable prefix per role (schema, playbook, DSL card, family registry), byte-identical across
+cycles; volatile content after the last breakpoint. The day's strategist requests share one Batch (section (b)).
 
 ## (h) Playbook and owner feedback
 
@@ -329,25 +462,45 @@ batches them together.
 
 ## (i) Deployment on the Linux laptop `[OPS SYNC]`
 
-- Units: `mysite-research-agent.service` (`Type=oneshot`, `User=mysite-agent`, `Slice=research-batch.slice`,
+- **Units.** `mysite-research-agent.service` (`Type=oneshot`, `User=mysite-agent`, `Slice=research-batch.slice`,
   `Nice=10`, `MemoryMax=512M`, `RuntimeMaxSec=300`) and `mysite-research-agent.timer` (`OnCalendar=*-*-* *:00/30:00
   Europe/Brussels`, `Persistent=true`, as ops d2 requires for every timer). New Linux user `mysite-agent` in the ops
-  c4 users table; member of `mysite-research` only, because it must write `experiments.sqlite3` as Step 8's
-  proposer does. That group can read the lake on disk, so `InaccessiblePaths=` below is the boundary, checked by the
-  guard; Zone-2/3 rows in the ledger file are protected by code (R2 and guard 3), not by file permissions.
-- `EnvironmentFile=/etc/my_site/agent.env` (root, 0600): `ANTHROPIC_API_KEY`, `GROQ_API_KEY`. No other unit reads it;
-  the agent reads no other env file (no Telegram, no exec, no narrative keys).
-- Paths: `ReadWritePaths=/var/lib/my_site/state/research` (ledger and the spend file, both under it);
-  `InaccessiblePaths=/var/lib/my_site/lake /var/lib/my_site_exec` and the other `/etc/my_site/*.env`;
-  `ProtectSystem=strict`, `NoNewPrivileges=yes`, `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX`.
-- Egress: the ops spec leaves outbound traffic unfiltered in r1 (f3); 8A keeps that and enforces the host list in
+  c4 users table, member of `mysite-research` only (it writes `experiments.sqlite3` as Step 8's proposer does).
+- **Hardening.** The full ops Base set B (`NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`,
+  `PrivateDevices`, `ProtectKernelTunables`, `ProtectControlGroups`, `LockPersonality`, `RestrictRealtime`,
+  `InaccessiblePaths=/var/lib/my_site_exec /var/lib/my_site_exec_paper /var/lib/my_site_backup`), with one change:
+  **`UMask=0007`** instead of `0027` (below). Data root by the ops nesting rule, as for the research worker:
+  `TemporaryFileSystem=/var/lib/my_site:ro` + `BindPaths=/var/lib/my_site/state/research`. Everything else in the
+  data root, the lake included, is simply absent. `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX`. No glob in any
+  path setting (systemd does not expand them).
+- **Keys.** `EnvironmentFile=/etc/my_site/agent.env` (root, 0600): `ANTHROPIC_API_KEY`, `GROQ_API_KEY`. PID 1 reads it
+  before dropping privileges; the other `/etc/my_site/*.env` files are `root:root 0600` (ops c4), so the agent process
+  cannot read them and needs no path rule for them. No other unit reads `agent.env`.
+- **Shared ledger files and the umask.** `state/research/` is `mysite:mysite-research 2770`, written by `mysite-api`
+  (`mysite`), the research worker (`mysite-research`) and now the agent (`mysite-agent`). Under `UMask=0027` a
+  database file created by one of them is `0640`, and the others then fail with `SQLITE_READONLY`. Fix `[OPS SYNC]`:
+  - the install step creates every ledger file in advance as `mysite:mysite-research 0660`:
+    `experiments.sqlite3`, `experiments_placebo.sqlite3`, `experiments_shadow.sqlite3`, and `agent_spend.json`;
+    a missing file is a startup failure, never created by a unit;
+  - the research worker and the agent run with `UMask=0007` (they write nowhere else that another user reads);
+  - `mysite-api` keeps `UMask=0027`, because `0007` would give group `mysite` (watch and backup users) write on
+    every prod file it creates. SQLite creates `-wal` and `-shm` with the database file's own mode (its unix VFS
+    re-applies the mode after `open`), so they come out `0660` whoever creates them `[SPIKE: on Debian 13 with the
+    pinned SQLite, with each of the three users creating the WAL first under its own umask]`. Fallback if the spike
+    fails: `experiments_queue.py` sets `0660` on the three files right after it opens a connection.
+  - The same applies to the existing API + worker pair today (the defect exists without 8A); the ops PLAN fixes both.
+- **Egress.** The ops spec leaves outbound traffic unfiltered in r1 (f3); 8A keeps that and enforces the host list in
   code (guard 2). No listening socket.
-- `test_systemd_units_guard.py`: new AGENT profile (the only unit with `agent.env`; no `lake` or exec path readable).
+- **Unit guard.** `test_systemd_units_guard.py` gains an AGENT profile: the only unit with `agent.env`; Base set B
+  present except `UMask=0007`; `TemporaryFileSystem=/var/lib/my_site:ro` with exactly one bind,
+  `state/research`; no lake, archive or exec path visible; no glob in any path setting; the nesting check passes. The
+  worker profile gains `UMask=0007`.
 - Windows PC: none. The agent never runs on the 8 GB PC.
 - **Digest:** a supervisor job in `mysite-api` (`research_agent_digest`, daily 08:00 Brussels) reads agent tables
   read-only through `experiments_queue` and sends one Telegram digest: cycles, proposals, rejections by code,
-  survivors, nominations, `N_eff_z1`, the current DSR hurdle, spend month-to-date. It also sends an immediate message
-  when the agent pauses. No candidate statistics beyond Zone 1 are sent.
+  successes and lineages, nominations, `N_eff_z1`, the current DSR hurdle, weekly allowances left, truncation and
+  refusal counts, spend month-to-date. It also sends an immediate message when the agent pauses. No candidate
+  statistics beyond Zone 1 are sent.
 
 ## (j) `/research` additions (read-only, Step 8 router)
 
@@ -378,33 +531,42 @@ per Zone-1 survivor; placebo result (section (l)).
 The placebo checks the whole chain (agent, worker, gates) end to end on data with no edge. It is a smoke test for
 leaks and gross miscalibration; the calibration itself is AG-G6 in CI.
 
-- **Data.** A synthetic panel built in the worker's placebo mode from an in-memory catalog fixture, never the real
-  lake: each campaign target's daily returns are **randomly permuted** (independent day-level permutation, which
-  destroys every serial and cross-series dependence a daily DSL rule could use), and every leaf is an independent
-  permutation of its own history. Series are registered under a `placebo:` prefix in that fixture only
-  `[STEP-1 SYNC: worker placebo mode reads a fixture catalog through the same `ZoneGateway` interface]`.
+- **Data.** A synthetic panel built in the worker's placebo mode from a fixture catalog, never written to the real
+  lake. Feature leaves are the **real** Zone-1 history of each series (realistic scale, autocorrelation, missingness
+  and cross-correlation), copied into the fixture under a `placebo:` prefix. Only the **campaign legs** are
+  synthetic: each leg's daily close-to-close returns are demeaned (Zone-1 mean removed, so buy-and-hold earns
+  nothing) and randomly permuted by day; open, high and low are rebuilt around the new close with the same day's
+  original ratios to close (bars stay valid: low ≤ open, close ≤ high); the leg's own funding series is demeaned and
+  permuted with the same day order (so a carry rule earns nothing either). No leaf can predict a leg, and the true
+  edge of every rule is exactly zero. `[STEP-1 SYNC: worker placebo mode reads a fixture catalog through the same
+  `ZoneGateway` interface]`
 - **Ledger.** A separate file `state/research/experiments_placebo.sqlite3`, opened by the same `experiments_queue.py`
-  (no new opener, F3). Placebo plans never share `N_eff`, budgets or motif memory with real plans.
-- **Run.** 20 agent cycles with the real settings (spend counted, cap respected). In the placebo ledger only, the
-  worker runs Zone 2 for every nomination itself (placebo mode); the real ledger's owner-only Zone-2 rule is untouched
-  `[STEP-7 SYNC: check 4 gains a placebo-ledger exception for the worker, nothing else]`.
+  (no new opener, F3). Placebo plans never share `N_eff`, budgets, lineages or motif memory with real plans.
+- **Run.** 20 agent cycles with the real settings over one week, at most 3 a day (spend counted, caps respected). In
+  the placebo ledger only, the worker runs Zone 2 for every nomination itself (placebo mode); the real ledger's
+  owner-only Zone-2 rule is untouched `[STEP-7 SYNC: check 4 gains a placebo-ledger exception for the worker, nothing
+  else]`.
 - **Pass:** zero candidates with a passing revision-1 gate. One admitted candidate ⇒ the agent pauses itself and the
-  digest says why; the owner reviews before `resume`.
+  digest says why. Because the gate controls error at `α = 0.05`, about 1 placebo run in 20 can admit a candidate by
+  chance: the owner re-runs once with a fresh seed (`python -m api.research_agent placebo --seed new`); a second
+  admission in a row is treated as a leak and the agent stays paused until the owner has reviewed it.
 
 ## (m) Files, guards, non-goals and the Hard Exit Gate
 
 **New:** `api/research_agent/{__init__,__main__,cycle,planner,families,memory,prompts,schemas,nominate,placebo}.py`;
 `api/data/research_agent.json` (owner file, `mode: off`); `api/data/research_playbook.md` (owner file);
-`deploy/systemd/mysite-research-agent.{service,timer}`; `api/tests/research_agent/*`;
+`deploy/systemd/mysite-research-agent.{service,timer}` (+ the install step's pre-created ledger files, (i)); `api/tests/research_agent/*`;
 `api/tests/tooling_guards/test_research_agent_guards.py`; `web/components/research/AgentPanel.tsx` (+ two charts).
 
 **Modified:** `api/data/attention/llm_client.py` (`anthropic` kind, host, `UsdBudget`; narrative behaviour
 unchanged and narrative tests green); `api/data/research/llm_discovery_client.py` (role settings) `[STEP-8 SYNC]`;
 `api/data/experiments_queue.py` (schema 5 → 6: `agent_cycles`, `agent_calls`, `nominations`, `agent_trial_marks`
-chained; `agent_motifs` derived; `jobs.cycle_id`; `initiator` value `research_agent`; job kind `zone1_inspect`;
-Step 8's S8-G8 `SchemaVersionError` moves to `> 6`; the placebo ledger path) `[STEP-8 SYNC]`; `api/data/trial_ledger.py`
-(`Zone1LedgerView` readers, `N_eff_z1` term) `[STEP-7/8 SYNC]`; `api/scripts/research_worker.py` (the job kind,
-the correlation mark, placebo mode); `api/analytics/research/dossier.py` (Zone-2 budget item; RW stores each member's marginal p); `api/routers/research.py`
+chained, with `lineage_id`; `agent_motifs` derived; `jobs.cycle_id`; `initiator` value `research_agent`; job kinds
+`zone1_inspect`, `zone1_profile`; Step 8's S8-G8 `SchemaVersionError` moves to `> 6`; the placebo and shadow ledger
+paths) `[STEP-8 SYNC]`; `api/data/trial_ledger.py`
+(`Zone1LedgerView` readers, `N_eff_z1` term) `[STEP-7/8 SYNC]`; `api/scripts/research_worker.py` (the job kinds
+`zone1_inspect` and `zone1_profile`, the correlation mark with lineages, placebo and shadow panels);
+`api/analytics/research/dossier.py` (Zone-2 budget item; RW stores each member's marginal p; Zone-2 `B_z2`); `api/routers/research.py`
 (agent GET); `api/pyproject.toml` (`agent` group with `anthropic`); the supervisor job registry (digest);
 `api/tests/tooling_guards/test_p0_guards.py` untouched (8A adds no opener).
 
@@ -421,7 +583,11 @@ the correlation mark, placebo mode); `api/analytics/research/dossier.py` (Zone-2
    one non-TTY caller]`.
 6. Spend: with a fake clock and mock usage, the cap is never exceeded by any sequence of calls, retries or batch
    submits (property test, 10,000 random sequences).
-7. `zone1_inspect` results never contain a timestamp ≥ `z1_end`.
+7. `zone1_inspect` and `zone1_profile` results never contain a timestamp ≥ `z1_end`; `zone1_profile` never reads a
+   campaign leg beyond `missingness` and never relates two series (planted recipe fails red).
+8. Unit profile (section (i)): AGENT profile and worker `UMask=0007` in `test_systemd_units_guard.py`.
+9. Wire format: every strategist schema is non-recursive (no `$ref` cycle), and a node list with a forward or
+   self reference, > 7 nodes or > 3 params is rejected before any data is read.
 
 **Non-goals:** steps 3-4; any change to Steps 9-11; an agent-run Zone-2, Zone-3 or decision; new collectors; sub-daily
 DSL; code execution by a model; MCP; embeddings; fine-tuning; Telegram from the agent process.
@@ -430,13 +596,13 @@ DSL; code execution by a model; MCP; embeddings; fine-tuning; Telegram from the 
 
 | Gate | Pass condition |
 |---|---|
-| AG-G1 Boundary | Guards 1-5 and 7 green with planted violations red. |
-| AG-G2 State machine | 500 seeded random runs (crashes injected at every transition, Batch answers late, missing, malformed): no cycle skips a state, every `proposals` row precedes its job, `expired` after 26 h, three failures ⇒ `paused`, same seed ⇒ identical ledger. |
-| AG-G3 Accounting | Step 8's 44-trial fixture + 2 prescreen runs + 5 inspections (1 cached repeat) ⇒ `N_eff_z1` = 16 (Step 8's 12 + 4); `n_inspect_runs_z1` in `n_eff_ref_json`; the 351st agent trial of a plan is refused `plan-trial-cap`. |
-| AG-G4 Zone-2 budget | The 13th `validate` of a plan is refused; `k` is assigned in the report's transaction (two racing validations get distinct `k`); a planted Zone-2 effect (bootstrap p = 0.001) passes the item and a null (p = 0.02) fails it at `M = 12`; 10,000 simulated plans of 12 correlated null validations give a family-wise error ≤ 0.05. |
-| AG-G5 Spend | Guard 6 green; reservations of open Batch requests count against the cap; an expired request keeps its reservation; a month of 4 cycles a day with recorded worst-case usage (no cache hits) stays ≤ `usd_cap_month`; cap 0 ⇒ no Anthropic request is ever built and every Groq request stays within Step 8's prompt and token caps. |
-| AG-G6 Calibration | 200 seeded permuted panels, each with 20 cycles of a scripted (mock) strategist that searches Zone 1 by brute force; every brute-force evaluation is logged as a trial, so it counts in `N_eff`: at most 5 % of panels admit a candidate. Positive control: a panel with one planted edge (daily Sharpe 0.15 on one leaf) is admitted in ≥ 80 % of 200 seeds. |
-| AG-G7 Shadow soak (laptop, owner preview) | 14 days in `shadow` mode: ≥ 90 % of cycles reach `closed`, measured spend ≤ cap, zero guard alerts; then `live`. |
+| AG-G1 Boundary | Guards 1-5 and 7-9 green with planted violations red. |
+| AG-G2 State machine | 500 seeded random runs (crashes injected at every transition and between reservation and Batch create, Batch answers late, missing, malformed, truncated, refused): no cycle skips a state, one run advances every ready transition, every `proposals` row precedes its job, a day's drafting cycles share one Batch, `expired` after 26 h, three failures ⇒ `paused` while truncations and refusals do not count, no `custom_id` is ever submitted twice, same seed ⇒ identical ledger. |
+| AG-G3 Accounting | Step 8's 44-trial fixture + 2 prescreen runs + 1 plan profile + 5 inspections (1 cached repeat) ⇒ `N_eff_z1` = 16 (Step 8's 12 + 4; the profile adds 0); `n_inspect_runs_z1` in `n_eff_ref_json`; the 351st agent trial of a plan is refused `plan-trial-cap`; weekly allowances over a 26-week fake clock never let the caps run out before week 26. Lineage fixture: a child with `ρ = 0.85` to its un-nominated parent and a higher t-statistic is a success and supersedes the parent as candidate; the same child against a nominated parent, or against another lineage's success, is `correlated`; the 13th trial of a lineage is refused `lineage-cap`. |
+| AG-G4 Zone-2 budget | The 13th `validate` of a plan is refused; `M = 0` and `M = 26` are refused by the file validator; `k` is assigned in the report's transaction (two racing validations get distinct `k`); the Zone-2 run uses `B_z2 = 10,000` at `M = 12` and 20,000 at `M = 25`; a planted Zone-2 effect (true p = 0.001) passes the item and a null (p = 0.02) fails it at `M = 12`; 10,000 simulated plans of 12 correlated null validations give a family-wise error ≤ 0.05. |
+| AG-G5 Spend | Guard 6 green; reservations of open Batch requests count against the cap; an expired request keeps its reservation; a month of 2 cycles a day plus 13 critic reviews plus one placebo, all at worst-case usage (no cache hits, full `max_tokens`), stays ≤ 5 USD and every day ≤ 0.50 USD; 4 cycles a day is refused by the validator below 8 / 0.75 USD; after a crash between reservation and Batch create the reservation stays counted until reconciliation; cap 0 ⇒ no Anthropic request is ever built and every Groq request stays within Step 8's prompt and token caps and the agent's own quota. |
+| AG-G6 Calibration | 200 seeded placebo panels built as in section (l) (real-shaped leaves, demeaned and permuted legs), each with 20 cycles of a scripted (mock) strategist that searches Zone 1 by brute force; every brute-force evaluation is logged as a trial, so it counts in `N_eff`: at most 5 % of panels admit a candidate. Positive control: a panel with one planted edge (daily Sharpe 0.15 on one leaf) is admitted in ≥ 80 % of 200 seeds. |
+| AG-G7 Shadow soak (laptop, owner preview) | 14 days in `shadow` mode (full cycles on the synthetic panel, own ledger): ≥ 90 % of cycles reach `closed`, measured spend ≤ cap, p95 thinking + output tokens ≤ 75 % of `max_tokens`, zero guard alerts, the real ledger unchanged (byte hash); then `live`. |
 | AG-G8 No regression | Steps 1, 2, 5-8 suites, tooling guards, narrative LLM tests and web tests green; default `uv sync` environment unchanged (the `agent` group is not installed by default). |
 
 Test runs follow the owner rule (15-12-26): during each build step only the touched tests; the full suite once
@@ -446,7 +612,7 @@ before the PR; CI runs both pytest halves.
 
 1. **AG-1** build with mocks; `mode: off` on merge.
 2. **AG-2** 14-day `shadow` soak on the laptop (AG-G7); first placebo run.
-3. **AG-3** `live` at `cycles_per_day: 2`; after the second passing placebo, 4.
+3. **AG-3** `live` at `cycles_per_day: 2` (the default; section (g) explains why 4 buys little).
 4. Nominations start only after the first month in `live` and two passing placebos.
 
 ## Governance: draft D-46 (owner to approve)
@@ -466,9 +632,8 @@ before the PR; CI runs both pytest halves.
 
 ## Open questions (owner)
 
-1. `[OWNER]` Confirm D-46 and the default caps (5 USD a month, 0.50 USD a day).
-2. `[OWNER]` Strategist default Sonnet 5.5 (recommended) or Haiku 5.5 (cheaper, weaker).
-3. `[OWNER]` Nomination rate: 2 a week (recommended) or 1.
+1. `[OWNER]` Approve D-46 with the default caps (5 USD a month, 0.50 USD a day at 2 cycles a day). The owner review
+   of 16-12-26 recommends approval, Sonnet 5.5 as strategist and 2 nominations a week; r1.2 uses those defaults.
 
 ## Review log
 
@@ -493,3 +658,16 @@ r1 → r1.1 (independent review, 15-12-26):
 | M6 | MEDIUM | Series ids and analyst notes could carry injected text; playbook not pinned. | Aliases instead of ids (R3), no free text between models (R3b), playbook hash pinned per plan (h). |
 | M7 | MEDIUM | OI leaves and cross-sectional momentum not in the DSL. | OI families tagged `[STEP-7 SYNC]`; `xs_momentum_crypto` left to the momentum spec (d). |
 | M8 | MEDIUM | Inspections could add up to 300 to `N_eff`. | Default 150 per plan, 2 per cycle; hurdle shown in the digest (c). |
+
+r1.1 → r1.2 (owner review, 16-12-26; every point checked against `main` and the synced specs before taking it):
+
+| # | Sev | Finding | Fix |
+|---|---|---|---|
+| C1 | CRITICAL | `UMask=0027` makes a ledger file created by one user `0640`, so the other writers of `state/research/` (`2770`) hit `SQLITE_READONLY`; a glob in `InaccessiblePaths=`; half of Base set B missing; `_exec_paper` and `_backup` not hidden. | Full Base set B with `UMask=0007` for agent and worker; `TemporaryFileSystem=/var/lib/my_site:ro` + `BindPaths=state/research`; no globs; ledger files pre-created `0660`; AGENT unit profile (i), guard 8. **Not taken:** `UMask=0007` for `mysite-api`, which would give group `mysite` (watch, backup) write on prod files; SQLite gives `-wal`/`-shm` the database file's mode, so pre-created `0660` files cover the API `[SPIKE]`. Noted that the API + worker pair has the same defect today (ops PLAN fixes it). |
+| C2 | CRITICAL | Caps ran out in about 19 days (inspections) and 44 days (trials) of a months-long plan; target-blind summaries inflated `N_eff`. | Once-per-plan `zone1_profile` (target-blind, 0 `N_eff`); only target-touching and pairwise recipes count; weekly allowances over `plan_horizon_weeks` (26); defaults 2 cycles a day, 1 proposal, 1 inspection (b, c). Taken with one change: a campaign leg's own moments, regimes and funding are target statistics, so the profile records only their missingness and the rest stays a counted recipe. |
+| C3 | CRITICAL | `|ρ| > 0.65` against every earlier survivor disqualified refined children of their own parent. | Lineages: un-nominated ancestors and siblings are exempt; other lineages and every nominated trial are not; the better child supersedes the parent as candidate; motif successes follow the same rule (d). Added `lineage_trials_max` 12 so one edge cannot be hill-climbed on Zone 1 all plan long. |
+| H1 | HIGH | `max_tokens` 2.5K / 4K too small with thinking; placebo missing from the cost; shadow mode could not reach `closed`. | `max_tokens` 4,096 / 6,144; `output-truncated` and `model-refusal` never retried and outside the pause count; cost table with placebo, worst case 4.34 USD at 2 cycles a day; 4 a day needs 8 / 0.75 USD; shadow = full cycles on the synthetic panel in `experiments_shadow.sqlite3` (b, g). **Not taken as written:** separate thinking limits (2,048 / 3,500): `budget_tokens` returns 400 on Sonnet 5.5 and Opus 5.5, so `max_tokens` plus effort are the controls and the soak measures the split. Rejected the alternative shadow with uncounted real inspections. |
+| H2 | HIGH | Two 64 KB results in one Groq call break 8K TPM; the agent cannot count the narrative bot's Groq calls. | ≤ 2.5 KB deterministic projections; every Groq call within Step 8's caps (≤ 9,000 characters, already tighter than the proposed 5,500 tokens); own quota ≤ 20, fixed quotas summed against the account limit (c, g). |
+| H3 | HIGH | `B = 2,000` makes the `α/M` call noisy; `M` unbounded; leaf permutation broke bars and autocorrelation. | `1 ≤ M ≤ 25`; `B_z2 = max(10,000, ceil(40·M/α))` (f). Placebo keeps real leaves and synthesises only the legs (permuted returns, bars rebuilt from same-day ratios); added: leg returns and the leg's funding are demeaned, so buy-and-hold and carry earn nothing; 1-in-20 chance admission handled by one re-run with a fresh seed (l). |
+| H4 | HIGH | Alias table lacked venue and metric; regex dropped `xyz.AAPL`, `BRK.B`; recursive AST schema unusable in strict mode. | `source` and `field` from the Step 1 `series_id` grammar (closed, code-owned); regex `^[A-Za-z0-9._-]{1,24}$` (R3). Flat node-list wire format checked by Step 7's own compiler (d), guard 9. **Differs:** `dataset_registry.py` on `main` has no venue or metric field (F7), so the enums come from Step 1. FRED series were already distinct by instrument (`WALCL`). |
+| M1 | MEDIUM | One transition per 30-minute run; no burst Batch; no crash-safe reservation; pairs not checked against the DSL. | Each run advances every ready transition; a day's cycles start together and share one Batch; fsynced reservation by `custom_id` before the call, reconciliation from `batches.list` and results on every run (b, g). `pairs_cointegration` only in owner-defined 2-leg campaigns, tagged (d, F8). |
