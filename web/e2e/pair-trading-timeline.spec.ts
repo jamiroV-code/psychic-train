@@ -145,3 +145,80 @@ test.describe("/pair-trading/timeline (Phase 07)", () => {
 function isoAdd(days: number): string {
   return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 }
+
+test.describe("Timetable v2 Slice 3: look and interaction (Bundle B)", () => {
+  const presets = (page: Page) => page.getByRole("group", { name: "Window presets" });
+
+  test("key map: ] moves in time, Shift+A anchors, Escape closes the inspector then leaves to the deck (TT-35)", async ({ page }) => {
+    await open(page);
+    const first = page.locator('.pt-tl-marks [tabindex="0"]');
+    await first.focus();
+    const startKey = await page.locator(":focus").getAttribute("data-testid");
+    await page.keyboard.press("]");
+    await expect(page.locator(":focus")).not.toHaveAttribute("data-testid", startKey ?? "");
+    await page.keyboard.press("Shift+A");
+    await expect(page).toHaveURL(/tl_anchor=/);
+    const mark = await page.locator(":focus").getAttribute("data-testid");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("pt-tl-inspector")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("pt-tl-inspector")).toHaveCount(0);
+    await expect(page.locator(":focus")).toHaveAttribute("data-testid", mark ?? "");
+    await page.keyboard.press("Escape");
+    expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[role="toolbar"][aria-label="Timeline window"]'))))
+      .toBe(true);
+  });
+
+  test("a vertical wheel scrolls the page; Ctrl+wheel zooms the window (TT-34)", async ({ page }) => {
+    await open(page);
+    const win = page.getByTestId("pt-tl-window");
+    const before = await win.textContent();
+    const plot = page.getByTestId("pt-tl-plot");
+    const box = (await plot.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + Math.min(120, box.height / 2));
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(400);
+    await expect(win).toHaveText(before ?? "");
+    const after = (await plot.boundingBox())!;                // the page scrolled under the pointer: hover again
+    await page.mouse.move(after.x + after.width / 2, after.y + Math.min(120, after.height / 2));
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, -300);
+    await page.keyboard.up("Control");
+    await expect(win).not.toHaveText(before ?? "");
+  });
+
+  test("scope goes to the server and survives reload; the filters-on marker resets it (TT-37, TT-39)", async ({ page }) => {
+    await open(page);
+    await expect(page.getByTestId("pt-tl-filters-reset")).toHaveCount(0);
+    const asked = page.waitForRequest((r) => r.url().includes("/api/pair-trading/timeline?") && r.url().includes("scope=legs"));
+    await page.getByRole("button", { name: "Scope: Legs" }).click();
+    await asked;
+    await expect(page).toHaveURL(/tl_scope=legs/);
+    const rows = page.getByTestId("pt-tl-lane-supply").getByTestId(/^pt-tl-row-supply:/);
+    await expect(rows).toHaveCount(2);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Scope: Legs" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("pt-tl-lane-supply").getByTestId(/^pt-tl-row-supply:/)).toHaveCount(2);
+    await page.getByTestId("pt-tl-filters-reset").click();
+    await expect(page.getByTestId("pt-tl-filters-reset")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Scope: All" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page).not.toHaveURL(/tl_scope=/);
+  });
+
+  test("1Y asks for the 731-day range; headlines and governance hatch what is not kept; the counts state the cutoff (TT-72)", async ({ page }) => {
+    await open(page);
+    await expect(page.getByTestId("pt-tl-retention-note")).toContainText("headlines first seen more than 90 days ago are not kept");
+    const asked = page.waitForRequest((r) => r.url().includes("/api/pair-trading/timeline?") && r.url().includes("start="));
+    await presets(page).getByRole("button", { name: "1Y" }).click();
+    const url = new URL((await asked).url());
+    const days = (Date.parse(url.searchParams.get("end")!) - Date.parse(url.searchParams.get("start")!)) / 86_400_000;
+    expect(days).toBe(731);
+    await expect(presets(page).getByRole("button", { name: "1Y" })).toHaveAttribute("aria-pressed", "true");
+    const [from, to] = (await page.getByTestId("pt-tl-window").textContent())!.split(" to ");
+    expect(Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000)).toBe(365);
+    await expect(page.getByTestId("pt-tl-retention-headlines")).toBeAttached();
+    await expect(page.getByTestId("pt-tl-retention-governance")).toBeAttached();
+    await expect(page.getByTestId("pt-tl-retention-supply")).toHaveCount(0);
+    await expect(page.getByTestId("pt-tl-range")).not.toContainText("(default range)");
+  });
+});
