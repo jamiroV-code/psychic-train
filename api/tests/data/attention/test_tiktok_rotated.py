@@ -1,0 +1,146 @@
+"""WP3 Steps 9 & 10: Pure `monid_parse` and impure `tiktok_rotated` collector tests (D2-7, D2-9)."""
+
+from __future__ import annotations
+
+import json
+from datetime import date, datetime, timedelta, timezone
+
+import httpx
+import pytest
+
+from api.data.attention import source_halt, store, web_evidence
+from api.tests.network_guard import deny_network
+from api.tests.p1b_support import FakeClock, approve_rows
+
+TODAY = date(2026, 12, 16)
+YESTERDAY = date(2026, 12, 15)
+NOW = datetime(2026, 12, 16, 1, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def _no_network(monkeypatch):
+    deny_network(monkeypatch)
+
+
+def test_step9_monid_parse_shape_check_and_deterministic_rotation():
+    from api.data.attention import monid_parse
+
+    # Deterministic rotation over 150 coins -> 2-day cycle, <= 100/day, disjoint cover.
+    syms = [f"COIN{i:03d}" for i in range(150)]
+    d1 = monid_parse.slot_symbols(syms, date(2026, 12, 16))
+    d2 = monid_parse.slot_symbols(syms, date(2026, 12, 17))
+    assert len(d1) <= 100 and len(d2) <= 100
+    assert set(d1).isdisjoint(set(d2))
+    assert set(d1) | set(d2) == set(syms)
+
+    # Wrong shape raises ValueError.
+    with pytest.raises(ValueError, match="shape"):
+        monid_parse.parse_creator_ids({"unexpected": 123}, window_end_utc=NOW)
+    with pytest.raises(ValueError, match="shape"):
+        monid_parse.parse_creator_ids(["not-a-dict"], window_end_utc=NOW)
+
+    # Valid shape filters to last 24h and deduplicates creators.
+    ts_in = int((NOW - timedelta(hours=2)).timestamp())
+    ts_old = int((NOW - timedelta(hours=30)).timestamp())
+    creators = monid_parse.parse_creator_ids(
+        {
+            "items": [
+                {"creator_id": "cr_1", "create_time": ts_in},
+                {"creator_id": "cr_1", "create_time": ts_in},
+                {"author": {"id": "cr_2"}, "create_time": ts_in},
+                {"creator_id": "cr_old", "create_time": ts_old},
+            ]
+        },
+        window_end_utc=NOW,
+    )
+    assert set(creators) == {"cr_1", "cr_2"}
+
+
+def test_step10_tiktok_rotated_hashes_creators_sets_window_end_utc_and_skips_non_slot_days(
+    isolated_cache, tmp_path, monkeypatch
+):
+    from api.data.attention import monid_parse, tiktok_rotated
+
+    monkeypatch.setenv("NARRATIVE_MONID_KEY", "fake-monid-key-01")
+    approve_rows(tmp_path, monkeypatch, ["monid"])
+    syms = [f"C{i:03d}" for i in range(150)]
+    slot = set(monid_parse.slot_symbols(syms, TODAY))
+    off_slot = [s for s in syms if s not in slot][0]
+    on_slot = next(iter(slot))
+    ts_in = int((NOW - timedelta(hours=3)).timestamp())
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "items": [
+                    {"creator_id": "raw_creator_alpha", "create_time": ts_in},
+                    {"creator_id": "raw_creator_beta", "create_time": ts_in},
+                ]
+            },
+        )
+
+    clock = FakeClock(NOW.timestamp())
+    # Run with just 2 coins from a 150-coin universe? Pass full universe_counts & test 2-day rotation via max_per_day=1.
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        line = tiktok_rotated.run(
+            [on_slot, off_slot],
+            client,
+            TODAY,
+            clock.sleep,
+            clock=clock,
+            now=NOW,
+            universe_counts={s: 1 for s in syms},
+            max_per_day=1,
+        )
+
+    assert "ok" in line
+    assert "fake-monid-key-01" not in line
+    chosen = monid_parse.slot_symbols([on_slot, off_slot], TODAY, max_per_day=1)
+    assert len(chosen) == 1
+    picked = chosen[0]
+    skipped = off_slot if picked == on_slot else on_slot
+
+    pts = dict(store.read_points("tiktok_rotated", picked))
+    assert pts[YESTERDAY] == 2.0
+    row = web_evidence.read_rows("tiktok_rotated", picked)[YESTERDAY]
+    assert row.extra["window_end_utc"] == NOW.isoformat()
+    assert row.extra["voices"] == 2
+    raw = json.dumps(row.to_json())
+    assert "raw_creator_alpha" not in raw and "raw_creator_beta" not in raw
+    # Non-slot day is missing, never 0.
+    assert store.read_points("tiktok_rotated", skipped) == []
+
+
+def test_step10_monid_200_wrong_shape_is_counted_as_error_and_not_written(isolated_cache, tmp_path, monkeypatch):
+    from api.data.attention import tiktok_rotated
+
+    monkeypatch.setenv("NARRATIVE_MONID_KEY", "fake-monid-key-02")
+    approve_rows(tmp_path, monkeypatch, ["monid"])
+    clock = FakeClock(NOW.timestamp())
+    with httpx.Client(transport=httpx.MockTransport(lambda _r: httpx.Response(200, json={"bad": True}))) as client:
+        line = tiktok_rotated.run(
+            ["BTC"], client, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"BTC": 1},
+        )
+    assert "errors=1" in line
+    assert store.read_points("tiktok_rotated", "BTC") == []
+
+
+def test_step10_monid_401_and_429_and_missing_key(isolated_cache, tmp_path, monkeypatch):
+    from api.data.attention import tiktok_rotated
+
+    approve_rows(tmp_path, monkeypatch, ["monid"])
+    clock = FakeClock(NOW.timestamp())
+
+    monkeypatch.delenv("NARRATIVE_MONID_KEY", raising=False)
+    with httpx.Client(transport=httpx.MockTransport(lambda _r: httpx.Response(200))) as client:
+        assert "skipped key" in tiktok_rotated.run(["BTC"], client, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"BTC": 1})
+
+    monkeypatch.setenv("NARRATIVE_MONID_KEY", "fake-monid-key-03")
+    with httpx.Client(transport=httpx.MockTransport(lambda _r: httpx.Response(401))) as client:
+        assert "skipped key" in tiktok_rotated.run(["BTC"], client, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"BTC": 1})
+
+    with httpx.Client(transport=httpx.MockTransport(lambda _r: httpx.Response(429))) as client:
+        line = tiktok_rotated.run(["BTC"], client, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"BTC": 1})
+    assert "halted" in line
+    assert source_halt.is_halted(tiktok_rotated.HALT_SOURCE, NOW)[0] is True
