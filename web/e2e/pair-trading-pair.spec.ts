@@ -184,9 +184,10 @@ test.describe("/pair-trading/pair (Phase 04)", () => {
     await expect(page.getByText(/Powered by CoinGecko/)).toBeVisible();
     await expect(page.getByTestId("pt-section-nav").getByText("Timeline")).toHaveCount(1);   // Phase 07: built
     await expect(page.getByTestId("pt-leg-evidence")).toHaveCount(1);                       // Phase 07: built
-    await expect(page.getByTestId("pt-leg-evidence-strip").getByTestId("pt-tl-lanes")).toHaveCount(1);
-    // The Phase 06 supply block appears on Pair only inside the leg evidence panel.
-    await expect(page.locator('main [data-testid^="pt-evidence"]:not([data-testid="pt-leg-evidence"] *)')).toHaveCount(0);
+    await expect(page.getByTestId("pt-pair-timetable").getByTestId("pt-tl-lanes")).toHaveCount(1);      // TT-49
+    // The Phase 06 supply block appears on Pair only in its one home, the evidence column (Supply tab, closed here).
+    await expect(page.locator('main [data-testid^="pt-evidence-"]:not([data-testid="pt-evidence-column"]):not([data-testid="pt-evidence-column"] *)'))
+      .toHaveCount(0);
     // PT-UI-2a: no lanes at the bottom; the shell's count line links to the leg evidence's Tagged headlines.
     await expect(page.getByTestId("pt-headlines")).toHaveCount(0);
     await expect(page.getByTestId("pt-headline-count-link")).toHaveAttribute("href", /\/pair-trading\/pair\?.*#pt-leg-evidence-long-headlines$/);
@@ -247,11 +248,11 @@ test.describe("/pair-trading/pair market measures (Phase 08)", () => {
       }
     }
     await expect(short.getByTestId("pt-leg-evidence-short-dated-reason")).toContainText("no dated event in the window");
-    const strip = page.getByTestId("pt-leg-evidence-strip");
-    await expect(strip.getByTestId(/^pt-tl-row-/).first()).toBeVisible();
-    await expect(strip.getByTestId("pt-tl-ledger").locator("tbody tr")).not.toHaveCount(0);
-    await expect(page.getByTestId("pt-leg-evidence-timeline-link")).toHaveAttribute(
-      "href", `/pair-trading/timeline?long=${t.long}&short=${t.short}`);
+    const compact = page.getByTestId("pt-pair-timetable");                     // the Q4 slot's compact timetable
+    await compact.getByTestId("pt-tl-lanes").scrollIntoViewIfNeeded();
+    await expect(compact.getByTestId(/^pt-tl-row-/).first()).toBeVisible();
+    await expect(page.getByTestId("pt-leg-evidence-timeline-link")).toHaveAttribute(           // the page's keys kept
+      "href", new RegExp(`^/pair-trading/timeline\\?long=${t.long}&short=${t.short}(&|$)`));
     const text = await visibleText(page);
     expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
     await snap(page, "pair-evidence");
@@ -260,7 +261,8 @@ test.describe("/pair-trading/pair market measures (Phase 08)", () => {
 
 test.describe("/pair-trading/pair workbench canvas (PT-UI-4)", () => {
   test("anchor default month; Anchor here writes tl_anchor and the timetable reads it (UI-30)", async ({ page }) => {
-    await page.goto(url(facts().pairs.two_quote));
+    const { long, short } = facts().pairs.two_quote;
+    await page.goto(`/pair-trading/pair?long=${long}&short=${short}&tf=1h`);                // no anchor key: the default
     await expect(page.getByTestId("pt-canvas-anchor")).toContainText("month (default)");
     await expect(page.getByTestId("pt-pair-header")).toContainText("This month");
     const host = page.getByTestId("pt-ratio-chart-host");
@@ -375,11 +377,56 @@ test.describe("/pair-trading/pair load order and budgets (UI-56, UI-59)", () => 
       for (const quant of [false, true]) {
         await page.addInitScript((q) => localStorage.setItem("pt.quantMode", String(q)), quant);
         await page.goto(url(facts().pairs.two_quote));
-        const host = page.getByTestId("pt-ratio-chart-host");
-        await expect(host).toBeVisible();
-        const top = await host.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+        await expect(page.getByTestId("pt-ratio-chart-host")).toBeVisible();
+        // The first chart's box (its card with the title) is where the chart starts.
+        const top = await page.getByTestId("pt-canvas").evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
         expect(top, `${palette}, quant ${quant}`).toBeLessThanOrEqual(quant ? 340 : 400);
       }
     });
   }
+});
+
+test.describe("/pair-trading/pair compact timetable (Timetable v2 Slice 5)", () => {
+  test("the Q4 slot shows the legs' five layers; filling it moves nothing above it (TT-49, UI-33)", async ({ page }) => {
+    await page.goto(url(facts().pairs.two_quote));
+    const slot = page.getByTestId("pt-q4-slot");
+    await expect(slot).toBeAttached();
+    const before = await slot.evaluate((el) => ({ top: el.getBoundingClientRect().top + window.scrollY, h: el.getBoundingClientRect().height }));
+    expect(before.h).toBeGreaterThanOrEqual(260);
+    const box = page.getByTestId("pt-pair-timetable");
+    await box.scrollIntoViewIfNeeded();
+    await expect(box.getByTestId("pt-tl-lanes")).toHaveClass(/pt-tl-lanes--compact/);
+    await expect(box.getByTestId("pt-tl-l1")).toBeAttached();
+    await expect(box.getByTestId("pt-tl-l1b")).toBeAttached();
+    for (const l of ["headlines", "governance", "supply"]) await expect(box.getByTestId(`pt-tl-lane-${l}`)).toBeAttached();
+    const after = await slot.evaluate((el) => ({ top: el.getBoundingClientRect().top + window.scrollY, h: el.getBoundingClientRect().height }));
+    expect(after.top).toBe(before.top);
+    expect(after.h).toBeGreaterThanOrEqual(260);
+    // The compact label column (UI-33): 112 px at this width.
+    const cols = await box.getByTestId("pt-tl-lanes").evaluate((el) => (el as HTMLElement).style.gridTemplateColumns);
+    expect(cols.split(" ")[0]).toBe("112px");
+  });
+
+  test("links keep legs, window and anchor both ways; one CoinGecko attribution per page (TT-51)", async ({ page }) => {
+    const { long, short } = facts().pairs.two_quote;
+    const keys = "tl_from=2026-10-01&tl_to=2026-11-15&tl_anchor=2026-10-05T00:00Z";
+    await page.goto(`/pair-trading/timeline?long=${long}&short=${short}&${keys}`);
+    await expect(page.getByTestId("pt-tl-window")).toHaveText("2026-10-01 to 2026-11-15");
+    await expect(page.getByText(/Powered by CoinGecko/)).toHaveCount(1);
+    await page.getByTestId("pt-section-nav").getByRole("link", { name: "Pair" }).click();
+    await expect(page).toHaveURL(/\/pair-trading\/pair\?/);
+    const q = new URL(page.url()).searchParams;
+    expect([q.get("long"), q.get("short"), q.get("tl_from"), q.get("tl_to"), q.get("tl_anchor")])
+      .toEqual([long, short, "2026-10-01", "2026-11-15", "2026-10-05T00:00Z"]);
+    await expect(page.getByTestId("pt-canvas-anchor")).toContainText("2026-10-05T00:00Z");
+    const box = page.getByTestId("pt-pair-timetable");
+    await expect(box).toContainText("2026-10-01 to 2026-11-15");
+    await expect(page.getByText(/Powered by CoinGecko/)).toHaveCount(1);
+    await box.getByTestId("pt-pair-timetable-link").click();
+    await expect(page).toHaveURL(/\/pair-trading\/timeline\?/);
+    const back = new URL(page.url()).searchParams;
+    expect([back.get("long"), back.get("short"), back.get("tl_from"), back.get("tl_to"), back.get("tl_anchor")])
+      .toEqual([long, short, "2026-10-01", "2026-11-15", "2026-10-05T00:00Z"]);
+    await expect(page.getByTestId("pt-tl-window")).toHaveText("2026-10-01 to 2026-11-15");
+  });
 });

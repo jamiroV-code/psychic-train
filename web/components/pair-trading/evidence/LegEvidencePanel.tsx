@@ -38,6 +38,7 @@ const REASON: Readonly<Record<string, string>> = {
   "narrative-list-unavailable": "narrative list unavailable",
 };
 const LABEL_W = 112;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The compact timetable slot's props (UI spec 7.7, frozen Q4, D-C-7): fixed, so Timetable Slice 5 fills the slot with
  *  `PairTimetable` without a layout change. `range` in ISO dates; `anchor` is `tl_anchor` (null: the default). */
@@ -200,8 +201,11 @@ function Q4Slot({ data, slot: Slot }: { data: EvidenceResponse; slot?: Component
   const router = useRouter();
   const pathname = usePathname();
   const anchor = params.get("tl_anchor");
-  const range = useMemo(() => ({ start: data.legs[0].dated_events.window_start, end: data.legs[0].dated_events.window_end }),
-                        [data]);
+  // The Timeline's window when the page carries one (TT-51: links keep the window both ways), else the evidence window.
+  const from = params.get("tl_from");
+  const to = params.get("tl_to");
+  const range = useMemo(() => (from && to && DATE_RE.test(from) && DATE_RE.test(to) && from < to ? { start: from, end: to }
+    : { start: data.legs[0].dated_events.window_start, end: data.legs[0].dated_events.window_end }), [data, from, to]);
   const onAnchorChange = (next: string | null) => {
     const q = new URLSearchParams(params.toString());
     if (next) q.set("tl_anchor", next);
