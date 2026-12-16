@@ -1,9 +1,11 @@
-# Run the nightly keyless voice collectors on this PC: telegram_channels then news_gov.
+# Run the nightly attention voice & keyed collectors on this PC: telegram_channels, news_gov,
+# github_dev, youtube_channels, farcaster, tiktok_rotated.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\run-attention-voices.ps1 [-DryRun]
 #
-# Both steps are non-fatal and gated by their own owner switch and terms record via
-# api\scripts\social_gate.py --system <name>. No key is read or passed. Every uv call uses --frozen.
+# All steps are non-fatal and gated by their own owner switch and terms record via
+# api\scripts\social_gate.py --system <name>. Keyed steps load only their own key via Import-StreamKeys
+# around that single step and clear it immediately after. Every uv call uses --frozen.
 # An exclusive lock file (attention-voices.lock) prevents overlapping runs; a second start skips cleanly.
 # Exit code: 0 unless the deploy config cannot load.
 param([switch]$DryRun)
@@ -37,16 +39,52 @@ $script = 'api/scripts/refresh_attention.py'
 $uvRun = @('run', '--project', 'api', '--frozen')
 $steps = @(
     @{
-        Name   = 'telegram_channels'
-        Fatal  = $false
-        System = 'attention_telegram_channels'
-        Args   = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'telegram_channels')
+        Name      = 'telegram_channels'
+        Fatal     = $false
+        System    = 'attention_telegram_channels'
+        KeySource = ''
+        BudgetS   = 600
+        Args      = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'telegram_channels')
     },
     @{
-        Name   = 'news_gov'
-        Fatal  = $false
-        System = 'attention_news_gov'
-        Args   = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'news_gov')
+        Name      = 'news_gov'
+        Fatal     = $false
+        System    = 'attention_news_gov'
+        KeySource = ''
+        BudgetS   = 600
+        Args      = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'news_gov')
+    },
+    @{
+        Name      = 'github_dev'
+        Fatal     = $false
+        System    = 'attention_github_dev'
+        KeySource = 'github'
+        BudgetS   = 300
+        Args      = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'github_dev')
+    },
+    @{
+        Name      = 'youtube_channels'
+        Fatal     = $false
+        System    = 'attention_youtube_channels'
+        KeySource = 'youtube'
+        BudgetS   = 300
+        Args      = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'youtube_channels')
+    },
+    @{
+        Name      = 'farcaster'
+        Fatal     = $false
+        System    = 'attention_farcaster'
+        KeySource = 'neynar'
+        BudgetS   = 180
+        Args      = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'farcaster')
+    },
+    @{
+        Name      = 'tiktok_rotated'
+        Fatal     = $false
+        System    = 'attention_tiktok_rotated'
+        KeySource = 'monid'
+        BudgetS   = 600
+        Args      = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'tiktok_rotated')
     }
 )
 $stepLogDir = Join-Path $script:MySiteLogDir 'attention-voices-steps'
@@ -69,13 +107,17 @@ if ($DryRun) {
 function Invoke-VoiceStep {
     param(
         [Parameter(Mandatory = $true)][string]$Name,
-        [Parameter(Mandatory = $true)][string[]]$UvArgs
+        [Parameter(Mandatory = $true)][string[]]$UvArgs,
+        [hashtable]$KeyMap = @{}
     )
     New-Item -ItemType Directory -Force -Path $stepLogDir | Out-Null
     $stepLog = Join-Path $stepLogDir "$Name.log"
     Write-MySiteLog "voice step start: $Name"
     Push-Location $config.RepoRoot
     try {
+        foreach ($k in $KeyMap.Keys) {
+            [Environment]::SetEnvironmentVariable($k, [string]$KeyMap[$k], 'Process')
+        }
         $prevEap = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
         try {
@@ -83,6 +125,9 @@ function Invoke-VoiceStep {
             $code = $LASTEXITCODE
         } finally {
             $ErrorActionPreference = $prevEap
+            foreach ($k in $KeyMap.Keys) {
+                [Environment]::SetEnvironmentVariable($k, $null, 'Process')
+            }
         }
         $lines = @($output | ForEach-Object { [string]$_ })
         Set-Content -Path $stepLog -Value $lines -Encoding UTF8
@@ -137,7 +182,12 @@ try {
             Write-MySiteLog "$($s.Name): skipped: disabled by owner (gate rc=$gateRc)"
             continue
         }
-        Invoke-VoiceStep -Name $s.Name -UvArgs $s.Args | Out-Null
+        $keyMap = @{}
+        if (-not [string]::IsNullOrWhiteSpace($s.KeySource)) {
+            $keyMap = Import-StreamKeys -Source $s.KeySource
+        }
+        Invoke-VoiceStep -Name $s.Name -UvArgs $s.Args -KeyMap $keyMap | Out-Null
+        $keyMap = $null
     }
 } finally {
     if ($null -ne $lockStream) {

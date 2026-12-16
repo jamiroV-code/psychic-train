@@ -26,16 +26,25 @@ def _read() -> str:
 
 
 def test_voices_launcher_has_exactly_the_two_steps_in_order_both_non_fatal_and_gated():
+    # Pin move (P2 step 12): append github_dev, youtube_channels, farcaster, tiktok_rotated after news_gov.
     text = _read()
     names = re.findall(r"Name\s*=\s*'([^']+)'", text)
-    assert names == ["telegram_channels", "news_gov"]
+    assert names == [
+        "telegram_channels", "news_gov",
+        "github_dev", "youtube_channels", "farcaster", "tiktok_rotated",
+    ]
     systems = re.findall(r"System\s*=\s*'([^']+)'", text)
-    assert systems == ["attention_telegram_channels", "attention_news_gov"]
+    assert systems == [
+        "attention_telegram_channels", "attention_news_gov",
+        "attention_github_dev", "attention_youtube_channels",
+        "attention_farcaster", "attention_tiktok_rotated",
+    ]
     fatals = re.findall(r"Fatal\s*=\s*(\$(?:true|false))", text, re.IGNORECASE)
-    assert [f.lower() for f in fatals] == ["$false", "$false"]
+    assert [f.lower() for f in fatals] == ["$false"] * 6
     assert "api/scripts/social_gate.py" in text
     assert "--system" in text
     assert "skipped: disabled by owner" in text
+    assert "Import-StreamKeys" in text
 
 
 def test_voices_launcher_passes_no_key_has_no_stepenv_and_never_calls_the_social_gate_or_verify():
@@ -81,6 +90,8 @@ def test_the_morning_launcher_is_unchanged():
     text = MORNING.read_text(encoding="utf-8")
     assert "telegram_channels" not in text
     assert "news_gov" not in text
+    for name in ("github_dev", "youtube_channels", "farcaster", "tiktok_rotated"):
+        assert name not in text, name
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows PowerShell behaviour test")
