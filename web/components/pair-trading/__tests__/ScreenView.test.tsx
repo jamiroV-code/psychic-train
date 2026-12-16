@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { Suspense } from "react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Profiler, Suspense } from "react";
+import { EpochSyncProvider } from "@/components/pair-trading/shared/EpochSyncProvider";
 import { CoinTable } from "@/components/pair-trading/coins/CoinTable";
 import { UniverseProvider } from "@/components/pair-trading/coins/UniverseProvider";
 import { ScreenProvider } from "@/components/pair-trading/screen/ScreenProvider";
@@ -11,7 +12,7 @@ import type { ValueState } from "@/lib/types/pair-trading/common";
 import type { ScreenLine, ScreenResponse } from "@/lib/types/pair-trading/screen";
 
 const nav = vi.hoisted(() => ({ query: "", replace: vi.fn() }));
-const island = vi.hoisted(() => ({ props: [] as Record<string, unknown>[] }));
+const island = vi.hoisted(() => ({ props: [] as Record<string, unknown>[], cursor: [] as (number | null)[] }));
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(nav.query),
@@ -27,7 +28,8 @@ vi.mock("@/lib/island-loader", () => ({
   loadIslands: () => Promise.resolve({
     mountPairTradingScreen: (_t: HTMLElement, p: Record<string, unknown>) => {
       island.props.push(p);
-      return Object.assign(() => undefined, { update: (n: Record<string, unknown>) => island.props.push(n) });
+      return Object.assign(() => undefined, { update: (n: Record<string, unknown>) => island.props.push(n),
+                                              setCursor: (ms: number | null) => island.cursor.push(ms) });
     },
   }),
 }));
@@ -301,5 +303,44 @@ describe("ScreenView", () => {
     const { container } = renderScreen(() => Promise.resolve(base()));
     await screen.findByTestId("pt-counts");
     expect(forbiddenIn(container)).toEqual([]);
+  });
+});
+
+describe("island cursor contract (UI spec 6.3; UI-51)", () => {
+  it("onCursor moves the cursor through the bus: zero React renders and zero prop updates per pointer move", async () => {
+    const frames: (() => void)[] = [];
+    const sched = { request: (cb: () => void) => frames.push(cb), cancel: () => undefined };
+    let renders = 0;
+    island.cursor = [];
+    island.props = [];
+    render(
+      <Profiler id="screen" onRender={() => { renders += 1; }}>
+        <EpochSyncProvider frames={sched}>
+          <UniverseProvider fetchData={() => Promise.resolve(universeResponse())}>
+            <Suspense fallback={null}>
+              <ScreenProvider fetchData={() => Promise.resolve(base())}>
+                <ScreenView />
+              </ScreenProvider>
+            </Suspense>
+          </UniverseProvider>
+        </EpochSyncProvider>
+      </Profiler>,
+    );
+    await waitFor(() => expect(island.props.length).toBeGreaterThan(0));
+    await act(async () => undefined);
+    const onCursor = island.props[0].onCursor as (ms: number | null) => void;
+    const rendersBefore = renders;
+    const propsBefore = island.props.length;
+    const ms = Date.parse(TIMES[2]);
+    for (let i = 0; i < 50; i += 1) onCursor(ms - (50 - i) * 1000);
+    onCursor(ms);
+    expect(frames).toHaveLength(1);                                   // one frame for 51 moves
+    frames.shift()!();
+    expect(island.cursor).toEqual([ms]);                              // the handle hears the last cursor once
+    onCursor(null);
+    frames.shift()!();
+    expect(island.cursor).toEqual([ms, null]);
+    expect(renders).toBe(rendersBefore);
+    expect(island.props.length).toBe(propsBefore);
   });
 });

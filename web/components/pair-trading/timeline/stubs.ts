@@ -91,10 +91,22 @@ export function buildEvents(r: TimelineResponseV2, d: DecodedStubs, sourceLabel:
 }
 
 /** One sub-row per coin inside each shown lane (legs pinned first, as the server orders `rows`); market-wide rows
- *  join the headlines lane. A pinned leg keeps its sub-row even when it has no event in that lane. */
+ *  join the headlines lane. A pinned leg keeps its sub-row even when it has no event in that lane. A both-legs item
+ *  (`STUB_FLAG.both_legs`) sits on one leg's row in the stubs; it is also drawn on the other leg's row, as a copy
+ *  marked `mirror` (frozen 8.1, TT-33), and stays one item in the ledger. */
 export function assembleLanes(r: TimelineResponseV2, ev: TimetableEvents, shown: readonly LaneId[],
                               sourceLabel: (id: string) => string): TimetableLane[] {
   const health = new Map(r.lane_health.map((l) => [l.lane, l]));
+  const legRow = (leg: "long" | "short") => r.rows.findIndex((row) => row.pinned === leg);
+  const legs = [legRow("long"), legRow("short")];
+  const mirrored = r.rows.map(() => [] as TimetableEvent[]);
+  if (legs[0] >= 0 && legs[1] >= 0) {
+    for (const [from, to] of [[legs[0], legs[1]], [legs[1], legs[0]]]) {
+      for (const e of ev.coinRows[from]) {
+        if (e.flags & STUB_FLAG.both_legs) mirrored[to].push({ ...e, mirror: true });
+      }
+    }
+  }
   return shown.map((id) => {
     const want: readonly EventKind[] = LANE_KINDS[id];
     const rows: TimetableRow[] = [];
@@ -105,7 +117,8 @@ export function assembleLanes(r: TimelineResponseV2, ev: TimetableEvents, shown:
                   coverage: row.coverage.filter((c) => want.includes(c.kind)) });
     };
     if (id !== "conditions") {
-      r.rows.forEach((row, k) => add(row, ev.coinRows[k]));
+      r.rows.forEach((row, k) => add(row, mirrored[k].length
+        ? [...ev.coinRows[k], ...mirrored[k]].sort((a, b) => a.startMs - b.startMs) : ev.coinRows[k]));
       if (id === "headlines") r.market_wide_rows.forEach((row, k) => add(row, ev.marketRows[k]));
     }
     return { id, health: health.get(id) ?? null, rows };

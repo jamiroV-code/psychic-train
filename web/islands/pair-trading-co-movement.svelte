@@ -19,6 +19,11 @@
     formatVol = (v) => String(v),
   } = $props();
 
+  // Cursor contract (UI spec 6.3; Bundle B D-B-2): the scatter has no time axis, so a page cursor has no place here
+  // and the pointer reports no time (no `onCursor` call). The handle still takes `setCursor`, so the page subscribes
+  // the three Pair Trading islands alike.
+  export function setCursor(_ms) {}
+
   const PAD = { left: 68, right: 16, top: 12, bottom: 38 };
   const INK = { long: "var(--pt-ink-long)", short: "var(--pt-ink-short)", other: "var(--pt-ink-other)" };
   let width = $state(800);

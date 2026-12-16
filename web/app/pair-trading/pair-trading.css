@@ -395,35 +395,62 @@
   color: var(--ink-1);
 }
 
-/* Identity drawer. */
-.pt-drawer {
-  margin: var(--sp-3) 0;
-  padding: var(--sp-3) var(--sp-4);
-  background: var(--sh-1);
-  border: 1px solid var(--sh-rule);
-  border-left: 3px solid var(--accent);
-  border-radius: var(--radius-md);
+/* Coin drawer (UI spec 7.6; Bundle B D-B-1; UI-64): no part wider than the drawer, so the page never scrolls sideways. */
+.pt-coin-drawer {
   font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
-.pt-drawer__head {
+.pt-coin-drawer svg,
+.pt-coin-drawer table {
+  max-width: 100%;
+}
+.pt-coin-drawer .pt-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.pt-coin-drawer__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
+  gap: var(--sp-2);
   margin-bottom: var(--sp-2);
 }
-.pt-drawer__head strong {
-  font-size: var(--fs-md);
-  color: var(--ink-1);
-}
-.pt-drawer h4 {
-  margin: var(--sp-3) 0 var(--sp-1);
+.pt-coin-drawer h4 {
+  margin: var(--sp-2) 0 var(--sp-1);
   font-size: var(--fs-md);
   font-weight: 600;
 }
-.pt-drawer ul {
+.pt-drawer-part {
+  border-top: 1px solid var(--sh-rule-soft);
+  padding: var(--sp-1) 0;
+}
+.pt-drawer-part > summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 24px;
+}
+.pt-drawer-list {
   margin: var(--sp-1) 0;
   padding-left: var(--sp-4);
+}
+.pt-dl {
+  display: grid;
+  grid-template-columns: minmax(7em, max-content) minmax(0, 1fr);
+  gap: 2px var(--sp-2);
+  margin: var(--sp-2) 0;
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px dashed var(--sh-rule-soft);
+}
+.pt-dl dt {
+  color: var(--ink-2);
+}
+.pt-dl dd {
+  margin: 0;
+  min-width: 0;
+}
+.pt-copy {
+  font-size: var(--fs-xs);
 }
 .pt-spark {
   width: fit-content;
@@ -564,6 +591,16 @@
   padding: 4px 10px;
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
+}
+/* The filled "filters on · reset" marker (frozen 4.2, TT-39): one click back to every filter's default. */
+.app-main .pt-section .pt-tl-toolbar button.pt-tl-filters {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: var(--fs-sm);
+  background: var(--an-ink-1);
+  color: var(--an-bg);
+  border: 1px solid var(--an-ink-1);
+  border-radius: var(--radius-sm);
 }
 .pt-tl-window {
   font-size: var(--fs-sm);
@@ -805,6 +842,24 @@
 .pt-tl-gapband--unavailable line {
   stroke-dasharray: 1.5 3.5;
 }
+/* `headlines_not_retained` (TT-72): a hatched band on the headlines and governance lanes before the store's cutoff;
+   stored items stay drawn over it. */
+.pt-tl-hatch {
+  stroke: var(--an-axis);
+  stroke-opacity: 0.5;
+  stroke-width: 1.5;
+}
+.pt-tl-retention-label {
+  position: absolute;
+  top: 4px;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: var(--an-bg);
+  color: var(--an-ink-2);
+  font-size: var(--fs-sm);
+  pointer-events: none;
+  white-space: nowrap;
+}
 .pt-tl-today {
   stroke: var(--an-ink-2);
   stroke-dasharray: 2 3;
@@ -897,7 +952,7 @@
   color: var(--an-ink-3);
 }
 
-/* Marks: HTML buttons over the SVG, 24 px targets at least, one neutral ink. */
+/* Marks: HTML buttons over the SVG, 24 px targets at least; their ink is the leg's (below). */
 .pt-tl-marks {
   position: absolute;
   inset: 0;
@@ -914,7 +969,7 @@
   pointer-events: auto;
   cursor: pointer;
   border-radius: var(--radius-sm);
-  color: var(--an-ink-1);
+  color: var(--an-ink-2);
   left: 0;
   transform: translate3d(calc(var(--x) * var(--k) + var(--tx)), 0, 0);
 }
@@ -948,14 +1003,33 @@
   font-weight: inherit;
   z-index: 2;
 }
+/* Colour encodes the leg only (frozen 8.1, TT-31): the glyph draws in the mark's `color` (currentColor): other coins
+   neutral --an-ink-2 (above), the long leg's row its ink, the short leg's row its ink; a both-legs item neutral
+   --an-ink-1 with the double ring on both leg rows (TT-33). Kind is the shape, date basis the outline. */
+.app-main .pt-section .pt-tl-marks button.pt-tl-mark.pt-tl-mark[data-leg="long"],
+.app-main .pt-section .pt-tl-marks button.pt-tl-cluster.pt-tl-cluster[data-leg="long"] {
+  color: var(--pt-ink-long);
+}
+.app-main .pt-section .pt-tl-marks button.pt-tl-mark.pt-tl-mark[data-leg="short"],
+.app-main .pt-section .pt-tl-marks button.pt-tl-cluster.pt-tl-cluster[data-leg="short"] {
+  color: var(--pt-ink-short);
+}
+.app-main .pt-section .pt-tl-marks button.pt-tl-mark.pt-tl-mark[data-leg="both"],
+.app-main .pt-section .pt-tl-marks button.pt-tl-cluster.pt-tl-cluster[data-leg="both"] {
+  color: var(--an-ink-1);
+}
+.app-main .pt-section .pt-tl-marks button.pt-tl-mark.pt-tl-mark[data-leg="both"]:not([aria-pressed="true"]),
+.app-main .pt-section .pt-tl-marks button.pt-tl-cluster.pt-tl-cluster[data-leg="both"]:not([aria-pressed="true"]) {
+  box-shadow: 0 0 0 1px var(--an-ink-1), 0 0 0 3px var(--an-bg), 0 0 0 4px var(--an-ink-1);
+}
 .pt-tl-glyph {
   fill: var(--an-bg);
-  stroke: var(--an-ink-1);
+  stroke: currentColor;
   stroke-width: 1.5;
   overflow: visible;
 }
 .pt-tl-mark[data-basis="filled"] .pt-tl-glyph {
-  fill: var(--an-ink-1);
+  fill: currentColor;
 }
 .pt-tl-mark[data-basis="dashed"] .pt-tl-glyph {
   stroke-dasharray: 2.5 2;
@@ -968,12 +1042,12 @@
   width: 100%;
   height: 10px;
   box-sizing: border-box;
-  border: 1.5px solid var(--an-ink-1);
+  border: 1.5px solid currentColor;
   border-radius: 5px;
   background: var(--an-bg);
 }
 .pt-tl-mark[data-basis="filled"] .pt-tl-bar {
-  background: var(--an-ink-1);
+  background: currentColor;
 }
 .pt-tl-mark[data-basis="dashed"] .pt-tl-bar,
 .pt-tl-mark[data-basis="dashed"] .pt-tl-bracket {
@@ -985,7 +1059,7 @@
   right: 1px;
   top: 4px;
   bottom: 4px;
-  border: 1.5px solid var(--an-ink-1);
+  border: 1.5px solid currentColor;
   border-top-width: 0;
   border-bottom-width: 0;
   border-radius: 2px;
@@ -996,7 +1070,7 @@
   left: 0;
   right: 0;
   top: 50%;
-  border-top: 1.5px solid var(--an-ink-1);
+  border-top: 1.5px solid currentColor;
 }
 .pt-tl-mark[data-basis="dashed"] .pt-tl-bracket::after {
   border-top-style: dashed;
@@ -1749,6 +1823,48 @@
 }
 .pt-sparkline__dot {
   fill: var(--an-ink-1);
+}
+
+/* Pairs tab (UI spec 7.2; PT-UI-3): the set editor, the scan's pair cell and the pager. No colour of its own. */
+.pt-scan-set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  margin: var(--sp-2) 0;
+}
+.pt-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--sh-rule);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+}
+.pt-scan-add {
+  display: inline-flex;
+  gap: var(--sp-1);
+}
+.pt-scan-pair {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pt-scan-links {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: normal;
+  white-space: nowrap;
+}
+.pt-pager {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0;
+}
+.pt-matrix-wrap {
+  overflow-x: auto;
+  max-width: 100%;
 }
 
 /* Matrix (6.8). */

@@ -4,21 +4,21 @@
 // headlines, governance and supply on one axis, one sub-row per coin. The SVG draws the ground, axis, bands, gaps,
 // the context lines and leader ticks; every target is an HTML <button> placed by its committed `--x` (frozen 10.5), so
 // a gesture preview moves it with `--k`/`--tx` and no render. Placement (PAVA, frozen 9.4) runs over the query range
-// at each zoom and on new data, never on a pan; culling picks the mounted slice at each commit (10.4). One neutral
-// ink: kind by shape, date basis by outline. No verdict.
+// at each zoom and on new data, never on a pan; culling picks the mounted slice at each commit (10.4). Colour is the
+// leg only (frozen 8.1): kind by shape, date basis by outline, a both-legs item ringed on both leg rows. No verdict.
 import {
-  useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent,
+  useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent,
 } from "react";
 import { ReadoutStrip, useReadout } from "@/components/pair-trading/shared/ReadoutStrip";
 import { nearest, useCrosshair } from "@/components/pair-trading/shared/useCrosshair";
 import { MARK_BUDGET, chooseOverscan, mountPlan, rowsInView, sliceIn, type RowExtent } from "@/components/pair-trading/timeline/culling";
 import {
-  centerOn, coverageLabel, gapSegments, isoDate, makeScale, mergeGapSegments, placeGapLabel, placeMarkLabels, textWidth,
+  centerOn, coverageLabel, gapSegments, isoDate, makeScale, mergeGapSegments, placeGapLabel, placeMarkLabels, textWidth, zoomWindow,
   type Box, type GapSegment, type LabelSide, type Win,
 } from "@/components/pair-trading/timeline/layout";
 import { layoutRow, packIntervals } from "@/components/pair-trading/timeline/placement";
 import {
-  KIND_PHRASE, LANE_LABEL, basisStyle, dateText, isSpan, markLabel, shortName, type TimetableEvent, type TimetableLane,
+  KIND_PHRASE, LANE_LABEL, basisStyle, dateText, isSpan, markKey, markLabel, shortName, type TimetableEvent, type TimetableLane,
   type TimetableRow,
 } from "@/components/pair-trading/timeline/types";
 import { ContextPaths, L1_HEIGHT, TimelineContextLayer, contextGeometry } from "@/components/pair-trading/timeline/TimelineContextLayer";
@@ -67,6 +67,15 @@ export interface TimetableProps {
   tier?: TimelineTier;        // the context tier: crosshair time format and the `inside_<tier>` bit (D2-4)
   /** A gesture or keyboard move commits a window. */
   onWindow?: (w: Win) => void;
+  /** Shift+A on a mark: anchor the comparison at the mark's time (ms). */
+  onAnchor?: (ms: number) => void;
+  /** 0 on a mark: back to the default window. */
+  onReset?: () => void;
+  /** Escape on a mark (the inspector closed): leave to the control deck. */
+  onLeave?: () => void;
+  /** The headline store's retention cutoff (ms, as served): headlines and governance draw the hatched
+   *  `headlines_not_retained` band from the range start to it (TT-72). */
+  retainedFrom?: number | null;
 }
 
 export interface TimetableContext {
@@ -86,6 +95,9 @@ export interface TimetableContext {
 }
 
 const INSIDE_PHRASE = "this bar's close includes prices after the event";
+/** `headlines_not_retained` (frozen Q8): the lanes whose items come from the headline store. */
+export const RETENTION_PHRASE = "headlines first seen more than 90 days ago are not kept";
+const RETENTION_LANES: readonly string[] = ["headlines", "governance"];
 
 // --- layout at a zoom (placement; independent of the pan) ----------------------------------------------------------
 
@@ -125,10 +137,58 @@ interface LaneGeom {
   rows: RowGeom[];
 }
 
-interface OrderEntry {
+export interface OrderEntry {
   key: string;
   row: number;
   x: number;
+}
+
+/** The navigation keys of the frozen 9.6 key map, as a pure step over the layout order (grouped by row, then x):
+ *  ←/→ within the sub-row; ↑/↓ the nearest x in the row above or below, across lanes; PageUp/PageDown the first mark
+ *  of the previous or next lane; Home/End the sub-row's ends, with Ctrl (or Cmd) the whole timetable's; [ and ] the
+ *  previous or next mark in time across rows. Returns the target's index, or null when the key is not a move. */
+export function keyTarget(order: readonly OrderEntry[], laneOf: (row: number) => number, i: number,
+                          e: { key: string; ctrlKey?: boolean; metaKey?: boolean }): number | null {
+  if (!order.length) return null;
+  const at = order[i];
+  const inRow = (row: number) => {
+    const a = order.findIndex((o) => o.row === row);
+    if (a < 0) return null;
+    let b = a;
+    while (b + 1 < order.length && order[b + 1].row === row) b++;
+    return [a, b] as const;
+  };
+  const [a, b] = inRow(at.row)!;
+  const nearestIn = (lo: number, hi: number) => {
+    let best = lo;
+    for (let k = lo; k <= hi; k++) if (Math.abs(order[k].x - at.x) < Math.abs(order[best].x - at.x)) best = k;
+    return best;
+  };
+  const byTime = () => order.map((_, k) => k).sort((p, q) => order[p].x - order[q].x || p - q);
+  switch (e.key) {
+    case "ArrowRight": return Math.min(b, i + 1);
+    case "ArrowLeft": return Math.max(a, i - 1);
+    case "ArrowDown": return b + 1 < order.length ? nearestIn(...inRow(order[b + 1].row)!) : i;
+    case "ArrowUp": return a > 0 ? nearestIn(...inRow(order[a - 1].row)!) : i;
+    case "Home": return e.ctrlKey || e.metaKey ? 0 : a;
+    case "End": return e.ctrlKey || e.metaKey ? order.length - 1 : b;
+    case "PageDown": {
+      const k = order.findIndex((o) => laneOf(o.row) > laneOf(at.row));
+      return k < 0 ? i : k;
+    }
+    case "PageUp": {
+      const lane = laneOf(at.row);
+      const prev = order.findIndex((o) => laneOf(o.row) < lane && laneOf(o.row) === Math.max(
+        ...order.filter((p) => laneOf(p.row) < lane).map((p) => laneOf(p.row))));
+      return prev < 0 ? i : prev;
+    }
+    case "]": case "[": {
+      const t = byTime();
+      const pos = t.indexOf(i);
+      return t[Math.max(0, Math.min(t.length - 1, pos + (e.key === "]" ? 1 : -1)))];
+    }
+    default: return null;
+  }
 }
 
 function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: number, compact: boolean, ctxHeight: number) {
@@ -151,10 +211,10 @@ function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: n
       const placed = layoutRow(xs);
       const targets = placed.targets.map((t) => {
         const evs = sorted.slice(t.first, t.last + 1);
-        return { key: evs.length > 1 ? `cluster:${evs[0].id}` : evs[0].id, ids: evs.map((e) => e.id), events: evs, x: t.x, y: t.y,
+        return { key: evs.length > 1 ? `cluster:${markKey(evs[0])}` : markKey(evs[0]), ids: evs.map((e) => e.id), events: evs, x: t.x, y: t.y,
                  displaced: t.displaced };
       });
-      const spansRaw = spanEvents.map((e) => ({ id: e.id, ev: e, x0: lx(e.startMs), x1: Math.max(lx(e.endMs!), lx(e.startMs) + TARGET) }));
+      const spansRaw = spanEvents.map((e) => ({ id: markKey(e), ev: e, x0: lx(e.startMs), x1: Math.max(lx(e.endMs!), lx(e.startMs) + TARGET) }));
       const { track, tracks } = packIntervals(spansRaw.map((s) => ({ id: s.id, x0: s.x0, x1: s.x1 })));
       const pointTracks = points.length ? 1 : 0;
       const height = Math.max(compact ? ROW_MIN_COMPACT : ROW_MIN, PAD * 2 + (pointTracks + tracks) * TRACK_H);
@@ -169,7 +229,7 @@ function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: n
       const items = [...targets.map((t) => ({ key: t.key, x: t.y })), ...g.spans.map((s) => ({ key: s.key, x: s.x0 }))]
         .sort((a, b) => a.x - b.x);
       for (const it of items) order.push({ key: it.key, row: g.index, x: it.x });
-      for (const e of row.events) byId.set(e.id, e);
+      for (const e of row.events) if (!e.mirror) byId.set(e.id, e);
       rows.push(g);
       mine.push(g);
       y += height;
@@ -220,6 +280,8 @@ interface MountedMark {
   label: string;
   side: LabelSide;
   hoverSide: "right" | "left";
+  /** The leg the mark's row is (frozen 8.1): its ink; `both` draws the double ring on both leg rows (TT-33). */
+  leg: "long" | "short" | "both" | null;
 }
 
 function Glyph({ ev }: { ev: TimetableEvent }) {
@@ -269,7 +331,8 @@ function Mark({ m, selectedId, active, onOpen, onKey, register, onInside }: {
   if (m.ids.length > 1) {
     const first = m.events[0];
     return (
-      <button type="button" {...common} className="pt-tl-cluster" data-testid={`pt-tl-cluster-${m.ids[0]}`}
+      <button type="button" {...common} className="pt-tl-cluster" data-testid={`pt-tl-cluster-${m.ids[0]}${first.mirror ? "-both" : ""}`}
+              data-leg={m.leg ?? undefined}
               data-ids={m.ids.join(" ")} data-count={m.ids.length}
               aria-label={`${m.ids.length} events from ${dateText(first)}, ${first.who}: open the list`}
               style={{ "--x": `${m.x}px`, top: m.top, width: TARGET, height: TARGET } as CSSProperties}>
@@ -282,7 +345,8 @@ function Mark({ m, selectedId, active, onOpen, onKey, register, onInside }: {
   const shape = ev.prec === "month" || ev.prec === "quarter" ? "bracket" : SHAPE[ev.kind];
   return (
     <button type="button" {...common} className={`pt-tl-mark pt-tl-mark--${shape}${m.span ? " pt-tl-mark--span" : ""}`}
-            data-testid={`pt-tl-mark-${ev.id}`} data-id={ev.id} data-kind={ev.kind} data-shape={shape} data-basis={basis}
+            data-testid={`pt-tl-mark-${ev.id}${ev.mirror ? "-both" : ""}`} data-id={ev.id} data-kind={ev.kind} data-shape={shape} data-basis={basis}
+            data-leg={m.leg ?? undefined}
             data-precision={ev.prec} data-track={m.span ? m.track : undefined} data-label={m.side === "right" ? undefined : m.side}
             data-hover-side={m.side === "hidden" ? m.hoverSide : undefined} aria-label={ev.name}
             style={{ "--x": `${m.x}px`, top: m.top, width: m.span ? m.width : TARGET, height: TARGET - 4 } as CSSProperties}>
@@ -300,7 +364,8 @@ function Mark({ m, selectedId, active, onOpen, onKey, register, onInside }: {
 
 export function Timetable({
   lanes, window: win, range, width, today, selectedId, onOpen, context = null, compact = false,
-  labelWidth = compact ? 112 : 168, interactive = false, reduced = false, tier = "1d", onWindow,
+  labelWidth = compact ? 112 : 168, interactive = false, reduced = false, tier = "1d", onWindow, onAnchor, onReset, onLeave,
+  retainedFrom = null,
 }: TimetableProps) {
   timetableProbe.renders++;
   const pxPerMs = width / (win.to - win.from);
@@ -311,6 +376,8 @@ export function Timetable({
   const offset = (win.from - range.from) * pxPerMs;
   const scale = useMemo(() => makeScale(win, width), [win, width]);
   const sx = (ms: number) => (ms - win.from) * pxPerMs;
+  const hatchId = `pt-tl-hatch-${useId().replace(/:/g, "")}`;
+  const retained = retainedFrom !== null && retainedFrom > range.from ? Math.min(retainedFrom, range.to) : null;
 
   const root = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
@@ -397,13 +464,15 @@ export function Timetable({
     const hi = offset + width + m;
     const rows = new Map<number, { marks: MountedMark[]; gaps: PlacedGap[]; inView: TargetGeom[] }>();
     for (const r of mountedRows) {
+      const legOf = (ev: TimetableEvent) => (ev.flags & STUB_FLAG.both_legs && r.row.pinned ? "both" : r.row.pinned);
       const [i0, i1] = sliceIn(r.ys, lo, hi);
       const out: MountedMark[] = [];
       for (let i = i0; i < i1; i++) {
         const t = r.targets[i];
         out.push({ key: t.key, ids: t.ids, events: t.events, x: t.y - offset, trueX: t.x - offset, displaced: t.displaced,
                    top: r.top + PAD, width: TARGET, span: false, track: 0,
-                   label: t.ids.length > 1 ? "" : markLabel(t.events[0]), side: "hidden", hoverSide: "right" });
+                   label: t.ids.length > 1 ? "" : markLabel(t.events[0]), side: "hidden", hoverSide: "right",
+                   leg: legOf(t.events[0]) });
       }
       for (const s of r.spans) {
         if (s.x1 < lo || s.x0 > hi) continue;
@@ -412,7 +481,7 @@ export function Timetable({
         out.push({ key: s.key, ids: [s.ev.id], events: [s.ev], x: a, trueX: a, displaced: false,
                    top: r.top + PAD + (s.track + r.pointTracks) * TRACK_H,
                    width: Math.max(TARGET - 4, b - a), span: true, track: s.track, label: markLabel(s.ev), side: "hidden",
-                   hoverSide: "right" });
+                   hoverSide: "right", leg: legOf(s.ev) });
       }
       const boxes = new Map(out.map((k) => [k.key, k.span
         ? { x0: k.x, x1: k.x + k.width, y0: k.top, y1: k.top + TARGET - 4 }
@@ -438,6 +507,7 @@ export function Timetable({
     return x >= -TARGET && x <= width + TARGET;
   })), [geo, onWindow, offset, width]);
   const orderIndex = useMemo(() => new Map(order.map((o, i) => [o.key, i])), [order]);
+  const laneIndex = useMemo(() => new Map(lanes.map((l, k) => [l.id, k])), [lanes]);
   const mountedKeys = new Set<string>();
   for (const r of view.rows.values()) for (const k of r.marks) mountedKeys.add(k.key);
   const current = activeKey && orderIndex.has(activeKey) && mountedKeys.has(activeKey)
@@ -449,10 +519,28 @@ export function Timetable({
   };
   const onKey = (e: KeyboardEvent<HTMLButtonElement>, key: string) => {
     const i = orderIndex.get(key) ?? 0;
-    const next = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: order.length - 1 }[e.key];
-    if (next === undefined) return;
+    const at = range.from + (order[i]?.x ?? 0) / pxPerMs;     // the focused mark's time
+    const act = (f: () => void) => {
+      e.preventDefault();
+      f();
+    };
+    const k = e.key;
+    if (k === "Escape" && onLeave) return act(onLeave);
+    if (onWindow && e.shiftKey && (k === "ArrowLeft" || k === "ArrowRight")) {
+      const q = (win.to - win.from) / 4 * (k === "ArrowLeft" ? -1 : 1);
+      return act(() => onWindow(centerOn(win, (win.from + win.to) / 2 + q, range)));
+    }
+    if (e.shiftKey && (k === "A" || k === "a")) return onAnchor ? act(() => onAnchor(at)) : undefined;
+    if (onWindow && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (k === "+" || k === "=") return act(() => onWindow(centerOn(zoomWindow(win, "in", range), at, range)));
+      if (k === "-") return act(() => onWindow(centerOn(zoomWindow(win, "out", range), at, range)));
+      if (k === "0" && onReset) return act(onReset);
+      if (k === "t") return act(() => onWindow(centerOn(win, today, range)));
+    }
+    const next = keyTarget(order, (row) => laneIndex.get(geo.rows[row]?.row.lane ?? "") ?? 0, i, e);
+    if (next === null) return;
     e.preventDefault();
-    const target = order[Math.max(0, Math.min(order.length - 1, next))];
+    const target = order[next];
     setActiveKey(target.key);
     const el = els.current.get(target.key);
     if (el) {
@@ -584,6 +672,11 @@ export function Timetable({
         </div>
         <div ref={plot} className="pt-tl-plot" data-testid="pt-tl-plot" style={{ height: geo.height, width }}>
           <svg className="pt-tl-svg" width={width} height={geo.height} aria-hidden="true">
+            <defs>
+              <pattern id={hatchId} patternUnits="userSpaceOnUse" width={6} height={6} patternTransform="rotate(45)">
+                <line className="pt-tl-hatch" x1={0} y1={0} x2={0} y2={6} />
+              </pattern>
+            </defs>
             {geo.lanes.map((lg, i) => (
               <g key={lg.lane.id}>
                 <rect className={`pt-tl-band pt-tl-band--${i % 2 ? "odd" : "even"}`} x={0} y={lg.top} width={width} height={lg.height} />
@@ -606,6 +699,11 @@ export function Timetable({
                 <rect ref={outline} className="pt-tl-inside" data-testid="pt-tl-inside" x={selectedBox?.a ?? 0} y={AXIS_H + 1}
                       width={Math.max(2, selectedBox?.w ?? 0)} height={L1_HEIGHT - 2} style={{ display: selectedBox ? undefined : "none" }} />
               )}
+              {retained && geo.lanes.filter((lg) => RETENTION_LANES.includes(lg.lane.id)).map((lg) => (
+                <rect key={`retention-${lg.lane.id}`} className="pt-tl-retention" data-testid={`pt-tl-retention-${lg.lane.id}`}
+                      x={sx(range.from)} y={lg.top + HEAD_H} width={sx(retained) - sx(range.from)} height={lg.height - HEAD_H}
+                      fill={`url(#${hatchId})`} />
+              ))}
               {geo.lanes.map((lg) => (
                 <g key={lg.lane.id}>
                   {lg.rows.filter((r) => view.rows.has(r.index)).map((r) => (
@@ -644,6 +742,12 @@ export function Timetable({
           {geo.lanes.map((lg) => (
             <div key={lg.lane.id} className="pt-tl-lane" data-testid={`pt-tl-lane-${lg.lane.id}`} data-lane={lg.lane.id}
                  style={{ top: lg.top, height: lg.height }}>
+              {retained && RETENTION_LANES.includes(lg.lane.id) && sx(retained) > 0 && sx(range.from) < width && (
+                <span className="pt-tl-retention-label" data-testid={`pt-tl-retention-label-${lg.lane.id}`}
+                      style={{ left: Math.max(0, sx(range.from)) + 4 }}>
+                  {RETENTION_PHRASE} (before {isoDate(retained)})
+                </span>
+              )}
               {lg.rows.filter((r) => view.rows.has(r.index)).map((r) => (
                 <div key={r.row.key} className="pt-tl-row" data-testid={`pt-tl-row-${r.row.key}`} data-label={r.row.label}
                      data-pinned={r.row.pinned ?? undefined} style={{ top: r.top - lg.top, height: r.height }}>

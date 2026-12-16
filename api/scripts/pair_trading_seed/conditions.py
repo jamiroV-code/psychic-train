@@ -18,7 +18,7 @@ equal; `check()` names every designed state that did not come out.
 from __future__ import annotations
 
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 import pandas as pd
 
@@ -88,7 +88,7 @@ def _btc_by_hand(now) -> dict:
 
 def seed(today, facts: dict) -> dict:
     """Extend the fixture; `facts` is the manifest so far. Returns the Phase 08 facts."""
-    now = datetime.now(timezone.utc).replace(microsecond=0)
+    now = screen_seed.bar_clock(facts)
     before = pair_seed.guarded(facts)
     screen.clear_cache()
     written = _strip_trade_count(now)

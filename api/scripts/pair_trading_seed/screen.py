@@ -145,6 +145,13 @@ def _universe_rows() -> list[dict]:
     return rows
 
 
+def bar_clock(facts: dict) -> datetime:
+    """The instant this seed wrote the hourly bars at (`facts["screen"]["now"]`). Later seeds that extend or read
+    those bars use it instead of their own clock: a chain that crosses an hour boundary otherwise evaluates an hour
+    no seed wrote, and the designed states (SUI without trade count, the pair context) do not come out."""
+    return datetime.fromisoformat(facts["screen"]["now"])
+
+
 def seed(today, facts: dict) -> dict:
     """Extend the fixture; `facts` is the manifest so far (Phase 01 and 02). Returns the Phase 03 facts and
     refreshes `facts["universe"]` count and coins from the real `/universe` analytics."""

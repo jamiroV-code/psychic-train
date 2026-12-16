@@ -8,9 +8,15 @@ import type { CoverageNote, KindCoverage } from "@/lib/types/pair-trading/timeli
 export const DAY_MS = 86_400_000;
 export const PAN_STEP = 0.25;
 
-export type Preset = "7D" | "30D" | "90D" | "180D" | "All";
-export const PRESETS: readonly Preset[] = ["7D", "30D", "90D", "180D", "All"];
-const PRESET_DAYS: Readonly<Record<Exclude<Preset, "All">, number>> = { "7D": 7, "30D": 30, "90D": 90, "180D": 180 };
+export type Preset = "7D" | "30D" | "90D" | "180D" | "1Y" | "All";
+export const PRESETS: readonly Preset[] = ["7D", "30D", "90D", "180D", "1Y", "All"];
+const PRESET_DAYS: Readonly<Record<Exclude<Preset, "All">, number>> = { "7D": 7, "30D": 30, "90D": 90, "180D": 180, "1Y": 365 };
+/** The widest query range (`range.max_days`, frozen Q8), asked for when 1Y is chosen or a URL window starts before
+ *  the default range: it ends where the default one does (90 days after today) and spans `maxDays` days. */
+export function wideRange(today: number, maxDays: number): { start: string; end: string } {
+  const end = today + 90 * DAY_MS;
+  return { start: isoDate(end - maxDays * DAY_MS), end: isoDate(end) };
+}
 
 /** A time window in epoch milliseconds, `from` < `to`. */
 export interface Win {

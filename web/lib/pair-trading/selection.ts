@@ -6,7 +6,7 @@
 // Parsing is pure and total: a bad value is dropped and named in `notes` (shown to the user), never guessed.
 // The server re-validates every parameter it receives.
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 export type Mode = "usd" | "btc";
@@ -170,25 +170,48 @@ export function selectionQuery(current: Iterable<[string, string]>, next: Select
   return q.toString().replace(/%2C/g, ",").replace(/%3A/g, ":");
 }
 
+// A selection write and the rendered query it was made over (Bundle B D-B-3). `router.replace` lands after the
+// click's tick, so a second change in the same tick (two quick leg clicks) used to start from the rendered query and
+// drop the first. A change given as a function of the selection (the leg buttons, swap) now starts from its writer's
+// last pending query until the rendered query moves on; a plain change object keeps starting from the rendered one.
+export interface PendingWrite {
+  path: string;
+  from: string;
+  qs: string;
+}
+
+/** The query a selection change starts from: the pending one while the URL still shows what it was based on. */
+export function baseQuery(pending: PendingWrite | null, path: string, rendered: string): string {
+  return pending && pending.path === path && pending.from === rendered ? pending.qs : rendered;
+}
+
 /**
  * The selection from the URL plus a writer that replaces the query (no scroll). Uses `useSearchParams`, so every
  * component calling it must render inside a `<Suspense>` boundary.
  */
 export function usePairSelection(universe?: ReadonlySet<string>): {
   selection: Selection;
-  update: (change: SelectionUpdate) => void;
+  /** A change from the rendered selection, or a function of the latest one (the pending write before its render). */
+  update: (change: SelectionUpdate | ((current: Selection) => SelectionUpdate)) => void;
 } {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
   const selection = useMemo(() => parseSelection(params, universe), [params, universe]);
+  const pending = useRef<PendingWrite | null>(null);
   const update = useCallback(
-    (change: SelectionUpdate) => {
-      const next = parseSelection(new URLSearchParams(serializeSelection({ ...selection, ...change })), universe);
-      const qs = selectionQuery(params, next);
+    (change: SelectionUpdate | ((current: Selection) => SelectionUpdate)) => {
+      const rendered = params.toString();
+      const latest = typeof change === "function";
+      const base = new URLSearchParams(latest ? baseQuery(pending.current, pathname, rendered) : rendered);
+      const current = parseSelection(base, universe);
+      const delta = latest ? change(current) : change;
+      const next = parseSelection(new URLSearchParams(serializeSelection({ ...current, ...delta })), universe);
+      const qs = selectionQuery(base, next);
+      pending.current = { path: pathname, from: rendered, qs };
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     },
-    [params, selection, universe, router, pathname],
+    [params, universe, router, pathname],
   );
   return { selection, update };
 }

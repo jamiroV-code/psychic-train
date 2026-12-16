@@ -5,25 +5,28 @@
 // context layer and the L1b co-movement strip from `/timeline/context` calendar tiles at the tier the window width
 // picks (D2-3, D2-13; they replace the Phase 07 conditions lane, D2-10); the ledger from `/timeline/ledger` pages
 // (D1b-2); event detail from `/timeline/events`, prefetched per tile and fetched on demand into an LRU cache (10.3).
-// This view's URL keys: `tl_from`, `tl_to`, `tl_lanes` (written at most once per 250 ms), `tl_ctx`, `tl_anchor`,
-// `tl_l1b`, `tl_z_l`, `tl_c_l`, `tl_hedge`, `tl_z_fit`; defaults are left out. `tl_asof` is the shell's (PT-UI-2a
-// D-P2-4): read from the URL on every render through `view-params.ts`, never written here, and its banner is the
-// shell's, which this view tells when the share is shown. The web computes no figure.
+// This view's URL keys: `tl_from`, `tl_to`, `tl_lanes` (written at most once per 250 ms), `tl_scope`, `tl_ctx`,
+// `tl_anchor`, `tl_l1b`, `tl_z_l`, `tl_c_l`, `tl_hedge`, `tl_z_fit`; defaults are left out, and any non-default
+// filter shows the "filters on · reset" marker (TT-39). `tl_asof` is the shell's (PT-UI-2a D-P2-4): read from the URL
+// on every render through `view-params.ts`, never written here, and its banner is the shell's, which this view tells
+// when the share is shown. One polite status region names window, layer, scope, anchor and mode changes (frozen 9.3).
+// The web computes no figure.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { useAsofShareShown } from "@/components/pair-trading/shared/AsofControl";
+import { useKeyBinding } from "@/components/pair-trading/shared/SectionKeys";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { TimelineBrushMinimap } from "@/components/pair-trading/timeline/TimelineBrushMinimap";
 import { CONTEXT_NAME, TimelineContextControls, type ContextSettings } from "@/components/pair-trading/timeline/TimelineContextControls";
 import { TimelineContextTable } from "@/components/pair-trading/timeline/TimelineContextTable";
 import { TimelineEventLedger, type DetailedEvent } from "@/components/pair-trading/timeline/TimelineEventLedger";
 import { TimelineInspectorDrawer } from "@/components/pair-trading/timeline/TimelineInspectorDrawer";
-import { Timetable, type OpenTarget, type TimetableContext } from "@/components/pair-trading/timeline/Timetable";
+import { RETENTION_PHRASE, Timetable, type OpenTarget, type TimetableContext } from "@/components/pair-trading/timeline/Timetable";
 import { contextTiles, mergeTiles } from "@/components/pair-trading/timeline/context-tiles";
 import { DetailCache } from "@/components/pair-trading/timeline/detail-cache";
 import {
-  PRESETS, centerOn, isoDate, panWindow, presetWindow, toMs, zoomWindow, type Preset, type Win,
+  PRESETS, centerOn, isoDate, panWindow, presetWindow, toMs, wideRange, zoomWindow, type Preset, type Win,
 } from "@/components/pair-trading/timeline/layout";
 import { assembleLanes, buildEvents, decodeStubs } from "@/components/pair-trading/timeline/stubs";
 import { tierFor } from "@/components/pair-trading/timeline/tiers";
@@ -38,7 +41,7 @@ import { SOURCE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value
 import { readAsof } from "@/lib/pair-trading/view-params";
 import {
   LANE_KINDS, type EventKind, type LaneId, type LedgerPage, type TimelineEventV2, type TimelineEventsResponse,
-  type TimelineQuery, type TimelineResponseV2, type TimelineTier,
+  type TimelineQuery, type TimelineResponseV2, type TimelineScope, type TimelineTier,
 } from "@/lib/types/pair-trading/timeline";
 import {
   L1B_KEYS, L1_KEYS, LEG_KEYS, type ContextKey, type ContextQuery, type ContextSeriesResponse, type Hedge, type ZFit,
@@ -51,7 +54,35 @@ const DEFAULT_PRESET: Preset = "90D";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const FALLBACK_W = 960;
 export const CONTEXT_RETRY_MS = 5_000;   // one retry per failed context tile (a cold API can miss the 10 s timeout)
+export const STATUS_MS = 500;            // the status region's debounce (frozen 9.3)
+const SCOPES: readonly TimelineScope[] = ["all", "legs", "long", "short"];
+const SCOPE_LABEL: Readonly<Record<TimelineScope, string>> = { all: "All", legs: "Legs", long: "Long", short: "Short" };
 const LanesView = memo(Timetable);
+
+/** The timetable's key map (frozen 9.2) in the section's key list. `t` is a section key; the others act on a focused
+ *  mark (the Timetable takes them), so their list entries pass the key through. */
+const MARK_KEYS: readonly [string, string][] = [
+  ["← →", "Timeline marks: previous or next mark in the sub-row"],
+  ["↑ ↓", "Timeline marks: nearest mark in the sub-row above or below, across layers"],
+  ["PageUp PageDown", "Timeline marks: first mark of the previous or next layer"],
+  ["Home End", "Timeline marks: first or last in the sub-row; with Ctrl, in the timetable"],
+  ["[ ]", "Timeline marks: previous or next event in time across rows"],
+  ["Enter", "Timeline marks: open the inspector"],
+  ["+ − 0", "Timeline marks: zoom in or out at the focused mark; reset"],
+  ["Shift+← Shift+→", "Timeline marks: pan a quarter window"],
+  ["Shift+A", "Timeline marks: anchor L1 at the focused mark"],
+  ["Escape", "Timeline marks: close the inspector, then leave to the control deck"],
+];
+
+function TimetableKeys({ onToday }: { onToday: () => void }) {
+  useKeyBinding({ keys: "t", label: "Timeline: centre on today", run: onToday });
+  return <>{MARK_KEYS.map(([keys, label]) => <MarkKey key={keys} keys={keys} label={label} />)}</>;
+}
+
+function MarkKey({ keys, label }: { keys: string; label: string }) {
+  useKeyBinding({ keys, label, run: () => false });
+  return null;
+}
 
 /** The view's layers: L1 and L1b (Slice 2) and the three event lanes; every one is on by default. */
 export type LayerId = "l1" | "l1b" | Exclude<LaneId, "conditions">;
@@ -113,14 +144,17 @@ function pick<T extends string | number>(raw: string | null, allowed: readonly T
   return hit ?? fallback;
 }
 
-/** The context keys of the URL (D2-11); a value outside its closed list is dropped. `tl_ctx` absent: null (the default
- *  follows the legs, Q2). `tl_asof` through `view-params.ts` only. */
-export function readSettings(p: { get(k: string): string | null }): { ctx: ContextKey | null } & Omit<ContextSettings, "ctx"> {
+/** The view's URL settings: the context keys (D2-11) and the scope; a value outside its closed list is dropped.
+ *  `tl_ctx` absent: null (the default follows the legs, Q2). `tl_asof` through `view-params.ts` only. */
+export type UrlSettings = { ctx: ContextKey | null; scope: TimelineScope } & Omit<ContextSettings, "ctx">;
+
+export function readSettings(p: { get(k: string): string | null }): UrlSettings {
   const ctx = p.get("tl_ctx");
   const strip = (p.get("tl_l1b") ?? "").split(",").filter((k): k is ContextKey => L1B_KEYS.includes(k as ContextKey)).slice(0, 3);
   const anchor = p.get("tl_anchor");
   return {
     ctx: L1_KEYS.includes(ctx as ContextKey) ? ctx as ContextKey : null,
+    scope: pick<TimelineScope>(p.get("tl_scope"), SCOPES, "all"),
     l1b: strip.length ? L1B_KEYS.filter((k) => strip.includes(k)) : DEFAULT_L1B,
     anchor: anchor && anchor.length <= 40 ? anchor : null,
     zL: pick<ZWindow>(p.get("tl_z_l"), [20, 60, 90], 60),
@@ -130,10 +164,25 @@ export function readSettings(p: { get(k: string): string | null }): { ctx: Conte
   };
 }
 
+/** Every filter key with its URL value; null is the default (left out of the URL, and not a filter that is on). */
+export function filterParams(layers: readonly LayerId[], s: UrlSettings): [string, string | null][] {
+  return [
+    ["tl_lanes", layers.length === LAYERS.length ? null : layers.join(",")],
+    ["tl_scope", s.scope === "all" ? null : s.scope],
+    ["tl_ctx", s.ctx],
+    ["tl_anchor", s.anchor],
+    ["tl_l1b", s.l1b.join(",") === DEFAULT_L1B.join(",") ? null : s.l1b.join(",")],
+    ["tl_z_l", s.zL === 60 ? null : String(s.zL)],
+    ["tl_c_l", s.cL === 20 ? null : String(s.cL)],
+    ["tl_hedge", s.hedge === "unit" ? null : s.hedge],
+    ["tl_z_fit", s.zFit === "same" ? null : s.zFit],
+  ];
+}
+
 interface UrlState {
   win: Win;
   layers: LayerId[];
-  s: { ctx: ContextKey | null } & Omit<ContextSettings, "ctx">;
+  s: UrlSettings;
 }
 
 function writeUrl({ win, layers, s }: UrlState) {
@@ -141,15 +190,10 @@ function writeUrl({ win, layers, s }: UrlState) {
   const q = u.searchParams;
   q.set("tl_from", isoDate(win.from));
   q.set("tl_to", isoDate(win.to));
-  const set = (k: string, v: string | null) => (v === null ? q.delete(k) : q.set(k, v));
-  set("tl_lanes", layers.length === LAYERS.length ? null : layers.join(","));
-  set("tl_ctx", s.ctx);
-  set("tl_anchor", s.anchor);
-  set("tl_l1b", s.l1b.join(",") === DEFAULT_L1B.join(",") ? null : s.l1b.join(","));
-  set("tl_z_l", s.zL === 60 ? null : String(s.zL));
-  set("tl_c_l", s.cL === 20 ? null : String(s.cL));
-  set("tl_hedge", s.hedge === "unit" ? null : s.hedge);
-  set("tl_z_fit", s.zFit === "same" ? null : s.zFit);
+  for (const [k, v] of filterParams(layers, s)) {
+    if (v === null) q.delete(k);
+    else q.set(k, v);
+  }
   // `tl_asof` stays as the shell wrote it: the writer starts from the current URL and leaves the key alone.
   window.history.replaceState(window.history.state, "", `${u.pathname}?${q.toString()}`);
 }
@@ -197,6 +241,10 @@ export function TimelineSection({
   const [error, setError] = useState<string | null>(null);
   const [win, setWin] = useState<Win | null>(null);
   const [preset, setPreset] = useState<Preset | null>(DEFAULT_PRESET);
+  // The widest query range (TT-72): asked for once, when 1Y is chosen or the URL window starts before the default
+  // range; a preset picked while it loads is applied when it arrives.
+  const [wide, setWide] = useState<{ start: string; end: string } | null>(null);
+  const pendingPreset = useRef<Preset | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [open, setOpen] = useState<OpenTarget | null>(null);
   const [ledger, setLedger] = useState<LedgerPage | null>(null);
@@ -220,9 +268,12 @@ export function TimelineSection({
   const settings: ContextSettings = { ...settingsUrl, ctx };
 
   const narrKey = selection.narr.join(",");
-  const query = useMemo<TimelineQuery>(() => ({ long: selection.long, short: selection.short, narr: selection.narr, asof }),
+  // `tl_scope` needs both legs (the server answers 422 without them): without legs the view shows All.
+  const scope: TimelineScope = hasLegs ? settingsUrl.scope : "all";
+  const query = useMemo<TimelineQuery>(() => ({ long: selection.long, short: selection.short, narr: selection.narr, asof,
+                                                scope, ...wide }),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the key string carries the narrative list
-  [selection.long, selection.short, narrKey, asof]);
+  [selection.long, selection.short, narrKey, asof, scope, wide]);
 
   // One stubs request per range, legs, narrative filter, "as known on" time or data version; a superseded one aborts.
   useEffect(() => {
@@ -248,10 +299,25 @@ export function TimelineSection({
   const span = useMemo<Win | null>(() => (data ? { from: toMs(data.range.start), to: toMs(data.range.end, true) } : null),
                                      [data]);
   const today = data ? toMs(data.generated_at.slice(0, 10)) : 0;
+  const retainedFrom = data ? toMs(data.headlines_retained_from) : null;
 
   useEffect(() => {
-    if (!span || win) return;
+    if (!span || !data) return;
+    const wideLoaded = wide !== null && data.range.start === wide.start;
+    if (pendingPreset.current && wideLoaded) {
+      const p = pendingPreset.current;
+      pendingPreset.current = null;
+      setWin(presetWindow(p, today, span));
+      setPreset(p);
+      return;
+    }
+    if (win) return;
     const { from, to } = initial.current;
+    if (from && DATE_RE.test(from) && toMs(from) < span.from && data.range.default && !wide) {
+      setWide(wideRange(today, data.range.max_days));          // the URL window starts before the default range
+      return;
+    }
+    if (wide && !wideLoaded) return;                           // the wide range is on its way
     // A URL window is clamped to the data span; one that does not overlap it (or is not a date pair) is ignored.
     const asked = from && to && DATE_RE.test(from) && DATE_RE.test(to)
       ? { from: Math.max(span.from, toMs(from)), to: Math.min(span.to, toMs(to, true)) } : null;
@@ -261,7 +327,16 @@ export function TimelineSection({
     } else {
       setWin(presetWindow(DEFAULT_PRESET, today, span));
     }
-  }, [span, win, today]);
+  }, [span, data, win, today, wide]);
+  const pickPreset = (p: Preset) => {
+    if (!span || !data) return;
+    if (p === "1Y" && data.range.default && !wide) {
+      pendingPreset.current = p;
+      setWide(wideRange(today, data.range.max_days));
+      return;
+    }
+    move(presetWindow(p, today, span), p);
+  };
 
   // The context tier follows the committed window with hysteresis (D2-13); the stubs carry every tier's bit (D2-4).
   const tierRef = useRef<TimelineTier | null>(null);
@@ -276,7 +351,7 @@ export function TimelineSection({
   useEffect(() => {
     if (win) url.current?.push({ win, layers, s: settingsUrl });
   }, [win, layers, settingsUrl]);
-  const change = useCallback((next: Partial<ContextSettings>) => {
+  const change = useCallback((next: Partial<UrlSettings>) => {
     setSettingsUrl((cur) => ({ ...cur, ...next }));
   }, []);
 
@@ -379,6 +454,17 @@ export function TimelineSection({
     setPreset(p);
   }, []);
   const onWindow = useCallback((w: Win) => move(w), [move]);
+  // The key map's actions on a focused mark (frozen 9.6, TT-35): Shift+A anchors at the mark, 0 resets, Escape leaves
+  // to the control deck (its pressed preset, else its first button).
+  const toolbar = useRef<HTMLDivElement | null>(null);
+  const onKeyAnchor = useCallback((ms: number) => change({ anchor: `${new Date(ms).toISOString().slice(0, 16)}Z` }), [change]);
+  const onKeyReset = useCallback(() => {
+    if (span) move(presetWindow(DEFAULT_PRESET, today, span), DEFAULT_PRESET);
+  }, [move, span, today]);
+  const onLeave = useCallback(() => {
+    const deck = toolbar.current;
+    (deck?.querySelector<HTMLElement>("button[aria-pressed='true']") ?? deck?.querySelector<HTMLElement>("button"))?.focus();
+  }, []);
   const onOpen = useCallback((t: OpenTarget, el: HTMLElement) => {
     trigger.current = el;
     setSelectedId(t.focusId);
@@ -393,8 +479,38 @@ export function TimelineSection({
       if (end < win.from || ev.startMs > win.to) move(centerOn(win, ev.startMs, span));
     }
   };
+  // The polite status region (frozen 9.3, TT-36): what changed since the last announcement, latest per topic, said
+  // once the changes settle for STATUS_MS.
+  const [status, setStatus] = useState("");
+  const said = useRef<Record<string, string | null> | null>(null);
+  const pendingSay = useRef(new Map<string, string>());
+  const sayTimer = useRef<number | undefined>(undefined);
+  const say = useCallback((topic: string, text: string) => {
+    pendingSay.current.set(topic, text);
+    window.clearTimeout(sayTimer.current);
+    sayTimer.current = window.setTimeout(() => {
+      setStatus([...pendingSay.current.values()].join(". "));
+      pendingSay.current.clear();
+    }, STATUS_MS);
+  }, []);
+  useEffect(() => () => window.clearTimeout(sayTimer.current), []);
+  const windowText = win ? `${isoDate(win.from)} to ${isoDate(win.to)}` : null;
+  const layerText = layers.map((l) => LAYER_LABEL[l]).join(", ");
+  useEffect(() => {
+    if (!windowText) return;
+    const now = { window: windowText, layers: layerText, scope, anchor: settingsUrl.anchor, mode: CONTEXT_NAME[ctx] };
+    const prev = said.current;
+    said.current = now;
+    if (!prev) return;
+    if (prev.window !== now.window) say("window", `Window ${now.window}`);
+    if (prev.layers !== now.layers) say("layers", `Layers: ${now.layers}`);
+    if (prev.scope !== now.scope) say("scope", `Scope: ${SCOPE_LABEL[scope]}`);
+    if (prev.anchor !== now.anchor) say("anchor", now.anchor ? `Anchor ${now.anchor}` : "Anchor cleared");
+    if (prev.mode !== now.mode) say("mode", `L1 shows ${now.mode}`);
+  }, [windowText, layerText, scope, settingsUrl.anchor, ctx, say]);
   const close = () => {
     setOpen(null);
+    say("inspector", "Inspector closed");
     trigger.current?.focus();
   };
   const toggleLayer = (l: LayerId) => {
@@ -402,6 +518,11 @@ export function TimelineSection({
       const next = cur.includes(l) ? cur.filter((x) => x !== l) : LAYERS.filter((x) => x === l || cur.includes(x));
       return next.length ? next : cur;
     });
+  };
+  const filtersOn = filterParams(layers, settingsUrl).some(([, v]) => v !== null);
+  const resetFilters = () => {
+    setLayers([...LAYERS]);
+    setSettingsUrl(readSettings(new URLSearchParams()));
   };
   const shareShown = (layers.includes("l1") && ctx === "share-above-average")
     || (layers.includes("l1b") && settings.l1b.includes("share-above-average"));
@@ -455,7 +576,8 @@ export function TimelineSection({
               <strong>{c.coins_shown}</strong> coins shown, {c.coins_with_schedule_nothing_in_range} with a schedule but nothing in
               range, {c.coins_without_schedule_source} with no schedule source
               {c.coins_schedule_source_unavailable ? `, ${c.coins_schedule_source_unavailable} with the schedule source unavailable` : ""}
-              {c.hidden_by_filter ? `, ${c.hidden_by_filter} hidden by the narrative filter` : ""}, of {c.total}
+              {c.hidden_by_filter ? `, ${c.hidden_by_filter} hidden by the narrative filter` : ""}, of {c.total}.
+              {" "}<span data-testid="pt-tl-retention-note">Headlines and governance: {RETENTION_PHRASE} (kept from {formatWhen(data.headlines_retained_from)}).</span>
             </p>
           )}
           {coinList && coinList.state !== "ok" && coinList.state !== "stale" && (
@@ -464,10 +586,21 @@ export function TimelineSection({
               {coinList.unavailable_since ? ` since ${formatWhen(coinList.unavailable_since)}` : ""}: no coin rows.
             </p>
           )}
-          <div className="pt-tl-toolbar" role="toolbar" aria-label="Timeline window">
+          <TimetableKeys onToday={() => move(centerOn(win, today, span))} />
+          <div className="pt-tl-toolbar" role="toolbar" aria-label="Timeline window" ref={toolbar}>
+            <div role="group" aria-label="Scope" className="pt-tl-seg" data-testid="pt-tl-scope">
+              {SCOPES.map((s) => (
+                <button key={s} type="button" aria-pressed={scope === s} data-testid={`pt-tl-scope-${s}`} aria-label={`Scope: ${SCOPE_LABEL[s]}`}
+                        disabled={s !== "all" && !hasLegs} aria-describedby={s !== "all" && !hasLegs ? "pt-tl-scope-why" : undefined}
+                        onClick={() => change({ scope: s })}>
+                  {SCOPE_LABEL[s]}
+                </button>
+              ))}
+            </div>
+            {!hasLegs && <span className="pt-meta" id="pt-tl-scope-why" data-testid="pt-tl-scope-why">Legs, Long and Short: choose both legs</span>}
             <div role="group" aria-label="Window presets" className="pt-tl-seg">
               {PRESETS.map((p) => (
-                <button key={p} type="button" aria-pressed={preset === p} onClick={() => move(presetWindow(p, today, span), p)}>{p}</button>
+                <button key={p} type="button" aria-pressed={preset === p} onClick={() => pickPreset(p)}>{p}</button>
               ))}
             </div>
             <div role="group" aria-label="Pan and zoom" className="pt-tl-seg">
@@ -487,6 +620,11 @@ export function TimelineSection({
                 </button>
               ))}
             </div>
+            {filtersOn && (
+              <button type="button" className="pt-tl-filters" data-testid="pt-tl-filters-reset" onClick={resetFilters}>
+                filters on · reset
+              </button>
+            )}
           </div>
           <TimelineContextControls settings={settings} hasLegs={hasLegs} anchorShown={anchorShown} onChange={change} />
           <ul className="pt-tl-legend" aria-label="How to read the marks">
@@ -502,7 +640,8 @@ export function TimelineSection({
           </ul>
           <div className="pt-tl-stage" data-board-surface="comparison" ref={setPlot}>
             <LanesView lanes={laneModels} window={win} range={span} width={plotWidth} today={today} selectedId={selectedId}
-                       context={context} onOpen={onOpen} interactive reduced={reduced} tier={tier} onWindow={onWindow} />
+                       context={context} onOpen={onOpen} interactive reduced={reduced} tier={tier} onWindow={onWindow}
+                       onAnchor={onKeyAnchor} onReset={onKeyReset} onLeave={onLeave} retainedFrom={retainedFrom} />
             <div className="pt-tl-minimap-row">
               <span className="pt-tl-minimap-label">Overview</span>
               <TimelineBrushMinimap span={span} window={win} events={built.order} width={plotWidth} onMove={(w) => move(w)}
@@ -522,6 +661,7 @@ export function TimelineSection({
                                pager={ledger ? { page: ledger.page, pages: ledger.pages, onPage: setPage } : undefined} />
         </>
       )}
+      <p role="status" aria-live="polite" className="visually-hidden" data-testid="pt-tl-status">{status}</p>
     </section>
   );
 }

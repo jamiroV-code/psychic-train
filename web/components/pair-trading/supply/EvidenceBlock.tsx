@@ -51,7 +51,12 @@ function borrowText(b: BorrowSample): string {
   return `${rate} · ${b.cap_label}: ${cap} · borrowable: ${lend} · sample of ${b.sample_date}${stale}`;
 }
 
+/** Treasury holders as served: the first 10, then "Show all n" (UI spec 7.6; UI-67). */
+export const TREASURY_FIRST = 10;
+
 function TreasuryRows({ h }: { h: TreasuryHolding }) {
+  const [all, setAll] = useState(false);
+  const entries = all ? h.entries : h.entries.slice(0, TREASURY_FIRST);
   const head = `${ENTITY_PHRASE[h.entity]}, ${h.label}`;
   if (h.state !== "ok" && h.state !== "stale") {
     return (
@@ -79,7 +84,7 @@ function TreasuryRows({ h }: { h: TreasuryHolding }) {
               </tr>
             </thead>
             <tbody>
-              {h.entries.map((e, i) => (
+              {entries.map((e, i) => (
                 <tr key={`${e.name}-${i}`}>
                   <td style={CELL} data-source-text="">{e.name}</td>
                   <td style={CELL}>{e.country ?? "not stated"}</td>
@@ -92,6 +97,11 @@ function TreasuryRows({ h }: { h: TreasuryHolding }) {
             </tbody>
           </table>
         </div>
+      )}
+      {!all && h.entries.length > TREASURY_FIRST && (
+        <button type="button" onClick={() => setAll(true)} data-testid={`pt-evidence-treasury-all-${h.entity}`}>
+          Show all {h.entries.length}
+        </button>
       )}
     </div>
   );

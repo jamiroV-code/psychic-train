@@ -21,7 +21,7 @@ from __future__ import annotations
 import json
 import math
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 import numpy as np
 import pandas as pd
@@ -198,7 +198,7 @@ def _hand_spread(long: str, short: str, now) -> dict:
 
 def seed(today, facts: dict) -> dict:
     """Extend the fixture; `facts` is the manifest so far. Returns the Phase 04 facts."""
-    now = datetime.now(timezone.utc).replace(microsecond=0)
+    now = screen_seed.bar_clock(facts)
     before = guarded(facts)
     _identity()
     written = {**_bars_1h(now), **_bars_15m(now)}

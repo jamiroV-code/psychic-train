@@ -803,6 +803,8 @@ PAIR_TRADING_CLOSED_CODES: frozenset[str] = frozenset({
     "bars_not_retained",
     "legs_not_chosen",
     "zero_variance",
+    # PT-UI-3 (UI spec 7.2, Bundle B D-B-7): the pair scan's `share_below`, phrase in `pair_scan.PHRASES`
+    "distribution_short_history",
 })
 
 _PAIR_TRADING_COLLECTOR_SOURCES: tuple[str, ...] = (

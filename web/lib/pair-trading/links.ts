@@ -79,6 +79,11 @@ export function rowHref(view: "pair" | "timeline", state: LinkState, symbol: str
   return viewHref(view, { ...state, selection });
 }
 
+/** Pair scan row or matrix cell: both legs set (long first), opened in `view` (PT-UI-3; UI spec 8.1). */
+export function pairHref(view: "pair" | "timeline", state: LinkState, long: string, short: string): string {
+  return viewHref(view, { ...state, selection: { ...state.selection, long, short } });
+}
+
 /** Pair evidence -> Timeline at the event: the range given (it holds the event's date), legs and `tl_asof` kept. */
 export function timelineAtEventHref(state: LinkState, range: TimelineRange): string {
   return viewHref("timeline", { ...state, range });

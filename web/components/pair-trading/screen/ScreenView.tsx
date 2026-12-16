@@ -206,10 +206,10 @@ export function ScreenView() {
   const deck = (
     <div data-testid="pt-screen-controls" className="pt-controls pt-deck">
       <div role="tablist" aria-label="Chart" data-testid="pt-chart-tabs" className="pt-tabs">
-        <SegButton role="tab" on={selection.chart === "returns"} testId="pt-tab-returns" onClick={() => update({ chart: "returns" })}>
+        <SegButton role="tab" on={selection.chart === "returns"} testId="pt-chart-tab-returns" onClick={() => update({ chart: "returns" })}>
           Returns since anchor
         </SegButton>
-        <SegButton role="tab" on={selection.chart === "co-movement"} testId="pt-tab-co-movement"
+        <SegButton role="tab" on={selection.chart === "co-movement"} testId="pt-chart-tab-co-movement"
           onClick={() => update({ chart: "co-movement" })}>
           Co-movement with BTC
         </SegButton>

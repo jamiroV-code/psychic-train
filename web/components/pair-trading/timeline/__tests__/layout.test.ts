@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DAY_MS, PRESETS, centerOn, clampWindow, coverageLabel, gapSegments, makeScale,
-  mergeGapSegments, panWindow, placeGapLabel, placeMarkLabels, presetWindow, textWidth, toMs, zoomWindow,
+  mergeGapSegments, panWindow, placeGapLabel, placeMarkLabels, presetWindow, textWidth, toMs, wideRange, zoomWindow,
   type Box,
 } from "@/components/pair-trading/timeline/layout";
 import type { KindCoverage } from "@/lib/types/pair-trading/timeline";
@@ -23,8 +23,13 @@ describe("dates", () => {
 });
 
 describe("window presets, pan, zoom and clamping", () => {
-  it("presets are 7D, 30D, 90D, 180D and All", () => {
-    expect(PRESETS).toEqual(["7D", "30D", "90D", "180D", "All"]);
+  it("presets are 7D, 30D, 90D, 180D, 1Y and All", () => {
+    expect(PRESETS).toEqual(["7D", "30D", "90D", "180D", "1Y", "All"]);
+  });
+
+  it("the wide range ends 90 days after today and spans max_days (TT-72)", () => {
+    const today = Date.parse("2026-12-09T00:00:00Z");
+    expect(wideRange(today, 731)).toEqual({ start: "2025-03-08", end: "2027-03-09" });
   });
 
   it("a day preset centres on today; All is the data span", () => {

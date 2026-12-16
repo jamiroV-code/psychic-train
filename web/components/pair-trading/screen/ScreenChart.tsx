@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { AsofNotApplied } from "@/components/pair-trading/shared/AsofNotApplied";
+import { subscribeCursor, useEpochSync, type CursorHandle } from "@/components/pair-trading/shared/EpochSyncProvider";
 import { loadIslands } from "@/lib/island-loader";
 import {
   axisGeometry,
@@ -30,9 +31,11 @@ export interface ScreenChartProps {
   axisFormat: (v: number) => string;
   tick: (ms: number, spanMs: number) => string;
   labels: Record<string, (symbol: string) => string>;
+  /** Cursor contract (UI spec 6.3): the bar time under the pointer, at most once per frame; null when it leaves. */
+  onCursor: (ms: number | null) => void;
 }
 
-type Handle = (() => void) & { update?: (p: ScreenChartProps) => void };
+type Handle = CursorHandle & { update?: (p: ScreenChartProps) => void };
 type ScreenIsland = { mountPairTradingScreen(target: HTMLElement, props: ScreenChartProps): Handle };
 
 const LABELS: ScreenChartProps["labels"] = {
@@ -47,6 +50,9 @@ export function ScreenChart({ data, series, legs, hidden }: {
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const handle = useRef<Handle | null>(null);
+  const bus = useEpochSync();
+  // One stable writer for the island's pointer: it sets the bus, never React state or props (9.1).
+  const onCursor = useMemo(() => (ms: number | null) => bus?.set({ cursorMs: ms }), [bus]);
   const props = useMemo<ScreenChartProps>(() => {
     const g = axisGeometry(data.lines, legs, hidden);
     const summary =
@@ -56,9 +62,9 @@ export function ScreenChart({ data, series, legs, hidden }: {
     return {
       times: data.times, series, lo: g.lo, hi: g.hi, top: g.top, bottom: g.bottom, height: 380, summary,
       dataSeries: JSON.stringify(series.map((s) => ({ coin_id: s.key, symbol: s.symbol, values: s.values }))),
-      format: fmtPct, axisFormat: fmtAxisPct, tick: utcTick, labels: LABELS,
+      format: fmtPct, axisFormat: fmtAxisPct, tick: utcTick, labels: LABELS, onCursor,
     };
-  }, [data, series, legs, hidden]);
+  }, [data, series, legs, hidden, onCursor]);
   const latest = useRef(props);
   latest.current = props;
 
@@ -84,6 +90,8 @@ export function ScreenChart({ data, series, legs, hidden }: {
   useEffect(() => {
     handle.current?.update?.(props);
   }, [props]);
+
+  useEffect(() => subscribeCursor(bus, handle), [bus]);
 
   const statusMeta = useMemo(() => {
     const sources = data.sources ?? [];

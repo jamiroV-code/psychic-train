@@ -105,10 +105,65 @@ test.describe("/pair-trading", () => {
   test("the identity drawer shows evidence and lineage", async ({ page }) => {
     await page.goto("/pair-trading");
     await page.getByTestId("pt-detail-POL").click();
+    await page.getByTestId("pt-coin-drawer-identity").locator("summary").click();  // Bundle B: a drawer disclosure
     await expect(page.getByTestId("pt-coin-detail-markets")).toContainText("POLUSDT");
-    await expect(page.getByTestId("pt-coin-detail-markets")).toContainText("venue-announcement");
+    await expect(page.getByTestId("pt-coin-detail-markets")).toContainText("venue announcement");
     await expect(page.getByTestId("pt-coin-detail-lineage")).toContainText("Renamed from MATIC");
   });
+
+  test("the coin drawer opens and closes without losing scroll or sort; focus returns (UI-19)", async ({ page }) => {
+    await page.goto("/pair-trading");
+    await expect(page.getByTestId("pt-since-TRX")).toBeVisible();   // the screen has loaded: the sort has values
+    await page.getByTestId("pt-sort-since").click();
+    await expect(page.getByTestId("pt-list-order")).toContainText("sorted by Since anchor");
+    const order = () => page.getByTestId("pt-coin-table").locator("tbody tr")
+      .evaluateAll((rows) => rows.map((r) => (r as HTMLElement).dataset.ptSymbol));
+    const before = await order();
+    const opener = page.getByTestId("pt-detail-POL");
+    await opener.scrollIntoViewIfNeeded();
+    const y = await page.evaluate(() => window.scrollY);
+    await opener.click();
+    await expect(page.getByTestId("pt-coin-drawer")).toBeVisible();
+    await expect(page).toHaveURL(/pt_coin=POL/);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("pt-coin-drawer")).toHaveCount(0);
+    await expect(page).not.toHaveURL(/pt_coin=/);
+    await expect(opener).toBeFocused();
+    expect(await order()).toEqual(before);
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - y)).toBeLessThanOrEqual(2);
+  });
+
+  test("under 768 px the drawer is a bottom sheet with no sideways page scroll; at 1440 x 900 its closed content fits 1.5 viewports (UI-19, UI-64)",
+    async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      // The page itself is wider than 375 px today (the site rail, the "As known on" form and the status table; the
+      // responsive slice, Timetable Slice 7 and PT-UI-5). The drawer must add no width of its own.
+      await page.goto("/pair-trading");
+      await expect(page.getByTestId("pt-coin-table")).toBeVisible();
+      const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      await page.goto("/pair-trading?pt_coin=POL");
+      const sheet = page.getByTestId("pt-coin-drawer");
+      await expect(sheet).toBeVisible();
+      await page.getByTestId("pt-coin-drawer-identity").locator("summary").click();
+      await expect(page.getByTestId("pt-coin-detail-markets")).toBeVisible();
+      const box = (await sheet.boundingBox())!;
+      expect(box.y + box.height).toBeGreaterThanOrEqual(811);                     // anchored to the bottom
+      expect(box.height).toBeLessThanOrEqual(812 * 0.85 + 1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(pageWidth);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(375);
+      const wide = await sheet.evaluate((el) => [...el.querySelectorAll("*")]
+        .filter((n) => n.getBoundingClientRect().right > el.getBoundingClientRect().right + 1).length);
+      expect(wide).toBe(0);
+      const links = page.getByTestId("pt-coin-detail-markets").getByRole("link");
+      for (const t of await links.allTextContents()) expect(t).not.toMatch(/https?:\/\//);   // named, never raw
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto("/pair-trading?pt_coin=POL");
+      const body = page.getByTestId("pt-coin-drawer-body");
+      await expect(body).toBeVisible();
+      expect((await body.boundingBox())!.height).toBeLessThanOrEqual(900 * 1.5);
+      expect((await sheet.boundingBox())!.width).toBeLessThanOrEqual(420);
+    });
 
   test("the status panel lists each source with a state", async ({ page }) => {
     const f = facts();
@@ -177,7 +232,7 @@ test.describe("/pair-trading Screen (Phase 03)", () => {
     for (const id of ["pt-anchor-month", "pt-tf-1h", "pt-mode-usd"]) {
       await expect(page.getByTestId(id)).toHaveAttribute("aria-pressed", "true");
     }
-    await expect(page.getByTestId("pt-tab-returns")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("pt-chart-tab-returns")).toHaveAttribute("aria-selected", "true");
     await expect(page.locator('[data-testid^="pt-choose-"][aria-pressed="true"]')).toHaveCount(0);   // no leg
     expect(new URL(page.url()).search).toBe("");
     await expect(page.getByTestId("pt-anchor-resolved")).toHaveText(/^= \d{4}-\d{2}-01 00:00 UTC$/);
@@ -302,10 +357,10 @@ test.describe("/pair-trading Screen (Phase 03)", () => {
       const f = screenFacts();
       const trx = f.co_movement.rows.TRX;
       await page.goto("/pair-trading?pt_cols=2");                    // PT-UI-2b2: the co-movement columns are group 2
-      await page.getByTestId("pt-tab-co-movement").click();
+      await page.getByTestId("pt-chart-tab-co-movement").click();
       await expect(page).toHaveURL(/chart=co-movement/);
       await page.reload();
-      await expect(page.getByTestId("pt-tab-co-movement")).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByTestId("pt-chart-tab-co-movement")).toHaveAttribute("aria-selected", "true");
       await expect(page.getByTestId("pt-cm-scatter")).toBeVisible();
       await expect(page.getByTestId("pt-cm-corr-TRX")).toContainText(  // the track's "· of n coins" follows (D-P2b2-3)
         `${trx.r!.toFixed(2)} (${trx.low!.toFixed(2)}–${trx.high!.toFixed(2)})`);
@@ -329,6 +384,7 @@ test.describe("/pair-trading Screen (Phase 03)", () => {
       await expect.poll(async () => JSON.parse((await page.getByTestId("pt-cm-scatter")
         .getAttribute("data-dots")) ?? "[]").find((d: { symbol: string }) => d.symbol === "TRX")?.kind).toBe("long");
       await page.getByTestId("pt-detail-TRX").click();
+      await page.getByTestId("pt-coin-drawer-comove").locator("summary").click();   // Bundle B: a drawer disclosure
       await expect(page.getByTestId("pt-cm-grid")).toBeVisible();
       await expect(page.getByTestId("pt-cm-sparkline")).toBeVisible();
       await expect(page.getByTestId("pt-cm-change")).toContainText("Change vs 90d");

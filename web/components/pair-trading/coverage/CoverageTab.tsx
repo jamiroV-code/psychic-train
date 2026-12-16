@@ -11,6 +11,7 @@ import { MarketCell } from "@/components/pair-trading/coins/MarketCell";
 import { useUniverseOptional } from "@/components/pair-trading/coins/UniverseProvider";
 import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
 import { CollectionStatus } from "@/components/pair-trading/status/CollectionStatus";
+import { CoinDrawerHost, useCoinDrawer } from "@/components/pair-trading/coin/CoinDrawer";
 import { fetchCoverage } from "@/lib/api/pair-trading/coverage";
 import { VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
 import { FAMILY_LABEL, familySources } from "@/lib/pair-trading/screen-columns";
@@ -100,6 +101,7 @@ function Families({ data }: { data: CoverageResponse }) {
 
 function CoverageTable({ data, universe }: { data: CoverageResponse; universe: UniverseCoin[] | null }) {
   const venues = universe?.[0]?.markets ?? [];
+  const drawer = useCoinDrawer();
   const bySymbol = new Map((universe ?? []).map((c) => [c.symbol, c]));
   return (
     <div className="pt-table-scroll">
@@ -120,7 +122,10 @@ function CoverageTable({ data, universe }: { data: CoverageResponse; universe: U
             return (
               <tr key={c.symbol} data-testid={`pt-cov-row-${c.symbol}`} data-state={c.state}>
                 <th scope="row" className="pt-pin pt-pin--coin" title={c.source_id ? `${c.source_id} ${c.market}` : undefined}>
-                  {c.symbol}
+                  <button type="button" className="pt-symbol" onClick={() => drawer.open(c.symbol)}
+                          data-testid={`pt-cov-detail-${c.symbol}`} data-pt-coin-opener={c.symbol} aria-haspopup="dialog">
+                    {c.symbol}
+                  </button>
                 </th>
                 {c.intervals.length === 0 ? (
                   <td colSpan={INTERVALS.length} data-testid={`pt-cov-state-${c.symbol}`} data-state={c.state}>
@@ -177,6 +182,7 @@ export function CoverageTab({ fetchData = fetchCoverage }: CoverageTabProps) {
         <>
           <CoverageTable data={data} universe={universe?.data?.coins ?? null} />
           <Families data={data} />
+          <CoinDrawerHost />
         </>
       )}
       <h3 className="pt-cov-head">Collection</h3>

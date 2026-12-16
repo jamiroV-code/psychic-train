@@ -378,7 +378,8 @@ def timeline_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewP
             "draw_scale_limits": {"measure": "pct_circulating", "lower_pct": v1.LOWER_PCT, "upper_pct": v1.UPPER_PCT},
             "kind_codes": {i: k for i, k in enumerate(EVENT_KINDS)}, "prec_codes": dict(enumerate(PRECS)),
             "stubs": stubs, "snapshot_gen": snap.gen, "index_as_of": snap.index_as_of, "generated_at": _iso(now),
-            "sources": srcs, "chart_health": rl["chart_health"]})
+            "sources": srcs, "chart_health": rl["chart_health"],
+            "headlines_retained_from": _iso(now - timedelta(days=headline_store.KEEP_DAYS))})
     return body
 
 
