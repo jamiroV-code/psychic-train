@@ -848,3 +848,13 @@ estimate.
 `mysite-research`), `mysite-research-agent.service` + `.timer` under `research-batch.slice`, env file
 `/etc/my_site/agent.env` (Anthropic and Groq keys), and an AGENT profile in `test_systemd_units_guard.py`. Outbound
 stays unfiltered as in (f).
+
+r1.2 (16-12-26, owner review) found a defect that exists here today: `state/research/` (`2770`) is written by
+`mysite-api` and the research worker, both with `UMask=0027`, so a ledger database created by one of them is `0640`
+and the other gets `SQLITE_READONLY`. Step 8A (i) proposes: the install step pre-creates `experiments.sqlite3`,
+`experiments_placebo.sqlite3`, `experiments_shadow.sqlite3` and `agent_spend.json` as `mysite:mysite-research 0660`
+(missing file = startup failure); the worker and the agent run with `UMask=0007`; `mysite-api` keeps `0027`
+(SQLite gives `-wal`/`-shm` the database file's mode `[SPIKE]`; fallback `chmod 0660` in `experiments_queue.py`).
+The agent unit takes the full Base set B and the nesting pattern `TemporaryFileSystem=/var/lib/my_site:ro` +
+`BindPaths=/var/lib/my_site/state/research`, with no path globs. The ops PLAN applies the umask and pre-created files
+even if D-46 is not approved, since the API + worker pair needs them.

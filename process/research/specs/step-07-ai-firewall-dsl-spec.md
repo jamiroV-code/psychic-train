@@ -532,3 +532,9 @@ would have to re-price the complexity caps). Gate: MF spec AC-MF-37.
 runs), one non-TTY `zone1` caller (`api/research_agent/cycle.py`, `dsl_eval` and `zone1_inspect` only), a placebo-ledger
 exception for the worker, a Zone-2 budget per plan in `zone_plan.py validate`, and OI in `LEAF_CALENDARS` for two
 agent families. All tagged `[STEP-7 SYNC]` there.
+
+r1.2 (16-12-26, owner review) adds: a once-per-plan target-blind `zone1_profile` worker job (0 `N_eff`; counted
+inspections are only target-touching or pairwise recipes); the Zone-2 budget `M` is bounded 1 to 25; the strategist
+answers in a flat node list that Step 7's own parser and compiler validate (operator enum `[STEP-7 SYNC]`);
+`pairs_cointegration` exists only in owner-defined 2-leg campaigns, since `compile_backtest` takes legs from the
+campaign.
