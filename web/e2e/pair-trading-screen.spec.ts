@@ -231,7 +231,7 @@ test.describe("/pair-trading Screen (Phase 03)", () => {
     for (const id of ["pt-anchor-month", "pt-tf-1h", "pt-mode-usd"]) {
       await expect(page.getByTestId(id)).toHaveAttribute("aria-pressed", "true");
     }
-    await expect(page.getByTestId("pt-tab-returns")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("pt-chart-tab-returns")).toHaveAttribute("aria-selected", "true");
     await expect(page.locator('[data-testid^="pt-choose-"][aria-pressed="true"]')).toHaveCount(0);   // no leg
     expect(new URL(page.url()).search).toBe("");
     await expect(page.getByTestId("pt-anchor-resolved")).toHaveText(/^= \d{4}-\d{2}-01 00:00 UTC$/);
@@ -356,10 +356,10 @@ test.describe("/pair-trading Screen (Phase 03)", () => {
       const f = screenFacts();
       const trx = f.co_movement.rows.TRX;
       await page.goto("/pair-trading?pt_cols=2");                    // PT-UI-2b2: the co-movement columns are group 2
-      await page.getByTestId("pt-tab-co-movement").click();
+      await page.getByTestId("pt-chart-tab-co-movement").click();
       await expect(page).toHaveURL(/chart=co-movement/);
       await page.reload();
-      await expect(page.getByTestId("pt-tab-co-movement")).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByTestId("pt-chart-tab-co-movement")).toHaveAttribute("aria-selected", "true");
       await expect(page.getByTestId("pt-cm-scatter")).toBeVisible();
       await expect(page.getByTestId("pt-cm-corr-TRX")).toContainText(  // the track's "· of n coins" follows (D-P2b2-3)
         `${trx.r!.toFixed(2)} (${trx.low!.toFixed(2)}–${trx.high!.toFixed(2)})`);

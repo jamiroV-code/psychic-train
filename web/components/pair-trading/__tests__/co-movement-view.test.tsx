@@ -198,7 +198,7 @@ describe("co-movement columns, tab and drawer", () => {
     const opts = [...screen.getByTestId("pt-cm-select").querySelectorAll("option")];
     expect(opts.find((o) => o.value === "1h-30d")?.textContent).toBe("1h · 30d (720 returns)");
     expect(opts.find((o) => o.value === "1d-7d")?.disabled).toBe(true);
-    fireEvent.click(screen.getByTestId("pt-tab-returns"));
+    fireEvent.click(screen.getByTestId("pt-chart-tab-returns"));
     expect(nav.replace.mock.calls.at(-1)?.[0]).toBe("/pair-trading?short=POL");
     await act(async () => {});
     const dots = (island.props.at(-1) as { dots: { symbol: string; kind: string }[] }).dots;
