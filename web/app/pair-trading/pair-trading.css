@@ -2256,3 +2256,27 @@
   margin: 0;
   padding-left: 16px;
 }
+
+/* Coverage tab (PT-UI-2c1 D-P2c-5, UI-18): stored of expected per interval, a muted proportion bar, the retention. */
+.pt-coverage-table td {
+  vertical-align: top;
+}
+.pt-cov-count {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+.pt-cov-bar {
+  display: block;
+  width: 72px;
+  height: 4px;
+  margin: 2px 0;
+  accent-color: var(--ink-3);
+}
+.pt-cov-kept {
+  display: block;
+  font-size: var(--fs-xs);
+}
+.pt-cov-head {
+  margin: var(--sp-4) 0 var(--sp-1);
+  font-size: var(--fs-md);
+}

@@ -261,3 +261,41 @@ def test_module_imports_no_network_and_no_third_party_parser():
             mods.add(node.module)
     for banned in ("httpx", "requests", "urllib.request", "bs4", "lxml", "selectolax", "logging"):
         assert not any(m == banned or m.startswith(banned + ".") for m in mods), banned
+
+
+def test_hidden_name_forward_sets_is_forward_without_handle():
+    html = (
+        '<section class="tgme_channel_history">'
+        '<div class="tgme_widget_message" data-post="chan/50">'
+        '<div class="tgme_widget_message_forwarded_from">'
+        'Forwarded from <span class="tgme_widget_message_forwarded_from_name">Hidden Name</span>'
+        '</div>'
+        '<div class="tgme_widget_message_text">$BTC hidden forward</div>'
+        '<span class="tgme_widget_message_views">100</span>'
+        '<time datetime="2026-12-14T12:00:00+00:00"></time>'
+        '</div></section>'
+    )
+    page = tg_parse.parse_page(html, "chan")
+    assert page.state == "ok"
+    m = page.messages[0]
+    assert m.is_forward is True
+    assert m.forwarded_from is None
+
+
+def test_unclosed_void_tags_do_not_corrupt_depth_or_leak_views_into_text():
+    html = (
+        '<section class="tgme_channel_history">'
+        '<div class="tgme_widget_message" data-post="chan/51">'
+        '<div class="tgme_widget_message_text">hello<br>world <img src="x.png"> $BTC<br/>end</div>'
+        '<span class="tgme_widget_message_views">1.2K</span>'
+        '<span class="tgme_reaction"><i><b>E</b></i>5</span>'
+        '<time datetime="2026-12-14T12:00:00+00:00"></time>'
+        '</div></section>'
+    )
+    page = tg_parse.parse_page(html, "chan")
+    assert page.state == "ok"
+    m = page.messages[0]
+    assert m.text == "hello world $BTC end"
+    assert "1.2K" not in m.text
+    assert m.views == 1200
+    assert m.reactions == 5

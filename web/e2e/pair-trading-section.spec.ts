@@ -225,7 +225,7 @@ test.describe("PT-UI-2a tabs", () => {
       page.on("request", (r) => { if (/\/api\/pair-trading\/(conditions|headlines)(\?|$)/.test(r.url())) asked.push(r.url()); });
       await openView(page, "/pair-trading?pt_tab=conditions");
       const tabs = page.getByTestId("pt-screen-tabs").locator("a");
-      await expect(tabs).toHaveText(["Screen", "Conditions", "Headlines"]);
+      await expect(tabs).toHaveText(["Screen", "Conditions", "Headlines", "Coverage"]);   // Coverage: PT-UI-2c1
       await expect(page.getByTestId("pt-screen-tabs").locator('a[aria-current="page"]')).toHaveText("Conditions");
       await expect(page.getByTestId("pt-context-bar")).toBeVisible();
       await expect(page.getByTestId("pt-conditions")).toBeVisible();
@@ -268,6 +268,41 @@ test.describe("PT-UI-2a tabs", () => {
     await expect(page.getByTestId("pt-conditions-error")).toHaveCount(1);
     await expect(page.locator("main td, main [role='cell']").filter({ hasText: /failed at|did not load/ })).toHaveCount(0);
   });
+});
+
+test.describe("PT-UI-2c1 Coverage tab", () => {
+  test("per-interval coverage against retention, no collector control, /collection only when opened (UI-18, UI-56)",
+    async ({ page }) => {
+      const asked: string[] = [];                                            // every request sent
+      const answered: string[] = [];                                         // the ones not aborted
+      const ours = (u: string) => /\/api\/pair-trading\/(collection|coverage)(\?|$)/.test(u);
+      page.on("request", (r) => { if (ours(r.url())) asked.push(r.url()); });
+      page.on("requestfinished", (r) => { if (ours(r.url())) answered.push(r.url()); });
+      await openView(page, "/pair-trading");
+      await expect(page.getByTestId("pt-coin-table")).toBeVisible();
+      expect(asked).toEqual([]);                                             // neither on the Screen tab
+      await page.getByTestId("pt-tab-coverage").click();
+      await expect(page).toHaveURL(/pt_tab=coverage/);
+      const tab = page.getByTestId("pt-coverage");
+      await expect(tab.getByTestId("pt-coverage-table")).toBeVisible();
+      // one answered /coverage; the dev server's React Strict Mode mounts twice and the first mount's request is
+      // aborted on its unmount (the unit test proves the abort)
+      await expect.poll(() => answered.filter((u) => u.includes("/coverage")).length).toBe(1);
+      expect(asked.filter((u) => u.includes("/collection"))).toEqual([]);    // only when its disclosure opens
+      const cells = tab.locator('td[data-testid^="pt-cov-"][data-state]').filter({ has: page.locator(".pt-cov-kept") });
+      expect(await cells.count()).toBeGreaterThan(0);
+      for (const t of await cells.allTextContents()) {
+        expect(t).toMatch(/^([\d,]+ of [\d,]+|not collected yet)kept (31 days|90 days|730 days|without limit)$/);
+      }
+      const ok = tab.locator('td[data-testid^="pt-cov-"][data-state="ok"]').first();
+      await expect(ok).toHaveAttribute("aria-label", /bars stored, kept .*, first bar \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/);
+      await expect(tab.getByTestId("pt-cov-families")).toContainText("Stored headlines");
+      expect(await tab.getByRole("button").allTextContents()).toEqual([]);   // no retry or refresh for the collector
+      await expect(tab.getByTestId("pt-cov-system-link")).toHaveAttribute("href", "/system");
+      await tab.getByTestId("pt-collection").locator("summary").click();
+      await expect.poll(() => asked.filter((u) => u.includes("/collection")).length).toBe(1);
+      await noForbiddenWords(page, "coverage");
+    });
 });
 
 test.describe("PT-UI-2a as known on", () => {
@@ -339,7 +374,7 @@ test.describe("PT-UI-2a layout budgets", () => {
 
   test("no view or tab is taller than 6,000 px (UI-58)", async ({ page }) => {
     for (const href of ["/pair-trading", "/pair-trading?pt_tab=conditions", "/pair-trading?pt_tab=headlines",
-                        "/pair-trading/pair", "/pair-trading/timeline"]) {
+                        "/pair-trading?pt_tab=coverage", "/pair-trading/pair", "/pair-trading/timeline"]) {
       await openView(page, href);
       await page.waitForLoadState("networkidle");
       const h = await page.evaluate(() => document.documentElement.scrollHeight);

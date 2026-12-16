@@ -151,11 +151,11 @@ def test_a_redirect_is_moved_records_the_target_host_and_path_and_is_not_followe
     approve_rows(tmp_path, monkeypatch, ["news-feeds"])
     clock = FakeClock()
     client, reqs = counted_client(
-        lambda req: httpx.Response(status, headers={"Location": "https://new.coindesk.com/rss/v2?token=secret#frag"})
+        lambda req: httpx.Response(status, headers={"Location": "https://new.coindesk.com/rss/v2?feed=rss#frag"})
     )
     res = news_fetch.fetch_feed(FEED_ENTRY, DAY, client=client, sleep=clock.sleep, clock=clock, now=NOW)
     assert res.state == "moved"
-    assert res.moved_to == "new.coindesk.com/rss/v2"
+    assert res.moved_to == "new.coindesk.com/rss/v2?feed=rss"
     assert len(reqs) == 1
 
 
@@ -184,7 +184,7 @@ def test_403_418_429_write_a_per_feed_marker_and_the_next_feed_is_still_fetched(
     clock = FakeClock()
     client1, _ = counted_client(lambda req: httpx.Response(status))
     r1 = news_fetch.fetch_feed(FEED_ENTRY, DAY, client=client1, sleep=clock.sleep, clock=clock, now=NOW)
-    assert r1.state == "not-reached"
+    assert r1.state == "blocked"
     halted, _ = source_halt.is_halted(news_fetch.entry_marker_name("coindesk"), NOW)
     assert halted is True
 
@@ -201,7 +201,7 @@ def test_a_feed_with_a_live_marker_is_not_reached_and_makes_no_request(tmp_path,
     source_halt.halt(news_fetch.entry_marker_name("coindesk"), NOW, reason="http_429")
     client, reqs = counted_client(lambda req: _xml_resp(_fx_bytes("rss_basic.xml")))
     res = news_fetch.fetch_feed(FEED_ENTRY, DAY, client=client, sleep=clock.sleep, clock=clock, now=NOW)
-    assert res.state == "not-reached"
+    assert res.state == "blocked"
     assert len(reqs) == 0
 
 
@@ -335,7 +335,7 @@ def test_a_403_forum_is_failed_and_halts_neither_the_shared_row_nor_the_next_for
     clock = FakeClock()
     c1, _ = counted_client(lambda req: httpx.Response(403))
     r1 = news_fetch.fetch_forum(FORUM_ENTRY, DAY, client=c1, sleep=clock.sleep, clock=clock, now=NOW)
-    assert r1.state == "failed"
+    assert r1.state == "blocked"
     assert budget.snapshot(clock=clock)["discourse"].halted_until is None
 
     other = {**FORUM_ENTRY, "id": "aave-gov", "url": "https://governance.aave.com", "terms_host": "governance.aave.com"}
@@ -560,3 +560,94 @@ def test_deadline_stops_before_the_next_request(tmp_path, monkeypatch):
         news_fetch.fetch_feed(FEED_ENTRY, DAY, client=c, sleep=clock.sleep, clock=clock, now=NOW, deadline=5.0, monotonic=lambda: 6.0)
     assert exc.value.reason == "budget"
     assert len(reqs) == 0
+
+
+def test_subdomain_terms_host_matches_for_coindesk_and_substack(tmp_path, monkeypatch):
+    from api.data.attention import llm_onboarding_overlay as ov
+    approve_rows(tmp_path, monkeypatch, ["news-feeds"])
+    clock = FakeClock()
+    for eid, url, th in (
+        ("news-coindesk", "https://www.coindesk.com/arc/outboundfeeds/rss/", "coindesk.com"),
+        ("nl-example", "https://example.substack.com/feed", "substack.com"),
+    ):
+        entry = {
+            "id": eid,
+            "label": eid,
+            "kind": "rss",
+            "niche": "crypto news",
+            "url": url,
+            "terms_host": th,
+            "origin": "independent",
+            "proposal_id": "nf-1",
+            "decided_at": "2026-12-15T00:00:00+00:00",
+        }
+        # Must agree with ov.validate (include 2 rss canaries to satisfy overlay canary-count rule)
+        assert news_fetch._entry_host_ok(entry, url) is True
+        can_base = {
+            "label": "Canary", "kind": "rss", "niche": "crypto news",
+            "terms_host": "canary.invalid", "origin": "independent",
+            "proposal_id": "nf-1", "decided_at": "2026-12-15T00:00:00+00:00", "canary": True,
+        }
+        ov.validate(ov.NEWS_SOURCES, {
+            "schema": ov.SCHEMAS[ov.NEWS_SOURCES],
+            "entries": {
+                "c1": {**can_base, "url": "https://canary.invalid/1.xml"},
+                "c2": {**can_base, "url": "https://canary.invalid/2.xml"},
+                eid: {k: v for k, v in entry.items() if k != "id"},
+            },
+        })
+        c, reqs = counted_client(lambda req: _xml_resp(_fx_bytes("rss_basic.xml")))
+        res = news_fetch.fetch_feed(entry, DAY, client=c, sleep=clock.sleep, clock=clock, now=NOW)
+        assert res.state == "reached"
+        assert len(reqs) == 1
+
+
+def test_all_committed_news_and_forum_seed_entries_pass_host_check_and_make_a_request(tmp_path, monkeypatch):
+    approve_rows(tmp_path, monkeypatch, ["news-feeds", "discourse-forums"])
+    seeds_dir = Path(__file__).resolve().parents[3] / "data" / "attention" / "list_seeds"
+    feeds_doc = json.loads((seeds_dir / "news_feeds.seed.json").read_text(encoding="utf-8"))
+    forums_doc = json.loads((seeds_dir / "discourse_forums.seed.json").read_text(encoding="utf-8"))
+    clock = FakeClock()
+
+    rss_bytes = _fx_bytes("rss_basic.xml")
+    for eid, meta in feeds_doc["entries"].items():
+        entry = {**meta, "id": eid}
+        c, reqs = counted_client(lambda req: _xml_resp(rss_bytes))
+        res = news_fetch.fetch_feed(entry, DAY, client=c, sleep=clock.sleep, clock=clock, now=NOW)
+        assert res.state == "reached", eid
+        assert len(reqs) == 1, eid
+
+    disc_bytes = _fx_bytes("discourse_page2.json")
+    for eid, meta in forums_doc["entries"].items():
+        entry = {**meta, "id": eid}
+        c, reqs = counted_client(lambda req: httpx.Response(200, content=disc_bytes))
+        res = news_fetch.fetch_forum(entry, DAY, client=c, sleep=clock.sleep, clock=clock, now=NOW)
+        assert res.state == "reached", eid
+        assert len(reqs) == 1, eid
+
+
+def test_forum_and_hn_oversized_streams_are_refused(tmp_path, monkeypatch):
+    approve_rows(tmp_path, monkeypatch, ["discourse-forums", "hn-algolia"])
+    clock = FakeClock()
+    chunk = b"x" * 65_536
+
+    class _Huge(httpx.SyncByteStream):
+        def __init__(self, reads: list[int]) -> None:
+            self.reads = reads
+
+        def __iter__(self):
+            for _ in range(50):
+                self.reads[0] += len(chunk)
+                yield chunk
+
+    reads_f = [0]
+    c_f, _ = counted_client(lambda req: httpx.Response(200, stream=_Huge(reads_f)))
+    res_f = news_fetch.fetch_forum(FORUM_ENTRY, DAY, client=c_f, sleep=clock.sleep, clock=clock, now=NOW, max_bytes=100_000)
+    assert res_f.state == "failed"
+    assert reads_f[0] <= 100_000 + len(chunk)
+
+    reads_h = [0]
+    c_h, _ = counted_client(lambda req: httpx.Response(200, stream=_Huge(reads_h)))
+    res_h = news_fetch.fetch_hn(DAY, client=c_h, sleep=clock.sleep, clock=clock, now=NOW, max_bytes=100_000)
+    assert res_h.state == "failed"
+    assert reads_h[0] <= 100_000 + len(chunk)

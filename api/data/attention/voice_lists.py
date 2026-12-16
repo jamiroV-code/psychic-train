@@ -18,6 +18,7 @@ from api.data.attention import (
     tg_parse,
     voice_commit,
 )
+from api.data.attention.perp_fetch import SourceStopped
 
 EXCLUDED_HANDLES: frozenset[str] = frozenset({
     "arbitrum",
@@ -52,6 +53,7 @@ MAX_CARD_CHARS = 3900
 HEADER_CHARS = 240
 MAX_REMOVAL_LINES = 5
 MAX_CANDIDATES_PER_WEEK = 3
+MAX_CANDIDATE_PROBES_PER_RUN = 3
 REJECT_COOLDOWN_DAYS = 30
 MIN_SWITCH_ON_TELEGRAM = 30
 MIN_SWITCH_ON_FEEDS = 10
@@ -195,7 +197,7 @@ def _map_overlay_error(exc: ValueError) -> BatchError:
         return BatchError("xk", str(exc))
     if "cap" in msg or "max" in msg:
         return BatchError("cap", str(exc))
-    if "canary" in msg:
+    if "canar" in msg:
         return BatchError("canary", str(exc))
     return BatchError("invalid", str(exc))
 
@@ -517,6 +519,42 @@ def _create_record(list_name: str, proposal: dict, *, now: datetime, reason: str
     )
 
 
+def _moved_update_url(
+    store_name: str,
+    ident: str,
+    entry: Mapping[str, object],
+    day: date,
+) -> str | None:
+    """Return a valid update-url if `ident` was `moved` 3 consecutive non-late days to one https target within terms_host."""
+    targets: list[str] = []
+    checked = 0
+    offset = 0
+    while checked < 3 and offset < 14:
+        doc = voice_commit.read_completeness(store_name, day - timedelta(days=offset))
+        offset += 1
+        if doc is None:
+            return None
+        if doc.get("late") is True:
+            continue
+        checked += 1
+        st_map = doc.get("states") or {}
+        mv_map = doc.get("moved_to") or {}
+        if st_map.get(ident) != "moved" or not mv_map.get(ident):
+            return None
+        targets.append(str(mv_map[ident]))
+    if len(targets) < 3 or len(set(targets)) != 1:
+        return None
+    target = targets[0]
+    parsed = urlsplit(f"https://{target}")
+    new_host = (parsed.hostname or "").lower()
+    terms_host = str(entry.get("terms_host") or "")
+    if not new_host or not _host_within_terms(new_host, terms_host):
+        return None
+    if entry.get("kind") == "discourse":
+        return f"https://{new_host}/"
+    return f"https://{target}"
+
+
 def maybe_propose_removals(
     list_name: str,
     store_name: str,
@@ -526,7 +564,9 @@ def maybe_propose_removals(
     canary_ok: bool,
     states: Mapping[str, str],
 ) -> str:
-    """Propose up to 5 removals for entries with >=3 consecutive bad days; returns none|sent|open|systemic."""
+    """Propose up to 5 removals for entries with >=3 consecutive bad days; returns none|sent|open|systemic|canary-dead."""
+    if llm_onboarding_settings.current()[0].mode != "live":
+        return "none"
     total = len(states)
     bad_today = sum(1 for s in states.values() if s in voice_commit.BAD_STATES)
     if not canary_ok or (total > 0 and bad_today * 5 >= total):
@@ -535,10 +575,15 @@ def maybe_propose_removals(
     cur = read_list(list_name)
     entries = cur.get("entries") or {}
     due: list[str] = []
+    dead_canary = False
     for ident in sorted(entries.keys()):
         if ident in suspended_ids(list_name):
             continue
         if entries[ident].get("canary") is True:
+            if voice_commit.bad_streak(store_name, ident, day) >= 3:
+                dead_canary = True
+            continue
+        if list_name == "news" and _moved_update_url(store_name, ident, entries[ident], day) is not None:
             continue
         if voice_commit.bad_streak(store_name, ident, day) >= 3:
             if not was_rejected_recently(list_name, ident, "remove", now):
@@ -547,6 +592,8 @@ def maybe_propose_removals(
             break
 
     if not due:
+        if dead_canary:
+            return "canary-dead"
         return "open" if has_open_record(list_name) else "none"
 
     _expire_open_candidate_only(list_name, now)
@@ -569,37 +616,15 @@ def maybe_propose_updates(
     now: datetime,
 ) -> str:
     """Propose URL updates for news entries moved 3 consecutive days to the same https target within terms_host."""
+    if llm_onboarding_settings.current()[0].mode != "live":
+        return "none"
     cur = read_news()
     entries = cur.get("entries") or {}
     updates: dict[str, str] = {}
 
     for ident in sorted(entries.keys()):
-        targets: list[str] = []
-        ok_streak = True
-        checked = 0
-        offset = 0
-        while checked < 3 and offset < 14:
-            doc = voice_commit.read_completeness(store_name, day - timedelta(days=offset))
-            offset += 1
-            if doc is None:
-                ok_streak = False
-                break
-            if doc.get("late") is True:
-                continue
-            checked += 1
-            st_map = doc.get("states") or {}
-            mv_map = doc.get("moved_to") or {}
-            if st_map.get(ident) != "moved" or not mv_map.get(ident):
-                ok_streak = False
-                break
-            targets.append(str(mv_map[ident]))
-        if not ok_streak or len(targets) < 3 or len(set(targets)) != 1:
-            continue
-        target = targets[0]
-        new_url = f"https://{target}"
-        new_host = (urlsplit(new_url).hostname or "").lower()
-        terms_host = str(entries[ident].get("terms_host") or "")
-        if not _host_within_terms(new_host, terms_host):
+        new_url = _moved_update_url(store_name, ident, entries[ident], day)
+        if new_url is None:
             continue
         if was_rejected_recently("news", ident, "update", now):
             continue
@@ -652,6 +677,8 @@ def _probe_candidate(
             if span < 7200:  # >240 posts/day (20 posts in <2h)
                 return False
         return True
+    except SourceStopped:
+        raise
     except Exception:
         return False
     finally:
@@ -669,6 +696,8 @@ def maybe_propose_candidates(
     clock: Callable[[], float] = lambda: 0.0,
 ) -> str:
     """Propose at most 1 Telegram candidate card from 7-day forward tally (<=3/week, 1 open/list)."""
+    if llm_onboarding_settings.current()[0].mode != "live":
+        return "none"
     if has_open_record("telegram"):
         return "open"
     if has_batch_today("telegram", now.astimezone(timezone.utc).date()):
@@ -684,14 +713,22 @@ def maybe_propose_candidates(
         return "none"
 
     cands = voice_commit.forward_candidates(store_name, day)
+    probed = 0
     for handle in sorted(cands.keys()):
+        if probed >= MAX_CANDIDATE_PROBES_PER_RUN:
+            break
         if handle in entries or handle in EXCLUDED_HANDLES or handle in HELD_OUT_HANDLES:
             continue
         if was_rejected_xk(handle):
             continue
         if was_rejected_recently("telegram", handle, "add", now):
             continue
-        if not _probe_candidate(handle, client=client, sleep=sleep, clock=clock, now=now):
+        probed += 1
+        try:
+            ok = _probe_candidate(handle, client=client, sleep=sleep, clock=clock, now=now)
+        except SourceStopped:
+            break
+        if not ok:
             continue
         add_entry = {
             handle: {

@@ -288,6 +288,12 @@ class CardTooLargeError(ValueError):
 def _render_voice_list(rec: dict, _runner, title: str) -> tuple[str, dict]:
     from api.data.attention import voice_lists
     p = rec["proposal"]
+    list_name = "telegram" if rec["kind"] == "channel-list" else "news"
+    for ident, entry in (p.get("add") or {}).items():
+        if isinstance(entry, dict) and entry.get("kind") in ("project", "exchange"):
+            raise ValueError("xk: project-or-exchange")
+        if list_name == "telegram" and ident in voice_lists.EXCLUDED_HANDLES:
+            raise ValueError("xk: excluded-handle")
     header = [
         f"{title} {clean(p.get('batch_id', ''))} (proposal {rec['id']}){_shadow(rec)}",
         "approve = you reviewed the terms of every line",

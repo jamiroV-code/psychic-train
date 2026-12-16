@@ -1,7 +1,7 @@
 "use client";
 
 // The `/pair-trading` tab row and body (UI spec 4.2, 7.1; PT-UI-2a D-P2-2, D-P2-3). Built tabs only: Screen,
-// Conditions, Headlines (Coverage joins in PT-UI-2c, Pairs and Co-movement in PT-UI-3). The tabs are links that keep
+// Conditions, Headlines, Coverage (PT-UI-2c1; Pairs and Co-movement join in PT-UI-3). The tabs are links that keep
 // every URL key (`aria-current="page"` on the open one). Only the open tab is mounted, so only its requests run;
 // unmounting a tab aborts them. A `pt_tab` of a tab not built yet opens Screen with one neutral note, and the URL is
 // left as it is. The market context bar sits above the row on one shared `/conditions` request (UI-47).
@@ -10,6 +10,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { ConditionsStrip } from "@/components/pair-trading/conditions/ConditionsStrip";
+import { CoverageTab } from "@/components/pair-trading/coverage/CoverageTab";
 import { useConditions } from "@/components/pair-trading/conditions/ConditionsProvider";
 import { MarketSeriesPanel } from "@/components/pair-trading/conditions/MarketSeriesPanel";
 import { HeadlinesPanel } from "@/components/pair-trading/headlines/HeadlinesLane";
@@ -24,6 +25,7 @@ export const BUILT_TABS: readonly { id: Tab; label: string }[] = [
   { id: "screen", label: "Screen" },
   { id: "conditions", label: "Conditions" },
   { id: "headlines", label: "Headlines" },
+  { id: "coverage", label: "Coverage" },
 ];
 const TAB_NAME: Record<Tab, string> = {
   screen: "Screen", pairs: "Pairs", "co-movement": "Co-movement", conditions: "Conditions", headlines: "Headlines",
@@ -89,6 +91,7 @@ export function ScreenTabs({ screen }: { screen: ReactNode }) {
         {tab === "headlines" && (
           <HeadlinesPanel long={selection.long ?? undefined} short={selection.short ?? undefined} />
         )}
+        {tab === "coverage" && <CoverageTab />}
       </div>
     </>
   );

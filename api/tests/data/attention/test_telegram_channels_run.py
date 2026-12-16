@@ -446,7 +446,7 @@ def test_summary_line_is_fixed_tokens_only(tmp_path, monkeypatch):
     pat = (
         r"^(ok|partial) channels=\d+/\d+ suspended=\d+ coins=\d+/\d+ pages=\d+ gone=\d+ "
         r"canary=(ok|failed|skipped) stopped=(none|http-418|http-429|budget|canary) "
-        r"day=(written|missing|done) proposal=(none|sent|open|systemic)$"
+        r"day=(written|missing|done) proposal=(none|sent|open|systemic|canary-dead)$"
     )
     assert re.fullmatch(pat, line), line
 
@@ -704,3 +704,32 @@ def test_a_missing_salt_is_created_with_mode_0600_outside_the_repo(tmp_path, mon
     assert len(new_salt.read_bytes().strip()) >= 16
     if os.name != "nt":
         assert (new_salt.stat().st_mode & 0o777) == 0o600
+
+
+def test_below_bar_note_at_night_is_held_for_quiet_hours_then_flushed_once(tmp_path, monkeypatch):
+    approve_rows(tmp_path, monkeypatch, ["telegram-preview"])
+    _make_overlay(10, canaries=2)
+    sends: list[httpx.Request] = []
+
+    def _tg_send(req: httpx.Request) -> httpx.Response:
+        sends.append(req)
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": len(sends)}})
+
+    sup = SupervisorStore(tmp_path / "sup_quiet.sqlite3")
+    notifier = TelegramNotifier(
+        sup,
+        hysteresis_threshold=1,
+        bot_token="test-token",
+        chat_id="12345",
+        transport=httpx.MockTransport(_tg_send),
+    )
+    clock = FakeClock()
+    c, _ = counted_client(_default_handler)
+    night_dt = datetime(2026, 12, 15, 0, 35, tzinfo=timezone.utc)
+    line = telegram_channels.run(["BTC"], c, TODAY, clock.sleep, clock=clock, now=night_dt, universe_counts={"BTC": 1}, notifier=notifier)
+    assert line == "skipped list-below-bar"
+    # Held during Brussels quiet hours (01:35 CET)
+    assert sends == []
+    # Flushed once after 07:00 CET (08:00 UTC)
+    notifier.flush_quiet_hours(now_utc=datetime(2026, 12, 15, 8, 0, tzinfo=timezone.utc))
+    assert len(sends) == 1

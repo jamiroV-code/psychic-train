@@ -1,7 +1,7 @@
 """WP6 Steps 43 & 44: refresh_attention runner wiring and defence-in-depth gate tests (AC-18, AC-19)."""
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -284,3 +284,33 @@ def test_news_gov_with_two_of_three_rows_approved_is_skipped(tmp_path, monkeypat
     assert rc == 0
     assert "news_gov: skipped no terms record" in capsys.readouterr().out
     assert reqs == []
+
+
+@pytest.mark.parametrize("mode", ["off", "shadow"])
+def test_non_live_llm_mode_creates_no_auto_proposal_through_main(tmp_path, monkeypatch, mode):
+    from types import SimpleNamespace
+    from api.data.attention import llm_onboarding_settings, llm_onboarding_store as st, voice_commit
+    approve_rows(tmp_path, monkeypatch, ["telegram-preview"])
+    set_toggle(tmp_path, monkeypatch, "attention_telegram_channels", enabled=True)
+    _seed_small_lists()
+    write_universe([{"id": "bitcoin", "symbol": "btc", "market_cap": 1_000_000, "volume_24h": 100_000}], day=TODAY)
+    clock = _patch_small_bars_and_clock(monkeypatch)
+    monkeypatch.setattr(llm_onboarding_settings, "current", lambda: (SimpleNamespace(mode=mode), False))
+    for off in (1, 2):
+        voice_commit.write_completeness(
+            "telegram_channels",
+            DAY - timedelta(days=off),
+            {
+                "listed_total": 2, "listed_effective": 2, "suspended": 0, "reached": 1,
+                "states": {"the_block_crypto": "gone"}, "moved_to": {},
+                "canary": True, "reason": "ok", "day_written": True, "late": False, "retry": False,
+            },
+        )
+    tg_ex = (FIXTURES / "tg_page_exhausted.html").read_text(encoding="utf-8")
+    rc, _ = _run_main(
+        ["--sources", "telegram_channels", "--symbols", "BTC"],
+        lambda req: httpx.Response(404) if req.url.path.endswith("the_block_crypto") else httpx.Response(200, text=tg_ex, headers={"Content-Type": "text/html"}),
+        clock,
+    )
+    assert rc == 0
+    assert [r for r in st.all_records() if r["kind"] == "channel-list"] == []
