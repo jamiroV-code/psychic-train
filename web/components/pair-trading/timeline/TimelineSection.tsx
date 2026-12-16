@@ -382,7 +382,9 @@ export function TimelineSection({
 
   // Ledger: one server page (100 ids) over the visible window's UTC days (or the whole range), in the server's order;
   // its details fetched for the page. A window move re-asks only when its days change, after a short pause.
-  const winDays = win && !ledgerWhole ? `${utcDay(win.from)}|${utcDay(win.to - 1)}` : null;
+  // A window that covers the whole query range asks as the stubs do, so the two id sets cannot differ.
+  const covers = Boolean(win && span && win.from <= span.from && win.to >= span.to);
+  const winDays = win && !ledgerWhole && !covers ? `${utcDay(win.from)}|${utcDay(win.to - 1)}` : null;
   const ledgerShown = useRef(false);                                   // the first page is asked at once
   ledgerShown.current = ledger !== null;
   const ledgerQuery = useMemo<TimelineQuery>(() => {
