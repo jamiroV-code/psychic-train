@@ -499,6 +499,98 @@
       "stale_after_seconds": null
     },
     {
+      "id": "github-graphql",
+      "label": "GitHub GraphQL developer activity",
+      "family": "dev",
+      "hosts": [
+        "api.github.com"
+      ],
+      "docs_url": "https://docs.github.com/en/graphql",
+      "key_required": true,
+      "phase": "narrative-p2",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "youtube-data-api",
+      "label": "YouTube Data API v3 channels",
+      "family": "voices",
+      "hosts": [
+        "www.googleapis.com"
+      ],
+      "docs_url": "https://developers.google.com/youtube/v3",
+      "key_required": true,
+      "phase": "narrative-p2",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "neynar",
+      "label": "Neynar Farcaster channel feeds",
+      "family": "voices",
+      "hosts": [
+        "api.neynar.com"
+      ],
+      "docs_url": "https://docs.neynar.com",
+      "key_required": true,
+      "phase": "narrative-p2",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "monid",
+      "label": "Monid TikTok rotated creator activity",
+      "family": "voices",
+      "hosts": [
+        "api.monid.io"
+      ],
+      "docs_url": null,
+      "key_required": true,
+      "phase": "narrative-p2",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
       "id": "defillama-emissions",
       "label": "DefiLlama emissions",
       "family": "unlocks",

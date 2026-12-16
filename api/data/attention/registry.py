@@ -62,6 +62,10 @@ STORE_SPECS: tuple[StoreSpec, ...] = (
     StoreSpec("telegram_channels", probe_exempt=True, evidence_required=True, kind="voices"),
     StoreSpec("news_gov", probe_exempt=True, evidence_required=True, kind="voices"),
     StoreSpec("dex_volume_ctx", probe_exempt=True, evidence_required=True, kind="context"),
+    StoreSpec("github_dev_ev", probe_exempt=True, evidence_required=True, kind="dev"),
+    StoreSpec("youtube_channels", probe_exempt=True, evidence_required=True, kind="voices"),
+    StoreSpec("farcaster", probe_exempt=True, evidence_required=True, kind="voices"),
+    StoreSpec("tiktok_rotated", probe_exempt=True, evidence_required=True, kind="rolling"),
 )
 
 # Weighted Discovery source -> the methods (stores) that can feed it (SPEC AC14, Annex B).
