@@ -41,7 +41,7 @@ governance draft. Every spec is VALIDATED-DRAFT (PENDING POST-MERGE SYNC), no PL
 | 6 | Validation: CPCV, DSR, PBO, trial ledger, `/backtest` (+ MF-5) | `step-06-validation-cpcv-dsr-spec.md` (r2.2) | Steps 1, 2, 5, D-40 |
 | 7 | AI firewall (three zones) + causal DSL (+ MF-7a) | `step-07-ai-firewall-dsl-spec.md` (r2.1) | Steps 1, 2, 5, 6, D-41 |
 | 8 | AI discovery + dossiers (+ MF-7b) | `step-08-ai-discovery-dossiers-spec.md` (r2.1) | Steps 1, 2, 5, 6, 7, D-40, D-41 |
-| 8A | Autonomous research agent (scheduled controller, Zone-1 inspections, rationed Zone-2 nominations, placebo, capped paid LLM spend) | `step-08a-research-agent-spec.md` (r1.1, draft) | Steps 1, 2, 5, 6, 7, 8, D-40, D-41, D-46 |
+| 8A | Autonomous research agent (scheduled controller, Zone-1 inspections, rationed Zone-2 nominations, placebo, capped paid LLM spend) | `step-08a-research-agent-spec.md` (r1.2, draft, owner review applied) | Steps 1, 2, 5, 6, 7, 8, D-40, D-41, D-46 |
 | 9 | Execution core + allocator, `api/execution/` (+ MF guard) | `step-09-execution-core-allocator-spec.md` (r2) | Steps 1, 5, (6), D-42 |
 | 10 | NautilusTrader + Hyperliquid paper/testnet soak | `step-10-nautilus-hyperliquid-paper-spec.md` (r2) | Step 9, D-42 |
 | 11 | Micro-live rollout, TCA, decay monitors | `step-11-live-rollout-tca-decay-spec.md` (r2.1) | Steps 9, 10, D-42 |
@@ -133,3 +133,8 @@ thing I will pay for besides the server laptop, don't overdo it" (default cap 5 
 the caps, strategist model, nomination rate (spec "Open questions"). Found while checking main: narrative P0's
 `test_p0_guards.py` pins `SQLITE_CONNECT_ALLOWLIST` at 6 and `DUCKDB_CONNECT_ALLOWLIST` at 2; Steps 1, 6, 9 and 10
 add openers, so their PLANs must raise those counts in the same change.
+
+16-12-26: j reviewed r1.1 (verdict PASS WITH PATCHES: 3 CRITICAL, 4 HIGH, 1 MEDIUM). r1.2 applies them (see the spec's
+review log for what was taken as written, changed, or not taken, and why). Defaults now: 2 cycles a day, 1 proposal,
+1 inspection, budgets paced over 26 weeks, worst case 4.34 USD a month under the 5 USD cap. The ops umask defect
+(API + worker on `state/research/`) exists without 8A and is noted in the ops spec. Open owner item: approve D-46.
