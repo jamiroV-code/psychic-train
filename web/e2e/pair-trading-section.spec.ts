@@ -369,6 +369,54 @@ test.describe("PT-UI-2a headlines", () => {
   });
 });
 
+test.describe("Bundle B tick rules (UI-66)", () => {
+  type Box = { x: number; y: number; w: number; h: number };
+  const overlap = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  async function boxes(page: Page, host: string, selector: string) {
+    return page.getByTestId(host).evaluate((el, sel) => {
+      const r = el.getBoundingClientRect();
+      const items = [...el.querySelectorAll(sel)].map((n) => n.getBoundingClientRect())
+        .filter((b) => b.width > 0).map((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height }));
+      return { host: { x: r.x, y: r.y, w: r.width, h: r.height }, items };
+    }, selector);
+  }
+  function noOverlap(items: Box[], where: string) {
+    for (let i = 0; i < items.length; i += 1) {
+      for (let j = i + 1; j < items.length; j += 1) expect(overlap(items[i], items[j]), `${where}: labels ${i} and ${j}`).toBe(false);
+    }
+  }
+  function inside(items: Box[], host: Box, where: string) {
+    for (const b of items) {
+      expect(b.x, `${where}: a label clips the left edge`).toBeGreaterThanOrEqual(host.x - 0.5);
+      expect(b.x + b.w, `${where}: a label clips the right edge`).toBeLessThanOrEqual(host.x + host.w + 0.5);
+    }
+  }
+
+  for (const width of [375, 390, 768, 1440]) {
+    test(`no x tick labels overlap or clip; the leg end labels never overlap (${width} px)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openView(page, "/pair-trading");
+      await expect(page.getByTestId("pt-line-label-SHIB")).toBeAttached();
+      const s = await boxes(page, "pt-chart-host", ".pt-screen__tick--x");
+      expect(s.items.length, "screen x ticks").toBeGreaterThanOrEqual(2);
+      noOverlap(s.items, `screen ${width}`);
+      inside(s.items, s.host, `screen ${width}`);
+      const ends = await boxes(page, "pt-chart-host", '[data-testid^="pt-line-label-"]');
+      noOverlap(ends.items, `screen end labels ${width}`);
+      await openView(page, "/pair-trading/pair");
+      const hosts = page.locator('[data-testid$="-host"] .pt-ratio');
+      await expect(hosts.first()).toBeVisible();
+      for (const host of await page.locator('[data-board-surface="comparison"][data-testid$="-host"]').all()) {
+        const id = (await host.getAttribute("data-testid"))!;
+        const r = await boxes(page, id, ".pt-ratio__tick--x");
+        if (!r.items.length) continue;
+        noOverlap(r.items, `${id} ${width}`);
+        inside(r.items, r.host, `${id} ${width}`);
+      }
+    });
+  }
+});
+
 test.describe("PT-UI-2a layout budgets", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
