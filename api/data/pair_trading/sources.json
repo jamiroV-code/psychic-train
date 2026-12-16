@@ -453,6 +453,52 @@
       "stale_after_seconds": null
     },
     {
+      "id": "binance-vision-archive",
+      "label": "Binance Vision daily metrics archive",
+      "family": "activity",
+      "hosts": [
+        "data.binance.vision"
+      ],
+      "docs_url": "https://github.com/binance/binance-public-data",
+      "key_required": false,
+      "phase": "narrative-p1c",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "defillama-dex-volume",
+      "label": "DefiLlama DEX volume context",
+      "family": "activity",
+      "hosts": [
+        "api.llama.fi"
+      ],
+      "docs_url": "https://defillama.com/docs/api",
+      "key_required": false,
+      "phase": "narrative-p1c",
+      "approval": {
+        "status": "pending",
+        "date": null,
+        "scope": {
+          "collect": false,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": null
+      },
+      "stale_after_seconds": null
+    },
+    {
       "id": "defillama-emissions",
       "label": "DefiLlama emissions",
       "family": "unlocks",

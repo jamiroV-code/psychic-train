@@ -29,11 +29,11 @@ def live(isolated_cache, tmp_path, monkeypatch):
 
 
 def test_row_set_is_every_configured_source(live):
-    # Pin move (P1a step 45, P1b step 47): append P1a (`perp_oi`, `dex_activity`) and P1b (`telegram_channels`, `news_gov`).
+    # Pin move (P1a step 45, P1b step 47, P1c step 9): append P1a, P1b, and P1c (`dex_volume_ctx`).
     ids = [r.id for r in src.build_sources(TODAY).sources]
     assert ids == ["wikipedia", "trends", "reddit", "xsearch", "exchange_activity", "github_dev", "defillama",
                    "binance", "coinbase", "kraken", "hyperliquid", "coingecko", "universe", "narratives",
-                   "perp_oi", "dex_activity", "telegram_channels", "news_gov"]
+                   "perp_oi", "dex_activity", "telegram_channels", "news_gov", "dex_volume_ctx"]
 
 
 def test_ok_source_reports_coins_days_and_newest(live):
