@@ -12,7 +12,7 @@ metadata:
 
 ## Outcome
 
-All three parts are built on `claude/bundle-b` (draft PR #309), and every part check passed. **The exit gate is not complete:** the full E2E was still running when the owner had to leave, and it already shows one new failure in this bundle's own spec (screen:114, UI-19 drawer: the sorted row order differs after the drawer closes). The run paused once on the memory rule (03:55 to 05:00 UTC).
+All three parts are built on `claude/bundle-b` (draft PR #309), and every part check passed. The exit gate is complete: the two new E2E failures of the first full run (`screen:114`, `timeline:152`) were test races, fixed in `f995d53b`. The full E2E rerun shows only failures from outside this bundle. The run paused once on the memory rule (03:55 to 05:00 UTC).
 
 ## Per part
 
@@ -49,8 +49,10 @@ Step 0: R2 `/headlines?coin=` exists. R3 every reused function imports without I
 | `vitest run` (all) | 139 files, 1,365 passed | 08:25–08:28 |
 | Full E2E | 211 passed, 5 failed (08:29–09:00). Baseline or outside this bundle: `chart-comparison:51` (equities 375 px), `onchain:291` (flaky), `pair:221` (baseline). **New:** `screen:114` UI-19 (row order after the drawer closes); `timeline:152` TT-35 (the first mark took over 30 s to appear on a cold run, `focus` timed out; it passed in the Part 2 check) | 08:29–09:00 |
 | Untouched diff, `git diff --check` | only the D-B-4 field (`timeline_wire.py`) and the D-B-7 code (`supervisor_adapters.py`); check clean | 08:3x |
+| Fix `f995d53b` (tests only) | `screen:114`: the test sorted before `/screen` loaded, so the captured order was the universe order; it now waits for `pt-since-TRX`, as UI-11 does. `timeline:152`: 90 s budget and an explicit wait for the first mark. `pair-trading-screen.spec.ts` + `pair-trading-timeline.spec.ts`: 38 passed | 12:5x–13:1x |
+| Full E2E rerun on `f995d53b` | 214 passed, 2 failed (13:18–13:52). `pair:221` is baseline. `headlines:82` fails because of the time of day, not this bundle. The seeder fixes the headline run at `min(today 12:00 UTC, now)` (`pair_trading_seed/headlines.py:95`), and `gdelt-crypto` goes stale after 2,700 s, so any run after 12:45 UTC reads the publisher lane as source-unavailable. It passed in the 08:29 run, and no Bundle B file touches headlines. Not fixed here (outside scope); a follow-up for the seed. | 13:18–13:52 |
 
-**To finish:** fix `screen:114` (UI-19: the drawer must keep the table's sort), give `timeline:152` the cold-start wait the other Slice 3 tests use, rerun the full E2E, then review.
+**Next:** independent review, then mark PR #309 ready.
 
 ## Deviations
 
