@@ -139,7 +139,7 @@ def _payload(m, **kw):
 
 
 def test_the_response_serves_the_headline_retention_cutoff(world):
-    """D-B-4, TT-72: `headlines_retained_from` is the snapshot's cutoff, KEEP_DAYS before its build, by first sight."""
+    """D-B-4, TT-72: `headlines_retained_from` is KEEP_DAYS before the request, as the store keeps headlines."""
     from api.data.pair_trading import headline_store
     assert headline_store.KEEP_DAYS == 90
     assert _payload(world)["headlines_retained_from"] == "2026-09-11T12:00:00Z"   # NOW - 90 days

@@ -379,7 +379,7 @@ def timeline_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewP
             "kind_codes": {i: k for i, k in enumerate(EVENT_KINDS)}, "prec_codes": dict(enumerate(PRECS)),
             "stubs": stubs, "snapshot_gen": snap.gen, "index_as_of": snap.index_as_of, "generated_at": _iso(now),
             "sources": srcs, "chart_health": rl["chart_health"],
-            "headlines_retained_from": _iso(datetime.fromtimestamp(snap.retention_cutoff_ms / 1000, tz=timezone.utc))})
+            "headlines_retained_from": _iso(now - timedelta(days=headline_store.KEEP_DAYS))})
     return body
 
 

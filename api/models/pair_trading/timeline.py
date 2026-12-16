@@ -218,8 +218,8 @@ class TimelineResponseV2(BaseModel):
     generated_at: str
     sources: list[SourceStatus]
     chart_health: ChartHealth | None = None
-    # Headlines first seen before this instant are not kept (store retention, frozen Q8): L2 and L3 draw the
-    # `headlines_not_retained` band from the range start to here (Bundle B D-B-4, TT-72).
+    # Headlines first seen before this instant are not kept (store retention `headline_store.KEEP_DAYS` before the
+    # request, frozen Q8): L2 and L3 draw the `headlines_not_retained` band from the range start to here (D-B-4, TT-72).
     headlines_retained_from: str
 
 
