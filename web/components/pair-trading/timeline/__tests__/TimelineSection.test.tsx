@@ -4,7 +4,7 @@ import { CONTEXT_RETRY_MS, STATUS_MS, TimelineSection } from "@/components/pair-
 import { AsofBanner, AsofControl, AsofProvider } from "@/components/pair-trading/shared/AsofControl";
 import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
 import { timeline, LISTING } from "./fixtures";
-import { eventsAnswer, ledgerAnswer, toV2 } from "./fixtures-v2";
+import { eventsAnswer, ledgerAnswer, timelineV2, toV2 } from "./fixtures-v2";
 import { ANCHOR_ISO, contextAnswer } from "./context-fixtures";
 import { DAY_MS, toMs } from "@/components/pair-trading/timeline/layout";
 import type { TimelineQuery, TimelineResponse, TimelineResponseV2 } from "@/lib/types/pair-trading/timeline";
@@ -91,7 +91,24 @@ describe("Timeline view", () => {
     expect(head.slice(0, 2).map((r) => r.dataset.pinned)).toEqual(["long", "short"]);
     const supply = within(screen.getByTestId("pt-tl-lane-supply")).getAllByTestId(/^pt-tl-row-[a-z]+:/);
     expect(supply.map((r) => r.dataset.label)).toEqual(["PEPE", "SHIB", "AAVE", "SUI"]);
-    expect(calls.timeline[0]).toEqual({ long: "PEPE", short: "SHIB", narr: [], asof: null, scope: "all" });
+    expect(calls.timeline[0]).toEqual({ long: "PEPE", short: "SHIB", narr: [], asof: null, scope: "all", news: "legs" });
+  });
+
+  it("news for all coins: sent as news=all and kept in tl_news; news without legs says why (TT-41)", async () => {
+    const first = mount();
+    await screen.findByTestId("pt-tl-lanes");
+    const toggle = screen.getByTestId("pt-tl-news-all");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(toggle);
+    await waitFor(() => expect(calls.timeline.at(-1)?.news).toBe("all"));
+    await waitFor(() => expect(lastUrl()).toContain("tl_news=all"));
+    expect(screen.getByTestId("pt-tl-news-all")).toHaveAttribute("aria-pressed", "true");
+    first.unmount();
+    nav.query = "";
+    window.history.replaceState(null, "", "/pair-trading/timeline");
+    mount({ data: timelineV2({ families: [{ family: "news", kinds: ["news"], state: "ok", drawn: "none",
+                                            reason: "legs_not_chosen" }] }) });
+    expect(await screen.findByTestId("pt-tl-news-note")).toHaveTextContent("News is drawn for the chosen legs only");
   });
 
   it("scope: sent to the server with both legs, kept in tl_scope; without legs its options are disabled and say why (TT-37, TT-38)", async () => {

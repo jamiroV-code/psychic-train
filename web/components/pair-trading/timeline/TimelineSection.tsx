@@ -40,7 +40,7 @@ import { usePairSelection } from "@/lib/pair-trading/selection";
 import { SOURCE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
 import { readAsof } from "@/lib/pair-trading/view-params";
 import {
-  LANE_KINDS, type EventKind, type LaneId, type LedgerPage, type TimelineEventV2, type TimelineEventsResponse,
+  LANE_KINDS, type EventKind, type LaneId, type LedgerPage, type NewsScope, type TimelineEventV2, type TimelineEventsResponse,
   type TimelineQuery, type TimelineResponseV2, type TimelineScope, type TimelineTier,
 } from "@/lib/types/pair-trading/timeline";
 import {
@@ -146,7 +146,7 @@ function pick<T extends string | number>(raw: string | null, allowed: readonly T
 
 /** The view's URL settings: the context keys (D2-11) and the scope; a value outside its closed list is dropped.
  *  `tl_ctx` absent: null (the default follows the legs, Q2). `tl_asof` through `view-params.ts` only. */
-export type UrlSettings = { ctx: ContextKey | null; scope: TimelineScope } & Omit<ContextSettings, "ctx">;
+export type UrlSettings = { ctx: ContextKey | null; scope: TimelineScope; news: NewsScope } & Omit<ContextSettings, "ctx">;
 
 export function readSettings(p: { get(k: string): string | null }): UrlSettings {
   const ctx = p.get("tl_ctx");
@@ -155,6 +155,7 @@ export function readSettings(p: { get(k: string): string | null }): UrlSettings 
   return {
     ctx: L1_KEYS.includes(ctx as ContextKey) ? ctx as ContextKey : null,
     scope: pick<TimelineScope>(p.get("tl_scope"), SCOPES, "all"),
+    news: pick<NewsScope>(p.get("tl_news"), ["legs", "all"], "legs"),
     l1b: strip.length ? L1B_KEYS.filter((k) => strip.includes(k)) : DEFAULT_L1B,
     anchor: anchor && anchor.length <= 40 ? anchor : null,
     zL: pick<ZWindow>(p.get("tl_z_l"), [20, 60, 90], 60),
@@ -169,6 +170,7 @@ export function filterParams(layers: readonly LayerId[], s: UrlSettings): [strin
   return [
     ["tl_lanes", layers.length === LAYERS.length ? null : layers.join(",")],
     ["tl_scope", s.scope === "all" ? null : s.scope],
+    ["tl_news", s.news === "legs" ? null : s.news],
     ["tl_ctx", s.ctx],
     ["tl_anchor", s.anchor],
     ["tl_l1b", s.l1b.join(",") === DEFAULT_L1B.join(",") ? null : s.l1b.join(",")],
@@ -249,7 +251,7 @@ export function TimelineSection({
   const [open, setOpen] = useState<OpenTarget | null>(null);
   const [ledger, setLedger] = useState<LedgerPage | null>(null);
   const [page, setPage] = useState(1);
-  const [, setDetailTick] = useState(0);
+  const [detailTick, setDetailTick] = useState(0);
   const [refetchGen, setRefetchGen] = useState(0);
   const [tileTick, setTileTick] = useState(0);
   const [contextError, setContextError] = useState<string | null>(null);
@@ -270,10 +272,11 @@ export function TimelineSection({
   const narrKey = selection.narr.join(",");
   // `tl_scope` needs both legs (the server answers 422 without them): without legs the view shows All.
   const scope: TimelineScope = hasLegs ? settingsUrl.scope : "all";
+  const news = settingsUrl.news;
   const query = useMemo<TimelineQuery>(() => ({ long: selection.long, short: selection.short, narr: selection.narr, asof,
-                                                scope, ...wide }),
+                                                scope, news, ...wide }),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the key string carries the narrative list
-  [selection.long, selection.short, narrKey, asof, scope, wide]);
+  [selection.long, selection.short, narrKey, asof, scope, news, wide]);
 
   // One stubs request per range, legs, narrative filter, "as known on" time or data version; a superseded one aborts.
   useEffect(() => {
@@ -444,6 +447,10 @@ export function TimelineSection({
     newestClose, title: `${CONTEXT_NAME[ctx]} (loading)`, onCursor, onAnchorCursor: anchorAtCursor,
   }), [l1, strip, layers, loaded, newestClose, ctx, onCursor, anchorAtCursor]);
 
+  // A vote's published state word for its label (frozen 3.6), from the detail cache; it changes when details load.
+  const stateOf = useCallback((id: string) => cache.current.get(id)?.detail?.source_state ?? null,
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- detailTick marks a cache change
+  [detailTick]);
   const detailed = useCallback((id: string): DetailedEvent | null => {
     const ev = built?.byId.get(id);
     return ev ? { ev, detail: cache.current.get(id) ?? null, missing: cache.current.isMissing(id) } : null;
@@ -580,6 +587,11 @@ export function TimelineSection({
               {" "}<span data-testid="pt-tl-retention-note">Headlines and governance: {RETENTION_PHRASE} (kept from {formatWhen(data.headlines_retained_from)}).</span>
             </p>
           )}
+          {data.families.some((f) => f.family === "news" && f.drawn === "none") && (
+            <p className="pt-meta" data-testid="pt-tl-news-note">
+              News is drawn for the chosen legs only: choose both legs, or turn on news for all coins.
+            </p>
+          )}
           {coinList && coinList.state !== "ok" && coinList.state !== "stale" && (
             <p className="pt-meta" data-testid="pt-tl-coin-list">
               Coin list {SOURCE_STATE_PHRASE[coinList.state]}
@@ -598,6 +610,10 @@ export function TimelineSection({
               ))}
             </div>
             {!hasLegs && <span className="pt-meta" id="pt-tl-scope-why" data-testid="pt-tl-scope-why">Legs, Long and Short: choose both legs</span>}
+            <button type="button" className="pt-tl-chip" data-testid="pt-tl-news-all" aria-pressed={news === "all"}
+                    onClick={() => change({ news: news === "all" ? "legs" : "all" })}>
+              News for all coins
+            </button>
             <div role="group" aria-label="Window presets" className="pt-tl-seg">
               {PRESETS.map((p) => (
                 <button key={p} type="button" aria-pressed={preset === p} onClick={() => pickPreset(p)}>{p}</button>
@@ -633,6 +649,12 @@ export function TimelineSection({
             <li><span className="pt-tl-key pt-tl-key--square" aria-hidden="true" />delisting</li>
             <li><span className="pt-tl-key pt-tl-key--bar" aria-hidden="true" />governance vote period</li>
             <li><span className="pt-tl-key pt-tl-key--tick" aria-hidden="true" />market-wide notice</li>
+            <li><span className="pt-tl-key pt-tl-key--tick-round" aria-hidden="true" />official notice</li>
+            <li><span className="pt-tl-key pt-tl-key--dot" aria-hidden="true" />news</li>
+            <li><span className="pt-tl-key pt-tl-key--hexagon" aria-hidden="true" />protocol release</li>
+            <li><span className="pt-tl-key pt-tl-key--ring" aria-hidden="true" />security advisory</li>
+            <li><span className="pt-tl-key pt-tl-key--bar" aria-hidden="true" />service incident period (an arrow: no end stated yet)</li>
+            <li><span className="pt-tl-key pt-tl-key--diamond-stem" aria-hidden="true" />one-off unlock on its cliff stem; a band: a stated emission rate</li>
             <li><span className="pt-tl-key pt-tl-key--bracket" aria-hidden="true" />month or quarter date</li>
             <li><span className="pt-tl-key pt-tl-key--filled" aria-hidden="true" />observed · <span className="pt-tl-key pt-tl-key--solid" aria-hidden="true" />scheduled · <span className="pt-tl-key pt-tl-key--dashed" aria-hidden="true" />announced</li>
             <li><span className="pt-tl-key pt-tl-key--gap" aria-hidden="true" />not covered (named, never 0)</li>
@@ -641,7 +663,8 @@ export function TimelineSection({
           <div className="pt-tl-stage" data-board-surface="comparison" ref={setPlot}>
             <LanesView lanes={laneModels} window={win} range={span} width={plotWidth} today={today} selectedId={selectedId}
                        context={context} onOpen={onOpen} interactive reduced={reduced} tier={tier} onWindow={onWindow}
-                       onAnchor={onKeyAnchor} onReset={onKeyReset} onLeave={onLeave} retainedFrom={retainedFrom} />
+                       onAnchor={onKeyAnchor} onReset={onKeyReset} onLeave={onLeave} retainedFrom={retainedFrom}
+                       emission={data.emission_segments} planned={data.planned} stateOf={stateOf} />
             <div className="pt-tl-minimap-row">
               <span className="pt-tl-minimap-label">Overview</span>
               <TimelineBrushMinimap span={span} window={win} events={built.order} width={plotWidth} onMove={(w) => move(w)}

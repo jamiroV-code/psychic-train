@@ -7,7 +7,9 @@ import { MarkDefs } from "@/components/pair-trading/timeline/MarkDefs";
 import { Timetable } from "@/components/pair-trading/timeline/Timetable";
 import { assembleLanes, buildEvents, decodeStubs } from "@/components/pair-trading/timeline/stubs";
 import { DAY_MS, toMs } from "@/components/pair-trading/timeline/layout";
-import { EVENT_KINDS, LANES, STUB_FLAG, type EventKind, type TimelineResponseV2 } from "@/lib/types/pair-trading/timeline";
+import {
+  EVENT_KINDS, LANES, STUB_FLAG, type EmissionSegment, type EventKind, type PlannedLine, type TimelineResponseV2,
+} from "@/lib/types/pair-trading/timeline";
 import { bigTimeline } from "./fixtures-v2";
 
 const T0 = toMs("2026-12-01");
@@ -50,14 +52,26 @@ function response(): TimelineResponseV2 {
   };
 }
 
-function mount() {
-  const r = response();
+function mount(extra: { emission?: EmissionSegment[]; planned?: PlannedLine[]; stateOf?: (id: string) => string | null } = {},
+               r = response()) {
   const label = (id: string) => id;
   const lanes = assembleLanes(r, buildEvents(r, decodeStubs(r), label), LANES, label);
   const win = { from: toMs(r.range.start), to: toMs(r.range.end, true) };
   render(<><MarkDefs /><Timetable lanes={lanes} window={win} range={win} width={1400} today={T0} selectedId={null}
-                                  onOpen={() => undefined} /></>);
+                                  onOpen={() => undefined} {...extra} /></>);
 }
+
+const PROV = { source_id: "curated-unlock-schedules", source_label: "Curated", venue: null, observed_at: "2026-11-30T00:00:00Z",
+               fetched_at: null, unit: null, quote: null, fx_source_id: null, fx_observed_at: null };
+const seg = (id: string, start: string, end: string | null, rate: string): EmissionSegment => ({
+  coin_id: "coin-0", event_id: id, start, end, open_end: end === null, tokens_per_year: rate, rate_basis: "as-stated",
+  source_id: PROV.source_id, prov: PROV,
+});
+const plan = (k: number, side: "long" | "short" = "long"): PlannedLine => ({
+  id: `p${k}`, kind: k % 3 ? "unlock" : "governance-vote", coin_id: "coin-0", symbol: side === "long" ? "PEPE" : "SHIB", side,
+  at: new Date(T0 + (2 + k * 3) * DAY_MS).toISOString().replace(".000Z", "Z"), prec: "day", source_id: "curated-unlock-schedules",
+});
+const COUNTDOWN = /days? (until|left)|countdown|t-minus|in \d+ days?/i;
 
 const mark = (id: string) => screen.getByTestId(`pt-tl-mark-${id}`);
 
@@ -122,5 +136,53 @@ describe("Slice 4 marks (TT-40, TT-44)", () => {
     expect(mark("adv-both").dataset.leg).toBe("both");
     expect(mark("adv").getAttribute("aria-label")).toContain("concerns both legs");
     expect(mark("news").dataset.leg).toBe("long");
+  });
+});
+
+describe("Slice 4 bands, scheduled lines and vote states (TT-43, TT-45, TT-46)", () => {
+  it("a stated rate is a band on its coin's supply row from its step to the next, labelled as stated; an open end has an arrow", () => {
+    mount({ emission: [seg("coin-0:a", "2026-11-28", "2026-12-10", "1200000"), seg("coin-0:b", "2026-12-10", null, "600000.25")] });
+    const row = screen.getByTestId("pt-tl-row-supply:coin-0");
+    const a = screen.getByTestId("pt-tl-emission-coin-0:a");
+    const b = screen.getByTestId("pt-tl-emission-coin-0:b");
+    expect(row.contains(a) && row.contains(b)).toBe(true);
+    expect(a).toHaveTextContent("1200000 tokens a year (stated)");
+    expect(b).toHaveTextContent("600000.25 tokens a year (stated)");
+    expect(parseFloat(a.style.left) + parseFloat(a.style.width)).toBeCloseTo(parseFloat(b.style.left), 3);   // next step
+    expect(screen.queryByTestId("pt-tl-emission-open-coin-0:a")).toBeNull();
+    expect(screen.getByTestId("pt-tl-emission-open-coin-0:b")).toBeTruthy();
+    expect(parseFloat(b.style.left) + parseFloat(b.style.width)).toBeCloseTo(1400, 0);                         // range end
+  });
+
+  it("at most 8 scheduled lines in view, labelled with kind, coin and date, then '+N scheduled'; never a countdown", () => {
+    mount({ planned: Array.from({ length: 12 }, (_, k) => plan(k, k % 2 ? "short" : "long")) });
+    const lines = document.querySelectorAll(".pt-tl-scheduled");
+    expect(lines.length).toBe(8);
+    expect(screen.getByTestId("pt-tl-scheduled-more")).toHaveTextContent("+4 scheduled");
+    expect(screen.getByTestId("pt-tl-scheduled-label-p1")).toHaveTextContent("scheduled · unlock · SHIB · 2026-12-06");
+    expect(screen.getByTestId("pt-tl-scheduled-label-p0")).toHaveTextContent("scheduled · vote ends · PEPE · 2026-12-03");
+    expect(screen.getByTestId("pt-tl-scheduled-p1").getAttribute("class")).toContain("pt-tl-scheduled--short");
+    expect(document.body.textContent).not.toMatch(COUNTDOWN);
+  });
+
+  it("no '+N' while everything fits", () => {
+    mount({ planned: [plan(1), plan(2)] });
+    expect(document.querySelectorAll(".pt-tl-scheduled").length).toBe(2);
+    expect(screen.queryByTestId("pt-tl-scheduled-more")).toBeNull();
+  });
+
+  it("a vote's label carries its published state word as source text once its detail is known", () => {
+    const r = response();
+    const k = r.stubs.id.length;
+    const vote: TimelineResponseV2 = { ...r, stubs: {
+      id: [...r.stubs.id, "vote"], kind: [...r.stubs.kind, EVENT_KINDS.indexOf("governance-vote")], row: [...r.stubs.row, 0],
+      start_ms: [...r.stubs.start_ms, T0 + 25 * DAY_MS], end_ms: [...r.stubs.end_ms, T0 + 30 * DAY_MS],
+      known_ms: [...r.stubs.known_ms, T0], prec: [...r.stubs.prec, 0], basis: [...r.stubs.basis, 2],
+      scale: [...r.stubs.scale, null], size_pct: [...r.stubs.size_pct, null], flags: [...r.stubs.flags, 0] } };
+    expect(vote.stubs.id.length).toBe(k + 1);
+    mount({ stateOf: (id) => (id === "vote" ? "active" : null) }, vote);
+    const state = screen.getByTestId("pt-tl-state-vote");
+    expect(state).toHaveTextContent("active");
+    expect(state).toHaveAttribute("data-source-text");
   });
 });

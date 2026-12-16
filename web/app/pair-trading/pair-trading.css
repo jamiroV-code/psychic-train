@@ -685,6 +685,26 @@
   width: 22px;
   border-top: 0;
 }
+.pt-tl-key--tick-round {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.pt-tl-key--dot {
+  border-radius: 50%;
+  background: var(--ink-1);
+}
+.pt-tl-key--hexagon {
+  border-radius: 3px;
+}
+.pt-tl-key--ring {
+  border-radius: 50%;
+  border-width: 3px;
+}
+.pt-tl-key--diamond-stem {
+  transform: rotate(45deg) scale(0.85);
+  box-shadow: 4px 4px 0 -3px var(--ink-1);
+}
 .pt-tl-key--filled {
   background: var(--ink-1);
 }
@@ -863,6 +883,51 @@
 .pt-tl-today {
   stroke: var(--an-ink-2);
   stroke-dasharray: 2 3;
+}
+/* Scheduled lines (frozen 3.9): the pinned leg's future items, in its ink, labelled with a date (never a countdown). */
+.pt-tl-scheduled {
+  stroke-width: 1;
+  stroke-dasharray: 6 3;
+}
+.pt-tl-scheduled--long {
+  stroke: var(--pt-ink-long);
+}
+.pt-tl-scheduled--short {
+  stroke: var(--pt-ink-short);
+}
+.pt-tl-scheduled-label,
+.pt-tl-scheduled-more {
+  position: absolute;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--an-ink-2);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.pt-tl-scheduled-more {
+  right: 4px;
+  bottom: 1px;
+}
+/* Emission band (frozen 3.7): a stated yearly rate from its step to the next step or an open end. */
+.pt-tl-emission {
+  position: absolute;
+  bottom: 2px;
+  height: 12px;
+  background: color-mix(in srgb, var(--an-ink-2) 14%, transparent);
+  border-left: 1.5px solid var(--an-ink-2);
+  pointer-events: none;
+}
+.pt-tl-emission .pt-tl-open-end {
+  color: var(--an-ink-2);
+}
+.pt-tl-emission__label {
+  position: absolute;
+  left: 4px;
+  top: -1px;
+  font-size: 10px;
+  line-height: 12px;
+  color: var(--an-ink-2);
+  white-space: nowrap;
 }
 .pt-tl-today-label {
   position: absolute;

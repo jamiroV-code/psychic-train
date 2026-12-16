@@ -131,6 +131,8 @@ export interface TimelineQuery {
   asof?: string | null;
   /** `tl_scope` (frozen 7.1): sent only with both legs; `all` is left out. */
   scope?: TimelineScope;
+  /** `tl_news` (frozen 7.1, TT-41): `all` draws news for every coin; `legs` (the default) is left out. */
+  news?: NewsScope;
 }
 
 // --- Timetable v2 (frozen 7.1, 7.2; mirror of the Slice 1a models) ------------------------------------------------

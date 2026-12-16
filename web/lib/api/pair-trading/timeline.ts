@@ -19,6 +19,7 @@ function queryParams(q: TimelineQuery): URLSearchParams {
   }
   if (q.narr?.length) params.set("narr", q.narr.join(","));
   if (q.scope && q.scope !== "all" && q.long && q.short) params.set("scope", q.scope);
+  if (q.news === "all") params.set("news", "all");
   if (q.asof) params.set("asof", q.asof);
   return params;
 }

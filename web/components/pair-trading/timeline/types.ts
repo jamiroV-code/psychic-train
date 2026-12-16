@@ -4,7 +4,7 @@
 import { formatWhen } from "@/lib/pair-trading/format-value-state";
 import {
   BASIS_BIT, LANE_KINDS, STUB_FLAG, type DatePrecision, type EventKind, type KindCoverage, type LaneHealth, type LaneId,
-  type TimelineEvent, type TimelineRow,
+  type PlannedLine, type TimelineEvent, type TimelineRow,
 } from "@/lib/types/pair-trading/timeline";
 
 export const LANE_LABEL: Readonly<Record<LaneId, string>> = {
@@ -108,6 +108,16 @@ export const BASIS_PHRASE: Readonly<Record<BasisStyle, string>> = {
   solid: "scheduled",
   dashed: "announced",
 };
+
+/** Scheduled lines drawn at once (frozen 3.9, D-C-4); the rest in view read "+N scheduled". */
+export const SCHEDULED_MAX = 8;
+
+/** A scheduled line's label (frozen 3.9): "scheduled · unlock · ARB · 2026-12-16". A date, never a countdown (TT-46). */
+export function scheduledText(p: Pick<PlannedLine, "kind" | "symbol" | "coin_id" | "at" | "prec">): string {
+  const date = p.prec === "month" ? p.at.slice(0, 7)
+    : p.prec === "quarter" ? `${p.at.slice(0, 4)}-Q${Math.floor((Number(p.at.slice(5, 7)) - 1) / 3) + 1}` : p.at.slice(0, 10);
+  return `scheduled · ${p.kind === "unlock" ? "unlock" : "vote ends"} · ${p.symbol ?? p.coin_id} · ${date}`;
+}
 
 /** A running incident (frozen 3.5): its end is not known yet; it is drawn to the range end with an arrow. */
 export const isOpenEnd = (ev: Pick<TimetableEvent, "flags">) => (ev.flags & STUB_FLAG.open_end) !== 0;
