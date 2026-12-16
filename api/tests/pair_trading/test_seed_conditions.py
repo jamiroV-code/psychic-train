@@ -3,7 +3,7 @@ names a designed state that is removed, and off Windows the CoinGecko copies are
 from __future__ import annotations
 
 import copy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -86,6 +86,26 @@ def test_check_names_a_removed_state(seeded_facts, path, value, name):
         node = node[k]
     node[path[-1]] = value
     assert conditions_seed.check(f) == [name]
+
+
+class _NextHour(datetime):
+    """The wall clock one hour later: the chain crossed an hour boundary after the screen seed wrote its bars."""
+    @classmethod
+    def now(cls, tz=None):
+        return datetime.now(tz) + timedelta(hours=1)
+
+
+def test_a_chain_that_crosses_the_hour_still_comes_out_as_designed(tmp_path_factory, monkeypatch):
+    monkeypatch.setattr(pair_seed, "datetime", _NextHour)
+    monkeypatch.setattr(conditions_seed, "datetime", _NextHour)
+    facts, mp = _seed_all(tmp_path_factory, "seed-conditions-next-hour", True)
+    try:
+        assert pair_seed.check(facts["pair"]) == []
+        assert conditions_seed.check(facts["conditions"]) == []
+        assert facts["conditions"]["rewritten_bars"] == 21
+    finally:
+        screen.clear_cache()
+        mp.undo()
 
 
 def test_off_windows_without_dpapi_the_coingecko_copies_are_skipped_and_check_passes(tmp_path_factory):
