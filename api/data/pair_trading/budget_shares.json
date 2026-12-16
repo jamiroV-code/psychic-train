@@ -337,6 +337,28 @@
       "added_by": "narrative-p1b",
       "approval_ref": "process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline_INNOVATE-P1_14-12-26.md P1-3 (owner 2026-12-14 23:21 UTC)",
       "approved_on": "2026-12-14"
+    },
+    "data.binance.vision": {
+      "documented_limit": 60,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 30,
+      "halt": "utc-day",
+      "limit_ref": "https://github.com/binance/binance-public-data (static archive host; self-imposed 60 req/min, share 30 per C-6)",
+      "added_by": "narrative-p1c",
+      "approval_ref": "process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p1c_PLAN_16-12-26.md C-6 (owner 2026-12-16)",
+      "approved_on": "2026-12-16"
+    },
+    "api.llama.fi": {
+      "documented_limit": 60,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 30,
+      "halt": "utc-day",
+      "limit_ref": "https://defillama.com/docs/api (self-imposed 60 req/min, share 30 per C-8)",
+      "added_by": "narrative-p1c",
+      "approval_ref": "process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p1c_PLAN_16-12-26.md C-8 (owner 2026-12-16)",
+      "approved_on": "2026-12-16"
     }
   }
 }
