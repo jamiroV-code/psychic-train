@@ -25,7 +25,7 @@ vi.mock("@/lib/api/pair-trading/universe", () => ({
   fetchUniverse: vi.fn(),
 }));
 vi.mock("@/lib/island-loader", () => ({
-  loadIslands: () => Promise.resolve({
+  loadPairTradingIslands: () => Promise.resolve({
     mountPairTradingScreen: () => Object.assign(() => undefined, { update: () => undefined }),
     mountPairTradingCoMovement: () => Object.assign(() => undefined, { update: () => undefined }),
   }),

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { subscribeCursor, useEpochSync, type CursorHandle } from "@/components/pair-trading/shared/EpochSyncProvider";
-import { loadIslands } from "@/lib/island-loader";
+import { loadPairTradingIslands } from "@/lib/island-loader";
 import { fmtAxisPct, fmtPct, utcTick, type ChartSeries } from "@/lib/pair-trading/screen-lines";
 import { legsAxis, ratioGeometry } from "@/components/pair-trading/pair/ratio-geometry";
 import type { ChartHealth } from "@/lib/types/screener";
@@ -32,7 +32,7 @@ function useIsland(mount: string, props: object) {
     const target = ref.current;
     if (!target) return;
     let disposed = false;
-    loadIslands()
+    loadPairTradingIslands()
       .then((api) => {
         if (!disposed) handle.current = (api as unknown as Islands)[mount](target, latest.current);
       })

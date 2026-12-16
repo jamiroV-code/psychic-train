@@ -306,3 +306,46 @@ test.describe("/pair-trading/pair plot stages in Dusk (UI-62)", () => {
     });
   }
 });
+
+test.describe("Pair Trading's own islands entry (UI-69)", () => {
+  // Every chunk an entry can reach, static and dynamic imports alike, read from the built files.
+  const ISLANDS = path.join(__dirname, "..", "public", "islands");
+  function reach(entry: string): Set<string> {
+    const seen = new Set<string>();
+    const walk = (rel: string) => {
+      if (seen.has(rel)) return;
+      seen.add(rel);
+      const src = fs.readFileSync(path.join(ISLANDS, rel), "utf8");
+      for (const m of src.matchAll(/["'](\.{1,2}\/[^"']+\.m?js)["']/g)) {
+        walk(path.posix.normalize(path.posix.join(path.posix.dirname(rel), m[1])));
+      }
+    };
+    walk(entry);
+    return seen;
+  }
+  const islandRequests = (page: Page) => {
+    const seen: string[] = [];
+    page.on("request", (r) => {
+      const p = new URL(r.url()).pathname;
+      if (p.startsWith("/islands/") && /\.m?js$/.test(p)) seen.push(p.slice("/islands/".length));
+    });
+    return seen;
+  };
+
+  test("another island page loads no Pair Trading chunk; the Pair page loads no spread-chart entry", async ({ page }) => {
+    const other = reach("spread-chart.js");
+    const ptOnly = [...reach("pair-trading.js")].filter((f) => !other.has(f));
+    expect(ptOnly).toContain("pair-trading.js");
+    const screener = islandRequests(page);
+    await page.goto("/screener");
+    await expect(page.getByTestId("coin-panel-BTC")).toBeVisible();
+    await expect.poll(() => screener.includes("spread-chart.js")).toBe(true);
+    expect(screener.filter((f) => ptOnly.includes(f))).toEqual([]);
+
+    const pair = islandRequests(page);
+    await page.goto(url(facts().pairs.two_quote));
+    await expect(page.getByTestId("pt-ratio-chart-host").locator(".pt-ratio").first()).toBeVisible();
+    expect(pair).toContain("pair-trading.js");
+    expect(pair).not.toContain("spread-chart.js");
+  });
+});
