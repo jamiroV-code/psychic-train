@@ -289,3 +289,20 @@ test.describe("/pair-trading/pair workbench canvas (PT-UI-4)", () => {
     await expect(page.getByTestId("pt-spread-stage")).toHaveAttribute("data-board-surface", "comparison");
   });
 });
+
+test.describe("/pair-trading/pair plot stages in Dusk (UI-62)", () => {
+  const DUSK = "rgb(29, 27, 24)";            // --an-bg on a Dusk comparison surface (globals.css)
+
+  for (const mode of ["ratio", "legs", "spread-z"]) {
+    test(`every plot stage of the ${mode} canvas computes to the Dusk plot ground`, async ({ page }) => {
+      await page.goto(`${url(facts().pairs.two_quote)}&pt_canvas=${mode}`);
+      await page.evaluate(() => document.documentElement.setAttribute("data-palette", "dusk"));
+      const stages = page.locator('main .pt-plot-stage');
+      await expect(stages.first()).toBeVisible();
+      for (const el of await stages.all()) {
+        await expect(el).toHaveAttribute("data-board-surface", "comparison");
+        await expect(el).toHaveCSS("background-color", DUSK);
+      }
+    });
+  }
+});

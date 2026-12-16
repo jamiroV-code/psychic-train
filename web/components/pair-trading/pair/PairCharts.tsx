@@ -143,7 +143,8 @@ export function LegsChart({ data, title }: { data: PairResponse; title?: string 
           testId="pt-legs-chart-status"
         />
       </div>
-      <div ref={ref} className="analytic-plot" data-testid="pt-legs-chart" style={{ width: "100%", minHeight: 240 }} />
+      <div ref={ref} className="analytic-plot pt-plot-stage" data-board-surface="comparison" data-testid="pt-legs-chart"
+           style={{ width: "100%", minHeight: 240 }} />
     </div>
   );
 }

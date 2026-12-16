@@ -163,6 +163,16 @@ describe("PairView branches", () => {
     expect(forbiddenIn(container)).toEqual([]);
   });
 
+  it.each(["ratio", "legs"] as const)("every plot stage of the %s canvas is a comparison surface (UI-62)", async (mode) => {
+    nav.query = `long=SOL&short=ETH&pt_canvas=${mode}`;
+    const { container } = renderView();
+    await screen.findByTestId("pt-since-box");
+    const stages = [...container.querySelectorAll(".analytic-plot")];
+    expect(stages.length).toBeGreaterThanOrEqual(2);                              // the mode's chart and the inset
+    for (const s of stages) expect([s.getAttribute("data-testid"), s.getAttribute("data-board-surface")])
+      .toEqual([s.getAttribute("data-testid"), "comparison"]);
+  });
+
   it("a tab click writes pt_ev; Activity and Supply load only when opened", async () => {
     const f = fetchers();
     renderView(f);
