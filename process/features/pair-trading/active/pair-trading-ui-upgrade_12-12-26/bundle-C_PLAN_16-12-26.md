@@ -66,6 +66,6 @@ Full api pytest (both shards' worth locally once), full vitest, `tsc --noEmit`, 
 | Phase | Result | When |
 |---|---|---|
 | PLAN | written by planner | 16-12-26 |
-| Owner accept D-C-1..8 | pending | |
+| Owner accept D-C-1..8 | accepted all eight (card) | 16-12-26 15:36 UTC |
 | EXECUTE | builder | |
 | Review | planner | |
