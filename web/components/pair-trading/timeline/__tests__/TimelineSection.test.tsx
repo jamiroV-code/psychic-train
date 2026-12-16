@@ -113,7 +113,7 @@ describe("Timeline view", () => {
     nav.query = "";
     window.history.replaceState(null, "", "/pair-trading/timeline");
     mount({ data: timelineV2({ families: [{ family: "news", kinds: ["news"], state: "ok", drawn: "none",
-                                            reason: "legs_not_chosen" }] }) });
+                                            reason: "legs_not_chosen", sources: [] }] }) });
     expect(await screen.findByTestId("pt-tl-news-note")).toHaveTextContent("News is drawn for the chosen legs only");
   });
 

@@ -220,6 +220,7 @@ class TimelineFamily(BaseModel):
     state: ValueState
     drawn: Literal["all", "legs", "none"]
     reason: str | None = None          # one PAIR_TRADING_CLOSED_CODES code: `legs_not_chosen` for news without legs
+    sources: list[str]                 # the family's sources whose states make `state`
 
 
 class EmissionSegment(BaseModel):

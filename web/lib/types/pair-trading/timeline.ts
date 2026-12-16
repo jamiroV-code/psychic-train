@@ -190,6 +190,7 @@ export interface TimelineFamily {
   state: ValueState;
   drawn: "all" | "legs" | "none";
   reason: string | null;
+  sources: string[];                 // the family's sources whose states make `state`
 }
 
 /** A stated emission rate of a `step-change` unlock (frozen 3.7, TT-43): from its step to the next, or an open end.

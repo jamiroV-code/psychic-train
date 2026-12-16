@@ -176,20 +176,22 @@ def planned(snap: IndexSnapshot, p: ViewParams, sc: Scope, now: datetime) -> lis
 
 
 def families(p: ViewParams, sc: Scope, srcs: list[dict]) -> list[dict]:
-    """`families` (frozen 7.1): per family with a kind asked for, the best state among its sources and which coins
-    it is drawn for. News without legs under `news=legs` is drawn for none, reason `legs_not_chosen` (TT-41)."""
+    """`families` (frozen 7.1): per family with a kind asked for, the best state among its sources (named in
+    `sources`, so a source's state change is attributable, AC-20) and which coins it is drawn for. News without legs
+    under `news=legs` is drawn for none, reason `legs_not_chosen` (TT-41)."""
     states = {r["source_id"]: v1.SOURCE_STATE.get(r["state"], "source-unavailable") for r in srcs}
     out = []
     for fam, kinds in FAMILY_KINDS.items():
         asked = [k for k in kinds if k in p.kinds]
         if not asked:
             continue
-        got = [states[s] for s in _FAMILY_SOURCES[fam] if s in states]
+        named = [s for s in _FAMILY_SOURCES[fam] if s in states]
+        got = [states[s] for s in named]
         state = min(got, key=_STATE_RANK.index) if got else "source-not-approved"
         drawn, reason = "all", None
         if fam == "news" and p.news == "legs":
             drawn, reason = ("legs", None) if sc.legs else ("none", "legs_not_chosen")
-        out.append({"family": fam, "kinds": asked, "state": state, "drawn": drawn, "reason": reason})
+        out.append({"family": fam, "kinds": asked, "state": state, "drawn": drawn, "reason": reason, "sources": named})
     return out
 
 
