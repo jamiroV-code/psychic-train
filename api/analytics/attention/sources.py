@@ -63,6 +63,7 @@ LABELS = {
     "dex_activity": "DEX activity (DexScreener)",
     "telegram_channels": "Telegram channels (public preview)",
     "news_gov": "News, newsletters, forums and Hacker News",
+    "dex_volume_ctx": "DefiLlama DEX volume (context)",
 }
 COVERAGE_ONLY_LABEL = "CoinGecko volume (coverage only)"   # T204: the fallback no longer votes
 
@@ -838,6 +839,7 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
     out.append(_p1a_helper_row("dex_activity", "attention_dex_activity", ("dex_activity",), eligible, today))
     out.append(_p1a_helper_row("telegram_channels", "attention_telegram_channels", ("telegram_channels",), eligible, today))
     out.append(_p1a_helper_row("news_gov", "attention_news_gov", ("news_gov",), eligible, today))
+    out.append(_p1a_helper_row("dex_volume_ctx", "attention_dex_volume_ctx", ("dex_volume_ctx",), eligible, today))
 
     weighted = [r for r in out if r.kind == "weighted" and (r.weight or 0) > 0]
     live = [r for r in weighted if r.state == "ok"]

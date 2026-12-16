@@ -31,6 +31,7 @@ SOURCE_REQUIRED_ROWS: dict[str, tuple[str, ...]] = {
     "attention_dex_activity": ("dexscreener-pairs",),
     "attention_telegram_channels": ("telegram-preview",),
     "attention_news_gov": ("news-feeds", "discourse-forums", "hn-algolia"),
+    "attention_dex_volume_ctx": ("defillama-dex-volume",),
 }
 
 

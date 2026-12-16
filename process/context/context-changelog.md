@@ -13,6 +13,11 @@ Read this file only when you need the history of a decision, a past finding, or 
 
 ---
 
+## 2026-12-16 — Zero-cost narrative pipeline P1c (branch claude/narrative-p1c)
+
+- Added one-time owner-run Binance Vision OI archive backfill (`oi_archive_parse.py` pure parser importing only `binance_bulk.read_archive`/`parse_metrics_csv`, `oi_archive.py`, `api/scripts/backfill_oi_archive.py`) filling `perp_oi_binance` strictly before each coin's first live point with `backfilled=True` (`registry.clean_rows` excludes them).
+- Added DefiLlama DEX volume context collector (`defillama_dex.py`), `StoreSpec("dex_volume_ctx", evidence_required=True)`, disabled `DatasetSpec("attention_dex_volume_ctx")` gated via `social_gate.py`, wired into `api/data/spot_volume_refresh.py` next to `defillama` fees (Option B planner correction to step 8; `refresh_attention.py` untouched), plus 1 helper row in `api/analytics/attention/sources.py`, pending `sources.json` rows (`binance-vision-archive`, `defillama-dex-volume`), and `budget_shares.json` rows (`data.binance.vision`, `api.llama.fi`).
+
 ## 2026-12-15 — Zero-cost narrative pipeline P1b (branch claude/narrative-p1b-voices, PR #303)
 
 - Added keyless voice-source collectors (`telegram_channels` for public `t.me/s/<channel>` previews; `news_gov` for RSS/Atom feeds, Discourse forums, and Hacker News Algolia) using stdlib-only parsers (`html.parser`, `xml.parsers.expat`), syndication dedupe (`voice_day.py`), and completeness/forward-tally tracking (`voice_commit.py`).

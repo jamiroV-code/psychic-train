@@ -27,7 +27,8 @@ from typing import Callable
 import httpx
 
 from api.data import cache, refresh_worker
-from api.data.attention import defillama, spot_volume, store, venue_classifier, venue_client, venue_status
+from api.data.attention import defillama, defillama_dex, spot_volume, store, venue_classifier, venue_client, venue_status
+from api.scripts import social_gate
 
 logger = logging.getLogger(__name__)
 
@@ -181,6 +182,22 @@ def refresh_once(symbols: list[str], *, today: date, client: httpx.Client, sleep
                     consecutive_transient = 0
         if facts_dirty:
             _write_facts(venue, today_iso, facts)
+        if venue == "defillama" and not stop.is_set():
+            dex_enabled, _ = social_gate.source_enabled(defillama_dex.SYSTEM_ID)
+            if dex_enabled:
+                try:
+                    dex_res = defillama_dex.collect_for_symbols(
+                        symbols, client=client, today=today, sleep=sleep, pace_seconds=pace,
+                    )
+                    out[defillama_dex.STORE_NAME] = {
+                        "written": dex_res.written,
+                        "ok": dex_res.coins,
+                        "skipped": dex_res.skipped,
+                        "fact": 0,
+                        "failed": dex_res.errors,
+                    }
+                except Exception as exc:  # noqa: BLE001 - DEX volume context never breaks fees
+                    logger.warning("defillama dex volume pass failed: %s", type(exc).__name__)
     return out
 
 
