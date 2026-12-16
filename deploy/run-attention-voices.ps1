@@ -43,7 +43,6 @@ $steps = @(
         Fatal     = $false
         System    = 'attention_telegram_channels'
         KeySource = ''
-        BudgetS   = 600
         Args      = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'telegram_channels')
     },
     @{
@@ -51,7 +50,6 @@ $steps = @(
         Fatal     = $false
         System    = 'attention_news_gov'
         KeySource = ''
-        BudgetS   = 600
         Args      = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'news_gov')
     },
     @{
@@ -59,7 +57,6 @@ $steps = @(
         Fatal     = $false
         System    = 'attention_github_dev'
         KeySource = 'github'
-        BudgetS   = 300
         Args      = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'github_dev')
     },
     @{
@@ -67,7 +64,6 @@ $steps = @(
         Fatal     = $false
         System    = 'attention_youtube_channels'
         KeySource = 'youtube'
-        BudgetS   = 300
         Args      = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'youtube_channels')
     },
     @{
@@ -75,7 +71,6 @@ $steps = @(
         Fatal     = $false
         System    = 'attention_farcaster'
         KeySource = 'neynar'
-        BudgetS   = 180
         Args      = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'farcaster')
     },
     @{
@@ -83,7 +78,6 @@ $steps = @(
         Fatal     = $false
         System    = 'attention_tiktok_rotated'
         KeySource = 'monid'
-        BudgetS   = 600
         Args      = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'tiktok_rotated')
     }
 )

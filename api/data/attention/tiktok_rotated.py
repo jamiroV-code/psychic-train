@@ -19,6 +19,7 @@ from api.data.attention import (
     monid_parse,
     reddit_items,
     source_halt,
+    store,
     web_evidence,
 )
 from api.data.pair_trading import budget, sources as pt_sources
@@ -83,10 +84,15 @@ def run(
 
     written = 0
     coins_written = 0
+    skipped = 0
     errors = 0
     for sym in slot:
         if clk() >= deadline:
             break
+        existing = store.read_points(STORE_NAME, sym)
+        if existing and any(d == yesterday for d, _ in existing):
+            skipped += 1
+            continue
         grant = budget.acquire(BUDGET_HOST, 1, caller="tiktok_rotated", timeout_s=5.0, clock=clk, sleep=sleep)
         if isinstance(grant, budget.Refused):
             return f"halted budget written={written} errors={errors}"
@@ -140,4 +146,4 @@ def run(
         if w > 0:
             coins_written += 1
 
-    return f"ok slot={len(slot)} coins={coins_written} written={written} errors={errors}"
+    return f"ok slot={len(slot)} coins={coins_written} written={written} skipped={skipped} errors={errors}"

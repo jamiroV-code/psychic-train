@@ -25,11 +25,12 @@ def _no_network(monkeypatch):
 def test_step9_monid_parse_shape_check_and_deterministic_rotation():
     from api.data.attention import monid_parse
 
-    # Deterministic rotation over 150 coins -> 2-day cycle, <= 100/day, disjoint cover.
-    syms = [f"COIN{i:03d}" for i in range(150)]
+    # S-2: MAX_CALLS_PER_DAY=45 so N=90 gives a 2-day cycle and every coin lands in exactly one slot.
+    assert monid_parse.MAX_CALLS_PER_DAY == 45
+    syms = [f"COIN{i:03d}" for i in range(90)]
     d1 = monid_parse.slot_symbols(syms, date(2026, 12, 16))
     d2 = monid_parse.slot_symbols(syms, date(2026, 12, 17))
-    assert len(d1) <= 100 and len(d2) <= 100
+    assert len(d1) == 45 and len(d2) == 45
     assert set(d1).isdisjoint(set(d2))
     assert set(d1) | set(d2) == set(syms)
 
@@ -144,3 +145,29 @@ def test_step10_monid_401_and_429_and_missing_key(isolated_cache, tmp_path, monk
         line = tiktok_rotated.run(["BTC"], client, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"BTC": 1})
     assert "halted" in line
     assert source_halt.is_halted(tiktok_rotated.HALT_SOURCE, NOW)[0] is True
+
+
+def test_s3_second_run_same_day_makes_zero_requests_for_already_written_coins(
+    isolated_cache, tmp_path, monkeypatch
+):
+    from api.data.attention import tiktok_rotated
+
+    monkeypatch.setenv("NARRATIVE_MONID_KEY", "fake-monid-key-s3")
+    approve_rows(tmp_path, monkeypatch, ["monid"])
+    ts_in = int((NOW - timedelta(hours=2)).timestamp())
+    seen: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(str(req.url))
+        return httpx.Response(200, json={"items": [{"creator_id": "cr_s3", "create_time": ts_in}]})
+
+    clock = FakeClock(NOW.timestamp())
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        l1 = tiktok_rotated.run(["BTC"], client, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"BTC": 1})
+        assert "written=1" in l1
+        assert len(seen) == 1
+        # Second pass on the same day (04:30 UTC) makes zero requests.
+        seen.clear()
+        l2 = tiktok_rotated.run(["BTC"], client, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"BTC": 1})
+        assert "skipped=1" in l2
+        assert seen == []

@@ -109,3 +109,12 @@ def test_p2_panel_helper_rows_off_by_default(isolated_cache, tmp_path, monkeypat
         assert row.kind == "helper"
         assert row.weight is None
         assert row.state == "off"
+
+
+def test_s4_utf8_bom_system_toggles_enables_switch(tmp_path, monkeypatch):
+    approve_rows(tmp_path, monkeypatch, ["github-graphql"])
+    toggles = tmp_path / "system_toggles.json"
+    # PowerShell 5 Set-Content -Encoding UTF8 writes a UTF-8 BOM prefix.
+    toggles.write_bytes(b"\xef\xbb\xbf" + json.dumps({"attention_github_dev": True}).encode("utf-8"))
+    enabled, _ = social_gate.source_enabled("attention_github_dev", toggles_path=toggles)
+    assert enabled is True

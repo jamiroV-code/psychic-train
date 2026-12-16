@@ -162,29 +162,31 @@ def run(
 
     written = 0
     coins_written = 0
-    for sym in uniq:
-        voices = sorted(coin_voices[sym])
-        val = float(len(voices))
-        if val <= 0:
-            continue
-        extra = {
-            "voices": len(voices),
-            "listed": listed_n,
-            "reached": reached,
-            "voice_sketch": voices[:16],
-        }
-        w = web_evidence.commit_points(
-            STORE_NAME,
-            sym,
-            [(yesterday, val, False, PROVIDER, extra)],
-            now=now_utc,
-            method=METHOD,
-            positive=True,
-        )
-        written += w
-        if w > 0:
-            coins_written += 1
+    if cov_ok and canary_ok:
+        for sym in uniq:
+            voices = sorted(coin_voices[sym])
+            val = float(len(voices))
+            if val <= 0:
+                continue
+            extra = {
+                "voices": len(voices),
+                "listed": listed_n,
+                "reached": reached,
+                "voice_sketch": voices[:16],
+            }
+            w = web_evidence.commit_points(
+                STORE_NAME,
+                sym,
+                [(yesterday, val, False, PROVIDER, extra)],
+                now=now_utc,
+                method=METHOD,
+                positive=True,
+            )
+            written += w
+            if w > 0:
+                coins_written += 1
 
+    reason = "ok" if (cov_ok and canary_ok) else ("coverage" if not cov_ok else "canary")
     voice_commit.write_completeness(
         STORE_NAME,
         yesterday,
@@ -196,8 +198,8 @@ def run(
             "states": {},
             "moved_to": {},
             "canary": {"ok": canary_ok, "reached": canary_reached, "total": canary_total},
-            "reason": "ok" if (cov_ok and canary_ok) else "coverage",
-            "day_written": written > 0,
+            "reason": reason,
+            "day_written": bool(cov_ok and canary_ok and written > 0),
             "late": False,
             "retry": False,
         },

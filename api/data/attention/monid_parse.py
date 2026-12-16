@@ -9,7 +9,7 @@ import math
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta, timezone
 
-MAX_CALLS_PER_DAY = 100
+MAX_CALLS_PER_DAY = 45
 WINDOW_SECONDS = 86400
 
 

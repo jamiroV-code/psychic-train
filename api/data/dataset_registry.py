@@ -750,7 +750,7 @@ def _read_toggles_file(path: Path) -> dict[str, tuple[bool, str | None]]:
     if not path.is_file():
         return {}
     try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
+        doc = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:
         logger.warning("ignoring unreadable system_toggles.json: %s", type(exc).__name__)
         return {}

@@ -193,6 +193,12 @@ def test_partial_pages_refuse_writing_that_coin(isolated_cache, tmp_path, monkey
     monkeypatch.setenv("NARRATIVE_GITHUB_TOKEN", "fake-gh-tok-0004")
     approve_rows(tmp_path, monkeypatch, ["github-graphql"])
     _seed_repos(isolated_cache, tmp_path, monkeypatch, {"ETH": ["ethereum/go-ethereum"]})
+    # Seed an earlier day so this exercises steady-state MAX_PAGES=3.
+    prior_day = date(2026, 12, 10)
+    web_evidence.commit_point(
+        "github_dev_ev", "ETH", prior_day, 5.0,
+        now=NOW, method="github-graphql-28d", backfilled=False, provider="github", positive=True,
+    )
     calls = 0
 
     def handler(req: httpx.Request) -> httpx.Response:
@@ -217,4 +223,61 @@ def test_partial_pages_refuse_writing_that_coin(isolated_cache, tmp_path, monkey
         github_dev.run(["ETH"], client, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"ETH": 1})
 
     assert calls == github_dev.MAX_PAGES
-    assert store.read_points("github_dev_ev", "ETH") == []
+    assert dict(store.read_points("github_dev_ev", "ETH")) == {prior_day: 5.0}
+
+
+def test_s1_busy_first_run_repo_falls_back_to_28d_and_writes_yesterday_only(
+    isolated_cache, tmp_path, monkeypatch
+):
+    from api.data.attention import github_dev
+
+    monkeypatch.setenv("NARRATIVE_GITHUB_TOKEN", "fake-gh-tok-s1")
+    approve_rows(tmp_path, monkeypatch, ["github-graphql"])
+    _seed_repos(isolated_cache, tmp_path, monkeypatch, {"ETH": ["ethereum/go-ethereum"]})
+    assert github_dev.FIRST_RUN_MAX_PAGES == 10
+    # Simulate a busy repo whose 54-day backfill needs > FIRST_RUN_MAX_PAGES pages,
+    # but whose plain 28-day window finishes in 4 pages.
+    monkeypatch.setattr(github_dev, "FIRST_RUN_MAX_PAGES", 3)
+    plain_since = (YESTERDAY - timedelta(days=27)).isoformat()
+    fb_pages = 0
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        nonlocal fb_pages
+        q = json.loads(req.content.decode("utf-8"))["query"]
+        if f'since: "{plain_since}' in q:
+            fb_pages += 1
+            return httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "rateLimit": {"cost": 1, "remaining": 4980, "resetAt": "2026-12-16T02:00:00Z"},
+                        "r0": _repo_node(
+                            [("2026-12-15T12:00:00Z", f"fbdev{fb_pages}")],
+                            has_next=(fb_pages < 2),
+                            cursor=f"fb{fb_pages}" if fb_pages < 2 else None,
+                        ),
+                    }
+                },
+            )
+        # 54-day backfill pass always has more pages (incomplete).
+        return httpx.Response(
+            200,
+            json={
+                "data": {
+                    "rateLimit": {"cost": 1, "remaining": 4990, "resetAt": "2026-12-16T02:00:00Z"},
+                    "r0": _repo_node([("2026-12-15T12:00:00Z", "bfdev")], has_next=True, cursor="bf-next"),
+                }
+            },
+        )
+
+    clock = FakeClock(NOW.timestamp())
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        line = github_dev.run(["ETH"], client, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"ETH": 1})
+
+    assert "ok" in line
+    pts = dict(store.read_points("github_dev_ev", "ETH"))
+    assert list(pts.keys()) == [YESTERDAY]
+    assert pts[YESTERDAY] == 2.0
+    rows = web_evidence.read_rows("github_dev_ev", "ETH")
+    assert set(rows) == {YESTERDAY}
+    assert rows[YESTERDAY].backfilled is False

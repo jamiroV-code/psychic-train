@@ -375,3 +375,98 @@ def test_coin_with_no_live_point_leaves_yesterday_for_live_collector(
     rows_after_live = web_evidence.read_rows("perp_oi_binance", "BTC")
     assert rows_after_live[yesterday].backfilled is False
     assert set(registry.clean_rows("perp_oi_binance", "BTC")) == {yesterday}
+
+
+def test_s5_35_planned_requests_wait_once_with_zero_budget_refusals(
+    isolated_cache, tmp_path, monkeypatch
+):
+    from api.data.attention import oi_archive
+
+    approve_rows(tmp_path, monkeypatch, ["binance-vision-archive"])
+    today = date(2026, 12, 16)
+    # 5 coins x 7 daily files (2026-12-08..2026-12-14) = 35 planned requests (> 30/min share).
+    syms = ["AAA", "BBB", "CCC", "DDD", "EEE"]
+    seen: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(str(req.url))
+        return httpx.Response(404)
+
+    clock = FakeClock(datetime(2026, 12, 16, 1, 0, tzinfo=timezone.utc).timestamp())
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        res = oi_archive.backfill(
+            syms,
+            today=today,
+            now=clock.utc(),
+            days=8,
+            client=client,
+            universe_counts={s: 1 for s in syms},
+            listed_markets=[f"{s}USDT" for s in syms],
+            clock=clock,
+            sleep=clock.sleep,
+        )
+
+    assert res.stopped == "none"
+    assert len(seen) == 35
+    assert len(clock.slept) >= 1
+
+
+def test_s5_rerun_after_full_fill_and_known_404_makes_zero_requests(
+    isolated_cache, tmp_path, monkeypatch
+):
+    from api.data.attention import oi_archive
+
+    approve_rows(tmp_path, monkeypatch, ["binance-vision-archive"])
+    today = date(2026, 12, 5)
+    seen: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        url = str(req.url)
+        seen.append(url)
+        if "2026-12-01" in url:
+            return httpx.Response(
+                200,
+                content=_metrics_zip("BTCUSDT-metrics-2026-12-01.csv", "BTCUSDT", [date(2026, 12, 1)]),
+            )
+        if "2026-12-02" in url:
+            return httpx.Response(
+                200,
+                content=_metrics_zip("BTCUSDT-metrics-2026-12-02.csv", "BTCUSDT", [date(2026, 12, 2)]),
+            )
+        # 2026-12-03 returns 404 -> recorded as known-404.
+        return httpx.Response(404)
+
+    clock = FakeClock(datetime(2026, 12, 5, 1, 0, tzinfo=timezone.utc).timestamp())
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        r1 = oi_archive.backfill(
+            ["BTC"],
+            today=today,
+            now=clock.utc(),
+            days=4,
+            client=client,
+            universe_counts={"BTC": 1},
+            listed_markets=["BTCUSDT"],
+            clock=clock,
+            sleep=clock.sleep,
+        )
+    assert r1.stopped == "none"
+    assert r1.total_written == 2
+    assert len(seen) == 3  # 12-01, 12-02 (written) and 12-03 (404)
+
+    # Re-run makes ZERO requests: 12-01 and 12-02 are already stored, 12-03 is known-404.
+    seen.clear()
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        r2 = oi_archive.backfill(
+            ["BTC"],
+            today=today,
+            now=clock.utc(),
+            days=4,
+            client=client,
+            universe_counts={"BTC": 1},
+            listed_markets=["BTCUSDT"],
+            clock=clock,
+            sleep=clock.sleep,
+        )
+    assert r2.stopped == "none"
+    assert r2.total_planned == 0
+    assert seen == []

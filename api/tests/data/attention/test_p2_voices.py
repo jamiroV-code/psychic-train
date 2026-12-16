@@ -195,10 +195,18 @@ def test_step8_youtube_happy_path_no_search_list_and_quota_cap(isolated_cache, t
     assert "ok" in line
     assert "fake-yt-key-0001" not in line
     assert not any("search" in u for u in seen)
+    assert not any("key=" in u for u in seen)
     pts = dict(store.read_points("youtube_channels", "BTC"))
     assert pts[YESTERDAY] > 0
     rows = web_evidence.read_rows("youtube_channels", "BTC")
     assert rows[YESTERDAY].backfilled is False
+    # N-3: second run reuses cached uploads_playlist_id and skips /channels.
+    seen_second: list[str] = []
+    with httpx.Client(transport=httpx.MockTransport(lambda r: (seen_second.append(str(r.url)), handler(r))[1])) as client:
+        youtube_channels.run(
+            ["BTC"], client, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"BTC": 1},
+        )
+    assert not any("/channels" in u for u in seen_second)
 
 
 @pytest.mark.parametrize("code", [402, 403], ids=["http-402", "http-403"])
@@ -276,3 +284,67 @@ def test_step8_youtube_and_farcaster_missing_key_or_below_bar_make_zero_requests
         assert "skipped list-below-bar" in youtube_channels.run(["BTC"], client, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"BTC": 1})
         assert "skipped list-below-bar" in farcaster.run(["BTC"], client, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"BTC": 1})
     assert seen == []
+
+
+@pytest.mark.parametrize("mode", ["below-90", "canary-missed"], ids=["below-90", "canary-missed"])
+def test_b1_youtube_writes_zero_points_below_90_or_canary_missed(isolated_cache, tmp_path, monkeypatch, mode):
+    from api.data.attention import voice_commit, youtube_channels
+
+    monkeypatch.setenv("NARRATIVE_YOUTUBE_KEY", "fake-yt-key-b1")
+    approve_rows(tmp_path, monkeypatch, ["youtube-data-api"])
+    _seed_overlay(tmp_path, monkeypatch, ov.YOUTUBE_CHANNELS, _yt_entries(20))
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        url = str(req.url)
+        if "/channels" in url:
+            return httpx.Response(200, json={"items": [{"contentDetails": {"relatedPlaylists": {"uploads": "UUchannel000000000000"}}}]})
+        if "/playlistItems" in url:
+            if mode == "below-90" and any(f"UUchannel{i:012d}" in url for i in range(15, 20)):
+                return httpx.Response(500)
+            if mode == "canary-missed" and ("UUchannel000000000000" in url or "UUchannel000000000001" in url):
+                return httpx.Response(500)
+            return httpx.Response(200, json={"items": [{"contentDetails": {"videoId": "vid-btc", "videoPublishedAt": "2026-12-15T14:00:00Z"}}]})
+        if "/videos" in url:
+            return httpx.Response(200, json={"items": [{"id": "vid-btc", "snippet": {"title": "$BTC", "description": "$BTC", "publishedAt": "2026-12-15T14:00:00Z"}}]})
+        return httpx.Response(404)
+
+    clock = FakeClock(NOW.timestamp())
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        youtube_channels.run(["BTC"], client, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"BTC": 1})
+
+    assert store.read_points("youtube_channels", "BTC") == []
+    comp = voice_commit.read_completeness("youtube_channels", YESTERDAY)
+    assert comp is not None
+    assert comp["day_written"] is False
+
+
+@pytest.mark.parametrize("mode", ["below-90", "canary-missed"], ids=["below-90", "canary-missed"])
+def test_b1_farcaster_writes_zero_points_below_90_or_canary_missed(isolated_cache, tmp_path, monkeypatch, mode):
+    from api.data.attention import farcaster, voice_commit
+
+    monkeypatch.setenv("NARRATIVE_NEYNAR_KEY", "fake-neynar-b1")
+    approve_rows(tmp_path, monkeypatch, ["neynar"])
+    _seed_overlay(tmp_path, monkeypatch, ov.FARCASTER_CHANNELS, _fc_entries(10))
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        url = str(req.url)
+        if mode == "below-90" and ("fc-chan-8" in url or "fc-chan-9" in url):
+            return httpx.Response(500)
+        if mode == "canary-missed" and ("fc-chan-0" in url or "fc-chan-1" in url):
+            return httpx.Response(500)
+        return httpx.Response(
+            200,
+            json={
+                "casts": [{"timestamp": "2026-12-15T11:00:00Z", "author": {"fid": 1001}, "text": "$ETH"}],
+                "next": {"cursor": None},
+            },
+        )
+
+    clock = FakeClock(NOW.timestamp())
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        farcaster.run(["ETH"], client, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"ETH": 1})
+
+    assert store.read_points("farcaster", "ETH") == []
+    comp = voice_commit.read_completeness("farcaster", YESTERDAY)
+    assert comp is not None
+    assert comp["day_written"] is False

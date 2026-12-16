@@ -33,6 +33,7 @@ PROVIDER = "github"
 GRAPHQL_URL = "https://api.github.com/graphql"
 USER_AGENT = "my-site-github-dev/1.0 (+https://github.com/jamiroV-code/psychic-train)"
 MAX_PAGES = 3
+FIRST_RUN_MAX_PAGES = 10
 TIME_BUDGET_S = 300.0
 REQUEST_TIMEOUT_S = 20.0
 BACKFILL_DAYS = 27
@@ -68,6 +69,99 @@ def _is_rate_limit_403(resp: httpx.Response) -> bool:
     except ValueError:
         msg = ""
     return "rate limit" in msg or "abuse" in msg
+
+
+def _fetch_repos(
+    repos: list[tuple[str, str]],
+    *,
+    since_day: date,
+    until_day: date,
+    max_pages: int,
+    client: httpx.Client,
+    tok: str,
+    clk: Callable[[], float],
+    sleep: Callable[[float], None],
+    deadline: float,
+    now_utc: datetime,
+) -> tuple[dict[tuple[str, str], dict[date, set[str]]], set[tuple[str, str]], str | None]:
+    repo_authors: dict[tuple[str, str], dict[date, set[str]]] = {r: {} for r in repos}
+    repo_incomplete: set[tuple[str, str]] = set()
+    pending: dict[tuple[str, str], str | None] = {r: None for r in repos}
+
+    for _page_num in range(max_pages):
+        if not pending:
+            break
+        batch_list = list(pending.items())
+        next_pending: dict[tuple[str, str], str | None] = {}
+        for i in range(0, len(batch_list), gh_parse.REPOS_PER_QUERY):
+            if clk() >= deadline:
+                for pair, _ in batch_list[i:]:
+                    repo_incomplete.add(pair)
+                break
+            chunk = batch_list[i : i + gh_parse.REPOS_PER_QUERY]
+            grant = budget.acquire(BUDGET_HOST, 1, caller="github_dev", timeout_s=5.0, clock=clk, sleep=sleep)
+            if isinstance(grant, budget.Refused):
+                return repo_authors, repo_incomplete, "halted budget"
+
+            query = gh_parse.build_batch_query(
+                [(o, n, cur) for (o, n), cur in chunk],
+                since_day=since_day,
+                until_day=until_day,
+            )
+            try:
+                resp = client.post(
+                    GRAPHQL_URL,
+                    json={"query": query},
+                    headers={
+                        "User-Agent": USER_AGENT,
+                        "Authorization": f"bearer {tok}",
+                    },
+                    timeout=REQUEST_TIMEOUT_S,
+                )
+            except httpx.HTTPError:
+                for pair, _ in chunk:
+                    repo_incomplete.add(pair)
+                continue
+
+            budget.report(BUDGET_HOST, used_weight_header=None, status=resp.status_code, clock=clk)
+            if resp.status_code == 401:
+                return repo_authors, repo_incomplete, "skipped key"
+            if resp.status_code in (418, 429) or (resp.status_code == 403 and _is_rate_limit_403(resp)):
+                reason = f"http-{resp.status_code}"
+                source_halt.halt(HALT_SOURCE, now_utc, reason=reason)
+                return repo_authors, repo_incomplete, f"halted {reason}"
+            if resp.status_code != 200:
+                for pair, _ in chunk:
+                    repo_incomplete.add(pair)
+                continue
+
+            try:
+                payload = resp.json()
+            except ValueError:
+                for pair, _ in chunk:
+                    repo_incomplete.add(pair)
+                continue
+
+            pages, rl, rl_err = gh_parse.parse_batch_response(payload, len(chunk))
+            if rl_err or (rl is not None and rl.remaining <= 10):
+                source_halt.halt(HALT_SOURCE, now_utc, reason="rate-limit")
+                return repo_authors, repo_incomplete, "halted rate-limit"
+
+            for (pair, _), page in zip(chunk, pages):
+                if page.skipped:
+                    continue
+                dest = repo_authors[pair]
+                for cday, logins in page.authors_by_day.items():
+                    dest.setdefault(cday, set()).update(logins)
+                if page.has_next_page and page.end_cursor:
+                    next_pending[pair] = page.end_cursor
+                elif page.has_next_page:
+                    repo_incomplete.add(pair)
+        pending = next_pending
+
+    for pair in pending:
+        repo_incomplete.add(pair)
+    return repo_authors, repo_incomplete, None
 
 
 def run(
@@ -118,7 +212,8 @@ def run(
 
     # Determine the earliest day needed across all eligible coins (first-run coins need 27+27 days).
     any_first = any(fr for _, _, fr in eligible)
-    since_day = yesterday - timedelta(days=(BACKFILL_DAYS + gh_parse.WINDOW_DAYS - 1) if any_first else (gh_parse.WINDOW_DAYS - 1))
+    plain_since = yesterday - timedelta(days=gh_parse.WINDOW_DAYS - 1)
+    since_day = yesterday - timedelta(days=BACKFILL_DAYS + gh_parse.WINDOW_DAYS - 1) if any_first else plain_since
 
     # Collect unique repos across eligible coins.
     all_repos: list[tuple[str, str]] = []
@@ -129,102 +224,79 @@ def run(
                 seen_repos.add(pair)
                 all_repos.append(pair)
 
-    repo_authors: dict[tuple[str, str], dict[date, set[str]]] = {r: {} for r in all_repos}
-    repo_incomplete: set[tuple[str, str]] = set()
-    pending: dict[tuple[str, str], str | None] = {r: None for r in all_repos}
     deadline = clk() + TIME_BUDGET_S
+    max_pages = FIRST_RUN_MAX_PAGES if any_first else MAX_PAGES
+    repo_authors, repo_incomplete, stop_msg = _fetch_repos(
+        all_repos,
+        since_day=since_day,
+        until_day=yesterday,
+        max_pages=max_pages,
+        client=client,
+        tok=tok,
+        clk=clk,
+        sleep=sleep,
+        deadline=deadline,
+        now_utc=now_utc,
+    )
+    if stop_msg:
+        return stop_msg
 
-    for _page_num in range(MAX_PAGES):
-        if not pending:
-            break
-        batch_list = list(pending.items())
-        next_pending: dict[tuple[str, str], str | None] = {}
-        for i in range(0, len(batch_list), gh_parse.REPOS_PER_QUERY):
-            if clk() >= deadline:
-                for pair, _ in batch_list[i:]:
-                    repo_incomplete.add(pair)
-                break
-            chunk = batch_list[i : i + gh_parse.REPOS_PER_QUERY]
-            grant = budget.acquire(BUDGET_HOST, 1, caller="github_dev", timeout_s=5.0, clock=clk, sleep=sleep)
-            if isinstance(grant, budget.Refused):
-                return "halted budget"
-
-            query = gh_parse.build_batch_query(
-                [(o, n, cur) for (o, n), cur in chunk],
-                since_day=since_day,
+    # S-1 fallback: retry incomplete first-run coins on the plain 28-day window (no backfill).
+    fallback_authors: dict[tuple[str, str], dict[date, set[str]]] = {}
+    fallback_incomplete: set[tuple[str, str]] = set()
+    fallback_syms: set[str] = set()
+    if any_first:
+        fb_repos: list[tuple[str, str]] = []
+        fb_seen: set[tuple[str, str]] = set()
+        for sym, repos, first_run in eligible:
+            if first_run and any(pair in repo_incomplete for pair in repos):
+                fallback_syms.add(sym)
+                for pair in repos:
+                    if pair not in fb_seen:
+                        fb_seen.add(pair)
+                        fb_repos.append(pair)
+        if fb_repos:
+            fallback_authors, fallback_incomplete, fb_stop = _fetch_repos(
+                fb_repos,
+                since_day=plain_since,
                 until_day=yesterday,
+                max_pages=FIRST_RUN_MAX_PAGES,
+                client=client,
+                tok=tok,
+                clk=clk,
+                sleep=sleep,
+                deadline=deadline,
+                now_utc=now_utc,
             )
-            try:
-                resp = client.post(
-                    GRAPHQL_URL,
-                    json={"query": query},
-                    headers={
-                        "User-Agent": USER_AGENT,
-                        "Authorization": f"bearer {tok}",
-                    },
-                    timeout=REQUEST_TIMEOUT_S,
-                )
-            except httpx.HTTPError:
-                for pair, _ in chunk:
-                    repo_incomplete.add(pair)
-                continue
-
-            budget.report(BUDGET_HOST, used_weight_header=None, status=resp.status_code, clock=clk)
-            if resp.status_code == 401:
-                return "skipped key"
-            if resp.status_code in (418, 429) or (resp.status_code == 403 and _is_rate_limit_403(resp)):
-                reason = f"http-{resp.status_code}"
-                source_halt.halt(HALT_SOURCE, now_utc, reason=reason)
-                return f"halted {reason}"
-            if resp.status_code != 200:
-                for pair, _ in chunk:
-                    repo_incomplete.add(pair)
-                continue
-
-            try:
-                payload = resp.json()
-            except ValueError:
-                for pair, _ in chunk:
-                    repo_incomplete.add(pair)
-                continue
-
-            pages, rl, rl_err = gh_parse.parse_batch_response(payload, len(chunk))
-            if rl_err or (rl is not None and rl.remaining <= 10):
-                source_halt.halt(HALT_SOURCE, now_utc, reason="rate-limit")
-                return "halted rate-limit"
-
-            for (pair, _), page in zip(chunk, pages):
-                if page.skipped:
-                    continue
-                dest = repo_authors[pair]
-                for cday, logins in page.authors_by_day.items():
-                    dest.setdefault(cday, set()).update(logins)
-                if page.has_next_page and page.end_cursor:
-                    next_pending[pair] = page.end_cursor
-                elif page.has_next_page:
-                    repo_incomplete.add(pair)
-        pending = next_pending
-
-    # Any repo still needing another page after MAX_PAGES is incomplete (D2-4 / Step 5).
-    for pair in pending:
-        repo_incomplete.add(pair)
+            if fb_stop:
+                return fb_stop
 
     written = 0
     coins_written = 0
     partial_skipped = 0
     for sym, repos, first_run in eligible:
-        if any(pair in repo_incomplete for pair in repos):
-            partial_skipped += 1
-            continue
+        used_fallback = sym in fallback_syms
+        if used_fallback:
+            if any(pair in fallback_incomplete for pair in repos):
+                partial_skipped += 1
+                continue
+            source_map = fallback_authors
+            target_days = [yesterday]
+        else:
+            if any(pair in repo_incomplete for pair in repos):
+                partial_skipped += 1
+                continue
+            source_map = repo_authors
+            target_days = (
+                [yesterday - timedelta(days=k) for k in range(BACKFILL_DAYS, -1, -1)]
+                if first_run
+                else [yesterday]
+            )
         merged: dict[date, set[str]] = {}
         for pair in repos:
-            for cday, logins in repo_authors.get(pair, {}).items():
+            for cday, logins in source_map.get(pair, {}).items():
                 merged.setdefault(cday, set()).update(logins)
 
-        if first_run:
-            target_days = [yesterday - timedelta(days=k) for k in range(BACKFILL_DAYS, -1, -1)]
-        else:
-            target_days = [yesterday]
         counts = gh_parse.rolling_28d_authors(merged, target_days)
         rows = [
             (d, float(val), d < yesterday, PROVIDER, {})

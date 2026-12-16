@@ -7,13 +7,16 @@ never stores video titles or descriptions.
 
 from __future__ import annotations
 
+import json
 import os
 import time
 from collections.abc import Callable, Iterable, Mapping
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import httpx
 
+from api.data import cache
 from api.data.attention import (
     coin_aliases,
     coin_matcher,
@@ -46,6 +49,29 @@ REQUEST_TIMEOUT_S = 20.0
 
 def _match_symbols(table: coin_matcher.AliasTable, text: str) -> set[str]:
     return {m.symbol for m in coin_matcher.match(table, text)}
+
+
+def _uploads_cache_path() -> Path:
+    return cache.cache_root() / "attention" / STORE_NAME / "_meta" / "_uploads_cache.json"
+
+
+def _read_uploads_cache() -> dict[str, str]:
+    path = _uploads_cache_path()
+    if not path.is_file():
+        return {}
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(doc, dict):
+        return {}
+    return {str(k): str(v) for k, v in doc.items() if isinstance(k, str) and isinstance(v, str) and v.strip()}
+
+
+def _write_uploads_cache(mapping: Mapping[str, str]) -> None:
+    path = _uploads_cache_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    cache._atomic_write_json(dict(sorted(mapping.items())), path)
 
 
 def run(
@@ -112,8 +138,8 @@ def run(
         try:
             resp = client.get(
                 f"{BASE_URL}/{endpoint}",
-                params={**params, "key": key},
-                headers={"User-Agent": USER_AGENT},
+                params=params,
+                headers={"User-Agent": USER_AGENT, "X-Goog-Api-Key": key},
                 timeout=REQUEST_TIMEOUT_S,
             )
         except httpx.HTTPError:
@@ -129,15 +155,19 @@ def run(
             return None, None
         return resp, None
 
+    uploads_cache = _read_uploads_cache()
+    uploads_dirty = False
     for cid, entry in entries.items():
         if clk() >= deadline:
             break
         if not isinstance(entry, dict):
             continue
-        uploads = str(entry.get("uploads_playlist_id") or "").strip()
+        uploads = str(entry.get("uploads_playlist_id") or uploads_cache.get(cid) or "").strip()
         if not uploads:
             resp, stop_msg = _get("channels", {"part": "contentDetails", "id": cid})
             if stop_msg:
+                if uploads_dirty:
+                    _write_uploads_cache(uploads_cache)
                 return stop_msg
             if resp is None:
                 continue
@@ -147,6 +177,8 @@ def run(
                 continue
             if not uploads:
                 continue
+            uploads_cache[cid] = uploads
+            uploads_dirty = True
 
         page_token: str | None = None
         chan_ok = False
@@ -201,35 +233,40 @@ def run(
                 if sym in coin_voices:
                     coin_voices[sym].add(vh)
 
+    if uploads_dirty:
+        _write_uploads_cache(uploads_cache)
+
     listed_n = len(entries)
     cov_ok = voice_day.coverage_ok(reached, listed_n, floor=MIN_SWITCH_ON_CHANNELS)
     canary_ok = canary_total > 0 and canary_reached >= 1
 
     written = 0
     coins_written = 0
-    for sym in uniq:
-        voices = sorted(coin_voices[sym])
-        val = float(len(voices))
-        if val <= 0:
-            continue
-        extra = {
-            "voices": len(voices),
-            "listed": listed_n,
-            "reached": reached,
-            "voice_sketch": voices[:16],
-        }
-        w = web_evidence.commit_points(
-            STORE_NAME,
-            sym,
-            [(yesterday, val, False, PROVIDER, extra)],
-            now=now_utc,
-            method=METHOD,
-            positive=True,
-        )
-        written += w
-        if w > 0:
-            coins_written += 1
+    if cov_ok and canary_ok:
+        for sym in uniq:
+            voices = sorted(coin_voices[sym])
+            val = float(len(voices))
+            if val <= 0:
+                continue
+            extra = {
+                "voices": len(voices),
+                "listed": listed_n,
+                "reached": reached,
+                "voice_sketch": voices[:16],
+            }
+            w = web_evidence.commit_points(
+                STORE_NAME,
+                sym,
+                [(yesterday, val, False, PROVIDER, extra)],
+                now=now_utc,
+                method=METHOD,
+                positive=True,
+            )
+            written += w
+            if w > 0:
+                coins_written += 1
 
+    reason = "ok" if (cov_ok and canary_ok) else ("coverage" if not cov_ok else "canary")
     voice_commit.write_completeness(
         STORE_NAME,
         yesterday,
@@ -241,8 +278,8 @@ def run(
             "states": {},
             "moved_to": {},
             "canary": {"ok": canary_ok, "reached": canary_reached, "total": canary_total},
-            "reason": "ok" if (cov_ok and canary_ok) else "coverage",
-            "day_written": written > 0,
+            "reason": reason,
+            "day_written": bool(cov_ok and canary_ok and written > 0),
             "late": False,
             "retry": False,
         },
