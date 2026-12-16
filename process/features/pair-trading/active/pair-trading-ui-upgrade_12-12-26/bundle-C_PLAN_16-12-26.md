@@ -67,5 +67,5 @@ Full api pytest (both shards' worth locally once), full vitest, `tsc --noEmit`, 
 |---|---|---|
 | PLAN | written by planner | 16-12-26 |
 | Owner accept D-C-1..8 | accepted all eight (card) | 16-12-26 15:36 UTC |
-| EXECUTE | builder | |
+| EXECUTE | builder: three parts built, part checks green; exit gate leaves only baseline or out-of-bundle failures (`bundle-C_REPORT_16-12-26.md`); HEAD `396a3535`, draft PR | 16-12-26 22:4x UTC |
 | Review | planner | |
