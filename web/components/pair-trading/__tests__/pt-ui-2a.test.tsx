@@ -5,7 +5,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ScreenTabs, openTab } from "@/components/pair-trading/ScreenTabs";
+import { ScreenTabs } from "@/components/pair-trading/ScreenTabs";
 import { UniverseProvider } from "@/components/pair-trading/coins/UniverseProvider";
 import { ConditionsProvider } from "@/components/pair-trading/conditions/ConditionsProvider";
 import { ConditionsStrip } from "@/components/pair-trading/conditions/ConditionsStrip";
@@ -135,7 +135,7 @@ describe("PT-UI-2a context bar and the shared /conditions request (UI-47)", () =
 });
 
 describe("PT-UI-2a tabs (D-P2-2, D-P2-3, P2a-11)", () => {
-  it("built tabs only, links that keep every key, aria-current on the open one, only the open tab mounted", async () => {
+  it("every tab, links that keep every key, aria-current on the open one, only the open tab mounted", async () => {
     nav.query = "long=PEPE&short=SHIB&tl_asof=2026-12-05T00:00:00Z&pt_tab=headlines";
     render(
       <UniverseProvider>
@@ -145,23 +145,12 @@ describe("PT-UI-2a tabs (D-P2-2, D-P2-3, P2a-11)", () => {
       </UniverseProvider>,
     );
     const tabs = within(screen.getByTestId("pt-screen-tabs")).getAllByRole("link");
-    expect(tabs.map((a) => a.textContent)).toEqual(["Screen", "Conditions", "Headlines", "Coverage"]);
-    expect(tabs.map((a) => a.getAttribute("aria-current"))).toEqual([null, null, "page", null]);
+    expect(tabs.map((a) => a.textContent)).toEqual(["Screen", "Pairs", "Co-movement", "Conditions", "Headlines", "Coverage"]);
+    expect(tabs.map((a) => a.getAttribute("aria-current"))).toEqual([null, null, null, null, "page", null]);
     expect(tabs[0].getAttribute("href")).toBe("/pair-trading?long=PEPE&short=SHIB&tl_asof=2026-12-05T00:00:00Z");
-    expect(tabs[1].getAttribute("href")).toBe("/pair-trading?long=PEPE&short=SHIB&tl_asof=2026-12-05T00:00:00Z&pt_tab=conditions");
+    expect(tabs[3].getAttribute("href")).toBe("/pair-trading?long=PEPE&short=SHIB&tl_asof=2026-12-05T00:00:00Z&pt_tab=conditions");
     expect(screen.queryByTestId("screen-body")).toBeNull();
     expect(screen.getByTestId("pt-tabpanel-headlines")).toBeInTheDocument();
-  });
-
-  it("a tab not built yet opens Screen with one note; the URL is not rewritten", () => {
-    expect(openTab(new URLSearchParams("pt_tab=pairs"))).toEqual({ tab: "screen", note: "The Pairs tab is not built yet; showing Screen." });
-    expect(openTab(new URLSearchParams("pt_tab=coverage"))).toEqual({ tab: "coverage", note: null });   // PT-UI-2c1
-    expect(openTab(new URLSearchParams("pt_tab=conditions"))).toEqual({ tab: "conditions", note: null });
-    nav.query = "pt_tab=co-movement&long=ARB";
-    render(<UniverseProvider><ScreenTabs screen={<p data-testid="screen-body">s</p>} /></UniverseProvider>);
-    expect(screen.getByTestId("pt-tab-note")).toHaveTextContent("The Co-movement tab is not built yet; showing Screen.");
-    expect(screen.getByTestId("screen-body")).toBeInTheDocument();
-    expect(nav.replace).not.toHaveBeenCalled();
   });
 
   it("leaving the Headlines tab aborts its request and a late answer sets no state", async () => {

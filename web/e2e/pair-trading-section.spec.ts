@@ -225,7 +225,7 @@ test.describe("PT-UI-2a tabs", () => {
       page.on("request", (r) => { if (/\/api\/pair-trading\/(conditions|headlines)(\?|$)/.test(r.url())) asked.push(r.url()); });
       await openView(page, "/pair-trading?pt_tab=conditions");
       const tabs = page.getByTestId("pt-screen-tabs").locator("a");
-      await expect(tabs).toHaveText(["Screen", "Conditions", "Headlines", "Coverage"]);   // Coverage: PT-UI-2c1
+      await expect(tabs).toHaveText(["Screen", "Pairs", "Co-movement", "Conditions", "Headlines", "Coverage"]);   // PT-UI-3
       await expect(page.getByTestId("pt-screen-tabs").locator('a[aria-current="page"]')).toHaveText("Conditions");
       await expect(page.getByTestId("pt-context-bar")).toBeVisible();
       await expect(page.getByTestId("pt-conditions")).toBeVisible();
@@ -245,13 +245,6 @@ test.describe("PT-UI-2a tabs", () => {
       await expect(page.getByTestId("pt-coin-table")).toBeVisible();
       await noForbiddenWords(page, "tabs");
     });
-
-  test("a tab not built yet opens Screen with one note and the URL is kept", async ({ page }) => {
-    await openView(page, "/pair-trading?pt_tab=pairs");
-    await expect(page.getByTestId("pt-tab-note")).toHaveText("The Pairs tab is not built yet; showing Screen.");
-    await expect(page.getByTestId("pt-coin-table")).toBeVisible();
-    await expect(page).toHaveURL(/pt_tab=pairs/);
-  });
 
   test("the context bar's button opens the Conditions tab with every key kept", async ({ page }) => {
     await openView(page, "/pair-trading");
@@ -562,3 +555,41 @@ async function shownText(page: Page, testId: string): Promise<string> {
 
 // PT-UI-1 (PLAN step 11; D-P1-6): the shell, Quant Mode, the loading and failed states, UTC times and the keys, on
 // the seeded stack at 1440 x 900 with the browser in Brussels time. Nothing is injected, so no restore is needed.
+
+// PT-UI-3 (Bundle B Part 3): the Pairs and Co-movement tabs on the seeded stack.
+test.describe("PT-UI-3 Pairs and Co-movement tabs", () => {
+  test("Pairs: the scan of the legs and the set, sort and links; no verdict word (UI-23)", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (r) => { if (r.url().includes("/api/pair-trading/screen/pairs?")) asked.push(r.url()); });
+    await openView(page, "/pair-trading?pt_tab=pairs&pt_set=MNT");
+    await expect(page.getByTestId("pt-scan-table")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("pt-scan-meta")).toContainText("3 pairs of 3 coins");
+    await expect(page.getByTestId(/^pt-scan-row-/)).toHaveCount(3);
+    expect(new URL(asked[0]).searchParams.get("set")).toBe("SHIB,PEPE,MNT");
+    await page.getByTestId("pt-scan-sort-corr_90d").click();
+    await expect.poll(() => new URL(asked.at(-1)!).searchParams.get("sort")).toBe("corr_90d");
+    const open = page.getByTestId("pt-scan-open-SHIB-PEPE");
+    await expect(open).toHaveAttribute("href", /\/pair-trading\/pair\?long=SHIB&short=PEPE/);
+    await expect(page.getByTestId("pt-scan-swap-SHIB-PEPE")).toHaveAttribute("href", /long=PEPE&short=SHIB/);
+    await noForbiddenWords(page, "pairs");
+  });
+
+  test("Co-movement: the matrix with its readout, inspector links and twin table (UI-28)", async ({ page }) => {
+    await openView(page, "/pair-trading?pt_tab=co-movement&pt_set=MNT");
+    const stage = page.getByTestId("pt-matrix-stage");
+    await expect(stage).toBeVisible({ timeout: 60_000 });
+    await stage.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("pt-matrix-cell-readout")).toContainText(" × ");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("pt-matrix-inspector")).toBeVisible();
+    await expect(page.getByTestId("pt-matrix-open-pair")).toHaveAttribute("href", /\/pair-trading\/pair\?long=/);
+    await page.keyboard.press("Escape");
+    await page.getByTestId("pt-matrix").getByText("Table of values").click();
+    await expect(page.getByTestId("pt-matrix-table").locator("tbody tr")).toHaveCount(3);
+    await page.getByTestId("pt-matrix-mode-diff").click();
+    await expect(page).toHaveURL(/pt_cmd=1/);
+    await expect(page.getByTestId("pt-matrix-legend")).toContainText("|Δr|");
+    await noForbiddenWords(page, "co-movement");
+  });
+});

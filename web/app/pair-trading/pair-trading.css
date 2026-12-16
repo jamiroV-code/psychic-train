@@ -1825,6 +1825,48 @@
   fill: var(--an-ink-1);
 }
 
+/* Pairs tab (UI spec 7.2; PT-UI-3): the set editor, the scan's pair cell and the pager. No colour of its own. */
+.pt-scan-set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  margin: var(--sp-2) 0;
+}
+.pt-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--sh-rule);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+}
+.pt-scan-add {
+  display: inline-flex;
+  gap: var(--sp-1);
+}
+.pt-scan-pair {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pt-scan-links {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: normal;
+  white-space: nowrap;
+}
+.pt-pager {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-2) 0;
+}
+.pt-matrix-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
 /* Matrix (6.8). */
 .pt-matrix__stage:focus-visible {
   outline: 2px solid var(--focus);

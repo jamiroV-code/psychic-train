@@ -202,3 +202,106 @@ class ScreenEventsResponse(BaseModel):
     generated_at: str
     sources: list[SourceStatus]
     chart_health: ChartHealth
+
+
+# --- Pairs tab scan and Co-movement matrix (PT-UI-3; UI spec 7.2, 7.3; Bundle B D-B-6) -----------------------------
+
+PairScanSort = Literal["pair", "corr_20d", "corr_60d", "corr_90d", "corr_change_20d_vs_90d", "spread_vol_per_day",
+                       "spread_standardized", "share_below", "hedge_ratio", "ratio_change_since_anchor", "coverage"]
+
+
+class ScanCorr(BaseModel):
+    """Pearson r of the legs' paired bar returns over one window (Phase 04 `corr_legs` logic): `r` with its 95 % range,
+    or null with the closed code; `bars_used` of `bars_expected` returns."""
+    r: float | None
+    low: float | None
+    high: float | None
+    bars_used: int
+    bars_expected: int
+    code: str | None
+
+
+class ScanValue(BaseModel):
+    """One scan figure, or null with the closed code that says why (never 0 for a missing value)."""
+    value: float | None
+    code: str | None
+
+
+class ScanShare(BaseModel):
+    """`share_below` (daily, UI spec 7.2): the share of the pair's own daily z values with closes in the trailing 365
+    days that are below the latest daily z (ties half), over `days_with_z` of `days` daily bars; `z_latest` and the
+    five-point `dist` of those z values for the range track. Null with `distribution_short_history` under 180."""
+    value: float | None
+    code: str | None
+    z_latest: float | None
+    days_with_z: int
+    days: int
+    dist: Distribution
+
+
+class PairScanRow(BaseModel):
+    long: str
+    short: str
+    sources: list[str]                          # the source ids of both legs' series (AC-20: the row names them)
+    corr_20d: ScanCorr
+    corr_60d: ScanCorr
+    corr_90d: ScanCorr
+    corr_change_20d_vs_90d: ScanValue
+    spread_vol_per_day: ScanValue
+    spread_standardized: ScanValue
+    share_below: ScanShare
+    hedge_ratio: ScanValue
+    ratio_change_since_anchor: ScanValue
+    coverage: ScanCorr                          # the 90-day window's returns used of expected (Phase 04 rule)
+    ratio_spark: list[float | None]             # ratio since the anchor, anchor = 1, at most 60 points; null = gap
+
+
+class PairScanResponse(BaseModel):
+    """`GET /screen/pairs`: every unordered pair of the set once (long first as the set lists them), server-paged."""
+    generated_at: str
+    sources: list[SourceStatus]
+    tf: Literal["1d", "4h"]
+    z_l: int
+    hedge: Literal["unit", "ols"]
+    z_fit: Literal["same", "prior"]
+    asof: str | None
+    newest_close: str                           # the last bar close read at `tf` (live: newest; under asof: ≤ asof)
+    newest_daily_close: str
+    anchor_resolved: AnchorOut
+    symbols: list[str]                          # the set as served (legs first when given), at most 30
+    unknown: list[str]                          # set symbols not in the coin list (dropped, named)
+    sort: PairScanSort
+    dir: Literal["asc", "desc"]
+    page: int
+    pages: int
+    total: int                                  # pairs in the scan
+    rows: list[PairScanRow]                     # this page, in the order asked; nulls last
+    codes: dict[str, str]                       # closed code -> phrase for every code in the payload
+
+
+MatrixOrderName = Literal["aoe", "cluster", "symbol"]
+
+
+class CoMoveMatrixResponse(BaseModel):
+    """`GET /screen/co-movement/matrix` (UI spec 7.3): coin × coin r over one `cm` window, columnar. `r` holds Δr =
+    r(now) − r(90 days earlier) when `diff`; `low`/`high` are the 95 % range of r (null in difference mode)."""
+    generated_at: str
+    sources: list[SourceStatus]
+    tf: str
+    window: str
+    diff: bool
+    order_name: MatrixOrderName
+    asof: str | None
+    end: str                                    # close of the newest bar of the window
+    end_earlier: str | None                     # the earlier window's end in difference mode
+    coverage_rule: str
+    symbols: list[str]                          # the set in the order asked
+    unknown: list[str]
+    order: list[int]                            # indexes into `symbols`, the display order
+    r: list[list[float | None]]
+    low: list[list[float | None]]
+    high: list[list[float | None]]
+    bars_used: list[list[int]]
+    bars_expected: int
+    states: list[list[str | None]]              # closed code of a missing cell, else null
+    codes: dict[str, str]

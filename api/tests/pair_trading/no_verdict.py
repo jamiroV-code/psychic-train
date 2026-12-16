@@ -27,6 +27,7 @@ from api.models.pair_trading.timeline import LedgerPage, TimelineEventsResponse 
 from api.models.pair_trading.timeline import ContextSeriesResponse                                  # Slice 2
 from api.models.pair_trading.screen import ScreenEventsResponse                                      # PT-UI-2b1
 from api.models.pair_trading.collection import CoverageResponse                                      # PT-UI-2c1
+from api.models.pair_trading.screen import CoMoveMatrixResponse, PairScanResponse                     # PT-UI-3
 
 FIELD_WORDS = ("sentiment", "score", "rank", "signal", "verdict", "rating", "confidence", "bullish", "bearish",
                "recommend", "suggest", "pick", "leader", "laggard", "outperform", "importance", "pressure",
@@ -122,6 +123,13 @@ SEEDED_REQUESTS += (("/api/pair-trading/screen/events", {"start": "2026-11-01", 
                      {"start": "2026-11-01", "end": "2026-12-31", "asof": "2026-11-16"}))
 SECTION_MODELS += (CoverageResponse,)                                                              # PT-UI-2c1
 SEEDED_REQUESTS += (("/api/pair-trading/coverage", {}),)                                          # PT-UI-2c1
+SECTION_MODELS += (PairScanResponse, CoMoveMatrixResponse)                                          # PT-UI-3
+SEEDED_REQUESTS += (("/api/pair-trading/screen/pairs", {"set": "SHIB,PEPE,MNT", "tf": "4h"}),        # PT-UI-3
+                    ("/api/pair-trading/screen/pairs",                                             # PT-UI-3
+                     {"set": "SHIB,PEPE", "tf": "1d", "hedge": "ols", "asof": "2026-11-16T00:00:00Z"}),
+                    ("/api/pair-trading/screen/co-movement/matrix", {"cm": "1h-30d", "set": "SHIB,PEPE,MNT"}),
+                    ("/api/pair-trading/screen/co-movement/matrix", {"cm": "4h-90d", "diff": "true",  # PT-UI-3
+                                                                     "order": "cluster"}))
 # Response headers the section sends (Slice 1a): checked against the word lists like any computed value.
 RESPONSE_HEADERS = ("server-timing", "timing-allow-origin")
 
@@ -130,10 +138,12 @@ RESPONSE_HEADERS = ("server-timing", "timing-allow-origin")
 COMOVE_WORDS = ("decoupl", "decorrelat", "alpha", "opportunit", "strong", "weak", "will move", "likely")
 COMOVE_MODELS: tuple[type[BaseModel], ...] = (CoMoveResponse, CoMoveRow, CoMoveGridResponse,
                                                PairContextResponse,                # Phase 04
-                                               ContextSeriesResponse)              # Slice 2: L1b is co-movement
+                                               ContextSeriesResponse,              # Slice 2: L1b is co-movement
+                                               PairScanResponse, CoMoveMatrixResponse)   # PT-UI-3
 COMOVE_PATHS = ("/api/pair-trading/screen/co-movement", "/api/pair-trading/screen/co-movement/grid",
                 "/api/pair-trading/pair/context",                                   # Phase 04
-                "/api/pair-trading/timeline/context")                               # Slice 2
+                "/api/pair-trading/timeline/context",                               # Slice 2
+                "/api/pair-trading/screen/pairs", "/api/pair-trading/screen/co-movement/matrix")   # PT-UI-3
 
 
 def comove_schema_problems(schemas: dict[str, dict]) -> list[str]:

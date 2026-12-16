@@ -1,4 +1,5 @@
-"""`/screen`, `/screen/co-movement`, `/screen/co-movement/grid` (Phase 03 Steps C2, CM6; contracts REF 8.4, 10, 17.4).
+"""`/screen`, `/screen/co-movement`, `/screen/co-movement/grid` (Phase 03 Steps C2, CM6; contracts REF 8.4, 10, 17.4);
+`/screen/pairs` and `/screen/co-movement/matrix` (PT-UI-3; UI spec 7.2, 7.3), sync `def` (they read bars).
 Store reads only; no provider call.
 
 Every parameter is optional (defaults: anchor `month`, tf `1h`, mode `usd`, no narrative filter) and re-validated
@@ -8,18 +9,23 @@ above `MAX_POINTS`, then no completed bar since the anchor. No prefix here: the 
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 
+import pandas as pd
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
 from api.analytics.pair_trading import co_movement as co_movement_analytics
+from api.analytics.pair_trading import co_movement_matrix as co_movement_matrix_analytics
+from api.analytics.pair_trading import pair_scan
 from api.analytics.pair_trading import screen as screen_analytics
 from api.analytics.pair_trading import screen_events as screen_events_analytics
 from api.analytics.pair_trading import timeline as timeline_analytics
 from api.analytics.pair_trading.anchors import AnchorError
 from api.middleware import server_timing
-from api.models.pair_trading.screen import CoMoveGridResponse, CoMoveResponse, ScreenEventsResponse, ScreenResponse
+from api.models.pair_trading.screen import (CoMoveGridResponse, CoMoveMatrixResponse, CoMoveResponse, PairScanResponse,
+                                            ScreenEventsResponse, ScreenResponse)
 
 router = APIRouter()
 
@@ -99,3 +105,44 @@ async def screen_events(start: str = Query(..., max_length=40), end: str = Query
     with server_timing.phase("ser"):
         body = model.model_dump_json()
     return Response(body, media_type="application/json")
+
+
+def _symbols(raw: str | None) -> list[str]:
+    out = list(dict.fromkeys(x for x in (raw or "").split(",") if x))
+    bad = [s for s in out if not re.fullmatch(SYMBOL_PATTERN, s)]
+    if bad:
+        raise HTTPException(status_code=422, detail=f"not a symbol: {', '.join(bad[:3])}")
+    return out
+
+
+def _asof_ts(raw: str | None) -> pd.Timestamp | None:
+    return None if not raw else pd.Timestamp(_instant("asof", raw), unit="ms", tz="UTC")
+
+
+@router.get("/screen/pairs", response_model=PairScanResponse)
+def screen_pairs(set_: str = Query(..., alias="set", max_length=800), tf: str = Query("1d", max_length=4),
+                 z_l: int = Query(60), hedge: str = Query("unit", max_length=4), z_fit: str = Query("same", max_length=5),
+                 anchor: str | None = Query(None, max_length=40), sort: str = Query("pair", max_length=40),
+                 dir_: str = Query("asc", alias="dir", max_length=4), page: int = Query(1, ge=1, le=100),
+                 asof: str | None = Query(None, max_length=40)) -> PairScanResponse:
+    """The pair scan (UI spec 7.2): every unordered pair of the set once, server-paged by 100, sorted in Python with
+    nulls last. 422 for a bad parameter, a set under 2 or over 30 coins, or a bad anchor."""
+    q = pair_scan.ScanQuery(symbols=tuple(_symbols(set_)), tf=tf, z_l=z_l, hedge=hedge, z_fit=z_fit, anchor=anchor,
+                            asof=_asof_ts(asof))
+    try:
+        return pair_scan.build_scan(q, sort, dir_, page, _now())
+    except (pair_scan.ScanInputError, AnchorError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/screen/co-movement/matrix", response_model=CoMoveMatrixResponse)
+def co_movement_matrix(cm: str | None = Query(None, max_length=8), set_: str | None = Query(None, alias="set",
+                                                                                          max_length=2000),
+                       order: str = Query("aoe", max_length=8), diff: bool = Query(False),
+                       asof: str | None = Query(None, max_length=40)) -> CoMoveMatrixResponse:
+    """The coin × coin r matrix for one `cm` window (UI spec 7.3); the set's coins, or the coin list without one.
+    `diff`: Δr against the same window 90 days earlier. 422 for a bad parameter."""
+    try:
+        return co_movement_matrix_analytics.build_matrix(cm, _symbols(set_), order, diff, _asof_ts(asof), _now())
+    except co_movement_matrix_analytics.MatrixInputError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
