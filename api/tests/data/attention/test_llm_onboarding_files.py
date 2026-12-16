@@ -89,7 +89,7 @@ def test_two_new_files_have_schema_ids():
 
 
 def test_apply_order_puts_the_two_new_files_after_history():
-    # Pin move (P1b step 13): append TELEGRAM_CHANNELS and NEWS_SOURCES.
+    # Pin move (P1b step 13, P2 step 6): append YOUTUBE_CHANNELS and FARCASTER_CHANNELS.
     assert ov.FILES == (
         ov.DEFINITIONS,
         ov.DISCOVERY,
@@ -101,6 +101,8 @@ def test_apply_order_puts_the_two_new_files_after_history():
         ov.QUERIES,
         ov.TELEGRAM_CHANNELS,
         ov.NEWS_SOURCES,
+        ov.YOUTUBE_CHANNELS,
+        ov.FARCASTER_CHANNELS,
     )
 
 
