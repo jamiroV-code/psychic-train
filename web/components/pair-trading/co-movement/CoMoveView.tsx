@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { AsofNotApplied } from "@/components/pair-trading/shared/AsofNotApplied";
+import { subscribeCursor, useEpochSync, type CursorHandle } from "@/components/pair-trading/shared/EpochSyncProvider";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { btcVolLine } from "@/components/pair-trading/co-movement/CoMoveColumns";
 import { useCoMove } from "@/components/pair-trading/co-movement/CoMoveProvider";
@@ -31,12 +32,13 @@ interface ScatterProps {
   formatVol: (v: number) => string;
 }
 
-type Handle = (() => void) & { update?: (p: ScatterProps) => void };
+type Handle = CursorHandle & { update?: (p: ScatterProps) => void };
 type CoMoveIsland = { mountPairTradingCoMovement(t: HTMLElement, p: ScatterProps): Handle };
 
 function Scatter({ props }: { props: ScatterProps }) {
   const ref = useRef<HTMLDivElement>(null);
   const handle = useRef<Handle | null>(null);
+  const bus = useEpochSync();
   const latest = useRef(props);
   latest.current = props;
   useEffect(() => {
@@ -59,6 +61,7 @@ function Scatter({ props }: { props: ScatterProps }) {
   useEffect(() => {
     handle.current?.update?.(props);
   }, [props]);
+  useEffect(() => subscribeCursor(bus, handle), [bus]);
   return <div ref={ref} data-testid="pt-cm-scatter-host" className="pt-plot-stage" data-board-surface="comparison"
               style={{ width: "100%", minHeight: 360 }} />;
 }

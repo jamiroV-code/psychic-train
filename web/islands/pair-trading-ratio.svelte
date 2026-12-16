@@ -24,9 +24,40 @@
     ylabel = "",
     tick = (ms) => new Date(ms).toISOString(),
     testid = "pt-ratio",
+    onCursor = null,
   } = $props();
 
-  const PAD = $derived({ left: 72, right: right ? 72 : 16, top: 14, bottom: 34 });
+  // Cursor contract (UI spec 6.3; Bundle B D-B-2): `setCursor` places the page's cursor; the pointer reports the
+  // nearest bar time through `onCursor`, at most once per frame. Wired on the Pair page in PT-UI-4.
+  let cursorMs = $state(null);
+  export function setCursor(ms) {
+    cursorMs = ms;
+  }
+  let pending = null;
+  let frame = 0;
+  function report(ms) {
+    pending = ms;
+    if (frame || !onCursor) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      onCursor?.(pending);
+    });
+  }
+  function pointer(e) {
+    if (!xDomain) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const f = (e.clientX - r.left - PAD.left) / (r.width - PAD.left - PAD.right);
+    if (f < 0 || f > 1) return report(null);
+    const ms = xDomain[0] + f * (xDomain[1] - xDomain[0]);
+    let best = points[0].ms;
+    for (const p of points) if (Math.abs(p.ms - ms) < Math.abs(best - ms)) best = p.ms;
+    report(best);
+  }
+
+  // Tick rules (UI-66): about 110 px per x label; the right pad keeps the last label inside the host.
+  let plotW = $state(800);
+  const PAD = $derived({ left: 72, right: right ? 72 : 28, top: 14, bottom: 34 });
+  const xTicks = $derived(Math.max(2, Math.min(6, Math.floor((plotW - PAD.left - PAD.right) / 110))));
   const data = $derived(points.map((p) => ({ date: p.ms, value: p.v })));
   const xDomain = $derived(points.length > 1 ? [points[0].ms, points[points.length - 1].ms] : null);
   const span = $derived(xDomain ? xDomain[1] - xDomain[0] : 0);
@@ -36,14 +67,15 @@
 </script>
 
 <div class="pt-ratio" role="img" aria-label={summary} data-testid={testid} data-geometry={geometry}>
-  <div class="pt-ratio__plot" style="height: {height}px">
+  <div class="pt-ratio__plot" style="height: {height}px" bind:clientWidth={plotW}
+    onpointermove={pointer} onpointerleave={() => report(null)}>
     <div class="pt-ratio__ylabel" style="top: {PAD.top}px; height: {plotH}px">{ylabel}</div>
     {#if xDomain}
       <Chart x="date" xScale={scaleUtc()} {xDomain} y="value" yScale={scaleLinear()} yDomain={[lo, hi]} padding={PAD}>
         <Svg>
           <Axis placement="left" grid rule ticks={left.map((t) => t.value)} format={(v) => left.find((t) => t.value === v)?.label ?? String(v)}
             tickLabelProps={{ class: "pt-ratio__tick" }} />
-          <Axis placement="bottom" rule ticks={6} format={(d) => tick(+d, span)}
+          <Axis placement="bottom" rule ticks={xTicks} format={(d) => tick(+d, span)}
             tickLabelProps={{ class: "pt-ratio__tick pt-ratio__tick--x" }} />
           <Spline {data} defined={(d) => d.value !== null} style="stroke: var(--an-ink-1)" strokeWidth={2} />
         </Svg>
@@ -62,6 +94,10 @@
           {#each right as t, k (k)}
             <div class="pt-ratio__right" style="top: {PAD.top + plotH * fy(left[k].value)}px">{t.label}</div>
           {/each}
+        {/if}
+        {#if cursorMs !== null && xDomain && cursorMs >= xDomain[0] && cursorMs <= xDomain[1]}
+          <div class="pt-ratio__cursor" data-testid="{testid}-cursor" data-ms={cursorMs}
+            style="left: {left_((cursorMs - xDomain[0]) / (xDomain[1] - xDomain[0]))}; top: {PAD.top}px; height: {plotH}px"></div>
         {/if}
       </div>
     {/if}
@@ -128,5 +164,9 @@
     transform: translateY(-50%);
     text-align: left;
     color: var(--an-ink-2);
+  }
+  .pt-ratio__cursor {
+    position: absolute;
+    border-left: 1px solid var(--an-ink-2);
   }
 </style>
