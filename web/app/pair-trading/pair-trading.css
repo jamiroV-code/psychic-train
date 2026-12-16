@@ -924,7 +924,7 @@
   color: var(--an-ink-3);
 }
 
-/* Marks: HTML buttons over the SVG, 24 px targets at least, one neutral ink. */
+/* Marks: HTML buttons over the SVG, 24 px targets at least; their ink is the leg's (below). */
 .pt-tl-marks {
   position: absolute;
   inset: 0;
@@ -975,14 +975,37 @@
   font-weight: inherit;
   z-index: 2;
 }
+/* Colour encodes the leg only (frozen 8.1, TT-31): other coins neutral --an-ink-2, the long leg's row its ink, the short
+   leg's row its ink; a both-legs item neutral --an-ink-1 with the double ring on both leg rows (TT-33). Kind is the
+   shape, date basis the outline. */
+.pt-tl-mark,
+.pt-tl-cluster {
+  --pt-tl-ink: var(--an-ink-2);
+}
+.pt-tl-mark[data-leg="long"],
+.pt-tl-cluster[data-leg="long"] {
+  --pt-tl-ink: var(--pt-ink-long);
+}
+.pt-tl-mark[data-leg="short"],
+.pt-tl-cluster[data-leg="short"] {
+  --pt-tl-ink: var(--pt-ink-short);
+}
+.pt-tl-mark[data-leg="both"],
+.pt-tl-cluster[data-leg="both"] {
+  --pt-tl-ink: var(--an-ink-1);
+}
+.app-main .pt-section .pt-tl-marks button.pt-tl-mark.pt-tl-mark[data-leg="both"]:not([aria-pressed="true"]),
+.app-main .pt-section .pt-tl-marks button.pt-tl-cluster.pt-tl-cluster[data-leg="both"]:not([aria-pressed="true"]) {
+  box-shadow: 0 0 0 1px var(--an-ink-1), 0 0 0 3px var(--an-bg), 0 0 0 4px var(--an-ink-1);
+}
 .pt-tl-glyph {
   fill: var(--an-bg);
-  stroke: var(--an-ink-1);
+  stroke: var(--pt-tl-ink);
   stroke-width: 1.5;
   overflow: visible;
 }
 .pt-tl-mark[data-basis="filled"] .pt-tl-glyph {
-  fill: var(--an-ink-1);
+  fill: var(--pt-tl-ink);
 }
 .pt-tl-mark[data-basis="dashed"] .pt-tl-glyph {
   stroke-dasharray: 2.5 2;
@@ -995,12 +1018,12 @@
   width: 100%;
   height: 10px;
   box-sizing: border-box;
-  border: 1.5px solid var(--an-ink-1);
+  border: 1.5px solid var(--pt-tl-ink);
   border-radius: 5px;
   background: var(--an-bg);
 }
 .pt-tl-mark[data-basis="filled"] .pt-tl-bar {
-  background: var(--an-ink-1);
+  background: var(--pt-tl-ink);
 }
 .pt-tl-mark[data-basis="dashed"] .pt-tl-bar,
 .pt-tl-mark[data-basis="dashed"] .pt-tl-bracket {
@@ -1012,7 +1035,7 @@
   right: 1px;
   top: 4px;
   bottom: 4px;
-  border: 1.5px solid var(--an-ink-1);
+  border: 1.5px solid var(--pt-tl-ink);
   border-top-width: 0;
   border-bottom-width: 0;
   border-radius: 2px;
@@ -1023,7 +1046,7 @@
   left: 0;
   right: 0;
   top: 50%;
-  border-top: 1.5px solid var(--an-ink-1);
+  border-top: 1.5px solid var(--pt-tl-ink);
 }
 .pt-tl-mark[data-basis="dashed"] .pt-tl-bracket::after {
   border-top-style: dashed;

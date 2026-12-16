@@ -501,22 +501,22 @@ describe("Timeline view", () => {
     }
   });
 
-  it("roving tabindex: one mark in the tab order, arrows, Home and End move focus", async () => {
+  it("roving tabindex: one mark in the tab order; ], Ctrl+End and Ctrl+Home move focus", async () => {
     mount();
     await screen.findByTestId("pt-tl-lanes");
     const marks = screen.getAllByTestId(/^pt-tl-(mark|cluster)-/);
     expect(marks.filter((m) => m.tabIndex === 0)).toHaveLength(1);
     const first = marks.find((m) => m.tabIndex === 0)!;
     first.focus();
-    fireEvent.keyDown(first, { key: "ArrowRight" });
+    fireEvent.keyDown(first, { key: "]" });
     expect(document.activeElement).not.toBe(first);
     expect((document.activeElement as HTMLElement).tabIndex).toBe(0);
-    act(() => { fireEvent.keyDown(document.activeElement!, { key: "End" }); });
+    act(() => { fireEvent.keyDown(document.activeElement!, { key: "End", ctrlKey: true }); });
     const end = document.activeElement as HTMLElement;
     fireEvent.keyDown(end, { key: "ArrowRight" });
     expect(document.activeElement).toBe(end);
-    act(() => { fireEvent.keyDown(end, { key: "Home" }); });
-    expect((document.activeElement as HTMLElement).dataset.mark).toBe("");
+    act(() => { fireEvent.keyDown(end, { key: "Home", ctrlKey: true }); });
+    expect(document.activeElement).toBe(first);
   });
 
   it("the readout strip names the window when no pointer is over the lanes, and the selected event after a pick", async () => {

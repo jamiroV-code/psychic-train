@@ -13,6 +13,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { useSearchParams } from "next/navigation";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { useAsofShareShown } from "@/components/pair-trading/shared/AsofControl";
+import { useKeyBinding } from "@/components/pair-trading/shared/SectionKeys";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { TimelineBrushMinimap } from "@/components/pair-trading/timeline/TimelineBrushMinimap";
 import { CONTEXT_NAME, TimelineContextControls, type ContextSettings } from "@/components/pair-trading/timeline/TimelineContextControls";
@@ -52,6 +53,31 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const FALLBACK_W = 960;
 export const CONTEXT_RETRY_MS = 5_000;   // one retry per failed context tile (a cold API can miss the 10 s timeout)
 const LanesView = memo(Timetable);
+
+/** The timetable's key map (frozen 9.2) in the section's key list. `t` is a section key; the others act on a focused
+ *  mark (the Timetable takes them), so their list entries pass the key through. */
+const MARK_KEYS: readonly [string, string][] = [
+  ["← →", "Timeline marks: previous or next mark in the sub-row"],
+  ["↑ ↓", "Timeline marks: nearest mark in the sub-row above or below, across layers"],
+  ["PageUp PageDown", "Timeline marks: first mark of the previous or next layer"],
+  ["Home End", "Timeline marks: first or last in the sub-row; with Ctrl, in the timetable"],
+  ["[ ]", "Timeline marks: previous or next event in time across rows"],
+  ["Enter", "Timeline marks: open the inspector"],
+  ["+ − 0", "Timeline marks: zoom in or out at the focused mark; reset"],
+  ["Shift+← Shift+→", "Timeline marks: pan a quarter window"],
+  ["Shift+A", "Timeline marks: anchor L1 at the focused mark"],
+  ["Escape", "Timeline marks: close the inspector, then leave to the control deck"],
+];
+
+function TimetableKeys({ onToday }: { onToday: () => void }) {
+  useKeyBinding({ keys: "t", label: "Timeline: centre on today", run: onToday });
+  return <>{MARK_KEYS.map(([keys, label]) => <MarkKey key={keys} keys={keys} label={label} />)}</>;
+}
+
+function MarkKey({ keys, label }: { keys: string; label: string }) {
+  useKeyBinding({ keys, label, run: () => false });
+  return null;
+}
 
 /** The view's layers: L1 and L1b (Slice 2) and the three event lanes; every one is on by default. */
 export type LayerId = "l1" | "l1b" | Exclude<LaneId, "conditions">;
@@ -379,6 +405,17 @@ export function TimelineSection({
     setPreset(p);
   }, []);
   const onWindow = useCallback((w: Win) => move(w), [move]);
+  // The key map's actions on a focused mark (frozen 9.6, TT-35): Shift+A anchors at the mark, 0 resets, Escape leaves
+  // to the control deck (its pressed preset, else its first button).
+  const toolbar = useRef<HTMLDivElement | null>(null);
+  const onKeyAnchor = useCallback((ms: number) => change({ anchor: `${new Date(ms).toISOString().slice(0, 16)}Z` }), [change]);
+  const onKeyReset = useCallback(() => {
+    if (span) move(presetWindow(DEFAULT_PRESET, today, span), DEFAULT_PRESET);
+  }, [move, span, today]);
+  const onLeave = useCallback(() => {
+    const deck = toolbar.current;
+    (deck?.querySelector<HTMLElement>("button[aria-pressed='true']") ?? deck?.querySelector<HTMLElement>("button"))?.focus();
+  }, []);
   const onOpen = useCallback((t: OpenTarget, el: HTMLElement) => {
     trigger.current = el;
     setSelectedId(t.focusId);
@@ -464,7 +501,8 @@ export function TimelineSection({
               {coinList.unavailable_since ? ` since ${formatWhen(coinList.unavailable_since)}` : ""}: no coin rows.
             </p>
           )}
-          <div className="pt-tl-toolbar" role="toolbar" aria-label="Timeline window">
+          <TimetableKeys onToday={() => move(centerOn(win, today, span))} />
+          <div className="pt-tl-toolbar" role="toolbar" aria-label="Timeline window" ref={toolbar}>
             <div role="group" aria-label="Window presets" className="pt-tl-seg">
               {PRESETS.map((p) => (
                 <button key={p} type="button" aria-pressed={preset === p} onClick={() => move(presetWindow(p, today, span), p)}>{p}</button>
@@ -502,7 +540,8 @@ export function TimelineSection({
           </ul>
           <div className="pt-tl-stage" data-board-surface="comparison" ref={setPlot}>
             <LanesView lanes={laneModels} window={win} range={span} width={plotWidth} today={today} selectedId={selectedId}
-                       context={context} onOpen={onOpen} interactive reduced={reduced} tier={tier} onWindow={onWindow} />
+                       context={context} onOpen={onOpen} interactive reduced={reduced} tier={tier} onWindow={onWindow}
+                       onAnchor={onKeyAnchor} onReset={onKeyReset} onLeave={onLeave} />
             <div className="pt-tl-minimap-row">
               <span className="pt-tl-minimap-label">Overview</span>
               <TimelineBrushMinimap span={span} window={win} events={built.order} width={plotWidth} onMove={(w) => move(w)}

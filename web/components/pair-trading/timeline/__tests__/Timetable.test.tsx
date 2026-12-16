@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { Timetable, timetableProbe } from "@/components/pair-trading/timeline/Timetable";
+import { Timetable, keyTarget, timetableProbe } from "@/components/pair-trading/timeline/Timetable";
 import { assembleLanes, buildEvents, decodeStubs } from "@/components/pair-trading/timeline/stubs";
 import { DAY_MS, toMs, type Win } from "@/components/pair-trading/timeline/layout";
 import { SETTLE_MS } from "@/components/pair-trading/timeline/useGesturePipeline";
@@ -186,7 +186,7 @@ describe("DOM budget (TT-13)", () => {
     mount(data, { from, to: from + 30 * DAY_MS });
     const first = document.querySelector<HTMLButtonElement>(".pt-tl-marks [tabindex='0']")!;
     first.focus();
-    act(() => { fireEvent.keyDown(first, { key: "End" }); });
+    act(() => { fireEvent.keyDown(first, { key: "End", ctrlKey: true }); });
     const focused = document.activeElement as HTMLElement;
     expect(focused).not.toBe(first);
     expect(focused.dataset.mark).toBe("");
@@ -201,5 +201,68 @@ describe("the Phase 07 fixture on the new lanes", () => {
     const ids = [...document.querySelectorAll<HTMLElement>("[data-mark]")]
       .flatMap((b) => (b.dataset.ids ?? b.dataset.id ?? "").split(" "));
     expect(ids.sort()).toEqual([...data.stubs.id].sort());
+  });
+});
+
+describe("the key map (frozen 9.2, TT-35)", () => {
+  // rows 0 and 1 in lane 0, row 2 in lane 1, row 3 in lane 2; grouped by row, then x
+  const order = [
+    { key: "a", row: 0, x: 10 }, { key: "b", row: 0, x: 50 },
+    { key: "c", row: 1, x: 5 }, { key: "d", row: 1, x: 48 }, { key: "e", row: 1, x: 90 },
+    { key: "f", row: 2, x: 70 }, { key: "g", row: 3, x: 30 },
+  ];
+  const lane = (row: number) => [0, 0, 1, 2][row];
+  const go = (i: number, key: string, mod: { ctrlKey?: boolean } = {}) => keyTarget(order, lane, i, { key, ...mod });
+
+  it("arrows stay in the sub-row sideways and take the nearest x across rows and layers", () => {
+    expect(go(1, "ArrowRight")).toBe(1);                 // the sub-row's last mark stays
+    expect(go(2, "ArrowLeft")).toBe(2);                  // never wraps into the row above
+    expect(go(1, "ArrowDown")).toBe(3);                  // x 50 → x 48 in the row below
+    expect(go(3, "ArrowUp")).toBe(1);
+    expect(go(4, "ArrowDown")).toBe(5);                  // across a layer
+    expect(go(5, "ArrowDown")).toBe(6);
+    expect(go(6, "ArrowDown")).toBe(6);
+  });
+
+  it("PageUp/PageDown take a layer's first mark; Home/End the sub-row's ends, with Ctrl the timetable's", () => {
+    expect(go(0, "PageDown")).toBe(5);
+    expect(go(6, "PageUp")).toBe(5);
+    expect(go(5, "PageUp")).toBe(0);
+    expect(go(4, "Home")).toBe(2);
+    expect(go(2, "End")).toBe(4);
+    expect(go(2, "End", { ctrlKey: true })).toBe(6);
+    expect(go(6, "Home", { ctrlKey: true })).toBe(0);
+  });
+
+  it("[ and ] step through time across rows; other keys are not moves", () => {
+    expect(go(0, "]")).toBe(6);                          // x 10 → x 30 on another row
+    expect(go(0, "[")).toBe(2);                          // x 10 → x 5
+    expect(go(4, "]")).toBe(4);
+    expect(go(0, "x")).toBeNull();
+  });
+
+  it("Shift+A anchors at the focused mark, + zooms at it, Shift+→ pans a quarter, Escape leaves to the deck", () => {
+    const data = timelineV2();
+    const label = (id: string) => data.sources.find((s) => s.source_id === id)?.label ?? id;
+    const lanes = assembleLanes(data, buildEvents(data, decodeStubs(data), label), LANES, label);
+    const range = span(data);
+    const win = { from: toMs("2026-11-20"), to: toMs("2026-12-20") };
+    const onAnchor = vi.fn();
+    const onWindow = vi.fn();
+    const onLeave = vi.fn();
+    render(<Timetable lanes={lanes} window={win} range={range} width={W} today={win.from} selectedId={null} onOpen={vi.fn()}
+                      interactive onWindow={onWindow} onAnchor={onAnchor} onLeave={onLeave} />);
+    const mark = screen.getByTestId("pt-tl-mark-l-pepe");
+    mark.focus();
+    fireEvent.keyDown(mark, { key: "A", shiftKey: true });
+    expect(Math.abs(onAnchor.mock.calls[0][0] - toMs("2026-12-05T10:00:00Z"))).toBeLessThan(DAY_MS);
+    fireEvent.keyDown(mark, { key: "+" });
+    const z = onWindow.mock.calls.at(-1)![0] as Win;
+    expect(z.to - z.from).toBe((win.to - win.from) / 2);
+    expect(Math.abs((z.from + z.to) / 2 - toMs("2026-12-05T10:00:00Z"))).toBeLessThan(DAY_MS);
+    fireEvent.keyDown(mark, { key: "ArrowRight", shiftKey: true });
+    expect((onWindow.mock.calls.at(-1)![0] as Win).from).toBe(win.from + (win.to - win.from) / 4);
+    fireEvent.keyDown(mark, { key: "Escape" });
+    expect(onLeave).toHaveBeenCalledTimes(1);
   });
 });

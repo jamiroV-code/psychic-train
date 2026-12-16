@@ -37,6 +37,13 @@ export interface TimetableEvent {
   flags: number;              // STUB_FLAG bits
   who: string;
   name: string;
+  /** The copy of a both-legs item drawn on the other leg's row (TT-33); the ledger and the inspector use the id. */
+  mirror?: boolean;
+}
+
+/** A mark's key: its id, or `<id>#both` for the both-legs copy on the other leg's row (one id, two marks). */
+export function markKey(ev: Pick<TimetableEvent, "id" | "mirror">): string {
+  return ev.mirror ? `${ev.id}#both` : ev.id;
 }
 
 export interface TimetableRow {
