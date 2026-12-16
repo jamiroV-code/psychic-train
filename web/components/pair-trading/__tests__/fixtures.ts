@@ -13,14 +13,19 @@ export const FORBIDDEN_WORDS = [
   "sentiment", "score", "rank", "signal", "verdict", "rating", "confidence", "bullish", "bearish", "recommend",
   "suggest", "pick", "leader", "laggard", "outperform", "importance", "pressure", "overhang", "resilien",
   "aggressive", "passive", "buying", "selling", "dumping", "accumulation",
+  // Countdown wording (TT-46, D-C-5): a scheduled item is stated by its date, never by time left.
+  "days until", "days left", "day left", "countdown", "t-minus",
 ];
+/** Countdown as a pattern (TT-46): "in 3 days". */
+export const COUNTDOWN_PATTERN = /\bin \d+ days?\b/i;
 
-/** Rendered text minus `data-source-text` elements, checked against the forbidden list. */
+/** Rendered text minus `data-source-text` elements, checked against the forbidden list and the countdown pattern. */
 export function forbiddenIn(root: HTMLElement): string[] {
   const copy = root.cloneNode(true) as HTMLElement;
   copy.querySelectorAll("[data-source-text]").forEach((el) => el.remove());
   const text = (copy.textContent ?? "").toLowerCase();
-  return FORBIDDEN_WORDS.filter((w) => text.includes(w));
+  const countdown = text.match(COUNTDOWN_PATTERN);
+  return [...FORBIDDEN_WORDS.filter((w) => text.includes(w)), ...(countdown ? [countdown[0]] : [])];
 }
 
 const PROV = {

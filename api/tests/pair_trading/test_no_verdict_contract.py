@@ -295,6 +295,15 @@ def test_proposal_title_state_word_and_recipient_with_a_listed_word_stay_green()
     assert nv.payload_problems(body, "TimelineEventsResponse", _schemas()) == []
 
 
+@pytest.mark.parametrize("planted,word", [("unlock in 3 days", "in 3 days"), ("12 days until the vote", "days until"),
+                                          ("Countdown to the unlock", "countdown"), ("T-minus 2", "t-minus"),
+                                          ("one day left", "day left")])
+def test_timeline_countdown_wording_in_a_value_turns_red(planted, word):
+    """TT-46, D-C-5: a scheduled item is stated by its date; any countdown phrase in a served value is caught."""
+    problems = nv.payload_problems(_timeline_payload(reason=planted), "TimelineResponseV2", _schemas())
+    assert len(problems) == 1 and word in problems[0]
+
+
 def test_timeline_planted_word_in_a_computed_field_or_enum_turns_red():
     problems = nv.payload_problems(_timeline_payload(reason="bearish_feed"), "TimelineResponseV2", _schemas())
     assert problems == ["$.rows[0].coverage[0].reason: 'bearish_feed' contains ['bearish']"]

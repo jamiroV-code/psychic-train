@@ -16,6 +16,8 @@ interface TimelineFacts {
   overlapping_votes: string[];
   month_events: string[];
   vote_periods: string[];
+  emission_segments: string[];
+  planned: string[];
 }
 
 function facts(): TimelineFacts {
@@ -26,7 +28,9 @@ const FORBIDDEN_WORDS = [
   "sentiment", "score", "rank", "signal", "verdict", "rating", "confidence", "bullish", "bearish", "recommend",
   "suggest", "pick", "leader", "laggard", "outperform", "importance", "pressure", "overhang", "resilien",
   "aggressive", "passive", "buying", "selling", "dumping", "accumulation",
+  "days until", "days left", "day left", "countdown", "t-minus",                        // TT-46
 ];
+const COUNTDOWN = /\bin \d+ days?\b/i;
 
 async function visibleText(page: Page): Promise<string> {
   return page.locator("main").evaluate((el) => {
@@ -135,6 +139,7 @@ test.describe("/pair-trading/timeline (Phase 07)", () => {
     expect(gaps.every((g) => g.trim() !== "" && g.trim() !== "0")).toBe(true);
     const text = await visibleText(page);
     expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
+    expect(text).not.toMatch(COUNTDOWN);
     for (const palette of ["paper", "dusk"]) {
       await page.evaluate((p) => document.documentElement.setAttribute("data-palette", p), palette);
       await page.getByTestId("pt-timeline").screenshot({ path: path.join(__dirname, "artifacts", `p07-timeline-${palette}-v2.png`) });
@@ -222,5 +227,47 @@ test.describe("Timetable v2 Slice 3: look and interaction (Bundle B)", () => {
     await expect(page.getByTestId("pt-tl-retention-governance")).toBeAttached();
     await expect(page.getByTestId("pt-tl-retention-supply")).toHaveCount(0);
     await expect(page.getByTestId("pt-tl-range")).not.toContainText("(default range)");
+  });
+});
+
+test.describe("Timetable v2 Slice 4: layers 2 to 4 depth (Bundle C)", () => {
+  const wide = () => `&tl_from=${isoAdd(-30)}&tl_to=${isoAdd(60)}`;
+
+  test("the headline kinds draw their shapes: official in the market-wide band, incidents as periods (TT-40, TT-44)", async ({ page }) => {
+    await open(page, wide());
+    const shape = (id: string) => page.getByTestId(`pt-tl-mark-${id}`);
+    await expect(shape("sec-off1")).toHaveAttribute("data-shape", "tick-round");
+    await expect(shape("fil-news1")).toHaveAttribute("data-shape", "dot");
+    await expect(shape("fil-rel1")).toHaveAttribute("data-shape", "hexagon");
+    await expect(shape("pol-adv1")).toHaveAttribute("data-shape", "ring");
+    await expect(shape("kraken-inc1")).toHaveAttribute("data-shape", "bar");
+    await expect(shape("kraken-inc1")).toHaveAttribute("data-open-end", "true");
+    await expect(shape("filecoin:team-cliff")).toHaveAttribute("data-shape", "diamond-stem");
+    await expect(shape("sec-off1")).toHaveAttribute("aria-label", /^official notice, .*market-wide/);
+    await expect(page.getByTestId("pt-tl-mark-defs")).toBeAttached();
+  });
+
+  test("news for all coins is opt-in and kept in the URL (TT-41)", async ({ page }) => {
+    await open(page, wide());
+    const asked = page.waitForRequest((r) => r.url().includes("/api/pair-trading/timeline?") && r.url().includes("news=all"));
+    await page.getByTestId("pt-tl-news-all").click();
+    await asked;
+    await expect(page).toHaveURL(/tl_news=all/);
+    await page.goto(`/pair-trading/timeline${wide().replace("&", "?")}`);
+    await expect(page.getByTestId("pt-tl-news-note")).toContainText("News is drawn for the chosen legs only");
+  });
+
+  test("a step-change rate is a stated band; future items of the legs are dated scheduled lines, never a countdown (TT-43, TT-45, TT-46)", async ({ page }) => {
+    const f = facts();
+    await open(page, wide());
+    const band = page.getByTestId(`pt-tl-emission-${f.emission_segments[0]}`);
+    await expect(band).toContainText(/tokens a year \(stated\)/);
+    const lines = page.locator(".pt-tl-scheduled");
+    await expect(lines.first()).toBeAttached();
+    expect(await lines.count()).toBeLessThanOrEqual(8);
+    await expect(page.locator(".pt-tl-scheduled-label").first()).toHaveText(/^scheduled · (unlock|vote ends) · (FIL|POL) · \d{4}-\d{2}(-\d{2})?$/);
+    const text = await visibleText(page);
+    expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
+    expect(text).not.toMatch(COUNTDOWN);
   });
 });

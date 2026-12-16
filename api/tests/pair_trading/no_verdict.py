@@ -8,6 +8,7 @@ Matching is case-insensitive substring. Each phase adds its own response models,
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 
 from pydantic import BaseModel
@@ -33,6 +34,10 @@ FIELD_WORDS = ("sentiment", "score", "rank", "signal", "verdict", "rating", "con
                "recommend", "suggest", "pick", "leader", "laggard", "outperform", "importance", "pressure",
                "overhang", "resilien")
 VALUE_WORDS = FIELD_WORDS + ("aggressive", "passive", "buying", "selling", "dumping", "accumulation")
+# Countdown wording (Timetable v2 TT-46, D-C-5): a scheduled item is stated by its date, never by time left. Values
+# only (a field may be named `days`); "in N days" is a pattern, the rest substrings like the lists above.
+COUNTDOWN_WORDS = ("days until", "days left", "day left", "countdown", "t-minus")
+COUNTDOWN_RE = re.compile(r"\bin \d+ days?\b", re.IGNORECASE)
 
 # (schema name, field name) -> reason. A field here passes the field-name rule on that schema only.
 FACTUAL_EXCEPTIONS: dict[tuple[str, str], str] = {
@@ -284,6 +289,7 @@ def payload_problems(payload, schema: str | None = None, schemas: dict[str, dict
     elif isinstance(payload, list):
         for i, v in enumerate(payload):
             out.extend(payload_problems(v, schema, schemas, source_text, f"{path}[{i}]"))
-    elif isinstance(payload, str) and (w := hits(payload, VALUE_WORDS)):
+    elif isinstance(payload, str) and (w := hits(payload, VALUE_WORDS + COUNTDOWN_WORDS)
+                                       + COUNTDOWN_RE.findall(payload)):
         out.append(f"{path}: {payload!r} contains {w}")
     return out

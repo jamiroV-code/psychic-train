@@ -127,3 +127,18 @@ def test_kinds_param_accepts_a_new_kind_and_news_rejects_others(store):
     body = client.get(URL, params={"long": "PEPE", "short": "SHIB", "kinds": "news"}).json()
     assert body["kinds"] == ["news"] and set(_by_id(body)) == {"news-pepe"}
     assert client.get(URL, params={"news": "some"}).status_code == 422
+
+
+def test_every_kind_has_one_lane_one_family_and_passes_the_value_lists():
+    """TT-42 (server half; the web half pins shape and phrase): the index dictionary is the served kind list, and every
+    kind sits in exactly one lane and one family and carries no verdict or countdown word."""
+    from api.analytics.pair_trading.timeline_index import KINDS
+    from api.models.pair_trading.timeline import FAMILY_KINDS, LANE_KINDS
+    from api.tests.pair_trading import no_verdict as nv
+
+    assert KINDS == EVENT_KINDS
+    for kind in EVENT_KINDS:
+        assert [ln for ln, ks in LANE_KINDS.items() if kind in ks] != [] and \
+            len([ln for ln, ks in LANE_KINDS.items() if kind in ks]) == 1, kind
+        assert len([f for f, ks in FAMILY_KINDS.items() if kind in ks]) == 1, kind
+        assert nv.hits(kind, nv.VALUE_WORDS + nv.COUNTDOWN_WORDS) == [] and not nv.COUNTDOWN_RE.search(kind)
