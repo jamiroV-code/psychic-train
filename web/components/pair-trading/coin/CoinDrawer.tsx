@@ -288,11 +288,11 @@ export function CoinDrawerBody({ symbol, fetchIdentityData = fetchIdentity, fetc
     <div className="pt-coin-drawer" data-testid="pt-coin-drawer-body">
       <div className="pt-coin-drawer__actions">
         <button type="button" data-testid="pt-coin-drawer-long" aria-pressed={selection.long === symbol}
-                onClick={() => update({ long: symbol, short: selection.short === symbol ? null : selection.short })}>
+                onClick={() => update((s) => ({ long: symbol, short: s.short === symbol ? null : s.short }))}>
           Set as long
         </button>
         <button type="button" data-testid="pt-coin-drawer-short" aria-pressed={selection.short === symbol}
-                onClick={() => update({ short: symbol, long: selection.long === symbol ? null : selection.long })}>
+                onClick={() => update((s) => ({ short: symbol, long: s.long === symbol ? null : s.long }))}>
           Set as short
         </button>
         <Link href={rowHref("timeline", linkState(params), symbol, "long")} data-testid="pt-coin-drawer-timeline">

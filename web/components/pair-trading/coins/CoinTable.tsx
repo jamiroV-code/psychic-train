@@ -294,7 +294,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
                       data-testid={`pt-choose-long-${c.symbol}`}
                       className={`pt-leg-button ${selection.long === c.symbol ? legEdgeClass("long") : ""}`}
                       style={screenState && selection.long === c.symbol ? LEG_ON.long : undefined}
-                      onClick={() => update({ long: c.symbol, short: selection.short === c.symbol ? null : selection.short })}
+                      onClick={() => update((s) => ({ long: c.symbol, short: s.short === c.symbol ? null : s.short }))}
                       aria-label={`Set ${c.symbol} as the long leg`}
                     >
                       Long
@@ -305,7 +305,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
                       data-testid={`pt-choose-short-${c.symbol}`}
                       className={`pt-leg-button ${selection.short === c.symbol ? legEdgeClass("short") : ""}`}
                       style={screenState && selection.short === c.symbol ? LEG_ON.short : undefined}
-                      onClick={() => update({ short: c.symbol, long: selection.long === c.symbol ? null : selection.long })}
+                      onClick={() => update((s) => ({ short: c.symbol, long: s.long === c.symbol ? null : s.long }))}
                       aria-label={`Set ${c.symbol} as the short leg`}
                     >
                       Short

@@ -17,7 +17,7 @@ export function SelectionBar() {
   const pathname = usePathname();
   const query = useSearchParams().toString();
   const canSwap = selection.long !== null || selection.short !== null;
-  const swap = () => update({ long: selection.short, short: selection.long });
+  const swap = () => update((s) => ({ long: s.short, short: s.long }));
   useKeyBinding(canSwap ? { keys: "x", label: "Swap the long and short legs", run: swap } : null);
   return (
     <section aria-label="Legs" data-testid="pt-selection-bar" className="pt-legs" data-board-surface="comparison">

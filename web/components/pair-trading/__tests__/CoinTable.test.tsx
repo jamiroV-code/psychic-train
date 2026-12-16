@@ -217,6 +217,17 @@ describe("CoinTable", () => {
     expect(nav.replace).toHaveBeenLastCalledWith("/pair-trading?short=SHIB", { scroll: false });
   });
 
+  it("two leg clicks in one tick keep both legs: the second write starts from the first (Bundle B D-B-3)", async () => {
+    nav.query = "pt_cols=2";
+    renderWith(() => Promise.resolve(universeResponse()));
+    await screen.findByTestId("pt-coin-table");
+    fireEvent.click(screen.getByTestId("pt-choose-long-SHIB"));
+    fireEvent.click(screen.getByTestId("pt-choose-short-PUMP"));           // before the URL of the first renders
+    expect(nav.replace).toHaveBeenLastCalledWith("/pair-trading?long=SHIB&short=PUMP&pt_cols=2", { scroll: false });
+    fireEvent.click(screen.getByTestId("pt-choose-long-PUMP"));             // the same coin moves, the other clears
+    expect(nav.replace).toHaveBeenLastCalledWith("/pair-trading?long=PUMP&pt_cols=2", { scroll: false });
+  });
+
   it("a coin name opens the drawer through pt_coin; the drawer shows the identity rows (Bundle B D-B-1)", async () => {
     renderWith(() => Promise.resolve(universeResponse()));
     fireEvent.click(await screen.findByTestId("pt-detail-POL"));
