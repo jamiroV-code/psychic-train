@@ -1,7 +1,7 @@
 ---
 name: bundle-B_PLAN_16-12-26
 description: "Bundle B of the Pair Trading programme: three slices in one builder run, one branch, one PR (owner rule 16-12-26: fewer planner-builder round trips). Part 1 PT-UI-2c2 (coin drawer, island cursor contract, tick rules, the leg-selection race); Part 2 Timetable v2 Slice 3 (look and interaction); Part 3 PT-UI-3 (Pairs tab with `/screen/pairs`, Co-movement matrix with `/screen/co-movement/matrix`). The specs' rows are normative; this PLAN adds only order, open decisions, checks and gates."
-status: draft (owner decisions pending)
+status: accepted 16-12-26 (owner card "Accept all eight")
 created: 16-12-26
 ---
 
@@ -21,7 +21,7 @@ created: 16-12-26
 ## Entry gate
 
 - PR #307 (PT-UI-2c1) merged; first action `git merge origin/main` into `claude/bundle-b`.
-- Owner accepts D-B-1 to D-B-8.
+- Owner accepts D-B-1 to D-B-8: done 16-12-26.
 
 ## Part 1: PT-UI-2c2 (coin drawer, islands)
 
@@ -97,7 +97,7 @@ E2E failures are compared by name with the known baseline (`pair:140`, `pair:221
 | Step | State | Evidence |
 |---|---|---|
 | PLAN, PVL | done 16-12-26 | this file |
-| Owner decisions D-B-1 to D-B-8 | pending | planner thread |
+| Owner decisions D-B-1 to D-B-8 | accepted 16-12-26 | owner card, 01:03 UTC |
 | Parts 1 to 3, exit gate, review | not started | |
 
 ## Handoffs
