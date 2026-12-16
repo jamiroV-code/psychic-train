@@ -433,6 +433,13 @@ All new P1b tests call `deny_network(` and use `httpx.MockTransport` + `FakeCloc
 - **Runners, Night Launcher, Panel & Guards:** `api/tests/scripts/test_refresh_attention_p1b.py`, `api/tests/deploy/test_attention_voices_deploy_shape.py`, `api/tests/deploy/test_register_attention_voices_tasks_shape.py`, `api/tests/analytics/attention/test_sources_p1b.py`, `api/tests/tooling_guards/test_p1b_guards.py`.
 - **Owner-only live probes (never run by agents or CI):** `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/p02_telegram_probe.py` and `p11_news_probe.py`.
 
+## Zero-cost narrative pipeline P1c tests (16-12-26)
+
+All new P1c tests call `deny_network(` and use `httpx.MockTransport` + `FakeClock` via `api/tests/p1b_support.py`:
+- **Pending Rows & Budget:** `api/tests/pair_trading/test_p1c_rows.py` (`binance-vision-archive`, `defillama-dex-volume`, `data.binance.vision`, `api.llama.fi`) + `P1C_SHARES` pin in `api/tests/pair_trading/test_budget.py`.
+- **OI Archive Backfill:** `api/tests/data/attention/test_oi_archive_parse.py` (pure parser, `PURE_MODULES`), `api/tests/data/attention/test_oi_archive.py` (`backfilled=True`, `registry.clean_rows` exclusion, 404/418/429, `read_archive` caps), `api/tests/scripts/test_backfill_oi_archive.py` (`--dry-run`, fixed tokens, exit codes).
+- **DefiLlama DEX Volume Context (`dex_volume_ctx`):** `api/tests/data/attention/test_defillama_dex.py`, `api/tests/data/test_spot_volume_refresh_p1c.py` (real `refresh_once` wiring), `api/tests/analytics/attention/test_sources_p1c.py` (helper row), `api/tests/tooling_guards/test_p1c_guards.py` (honest UA, no `first_seen`, no perp transport/cache, no `CACHE_ROOT`, no raw `os.replace(`/`.to_parquet(`).
+
 ## Update Triggers
 
 Update this file when:
