@@ -47,10 +47,10 @@ Step 0: R2 `/headlines?coin=` exists. R3 every reused function imports without I
 | `tsc --noEmit` | clean | 08:25 |
 | `build:islands` | OK | 08:26 |
 | `vitest run` (all) | 139 files, 1,365 passed | 08:25–08:28 |
-| Full E2E | **incomplete**: started 08:29; failures seen before the stop: `chart-comparison:51` (equities 375 px, outside this bundle), `onchain:291` (baseline flaky), `pair:221` (baseline), **`screen:114` UI-19 (new: row order after the drawer closes)** | 08:29– |
+| Full E2E | 211 passed, 5 failed (08:29–09:00). Baseline or outside this bundle: `chart-comparison:51` (equities 375 px), `onchain:291` (flaky), `pair:221` (baseline). **New:** `screen:114` UI-19 (row order after the drawer closes); `timeline:152` TT-35 (the first mark took over 30 s to appear on a cold run, `focus` timed out; it passed in the Part 2 check) | 08:29–09:00 |
 | Untouched diff, `git diff --check` | only the D-B-4 field (`timeline_wire.py`) and the D-B-7 code (`supervisor_adapters.py`); check clean | 08:3x |
 
-**To finish:** fix `screen:114` (UI-19: the drawer must keep the table's sort), rerun the full E2E, then mark the PR ready.
+**To finish:** fix `screen:114` (UI-19: the drawer must keep the table's sort), give `timeline:152` the cold-start wait the other Slice 3 tests use, rerun the full E2E, then review.
 
 ## Deviations
 
