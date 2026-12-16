@@ -1,0 +1,32 @@
+"""Step 9: Sources panel helper row for `dex_volume_ctx`."""
+
+from __future__ import annotations
+
+from datetime import date
+
+import pytest
+
+from api.analytics.attention import sources as src
+from api.tests.network_guard import deny_network
+from api.tests.p1b_support import approve_rows, set_toggle
+
+
+@pytest.fixture(autouse=True)
+def _no_network(monkeypatch):
+    deny_network(monkeypatch)
+
+
+TODAY = date(2026, 12, 16)
+
+
+def test_dex_volume_ctx_helper_row_is_off_while_switch_is_off(isolated_cache, tmp_path, monkeypatch):
+    approve_rows(tmp_path, monkeypatch, [])
+    set_toggle(tmp_path, monkeypatch, [])
+    resp = src.build_sources(TODAY)
+    ids = [r.id for r in resp.sources]
+    assert ids[-5:] == ["perp_oi", "dex_activity", "telegram_channels", "news_gov", "dex_volume_ctx"]
+    row = next(r for r in resp.sources if r.id == "dex_volume_ctx")
+    assert row.kind == "helper"
+    assert row.weight is None
+    assert row.state == "off"
+    assert row.label == "DefiLlama DEX volume (context)"
