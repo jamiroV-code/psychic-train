@@ -590,7 +590,7 @@ export function TimelineSection({
           <div className="pt-tl-toolbar" role="toolbar" aria-label="Timeline window" ref={toolbar}>
             <div role="group" aria-label="Scope" className="pt-tl-seg" data-testid="pt-tl-scope">
               {SCOPES.map((s) => (
-                <button key={s} type="button" aria-pressed={scope === s} data-testid={`pt-tl-scope-${s}`}
+                <button key={s} type="button" aria-pressed={scope === s} data-testid={`pt-tl-scope-${s}`} aria-label={`Scope: ${SCOPE_LABEL[s]}`}
                         disabled={s !== "all" && !hasLegs} aria-describedby={s !== "all" && !hasLegs ? "pt-tl-scope-why" : undefined}
                         onClick={() => change({ scope: s })}>
                   {SCOPE_LABEL[s]}
