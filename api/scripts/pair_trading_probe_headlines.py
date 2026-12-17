@@ -5,7 +5,8 @@ one page) and the six status pages, each through its adapter (source gate, `budg
 of `--cache-root`). Prints per call: source, HTTP status, top-level body keys, whether the body has the recorded
 format, and the record count. Nothing goes to a store: no item, snapshot or status file is written; the only writes
 are the ledger files under the copy. A status host whose `format_ok` is false stays switched off (stop and ask).
-`--phase 05b` (Phase 05b step 17): one request per 05b source instead (`PROBE_05B`, 12 calls); SEC, BLS and CFTC carry the
+`--phase 05b` (Phase 05b step 17): one fetch per 05b source instead (`PROBE_05B`, 12 sources; github-releases reads a slice
+of its repos and Snapshot one request per reviewed space, data tracks T-2); SEC, BLS and CFTC carry the
 `SEC_EDGAR_USER_AGENT` value, which is never printed.
 
 `SCREENER_CACHE_ROOT` is set to the copy before any data module is imported, so the ledger reads the copy.
