@@ -1,4 +1,4 @@
-# Data tracks PLAN: T-1 unlock curation + T-2 governance spaces + watch-api grace (17-12-26)
+# Data tracks PLAN: T-1 unlock curation + T-2 governance spaces (17-12-26)
 
 One branch `claude/pt-data-tracks` (from `main`), one draft PR, one report. Owner rule 16-12-26: bundle work; the builder self-fixes within this PLAN. Runs beside PR #313 (Bundle C): touches none of its files.
 Why now: timetable spec 12 and Q6: T-1 and T-2 must finish before Slice 6 (next bundle) so event cohorts are populated.
@@ -18,29 +18,23 @@ Facts on main: `governance_spaces.json` maps 3 coins (aave, uniswap, arbitrum), 
 6. One source of truth: `headlines_json.SPACES` and the tag rules are derived from (or test-pinned to) the verified rows, as today.
 7. Per-space paging: one request per space per run, `first: 50` for that space, newest first, with a persisted rotation cursor so one run's burst stays within the host share minus headroom inside the 30 s acquire timeout (burst rule in the note; same pattern as PR #277). State the per-run burst and the cycle length (how long a full rotation over all spaces takes) in the report. Tests: burst <= share window tokens, rotation covers every space, cursor survives restart, no live call.
 
-## Part 3: watch-api startup grace
-Facts (live log 16-12-26): mysite-api now needs about 3 min to listen; `deploy/watch-api.ps1` (every 2 min) escalates on one failed probe (hysteresis default 1), restarts the task while the first uvicorn is still starting; the second exits 3 (port in use), the API runs as an orphan PID, task state "Ready", and a false Telegram DOWN fires. Seen 09:23, 15:47, 16:45 UTC+1.
-8. Add a startup grace: no restart while the mysite-api task's process started less than `ApiStartGraceMinutes` ago (config key, default 5) and is alive; probes still run and log "starting". Keep the existing hysteresis setting. Guard test in `api/tests/deploy/` (shape test like `test_deploy_config_shape.py`) for the new key, its default and the grace branch.
-9. Optional, report only: measure API import/startup time in a cloud run (`python -X importtime` or a timed `TestClient(app)` start) and name the top 5 costs. No code change for it in this PR.
-
 ## Decisions (D-T-1 to D-T-5, owner to accept)
 - D-T-1 One batch B03 covers all 55 remaining coins (not B03-B08), with one owner review pause.
 - D-T-2 Project-own sources only, as B01-B02; no aggregator.
 - D-T-3 Governance spaces need a link from the project's own site; owner ticks them on the same review file.
 - D-T-4 Snapshot paging per space with rotation; burst checked against the share, not the averaged rate.
-- D-T-5 watch-api grace by process age (default 5 min) instead of raising hysteresis, so real outages still alert on the first probe once the grace has passed.
 
 ## Untouched
-Every file of PR #313; `api/analytics/**` except reading; `web/**`; `api/main.py`, `pyproject.toml`, `uv.lock`, lockfiles, `.github/**`, specs, `CLAUDE.md`, `AGENTS.md`, `process/context/**`; `sync-main.ps1`, `start-api.ps1` (unless step 8 cannot work without a one-line read; then stop and ask).
+Every file of PR #313; `api/analytics/**` except reading; `web/**`; `api/main.py`, `pyproject.toml`, `uv.lock`, lockfiles, `.github/**`, specs, `CLAUDE.md`, `AGENTS.md`, `process/context/**`; `deploy/**`.
 
 ## Checks
-Per step: touched tests only. End: `pair_trading_unlock_review.py check` (0 problems), full api pytest once, `tooling_guards`. No E2E needed (no web change). No live provider call in tests; research fetches happen outside tests and write no page body to disk.
+Per step: touched tests only. End: `pair_trading_unlock_review.py check` (0 problems), full api pytest once. No E2E needed (no web change). No live provider call in tests; research fetches happen outside tests and write no page body to disk.
 
 ## Phase loop
 | Phase | Result | When |
 |---|---|---|
 | PLAN | written by planner | 17-12-26 |
-| Owner accept D-T-1..5 | pending | |
-| EXECUTE part 1-3 | builder | |
+| Owner accept D-T-1..4 | pending | |
+| EXECUTE parts 1-2 | builder | |
 | Owner B03 + spaces ticks | | |
 | Review | planner | |
