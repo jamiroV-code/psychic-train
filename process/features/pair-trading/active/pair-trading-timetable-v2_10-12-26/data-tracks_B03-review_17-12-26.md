@@ -119,3 +119,19 @@ Each host below is cited by a B03 entry. On approval, the hosts of the ticked co
 | www.pepe.vip | pepe |  |
 | www.pieverse.io | pieverse |  |
 | zips.z.cash | zcash |  |
+
+## Part 2: Snapshot spaces found through the projects' own pages
+
+Method: for each universe coin, a page the project controls was read for a link to its Snapshot space (snapshot.org / snapshot.box). Only a linked space id is listed. Ticked rows go into `governance_spaces.json` as `verified` with the linking page as evidence (method `project-docs`, `project-site` or `governance-forum`, the loader's existing names), and join `headlines_json.SPACES` and the `snapshot-governance` tags of `headline_tag_rules.json` in the same commit (test-pinned equal). The three existing spaces (aave.eth, uniswapgovernance.eth, arbitrumfoundation.eth) stay as they are.
+
+| Tick | Coin | Space id | Linking page (checked 2026-12-17) | Evidence method |
+|---|---|---|---|---|
+| [ ] | `ethena` (ENA) | ethenagovernance.eth | https://docs.ethena.fi/protocol-overview/governance | project-docs |
+| [ ] | `ether-fi` (ETHFI) | etherfi-dao.eth | https://governance.ether.fi/t/ether-fi-governance-official-resources/2140 | governance-forum |
+| [ ] | `morpho` (MORPHO) | morpho.eth | https://docs.morpho.org/learn/governance/morpho-token/ | project-docs |
+| [ ] | `mantle` (MNT) | bitdao.eth | https://www.mantle.xyz/ | project-site |
+
+Found without a usable row: `world-liberty-financial` links its Snapshot as the custom domain https://vote.worldlibertyfinancial.com (docs FAQ and governance page); the space id is not on a project page, so no row. `render-token` now votes through Nation (Solana) and used Snapshot only for the old ERC-20 token; no row. Pages read with no Snapshot link: aave.com, uniswap.org, arbitrum.foundation (existing rows kept), ethena.fi, ondo.foundation, docs.pancake.xyz (own voting UI), docs.shib.io (Doggy DAO), docs.lighter.xyz, docs.asterdexcorp.com, docs.jup.ag (own voting).
+
+Paging: one request per space per run (`first: 50`, newest first), at most `share - 1` = 9 spaces per run against the `hub.snapshot.org` share of 10 requests per 60 s, rotating from a persisted cursor. With 3 spaces today, or 7 if all four rows are ticked, every space is read every run (burst 3 or 7 requests, cycle 300 s).
+
