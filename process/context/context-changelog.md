@@ -13,6 +13,10 @@ Read this file only when you need the history of a decision, a past finding, or 
 
 ---
 
+## 2026-12-17 — Zero-cost narrative pipeline P3+P4 (branch claude/narrative-p3-p4)
+
+- Added v4 weights config (`api/data/discovery_v4.json`, B6 under Q6 A, sum 94) and four shadow profile configs (`api/data/discovery_shadow/{v4_live,v4_challenger_bayes,v4_equal_weight,v4_early_only}.json`), `shadow_signals` runner + last non-fatal step in `deploy/run-attention-refresh.ps1`, pure `discovery.switch_version` (FR-9/AC-9, not called), v4 readiness report (`readiness.py` + `GET /api/attention/discovery/readiness`), AC-16 sources panel states + FR-20 `end_date` in `sources.py`, read-only context facts & context metrics (`context_metrics.py`, score-invariant), Mindshare v2 (`mindshare_v2.py` + `GET /api/attention/discovery/mindshare`), and web UI (4th `"Mindshare"` tab in `NarrativeTabs.tsx`, Svelte 5 `mindshare-v2.svelte` island with `layerchart/svg` + `scaleUtc` + `.update(nextProps)`, `ReadinessBlock.tsx`, collapsible `ContextColumns.tsx`, `narrative.spec.ts` E2E specs). `api/data/discovery.json`, committed frozen records, v3 scoring, and `/api/narrative/mindshare` are untouched.
+
 ## 2026-12-16 — Zero-cost narrative pipeline P2 (branch claude/narrative-p2-keyed)
 
 - Added four keyed narrative collectors (`github_dev` -> `github_dev_ev`, `youtube_channels`, `farcaster`, `tiktok_rotated`) with pure parsers (`gh_parse.py`, `yt_parse.py`, `fc_parse.py`, `monid_parse.py` in `PURE_MODULES`), DPAPI stream key storage (`deploy/set-stream-keys.ps1`, `Import-StreamKeys` in `deploy/_common.ps1`), four gated steps in `deploy/run-attention-voices.ps1`, four `refresh_attention.py` runners, empty YouTube/Farcaster overlay seeds + validators, 4 pending `sources.json` rows, 4 `budget_shares.json` rows, 4 `StoreSpec`s, 4 disabled `DatasetSpec`s, and 4 sources-panel helper rows. `discovery.json` and v3 scoring are untouched.

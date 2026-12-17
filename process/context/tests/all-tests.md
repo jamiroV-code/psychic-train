@@ -449,6 +449,15 @@ All new P2 tests call `deny_network(` and use `httpx.MockTransport` + `FakeClock
 - **WP3 TikTok Monid:** `api/tests/data/attention/test_tiktok_rotated.py` (`monid_parse.py` in `PURE_MODULES`, strict shape validation, deterministic rotation, `window_end_utc`, salted creator hashes, non-slot days missing).
 - **WP4 Runners, Launcher & Guards:** `api/tests/scripts/test_refresh_attention_p2.py` (through `refresh_attention.main`), `api/tests/deploy/test_attention_voices_deploy_shape.py` (6-step voices launcher), `api/tests/tooling_guards/test_p2_guards.py`.
 
+## Zero-cost narrative pipeline P3+P4 tests (17-12-26)
+
+All new P3+P4 API tests call `deny_network(`; no live provider calls:
+- **WP0 v4 Config & Validator:** `api/tests/analytics/attention/test_v4_config.py` (`discovery_v4.json`, four `discovery_shadow/*.json` profiles, AC-9 refusals, `end_date`, `discovery.json` SHA256 pin).
+- **WP1 Shadow, Readiness & Switch:** `api/tests/scripts/test_shadow_signals_runner.py` (through `refresh_attention.main`), `api/tests/deploy/test_attention_refresh_deploy_shape.py` (`shadow_signals` last, non-fatal, no gate), `api/tests/analytics/attention/test_readiness.py` (V-17 golden + `GET /api/attention/discovery/readiness` with `chart_health`), `api/tests/analytics/attention/test_switch_version.py` (pure `switch_version`, FR-9/AC-9).
+- **WP2 Sources Panel & Context:** `api/tests/analytics/attention/test_sources_panel_p3.py` (AC-16 states, FR-20 `end_date`, bool-only `key_present`, v3 summary unchanged), `api/tests/analytics/attention/test_context_metrics.py` (V-09 golden, F-11 ranges, F-9 group-counts-once, score invariance).
+- **WP3 Mindshare v2:** `api/tests/analytics/attention/test_mindshare_v2.py` (V-08 fractional & capital-neutral, V-10 matched cohort, skip-missing renormalisation, low data < 3, winsorised mean/median, `GET /api/attention/discovery/mindshare` with `chart_health`).
+- **WP4 Web & Guards:** `web/components/narrative/__tests__/{ReadinessBlock,ContextColumns,MindshareTab}.test.tsx`, `web/lib/__tests__/freshness-coverage-guard.test.ts` (`MindshareTab.tsx`), `web/e2e/narrative.spec.ts` (Mindshare tab E2E specs, owner-run on PC), `api/tests/tooling_guards/test_p3p4_guards.py` (verdict-word guard, `layerchart/svg` subpath + `scaleUtc`, `discovery.json` immutability).
+
 ## Update Triggers
 
 Update this file when:
