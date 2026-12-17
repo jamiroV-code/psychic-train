@@ -18,7 +18,7 @@ Facts on main: `governance_spaces.json` maps 3 coins (aave, uniswap, arbitrum), 
 6. One source of truth: `headlines_json.SPACES` and the tag rules are derived from (or test-pinned to) the verified rows, as today.
 7. Per-space paging: one request per space per run, `first: 50` for that space, newest first, with a persisted rotation cursor so one run's burst stays within the host share minus headroom inside the 30 s acquire timeout (burst rule in the note; same pattern as PR #277). State the per-run burst and the cycle length (how long a full rotation over all spaces takes) in the report. Tests: burst <= share window tokens, rotation covers every space, cursor survives restart, no live call.
 
-## Decisions (D-T-1 to D-T-5, owner to accept)
+## Decisions (D-T-1 to D-T-4, owner to accept)
 - D-T-1 One batch B03 covers all 55 remaining coins (not B03-B08), with one owner review pause.
 - D-T-2 Project-own sources only, as B01-B02; no aggregator.
 - D-T-3 Governance spaces need a link from the project's own site; owner ticks them on the same review file.
