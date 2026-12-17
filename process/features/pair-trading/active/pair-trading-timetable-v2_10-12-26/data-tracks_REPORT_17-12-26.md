@@ -6,6 +6,14 @@ Branch `claude/pt-data-tracks`, PLAN `data-tracks_PLAN_17-12-26.md`, review file
 
 Both parts are built up to the one planned owner pause (draft PR #315). Part 1: all 55 coins without a curated file have an entry, all `proposed`; `check` 76 entries, 0 problems, 21 effective. Part 2: four Snapshot spaces found through project pages, listed for ticks; Snapshot is now read one space per request with a rotation cursor. Still open after the owner's ticks: `approve --batch B03`, the watch hosts of the ticked coins, and the ticked spaces in `governance_spaces.json`, `headlines_json.SPACES` and the tag rules.
 
+## Owner approval (17-12-26)
+
+The owner told the session to proceed ("you can do, continue"). Applied as follows:
+
+- Approved B03 for 52 coins (`approve --batch B03 --on 2026-12-17`, record ref this report). Held as `proposed`, because each row asks the owner a question: `aster-2` (team cliff start, 2026 or 2027), `morpho` (founders' transferability date) and `rain` (which project the coin id is). `check`: 76 entries, 0 problems, 73 effective.
+- `unlock-page-watch` hosts: the 40 project hosts of the approved coins added (21 -> 61). `docs.mantle.xyz` is among them; its robots.txt closes the cited page, so the watcher records it as robots-disallowed.
+- Four Snapshot spaces written as `verified` (`ethenagovernance.eth`, `etherfi-dao.eth`, `morpho.eth`, `bitdao.eth`) in `governance_spaces.json`, `headlines_json.SPACES` and the `snapshot-governance` tags of `headline_tag_rules.json`. 7 spaces: burst 7, every space every run.
+
 ## Part 1: T-1 unlock curation (B03)
 
 Each coin read from the project's own pages only (docs, site, foundation blog, governance repo, node source). No aggregator, news or CoinGecko value. Pages read one at a time per host with robots.txt respected; no page body stored.
