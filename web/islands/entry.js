@@ -9,6 +9,7 @@ import PairTradingScreen from "./pair-trading-screen.svelte";
 import PairTradingCoMovement from "./pair-trading-co-movement.svelte";
 import PairTradingRatio from "./pair-trading-ratio.svelte";
 import PerpPane from "./perp-pane.svelte";
+import MindshareV2 from "./mindshare-v2.svelte";
 import { createHoverSync, createPanelSync } from "./panel-sync.svelte.js";
 import { createLiveProps } from "./live-props.svelte.js";
 
@@ -152,4 +153,13 @@ export function mountPairTradingRatio(target, props) {
   const live = createLiveProps(props, PAIR_TRADING_RATIO_KEYS);
   const app = mount(PairTradingRatio, { target, props: live.props });
   return Object.assign(() => unmount(app), { update: (next) => live.set(next), setCursor: (ms) => app.setCursor(ms) });
+}
+
+/** Mindshare v2 stacked narrative share chart (P4, G-UI). Updated in place via `.update(nextProps)`. */
+const MINDSHARE_V2_KEYS = ["dates", "series", "height", "label"];
+
+export function mountMindshareV2(target, props) {
+  const live = createLiveProps(props, MINDSHARE_V2_KEYS);
+  const app = mount(MindshareV2, { target, props: live.props });
+  return Object.assign(() => unmount(app), { update: (next) => live.set(next) });
 }

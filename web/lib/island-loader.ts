@@ -192,6 +192,24 @@ export interface ChartRange {
  */
 export type SimpleLinesHandle = (() => void) & { update?: (props: SimpleLinesProps) => void };
 
+export interface MindshareV2Series {
+  id: string;
+  name: string;
+  color: string;
+  values: number[];
+}
+
+export interface MindshareV2Props {
+  dates: string[];
+  series: MindshareV2Series[];
+  height: number;
+  label?: string;
+}
+
+export type MindshareV2Handle = (() => void) & {
+  update(next: MindshareV2Props): void;
+};
+
 export interface IslandApi {
   mountSpreadChart(
     target: HTMLElement,
@@ -223,6 +241,7 @@ export interface IslandApi {
   mountOnchainOverlay(target: HTMLElement, props: OnchainOverlayProps): OnchainOverlayHandle;
   mountSimpleLines(target: HTMLElement, props: SimpleLinesProps): SimpleLinesHandle;
   mountPerpPane(target: HTMLElement, props: PerpPaneProps): () => void;
+  mountMindshareV2?(target: HTMLElement, props: MindshareV2Props): MindshareV2Handle;
   mountRegimePanel(
     target: HTMLElement,
     props: {

@@ -440,3 +440,67 @@ test.describe("narrative: Discovery history chart", () => {
     });
   }
 });
+
+test.describe("narrative: Mindshare v2 tab", () => {
+  for (const width of [1280, 768, 375] as const) {
+    test(`Mindshare tab renders without horizontal scroll at ${width}px (routed data)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.route("**/baskets/attention*", (route) => route.fulfill({ json: seededBody() }));
+      await page.route("**/api/attention/discovery/mindshare*", (route) =>
+        route.fulfill({
+          json: {
+            as_of: "2026-12-16",
+            days_requested: 30,
+            status: "ok",
+            reason: "",
+            sources_used: ["telegram_channels", "wikipedia"],
+            narratives: [
+              {
+                id: "l1",
+                name: "Layer 1",
+                fractional_share_pct: 78.57,
+                capital_neutral_share_pct: 41.47,
+                matched_cohort_change_pct: 0.0,
+                winsorised_mean: 60.0,
+                median_value: 50.0,
+                coins_ok: 3,
+                coins_total: 3,
+                low_data: false,
+              },
+              {
+                id: "ai",
+                name: "AI",
+                fractional_share_pct: 21.43,
+                capital_neutral_share_pct: 58.53,
+                matched_cohort_change_pct: 2.5,
+                winsorised_mean: 25.0,
+                median_value: 25.0,
+                coins_ok: 2,
+                coins_total: 2,
+                low_data: true,
+              },
+            ],
+            series: [
+              { date: "2026-12-15", fractional: { l1: 78.57, ai: 21.43 }, capital_neutral: { l1: 41.47, ai: 58.53 } },
+              { date: "2026-12-16", fractional: { l1: 78.57, ai: 21.43 }, capital_neutral: { l1: 41.47, ai: 58.53 } },
+            ],
+            chart_health: {
+              status: "ok",
+              source: "attention_discovery_mindshare",
+              as_of: "2026-12-16",
+              reason: null,
+              dataset_id: "attention_discovery",
+            },
+          },
+        }),
+      );
+
+      await page.goto("/narrative");
+      await page.getByRole("tab", { name: "Mindshare" }).click();
+      await expect(page.getByTestId("mindshare-table")).toBeVisible();
+      await expect(page.getByTestId("mindshare-row-l1")).toContainText("78.57%");
+      await expect(page.getByTestId("mindshare-lowdata-ai")).toContainText("low data");
+      await noHorizontalScroll(page);
+    });
+  }
+});
