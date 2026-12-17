@@ -301,6 +301,33 @@ def load_config(path: Path | None = None) -> dict:
     return validate_config(json.loads((path or CONFIG_PATH).read_text()))
 
 
+def switch_version(cfg: dict, new_version: dict, last_day: date | str) -> dict:
+    """Pure config switch (FR-9, AC-9): move current version into `weights_history` with `until=last_day`,
+    install `new_version` at top level, validate and return the new config without mutating `cfg`."""
+    import copy
+
+    day_str = last_day.isoformat() if isinstance(last_day, date) else date.fromisoformat(last_day).isoformat()
+    out = copy.deepcopy(cfg)
+    cur_ver = int(out.get("weights_version", 1))
+    hist_entry: dict = {"weights_version": cur_ver, "until": day_str}
+    for key in VERSION_KEYS:
+        if key in out:
+            hist_entry[key] = copy.deepcopy(out[key])
+    history = list(out.get("weights_history") or [])
+    history.append(hist_entry)
+    out["weights_history"] = history
+
+    if not isinstance(new_version, dict) or "weights_version" not in new_version:
+        raise ValueError("switch_version: new_version must be an object with weights_version")
+    out["weights_version"] = new_version["weights_version"]
+    for key in VERSION_KEYS:
+        if key in new_version:
+            out[key] = copy.deepcopy(new_version[key])
+        else:
+            out.pop(key, None)
+    return validate_config(out)
+
+
 def _percentile(vals: list[float], pct: float) -> float:
     """Linear interpolation between closest ranks."""
     s = sorted(vals)

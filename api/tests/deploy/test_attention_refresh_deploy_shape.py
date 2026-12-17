@@ -17,10 +17,10 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[3]
 DEPLOY = REPO / "deploy"
-# Pin move (P1a step 43): P1a adds `perp_oi` and `dex_activity` steps.
+# Pin move (P3 step 3): P3 adds `shadow_signals` last.
 SOURCE_SETS = {"default", "categories", "xsearch", "exchange_volume", "hyperliquid_volume", "trends",
                "classify,resolve_wiki,resolve_trends", "venue_lists", "enrichment", "pit", "close_archive",
-               "perp_oi", "dex_activity", "reddit"}
+               "perp_oi", "dex_activity", "reddit", "shadow_signals"}
 
 
 def _code(name: str) -> str:
@@ -388,10 +388,16 @@ def test_the_v3_freeze_stays_in_the_default_step_first():
     assert "signals" in refresh_attention.DEFAULT_SOURCES
 
 
-def test_no_shadow_freeze_step_is_registered_in_p0():
+def test_shadow_freeze_step_is_registered_last_and_non_fatal():
     from api.scripts import refresh_attention
 
-    assert "signals_shadow" not in refresh_attention.RUNNERS
-    assert "shadow_freeze" not in refresh_attention.RUNNERS
-    assert "signals_shadow" not in _launcher_source_sets()
+    assert "shadow_signals" in refresh_attention.RUNNERS
+    code = _code("run-attention-refresh.ps1")
+    names = re.findall(r"Name\s*=\s*'([^']+)'", code)
+    assert names[-1] == "shadow_signals"
+    assert names.index("reddit") < names.index("shadow_signals")
+    line = next(ln for ln in code.splitlines() if "Name = 'shadow_signals'" in ln)
+    assert "Fatal = $false" in line
+    assert "Gate = ''" in line
+    assert "shadow_signals" in _launcher_source_sets()
 

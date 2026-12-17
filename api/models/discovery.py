@@ -622,3 +622,30 @@ class OnboardingResponse(BaseModel):
     exit_band_rank: int
     exit_days: int
     coins: list[OnboardingCoin] = []
+
+
+class ReadinessCoinTypeRow(BaseModel):
+    """v4 shadow readiness metrics for one coin-type cohort (FR-8, AC-8, V-17)."""
+    coin_type: Literal["defi_l1_l2_with_trends", "other_with_trends", "without_trends"]
+    label: str
+    coin_count: int
+    max_coverable_weight: float
+    median_coverable_weight: float | None = None
+    min_coverable_weight: float | None = None
+    coins_reaching_floor: int
+    share_reaching_floor: float | None = None
+
+
+class DiscoveryReadinessResponse(BaseModel):
+    """Read-only v4 shadow readiness report (FR-8, AC-8, D3-5)."""
+    as_of: str
+    window: Literal[7, 30, 90] = 30
+    weights_version: int = 4
+    min_covered_weight: float = 30.0
+    status: DiscoveryStatus
+    reason: str = ""
+    total_coins: int = 0
+    coins_reaching_floor: int = 0
+    share_reaching_floor: float | None = None
+    by_coin_type: list[ReadinessCoinTypeRow] = []
+    chart_health: ChartHealth | None = None

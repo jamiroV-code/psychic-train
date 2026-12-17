@@ -49,6 +49,13 @@ from api.data import cache
 
 WINDOWS = (7, 30, 90)
 PROFILE_RE = re.compile(r"^[a-z0-9_]{1,40}$")
+SHADOW_PROFILES: tuple[str, ...] = ("v4_live", "v4_challenger_bayes", "v4_equal_weight", "v4_early_only")
+
+
+def shadow_config_path(profile: str) -> Path:
+    if not isinstance(profile, str) or not PROFILE_RE.fullmatch(profile):
+        raise ValueError(f"invalid snapshot profile: {profile!r}")
+    return discovery.CONFIG_PATH.parent / "discovery_shadow" / f"{profile}.json"
 
 
 def snapshot_dir() -> Path:
@@ -173,6 +180,20 @@ def take_snapshot(today: date, *, profile: str | None = None, config_path: Path 
             continue
         written = _write_new(path, _record(res, day, window, cfg, h, nsha, profile=profile))
         out.append({**base, "status": "written" if written else "exists", "stored_hash": h})
+    return out
+
+
+def take_shadow_snapshots(
+    today: date,
+    *,
+    profiles: tuple[str, ...] = SHADOW_PROFILES,
+    config_dir: Path | None = None,
+) -> dict[str, list[dict]]:
+    """Freeze all shadow profiles for `today - 1` into `signals_shadow/<profile>/`. Never touches live `signals/`."""
+    out: dict[str, list[dict]] = {}
+    for profile in profiles:
+        cfg_path = (config_dir / f"{profile}.json") if config_dir is not None else shadow_config_path(profile)
+        out[profile] = take_snapshot(today, profile=profile, config_path=cfg_path)
     return out
 
 
