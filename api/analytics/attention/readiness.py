@@ -12,7 +12,7 @@ from api.analytics.chart_health import chart_health_for_status
 from api.data.attention import registry, scoring_settings
 from api.models.discovery import DiscoveryReadinessResponse, ReadinessCoinTypeRow
 
-V4_CONFIG_PATH = discovery.CONFIG_PATH.parent / "discovery_v4.json"
+V4_CONFIG_PATH = discovery.V4_CONFIG_PATH
 
 COIN_TYPE_ORDER: tuple[tuple[str, str], ...] = (
     ("defi_l1_l2_with_trends", "DeFi / L1 / L2 with Trends"),

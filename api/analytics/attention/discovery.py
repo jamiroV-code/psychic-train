@@ -43,6 +43,8 @@ from api.models.discovery import (DiscoveryCategory, DiscoveryCoin, DiscoveryExc
                                   DiscoveryHiddenNarrative, DiscoveryResponse, DiscoverySource, DiscoveryVenueList)
 
 CONFIG_PATH = Path(__file__).resolve().parents[2] / "data" / "discovery.json"
+V4_CONFIG_PATH = CONFIG_PATH.with_name("discovery_v4.json")
+SHADOW_CONFIG_DIR = CONFIG_PATH.with_name("discovery_shadow")
 
 
 SLOT = "exchange_activity"
@@ -781,8 +783,15 @@ def build_discovery(window: int, *, today: date, probe_path: Path | None = None,
             gaining_count=sum(r.trigger for r in rows), ranked=len(rows) >= min_coins, coins=rows))
     out.sort(key=lambda c: (not c.ranked, c.score is None, -(c.score or 0.0)))
     shown = {r.symbol for c in out for r in c.coins}
-    return _empty(window, as_of, cats_asof, "ok", "", len(u.rows), len(eligible), out, shown_size=len(shown),
+    resp = _empty(window, as_of, cats_asof, "ok", "", len(u.rows), len(eligible), out, shown_size=len(shown),
                   tradeability_unknown=sum(u.tradeability[s] == "unverified" for s in shown),
                   **_excluded(u, nm, shown),
                   min_category_coins=min_coins, rising_threshold_pct=float(cfg["rising_threshold_pct"]),
                   min_covered_weight=float(cfg["min_covered_weight"]), **flags)
+    if config_path is None:
+        from api.analytics.attention import context_metrics
+        nar_totals = {nid: len(syms) for nid, syms in nm.visible.items()}
+        resp = context_metrics.attach_context_to_discovery(
+            resp, today=today, narrative_totals=nar_totals, probe_path=probe_path,
+        )
+    return resp

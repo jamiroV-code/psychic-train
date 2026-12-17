@@ -55,7 +55,7 @@ SHADOW_PROFILES: tuple[str, ...] = ("v4_live", "v4_challenger_bayes", "v4_equal_
 def shadow_config_path(profile: str) -> Path:
     if not isinstance(profile, str) or not PROFILE_RE.fullmatch(profile):
         raise ValueError(f"invalid snapshot profile: {profile!r}")
-    return discovery.CONFIG_PATH.parent / "discovery_shadow" / f"{profile}.json"
+    return discovery.SHADOW_CONFIG_DIR / f"{profile}.json"
 
 
 def snapshot_dir() -> Path:
