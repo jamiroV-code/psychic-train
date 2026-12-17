@@ -119,6 +119,11 @@ def _check_version(name: str, v: dict, recent: int = 7) -> None:
             )
     else:
         scoring_settings.validate_source_settings(v["source_settings"], version_name=name, recent=recent)
+        bad_late = sorted(set(early) & set(source_catalog.LATE_SOURCES))
+        if bad_late:
+            raise ValueError(
+                f"discovery config: {name}late source cannot be in early_sources: {', '.join(bad_late)}"
+            )
         bad_early = sorted(set(early) - set(source_catalog.EARLY_ELIGIBLE))
         if bad_early:
             raise ValueError(
@@ -228,9 +233,21 @@ def _check_wiring(cfg: dict) -> None:
     impl = cfg.get("source_impl", {})
     if not isinstance(impl, dict):
         raise ValueError("discovery config: source_impl must be an object")
+    has_settings = "source_settings" in cfg
     for s, v in impl.items():
         known = registry.SOURCE_IMPLS.get(s)
         if known is None:
+            if has_settings and s in source_catalog.KNOWN_SOURCES:
+                entry = source_catalog.by_id(s)
+                allowed = set(entry.stores) | ({"github_dev_ev"} if s == "github_dev" else set())
+                order = [v] if isinstance(v, str) else v
+                if (not isinstance(order, list) or not order or len(set(order)) != len(order)
+                        or any(not isinstance(m, str) or m not in allowed for m in order)):
+                    raise ValueError(
+                        f"discovery config: source_impl[{s!r}] must be one of {', '.join(sorted(allowed))} "
+                        "or a list of distinct ones"
+                    )
+                continue
             raise ValueError(f"discovery config: source_impl has unknown source {s!r}; known: "
                              + ", ".join(registry.SOURCE_IMPLS))
         order = [v] if isinstance(v, str) else v
@@ -410,6 +427,13 @@ def _breadth_for_day(src_store: str, symbol: str, as_of: date) -> int:
 
     stored_days = {d for d, _ in store.read_points(src_store, symbol)}
     rows = registry.clean_rows(src_store, symbol)
+    if src_store == "dex_activity":
+        row = rows.get(as_of)
+        if row is None or as_of not in stored_days:
+            return 0
+        buys = int(row.extra.get("buys") or 0)
+        sells = int(row.extra.get("sells") or 0)
+        return buys + sells
     sketches = {
         d: r.extra["voice_sketch"]
         for d, r in rows.items()
@@ -428,6 +452,9 @@ def _gather(symbol, cfg, data, end, recent, window, max_lag, frozen=None, *,
     for src, w in wv["source_weights"].items():
         if w <= 0:
             continue
+        if has_settings and src in day_settings and day_settings[src].end_date is not None:
+            if end > day_settings[src].end_date:
+                continue
         if applicable is not None and source_catalog.by_id(src).applicability != "always":
             if not applicable(src, symbol):
                 not_applicable.append((src, w))

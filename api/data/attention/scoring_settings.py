@@ -11,7 +11,7 @@ from statistics import mean
 from api.data.attention import source_catalog
 
 SKETCH_K = 16
-SETTING_KEYS = frozenset({"smoothing_k", "rising_threshold_pct", "breadth_floor", "history_gate"})
+SETTING_KEYS = frozenset({"smoothing_k", "rising_threshold_pct", "breadth_floor", "history_gate", "end_date"})
 WINDOWS = (7, 30, 90)
 
 
@@ -21,6 +21,7 @@ class SourceSettings:
     rising_threshold_pct: float | None = None
     breadth_floor: int = 0
     history_gate: str = "fixed:90"
+    end_date: date | None = None
 
 
 DEFAULTS = SourceSettings()
@@ -82,8 +83,6 @@ def validate_source_settings(block, *, version_name: str = "", recent: int = 7) 
                 raise ValueError(f"discovery config: {version_name}source_settings[{src!r}].breadth_floor out of range")
             if bf > 0:
                 bk = source_catalog.by_id(src).breadth_kind
-                if bk == "daily_count":
-                    raise ValueError("breadth rule daily_count arrives with P1")
                 if bk is None:
                     raise ValueError(
                         f"discovery config: {version_name}source_settings[{src!r}].breadth_floor requires a breadth_kind"
@@ -92,6 +91,16 @@ def validate_source_settings(block, *, version_name: str = "", recent: int = 7) 
                     raise ValueError(
                         f"discovery config: {version_name}source_settings[{src!r}].breadth_floor exceeds 16 (X-8)"
                     )
+        if "end_date" in raw and raw["end_date"] is not None:
+            ed = raw["end_date"]
+            try:
+                if not isinstance(ed, str):
+                    raise ValueError("not str")
+                date.fromisoformat(ed)
+            except ValueError:
+                raise ValueError(
+                    f"discovery config: {version_name}source_settings[{src!r}].end_date must be an ISO date"
+                ) from None
         if "history_gate" in raw:
             rule = raw["history_gate"]
             parse_gate(rule)
@@ -117,6 +126,10 @@ def settings_for(cfg_or_version: dict, src: str) -> SourceSettings:
         ),
         breadth_floor=int(raw.get("breadth_floor", DEFAULTS.breadth_floor)),
         history_gate=str(raw.get("history_gate", DEFAULTS.history_gate)),
+        end_date=(
+            date.fromisoformat(raw["end_date"])
+            if raw.get("end_date") is not None else DEFAULTS.end_date
+        ),
     )
 
 

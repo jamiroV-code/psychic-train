@@ -1,0 +1,137 @@
+"""WP0 Step 2: v4 config, four shadow profiles, and AC-9 validator refusals."""
+from __future__ import annotations
+
+import copy
+import hashlib
+from pathlib import Path
+
+import pytest
+
+from api.analytics.attention import discovery
+from api.data.attention import source_catalog
+from api.tests.network_guard import deny_network
+
+
+@pytest.fixture(autouse=True)
+def _no_network(monkeypatch):
+    deny_network(monkeypatch)
+
+DATA_DIR = Path(discovery.__file__).resolve().parents[2] / "data"
+V4_PATH = DATA_DIR / "discovery_v4.json"
+SHADOW_DIR = DATA_DIR / "discovery_shadow"
+SHADOW_PROFILES = ("v4_live", "v4_challenger_bayes", "v4_equal_weight", "v4_early_only")
+
+EXPECTED_V4_WEIGHTS = {
+    "telegram_channels": 16,
+    "dex_activity": 14,
+    "perp_oi": 12,
+    "exchange_activity": 10,
+    "defillama": 8,
+    "github_dev": 8,
+    "news_gov": 8,
+    "trends": 5,
+    "wikipedia": 4,
+    "farcaster": 4,
+    "youtube_channels": 3,
+    "tiktok_rotated": 2,
+    "reddit": 0,
+    "xsearch": 0,
+}
+
+EXPECTED_EARLY = [
+    "telegram_channels",
+    "dex_activity",
+    "perp_oi",
+    "defillama",
+    "github_dev",
+    "news_gov",
+    "farcaster",
+]
+
+DISCOVERY_JSON_SHA256 = "bc90ac1f6ce6a83e28d04f559c97822ef348f3820320487fc1d1afd78ed3c209"
+
+
+def test_discovery_v4_loads_and_matches_b6():
+    cfg = discovery.load_config(V4_PATH)
+    assert cfg["weights_version"] == 4
+    assert cfg["source_weights"] == EXPECTED_V4_WEIGHTS
+    assert sum(cfg["source_weights"].values()) == 94
+    assert cfg["source_groups"] == {
+        "search": ["trends", "wikipedia"],
+        "video": ["youtube_channels", "tiktok_rotated"],
+    }
+    assert cfg["early_sources"] == EXPECTED_EARLY
+    assert cfg["fallback_coverage_only"] is True
+    assert discovery.source_impls(cfg)["github_dev"] == ("github_dev_ev",)
+    assert discovery.source_impls(cfg)["perp_oi"] == ("perp_oi_binance", "perp_oi_hyperliquid")
+    assert discovery.source_impls(cfg)["telegram_channels"] == ("telegram_channels",)
+    assert discovery.source_impls(cfg)["news_gov"] == ("news_gov",)
+    assert discovery.source_impls(cfg)["dex_activity"] == ("dex_activity",)
+
+
+@pytest.mark.parametrize("profile", SHADOW_PROFILES, ids=SHADOW_PROFILES)
+def test_shadow_profile_loads_and_matches_d3_3(profile):
+    path = SHADOW_DIR / f"{profile}.json"
+    assert path.exists(), f"missing shadow profile config {path}"
+    cfg = discovery.load_config(path)
+    v4 = discovery.load_config(V4_PATH)
+    assert cfg["weights_version"] == 4
+    assert cfg["source_settings"] == v4["source_settings"]
+    if profile == "v4_live":
+        assert cfg["source_weights"] == v4["source_weights"]
+    elif profile == "v4_equal_weight":
+        for k, w in v4["source_weights"].items():
+            assert cfg["source_weights"][k] == (1 if w > 0 else 0)
+    elif profile == "v4_early_only":
+        for k, w in v4["source_weights"].items():
+            assert cfg["source_weights"][k] == (w if k in EXPECTED_EARLY else 0)
+    elif profile == "v4_challenger_bayes":
+        active = [w for w in v4["source_weights"].values() if w > 0]
+        eq_mean = sum(active) / len(active)
+        for k, w in v4["source_weights"].items():
+            expected = round(0.5 * w + 0.5 * eq_mean, 4) if w > 0 else 0
+            assert cfg["source_weights"][k] == pytest.approx(expected, abs=1e-4)
+
+
+def test_discovery_json_sha256_unchanged():
+    raw = (DATA_DIR / "discovery.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == DISCOVERY_JSON_SHA256
+
+
+@pytest.mark.parametrize(
+    "mutator, match",
+    [
+        (lambda c: c["source_weights"].__setitem__("unknown_src", 5), "unknown key"),
+        (lambda c: c["source_groups"].__setitem__("dup", ["trends"]), "two groups"),
+        (lambda c: c.__setitem__("early_sources", ["exchange_activity"]), "EARLY_ELIGIBLE"),
+        (lambda c: c.__setitem__("early_sources", ["trends"]), "late source"),
+        (lambda c: c.__setitem__("early_sources", ["youtube_channels"]), "late source"),
+        (lambda c: c["source_settings"]["telegram_channels"].__setitem__("smoothing_k", 51), "smoothing_k"),
+        (lambda c: c["source_settings"]["telegram_channels"].__setitem__("rising_threshold_pct", 201), "rising_threshold_pct"),
+        (lambda c: c["source_settings"]["dex_activity"].__setitem__("breadth_floor", 101), "breadth_floor"),
+        (lambda c: c["source_settings"]["telegram_channels"].__setitem__("end_date", "not-a-date"), "end_date"),
+    ],
+    ids=[
+        "unknown-source",
+        "overlapping-groups",
+        "early-outside-seven",
+        "late-trends-in-early",
+        "late-youtube-in-early",
+        "k-out-of-range",
+        "threshold-out-of-range",
+        "floor-out-of-range",
+        "bad-end-date",
+    ],
+)
+def test_ac9_validator_refusals(mutator, match):
+    cfg = copy.deepcopy(discovery.load_config(V4_PATH))
+    mutator(cfg)
+    with pytest.raises(ValueError, match=match):
+        discovery.validate_config(cfg)
+
+
+def test_end_date_valid_in_v4_settings():
+    cfg = copy.deepcopy(discovery.load_config(V4_PATH))
+    cfg["source_settings"]["farcaster"]["end_date"] = "2026-12-31"
+    validated = discovery.validate_config(cfg)
+    assert discovery.settings_for_day(validated, discovery.date(2026, 12, 17))["farcaster"].end_date == discovery.date(2026, 12, 31)
