@@ -44,11 +44,11 @@
   ],
   "onchain_checks": [],
   "review": {
-    "status": "proposed",
+    "status": "approved",
     "batch": "B03",
-    "approved_on": null,
-    "approved_by": null,
-    "content_sha256": null,
-    "record_ref": null
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "f73adc60767a23b25f087053963b6f0bda288f505313e289e17f821102faf633",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
   }
 }
