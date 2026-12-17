@@ -34,7 +34,7 @@ Per step: touched tests only. End: `pair_trading_unlock_review.py check` (0 prob
 | Phase | Result | When |
 |---|---|---|
 | PLAN | written by planner | 17-12-26 |
-| Owner accept D-T-1..4 | pending | |
+| Owner accept D-T-1..4 | accepted all four (card) | 17-12-26 08:23 UTC |
 | EXECUTE parts 1-2 | builder | |
 | Owner B03 + spaces ticks | | |
 | Review | planner | |
