@@ -142,3 +142,15 @@ def test_every_kind_has_one_lane_one_family_and_passes_the_value_lists():
             len([ln for ln, ks in LANE_KINDS.items() if kind in ks]) == 1, kind
         assert len([f for f, ks in FAMILY_KINDS.items() if kind in ks]) == 1, kind
         assert nv.hits(kind, nv.VALUE_WORDS + nv.COUNTDOWN_WORDS) == [] and not nv.COUNTDOWN_RE.search(kind)
+
+
+def test_news_about_both_legs_is_news_for_the_legs(store):
+    """Review fix (PR 313): `news=legs` tests the item's coin tags, not its drawn row. A story about both legs has
+    two coins, so it sits on its publisher's market-wide row; it is still news for the legs and carries `both_legs`."""
+    headline_store.append([_item("news-both", "publisher", "gdelt-crypto", [("pepe", "PEPE"), ("shiba-inu", "SHIB")]),
+                           _item("news-other2", "publisher", "gdelt-crypto", [("mantle", "MNT"), ("dogecoin", "DOGE")])])
+    by = _by_id(client.get(URL, params={"long": "PEPE", "short": "SHIB"}).json())
+    assert "news-both" in by and by["news-both"]["flags"] & STUB_FLAGS["both_legs"]
+    assert "news-other2" not in by
+    ledger = client.get(URL + "/ledger", params={"long": "PEPE", "short": "SHIB"}).json()
+    assert "news-both" in ledger["ids"] and "news-other2" not in ledger["ids"]
