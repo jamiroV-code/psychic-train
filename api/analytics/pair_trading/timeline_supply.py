@@ -25,6 +25,7 @@ from types import MappingProxyType
 
 import numpy as np
 
+from api.analytics.pair_trading import supply
 from api.analytics.pair_trading import timeline as v1
 from api.analytics.pair_trading import unlock_measures as um
 from api.data.pair_trading import coingecko_store
@@ -37,6 +38,42 @@ _LOG_LO, _LOG_HI = math.log10(v1.LOWER_PCT), math.log10(v1.UPPER_PCT)
 
 def _ms(t: datetime) -> int:
     return int(t.timestamp() * 1000)
+
+
+def step_changes(events: Sequence[Mapping]) -> tuple[Mapping, ...]:
+    """A schedule's `step-change` rows (the only rows `emission_segments` reads), in file order."""
+    return tuple(MappingProxyType(dict(ev)) for ev in events or ()
+                 if isinstance(ev, Mapping) and ev.get("kind") == "step-change" and "event_id" in ev)
+
+
+def emission_segments(coin_events: Mapping[str, Sequence[Mapping]], recorded_on: Mapping[str, str], lo: str,
+                      hi: str) -> list[dict]:
+    """`emission_segments` (frozen 3.7, TT-43, D-C-3): per coin, in the mapping's order, one segment per
+    `step-change` row that states `tokens_per_year`, from its step date to the next step-change's date, or an open
+    end after the last step. The rate is the stated text, never recomputed or extrapolated. Steps without a stated
+    rate bound the segment before them and draw none. Kept when the segment overlaps [lo, hi] (ISO dates,
+    inclusive). `recorded_on`: the archive day of the schedule used per coin (the provenance's time)."""
+    out = []
+    for cid, events in coin_events.items():
+        recs = []
+        for ev in events:
+            if ev.get("kind") != "step-change":
+                continue
+            rec = supply.unlock_record(cid, ev, size=None, revision=None, recorded_on=recorded_on.get(cid, ""))
+            if rec is not None:
+                recs.append((rec.start[:10], ev, rec))
+        recs.sort(key=lambda t: t[0])
+        for i, (start, ev, rec) in enumerate(recs):
+            rate = ev.get("tokens_per_year")
+            if not rate:
+                continue
+            end = recs[i + 1][0] if i + 1 < len(recs) else None
+            if start > hi or (end is not None and end < lo):
+                continue
+            out.append({"coin_id": cid, "event_id": rec.id, "start": start, "end": end, "open_end": end is None,
+                        "tokens_per_year": rate, "rate_basis": ev.get("rate_basis"), "source_id": rec.prov.source_id,
+                        "prov": rec.prov.model_dump(mode="json")})
+    return out
 
 
 def day_ms(d: date) -> int:

@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
 }));
 vi.mock("@/components/pair-trading/coins/UniverseProvider", () => ({ useUniverse: () => ({ symbols: undefined }) }));
-vi.mock("@/lib/island-loader", () => ({ loadIslands: () => Promise.reject(new Error("no islands in tests")) }));
+vi.mock("@/lib/island-loader", () => ({ loadPairTradingIslands: () => Promise.reject(new Error("no islands in tests")) }));
 
 const data = missing as unknown as {
   pair: PairResponse; activity: PairActivityResponse; context: PairContextResponse;

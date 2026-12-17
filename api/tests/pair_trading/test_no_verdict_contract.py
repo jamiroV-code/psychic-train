@@ -253,13 +253,14 @@ def _timeline_payload(reason=None):
                        known_ms=[1796169600000], prec=[0], basis=[0], scale=[None], size_pct=[None], flags=[0])
     return TimelineResponseV2(
         range=TimelineRange(start="2026-12-01", end="2026-12-31", default=False, max_days=731),
-        kinds=["governance-vote"], scope="all", tf="1d", asof=None, rows=[row], market_wide_rows=[],
+        kinds=["governance-vote"], scope="all", news="legs", families=[], tf="1d", asof=None, rows=[row],
+        market_wide_rows=[],
         counts=TimelineCounts(coins_shown=1, coins_with_schedule_nothing_in_range=0, coins_without_schedule_source=0,
                               coins_schedule_source_unavailable=0, hidden_by_filter=0, total=1),
         lane_health=[], draw_scale_limits=DrawScaleLimits(lower_pct=0.05, upper_pct=50.0),
         kind_codes={3: "governance-vote"}, prec_codes={0: "instant"}, stubs=stubs, snapshot_gen=1,
         index_as_of="2026-12-09T00:00:00Z", generated_at="2026-12-09T00:00:00Z", sources=[],
-        headlines_retained_from="2026-09-10T00:00:00Z").model_dump(mode="json")
+        headlines_retained_from="2026-09-10T00:00:00Z", emission_segments=[], planned=[]).model_dump(mode="json")
 
 
 def _events_payload(title="Raise the bearish buffer", source_state="closed", recipient="Team"):
@@ -292,6 +293,15 @@ def test_timeline_models_paths_and_source_text_fields_are_on_the_lists():
 def test_proposal_title_state_word_and_recipient_with_a_listed_word_stay_green():
     body = _events_payload(title="Bearish selling pressure proposal", source_state="selling", recipient="Top pick fund")
     assert nv.payload_problems(body, "TimelineEventsResponse", _schemas()) == []
+
+
+@pytest.mark.parametrize("planted,word", [("unlock in 3 days", "in 3 days"), ("12 days until the vote", "days until"),
+                                          ("Countdown to the unlock", "countdown"), ("T-minus 2", "t-minus"),
+                                          ("one day left", "day left")])
+def test_timeline_countdown_wording_in_a_value_turns_red(planted, word):
+    """TT-46, D-C-5: a scheduled item is stated by its date; any countdown phrase in a served value is caught."""
+    problems = nv.payload_problems(_timeline_payload(reason=planted), "TimelineResponseV2", _schemas())
+    assert len(problems) == 1 and word in problems[0]
 
 
 def test_timeline_planted_word_in_a_computed_field_or_enum_turns_red():

@@ -22,7 +22,7 @@ export interface DecodedStubs {
   basis: Uint8Array;
   scale: Float64Array;
   size: Float64Array;
-  flags: Uint8Array;
+  flags: Uint16Array;          // STUB_FLAG bits reach 2048 (Slice 4); 8 bits dropped inside_1d and up
   kinds: EventKind[];          // code -> kind
   precs: DatePrecision[];      // code -> precision
 }
@@ -40,7 +40,7 @@ export function decodeStubs(r: TimelineResponseV2): DecodedStubs {
   return {
     n: s.id.length, ids: s.id, kind: Uint8Array.from(s.kind), row: Int32Array.from(s.row), start: Float64Array.from(s.start_ms),
     end: nullable(s.end_ms), prec: Uint8Array.from(s.prec), basis: Uint8Array.from(s.basis), scale: nullable(s.scale),
-    size: nullable(s.size_pct), flags: Uint8Array.from(s.flags), kinds: codes(r.kind_codes), precs: codes(r.prec_codes),
+    size: nullable(s.size_pct), flags: Uint16Array.from(s.flags), kinds: codes(r.kind_codes), precs: codes(r.prec_codes),
   };
 }
 
@@ -63,7 +63,7 @@ export interface TimetableEvents {
 export function buildEvents(r: TimelineResponseV2, d: DecodedStubs, sourceLabel: (id: string) => string): TimetableEvents {
   const coinIdx: number[][] = r.rows.map(() => []);
   const marketIdx: number[][] = r.market_wide_rows.map(() => []);
-  for (let i = 0; i < d.n; i++) (d.kinds[d.kind[i]] === "market-wide" ? marketIdx : coinIdx)[d.row[i]]?.push(i);
+  for (let i = 0; i < d.n; i++) (d.flags[i] & STUB_FLAG.market_row ? marketIdx : coinIdx)[d.row[i]]?.push(i);
   const order: TimetableEvent[] = new Array(d.n);
   const byId = new Map<string, TimetableEvent>();
   const makeRow = (row: TimelineRowV2, idx: number[]) => {
@@ -133,7 +133,8 @@ export function eventFromV1(e: TimelineEvent, who: string): TimetableEvent {
   const base = {
     id: r.id, kind: r.kind, startMs: toMs(r.start), endMs: r.end ? toMs(r.end, true) : null,
     exactEnd: r.date_precision === "instant", prec: r.date_precision, basis, scale: e.draw_scale,
-    sizePct: r.size?.value ?? null, flags: r.revision ? STUB_FLAG.revised : 0,
+    sizePct: r.size?.value ?? null,
+    flags: (r.revision ? STUB_FLAG.revised : 0) | (r.coin_id === null ? STUB_FLAG.market_row : 0),
   };
   return { ...base, who, name: naming.markName(base, who) };
 }

@@ -1,6 +1,6 @@
 import { getJson } from "@/lib/api/pair-trading/client";
 import type {
-  EvidenceResponse, LedgerPage, TimelineEventsResponse, TimelineQuery, TimelineResponseV2,
+  EvidenceResponse, LedgerDir, LedgerPage, LedgerSort, TimelineEventsResponse, TimelineQuery, TimelineResponseV2,
 } from "@/lib/types/pair-trading/timeline";
 import type { ContextQuery, ContextSeriesResponse } from "@/lib/types/pair-trading/timeline-context";
 
@@ -19,6 +19,7 @@ function queryParams(q: TimelineQuery): URLSearchParams {
   }
   if (q.narr?.length) params.set("narr", q.narr.join(","));
   if (q.scope && q.scope !== "all" && q.long && q.short) params.set("scope", q.scope);
+  if (q.news === "all") params.set("news", "all");
   if (q.asof) params.set("asof", q.asof);
   return params;
 }
@@ -46,12 +47,24 @@ export function getTimelineEvents(ids: readonly string[], signal?: AbortSignal,
   return getJson<TimelineEventsResponse>(withQuery("/api/pair-trading/timeline/events", params), signal);
 }
 
-/** GET /api/pair-trading/timeline/ledger: one page (100) of event ids in date order over the query range. */
-export function getTimelineLedger(q: TimelineQuery, page: number, signal?: AbortSignal): Promise<LedgerPage> {
+/** The ledger's order and filters (frozen 7.3, TT-73): sorted on the server by date, coin or kind; facets as
+ *  `name:value`. The client never re-sorts a page. */
+export interface LedgerOptions {
+  sort: LedgerSort;
+  dir: LedgerDir;
+  facets: readonly string[];
+}
+export const LEDGER_DEFAULT: LedgerOptions = { sort: "date", dir: "asc", facets: [] };
+
+/** GET /api/pair-trading/timeline/ledger: one page (100) of event ids in server order over `q`'s range (the visible
+ *  window's days by default, frozen 7.3). */
+export function getTimelineLedger(q: TimelineQuery, page: number, signal?: AbortSignal,
+                                  opts: LedgerOptions = LEDGER_DEFAULT): Promise<LedgerPage> {
   const params = queryParams(q);
-  params.set("sort", "date");
-  params.set("dir", "asc");
+  params.set("sort", opts.sort);
+  params.set("dir", opts.dir);
   params.set("page", String(page));
+  if (opts.facets.length) params.set("facets", opts.facets.join(","));
   return getJson<LedgerPage>(withQuery("/api/pair-trading/timeline/ledger", params), signal);
 }
 

@@ -200,5 +200,5 @@ def test_web_word_list_equals_the_api_lists():
     block = re.search(r"FORBIDDEN_WORDS\s*=\s*\[(.*?)\]", text, re.S)
     assert block, "FORBIDDEN_WORDS not found in the web fixtures"
     web = set(re.findall(r'"([^"]+)"', block.group(1)))
-    api = set(nv.VALUE_WORDS)
+    api = set(nv.VALUE_WORDS) | set(nv.COUNTDOWN_WORDS)                  # TT-46: countdown words in both lists
     assert (sorted(api - web), sorted(web - api)) == ([], [])

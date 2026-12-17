@@ -16,6 +16,8 @@ interface TimelineFacts {
   overlapping_votes: string[];
   month_events: string[];
   vote_periods: string[];
+  emission_segments: string[];
+  planned: string[];
 }
 
 function facts(): TimelineFacts {
@@ -26,7 +28,9 @@ const FORBIDDEN_WORDS = [
   "sentiment", "score", "rank", "signal", "verdict", "rating", "confidence", "bullish", "bearish", "recommend",
   "suggest", "pick", "leader", "laggard", "outperform", "importance", "pressure", "overhang", "resilien",
   "aggressive", "passive", "buying", "selling", "dumping", "accumulation",
+  "days until", "days left", "day left", "countdown", "t-minus",                        // TT-46
 ];
+const COUNTDOWN = /\bin \d+ days?\b/i;
 
 async function visibleText(page: Page): Promise<string> {
   return page.locator("main").evaluate((el) => {
@@ -52,6 +56,7 @@ test.describe("/pair-trading/timeline (Phase 07)", () => {
     }
     await expect(page.getByTestId("pt-tl-l1")).toBeAttached();                 // Slice 2: L1 replaces the conditions lane
     await expect(page.getByTestId("pt-tl-l1b")).toBeAttached();
+    await page.getByTestId("pt-tl-lane-supply").scrollIntoViewIfNeeded();     // rows mount in view (frozen 10.4)
     const rows = page.getByTestId("pt-tl-lane-supply").getByTestId(/^pt-tl-row-supply:/);
     await expect(rows.nth(0)).toHaveAttribute("data-pinned", "long");
     await expect(rows.nth(1)).toHaveAttribute("data-pinned", "short");
@@ -64,8 +69,9 @@ test.describe("/pair-trading/timeline (Phase 07)", () => {
     const f = facts();
     await open(page);
     await page.getByRole("button", { name: "All", exact: true }).click();
-    const ids = await page.getByTestId(/^pt-tl-ledger-row-/).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id));
-    expect(ids).toEqual(f.agenda);
+    // The ledger follows the window (TT-47): it re-asks after the window's days change, so wait for that page.
+    await expect.poll(() => page.getByTestId(/^pt-tl-ledger-row-/).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id)))
+      .toEqual(f.agenda);
     const vote = f.vote_periods[0];
     await page.getByTestId(`pt-tl-ledger-row-${vote}`).click();
     await expect(page.getByTestId(`pt-tl-mark-${vote}`)).toHaveAttribute("aria-pressed", "true");
@@ -135,6 +141,7 @@ test.describe("/pair-trading/timeline (Phase 07)", () => {
     expect(gaps.every((g) => g.trim() !== "" && g.trim() !== "0")).toBe(true);
     const text = await visibleText(page);
     expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
+    expect(text).not.toMatch(COUNTDOWN);
     for (const palette of ["paper", "dusk"]) {
       await page.evaluate((p) => document.documentElement.setAttribute("data-palette", p), palette);
       await page.getByTestId("pt-timeline").screenshot({ path: path.join(__dirname, "artifacts", `p07-timeline-${palette}-v2.png`) });
@@ -196,10 +203,12 @@ test.describe("Timetable v2 Slice 3: look and interaction (Bundle B)", () => {
     await page.getByRole("button", { name: "Scope: Legs" }).click();
     await asked;
     await expect(page).toHaveURL(/tl_scope=legs/);
+    await page.getByTestId("pt-tl-lane-supply").scrollIntoViewIfNeeded();     // rows mount in view (frozen 10.4)
     const rows = page.getByTestId("pt-tl-lane-supply").getByTestId(/^pt-tl-row-supply:/);
     await expect(rows).toHaveCount(2);
     await page.reload();
     await expect(page.getByRole("button", { name: "Scope: Legs" })).toHaveAttribute("aria-pressed", "true");
+    await page.getByTestId("pt-tl-lane-supply").scrollIntoViewIfNeeded();
     await expect(page.getByTestId("pt-tl-lane-supply").getByTestId(/^pt-tl-row-supply:/)).toHaveCount(2);
     await page.getByTestId("pt-tl-filters-reset").click();
     await expect(page.getByTestId("pt-tl-filters-reset")).toHaveCount(0);
@@ -222,5 +231,78 @@ test.describe("Timetable v2 Slice 3: look and interaction (Bundle B)", () => {
     await expect(page.getByTestId("pt-tl-retention-governance")).toBeAttached();
     await expect(page.getByTestId("pt-tl-retention-supply")).toHaveCount(0);
     await expect(page.getByTestId("pt-tl-range")).not.toContainText("(default range)");
+  });
+});
+
+test.describe("Timetable v2 Slice 4: layers 2 to 4 depth (Bundle C)", () => {
+  const wide = () => `&tl_from=${isoAdd(-30)}&tl_to=${isoAdd(60)}`;
+  // The seeded Slice 4 items sit on separate days (timeline seed `_headline_kinds`): a 10-day window keeps each apart.
+  const near = () => `&tl_from=${isoAdd(-9)}&tl_to=${isoAdd(1)}`;
+
+  test("the headline kinds draw their shapes: official in the market-wide band, incidents as periods (TT-40, TT-44)", async ({ page }) => {
+    await open(page, near());
+    const shape = (id: string) => page.getByTestId(`pt-tl-mark-${id}`);
+    await expect(shape("sec-off1")).toHaveAttribute("data-shape", "tick-round");
+    await expect(shape("fil-news1")).toHaveAttribute("data-shape", "dot");
+    await expect(shape("fil-rel1")).toHaveAttribute("data-shape", "hexagon");
+    await expect(shape("pol-adv1")).toHaveAttribute("data-shape", "ring");
+    await expect(shape("kraken-inc1")).toHaveAttribute("data-shape", "bar");
+    await expect(shape("kraken-inc1")).toHaveAttribute("data-open-end", "true");
+    await open(page, `&tl_from=${isoAdd(15)}&tl_to=${isoAdd(25)}`);           // the seeded one-off cliff at day 20
+    await page.getByTestId("pt-tl-lane-supply").scrollIntoViewIfNeeded();
+    await expect(shape("filecoin:team-cliff")).toHaveAttribute("data-shape", "diamond-stem");
+    await open(page, near());
+    await expect(shape("sec-off1")).toHaveAttribute("aria-label", /^official notice, .*market-wide/);
+    await expect(page.getByTestId("pt-tl-mark-defs")).toBeAttached();
+  });
+
+  test("news for all coins is opt-in and kept in the URL (TT-41)", async ({ page }) => {
+    await open(page, wide());
+    const asked = page.waitForRequest((r) => r.url().includes("/api/pair-trading/timeline?") && r.url().includes("news=all"));
+    await page.getByTestId("pt-tl-news-all").click();
+    await asked;
+    await expect(page).toHaveURL(/tl_news=all/);
+    await page.goto(`/pair-trading/timeline${wide().replace("&", "?")}`);
+    await expect(page.getByTestId("pt-tl-news-note")).toContainText("News is drawn for the chosen legs only");
+  });
+
+  test("a step-change rate is a stated band; future items of the legs are dated scheduled lines, never a countdown (TT-43, TT-45, TT-46)", async ({ page }) => {
+    const f = facts();
+    await open(page, wide());
+    await page.getByTestId("pt-tl-lane-supply").scrollIntoViewIfNeeded();
+    const band = page.getByTestId(`pt-tl-emission-${f.emission_segments[0]}`);
+    await expect(band).toContainText(/tokens a year \(stated\)/);
+    const lines = page.locator(".pt-tl-scheduled");
+    await expect(lines.first()).toBeAttached();
+    expect(await lines.count()).toBeLessThanOrEqual(8);
+    await expect(page.locator(".pt-tl-scheduled-label").first()).toHaveText(/^scheduled · (unlock|vote ends) · (FIL|POL) · \d{4}-\d{2}(-\d{2})?$/);
+    const text = await visibleText(page);
+    expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
+    expect(text).not.toMatch(COUNTDOWN);
+  });
+});
+
+test.describe("/pair-trading/timeline ledger (Timetable v2 Slice 5)", () => {
+  test("the ledger follows the window with N of M; Whole range lists the range; sorting is asked of the server (TT-47, TT-73)", async ({ page }) => {
+    const asked: URL[] = [];
+    page.on("request", (r) => { if (r.url().includes("/api/pair-trading/timeline/ledger")) asked.push(new URL(r.url())); });
+    await open(page);
+    const count = page.getByTestId("pt-tl-ledger-count");
+    await expect(count).toContainText(/^\d+ of \d+ in this window$/);
+    const [from, to] = ((await page.getByTestId("pt-tl-window").textContent()) ?? "").split(" to ");
+    const windowed = asked.at(-1)!;
+    expect(windowed.searchParams.get("start")).toBe(from);
+    expect(windowed.searchParams.get("end")! <= to).toBe(true);
+    const [n, m] = ((await count.textContent()) ?? "").match(/\d+/g)!.map(Number);
+    expect(n).toBeLessThanOrEqual(m);
+    await page.getByTestId("pt-tl-ledger-whole").check();
+    await expect(count).toHaveText(new RegExp(`^${m} of ${m} in the whole range$`));
+    expect(asked.at(-1)!.searchParams.has("start")).toBe(false);
+    const before = await page.getByTestId(/^pt-tl-ledger-row-/).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id));
+    await page.getByTestId("pt-tl-ledger-sort-kind").click();
+    await expect.poll(() => asked.at(-1)!.searchParams.get("sort")).toBe("kind");
+    await expect(page.getByTestId("pt-tl-ledger-sort-kind").locator("xpath=..")).toHaveAttribute("aria-sort", "ascending");
+    await expect.poll(async () => (await page.getByTestId(/^pt-tl-ledger-row-/).evaluateAll(
+      (els) => els.map((e) => (e as HTMLElement).dataset.id))).sort().join()).toBe([...before].sort().join());
   });
 });

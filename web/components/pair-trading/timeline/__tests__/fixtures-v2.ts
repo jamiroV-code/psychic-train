@@ -22,14 +22,14 @@ export const retainedFrom = (generatedAt: string) =>
 
 /** The v1 response's events as v2 stubs, with every other field carried over. */
 export function toV2(v1: TimelineResponse, over: Partial<TimelineResponseV2> = {}): TimelineResponseV2 {
-  const all: { e: TimelineEvent; row: number }[] = [];
+  const all: { e: TimelineEvent; row: number; market?: boolean }[] = [];
   v1.rows.forEach((r, k) => r.events.forEach((e) => all.push({ e, row: k })));
-  v1.market_wide_rows.forEach((r, k) => r.events.forEach((e) => all.push({ e, row: k })));
+  v1.market_wide_rows.forEach((r, k) => r.events.forEach((e) => all.push({ e, row: k, market: true })));
   const start = (e: TimelineEvent) => toMs(e.record.start);
   all.sort((a, b) => start(a.e) - start(b.e) || (a.e.record.id < b.e.record.id ? -1 : 1));
-  const col = <T,>(f: (x: { e: TimelineEvent; row: number }) => T) => all.map(f);
+  const col = <T,>(f: (x: { e: TimelineEvent; row: number; market?: boolean }) => T) => all.map(f);
   return {
-    range: v1.range, kinds: v1.kinds, scope: "all", tf: "1d", asof: null,
+    range: v1.range, kinds: v1.kinds, scope: "all", news: "legs", families: [], tf: "1d", asof: null,
     rows: v1.rows.map(rowV2), market_wide_rows: v1.market_wide_rows.map(rowV2), counts: v1.counts,
     lane_health: v1.lanes, draw_scale_limits: v1.draw_scale_limits, kind_codes: KIND_CODES, prec_codes: PREC_CODES,
     stubs: {
@@ -43,10 +43,11 @@ export function toV2(v1: TimelineResponse, over: Partial<TimelineResponseV2> = {
       basis: col(({ e }) => e.date_basis.reduce((m, b) => m | BITS[b], 0)),
       scale: col(({ e }) => e.draw_scale),
       size_pct: col(({ e }) => e.record.size?.value ?? null),
-      flags: col(({ e }) => (e.record.revision ? STUB_FLAG.revised : 0)),
+      flags: col(({ e, market }) => (e.record.revision ? STUB_FLAG.revised : 0) | (market ? STUB_FLAG.market_row : 0)),
     },
     snapshot_gen: 1, index_as_of: v1.generated_at, generated_at: v1.generated_at, sources: v1.sources,
-    chart_health: v1.chart_health, headlines_retained_from: retainedFrom(v1.generated_at), ...over,
+    chart_health: v1.chart_health, headlines_retained_from: retainedFrom(v1.generated_at), emission_segments: [],
+    planned: [], ...over,
   };
 }
 
@@ -98,7 +99,7 @@ export function bigTimeline(n: number, rowCount: number, seed = 11): TimelineRes
   }).sort((a, b) => a.start - b.start || (a.id < b.id ? -1 : 1));
   return {
     range: { start: "2025-12-01", end: "2027-12-01", default: false, max_days: 731 },
-    kinds: [...EVENT_KINDS], scope: "all", tf: "1d", asof: null, rows, market_wide_rows: [],
+    kinds: [...EVENT_KINDS], scope: "all", news: "legs", families: [], tf: "1d", asof: null, rows, market_wide_rows: [],
     counts: { coins_shown: rowCount, coins_with_schedule_nothing_in_range: 0, coins_without_schedule_source: 0,
               coins_schedule_source_unavailable: 0, hidden_by_filter: 0, total: rowCount },
     lane_health: (["conditions", "headlines", "governance", "supply"] as const).map((lane) => ({
@@ -112,6 +113,6 @@ export function bigTimeline(n: number, rowCount: number, seed = 11): TimelineRes
       size_pct: ev.map((e) => e.size), flags: ev.map(() => 0),
     },
     snapshot_gen: 1, index_as_of: "2026-12-09T12:00:00Z", generated_at: "2026-12-09T12:00:00Z", sources: [], chart_health: null,
-    headlines_retained_from: retainedFrom("2026-12-09T12:00:00Z"),
+    headlines_retained_from: retainedFrom("2026-12-09T12:00:00Z"), emission_segments: [], planned: [],
   };
 }

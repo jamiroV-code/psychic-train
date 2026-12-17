@@ -7,8 +7,6 @@ import type { PairLeg } from "@/lib/types/pair-trading/pair";
 export const TFS = ["15m", "1h", "4h", "1d"] as const;
 export const COSTS_LINE = "before fees, funding, borrowing and slippage";
 export const RATIO_SENTENCE = "The ratio change is a price relation, not the profit or loss of a position.";
-export const EVENTS_SENTENCE =
-  "Unlocks, headlines, listings, delistings and governance votes are added by later steps; nothing is collected for this box yet.";
 export const EMPTY_TEXT = "Choose a long and a short leg on Screen to see the pair.";
 export const PAST_ONLY = "Past data only; not a forecast.";
 

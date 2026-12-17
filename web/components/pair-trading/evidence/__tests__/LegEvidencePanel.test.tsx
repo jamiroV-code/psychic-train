@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { LegEvidencePanel } from "@/components/pair-trading/evidence/LegEvidencePanel";
+import { LegEvidencePanel, type Q4SlotProps } from "@/components/pair-trading/evidence/LegEvidencePanel";
 import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
 import { LISTING, UNLOCK_DAY, cov, row } from "@/components/pair-trading/timeline/__tests__/fixtures";
 import type { EvidenceResponse, LegEvidence } from "@/lib/types/pair-trading/timeline";
 import type { BorrowSample, UnlockEvent } from "@/lib/types/pair-trading/supply";
 import type { Sourced } from "@/lib/types/pair-trading/common";
 
-const nav = vi.hoisted(() => ({ query: "long=PEPE&short=SHIB" }));
+const nav = vi.hoisted(() => ({ query: "long=PEPE&short=SHIB", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(nav.query),
   usePathname: () => "/pair-trading/pair",
-  useRouter: () => ({ replace: vi.fn() }),
+  useRouter: () => ({ replace: nav.replace }),
 }));
 
 const MISSING: Sourced<number> = { value: null, state: "unavailable-input", reason: "", prov: null, unavailable_since: null };
@@ -75,19 +75,42 @@ beforeEach(() => {
 });
 
 describe("LegEvidencePanel", () => {
-  it("shows five blocks per leg with source and date; the covered leg lists its items", async () => {
+  it("shows five blocks per leg; three lists are one line with a count and a link to their tab (one home per list)", async () => {
     mount();
     const long = await screen.findByTestId("pt-leg-evidence-long");
     expect(calls).toEqual([["PEPE", "SHIB"]]);
     for (const b of ["unlocks", "headlines", "supply", "narrative", "dated"]) {
       expect(within(long).getByTestId(`pt-leg-evidence-long-${b}`)).toBeInTheDocument();
     }
-    expect(within(long).getByTestId("pt-leg-evidence-long-unlocks")).toHaveTextContent("2026-12-20");
-    expect(within(long).getByTestId("pt-leg-evidence-long-unlocks")).toHaveTextContent("0.42% of circulating supply");
-    expect(within(long).getByTestId("pt-leg-evidence-long-headlines")).toHaveTextContent("Bybit · 2026-12-08 10:00 UTC");
+    const line = (b: string) => within(long).getByTestId(`pt-leg-evidence-long-${b}-count`);
+    expect(line("unlocks").textContent).toBe("1 upcoming unlock · in the Supply tab");
+    expect(within(long).getByTestId("pt-leg-evidence-long-unlocks-next")).toHaveTextContent("next 2026-12-20");
+    expect(line("headlines").textContent).toMatch(/^\d+ tagged headlines? · in the Headlines tab$/);
+    expect(line("supply").textContent).toMatch(/^\d+ supply evidence items? · in the Supply tab$/);
+    expect(within(long).getByTestId("pt-leg-evidence-long-headlines-link").getAttribute("href"))
+      .toBe("/pair-trading/pair?long=PEPE&short=SHIB&pt_ev=headlines#pt-evidence");
+    expect(within(long).getByTestId("pt-leg-evidence-long-supply-link").getAttribute("href"))
+      .toBe("/pair-trading/pair?long=PEPE&short=SHIB&pt_ev=supply#pt-evidence");
+    // The lists themselves live in their tabs only: no item title, no borrow row here.
+    expect(long.querySelectorAll("li")).toHaveLength(0);
+    expect(within(long).queryByTestId("pt-evidence-borrow-bybit-margin")).toBeNull();
     expect(within(long).getByTestId("pt-leg-evidence-long-narrative")).toHaveTextContent("Memes (primary)");
-    // The supply block loads its document in an effect (a resolved promise), after the leg itself is on screen.
-    expect(await within(long).findByTestId("pt-evidence-borrow-bybit-margin")).toHaveTextContent("per-account borrow cap");
+  });
+
+  it("reserves the Q4 slot at 260 px and hands a slot component the fixed props (D-C-7)", async () => {
+    nav.query = "long=PEPE&short=SHIB&tl_anchor=2026-12-01T00:00Z";
+    const seen: Q4SlotProps[] = [];
+    const Stub = (p: Q4SlotProps) => { seen.push(p); return <div data-testid="pt-q4-stub" />; };
+    render(<LegEvidencePanel fetchEvidence={() => Promise.resolve(DATA)} slot={Stub} />);
+    await screen.findByTestId("pt-q4-stub");
+    expect(screen.getByTestId("pt-q4-slot").style.minHeight).toBe("260px");
+    const p = seen.at(-1)!;
+    expect(Object.keys(p).sort()).toEqual(["anchor", "long", "onAnchorChange", "range", "short"]);
+    expect([p.long, p.short, p.range, p.anchor]).toEqual(["PEPE", "SHIB", { start: "2026-12-01", end: "2027-03-01" }, "2026-12-01T00:00Z"]);
+    p.onAnchorChange("2026-12-05T00:00Z");
+    expect(nav.replace).toHaveBeenLastCalledWith(
+      "/pair-trading/pair?long=PEPE&short=SHIB&tl_anchor=2026-12-05T00:00Z", { scroll: false });
+    expect(screen.queryByTestId("pt-leg-evidence-strip")).toBeNull();
   });
 
   it("a failed narratives source keeps the last memberships, read source unavailable since <date>", async () => {

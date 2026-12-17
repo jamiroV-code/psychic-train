@@ -15,7 +15,7 @@ import { HeadlineList } from "@/components/pair-trading/headlines/HeadlineList";
 import { HeadlinesPanel } from "@/components/pair-trading/headlines/HeadlinesLane";
 import { AsofBanner, AsofControl, AsofProvider, useAsofShareShown } from "@/components/pair-trading/shared/AsofControl";
 import { AsofNotApplied } from "@/components/pair-trading/shared/AsofNotApplied";
-import { SectionDataProvider, SectionStatus } from "@/components/pair-trading/status/SectionStatus";
+import { SectionDataProvider, SectionStatus, useHoldSection } from "@/components/pair-trading/status/SectionStatus";
 import { fetchError, forbiddenIn, sectionResponse, universeResponse } from "@/components/pair-trading/__tests__/fixtures";
 import { contextAnswer } from "@/components/pair-trading/timeline/__tests__/context-fixtures";
 import { fmtValue, mergeTiles, valueAt } from "@/components/pair-trading/timeline/context-tiles";
@@ -363,5 +363,26 @@ describe("PT-UI-2a load order (UI-56)", () => {
     expect(fetchSection).not.toHaveBeenCalled();
     await act(async () => { settle(); await universe; });
     await waitFor(() => expect(fetchSection).toHaveBeenCalledTimes(1));
+  });
+
+  it("on the Pair page /section waits for /pair to settle too, and starts once (PT-UI-4)", async () => {
+    api.universe = Promise.resolve();
+    const fetchSection = vi.fn((): Promise<SectionResponse> => pending());
+    function PairLike({ settled }: { settled: boolean }) {
+      useHoldSection(settled);
+      return null;
+    }
+    const tree = (settled: boolean) => (
+      <UniverseProvider><SectionDataProvider fetchData={fetchSection}><PairLike settled={settled} /></SectionDataProvider></UniverseProvider>
+    );
+    const { rerender } = render(tree(false));
+    await act(async () => { await api.universe; await Promise.resolve(); });
+    expect(fetchSection).not.toHaveBeenCalled();
+    rerender(tree(true));                                                              // /pair answered (or failed)
+    await waitFor(() => expect(fetchSection).toHaveBeenCalledTimes(1));
+    rerender(tree(false));                                                             // a later leg change: no second start
+    rerender(tree(true));
+    await act(async () => { await Promise.resolve(); });
+    expect(fetchSection).toHaveBeenCalledTimes(1);
   });
 });

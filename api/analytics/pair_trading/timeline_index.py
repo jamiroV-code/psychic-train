@@ -36,6 +36,8 @@ from api.data import cache
 from api.data.attention import llm_onboarding_overlay as ov
 from api.data.pair_trading import headline_store, identity, sources, supply_archive, unlock_schedules
 from api.data.pair_trading import universe as universe_data
+from api.models.pair_trading.common import Provenance
+from api.models.pair_trading.events import EventRecord
 from api.models.pair_trading.headlines import HeadlineItem
 from api.models.pair_trading.timeline import EVENT_KINDS, EventDetail, TimelineEvent
 
@@ -50,14 +52,13 @@ CHECK_EVERY_S = 2.0      # discovery check interval (4.4 step 2): 1 s widened to
 HOT_DEBOUNCE_S = 15.0                        # hot-only changes wait this long after the last hot rebuild
 RETRY_DELAYS_S = (0.01, 0.02, 0.04)          # Windows PermissionError (WinError 5, 32)
 
-# Dictionaries. The first five kinds are the ones the view ships (`EVENT_KINDS`); the rest are indexed with their
-# family now (frozen 4.3) and exposed from Slice 4.
-KINDS: tuple[str, ...] = (*EVENT_KINDS, "official-notice", "news", "protocol-release", "security-advisory",
-                          "service-incident")
+# Dictionaries. Every kind the view ships (`EVENT_KINDS`, the headline five exposed from Slice 4), in code order.
+KINDS: tuple[str, ...] = EVENT_KINDS
 FAMILIES: tuple[str, ...] = ("exchange", "official", "news", "protocol", "service-status", "supply")
 PRECS: tuple[str, ...] = ("instant", "day", "month", "quarter")
 BASIS = {"announced": 1, "scheduled": 2, "observed": 4}
 F_REVISED, F_KNOWN_AFTER, F_OPEN_END = 1, 4, 16
+UKIND = {"one-off": 1, "step-change": 2}      # curated unlock kinds the view shapes apart (TT-44, TT-43)
 _KIND = {k: i for i, k in enumerate(KINDS)}
 _FAMILY = {f: i for i, f in enumerate(FAMILIES)}
 _PREC = {p: i for i, p in enumerate(PRECS)}
@@ -158,6 +159,7 @@ class PartitionColumns:
     tokens: np.ndarray
     rev_seq: np.ndarray
     tombstone: np.ndarray
+    ukind: np.ndarray                           # uint8: the curated unlock kind (UKIND codes), 0 for other rows
     tag_ptr: np.ndarray                         # int32[n + 1]: row i tags tag_coin[tag_ptr[i]:tag_ptr[i + 1]]
     tag_coin: np.ndarray
     amount: tuple[str | None, ...]              # unlock amount as stated (exact size in the detail)
@@ -174,13 +176,14 @@ class _Rows:
         self.cols: dict[str, list] = {k: [] for k in ("id", "start_ms", "end_ms", "known_ms", "ann_ms", "kind",
                                                        "family", "coin", "prec", "basis", "iflags", "tokens",
                                                        "rev_seq", "tombstone", "amount", "detail_segs",
-                                                       "rev_frag")}
+                                                       "rev_frag", "ukind")}
         self.tags: list[tuple[int, ...]] = []
         self.anomalies = 0
 
     def add(self, *, id: str, start: int, end: int, known: int, ann: int | None, kind: str, family: str,
             coin: int, prec: str, basis: int, revised: bool, tokens: float, rev_seq: int, tomb: bool,
-            tags: tuple[int, ...], amount: str | None, detail: tuple[bytes, ...], frag: bytes) -> None:
+            tags: tuple[int, ...], amount: str | None, detail: tuple[bytes, ...], frag: bytes,
+            ukind: int = 0) -> None:
         if end < start:                                    # ingest validation (4.4 step 6): stored as a point
             end = start
             self.anomalies += 1
@@ -191,7 +194,7 @@ class _Rows:
                      ("ann_ms", INT64_MIN if ann is None else ann), ("kind", _KIND[kind]),
                      ("family", _FAMILY[family]), ("coin", coin), ("prec", _PREC[prec]), ("basis", basis),
                      ("iflags", flags), ("tokens", tokens), ("rev_seq", rev_seq), ("tombstone", tomb),
-                     ("amount", amount), ("detail_segs", detail), ("rev_frag", frag)):
+                     ("amount", amount), ("detail_segs", detail), ("rev_frag", frag), ("ukind", ukind)):
             c[k].append(v)
         self.tags.append(tags)
 
@@ -207,7 +210,8 @@ class _Rows:
             kind=arr("kind", np.uint8), family=arr("family", np.uint8), coin=arr("coin", np.uint16),
             prec=arr("prec", np.uint8), basis=arr("basis", np.uint8), iflags=arr("iflags", np.uint8),
             tokens=arr("tokens", np.float64), rev_seq=arr("rev_seq", np.uint16),
-            tombstone=arr("tombstone", bool), tag_ptr=_ro(ptr), tag_coin=_ro(np.array(flat, dtype=np.uint16)),
+            tombstone=arr("tombstone", bool), ukind=arr("ukind", np.uint8), tag_ptr=_ro(ptr),
+            tag_coin=_ro(np.array(flat, dtype=np.uint16)),
             amount=tuple(c["amount"]), detail_segs=tuple(c["detail_segs"]), rev_frag=tuple(c["rev_frag"]),
             anomalies=self.anomalies, extra=MappingProxyType(dict(extra or {})))
 
@@ -308,14 +312,19 @@ def _headline_row(it: dict, ctx: Context, rows: _Rows) -> None:
             kind, family = _LANE_KIND[lane]
         else:
             return
-        rec, tev = None, None
         single = {t["coin_id"] for t in it.get("coins") or [] if isinstance(t, dict) and t.get("coin_id")}
-        coin = ctx.code(next(iter(single)) if len(single) == 1 else market_key(str(it.get("publisher_id"))))
+        one = next(iter(single)) if len(single) == 1 else None
+        coin = ctx.code(one or market_key(str(it.get("publisher_id"))))
         if kind == "service-incident" and _ms(it.get("starts_at")) is not None:
             start = _ms(it["starts_at"])
             end = _ms(it.get("ends_at")) or INT64_MAX                              # a running incident: open end
         else:
             start, end = _ms(it.get("scheduled_for")) or _ms(it.get("published_at")), None
+        rec, tev = _headline_record(it, kind, one, start, end), None
+        if rec is not None:
+            tev = TimelineEvent(record=rec, date_basis=v1._basis(rec), draw_scale=None, title=it.get("title"),
+                                url=it.get("url"), detail=EventDetail(source_state=it.get("source_state"))
+                                if it.get("source_state") else None)
     if known is None or start is None:                  # a time the site cannot prove is never invented (4.4 step 6)
         rows.anomalies += 1
         return
@@ -330,6 +339,21 @@ def _headline_row(it: dict, ctx: Context, rows: _Rows) -> None:
              prec="instant", basis=basis, revised=False, tokens=math.nan, rev_seq=0, tomb=False, tags=tags or (coin,),
              amount=None, detail=detail,
              frag=_revision_frag(rev_seq=0, change=None, removed=False, start=start, end=end, known=known, ann=ann))
+
+
+def _headline_record(it: dict, kind: str, coin_id: str | None, start: int | None,
+                     end: int | None) -> EventRecord | None:
+    """The Timeline record of a stored headline of the Slice 4 kinds (frozen 3.5): the item's own times, its
+    publisher as provenance, `end` only for a closed incident (a running one stays open, flag `open_end`)."""
+    if start is None:
+        return None
+    return EventRecord(
+        id=it["id"], kind=kind, coin_id=coin_id, date_precision="instant", start=iso_ms(start),
+        end=iso_ms(end) if end not in (None, INT64_MAX) else None, announced_at=it.get("published_at"),
+        scheduled_for=it.get("scheduled_for"), observed_at=it.get("first_seen_at"), size=None, size_measure=None,
+        revision=None,
+        prov=Provenance(source_id=str(it.get("publisher_id")), source_label=str(it.get("publisher_label")),
+                        observed_at=it.get("published_at"), fetched_at=it.get("first_seen_at")))
 
 
 def build_headlines(src: Source, raw: bytes, ctx: Context, deps: tuple) -> PartitionColumns:
@@ -386,7 +410,7 @@ def _unlock_row(rows: _Rows, ctx: Context, cid: str, ev: Mapping, *, day: date, 
              prec=ev["date_precision"], basis=basis, revised=change is not None, tokens=float(tok) if tok else math.nan,
              rev_seq=seq, tomb=tomb, tags=(code,), amount=amount, detail=detail,
              frag=_revision_frag(rev_seq=seq, change=change, removed=tomb, start=start, end=end, known=known,
-                                 ann=ann))
+                                 ann=ann), ukind=UKIND.get(ev.get("kind") or "", 0))
     return True
 
 
@@ -541,6 +565,7 @@ class IndexSnapshot:
     iflags: np.ndarray
     tokens: np.ndarray
     rev_seq: np.ndarray
+    ukind: np.ndarray
     superseded_ms: np.ndarray
     tombstone: np.ndarray
     tag_ptr: np.ndarray
@@ -564,6 +589,9 @@ class IndexSnapshot:
     retention_cutoff_ms: int
     dictionaries: Mapping[str, tuple[str, ...]]
     ingest_anomalies: int
+    # Per curated archive day, in day order: (known from, ms; coin id -> (archive day, its step-change rows)), the
+    # input of `emission_segments` "as known on" (TT-43).
+    steps: tuple[tuple[int, Mapping[str, tuple[str, tuple[Mapping, ...]]]], ...] = ()
 
     @property
     def n(self) -> int:
@@ -578,6 +606,17 @@ def _concat(parts: list[PartitionColumns], name: str, dtype) -> np.ndarray:
     return np.concatenate(arrs).astype(dtype, copy=False) if arrs else np.zeros(0, dtype=dtype)
 
 
+def _steps(unlock_parts: list[PartitionColumns]) -> tuple[tuple[int, Mapping], ...]:
+    """Each archive day's step-change rows per coin (the coin's newest effective schedule up to that day)."""
+    out = []
+    for p in unlock_parts:
+        per = {cid: (c.day.isoformat(), timeline_supply.step_changes((c.entry or {}).get("events")))
+               for cid, c in p.extra["chain"].items()}
+        out.append((_day_ms(p.extra["day"]) + DAY_MS,
+                    MappingProxyType({cid: v for cid, v in per.items() if v[1]})))
+    return tuple(out)
+
+
 def _recorded(unlock_parts: list[PartitionColumns], ctx: Context) -> Mapping[int, tuple[np.ndarray, tuple[str, ...]]]:
     days: dict[int, list[date]] = {}
     for p in unlock_parts:
@@ -590,7 +629,8 @@ def _recorded(unlock_parts: list[PartitionColumns], ctx: Context) -> Mapping[int
 def assemble(parts: list[PartitionColumns], *, gen: int, now: datetime, ctx: Context,
              states: Mapping[str, tuple[str, str]], universe: UniverseView, coverage: CoverageInputs,
              supply_archive: timeline_supply.SupplyArchive, supply_hist: Mapping[int, timeline_supply.SupplyHistory],
-             recorded: Mapping, fingerprints: Mapping[str, tuple], split_ms: int = SHORT_MS) -> IndexSnapshot:
+             recorded: Mapping, fingerprints: Mapping[str, tuple], split_ms: int = SHORT_MS,
+             steps: tuple = ()) -> IndexSnapshot:
     """Concatenate, sort, resolve revisions, size live unlocks and index intervals (4.3, 4.5, 4.6)."""
     rows = [p for p in parts if p.n]
     ids = tuple(i for p in rows for i in p.id)
@@ -608,7 +648,7 @@ def assemble(parts: list[PartitionColumns], *, gen: int, now: datetime, ctx: Con
     cols = {name: take(_concat(rows, name, dt)) for name, dt in (
         ("end_ms", np.int64), ("known_ms", np.int64), ("ann_ms", np.int64), ("kind", np.uint8),
         ("family", np.uint8), ("coin", np.uint16), ("prec", np.uint8), ("basis", np.uint8), ("iflags", np.uint8),
-        ("tokens", np.float64), ("tombstone", bool))}
+        ("tokens", np.float64), ("tombstone", bool), ("ukind", np.uint8))}
     start, rev_seq, id_ord = take(start), take(rev_seq), take(id_ord_raw)
     sid = tuple(ids[i] for i in order)
     # tags: re-gather in the sorted order
@@ -662,7 +702,7 @@ def assemble(parts: list[PartitionColumns], *, gen: int, now: datetime, ctx: Con
         coin_order=_ro(coin_order), universe=universe, registry=MappingProxyType(dict(ctx.rows)), coverage=coverage,
         retention_cutoff_ms=now_ms - headline_store.KEEP_DAYS * DAY_MS,
         dictionaries=MappingProxyType({"kind": KINDS, "family": FAMILIES, "prec": PRECS}),
-        ingest_anomalies=sum(p.anomalies for p in parts), **cols)
+        ingest_anomalies=sum(p.anomalies for p in parts), steps=steps, **cols)
 
 
 def _flat_fps(fp: tuple) -> Iterable[tuple]:
@@ -1025,7 +1065,7 @@ class IndexManager:
         run_docs = runs.extra["runs"] if runs is not None else {}
         lanes = {sid: lane_runs(run_docs.get(sid, ()), rows[sid].stale_after_seconds if sid in rows else None,
                                 by_time=sid == governance.SOURCE_ID)
-                 for sid in (*headlines.ANNOUNCEMENT_SOURCES, governance.SOURCE_ID)}
+                 for sid in dict.fromkeys((*headlines.HEADLINE_SOURCES, governance.SOURCE_ID))}
         coverage = CoverageInputs(
             lanes=MappingProxyType(lanes), spaces=spaces,
             sched=MappingProxyType(sched), headlines_ok=not bad("headlines"),
@@ -1038,7 +1078,8 @@ class IndexManager:
         self.builds += 1
         snap = assemble([parts[k] for k in order], gen=self._gen, now=now, ctx=ctx, states=states, universe=view,
                         coverage=coverage, supply_archive=archive, supply_hist=hist,
-                        recorded=_recorded(unlock_parts, ctx), fingerprints={k: s.fp for k, s in found.items()})
+                        recorded=_recorded(unlock_parts, ctx), fingerprints={k: s.fp for k, s in found.items()},
+                        steps=_steps(unlock_parts))
         log.info("timeline index: generation %d published in %.3f s (%d rows, %d ingest anomalies)", snap.gen,
                  time.perf_counter() - t0, snap.n, snap.ingest_anomalies)
         self._publish(snap)

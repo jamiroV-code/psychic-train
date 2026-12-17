@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { AsofNotApplied } from "@/components/pair-trading/shared/AsofNotApplied";
 import { subscribeCursor, useEpochSync, type CursorHandle } from "@/components/pair-trading/shared/EpochSyncProvider";
-import { loadIslands } from "@/lib/island-loader";
+import { loadPairTradingIslands } from "@/lib/island-loader";
 import {
   axisGeometry,
   fmtAxisPct,
@@ -72,7 +72,7 @@ export function ScreenChart({ data, series, legs, hidden }: {
     const target = ref.current;
     if (!target) return;
     let disposed = false;
-    loadIslands()
+    loadPairTradingIslands()
       .then((api) => {
         if (disposed) return;
         handle.current = (api as unknown as ScreenIsland).mountPairTradingScreen(target, latest.current);

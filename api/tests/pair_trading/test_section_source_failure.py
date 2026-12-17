@@ -56,7 +56,10 @@ SUMMARY = (r"^/api/pair-trading/evidence\?\S* \$\.chart_health\.",
            r"^/api/pair-trading/screen/events\?\S* \$\.chart_health\.",
            # PT-UI-3 (Bundle B): the coin × coin matrix is a cross-coin table over every coin's own series, named by
            # the response's status rows; each scan row names its legs' sources itself (`rows[].sources`).
-           r"^/api/pair-trading/screen/co-movement/matrix\?\S* \$\.(order|r|low|high|bars_used|states|codes)\b")
+           r"^/api/pair-trading/screen/co-movement/matrix\?\S* \$\.(order|r|low|high|bars_used|states|codes)\b",
+           # PT-UI-4 (Bundle C, D-C-6): the pair's daily z histogram over its own two legs' series, whose lines in the
+           # same channel name their sources (`lines[].sources`).
+           r"^/api/pair-trading/timeline/context\?\S* \$\.channels\[\d+\]\.extra\.z_hist\.")
 REF_KEYS = ("source_id", "fx_source_id", "publisher_id", "venue_id")
 
 

@@ -10,21 +10,30 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel, Field, model_validator
 
-from api.models.pair_trading.common import SourceStatus, ValueState
+from api.models.pair_trading.common import Provenance, SourceStatus, ValueState
 from api.models.pair_trading.conditions import ConditionsResponse
-from api.models.pair_trading.events import EventRecord
+from api.models.pair_trading.events import EventKind, EventRecord
 from api.models.pair_trading.headlines import CoverageGap, HeadlineItem
 from api.models.pair_trading.supply import BorrowSample, NotBuiltFamily, TreasuryHolding, UnlockEvent
 from api.models.screener import ChartHealth
 
 _SOURCE_TEXT = {"source_text": True}
 
-EventKind = Literal["unlock", "listing", "delisting", "governance-vote", "market-wide"]
 EVENT_KINDS: tuple[str, ...] = get_args(EventKind)
 DateBasis = Literal["announced", "scheduled", "observed"]
 LaneId = Literal["conditions", "headlines", "governance", "supply"]
-LANE_KINDS: dict[str, tuple[str, ...]] = {"conditions": (), "headlines": ("listing", "delisting", "market-wide"),
-                                          "governance": ("governance-vote",), "supply": ("unlock",)}
+LANE_KINDS: dict[str, tuple[str, ...]] = {
+    "conditions": (),
+    "headlines": ("listing", "delisting", "market-wide", "official-notice", "news", "protocol-release",
+                  "security-advisory", "service-incident"),
+    "governance": ("governance-vote",), "supply": ("unlock",)}
+# Event families (frozen 4.3; the index's `FAMILIES`) and the kinds each holds, in kind-code order.
+EventFamily = Literal["exchange", "official", "news", "protocol", "service-status", "supply"]
+FAMILY_KINDS: dict[str, tuple[str, ...]] = {
+    "exchange": ("listing", "delisting", "market-wide"), "official": ("official-notice",), "news": ("news",),
+    "protocol": ("governance-vote", "protocol-release", "security-advisory"), "service-status": ("service-incident",),
+    "supply": ("unlock",)}
+NewsScope = Literal["legs", "all"]     # frozen 7.1: news for the pinned legs only unless "news for all coins" (TT-41)
 CoverageNote = Literal[
     "events-in-range",                 # covered span holds the whole range and events are drawn
     "no-event-in-range",               # covered span holds the whole range, no event
@@ -160,8 +169,13 @@ RevisionChange = Literal["moved", "resized", "added", "removed"]
 # Stub flag bits (frozen 7.1) and the date-basis bitmask; `in_span` stays 0 until spans exist (Slice 6).
 # `inside_bar` (2) is set for the request's `tf`; `inside_1h`, `inside_4h`, `inside_1d` (Slice 2, D2-4) by the same
 # rule for every tier, so the client reads the current tier's bit and a tier change makes no stubs request.
+# `market_row` (512, Slice 4): the stub's `row` indexes `market_wide_rows`, not `rows`; with the headline kinds a
+# market-wide row holds more than the `market-wide` kind, so the kind alone no longer says which list `row` is in.
+# `one_off` (1024) and `step_change` (2048), Slice 4: the curated unlock kind, so a one-off draws a diamond on a cliff
+# stem (TT-44) and a step sits at the start of its emission band (TT-43); neither for other unlocks.
 STUB_FLAGS: dict[str, int] = {"revised": 1, "inside_bar": 2, "known_after_event": 4, "both_legs": 8, "open_end": 16,
-                              "in_span": 32, "inside_1h": 64, "inside_4h": 128, "inside_1d": 256}
+                              "in_span": 32, "inside_1h": 64, "inside_4h": 128, "inside_1d": 256, "market_row": 512,
+                              "one_off": 1024, "step_change": 2048}
 BASIS_BITS: dict[str, int] = {"announced": 1, "scheduled": 2, "observed": 4}
 
 
@@ -198,11 +212,51 @@ class TimelineRowV2(BaseModel):
     coverage: list[KindCoverage]
 
 
+class TimelineFamily(BaseModel):
+    """One event family of the response (frozen 7.1 `families`): its kinds asked for, the best state among its
+    sources, and which coins it is drawn for (`none` with a closed `reason` when it cannot be drawn, TT-41)."""
+    family: EventFamily
+    kinds: list[EventKind]
+    state: ValueState
+    drawn: Literal["all", "legs", "none"]
+    reason: str | None = None          # one PAIR_TRADING_CLOSED_CODES code: `legs_not_chosen` for news without legs
+    sources: list[str]                 # the family's sources whose states make `state`
+
+
+class EmissionSegment(BaseModel):
+    """One stated emission rate of a `step-change` unlock (frozen 3.7, TT-43): from its step to the next step, or an
+    open end after the last one. `tokens_per_year` is the curated text as stated, never recomputed (D-C-3)."""
+    coin_id: str
+    event_id: str                      # the step's unlock id (`<coin>:<event_id>`, as in the stubs)
+    start: str                         # ISO date of the step
+    end: str | None                    # ISO date of the next step; None with `open_end`
+    open_end: bool
+    tokens_per_year: str               # decimal text as stated
+    rate_basis: str | None = None
+    source_id: str
+    prov: Provenance
+
+
+class PlannedLine(BaseModel):
+    """A future scheduled item of a pinned leg (frozen 3.9, TT-45): an unlock at its date or a governance vote at its
+    end. The server sends every one in the range; the view draws at most 8 (D-C-4). Never a countdown."""
+    id: str                            # the event id, as in the stubs
+    kind: Literal["unlock", "governance-vote"]
+    coin_id: str
+    symbol: str | None
+    side: Literal["long", "short"]
+    at: str                            # ISO instant: the unlock's start, the vote's end
+    prec: DatePrecision
+    source_id: str
+
+
 class TimelineResponseV2(BaseModel):
     """`GET /timeline?v=2` (frozen 7.1): columnar stubs over the full query range from one immutable snapshot."""
     range: TimelineRange
     kinds: list[EventKind]
     scope: TimelineScope
+    news: NewsScope
+    families: list[TimelineFamily]
     tf: TimelineTier                   # the tier `inside_bar` is computed for (frozen 4.2)
     asof: str | None                   # "as known on" instant; None: live
     rows: list[TimelineRowV2]          # legs pinned first (long, short), then universe order
@@ -221,6 +275,8 @@ class TimelineResponseV2(BaseModel):
     # Headlines first seen before this instant are not kept (store retention `headline_store.KEEP_DAYS` before the
     # request, frozen Q8): L2 and L3 draw the `headlines_not_retained` band from the range start to here (D-B-4, TT-72).
     headlines_retained_from: str
+    emission_segments: list[EmissionSegment]   # coins in scope; only when `unlock` is asked for (TT-43)
+    planned: list[PlannedLine]                 # the pinned legs' future scheduled items, date order (TT-45)
 
 
 class EventRevision(BaseModel):
@@ -415,7 +471,19 @@ class ContextLine(BaseModel):
     sources: list[str] = Field(default_factory=list)    # source ids of every series read (market and conversion)
 
 
-ContextExtra = dict[str, list[float | int | None] | list[str | None] | int | float | str | None]
+class ZHist(BaseModel):
+    """The pair's daily z over the trailing 365 days in 18 fixed bins (UI spec 7.7, UI-32, D-C-6): `edges` −4 to +4 by
+    0.5; `counts[0]` below −4, `counts[17]` at 4 and above. `today_bin` None when today's z is missing. Counts as
+    computed; the web draws them as served."""
+    edges: list[float]
+    counts: list[int]
+    today_bin: int | None
+    n: int
+    missing: int
+    window_days: int
+
+
+ContextExtra = dict[str, list[float | int | None] | list[str | None] | int | float | str | ZHist | None]
 
 
 class ContextChannel(BaseModel):

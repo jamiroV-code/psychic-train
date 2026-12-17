@@ -2,27 +2,37 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
-import { loadIslands } from "@/lib/island-loader";
+import { subscribeCursor, useEpochSync, type CursorHandle } from "@/components/pair-trading/shared/EpochSyncProvider";
+import { loadPairTradingIslands } from "@/lib/island-loader";
 import { fmtAxisPct, fmtPct, utcTick, type ChartSeries } from "@/lib/pair-trading/screen-lines";
 import { legsAxis, ratioGeometry } from "@/components/pair-trading/pair/ratio-geometry";
 import type { ChartHealth } from "@/lib/types/screener";
 import type { GapSpan, PairResponse } from "@/lib/types/pair-trading/pair";
 
-type Handle = (() => void) & { update?: (p: object) => void };
+type Handle = CursorHandle & { update?: (p: object) => void };
 type Islands = Record<string, (target: HTMLElement, props: object) => Handle>;
 
-/** Mounts one island export once and hands it new props in place. A chart that cannot load stays silent: the
- *  figures and tables carry every number. */
+/** The page bus's cursor writer for an island's `onCursor` (UI spec 6.3): one stable function per bus, so pointer
+ *  moves set the bus and never props or React state. */
+function useCursorWriter() {
+  const bus = useEpochSync();
+  return useMemo(() => (ms: number | null) => bus?.set({ cursorMs: ms }), [bus]);
+}
+
+/** Mounts one island export once and hands it new props in place; its handle follows the page's cursor (the bus
+ *  calls `setCursor`). A chart that cannot load stays silent: the figures and tables carry every number. */
 function useIsland(mount: string, props: object) {
   const ref = useRef<HTMLDivElement>(null);
   const handle = useRef<Handle | null>(null);
   const latest = useRef(props);
   latest.current = props;
+  const bus = useEpochSync();
+  useEffect(() => subscribeCursor(bus, handle), [bus]);
   useEffect(() => {
     const target = ref.current;
     if (!target) return;
     let disposed = false;
-    loadIslands()
+    loadPairTradingIslands()
       .then((api) => {
         if (!disposed) handle.current = (api as unknown as Islands)[mount](target, latest.current);
       })
@@ -67,11 +77,12 @@ export function RatioChart({
   fetchedAt?: string | null;
   reason?: string | null;
 }) {
+  const onCursor = useCursorWriter();
   const props = useMemo(() => {
     const g = ratioGeometry(times, values, gaps);
     return { points: g.points, lo: g.lo, hi: g.hi, left: g.left, right: g.right, bands: g.bands, anchor: g.anchor,
-             height, summary, geometry: g.summary, ylabel, tick: utcTick, testid: testId };
-  }, [times, values, gaps, height, testId, ylabel, summary]);
+             height, summary, geometry: g.summary, ylabel, tick: utcTick, testid: testId, onCursor };
+  }, [times, values, gaps, height, testId, ylabel, summary, onCursor]);
   const ref = useIsland("mountPairTradingRatio", props);
   const validCount = values.filter((v) => v !== null).length;
   return (
@@ -98,6 +109,7 @@ const LABELS = { long: (s: string) => s, short: (s: string) => s };
 
 /** Each leg's change since the anchor in US dollars, two lines in the leg colours (the Screen's island). */
 export function LegsChart({ data, title }: { data: PairResponse; title?: string }) {
+  const onCursor = useCursorWriter();
   const props = useMemo(() => {
     const { long, short } = data.legs;
     const series: ChartSeries[] = [
@@ -109,9 +121,9 @@ export function LegsChart({ data, title }: { data: PairResponse; title?: string 
       times: data.ratio.times, series, lo: a.lo, hi: a.hi, top: [], bottom: [], height: 240,
       summary: `Each leg since the anchor in US dollars (${data.tf}): ${long.symbol} and ${short.symbol}.`,
       dataSeries: JSON.stringify(series.map((s) => ({ symbol: s.symbol, values: s.values }))),
-      format: fmtPct, axisFormat: fmtAxisPct, tick: utcTick, labels: LABELS,
+      format: fmtPct, axisFormat: fmtAxisPct, tick: utcTick, labels: LABELS, onCursor,
     };
-  }, [data]);
+  }, [data, onCursor]);
   const ref = useIsland("mountPairTradingScreen", props);
   const badSources = (data.sources ?? []).filter((s) => s.state !== "ok");
   return (
@@ -131,7 +143,8 @@ export function LegsChart({ data, title }: { data: PairResponse; title?: string 
           testId="pt-legs-chart-status"
         />
       </div>
-      <div ref={ref} className="analytic-plot" data-testid="pt-legs-chart" style={{ width: "100%", minHeight: 240 }} />
+      <div ref={ref} className="analytic-plot pt-plot-stage" data-board-surface="comparison" data-testid="pt-legs-chart"
+           style={{ width: "100%", minHeight: 240 }} />
     </div>
   );
 }

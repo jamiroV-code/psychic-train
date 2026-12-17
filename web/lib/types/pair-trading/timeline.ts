@@ -7,15 +7,22 @@ import type { HeadlineItem } from "@/lib/types/pair-trading/headlines";
 import type { BorrowSample, NotBuiltFamily, TreasuryHolding, UnlockEvent } from "@/lib/types/pair-trading/supply";
 import type { ChartHealth } from "@/lib/types/screener";
 
-export type EventKind = "unlock" | "listing" | "delisting" | "governance-vote" | "market-wide";
-export const EVENT_KINDS: readonly EventKind[] = ["unlock", "listing", "delisting", "governance-vote", "market-wide"];
+export type EventKind =
+  | "unlock" | "listing" | "delisting" | "governance-vote" | "market-wide"
+  | "official-notice" | "news" | "protocol-release" | "security-advisory" | "service-incident";
+/** Kind-code order (the server's `kind_codes`); the last five are the Slice 4 headline kinds (frozen 3.5). */
+export const EVENT_KINDS: readonly EventKind[] = [
+  "unlock", "listing", "delisting", "governance-vote", "market-wide", "official-notice", "news", "protocol-release",
+  "security-advisory", "service-incident",
+];
 export type DateBasis = "announced" | "scheduled" | "observed";
 export type DatePrecision = "instant" | "day" | "month" | "quarter";
 export type LaneId = "conditions" | "headlines" | "governance" | "supply";
 export const LANES: readonly LaneId[] = ["conditions", "headlines", "governance", "supply"];
 export const LANE_KINDS: Readonly<Record<LaneId, readonly EventKind[]>> = {
   conditions: [],
-  headlines: ["listing", "delisting", "market-wide"],
+  headlines: ["listing", "delisting", "market-wide", "official-notice", "news", "protocol-release", "security-advisory",
+              "service-incident"],
   governance: ["governance-vote"],
   supply: ["unlock"],
 };
@@ -124,6 +131,8 @@ export interface TimelineQuery {
   asof?: string | null;
   /** `tl_scope` (frozen 7.1): sent only with both legs; `all` is left out. */
   scope?: TimelineScope;
+  /** `tl_news` (frozen 7.1, TT-41): `all` draws news for every coin; `legs` (the default) is left out. */
+  news?: NewsScope;
 }
 
 // --- Timetable v2 (frozen 7.1, 7.2; mirror of the Slice 1a models) ------------------------------------------------
@@ -133,10 +142,12 @@ export type TimelineTier = "1h" | "4h" | "1d";
 export type LedgerSort = "date" | "coin" | "kind";
 export type LedgerDir = "asc" | "desc";
 
-/** Stub flag bits (frozen 7.1); `inside_1h`, `inside_4h`, `inside_1d` (Slice 2, D2-4) are set for every tier. */
+/** Stub flag bits (frozen 7.1); `inside_1h`, `inside_4h`, `inside_1d` (Slice 2, D2-4) are set for every tier.
+ *  Slice 4: `market_row` (the stub's `row` indexes `market_wide_rows`), `one_off` and `step_change` (the curated
+ *  unlock kind: a one-off draws on a cliff stem, TT-44; a step starts its emission band, TT-43). */
 export const STUB_FLAG = {
   revised: 1, inside_bar: 2, known_after_event: 4, both_legs: 8, open_end: 16, in_span: 32, inside_1h: 64, inside_4h: 128,
-  inside_1d: 256,
+  inside_1d: 256, market_row: 512, one_off: 1024, step_change: 2048,
 } as const;
 /** Date-basis bitmask. */
 export const BASIS_BIT = { announced: 1, scheduled: 2, observed: 4 } as const;
@@ -167,10 +178,54 @@ export interface TimelineRowV2 {
   coverage: KindCoverage[];
 }
 
+/** `news` (frozen 7.1, TT-41): news for the pinned legs only, or for all coins. */
+export type NewsScope = "legs" | "all";
+export type EventFamily = "exchange" | "official" | "news" | "protocol" | "service-status" | "supply";
+
+/** One event family of the response: the kinds asked for, the best source state, and for which coins it is drawn
+ *  (`none` with a closed `reason` when it cannot be, e.g. news without legs). */
+export interface TimelineFamily {
+  family: EventFamily;
+  kinds: EventKind[];
+  state: ValueState;
+  drawn: "all" | "legs" | "none";
+  reason: string | null;
+  sources: string[];                 // the family's sources whose states make `state`
+}
+
+/** A stated emission rate of a `step-change` unlock (frozen 3.7, TT-43): from its step to the next, or an open end.
+ *  `tokens_per_year` is the curated text as stated; the web prints it, never recomputes it. */
+export interface EmissionSegment {
+  coin_id: string;
+  event_id: string;
+  start: string;
+  end: string | null;
+  open_end: boolean;
+  tokens_per_year: string;
+  rate_basis: string | null;
+  source_id: string;
+  prov: Provenance;
+}
+
+/** A future scheduled item of a pinned leg (frozen 3.9, TT-45): the server sends all in range; the view draws at
+ *  most 8 and says "+N scheduled" (D-C-4). */
+export interface PlannedLine {
+  id: string;
+  kind: "unlock" | "governance-vote";
+  coin_id: string;
+  symbol: string | null;
+  side: "long" | "short";
+  at: string;
+  prec: DatePrecision;
+  source_id: string;
+}
+
 export interface TimelineResponseV2 {
   range: { start: string; end: string; default: boolean; max_days: number };
   kinds: EventKind[];
   scope: TimelineScope;
+  news: NewsScope;
+  families: TimelineFamily[];
   tf: TimelineTier;
   asof: string | null;
   rows: TimelineRowV2[];
@@ -189,6 +244,8 @@ export interface TimelineResponseV2 {
   /** Headlines first seen before this instant are not kept (frozen Q8): L2 and L3 draw the `headlines_not_retained`
    *  band from the range start to here (TT-72). */
   headlines_retained_from: string;
+  emission_segments: EmissionSegment[];
+  planned: PlannedLine[];
 }
 
 export interface EventRevision {

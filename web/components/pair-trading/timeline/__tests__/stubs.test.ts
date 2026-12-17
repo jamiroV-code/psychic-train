@@ -20,8 +20,8 @@ function phase07Name(ev: TimelineEvent, who: string): string {
   const basis = ev.date_basis.includes("observed") ? "observed" : ev.date_basis.includes("scheduled") ? "scheduled" : "announced";
   const size = r.kind !== "unlock" ? null : !r.size || r.size.value === null ? "size unavailable"
     : `${r.size.value.toFixed(2)}% of circulating supply`;
-  const kind = { unlock: "unlock", listing: "listing", delisting: "delisting", "governance-vote": "governance vote",
-                 "market-wide": "market-wide notice" }[r.kind];
+  const kind = ({ unlock: "unlock", listing: "listing", delisting: "delisting", "governance-vote": "governance vote",
+                  "market-wide": "market-wide notice" } as Record<string, string>)[r.kind];
   return `${kind}, ${date}, ${who}, ${basis}${size ? `, ${size}` : ""}${r.revision ? `, revised: ${r.revision}` : ""}`;
 }
 

@@ -29,6 +29,9 @@ from api.data.pair_trading import announcements_bybit as ab
 from api.data.pair_trading import headline_store
 from api.data.pair_trading import universe as universe_data
 from api.models.pair_trading.timeline import EVENT_KINDS
+from api.scripts.pair_trading_seed import screen as screen_seed
+
+V1_KINDS = EVENT_KINDS[:5]          # the Phase 07 composition's kinds; the headline five are served from Slice 4 only
 
 LONG, SHORT = "FIL", "POL"
 SPACE = "filecoin-fixture.eth"
@@ -103,15 +106,44 @@ def _notices(now: datetime) -> list[dict]:
     return out
 
 
+def _headline_kinds(at: datetime) -> list[dict]:
+    """One item per Slice 4 headline kind (TT-40): news and a release on the long leg, an advisory on the short leg,
+    an official notice and a running exchange incident in the market-wide band. Each on its own day, so a 10-day
+    window draws every one as its own mark (none clusters with another)."""
+    fil = [{"coin_id": "filecoin", "symbol": "FIL", "rule": "cashtag", "matched_text": "$FIL"}]
+    pol = [{"coin_id": "polygon-ecosystem-token", "symbol": "POL", "rule": "cashtag", "matched_text": "$POL"}]
+    out = [_item("fil-news1", lane="publisher", publisher="gdelt-crypto", label="GDELT", tags=fil,
+                 title="Filecoin storage deal volume reported", url="https://news.example/fil-news1",
+                 at=at - timedelta(days=6)),
+           _item("fil-rel1", lane="protocol", publisher="github-releases", label="GitHub releases", tags=fil,
+                 title="lotus v1.30.0", url="https://github.com/filecoin-project/lotus/releases/tag/v1.30.0",
+                 at=at - timedelta(days=4)),
+           _item("pol-adv1", lane="protocol", publisher="github-advisories", label="GitHub advisories", tags=pol,
+                 title="Advisory: bor RPC input handling", url="https://github.com/advisories/seed-pol-adv1",
+                 at=at - timedelta(days=1)),
+           _item("sec-off1", lane="official", publisher="sec-press", label="SEC press releases", tags=[],
+                 title="SEC fixture statement on custody", url="https://www.sec.gov/seed-off1",
+                 at=at - timedelta(days=2)),
+           _item("kraken-inc1", lane="service-status", publisher="status-kraken", label="Kraken status", tags=[],
+                 title="Degraded funding gateway", url="https://status.kraken.com/incidents/seed-inc1",
+                 at=at - timedelta(days=5), state="investigating", starts=_iso(at - timedelta(days=5)))]
+    for it in out[3:]:
+        it["scope"] = "market-wide"
+    return out
+
+
 def seed(today: date, facts: dict) -> dict:
     p = _guard()
     p.parent.mkdir(parents=True, exist_ok=True)
     cache._atomic_write_json(MAP, p)
     now = min(datetime.combine(today, time(12, 0), tzinfo=timezone.utc),
               datetime.now(timezone.utc).replace(second=0, microsecond=0))
-    headline_store.append(_votes(now) + _notices(now))
+    # The Slice 4 items on the chain's bar clock (Bundle B fix); a standalone call (no screen facts) uses `now`.
+    clock = screen_seed.bar_clock(facts) if facts.get("screen") else now
+    headline_store.append(_votes(now) + _notices(now) + _headline_kinds(clock - timedelta(days=2)))
     earlier = _iso(now - timedelta(days=60))
-    for sid in (ab.SOURCE_ID, governance.SOURCE_ID):
+    for sid in (ab.SOURCE_ID, governance.SOURCE_ID, "gdelt-crypto", "github-releases", "github-advisories",
+                "sec-press", "status-kraken"):
         headline_store.record_run(sid, earlier, ok=True, items=1)
     headline_store.record_run(governance.SOURCE_ID, _iso(now - timedelta(hours=2)), ok=True, items=5)
     pu = universe_data.load(today)
@@ -124,14 +156,19 @@ def seed(today: date, facts: dict) -> dict:
     return _read_back(now, resp, ev, ids, _stub_order(now, start, end, ids[LONG], ids[SHORT]))
 
 
-def _stub_order(now: datetime, start: str, end: str, long: str, short: str) -> list[str]:
-    """The v2 stub ids for the default range with the legs pinned: one snapshot built on the seeded files."""
+def _stub_order(now: datetime, start: str, end: str, long: str, short: str) -> dict:
+    """From the v2 payload for the default range with the legs pinned (one snapshot built on the seeded files): the
+    stub ids, the kinds they hold and the served emission segments."""
     m = timeline_index.IndexManager(now=lambda: now)
     try:
         m.refresh(force=True)
         p = timeline_wire.ViewParams(start=start, end=end, default=True, long=long, short=short, narr=(),
                                      kinds=tuple(EVENT_KINDS))
-        return json.loads(timeline_wire.timeline_payload(m.current, m.status, p, now))["stubs"]["id"]
+        body = json.loads(timeline_wire.timeline_payload(m.current, m.status, p, now))
+        codes = body["kind_codes"]
+        return {"order": body["stubs"]["id"], "kinds": sorted({codes[str(k)] for k in body["stubs"]["kind"]}),
+                "emission": [s["event_id"] for s in body["emission_segments"]],
+                "planned": [p["id"] for p in body["planned"]]}
     finally:
         m.close()
 
@@ -141,7 +178,8 @@ def _style(e) -> str:
     return "observed" if r.observed_at else "scheduled" if r.scheduled_for else "announced"
 
 
-def _read_back(now: datetime, resp, ev, ids: dict[str, str], order: list[str]) -> dict:
+def _read_back(now: datetime, resp, ev, ids: dict[str, str], v2: dict) -> dict:
+    order, served = v2["order"], v2["kinds"]
     rows = {r.coin_id: r for r in resp.rows}
     events = [e for r in resp.rows + resp.market_wide_rows for e in r.events]
     long_row, short_row = rows.get(ids[LONG]), rows.get(ids[SHORT])
@@ -158,8 +196,11 @@ def _read_back(now: datetime, resp, ev, ids: dict[str, str], order: list[str]) -
         "now": _iso(now), "long": LONG, "short": SHORT, "legs_in_universe": True,
         "range": {"start": resp.range.start, "end": resp.range.end},
         "agenda": order,
-        "agenda_holds_the_composed_events": sorted(order) == sorted(resp.agenda),
+        "agenda_holds_the_composed_events": set(resp.agenda) <= set(order),
         "kinds": sorted({e.record.kind for e in events}),
+        "served_kinds": served,
+        "emission_segments": v2["emission"],
+        "planned": v2["planned"],
         "month_events": sorted(e.record.id for e in events if e.record.date_precision in ("month", "quarter")),
         "vote_periods": [e.record.id for e in votes],
         "market_wide_rows": len(resp.market_wide_rows),
@@ -184,9 +225,12 @@ def _read_back(now: datetime, resp, ev, ids: dict[str, str], order: list[str]) -
 def check(facts: dict) -> list[str]:
     """Every designed state that did not come out, by name."""
     counts = facts.get("counts") or {}
-    want = {f"an event of kind {k}": k in facts.get("kinds", []) for k in EVENT_KINDS}
+    want = {f"an event of kind {k}": k in facts.get("kinds", []) for k in V1_KINDS}
+    want.update({f"a served event of kind {k}": k in facts.get("served_kinds", []) for k in EVENT_KINDS})
     want.update({
         "a month- or quarter-precision event": bool(facts.get("month_events")),
+        "an emission segment of a step-change unlock": bool(facts.get("emission_segments")),
+        "a planned line for a leg": bool(facts.get("planned")),
         "a vote period": bool(facts.get("vote_periods")),
         "a market-wide row": facts.get("market_wide_rows", 0) >= 1,
         "a revised unlock": bool(facts.get("revised_unlocks")),

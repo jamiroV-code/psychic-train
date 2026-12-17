@@ -1,5 +1,5 @@
 <script>
-  import { Chart, Svg, Spline, Axis } from "layerchart";
+  import { Chart, Svg, Spline, Axis } from "layerchart/svg";
   import { scaleUtc, scaleLinear } from "d3-scale";
 
   /**
