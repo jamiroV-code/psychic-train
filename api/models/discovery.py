@@ -723,3 +723,36 @@ class DiscoveryReadinessResponse(BaseModel):
     share_reaching_floor: float | None = None
     by_coin_type: list[ReadinessCoinTypeRow] = []
     chart_health: ChartHealth | None = None
+
+
+class MindshareV2Day(BaseModel):
+    """One UTC day of fractional and capital-neutral narrative shares summing to 100% (FR-22)."""
+    date: str
+    fractional: dict[str, float] = {}
+    capital_neutral: dict[str, float] = {}
+
+
+class MindshareV2NarrativeRow(BaseModel):
+    """Per-narrative Mindshare v2 summary row (FR-22, AC-12, D3-8)."""
+    id: str
+    name: str
+    fractional_share_pct: float | None = None
+    capital_neutral_share_pct: float | None = None
+    matched_cohort_change_pct: float | None = None
+    winsorised_mean: float | None = None
+    median_value: float | None = None
+    coins_ok: int = 0
+    coins_total: int = 0
+    low_data: bool = True
+
+
+class MindshareV2Response(BaseModel):
+    """GET /api/attention/discovery/mindshare response (FR-22, AC-12, D3-8)."""
+    as_of: str
+    days_requested: int = 30
+    status: DiscoveryStatus
+    reason: str = ""
+    sources_used: list[str] = []
+    narratives: list[MindshareV2NarrativeRow] = []
+    series: list[MindshareV2Day] = []
+    chart_health: ChartHealth | None = None
