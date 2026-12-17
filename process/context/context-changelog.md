@@ -13,6 +13,10 @@ Read this file only when you need the history of a decision, a past finding, or 
 
 ---
 
+## 2026-12-16 — Zero-cost narrative pipeline P2 (branch claude/narrative-p2-keyed)
+
+- Added four keyed narrative collectors (`github_dev` -> `github_dev_ev`, `youtube_channels`, `farcaster`, `tiktok_rotated`) with pure parsers (`gh_parse.py`, `yt_parse.py`, `fc_parse.py`, `monid_parse.py` in `PURE_MODULES`), DPAPI stream key storage (`deploy/set-stream-keys.ps1`, `Import-StreamKeys` in `deploy/_common.ps1`), four gated steps in `deploy/run-attention-voices.ps1`, four `refresh_attention.py` runners, empty YouTube/Farcaster overlay seeds + validators, 4 pending `sources.json` rows, 4 `budget_shares.json` rows, 4 `StoreSpec`s, 4 disabled `DatasetSpec`s, and 4 sources-panel helper rows. `discovery.json` and v3 scoring are untouched.
+
 ## 2026-12-16 — Zero-cost narrative pipeline P1c (branch claude/narrative-p1c)
 
 - Added one-time owner-run Binance Vision OI archive backfill (`oi_archive_parse.py` pure parser importing only `binance_bulk.read_archive`/`parse_metrics_csv`, `oi_archive.py`, `api/scripts/backfill_oi_archive.py`) filling `perp_oi_binance` strictly before each coin's first live point with `backfilled=True` (`registry.clean_rows` excludes them).

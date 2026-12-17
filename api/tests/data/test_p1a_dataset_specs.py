@@ -73,11 +73,13 @@ EXISTING_DATASET_IDS = frozenset({
 
 def test_freshness_payload_adds_rows_only():
     ids = frozenset(s.dataset_id for s in dr.DEFAULT_SPECS)
-    # Pin move (P1c step 7): add attention_dex_volume_ctx.
+    # Pin move (P1c step 7, P2 step 2): add attention_dex_volume_ctx and P2 keyed datasets.
     assert ids == EXISTING_DATASET_IDS | {
         "attention_perp_oi", "attention_dex_activity",
         "attention_telegram_channels", "attention_news_gov",
         "attention_dex_volume_ctx",
+        "attention_github_dev", "attention_youtube_channels",
+        "attention_farcaster", "attention_tiktok_rotated",
     }
     assert dr.REGISTRY.get("perp_positioning").domain == "perp"
     assert dr.REGISTRY.get("attention_perp_oi").domain == "attention"

@@ -1068,6 +1068,58 @@ function Import-AttentionKeys {
     return $out
 }
 
+# Keyed narrative stream API keys (night voices runner only). Stored once by deploy\set-stream-keys.ps1 as a Windows
+# DPAPI blob outside the repo. Keys never turn steps on: the owner switch and terms record (social_gate.py) do.
+$script:StreamKeyPath = Join-Path $script:MySiteHome 'stream_keys.dat'
+
+function Import-StreamKeys {
+    # Returns @{ ENV_NAME = value } for the requested -Source (or all four when omitted). Never prints or logs values.
+    param(
+        [string]$Source = '',
+        [hashtable]$Inherited = @{}
+    )
+    $out = @{}
+    $map = @{
+        github  = 'NARRATIVE_GITHUB_TOKEN'
+        youtube = 'NARRATIVE_YOUTUBE_KEY'
+        neynar  = 'NARRATIVE_NEYNAR_KEY'
+        monid   = 'NARRATIVE_MONID_KEY'
+    }
+    $keysToLoad = if (-not [string]::IsNullOrWhiteSpace($Source) -and $map.ContainsKey($Source)) { @($Source) } else { @($map.Keys) }
+    foreach ($name in $keysToLoad) {
+        $envName = $map[$name]
+        if ($Inherited.ContainsKey($envName) -and -not [string]::IsNullOrEmpty([string]$Inherited[$envName])) {
+            $out[$envName] = [string]$Inherited[$envName]
+        }
+    }
+    if (-not (Test-Path -LiteralPath $script:StreamKeyPath)) {
+        Write-MySiteLog 'Stream keys: no key file'
+        return $out
+    }
+    $bstr = [IntPtr]::Zero
+    try {
+        $blob = ([System.IO.File]::ReadAllText($script:StreamKeyPath)).Trim()
+        $secret = ConvertTo-SecureString -String $blob
+        $bstr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
+        $json = [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+        $parsed = $json | ConvertFrom-Json
+        $json = $null
+        foreach ($name in $keysToLoad) {
+            $prop = $parsed.PSObject.Properties[$name]
+            $tok = if ($prop) { [string]$prop.Value } else { '' }
+            if (-not [string]::IsNullOrWhiteSpace($tok) -and -not $out.ContainsKey($map[$name])) { $out[$map[$name]] = $tok.Trim() }
+            $tok = $null
+        }
+        $parsed = $null
+        Write-MySiteLog 'Stream keys: loaded'
+    } catch {
+        Write-MySiteLog 'Stream keys: could not read stream_keys.dat (re-run deploy\set-stream-keys.ps1)'
+    } finally {
+        if ($bstr -ne [IntPtr]::Zero) { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+    }
+    return $out
+}
+
 function Stop-ApiPortListener {
     # Port-scoped cleanup for orphan uvicorn/python listeners on ApiPort before/after restart.
     # Scopes to ListenIp when given, otherwise excludes loopback dev servers. Waits up to 10s

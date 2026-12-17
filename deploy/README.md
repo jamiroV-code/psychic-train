@@ -1304,3 +1304,18 @@ Telegram replies: `status`, `pause`, `resume`, `requeue <SYMBOL>`, `requeue def:
 `"mode": "off"` or send `pause`; `Disable-ScheduledTask mysite-narrative-bot`; to undo placements rename
 `<DataRoot>\llm_onboarding\approved\` (owner files are never touched). If Workers AI answers 429/4006 the bot stops
 for the day and alerts; a 409 alert means a second poller uses the bot token.
+
+## Stream keys
+
+Keyed narrative collectors (`github_dev`, `youtube_channels`, `farcaster`, `tiktok_rotated`) run inside the nightly
+`deploy\run-attention-voices.ps1` pass after `telegram_channels` and `news_gov`. Each step is off by default until
+its key is stored, its `sources.json` row is approved, and its switch in `<DataRoot>\state\system_toggles.json` is on.
+
+- `deploy\set-stream-keys.ps1 -Source github|youtube|neynar|monid` stores each key (hidden prompt, DPAPI) in
+  `%LOCALAPPDATA%\my_site\stream_keys.dat` outside the repo. `-Status` prints which keys are present (never values);
+  `-Remove` deletes the file.
+- Only `deploy\run-attention-voices.ps1` reads `stream_keys.dat` via `Import-StreamKeys`, setting only the environment
+  variable (`NARRATIVE_GITHUB_TOKEN`, `NARRATIVE_YOUTUBE_KEY`, `NARRATIVE_NEYNAR_KEY`, `NARRATIVE_MONID_KEY`) for the
+  single step being run and clearing it immediately afterwards.
+- Switches: `attention_github_dev`, `attention_youtube_channels`, `attention_farcaster`, `attention_tiktok_rotated`.
+  YouTube and Farcaster also wait until their curated channel lists meet the switch-on bar (20 and 10 channels).

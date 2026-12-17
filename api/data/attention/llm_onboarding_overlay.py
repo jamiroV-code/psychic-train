@@ -38,24 +38,32 @@ QUERIES = "attention_queries.json"
 DEFINITIONS = "definitions.json"
 TELEGRAM_CHANNELS = "telegram_channels.json"
 NEWS_SOURCES = "news_sources.json"
+YOUTUBE_CHANNELS = "youtube_channels.json"
+FARCASTER_CHANNELS = "farcaster_channels.json"
 FILES = (
     DEFINITIONS, DISCOVERY, HISTORY, COIN_METADATA, PAIR_IDENTITY, TRENDS, WIKI, QUERIES,
-    TELEGRAM_CHANNELS, NEWS_SOURCES,
+    TELEGRAM_CHANNELS, NEWS_SOURCES, YOUTUBE_CHANNELS, FARCASTER_CHANNELS,
 )   # fixed apply order
 SCHEMAS = {DISCOVERY: "llm-approved-discovery-v1", HISTORY: "llm-approved-history-v1",
            COIN_METADATA: "llm-approved-coin-metadata-v1", PAIR_IDENTITY: "llm-approved-pair-identity-v1",
            TRENDS: "llm-approved-trends-v1", WIKI: "llm-approved-wiki-v1", QUERIES: "llm-approved-queries-v1",
            DEFINITIONS: "llm-approved-definitions-v1",
            TELEGRAM_CHANNELS: "llm-approved-telegram-channels-v1",
-           NEWS_SOURCES: "llm-approved-news-sources-v1"}
+           NEWS_SOURCES: "llm-approved-news-sources-v1",
+           YOUTUBE_CHANNELS: "llm-approved-youtube-channels-v1",
+           FARCASTER_CHANNELS: "llm-approved-farcaster-channels-v1"}
 TG_HANDLE_RE = re.compile(r"[a-z0-9_]{4,32}")
 TG_NICHE_RE = re.compile(r"[a-z0-9 -]{2,40}")
 NEWS_ID_RE = re.compile(r"[a-z0-9-]{2,24}")
+YT_CHANNEL_ID_RE = re.compile(r"UC[A-Za-z0-9_-]{10,40}")
+FC_CHANNEL_ID_RE = re.compile(r"[a-z0-9_-]{2,40}")
 TG_KINDS = frozenset({
     "news-wire", "research", "onchain", "trader", "defi",
     "memecoin", "airdrop", "ecosystem-community", "asia-desk", "aggregator",
 })
 TG_MAX_ENTRIES = 50
+YT_MAX_ENTRIES = 80
+FC_MAX_ENTRIES = 20
 TG_KIND_CAPS = {"news-wire": 5, "aggregator": 20}
 TG_DEFAULT_KIND_CAP = 20
 NEWS_KIND_CAPS = {"rss": 15, "newsletter": 40, "discourse": 15}
@@ -349,6 +357,76 @@ def _check_news_sources(doc: dict) -> None:
         _bad("news sources must have 2 to 3 rss canaries")
 
 
+def _check_youtube_channels(doc: dict) -> None:
+    entries = doc.get("entries")
+    if not isinstance(entries, dict):
+        _bad("youtube channels entries must be a dict")
+    if len(entries) > YT_MAX_ENTRIES:
+        _bad("youtube channels exceeds max size")
+    canaries = 0
+    allowed_keys = {"label", "kind", "niche", "terms_host", "proposal_id", "decided_at", "canary", "uploads_playlist_id"}
+    required_keys = {"label", "kind", "niche", "terms_host", "proposal_id", "decided_at"}
+    for cid, e in entries.items():
+        if not isinstance(cid, str) or not YT_CHANNEL_ID_RE.fullmatch(cid):
+            _bad("invalid youtube channel id")
+        if not isinstance(e, dict) or not required_keys.issubset(e) or not set(e).issubset(allowed_keys):
+            _bad("invalid youtube entry keys")
+        kind = e.get("kind")
+        if not isinstance(kind, str) or kind not in TG_KINDS:
+            _bad("disallowed youtube channel kind (xk)")
+        if not _text(e["label"], 60):
+            _bad("invalid youtube label")
+        if not isinstance(e["niche"], str) or not TG_NICHE_RE.fullmatch(e["niche"]):
+            _bad("invalid youtube niche")
+        if e["terms_host"] != "youtube.com":
+            _bad("youtube terms_host must be youtube.com")
+        if not _text(e["proposal_id"], 40) or not _text(e["decided_at"], 40):
+            _bad("invalid youtube provenance")
+        if "uploads_playlist_id" in e and not isinstance(e["uploads_playlist_id"], str):
+            _bad("youtube uploads_playlist_id must be str")
+        if "canary" in e:
+            if type(e["canary"]) is not bool:
+                _bad("youtube canary must be bool")
+            if e["canary"]:
+                canaries += 1
+    if entries and not (2 <= canaries <= 3):
+        _bad("youtube channels must have 2 to 3 canaries")
+
+
+def _check_farcaster_channels(doc: dict) -> None:
+    entries = doc.get("entries")
+    if not isinstance(entries, dict):
+        _bad("farcaster channels entries must be a dict")
+    if len(entries) > FC_MAX_ENTRIES:
+        _bad("farcaster channels exceeds max size")
+    canaries = 0
+    allowed_keys = {"label", "kind", "niche", "terms_host", "proposal_id", "decided_at", "canary"}
+    required_keys = {"label", "kind", "niche", "terms_host", "proposal_id", "decided_at"}
+    for cid, e in entries.items():
+        if not isinstance(cid, str) or not FC_CHANNEL_ID_RE.fullmatch(cid):
+            _bad("invalid farcaster channel id")
+        if not isinstance(e, dict) or not required_keys.issubset(e) or not set(e).issubset(allowed_keys):
+            _bad("invalid farcaster entry keys")
+        kind = e.get("kind")
+        if not isinstance(kind, str) or kind not in TG_KINDS:
+            _bad("disallowed farcaster channel kind (xk)")
+        if not _text(e["label"], 60):
+            _bad("invalid farcaster label")
+        if not isinstance(e["niche"], str) or not TG_NICHE_RE.fullmatch(e["niche"]):
+            _bad("invalid farcaster niche")
+        if e["terms_host"] != "neynar.com":
+            _bad("farcaster terms_host must be neynar.com")
+        if not _text(e["proposal_id"], 40) or not _text(e["decided_at"], 40):
+            _bad("invalid farcaster provenance")
+        if "canary" in e:
+            if type(e["canary"]) is not bool:
+                _bad("farcaster canary must be bool")
+            if e["canary"]:
+                canaries += 1
+    if entries and not (2 <= canaries <= 3):
+        _bad("farcaster channels must have 2 to 3 canaries")
+
+
 def validate(name: str, doc) -> dict:
     """The document unchanged when valid for `name`, else ValueError (message names no value)."""
     if not isinstance(doc, dict) or doc.get("schema") != SCHEMAS.get(name):
@@ -408,6 +486,14 @@ def validate(name: str, doc) -> dict:
         if set(doc) != {"schema", "entries"}:
             _bad("news sources file must be {schema, entries}")
         _check_news_sources(doc)
+    elif name == YOUTUBE_CHANNELS:
+        if set(doc) != {"schema", "entries"}:
+            _bad("youtube channels file must be {schema, entries}")
+        _check_youtube_channels(doc)
+    elif name == FARCASTER_CHANNELS:
+        if set(doc) != {"schema", "entries"}:
+            _bad("farcaster channels file must be {schema, entries}")
+        _check_farcaster_channels(doc)
     else:
         if set(doc) != {"schema", "entries"}:
             _bad("file must be {schema, entries}")

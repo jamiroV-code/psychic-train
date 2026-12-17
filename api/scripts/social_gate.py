@@ -32,6 +32,10 @@ SOURCE_REQUIRED_ROWS: dict[str, tuple[str, ...]] = {
     "attention_telegram_channels": ("telegram-preview",),
     "attention_news_gov": ("news-feeds", "discourse-forums", "hn-algolia"),
     "attention_dex_volume_ctx": ("defillama-dex-volume",),
+    "attention_github_dev": ("github-graphql",),
+    "attention_youtube_channels": ("youtube-data-api",),
+    "attention_farcaster": ("neynar",),
+    "attention_tiktok_rotated": ("monid",),
 }
 
 

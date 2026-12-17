@@ -24,7 +24,11 @@ def test_dex_volume_ctx_helper_row_is_off_while_switch_is_off(isolated_cache, tm
     set_toggle(tmp_path, monkeypatch, [])
     resp = src.build_sources(TODAY)
     ids = [r.id for r in resp.sources]
-    assert ids[-5:] == ["perp_oi", "dex_activity", "telegram_channels", "news_gov", "dex_volume_ctx"]
+    # Pin move (P2 step 2): append P2 keyed helper rows.
+    assert ids[-9:] == [
+        "perp_oi", "dex_activity", "telegram_channels", "news_gov", "dex_volume_ctx",
+        "github_dev_ev", "youtube_channels", "farcaster", "tiktok_rotated",
+    ]
     row = next(r for r in resp.sources if r.id == "dex_volume_ctx")
     assert row.kind == "helper"
     assert row.weight is None

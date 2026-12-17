@@ -42,10 +42,14 @@ HELD_OUT_HANDLES: tuple[str, ...] = ("theblockbeats", "binanceresearch", "web3ke
 LIST_TO_OVERLAY: dict[str, str] = {
     "telegram": ov.TELEGRAM_CHANNELS,
     "news": ov.NEWS_SOURCES,
+    "youtube_channels": ov.YOUTUBE_CHANNELS,
+    "farcaster_channels": ov.FARCASTER_CHANNELS,
 }
 LIST_TO_KIND: dict[str, str] = {
     "telegram": "channel-list",
     "news": "feed-list",
+    "youtube_channels": "channel-list",
+    "farcaster_channels": "channel-list",
 }
 
 MAX_BATCH_LINES = 45
@@ -58,6 +62,8 @@ REJECT_COOLDOWN_DAYS = 30
 MIN_SWITCH_ON_TELEGRAM = 30
 MIN_SWITCH_ON_FEEDS = 10
 MIN_SWITCH_ON_FORUMS = 8
+MIN_SWITCH_ON_YOUTUBE = 20
+MIN_SWITCH_ON_FARCASTER = 10
 DEFAULT_CANDIDATE_KINDS: tuple[str, ...] = ("aggregator", "research", "onchain")
 XK_REASON_CODE = "project-or-exchange"
 SEEDS_DIR = Path(__file__).resolve().parent / "list_seeds"
@@ -100,6 +106,20 @@ def read_news() -> dict:
     if isinstance(doc, dict) and isinstance(doc.get("entries"), dict):
         return doc
     return _empty_doc("news")
+
+
+def read_youtube() -> dict:
+    doc = ov.read_approved(ov.YOUTUBE_CHANNELS)
+    if isinstance(doc, dict) and isinstance(doc.get("entries"), dict):
+        return doc
+    return _empty_doc("youtube_channels")
+
+
+def read_farcaster() -> dict:
+    doc = ov.read_approved(ov.FARCASTER_CHANNELS)
+    if isinstance(doc, dict) and isinstance(doc.get("entries"), dict):
+        return doc
+    return _empty_doc("farcaster_channels")
 
 
 def read_list(list_name: str) -> dict:

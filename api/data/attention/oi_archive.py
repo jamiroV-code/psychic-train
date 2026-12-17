@@ -36,6 +36,8 @@ PROVIDER = "binance-vision"
 BASE_URL = "https://data.binance.vision/data/futures/um"
 MAX_DAYS = 365
 REQUEST_TIMEOUT_S = 30.0
+BUDGET_WAIT_TIMEOUT_S = 65.0
+CACHE_404_MIN_AGE_DAYS = 7
 
 
 @dataclass(frozen=True)
@@ -58,34 +60,85 @@ class BackfillResult:
     stopped: str = "none"
 
 
-def archive_url(market: str, day: date, *, monthly: bool) -> tuple[str, str]:
-    """Return `(zip_url, csv_member_name)` matching `binance_bulk._url` for `metrics`."""
-    suffix = day.strftime("%Y-%m" if monthly else "%Y-%m-%d")
+def archive_url(market: str, day: date) -> tuple[str, str]:
+    """Return `(zip_url, csv_member_name)` for Binance Vision daily `metrics` archives."""
+    suffix = day.isoformat()
     filename = f"{market}-metrics-{suffix}.csv"
-    cadence = "monthly" if monthly else "daily"
-    return f"{BASE_URL}/{cadence}/metrics/{market}/{filename[:-4]}.zip", filename
+    return f"{BASE_URL}/daily/metrics/{market}/{filename[:-4]}.zip", filename
 
 
-def plan_archives(start_day: date, end_day: date, today: date) -> list[tuple[date, bool]]:
-    """Return ordered `(day, is_monthly)` archive targets covering `[start_day, end_day]`.
+def archive_key(day: date) -> str:
+    return day.isoformat()
 
-    Full past months strictly before `today`'s month use monthly archives; days in
-    `today`'s month use daily archives.
+
+def _is_daily_key(key: str) -> bool:
+    if len(key) != 10:
+        return False
+    try:
+        date.fromisoformat(key)
+    except ValueError:
+        return False
+    return True
+
+
+def _known_404_path():
+    return cache.cache_root() / "attention" / STORE_NAME / "_meta" / "_oi_archive_404.json"
+
+
+def _read_known_404() -> dict[str, set[str]]:
+    path = _known_404_path()
+    if not path.is_file():
+        return {}
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(doc, dict):
+        return {}
+    out: dict[str, set[str]] = {}
+    for market, keys in doc.items():
+        if isinstance(market, str) and isinstance(keys, list):
+            # Ignore any legacy monthly (YYYY-MM) entries; only daily YYYY-MM-DD keys are valid.
+            daily_keys = {str(k) for k in keys if isinstance(k, str) and _is_daily_key(k)}
+            if daily_keys:
+                out[market] = daily_keys
+    return out
+
+
+def _write_known_404(mapping: Mapping[str, set[str]]) -> None:
+    path = _known_404_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        m: sorted(k for k in keys if _is_daily_key(k))
+        for m, keys in sorted(mapping.items())
+        if any(_is_daily_key(k) for k in keys)
+    }
+    cache._atomic_write_json(payload, path)
+
+
+def plan_archives(
+    start_day: date,
+    end_day: date,
+    today: date,
+    *,
+    existing_days: frozenset[date] = frozenset(),
+    known_404: frozenset[str] = frozenset(),
+) -> list[date]:
+    """Return ordered daily archive targets covering `[start_day, end_day]`.
+
+    Binance Vision publishes `metrics` archives daily only (never monthly). Skips days
+    already in `existing_days` and days older than 7 days before `today` that are in
+    `known_404`.
     """
     if start_day > end_day:
         return []
-    current_month_start = today.replace(day=1)
-    targets: list[tuple[date, bool]] = []
-
-    cursor = start_day.replace(day=1)
-    while cursor < current_month_start and cursor <= end_day:
-        targets.append((cursor, True))
-        cursor = (cursor.replace(day=28) + timedelta(days=4)).replace(day=1)
-
-    daily_start = max(start_day, current_month_start)
-    d = daily_start
+    cache_cutoff = today - timedelta(days=CACHE_404_MIN_AGE_DAYS)
+    targets: list[date] = []
+    d = start_day
     while d <= end_day:
-        targets.append((d, False))
+        if d not in existing_days:
+            if not (d < cache_cutoff and archive_key(d) in known_404):
+                targets.append(d)
         d += timedelta(days=1)
     return targets
 
@@ -203,6 +256,8 @@ def backfill(
     total_written = 0
     total_planned = 0
     stopped = "none"
+    known_404_map = _read_known_404()
+    known_404_dirty = False
 
     try:
         for sym in cleaned:
@@ -221,7 +276,18 @@ def backfill(
                 continue
 
             start_day, end_day = window
-            targets = plan_archives(start_day, end_day, today)
+            existing_days = frozenset(d for d, _ in store.read_points(STORE_NAME, sym))
+            market_404 = frozenset(known_404_map.get(market, ()))
+            targets = plan_archives(
+                start_day,
+                end_day,
+                today,
+                existing_days=existing_days,
+                known_404=market_404,
+            )
+            if not targets:
+                coin_results.append(CoinBackfillResult(sym, "up-to-date", market=market))
+                continue
             total_planned += len(targets)
             if dry_run:
                 coin_results.append(CoinBackfillResult(sym, "dry-run", market=market, planned=len(targets)))
@@ -233,20 +299,28 @@ def backfill(
             errors = 0
             coin_stopped = False
 
-            for target_day, is_monthly in targets:
+            cache_404_cutoff = today - timedelta(days=CACHE_404_MIN_AGE_DAYS)
+            for target_day in targets:
                 halted, hreason = source_halt.is_halted(HALT_SOURCE, now_utc)
                 if halted:
                     stopped = hreason or "halted"
                     coin_stopped = True
                     break
 
-                grant = budget.acquire(BUDGET_HOST, 1, caller="oi_archive", timeout_s=5.0, clock=clk, sleep=slp)
+                grant = budget.acquire(
+                    BUDGET_HOST,
+                    1,
+                    caller="oi_archive",
+                    timeout_s=BUDGET_WAIT_TIMEOUT_S,
+                    clock=clk,
+                    sleep=slp,
+                )
                 if isinstance(grant, budget.Refused):
                     stopped = "budget"
                     coin_stopped = True
                     break
 
-                url, member = archive_url(market, target_day, monthly=is_monthly)
+                url, member = archive_url(market, target_day)
                 try:
                     resp = active_client.get(
                         url,
@@ -266,6 +340,9 @@ def backfill(
                     break
                 if resp.status_code == 404:
                     skipped_404 += 1
+                    if target_day < cache_404_cutoff:
+                        known_404_map.setdefault(market, set()).add(archive_key(target_day))
+                        known_404_dirty = True
                     continue
                 if resp.status_code != 200:
                     errors += 1
@@ -313,6 +390,8 @@ def backfill(
             if coin_stopped:
                 break
     finally:
+        if known_404_dirty:
+            _write_known_404(known_404_map)
         if own_client and active_client is not None:
             active_client.close()
 

@@ -91,7 +91,8 @@ def _news_doc(entries: dict) -> dict:
 def test_two_files_are_appended_to_files_with_schemas():
     assert ov.TELEGRAM_CHANNELS == "telegram_channels.json"
     assert ov.NEWS_SOURCES == "news_sources.json"
-    assert ov.FILES[-2:] == (ov.TELEGRAM_CHANNELS, ov.NEWS_SOURCES)
+    # Pin move (P2 step 6): YOUTUBE_CHANNELS and FARCASTER_CHANNELS follow NEWS_SOURCES.
+    assert ov.FILES[-4:] == (ov.TELEGRAM_CHANNELS, ov.NEWS_SOURCES, ov.YOUTUBE_CHANNELS, ov.FARCASTER_CHANNELS)
     assert ov.SCHEMAS[ov.TELEGRAM_CHANNELS] == "llm-approved-telegram-channels-v1"
     assert ov.SCHEMAS[ov.NEWS_SOURCES] == "llm-approved-news-sources-v1"
 

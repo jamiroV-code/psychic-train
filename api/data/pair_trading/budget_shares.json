@@ -359,6 +359,71 @@
       "added_by": "narrative-p1c",
       "approval_ref": "process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p1c_PLAN_16-12-26.md C-8 (owner 2026-12-16)",
       "approved_on": "2026-12-16"
+    },
+    "github_graphql": {
+      "documented_limit": 5000,
+      "unit": "weight",
+      "window_seconds": 3600,
+      "share": 4000,
+      "halt": "utc-day",
+      "limit_ref": "https://docs.github.com/en/graphql/overview/rate-limits-and-node-limits-for-the-graphql-api (5,000 points per hour)",
+      "added_by": "narrative-p2",
+      "approval_ref": "process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p2_PLAN_16-12-26.md Step 2 (owner 2026-12-16)",
+      "approved_on": "2026-12-16"
+    },
+    "youtube": {
+      "documented_limit": 10000,
+      "unit": "weight",
+      "window_seconds": 60,
+      "share": 1000,
+      "windows": [
+        {
+          "documented_limit": 10000,
+          "share": 2000,
+          "window": "utc-day"
+        }
+      ],
+      "halt": "utc-day",
+      "limit_ref": "https://developers.google.com/youtube/v3/getting-started#quota (10,000 units per day; P2 run cap 2,000)",
+      "added_by": "narrative-p2",
+      "approval_ref": "process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p2_PLAN_16-12-26.md Step 2 / D2-5 (owner 2026-12-16)",
+      "approved_on": "2026-12-16"
+    },
+    "neynar": {
+      "documented_limit": 60,
+      "unit": "requests",
+      "window_seconds": 60,
+      "share": 30,
+      "windows": [
+        {
+          "documented_limit": 1000,
+          "share": 500,
+          "window": "utc-day"
+        }
+      ],
+      "halt": "utc-day",
+      "limit_ref": "https://docs.neynar.com (free plan conservative cap; P-07 verifies)",
+      "added_by": "narrative-p2",
+      "approval_ref": "process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p2_PLAN_16-12-26.md Step 2 / D2-6 (owner 2026-12-16)",
+      "approved_on": "2026-12-16"
+    },
+    "monid": {
+      "documented_limit": 45,
+      "unit": "requests",
+      "window_seconds": 3600,
+      "share": 45,
+      "windows": [
+        {
+          "documented_limit": 200,
+          "share": 200,
+          "window": "utc-day"
+        }
+      ],
+      "halt": "utc-day",
+      "limit_ref": "Monid free tier per SPEC S-11 / D2-7 (45 per 60 min, 200 per UTC day)",
+      "added_by": "narrative-p2",
+      "approval_ref": "process/features/narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/narrative-zero-cost-pipeline-p2_PLAN_16-12-26.md Step 2 / D2-7 (owner 2026-12-16)",
+      "approved_on": "2026-12-16"
     }
   }
 }

@@ -264,7 +264,7 @@ def test_apply_duplicate_trends_name_at_apply_time_is_reported_not_written():
 
 
 def test_apply_file_order_unchanged():
-    # Pin move (P1b step 13): append TELEGRAM_CHANNELS and NEWS_SOURCES.
+    # Pin move (P1b step 13, P2 step 6): append YOUTUBE_CHANNELS and FARCASTER_CHANNELS.
     assert ov.FILES == (
         ov.DEFINITIONS,
         ov.DISCOVERY,
@@ -276,5 +276,7 @@ def test_apply_file_order_unchanged():
         ov.QUERIES,
         ov.TELEGRAM_CHANNELS,
         ov.NEWS_SOURCES,
+        ov.YOUTUBE_CHANNELS,
+        ov.FARCASTER_CHANNELS,
     )
 
