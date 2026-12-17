@@ -40,13 +40,19 @@ def test_real_map_is_reviewed_and_its_space_set_equals_the_05b_query_and_tag_rul
     assert mapped == set(headlines_json.SPACES) == tagged
 
 
-def test_real_map_keys_are_identity_coin_ids_with_owner_evidence():
+def test_real_map_keys_are_identity_coin_ids_with_evidence():
+    """Q8 spaces carry the owner check; data-tracks T-2 spaces the project page that links the space."""
     m = governance.load_spaces(governance.DEFAULT_PATH)
     ids = set(json.loads(REAL_IDENTITY.read_text(encoding="utf-8"))["coins"])
-    assert set(m.rows) == {"aave", "uniswap", "arbitrum"} and set(m.rows) <= ids
-    for rows in m.rows.values():
+    owner = {"aave", "uniswap", "arbitrum"}
+    assert set(m.rows) == owner | {"ethena", "ether-fi", "morpho", "mantle"} and set(m.rows) <= ids
+    for coin, rows in m.rows.items():
         for s in rows:
-            assert s.evidence["method"] == "owner-check" and "Q8" in s.evidence["ref"]
+            if coin in owner:
+                assert s.evidence["method"] == "owner-check" and "Q8" in s.evidence["ref"]
+            else:
+                assert s.evidence["method"] in ("project-docs", "project-site", "governance-forum")
+                assert s.evidence["ref"].startswith("https://")
 
 
 def test_verified_unverified_two_space_and_no_row_coins(fixture_map):

@@ -72,7 +72,8 @@ def test_source_table():
         "github-advisories": ("api.github.com", "protocol"),
         "snapshot-governance": ("hub.snapshot.org", "protocol"),
         "sec-submissions": ("data.sec.gov", "official")}
-    assert hj.SPACES == ("aave.eth", "uniswapgovernance.eth", "arbitrumfoundation.eth")
+    assert hj.SPACES == ("aave.eth", "uniswapgovernance.eth", "arbitrumfoundation.eth",
+                         "ethenagovernance.eth", "etherfi-dao.eth", "morpho.eth", "bitdao.eth")
     assert hj.CIKS == ()                                                     # Q-B10: no CIK named, no job
 
 

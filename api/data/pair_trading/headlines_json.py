@@ -29,7 +29,9 @@ FORMAT = hx.FORMAT
 GDELT_QUERY = ('(bitcoin OR ethereum OR crypto OR cryptocurrency OR stablecoin OR "crypto exchange") '
                "sourcelang:english")                                     # Q-B5
 RATE_LIMIT_TEXT = b"please limit requests"                              # GDELT's throttle notice, sent on HTTP 200
-SPACES = ("aave.eth", "uniswapgovernance.eth", "arbitrumfoundation.eth")   # owner final list 2026-12-09 (Q-B4)
+# Owner final list 2026-12-09 (Q-B4); ethena, ether-fi, morpho, mantle approved 2026-12-17 (data tracks T-2).
+SPACES = ("aave.eth", "uniswapgovernance.eth", "arbitrumfoundation.eth",
+          "ethenagovernance.eth", "etherfi-dao.eth", "morpho.eth", "bitdao.eth")
 CIKS: tuple[str, ...] = ()                                               # Q-B10: none named yet
 # One request per space and run (data tracks T-2, D-T-4): the 50 newest proposals of that space, so a busy space never
 # pushes another space's proposals out of a shared page.
