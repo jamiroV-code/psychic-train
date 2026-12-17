@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "coin_id": "layerzero",
+  "symbol": "ZRO",
+  "status": "has-schedule",
+  "project_domains": [
+    {
+      "host": "info.layerzero.foundation",
+      "path_prefix": "/",
+      "evidence_url": "https://layerzero.foundation/"
+    },
+    {
+      "host": "layerzero.foundation",
+      "path_prefix": "/zro",
+      "evidence_url": "https://layerzero.foundation/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://info.layerzero.foundation/introducing-zro-d39df554a9b7",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    },
+    {
+      "url": "https://layerzero.foundation/zro",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "strategic-partners-monthly",
+      "kind": "continuous-emission",
+      "kind_text": "subject to a three-year vesting period with a one-year lock and a monthly unlock over the following two years.",
+      "date": "2025-06-20",
+      "date_precision": "day",
+      "end": "2027-06-20",
+      "tokens": null,
+      "tokens_derivation": null,
+      "derivation_inputs": null,
+      "tokens_per_year": "161000000",
+      "rate_basis": "'Strategic Partners — 322,000,000 ZRO' over 'a monthly unlock over the following two years' after the one-year lock from the June 20 claim date (computed; the page states monthly unlocks, recorded as a yearly figure)",
+      "recipient_label": "Strategic Partners, which include investors and advisors",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://info.layerzero.foundation/introducing-zro-d39df554a9b7",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    },
+    {
+      "event_id": "core-contributors-monthly",
+      "kind": "continuous-emission",
+      "kind_text": "subject to a three-year vesting period, including a one-year lock and a monthly unlock over the following two years.",
+      "date": "2025-06-20",
+      "date_precision": "day",
+      "end": "2027-06-20",
+      "tokens": null,
+      "tokens_derivation": null,
+      "derivation_inputs": null,
+      "tokens_per_year": "127500000",
+      "rate_basis": "'Core Contributors — 255,000,000 ZRO' over 'a monthly unlock over the following two years' after the one-year lock from the June 20 claim date (computed; recorded as a yearly figure)",
+      "recipient_label": "Core Contributors, including current and future LayerZero Labs employees",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://info.layerzero.foundation/introducing-zro-d39df554a9b7",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    },
+    {
+      "event_id": "staking-issuance",
+      "kind": "rate-based-issuance",
+      "valid_from": "2026-12-17",
+      "rate_percent": "1",
+      "rate_text": "Gross issuance · 1% / yr · 10M ZRO",
+      "rate_base": "as-stated",
+      "rate_base_text": "Gross issuance · 1% / yr · 10M ZRO",
+      "rate_base_source_url": null,
+      "stated_rule": null,
+      "stated_base": null,
+      "recipient_label": null,
+      "recipient_label_source_url": null,
+      "source_url": "https://layerzero.foundation/zro",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

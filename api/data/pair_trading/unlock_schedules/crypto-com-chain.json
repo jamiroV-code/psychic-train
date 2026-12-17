@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "coin_id": "crypto-com-chain",
+  "symbol": "CRO",
+  "status": "not-yet-researched",
+  "project_domains": [
+    {
+      "host": "cronos.com",
+      "path_prefix": "/about-cro/",
+      "evidence_url": "https://cronos.org/about-cro"
+    }
+  ],
+  "checked_sources": [],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

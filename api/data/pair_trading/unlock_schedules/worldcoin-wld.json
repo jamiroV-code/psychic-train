@@ -1,0 +1,76 @@
+{
+  "format": 1,
+  "coin_id": "worldcoin-wld",
+  "symbol": "WLD",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "world.org",
+      "path_prefix": "/blog/",
+      "evidence_url": "https://world.org/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://world.org/blog/announcements/tokenomics-milestone-wld-unlock-rate-to-decrease-by-43-in-july",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "community-daily",
+      "kind": "continuous-emission",
+      "kind_text": "As before, WLD tokens will continue unlocking daily in a linear fashion, with no unlock cliff.",
+      "date": "2026-07-24",
+      "date_precision": "day",
+      "end": null,
+      "tokens": null,
+      "tokens_derivation": null,
+      "derivation_inputs": null,
+      "tokens_per_year": "584000000",
+      "rate_basis": "'The unlock rate for World Community Tokens will decrease by 50%, from 3.2M WLD per day to 1.6M WLD per day' on July 24, 2026: 1.6M x 365 days (computed)",
+      "recipient_label": "World Community Tokens",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://world.org/blog/announcements/tokenomics-milestone-wld-unlock-rate-to-decrease-by-43-in-july",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    },
+    {
+      "event_id": "tfh-investor-team-daily",
+      "kind": "continuous-emission",
+      "kind_text": "As before, WLD tokens will continue unlocking daily in a linear fashion, with no unlock cliff.",
+      "date": "2026-07-24",
+      "date_precision": "day",
+      "end": null,
+      "tokens": null,
+      "tokens_derivation": null,
+      "derivation_inputs": null,
+      "tokens_per_year": "474500000",
+      "rate_basis": "'The unlock rate for the TFH Investor and Team allocations will decrease by 32%, from 1.9M WLD per day to 1.3M WLD per day' on July 24, 2026: 1.3M x 365 days (computed)",
+      "recipient_label": "TFH Investor and Team allocations",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://world.org/blog/announcements/tokenomics-milestone-wld-unlock-rate-to-decrease-by-43-in-july",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

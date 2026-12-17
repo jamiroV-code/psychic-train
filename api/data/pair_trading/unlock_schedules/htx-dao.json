@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "htx-dao",
+  "symbol": "HTX",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "www.htxdao.com",
+      "path_prefix": "/en-us/",
+      "evidence_url": "https://www.htxdao.com/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://www.htxdao.com/en-us/contribute",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

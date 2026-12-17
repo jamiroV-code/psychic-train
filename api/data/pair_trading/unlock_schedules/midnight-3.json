@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "coin_id": "midnight-3",
+  "symbol": "NIGHT",
+  "status": "not-yet-researched",
+  "project_domains": [
+    {
+      "host": "midnight.network",
+      "path_prefix": "/blog/",
+      "evidence_url": "https://midnight.network/"
+    }
+  ],
+  "checked_sources": [],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

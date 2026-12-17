@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "pepe",
+  "symbol": "PEPE",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "www.pepe.vip",
+      "path_prefix": "/",
+      "evidence_url": "https://www.pepe.vip/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://www.pepe.vip/",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

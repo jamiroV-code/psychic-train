@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "coin_id": "internet-computer",
+  "symbol": "ICP",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "docs.internetcomputer.org",
+      "path_prefix": "/concepts/",
+      "evidence_url": "https://internetcomputer.org/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://docs.internetcomputer.org/concepts/network-economics/",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "voting-rewards",
+      "kind": "rate-based-issuance",
+      "valid_from": "2026-12-17",
+      "rate_percent": null,
+      "rate_text": null,
+      "rate_base": "total-supply",
+      "rate_base_text": "roughly 10% of total supply per year",
+      "rate_base_source_url": null,
+      "stated_rule": {
+        "rule_text": "At genesis: rewards are calibrated to distribute roughly 10% of total supply per year in annualized terms. Over 8 years: the rate declines to approximately 5% per year.",
+        "initial_rate_percent": "10",
+        "yearly_change_percent": null,
+        "floor_rate_percent": "5",
+        "source_url": "https://docs.internetcomputer.org/concepts/network-economics/"
+      },
+      "stated_base": null,
+      "recipient_label": "Neurons vote on proposals and earn voting rewards in return.",
+      "recipient_label_source_url": null,
+      "source_url": "https://docs.internetcomputer.org/concepts/network-economics/",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

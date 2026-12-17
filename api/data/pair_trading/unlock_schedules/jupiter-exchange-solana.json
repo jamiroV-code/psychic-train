@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "coin_id": "jupiter-exchange-solana",
+  "symbol": "JUP",
+  "status": "not-yet-researched",
+  "project_domains": [
+    {
+      "host": "docs.jup.ag",
+      "path_prefix": "/user-docs/",
+      "evidence_url": "https://jup.ag/"
+    }
+  ],
+  "checked_sources": [],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

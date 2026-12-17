@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "coin_id": "render-token",
+  "symbol": "RENDER",
+  "status": "has-schedule",
+  "project_domains": [
+    {
+      "host": "github.com",
+      "path_prefix": "/rendernetwork/RNPs/",
+      "evidence_url": "https://renderfoundation.com/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://github.com/rendernetwork/RNPs/blob/main/RNP-025.md",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "bme-year-4",
+      "kind": "continuous-emission",
+      "kind_text": null,
+      "date": "2026-12-20",
+      "date_precision": "day",
+      "end": "2027-12-19",
+      "tokens": null,
+      "tokens_derivation": null,
+      "derivation_inputs": null,
+      "tokens_per_year": "4560000",
+      "rate_basis": "'This RNP sets out the Year 4 BME Emissions Allocations, covering 20 December 2026 through 19 December 2027. Year 4 emissions are scheduled to decrease from 5.9M RENDER to 4.56M RENDER' (stated)",
+      "recipient_label": "growth initiatives, artist and AI/compute grants; operations, R&D, and growth initiatives",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://github.com/rendernetwork/RNPs/blob/main/RNP-025.md",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

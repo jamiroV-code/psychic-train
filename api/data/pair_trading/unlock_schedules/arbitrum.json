@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "coin_id": "arbitrum",
+  "symbol": "ARB",
+  "status": "has-schedule",
+  "project_domains": [
+    {
+      "host": "docs.arbitrum.foundation",
+      "path_prefix": "/",
+      "evidence_url": "https://arbitrum.foundation/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://docs.arbitrum.foundation/airdrop-eligibility-distribution",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    },
+    {
+      "url": "https://docs.arbitrum.foundation/token-supply",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "team-contributors-monthly",
+      "kind": "continuous-emission",
+      "kind_text": "all investor and team tokens are subject to 4 year lockups, with the first unlocks happening one year after the token generation event (3/16/2023) and then monthly unlocks for the remaining three years",
+      "date": "2024-03-16",
+      "date_precision": "day",
+      "end": "2027-03-16",
+      "tokens": null,
+      "tokens_derivation": null,
+      "derivation_inputs": null,
+      "tokens_per_year": "673500000",
+      "rate_basis": "2,694,000,000 'Team and Contributors + Advisors' less the 673,500,000 in circulation at March 17 2024 (token-supply page) = 2,020,500,000 over the 'remaining three years' to 2027-03-16 (computed); the page states monthly unlocks, recorded as a yearly figure",
+      "recipient_label": "Team and Contributors + Advisors",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://docs.arbitrum.foundation/airdrop-eligibility-distribution",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    },
+    {
+      "event_id": "investors-monthly",
+      "kind": "continuous-emission",
+      "kind_text": "all investor and team tokens are subject to 4 year lockups, with the first unlocks happening one year after the token generation event (3/16/2023) and then monthly unlocks for the remaining three years",
+      "date": "2024-03-16",
+      "date_precision": "day",
+      "end": "2027-03-16",
+      "tokens": null,
+      "tokens_derivation": null,
+      "derivation_inputs": null,
+      "tokens_per_year": "438250000",
+      "rate_basis": "1,753,000,000 'Investors' less the 438,250,000 in circulation at March 17 2024 (token-supply page) = 1,314,750,000 over the 'remaining three years' to 2027-03-16 (computed); the page states monthly unlocks, recorded as a yearly figure",
+      "recipient_label": "Investors",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://docs.arbitrum.foundation/airdrop-eligibility-distribution",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    },
+    {
+      "event_id": "foundation-linear",
+      "kind": "continuous-emission",
+      "kind_text": "The Arbitrum Foundation tokens also unlock over a 4 year period, starting from 17 April 2023. The first unlock starts on 17 April 2023, and continue to unlock every second.",
+      "date": "2023-04-17",
+      "date_precision": "day",
+      "end": "2027-04-17",
+      "tokens": null,
+      "tokens_derivation": null,
+      "derivation_inputs": null,
+      "tokens_per_year": "175000000",
+      "rate_basis": "'the 700 million tokens in the vesting contract' unlocking 'over a 4 year period, starting from 17 April 2023' = 175,000,000 per year (computed)",
+      "recipient_label": "Arbitrum Foundation",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://docs.arbitrum.foundation/token-supply",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

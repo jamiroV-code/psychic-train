@@ -1,0 +1,76 @@
+{
+  "format": 1,
+  "coin_id": "morpho",
+  "symbol": "MORPHO",
+  "status": "has-schedule",
+  "project_domains": [
+    {
+      "host": "docs.morpho.org",
+      "path_prefix": "/learn/",
+      "evidence_url": "https://morpho.org/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://docs.morpho.org/learn/governance/morpho-token/",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "strategic-partners-cohort-3",
+      "kind": "continuous-emission",
+      "kind_text": "Cohort 3: 6.7% allocated over 2 year linear vest, following a 1 year lockup from 21 November 2024. This means 100% is vested by 21 November 2027 at the latest.",
+      "date": "2025-11-21",
+      "date_precision": "day",
+      "end": "2027-11-21",
+      "tokens": null,
+      "tokens_derivation": null,
+      "derivation_inputs": null,
+      "tokens_per_year": "33500000",
+      "rate_basis": "6.7% of 'a maximum supply of 1,000,000,000 MORPHO' = 67,000,000 over a '2 year linear vest' from 21 November 2025 (computed)",
+      "recipient_label": "Strategic Partners",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://docs.morpho.org/learn/governance/morpho-token/",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    },
+    {
+      "event_id": "founders",
+      "kind": "continuous-emission",
+      "kind_text": "all co-founders have agreed to relock to additional 2 year linear vest, following a 1 year lockup from the earliest of any future transferability date or May 17th 2025. This means 100% is vested by 17 May 2028 at the latest.",
+      "date": "2026-05-17",
+      "date_precision": "day",
+      "end": "2028-05-17",
+      "tokens": null,
+      "tokens_derivation": null,
+      "derivation_inputs": null,
+      "tokens_per_year": "76000000",
+      "rate_basis": "15.2% of 1,000,000,000 MORPHO = 152,000,000 over a '2 year linear vest'; start taken as the latest stated bound (1 year after May 17th 2025), end '17 May 2028 at the latest' (computed)",
+      "recipient_label": "Morpho’s founders",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://docs.morpho.org/learn/governance/morpho-token/",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

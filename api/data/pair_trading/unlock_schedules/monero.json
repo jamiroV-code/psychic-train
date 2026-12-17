@@ -1,0 +1,65 @@
+{
+  "format": 1,
+  "coin_id": "monero",
+  "symbol": "XMR",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "github.com",
+      "path_prefix": "/monero-project/monero/",
+      "evidence_url": "https://www.getmonero.org/"
+    },
+    {
+      "host": "www.getmonero.org",
+      "path_prefix": "/resources/moneropedia/",
+      "evidence_url": "https://www.getmonero.org/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://github.com/monero-project/monero/blob/master/src/cryptonote_config.h",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    },
+    {
+      "url": "https://www.getmonero.org/resources/moneropedia/tail-emission.html",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "tail-emission",
+      "kind": "continuous-emission",
+      "kind_text": null,
+      "date": "2026-12-17",
+      "date_precision": "day",
+      "end": null,
+      "tokens": null,
+      "tokens_derivation": null,
+      "derivation_inputs": null,
+      "tokens_per_year": "157680",
+      "rate_basis": "'#define FINAL_SUBSIDY_PER_MINUTE ((uint64_t)300000000000) // 3 * pow(10, 11)' and '#define DIFFICULTY_TARGET_V2 120 // seconds' (cryptonote_config.h): 0.3 XMR per minute x 525,600 minutes per year (computed); moneropedia: 'rewards will stay fixed at 0.6 XMR or less* per block' since 'the end of May 2022'",
+      "recipient_label": "Monero block rewards",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://github.com/monero-project/monero/blob/master/src/cryptonote_config.h",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

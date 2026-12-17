@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "coin_id": "bitget-token",
+  "symbol": "BGB",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "www.bitget.com",
+      "path_prefix": "/",
+      "evidence_url": "https://www.bitget.com/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://www.bitget.com/support/articles/12560603825198",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "no-schedule-stated"
+    },
+    {
+      "url": "https://www.bitget.com/bgb",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "robots-disallowed"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

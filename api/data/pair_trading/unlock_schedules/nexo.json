@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "nexo",
+  "symbol": "NEXO",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "nexo.com",
+      "path_prefix": "/",
+      "evidence_url": "https://nexo.com/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://nexo.com/buy-nexo-token",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

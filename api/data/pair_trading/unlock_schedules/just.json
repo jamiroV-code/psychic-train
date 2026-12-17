@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "just",
+  "symbol": "JST",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "support.just.network",
+      "path_prefix": "/hc/en-us/articles/",
+      "evidence_url": "https://www.just.network/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://support.just.network/hc/en-us/articles/63549329069593-Announcement-Upgrade-to-the-JST-Buyback-Burn-Mechanism",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

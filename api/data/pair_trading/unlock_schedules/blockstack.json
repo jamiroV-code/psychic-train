@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "coin_id": "blockstack",
+  "symbol": "STX",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "docs.stacks.co",
+      "path_prefix": "/",
+      "evidence_url": "https://www.stacks.co/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://docs.stacks.co/learn/network-fundamentals/technical-specifications",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    },
+    {
+      "url": "https://docs.stacks.co/reference/epoch-4-0-consensus-changes",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "coinbase",
+      "kind": "continuous-emission",
+      "kind_text": null,
+      "date": "2026-07-30",
+      "date_precision": "day",
+      "end": null,
+      "tokens": null,
+      "tokens_derivation": null,
+      "derivation_inputs": null,
+      "tokens_per_year": "52560000",
+      "rate_basis": "'Coinbase reward: 1,000 STX per Bitcoin block, with no scheduled reductions. ... restored to 1,000 STX at Bitcoin height 960,230 when Epoch 4.0 activated under SIP-045' x 52,560 Bitcoin blocks per year at a 10-minute target (computed); 'Epoch 4.0 activated on mainnet at Bitcoin block 960,230, on 30 July 2026.' (https://docs.stacks.co/reference/epoch-4-0-consensus-changes)",
+      "recipient_label": "Stacks Miners",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://docs.stacks.co/learn/network-fundamentals/technical-specifications",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

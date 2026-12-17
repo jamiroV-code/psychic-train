@@ -1,0 +1,77 @@
+{
+  "format": 1,
+  "coin_id": "zcash",
+  "symbol": "ZEC",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "github.com",
+      "path_prefix": "/zcash/zcash/",
+      "evidence_url": "https://z.cash/"
+    },
+    {
+      "host": "zips.z.cash",
+      "path_prefix": "/",
+      "evidence_url": "https://z.cash/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://github.com/zcash/zcash/blob/master/src/consensus/params.cpp",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    },
+    {
+      "url": "https://github.com/zcash/zcash/blob/master/src/consensus/params.h",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    },
+    {
+      "url": "https://zips.z.cash/zip-0208",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    },
+    {
+      "url": "https://zips.z.cash/zip-1015",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "block-subsidy",
+      "kind": "continuous-emission",
+      "kind_text": null,
+      "date": "2026-12-17",
+      "date_precision": "day",
+      "end": null,
+      "tokens": null,
+      "tokens_derivation": null,
+      "derivation_inputs": null,
+      "tokens_per_year": "657000",
+      "rate_basis": "'CAmount nSubsidy = 12.5 * COIN;' (params.cpp GetBlockSubsidy), divided by 'BLOSSOM_POW_TARGET_SPACING_RATIO' 2 and halved twice (second halving November 2024, ZIP 1015) = 1.5625 ZEC per block x 420,480 blocks per year at 'POST_BLOSSOM_POW_TARGET_SPACING = 75' (params.h; target time, computed); recipient label quoted from https://zips.z.cash/zip-1015",
+      "recipient_label": "Zcash block subsidy, post-November 2024 halving, split between Zcash Community Grants (ZCG) and an in-protocol \"lockbox.\"",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://github.com/zcash/zcash/blob/master/src/consensus/params.cpp",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

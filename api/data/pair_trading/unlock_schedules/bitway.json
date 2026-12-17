@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "coin_id": "bitway",
+  "symbol": "BTW",
+  "status": "not-yet-researched",
+  "project_domains": [
+    {
+      "host": "bitway.com",
+      "path_prefix": "/",
+      "evidence_url": "https://bitway.com/"
+    }
+  ],
+  "checked_sources": [],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

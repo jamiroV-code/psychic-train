@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "mantle",
+  "symbol": "MNT",
+  "status": "not-yet-researched",
+  "project_domains": [
+    {
+      "host": "docs.mantle.xyz",
+      "path_prefix": "/governance/",
+      "evidence_url": "https://www.mantle.xyz/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://docs.mantle.xyz/governance/parameters/tokenomics",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "robots-disallowed"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}

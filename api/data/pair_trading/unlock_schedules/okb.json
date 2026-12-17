@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "okb",
+  "symbol": "OKB",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "web3.okx.com",
+      "path_prefix": "/xlayer",
+      "evidence_url": "https://www.okx.com/okb"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://web3.okx.com/xlayer",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "proposed",
+    "batch": "B03",
+    "approved_on": null,
+    "approved_by": null,
+    "content_sha256": null,
+    "record_ref": null
+  }
+}
