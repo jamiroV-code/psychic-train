@@ -388,3 +388,17 @@ def test_tile_cache_is_bounded_and_computes_once_per_key_under_50_threads():
     for k in range(300):
         cache.get(("bulk", k), object)
     assert len(cache) == 256
+
+
+def test_z_hist_equals_the_histogram_of_daily_z_from_the_stored_daily_closes():
+    """UI-32 (golden): the served `z_hist` is `z_histogram(daily_z(...))` over the legs' own 1d closes at the request's
+    window, hedge and fit; only the tile that holds the newest close carries it."""
+    newest = tile(["spread-standardized"], tile_id="2026-W47", z_l=20, hedge="ols", z_fit="prior")
+    assert "z_hist" not in next(c for c in tile(["spread-standardized"]).channels).extra       # 2026-W46
+    got = next(c for c in newest.channels).extra["z_hist"].model_dump()
+    dcap = pd.Timestamp("2026-11-19T00:00", tz="UTC")
+    a, b = (np.log(frame(cid, "1d")["close_usd"].reindex(
+        pd.date_range(dcap - (tc.Z_HIST_DAYS + 21) * D, dcap - D, freq="1D")).to_numpy(dtype="float64"))
+        for cid in ("long-usd", "short-usd"))
+    want = tc.z_histogram(tc.daily_z(a, b, 20, "ols", "prior"))
+    assert got == want and got["n"] > 150 and got["today_bin"] is not None

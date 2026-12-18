@@ -13,20 +13,23 @@ import { ReadoutStrip, useReadout } from "@/components/pair-trading/shared/Reado
 import { nearest, useCrosshair } from "@/components/pair-trading/shared/useCrosshair";
 import { MARK_BUDGET, chooseOverscan, mountPlan, rowsInView, sliceIn, type RowExtent } from "@/components/pair-trading/timeline/culling";
 import {
-  centerOn, coverageLabel, gapSegments, isoDate, makeScale, mergeGapSegments, placeGapLabel, placeMarkLabels, textWidth, zoomWindow,
+  centerOn, coverageLabel, gapSegments, isoDate, makeScale, mergeGapSegments, placeGapLabel, placeMarkLabels, textWidth, toMs, zoomWindow,
   type Box, type GapSegment, type LabelSide, type Win,
 } from "@/components/pair-trading/timeline/layout";
 import { layoutRow, packIntervals } from "@/components/pair-trading/timeline/placement";
 import {
-  KIND_PHRASE, LANE_LABEL, basisStyle, dateText, isSpan, markKey, markLabel, shortName, type TimetableEvent, type TimetableLane,
-  type TimetableRow,
+  KIND_PHRASE, LANE_LABEL, SCHEDULED_MAX, basisStyle, dateText, isOpenEnd, isSpan, markKey, markLabel, markShape,
+  scheduledText, shortName, type TimetableEvent, type TimetableLane, type TimetableRow,
 } from "@/components/pair-trading/timeline/types";
+import { MARK_SYMBOLS, markSymbolId } from "@/components/pair-trading/timeline/MarkDefs";
 import { ContextPaths, L1_HEIGHT, TimelineContextLayer, contextGeometry } from "@/components/pair-trading/timeline/TimelineContextLayer";
 import { L1B_HEIGHT, StripPaths, TimelineCoMovementStrip, stripGeometry } from "@/components/pair-trading/timeline/TimelineCoMovementStrip";
 import { lastAt, valueAt, type MergedChannel } from "@/components/pair-trading/timeline/context-tiles";
 import { BAR_MS } from "@/components/pair-trading/timeline/tiers";
 import { useGesturePipeline } from "@/components/pair-trading/timeline/useGesturePipeline";
-import { STUB_FLAG, type CoverageNote, type TimelineTier } from "@/lib/types/pair-trading/timeline";
+import {
+  STUB_FLAG, type CoverageNote, type EmissionSegment, type PlannedLine, type TimelineTier,
+} from "@/lib/types/pair-trading/timeline";
 import type { ChartHealth } from "@/lib/types/screener";
 
 const AXIS_H = 28;
@@ -40,7 +43,6 @@ const ROW_MIN_COMPACT = 34;
 const GAP_LABEL_H = 16;
 const NEAR_PX = 12;
 const NOTE_ONLY: readonly CoverageNote[] = ["no-event-in-range", "schedule-has-no-events"];
-const SHAPE = { unlock: "diamond", listing: "circle", delisting: "square", "market-wide": "tick", "governance-vote": "bar" } as const;
 
 /** Test-only counters: renders of the lanes (TT-10, TT-12), placement runs (TT-9), nearest-target comparisons. */
 export const timetableProbe = { renders: 0, layouts: 0, cmp: { n: 0 } };
@@ -76,6 +78,12 @@ export interface TimetableProps {
   /** The headline store's retention cutoff (ms, as served): headlines and governance draw the hatched
    *  `headlines_not_retained` band from the range start to it (TT-72). */
   retainedFrom?: number | null;
+  /** `emission_segments` as served (TT-43): a band per stated rate on its coin's supply row. */
+  emission?: readonly EmissionSegment[];
+  /** `planned` as served (TT-45): at most 8 scheduled lines in view, then "+N scheduled". */
+  planned?: readonly PlannedLine[];
+  /** A vote's published state word (`detail.source_state`) once its detail is loaded: shown in its label (frozen 3.6). */
+  stateOf?: (id: string) => string | null;
 }
 
 export interface TimetableContext {
@@ -191,7 +199,8 @@ export function keyTarget(order: readonly OrderEntry[], laneOf: (row: number) =>
   }
 }
 
-function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: number, compact: boolean, ctxHeight: number) {
+function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: number, rangeTo: number, compact: boolean,
+                     ctxHeight: number) {
   timetableProbe.layouts++;
   const lx = (ms: number) => (ms - origin) * pxPerMs;
   let y = AXIS_H + ctxHeight;
@@ -214,7 +223,9 @@ function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: n
         return { key: evs.length > 1 ? `cluster:${markKey(evs[0])}` : markKey(evs[0]), ids: evs.map((e) => e.id), events: evs, x: t.x, y: t.y,
                  displaced: t.displaced };
       });
-      const spansRaw = spanEvents.map((e) => ({ id: markKey(e), ev: e, x0: lx(e.startMs), x1: Math.max(lx(e.endMs!), lx(e.startMs) + TARGET) }));
+      // An open end (a running incident) runs to the range end, where its arrow says the end is not known yet.
+      const spansRaw = spanEvents.map((e) => ({ id: markKey(e), ev: e, x0: lx(e.startMs),
+                                                x1: Math.max(lx(e.endMs ?? rangeTo), lx(e.startMs) + TARGET) }));
       const { track, tracks } = packIntervals(spansRaw.map((s) => ({ id: s.id, x0: s.x0, x1: s.x1 })));
       const pointTracks = points.length ? 1 : 0;
       const height = Math.max(compact ? ROW_MIN_COMPACT : ROW_MIN, PAD * 2 + (pointTracks + tracks) * TRACK_H);
@@ -278,31 +289,25 @@ interface MountedMark {
   span: boolean;
   track: number;
   label: string;
+  /** A vote's published state word, source text (frozen 3.6). */
+  state: string | null;
   side: LabelSide;
   hoverSide: "right" | "left";
   /** The leg the mark's row is (frozen 8.1): its ink; `both` draws the double ring on both leg rows (TT-33). */
   leg: "long" | "short" | "both" | null;
 }
 
+/** A point mark's glyph: its shape's <symbol> (MarkDefs). An unlock's diamond grows with its draw scale (12 px wide
+ *  at the low limit, 24 px at the high one); a one-off's cliff stem keeps the symbol's proportion. */
 function Glyph({ ev }: { ev: TimetableEvent }) {
-  if (ev.kind === "unlock") {
-    const s = 8 + (ev.scale ?? 0) * 12;
-    return (
-      <svg className="pt-tl-glyph" width={s + 4} height={s + 4} viewBox={`0 0 ${s + 4} ${s + 4}`} aria-hidden="true">
-        <path d={`M${(s + 4) / 2} 2 L${s + 2} ${(s + 4) / 2} L${(s + 4) / 2} ${s + 2} L2 ${(s + 4) / 2} Z`} />
-      </svg>
-    );
-  }
-  if (ev.kind === "listing") {
-    return <svg className="pt-tl-glyph" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" /></svg>;
-  }
-  if (ev.kind === "delisting") {
-    return <svg className="pt-tl-glyph" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" /></svg>;
-  }
+  const shape = markShape(ev);
+  if (shape === "bar" || shape === "bracket") return null;
+  const box = MARK_SYMBOLS[shape];
+  const k = ev.kind === "unlock" ? (12 + (ev.scale ?? 0) * 12) / box.w : 1;
   return (
-    <svg className="pt-tl-glyph" width="12" height="24" viewBox="0 0 12 24" aria-hidden="true">
-      <path d="M6 1 V23" className="pt-tl-glyph__stem" />
-      <path d="M1 1 H11 L6 7 Z" />
+    <svg className="pt-tl-glyph" width={box.w * k} height={box.h * k} viewBox={`0 0 ${box.w} ${box.h}`} aria-hidden="true"
+         data-symbol={shape}>
+      <use href={`#${markSymbolId(shape)}`} />
     </svg>
   );
 }
@@ -342,20 +347,28 @@ function Mark({ m, selectedId, active, onOpen, onKey, register, onInside }: {
   }
   const ev = m.events[0];
   const basis = basisStyle(ev);
-  const shape = ev.prec === "month" || ev.prec === "quarter" ? "bracket" : SHAPE[ev.kind];
+  const shape = markShape(ev);
+  const open = m.span && isOpenEnd(ev);
   return (
     <button type="button" {...common} className={`pt-tl-mark pt-tl-mark--${shape}${m.span ? " pt-tl-mark--span" : ""}`}
             data-testid={`pt-tl-mark-${ev.id}${ev.mirror ? "-both" : ""}`} data-id={ev.id} data-kind={ev.kind} data-shape={shape} data-basis={basis}
             data-leg={m.leg ?? undefined}
             data-precision={ev.prec} data-track={m.span ? m.track : undefined} data-label={m.side === "right" ? undefined : m.side}
+            data-open-end={open || undefined}
             data-hover-side={m.side === "hidden" ? m.hoverSide : undefined} aria-label={ev.name}
             style={{ "--x": `${m.x}px`, top: m.top, width: m.span ? m.width : TARGET, height: TARGET - 4 } as CSSProperties}>
       {m.span ? (
         <span className="pt-tl-span-scale" aria-hidden="true">
           {shape === "bracket" ? <span className="pt-tl-bracket" /> : <span className="pt-tl-bar" />}
+          {open && <span className="pt-tl-open-end" data-testid={`pt-tl-open-end-${ev.id}`} />}
         </span>
       ) : <Glyph ev={ev} />}
-      {m.label && <span className="pt-tl-mark__label">{m.label}</span>}
+      {(m.label || m.state) && (
+        <span className="pt-tl-mark__label">
+          {m.state && <span data-source-text="" data-testid={`pt-tl-state-${ev.id}`}>{m.state}</span>}
+          {m.state && m.label ? " · " : ""}{m.label}
+        </span>
+      )}
     </button>
   );
 }
@@ -365,17 +378,23 @@ function Mark({ m, selectedId, active, onOpen, onKey, register, onInside }: {
 export function Timetable({
   lanes, window: win, range, width, today, selectedId, onOpen, context = null, compact = false,
   labelWidth = compact ? 112 : 168, interactive = false, reduced = false, tier = "1d", onWindow, onAnchor, onReset, onLeave,
-  retainedFrom = null,
+  retainedFrom = null, emission = [], planned = [], stateOf,
 }: TimetableProps) {
   timetableProbe.renders++;
   const pxPerMs = width / (win.to - win.from);
   const ctxL1 = context?.showL1 ? L1_HEIGHT : 0;
   const ctxHeight = context ? ctxL1 + (context.showL1b ? L1B_HEIGHT : 0) : 0;
-  const geo = useMemo(() => layoutLanes(lanes, pxPerMs, range.from, compact, ctxHeight),
-                      [lanes, pxPerMs, range.from, compact, ctxHeight]);
+  const geo = useMemo(() => layoutLanes(lanes, pxPerMs, range.from, range.to, compact, ctxHeight),
+                      [lanes, pxPerMs, range.from, range.to, compact, ctxHeight]);
   const offset = (win.from - range.from) * pxPerMs;
   const scale = useMemo(() => makeScale(win, width), [win, width]);
   const sx = (ms: number) => (ms - win.from) * pxPerMs;
+  // Scheduled lines (frozen 3.9, TT-45, D-C-4): the server's `planned` in date order; the first 8 inside the window are
+  // drawn, the rest in view counted. The cap is a view rule only.
+  const scheduled = useMemo(() => {
+    const inView = planned.map((p) => ({ ...p, ms: Date.parse(p.at) })).filter((p) => p.ms >= win.from && p.ms <= win.to);
+    return { shown: inView.slice(0, SCHEDULED_MAX), more: Math.max(0, inView.length - SCHEDULED_MAX) };
+  }, [planned, win.from, win.to]);
   const hatchId = `pt-tl-hatch-${useId().replace(/:/g, "")}`;
   const retained = retainedFrom !== null && retainedFrom > range.from ? Math.min(retainedFrom, range.to) : null;
 
@@ -471,7 +490,7 @@ export function Timetable({
         const t = r.targets[i];
         out.push({ key: t.key, ids: t.ids, events: t.events, x: t.y - offset, trueX: t.x - offset, displaced: t.displaced,
                    top: r.top + PAD, width: TARGET, span: false, track: 0,
-                   label: t.ids.length > 1 ? "" : markLabel(t.events[0]), side: "hidden", hoverSide: "right",
+                   label: t.ids.length > 1 ? "" : markLabel(t.events[0]), state: null, side: "hidden", hoverSide: "right",
                    leg: legOf(t.events[0]) });
       }
       for (const s of r.spans) {
@@ -480,7 +499,8 @@ export function Timetable({
         const b = Math.min(s.x1, hi) - offset;
         out.push({ key: s.key, ids: [s.ev.id], events: [s.ev], x: a, trueX: a, displaced: false,
                    top: r.top + PAD + (s.track + r.pointTracks) * TRACK_H,
-                   width: Math.max(TARGET - 4, b - a), span: true, track: s.track, label: markLabel(s.ev), side: "hidden",
+                   width: Math.max(TARGET - 4, b - a), span: true, track: s.track, label: markLabel(s.ev),
+                   state: s.ev.kind === "governance-vote" ? stateOf?.(s.ev.id) ?? null : null, side: "hidden",
                    hoverSide: "right", leg: legOf(s.ev) });
       }
       const boxes = new Map(out.map((k) => [k.key, k.span
@@ -500,7 +520,7 @@ export function Timetable({
     }
     return { plan, rows, m };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sx follows win and pxPerMs
-  }, [geo, vview, forced, offset, width, range, win.from, pxPerMs]);
+  }, [geo, vview, forced, offset, width, range, win.from, pxPerMs, stateOf]);
 
   const order = useMemo(() => (onWindow ? geo.order : geo.order.filter((o) => {
     const x = o.x - offset;
@@ -720,9 +740,20 @@ export function Timetable({
               {today >= win.from && today <= win.to && (
                 <line className="pt-tl-today" x1={sx(today)} x2={sx(today)} y1={AXIS_H - 6} y2={geo.height} />
               )}
+              {scheduled.shown.map((p) => (
+                <line key={p.id} className={`pt-tl-scheduled pt-tl-scheduled--${p.side}`} data-testid={`pt-tl-scheduled-${p.id}`}
+                      x1={sx(p.ms)} x2={sx(p.ms)} y1={AXIS_H} y2={geo.height} />
+              ))}
             </g>
           </svg>
           {today >= win.from && today <= win.to && <span className="pt-tl-today-label" style={{ left: sx(today) + 4 }}>today</span>}
+          {scheduled.shown.map((p, i) => (
+            <span key={p.id} className="pt-tl-scheduled-label" data-testid={`pt-tl-scheduled-label-${p.id}`}
+                  style={{ left: sx(p.ms) + 4, top: geo.height - FOOT_H - (i + 1) * 14 }}>{scheduledText(p)}</span>
+          ))}
+          {scheduled.more > 0 && (
+            <span className="pt-tl-scheduled-more" data-testid="pt-tl-scheduled-more">+{scheduled.more} scheduled</span>
+          )}
           {interactive && (
             <div ref={line} className="pt-tl-crosshair" data-testid="pt-tl-crosshair" style={{ display: "none", height: geo.height }}>
               <span ref={label} className="pt-tl-crosshair-label" data-testid="pt-tl-crosshair-label" />
@@ -751,6 +782,17 @@ export function Timetable({
               {lg.rows.filter((r) => view.rows.has(r.index)).map((r) => (
                 <div key={r.row.key} className="pt-tl-row" data-testid={`pt-tl-row-${r.row.key}`} data-label={r.row.label}
                      data-pinned={r.row.pinned ?? undefined} style={{ top: r.top - lg.top, height: r.height }}>
+                  {lg.lane.id === "supply" && emission.filter((s) => r.row.key === `supply:${s.coin_id}`).map((s) => {
+                    const a = Math.max(0, sx(toMs(s.start)));
+                    const b = Math.min(width, sx(s.end ? toMs(s.end) : range.to));
+                    return b > a && (
+                      <div key={s.event_id} className="pt-tl-emission" data-testid={`pt-tl-emission-${s.event_id}`}
+                           data-open-end={s.open_end || undefined} style={{ left: a, width: b - a }}>
+                        <span className="pt-tl-emission__label">{s.tokens_per_year} tokens a year (stated)</span>
+                        {s.open_end && <span className="pt-tl-open-end" data-testid={`pt-tl-emission-open-${s.event_id}`} />}
+                      </div>
+                    );
+                  })}
                   {view.rows.get(r.index)!.gaps.map((g) => <GapLabel key={`${g.from}-${g.label}`} g={g} />)}
                   {r.note && <span className="pt-tl-row-note" data-testid="pt-tl-row-note">{r.note}</span>}
                 </div>

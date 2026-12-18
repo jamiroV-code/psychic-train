@@ -4,10 +4,11 @@ import { CONTEXT_RETRY_MS, STATUS_MS, TimelineSection } from "@/components/pair-
 import { AsofBanner, AsofControl, AsofProvider } from "@/components/pair-trading/shared/AsofControl";
 import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
 import { timeline, LISTING } from "./fixtures";
-import { eventsAnswer, ledgerAnswer, toV2 } from "./fixtures-v2";
+import { eventsAnswer, ledgerAnswer, timelineV2, toV2 } from "./fixtures-v2";
 import { ANCHOR_ISO, contextAnswer } from "./context-fixtures";
 import { DAY_MS, toMs } from "@/components/pair-trading/timeline/layout";
-import type { TimelineQuery, TimelineResponse, TimelineResponseV2 } from "@/lib/types/pair-trading/timeline";
+import type { LedgerPage, TimelineQuery, TimelineResponse, TimelineResponseV2 } from "@/lib/types/pair-trading/timeline";
+import type { LedgerOptions } from "@/lib/api/pair-trading/timeline";
 import type { ContextQuery, ContextSeriesResponse } from "@/lib/types/pair-trading/timeline-context";
 
 const nav = vi.hoisted(() => ({ query: "long=PEPE&short=SHIB", replace: (href: string) => { void href; } }));
@@ -20,19 +21,21 @@ vi.mock("next/navigation", () => ({
 interface Calls {
   timeline: TimelineQuery[];
   events: { ids: string[]; asof: string | null | undefined }[];
-  ledger: { page: number; asof: string | null | undefined }[];
+  ledger: { page: number; asof: string | null | undefined; q: TimelineQuery; opts?: LedgerOptions }[];
   context: { q: ContextQuery; tile: string }[];
 }
 let calls: Calls;
 let replace: MockInstance<History["replaceState"]>;
 
-function mount({ v1 = timeline(), data, reduced = false, pageSize = 100, contextImpl, shell = false, timelineImpl }: {
+function mount({ v1 = timeline(), data, reduced = false, pageSize = 100, contextImpl, shell = false, timelineImpl, ledgerImpl }: {
   v1?: TimelineResponse; data?: TimelineResponseV2; reduced?: boolean; pageSize?: number;
   contextImpl?: (q: ContextQuery, tile: string, call: number) => Promise<ContextSeriesResponse>;
   /** Mount with the section shell's "As known on" control and banner (PT-UI-2a D-P2-4). */
   shell?: boolean;
   /** The `/timeline` answer per query (default: `data`, or the v1 fixture as v2). */
   timelineImpl?: (q: TimelineQuery, base: TimelineResponseV2) => TimelineResponseV2;
+  /** The `/timeline/ledger` answer per request (default: the stub order, `pageSize` a page). */
+  ledgerImpl?: (q: TimelineQuery, page: number, opts: LedgerOptions | undefined, base: TimelineResponseV2) => LedgerPage;
 } = {}) {
   const v2 = data ?? toV2(v1);
   calls = { timeline: [], events: [], ledger: [], context: [] };
@@ -44,7 +47,10 @@ function mount({ v1 = timeline(), data, reduced = false, pageSize = 100, context
     <TimelineSection
       fetchTimeline={(q) => { calls.timeline.push(q); return Promise.resolve(timelineImpl ? timelineImpl(q, v2) : v2); }}
       fetchEvents={(ids, _s, asof) => { calls.events.push({ ids: [...ids], asof }); return Promise.resolve(eventsAnswer(v1, ids)); }}
-      fetchLedger={(q, page) => { calls.ledger.push({ page, asof: q.asof }); return Promise.resolve(ledgerAnswer(v2, page, pageSize)); }}
+      fetchLedger={(q, page, _s, opts) => {
+        calls.ledger.push({ page, asof: q.asof, q, opts });
+        return Promise.resolve(ledgerImpl ? ledgerImpl(q, page, opts, v2) : ledgerAnswer(v2, page, pageSize));
+      }}
       fetchContext={(q, tile) => {
         calls.context.push({ q, tile });
         return contextImpl ? contextImpl(q, tile, calls.context.length) : Promise.resolve(contextAnswer(q, tile));
@@ -91,7 +97,24 @@ describe("Timeline view", () => {
     expect(head.slice(0, 2).map((r) => r.dataset.pinned)).toEqual(["long", "short"]);
     const supply = within(screen.getByTestId("pt-tl-lane-supply")).getAllByTestId(/^pt-tl-row-[a-z]+:/);
     expect(supply.map((r) => r.dataset.label)).toEqual(["PEPE", "SHIB", "AAVE", "SUI"]);
-    expect(calls.timeline[0]).toEqual({ long: "PEPE", short: "SHIB", narr: [], asof: null, scope: "all" });
+    expect(calls.timeline[0]).toEqual({ long: "PEPE", short: "SHIB", narr: [], asof: null, scope: "all", news: "legs" });
+  });
+
+  it("news for all coins: sent as news=all and kept in tl_news; news without legs says why (TT-41)", async () => {
+    const first = mount();
+    await screen.findByTestId("pt-tl-lanes");
+    const toggle = screen.getByTestId("pt-tl-news-all");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(toggle);
+    await waitFor(() => expect(calls.timeline.at(-1)?.news).toBe("all"));
+    await waitFor(() => expect(lastUrl()).toContain("tl_news=all"));
+    expect(screen.getByTestId("pt-tl-news-all")).toHaveAttribute("aria-pressed", "true");
+    first.unmount();
+    nav.query = "";
+    window.history.replaceState(null, "", "/pair-trading/timeline");
+    mount({ data: timelineV2({ families: [{ family: "news", kinds: ["news"], state: "ok", drawn: "none",
+                                            reason: "legs_not_chosen", sources: [] }] }) });
+    expect(await screen.findByTestId("pt-tl-news-note")).toHaveTextContent("News is drawn for the chosen legs only");
   });
 
   it("scope: sent to the server with both legs, kept in tl_scope; without legs its options are disabled and say why (TT-37, TT-38)", async () => {
@@ -288,6 +311,51 @@ describe("Timeline view", () => {
     expect(screen.getByTestId("pt-tl-ledger-row-d-aave")).toHaveAttribute("aria-selected", "false");
     fireEvent.click(screen.getByTestId("pt-tl-ledger-row-c2"));
     expect(screen.getByTestId("pt-tl-cluster-c1")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("the ledger follows the window's days by default, says N of M, and a toggle lists the whole range (TT-47)", async () => {
+    const v2 = toV2(timeline());
+    // The server's answer: the window's days hold the first three ids; the whole range all of them.
+    mount({ ledgerImpl: (q, page) => {
+      const ans = ledgerAnswer(v2, page);
+      return q.start ? { ...ans, ids: v2.stubs.id.slice(0, 3), total: 3, in_window: 3 } : ans;
+    } });
+    await waitFor(() => expect(screen.getByTestId("pt-tl-ledger-count").textContent)
+      .toBe(`3 of ${v2.stubs.id.length} in this window`));
+    const last = calls.ledger.at(-1)!;
+    const [from, to] = windowText()!.split(" to ").map((s) => s.slice(0, 10));
+    // The visible window's UTC days: its end day is the last day it reaches into (a window ending at 00:00 excludes it).
+    expect(last.q.start).toBe(from);
+    expect([to, new Date(Date.parse(`${to}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10)]).toContain(last.q.end);
+    expect(screen.getAllByTestId(/^pt-tl-ledger-row-/)).toHaveLength(3);
+    fireEvent.click(screen.getByTestId("pt-tl-ledger-whole"));
+    await waitFor(() => expect(screen.getByTestId("pt-tl-ledger-count").textContent)
+      .toBe(`${v2.stubs.id.length} of ${v2.stubs.id.length} in the whole range`));
+    expect(calls.ledger.at(-1)!.q.start).toBeUndefined();                         // the query range, as the stubs
+  });
+
+  it("sorting and facets are asked of the server; rows keep the served order (TT-73)", async () => {
+    const v2 = toV2(timeline());
+    mount({ ledgerImpl: (_q, page, opts) => {
+      const ans = ledgerAnswer(v2, page);
+      const ids = opts?.dir === "desc" ? [...v2.stubs.id].reverse() : v2.stubs.id;
+      return { ...ans, ids, facet_counts: { kind: { listing: 2, unlock: 1 }, coin: { pepe: 2 } } };
+    } });
+    await screen.findByTestId("pt-tl-ledger-row-l-pepe");
+    const rows = () => screen.getAllByTestId(/^pt-tl-ledger-row-/).map((r) => r.dataset.id);
+    expect(screen.getByTestId("pt-tl-ledger-sort-date").closest("th")).toHaveAttribute("aria-sort", "ascending");
+    fireEvent.click(screen.getByTestId("pt-tl-ledger-sort-coin"));
+    await waitFor(() => expect(calls.ledger.at(-1)!.opts).toEqual({ sort: "coin", dir: "asc", facets: [] }));
+    expect(rows()).toEqual(v2.stubs.id);                                          // as served, no client sort
+    fireEvent.click(screen.getByTestId("pt-tl-ledger-sort-coin"));
+    await waitFor(() => expect(calls.ledger.at(-1)!.opts).toEqual({ sort: "coin", dir: "desc", facets: [] }));
+    await waitFor(() => expect(rows()).toEqual([...v2.stubs.id].reverse()));
+    expect(screen.getByTestId("pt-tl-ledger-sort-coin").closest("th")).toHaveAttribute("aria-sort", "descending");
+    fireEvent.click(screen.getByTestId("pt-tl-ledger-facet-kind-listing"));
+    await waitFor(() => expect(calls.ledger.at(-1)!.opts?.facets).toEqual(["kind:listing"]));
+    expect(calls.ledger.at(-1)!.page).toBe(1);
+    expect(screen.getByTestId("pt-tl-ledger-facets").textContent).toContain("listing (2)");
+    expect(forbiddenIn(screen.getByTestId("pt-tl-ledger"))).toEqual([]);
   });
 
   it("the ledger moves between server pages and fetches each page's details (T1b-7)", async () => {

@@ -8,7 +8,7 @@ import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { btcVolLine } from "@/components/pair-trading/co-movement/CoMoveColumns";
 import { useCoMove } from "@/components/pair-trading/co-movement/CoMoveProvider";
 import { BlockFailed, BlockLoading, BlockRefused, serverWords } from "@/components/pair-trading/shared/BlockState";
-import { loadIslands } from "@/lib/island-loader";
+import { loadPairTradingIslands } from "@/lib/island-loader";
 import { CM_OPTIONS, type Brush, cmCaption, expectedBars, fmt2, fmtVol, statePhrase } from "@/lib/pair-trading/co-movement";
 import { formatWhen } from "@/lib/pair-trading/format-value-state";
 import { usePairSelection } from "@/lib/pair-trading/selection";
@@ -45,7 +45,7 @@ function Scatter({ props }: { props: ScatterProps }) {
     const target = ref.current;
     if (!target) return;
     let disposed = false;
-    loadIslands()
+    loadPairTradingIslands()
       .then((api) => {
         if (!disposed) handle.current = (api as unknown as CoMoveIsland).mountPairTradingCoMovement(target, latest.current);
       })

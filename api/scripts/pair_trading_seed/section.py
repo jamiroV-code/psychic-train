@@ -48,7 +48,8 @@ STATUS_ONLY: dict[str, str] = {
 }
 # Rows named only in an `/evidence` lane source list, with no seeded item or value (Phase 09 report, S2 finding).
 STATUS_ONLY |= {sid: "named only in the evidence lane source list; no seeded item" for sid in (
-    "coingecko-treasury", "sec-filings", "fed-press", "cftc-press", "bls-latest", "ecb-press", "github-advisories")}
+    "coingecko-treasury", "sec-filings", "fed-press", "cftc-press", "bls-latest", "ecb-press")}
+# `github-advisories` left this list in Timetable Slice 4: its security advisories are served on the timetable (TT-40).
 # Narrative P1b voice sources (collect-only in attention/voices, not served in the Pair Trading section).
 STATUS_ONLY |= {sid: "narrative P1b voice source; collect-only, not served in pair-trading" for sid in (
     "telegram-preview", "news-feeds", "discourse-forums", "hn-algolia")}

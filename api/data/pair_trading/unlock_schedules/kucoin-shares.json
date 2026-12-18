@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "kucoin-shares",
+  "symbol": "KCS",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "www.kucoin.com",
+      "path_prefix": "/blog/",
+      "evidence_url": "https://www.kucoin.com/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://www.kucoin.com/blog/what-is-kucoin-token-and-how-does-it-work",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "09675ee753fac8ea624ddf1afe2e2f5bdb3c54772bf49a5f54bce12baec8b1e6",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}

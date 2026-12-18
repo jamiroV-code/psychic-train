@@ -60,6 +60,14 @@ describe("Timetable v2 clients", () => {
     expect(Object.fromEntries(u.searchParams)).toEqual({ long: "FIL", short: "POL", sort: "date", dir: "asc", page: "3" });
   });
 
+  it("getTimelineLedger sends the window, the server sort and the facets (TT-47, TT-73)", async () => {
+    const fetchMock = respond();
+    await getTimelineLedger({ start: "2026-11-02", end: "2026-11-09" }, 1, undefined,
+                            { sort: "kind", dir: "desc", facets: ["kind:listing", "coin:pepe"] });
+    expect(Object.fromEntries(query(fetchMock).searchParams)).toEqual({
+      start: "2026-11-02", end: "2026-11-09", sort: "kind", dir: "desc", page: "1", facets: "kind:listing,coin:pepe" });
+  });
+
   it("asof rides on the stubs, ledger and detail requests only when set (T2-6)", async () => {
     let fetchMock = respond({ items: [], missing_ids: [] });
     await getTimeline({ long: "FIL", short: "POL", asof: "2026-10-01T00:00:00Z" });

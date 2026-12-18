@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "coin_id": "dash",
+  "symbol": "DASH",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "docs.dash.org",
+      "path_prefix": "/en/stable/",
+      "evidence_url": "https://www.dash.org/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://docs.dash.org/en/stable/docs/user/introduction/features.html",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "block-subsidy",
+      "kind": "rate-based-issuance",
+      "valid_from": "2026-12-17",
+      "rate_percent": null,
+      "rate_text": null,
+      "rate_base": "as-stated",
+      "rate_base_text": "Block subsidy decreases by 7.14% per year",
+      "rate_base_source_url": null,
+      "stated_rule": {
+        "rule_text": "Dash reduces the emission by one-fourteenth (approx. 7.14%) every 210240 blocks (approx. 383.25 days).",
+        "initial_rate_percent": null,
+        "yearly_change_percent": null,
+        "floor_rate_percent": null,
+        "source_url": "https://docs.dash.org/en/stable/docs/user/introduction/features.html"
+      },
+      "stated_base": null,
+      "recipient_label": "Unlike Bitcoin, which allocates 100% of the block subsidy to miners, Dash holds back part of the block subsidy for use in the decentralized budget system.",
+      "recipient_label_source_url": null,
+      "source_url": "https://docs.dash.org/en/stable/docs/user/introduction/features.html",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "6ffdf2f2a6bcc5f0a6dfb7420ee12a2077ec6f082855f62851ce4c03f238d65f",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}

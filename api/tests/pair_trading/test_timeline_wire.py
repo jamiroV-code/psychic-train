@@ -51,7 +51,7 @@ def test_event_detail_equals_v1_compose_field_by_field_and_is_strict_json(phase0
     start, end = v1.default_range(now)
     ref = v1.compose(start, end, long, short, [], None, now=now, universe=pu)
     events = [e for r in ref.rows + ref.market_wide_rows for e in r.events]
-    assert {e.record.kind for e in events} == set(EVENT_KINDS)
+    assert {e.record.kind for e in events} == set(EVENT_KINDS[:5])          # v1 compose: the Phase 07 kinds
     raw = wire.events_payload(m.current, m.status, [e.record.id for e in events], None, None, now)
     body = _strict(raw)
     TimelineEventsResponse.model_validate_json(raw)

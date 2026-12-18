@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "pi-network",
+  "symbol": "PI",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "minepi.com",
+      "path_prefix": "/blog/",
+      "evidence_url": "https://minepi.com/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://minepi.com/blog/mainnet-migrations-roadmap-and-tokenomics/",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "01789abdd931b362e62b769366e31fa943ffb6a4d0462848fce6f313a61a5fd7",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}

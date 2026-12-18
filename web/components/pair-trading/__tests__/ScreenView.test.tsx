@@ -25,7 +25,7 @@ vi.mock("@/lib/api/pair-trading/universe", () => ({
   fetchUniverse: vi.fn(),
 }));
 vi.mock("@/lib/island-loader", () => ({
-  loadIslands: () => Promise.resolve({
+  loadPairTradingIslands: () => Promise.resolve({
     mountPairTradingScreen: (_t: HTMLElement, p: Record<string, unknown>) => {
       island.props.push(p);
       return Object.assign(() => undefined, { update: (n: Record<string, unknown>) => island.props.push(n),

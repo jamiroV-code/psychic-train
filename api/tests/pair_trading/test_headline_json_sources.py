@@ -72,7 +72,8 @@ def test_source_table():
         "github-advisories": ("api.github.com", "protocol"),
         "snapshot-governance": ("hub.snapshot.org", "protocol"),
         "sec-submissions": ("data.sec.gov", "official")}
-    assert hj.SPACES == ("aave.eth", "uniswapgovernance.eth", "arbitrumfoundation.eth")
+    assert hj.SPACES == ("aave.eth", "uniswapgovernance.eth", "arbitrumfoundation.eth",
+                         "ethenagovernance.eth", "etherfi-dao.eth", "morpho.eth", "bitdao.eth")
     assert hj.CIKS == ()                                                     # Q-B10: no CIK named, no job
 
 
@@ -124,18 +125,93 @@ def test_github_retry_after_is_reported(approve):
     assert ledger.reports == [("api.github.com", 429)]
 
 
-def test_snapshot_query_from_reviewed_spaces_and_allow_list(approve):
+def _per_space(calls=None, fail=None):
+    """Answers each Snapshot request with one proposal of the space it asked for; `fail` maps space -> status."""
+    def handler(request):
+        if calls is not None:
+            calls.append(request)
+        space = json.loads(request.content)["variables"]["space"]
+        if fail and space in fail:
+            return httpx.Response(fail[space], content=b"")
+        p = {**SNAPSHOT["data"]["proposals"][0], "id": f"0x{space}", "space": {"id": space},
+             "link": f"https://snapshot.box/#/{space}/proposal/0x1"}
+        return httpx.Response(200, content=json.dumps({"data": {"proposals": [p]}}).encode())
+    return lambda: httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def _spaces_sent(calls) -> list[str]:
+    return [json.loads(c.content)["variables"]["space"] for c in calls]
+
+
+def test_snapshot_one_request_per_reviewed_space_and_allow_list(approve):
     approve("snapshot-governance")
     calls = []
-    res = hj.fetch(_ctx(Ledger()), "snapshot-governance", client_factory=_client(body=SNAPSHOT, calls=calls))
-    assert calls[0].method == "POST" and str(calls[0].url) == "https://hub.snapshot.org/graphql"
-    sent = json.loads(calls[0].content)
-    assert sent["variables"]["spaces"] == list(hj.SPACES)
-    assert "scores" not in sent["query"] and "votes" not in sent["query"] and "body" not in sent["query"]
-    (rec,) = res.records
-    assert rec["source_tags"] == ["aave.eth"] and rec["source_state"] == "active"
-    assert rec["published_at"] == "2026-12-09T09:53:20Z" and rec["ends_at"]
+    res = hj.fetch(_ctx(Ledger()), "snapshot-governance", client_factory=_per_space(calls))
+    assert all(c.method == "POST" and str(c.url) == "https://hub.snapshot.org/graphql" for c in calls)
+    assert _spaces_sent(calls) == list(hj.SPACES) and res.requests == len(hj.SPACES)
+    q = json.loads(calls[0].content)["query"]
+    assert "first: 50" in q and "where: {space: $space}" in q and 'orderDirection: desc' in q
+    assert "scores" not in q and "votes" not in q and "body" not in q
+    assert [r["source_tags"] for r in res.records] == [[s] for s in hj.SPACES]
+    rec = res.records[0]
+    assert rec["source_state"] == "active" and rec["published_at"] == "2026-12-09T09:53:20Z" and rec["ends_at"]
     assert "scores" not in rec and "votes" not in rec and "body" not in rec
+
+
+def _real_ledger_ctx(at: float):
+    t = [at]
+
+    def sleep(s):
+        t[0] += s
+    return collector.Context(clock=lambda: t[0], sleep=sleep, ledger=budget), t
+
+
+def test_snapshot_burst_stays_inside_the_share_and_rotation_covers_every_space(approve, monkeypatch):
+    """25 spaces against the 10-per-60 s hub.snapshot.org share: a run sends at most share - 1 requests (one slot
+    left for other callers), never waits past the acquire timeout, and ceil(25 / 9) runs 300 s apart read every
+    space exactly once; the cursor is the only state carried between runs (a new process reads it back)."""
+    approve("snapshot-governance")
+    spaces = tuple(f"space{i:02d}.eth" for i in range(25))
+    monkeypatch.setattr(hj, "SPACES", spaces)
+    share = budget.load_shares()["hub.snapshot.org"].windows[0].share
+    assert hj.snapshot_burst() == share - 1 < len(spaces)
+    seen: list[str] = []
+    runs = -(-len(spaces) // (share - 1))
+    for run in range(runs):
+        ctx, t = _real_ledger_ctx(NOW + 300 * run)
+        calls = []
+        res = hj.fetch(ctx, "snapshot-governance", client_factory=_per_space(calls))
+        assert res.ok and 0 < res.requests <= share - 1
+        assert t[0] - (NOW + 300 * run) < 30                     # no wait near the 30 s acquire timeout
+        seen += _spaces_sent(calls)
+    assert sorted(seen[:len(spaces)]) == sorted(spaces)          # one full cycle reads each space once, in order
+    assert seen[len(spaces):] == list(spaces[:len(seen) - len(spaces)])   # the next cycle starts again at the top
+
+
+def test_snapshot_fewer_spaces_than_the_share_read_all_each_run(approve):
+    approve("snapshot-governance")
+    for _ in range(2):
+        calls = []
+        hj.fetch(_ctx(Ledger()), "snapshot-governance", client_factory=_per_space(calls))
+        assert _spaces_sent(calls) == list(hj.SPACES)
+
+
+def test_snapshot_cursor_resumes_at_the_space_a_rate_limit_stopped(approve, monkeypatch):
+    approve("snapshot-governance")
+    spaces = tuple(f"space{i:02d}.eth" for i in range(20))
+    monkeypatch.setattr(hj, "SPACES", spaces)
+    n = hj.snapshot_burst()
+    calls = []
+    hj.fetch(_ctx(Ledger()), "snapshot-governance", client_factory=_per_space(calls))
+    assert _spaces_sent(calls) == list(spaces[:n])
+    calls = []
+    res = hj.fetch(_ctx(Ledger()), "snapshot-governance",
+                   client_factory=_per_space(calls, fail={spaces[n + 2]: 429}))
+    assert (res.ok, res.reason) == (False, "rate_limited")
+    assert _spaces_sent(calls) == list(spaces[n:n + 3]) and len(res.records) == 2   # read before the stop: kept
+    calls = []
+    hj.fetch(_ctx(Ledger()), "snapshot-governance", client_factory=_per_space(calls))
+    assert _spaces_sent(calls)[0] == spaces[n + 2]
 
 
 @pytest.mark.parametrize("sid,body", [("gdelt-crypto", {"nope": []}), ("github-advisories", {"message": "x"}),

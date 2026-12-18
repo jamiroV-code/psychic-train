@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "euro-coin",
+  "symbol": "EURC",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "www.circle.com",
+      "path_prefix": "/eurc",
+      "evidence_url": "https://www.circle.com/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://www.circle.com/eurc",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "c7bdd3cbb6772952cfa329c8e0658e3371e4b13e9f51ecc12242486eb967fd62",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}

@@ -8,10 +8,15 @@ from pydantic import BaseModel, model_validator
 
 from api.models.pair_trading.common import Provenance, Sourced
 
+# Timetable v2 Slice 4 (frozen 3.5, TT-40) adds the five headline kinds after the Phase 01 five; the order is the
+# timetable's kind-code order (`timeline_index.KINDS`), so existing codes keep their numbers.
+EventKind = Literal["unlock", "listing", "delisting", "governance-vote", "market-wide", "official-notice", "news",
+                    "protocol-release", "security-advisory", "service-incident"]
+
 
 class EventRecord(BaseModel):
     id: str
-    kind: Literal["unlock", "listing", "delisting", "governance-vote", "market-wide"]
+    kind: EventKind
     coin_id: str | None                       # None = market-wide row
     date_precision: Literal["instant", "day", "month", "quarter"]
     start: str

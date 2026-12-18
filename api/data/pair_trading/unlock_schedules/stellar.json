@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "stellar",
+  "symbol": "XLM",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "stellar.org",
+      "path_prefix": "/learn/",
+      "evidence_url": "https://stellar.org/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://stellar.org/learn/lumens",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "44e47688874c8d52b41bdfaabf70b1386084a6ccab90465bebc2d53a8a6d7c2c",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}

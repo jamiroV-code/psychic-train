@@ -390,6 +390,10 @@
    "market-wide"
   ],
   "scope": "all",
+  "news": "legs",
+  "families": [],
+  "emission_segments": [],
+  "planned": [],
   "tf": "1d",
   "asof": null,
   "rows": [],

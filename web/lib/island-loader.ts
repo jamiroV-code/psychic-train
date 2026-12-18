@@ -12,6 +12,8 @@ import type { TimeMarkerGuideStore } from "@/lib/time-marker-guide";
  */
 
 const ISLAND_URL = "/islands/spread-chart.js";
+/** Pair Trading's own entry (PT-UI-4, UI-69): its charts load without the other islands, and theirs without it. */
+const PAIR_TRADING_URL = "/islands/pair-trading.js";
 const ISLAND_CSS = "/islands/spread-chart.css";
 
 export interface HoverSyncStore {
@@ -274,4 +276,23 @@ export function loadIslands(): Promise<IslandApi> {
     cached = import(/* webpackIgnore: true */ ISLAND_URL) as Promise<IslandApi>;
   }
   return cached;
+}
+
+/** The Pair Trading islands: each mount returns a disposer with `update` and the cursor contract's `setCursor`. Props
+ *  are each caller's own (`ScreenChartProps`, the scatter's and the ratio's), so they stay typed at the call site. */
+export type PairTradingHandle = (() => void) & { update(next: object): void; setCursor(ms: number | null): void };
+export interface PairTradingIslandApi {
+  mountPairTradingScreen(target: HTMLElement, props: object): PairTradingHandle;
+  mountPairTradingCoMovement(target: HTMLElement, props: object): PairTradingHandle;
+  mountPairTradingRatio(target: HTMLElement, props: object): PairTradingHandle;
+}
+
+let pairTrading: Promise<PairTradingIslandApi> | null = null;
+
+export function loadPairTradingIslands(): Promise<PairTradingIslandApi> {
+  if (!pairTrading) {
+    ensureIslandStyles();
+    pairTrading = import(/* webpackIgnore: true */ PAIR_TRADING_URL) as Promise<PairTradingIslandApi>;
+  }
+  return pairTrading;
 }

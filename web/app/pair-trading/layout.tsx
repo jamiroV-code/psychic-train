@@ -6,6 +6,7 @@ import { UniverseProvider } from "@/components/pair-trading/coins/UniverseProvid
 import { HeadlineCountLine } from "@/components/pair-trading/headlines/HeadlineCountLine";
 import { AsofBanner, AsofControl, AsofProvider } from "@/components/pair-trading/shared/AsofControl";
 import { HatchDefs } from "@/components/pair-trading/shared/HatchDefs";
+import { MarkDefs } from "@/components/pair-trading/timeline/MarkDefs";
 import { QuantModeToggle } from "@/components/pair-trading/shared/QuantModeToggle";
 import { SectionKeys } from "@/components/pair-trading/shared/SectionKeys";
 import { SectionDataProvider, SectionStatus } from "@/components/pair-trading/status/SectionStatus";
@@ -29,6 +30,7 @@ export default function PairTradingLayout({ children }: { children: ReactNode })
     <main data-testid="pt-section" className="pt-section" style={inkVars() as CSSProperties}>
       <script dangerouslySetInnerHTML={{ __html: QUANT_MODE_BOOT_SCRIPT }} />
       <HatchDefs />
+      <MarkDefs />
       <UniverseProvider>
         <SectionDataProvider>
           <AsofProvider>

@@ -21,7 +21,11 @@ export default defineConfig({
   plugins: [svelte({ emitCss: true })],
   build: {
     lib: {
-      entry: resolve(import.meta.dirname, "islands/entry.js"),
+      // Two entries (PT-UI-4, UI-69): Pair Trading has its own, so neither side fetches the other's charts.
+      entry: {
+        "spread-chart": resolve(import.meta.dirname, "islands/entry.js"),
+        "pair-trading": resolve(import.meta.dirname, "islands/pair-trading-entry.js"),
+      },
       formats: ["es"],
     },
     outDir: resolve(import.meta.dirname, "public/islands"),
@@ -31,11 +35,11 @@ export default defineConfig({
     target: "es2022",
     rollupOptions: {
       output: {
-        // React imports this by a stable URL, so the entry cannot be hashed.
-        // Chunks stay hashed and split: LayerChart pulls its heavier marks in
-        // through dynamic imports, and splitting keeps those off the initial
-        // request instead of inlining them into the entry.
-        entryFileNames: "spread-chart.js",
+        // React imports these by stable URLs (spread-chart.js, pair-trading.js),
+        // so the entries cannot be hashed. Chunks stay hashed and split:
+        // LayerChart pulls its heavier marks in through dynamic imports, and
+        // splitting keeps those off the initial request instead of inlining them.
+        entryFileNames: "[name].js",
         chunkFileNames: "chunks/[name]-[hash].mjs",
         assetFileNames: "spread-chart.[ext]",
       },

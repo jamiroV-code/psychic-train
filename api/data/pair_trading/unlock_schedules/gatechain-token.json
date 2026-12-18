@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "gatechain-token",
+  "symbol": "GT",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "www.gate.com",
+      "path_prefix": "/gt",
+      "evidence_url": "https://www.gate.com/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://www.gate.com/gt",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "a8b950d488accffee6d2d0fa0c0ead70f31c1f57aeb61e38a5b8db48519b2a95",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}

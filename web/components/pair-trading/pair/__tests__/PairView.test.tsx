@@ -14,6 +14,7 @@ import { SelectionBar } from "@/components/pair-trading/SelectionBar";
 import { definedTokens, usedTokens } from "@/lib/pair-trading/__tests__/css-tokens";
 import { inkVars } from "@/lib/pair-trading/chart-ink";
 import { activityResponse, contextResponse, none, pairResponse } from "./pair-fixtures";
+import { timelineV2 } from "@/components/pair-trading/timeline/__tests__/fixtures-v2";
 
 const nav = vi.hoisted(() => ({ query: "long=SOL&short=ETH", path: "/pair-trading/pair", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -22,13 +23,15 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: nav.replace }),
 }));
 vi.mock("@/components/pair-trading/coins/UniverseProvider", () => ({ useUniverse: () => ({ symbols: undefined }) }));
-vi.mock("@/lib/island-loader", () => ({ loadIslands: () => Promise.reject(new Error("no islands in tests")) }));
+vi.mock("@/lib/island-loader", () => ({ loadPairTradingIslands: () => Promise.reject(new Error("no islands in tests")) }));
 
 function fetchers(over: Partial<PairFetchers> = {}): PairFetchers {
   return {
     pair: vi.fn((q) => Promise.resolve(pairResponse(q.wl, q.n))),
     activity: vi.fn(() => Promise.resolve(activityResponse())),
     context: vi.fn((_l, _s, _cm, wl) => Promise.resolve(contextResponse(wl))),
+    evidence: vi.fn(() => new Promise<never>(() => undefined)),
+    timeline: vi.fn(() => Promise.resolve(timelineV2())),
     ...over,
   };
 }
@@ -111,17 +114,16 @@ describe("PairView branches", () => {
     expect(screen.getByTestId("pt-pair-empty").textContent).toBe("Choose a long and a short leg on Screen to see the pair.");
   });
 
-  it("renders every block; the events box is a labelled placeholder without markers; copy is clean", async () => {
+  it("renders the canvas and the Context tab by default; no placeholder box anywhere; copy is clean (UI-57)", async () => {
     const { container } = renderView();
     await screen.findByTestId("pt-context");
-    await screen.findByTestId("pt-activity");
+    expect(screen.getByTestId("pt-ev-tab-context")).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByTestId("pt-activity-cards")).toBeNull();                 // its own tab
     expect(screen.getByTestId("pt-pair-header").textContent).toContain("Anchor This month");
     expect(screen.getByTestId("pt-ratio-chart-host")).toBeTruthy();
     expect(screen.getByTestId("pt-ratio-inset-host")).toBeTruthy();
-    const events = screen.getByTestId("pt-events");
-    expect(events.textContent).toContain("Placeholder");
-    expect(events.textContent).toContain("nothing is collected for this box yet");
-    expect(events.querySelectorAll("[data-testid*='marker']")).toHaveLength(0);
+    expect(screen.queryByTestId("pt-events")).toBeNull();
+    expect(container.textContent).not.toMatch(/Placeholder|nothing is collected for this box yet/);
     expect(forbiddenIn(container)).toEqual([]);
     const text = (container.textContent ?? "").toLowerCase();
     const sentence = "the ratio change is a price relation, not the profit or loss of a position.";
@@ -147,7 +149,42 @@ describe("PairView branches", () => {
     expect(screen.getByTestId("pt-since-box")).toBeTruthy();
   });
 
+  it("the Events tab lists this pair's events from /timeline with scope=legs and links to the timetable (UI-57)", async () => {
+    nav.query = "long=SOL&short=ETH&pt_ev=events";
+    const f = fetchers();
+    const { container } = renderView(f);
+    const events = await screen.findByTestId("pt-events");
+    expect(f.timeline).toHaveBeenCalledWith({ long: "SOL", short: "ETH", scope: "legs" });
+    expect(events.textContent).not.toMatch(/Placeholder|nothing is collected/);
+    expect(events.querySelectorAll("[data-testid^='pt-events-item-']").length).toBe(timelineV2().stubs.id.length);
+    expect(screen.getByTestId("pt-events-timetable-link").getAttribute("href"))
+      .toBe("/pair-trading/timeline?long=SOL&short=ETH&pt_ev=events&tl_scope=legs");
+    expect(screen.getByTestId("pt-events-aligned").textContent).toContain("Slice 6");
+    expect(forbiddenIn(container)).toEqual([]);
+  });
+
+  it.each(["ratio", "legs"] as const)("every plot stage of the %s canvas is a comparison surface (UI-62)", async (mode) => {
+    nav.query = `long=SOL&short=ETH&pt_canvas=${mode}`;
+    const { container } = renderView();
+    await screen.findByTestId("pt-since-box");
+    const stages = [...container.querySelectorAll(".analytic-plot")];
+    expect(stages.length).toBeGreaterThanOrEqual(2);                              // the mode's chart and the inset
+    for (const s of stages) expect([s.getAttribute("data-testid"), s.getAttribute("data-board-surface")])
+      .toEqual([s.getAttribute("data-testid"), "comparison"]);
+  });
+
+  it("a tab click writes pt_ev; Activity and Supply load only when opened", async () => {
+    const f = fetchers();
+    renderView(f);
+    await screen.findByTestId("pt-context");
+    expect(f.evidence).not.toHaveBeenCalled();
+    expect(f.timeline).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("pt-ev-tab-supply"));
+    expect(nav.replace).toHaveBeenLastCalledWith("/pair-trading/pair?long=SOL&short=ETH&pt_ev=supply", { scroll: false });
+  });
+
   it("Retry on a failed activity load fetches once more and shows the table", async () => {
+    nav.query = "long=SOL&short=ETH&pt_ev=activity";
     const activity = vi.fn()
       .mockRejectedValueOnce(fetchError("timeout", "/api/pair-trading/pair/activity"))
       .mockResolvedValue(activityResponse());
@@ -155,7 +192,7 @@ describe("PairView branches", () => {
     const note = await screen.findByTestId("pt-activity-error");
     expect(activity).toHaveBeenCalledTimes(1);
     fireEvent.click(note.querySelector("button")!);
-    await screen.findByTestId("pt-activity");
+    await screen.findByTestId("pt-activity-cards");
     expect(activity).toHaveBeenCalledTimes(2);
     expect(screen.queryByTestId("pt-activity-error")).toBeNull();
   });
@@ -243,8 +280,8 @@ describe("pair-view.css tokens", () => {
   const css = readFileSync(path.resolve(__dirname, "../../../../app/pair-trading/pair/pair-view.css"), "utf-8");
   const globals = readFileSync(path.resolve(__dirname, "../../../../app/globals.css"), "utf-8");
 
-  it("every var(--…) is declared in globals.css or set by inkVars, and no colour literal", () => {
-    const known = new Set([...definedTokens(globals), ...Object.keys(inkVars())]);
+  it("every var(--…) is declared in globals.css, set by inkVars or declared here (layout, e.g. --pt-canvas); no colour literal", () => {
+    const known = new Set([...definedTokens(globals), ...Object.keys(inkVars()), ...definedTokens(css)]);
     expect(usedTokens(css).filter((n) => !known.has(n))).toEqual([]);
     const body = css.replace(/\/\*[\s\S]*?\*\//g, "");
     expect(body.match(/#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/gi) ?? []).toEqual([]);
