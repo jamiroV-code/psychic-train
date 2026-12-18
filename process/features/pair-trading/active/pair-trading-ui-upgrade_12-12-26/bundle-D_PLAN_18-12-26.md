@@ -60,6 +60,6 @@ Full api pytest (both halves), full vitest, `tsc --noEmit`, island build, full E
 | Phase | Result | When |
 |---|---|---|
 | PLAN | written by planner | 18-12-26 |
-| Owner accept D-D-1..6 | pending | |
+| Owner accept D-D-1..6 | accepted all six (card) | 18-12-26 07:42 UTC |
 | EXECUTE | builder | |
 | Review | planner | |
