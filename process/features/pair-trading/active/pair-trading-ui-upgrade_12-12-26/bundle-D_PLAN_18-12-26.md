@@ -54,6 +54,7 @@ Read: T 11, 13, 17 Slice 7 rows; U 10, 11, 13 PT-UI-6 rows, Appendix B.
 `api/main.py`, `api/pyproject.toml`, `api/uv.lock`, `.github/**`, specs, `CLAUDE.md`, `AGENTS.md`, `process/context/**`, `deploy/**`, `scripts/**`, collectors and stores under `api/data/**` (except `cache.py :: parquet_bytes`), `unlock_measures.compute`, curated data files. `web/package.json` and the lockfile only for step 13.
 
 ## Checks at the end
+Owner 18-12-26: "make sure no more faults". So before the report: (1) run the full vitest suite three times in a row; any test that fails once is fixed, never re-run away; (2) no new test counts requests or renders after a 0 ms wait when the code under test has a timer or debounce: it waits past the named constant (as `settleLedger` does for `LEDGER_PAUSE_MS`); (3) the PR is reported ready only when all three CI checks are green on its head SHA.
 Full api pytest (both halves), full vitest, `tsc --noEmit`, island build, full E2E once (`--trace off`), axe run, mutation run. E2E baseline: pair:140, pair:221, section:121, supply:44, supply:82; flaky onchain:291/462, headlines:68/82 (seed clock after 12:45 UTC), timetable-context:33, system-status:6, screen:114 (passes alone). Compare with main before blaming the bundle.
 
 ## Phase loop
