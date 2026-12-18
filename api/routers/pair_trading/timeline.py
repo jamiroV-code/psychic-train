@@ -122,7 +122,7 @@ async def _snapshot():
 
 
 def _view(snap, now: datetime, start, end, long, short, narr, kinds, scope, asof, tf,
-          span_h, news: str = "legs") -> timeline_wire.ViewParams:
+          span_h, news: str = "legs", span_mw: bool = False) -> timeline_wire.ViewParams:
     long_id, short_id = _legs(snap.universe, long, short)
     s, e, default = _range(start, end, now)
     wanted = _kinds(kinds)
@@ -132,7 +132,7 @@ def _view(snap, now: datetime, start, end, long, short, narr, kinds, scope, asof
     return timeline_wire.ViewParams(
         start=s, end=e, default=default, long=long_id, short=short_id, narr=tuple(_list(narr)),
         kinds=tuple(k for k in EVENT_KINDS if wanted is None or k in wanted), scope=scope, asof=asof_iso,
-        asof_ms=asof_ms, tf=tf, span_h=span_h, news=news)
+        asof_ms=asof_ms, tf=tf, span_h=span_h, news=news, span_market=span_mw)
 
 
 @router.get("/timeline", response_model=TimelineResponseV2)
@@ -145,13 +145,14 @@ async def timeline(start: str | None = Query(None, max_length=10), end: str | No
                    asof: str | None = Query(None, max_length=40),
                    tf: Literal["1h", "4h", "1d"] = Query("1d"),
                    span_h: int | None = Query(None, ge=6, le=168),
-                   news: Literal["legs", "all"] = Query("legs")) -> Response:
+                   news: Literal["legs", "all"] = Query("legs"),
+                   span_mw: bool = Query(False)) -> Response:
     """Dated events of the coins on one time axis (unlocks, listings, delistings, governance votes, market-wide
     notices) with per-kind coverage and the three counts: `TimelineResponseV2`, columnar stubs over the whole range
     from the in-memory snapshot."""
     snap, status = await _snapshot()
     now = _now()
-    p = _view(snap, now, start, end, long, short, narr, kinds, scope, asof, tf, span_h, news)
+    p = _view(snap, now, start, end, long, short, narr, kinds, scope, asof, tf, span_h, news, span_mw)
     body = await _off_loop(timeline_wire.timeline_payload, snap, status, p, now, server_timing.recorder())
     return Response(body, media_type=_JSON)
 
@@ -208,14 +209,16 @@ async def timeline_ledger(start: str | None = Query(None, max_length=10), end: s
                           facets: str | None = Query(None, max_length=2000),
                           news: Literal["legs", "all"] = Query("legs"),
                           align_by: AlignBy = Query("effective_at"),
-                          orient: Orient = Query("long_minus_short")) -> Response:
+                          orient: Orient = Query("long_minus_short"),
+                          span_h: int | None = Query(None, ge=6, le=168),
+                          span_mw: bool = Query(False)) -> Response:
     """One page (100) of event ids in server order from the same selection as `/timeline?v=2`, with facet counts
     over the window; filters by `facets` (`name:value`, comma separated). A footprint column (`pair.<field>` or
     `coin.<field>`, Slice 6) sorts server-side with `align_by` and `orient`; missing values last with their code."""
     wanted_facets = _facets(facets)
     snap, status = await _snapshot()
     now = _now()
-    p = _view(snap, now, start, end, long, short, narr, kinds, scope, asof, "1d", None, news)
+    p = _view(snap, now, start, end, long, short, narr, kinds, scope, asof, "1d", span_h, news, span_mw)
     body = await _off_loop(lambda: timeline_wire.ledger_payload(
         snap, status, p, sort=sort, direction=dir, number=page, facets=wanted_facets, now=now,
         phase=server_timing.recorder(), align_by=align_by, orient=orient))

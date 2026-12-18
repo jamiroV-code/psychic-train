@@ -71,6 +71,7 @@ class ViewParams:
     tf: str = "1d"
     span_h: int | None = None
     news: str = "legs"                          # `legs`: news only on the pinned legs' rows (TT-41); `all`
+    span_market: bool = False                   # market-wide items count toward coin rows' spans (5.5)
 
     @property
     def lo_ms(self) -> int:
@@ -415,8 +416,21 @@ def _tagged(snap: IndexSnapshot, code: int | None) -> np.ndarray:
     return np.searchsorted(snap.tag_ptr, idx, "right") - 1
 
 
+def span_data(snap: IndexSnapshot, p: ViewParams, pos: np.ndarray) -> tuple[list[dict], np.ndarray]:
+    """Multi-family spans (Slice 6, frozen 5.5) over the selection, with the in-span mask aligned to `pos`."""
+    out, mask = timeline_select.spans(snap, pos, h=p.span_h or timeline_select.SPAN_H_DEFAULT,
+                                      market_lut=_market_lut(snap), include_market=p.span_market)
+    for s in out:
+        s["start"], s["end"] = _iso_ms(s["start"]), _iso_ms(s["end"])
+    return out, mask
+
+
+def _iso_ms(ms: int) -> str:
+    return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def project(snap: IndexSnapshot, pos: np.ndarray, *, row_lut: np.ndarray, legs: tuple[int | None, int | None],
-            tf: str, span_h: int | None, asof_ms: int | None) -> dict:
+            tf: str, span_h: int | None, asof_ms: int | None, in_span: np.ndarray | None = None) -> dict:
     """The frozen stub columns for one response. Only `row`, `inside_bar`, `both_legs`, `in_span` and the sizes
     depend on the query; the snapshot's intrinsic bits pass through unchanged (T1a-16). `inside_1h`, `inside_4h` and
     `inside_1d` (Slice 2, D2-4) are set by the `inside_bar` rule for every tier, whatever `tf` the request names."""
@@ -432,7 +446,8 @@ def project(snap: IndexSnapshot, pos: np.ndarray, *, row_lut: np.ndarray, legs: 
     uk = snap.ukind[pos]
     flags |= np.where(uk == UKIND["one-off"], STUB_FLAGS["one_off"], 0)
     flags |= np.where(uk == UKIND["step-change"], STUB_FLAGS["step_change"], 0)
-    # in_span (32) stays 0 until multi-family spans exist (Slice 6); `span_h` is accepted and echoed only.
+    if in_span is not None:                             # Slice 6: inside a multi-family span (5.5)
+        flags |= np.where(in_span, STUB_FLAGS["in_span"], 0)
     if asof_ms is None:
         size, scale = snap.live_size_pct[pos], snap.live_scale[pos]
     else:
@@ -464,11 +479,12 @@ def timeline_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewP
         fams = families(p, sc, srcs)
         segments = emission(snap, p, sc, now)
         lines = planned(snap, p, sc, now)
+        spans, in_span = span_data(snap, p, pos)
     with phase("ser"):
         code = _coin_index(snap)
         legs = (code.get(p.long) if p.long else None, code.get(p.short) if p.short else None)
         stubs = project(snap, pos, row_lut=rl.pop("row_lut"), legs=legs, tf=p.tf, span_h=p.span_h,
-                        asof_ms=p.asof_ms)
+                        asof_ms=p.asof_ms, in_span=in_span)
         body = encode({
             "range": {"start": p.start, "end": p.end, "default": p.default, "max_days": v1.MAX_DAYS},
             "kinds": list(p.kinds), "scope": p.scope, "news": p.news, "families": fams, "tf": p.tf, "asof": p.asof,
@@ -479,7 +495,8 @@ def timeline_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewP
             "stubs": stubs, "snapshot_gen": snap.gen, "index_as_of": snap.index_as_of, "generated_at": _iso(now),
             "sources": srcs, "chart_health": rl["chart_health"],
             "headlines_retained_from": _iso(now - timedelta(days=headline_store.KEEP_DAYS)),
-            "emission_segments": segments, "planned": lines})
+            "emission_segments": segments, "planned": lines, "spans": spans,
+            "span_h": p.span_h or timeline_select.SPAN_H_DEFAULT, "span_market": p.span_market})
     return body
 
 
@@ -603,8 +620,9 @@ def ledger_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewPar
         sc = scope_of(snap, p)
         pos = timeline_select.select(snap, query(snap, p, sc))
     with phase("facets"):
-        counts = timeline_select.facet_counts(snap, pos)
-        kept = timeline_select.facet_filter(snap, pos, facets) if facets else pos
+        extra = {"in_span": span_data(snap, p, pos)[1]}
+        counts = timeline_select.facet_counts(snap, pos, extra)
+        kept = timeline_select.facet_filter(snap, pos, facets, extra) if facets else pos
         if "." in sort:
             ordered, vals = footprint_order(snap, kept, sort, direction, p=p, now=now, align_by=align_by,
                                             orient=orient)

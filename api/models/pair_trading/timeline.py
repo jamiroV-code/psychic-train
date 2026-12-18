@@ -261,6 +261,15 @@ class PlannedLine(BaseModel):
     source_id: str
 
 
+class TimelineSpan(BaseModel):
+    """Events of at least two families within 2H on one row (frozen 5.5); the family count is the only number."""
+    row_id: str                        # a coin id, or "market-wide" for the market band
+    start: str
+    end: str
+    families: list[str]
+    event_ids: list[str]
+
+
 class TimelineResponseV2(BaseModel):
     """`GET /timeline?v=2` (frozen 7.1): columnar stubs over the full query range from one immutable snapshot."""
     range: TimelineRange
@@ -288,6 +297,9 @@ class TimelineResponseV2(BaseModel):
     headlines_retained_from: str
     emission_segments: list[EmissionSegment]   # coins in scope; only when `unlock` is asked for (TT-43)
     planned: list[PlannedLine]                 # the pinned legs' future scheduled items, date order (TT-45)
+    spans: list[TimelineSpan] = []             # Slice 6: multi-family spans (frozen 5.5)
+    span_h: int = 48
+    span_market: bool = False
 
 
 class EventRevision(BaseModel):
