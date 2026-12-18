@@ -79,12 +79,17 @@ def test_step6_overlays_bounds_empty_seeds_and_xk_refusal():
     assert ov.YOUTUBE_CHANNELS in ov.FILES
     assert ov.FARCASTER_CHANNELS in ov.FILES
 
-    # Empty seeds exist and validate.
+    # Seeds exist and validate. YouTube holds the 17 channels verified 17-12-26 (P5 D5-10);
+    # Farcaster stays empty. Provenance (proposal_id, decided_at) is added when the owner approves the card.
     yt_seed = json.loads((SEEDS_DIR / "youtube_channels.seed.json").read_text(encoding="utf-8"))
     fc_seed = json.loads((SEEDS_DIR / "farcaster_channels.seed.json").read_text(encoding="utf-8"))
-    assert yt_seed["entries"] == {}
+    assert len(yt_seed["entries"]) == 17
+    assert sum(1 for e in yt_seed["entries"].values() if e.get("canary")) == 3
     assert fc_seed["entries"] == {}
-    ov.validate(ov.YOUTUBE_CHANNELS, yt_seed)
+    approved = {"schema": yt_seed["schema"], "entries": {
+        cid: {**e, "proposal_id": "test-batch", "decided_at": "2026-12-18T00:00:00+00:00"}
+        for cid, e in yt_seed["entries"].items()}}
+    ov.validate(ov.YOUTUBE_CHANNELS, approved)
     ov.validate(ov.FARCASTER_CHANNELS, fc_seed)
 
     # Disallowed project/exchange kinds refused (xk).

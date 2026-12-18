@@ -1,4 +1,110 @@
 {
   "schema": "llm-approved-youtube-channels-v1",
-  "entries": {}
+  "entries": {
+    "UCqK_GSMbpiV8spgD3ZGloSw": {
+      "label": "Coin Bureau",
+      "kind": "research",
+      "niche": "crypto macro explainers",
+      "terms_host": "youtube.com",
+      "canary": true
+    },
+    "UCRvqjQPSeaWn-uEx-w0XOIg": {
+      "label": "Benjamin Cowen",
+      "kind": "onchain",
+      "niche": "macro cycles and risk",
+      "terms_host": "youtube.com",
+      "canary": true
+    },
+    "UCbLhGKVY-bJPcawebgtNfbw": {
+      "label": "Altcoin Daily",
+      "kind": "aggregator",
+      "niche": "daily altcoin news",
+      "terms_host": "youtube.com",
+      "canary": true
+    },
+    "UC4VPa7EOvObpyCRI4YKRQRw": {
+      "label": "Paul Barron Network",
+      "kind": "aggregator",
+      "niche": "crypto macro interviews",
+      "terms_host": "youtube.com"
+    },
+    "UCcrEA_xd9Ldf1C8DIJYdyyA": {
+      "label": "VirtualBacon",
+      "kind": "trader",
+      "niche": "perps liquidity trading",
+      "terms_host": "youtube.com"
+    },
+    "UCl2oCaw8hdR_kbqyqd2klIA": {
+      "label": "Lark Davis",
+      "kind": "aggregator",
+      "niche": "crypto macro commentary",
+      "terms_host": "youtube.com"
+    },
+    "UCCatR7nWbYrkVXdxXb4cGXw": {
+      "label": "DataDash",
+      "kind": "trader",
+      "niche": "btc and altcoin ta",
+      "terms_host": "youtube.com"
+    },
+    "UCAl9Ld79qaZxp9JzEOwd3aA": {
+      "label": "Bankless",
+      "kind": "defi",
+      "niche": "defi and crypto podcasts",
+      "terms_host": "youtube.com"
+    },
+    "UCRqBu-grVX1p97WaX4d-OuQ": {
+      "label": "Cointelegraph",
+      "kind": "news-wire",
+      "niche": "crypto news wire",
+      "terms_host": "youtube.com"
+    },
+    "UC7TghOL755nBk7HelHoi9LQ": {
+      "label": "CoinDesk",
+      "kind": "news-wire",
+      "niche": "crypto news and events",
+      "terms_host": "youtube.com"
+    },
+    "UCjpkwsuHgYx9fBE0ojsJ_-w": {
+      "label": "Thinking Crypto",
+      "kind": "aggregator",
+      "niche": "crypto news interviews",
+      "terms_host": "youtube.com"
+    },
+    "UCL0J4MLEdLP0-UyLu0hCktg": {
+      "label": "The Defiant",
+      "kind": "defi",
+      "niche": "defi news and interviews",
+      "terms_host": "youtube.com"
+    },
+    "UCWiiMnsnw5Isc2PP1to9nNw": {
+      "label": "Unchained",
+      "kind": "research",
+      "niche": "crypto journalism podcast",
+      "terms_host": "youtube.com"
+    },
+    "UCtvg5cXLY_tHDJeBoRySBtg": {
+      "label": "What Bitcoin Did",
+      "kind": "research",
+      "niche": "bitcoin macro podcast",
+      "terms_host": "youtube.com"
+    },
+    "UClgJyzwGs-GyaNxUHcLZrkg": {
+      "label": "InvestAnswers",
+      "kind": "research",
+      "niche": "btc and macro modeling",
+      "terms_host": "youtube.com"
+    },
+    "UCDqPIrJSzHyyJpmH6wnxVxA": {
+      "label": "Stephan Livera",
+      "kind": "research",
+      "niche": "bitcoin economics podcast",
+      "terms_host": "youtube.com"
+    },
+    "UCOJMIJ2lK5zuBFs8b6zgMMA": {
+      "label": "Blockchain Today",
+      "kind": "asia-desk",
+      "niche": "korean btc crypto desk",
+      "terms_host": "youtube.com"
+    }
+  }
 }
