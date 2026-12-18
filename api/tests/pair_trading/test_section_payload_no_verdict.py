@@ -41,7 +41,7 @@ def openapi():
 def _root_schemas(openapi: dict) -> dict[str, str]:
     out = {}
     for path, item in openapi["paths"].items():
-        if path.startswith(nv.SECTION_PREFIX):
+        if path.startswith(nv.SECTION_PREFIX) and path not in nv.UTILITY_PATHS:       # file downloads: no JSON model
             ref = item["get"]["responses"]["200"]["content"]["application/json"]["schema"].get("$ref", "")
             out[path] = ref.rsplit("/", 1)[-1]
     return out
@@ -60,7 +60,7 @@ def _payload_problems(payloads: dict, openapi: dict) -> list[str]:
 # --- C1 completeness ------------------------------------------------------------------------------------------------
 
 def test_every_section_path_has_a_seeded_request(openapi):
-    paths = {p for p in openapi["paths"] if p.startswith(nv.SECTION_PREFIX)}
+    paths = {p for p in openapi["paths"] if p.startswith(nv.SECTION_PREFIX) and p not in nv.UTILITY_PATHS}
     seeded = {p for p, _ in nv.SEEDED_REQUESTS}
     assert paths and sorted(paths - seeded) == []
     assert sorted(seeded - paths) == []
