@@ -451,3 +451,9 @@ Step 5 r3; Step 7 (`3f1d744`, paths and schema only); roadmap §1.3, §1.5, §6.
 Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) section 12. `rules.py` rejects a
 rule set whose `mu_source = step6_report` references a report of kind `xs_factor` (code `xs-factor-not-executable`);
 test AC-MF-29. Execution scope stays D-42 (BTC, ETH, long-only); a live factor needs a new owner decision.
+
+## Note: Step 12 (18-12-26)
+
+`step-12-portfolio-trade-tracking-spec.md` (draft r1) slice 12C reuses `GET /api/system/exec` and
+`POST /api/system/exec/kill` unchanged for a kill-request dialog on `/portfolio`, and asks that the import boundary list
+the pure module `api/analytics/portfolio/nav_units.py` if Step 11 reuses it `[STEP-9 SYNC]`.
