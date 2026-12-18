@@ -107,9 +107,7 @@ REPO_COINS = {"bitcoin/bitcoin": "bitcoin", "ethereum/go-ethereum": "ethereum", 
               "OffchainLabs/nitro": "arbitrum", "MystenLabs/sui": "sui", "near/nearcore": "near",
               "ava-labs/avalanchego": "avalanche-2", "IntersectMBO/cardano-node": "cardano",
               "paritytech/polkadot-sdk": "polkadot", "smartcontractkit/chainlink": "chainlink"}
-SPACE_COINS = {"aave.eth": "aave", "uniswapgovernance.eth": "uniswap", "arbitrumfoundation.eth": "arbitrum",
-               "ethenagovernance.eth": "ethena", "etherfi-dao.eth": "ether-fi", "morpho.eth": "morpho",
-               "bitdao.eth": "mantle"}
+SPACE_COINS = {"aave.eth": "aave", "uniswapgovernance.eth": "uniswap", "arbitrumfoundation.eth": "arbitrum"}
 
 
 def test_every_05b_repo_and_space_tags_its_coin_by_source_tag():

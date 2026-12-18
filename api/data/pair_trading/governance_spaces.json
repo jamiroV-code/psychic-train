@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-17",
+  "as_of": "2026-12-09",
   "status": "reviewed",
   "note": "Reviewed coin-to-Snapshot-space map (Phase 07, REF 11.2, CR-P07-3). The space set equals headlines_json.SPACES and the snapshot-governance source tags in headline_tag_rules.json (test-pinned). A coin with no verified row reads 'no governance source for this coin'.",
   "spaces": {
@@ -17,26 +17,6 @@
       {"space_id": "arbitrumfoundation.eth", "status": "verified",
        "evidence": {"method": "owner-check", "ref": "owner Q-B4 + Q8 2026-12-09", "checked_at": "2026-12-09"},
        "valid_from": null, "valid_to": null, "note": ""}
-    ],
-    "ethena": [
-      {"space_id": "ethenagovernance.eth", "status": "verified",
-       "evidence": {"method": "project-docs", "ref": "https://docs.ethena.fi/protocol-overview/governance", "checked_at": "2026-12-17"},
-       "valid_from": null, "valid_to": null, "note": "Space linked from the project's page; owner approved 2026-12-17 (data tracks T-2)."}
-    ],
-    "ether-fi": [
-      {"space_id": "etherfi-dao.eth", "status": "verified",
-       "evidence": {"method": "governance-forum", "ref": "https://governance.ether.fi/t/ether-fi-governance-official-resources/2140", "checked_at": "2026-12-17"},
-       "valid_from": null, "valid_to": null, "note": "Space linked from the project's page; owner approved 2026-12-17 (data tracks T-2)."}
-    ],
-    "morpho": [
-      {"space_id": "morpho.eth", "status": "verified",
-       "evidence": {"method": "project-docs", "ref": "https://docs.morpho.org/learn/governance/morpho-token/", "checked_at": "2026-12-17"},
-       "valid_from": null, "valid_to": null, "note": "Space linked from the project's page; owner approved 2026-12-17 (data tracks T-2)."}
-    ],
-    "mantle": [
-      {"space_id": "bitdao.eth", "status": "verified",
-       "evidence": {"method": "project-site", "ref": "https://www.mantle.xyz/", "checked_at": "2026-12-17"},
-       "valid_from": null, "valid_to": null, "note": "Space linked from the project's page; owner approved 2026-12-17 (data tracks T-2)."}
     ]
   }
 }

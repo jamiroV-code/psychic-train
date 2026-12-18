@@ -20,7 +20,6 @@ from datetime import datetime, timezone
 import httpx
 
 from api.data.pair_trading import announcements_bybit as ab
-from api.data.pair_trading import budget, headline_store
 from api.data.pair_trading import headlines_feeds as hf
 from api.data.pair_trading import headlines_xml as hx
 
@@ -29,15 +28,10 @@ FORMAT = hx.FORMAT
 GDELT_QUERY = ('(bitcoin OR ethereum OR crypto OR cryptocurrency OR stablecoin OR "crypto exchange") '
                "sourcelang:english")                                     # Q-B5
 RATE_LIMIT_TEXT = b"please limit requests"                              # GDELT's throttle notice, sent on HTTP 200
-# Owner final list 2026-12-09 (Q-B4); ethena, ether-fi, morpho, mantle approved 2026-12-17 (data tracks T-2).
-SPACES = ("aave.eth", "uniswapgovernance.eth", "arbitrumfoundation.eth",
-          "ethenagovernance.eth", "etherfi-dao.eth", "morpho.eth", "bitdao.eth")
+SPACES = ("aave.eth", "uniswapgovernance.eth", "arbitrumfoundation.eth")   # owner final list 2026-12-09 (Q-B4)
 CIKS: tuple[str, ...] = ()                                               # Q-B10: none named yet
-# One request per space and run (data tracks T-2, D-T-4): the 50 newest proposals of that space, so a busy space never
-# pushes another space's proposals out of a shared page.
-SNAPSHOT_QUERY = ("query($space: String) { proposals(first: 50, where: {space: $space}, orderBy: \"created\", "
+SNAPSHOT_QUERY = ("query($spaces: [String]) { proposals(first: 50, where: {space_in: $spaces}, orderBy: \"created\", "
                   "orderDirection: desc) { id title space { id } created start end state link } }")
-SNAPSHOT_ID = "snapshot-governance"
 
 
 @dataclass(frozen=True)
@@ -157,63 +151,12 @@ def _request(source_id: str) -> tuple[str, dict, dict | None]:
     if source_id == "github-advisories":
         q = httpx.QueryParams({"type": "reviewed", "sort": "published", "direction": "desc", "per_page": "50"})
         return f"{src.url}?{q}", {"Accept": "application/vnd.github+json"}, None
+    if source_id == "snapshot-governance":
+        return src.url, {"Accept": "application/json"}, {"query": SNAPSHOT_QUERY, "variables": {"spaces": list(SPACES)}}
     raise KeyError(source_id)
 
 
-def snapshot_burst(count: int | None = None) -> int:
-    """Spaces one run reads (the per-run burst rule, note per-run-burst-vs-share 09-12-26): every space while they
-    fit the host's main-window share minus one slot of headroom, else `share - 1` (at least 1) in rotation from a
-    persisted cursor. One run then never waits past the acquire timeout, and a full rotation over all spaces takes
-    ceil(spaces / burst) runs. `count`: the number of spaces (default `SPACES`)."""
-    count = len(SPACES) if count is None else count
-    row = budget.load_shares().get(SOURCES[SNAPSHOT_ID].host)
-    cap = max(1, row.windows[0].share - 1) if row else count
-    return min(count, cap)
-
-
-def fetch_snapshot(ctx, spaces: tuple[str, ...], *,
-                   client_factory: Callable[[], httpx.Client] | None = None) -> hf.FeedResult:
-    """`spaces` in order from the cursor; a halt, rate limit or budget refusal stops the rest and the next run
-    resumes at that space. Records of spaces read before a failure are kept, as for the rotating feeds. The cursor
-    is written only when the spaces do not all fit one run."""
-    src, total, n = SOURCES[SNAPSHOT_ID], len(spaces), snapshot_burst(len(spaces))
-    start = headline_store.read_cursor(SNAPSHOT_ID) % total if n < total else 0
-    out = hf.FeedResult(True, "", 0)
-    done = 0
-    for i in ((start + k) % total for k in range(n)):
-        got = hf.gated_fetch(ctx, SNAPSHOT_ID, src.host, src.url, method=src.method,
-                             headers={"Accept": "application/json"},
-                             json_body={"query": SNAPSHOT_QUERY, "variables": {"space": spaces[i]}},
-                             client_factory=client_factory)
-        out.requests += got.requests
-        out.status = got.status
-        if not got.ok:
-            out.ok, out.reason, out.cause = False, out.reason or got.reason, out.cause or got.cause
-            out.format_failed = out.format_failed or bool(got.cause)
-            out.retry_after_s = hf._retry_after(got.headers)
-            if got.reason in hf.STOP_REASONS:
-                break
-            done += 1
-            continue
-        done += 1
-        try:
-            records = _snapshot(json.loads(got.body or b"", strict=False))
-        except ValueError:
-            records = None
-        if records is None:
-            log.warning("headlines: %s body rejected (%s)", SNAPSHOT_ID, FORMAT)
-            out.ok, out.reason, out.format_failed, out.cause = False, out.reason or hf.REJECTED, True, FORMAT
-            continue
-        out.records += records
-    cursor = (start + done) % total if n < total else 0
-    if cursor != start:
-        headline_store.write_validators(SNAPSHOT_ID, {}, cursor)
-    return out
-
-
 def fetch(ctx, source_id: str, *, client_factory: Callable[[], httpx.Client] | None = None) -> hf.FeedResult:
-    if source_id == SNAPSHOT_ID:
-        return fetch_snapshot(ctx, SPACES, client_factory=client_factory)
     src = SOURCES[source_id]
     url, headers, body = _request(source_id)
     got = hf.gated_fetch(ctx, source_id, src.host, url, method=src.method, headers=headers, json_body=body,
@@ -238,5 +181,4 @@ def fetch(ctx, source_id: str, *, client_factory: Callable[[], httpx.Client] | N
     return hf.FeedResult(True, "", got.requests, records, status=got.status)
 
 
-__all__ = ["CIKS", "SHAPES", "SNAPSHOT_ID", "SOURCES", "SPACES", "JsonSource", "fetch", "fetch_snapshot",
-           "snapshot_burst"]
+__all__ = ["CIKS", "SHAPES", "SOURCES", "SPACES", "JsonSource", "fetch"]

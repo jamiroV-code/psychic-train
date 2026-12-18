@@ -434,11 +434,7 @@
    "ordinary_word_ticker": false,
    "ordinary_word_name": false,
    "supporting_phrases": [],
-   "source_tags": {
-    "snapshot-governance": [
-     "ethenagovernance.eth"
-    ]
-   }
+   "source_tags": {}
   },
   {
    "coin_id": "ondo-finance",
@@ -532,11 +528,7 @@
    "ordinary_word_ticker": false,
    "ordinary_word_name": false,
    "supporting_phrases": [],
-   "source_tags": {
-    "snapshot-governance": [
-     "morpho.eth"
-    ]
-   }
+   "source_tags": {}
   },
   {
    "coin_id": "mantle",
@@ -549,11 +541,7 @@
    "supporting_phrases": [
     "Mantle Network"
    ],
-   "source_tags": {
-    "snapshot-governance": [
-     "bitdao.eth"
-    ]
-   }
+   "source_tags": {}
   },
   {
    "coin_id": "sky",
@@ -915,11 +903,7 @@
    "ordinary_word_ticker": false,
    "ordinary_word_name": false,
    "supporting_phrases": [],
-   "source_tags": {
-    "snapshot-governance": [
-     "etherfi-dao.eth"
-    ]
-   }
+   "source_tags": {}
   },
   {
    "coin_id": "pyth-network",

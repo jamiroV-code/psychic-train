@@ -50,8 +50,8 @@ PROBE_05B = ("sec-press", "sec-filings", "fed-press", "fed-speeches", "cftc-pres
 
 
 def run_05b(ctx, *, client_factory: Callable | None = None) -> list[dict]:
-    """One request per 05b source (first url only: SEC 8-K Atom, first GitHub repo, first Snapshot space); no
-    validators, cursor or items are written. The SEC/BLS/CFTC User-Agent value is never part of a row."""
+    """One request per 05b source (first url only: SEC 8-K Atom, first GitHub repo); no validators or items are
+    written. The SEC/BLS/CFTC User-Agent value is never part of a row."""
     from api.data.pair_trading import headlines_feeds as hf
     from api.data.pair_trading import headlines_json as hj
     from api.data.pair_trading import headlines_xml as hx
@@ -59,8 +59,7 @@ def run_05b(ctx, *, client_factory: Callable | None = None) -> list[dict]:
     out = []
     for sid in PROBE_05B:
         if sid in hj.SOURCES:
-            r = (hj.fetch_snapshot(ctx, hj.SPACES[:1], client_factory=client_factory) if sid == hj.SNAPSHOT_ID
-                 else hj.fetch(ctx, sid, client_factory=client_factory))
+            r = hj.fetch(ctx, sid, client_factory=client_factory)
             out.append({"source": sid, "status": r.status, "requests": r.requests, "reason": r.reason,
                         "cause": r.cause, "format_ok": r.ok, "records": len(r.records)})
             continue
