@@ -44,11 +44,11 @@
   ],
   "onchain_checks": [],
   "review": {
-    "status": "proposed",
+    "status": "approved",
     "batch": "B03",
-    "approved_on": null,
-    "approved_by": null,
-    "content_sha256": null,
-    "record_ref": null
+    "approved_on": "2026-12-18",
+    "approved_by": "owner",
+    "content_sha256": "f496a7e09f631aaac9e3e4e80b77971caebf9a691d5c7cb51f3c6f5d13ec9405",
+    "record_ref": "data-tracks_REPORT_17-12-26.md, owner cards 18-12-26"
   }
 }
