@@ -97,7 +97,8 @@ describe("Timeline view", () => {
     expect(head.slice(0, 2).map((r) => r.dataset.pinned)).toEqual(["long", "short"]);
     const supply = within(screen.getByTestId("pt-tl-lane-supply")).getAllByTestId(/^pt-tl-row-[a-z]+:/);
     expect(supply.map((r) => r.dataset.label)).toEqual(["PEPE", "SHIB", "AAVE", "SUI"]);
-    expect(calls.timeline[0]).toEqual({ long: "PEPE", short: "SHIB", narr: [], asof: null, scope: "all", news: "legs" });
+    expect(calls.timeline[0]).toEqual({ long: "PEPE", short: "SHIB", narr: [], asof: null, scope: "all", news: "legs",
+                                        span_h: 48 });
   });
 
   it("news for all coins: sent as news=all and kept in tl_news; news without legs says why (TT-41)", async () => {
@@ -345,10 +346,11 @@ describe("Timeline view", () => {
     const rows = () => screen.getAllByTestId(/^pt-tl-ledger-row-/).map((r) => r.dataset.id);
     expect(screen.getByTestId("pt-tl-ledger-sort-date").closest("th")).toHaveAttribute("aria-sort", "ascending");
     fireEvent.click(screen.getByTestId("pt-tl-ledger-sort-coin"));
-    await waitFor(() => expect(calls.ledger.at(-1)!.opts).toEqual({ sort: "coin", dir: "asc", facets: [] }));
+    const fp = { align_by: "effective_at", orient: "long_minus_short" };               // Slice 6 defaults, always sent
+    await waitFor(() => expect(calls.ledger.at(-1)!.opts).toEqual({ sort: "coin", dir: "asc", facets: [], ...fp }));
     expect(rows()).toEqual(v2.stubs.id);                                          // as served, no client sort
     fireEvent.click(screen.getByTestId("pt-tl-ledger-sort-coin"));
-    await waitFor(() => expect(calls.ledger.at(-1)!.opts).toEqual({ sort: "coin", dir: "desc", facets: [] }));
+    await waitFor(() => expect(calls.ledger.at(-1)!.opts).toEqual({ sort: "coin", dir: "desc", facets: [], ...fp }));
     await waitFor(() => expect(rows()).toEqual([...v2.stubs.id].reverse()));
     expect(screen.getByTestId("pt-tl-ledger-sort-coin").closest("th")).toHaveAttribute("aria-sort", "descending");
     fireEvent.click(screen.getByTestId("pt-tl-ledger-facet-kind-listing"));

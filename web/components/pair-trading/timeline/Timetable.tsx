@@ -28,7 +28,7 @@ import { lastAt, valueAt, type MergedChannel } from "@/components/pair-trading/t
 import { BAR_MS } from "@/components/pair-trading/timeline/tiers";
 import { useGesturePipeline } from "@/components/pair-trading/timeline/useGesturePipeline";
 import {
-  STUB_FLAG, type CoverageNote, type EmissionSegment, type PlannedLine, type TimelineTier,
+  STUB_FLAG, type CoverageNote, type EmissionSegment, type PlannedLine, type TimelineSpan, type TimelineTier,
 } from "@/lib/types/pair-trading/timeline";
 import type { ChartHealth } from "@/lib/types/screener";
 
@@ -82,6 +82,9 @@ export interface TimetableProps {
   emission?: readonly EmissionSegment[];
   /** `planned` as served (TT-45): at most 8 scheduled lines in view, then "+N scheduled". */
   planned?: readonly PlannedLine[];
+  /** Slice 6 (frozen 5.5): multi-family spans, drawn as a neutral bracket on the coin's first row; `spanH` their H. */
+  spans?: readonly TimelineSpan[];
+  spanH?: number;
   /** A vote's published state word (`detail.source_state`) once its detail is loaded: shown in its label (frozen 3.6). */
   stateOf?: (id: string) => string | null;
 }
@@ -378,7 +381,7 @@ function Mark({ m, selectedId, active, onOpen, onKey, register, onInside }: {
 export function Timetable({
   lanes, window: win, range, width, today, selectedId, onOpen, context = null, compact = false,
   labelWidth = compact ? 112 : 168, interactive = false, reduced = false, tier = "1d", onWindow, onAnchor, onReset, onLeave,
-  retainedFrom = null, emission = [], planned = [], stateOf,
+  retainedFrom = null, emission = [], planned = [], stateOf, spans = [], spanH = 48,
 }: TimetableProps) {
   timetableProbe.renders++;
   const pxPerMs = width / (win.to - win.from);
@@ -395,6 +398,24 @@ export function Timetable({
     const inView = planned.map((p) => ({ ...p, ms: Date.parse(p.at) })).filter((p) => p.ms >= win.from && p.ms <= win.to);
     return { shown: inView.slice(0, SCHEDULED_MAX), more: Math.max(0, inView.length - SCHEDULED_MAX) };
   }, [planned, win.from, win.to]);
+  // Multi-family spans (frozen 5.5): one bracket per span on the first visible row of its coin (or of the market band);
+  // the family count is the only number, no colour by value.
+  const brackets = useMemo(() => {
+    const firstTop = new Map<string, number>();
+    for (const lg of geo.lanes) {
+      for (const r of lg.rows) {
+        const rowId = r.row.key.slice(r.row.key.indexOf(":") + 1);
+        const id = rowId.startsWith("market-wide:") ? "market-wide" : rowId;
+        if (!firstTop.has(id)) firstTop.set(id, r.top);
+      }
+    }
+    return spans.flatMap((s) => {
+      const top = firstTop.get(s.row_id);
+      const a = Date.parse(s.start);
+      const b = Date.parse(s.end);
+      return top === undefined || b < win.from || a > win.to ? [] : [{ s, top, a, b }];
+    });
+  }, [spans, geo, win.from, win.to]);
   const hatchId = `pt-tl-hatch-${useId().replace(/:/g, "")}`;
   const retained = retainedFrom !== null && retainedFrom > range.from ? Math.min(retainedFrom, range.to) : null;
 
@@ -744,6 +765,18 @@ export function Timetable({
                 <line key={p.id} className={`pt-tl-scheduled pt-tl-scheduled--${p.side}`} data-testid={`pt-tl-scheduled-${p.id}`}
                       x1={sx(p.ms)} x2={sx(p.ms)} y1={AXIS_H} y2={geo.height} />
               ))}
+              {brackets.map(({ s, top, a, b }) => {
+                const x1 = sx(a) - 4;
+                const x2 = Math.max(sx(b) + 4, x1 + 8);
+                return (
+                  <g key={`${s.row_id}-${s.start}`} className="pt-tl-span" data-testid={`pt-tl-span-${s.row_id}`}>
+                    <path d={`M${x1},${top + 7}V${top + 2}H${x2}V${top + 7}`} />
+                    <text x={x1} y={top + 1} className="pt-tl-span__label">
+                      {s.families.length} families within {spanH} h
+                    </text>
+                  </g>
+                );
+              })}
             </g>
           </svg>
           {today >= win.from && today <= win.to && <span className="pt-tl-today-label" style={{ left: sx(today) + 4 }}>today</span>}
