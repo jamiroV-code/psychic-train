@@ -736,16 +736,6 @@ export function TimelineSection({
           </div>
           <TimelineExportMenu query={query} tf={tier} alignBy={settingsUrl.align} orient={settingsUrl.orient}
                               hedge={settings.hedge} zFit={settings.zFit} anchor={settings.anchor} preset={settingsUrl.studyH} />
-          <p className="pt-meta" data-testid="pt-tl-permalink">
-            <button type="button" data-testid="pt-tl-permalink-copy" onClick={() => {
-              const link = permalink(window.location.href, new Date());
-              void navigator.clipboard?.writeText(link);
-              setCopied(link);
-            }}>Copy permalink</button>
-            {copied && <> Copied: <span data-testid="pt-tl-permalink-link">{copied}</span></>}
-            {" "}· index as of {data.index_as_of}. Events and unlock revisions replay exactly as known; a bar corrected
-            later shows its current value. For a bit-for-bit record, export the view and keep its hash.
-          </p>
           <TimelineContextControls settings={settings} hasLegs={hasLegs} anchorShown={anchorShown} onChange={change} />
           <ul className="pt-tl-legend" aria-label="How to read the marks">
             <li><span className="pt-tl-key pt-tl-key--diamond" aria-hidden="true" />unlock (size on a fixed scale, {data.draw_scale_limits.lower_pct}% to {data.draw_scale_limits.upper_pct}% of circulating supply)</li>
@@ -764,11 +754,9 @@ export function TimelineSection({
             <li><span className="pt-tl-key pt-tl-key--gap" aria-hidden="true" />not covered (named, never 0)</li>
             <li>each L1 and L1b point is the close of its bar</li>
           </ul>
-          <JournalTray journal={journal} viewUrl={typeof window !== "undefined" ? window.location.href : ""} asof={asof}
-                       indexAsOf={data.index_as_of} />
           {settingsUrl.mode === "study" && !studyShown && (
             <div className="pt-meta" data-testid="pt-tl-study-prereg">
-              Pre-registration is on: write the open entry's question first.{" "}
+              Pre-registration is on: write the open entry's question first (Research journal, below the ledger).{" "}
               <button type="button" data-testid="pt-tl-study-skip" onClick={() => setSkippedPrereg(true)}>
                 View without pre-registering
               </button>
@@ -811,6 +799,19 @@ export function TimelineSection({
                                    values: ledger.sort_values ?? null,
                                  },
                                } : undefined} />
+          {/* Below the ledger: the plot keeps its place at the top of the page (the lanes mount rows by viewport). */}
+          <p className="pt-meta" data-testid="pt-tl-permalink">
+            <button type="button" data-testid="pt-tl-permalink-copy" onClick={() => {
+              const link = permalink(window.location.href, new Date());
+              void navigator.clipboard?.writeText(link);
+              setCopied(link);
+            }}>Copy permalink</button>
+            {copied && <> Copied: <span data-testid="pt-tl-permalink-link">{copied}</span></>}
+            {" "}· index as of {data.index_as_of}. Events and unlock revisions replay exactly as known; a bar corrected
+            later shows its current value. For a bit-for-bit record, export the view and keep its hash.
+          </p>
+          <JournalTray journal={journal} viewUrl={typeof window !== "undefined" ? window.location.href : ""} asof={asof}
+                       indexAsOf={data.index_as_of} />
         </>
       )}
       <p role="status" aria-live="polite" className="visually-hidden" data-testid="pt-tl-status">{status}</p>
