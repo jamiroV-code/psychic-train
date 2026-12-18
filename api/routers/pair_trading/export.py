@@ -9,7 +9,7 @@ download, not a page (listed in `UTILITY_ROUTERS`); built in memory, never store
 | pairs | pairs |
 | co-movement | matrix (long form: a, b, r, low, high, bars) |
 | pair | context |
-| timeline | as `/timeline/export` (the same builder and bytes) |
+| timeline | as `/timeline/export` (the same builder and bytes) for the settings the timeline's export menu sends |
 
 The tables are the served response of the view's own route, flattened (`a.b` columns, lists as JSON text): the
 export adds no number of its own.
@@ -26,6 +26,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
 from api.analytics.pair_trading import timeline_export as tx
+from api.models.pair_trading.timeline import AlignBy, Orient, StudyPreset
 from api.routers.pair_trading import pair as pair_router
 from api.routers.pair_trading import screen as screen_router
 from api.routers.pair_trading import timeline as timeline_router
@@ -102,6 +103,11 @@ async def section_export(view: Literal["screen", "pairs", "co-movement", "pair",
                          asof: str | None = Query(None, max_length=40),
                          start: str | None = Query(None, max_length=10),
                          end: str | None = Query(None, max_length=10),
+                         scope: Literal["all", "legs", "long", "short"] = Query("all"),
+                         news: Literal["legs", "all"] = Query("legs"),
+                         align_by: AlignBy = Query("effective_at"),
+                         orient: Orient = Query("long_minus_short"),
+                         preset: StudyPreset = Query("7d_14d"),
                          hash_only: bool = Query(False)) -> Response:
     """One section view's tables as a zip (UI 8.6); `view=timeline` returns the `/timeline/export` bytes. With
     `hash_only` the answer is `{view, content_sha256}` as JSON: a journal's "Check again" (UI 8.5) compares it with
@@ -110,11 +116,14 @@ async def section_export(view: Literal["screen", "pairs", "co-movement", "pair",
              "mode": mode, "narr": narr, "window": window, "cm": cm, "order": order, "diff": diff, "z_l": z_l,
              "hedge": hedge, "z_fit": z_fit, "asof": asof}
     if view == "timeline":
+        # The settings the timeline's export menu sends; a value the timeline export does not know is refused.
+        if tf not in (None, "1h", "4h", "1d") or hedge not in ("unit", "ols") or z_fit not in ("same", "prior"):
+            raise HTTPException(status_code=422, detail="view=timeline takes tf 1h, 4h or 1d, hedge unit or ols, "
+                                                        "z_fit same or prior")
         resp = await timeline_router.timeline_export_route(
-            format=format, start=start, end=end, long=long, short=short, narr=narr, kinds=None, scope="all",
-            asof=asof, facets=None, news="legs", tf=tf if tf in ("1h", "4h", "1d") else "1d", anchor=anchor,
-            align_by="effective_at", orient="long_minus_short", hedge="ols" if hedge == "ols" else "unit",
-            z_fit="prior" if z_fit == "prior" else "same", preset="7d_14d")
+            format=format, start=start, end=end, long=long, short=short, narr=narr, kinds=None, scope=scope,
+            asof=asof, facets=None, news=news, tf=tf or "1d", anchor=anchor, align_by=align_by, orient=orient,
+            hedge=hedge, z_fit=z_fit, preset=preset)
         return _hash_answer(view, resp.headers["X-Content-SHA256"]) if hash_only else resp
 
     def served():

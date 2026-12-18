@@ -2,6 +2,7 @@
 // to the minute of copying, so it shows the view as it was known then; a link that already names `tl_asof` is kept.
 // "Check again" asks the server for the export's `content_sha256` (computed and hashed in Python) and compares it with
 // the hash the journal entry recorded.
+import { plainTier } from "@/components/pair-trading/timeline/tiers";
 import { getJson } from "@/lib/api/pair-trading/client";
 
 /** The view's URL with `tl_asof` pinned (UTC minute) when the view is live. */
@@ -11,14 +12,21 @@ export function permalink(href: string, now: Date): string {
   return u.toString();
 }
 
-/** The export request of a timeline view's URL: its legs, range and `tl_asof` (the section export's `view=timeline`). */
+/** The export request of a timeline view's URL (the section export's `view=timeline`): the settings its export menu
+ *  sends (legs, narratives, range, `tl_asof`, scope, news, alignment, orientation, study preset, hedge, fit timing,
+ *  anchor) and the tier of the window a reopened link shows. */
 export function exportParamsFrom(href: string): URLSearchParams {
   const u = new URL(href);
   const out = new URLSearchParams({ view: "timeline", format: "csv", hash_only: "true" });
-  for (const [from, to] of [["long", "long"], ["short", "short"], ["tl_asof", "asof"], ["tl_from", "start"], ["tl_to", "end"]]) {
+  for (const [from, to] of [["long", "long"], ["short", "short"], ["tl_asof", "asof"], ["tl_from", "start"], ["tl_to", "end"],
+                            ["narr", "narr"], ["tl_scope", "scope"], ["tl_news", "news"], ["tl_align", "align_by"],
+                            ["tl_orient", "orient"], ["tl_study_h", "preset"], ["tl_hedge", "hedge"], ["tl_z_fit", "z_fit"],
+                            ["tl_anchor", "anchor"]]) {
     const v = u.searchParams.get(from);
     if (v) out.set(to, v);
   }
+  const from = Date.parse(u.searchParams.get("tl_from") ?? ""), to = Date.parse(u.searchParams.get("tl_to") ?? "");
+  if (Number.isFinite(from) && Number.isFinite(to) && to > from) out.set("tf", plainTier(to - from));
   return out;
 }
 

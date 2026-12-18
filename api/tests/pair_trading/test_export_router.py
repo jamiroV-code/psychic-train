@@ -62,6 +62,24 @@ def test_the_timeline_view_returns_the_timeline_export_bytes(api):
     assert _open(a.content)[2] == _open(b.content)[2]
 
 
+def test_the_timeline_view_follows_the_view_settings(api):
+    params = {"format": "csv", **VIEWS["timeline"], "long": "SHIB", "short": "PEPE", "align_by": "known_at",
+              "orient": "event_leg_minus_other",
+              "scope": "legs", "news": "all", "preset": "24h_72h", "tf": "4h", "hedge": "ols", "z_fit": "prior"}
+    a = client.get(URL, params={"view": "timeline", "hash_only": "true", **params})
+    b = client.get("/api/pair-trading/timeline/export", params=params)
+    assert a.status_code == b.status_code == 200, (a.text[:300], b.text[:300])
+    assert a.json()["content_sha256"] == b.headers["X-Content-SHA256"]
+    plain = client.get(URL, params={"view": "timeline", "hash_only": "true", "format": "csv", **VIEWS["timeline"],
+                                     "long": "SHIB", "short": "PEPE"})
+    assert plain.json()["content_sha256"] != a.json()["content_sha256"]
+
+
+@pytest.mark.parametrize("bad", [{"tf": "2h"}, {"hedge": "x"}, {"z_fit": "later"}, {"align_by": "x"}])
+def test_the_timeline_view_refuses_unknown_settings(api, bad):
+    assert client.get(URL, params={"view": "timeline", **VIEWS["timeline"], **bad}).status_code == 422
+
+
 @pytest.mark.parametrize("params", [{"view": "pairs"}, {"view": "pair", "long": "SHIB"}, {"view": "nope"},
                                     {"view": "screen", "format": "xlsx"}])
 def test_missing_or_bad_parameters_are_422(api, params):
