@@ -101,9 +101,11 @@ export function JournalTray({ journal, viewUrl, asof, indexAsOf, hashOf = dataHa
 }) {
   const [importNote, setImportNote] = useState<string | null>(null);
   const [check, setCheck] = useState<string | null>(null);
+  // Record and Check again pin a live view to the same minute (the entry's creation), so an unchanged view gives the
+  // same hash whenever either is pressed; a view that names its own `tl_asof` keeps it.
   const record = async () => {
     if (!journal.open) return;
-    const link = permalink(journal.open.view_url || viewUrl, new Date());
+    const link = permalink(journal.open.view_url || viewUrl, new Date(journal.open.created_at));
     journal.edit({ content_sha256: await hashOf(link) });
     setCheck("data hash recorded");
   };

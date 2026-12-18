@@ -133,6 +133,10 @@ describe("permalinks and Check again (UI-39)", () => {
     expect(permalink("https://x.test/p?tl_asof=2026-11-01T00:00:00Z", now)).toBe("https://x.test/p?tl_asof=2026-11-01T00:00:00Z");
     expect(exportParamsFrom("https://x.test/t?long=A&short=B&tl_asof=Z&tl_from=2026-11-01").toString())
       .toBe("view=timeline&format=csv&hash_only=true&long=A&short=B&asof=Z&start=2026-11-01");
+    const full = exportParamsFrom("https://x.test/t?long=A&short=B&tl_from=2026-11-01&tl_to=2026-11-06&tl_align=known_at"
+                                  + "&tl_orient=event_leg_minus_other&tl_scope=legs&tl_news=all&tl_study_h=24h_72h&tl_hedge=ols&tl_z_fit=prior");
+    expect(Object.fromEntries(full)).toMatchObject({ align_by: "known_at", orient: "event_leg_minus_other", scope: "legs",
+                                                     news: "all", preset: "24h_72h", hedge: "ols", z_fit: "prior", tf: "1h" });
   });
 
   it("reports same data for an unchanged hash and data changed since the recording day otherwise", async () => {
@@ -155,6 +159,31 @@ describe("permalinks and Check again (UI-39)", () => {
     const day = result.current.open!.created_at.slice(0, 10);
     await waitFor(() => expect(screen.getByTestId("pt-journal-check-result").textContent).toBe(`data changed since ${day}`));
     expect(String(hashOf.mock.calls[0][0])).toContain("tl_asof=");
+  });
+
+  it("records and checks the same pinned minute when they happen later than the entry", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-18T09:00:10Z"));
+      const s = fakeStore();
+      const { result } = renderHook(() => useJournal(s));
+      act(() => result.current.newEntry("https://x.test/pair-trading/timeline?long=A&short=B", null, null));
+      const hashOf = vi.fn((_href: string) => Promise.resolve("h1"));
+      vi.setSystemTime(new Date("2026-12-18T09:47:31Z"));                // recorded 47 minutes later
+      const first = render(<JournalTray journal={result.current} viewUrl="https://x.test/t" asof={null} indexAsOf={null}
+                                        hashOf={hashOf} />);
+      fireEvent.click(screen.getByTestId("pt-journal-record"));
+      await waitFor(() => expect(result.current.open?.content_sha256).toBe("h1"));
+      first.unmount();
+      vi.setSystemTime(new Date("2026-12-20T16:05:00Z"));                // checked two days later
+      render(<JournalTray journal={result.current} viewUrl="https://x.test/t" asof={null} indexAsOf={null} hashOf={hashOf} />);
+      fireEvent.click(screen.getByTestId("pt-journal-check"));
+      await waitFor(() => expect(screen.getByTestId("pt-journal-check-result").textContent).toBe("same data"));
+      const pins = hashOf.mock.calls.map(([href]) => new URL(String(href)).searchParams.get("tl_asof"));
+      expect(pins).toEqual(["2026-12-18T09:00:00Z", "2026-12-18T09:00:00Z"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
