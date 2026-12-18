@@ -756,3 +756,46 @@ class MindshareV2Response(BaseModel):
     narratives: list[MindshareV2NarrativeRow] = []
     series: list[MindshareV2Day] = []
     chart_health: ChartHealth | None = None
+
+
+class CalibrationWeightRow(BaseModel):
+    """Per-source weight comparison row in a calibration read-out (D5-9, AC-15)."""
+    source: str
+    current_weight: float
+    suggested_weight: float
+    change_points: float
+
+
+class CalibrationHorizonRow(BaseModel):
+    """Per-horizon calibration gate and weight summary (D5-9, AC-15)."""
+    horizon: int
+    status: Literal["suggestion", "diagnostics-only", "rejected", "error"]
+    clean_days: int
+    t_eff: float
+    m_trials: int
+    best_cell: str = ""
+    mean_ic: float | None = None
+    nw_se: float | None = None
+    t_stat: float | None = None
+    p_value: float | None = None
+    bootstrap_lo: float | None = None
+    bootstrap_hi: float | None = None
+    dsr: float | None = None
+    bh_q: float | None = None
+    pbo: float | None = None
+    gates: dict[str, bool] = {}
+    weights: list[CalibrationWeightRow] = []
+
+
+class CalibrationReportResponse(BaseModel):
+    """GET /api/attention/discovery/calibration latest read-out (D5-9, AC-15)."""
+    run_id: str | None = None
+    run_date: str | None = None
+    status: Literal["suggestion", "diagnostics-only", "rejected", "error", "no-data"]
+    canary_status: str | None = None
+    mixed_freeze_timing: bool = False
+    m_trials: int = 0
+    date_start: str | None = None
+    date_end: str | None = None
+    horizons: list[CalibrationHorizonRow] = []
+    chart_health: ChartHealth | None = None

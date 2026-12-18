@@ -7,10 +7,12 @@ from datetime import date, datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Query
 
 from api.analytics.attention import discovery_history, mindshare_v2, readiness, sources
+from api.analytics.attention.calibration import report as calibration_report
 from api.analytics.attention.discovery import build_discovery
+from api.analytics.chart_health import chart_health_for_status
 from api.data import cache
-from api.models.discovery import (DiscoveryCategoryHistory, DiscoveryCoinHistory, DiscoveryPrice,
-                                  DiscoveryPriceDay, DiscoveryReadinessResponse, DiscoveryResponse,
+from api.models.discovery import (CalibrationReportResponse, DiscoveryCategoryHistory, DiscoveryCoinHistory,
+                                  DiscoveryPrice, DiscoveryPriceDay, DiscoveryReadinessResponse, DiscoveryResponse,
                                   DiscoverySourcesResponse, MindshareV2Response, OnboardingResponse)
 
 WINDOWS = (7, 30, 90)
@@ -93,3 +95,38 @@ def get_discovery_readiness(window: int = Query(default=30)) -> DiscoveryReadine
 def get_discovery_mindshare(days: int = Query(default=30, ge=7, le=90)) -> MindshareV2Response:
     """Mindshare v2 over Discovery's 11 coin narratives (FR-22, AC-12, D3-8). Store and config only."""
     return mindshare_v2.build_mindshare_v2(utc_today(), days=days)
+
+
+@attention_discovery_router.get("/calibration", response_model=CalibrationReportResponse)
+def get_discovery_calibration() -> CalibrationReportResponse:
+    """Latest offline calibration read-out (D5-9, AC-15). Stored report only; never computes or applies weights."""
+    doc = calibration_report.latest_report()
+    if doc is None:
+        return CalibrationReportResponse(
+            status="no-data",
+            chart_health=chart_health_for_status(
+                "no-data",
+                source="attention_discovery_calibration",
+                reason="no-calibration-report",
+                dataset_id="attention_discovery",
+            ),
+        )
+    st = str(doc.get("status") or "diagnostics-only")
+    h_status = "ok" if st in ("suggestion", "diagnostics-only", "rejected") else "unavailable"
+    return CalibrationReportResponse(
+        run_id=doc.get("run_id"),
+        run_date=doc.get("run_date"),
+        status=st,  # type: ignore[arg-type]
+        canary_status=doc.get("canary_status"),
+        mixed_freeze_timing=bool(doc.get("mixed_freeze_timing", False)),
+        m_trials=int(doc.get("m_trials") or 0),
+        date_start=doc.get("date_start"),
+        date_end=doc.get("date_end"),
+        horizons=doc.get("horizons") or [],
+        chart_health=chart_health_for_status(
+            h_status,
+            source="attention_discovery_calibration",
+            as_of=doc.get("run_date"),
+            dataset_id="attention_discovery",
+        ),
+    )

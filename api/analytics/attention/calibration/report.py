@@ -143,12 +143,14 @@ def send_calibration_note(
     if sender is not None:
         sender(text)
         return {"sent": True, "action": "sent", "text": text}
-    cfg = telegram_notifier.load_telegram_config()
-    if cfg is None:
-        return {"sent": False, "action": "unconfigured", "text": text}
-    client = telegram_notifier.TelegramClient(cfg)
-    client.send_text(text)
-    return {"sent": True, "action": "sent", "text": text}
+    try:
+        notifier = telegram_notifier.TelegramNotifier(store=None)  # type: ignore[arg-type]
+        if not notifier.configured:
+            return {"sent": False, "action": "unconfigured", "text": text}
+        res = notifier.send_text(text)
+    except Exception as exc:
+        return {"sent": False, "action": "send_failed", "error": type(exc).__name__, "text": text}
+    return {"sent": bool(res.get("sent")), "action": "sent" if res.get("sent") else "send_failed", "text": text}
 
 
 def run_calibration(
