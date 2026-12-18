@@ -137,6 +137,8 @@ SEEDED_REQUESTS += (("/api/pair-trading/screen/pairs", {"set": "SHIB,PEPE,MNT", 
                     ("/api/pair-trading/screen/co-movement/matrix", {"cm": "4h-90d", "diff": "true",  # PT-UI-3
                                                                      "order": "cluster"}))
 SECTION_MODELS += (EventStudyResponse,)                                                             # Slice 6
+# Utility routes (Bundle D gates: exports are files, not walked): a zip download with no JSON response model.
+UTILITY_PATHS: tuple[str, ...] = ("/api/pair-trading/timeline/export",)                             # Slice 6
 SEEDED_REQUESTS += (("/api/pair-trading/timeline/study", {}),                                        # Slice 6
                     ("/api/pair-trading/timeline/study", {"long": "SHIB", "short": "PEPE", "preset": "24h_72h",
                                                           "orient": "event_leg_minus_other"}),

@@ -27,6 +27,7 @@ from fastapi.responses import Response
 from api.analytics.pair_trading import evidence as evidence_analytics
 from api.analytics.pair_trading import timeline as timeline_analytics
 from api.analytics.pair_trading import timeline_context, timeline_index, timeline_select, timeline_wire
+from api.analytics.pair_trading import timeline_export
 from api.analytics.pair_trading import timeline_study as timeline_study_analytics
 from api.analytics.pair_trading.anchors import AnchorError
 from api.data.pair_trading import universe as universe_data
@@ -256,6 +257,61 @@ async def timeline_study(start: str | None = Query(None, max_length=10), end: st
     except timeline_study_analytics.CohortTooLarge as exc:
         raise HTTPException(status_code=422, detail={"code": "cohort_too_large", "message": str(exc)}) from exc
     return Response(body, media_type=_JSON)
+
+
+@router.get("/timeline/export", response_class=Response)
+async def timeline_export_route(format: Literal["json", "csv", "parquet"] = Query("csv"),
+                                start: str | None = Query(None, max_length=10),
+                                end: str | None = Query(None, max_length=10),
+                                long: str | None = Query(None, pattern=SYMBOL_PATTERN),
+                                short: str | None = Query(None, pattern=SYMBOL_PATTERN),
+                                narr: str | None = Query(None, max_length=2000),
+                                kinds: str | None = Query(None, max_length=200),
+                                scope: Literal["all", "legs", "long", "short"] = Query("all"),
+                                asof: str | None = Query(None, max_length=40),
+                                facets: str | None = Query(None, max_length=2000),
+                                news: Literal["legs", "all"] = Query("legs"),
+                                tf: Literal["1h", "4h", "1d"] = Query("1d"),
+                                anchor: str | None = Query(None, max_length=40),
+                                align_by: AlignBy = Query("effective_at"),
+                                orient: Orient = Query("long_minus_short"),
+                                hedge: Literal["unit", "ols"] = Query("unit"),
+                                z_fit: Literal["same", "prior"] = Query("same"),
+                                preset: StudyPreset = Query("7d_14d")) -> Response:
+    """Research export (Slice 6, frozen 5.6): a zip of `bars`, `context`, `events`, `footprints` in the chosen
+    format plus `manifest.json`, for the same filters as the view. Built in memory, never stored; above 50 MB a 422
+    (`export_too_large`). Under `asof` nothing first seen or closed after it is written."""
+    wanted_facets = _facets(facets)
+    snap, status = await _snapshot()
+    now = _now()
+    p = _view(snap, now, start, end, long, short, narr, kinds, scope, asof, tf, None, news)
+    legs = (p.long, p.short) if p.long and p.short else None
+    symbols = (long, short) if legs else None
+    query = {"format": format, "start": p.start, "end": p.end, "long": long, "short": short, "narr": list(p.narr),
+             "kinds": list(p.kinds), "scope": scope, "asof": p.asof, "facets": facets, "news": news, "tf": tf,
+             "anchor": anchor, "align_by": align_by, "orient": orient, "hedge": hedge, "z_fit": z_fit,
+             "preset": preset}
+
+    def build() -> bytes:
+        sc = timeline_wire.scope_of(snap, p)
+        pos = timeline_select.select(snap, timeline_wire.query(snap, p, sc))
+        kept = timeline_select.facet_filter(snap, pos, wanted_facets) if wanted_facets else pos
+        tables = timeline_export.build(
+            snap, kept, legs=legs, symbols=symbols, tf_=tf, start=pd.Timestamp(p.start, tz="UTC"),
+            end=pd.Timestamp(p.end, tz="UTC") + pd.Timedelta(days=1),
+            asof=None if p.asof is None else pd.Timestamp(p.asof), align_by=align_by, orient=orient, hedge=hedge,
+            z_fit=z_fit, anchor=anchor, now=now, universe=snap.universe)
+        return timeline_export.package(tables, fmt=format, query=query,
+                                       generated_at=now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    try:
+        body = await anyio.to_thread.run_sync(build)
+    except timeline_export.ExportTooLarge as exc:
+        raise HTTPException(status_code=422, detail={"code": "export_too_large", "message": str(exc)}) from exc
+    except (AnchorError, timeline_context.ContextInputError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    name = f"pair-trading-timeline-{p.start}-{p.end}-{format}.zip"
+    return Response(body, media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @router.get("/timeline/context", response_model=ContextSeriesResponse)
