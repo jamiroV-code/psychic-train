@@ -892,12 +892,12 @@
 /* Slice 6 (frozen 5.4, 5.5): neutral ink only; no colour by value. */
 .pt-tl-span path {
   fill: none;
-  stroke: var(--text-secondary, currentColor);
+  stroke: var(--an-ink-2);
   stroke-width: 1;
 }
 .pt-tl-span__label {
   font-size: 10px;
-  fill: var(--text-secondary, currentColor);
+  fill: var(--an-ink-2);
 }
 .pt-tl-study__chart {
   width: 100%;
@@ -907,32 +907,32 @@
 }
 .pt-tl-study__paths path {
   fill: none;
-  stroke: var(--text-primary, currentColor);
+  stroke: var(--an-ink-1);
   stroke-opacity: 0.06;
   stroke-width: 1;
 }
 .pt-tl-study__band {
-  fill: var(--text-primary, currentColor);
+  fill: var(--an-ink-1);
   fill-opacity: 0.12;
   stroke: none;
 }
 .pt-tl-study__median {
   fill: none;
-  stroke: var(--text-primary, currentColor);
+  stroke: var(--an-ink-1);
   stroke-width: 1.5;
 }
 .pt-tl-study__t0,
 .pt-tl-study__cursor {
-  stroke: var(--text-secondary, currentColor);
+  stroke: var(--an-ink-2);
   stroke-width: 1;
 }
 .pt-tl-study__zero {
-  stroke: var(--border, currentColor);
+  stroke: var(--an-axis);
   stroke-dasharray: 2 3;
 }
 .pt-tl-study__tick {
   font-size: 10px;
-  fill: var(--text-secondary, currentColor);
+  fill: var(--an-ink-2);
 }
 .pt-tl-ledger__footprint {
   display: flex;
@@ -954,7 +954,7 @@
 }
 .pt-tl-study__band-edge {
   fill: none;
-  stroke: var(--text-secondary, currentColor);
+  stroke: var(--an-ink-2);
   stroke-dasharray: 2 2;
 }
 .pt-tl-export ul {
