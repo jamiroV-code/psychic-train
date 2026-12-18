@@ -2,7 +2,7 @@
 // to the minute of copying, so it shows the view as it was known then; a link that already names `tl_asof` is kept.
 // "Check again" asks the server for the export's `content_sha256` (computed and hashed in Python) and compares it with
 // the hash the journal entry recorded.
-import { plainTier } from "@/components/pair-trading/timeline/tiers";
+import { plainTier } from "@/lib/pair-trading/timeline-tiers";
 import { getJson } from "@/lib/api/pair-trading/client";
 
 /** The view's URL with `tl_asof` pinned (UTC minute) when the view is live. */
@@ -19,16 +19,27 @@ export function exportParamsFrom(href: string): URLSearchParams {
   const u = new URL(href);
   const out = new URLSearchParams({ view: "timeline", format: "csv", hash_only: "true" });
   for (const [from, to] of [["long", "long"], ["short", "short"], ["tl_asof", "asof"], ["tl_from", "start"], ["tl_to", "end"],
-                            ["narr", "narr"], ["tl_scope", "scope"], ["tl_news", "news"], ["tl_align", "align_by"],
-                            ["tl_orient", "orient"], ["tl_study_h", "preset"], ["tl_hedge", "hedge"], ["tl_z_fit", "z_fit"],
-                            ["tl_anchor", "anchor"]]) {
+                            ["narr", "narr"], ["tl_anchor", "anchor"]]) {
     const v = u.searchParams.get(from);
     if (v) out.set(to, v);
+  }
+  // A value the view would replace with its default is left out, so the export uses that default too.
+  for (const [from, to, allowed] of CHOICES) {
+    const v = u.searchParams.get(from);
+    if (v && allowed.includes(v)) out.set(to, v);
   }
   const from = Date.parse(u.searchParams.get("tl_from") ?? ""), to = Date.parse(u.searchParams.get("tl_to") ?? "");
   if (Number.isFinite(from) && Number.isFinite(to) && to > from) out.set("tf", plainTier(to - from));
   return out;
 }
+
+const CHOICES: readonly (readonly [string, string, readonly string[]])[] = [
+  ["tl_scope", "scope", ["all", "legs", "long", "short"]], ["tl_news", "news", ["legs", "all"]],
+  ["tl_align", "align_by", ["effective_at", "known_at", "announced_at"]],
+  ["tl_orient", "orient", ["long_minus_short", "event_leg_minus_other"]],
+  ["tl_study_h", "preset", ["24h_72h", "7d_14d", "14d_30d"]], ["tl_hedge", "hedge", ["unit", "ols"]],
+  ["tl_z_fit", "z_fit", ["same", "prior"]],
+];
 
 export async function dataHash(href: string, signal?: AbortSignal): Promise<string> {
   const r = await getJson<{ view: string; content_sha256: string }>(`/api/pair-trading/export?${exportParamsFrom(href)}`, signal);

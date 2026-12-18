@@ -25,7 +25,7 @@ import { MARK_SYMBOLS, markSymbolId } from "@/components/pair-trading/timeline/M
 import { ContextPaths, L1_HEIGHT, TimelineContextLayer, contextGeometry } from "@/components/pair-trading/timeline/TimelineContextLayer";
 import { L1B_HEIGHT, StripPaths, TimelineCoMovementStrip, stripGeometry } from "@/components/pair-trading/timeline/TimelineCoMovementStrip";
 import { lastAt, valueAt, type MergedChannel } from "@/components/pair-trading/timeline/context-tiles";
-import { BAR_MS } from "@/components/pair-trading/timeline/tiers";
+import { BAR_MS } from "@/lib/pair-trading/timeline-tiers";
 import { useGesturePipeline } from "@/components/pair-trading/timeline/useGesturePipeline";
 import {
   STUB_FLAG, type CoverageNote, type EmissionSegment, type PlannedLine, type TimelineSpan, type TimelineTier,

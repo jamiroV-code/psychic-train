@@ -2,7 +2,7 @@
 // (a smooth, deterministic function of the close), a two-bar gap where a tile holds 2026-12-02, the share's coin list
 // note, and the spread's β and bar counts. Shapes follow ContextSeriesResponse exactly; no figure is checked against
 // these values except as served.
-import { BAR_MS } from "@/components/pair-trading/timeline/tiers";
+import { BAR_MS } from "@/lib/pair-trading/timeline-tiers";
 import type { ContextChannel, ContextKey, ContextQuery, ContextSeriesResponse } from "@/lib/types/pair-trading/timeline-context";
 
 export const GAP_CLOSES = [Date.UTC(2026, 11, 2, 0), Date.UTC(2026, 11, 2, 4)];

@@ -137,6 +137,10 @@ describe("permalinks and Check again (UI-39)", () => {
                                   + "&tl_orient=event_leg_minus_other&tl_scope=legs&tl_news=all&tl_study_h=24h_72h&tl_hedge=ols&tl_z_fit=prior");
     expect(Object.fromEntries(full)).toMatchObject({ align_by: "known_at", orient: "event_leg_minus_other", scope: "legs",
                                                      news: "all", preset: "24h_72h", hedge: "ols", z_fit: "prior", tf: "1h" });
+    const stale = Object.fromEntries(exportParamsFrom("https://x.test/t?long=A&short=B&tl_align=foo&tl_hedge=x&tl_scope=legs"));
+    expect(stale.align_by).toBeUndefined();                              // the view shows its default; so does the export
+    expect(stale.hedge).toBeUndefined();
+    expect(stale.scope).toBe("legs");
   });
 
   it("reports same data for an unchanged hash and data changed since the recording day otherwise", async () => {

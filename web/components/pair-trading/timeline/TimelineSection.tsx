@@ -29,7 +29,7 @@ import {
   PRESETS, centerOn, isoDate, panWindow, presetWindow, toMs, wideRange, zoomWindow, type Preset, type Win,
 } from "@/components/pair-trading/timeline/layout";
 import { assembleLanes, buildEvents, decodeStubs } from "@/components/pair-trading/timeline/stubs";
-import { tierFor } from "@/components/pair-trading/timeline/tiers";
+import { tierFor } from "@/lib/pair-trading/timeline-tiers";
 import { LANE_LABEL } from "@/components/pair-trading/timeline/types";
 import { createUrlWriter, type UrlWriter } from "@/components/pair-trading/timeline/useGesturePipeline";
 import { useTileLoader, type Tile } from "@/components/pair-trading/timeline/useTileLoader";
