@@ -62,5 +62,5 @@ Full api pytest (both halves), full vitest, `tsc --noEmit`, island build, full E
 |---|---|---|
 | PLAN | written by planner | 18-12-26 |
 | Owner accept D-D-1..6 | accepted all six (card) | 18-12-26 07:42 UTC |
-| EXECUTE | builder | |
+| EXECUTE | Parts 1-3 built (steps 1-12, one commit each), Part 4 open: resume at step 13; report `bundle-D_REPORT_18-12-26.md` | 18-12-26 |
 | Review | planner | |
