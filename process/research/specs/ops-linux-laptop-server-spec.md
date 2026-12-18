@@ -858,3 +858,9 @@ and the other gets `SQLITE_READONLY`. Step 8A (i) proposes: the install step pre
 The agent unit takes the full Base set B and the nesting pattern `TemporaryFileSystem=/var/lib/my_site:ro` +
 `BindPaths=/var/lib/my_site/state/research`, with no path globs. The ops PLAN applies the umask and pre-created files
 even if D-46 is not approved, since the API + worker pair needs them.
+
+r1.3 (18-12-26, owner audit) adds: pre-create each database's `-wal` and `-shm` as `0660` too, and set
+`SQLITE_FCNTL_PERSIST_WAL` on every connection in `experiments_queue.py`, so SQLite never re-creates a sidecar
+(closes the instant between `open()` at `0640` and SQLite's own `fchmod`); a `tmpfiles.d` line creates
+`state/research` as `2770 mysite mysite-research`; the Debian 13 spike adds `systemd-analyze verify` and
+write/`EROFS`/`ENOENT` checks for the agent unit.
