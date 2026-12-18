@@ -40,7 +40,7 @@ def test_two_helper_rows_follow_the_p1a_rows_with_state_off_while_the_switch_is_
         r = _row(resp, sid)
         assert r.kind == "helper"
         assert r.weight is None
-        assert r.state == "off"
+        assert r.state == "switched-off"  # P3 AC-16 panel states (pin move, P1b X-9)
         assert r.chart_health is not None
 
 
@@ -69,24 +69,27 @@ def test_state_follows_the_strict_store_reader(live, monkeypatch):
     monkeypatch.setattr(social_gate, "source_enabled", lambda sid, **kw: (True, "enabled by owner"))
     # Empty -> unavailable
     r_unavail = _row(src.build_sources(TODAY), "telegram_channels")
-    assert r_unavail.state == "unavailable"
+    assert r_unavail.state == "missing"  # P3 AC-16 panel states (pin move)
 
     # 10 days -> insufficient-history
     _seed_clean_days("telegram_channels", 10)
     src.clear_cache()
     r_ins = _row(src.build_sources(TODAY), "telegram_channels")
-    assert r_ins.state == "insufficient-history"
+    assert r_ins.state == "young"  # P3 AC-16 (pin move)
     assert r_ins.history_days == 10
 
     # 95 days -> ok
     _seed_clean_days("telegram_channels", 95)
     src.clear_cache()
     r_ok = _row(src.build_sources(TODAY), "telegram_channels")
-    assert r_ok.state == "ok"
+    # P3 AC-16: 95 clean days, but the fixture carries no voice sketch, so breadth is under the floor of 8.
+    assert r_ok.state == "low-breadth"
 
 
 def test_no_new_state_or_reason_value(live):
-    allowed_states = {"ok", "off", "insufficient-history", "stale", "unavailable", "warning"}
+    # P3 (AC-16) adds the nine panel states additively; the old values stay valid.
+    allowed_states = {"ok", "off", "insufficient-history", "stale", "unavailable", "warning", "young", "low-breadth",
+                      "not-applicable", "missing", "partial", "paused", "switched-off", "ended"}
     resp = src.build_sources(TODAY)
     for sid in ("telegram_channels", "news_gov"):
         assert _row(resp, sid).state in allowed_states

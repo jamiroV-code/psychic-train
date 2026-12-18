@@ -40,7 +40,7 @@ def test_two_helper_rows_are_added_after_the_existing_rows_with_state_off_while_
         r = row(resp, sid)
         assert r.kind == "helper"
         assert r.weight is None
-        assert r.state == "off"
+        assert r.state == "switched-off"  # P3 AC-16 panel states (pin move, P1a X-9)
         assert r.chart_health is not None
 
 
@@ -71,8 +71,8 @@ def test_row_state_follows_the_store_reader(live, monkeypatch):
     src.clear_cache()
     # No data -> unavailable
     r0 = row(src.build_sources(TODAY), "perp_oi")
-    assert r0.state == "unavailable"
-    assert r0.reason == "no_stored_data"
+    assert r0.state == "missing"  # P3 AC-16 panel states (pin move)
+    assert r0.reason == "missing"  # P3 AC-16 (pin move)
 
     # 5 days -> insufficient-history (each day collected on day + 1)
     for i in range(1, 6):
@@ -81,7 +81,7 @@ def test_row_state_follows_the_store_reader(live, monkeypatch):
         web_evidence.commit_point("perp_oi_binance", "A", d, 1000.0 + i, now=col_now, method="test", positive=True)
     src.clear_cache()
     r1 = row(src.build_sources(TODAY), "perp_oi")
-    assert r1.state == "insufficient-history"
+    assert r1.state == "young"  # P3 AC-16 (pin move)
     assert r1.history_days == 5
 
     # 90+ days -> ok
@@ -91,7 +91,8 @@ def test_row_state_follows_the_store_reader(live, monkeypatch):
         web_evidence.commit_point("perp_oi_binance", "A", d, 1000.0 + i, now=col_now, method="test", positive=True)
     src.clear_cache()
     r2 = row(src.build_sources(TODAY), "perp_oi")
-    assert r2.state == "ok"
+    # P3 AC-16: 90+ days but only coin A of the eligible coins has data -> "partial" (coverage < 90%).
+    assert r2.state == "partial"
     assert r2.history_days >= 90
 
 

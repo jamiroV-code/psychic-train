@@ -100,7 +100,8 @@ def test_sources_route_shape_and_no_network(wired):
                                                  "pause_reason", "pause_until", "stale", "budget_used",
                                                  "effective_budget"}
     assert set(b["sources"][0]) == {"id", "label", "kind", "weight", "state", "newest", "history_days",
-                                    "coins_with_data", "eligible_size", "note", "reason", "impl", "chart_health"}
+                                    "coins_with_data", "eligible_size", "note", "reason", "impl", "chart_health",
+                                    "v3_weight", "v4_weight"}  # P3 additive fields (FR-31)
     assert b["total_sources"] == 7 and b["eligible_size"] == 2
 
 

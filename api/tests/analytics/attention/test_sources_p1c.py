@@ -32,5 +32,5 @@ def test_dex_volume_ctx_helper_row_is_off_while_switch_is_off(isolated_cache, tm
     row = next(r for r in resp.sources if r.id == "dex_volume_ctx")
     assert row.kind == "helper"
     assert row.weight is None
-    assert row.state == "off"
+    assert row.state == "switched-off"  # P3 AC-16 panel states (pin move)
     assert row.label == "DefiLlama DEX volume (context)"
