@@ -188,3 +188,119 @@ def test_route_refuses_above_the_limit(route, monkeypatch):
     monkeypatch.setattr(tx, "MAX_BYTES", 10)
     r = client.get(URL, params={"start": "2026-11-01", "end": "2026-11-15"})
     assert r.status_code == 422 and r.json()["detail"]["code"] == "export_too_large"
+
+
+# --- mutation-run guards (Bundle D step 16, second pass) -------------------------------------------------------------
+
+from types import SimpleNamespace  # noqa: E402
+
+UTC = "UTC"
+
+
+@pytest.mark.parametrize("tf_,lo,hi,want", [
+    ("1h", "2026-12-30", "2027-01-11", ["2026-W53", "2027-W01", "2027-W02"]),      # mid-week start, ISO year turn
+    ("1h", "2027-01-04", "2027-01-10T23:00", ["2027-W01"]),
+    ("4h", "2026-11-15", "2027-01-01", ["2026-11", "2026-12", "2027-01"]),
+    ("4h", "2026-11-15", "2026-12-31T20:00", ["2026-11", "2026-12"]),
+    ("1d", "2026-05-20", "2027-01-01", ["2026-Q2", "2026-Q3", "2026-Q4", "2027-Q1"]),
+    ("1d", "2026-01-01", "2026-12-31", ["2026-Q1", "2026-Q2", "2026-Q3", "2026-Q4"]),
+])
+def test_tiles_cover_the_range_once_each(tf_, lo, hi, want):
+    assert tx._tiles(tf_, pd.Timestamp(lo, tz=UTC), pd.Timestamp(hi, tz=UTC)) == want
+
+
+def _series(opens, closes, *, market="M"):
+    f = pd.DataFrame({"ts_open": pd.to_datetime(opens, utc=True), "close_usd": closes,
+                      "volume_usd": [10.0] * len(opens), "usd_state": ["ok"] * len(opens)})
+    return SimpleNamespace(frame=f, market=market, source_id="src")
+
+
+def test_bar_rows_keep_bars_opening_at_lo_and_closing_at_hi():
+    s = _series(["2026-11-01T16:00", "2026-11-01T20:00", "2026-11-02T00:00", "2026-11-02T04:00"],
+                [1.0, 2.0, float("nan"), 4.0])
+    rows = tx.bar_rows({"short": ("b", s), "long": ("a", s)}, "4h", pd.Timestamp("2026-11-01T20:00", tz=UTC),
+                       pd.Timestamp("2026-11-02T04:00", tz=UTC))
+    assert [(r["leg"], r["ts_open_utc"], r["ts_close_utc"], r["close_usd"]) for r in rows] == [
+        ("long", "2026-11-01T20:00:00Z", "2026-11-02T00:00:00Z", 2.0),
+        ("long", "2026-11-02T00:00:00Z", "2026-11-02T04:00:00Z", None),
+        ("short", "2026-11-01T20:00:00Z", "2026-11-02T00:00:00Z", 2.0),
+        ("short", "2026-11-02T00:00:00Z", "2026-11-02T04:00:00Z", None)]
+    one_day = tx.bar_rows({"long": ("a", _series(["2026-11-01"], [1.0]))}, "1d", pd.Timestamp("2026-11-01", tz=UTC),
+                          pd.Timestamp("2026-11-02", tz=UTC))
+    assert one_day[0]["ts_close_utc"] == "2026-11-02T00:00:00Z"
+    for gone in (None, _series(["2026-11-01"], [1.0], market=None), _series([], [])):
+        assert tx.bar_rows({"long": ("a", gone)}, "1h", pd.Timestamp("2026-10-01", tz=UTC),
+                           pd.Timestamp("2026-12-01", tz=UTC)) == []
+
+
+def _line(times, values, gaps):
+    return SimpleNamespace(key="l", times=times, values=values,
+                           gaps=[SimpleNamespace(start=a, end=b, reason_code=c) for a, b, c in gaps])
+
+
+def test_gap_codes_follow_the_gap_holding_the_close():
+    ln = _line([], [], [("t1", "t3", "first"), ("t5", "t7", "second")])
+    assert [tx._gap_code(ln, t) for t in ("t1", "t2", "t3", "t5", "t6", "t7", "t9")] == \
+        ["first", "first", "first", "second", "second", "second", "first"]
+    assert tx._gap_code(_line([], [], []), "t1") is None
+
+
+def test_context_rows_sort_and_carry_gap_codes():
+    def resp(key, line):
+        return SimpleNamespace(channels=[SimpleNamespace(key=key, unit="u", lines=[line])])
+    tiles = [(30, resp("spread", _line(["t2", "t1"], [None, 2], [("t2", "t2", "gap")]))),
+             (None, resp("spread", _line(["t1"], [1], []))),
+             (None, resp("pair", _line(["t1"], [3], [])))]
+    rows = tx.context_rows(tiles, hedge="unit", z_fit="same")
+    assert [(r["channel"], r["z_window_days"], r["ts_close_utc"], r["value"], r["reason_code"]) for r in rows] == [
+        ("pair", None, "t1", 3.0, None), ("spread", None, "t1", 1.0, None), ("spread", 30, "t1", 2.0, None),
+        ("spread", 30, "t2", None, "gap")]
+    assert isinstance(rows[0]["value"], float)
+
+
+def test_event_rows_default_and_sort():
+    rows = tx.event_rows([{"record": {"id": "b", "prov": {"source_id": "s"}}, "effective_at": "2026-11-02"},
+                          {"record": None, "effective_at": None},
+                          {"record": {"id": "a"}, "effective_at": "2026-11-02", "revisions": [{"r": 1}]}])
+    assert [(r["id"], r["effective_at"]) for r in rows] == [(None, None), ("a", "2026-11-02"), ("b", "2026-11-02")]
+    assert [r["revisions"] for r in rows] == ["[]", '[{"r":1}]', "[]"]
+    assert [r["source_id"] for r in rows] == [None, None, "s"]
+
+
+def test_column_types_and_casts():
+    rows = [{"b": True, "i": 1, "f": 1, "s": 5, "m": True, "n": None},
+            {"b": False, "i": 2, "f": 2.5, "s": "x", "m": 2}]
+    cols = tx.infer_columns(rows)
+    assert [(c[0], c[1]) for c in cols] == [("b", tx.B), ("f", tx.F), ("i", tx.I), ("m", tx.S), ("n", tx.S),
+                                           ("s", tx.S)]
+    typed = tx.typed_rows(rows, cols)
+    assert typed[0] == {"b": True, "f": 1.0, "i": 1, "m": "True", "n": None, "s": "5"}
+    assert isinstance(typed[0]["f"], float) and typed[1]["s"] == "x"
+    assert tx.flatten({"a": {"x": float("nan"), "y": float("inf"), "z": 0.5}, "l": [2, 1]}) == \
+        {"a.x": None, "a.y": None, "a.z": 0.5, "l": "[2,1]"}
+
+
+def test_the_size_cap_is_inclusive_on_the_data_and_on_the_zip(world, monkeypatch):
+    t = _tables(world)
+    data = sum(len(d) for _, d in tx.data_files(t, "json"))
+    size = len(tx.package(t, fmt="json", query={}, generated_at="x"))
+    assert size < data                                                    # the zip compresses this data
+    monkeypatch.setattr(tx, "MAX_BYTES", data)
+    tx.package(t, fmt="json", query={}, generated_at="x")
+    monkeypatch.setattr(tx, "MAX_BYTES", data - 1)
+    with pytest.raises(tx.ExportTooLarge):
+        tx.package(t, fmt="json", query={}, generated_at="x")
+    empty = tx.Tables(rows={k: [] for k in t.rows}, attribution=[], fingerprints=t.fingerprints)
+    small = len(tx.package(empty, fmt="json", query={}, generated_at="x"))
+    monkeypatch.setattr(tx, "MAX_BYTES", small)
+    tx.package(empty, fmt="json", query={}, generated_at="x")
+    monkeypatch.setattr(tx, "MAX_BYTES", small - 1)
+    with pytest.raises(tx.ExportTooLarge):
+        tx.package(empty, fmt="json", query={}, generated_at="x")
+
+
+def test_asof_keeps_the_close_at_the_cap(world):
+    asof = pd.Timestamp("2026-11-12T00:00Z")
+    t = _tables(world, asof=asof)
+    assert max(b["ts_close_utc"] for b in t.rows["bars"]) == "2026-11-12T00:00:00Z"
+    assert max(r["ts_close_utc"] for r in t.rows["context"]) == "2026-11-12T00:00:00Z"

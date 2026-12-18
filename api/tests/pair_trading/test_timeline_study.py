@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from datetime import datetime, timezone
 
 import numpy as np
 import pandas as pd
@@ -266,3 +267,102 @@ def test_drawn_paths_are_rounded_to_six_decimals_and_the_statistics_are_not():
     j = 24 + 1                                                          # +1 h: 0.0012345678 exactly
     assert out["paths"]["values"][0][j] == 0.001235
     assert out["stats"]["median"][j] == pytest.approx(0.0012345678, abs=1e-15)
+
+
+# --- mutation-run guards (Bundle D step 16, second pass) -------------------------------------------------------------
+
+def test_paths_at_the_edges_of_the_grid():
+    x = 0.01 * np.arange(N)
+    offs = ts.offsets("24h_72h")
+    v, c = ts.path(_frame(), x, FIRST + 24 * H, offs)                       # first offset lands on grid bar 0
+    assert v[0] == pytest.approx(-0.24) and c[0] is None
+    v, c = ts.path(_frame(), x, FIRST, offs)                                 # t0 on bar 0: before it nothing
+    assert v[24] == 0.0 and v[25] == pytest.approx(0.01) and set(c[:24]) == {"bars_not_retained"}
+    v, c = ts.path(_frame(), x, FIRST + (N - 72) * H, offs)                  # last offset one past the grid
+    assert c[-1] == "horizon_not_reached" and v[-2] == pytest.approx(0.71)
+    v, c = ts.path(_frame(), x, FIRST + N * H, offs)                         # t0 one past the grid
+    assert np.isnan(v).all() and set(c[24:]) == {"horizon_not_reached"}
+    v, c = ts.path(_frame(retained=500), x, FIRST + 524 * H, offs)          # first offset on the oldest close
+    assert c[0] is None and v[0] == pytest.approx(-0.24)
+    gap = x.copy()
+    gap[600] = np.nan
+    v, c = ts.path(_frame(newest=600), gap, FIRST + 600 * H, offs)          # no close at t0 == newest
+    assert set(c[:25]) == {"context_not_collected"} and set(c[25:]) == {"horizon_not_reached"}
+
+
+def test_an_empty_cohort_has_offsets_and_no_counts():
+    s = {"a": tf.Hourly(np.ones(N), np.ones(N)), "b": tf.Hourly(np.ones(N), np.ones(N))}
+    for legs in (("a", "b"), None):
+        out = ts.study([], Counter({"legs_not_chosen": 3}), _frame(), s, subject="pair", legs=legs,
+                       preset="24h_72h", align_by="effective_at", orient="long_minus_short", include_day=False,
+                       known_after=False)
+        assert out["stats"]["n"] == [0] * 97 and out["stats"]["missing"] == {}
+        assert out["paths"]["values"] == [] and out["cohort"]["excluded_total"] == 3
+
+
+def test_pair_paths_subtract_the_short_leg_and_need_both_priced():
+    i = np.arange(N)
+    a = tf.Hourly(np.exp(0.01 * i), np.ones(N))
+    b = tf.Hourly(np.exp(0.004 * i + 0.003 * (i % 5)), np.ones(N))
+    t0 = FIRST + 700 * H
+    m = [ts.Member(_ref("e", t0), t0, 1.0)]
+    kw = dict(subject="pair", legs=("a", "b"), preset="24h_72h", align_by="effective_at", orient="long_minus_short",
+              include_day=False, known_after=False)
+    out = ts.study(m, Counter(), _frame(), {"a": a, "b": b}, **kw)
+    want = (0.01 * 724 - 0.004 * 724 - 0.003 * (724 % 5)) - (0.01 * 700 - 0.004 * 700 - 0.003 * (700 % 5))
+    assert out["paths"]["values"][0][24 + 24] == pytest.approx(want, abs=1e-6)
+    gone = tf.Hourly(np.full(N, np.nan), np.full(N, np.nan), priced=False)
+    out = ts.study(m, Counter(), _frame(), {"a": a, "b": gone}, **kw)
+    assert out["stats"]["missing"] == {"context_leg_unpriced": [1] * 97}
+
+
+def test_build_refuses_an_unknown_preset_or_subject_alone():
+    kw = dict(legs=None, align_by="effective_at", orient="long_minus_short", include_day=False, known_after=False,
+              now=datetime(2026, 12, 1, tzinfo=timezone.utc))
+    with pytest.raises(ValueError):
+        ts.build(None, np.arange(0), subject="pair", preset="nope", **kw)
+    with pytest.raises(ValueError):
+        ts.build(None, np.arange(0), subject="nope", preset="7d_14d", **kw)
+
+
+@pytest.mark.parametrize("count,refused", [(1000, False), (1001, True)])
+def test_the_cohort_cap_is_inclusive(monkeypatch, count, refused):
+    class Reached(Exception):
+        pass
+
+    def stop(*_a, **_k):
+        raise Reached
+
+    monkeypatch.setattr(tf, "event_refs", stop)
+    snap = type("S", (), {"coins": []})()
+    with pytest.raises(ts.CohortTooLarge if refused else Reached):
+        ts.build(snap, np.arange(count), legs=None, subject="coin", preset="7d_14d", align_by="effective_at",
+                 orient="long_minus_short", include_day=False, known_after=False,
+                 now=datetime(2026, 12, 1, tzinfo=timezone.utc))
+
+
+from api.tests.pair_trading.test_timeline_footprint import LNOW, _i, _snap, quad_log, store_legs  # noqa: E402
+
+
+@pytest.fixture
+def quad_legs(tmp_path, monkeypatch):
+    store_legs(tmp_path, monkeypatch, quad_log)
+    yield
+    from api.analytics.pair_trading import timeline_context as tcx
+    tcx.BARS.clear()
+    tf.clear_cache()
+
+
+@pytest.mark.parametrize("subject", ["coin", "pair"])
+def test_build_reads_the_grid_each_path_needs(quad_legs, subject):
+    snap = _snap()
+    out = ts.build(snap, np.arange(snap.n), legs=("usd-coin-fixture", "usd-two-fixture") if subject == "pair" else None,
+                   subject=subject, preset="24h_72h", align_by="effective_at", orient="long_minus_short",
+                   include_day=False, known_after=True, now=LNOW)
+    rows = dict(zip(out["paths"]["event_ids"], out["paths"]["values"]))
+    lin = 0.0 if subject == "coin" else 0.0004
+    i = _i("2026-11-01T06:00Z")
+    assert rows["e-early"][0] == pytest.approx(1e-6 * ((i - 24) ** 2 - i ** 2) + lin * 24, abs=1e-6)
+    assert rows["e-early"][48] == pytest.approx(1e-6 * ((i + 24) ** 2 - i ** 2) - lin * 24, abs=1e-6)
+    j = _i("2026-11-28T12:00Z")
+    assert rows["e-late"][-1] == pytest.approx(1e-6 * ((j + 72) ** 2 - j ** 2) - lin * 72, abs=1e-6)

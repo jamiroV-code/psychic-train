@@ -341,8 +341,17 @@ LNOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
 BASE = pd.Timestamp("2026-10-01T00:00Z")
 
 
-@pytest.fixture
-def two_legs(tmp_path, monkeypatch):
+def _alternating(cid: str, slope: float, i: int) -> float:
+    return slope * i + (0.002 if i % 2 else 0.0) * (cid == "usd-coin-fixture")
+
+
+def quad_log(cid: str, slope: float, i: int) -> float:
+    """The long leg's log close grows as 1e-6 i^2 (bar i opens BASE + i h): a change depends on where the window
+    sits, so a grid shifted by an hour or two gives a different number (the alternating series hides that)."""
+    return 1e-6 * i * i if cid == "usd-coin-fixture" else slope * i
+
+
+def store_legs(tmp_path, monkeypatch, log_close=_alternating):
     reg = json.loads(json.dumps(REGISTRY))
     reg["coins"]["usd-two-fixture"] = {"symbol": "TWX", "alt_ids": [], "lineage": [],
                                        "markets": [_m("binance-spot", "TWXUSD", "USD")]}
@@ -351,13 +360,26 @@ def two_legs(tmp_path, monkeypatch):
     for cid, mkt, slope in (("usd-coin-fixture", "DLXUSD", 0.001), ("usd-two-fixture", "TWXUSD", 0.0004)):
         rows = []
         for i in range(n):
-            c = math.exp(slope * i + (0.002 if i % 2 else 0.0) * (cid == "usd-coin-fixture"))
+            c = math.exp(log_close(cid, slope, i))
             rows.append({"ts_open": BASE + pd.Timedelta(hours=i), "open": c, "high": c, "low": c, "close": c,
                          "volume_base": 1.0, "volume_quote": 1000.0, "trade_count": 1, "taker_buy_base": None,
                          "source_id": "binance-spot", "market": mkt, "quote": "USD", "fetched_at": pd.Timestamp(LNOW)})
         bar_store.write_bars(cid, "binance-spot", mkt, "1h", rows, now=LNOW)
     tcx.BARS.clear()
     tf.clear_cache()
+
+
+@pytest.fixture
+def two_legs(tmp_path, monkeypatch):
+    store_legs(tmp_path, monkeypatch)
+    yield
+    tcx.BARS.clear()
+    tf.clear_cache()
+
+
+@pytest.fixture
+def quad_legs(tmp_path, monkeypatch):
+    store_legs(tmp_path, monkeypatch, quad_log)
     yield
     tcx.BARS.clear()
     tf.clear_cache()
@@ -677,3 +699,82 @@ def test_a_leg_without_stored_bars_is_unpriced(two_legs):
     fps = tf.compute(snap, np.arange(snap.n), legs=("usd-coin-fixture", "usd-nobars-fixture"),
                      align_by="effective_at", orient="long_minus_short", now=LNOW)
     _assert_missing(fps[0]["pair"]["change_post_24h"], "context_leg_unpriced")
+
+
+# --- mutation-run guards (Bundle D step 16, second pass) -------------------------------------------------------------
+
+def _i(t0_iso: str) -> int:
+    """Index of the stored bar closing at t0 (bar i opens BASE + i h, closes an hour later)."""
+    return int((pd.Timestamp(t0_iso) - BASE) / pd.Timedelta(hours=1)) - 1
+
+
+def test_compute_places_every_event_on_the_stored_grid_exactly(quad_legs):
+    snap = _snap()
+    by = {f["event_id"]: f for f in tf.compute(snap, np.arange(snap.n), legs=("usd-coin-fixture", "usd-two-fixture"),
+                                               align_by="effective_at", orient="long_minus_short", now=LNOW)}
+    i = _i("2026-11-01T06:00Z")
+    coin = 1e-6 * ((i + 24) ** 2 - i ** 2)
+    assert by["e-early"]["coin"]["change_post_24h"]["value"] == pytest.approx(coin, abs=1e-12)
+    assert by["e-early"]["pair"]["change_post_24h"]["value"] == pytest.approx(coin - 0.0004 * 24, abs=1e-12)
+    pre = 1e-6 * (i ** 2 - (i - 168) ** 2)
+    assert by["e-early"]["coin"]["change_pre_7d"]["value"] == pytest.approx(pre, abs=1e-12)
+    j = _i("2026-11-28T12:00Z")                                             # the newest event: post windows read
+    assert by["e-late"]["coin"]["change_post_72h"]["value"] == pytest.approx(1e-6 * ((j + 72) ** 2 - j ** 2), abs=1e-12)
+    m = by["e-early"]["pair"]["corr_change_7d_vs_30d"]                     # oldest event: its 30 d lookback read
+    assert (m["reason"], m["bars_used"]) == ("zero_variance", 720)        # the short leg's returns are constant
+
+
+def test_missing_records_that_read_nothing_report_zero_bars():
+    a, b = _legs()
+    nan = tf.Hourly(np.full(N, np.nan), np.full(N, np.nan), priced=False)
+    read_nothing = {"horizon_not_reached", "bars_not_retained", "context_leg_unpriced", "event_on_both_legs"}
+    cases = [tf.pair_fields(_frame(newest_idx=K0 + 5), a, b, _al(), orient="long_minus_short", relation="long"),
+             tf.pair_fields(_frame(retained_idx=K0), a, b, _al(), orient="long_minus_short", relation="long"),
+             tf.pair_fields(_frame(), a, nan, _al(), orient="long_minus_short", relation="long"),
+             tf.pair_fields(_frame(), a, b, _al(), orient="event_leg_minus_other", relation="both"),
+             tf.coin_fields(_frame(newest_idx=K0 + 5), a, _al()),
+             tf.coin_fields(_frame(retained_idx=K0), a, _al()), tf.coin_fields(_frame(), nan, _al())]
+    seen = set()
+    for out in cases:
+        for f, m in out.items():
+            if m["reason"] in read_nothing:
+                seen.add(m["reason"])
+                assert m["bars_used"] == 0 and m["bars_expected"] == _want_expected(f), (f, m)
+    assert seen == read_nothing
+
+
+def test_coin_fields_without_an_instant_carry_the_alignment_code():
+    a, _ = _legs()
+    month = tf.Alignment(None, None, "date_not_precise_enough", None, False, False)
+    out = tf.coin_fields(_frame(), a, month)
+    assert tuple(out) == tuple(f for f in tf.COIN_FIELDS if f != "unlock_days_of_adv")
+    assert {m["reason"] for m in out.values()} == {"date_not_precise_enough"}
+    adv = tf.measured("unlock_days_of_adv", None, None, None, 0, 31, "instant_not_stated")
+    assert tf.coin_fields(_frame(), a, month, adv=adv)["unlock_days_of_adv"] is adv
+
+
+T_ADV = "2026-11-10T13:00Z"                                                   # price date 9 Nov; window 10 Oct-8 Nov
+
+
+def _adv_frame():
+    return tf.Frame(first_close_ms=FIRST, n=N, newest_close_ms=_ms("2026-12-15T06:00Z"), retained_from_ms=0)
+
+
+def test_days_of_adv_records_its_bars(world):
+    days = _days()
+    _write_days({d0: 2.0 for d0 in days}, {d0: 1_000_000.0 for d0 in days})
+    got = tf.days_of_adv("usd-coin-fixture", "1000", _ms(T_ADV), _adv_frame())
+    assert (got["state"], got["bars_used"], got["bars_expected"]) == ("ok", 31, 31)
+    assert got["window"] == {"start": "2026-10-10T00:00:00Z", "end": "2026-11-10T00:00:00Z"}
+    none = tf.days_of_adv("usd-coin-fixture", None, _ms(T_ADV), _adv_frame())
+    assert (none["reason"], none["bars_used"], none["bars_expected"], none["price_date"]) \
+        == ("context_not_collected", 0, 31, "2026-11-09")
+
+
+@pytest.mark.parametrize("empty,reason", [(6, "context_not_collected"), (7, "window_coverage_below_80pct")])
+def test_days_of_adv_coverage_counts_volume_days_and_the_close(world, empty, reason):
+    days = _days()
+    gone = {date(2026, 10, 10) + timedelta(days=k) for k in range(empty)}    # inside the 30-day window
+    _write_days({d0: 2.0 for d0 in days}, {d0: 0.0 if d0 in gone else 1_000_000.0 for d0 in days})
+    got = tf.days_of_adv("usd-coin-fixture", "1000", _ms(T_ADV), _adv_frame())
+    assert (got["reason"], got["bars_used"], got["bars_expected"]) == (reason, 31 - empty, 31)
