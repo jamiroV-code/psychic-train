@@ -431,6 +431,8 @@ describe("Timeline view", () => {
     await screen.findByTestId("pt-tl-lanes");
     await screen.findByTestId("pt-tl-ledger-row-l-pepe");
     await settle();
+    // The ledger asks for the window 250 ms after it changes (LEDGER_PAUSE_MS); count only after that request.
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
     const before = requests();
     fireEvent.click(screen.getByRole("button", { name: "governance" }));
     expect(screen.queryByTestId("pt-tl-lane-governance")).toBeNull();
