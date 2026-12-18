@@ -73,6 +73,13 @@ function curationLine(c: CurationState, recordedOn: string | null): string {
   }
 }
 
+/** PT-Supply-PIT (UI-41): a past unlock valued at the last close before it says so; an unlock still ahead (or one
+ *  dated only to the month) keeps the close-date label "not as of the event". Rates carry no event date. */
+function valuationNote(m: Measured): string {
+  if (!("event_id" in m) || !("date" in m)) return "";
+  return "valued_at_event" in m && m.valued_at_event ? " (the last close before the event)" : ", not as of the event";
+}
+
 /** One measure: value with its source and date, or its state phrase with the reason. */
 function measureText(key: MeasureKey, m: Measured, perYear: boolean): string {
   const v: Sourced<number> = m[key];
@@ -83,7 +90,8 @@ function measureText(key: MeasureKey, m: Measured, perYear: boolean): string {
     return `${v.value.toFixed(3)}%${suffix} · via CoinGecko ${m.inputs.supply_date ?? ""}${flag}`;
   }
   if (key === "usd_value") {
-    return `US$${USD.format(v.value)}${suffix} · ${m.inputs.venue ?? ""} close ${m.inputs.price_date ?? ""}${flag}`;
+    return `US$${USD.format(v.value)}${suffix} · ${m.inputs.venue ?? ""} close ${m.inputs.price_date ?? ""}${flag}`
+      + valuationNote(m);
   }
   return `${v.value.toFixed(3)} × ${m.inputs.days_used ?? ""}-day average daily volume`
     + ` (${m.inputs.window_start ?? ""} to ${m.inputs.window_end ?? ""}, ${m.inputs.venue ?? ""})${flag}`;
