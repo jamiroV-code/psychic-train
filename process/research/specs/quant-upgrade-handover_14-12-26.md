@@ -45,6 +45,7 @@ governance draft. Every spec is VALIDATED-DRAFT (PENDING POST-MERGE SYNC), no PL
 | 9 | Execution core + allocator, `api/execution/` (+ MF guard) | `step-09-execution-core-allocator-spec.md` (r2) | Steps 1, 5, (6), D-42 |
 | 10 | NautilusTrader + Hyperliquid paper/testnet soak | `step-10-nautilus-hyperliquid-paper-spec.md` (r2) | Step 9, D-42 |
 | 11 | Micro-live rollout, TCA, decay monitors | `step-11-live-rollout-tca-decay-spec.md` (r2.1) | Steps 9, 10, D-42 |
+| 12 | `/portfolio` trade tracker: account archive by address, round trips, % PnL, NAV, journal, CSV import, EUR export (12A/12B); exec join (12C) | `step-12-portfolio-trade-tracking-spec.md` (r1, draft) | 12A/12B none; 12C Steps 9-11; D-47 |
 | ops | Single Linux laptop production host (D-43, D-45 heartbeat) | `ops-linux-laptop-server-spec.md` (r2.2) | spikes; amends D-42 and Step 11 |
 | MF | Momentum factor, slices MF-0..MF-7 woven into Steps 1, 2, 5-9 | `momentum-factor_SPEC_14-12-26.md` (r1.2), sequencing in its section 14 | D-39, D-40, D-44 |
 
@@ -144,3 +145,12 @@ applies what held after checking it; the spec's review log lists what was not ta
 is not on the live page, `reasoning_format` is unsupported on gpt-oss-120b, `agent_spend.json` is already `0644` on
 main). j approved D-46 as drafted 18-12-26 (5 USD cap, 2 cycles a day; Groq Developer Plan not adopted). Next for 8A: PLAN
 and builder brief only when j asks, after Step 8 merges.
+
+## 9. Addendum 18-12-26: Step 12 `/portfolio` trade tracker
+
+j uploaded "Justowling Trade Tracking Cockpit" (18-12-26) and asked to spec it into the quant upgrade ("the best way to
+track all my trades, %pnl, etc in a clean/smooth UI"). Result: `step-12-portfolio-trade-tracking-spec.md` r1 and draft
+**D-47**. Main change from the upload: the source is the owner's own Hyperliquid account read by public address (no
+key), so every trade is tracked now, not only future exec trades; the exec ledger only annotates exec trades later
+(12C). 12A/12B depend on no other step and should start early, because Hyperliquid serves only the latest 10,000
+fills and 5,000 candles per interval. Open owner items: which accounts/venues (card 18-12-26), D-47.
