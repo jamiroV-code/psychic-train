@@ -379,7 +379,7 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
 - **Touches:** ops spec (j), a1, a2, d6, d7, e1, g3, i1 to i5; Step 11 a1, a6 and Hard Exit Gate L14; D-42 item 4 wording.
 - **Supersedes:** `process/general-plans/active/external-heartbeat_10-12-26/` (Windows drafts on `main`).
 
-## D-46 Scheduled research agent and capped paid LLM spend (DRAFT, owner to approve; specified in `step-08a-research-agent-spec.md` r1.2)
+## D-46 Scheduled research agent and capped paid LLM spend (APPROVED 18-12-26 by the owner; specified in `step-08a-research-agent-spec.md` r1.3)
 
 - **Decision (draft):** the Step 8 proposer may also run as a scheduled, budget-capped research agent
   (`mysite-research-agent`, Step 8A) on the Linux production laptop. It proposes only: Zone 1 only, no lake access,
@@ -396,8 +396,10 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
   Step 8 (initiator `research_agent`, schema 6, gate item), ops spec (unit, user, env file, AGENT profile).
 - **Must not be weakened:** D-2, D-31, D-38, D-40, D-42; the worker's network ban; the zone firewall; owner-only
   Zone-2/3 actions; the single provider-host home.
-- **Status:** draft, owner to approve before Step 8A PLAN. Owner review 16-12-26 (r1.2 applied) recommends approval
-  with Sonnet 5.5 as strategist and 2 nominations a week.
+- **Status:** **approved** by the owner 18-12-26 ("Approve as drafted"): 5 USD a month and 0.50 USD a day, 2 cycles a
+  day, Sonnet 5.5 strategist and Opus 5.5 critic through the Batch API, Groq free analyst, 2 nominations a week.
+  Groq Developer Plan not adopted (optional). Approval does not start a build: Step 8A PLAN and the builder brief wait
+  until the owner asks, and Step 8A lands after Step 8 merges.
 
 ## Narrative sync log (14-12-26)
 
