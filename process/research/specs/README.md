@@ -23,4 +23,5 @@ this folder mirrors them as of 14-12-26.
 | `step-09-execution-core-allocator-spec.md` | Step 9 execution core and allocator (+ MF guard) | `claude/quant-step9-exec-core-spec` |
 | `step-10-nautilus-hyperliquid-paper-spec.md` | Step 10 Nautilus / Hyperliquid paper trading | `claude/quant-step10-nautilus-hl-spec` |
 | `step-11-live-rollout-tca-decay-spec.md` | Step 11 live rollout, TCA, decay | `claude/quant-step11-live-tca-decay-spec` |
+| `step-12-portfolio-trade-tracking-spec.md` | Step 12 `/portfolio` trade tracker (draft D-47; 12A/12B independent, 12C after Steps 9-11) | cross-step (all) |
 | `ops-linux-laptop-server-spec.md` | Ops: Linux laptop server (claims D-43); r2.2 adds section (j), the external heartbeat (draft D-45), which supersedes the Windows heartbeat drafts under `process/general-plans/active/external-heartbeat_10-12-26/` | `claude/ops-linux-laptop-server-spec` |
