@@ -600,3 +600,9 @@ r1.2 (16-12-26, owner review) adds: the Zone-2 Romano-Wolf run uses `B_z2 = max(
 Bonferroni item `p ≤ α/M` is not decided by Monte Carlo noise (other runs keep `B = 2,000`); `zone2_budget` in
 `gate_json` records `B_z2`; agent marks carry `lineage_id`; job kind `zone1_profile`; a shadow ledger beside the
 placebo ledger; every Groq call of the agent stays within this step's client caps, with its own daily quota.
+
+r1.3 (18-12-26, owner audit) adds: `B_z2 = max(10,000, ceil(100·M/α))` (24,000 at `M = 12`) and the Zone-2 block
+capped at 10. gpt-oss-120b on Groq always reasons, and its reasoning very likely counts inside the completion limit,
+so this step's `max_tokens` 1,000 default risks empty or cut JSON (already a PLAN VERIFY here). Step 8A sends
+`reasoning_effort: low`, `include_reasoning: false`, `max_completion_tokens` 2,500 and parses only on
+`finish_reason == stop`; this step's PLAN should do the same.
