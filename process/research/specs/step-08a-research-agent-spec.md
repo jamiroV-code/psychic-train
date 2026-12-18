@@ -4,12 +4,12 @@ description: "Step 8A SPEC: the autonomous research agent on top of Steps 7 and 
 keywords: step 8a, research agent, autonomous discovery, controller, frozen referee, propose don't judge, bandit planner, thompson sampling, edge families, zone1_inspect, inspection recipes, n_eff, critic, nomination, zone 2 rationing, zone 2 budget, bonferroni, placebo, red team, motif memory, veto, playbook, llm_client, anthropic provider, batch api, groq, spend cap, usd budget, systemd timer, mysite-agent, d-46, d-41, d-38
 date: 15-12-26
 revision: r1.3 (18-12-26) — owner audit of r1.2 (PDF, 18-12-26) applied where it held, see Review log. r1.2 (16-12-26) — owner review r1.1 (3 CRITICAL, 4 HIGH, 1 MEDIUM) applied, see Review log. r1.1 (15-12-26) — independent review r1 (1 CRITICAL, 5 HIGH, 8 MEDIUM) applied, see Review log. r1 (15-12-26) first draft from the owner's research upload "Autonomous Quant AI Agent Design" (15-12-26) and owner direction "as cheap as possible, the only thing I pay for besides the server laptop, don't overdo it" (15-12-26).
-status: DRAFT r1.3 (owner audit 18-12-26 applied; D-46 approval pending). No PLAN, no code. Depends on Steps 1 (r5), 2 (r3), 5 (r3), 6 (r2.2), 7 (r2.1), 8 (r2.1), D-40, D-41 and the new draft D-46. Lands after Step 8 merges; independent of Steps 9-11 and of Steps 3-4.
+status: DRAFT r1.3 (owner audit 18-12-26 applied; D-46 approved 18-12-26). No PLAN, no code. Depends on Steps 1 (r5), 2 (r3), 5 (r3), 6 (r2.2), 7 (r2.1), 8 (r2.1), D-40, D-41 and the new draft D-46. Lands after Step 8 merges; independent of Steps 9-11 and of Steps 3-4.
 ---
 
 # Step 8A: autonomous research agent (controller on top of Steps 7 and 8)
 
-**STATUS: DRAFT r1.3 (owner audit 18-12-26 applied; D-46 approval pending).** No PLAN, no code. Tags: `[STEP-n SYNC]` = must match that step's merged code;
+**STATUS: DRAFT r1.3 (owner audit 18-12-26 applied; D-46 approved 18-12-26).** No PLAN, no code. Tags: `[STEP-n SYNC]` = must match that step's merged code;
 `[PLAN VERIFY]` = a fact PLAN confirms before relying on it; `[OWNER]` = an owner decision this spec needs;
 `[OPS SYNC]` = an addition to `ops-linux-laptop-server-spec.md`.
 
@@ -677,9 +677,9 @@ before the PR; CI runs both pytest halves.
 3. **AG-3** `live` at `cycles_per_day: 2` (the default; section (g) explains why 4 buys little).
 4. Nominations start only after the first month in `live` and two passing placebos.
 
-## Governance: draft D-46 (owner to approve)
+## Governance: D-46 (approved by the owner 18-12-26)
 
-- **Decision (draft):** the Step 8 proposer may also run as a scheduled, budget-capped research agent
+- **Decision (approved 18-12-26):** the Step 8 proposer may also run as a scheduled, budget-capped research agent
   (`mysite-research-agent`, Step 8A) on the Linux production laptop. It proposes only (D-41 unchanged in substance):
   Zone 1 only, no lake access, no Zone-2/3 outcome, Zone-2 and Zone-3 owner-run. Paid LLM use is allowed for research
   only, through `llm_client.py` with Anthropic as a third provider host, under a hard local cap set in an owner file
@@ -694,8 +694,8 @@ before the PR; CI runs both pytest halves.
 
 ## Open questions (owner)
 
-1. `[OWNER]` Approve D-46 with the default caps (5 USD a month, 0.50 USD a day at 2 cycles a day). The owner review
-   of 16-12-26 recommends approval, Sonnet 5.5 as strategist and 2 nominations a week; r1.2 uses those defaults.
+None open. D-46 approved 18-12-26 as drafted (5 USD a month, 0.50 USD a day, 2 cycles a day, Sonnet 5.5 strategist,
+2 nominations a week); Groq Developer Plan not adopted.
 
 ## Review log
 
