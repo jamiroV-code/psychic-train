@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "pepe",
+  "symbol": "PEPE",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "www.pepe.vip",
+      "path_prefix": "/",
+      "evidence_url": "https://www.pepe.vip/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://www.pepe.vip/",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "9bc8a30b9a06ff14ba6b4747c6277f074b30d2137de5f700709195fb7b46e2be",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}

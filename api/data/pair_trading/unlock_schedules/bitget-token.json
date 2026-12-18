@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "coin_id": "bitget-token",
+  "symbol": "BGB",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "www.bitget.com",
+      "path_prefix": "/",
+      "evidence_url": "https://www.bitget.com/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://www.bitget.com/support/articles/12560603825198",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "no-schedule-stated"
+    },
+    {
+      "url": "https://www.bitget.com/bgb",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "robots-disallowed"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "80ae2495cd307a812e1d5c88603d0fc2e0afcf2182ded466933cd11cdbd69dd3",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}

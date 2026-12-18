@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "coin_id": "quant-network",
+  "symbol": "QNT",
+  "status": "not-yet-researched",
+  "project_domains": [
+    {
+      "host": "quant.network",
+      "path_prefix": "/",
+      "evidence_url": "https://quant.network/"
+    }
+  ],
+  "checked_sources": [],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "50c3441102d1e8a7f48efe66044ff51194c17d25e106e5dfcb082947babf6ef5",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}

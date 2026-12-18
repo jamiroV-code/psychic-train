@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "coin_id": "beldex",
+  "symbol": "BDX",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "beldex.io",
+      "path_prefix": "/whitepaper.pdf",
+      "evidence_url": "https://beldex.io/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://beldex.io/whitepaper.pdf",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "block-reward",
+      "kind": "continuous-emission",
+      "kind_text": null,
+      "date": "2026-12-17",
+      "date_precision": "day",
+      "end": null,
+      "tokens": null,
+      "tokens_derivation": null,
+      "derivation_inputs": null,
+      "tokens_per_year": "6832800",
+      "rate_basis": "'The Beldex block reward is set to a constant value of 6.5 BDX.' with 'a new block every 30 seconds': 6.5 x 1,051,200 blocks per year (computed)",
+      "recipient_label": "Master Node Reward: 90% of total Beldex rewards go to a Masternode",
+      "treasury_transfer": null,
+      "relocked": null,
+      "flag_basis": null,
+      "flag_source_url": null,
+      "source_url": "https://beldex.io/whitepaper.pdf",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "255497fd78fdc6e094104b0d85cb4465515c4fc305cc3f37d3bbb3e31f39a600",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "coin_id": "bitway",
+  "symbol": "BTW",
+  "status": "not-yet-researched",
+  "project_domains": [
+    {
+      "host": "bitway.com",
+      "path_prefix": "/",
+      "evidence_url": "https://bitway.com/"
+    }
+  ],
+  "checked_sources": [],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "ff5b13274b6b4f0442a89006ae0765ea31a4d55c4547bdd41fde60363687399d",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}

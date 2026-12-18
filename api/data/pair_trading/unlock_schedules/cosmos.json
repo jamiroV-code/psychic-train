@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "coin_id": "cosmos",
+  "symbol": "ATOM",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "docs.cosmos.network",
+      "path_prefix": "/hub/",
+      "evidence_url": "https://cosmos.network/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://docs.cosmos.network/hub/latest/delegators/delegator-faq",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    },
+    {
+      "url": "https://docs.cosmos.network/hub/latest/validators/overview",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "block-provisions",
+      "kind": "rate-based-issuance",
+      "valid_from": "2026-12-17",
+      "rate_percent": "10",
+      "rate_text": "Inflation moves between 7 and 10 percent a year depending on how much of the supply is bonded, targeting 67 percent bonded. It is at the 10 percent ceiling now.",
+      "rate_base": "as-stated",
+      "rate_base_text": "Block provisions, paid in newly minted ATOM.",
+      "rate_base_source_url": null,
+      "stated_rule": {
+        "rule_text": "Inflation moves between 7 and 10 percent a year depending on how much of the supply is bonded, targeting 67 percent bonded.",
+        "initial_rate_percent": null,
+        "yearly_change_percent": null,
+        "floor_rate_percent": "7",
+        "source_url": "https://docs.cosmos.network/hub/latest/delegators/delegator-faq"
+      },
+      "stated_base": null,
+      "recipient_label": "Fees and provisions go to the distribution module.",
+      "recipient_label_source_url": null,
+      "source_url": "https://docs.cosmos.network/hub/latest/delegators/delegator-faq",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "340af815e1a2ce05156d3abd1427d9da75b3eebd652d254af1ae3776ac06f7ef",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}

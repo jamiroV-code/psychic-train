@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "mantle",
+  "symbol": "MNT",
+  "status": "not-yet-researched",
+  "project_domains": [
+    {
+      "host": "docs.mantle.xyz",
+      "path_prefix": "/governance/",
+      "evidence_url": "https://www.mantle.xyz/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://docs.mantle.xyz/governance/parameters/tokenomics",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "robots-disallowed"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "24a942be52ea2469b463bc5aebcd355c9a99832e0d0dfc2fd5470d45ab219d3e",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}

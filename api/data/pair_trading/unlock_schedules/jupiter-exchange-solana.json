@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "coin_id": "jupiter-exchange-solana",
+  "symbol": "JUP",
+  "status": "not-yet-researched",
+  "project_domains": [
+    {
+      "host": "docs.jup.ag",
+      "path_prefix": "/user-docs/",
+      "evidence_url": "https://jup.ag/"
+    }
+  ],
+  "checked_sources": [],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "f4f12bb6d6da6cf119216aef306e6bde966f474f71611f1885f650d1d0bd8e36",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}
