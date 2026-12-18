@@ -292,7 +292,7 @@ async def timeline_export_route(format: Literal["json", "csv", "parquet"] = Quer
              "anchor": anchor, "align_by": align_by, "orient": orient, "hedge": hedge, "z_fit": z_fit,
              "preset": preset}
 
-    def build() -> bytes:
+    def build() -> tuple[bytes, str]:
         sc = timeline_wire.scope_of(snap, p)
         pos = timeline_select.select(snap, timeline_wire.query(snap, p, sc))
         kept = timeline_select.facet_filter(snap, pos, wanted_facets) if wanted_facets else pos
@@ -301,17 +301,17 @@ async def timeline_export_route(format: Literal["json", "csv", "parquet"] = Quer
             end=pd.Timestamp(p.end, tz="UTC") + pd.Timedelta(days=1),
             asof=None if p.asof is None else pd.Timestamp(p.asof), align_by=align_by, orient=orient, hedge=hedge,
             z_fit=z_fit, anchor=anchor, now=now, universe=snap.universe)
-        return timeline_export.package(tables, fmt=format, query=query,
-                                       generated_at=now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        return timeline_export.package_and_hash(tables, fmt=format, query=query,
+                                                generated_at=now.strftime("%Y-%m-%dT%H:%M:%SZ"))
     try:
-        body = await anyio.to_thread.run_sync(build)
+        body, sha = await anyio.to_thread.run_sync(build)
     except timeline_export.ExportTooLarge as exc:
         raise HTTPException(status_code=422, detail={"code": "export_too_large", "message": str(exc)}) from exc
     except (AnchorError, timeline_context.ContextInputError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     name = f"pair-trading-timeline-{p.start}-{p.end}-{format}.zip"
     return Response(body, media_type="application/zip",
-                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+                    headers={"Content-Disposition": f'attachment; filename="{name}"', "X-Content-SHA256": sha})
 
 
 @router.get("/timeline/context", response_model=ContextSeriesResponse)

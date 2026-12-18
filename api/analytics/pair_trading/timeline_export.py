@@ -31,6 +31,7 @@ import pandas as pd
 
 from api.analytics.pair_trading import timeline_footprint as tf
 from api.data import cache
+from api.models.pair_trading.export import ExportManifest
 
 SCHEMA_VERSION = 1
 FORMATS = ("json", "csv", "parquet")
@@ -108,6 +109,14 @@ class Tables:
     rows: dict[str, list[dict]]
     attribution: list[str]
     fingerprints: dict
+    columns: dict[str, list[tuple[str, str, str | None, str]]] | None = None   # section views: their own tables
+    view: str | None = None                                                    # section export (UI 8.6); None here
+
+    def names(self) -> tuple[str, ...]:
+        return tuple(self.columns) if self.columns is not None else FILES
+
+    def cols(self, name: str) -> list[tuple[str, str, str | None, str]]:
+        return (self.columns or COLUMNS)[name]
 
 
 # --- encoders ----------------------------------------------------------------------------------------------------------
@@ -122,8 +131,8 @@ def _csv_cell(v) -> str:
     return str(v)
 
 
-def to_csv(name: str, rows: list[dict]) -> bytes:
-    cols = [c[0] for c in COLUMNS[name]]
+def to_csv(spec: list, rows: list[dict]) -> bytes:
+    cols = [c[0] for c in spec]
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(cols)
@@ -132,17 +141,17 @@ def to_csv(name: str, rows: list[dict]) -> bytes:
     return buf.getvalue().encode("utf-8")
 
 
-def to_json(name: str, rows: list[dict]) -> bytes:
-    cols = [c[0] for c in COLUMNS[name]]
+def to_json(spec: list, rows: list[dict]) -> bytes:
+    cols = [c[0] for c in spec]
     doc = [{c: r.get(c) for c in cols} for r in rows]
     return json.dumps(doc, sort_keys=True, separators=(",", ":"), allow_nan=False, ensure_ascii=False).encode()
 
 
-def to_parquet(name: str, rows: list[dict]) -> bytes:
+def to_parquet(spec: list, rows: list[dict]) -> bytes:
     import pyarrow as pa
     types = {S: pa.string, F: pa.float64, I: pa.int64, B: pa.bool_}
     arrays, fields = [], []
-    for col, typ, _u, _d in COLUMNS[name]:
+    for col, typ, _u, _d in spec:
         t = types[typ]()
         arrays.append(pa.array([r.get(col) for r in rows], type=t))
         fields.append(pa.field(col, t))
@@ -154,7 +163,7 @@ ENCODERS = {"json": to_json, "csv": to_csv, "parquet": to_parquet}
 
 def data_files(tables: Tables, fmt: str) -> list[tuple[str, bytes]]:
     enc = ENCODERS[fmt]
-    return [(f"{name}.{fmt}", enc(name, tables.rows[name])) for name in FILES]
+    return [(f"{name}.{fmt}", enc(tables.cols(name), tables.rows[name])) for name in tables.names()]
 
 
 def content_sha256(files: list[tuple[str, bytes]]) -> str:
@@ -165,13 +174,14 @@ def content_sha256(files: list[tuple[str, bytes]]) -> str:
 
 
 def manifest(tables: Tables, files: list[tuple[str, bytes]], *, fmt: str, query: dict, generated_at: str) -> dict:
-    return {"schema_version": SCHEMA_VERSION, "format": fmt, "query": query, "code_version": CODE_VERSION,
+    out = {"view": tables.view} if tables.view is not None else {}
+    return {**out, "schema_version": SCHEMA_VERSION, "format": fmt, "query": query, "code_version": CODE_VERSION,
             "input_fingerprints": tables.fingerprints, "generated_at": generated_at,
-            "row_counts": {n: len(tables.rows[n]) for n in FILES},
+            "row_counts": {n: len(tables.rows[n]) for n in tables.names()},
             "files": {name: hashlib.sha256(data).hexdigest() for name, data in files},
             "content_sha256": content_sha256(files),
-            "columns": {n: [{"name": c, "type": t, "unit": u, "meaning": d} for c, t, u, d in COLUMNS[n]]
-                        for n in FILES},
+            "columns": {n: [{"name": c, "type": t, "unit": u, "meaning": d} for c, t, u, d in tables.cols(n)]
+                        for n in tables.names()},
             "attribution": tables.attribution,
             "align_by": query.get("align_by"), "orient": query.get("orient"), "z_fit": query.get("z_fit"),
             "study_preset": query.get("preset"), "lakehouse_mapping": LAKEHOUSE,
@@ -180,11 +190,18 @@ def manifest(tables: Tables, files: list[tuple[str, bytes]], *, fmt: str, query:
 
 def package(tables: Tables, *, fmt: str, query: dict, generated_at: str) -> bytes:
     """The zip: data files in `FILES` order, then `manifest.json`; fixed timestamps; 422 above 50 MB."""
+    return package_and_hash(tables, fmt=fmt, query=query, generated_at=generated_at)[0]
+
+
+def package_and_hash(tables: Tables, *, fmt: str, query: dict, generated_at: str) -> tuple[bytes, str]:
+    """`package` and the data files' `content_sha256` (sent as the `X-Content-SHA256` header, so a journal's "Check
+    again" compares hashes without opening the zip)."""
     files = data_files(tables, fmt)
     if sum(len(d) for _, d in files) > MAX_BYTES:
         raise ExportTooLarge(tf.PHRASES[tf.EXPORT_TOO_LARGE])
-    man = json.dumps(manifest(tables, files, fmt=fmt, query=query, generated_at=generated_at), sort_keys=True,
-                     separators=(",", ":"), allow_nan=False).encode()
+    doc = manifest(tables, files, fmt=fmt, query=query, generated_at=generated_at)
+    ExportManifest.model_validate(doc)                           # the contract the no-verdict gate walks (UI-53)
+    man = json.dumps(doc, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as z:
         for name, data in [*files, ("manifest.json", man)]:
@@ -195,6 +212,60 @@ def package(tables: Tables, *, fmt: str, query: dict, generated_at: str) -> byte
     out = buf.getvalue()
     if len(out) > MAX_BYTES:
         raise ExportTooLarge(tf.PHRASES[tf.EXPORT_TOO_LARGE])
+    return out, content_sha256(files)
+
+
+def _cell(v):
+    if isinstance(v, (list, tuple)):
+        return json.dumps(v, sort_keys=True, separators=(",", ":"), allow_nan=False, default=str)
+    if isinstance(v, float) and not np.isfinite(v):
+        return None
+    return v
+
+
+def flatten(obj, prefix: str = "") -> dict:
+    """A nested dict as `a.b` columns; lists as JSON text (the section tables, UI 8.6)."""
+    out: dict = {}
+    for k, v in obj.items():
+        key = f"{prefix}{k}"
+        if isinstance(v, dict):
+            out.update(flatten(v, f"{key}."))
+        else:
+            out[key] = _cell(v)
+    return out
+
+
+def infer_columns(rows: list[dict]) -> list[tuple[str, str, str | None, str]]:
+    """Sorted column names with a type per column: bool, int64, float64 when every present value is one; else
+    string (other values as text)."""
+    names = sorted({k for r in rows for k in r})
+    out = []
+    for n in names:
+        vals = [r.get(n) for r in rows if r.get(n) is not None]
+        if vals and all(isinstance(v, bool) for v in vals):
+            t = B
+        elif vals and all(isinstance(v, int) and not isinstance(v, bool) for v in vals):
+            t = I
+        elif vals and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vals):
+            t = F
+        else:
+            t = S
+        out.append((n, t, None, n))
+    return out
+
+
+def typed_rows(rows: list[dict], cols: list[tuple[str, str, str | None, str]]) -> list[dict]:
+    """Values cast to their column type (ints in a float column as floats; text columns as text)."""
+    kinds = {c: t for c, t, _u, _d in cols}
+    out = []
+    for r in rows:
+        row = {}
+        for c, t in kinds.items():
+            v = r.get(c)
+            if v is not None:
+                v = float(v) if t == F else str(v) if t == S and not isinstance(v, str) else v
+            row[c] = v
+        out.append(row)
     return out
 
 
