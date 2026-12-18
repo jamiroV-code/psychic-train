@@ -87,3 +87,40 @@ test.describe("/pair-trading/timeline Slice 6", () => {
     expect((await r.body()).subarray(0, 2).toString()).toBe("PK");
   });
 });
+
+test.describe("PT-UI-5 discovery layer", () => {
+  test("pre-registration hides the event view until the question is written; skipping shows it (UI-35)", async ({ page }) => {
+    await open(page);
+    await page.getByTestId("pt-journal").locator("summary").click();
+    await page.getByTestId("pt-journal-prereg").check();
+    await page.getByTestId("pt-journal-new").click();
+    await page.getByTestId("pt-tl-mode-study").click();
+    await expect(page.getByTestId("pt-tl-study-prereg")).toBeVisible();
+    await expect(page.getByTestId("pt-tl-study")).toHaveCount(0);
+    await page.getByTestId("pt-journal-question").fill("Do QNT news days move the QNT/XLM spread?");
+    await expect(page.getByTestId("pt-tl-study")).toBeVisible();
+    await expect(page.getByTestId("pt-journal-looks")).toContainText("1 definition viewed for this question");
+  });
+
+  test("Copy permalink pins tl_asof and the link reproduces the view (UI-39)", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await open(page);
+    await page.getByTestId("pt-tl-permalink-copy").click();
+    const link = await page.getByTestId("pt-tl-permalink-link").textContent();
+    expect(link).toMatch(/tl_asof=\d{4}-\d{2}-\d{2}T\d{2}%3A\d{2}%3A00Z/);
+    await page.goto(link!);
+    await expect(page.getByTestId("pt-asof-banner").or(page.getByTestId("pt-tl-window"))).toBeVisible();
+  });
+
+  test("small multiples ask one study per pair and show each panel's counts (UI-38)", async ({ page }) => {
+    const f = facts();
+    await page.goto(`/pair-trading?pt_tab=pairs&long=${f.long}&short=${f.short}&pt_set=LINK`);
+    const calls: string[] = [];
+    page.on("request", (r) => { if (r.url().includes("/api/pair-trading/timeline/study")) calls.push(r.url()); });
+    await page.getByTestId("pt-scan-multiples").locator("summary").click();
+    await expect(page.locator("[data-testid^='pt-tl-multiple-header-']").first()).toContainText("n = ");
+    // One call per pair (a dev-mode effect re-run aborts and repeats the same URL, so distinct URLs are counted).
+    await expect(page.locator(".pt-tl-multiples__panel svg")).toHaveCount(await page.locator(".pt-tl-multiples__panel").count());
+    expect(new Set(calls).size).toBe(await page.locator(".pt-tl-multiples__panel").count());
+  });
+});
