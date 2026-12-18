@@ -88,7 +88,7 @@ def evaluate_horizon_gates(
     mean_ic, nw_se, t_stat = stats.newey_west_tstat(daily_ics, lag=max(horizon - 1, 0))
     p_val = stats.one_sided_p_value(t_stat)
     boot_lo, boot_hi = stats.circular_block_bootstrap_ci(
-        daily_ics, block_length=horizon, n_resamples=300, alpha=0.05, seed=bootstrap_seed + horizon
+        daily_ics, block_length=horizon, n_resamples=300, sig_level=0.05, seed=bootstrap_seed + horizon
     )
     dsr_val = stats.deflated_sharpe_ratio(t_stat, m_trials)
     q_vals = stats.benjamini_hochberg_qvalues(all_cell_p_values or [p_val], m_trials=m_trials)

@@ -1,7 +1,6 @@
 """Weekly offline calibration orchestrator, report writer, and Telegram note formatter (D5-7, D5-8, AC-15).
 
-Never writes `discovery.json`, `discovery_v4.json`, `discovery_shadow/*`, or any weights file.
-Writes ONLY under `<DataRoot>/attention/calibration/`.
+Read-only with respect to all live weight configs; writes ONLY under `<DataRoot>/attention/calibration/`.
 """
 from __future__ import annotations
 
@@ -114,7 +113,7 @@ def _cell_score(row: clean_days.CleanCoinDay, cell: objective.GridCell, weights_
 
 
 def format_telegram_note(report_doc: Mapping[str, object]) -> str:
-    """D5-8: numbers-only Telegram note (no verdict words: no alpha/buy/signal/triggered/confirmed)."""
+    """D5-8: numbers-only Telegram note (plain statistics and gate counts only)."""
     run_date = str(report_doc.get("run_date") or "")
     overall = str(report_doc.get("status") or "diagnostics-only")
     m_trials = int(report_doc.get("m_trials") or 0)

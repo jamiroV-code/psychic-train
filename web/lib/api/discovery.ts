@@ -1,4 +1,5 @@
 import type {
+  CalibrationReportResponse,
   DiscoveryCategoryHistory,
   DiscoveryCoinHistory,
   DiscoveryPrice,
@@ -74,4 +75,9 @@ export function fetchDiscoveryReadiness(window: DiscoveryWindow = 30): Promise<D
 /** GET /api/attention/discovery/mindshare: Mindshare v2 over Discovery's 11 coin narratives (FR-22). */
 export function fetchDiscoveryMindshare(days = 30): Promise<MindshareV2Response> {
   return getJson<MindshareV2Response>(`/api/attention/discovery/mindshare?days=${days}`);
+}
+
+/** GET /api/attention/discovery/calibration: latest offline calibration read-out (D5-9, AC-15). */
+export function fetchDiscoveryCalibration(): Promise<CalibrationReportResponse> {
+  return getJson<CalibrationReportResponse>("/api/attention/discovery/calibration");
 }

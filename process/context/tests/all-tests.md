@@ -458,6 +458,14 @@ All new P3+P4 API tests call `deny_network(`; no live provider calls:
 - **WP3 Mindshare v2:** `api/tests/analytics/attention/test_mindshare_v2.py` (V-08 fractional & capital-neutral, V-10 matched cohort, skip-missing renormalisation, low data < 3, winsorised mean/median, `GET /api/attention/discovery/mindshare` with `chart_health`).
 - **WP4 Web & Guards:** `web/components/narrative/__tests__/{ReadinessBlock,ContextColumns,MindshareTab}.test.tsx`, `web/lib/__tests__/freshness-coverage-guard.test.ts` (`MindshareTab.tsx`), `web/e2e/narrative.spec.ts` (Mindshare tab E2E specs, owner-run on PC), `api/tests/tooling_guards/test_p3p4_guards.py` (verdict-word guard, `layerchart/svg` subpath + `scaleUtc`, `discovery.json` immutability).
 
+## Zero-cost narrative pipeline P5 tests (18-12-26)
+
+All new P5 API tests call `deny_network(`; no live provider or Telegram calls:
+- **D5-11 & D5-10 Carry-Overs:** `api/tests/analytics/attention/test_d5_11_shared_gate.py` (shared `discovery.source_day_state`, backfilled points excluded from history gate in both `build_discovery` and `mindshare_v2`), `api/tests/data/attention/test_d5_10_list_cards.py` (`voice_lists.initial_batch` for YouTube 17 verified channels + Farcaster empty-seed refusal).
+- **Calibration Core & Register:** `api/tests/analytics/attention/test_calibration_core.py` (T-19 labels/clean days, V-11/V-13/V-14/V-16 golden vectors, F-12 weight caps & 5-pt quarterly move, T-22 synthetic noise/planted/short worlds, T-20 leakage canary, T-21 hash-chained append-only register detecting edit/deletion/torn tail).
+- **Runner, Notifier, Route & Guards:** `api/tests/scripts/test_calibration_runner.py` (real `refresh_attention.main`, Sunday UTC rule & `--force`, first write wins, live configs untouched, T-23 Telegram quiet-hours hold & single note with zero verdict words), `api/tests/analytics/attention/test_calibration_route.py` (`GET /api/attention/discovery/calibration` with `chart_health`), `api/tests/deploy/test_attention_refresh_deploy_shape.py` (`calibration` last after `shadow_signals`), `api/tests/tooling_guards/test_p5_guards.py` (no network, no writes outside calibration dir, never pruned, zero verdict words, config pins).
+- **Web Read-Out:** `web/components/narrative/__tests__/CalibrationReadout.test.tsx`.
+
 ## Update Triggers
 
 Update this file when:

@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CalibrationReadout } from "@/components/narrative/CalibrationReadout";
 import { DiscoveryExclusions, reasonLabel } from "@/components/narrative/DiscoveryExclusions";
 import { DiscoverySourcesPanel } from "@/components/narrative/DiscoverySourcesPanel";
 import { DiscoveryTable } from "@/components/narrative/DiscoveryTable";
 import { fetchDiscovery as fetchDiscoveryDefault } from "@/lib/api/discovery";
 import { DiscoveryHistoryChart, type DiscoveryHistoryChartProps } from "@/components/narrative/DiscoveryHistoryChart";
 import type {
+  CalibrationReportResponse,
   DiscoveryReason,
   DiscoveryResponse,
   DiscoverySelection,
@@ -17,6 +19,7 @@ import type {
 export interface DiscoveryTabProps {
   fetchDiscovery?: (window: DiscoveryWindow) => Promise<DiscoveryResponse>;
   fetchSources?: () => Promise<DiscoverySourcesResponse>;
+  fetchCalibration?: () => Promise<CalibrationReportResponse>;
   /** History chart fetchers, injected by tests. */
   history?: Pick<DiscoveryHistoryChartProps, "fetchCoinHistory" | "fetchCategoryHistory" | "fetchPrice">;
 }
@@ -60,7 +63,7 @@ function tradeabilityNote(data: DiscoveryResponse): string | null {
 }
 
 /** Discovery tab: 7d/30d/90d selector, then a ranked category table or one plain state line. */
-export function DiscoveryTab({ fetchDiscovery = fetchDiscoveryDefault, fetchSources, history }: DiscoveryTabProps) {
+export function DiscoveryTab({ fetchDiscovery = fetchDiscoveryDefault, fetchSources, fetchCalibration, history }: DiscoveryTabProps) {
   const [window, setWindow] = useState<DiscoveryWindow>(30);
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<DiscoveryResponse | null>(null);
@@ -142,6 +145,7 @@ export function DiscoveryTab({ fetchDiscovery = fetchDiscoveryDefault, fetchSour
         </span>
       </header>
       <DiscoverySourcesPanel fetchSources={fetchSources} />
+      <CalibrationReadout fetchCalibration={fetchCalibration} />
       {data?.narratives_status === "proposed" && (
         <p data-testid="discovery-proposed-banner" role="status" className="basket-note discovery-banner">
           Narrative list not yet reviewed: the coin-to-narrative list is a proposal until the owner reviews it.

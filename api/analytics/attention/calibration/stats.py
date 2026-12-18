@@ -120,7 +120,7 @@ def circular_block_bootstrap_ci(
     block_length: int,
     *,
     n_resamples: int = 500,
-    alpha: float = 0.05,
+    sig_level: float = 0.05,
     seed: int = 20261218,
 ) -> tuple[float | None, float | None]:
     """Circular block bootstrap confidence interval for the mean IC (fixed seed, deterministic)."""
@@ -141,8 +141,8 @@ def circular_block_bootstrap_ci(
                 sample.append(series[(start + j) % n])
         means.append(mean(sample))
     means.sort()
-    lo_idx = max(0, min(n_resamples - 1, int(math.floor((alpha / 2.0) * n_resamples))))
-    hi_idx = max(0, min(n_resamples - 1, int(math.ceil((1.0 - alpha / 2.0) * n_resamples)) - 1))
+    lo_idx = max(0, min(n_resamples - 1, int(math.floor((sig_level / 2.0) * n_resamples))))
+    hi_idx = max(0, min(n_resamples - 1, int(math.ceil((1.0 - sig_level / 2.0) * n_resamples)) - 1))
     return means[lo_idx], means[hi_idx]
 
 

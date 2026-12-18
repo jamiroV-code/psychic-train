@@ -269,6 +269,46 @@ export interface MindshareV2Response {
   chart_health?: ChartHealth | null;
 }
 
+export interface CalibrationWeightRow {
+  source: string;
+  current_weight: number;
+  suggested_weight: number;
+  change_points: number;
+}
+
+export interface CalibrationHorizonRow {
+  horizon: number;
+  status: "suggestion" | "diagnostics-only" | "rejected" | "error";
+  clean_days: number;
+  t_eff: number;
+  m_trials: number;
+  best_cell?: string;
+  mean_ic?: number | null;
+  nw_se?: number | null;
+  t_stat?: number | null;
+  p_value?: number | null;
+  bootstrap_lo?: number | null;
+  bootstrap_hi?: number | null;
+  dsr?: number | null;
+  bh_q?: number | null;
+  pbo?: number | null;
+  gates: Record<string, boolean>;
+  weights: CalibrationWeightRow[];
+}
+
+export interface CalibrationReportResponse {
+  run_id?: string | null;
+  run_date?: string | null;
+  status: "suggestion" | "diagnostics-only" | "rejected" | "error" | "no-data";
+  canary_status?: string | null;
+  mixed_freeze_timing?: boolean;
+  m_trials: number;
+  date_start?: string | null;
+  date_end?: string | null;
+  horizons: CalibrationHorizonRow[];
+  chart_health?: ChartHealth | null;
+}
+
 export type DiscoveryProxyState = "direct" | "unknown" | "healthy" | "quarantined" | "blocked";
 export type DiscoveryProxyReason =
   | "proxy_config" | "proxy_private" | "proxy_assignment" | "proxy_policy" | "proxy_address"
