@@ -29,6 +29,7 @@ from api.models.pair_trading.timeline import ContextSeriesResponse              
 from api.models.pair_trading.screen import ScreenEventsResponse                                      # PT-UI-2b1
 from api.models.pair_trading.collection import CoverageResponse                                      # PT-UI-2c1
 from api.models.pair_trading.screen import CoMoveMatrixResponse, PairScanResponse                     # PT-UI-3
+from api.models.pair_trading.timeline import EventStudyResponse                                      # Slice 6
 
 FIELD_WORDS = ("sentiment", "score", "rank", "signal", "verdict", "rating", "confidence", "bullish", "bearish",
                "recommend", "suggest", "pick", "leader", "laggard", "outperform", "importance", "pressure",
@@ -135,6 +136,14 @@ SEEDED_REQUESTS += (("/api/pair-trading/screen/pairs", {"set": "SHIB,PEPE,MNT", 
                     ("/api/pair-trading/screen/co-movement/matrix", {"cm": "1h-30d", "set": "SHIB,PEPE,MNT"}),
                     ("/api/pair-trading/screen/co-movement/matrix", {"cm": "4h-90d", "diff": "true",  # PT-UI-3
                                                                      "order": "cluster"}))
+SECTION_MODELS += (EventStudyResponse,)                                                             # Slice 6
+SEEDED_REQUESTS += (("/api/pair-trading/timeline/study", {}),                                        # Slice 6
+                    ("/api/pair-trading/timeline/study", {"long": "SHIB", "short": "PEPE", "preset": "24h_72h",
+                                                          "orient": "event_leg_minus_other"}),
+                    ("/api/pair-trading/timeline/ledger", {"long": "SHIB", "short": "PEPE",          # Slice 6
+                                                           "sort": "pair.change_post_24h"}),
+                    ("/api/pair-trading/timeline/events", {"ids": "shiba-inu:x", "long": "SHIB",       # Slice 6
+                                                           "short": "PEPE"}))
 # Response headers the section sends (Slice 1a): checked against the word lists like any computed value.
 RESPONSE_HEADERS = ("server-timing", "timing-allow-origin")
 

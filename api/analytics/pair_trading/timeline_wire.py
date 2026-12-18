@@ -16,7 +16,8 @@ import numpy as np
 import orjson
 
 from api.analytics.chart_health import chart_health_for_status
-from api.analytics.pair_trading import governance, headlines, timeline_footprint, timeline_select, timeline_supply
+from api.analytics.pair_trading import (governance, headlines, timeline_footprint, timeline_select, timeline_study,
+                                        timeline_supply)
 from api.analytics.pair_trading import timeline as v1
 from api.analytics.pair_trading.screen import narrative_filter
 from api.analytics.pair_trading.timeline_index import (INT64_MAX, KINDS, PRECS, UKIND, IndexSnapshot, StatusOverlay,
@@ -547,6 +548,28 @@ def events_payload(snap: IndexSnapshot, status: StatusOverlay | None, ids: list[
                        "missing_ids": missing, "generated_at": _iso(now), "sources": srcs})
         a, b = head.split(_ITEMS_JSON, 1)
         return a + b"[" + b",".join(items) + b"]" + b
+
+
+def study_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewParams, *,
+                  facets: Mapping[str, frozenset[str]], subject: str, preset: str, align_by: str, orient: str,
+                  include_day: bool, known_after: bool, now: datetime, phase: Phase = _no_phase) -> bytes:
+    """`EventStudyResponse` bytes over the ledger's selection (the same facets and scope; frozen 5.4)."""
+    with phase("slice"):
+        sc = scope_of(snap, p)
+        pos = timeline_select.select(snap, query(snap, p, sc))
+        kept = timeline_select.facet_filter(snap, pos, facets) if facets else pos
+        legs = (p.long, p.short) if p.long and p.short else None
+        body = timeline_study.build(snap, kept, legs=legs, subject=subject, preset=preset, align_by=align_by,
+                                    orient=orient, include_day=include_day, known_after=known_after, now=now,
+                                    asof_ms=p.asof_ms)
+        srcs = status_rows(snap, status, now, total=sc.total, wanted=_timeline_sources())
+    with phase("ser"):
+        cutoff = int(snap.retention_cutoff_ms)
+        stored_from = _iso(datetime.fromtimestamp(cutoff / 1000, tz=timezone.utc))[:10] \
+            if p.lo_ms < cutoff else None
+        return encode({"range": {"start": p.start, "end": p.end, "default": p.default, "max_days": v1.MAX_DAYS},
+                       "asof": p.asof, **body, "headlines_stored_from": stored_from, "generated_at": _iso(now),
+                       "sources": srcs})
 
 
 def footprint_order(snap: IndexSnapshot, pos: np.ndarray, sort: str, direction: str, *, p: ViewParams,

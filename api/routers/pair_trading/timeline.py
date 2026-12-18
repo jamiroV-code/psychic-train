@@ -27,12 +27,13 @@ from fastapi.responses import Response
 from api.analytics.pair_trading import evidence as evidence_analytics
 from api.analytics.pair_trading import timeline as timeline_analytics
 from api.analytics.pair_trading import timeline_context, timeline_index, timeline_select, timeline_wire
+from api.analytics.pair_trading import timeline_study as timeline_study_analytics
 from api.analytics.pair_trading.anchors import AnchorError
 from api.data.pair_trading import universe as universe_data
 from api.middleware import server_timing
-from api.models.pair_trading.timeline import (EVENT_KINDS, AlignBy, ContextSeriesResponse, EvidenceResponse,
-                                              LedgerPage, LedgerSort, Orient, TimelineEventsResponse,
-                                              TimelineResponseV2)
+from api.models.pair_trading.timeline import (EVENT_KINDS, AlignBy, ContextSeriesResponse, EventStudyResponse,
+                                              EvidenceResponse, LedgerPage, LedgerSort, Orient, StudyPreset,
+                                              StudySubject, TimelineEventsResponse, TimelineResponseV2)
 from api.routers.pair_trading.screen import SYMBOL_PATTERN
 
 router = APIRouter()
@@ -218,6 +219,39 @@ async def timeline_ledger(start: str | None = Query(None, max_length=10), end: s
     body = await _off_loop(lambda: timeline_wire.ledger_payload(
         snap, status, p, sort=sort, direction=dir, number=page, facets=wanted_facets, now=now,
         phase=server_timing.recorder(), align_by=align_by, orient=orient))
+    return Response(body, media_type=_JSON)
+
+
+@router.get("/timeline/study", response_model=EventStudyResponse)
+async def timeline_study(start: str | None = Query(None, max_length=10), end: str | None = Query(None, max_length=10),
+                         long: str | None = Query(None, pattern=SYMBOL_PATTERN),
+                         short: str | None = Query(None, pattern=SYMBOL_PATTERN),
+                         narr: str | None = Query(None, max_length=2000),
+                         kinds: str | None = Query(None, max_length=200),
+                         scope: Literal["all", "legs", "long", "short"] = Query("all"),
+                         asof: str | None = Query(None, max_length=40),
+                         facets: str | None = Query(None, max_length=2000),
+                         news: Literal["legs", "all"] = Query("legs"),
+                         subject: StudySubject = Query("pair"),
+                         preset: StudyPreset = Query("7d_14d"),
+                         align_by: AlignBy = Query("effective_at"),
+                         orient: Orient = Query("long_minus_short"),
+                         include_day: bool = Query(False),
+                         known_after: bool = Query(False)) -> Response:
+    """The event-aligned view (Slice 6, frozen 5.4): the ledger's cohort (same filters and facets), each event's
+    path rebased to 0 at its t0 on the preset's grid, exclusions by code, and per-offset n, missing, median and
+    quartiles. More than 1,000 events in the cohort is a 422 (`cohort_too_large`)."""
+    wanted_facets = _facets(facets)
+    snap, status = await _snapshot()
+    now = _now()
+    p = _view(snap, now, start, end, long, short, narr, kinds, scope, asof, "1h", None, news)
+    phase = server_timing.recorder()
+    try:
+        body = await anyio.to_thread.run_sync(lambda: timeline_wire.study_payload(
+            snap, status, p, facets=wanted_facets, subject=subject, preset=preset, align_by=align_by, orient=orient,
+            include_day=include_day, known_after=known_after, now=now, phase=phase))
+    except timeline_study_analytics.CohortTooLarge as exc:
+        raise HTTPException(status_code=422, detail={"code": "cohort_too_large", "message": str(exc)}) from exc
     return Response(body, media_type=_JSON)
 
 

@@ -387,6 +387,58 @@ class TimelineEventsResponse(BaseModel):
     sources: list[SourceStatus]
 
 
+StudyPreset = Literal["24h_72h", "7d_14d", "14d_30d"]
+StudySubject = Literal["pair", "coin"]
+
+
+class StudyCohort(BaseModel):
+    """The header's counts (frozen 5.4, Q11): exact n, exclusions by code, overlapping windows, and the echo."""
+    n: int
+    excluded: dict[str, int]
+    excluded_total: int
+    overlapping_windows: int
+    align_by: AlignBy
+    orient: Orient
+    preset: StudyPreset
+    step_h: int
+    subject: StudySubject
+    include_day: bool
+    known_after: bool
+
+
+class StudyPaths(BaseModel):
+    event_ids: list[str]
+    values: list[list[float | None]]
+
+
+class StudyStats(BaseModel):
+    """Per offset: paths with a value, missing by code, and quartiles (numpy `linear`), null below `min_n`."""
+    n: list[int]
+    missing: dict[str, list[int]]
+    median: list[float | None]
+    q25: list[float | None]
+    q75: list[float | None]
+    quantile_method: Literal["linear"]
+    min_n: int
+    below_min_reason: Literal["fewer_than_min_paths"]
+
+
+class EventStudyResponse(BaseModel):
+    """`GET /timeline/study` (frozen 5.4, 7.2): measured past paths around each cohort event's t0, rebased to 0."""
+    range: TimelineRange
+    asof: str | None
+    offsets_h: list[int]
+    cohort: StudyCohort
+    paths: StudyPaths | None
+    paths_omitted: bool
+    paths_step_h: int | None
+    paths_offsets_h: list[int] | None
+    stats: StudyStats
+    headlines_stored_from: str | None   # the headline retention cutoff when the range reaches before it
+    generated_at: str
+    sources: list[SourceStatus]
+
+
 class LedgerSortValue(BaseModel):
     value: float | None
     reason: str | None

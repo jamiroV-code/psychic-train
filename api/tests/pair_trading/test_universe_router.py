@@ -31,6 +31,7 @@ PHASE_01_PATHS |= {"/api/pair-trading/timeline/context"}                        
 PHASE_01_PATHS |= {"/api/pair-trading/screen/events"}                                            # PT-UI-2b1
 PHASE_01_PATHS |= {"/api/pair-trading/coverage"}                                                  # PT-UI-2c1
 PHASE_01_PATHS |= {"/api/pair-trading/screen/pairs", "/api/pair-trading/screen/co-movement/matrix"}   # PT-UI-3
+PHASE_01_PATHS |= {"/api/pair-trading/timeline/study"}                                            # Timetable v2 6
 
 
 def _coins():

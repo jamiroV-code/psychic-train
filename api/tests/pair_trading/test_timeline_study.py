@@ -1,0 +1,245 @@
+"""Event-aligned view (Timetable v2 Slice 6, frozen 5.4; TT-55 to TT-58, TT-74 to TT-76). Hand-built paths and
+events with exact expected numbers; quartiles by numpy `linear` (type 7), worked by hand in the comments."""
+from __future__ import annotations
+
+import json
+from collections import Counter
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from api.analytics.pair_trading import timeline_footprint as tf
+from api.analytics.pair_trading import timeline_study as ts
+
+H = tf.H_MS
+FIRST = int(pd.Timestamp("2026-09-01T01:00Z").value // 1_000_000)
+N = 90 * 24
+
+
+def _ms(s: str) -> int:
+    return int(pd.Timestamp(s).value // 1_000_000)
+
+
+def _frame(newest=N - 1, retained=0) -> tf.Frame:
+    return tf.Frame(first_close_ms=FIRST, n=N, newest_close_ms=FIRST + newest * H, retained_from_ms=FIRST + retained * H)
+
+
+def _ref(i, start, *, known=None, ann=tf.INT64_MIN, prec="instant", unlock=False, coin="coin-a", rel="long"):
+    return tf.EventRef(id=i, start_ms=start, known_ms=start if known is None else known, ann_ms=ann, prec=prec,
+                       unlock=unlock, coin_id=coin, relation=rel)
+
+
+# --- TT-55: statistics per offset -------------------------------------------------------------------------------------
+
+def test_quartiles_n_and_missing_are_exact():
+    nan = np.nan
+    values = np.array([[1, 10, 1, nan], [2, 0, 2, nan], [3, -10, 3, nan], [4, 20, 4, nan], [5, 5, nan, nan],
+                       [6, nan, nan, nan], [7, nan, nan, nan]], dtype=float)
+    H_, G = tf.HORIZON, tf.NOT_COLLECTED
+    codes = np.array([[None, None, None, H_], [None, None, None, H_], [None, None, None, H_], [None, None, None, H_],
+                      [None, None, G, H_], [None, G, G, H_], [None, G, H_, H_]], dtype=object)
+    s = ts.summarise(values, codes)
+    assert s["n"] == [7, 5, 4, 0]
+    # column 0: 1..7, positions 1.5, 3, 4.5 -> 2.5, 4, 5.5; column 1: -10, 0, 5, 10, 20 -> 0, 5, 10
+    assert (s["q25"][0], s["median"][0], s["q75"][0]) == (2.5, 4.0, 5.5)
+    assert (s["q25"][1], s["median"][1], s["q75"][1]) == (0.0, 5.0, 10.0)
+    assert s["median"][2] is None and s["q25"][2] is None and s["q75"][3] is None      # n < 5
+    assert s["missing"] == {"context_not_collected": [0, 2, 2, 0], "horizon_not_reached": [0, 0, 1, 7]}
+    assert (s["quantile_method"], s["min_n"], s["below_min_reason"]) == ("linear", 5, "fewer_than_min_paths")
+
+
+def test_three_paths_on_a_hand_built_series():
+    x = 0.01 * np.arange(N)                                   # x at grid index i is 0.01 i
+    t0 = FIRST + 500 * H
+    v, c = ts.path(_frame(), x, t0, ts.offsets("24h_72h"))
+    assert v[0] == pytest.approx(-0.24) and v[24] == 0.0 and v[-1] == pytest.approx(0.72)
+    assert all(code is None for code in c)
+    members = [ts.Member(_ref(f"e{k}", FIRST + (500 + 100 * k) * H), FIRST + (500 + 100 * k) * H, 1.0)
+               for k in range(3)]
+    series = {"a": tf.Hourly(np.exp(x), np.ones(N)), "b": tf.Hourly(np.ones(N), np.ones(N))}
+    out = ts.study(members, Counter(), _frame(), series, subject="pair", legs=("a", "b"), preset="24h_72h",
+                   align_by="effective_at", orient="long_minus_short", include_day=False, known_after=False)
+    assert out["stats"]["n"] == [3] * 97 and set(out["stats"]["median"]) == {None}       # 3 paths: under 5
+    assert out["paths"]["values"][2][24 + 10] == pytest.approx(0.10)
+    assert out["cohort"]["overlapping_windows"] == 0          # 100 h apart, 96 h windows: none overlaps
+
+
+# --- TT-57: never past the newest closed bar -----------------------------------------------------------------------
+
+def test_no_value_after_the_newest_close():
+    x = 0.01 * np.arange(N)
+    t0 = FIRST + 1000 * H
+    v, c = ts.path(_frame(newest=1010), x, t0, ts.offsets("24h_72h"))
+    after = (t0 + ts.offsets("24h_72h") * H) > FIRST + 1010 * H
+    assert np.isnan(v[after]).all() and set(c[after]) == {"horizon_not_reached"}
+    assert np.isfinite(v[~after]).all()
+    members = [ts.Member(_ref(f"e{k}", t0), t0, 1.0) for k in range(6)]
+    series = {"a": tf.Hourly(np.exp(x), np.ones(N)), "b": tf.Hourly(np.ones(N), np.ones(N))}
+    out = ts.study(members, Counter(), _frame(newest=1010), series, subject="pair", legs=("a", "b"),
+                   preset="24h_72h", align_by="effective_at", orient="long_minus_short", include_day=False,
+                   known_after=False)
+    for j, off in enumerate(out["offsets_h"]):
+        late = t0 + off * H > FIRST + 1010 * H
+        assert (out["stats"]["median"][j] is None) == late and (out["stats"]["n"][j] == 0) == late
+        assert all((row[j] is None) == late for row in out["paths"]["values"])
+
+
+# --- TT-56, TT-74, TT-76: cohort exclusions by code ----------------------------------------------------------------
+
+def test_exclusions_are_counted_by_code():
+    t = _ms("2026-10-10T10:00Z")
+    refs = [_ref("ok", t),
+            _ref("late-seen", t, known=t + 3 * H),                                    # known after alignment
+            _ref("month", t, prec="month"),
+            _ref("day", _ms("2026-10-11T00:00Z"), prec="day", known=_ms("2026-10-01T00:00Z")),
+            _ref("both", t, rel="both"), _ref("mkt", t, rel="market", coin=None), _ref("other", t, rel="none"),
+            _ref("short", t + H, rel="short")]
+    members, ex = ts.cohort(refs, subject="pair", preset="7d_14d", align_by="effective_at",
+                            orient="event_leg_minus_other", include_day=False, known_after=False, legs=True)
+    assert [m.ref.id for m in members] == ["ok", "short"]
+    assert ex == Counter({"known_after_alignment": 1, "date_not_precise_enough": 1, "day_precision_in_hourly_view": 1,
+                          "event_on_both_legs": 1, "event_market_wide": 1, "event_not_on_a_leg": 1})
+    members, ex = ts.cohort(refs, subject="pair", preset="7d_14d", align_by="effective_at", orient="long_minus_short",
+                            include_day=True, known_after=True, legs=True)
+    assert len(members) == 7 and ex == Counter({"date_not_precise_enough": 1})
+    _, ex = ts.cohort(refs, subject="pair", preset="7d_14d", align_by="announced_at", orient="long_minus_short",
+                      include_day=False, known_after=False, legs=True)
+    assert ex["instant_not_stated"] == 8                                             # none states an announcement
+    _, ex = ts.cohort(refs, subject="pair", preset="7d_14d", align_by="effective_at", orient="long_minus_short",
+                      include_day=False, known_after=False, legs=False)
+    assert ex["legs_not_chosen"] == 7 and ex["date_not_precise_enough"] == 1
+
+
+@pytest.mark.parametrize("preset,points,day_in", [("24h_72h", 97, False), ("7d_14d", 505, False),
+                                                   ("14d_30d", 265, True)])
+def test_presets_and_day_precision(preset, points, day_in):
+    assert len(ts.offsets(preset)) == points
+    day = [_ref("d", _ms("2026-10-11T00:00Z"), prec="day", known=_ms("2026-10-01T00:00Z"))]
+    members, ex = ts.cohort(day, subject="pair", preset=preset, align_by="effective_at", orient="long_minus_short",
+                            include_day=False, known_after=False, legs=True)
+    assert (len(members) == 1) == day_in and (ex["day_precision_in_hourly_view"] == 1) != day_in
+    members, _ = ts.cohort(day, subject="pair", preset=preset, align_by="effective_at", orient="long_minus_short",
+                           include_day=True, known_after=False, legs=True)
+    assert len(members) == 1
+    assert ts.offsets("14d_30d")[1] - ts.offsets("14d_30d")[0] == 4 and ts.offsets("14d_30d")[-1] == 720
+
+
+def test_overlap_counts_events_on_the_same_subject():
+    t = _ms("2026-10-10T00:00Z")
+    ms = [ts.Member(_ref(f"e{k}", t + k * 200 * H, coin=c), t + k * 200 * H, 1.0)
+          for k, c in enumerate(["a", "a", "b", "a"])]
+    assert ts.overlapping_windows(ms, "24h_72h", "coin") == 0               # 96 h windows, 200 h apart
+    assert ts.overlapping_windows(ms, "7d_14d", "pair") == 4                # 504 h windows: each overlaps one
+    assert ts.overlapping_windows(ms, "7d_14d", "coin") == 3                # coin a: 0, 200, 600 h (gaps <= 504 h);
+    #                                                                          coin b alone
+    assert ts.overlapping_windows(ms[:1] + ms[3:], "7d_14d", "coin") == 0   # a: 0 and 600 h, 600 > 504
+
+
+# --- TT-75: orientation -----------------------------------------------------------------------------------------------
+
+def test_short_leg_path_is_exactly_minus_its_long_minus_short_path():
+    i = np.arange(N)
+    a = tf.Hourly(np.exp(0.003 * i + 0.01 * np.sin(i / 7)), np.ones(N))
+    b = tf.Hourly(np.exp(0.001 * i), np.ones(N))
+    t0 = FIRST + 900 * H
+    ref = [_ref("s", t0, rel="short")]
+    kw = dict(subject="pair", preset="7d_14d", align_by="effective_at", include_day=False, known_after=False, legs=True)
+    m1, _ = ts.cohort(ref, orient="long_minus_short", **kw)
+    m2, _ = ts.cohort(ref, orient="event_leg_minus_other", **kw)
+    s = {"a": a, "b": b}
+    p1 = ts.study(m1, Counter(), _frame(), s, subject="pair", legs=("a", "b"), preset="7d_14d",
+                  align_by="effective_at", orient="long_minus_short", include_day=False, known_after=False)
+    p2 = ts.study(m2, Counter(), _frame(), s, subject="pair", legs=("a", "b"), preset="7d_14d",
+                  align_by="effective_at", orient="event_leg_minus_other", include_day=False, known_after=False)
+    assert p2["paths"]["values"][0] == [-v for v in p1["paths"]["values"][0]]
+
+
+# --- TT-58: path thinning and payload size ----------------------------------------------------------------------------
+
+@pytest.mark.parametrize("count,step,omitted", [(50, 1, False), (51, 4, False), (200, 4, False), (201, None, True)])
+def test_paths_thin_and_omit(count, step, omitted):
+    x = 0.001 * np.arange(N)
+    s = {"a": tf.Hourly(np.exp(x), np.ones(N)), "b": tf.Hourly(np.ones(N), np.ones(N))}
+    t0s = [FIRST + (800 + 3 * k) * H for k in range(count)]
+    members = [ts.Member(_ref(f"e{k}", t), t, 1.0) for k, t in enumerate(t0s)]
+    out = ts.study(members, Counter(), _frame(), s, subject="pair", legs=("a", "b"), preset="7d_14d",
+                   align_by="effective_at", orient="long_minus_short", include_day=False, known_after=False)
+    assert out["paths_omitted"] is omitted and out["paths_step_h"] == step
+    if not omitted:
+        assert len(out["paths"]["values"]) == count
+        assert len(out["paths"]["values"][0]) == len(out["paths_offsets_h"]) == (505 if step == 1 else 127)
+    assert len(out["stats"]["median"]) == 505
+
+
+@pytest.mark.parametrize("preset", list(ts.PRESETS))
+def test_payload_stays_under_one_megabyte(preset):
+    x = 0.001 * np.arange(N) + 0.0001234567 * np.sin(np.arange(N))
+    s = {"a": tf.Hourly(np.exp(x), np.ones(N)), "b": tf.Hourly(np.ones(N), np.ones(N))}
+    for count in (50, 200):
+        members = [ts.Member(_ref(f"event-id-{k:05d}", FIRST + (900 + k) * H), FIRST + (900 + k) * H, 1.0)
+                   for k in range(count)]
+        out = ts.study(members, Counter({"known_after_alignment": 3}), _frame(), s, subject="pair", legs=("a", "b"),
+                       preset=preset, align_by="effective_at", orient="long_minus_short", include_day=False,
+                       known_after=False)
+        assert len(json.dumps(out).encode()) <= 1_000_000, (preset, count)
+
+
+def test_cohort_above_1000_is_refused():
+    class Snap:
+        coins = ()
+    with pytest.raises(ts.CohortTooLarge, match="narrow the filters"):
+        ts.build(Snap(), np.arange(1001), legs=None, subject="pair", preset="7d_14d", align_by="effective_at",
+                 orient="long_minus_short", include_day=False, known_after=False, now=pd.Timestamp("2026-12-01",
+                                                                                                    tz="UTC"))
+
+
+# --- the route (frozen 7.2) ---------------------------------------------------------------------------------------------
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from api.main import app  # noqa: E402
+from api.routers.pair_trading import timeline as router_mod  # noqa: E402
+from api.tests.pair_trading import timeline_v2_world as w  # noqa: E402
+
+client = TestClient(app)
+URL = "/api/pair-trading/timeline/study"
+RNOW = w.utc(2026, 12, 10, 12)
+
+
+@pytest.fixture
+def world(seeded, tmp_path, monkeypatch):
+    monkeypatch.setattr(router_mod, "_now", lambda: RNOW)
+    w.setup(monkeypatch)
+    w.spaces(tmp_path, monkeypatch, {})
+    items = [w.item(f"i{k}", published=f"2026-11-{1 + k:02d}T10:00:00Z", first_seen=f"2026-11-{1 + k:02d}T10:30:00Z",
+                    coins=((("pepe", "PEPE"), ("shiba-inu", "SHIB"), ("mantle", "MNT"))[k % 3],))
+             for k in range(9)]
+    w.write_items(items, month="2026-11")
+
+
+def test_route_shape_header_and_echo(world):
+    r = client.get(URL, params={"start": "2026-11-01", "end": "2026-11-30", "long": "PEPE", "short": "SHIB",
+                                "preset": "24h_72h", "orient": "event_leg_minus_other", "align_by": "known_at"})
+    assert r.status_code == 200, r.text
+    b = r.json()
+    assert len(b["offsets_h"]) == 97 and b["offsets_h"][0] == -24 and b["offsets_h"][-1] == 72
+    c = b["cohort"]
+    assert (c["preset"], c["orient"], c["align_by"], c["subject"]) == ("24h_72h", "event_leg_minus_other",
+                                                                       "known_at", "pair")
+    assert c["n"] == 6 and c["excluded"] == {"event_not_on_a_leg": 3} and c["excluded_total"] == 3   # MNT x3
+    assert len(b["stats"]["n"]) == 97 and b["stats"]["quantile_method"] == "linear"
+    assert b["paths_omitted"] is False and len(b["paths"]["event_ids"]) == 6
+    assert "slice;dur=" in r.headers["server-timing"]
+
+
+def test_route_refuses_a_cohort_above_the_cap(world, monkeypatch):
+    monkeypatch.setattr(ts, "MAX_COHORT", 3)
+    r = client.get(URL, params={"start": "2026-11-01", "end": "2026-11-30"})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "cohort_too_large"
+
+
+@pytest.mark.parametrize("params", [{"preset": "30d"}, {"subject": "basket"}, {"align_by": "now"},
+                                    {"orient": "up"}])
+def test_route_rejects_unknown_values(world, params):
+    assert client.get(URL, params=params).status_code == 422
