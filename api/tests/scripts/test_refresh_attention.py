@@ -142,10 +142,10 @@ def test_universe_failure_keeps_old_file_and_counts_error(isolated_cache, capsys
 
 def test_default_sources_and_runners_are_pinned():
     assert refresh_attention.DEFAULT_SOURCES == ("wikipedia", "coingecko", "universe", "ledger", "signals")
-    # Pin move (P1a step 41, P1b step 43, P2 step 11, P3 D3-4 shadow_signals).
+    # Pin move (P1a step 41, P1b step 43, P2 step 11, P3 D3-4 shadow_signals, P5 D5-7 calibration).
     assert set(refresh_attention.RUNNERS) == {
         "universe", "wikipedia", "coingecko", "exchange_volume", "hyperliquid_volume",
-        "trends", "reddit", "xsearch", "categories", "signals", "shadow_signals", "ledger", "classify",
+        "trends", "reddit", "xsearch", "categories", "signals", "shadow_signals", "calibration", "ledger", "classify",
         "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit", "close_archive",
         "perp_oi", "dex_activity", "telegram_channels", "news_gov",
         "github_dev", "youtube_channels", "farcaster", "tiktok_rotated"}

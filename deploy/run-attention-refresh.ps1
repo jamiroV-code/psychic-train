@@ -10,8 +10,9 @@
 #   4 exchange_volume  5 hyperliquid_volume  6 trends (with pytrends)  7 classify,resolve_wiki,resolve_trends
 #   8 reddit (non-fatal; owner switch AND both Reddit keys)
 #   9 shadow_signals (non-fatal; freezes v4 shadow profiles into signals_shadow/<profile>/)
-#  10 verify (fatal): api\scripts\attention_extra.py reads the step logs, checks freshness, lists the ok sources
-#  11 record_probe (non-fatal): records only the sources the verifier passed, into <DataRoot>\attention\
+#  10 calibration (non-fatal; weekly offline calibration on Sundays UTC; reads frozen records only)
+#  11 verify (fatal): api\scripts\attention_extra.py reads the step logs, checks freshness, lists the ok sources
+#  12 record_probe (non-fatal): records only the sources the verifier passed, into <DataRoot>\attention\
 # The Reddit and X steps are OFF by default: the owner switch is the existing creator pause of the `mysite_collector`
 # system (api\scripts\social_gate.py). Stored keys alone never turn them on; each run logs "skipped: disabled by owner".
 # Keys come from attention_keys.dat (deploy\set-attention-keys.ps1, DPAPI) and are set only around their own step.
@@ -62,7 +63,8 @@ $steps = @(
     @{ Name = 'perp_oi';            Fatal = $false; Gate = 'perp_oi';      Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'perp_oi') },
     @{ Name = 'dex_activity';       Fatal = $false; Gate = 'dex_activity'; Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'dex_activity') },
     @{ Name = 'reddit';             Fatal = $false; Gate = 'reddit'; Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'reddit') },
-    @{ Name = 'shadow_signals';     Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'shadow_signals') }
+    @{ Name = 'shadow_signals';     Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'shadow_signals') },
+    @{ Name = 'calibration';        Fatal = $false; Gate = '';       Args = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'calibration') }
 )
 $stepLogDir = Join-Path $script:MySiteLogDir 'attention-refresh-steps'
 

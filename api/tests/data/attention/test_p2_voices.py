@@ -79,13 +79,21 @@ def test_step6_overlays_bounds_empty_seeds_and_xk_refusal():
     assert ov.YOUTUBE_CHANNELS in ov.FILES
     assert ov.FARCASTER_CHANNELS in ov.FILES
 
-    # Empty seeds exist and validate.
+    # Seeds exist and validate. YouTube holds the 64 channels verified 18-12-26 (P5 D5-10, Gemini round 2);
+    # Farcaster holds 16 verified channels. Provenance (proposal_id, decided_at) is added when the owner approves the card.
     yt_seed = json.loads((SEEDS_DIR / "youtube_channels.seed.json").read_text(encoding="utf-8"))
     fc_seed = json.loads((SEEDS_DIR / "farcaster_channels.seed.json").read_text(encoding="utf-8"))
-    assert yt_seed["entries"] == {}
-    assert fc_seed["entries"] == {}
-    ov.validate(ov.YOUTUBE_CHANNELS, yt_seed)
-    ov.validate(ov.FARCASTER_CHANNELS, fc_seed)
+    assert len(yt_seed["entries"]) == 64
+    assert sum(1 for e in yt_seed["entries"].values() if e.get("canary")) == 3
+    assert len(fc_seed["entries"]) == 16
+    assert sum(1 for e in fc_seed["entries"].values() if e.get("canary")) == 3
+    approved = {"schema": yt_seed["schema"], "entries": {
+        cid: {**e, "proposal_id": "test-batch", "decided_at": "2026-12-18T00:00:00+00:00"}
+        for cid, e in yt_seed["entries"].items()}}
+    ov.validate(ov.YOUTUBE_CHANNELS, approved)
+    ov.validate(ov.FARCASTER_CHANNELS, {"schema": fc_seed["schema"], "entries": {
+        cid: {**e, "proposal_id": "test-batch", "decided_at": "2026-12-18T00:00:00+00:00"}
+        for cid, e in fc_seed["entries"].items()}})
 
     # Disallowed project/exchange kinds refused (xk).
     bad_yt = {"schema": ov.SCHEMAS[ov.YOUTUBE_CHANNELS], "entries": {**_yt_entries(2)}}

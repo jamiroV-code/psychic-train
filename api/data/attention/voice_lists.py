@@ -42,13 +42,17 @@ HELD_OUT_HANDLES: tuple[str, ...] = ("theblockbeats", "binanceresearch", "web3ke
 LIST_TO_OVERLAY: dict[str, str] = {
     "telegram": ov.TELEGRAM_CHANNELS,
     "news": ov.NEWS_SOURCES,
+    "youtube": ov.YOUTUBE_CHANNELS,
     "youtube_channels": ov.YOUTUBE_CHANNELS,
+    "farcaster": ov.FARCASTER_CHANNELS,
     "farcaster_channels": ov.FARCASTER_CHANNELS,
 }
 LIST_TO_KIND: dict[str, str] = {
     "telegram": "channel-list",
     "news": "feed-list",
+    "youtube": "channel-list",
     "youtube_channels": "channel-list",
+    "farcaster": "channel-list",
     "farcaster_channels": "channel-list",
 }
 
@@ -123,7 +127,13 @@ def read_farcaster() -> dict:
 
 
 def read_list(list_name: str) -> dict:
-    return read_telegram() if list_name == "telegram" else read_news()
+    """Approved overlay doc for `list_name` (each list reads its own overlay, never another list's)."""
+    overlay = _overlay_for(list_name)
+    if overlay == ov.YOUTUBE_CHANNELS:
+        return read_youtube()
+    if overlay == ov.FARCASTER_CHANNELS:
+        return read_farcaster()
+    return read_telegram() if overlay == ov.TELEGRAM_CHANNELS else read_news()
 
 
 def _load_seed(filename: str) -> dict:
@@ -132,7 +142,7 @@ def _load_seed(filename: str) -> dict:
 
 
 def _batch_id(list_name: str, today: date, suffix: str = "") -> str:
-    prefix = "tg" if list_name == "telegram" else "nf"
+    prefix = {"telegram": "tg", "youtube_channels": "yt", "farcaster_channels": "fc"}.get(list_name, "nf")
     bid = f"{prefix}-{today.strftime('%Y%m%d')}{suffix}"
     return bid[:40]
 
@@ -194,8 +204,8 @@ def check_card_size(proposal: Mapping[str, object]) -> None:
 
 
 def _check_entry_independence(list_name: str, ident: str, entry: Mapping[str, object]) -> None:
-    if list_name == "telegram":
-        if ident.lower() in EXCLUDED_HANDLES:
+    if list_name in ("telegram", "youtube", "youtube_channels", "farcaster", "farcaster_channels"):
+        if list_name == "telegram" and ident.lower() in EXCLUDED_HANDLES:
             raise BatchError("xk", f"excluded handle {ident}")
         k = entry.get("kind")
         if k in ("project", "exchange") or k not in ov.TG_KINDS:
@@ -292,6 +302,51 @@ def initial_batch(list_name: str, *, today: date | None = None) -> list[dict]:
         }
         # Dry-validate merge & size
         merged_doc("telegram", None, prop, "2026-12-15T00:00:00+00:00")
+        check_card_size(prop)
+        return [prop]
+
+    if list_name in ("youtube", "youtube_channels"):
+        seed = _load_seed("youtube_channels.seed.json")
+        entries = dict(seed.get("entries") or {})
+        if not entries:
+            raise BatchError("empty-seed", "youtube_channels seed is empty")
+        # A seed longer than one card (MAX_BATCH_LINES) is split into parts a, b, ... in seed order (canaries
+        # first); each part is its own card and merges onto the parts approved before it.
+        items = list(entries.items())
+        chunks = [dict(items[i:i + MAX_BATCH_LINES]) for i in range(0, len(items), MAX_BATCH_LINES)]
+        props: list[dict] = []
+        doc: dict | None = None
+        for n, chunk in enumerate(chunks):
+            suffix = chr(ord("a") + n) if len(chunks) > 1 else ""
+            prop = {
+                "batch_id": _batch_id("youtube_channels", day, suffix),
+                "list": "youtube_channels",
+                "initial": True,
+                "add": chunk,
+                "remove": [],
+                "remove_meta": {},
+                "update": {},
+            }
+            doc = merged_doc("youtube_channels", doc, prop, "2026-12-18T00:00:00+00:00")
+            check_card_size(prop)
+            props.append(prop)
+        return props
+
+    if list_name in ("farcaster", "farcaster_channels"):
+        seed = _load_seed("farcaster_channels.seed.json")
+        entries = dict(seed.get("entries") or {})
+        if not entries:
+            raise BatchError("empty-seed", "farcaster_channels seed is empty")
+        prop = {
+            "batch_id": _batch_id("farcaster_channels", day),
+            "list": "farcaster_channels",
+            "initial": True,
+            "add": entries,
+            "remove": [],
+            "remove_meta": {},
+            "update": {},
+        }
+        merged_doc("farcaster_channels", None, prop, "2026-12-18T00:00:00+00:00")
         check_card_size(prop)
         return [prop]
 

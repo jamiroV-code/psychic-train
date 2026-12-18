@@ -1092,7 +1092,11 @@ class Runner:
             if exp is not None and now >= exp:
                 return self._fail(rec, f"{kind} batch expired")
             from api.data.attention import voice_lists
-            list_name = "telegram" if kind == "channel-list" else "news"
+            # The proposal names its list (telegram, news, youtube_channels, farcaster_channels); a channel-list
+            # card must never write a YouTube or Farcaster batch into the Telegram overlay.
+            list_name = str(rec["proposal"].get("list") or ("telegram" if kind == "channel-list" else "news"))
+            if list_name not in voice_lists.LIST_TO_OVERLAY or voice_lists.LIST_TO_KIND.get(list_name) != kind:
+                return self._fail(rec, f"{kind} batch names unknown list {list_name!r}")
             overlay_name = voice_lists.LIST_TO_OVERLAY[list_name]
             try:
                 merged = voice_lists.merged_doc(list_name, self._current(overlay_name), rec["proposal"], decided_at=now_iso)

@@ -471,6 +471,49 @@ def _breadth_for_day(src_store: str, symbol: str, as_of: date) -> int:
     return scoring_settings.union_breadth(sketches, as_of)
 
 
+def source_day_state(
+    src: str,
+    symbol: str,
+    day: date,
+    *,
+    impl_store: str,
+    sorted_dates: list[date],
+    by_day: Mapping[date, float],
+    min_days: int,
+    floor: int,
+    end_date: date | None = None,
+    breadth=None,
+    applicable=None,
+    switch_enabled=None,
+    require_day_point: bool = True,
+) -> tuple[str, float | None]:
+    """Single shared per-coin per-day state gate used by both `_gather` and `ok_values_by_day` (D5-11).
+
+    Returns `("ok", value)` when the coin-source passes all gates on `day`, else `(state, None)`.
+    """
+    import bisect
+
+    if switch_enabled is not None and not switch_enabled(src):
+        return "switched-off", None
+    if end_date is not None and day > end_date:
+        return "ended", None
+    if applicable is not None and source_catalog.by_id(src).applicability != "always":
+        if not applicable(src, symbol):
+            return "not-applicable", None
+    val = by_day.get(day)
+    if require_day_point and val is None:
+        return "missing", None
+    have = bisect.bisect_right(sorted_dates, day)
+    if have < min_days:
+        return "young", None
+    if floor > 0:
+        breadth_cb = breadth if breadth is not None else _breadth_for_day
+        b = breadth_cb(impl_store, symbol, day)
+        if b is None or b < floor:
+            return "low-breadth", None
+    return "ok", val
+
+
 def ok_values_by_day(
     src: str,
     symbol: str,
@@ -484,37 +527,25 @@ def ok_values_by_day(
     applicable=None,
     switch_enabled=None,
 ) -> dict[date, float]:
-    """Return `{day: value}` for days in `days` where `(src, symbol)` is `ok` under `cfg`.
+    """Return `{day: value}` for days in `days` where `(src, symbol)` is `ok` under `cfg` (D5-11).
 
-    Shares the exact v4 gating rules with `build_discovery` / `_gather`:
-    - `end_date` (FR-20): days after `end_date` are excluded (`ended`).
-    - `switch_enabled`: disabled sources are excluded (`switched-off`).
-    - `applicable`: non-applicable coins are excluded (`not-applicable`).
-    - `history_gate` (young): point-in-time count of clean points `<= day` must reach `gate_points(history_gate, window)`.
-    - `breadth_floor` (low-breadth): `_breadth_for_day(impl_store, symbol, day)` must reach `breadth_floor`.
+    Uses `source_day_state` and `known_at_time=True` so backfilled points never count toward the history gate (B5).
     """
     import math
 
     if not days:
         return {}
-    if switch_enabled is not None and not switch_enabled(src):
-        return {}
-    if applicable is not None and source_catalog.by_id(src).applicability != "always":
-        if not applicable(src, symbol):
-            return {}
-
     s_map = scoring_settings.settings_map(cfg)
     scfg = s_map.get(src, scoring_settings.DEFAULTS)
     min_days = scoring_settings.gate_points(scfg.history_gate, window)
     floor = scfg.breadth_floor
-    breadth_cb = breadth if breadth is not None else _breadth_for_day
     end_date = scfg.end_date
 
     impls = source_impls(cfg)[src]
     chosen_store: str | None = None
     pts: list[tuple[date, float]] = []
     for st_name in impls:
-        sr = registry.read_series(st_name, symbol, today, probe_path, min_days=1)
+        sr = registry.read_series(st_name, symbol, today, probe_path, known_at_time=True, min_days=1)
         if sr.points:
             chosen_store = st_name
             pts = sorted(sr.points, key=lambda p: p[0])
@@ -526,23 +557,24 @@ def ok_values_by_day(
     sorted_dates = sorted(by_day)
 
     out: dict[date, float] = {}
-    import bisect
-
     for d in days:
-        if end_date is not None and d > end_date:
-            continue
-        val = by_day.get(d)
-        if val is None:
-            continue
-        # Point-in-time history gate: number of valid stored days <= d must reach min_days
-        have = bisect.bisect_right(sorted_dates, d)
-        if have < min_days:
-            continue
-        if floor > 0:
-            b = breadth_cb(chosen_store, symbol, d)
-            if b is None or b < floor:
-                continue
-        out[d] = val
+        state, val = source_day_state(
+            src,
+            symbol,
+            d,
+            impl_store=chosen_store,
+            sorted_dates=sorted_dates,
+            by_day=by_day,
+            min_days=min_days,
+            floor=floor,
+            end_date=end_date,
+            breadth=breadth,
+            applicable=applicable,
+            switch_enabled=switch_enabled,
+            require_day_point=True,
+        )
+        if state == "ok" and val is not None:
+            out[d] = val
     return out
 
 
@@ -583,8 +615,22 @@ def _gather(symbol, cfg, data, end, recent, window, max_lag, frozen=None, *,
             floor = day_settings[src].breadth_floor if (has_settings and src in day_settings) else 0
             if floor > 0 and breadth is not None:
                 anchor = min(end, date.fromisoformat(s.as_of)) if s.as_of else end
-                b = breadth(impl_store, symbol, anchor)
-                if b is not None and b < floor:
+                sr_pts = data.get((impl_store, symbol))
+                s_dates = sorted(d for d, _ in (sr_pts.points if sr_pts else ()))
+                state, _ = source_day_state(
+                    src,
+                    symbol,
+                    anchor,
+                    impl_store=impl_store,
+                    sorted_dates=s_dates,
+                    by_day={},
+                    min_days=0,
+                    floor=floor,
+                    end_date=day_settings[src].end_date if (has_settings and src in day_settings) else None,
+                    breadth=breadth,
+                    require_day_point=False,
+                )
+                if state == "low-breadth":
                     s = s.model_copy(update={"state": "low-breadth"})
             found.append((src, w, s))
     return found, not_applicable, wv
@@ -823,7 +869,7 @@ def build_discovery(window: int, *, today: date, probe_path: Path | None = None,
         owners = store_owner_map(cfg)
         data = {
             (src, sym): registry.read_series(
-                src, sym, today, probe_path, known_at_time=known_at_time,
+                src, sym, today, probe_path, known_at_time=True,
                 min_days=scoring_settings.gate_points(day_settings[owners[src]].history_gate, window),
             )
             for src in series for sym in eligible

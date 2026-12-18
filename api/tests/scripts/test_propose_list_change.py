@@ -93,3 +93,8 @@ def test_output_is_the_batch_ids_and_counts_only(monkeypatch, capsys):
     assert "37" in out
     assert "cointelegraph" not in out
     assert "wublockchainenglish" not in out
+
+
+@pytest.mark.parametrize("name", ["youtube", "farcaster"], ids=["youtube", "farcaster"])
+def test_initial_accepts_youtube_and_farcaster(name):
+    assert propose_list_change.build_parser().parse_args(["--initial", name]).initial == name
