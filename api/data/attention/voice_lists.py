@@ -127,7 +127,13 @@ def read_farcaster() -> dict:
 
 
 def read_list(list_name: str) -> dict:
-    return read_telegram() if list_name == "telegram" else read_news()
+    """Approved overlay doc for `list_name` (each list reads its own overlay, never another list's)."""
+    overlay = _overlay_for(list_name)
+    if overlay == ov.YOUTUBE_CHANNELS:
+        return read_youtube()
+    if overlay == ov.FARCASTER_CHANNELS:
+        return read_farcaster()
+    return read_telegram() if overlay == ov.TELEGRAM_CHANNELS else read_news()
 
 
 def _load_seed(filename: str) -> dict:
@@ -136,7 +142,7 @@ def _load_seed(filename: str) -> dict:
 
 
 def _batch_id(list_name: str, today: date, suffix: str = "") -> str:
-    prefix = "tg" if list_name == "telegram" else "nf"
+    prefix = {"telegram": "tg", "youtube_channels": "yt", "farcaster_channels": "fc"}.get(list_name, "nf")
     bid = f"{prefix}-{today.strftime('%Y%m%d')}{suffix}"
     return bid[:40]
 
@@ -304,18 +310,27 @@ def initial_batch(list_name: str, *, today: date | None = None) -> list[dict]:
         entries = dict(seed.get("entries") or {})
         if not entries:
             raise BatchError("empty-seed", "youtube_channels seed is empty")
-        prop = {
-            "batch_id": _batch_id("youtube_channels", day),
-            "list": "youtube_channels",
-            "initial": True,
-            "add": entries,
-            "remove": [],
-            "remove_meta": {},
-            "update": {},
-        }
-        merged_doc("youtube_channels", None, prop, "2026-12-18T00:00:00+00:00")
-        check_card_size(prop)
-        return [prop]
+        # A seed longer than one card (MAX_BATCH_LINES) is split into parts a, b, ... in seed order (canaries
+        # first); each part is its own card and merges onto the parts approved before it.
+        items = list(entries.items())
+        chunks = [dict(items[i:i + MAX_BATCH_LINES]) for i in range(0, len(items), MAX_BATCH_LINES)]
+        props: list[dict] = []
+        doc: dict | None = None
+        for n, chunk in enumerate(chunks):
+            suffix = chr(ord("a") + n) if len(chunks) > 1 else ""
+            prop = {
+                "batch_id": _batch_id("youtube_channels", day, suffix),
+                "list": "youtube_channels",
+                "initial": True,
+                "add": chunk,
+                "remove": [],
+                "remove_meta": {},
+                "update": {},
+            }
+            doc = merged_doc("youtube_channels", doc, prop, "2026-12-18T00:00:00+00:00")
+            check_card_size(prop)
+            props.append(prop)
+        return props
 
     if list_name in ("farcaster", "farcaster_channels"):
         seed = _load_seed("farcaster_channels.seed.json")

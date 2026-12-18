@@ -23,9 +23,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--initial",
-        choices=("telegram", "news", "both"),
+        choices=("telegram", "news", "both", "youtube", "farcaster"),
         required=True,
-        help="Seed initial list batch record(s) for telegram, news, or both.",
+        help="Seed initial list batch record(s) for telegram, news, both, youtube or farcaster.",
     )
     return p
 
