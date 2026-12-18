@@ -73,6 +73,9 @@ const mark = (id: string) => screen.getByTestId(`pt-tl-mark-${id}`);
 const lastUrl = () => String(replace.mock.calls.at(-1)?.[2]);
 const requests = () => calls.timeline.length + calls.events.length + calls.ledger.length + calls.context.length;
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+// The ledger asks for its window 250 ms after the window changes (LEDGER_PAUSE_MS): a test that counts requests waits
+// past it first, or a slow runner sees that request land inside the count.
+const settleLedger = () => act(async () => { await new Promise((r) => setTimeout(r, 300)); });
 
 beforeEach(() => {
   nav.query = "long=PEPE&short=SHIB";
@@ -431,8 +434,7 @@ describe("Timeline view", () => {
     await screen.findByTestId("pt-tl-lanes");
     await screen.findByTestId("pt-tl-ledger-row-l-pepe");
     await settle();
-    // The ledger asks for the window 250 ms after it changes (LEDGER_PAUSE_MS); count only after that request.
-    await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+    await settleLedger();
     const before = requests();
     fireEvent.click(screen.getByRole("button", { name: "governance" }));
     expect(screen.queryByTestId("pt-tl-lane-governance")).toBeNull();
@@ -449,6 +451,7 @@ describe("Timeline view", () => {
     expect(calls.timeline).toHaveLength(1);
     const tiles = calls.context.map((c) => c.tile);
     expect(new Set(tiles).size).toBe(tiles.length);                 // each tile once
+    await settleLedger();
     const before = requests();
     fireEvent.click(screen.getByRole("button", { name: "Later" }));
     fireEvent.click(screen.getByRole("button", { name: "Earlier" }));
@@ -505,6 +508,7 @@ describe("Timeline view", () => {
     mount();
     await screen.findByTestId("pt-tl-lanes");
     await settle();
+    await settleLedger();
     const before = requests();
     fireEvent.click(screen.getByTestId("pt-tl-layer-l1"));
     fireEvent.click(screen.getByTestId("pt-tl-layer-l1b"));
