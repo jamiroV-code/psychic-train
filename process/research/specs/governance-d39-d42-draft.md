@@ -401,6 +401,19 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
   Groq Developer Plan not adopted (optional). Approval does not start a build: Step 8A PLAN and the builder brief wait
   until the owner asks, and Step 8A lands after Step 8 merges.
 
+## D-47 Own-account portfolio page (DRAFT, owner to approve; specified in `step-12-portfolio-trade-tracking-spec.md` r1)
+
+- **Decision (draft):** a `/portfolio` page shows the owner's own account facts: positions, sizes, leverage, entry and
+  exit prices, fills, PnL, costs and performance, read from the venue's public info API by address (no key), from
+  owner CSV imports and, after Steps 9-11, from signed exec annotations. No advice, scores or predictions (D-2
+  unchanged); no order placement or change; no venue key on the site host. The only exec control is Step 9's existing
+  kill request (12C).
+- **Why:** owner, 18-12-26: "I need the best way to track all my trades, %pnl, etc in a clean/smooth UI".
+- **Touches:** D-33 (unchanged; nothing on `/perp`); Step 11 a5 (heartbeat stays size-free; sizes reach the PC only via
+  12C annotations, for `/portfolio`); D-42 (exec boundary unchanged).
+- **Must not be weakened:** D-2, D-31, D-33, D-40, D-42; the exec air gap; no keys on the site host.
+- **Status:** draft, owner to approve before Step 12 PLAN.
+
 ## Narrative sync log (14-12-26)
 
 Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de466750). Slice A = PR #289, merge commit 91eb1ed5 (pre-slice-A parent 5c391563). Slice B (branch `claude/narrative-onboarding-followup-b`, PLAN-B 13-12-26) is planned, not built, so class 3 rows describe the plan and must be rechecked after it merges. Class: 1 resolved by slice A, 2 unchanged by slice A and still pending Pair Trading or slice B, 3 affected by slice B, 4 real conflict or needed spec change. Summary and recheck list: `quant-platform-step1_09-12-26/narrative-sync_14-12-26.md`. The status line is unchanged.
