@@ -33,6 +33,7 @@ import { tierFor } from "@/components/pair-trading/timeline/tiers";
 import { LANE_LABEL } from "@/components/pair-trading/timeline/types";
 import { createUrlWriter, type UrlWriter } from "@/components/pair-trading/timeline/useGesturePipeline";
 import { useTileLoader, type Tile } from "@/components/pair-trading/timeline/useTileLoader";
+import { JournalTray, studyAllowed, useJournal } from "@/components/pair-trading/shared/JournalTray";
 import { TimelineExportMenu } from "@/components/pair-trading/timeline/TimelineExportMenu";
 import { TimelineStudyView } from "@/components/pair-trading/timeline/TimelineStudyView";
 import {
@@ -451,6 +452,17 @@ export function TimelineSection({
     setSettingsUrl((cur) => ({ ...cur, ...(subject ? { subject } : {}), ...(studyH ? { studyH } : {}),
                                 ...(align ? { align } : {}), ...(orient ? { orient } : {}) }));
   }, []);
+  // Research journal (UI 8.4): pre-registration gate and look counting for the event-aligned view.
+  const journal = useJournal();
+  const [skippedPrereg, setSkippedPrereg] = useState(false);
+  const studyShown = settingsUrl.mode === "study" && studyAllowed(journal, skippedPrereg);
+  const lookKey = JSON.stringify({ q: ledgerQuery, o: studyOptions });
+  const journalOpenId = journal.open?.id ?? null;
+  const hasQuestion = Boolean(journal.open?.question.trim());
+  useEffect(() => {
+    if (studyShown && journalOpenId) void journal.logLook(JSON.parse(lookKey), "timeline-study", hasQuestion && !skippedPrereg);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one look per distinct definition while an entry is open
+  }, [studyShown, journalOpenId, lookKey]);
   const onLedgerSort = useCallback((sort: LedgerSort) => setLedgerOpts((o) => (
     { ...o, sort, dir: o.sort === sort && o.dir === "asc" ? "desc" : "asc" })), []);
   const onLedgerFacet = useCallback((f: string) => setLedgerOpts((o) => (
@@ -740,7 +752,17 @@ export function TimelineSection({
             <li><span className="pt-tl-key pt-tl-key--gap" aria-hidden="true" />not covered (named, never 0)</li>
             <li>each L1 and L1b point is the close of its bar</li>
           </ul>
-          {settingsUrl.mode === "study" && (
+          <JournalTray journal={journal} viewUrl={typeof window !== "undefined" ? window.location.href : ""} asof={asof}
+                       indexAsOf={data.index_as_of} />
+          {settingsUrl.mode === "study" && !studyShown && (
+            <div className="pt-meta" data-testid="pt-tl-study-prereg">
+              Pre-registration is on: write the open entry's question first.{" "}
+              <button type="button" data-testid="pt-tl-study-skip" onClick={() => setSkippedPrereg(true)}>
+                View without pre-registering
+              </button>
+            </div>
+          )}
+          {studyShown && (
             <TimelineStudyView query={ledgerQuery} hasLegs={hasLegs} options={studyOptions} onOptions={onStudyOptions}
                                fetchStudy={fetchStudy} />
           )}
