@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "coin_id": "shiba-inu",
+  "symbol": "SHIB",
+  "status": "not-yet-researched",
+  "project_domains": [
+    {
+      "host": "shib.io",
+      "path_prefix": "/",
+      "evidence_url": "https://shib.io/"
+    }
+  ],
+  "checked_sources": [],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "6190b85efceacdb297600db56483b974ba0f1a0a7f670eb4df5671f381340883",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}

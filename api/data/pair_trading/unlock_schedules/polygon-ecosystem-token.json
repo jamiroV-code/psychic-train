@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "coin_id": "polygon-ecosystem-token",
+  "symbol": "POL",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "docs.polygon.technology",
+      "path_prefix": "/pos/",
+      "evidence_url": "https://polygon.technology/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://docs.polygon.technology/pos/concepts/tokens/pol",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "emission",
+      "kind": "rate-based-issuance",
+      "valid_from": "2026-12-17",
+      "rate_percent": "2",
+      "rate_text": "This results in an effective 2% annual POL emission beginning after June 2025.",
+      "rate_base": "as-stated",
+      "rate_base_text": "The EmissionManager smart contract initiates minting using the INTEREST_PER_YEAR_LOG2 constant to calculate an annual emission rate compounded per year.",
+      "rate_base_source_url": null,
+      "stated_rule": null,
+      "stated_base": null,
+      "recipient_label": "The contract distributes newly minted tokens to the StakeManager and Treasury contracts.",
+      "recipient_label_source_url": null,
+      "source_url": "https://docs.polygon.technology/pos/concepts/tokens/pol",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "b9e93e7790d8ae9b5229bbc2095626223c26f19c84bff90f820c79b65f7d8e56",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}

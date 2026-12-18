@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "coin_id": "ethereum-classic",
+  "symbol": "ETC",
+  "status": "continuous-emission",
+  "project_domains": [
+    {
+      "host": "ethereumclassic.org",
+      "path_prefix": "/why-classic/",
+      "evidence_url": "https://ethereumclassic.org/"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://ethereumclassic.org/why-classic/sound-money/",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "used"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "block-reward-5m20",
+      "kind": "rate-based-issuance",
+      "valid_from": "2026-12-17",
+      "rate_percent": null,
+      "rate_text": null,
+      "rate_base": "as-stated",
+      "rate_base_text": "A fixed amount of ETC created as a block reward for miners",
+      "rate_base_source_url": null,
+      "stated_rule": {
+        "rule_text": "The emission schedule, also known as 5M20, reduces the block reward by 20% every 5,000,000 blocks.",
+        "initial_rate_percent": null,
+        "yearly_change_percent": null,
+        "floor_rate_percent": null,
+        "source_url": "https://ethereumclassic.org/why-classic/sound-money/"
+      },
+      "stated_base": null,
+      "recipient_label": "miners",
+      "recipient_label_source_url": null,
+      "source_url": "https://ethereumclassic.org/why-classic/sound-money/",
+      "source_published_on": null,
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03"
+    }
+  ],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "e081868baafda1acb2e0b83a4b3fc35f16f4f82915422be8152f5a3f2a9bf917",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}

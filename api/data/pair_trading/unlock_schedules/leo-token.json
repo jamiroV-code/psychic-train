@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "leo-token",
+  "symbol": "LEO",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "www.bitfinex.com",
+      "path_prefix": "/wp-2019-05.pdf",
+      "evidence_url": "https://leo.bitfinex.com/transparency"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://www.bitfinex.com/wp-2019-05.pdf",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "6ab19356051568dd2da9368057a151699751c1f0eeae3e383fcdbbff58e34dc7",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}

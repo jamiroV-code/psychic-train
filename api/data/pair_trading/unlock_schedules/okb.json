@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "coin_id": "okb",
+  "symbol": "OKB",
+  "status": "no-schedule-published",
+  "project_domains": [
+    {
+      "host": "web3.okx.com",
+      "path_prefix": "/xlayer",
+      "evidence_url": "https://www.okx.com/okb"
+    }
+  ],
+  "checked_sources": [
+    {
+      "url": "https://web3.okx.com/xlayer",
+      "checked_at": "2026-12-17",
+      "reviewer": "CurateB03",
+      "outcome": "no-schedule-stated"
+    }
+  ],
+  "events": [],
+  "onchain_checks": [],
+  "review": {
+    "status": "approved",
+    "batch": "B03",
+    "approved_on": "2026-12-17",
+    "approved_by": "owner",
+    "content_sha256": "8755da50bdbfdcbb923fdf832ceb38db8f52cf255942d5ec4ebf66f54cf96f76",
+    "record_ref": "process/features/pair-trading/active/pair-trading-timetable-v2_10-12-26/data-tracks_REPORT_17-12-26.md"
+  }
+}
