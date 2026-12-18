@@ -13,7 +13,6 @@ from statistics import mean, median
 from api.analytics.attention import discovery, narratives
 from api.analytics.attention.universe import load_universe_rows
 from api.analytics.chart_health import chart_health_for_status
-from api.data.attention import registry, scoring_settings
 from api.models.discovery import (
     MindshareV2Day,
     MindshareV2NarrativeRow,
@@ -31,6 +30,13 @@ BASE_MINDSHARE_SOURCES: tuple[str, ...] = (
     "wikipedia",
 )
 OPTIONAL_VOICE_SOURCES: tuple[str, ...] = ("reddit", "xsearch")
+_SOURCE_GATE_SYSTEM: dict[str, str] = {
+    "telegram_channels": "attention_telegram_channels",
+    "news_gov": "attention_news_gov",
+    "youtube_channels": "attention_youtube_channels",
+    "farcaster": "attention_farcaster",
+    "tiktok_rotated": "attention_tiktok_rotated",
+}
 
 
 def mindshare_sources(v4_cfg: dict) -> tuple[str, ...]:
@@ -292,24 +298,33 @@ def build_mindshare_v2(
         nar_names[h["id"]] = h["name"]
 
     srcs = mindshare_sources(v4_cfg)
-    impls = discovery.source_impls(v4_cfg)
-    s_map = scoring_settings.settings_map(v4_cfg)
     all_syms = sorted({s for cs in nar_coins.values() for s in cs})
+
+    from api.scripts import social_gate
+
+    def _is_enabled(src_id: str) -> bool:
+        sys_id = _SOURCE_GATE_SYSTEM.get(src_id)
+        if not sys_id:
+            return True
+        ok, _ = social_gate.source_enabled(sys_id)
+        return ok
 
     source_day_values: dict[str, dict[date, dict[str, float]]] = {}
     for src in srcs:
-        scfg = s_map[src]
-        if scfg.end_date is not None and end > scfg.end_date:
-            continue
         day_map: dict[date, dict[str, float]] = {}
         for sym in all_syms:
-            for st_name in impls[src]:
-                sr = registry.read_series(st_name, sym, today, probe_path, min_days=1)
-                if sr.points:
-                    for d, val in sr.points:
-                        if day_list[0] <= d <= end and val is not None and math.isfinite(val) and val >= 0:
-                            day_map.setdefault(d, {})[sym] = float(val)
-                    break
+            ok_days = discovery.ok_values_by_day(
+                src,
+                sym,
+                v4_cfg,
+                day_list,
+                today=today,
+                window=days,
+                probe_path=probe_path,
+                switch_enabled=_is_enabled,
+            )
+            for d, val in ok_days.items():
+                day_map.setdefault(d, {})[sym] = val
         if day_map:
             source_day_values[src] = day_map
 

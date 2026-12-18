@@ -45,8 +45,10 @@
 ## 8. Deviations
 1. **`api/main.py` (1-line include):** Mounted `discovery_router.attention_discovery_router` (`prefix="/api/attention/discovery"`) so `GET /api/attention/discovery/readiness` (D3-5) and `GET /api/attention/discovery/mindshare` (D3-8) are served through the real FastAPI app while keeping `/api/narrative/*` unchanged.
 2. **`web/lib/source-health.ts`:** Added the 10 new `DiscoverySourceReason` labels to `REASON_TEXT: Record<DiscoverySourceReason, string>` so `tsc --noEmit` stays strict.
-3. **`discovery_v4.json` v3 `until`:** Set v3's `weights_history` `until` to `"2026-12-15"` so `today = 2026-12-17` (`day = 2026-12-16`) scores under v4 immediately in shadow runs.
+3. **`discovery_v4.json` v3 `until` (N-1):** `weights_history` in `api/data/discovery_v4.json` ends v3 on `"2026-12-15"`, so shadow v4 is in effect from `2026-12-16` (`today = 2026-12-17`). The owner's later switch PR must set the real last day of v3 when moving v4 into `api/data/discovery.json`.
 4. **P0 `daily_count` pin moves:** Updated `test_breadth_floor.py` and `test_scoring_settings.py` to accept `dex_activity` `breadth_floor` in `0..100` (50 tx/day per B6/D3-2) while still refusing `> 100` and sources with `breadth_kind=None`.
+5. **R-1 (`v4_equal_weight` shadow profile, reviewer commit `0e247c4a`):** Active sources in `api/data/discovery_shadow/v4_equal_weight.json` use the v4 mean weight (`7.8333`, total `94`) instead of `1` (which capped covered weight at 12 below `min_covered_weight=30`).
+6. **S-1 (`mindshare_v2.py` ok-only gating):** `build_mindshare_v2` delegates per-coin per-day state filtering to `discovery.ok_values_by_day` so young, low-breadth, switched-off, ended, and not-applicable coin-sources are excluded from fractional, capital-neutral, and matched-cohort calculations.
 
 ## 9. Blockers
 None.

@@ -471,6 +471,81 @@ def _breadth_for_day(src_store: str, symbol: str, as_of: date) -> int:
     return scoring_settings.union_breadth(sketches, as_of)
 
 
+def ok_values_by_day(
+    src: str,
+    symbol: str,
+    cfg: dict,
+    days: list[date],
+    *,
+    today: date,
+    window: int = 30,
+    probe_path: Path | None = None,
+    breadth=None,
+    applicable=None,
+    switch_enabled=None,
+) -> dict[date, float]:
+    """Return `{day: value}` for days in `days` where `(src, symbol)` is `ok` under `cfg`.
+
+    Shares the exact v4 gating rules with `build_discovery` / `_gather`:
+    - `end_date` (FR-20): days after `end_date` are excluded (`ended`).
+    - `switch_enabled`: disabled sources are excluded (`switched-off`).
+    - `applicable`: non-applicable coins are excluded (`not-applicable`).
+    - `history_gate` (young): point-in-time count of clean points `<= day` must reach `gate_points(history_gate, window)`.
+    - `breadth_floor` (low-breadth): `_breadth_for_day(impl_store, symbol, day)` must reach `breadth_floor`.
+    """
+    import math
+
+    if not days:
+        return {}
+    if switch_enabled is not None and not switch_enabled(src):
+        return {}
+    if applicable is not None and source_catalog.by_id(src).applicability != "always":
+        if not applicable(src, symbol):
+            return {}
+
+    s_map = scoring_settings.settings_map(cfg)
+    scfg = s_map.get(src, scoring_settings.DEFAULTS)
+    min_days = scoring_settings.gate_points(scfg.history_gate, window)
+    floor = scfg.breadth_floor
+    breadth_cb = breadth if breadth is not None else _breadth_for_day
+    end_date = scfg.end_date
+
+    impls = source_impls(cfg)[src]
+    chosen_store: str | None = None
+    pts: list[tuple[date, float]] = []
+    for st_name in impls:
+        sr = registry.read_series(st_name, symbol, today, probe_path, min_days=1)
+        if sr.points:
+            chosen_store = st_name
+            pts = sorted(sr.points, key=lambda p: p[0])
+            break
+    if chosen_store is None or not pts:
+        return {}
+
+    by_day = {d: float(v) for d, v in pts if v is not None and math.isfinite(float(v)) and float(v) >= 0.0}
+    sorted_dates = sorted(by_day)
+
+    out: dict[date, float] = {}
+    import bisect
+
+    for d in days:
+        if end_date is not None and d > end_date:
+            continue
+        val = by_day.get(d)
+        if val is None:
+            continue
+        # Point-in-time history gate: number of valid stored days <= d must reach min_days
+        have = bisect.bisect_right(sorted_dates, d)
+        if have < min_days:
+            continue
+        if floor > 0:
+            b = breadth_cb(chosen_store, symbol, d)
+            if b is None or b < floor:
+                continue
+        out[d] = val
+    return out
+
+
 def _gather(symbol, cfg, data, end, recent, window, max_lag, frozen=None, *,
             breadth=None, applicable=None) -> tuple[list[tuple[str, float, DiscoverySource]], list[tuple[str, float]], dict]:
     wv = weights_for_day(cfg, end)

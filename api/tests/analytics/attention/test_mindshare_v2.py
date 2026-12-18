@@ -95,3 +95,111 @@ def test_mindshare_v2_route_through_fastapi_app_with_chart_health(isolated_cache
 
     bad = client.get("/api/attention/discovery/mindshare", params={"days": 2})
     assert bad.status_code == 422
+
+
+def _commit_tg_days(sym: str, pts: list[tuple[date, float]], voices: list[str]) -> None:
+    from datetime import UTC, datetime
+    from api.data.attention import web_evidence
+
+    for d, v in pts:
+        ts = datetime(d.year, d.month, d.day, 12, 0, tzinfo=UTC) + timedelta(days=1)
+        web_evidence.commit_points(
+            "telegram_channels",
+            sym,
+            [(d, v, False, "tg", {"voice_sketch": voices})],
+            now=ts,
+            method="tg-preview",
+        )
+
+
+def test_s1_young_and_low_breadth_coins_excluded_and_matched_ignores_single_day_ok(
+    isolated_cache, tmp_path, monkeypatch
+):
+    """S-1: young, low-breadth, and switched-off coins never move fractional/capital-neutral shares;
+    matched change ignores a coin that is ok on only one of the two days."""
+    import json
+    from api.analytics.attention import narratives
+    from api.data.attention import registry, universe_store
+    from api.scripts import social_gate
+
+    today = date(2026, 12, 18)
+    end = today - timedelta(days=1)  # 2026-12-17
+    syms = ["AAA", "BBB", "CCC", "YOUNG", "LOWB", "ONE_DAY"]
+    universe_store.write_snapshot(
+        today.isoformat(),
+        [
+            {"id": s.lower(), "symbol": s, "name": s, "rank": i + 1, "volume_24h": 1e9, "market_cap": 1e10}
+            for i, s in enumerate(syms)
+        ],
+    )
+    nar_path = tmp_path / "narratives.json"
+    nar_path.write_text(
+        json.dumps(
+            {
+                "as_of": end.isoformat(),
+                "status": "reviewed",
+                "narratives": [
+                    {"id": "l1", "name": "Layer 1", "coins": [{"symbol": "AAA", "primary": True}]},
+                    {
+                        "id": "ai",
+                        "name": "AI",
+                        "coins": [
+                            {"symbol": s, "primary": True}
+                            for s in ("BBB", "CCC", "YOUNG", "LOWB", "ONE_DAY")
+                        ],
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(narratives, "NARRATIVES_PATH", nar_path)
+    monkeypatch.setattr(social_gate, "source_enabled", lambda sid: (True, ""))
+    probe = tmp_path / "probe.json"
+    probe.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(registry, "PROBE_RECORDS_PATH", probe)
+
+    eight_voices = [f"{i:016x}" for i in range(8)]
+    two_voices = [f"{i:016x}" for i in range(2)]
+
+    # Baseline ok coins: 40 days of history (window=7 -> window_plus:7 gate = 14 days)
+    start40 = end - timedelta(days=39)
+    days40 = [start40 + timedelta(days=i) for i in range(40)]
+    _commit_tg_days("AAA", [(d, 60.0) for d in days40], eight_voices)
+    _commit_tg_days("BBB", [(d, 20.0) for d in days40], eight_voices)
+    _commit_tg_days("CCC", [(d, 20.0) for d in days40], eight_voices)
+
+    baseline = mv2.build_mindshare_v2(today, days=7)
+    base_by_id = {r.id: r for r in baseline.narratives}
+    assert base_by_id["l1"].fractional_share_pct == pytest.approx(60.0, abs=0.01)
+    assert base_by_id["ai"].fractional_share_pct == pytest.approx(40.0, abs=0.01)
+    assert base_by_id["ai"].matched_cohort_change_pct == pytest.approx(0.0, abs=0.005)
+    assert base_by_id["ai"].coins_ok == 2
+
+    # Add YOUNG (10 days < 14 gate, huge value 10000) and LOWB (40 days, 2 voices < 8 floor, huge value 10000)
+    days10 = [end - timedelta(days=i) for i in range(9, -1, -1)]
+    _commit_tg_days("YOUNG", [(d, 10000.0) for d in days10], eight_voices)
+    _commit_tg_days("LOWB", [(d, 10000.0) for d in days40], two_voices)
+
+    with_non_ok = mv2.build_mindshare_v2(today, days=7)
+    non_ok_by_id = {r.id: r for r in with_non_ok.narratives}
+    assert non_ok_by_id["l1"].fractional_share_pct == pytest.approx(base_by_id["l1"].fractional_share_pct, abs=1e-4)
+    assert non_ok_by_id["ai"].fractional_share_pct == pytest.approx(base_by_id["ai"].fractional_share_pct, abs=1e-4)
+    assert non_ok_by_id["l1"].capital_neutral_share_pct == pytest.approx(base_by_id["l1"].capital_neutral_share_pct, abs=1e-4)
+    assert non_ok_by_id["ai"].capital_neutral_share_pct == pytest.approx(base_by_id["ai"].capital_neutral_share_pct, abs=1e-4)
+    assert non_ok_by_id["ai"].coins_ok == 2
+
+    # Add ONE_DAY: reaches 14th day on `end` (ok on day1, young on day0 = end - 6d) with huge value 5000
+    days14 = [end - timedelta(days=i) for i in range(13, -1, -1)]
+    _commit_tg_days("ONE_DAY", [(d, 5000.0) for d in days14], eight_voices)
+
+    with_one_day = mv2.build_mindshare_v2(today, days=7)
+    one_day_ai = next(r for r in with_one_day.narratives if r.id == "ai")
+    # ONE_DAY is ok on end (so coins_ok becomes 3), but was young on day0 -> matched cohort ignores it -> 0.00%
+    assert one_day_ai.coins_ok == 3
+    assert one_day_ai.matched_cohort_change_pct == pytest.approx(0.0, abs=0.005)
+
+    # Switched-off source produces no-data
+    monkeypatch.setattr(social_gate, "source_enabled", lambda sid: (False, "disabled by owner"))
+    switched_off = mv2.build_mindshare_v2(today, days=7)
+    assert switched_off.status == "no-data"
