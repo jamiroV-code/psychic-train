@@ -538,3 +538,8 @@ inspections are only target-touching or pairwise recipes); the Zone-2 budget `M`
 answers in a flat node list that Step 7's own parser and compiler validate (operator enum `[STEP-7 SYNC]`);
 `pairs_cointegration` exists only in owner-defined 2-leg campaigns, since `compile_backtest` takes legs from the
 campaign.
+
+r1.3 (18-12-26, owner audit) adds: `zone_plan.py validate` runs a pre-committed **round** of up to 4 candidates whose
+results stay hidden until the round ends (keeps Bonferroni valid against adaptive choice); check 4's agent caller may
+enqueue `zone1_profile` too; confirm a later plan cannot validate on Zone-2 days an earlier plan used. The
+return-correlation mark in Step 8A, not this step's AST similarity gate, is what catches algebraic rewrites.
