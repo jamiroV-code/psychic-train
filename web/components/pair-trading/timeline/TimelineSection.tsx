@@ -34,6 +34,7 @@ import { LANE_LABEL } from "@/components/pair-trading/timeline/types";
 import { createUrlWriter, type UrlWriter } from "@/components/pair-trading/timeline/useGesturePipeline";
 import { useTileLoader, type Tile } from "@/components/pair-trading/timeline/useTileLoader";
 import { JournalTray, studyAllowed, useJournal } from "@/components/pair-trading/shared/JournalTray";
+import { permalink } from "@/lib/pair-trading/permalink";
 import { TimelineExportMenu } from "@/components/pair-trading/timeline/TimelineExportMenu";
 import { TimelineStudyView } from "@/components/pair-trading/timeline/TimelineStudyView";
 import {
@@ -454,6 +455,7 @@ export function TimelineSection({
   }, []);
   // Research journal (UI 8.4): pre-registration gate and look counting for the event-aligned view.
   const journal = useJournal();
+  const [copied, setCopied] = useState<string | null>(null);
   const [skippedPrereg, setSkippedPrereg] = useState(false);
   const studyShown = settingsUrl.mode === "study" && studyAllowed(journal, skippedPrereg);
   const lookKey = JSON.stringify({ q: ledgerQuery, o: studyOptions });
@@ -734,6 +736,16 @@ export function TimelineSection({
           </div>
           <TimelineExportMenu query={query} tf={tier} alignBy={settingsUrl.align} orient={settingsUrl.orient}
                               hedge={settings.hedge} zFit={settings.zFit} anchor={settings.anchor} preset={settingsUrl.studyH} />
+          <p className="pt-meta" data-testid="pt-tl-permalink">
+            <button type="button" data-testid="pt-tl-permalink-copy" onClick={() => {
+              const link = permalink(window.location.href, new Date());
+              void navigator.clipboard?.writeText(link);
+              setCopied(link);
+            }}>Copy permalink</button>
+            {copied && <> Copied: <span data-testid="pt-tl-permalink-link">{copied}</span></>}
+            {" "}· index as of {data.index_as_of}. Events and unlock revisions replay exactly as known; a bar corrected
+            later shows its current value. For a bit-for-bit record, export the view and keep its hash.
+          </p>
           <TimelineContextControls settings={settings} hasLegs={hasLegs} anchorShown={anchorShown} onChange={change} />
           <ul className="pt-tl-legend" aria-label="How to read the marks">
             <li><span className="pt-tl-key pt-tl-key--diamond" aria-hidden="true" />unlock (size on a fixed scale, {data.draw_scale_limits.lower_pct}% to {data.draw_scale_limits.upper_pct}% of circulating supply)</li>

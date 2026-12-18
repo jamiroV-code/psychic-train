@@ -81,3 +81,12 @@ def test_manifest_values_of_a_seeded_export_are_clean(api):
     columns = [c for cols in man["columns"].values() for c in cols]
     assert nv.payload_problems(columns, "ExportColumn", nv.schemas_of([ExportManifest])) == []
     assert nv.comove_payload_problems(columns) == []
+
+
+def test_hash_only_answers_the_content_hash_of_the_same_export(api):
+    """UI 8.5 "Check again": the hash the zip's manifest carries, without the zip; it changes when a bar changes."""
+    for view, params in (("timeline", VIEWS["timeline"]), ("co-movement", VIEWS["co-movement"])):
+        z = client.get(URL, params={"view": view, "format": "csv", **params})
+        h = client.get(URL, params={"view": view, "format": "csv", "hash_only": "true", **params})
+        assert h.status_code == 200 and h.headers["content-type"].startswith("application/json")
+        assert h.json() == {"view": view, "content_sha256": _open(z.content)[1]["content_sha256"]}

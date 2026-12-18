@@ -10,6 +10,7 @@ import {
   EMPTY, PREREG_KEY, addLook, definitionHash, exportJournal, importJournal, load, merge, save,
   type JournalDoc, type JournalEntry, type KeyValueStore,
 } from "@/lib/pair-trading/journal";
+import { checkText, dataHash, permalink } from "@/lib/pair-trading/permalink";
 
 export interface Journal {
   doc: JournalDoc;
@@ -93,10 +94,25 @@ export function studyAllowed(j: Journal | null, skipped: boolean): boolean {
   return !j || !j.prereg || Boolean(j.open?.question.trim()) || skipped;
 }
 
-export function JournalTray({ journal, viewUrl, asof, indexAsOf }: {
+export function JournalTray({ journal, viewUrl, asof, indexAsOf, hashOf = dataHash }: {
   journal: Journal; viewUrl: string; asof: string | null; indexAsOf: string | null;
+  /** The export's `content_sha256` for a view URL (UI 8.5); the server computes it. */
+  hashOf?: (href: string) => Promise<string>;
 }) {
   const [importNote, setImportNote] = useState<string | null>(null);
+  const [check, setCheck] = useState<string | null>(null);
+  const record = async () => {
+    if (!journal.open) return;
+    const link = permalink(journal.open.view_url || viewUrl, new Date());
+    journal.edit({ content_sha256: await hashOf(link) });
+    setCheck("data hash recorded");
+  };
+  const checkAgain = async () => {
+    const e0 = journal.open;
+    if (!e0?.content_sha256) return;
+    const link = permalink(e0.view_url || viewUrl, new Date(e0.created_at));
+    setCheck(checkText(e0.content_sha256, await hashOf(link), e0.created_at));
+  };
   const e = journal.open;
   const looks = e?.looks.length ?? 0;
   const download = useCallback(async () => {
@@ -138,6 +154,11 @@ export function JournalTray({ journal, viewUrl, asof, indexAsOf }: {
           <label>Outcome <textarea data-user-text="" value={e.outcome_text}
                                    onChange={(ev) => journal.edit({ outcome_text: ev.target.value })} /></label>
           <p className="pt-meta" data-testid="pt-journal-looks">{count}</p>
+          <button type="button" data-testid="pt-journal-record" onClick={record}>Record the data's hash</button>
+          {e.content_sha256 && (
+            <button type="button" data-testid="pt-journal-check" onClick={checkAgain}>Check again</button>
+          )}
+          {check && <span className="pt-meta" role="status" data-testid="pt-journal-check-result">{check}</span>}
         </div>
       )}
       <div className="pt-journal__io">

@@ -123,3 +123,37 @@ describe("pre-registration (UI-35)", () => {
     expect(copy.textContent ?? "").not.toMatch(/\b(expected|likely|will|signal|edge|abnormal)\b/i);
   });
 });
+
+describe("permalinks and Check again (UI-39)", () => {
+  it("pins tl_asof on a live link and keeps an existing one", async () => {
+    const { permalink, exportParamsFrom } = await import("@/lib/pair-trading/permalink");
+    const now = new Date("2026-12-18T09:41:37Z");
+    expect(permalink("https://x.test/pair-trading/timeline?long=PEPE&short=SHIB", now))
+      .toBe("https://x.test/pair-trading/timeline?long=PEPE&short=SHIB&tl_asof=2026-12-18T09%3A41%3A00Z");
+    expect(permalink("https://x.test/p?tl_asof=2026-11-01T00:00:00Z", now)).toBe("https://x.test/p?tl_asof=2026-11-01T00:00:00Z");
+    expect(exportParamsFrom("https://x.test/t?long=A&short=B&tl_asof=Z&tl_from=2026-11-01").toString())
+      .toBe("view=timeline&format=csv&hash_only=true&long=A&short=B&asof=Z&start=2026-11-01");
+  });
+
+  it("reports same data for an unchanged hash and data changed since the recording day otherwise", async () => {
+    const s = fakeStore();
+    const { result } = renderHook(() => useJournal(s));
+    act(() => result.current.newEntry("https://x.test/pair-trading/timeline?long=A&short=B", null, null));
+    let hash = "h1";
+    const hashOf = vi.fn((href: string) => Promise.resolve(href ? hash : ""));
+    const view = () => render(<JournalTray journal={result.current} viewUrl="https://x.test/t" asof={null} indexAsOf={null}
+                                            hashOf={hashOf} />);
+    const first = view();
+    fireEvent.click(screen.getByTestId("pt-journal-record"));
+    await waitFor(() => expect(result.current.open?.content_sha256).toBe("h1"));
+    first.unmount();
+    view();
+    fireEvent.click(screen.getByTestId("pt-journal-check"));
+    await waitFor(() => expect(screen.getByTestId("pt-journal-check-result").textContent).toBe("same data"));
+    hash = "h2";                                                         // one bar changed on the server
+    fireEvent.click(screen.getByTestId("pt-journal-check"));
+    const day = result.current.open!.created_at.slice(0, 10);
+    await waitFor(() => expect(screen.getByTestId("pt-journal-check-result").textContent).toBe(`data changed since ${day}`));
+    expect(String(hashOf.mock.calls[0][0])).toContain("tl_asof=");
+  });
+});

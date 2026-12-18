@@ -79,6 +79,10 @@ def _tables(view: str, resp, sort_keys: dict[str, tuple[str, ...]]) -> tx.Tables
 SORT_KEYS = {"rows": ("symbol",), "distribution": ("key",), "pairs": ("long", "short"), "matrix": ("a", "b")}
 
 
+def _hash_answer(view: str, sha: str) -> Response:
+    return Response(json.dumps({"view": view, "content_sha256": sha}, sort_keys=True), media_type="application/json")
+
+
 @router.get("/export", response_class=Response)
 async def section_export(view: Literal["screen", "pairs", "co-movement", "pair", "timeline"] = Query(...),
                          format: Literal["json", "csv", "parquet"] = Query("csv"),
@@ -97,17 +101,21 @@ async def section_export(view: Literal["screen", "pairs", "co-movement", "pair",
                          z_fit: str = Query("same", max_length=5),
                          asof: str | None = Query(None, max_length=40),
                          start: str | None = Query(None, max_length=10),
-                         end: str | None = Query(None, max_length=10)) -> Response:
-    """One section view's tables as a zip (UI 8.6); `view=timeline` returns the `/timeline/export` bytes."""
+                         end: str | None = Query(None, max_length=10),
+                         hash_only: bool = Query(False)) -> Response:
+    """One section view's tables as a zip (UI 8.6); `view=timeline` returns the `/timeline/export` bytes. With
+    `hash_only` the answer is `{view, content_sha256}` as JSON: a journal's "Check again" (UI 8.5) compares it with
+    the hash it recorded, without downloading the zip."""
     query = {"view": view, "format": format, "long": long, "short": short, "set": set_, "tf": tf, "anchor": anchor,
              "mode": mode, "narr": narr, "window": window, "cm": cm, "order": order, "diff": diff, "z_l": z_l,
              "hedge": hedge, "z_fit": z_fit, "asof": asof}
     if view == "timeline":
-        return await timeline_router.timeline_export_route(
+        resp = await timeline_router.timeline_export_route(
             format=format, start=start, end=end, long=long, short=short, narr=narr, kinds=None, scope="all",
             asof=asof, facets=None, news="legs", tf=tf if tf in ("1h", "4h", "1d") else "1d", anchor=anchor,
             align_by="effective_at", orient="long_minus_short", hedge="ols" if hedge == "ols" else "unit",
             z_fit="prior" if z_fit == "prior" else "same", preset="7d_14d")
+        return _hash_answer(view, resp.headers["X-Content-SHA256"]) if hash_only else resp
 
     def served():
         if view == "screen":
@@ -132,6 +140,8 @@ async def section_export(view: Literal["screen", "pairs", "co-movement", "pair",
         body, sha = await anyio.to_thread.run_sync(build)
     except tx.ExportTooLarge as exc:
         raise HTTPException(status_code=422, detail={"code": "export_too_large", "message": str(exc)}) from exc
+    if hash_only:
+        return _hash_answer(view, sha)
     name = f"pair-trading-{view}-{format}.zip"
     return Response(body, media_type="application/zip",
                     headers={"Content-Disposition": f'attachment; filename="{name}"', "X-Content-SHA256": sha})
