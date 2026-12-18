@@ -864,3 +864,9 @@ r1.3 (18-12-26, owner audit) adds: pre-create each database's `-wal` and `-shm` 
 (closes the instant between `open()` at `0640` and SQLite's own `fchmod`); a `tmpfiles.d` line creates
 `state/research` as `2770 mysite mysite-research`; the Debian 13 spike adds `systemd-analyze verify` and
 write/`EROFS`/`ENOENT` checks for the agent unit.
+
+## Note: Step 12 (18-12-26)
+
+`step-12-portfolio-trade-tracking-spec.md` (draft r1) adds `<DataRoot>/state/portfolio/portfolio.sqlite3` (owned by
+`mysite`, written by `mysite-api`'s supervisor job) and the owner file `<DataRoot>/portfolio/accounts.json`; both go
+into the c4 directory table and the weekly backup (g2), since the venue serves only the latest 10,000 fills.
