@@ -940,6 +940,23 @@
   gap: 0.5rem 1rem;
   margin: 0.25rem 0;
 }
+.pt-tl-multiples__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.75rem;
+}
+.pt-tl-multiples__panel {
+  margin: 0;
+}
+.pt-tl-multiples__panel svg {
+  width: 100%;
+  height: auto;
+}
+.pt-tl-study__band-edge {
+  fill: none;
+  stroke: var(--text-secondary, currentColor);
+  stroke-dasharray: 2 2;
+}
 .pt-tl-export ul {
   display: flex;
   gap: 1rem;
