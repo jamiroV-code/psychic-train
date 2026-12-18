@@ -16,7 +16,7 @@ import numpy as np
 import orjson
 
 from api.analytics.chart_health import chart_health_for_status
-from api.analytics.pair_trading import governance, headlines, timeline_select, timeline_supply
+from api.analytics.pair_trading import governance, headlines, timeline_footprint, timeline_select, timeline_supply
 from api.analytics.pair_trading import timeline as v1
 from api.analytics.pair_trading.screen import narrative_filter
 from api.analytics.pair_trading.timeline_index import (INT64_MAX, KINDS, PRECS, UKIND, IndexSnapshot, StatusOverlay,
@@ -521,15 +521,25 @@ def event_item(snap: IndexSnapshot, iid: str, asof_ms: int | None, now_ms: int) 
 
 
 def events_payload(snap: IndexSnapshot, status: StatusOverlay | None, ids: list[str], asof: str | None,
-                   asof_ms: int | None, now: datetime, phase: Phase = _no_phase) -> bytes:
+                   asof_ms: int | None, now: datetime, phase: Phase = _no_phase, *,
+                   legs: tuple[str, str] | None = None, align_by: str = "effective_at",
+                   orient: str = "long_minus_short") -> bytes:
     """`TimelineEventsResponse` bytes: items in first-seen order of the deduplicated ids; ids without a version
-    known at `asof` in `missing_ids`."""
+    known at `asof` in `missing_ids`. With both legs each item carries its `footprint` (Slice 6, frozen 7.2)."""
     with phase("slice"):
         now_ms = timeline_supply.now_ms(now)
-        items, missing = [], []
+        items, missing, rows = [], [], []
         for iid in dict.fromkeys(ids):
             b = event_item(snap, iid, asof_ms, now_ms)
             (items.append(b) if b is not None else missing.append(iid))
+            if b is not None and legs:
+                rows.append(_visible_row(snap, snap.id_rows[iid], asof_ms))
+        if legs and items:
+            fps = timeline_footprint.compute(snap, np.array(rows, dtype=np.int64), legs=legs, align_by=align_by,
+                                             orient=orient, now=now, asof_ms=asof_ms)
+            items = [b[:-1] + b',"footprint":' + orjson.dumps(fp) + b"}" for b, fp in zip(items, fps)]
+        else:
+            items = [b[:-1] + b',"footprint":null}' for b in items]
     with phase("facets"):
         srcs = status_rows(snap, status, now, total=len(snap.universe.coins), wanted=_timeline_sources())
     with phase("ser"):
@@ -539,23 +549,54 @@ def events_payload(snap: IndexSnapshot, status: StatusOverlay | None, ids: list[
         return a + b"[" + b",".join(items) + b"]" + b
 
 
+def footprint_order(snap: IndexSnapshot, pos: np.ndarray, sort: str, direction: str, *, p: ViewParams,
+                    now: datetime, align_by: str, orient: str) -> tuple[np.ndarray, dict[int, tuple]]:
+    """Positions ordered by one footprint column (frozen 7.3, TT-48): values by `direction`, ties in date order;
+    missing values last in date order whatever the direction. Returns the order and each row's (value, code)."""
+    subject, field = sort.split(".", 1)
+    legs = (p.long, p.short) if p.long and p.short else None
+    fps = timeline_footprint.compute(snap, pos, legs=legs, align_by=align_by, orient=orient, now=now,
+                                     asof_ms=p.asof_ms)
+    vals: dict[int, tuple] = {}
+    for k, fp in zip(pos.tolist(), fps):
+        block = fp.get(subject) or {}
+        m = block.get(field)
+        vals[k] = (None, "event_market_wide") if m is None else (m["value"], m["reason"])
+    has = np.array([vals[k][0] is not None for k in pos.tolist()], dtype=bool)
+    with_v, without = pos[has], pos[~has]
+    v = np.array([vals[k][0] for k in with_v.tolist()], dtype=np.float64)
+    key = -v if direction == "desc" else v
+    ordered = with_v[np.lexsort((np.arange(len(with_v)), key))]
+    return np.concatenate([ordered, without]).astype(np.int64), vals
+
+
 def ledger_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewParams, *, sort: str, direction: str,
-                   number: int, facets: Mapping[str, frozenset[str]], now: datetime, phase: Phase = _no_phase) -> bytes:
-    """`LedgerPage` bytes from the same selection as `/timeline` (TT-6)."""
+                   number: int, facets: Mapping[str, frozenset[str]], now: datetime, phase: Phase = _no_phase,
+                   align_by: str = "effective_at", orient: str = "long_minus_short") -> bytes:
+    """`LedgerPage` bytes from the same selection as `/timeline` (TT-6). A footprint column (Slice 6) sorts in
+    Python with `align_by` and `orient`; the page's values travel in `sort_values`, never a rank."""
+    sort_values = None
     with phase("slice"):
         sc = scope_of(snap, p)
         pos = timeline_select.select(snap, query(snap, p, sc))
     with phase("facets"):
         counts = timeline_select.facet_counts(snap, pos)
         kept = timeline_select.facet_filter(snap, pos, facets) if facets else pos
-        ordered = timeline_select.order(snap, kept, sort, direction)
+        if "." in sort:
+            ordered, vals = footprint_order(snap, kept, sort, direction, p=p, now=now, align_by=align_by,
+                                            orient=orient)
+        else:
+            ordered = timeline_select.order(snap, kept, sort, direction)
         rows, pages = timeline_select.page(ordered, number)
+        if "." in sort:
+            sort_values = [{"value": vals[k][0], "reason": vals[k][1]} for k in rows.tolist()]
         srcs = status_rows(snap, status, now, total=sc.total, wanted=_timeline_sources())
     with phase("ser"):
         return encode({
             "snapshot_gen": snap.gen, "index_as_of": snap.index_as_of,
             "range": {"start": p.start, "end": p.end, "default": p.default, "max_days": v1.MAX_DAYS},
             "kinds": list(p.kinds), "scope": p.scope, "asof": p.asof, "sort": sort, "dir": direction, "page": number,
+            "align_by": align_by, "orient": orient, "sort_values": sort_values,
             "page_size": timeline_select.PAGE_SIZE, "pages": pages, "total": int(len(kept)),
             "in_window": int(len(pos)), "ids": [snap.id[k] for k in rows.tolist()], "facet_counts": counts,
             "generated_at": _iso(now), "sources": srcs})

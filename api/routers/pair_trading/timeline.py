@@ -30,8 +30,9 @@ from api.analytics.pair_trading import timeline_context, timeline_index, timelin
 from api.analytics.pair_trading.anchors import AnchorError
 from api.data.pair_trading import universe as universe_data
 from api.middleware import server_timing
-from api.models.pair_trading.timeline import (EVENT_KINDS, ContextSeriesResponse, EvidenceResponse, LedgerPage,
-                                              TimelineEventsResponse, TimelineResponseV2)
+from api.models.pair_trading.timeline import (EVENT_KINDS, AlignBy, ContextSeriesResponse, EvidenceResponse,
+                                              LedgerPage, LedgerSort, Orient, TimelineEventsResponse,
+                                              TimelineResponseV2)
 from api.routers.pair_trading.screen import SYMBOL_PATTERN
 
 router = APIRouter()
@@ -156,15 +157,28 @@ async def timeline(start: str | None = Query(None, max_length=10), end: str | No
 
 @router.get("/timeline/events", response_model=TimelineEventsResponse)
 async def timeline_events(ids: str = Query(..., min_length=1, max_length=MAX_EVENT_IDS * 128),
-                          asof: str | None = Query(None, max_length=40)) -> Response:
+                          asof: str | None = Query(None, max_length=40),
+                          long: str | None = Query(None, pattern=SYMBOL_PATTERN),
+                          short: str | None = Query(None, pattern=SYMBOL_PATTERN),
+                          align_by: AlignBy = Query("effective_at"),
+                          orient: Orient = Query("long_minus_short")) -> Response:
     """Full event detail per id (at most 200, deduplicated in first-seen order) from the snapshot's detail store;
-    an id without a version known at `asof` is listed in `missing_ids`, never an error."""
+    an id without a version known at `asof` is listed in `missing_ids`, never an error. With `long` and `short`
+    each item carries its `footprint` (Slice 6, frozen 5.3) for `align_by` and `orient`."""
     wanted = [x for x in ids.split(",") if x]
     if not wanted or len(wanted) > MAX_EVENT_IDS:
         raise HTTPException(status_code=422, detail=f"ids holds 1 to {MAX_EVENT_IDS} event ids")
     asof_iso, asof_ms = _asof(asof)
     snap, status = await _snapshot()
-    body = timeline_wire.events_payload(snap, status, wanted, asof_iso, asof_ms, _now(), server_timing.phase)
+    long_id, short_id = _legs(snap.universe, long, short)
+    legs = (long_id, short_id) if long_id and short_id else None
+    now = _now()
+    if legs is None:
+        body = timeline_wire.events_payload(snap, status, wanted, asof_iso, asof_ms, now, server_timing.phase)
+    else:                                       # footprints read bars: off the loop
+        phase = server_timing.recorder()
+        body = await anyio.to_thread.run_sync(lambda: timeline_wire.events_payload(
+            snap, status, wanted, asof_iso, asof_ms, now, phase, legs=legs, align_by=align_by, orient=orient))
     return Response(body, media_type=_JSON)
 
 
@@ -187,20 +201,23 @@ async def timeline_ledger(start: str | None = Query(None, max_length=10), end: s
                           kinds: str | None = Query(None, max_length=200),
                           scope: Literal["all", "legs", "long", "short"] = Query("all"),
                           asof: str | None = Query(None, max_length=40),
-                          sort: Literal["date", "coin", "kind"] = Query("date"),
+                          sort: LedgerSort = Query("date"),
                           dir: Literal["asc", "desc"] = Query("asc"),
                           page: int = Query(1, ge=1),
                           facets: str | None = Query(None, max_length=2000),
-                          news: Literal["legs", "all"] = Query("legs")) -> Response:
+                          news: Literal["legs", "all"] = Query("legs"),
+                          align_by: AlignBy = Query("effective_at"),
+                          orient: Orient = Query("long_minus_short")) -> Response:
     """One page (100) of event ids in server order from the same selection as `/timeline?v=2`, with facet counts
-    over the window; filters by `facets` (`name:value`, comma separated)."""
+    over the window; filters by `facets` (`name:value`, comma separated). A footprint column (`pair.<field>` or
+    `coin.<field>`, Slice 6) sorts server-side with `align_by` and `orient`; missing values last with their code."""
     wanted_facets = _facets(facets)
     snap, status = await _snapshot()
     now = _now()
     p = _view(snap, now, start, end, long, short, narr, kinds, scope, asof, "1d", None, news)
     body = await _off_loop(lambda: timeline_wire.ledger_payload(
         snap, status, p, sort=sort, direction=dir, number=page, facets=wanted_facets, now=now,
-        phase=server_timing.recorder()))
+        phase=server_timing.recorder(), align_by=align_by, orient=orient))
     return Response(body, media_type=_JSON)
 
 

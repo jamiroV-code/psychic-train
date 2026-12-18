@@ -328,3 +328,101 @@ def test_price_date_is_the_last_completed_day_and_caps_at_the_newest_close():
     assert tf.price_date(_ms("2026-11-10T00:00Z"), _ms("2026-12-01T00:00Z")) == date(2026, 11, 9)
     assert tf.price_date(_ms("2026-11-10T23:00Z"), _ms("2026-12-01T00:00Z")) == date(2026, 11, 9)
     assert tf.price_date(_ms("2026-12-20T00:00Z"), _ms("2026-12-01T05:00Z")) == date(2026, 11, 30)
+
+
+# --- loader on a read-model snapshot and the ledger's footprint order (TT-48) ---------------------------------------
+
+from api.analytics.pair_trading import timeline_context as tcx  # noqa: E402
+from api.analytics.pair_trading import timeline_wire as wire  # noqa: E402
+from api.tests.pair_trading import timeline_v2_world as w  # noqa: E402
+from api.tests.pair_trading.fixtures.bars.helpers import _m  # noqa: E402
+
+LNOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+BASE = pd.Timestamp("2026-10-01T00:00Z")
+
+
+@pytest.fixture
+def two_legs(tmp_path, monkeypatch):
+    reg = json.loads(json.dumps(REGISTRY))
+    reg["coins"]["usd-two-fixture"] = {"symbol": "TWX", "alt_ids": [], "lineage": [],
+                                       "markets": [_m("binance-spot", "TWXUSD", "USD")]}
+    install(tmp_path, monkeypatch, registry=reg)
+    n = int((pd.Timestamp(LNOW) - BASE) / pd.Timedelta(hours=1))
+    for cid, mkt, slope in (("usd-coin-fixture", "DLXUSD", 0.001), ("usd-two-fixture", "TWXUSD", 0.0004)):
+        rows = []
+        for i in range(n):
+            c = math.exp(slope * i + (0.002 if i % 2 else 0.0) * (cid == "usd-coin-fixture"))
+            rows.append({"ts_open": BASE + pd.Timedelta(hours=i), "open": c, "high": c, "low": c, "close": c,
+                         "volume_base": 1.0, "volume_quote": 1000.0, "trade_count": 1, "taker_buy_base": None,
+                         "source_id": "binance-spot", "market": mkt, "quote": "USD", "fetched_at": pd.Timestamp(LNOW)})
+        bar_store.write_bars(cid, "binance-spot", mkt, "1h", rows, now=LNOW)
+    tcx.BARS.clear()
+    tf.clear_cache()
+    yield
+    tcx.BARS.clear()
+    tf.clear_cache()
+
+
+def _snap():
+    def at(s):
+        return _ms(s)
+    rows = [{"id": "e-early", "start": at("2026-11-01T06:30Z"), "known": at("2026-11-01T06:40Z"),
+             "coin": "usd-coin-fixture"},
+            {"id": "e-late", "start": at("2026-11-28T12:00Z"), "known": at("2026-11-28T12:10Z"),
+             "coin": "usd-coin-fixture"},                                     # +7 d not closed yet at LNOW
+            {"id": "e-short", "start": at("2026-11-10T00:00Z"), "known": at("2026-11-10T00:05Z"),
+             "coin": "usd-two-fixture"},
+            {"id": "e-mid", "start": at("2026-11-15T09:00Z"), "known": at("2026-11-15T09:30Z"),
+             "coin": "usd-coin-fixture"}]
+    return w.snapshot(rows, now=LNOW)
+
+
+def test_compute_on_stored_bars_matches_the_series(two_legs):
+    snap = _snap()
+    pos = np.arange(snap.n)
+    fps = tf.compute(snap, pos, legs=("usd-coin-fixture", "usd-two-fixture"), align_by="effective_at",
+                     orient="long_minus_short", now=LNOW)
+    by = {f["event_id"]: f for f in fps}
+    early = by["e-early"]
+    assert early["t0"] == "2026-11-01T06:00:00Z" and early["alignment"] == "hour" and early["inside_bar"]
+    # bar closing at t0 opened at t0 - 1 h: index i = hours since BASE - 1; both ends even-hour offsets of 24 h
+    assert early["pair"]["change_post_24h"]["value"] == pytest.approx(0.0006 * 24, abs=1e-9)
+    assert early["coin"]["change_post_24h"]["value"] == pytest.approx(0.001 * 24, abs=1e-9)
+    assert early["pair"]["volume_relative_24h_long"]["value"] == pytest.approx(1.0)
+    assert by["e-late"]["pair"]["change_post_7d"]["reason"] == "horizon_not_reached"
+    flip = tf.compute(snap, pos, legs=("usd-coin-fixture", "usd-two-fixture"), align_by="effective_at",
+                      orient="event_leg_minus_other", now=LNOW)
+    fb = {f["event_id"]: f for f in flip}
+    assert fb["e-short"]["pair"]["change_post_24h"]["value"] == -by["e-short"]["pair"]["change_post_24h"]["value"]
+    nolegs = tf.compute(snap, pos, legs=None, align_by="effective_at", orient="long_minus_short", now=LNOW)
+    assert {m["reason"] for m in nolegs[0]["pair"].values()} == {"legs_not_chosen"}
+
+
+def test_asof_caps_every_window_at_the_last_close_before_it(two_legs):
+    snap = _snap()
+    asof = _ms("2026-11-03T00:00Z")
+    fps = tf.compute(snap, np.arange(snap.n), legs=("usd-coin-fixture", "usd-two-fixture"),
+                     align_by="effective_at", orient="long_minus_short", now=LNOW, asof_ms=asof)
+    early = next(f for f in fps if f["event_id"] == "e-early")
+    assert early["pair"]["change_post_24h"]["state"] == "ok"
+    assert early["pair"]["change_post_7d"]["reason"] == "horizon_not_reached"
+
+
+def _params(**kw):
+    return wire.ViewParams(start="2026-10-15", end="2026-12-01", default=False, long="usd-coin-fixture",
+                           short="usd-two-fixture", narr=(), kinds=("listing",), **kw)
+
+
+@pytest.mark.parametrize("direction", ["asc", "desc"])
+def test_ledger_footprint_order_is_by_value_with_missing_last(two_legs, direction):
+    snap = _snap()
+    pos = np.arange(snap.n)
+    order, vals = wire.footprint_order(snap, pos, "pair.change_post_7d", direction, p=_params(), now=LNOW,
+                                       align_by="effective_at", orient="event_leg_minus_other")
+    ids = [snap.id[k] for k in order.tolist()]
+    values = [vals[k][0] for k in order.tolist()]
+    present = [v for v in values if v is not None]
+    assert present == sorted(present, reverse=direction == "desc")
+    assert values[-1] is None and ids[-1] == "e-late" and vals[order[-1]][1] == "horizon_not_reached"
+    assert sorted(ids) == sorted(snap.id)                             # the id set is independent of the sort
+    assert next(v for k, v in vals.items() if snap.id[k] == "e-short")[0] < 0     # short-leg event, own leg first

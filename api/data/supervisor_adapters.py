@@ -805,6 +805,19 @@ PAIR_TRADING_CLOSED_CODES: frozenset[str] = frozenset({
     "zero_variance",
     # PT-UI-3 (UI spec 7.2, Bundle B D-B-7): the pair scan's `share_below`, phrase in `pair_scan.PHRASES`
     "distribution_short_history",
+    # Timetable v2 Slice 6 (frozen 7.4, Bundle D): footprint, study and export codes; phrases in
+    # `timeline_footprint.PHRASES`
+    "horizon_not_reached",
+    "date_not_precise_enough",
+    "instant_not_stated",
+    "known_after_alignment",
+    "day_precision_in_hourly_view",
+    "event_on_both_legs",
+    "event_market_wide",
+    "event_not_on_a_leg",
+    "cohort_too_large",
+    "fewer_than_min_paths",
+    "export_too_large",
 })
 
 _PAIR_TRADING_COLLECTOR_SOURCES: tuple[str, ...] = (

@@ -54,6 +54,25 @@ BOTH_LEGS = "event_on_both_legs"
 MARKET_WIDE = "event_market_wide"
 NOT_A_LEG = "event_not_on_a_leg"
 ORIENT_CODES = {"both": BOTH_LEGS, "market": MARKET_WIDE, "none": NOT_A_LEG}
+KNOWN_AFTER = "known_after_alignment"
+DAY_IN_HOURLY = "day_precision_in_hourly_view"
+COHORT_TOO_LARGE = "cohort_too_large"
+FEWER_PATHS = "fewer_than_min_paths"
+EXPORT_TOO_LARGE = "export_too_large"
+# Frozen 7.4 wording for the Slice 6 codes (the context codes keep `timeline_context.PHRASES`).
+PHRASES: dict[str, str] = {
+    HORIZON: "this window has not closed yet",
+    NOT_PRECISE: "date known only to the month or quarter",
+    NO_INSTANT: "the source states no {instant} for this event",
+    KNOWN_AFTER: "first seen after the alignment time",
+    DAY_IN_HOURLY: "date known only to the day; left out of hourly views",
+    BOTH_LEGS: "concerns both legs; no single leg to measure from",
+    MARKET_WIDE: "market-wide; no single leg to measure from",
+    NOT_A_LEG: "not about either chosen leg",
+    COHORT_TOO_LARGE: "more than 1,000 events; narrow the filters",
+    FEWER_PATHS: "fewer than 5 paths here",
+    EXPORT_TOO_LARGE: "the export would exceed 50 MB; narrow the range or use daily bars",
+}
 
 # (field, unit, window hours relative to t0: (from, to)); changes are x(to) - x(from) (Q10: no field past +14 d)
 CHANGES: tuple[tuple[str, int, int], ...] = (
