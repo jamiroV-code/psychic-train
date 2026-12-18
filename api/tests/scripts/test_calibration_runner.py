@@ -45,7 +45,8 @@ def test_calibration_runner_sunday_rule_force_first_write_wins_and_configs_untou
     assert "calibration: skipped (not-sunday)" in out_skip
     assert not report.report_path(friday).exists()
 
-    # 2. Friday with --force -> writes report + 96 trials (24 cells x 4 horizons)
+    # 2. Friday with --force -> writes the report; every horizon fails Gate 1 on an empty store, so no trial is
+    #    registered (M rule)
     rc_force = refresh_attention.main(["--sources", "calibration", "--force"], today=friday)
     assert rc_force == 0
     out_force = capsys.readouterr().out
@@ -53,7 +54,7 @@ def test_calibration_runner_sunday_rule_force_first_write_wins_and_configs_untou
     rp = report.report_path(friday)
     assert rp.exists()
     first_bytes = rp.read_bytes()
-    assert register.count_records() == 96
+    assert register.count_records() == 0
     assert register.verify_register().ok is True
 
     # 3. Re-run same day -> first write wins (exists, bytes unchanged)

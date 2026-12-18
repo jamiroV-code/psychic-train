@@ -36,7 +36,7 @@ def test_calibration_route_no_data_then_stored_report_with_chart_health(isolated
     assert b1["run_date"] == "2026-12-20"
     assert b1["status"] == "diagnostics-only"
     assert b1["canary_status"] == "leak-refused"
-    assert b1["m_trials"] == 96
+    assert b1["m_trials"] == 0
     assert len(b1["horizons"]) == 4
     assert b1["chart_health"] is not None
     assert b1["chart_health"]["source"] == "attention_discovery_calibration"

@@ -46,6 +46,12 @@
 
 ## 8. Deviations
 - None from the P5 plan decisions D5-1 to D5-11. (Renamed statistical significance parameter `alpha` -> `sig_level` in `stats.py`/`gates.py` so the strict verdict-word guard reports zero matches across the entire calibration package.)
+- **PR #316 review fixes (planner design, 18-12-26):**
+  - **B-1:** each of the 24 grid cells now re-scores the coin-day with the discovery engine (`discovery.cell_config` + `cell_feature`, built on `_coin_full`), feature = `rising_weight / covered_weight` plus 1.0 on trigger. `b_min` sets the Telegram and Farcaster floors, `k` the smoothing of sources that smooth, `rising_pct` every source's threshold, `trigger_pct` the trigger. Tests show each parameter changes the IC sequence and the cells give several distinct sequences.
+  - **M rule:** a horizon failing Gate 1 runs no test, so nothing is appended to `trials.jsonl` for it; its per-cell IC numbers stay in the report under `cells`. A passing horizon appends 24 rows. Updated the runner and route test pins (`m_trials` 96 -> 0 on an empty store).
+  - **S-1:** `append_trial` cuts a torn tail back to the last complete line under the lock before appending.
+  - **S-2:** the report stores `note_status`; the launcher run calls `resend_held_note`, which sends a note held for quiet hours once and updates the field.
+  - **Observation for the owner:** the planted-lead check stays at gate level (`test_t22_...`). Because the 24 cells are now correlated variants of one engine, a real lead may still fail Gate 5 (PBO < 0.25) when the cells differ only by noise; the first real read-out will show whether this gate is reachable.
 
 ## 9. Blockers
 None.

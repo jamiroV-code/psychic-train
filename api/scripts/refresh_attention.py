@@ -1084,7 +1084,9 @@ def _run_shadow_signals(symbols, client, today, sleep) -> dict[str, list[dict]]:
 def _run_calibration(symbols, client, today, sleep, *, force: bool = False) -> dict:
     """P5: weekly offline calibration (Sundays UTC or --force); reads frozen records only, never writes configs."""
     from api.analytics.attention.calibration import report
-    return report.run_calibration(today, force=force, send_note=True)
+    res = report.run_calibration(today, force=force, send_note=True)
+    report.resend_held_note()  # S-2: a note held for quiet hours goes out on the next run outside them
+    return res
 
 
 RUNNERS = {"universe": _run_universe, "wikipedia": _run_wikipedia, "coingecko": _run_coingecko,

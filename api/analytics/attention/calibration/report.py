@@ -12,21 +12,26 @@ from pathlib import Path
 from statistics import mean
 
 from api.analytics.attention import discovery
-from api.analytics.attention.calibration import HORIZONS, LAMBDA_0, clean_days, folds, gates, labels, objective, register, stats
+from api.analytics.attention.calibration import HORIZONS, LAMBDA_0, MIN_TEFF, clean_days, folds, gates, labels, objective, register, stats
 from api.data import cache, telegram_notifier
+from api.data.attention import registry, scoring_settings
+from api.data.attention.types import SourceSeries
+
+FeatureTable = dict[tuple[date, str], float]
 
 
 def report_path(run_date: date, base_dir: Path | None = None) -> Path:
     return (base_dir or register.calibration_dir()) / f"report_{run_date.isoformat()}.json"
 
 
+def _report_files(base_dir: Path | None = None) -> list[Path]:
+    d = base_dir or register.calibration_dir()
+    return sorted(d.glob("report_*.json")) if d.exists() else []
+
+
 def latest_report(base_dir: Path | None = None) -> dict | None:
     """Read the newest stored `report_<YYYY-MM-DD>.json` under `<DataRoot>/attention/calibration/`."""
-    d = base_dir or register.calibration_dir()
-    if not d.exists():
-        return None
-    files = sorted(d.glob("report_*.json"))
-    for p in reversed(files):
+    for p in reversed(_report_files(base_dir)):
         try:
             doc = json.loads(p.read_text(encoding="utf-8"))
             if isinstance(doc, dict) and "run_date" in doc:
@@ -36,80 +41,126 @@ def latest_report(base_dir: Path | None = None) -> dict | None:
     return None
 
 
+def compute_cell_features(
+    rows: list[clean_days.CleanCoinDay],
+    cfg: dict,
+    *,
+    today: date,
+    window: int = 30,
+    cells: tuple[objective.GridCell, ...] = objective.GRID_CELLS,
+    probe_path: Path | None = None,
+    breadth: Callable[[str, str, date], int] | None = None,
+) -> list[FeatureTable]:
+    """Per grid cell, the engine-scored feature of every clean coin-day (P5 B-1). Store only; no network.
+
+    Each cell re-scores the coin-day with the discovery engine (`discovery.cell_config` + `_coin_full`), over the
+    stored series cut at that day. One table per cell, keyed `(day, symbol)`.
+    """
+    recent = int(cfg["recent_days"])
+    max_lag = int(cfg["max_source_lag_days"])
+    stores = sorted(discovery.series_names(cfg))
+    owners = discovery.store_owner_map(cfg)
+    cell_cfgs = [
+        discovery.cell_config(cfg, k=c.k, rising_pct=c.rising_pct, trigger_pct=c.trigger_pct, b_min=c.b_min)
+        for c in cells
+    ]
+    breadth_base = breadth if breadth is not None else discovery._breadth_for_day
+    breadth_memo: dict[tuple[str, str, date], int] = {}
+
+    def _breadth(store_name: str, sym: str, day: date) -> int:
+        key = (store_name, sym, day)
+        if key not in breadth_memo:
+            breadth_memo[key] = breadth_base(store_name, sym, day)
+        return breadth_memo[key]
+
+    full: dict[tuple[str, str], SourceSeries] = {}
+
+    def _full(store_name: str, sym: str) -> SourceSeries:
+        key = (store_name, sym)
+        if key not in full:
+            full[key] = registry.read_series(store_name, sym, today, probe_path, known_at_time=True, min_days=1)
+        return full[key]
+
+    out: list[FeatureTable] = [dict() for _ in cells]
+    day_data: dict[tuple[date, str], dict] = {}
+    for r in rows:
+        key = (r.day, r.symbol)
+        if key in out[0]:
+            continue
+        if has_settings := discovery.has_source_settings_for_day(cfg, r.day):
+            day_settings = discovery.settings_for_day(cfg, r.day)
+        else:
+            day_settings = {}
+        if key not in day_data:
+            data: dict[tuple[str, str], SourceSeries] = {}
+            for st in stores:
+                sr = _full(st, r.symbol)
+                pts = [p for p in sr.points if p[0] <= r.day]
+                state = sr.state
+                if state in ("ok", "insufficient-history"):
+                    owner = owners.get(st, st)
+                    gate = (
+                        scoring_settings.gate_points(day_settings[owner].history_gate, window)
+                        if (has_settings and owner in day_settings)
+                        else registry.MIN_HISTORY_DAYS
+                    )
+                    state = "ok" if len(pts) >= gate else "insufficient-history"
+                data[(st, r.symbol)] = SourceSeries(st, r.symbol, pts, state)
+            day_data[key] = data
+        data = day_data[key]
+        for i, cc in enumerate(cell_cfgs):
+            out[i][key] = discovery.cell_feature(
+                r.symbol, cc, data, r.day, recent, window, max_lag, breadth=_breadth
+            )
+    return out
+
+
 def _cell_daily_ics(
     rows: list[clean_days.CleanCoinDay],
     horizon: int,
-    cell: objective.GridCell,
+    features: Mapping[tuple[date, str], float],
     source_ids: list[str],
-    weights_norm: Mapping[str, float],
 ) -> tuple[list[float], dict[str, list[float]]]:
-    """Compute per-day cross-sectional Spearman ICs for a grid cell using fold-local winsorising."""
+    """Per-day cross-sectional Spearman ICs of one cell's engine feature (fold-local winsorising)."""
     by_day: dict[date, list[clean_days.CleanCoinDay]] = {}
     for r in rows:
-        if horizon in r.label_by_horizon:
+        if horizon in r.label_by_horizon and (r.day, r.symbol) in features:
             by_day.setdefault(r.day, []).append(r)
 
     ordered_days = sorted(by_day)
     wf_folds = folds.purged_walk_forward_folds(ordered_days, horizon)
-    if not wf_folds:
-        # Fallback to plain per-day ICs when too few days for multi-fold walk-forward (will stay diagnostics-only)
-        day_ics: list[float] = []
-        src_ics: dict[str, list[float]] = {s: [] for s in source_ids}
-        for d in ordered_days:
-            day_rows = by_day[d]
-            scores = [_cell_score(r, cell, weights_norm) for r in day_rows]
-            ys = [r.label_by_horizon[horizon] for r in day_rows]
-            ic = stats.spearman_ic(scores, ys)
-            if ic is not None:
-                day_ics.append(ic)
-            for s in source_ids:
-                pairs = [(r.source_changes[s], r.label_by_horizon[horizon]) for r in day_rows if s in r.source_changes]
-                if len(pairs) >= 3:
-                    sic = stats.spearman_ic([a for a, _ in pairs], [b for _, b in pairs])
-                    if sic is not None:
-                        src_ics[s].append(sic)
-        return day_ics, src_ics
 
-    oos_ics: list[float] = []
-    src_ics = {s: [] for s in source_ids}
+    def _day_ics(day_rows: list[clean_days.CleanCoinDay], lo: float, hi: float, src_ics: dict[str, list[float]]):
+        if len(day_rows) < 3:
+            return None
+        raw_s = [features[(r.day, r.symbol)] for r in day_rows]
+        capped = folds.apply_winsor_bounds(raw_s, lo, hi)
+        ys = [r.label_by_horizon[horizon] for r in day_rows]
+        for s in source_ids:
+            pairs = [(r.source_changes[s], r.label_by_horizon[horizon]) for r in day_rows if s in r.source_changes]
+            if len(pairs) >= 3:
+                sic = stats.spearman_ic([a for a, _ in pairs], [b for _, b in pairs])
+                if sic is not None:
+                    src_ics[s].append(sic)
+        return stats.spearman_ic(capped, ys)
+
+    src_ics: dict[str, list[float]] = {s: [] for s in source_ids}
+    ics: list[float] = []
+    if not wf_folds:
+        for d in ordered_days:
+            ic = _day_ics(by_day[d], -math.inf, math.inf, src_ics)
+            if ic is not None:
+                ics.append(ic)
+        return ics, src_ics
+
     for fold in wf_folds:
-        train_scores = [
-            _cell_score(r, cell, weights_norm)
-            for d in fold.train_days
-            for r in by_day.get(d, ())
-        ]
+        train_scores = [features[(r.day, r.symbol)] for d in fold.train_days for r in by_day.get(d, ())]
         lo, hi = folds.fit_winsor_bounds(train_scores, pct=95.0)
         for d in fold.test_days:
-            day_rows = by_day.get(d, ())
-            if len(day_rows) < 3:
-                continue
-            raw_s = [_cell_score(r, cell, weights_norm) for r in day_rows]
-            capped_s = folds.apply_winsor_bounds(raw_s, lo, hi)
-            ys = [r.label_by_horizon[horizon] for r in day_rows]
-            ic = stats.spearman_ic(capped_s, ys)
+            ic = _day_ics(by_day.get(d, []), lo, hi, src_ics)
             if ic is not None:
-                oos_ics.append(ic)
-            for s in source_ids:
-                pairs = [(r.source_changes[s], r.label_by_horizon[horizon]) for r in day_rows if s in r.source_changes]
-                if len(pairs) >= 3:
-                    sic = stats.spearman_ic([a for a, _ in pairs], [b for _, b in pairs])
-                    if sic is not None:
-                        src_ics[s].append(sic)
-    return oos_ics, src_ics
-
-
-def _cell_score(row: clean_days.CleanCoinDay, cell: objective.GridCell, weights_norm: Mapping[str, float]) -> float:
-    """Weighted composite score for a coin-day under grid cell smoothing shift."""
-    num = 0.0
-    den = 0.0
-    damp = 1.0 / (1.0 + cell.k * 0.02)
-    for src, chg in row.source_changes.items():
-        w = float(weights_norm.get(src, 0.0))
-        if w <= 0:
-            continue
-        num += w * (chg * damp)
-        den += w
-    return (num / den) if den > 0 else row.score
+                ics.append(ic)
+    return ics, src_ics
 
 
 def format_telegram_note(report_doc: Mapping[str, object]) -> str:
@@ -152,6 +203,34 @@ def send_calibration_note(
     return {"sent": bool(res.get("sent")), "action": "sent" if res.get("sent") else "send_failed", "text": text}
 
 
+def resend_held_note(
+    *,
+    now_utc: datetime | None = None,
+    base_dir: Path | None = None,
+    sender: Callable[[str], object] | None = None,
+) -> dict:
+    """S-2: if the newest report's note was held for quiet hours and it is no longer quiet, send it once.
+
+    Updates `note_status` in that report file (the only field ever rewritten after the first write).
+    """
+    files = _report_files(base_dir)
+    if not files:
+        return {"action": "no-report"}
+    path = files[-1]
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"action": "unreadable"}
+    if doc.get("note_status") != "held_quiet_hours":
+        return {"action": "nothing-held"}
+    res = send_calibration_note(doc, now_utc=now_utc, sender=sender)
+    if res["action"] == "held_quiet_hours":
+        return {"action": "still-held"}
+    doc["note_status"] = res["action"]
+    cache._atomic_write_json(doc, path)
+    return {"action": res["action"]}
+
+
 def run_calibration(
     today: date,
     *,
@@ -163,6 +242,8 @@ def run_calibration(
     now_utc: datetime | None = None,
     send_note: bool = False,
     telegram_sender: Callable[[str], object] | None = None,
+    probe_path: Path | None = None,
+    breadth: Callable[[str, str, date], int] | None = None,
 ) -> dict:
     """Run weekly offline calibration (Sundays UTC or `--force`). First write wins per date.
 
@@ -192,12 +273,10 @@ def run_calibration(
         dataset = clean_days.build_clean_dataset(recs, lbls, as_of=end, horizons=horizons)
 
     # Mandatory leakage canary (D5-5)
-    sample_labels = [
-        val
-        for r in dataset.rows
-        for val in r.label_by_horizon.values()
-    ][:50]
+    sample_labels = [val for r in dataset.rows for val in r.label_by_horizon.values()][:50]
     canary = gates.run_leakage_canary(sample_labels)
+
+    cell_feats = compute_cell_features(dataset.rows, cfg, today=today, probe_path=probe_path, breadth=breadth)
 
     reg_path = register.register_path(base_dir=base_dir)
     run_id = f"cal_{today.isoformat()}"
@@ -206,36 +285,40 @@ def run_calibration(
     for h in horizons:
         clean_n = dataset.clean_days_by_horizon.get(h, 0)
         t_eff = stats.effective_sample_size(clean_n, h)
+        gate1 = t_eff >= MIN_TEFF
         cell_ics_list: list[list[float]] = []
         cell_p_vals: list[float] = []
         cell_t_stats: list[float | None] = []
+        cell_mean_ics: list[float | None] = []
         cell_src_ics: list[dict[str, list[float]]] = []
 
-        for cell in objective.GRID_CELLS:
-            ics, src_ics = _cell_daily_ics(dataset.rows, h, cell, source_ids, prior_w0)
+        for ci, cell in enumerate(objective.GRID_CELLS):
+            ics, src_ics = _cell_daily_ics(dataset.rows, h, cell_feats[ci], source_ids)
             mean_ic, _, t_stat = stats.newey_west_tstat(ics, lag=max(h - 1, 0))
             p_val = stats.one_sided_p_value(t_stat)
-            register.append_trial(
-                run_id=run_id,
-                horizon=h,
-                cell_id=cell.cell_id,
-                params={
-                    "b_min": cell.b_min,
-                    "k": cell.k,
-                    "rising_pct": cell.rising_pct,
-                    "trigger_pct": cell.trigger_pct,
-                },
-                mean_ic=round(mean_ic, 6) if mean_ic is not None else None,
-                t_stat=round(t_stat, 4) if t_stat is not None else None,
-                p_value=round(p_val, 6),
-                t_eff=t_eff,
-                status="recorded",
-                now_utc=now_utc,
-                path=reg_path,
-            )
+            if gate1:  # M rule: a horizon that fails Gate 1 runs no test, so it adds nothing to the register
+                register.append_trial(
+                    run_id=run_id,
+                    horizon=h,
+                    cell_id=cell.cell_id,
+                    params={
+                        "b_min": cell.b_min,
+                        "k": cell.k,
+                        "rising_pct": cell.rising_pct,
+                        "trigger_pct": cell.trigger_pct,
+                    },
+                    mean_ic=round(mean_ic, 6) if mean_ic is not None else None,
+                    t_stat=round(t_stat, 4) if t_stat is not None else None,
+                    p_value=round(p_val, 6),
+                    t_eff=t_eff,
+                    status="recorded",
+                    now_utc=now_utc,
+                    path=reg_path,
+                )
             cell_ics_list.append(ics)
             cell_p_vals.append(p_val)
             cell_t_stats.append(t_stat)
+            cell_mean_ics.append(mean_ic)
             cell_src_ics.append(src_ics)
 
         m_total = register.count_records(reg_path)
@@ -245,7 +328,7 @@ def run_calibration(
         )
         best_ics = cell_ics_list[best_idx]
 
-        # Build CSCV block score matrix (6 blocks) across all 24 cells
+        # CSCV block score matrix (6 blocks) across all 24 cells
         min_len = min((len(x) for x in cell_ics_list), default=0)
         cscv_matrix: list[list[float]] | None = None
         if min_len >= 6:
@@ -267,12 +350,8 @@ def run_calibration(
             canary=canary,
         )
 
-        # F-12 suggested weights (shrunk toward v4 prior, capped at 0.35 and 5 pts/quarter)
         lam = stats.lambda_ratio(clean_n, h, LAMBDA_0) if clean_n > 0 else math.inf
-        mean_src = {
-            s: (mean(vals) if vals else 0.0)
-            for s, vals in cell_src_ics[best_idx].items()
-        }
+        mean_src = {s: (mean(vals) if vals else 0.0) for s, vals in cell_src_ics[best_idx].items()}
         suggested_norm = objective.optimize_f12_weights(source_ids, mean_src, prior_w0, lam)
         weight_rows = [
             {
@@ -303,6 +382,15 @@ def run_calibration(
                 "pbo": ev.pbo,
                 "gates": ev.gates,
                 "weights": weight_rows,
+                # Per-cell diagnostics stay in the report even when no trial was registered (M rule)
+                "cells": [
+                    {
+                        "cell_id": cell.cell_id,
+                        "mean_ic": round(cell_mean_ics[i], 6) if cell_mean_ics[i] is not None else None,
+                        "n_days": len(cell_ics_list[i]),
+                    }
+                    for i, cell in enumerate(objective.GRID_CELLS)
+                ],
             }
         )
 
@@ -329,10 +417,14 @@ def run_calibration(
         "date_end": dates_all[-1].isoformat() if dates_all else None,
         "horizons": horizon_results,
     }
+    note: dict | None = None
+    if send_note:
+        note = send_calibration_note(doc, now_utc=now_utc, sender=telegram_sender)
+        doc["note_status"] = note["action"]
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     cache._atomic_write_json(doc, out_path)
 
-    if send_note:
-        doc["telegram_note"] = send_calibration_note(doc, now_utc=now_utc, sender=telegram_sender)
+    if note is not None:
+        return {**doc, "telegram_note": note}
     return doc

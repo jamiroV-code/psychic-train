@@ -711,6 +711,38 @@ def _coin_full(symbol, cfg, data, end, recent, window, max_lag, frozen=None, *,
     return _aggregate(found, not_applicable, wv, aggregate_view(cfg, end))
 
 
+CELL_VOICE_FLOOR_SOURCES = ("telegram_channels", "farcaster")
+
+
+def cell_config(cfg: dict, *, k: float, rising_pct: float, trigger_pct: float, b_min: int) -> dict:
+    """A calibration grid cell as a config (P5 B-1): the v4 config with the cell's settings in place of the v4 ones.
+
+    `smoothing_k = k` for sources that smooth (v4 k > 0), `breadth_floor = b_min` for the Telegram and Farcaster voice
+    floors (the 3-voice and DEX floors stay), `rising_threshold_pct = rising_pct` for every source, `trigger_pct` as given.
+    """
+    import copy
+
+    out = copy.deepcopy(cfg)
+    out["rising_threshold_pct"] = float(rising_pct)
+    out["trigger_pct"] = float(trigger_pct)
+    for src, raw in (out.get("source_settings") or {}).items():
+        raw["rising_threshold_pct"] = float(rising_pct)
+        if float(raw.get("smoothing_k", 0) or 0) > 0:
+            raw["smoothing_k"] = float(k)
+        if src in CELL_VOICE_FLOOR_SOURCES and int(raw.get("breadth_floor", 0) or 0) > 0:
+            raw["breadth_floor"] = int(b_min)
+    return out
+
+
+def cell_feature(symbol, cell_cfg, data, end, recent, window, max_lag, *, breadth=None, applicable=None) -> float:
+    """The calibration cell feature of one coin-day, scored by the same engine as `build_discovery` (P5 B-1):
+    `rising_weight / covered_weight` (0 when nothing is covered) plus 1.0 when the coin triggers under the cell."""
+    agg = _coin_full(symbol, cell_cfg, data, end, recent, window, max_lag, breadth=breadth, applicable=applicable)
+    if agg is None or agg.covered <= 0:
+        return 0.0
+    return float(agg.rising / agg.covered) + (1.0 if agg.trigger else 0.0)
+
+
 def _coin(symbol, cfg, data, end, recent, window, max_lag, frozen=None, *,
           breadth=None, applicable=None) -> tuple[float, float, float, bool, list, int] | None:
     """(raw change %, covered weight, rising weight, trigger, sources, weights version) or None when no source
