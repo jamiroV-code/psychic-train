@@ -1,4 +1,104 @@
 {
   "schema": "llm-approved-farcaster-channels-v1",
-  "entries": {}
+  "entries": {
+    "crypto": {
+      "label": "Crypto",
+      "kind": "ecosystem-community",
+      "niche": "broad crypto discussion",
+      "terms_host": "neynar.com",
+      "canary": true
+    },
+    "ethereum": {
+      "label": "Ethereum",
+      "kind": "ecosystem-community",
+      "niche": "ethereum ecosystem talk",
+      "terms_host": "neynar.com",
+      "canary": true
+    },
+    "dev": {
+      "label": "Dev",
+      "kind": "research",
+      "niche": "crypto and ai developers",
+      "terms_host": "neynar.com",
+      "canary": true
+    },
+    "memes": {
+      "label": "Memes",
+      "kind": "memecoin",
+      "niche": "crypto retail meme culture",
+      "terms_host": "neynar.com"
+    },
+    "founders": {
+      "label": "Founders",
+      "kind": "ecosystem-community",
+      "niche": "web3 startup founders",
+      "terms_host": "neynar.com"
+    },
+    "zk": {
+      "label": "ZK",
+      "kind": "research",
+      "niche": "zero knowledge research",
+      "terms_host": "neynar.com"
+    },
+    "evm": {
+      "label": "EVM",
+      "kind": "research",
+      "niche": "evm engineering and tech",
+      "terms_host": "neynar.com"
+    },
+    "solana": {
+      "label": "Solana",
+      "kind": "ecosystem-community",
+      "niche": "solana ecosystem talk",
+      "terms_host": "neynar.com"
+    },
+    "bitcoin": {
+      "label": "Bitcoin",
+      "kind": "ecosystem-community",
+      "niche": "bitcoin discussion",
+      "terms_host": "neynar.com"
+    },
+    "gmfarcaster": {
+      "label": "GM Farcaster",
+      "kind": "news-wire",
+      "niche": "farcaster ecosystem news",
+      "terms_host": "neynar.com"
+    },
+    "theai": {
+      "label": "Artificial Intelligence",
+      "kind": "research",
+      "niche": "ai and crypto agents",
+      "terms_host": "neynar.com"
+    },
+    "consumercrypto": {
+      "label": "Consumer Crypto",
+      "kind": "ecosystem-community",
+      "niche": "consumer crypto products",
+      "terms_host": "neynar.com"
+    },
+    "tokenisation": {
+      "label": "Tokenization",
+      "kind": "research",
+      "niche": "rwa tokenization trends",
+      "terms_host": "neynar.com"
+    },
+    "trading": {
+      "label": "Trading",
+      "kind": "trader",
+      "niche": "crypto market trading",
+      "terms_host": "neynar.com"
+    },
+    "defi": {
+      "label": "DeFi",
+      "kind": "defi",
+      "niche": "defi protocols and yield",
+      "terms_host": "neynar.com"
+    },
+    "fbi": {
+      "label": "Farcaster Builders Intl",
+      "kind": "ecosystem-community",
+      "niche": "global crypto builders",
+      "terms_host": "neynar.com"
+    }
+  }
 }
