@@ -667,9 +667,21 @@ def test_limits_floor_to_the_hour_and_keep_730_days():
     now = datetime(2026, 12, 15, 6, 37, 12, tzinfo=timezone.utc)
     newest, retained = tf.limits(now, None)
     assert newest == _ms("2026-12-15T06:00Z")
-    assert retained == _ms("2024-12-15T07:37:12Z")                         # now - 730 days + 1 h
+    assert retained == _ms("2024-12-15T08:00Z")                            # first bar opening at or after now - 730 d
+    assert tf.limits(datetime(2026, 12, 15, 6, 0, tzinfo=timezone.utc), None)[1] == _ms("2024-12-15T07:00Z")
     assert tf.limits(now, _ms("2026-12-10T10:30Z"))[0] == _ms("2026-12-10T10:00Z")
     assert tf.limits(now, _ms("2026-12-20T00:00Z"))[0] == newest            # asof after now: now's close
+
+
+def test_footprints_are_reused_within_the_hour(two_legs, monkeypatch):
+    snap = _snap()
+    reads = []
+    real = tcx._read
+    monkeypatch.setattr(tcx, "_read", lambda *a, **k: reads.append(1) or real(*a, **k))
+    kw = dict(legs=("usd-coin-fixture", "usd-two-fixture"), align_by="effective_at", orient="long_minus_short")
+    first = tf.compute(snap, np.arange(snap.n), now=LNOW + timedelta(minutes=2), **kw)
+    again = tf.compute(snap, np.arange(snap.n), now=LNOW + timedelta(minutes=59, seconds=5), **kw)
+    assert again == first and len(reads) == 1
 
 
 def test_compute_rejects_an_unknown_alignment_or_orientation_alone(two_legs):

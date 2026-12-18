@@ -432,8 +432,12 @@ def limits(now: datetime, asof_ms: int | None) -> tuple[int, int]:
     if asof_ms is not None:
         newest = min(newest, asof_ms - asof_ms % H_MS)
     keep = bar_store.RETENTION["1h"]
-    retained = now_ms - int(keep.total_seconds() * 1000) + H_MS if keep else 0
-    return newest, retained
+    if not keep:
+        return newest, 0
+    # The first bar opening at or after now - keep closes an hour later. On the hour grid so the bound (and the
+    # footprint cache key holding it) stays the same for every request within one hour.
+    gone = now_ms - int(keep.total_seconds() * 1000)
+    return newest, gone + (-gone % H_MS) + H_MS
 
 
 def event_refs(snap, pos: np.ndarray, legs: tuple[int | None, int | None]) -> list[EventRef]:
