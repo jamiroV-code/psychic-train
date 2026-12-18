@@ -80,8 +80,13 @@ def test_shadow_profile_loads_and_matches_d3_3(profile):
     if profile == "v4_live":
         assert cfg["source_weights"] == v4["source_weights"]
     elif profile == "v4_equal_weight":
+        # Equal weights at the same total as v4 (covered weight is absolute and the floor is 30;
+        # weight 1 each would cap covered weight at 12, so the profile could never flag).
+        active = [w for w in v4["source_weights"].values() if w > 0]
+        eq_mean = round(sum(active) / len(active), 4)
         for k, w in v4["source_weights"].items():
-            assert cfg["source_weights"][k] == (1 if w > 0 else 0)
+            assert cfg["source_weights"][k] == pytest.approx(eq_mean if w > 0 else 0, abs=1e-4)
+        assert sum(cfg["source_weights"].values()) >= cfg["min_covered_weight"]
     elif profile == "v4_early_only":
         for k, w in v4["source_weights"].items():
             assert cfg["source_weights"][k] == (w if k in EXPECTED_EARLY else 0)
