@@ -537,3 +537,11 @@ Step 9 r2 (`e6b69cb`), Step 10 r2 (`ae95f90`); roadmap §1.3, §1.5, §6.3, §7.
 [Hyperliquid userFillsByTime (Chainstack reference)](https://docs.chainstack.com/reference/hyperliquid-info-user-fills-by-time),
 [Hyperliquid userFunding (Chainstack reference)](https://docs.chainstack.com/reference/hyperliquid-info-user-funding);
 Step 10's Hyperliquid and NautilusTrader sources; W6 computed in a local script (Siegmund approximation, bisection).
+
+## Note: Step 12 (18-12-26)
+
+`step-12-portfolio-trade-tracking-spec.md` (draft r1, D-47 draft) adds in its slice 12C, if approved: a signed
+`POST /api/system/exec/annotation` (exec host key, `seq`, per order `oid, decision_id, sleeve, decision_mid,
+arrival_mid, intended_sz`) so `/portfolio` can show decision-level TCA for exec trades; the heartbeat stays size-free.
+It also proposes one shared pure NAV-units module (`api/analytics/portfolio/nav_units.py`) that this step may import.
+All tagged `[STEP-11 SYNC]` there.
