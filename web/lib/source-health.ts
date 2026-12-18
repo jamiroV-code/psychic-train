@@ -21,6 +21,16 @@ const REASON_TEXT: Record<DiscoverySourceReason, string> = {
   insufficient_history: "short history",
   no_stored_data: "no stored data",
   invalid_file: "invalid file",
+  young: "young",
+  low_breadth: "low breadth",
+  not_applicable: "not applicable",
+  missing: "missing",
+  partial: "partial",
+  paused: "paused",
+  switched_off: "switched off",
+  ended: "ended",
+  unapproved_terms: "terms not approved",
+  no_key: "key missing",
 };
 
 /** ISO timestamp as "YYYY-MM-DD HH:MM UTC"; unknown when null or unparseable. Shared with the collector box. */

@@ -29,6 +29,37 @@ class DiscoverySource(BaseModel):
         return row
 
 
+class DiscoveryCoinContext(BaseModel):
+    """Read-only context facts per coin (FR-23, D3-7); never scored."""
+    funding_binance: float | None = None
+    funding_hyperliquid: float | None = None
+    taker_ratio: float | None = None
+    long_short_ratio: float | None = None
+    buy_share: float | None = None
+    dex_share_of_volume: float | None = None
+    liquidity_growth: float | None = None
+    views: float | None = None
+
+
+class DiscoveryCoinMetrics(BaseModel):
+    """Read-only context metrics per coin (FR-24, D3-7); never scored, no named buckets."""
+    rising_groups: int | None = None
+    groups_with_data: int | None = None
+    early_vs_late: float | None = None
+    prior_7d_excess_vs_btc: float | None = None
+    prior_7d_excess_range: Literal["<= +5%", "+5% to +20%", "> +20%"] | None = None
+
+
+class DiscoveryCategoryMetrics(BaseModel):
+    """Read-only context metrics per narrative (FR-24, D3-7); never scored."""
+    rising_groups: int | None = None
+    groups_with_data: int | None = None
+    coverage_ratio: float | None = None
+    early_vs_late: float | None = None
+    prior_7d_excess_vs_btc: float | None = None
+    prior_7d_excess_range: Literal["<= +5%", "+5% to +20%", "> +20%"] | None = None
+
+
 class DiscoveryCoin(BaseModel):
     symbol: str
     change: float          # percent, winsorized at the category's 95th percentile
@@ -44,6 +75,8 @@ class DiscoveryCoin(BaseModel):
     # venue list has the coin and not every tracked list is loaded (never excludes)
     not_applicable: list[str] = []
     applicable_weight: float | None = None
+    context: DiscoveryCoinContext | None = None
+    metrics: DiscoveryCoinMetrics | None = None
 
     @model_serializer(mode="wrap")
     def _serialize_coin(self, handler):
@@ -51,6 +84,10 @@ class DiscoveryCoin(BaseModel):
         if not row.get("not_applicable"):
             row.pop("not_applicable", None)
             row.pop("applicable_weight", None)
+        if row.get("context") is None:
+            row.pop("context", None)
+        if row.get("metrics") is None:
+            row.pop("metrics", None)
         return row
 
 
@@ -63,6 +100,14 @@ class DiscoveryCategory(BaseModel):
     gaining_count: int     # coins with trigger true
     ranked: bool = True    # False when fewer than `min_category_coins` coins had data: score kept, not ranked
     coins: list[DiscoveryCoin]
+    metrics: DiscoveryCategoryMetrics | None = None
+
+    @model_serializer(mode="wrap")
+    def _serialize_category(self, handler):
+        row = handler(self)
+        if row.get("metrics") is None:
+            row.pop("metrics", None)
+        return row
 
 
 class DiscoveryExcluded(BaseModel):
@@ -120,10 +165,18 @@ class DiscoveryResponse(BaseModel):
     chart_health: ChartHealth | None = None
 
 
-SourceState = Literal["ok", "insufficient-history", "unavailable", "not-probed", "off"]
-# Why a Sources row is not `ok` (W8f), a closed list beside the free-text note; "" when ok.
-SourceReason = Literal["", "parked", "x_live_off", "not_probed", "stale", "insufficient_history",
-                       "no_stored_data", "invalid_file"]
+SourceState = Literal[
+    "ok", "insufficient-history", "unavailable", "not-probed", "off",
+    "young", "low-breadth", "not-applicable", "missing", "partial",
+    "paused", "switched-off", "ended",
+]
+# Why a Sources row is not `ok` (W8f + P3 AC-16), a closed list beside the free-text note; "" when ok.
+SourceReason = Literal[
+    "", "parked", "x_live_off", "not_probed", "stale", "insufficient_history",
+    "no_stored_data", "invalid_file",
+    "young", "low_breadth", "not_applicable", "missing", "partial",
+    "paused", "switched_off", "ended", "unapproved_terms", "no_key",
+]
 
 
 ProxyState = Literal["direct", "unknown", "healthy", "quarantined", "blocked"]
@@ -440,13 +493,34 @@ class DiscoverySourceRow(BaseModel):
     impl: str | None = None   # weighted sources: the store (method) the row reports, from `source_impl`
     health: DiscoverySourceHealth | None = None   # W8e2: PC worker sources only, None without worker state
     chart_health: ChartHealth | None = None
+    # P3 AC-16 additive fields (dropped from wire JSON when None)
+    v3_weight: float | None = None
+    v4_weight: float | None = None
+    requests_used: int | None = None
+    requests_limit: int | None = None
+    universe_coverage_ok: int | None = None
+    universe_coverage_eligible: int | None = None
+    switch_enabled: bool | None = None
+    terms_status: str | None = None
+    key_present: bool | None = None
+    end_date: str | None = None
+    pause_reason: str | None = None
+    pause_until: str | None = None
 
     @model_serializer(mode="wrap")
     def serialize_row(self, handler):
-        """Keep the pre-worker wire shape exactly when there is no worker state."""
+        """Keep the pre-worker wire shape exactly when optional fields are unset."""
         row = handler(self)
         if self.health is None:
             row.pop("health", None)
+        for opt in (
+            "v3_weight", "v4_weight", "requests_used", "requests_limit",
+            "universe_coverage_ok", "universe_coverage_eligible",
+            "switch_enabled", "terms_status", "key_present",
+            "end_date", "pause_reason", "pause_until",
+        ):
+            if row.get(opt) is None:
+                row.pop(opt, None)
         return row
 
 
@@ -622,3 +696,63 @@ class OnboardingResponse(BaseModel):
     exit_band_rank: int
     exit_days: int
     coins: list[OnboardingCoin] = []
+
+
+class ReadinessCoinTypeRow(BaseModel):
+    """v4 shadow readiness metrics for one coin-type cohort (FR-8, AC-8, V-17)."""
+    coin_type: Literal["defi_l1_l2_with_trends", "other_with_trends", "without_trends"]
+    label: str
+    coin_count: int
+    max_coverable_weight: float
+    median_coverable_weight: float | None = None
+    min_coverable_weight: float | None = None
+    coins_reaching_floor: int
+    share_reaching_floor: float | None = None
+
+
+class DiscoveryReadinessResponse(BaseModel):
+    """Read-only v4 shadow readiness report (FR-8, AC-8, D3-5)."""
+    as_of: str
+    window: Literal[7, 30, 90] = 30
+    weights_version: int = 4
+    min_covered_weight: float = 30.0
+    status: DiscoveryStatus
+    reason: str = ""
+    total_coins: int = 0
+    coins_reaching_floor: int = 0
+    share_reaching_floor: float | None = None
+    by_coin_type: list[ReadinessCoinTypeRow] = []
+    chart_health: ChartHealth | None = None
+
+
+class MindshareV2Day(BaseModel):
+    """One UTC day of fractional and capital-neutral narrative shares summing to 100% (FR-22)."""
+    date: str
+    fractional: dict[str, float] = {}
+    capital_neutral: dict[str, float] = {}
+
+
+class MindshareV2NarrativeRow(BaseModel):
+    """Per-narrative Mindshare v2 summary row (FR-22, AC-12, D3-8)."""
+    id: str
+    name: str
+    fractional_share_pct: float | None = None
+    capital_neutral_share_pct: float | None = None
+    matched_cohort_change_pct: float | None = None
+    winsorised_mean: float | None = None
+    median_value: float | None = None
+    coins_ok: int = 0
+    coins_total: int = 0
+    low_data: bool = True
+
+
+class MindshareV2Response(BaseModel):
+    """GET /api/attention/discovery/mindshare response (FR-22, AC-12, D3-8)."""
+    as_of: str
+    days_requested: int = 30
+    status: DiscoveryStatus
+    reason: str = ""
+    sources_used: list[str] = []
+    narratives: list[MindshareV2NarrativeRow] = []
+    series: list[MindshareV2Day] = []
+    chart_health: ChartHealth | None = None

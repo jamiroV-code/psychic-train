@@ -6,15 +6,17 @@ from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Query
 
-from api.analytics.attention import discovery_history, sources
+from api.analytics.attention import discovery_history, mindshare_v2, readiness, sources
 from api.analytics.attention.discovery import build_discovery
 from api.data import cache
 from api.models.discovery import (DiscoveryCategoryHistory, DiscoveryCoinHistory, DiscoveryPrice,
-                                  DiscoveryPriceDay, DiscoveryResponse, DiscoverySourcesResponse, OnboardingResponse)
+                                  DiscoveryPriceDay, DiscoveryReadinessResponse, DiscoveryResponse,
+                                  DiscoverySourcesResponse, MindshareV2Response, OnboardingResponse)
 
 WINDOWS = (7, 30, 90)
 
 router = APIRouter(prefix="/api/narrative", tags=["discovery"])
+attention_discovery_router = APIRouter(prefix="/api/attention/discovery", tags=["discovery"])
 
 
 @router.get("/onboarding", response_model=OnboardingResponse)
@@ -77,3 +79,17 @@ def get_discovery_price(symbol: str = Query(pattern=r"^[A-Za-z0-9]{1,24}$"), win
     days = [DiscoveryPriceDay(date=d.isoformat(), close=c) for d, c in rows if d >= start]
     return DiscoveryPrice(symbol=sym, window=window, status="ok" if days else "no-data",
                           last_date=rows[-1][0].isoformat() if rows else None, days=days)
+
+
+@attention_discovery_router.get("/readiness", response_model=DiscoveryReadinessResponse)
+def get_discovery_readiness(window: int = Query(default=30)) -> DiscoveryReadinessResponse:
+    """v4 shadow readiness report per coin type (FR-8, AC-8, D3-5). Store and config only."""
+    if window not in WINDOWS:
+        raise HTTPException(status_code=422, detail="window must be 7, 30 or 90")
+    return readiness.build_readiness(utc_today(), window=window)
+
+
+@attention_discovery_router.get("/mindshare", response_model=MindshareV2Response)
+def get_discovery_mindshare(days: int = Query(default=30, ge=7, le=90)) -> MindshareV2Response:
+    """Mindshare v2 over Discovery's 11 coin narratives (FR-22, AC-12, D3-8). Store and config only."""
+    return mindshare_v2.build_mindshare_v2(utc_today(), days=days)

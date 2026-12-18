@@ -1075,10 +1075,17 @@ def _run_tiktok_rotated(symbols, client, today, sleep) -> str:
         return f"unavailable {type(exc).__name__}"
 
 
+def _run_shadow_signals(symbols, client, today, sleep) -> dict[str, list[dict]]:
+    """P3: freeze all four v4 shadow profiles under signals_shadow/<profile>/. Store only; no network."""
+    from api.analytics.attention import signal_snapshots
+    return signal_snapshots.take_shadow_snapshots(today)
+
+
 RUNNERS = {"universe": _run_universe, "wikipedia": _run_wikipedia, "coingecko": _run_coingecko,
            "exchange_volume": _run_exchange_volume, "hyperliquid_volume": _run_hyperliquid_volume,
            "trends": _run_trends, "reddit": _run_reddit, "xsearch": _run_xsearch,
-           "categories": _run_categories, "signals": _run_signals, "ledger": _run_ledger, "classify": _run_classify,
+           "categories": _run_categories, "signals": _run_signals, "shadow_signals": _run_shadow_signals,
+           "ledger": _run_ledger, "classify": _run_classify,
            "resolve_wiki": _run_resolve_wiki, "resolve_trends": _run_resolve_trends,
            "venue_lists": _run_venue_lists, "enrichment": _run_enrichment, "pit": _run_pit,
            "close_archive": _run_close_archive, "perp_oi": _run_perp_oi, "dex_activity": _run_dex_activity,
@@ -1113,6 +1120,22 @@ def _snapshot_signals(run, symbols, client, today, sleep) -> None:
                   f"({r['stored_hash']} -> {r['current_hash']}); stored record kept", file=sys.stderr)
 
 
+def _snapshot_shadow_signals(run, symbols, client, today, sleep) -> None:
+    """Freeze all four shadow profiles (D3-4); non-fatal, never alters live records or exit code."""
+    try:
+        by_profile = run(symbols, client, today, sleep)
+    except Exception as exc:
+        print(f"shadow_signals: error {describe_exc(exc)}", file=sys.stderr)
+        return
+    parts = []
+    for profile, res in by_profile.items():
+        counts: dict[str, int] = {}
+        for r in res:
+            counts[r["status"]] = counts.get(r["status"], 0) + 1
+        parts.append(f"{profile}=" + "/".join(f"{n} {k}" for k, n in counts.items()))
+    print(f"shadow_signals: {'; '.join(parts)}")
+
+
 def main(argv: list[str] | None = None, *, client: httpx.Client | None = None,
          today: date | None = None, sleep=time.sleep) -> int:
     parser = argparse.ArgumentParser(description="Refresh the attention store.")
@@ -1135,6 +1158,9 @@ def main(argv: list[str] | None = None, *, client: httpx.Client | None = None,
                 continue
             if name == "signals":
                 print("signals: dry run, would snapshot windows 7,30,90 (no network call, nothing written)")
+                continue
+            if name == "shadow_signals":
+                print("shadow_signals: dry run, would snapshot shadow profiles v4_live,v4_challenger_bayes,v4_equal_weight,v4_early_only (no network call, nothing written)")
                 continue
             print(f"{name}: dry run, would fetch {len(symbols)} symbols (no network call, nothing written)")
         return 0
@@ -1160,6 +1186,9 @@ def main(argv: list[str] | None = None, *, client: httpx.Client | None = None,
                 continue
             if name == "signals":
                 _snapshot_signals(RUNNERS[name], symbols, client, today, sleep)
+                continue
+            if name == "shadow_signals":
+                _snapshot_shadow_signals(RUNNERS[name], symbols, client, today, sleep)
                 continue
             try:
                 series = RUNNERS[name](symbols, client, today, sleep)

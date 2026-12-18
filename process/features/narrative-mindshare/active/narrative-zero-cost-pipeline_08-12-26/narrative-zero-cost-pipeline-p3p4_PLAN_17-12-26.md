@@ -1,0 +1,61 @@
+# PLAN P3+P4: v4 weights in shadow, readiness, context, sources panel, Mindshare v2
+
+- Task: narrative-zero-cost-pipeline, phases P3 and P4 combined (owner 16-12-26: fewer, larger briefs). Branch `claude/narrative-p3-p4` from main 5cf9a81d. One PR.
+- SPEC: `narrative-zero-cost-pipeline_SPEC_08-12-26.md` (READY; all owner questions answered, option A). Requirements: FR-8, FR-9 (shadow part), FR-20, FR-22 to FR-25, FR-31, FR-32; AC-8, AC-9, AC-11, AC-12, AC-16, AC-17, AC-20; PL-9; G-UI. Formulas: RESEARCH F-6 to F-11; golden vectors V-08, V-09, V-10, V-17.
+- Lean plan (owner waived PVL for token cost): Gate: PASS (planner check). No INNOVATE file; the design calls are D3-1 to D3-10 below.
+- Carried P3 hand-offs (P0, P1a, P1b, P2 REPORTs): PL-9 shadow names and launcher step; PL-16 tag; `source_impl` for perp_oi, telegram_channels, news_gov (single store each), github_dev -> `github_dev_ev`; DEX breadth inputs on `dex_activity` evidence rows (`extra.buys/sells/pools`); breadth floors from `voice_sketch` (Telegram 8, news 3); `_meta/_completeness/<day>.json` for universe coverage; full AC-16 panel states (P1b X-9).
+
+## Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| D3-1 | **v4 lives in its own file `api/data/discovery_v4.json`, not in `discovery.json`.** The shadow freeze reads it through `take_snapshot(profile=..., config_path=...)` (exists since P0). `discovery.json`, its hash pins (`test_v3_hash_pin.py`) and every live v3 record stay byte-identical. The switch (Q3) is a later owner PR that moves v4 into `discovery.json` with v3 into `weights_history` (last day) and carries PL-16; P3 ships the switch **function and its tests** (FR-9, AC-9) but does not run it. | INNOVATE-P0 config-hash trap: any key added to `discovery.json` changes the live record hash. |
+| D3-2 | **v4 table = SPEC B6 under Q6 A** (reddit 0, xsearch 0): telegram_channels 16, dex_activity 14, perp_oi 12, exchange_activity 10, defillama 8, github_dev 8, news_gov 8, trends 5, wikipedia 4, farcaster 4, youtube_channels 3, tiktok_rotated 2 (sum 94; weights need not sum to 100 since T130). Groups: search {trends, wikipedia}, video {youtube_channels, tiktok_rotated}. Early set exactly {telegram_channels, dex_activity, perp_oi, defillama, github_dev, news_gov, farcaster}. Per-source settings (k, threshold, floor, history) from B6; `fallback_coverage_only` kept. Floors: 8 voices (telegram, farcaster), 3 (news_gov, youtube, tiktok); DEX 50 tx a day over pools >= USD 50k. | SPEC B6, FR-1 to FR-6. |
+| D3-3 | **Four shadow profiles (PL-9 v2.1):** `v4_live`, `v4_challenger_bayes`, `v4_equal_weight`, `v4_early_only`, each with its own config file `api/data/discovery_shadow/<profile>.json` (`v4_live` = D3-1 file; equal weight = every v4 source weight 1; early only = early set weights, late 0; bayes = v4 weights shrunk 50% toward equal weight, settings as v4). Written under `attention/signals_shadow/<profile>/` (P0 folder rule), first write wins, never served as live. | AC-8, PL-9. |
+| D3-4 | **Shadow freeze step:** new runner `shadow_signals` in `refresh_attention.py` (freezes all four profiles), launcher step `shadow_signals` added **last** in `deploy/run-attention-refresh.ps1` (after reddit, before any verify step), non-fatal, no gate. The v3 `signals` freeze stays in `default` (P0 test `test_the_v3_freeze_stays_in_the_default_step_first` must stay green; update `test_no_shadow_freeze_step_is_registered_in_p0` to pin the new last step). | Q15 / P0-2.6. |
+| D3-5 | **Readiness report** (FR-8): pure function over the v4 config + current per-coin source states: per coin type (DeFi/L1/L2 with Trends, other with Trends, without Trends) the coverable v4 weight and the share of coins able to reach the covered-weight floor 30. Served at new `GET /api/attention/discovery/readiness` (additive route; add to the router contract list with chart health). Golden test V-17: only exchange_activity, defillama, trends, wikipedia passing gives 27 / 19 / 14 and 0%; adding perp 12 gives 31. | AC-8, V-17. |
+| D3-6 | **Sources panel (AC-16)**: extend `SourceState` additively with `young`, `low-breadth`, `not-applicable`, `missing`, `partial`, `paused`, `switched-off`, `ended` (keep existing values; map old `off` -> `switched-off` only in new rows, do not rename existing values used by clients). One row per configured source in v3 **and** v4 (parked included), with: state + reason, v3 weight, v4 weight, requests used vs limit (from `budget_shares.json` ledger windows), universe coverage (coins ok / eligible, from evidence + `_completeness`), switch state (`social_gate.source_enabled`), terms status (`sources.json` approval), key present (bool only; never a value). Source end date (FR-20): optional `end_date` in v4 settings; after it state `ended`, weight leaves covered weight, frozen days unchanged. Summary line keeps "Sources: N of M live, X of 100 weight" for the live version. | AC-16, FR-20, AC-20. |
+| D3-7 | **Context facts (FR-23)** are read-only per coin from the P1a/P1c stores (funding, taker ratio, long/short, buy share, DEX share of volume, liquidity growth, views) and **context metrics (FR-24)**: participation breadth (rising groups / groups with data, a group counts once), coverage ratio (narrative), early vs late `ln(1+E/100) - ln(1+L/100)` (E = covered-weighted mean change over v4 early sources, L = over late sources; missing if either side empty), prior 7-day excess vs BTC from `close_1d` (`ln` ratio, numeric range <= +5%, +5% to +20%, > +20%). Added as optional fields on Discovery coin and narrative rows (`context`, `metrics`), computed from **v4 shadow** sources but never touching score, covered weight, rising weight or flag (test: every score field identical with and without context). No labels or badges (FR-25). | AC-11, V-09. |
+| D3-8 | **Mindshare v2 (FR-22)**: new pure module `api/analytics/attention/mindshare_v2.py` + route `GET /api/attention/discovery/mindshare?days=N`. Narratives = the 11 coin narratives Discovery uses (Q1); sources = voice sources + wikipedia (Q14: telegram_channels, news_gov, youtube_channels, tiktok_rotated, farcaster, wikipedia; reddit/xsearch only if weight > 0). Per source per day: fractional F-6 and capital-neutral F-7, skip-missing mean across sources, renormalised to 100%; matched-cohort change F-8; "low data" under 3 ok coins; per narrative the 95th-percentile winsorised mean and median of coin values. Golden tests V-08 and V-10 exact. The old `/api/narrative/mindshare` (5 keyword narratives) is untouched. | AC-12, Q1, Q14. |
+| D3-9 | **Web (G-UI)**: fourth tab "Mindshare" in `NarrativeTabs.tsx` (Q2). New Svelte 5 island `web/islands/mindshare-v2.svelte` (LayerChart v2 **subpath** imports `layerchart/svg`, never root), loader entry in `web/lib/island-loader.ts` with `.update(nextProps)`, UTC epoch-ms x axis (`scaleUtc`), `<ChartStatus />`, registered in `freshness-coverage-guard.test.ts`. Mindshare tab: shares table (fractional, capital-neutral, matched change, winsorised mean, median, low data) + stacked share chart. Discovery: context columns (collapsible group) and a readiness block in `DiscoverySourcesPanel.tsx` with the new states. All numbers come from the API (no math in pages), units shown, no named buckets, no horizontal scroll at 375/768/1280 except the two accepted cases. | G-UI, AC-20, FR-32. |
+| D3-10 | **No live behaviour change**: v3 records, scores, flags, digest and the live sources summary are unchanged. The only new writes are the shadow records. | Q3 A. |
+
+## Out of scope
+The switch itself (owner, Q3), P5 calibration, Telegram approval of weight versions (Q13, P5), any collector change, `discovery.json` edits, `budget_shares.json`/`sources.json` rows (none needed), Playwright runs (PC only; add specs but owner runs them).
+
+## Steps
+
+Test rule for every step: run only the tests the step touched, `uv run --project api --frozen pytest <files> --tb=short --no-header -rfE 2>&1 | tail -n 60`; web: `pnpm -C web vitest run <files>`; full api + web suites once before the PR; CI covers every push. Parametrize ids deterministic. `git config core.autocrlf input` first.
+
+**WP0 Anchors and config**
+1. Grep-verify anchors, stop if any is missing: `api/data/discovery.json` (no `source_settings` key), `test_v3_hash_pin.py`, `signal_snapshots.take_snapshot(... profile, config_path)`, `shadow_dir`, `discovery.build_discovery`, `_check_version`, `settings_for_day`, `source_catalog.V3_SOURCES`, `SourceState` in `api/models/discovery.py:123`, `NarrativeTabs.tsx` TABS, `island-loader.ts`, `freshness-coverage-guard.test.ts`, `refresh_attention.py` RUNNERS, `run-attention-refresh.ps1` steps.
+2. Write `api/data/discovery_v4.json` (D3-2) and the four profile files (D3-3); `source_impl` for perp_oi, telegram_channels, news_gov, dex_activity, github_dev (`github_dev_ev`), youtube_channels, farcaster, tiktok_rotated. Must pass the existing validator (`load_config(path)`); add any missing validator rule from AC-9 (unknown source, overlapping groups, early source outside the seven slots, late source in early set, out-of-range k/threshold/floor) with one refusal test each. Tests: `test_v4_config.py` (loads; weights per B6; early set exact; AC-9 refusals; `discovery.json` sha unchanged).
+
+**WP1 Shadow + readiness + switch function**
+3. `shadow_signals` runner + launcher step (D3-4); test four records written under their folders, first write wins, live record untouched; deploy-shape test pins step order.
+4. `api/analytics/attention/readiness.py` + route (D3-5); V-17 golden test; router contract list.
+5. Switch function `discovery.switch_version(cfg, new_version, last_day)` (pure, returns a new config; v3 into `weights_history` with its last day; each day scored with its own version; frozen days unchanged). Tests only; not called anywhere.
+
+**WP2 Sources panel + context**
+6. Panel rows and states (D3-6) incl. `ended`; tests per state (T-24, T-27) and "existing rows unchanged" for v3 sources.
+7. Context facts and metrics (D3-7); V-09 golden test (+0.2877, +0.3567, +0.3355, -0.2877); score-invariance test; F-11 range edges.
+
+**WP3 Mindshare v2**
+8. `mindshare_v2.py` + route (D3-8); V-08 (fractional 78.57/16.67/4.76; capital-neutral 41.47/33.63/24.90) and V-10 (naive +7.01%, matched 0.00%) golden tests; shares sum 100; low data; winsorised mean/median.
+
+**WP4 Web**
+9. TS types + API clients (`web/lib/types/discovery.ts`, `web/lib/api/discovery.ts`; new fields optional).
+10. Sources panel states + readiness block; context columns (D3-9). Vitest per component.
+11. Mindshare tab + island (D3-9); vitest; chart guard entry; island loader `.update` test.
+12. E2E spec additions in `web/e2e/narrative.spec.ts` (Mindshare tab renders, no horizontal scroll at 375/768/1280); not run in cloud (owner runs on PC).
+
+**WP5 Close-out**
+13. Guards: verdict-word guard covers new fields (no "triggered"/"confirmed"/"alpha"); router contract; no `discovery.json` diff (`git diff --stat origin/main -- api/data/discovery.json` empty).
+14. `all-tests.md`, `context-changelog.md`, REPORT (11 headings) with §8 deviations and P5 hand-offs (shadow profiles feed calibration; switch PR carries PL-16 and the hash-pin move).
+15. Full api + web suites once; push; open PR; stop at review.
+
+## Files allowed
+New: `api/data/discovery_v4.json`, `api/data/discovery_shadow/*.json`, `api/analytics/attention/{readiness,mindshare_v2,context_metrics}.py`, tests for each, `web/islands/mindshare-v2.svelte`, `web/components/narrative/{MindshareTab,ReadinessBlock,ContextColumns}.tsx` + tests. Edit: `api/analytics/attention/{discovery,sources,signal_snapshots}.py`, `api/models/discovery.py`, `api/routers/discovery.py`, `api/scripts/refresh_attention.py`, `deploy/run-attention-refresh.ps1`, related existing tests (pin moves only), `web/components/narrative/{NarrativeTabs,DiscoverySourcesPanel,DiscoveryTable,DiscoveryTab}.tsx`, `web/lib/{island-loader.ts,api/discovery.ts,types/discovery.ts}`, `web/lib/__tests__/freshness-coverage-guard.test.ts`, `web/e2e/narrative.spec.ts`, process docs. Forbidden: `api/data/discovery.json`, committed frozen records, `sources.json`, `budget_shares.json`, collectors, `CLAUDE.md`/`AGENTS.md`.
+
+## Acceptance map
+AC-8 steps 3-4; AC-9 steps 2, 5; AC-11 step 7; AC-12 step 8; AC-16 step 6; AC-17 step 13; AC-20 steps 10-12.
