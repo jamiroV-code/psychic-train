@@ -362,8 +362,9 @@ the PR; CI runs both pytest halves. Pytest output with `--tb=short --no-header -
 
 ## Open questions (owner)
 
-1. `[OWNER]` Which accounts: Hyperliquid address(es) (mainnet, testnet?) and which other venues for CSV import
-   (decision card 18-12-26).
+1. Decided 18-12-26 (owner card): **Hyperliquid + CSV import**. Hyperliquid account(s) synced by public address,
+   CSV import for every other venue; CEX API-key sync stays out. Still `[OWNER]` at build time: the addresses (owner
+   file only) and which venues' export formats get named parsers (the generic format works for all).
 2. `[OWNER]` Approve D-47.
 
 ## Review log
