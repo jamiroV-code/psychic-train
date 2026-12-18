@@ -43,6 +43,8 @@ from api.models.discovery import (DiscoveryCategory, DiscoveryCoin, DiscoveryExc
                                   DiscoveryHiddenNarrative, DiscoveryResponse, DiscoverySource, DiscoveryVenueList)
 
 CONFIG_PATH = Path(__file__).resolve().parents[2] / "data" / "discovery.json"
+V4_CONFIG_PATH = CONFIG_PATH.with_name("discovery_v4.json")
+SHADOW_CONFIG_DIR = CONFIG_PATH.with_name("discovery_shadow")
 
 
 SLOT = "exchange_activity"
@@ -119,6 +121,11 @@ def _check_version(name: str, v: dict, recent: int = 7) -> None:
             )
     else:
         scoring_settings.validate_source_settings(v["source_settings"], version_name=name, recent=recent)
+        bad_late = sorted(set(early) & set(source_catalog.LATE_SOURCES))
+        if bad_late:
+            raise ValueError(
+                f"discovery config: {name}late source cannot be in early_sources: {', '.join(bad_late)}"
+            )
         bad_early = sorted(set(early) - set(source_catalog.EARLY_ELIGIBLE))
         if bad_early:
             raise ValueError(
@@ -228,9 +235,21 @@ def _check_wiring(cfg: dict) -> None:
     impl = cfg.get("source_impl", {})
     if not isinstance(impl, dict):
         raise ValueError("discovery config: source_impl must be an object")
+    has_settings = "source_settings" in cfg
     for s, v in impl.items():
         known = registry.SOURCE_IMPLS.get(s)
         if known is None:
+            if has_settings and s in source_catalog.KNOWN_SOURCES:
+                entry = source_catalog.by_id(s)
+                allowed = set(entry.stores) | ({"github_dev_ev"} if s == "github_dev" else set())
+                order = [v] if isinstance(v, str) else v
+                if (not isinstance(order, list) or not order or len(set(order)) != len(order)
+                        or any(not isinstance(m, str) or m not in allowed for m in order)):
+                    raise ValueError(
+                        f"discovery config: source_impl[{s!r}] must be one of {', '.join(sorted(allowed))} "
+                        "or a list of distinct ones"
+                    )
+                continue
             raise ValueError(f"discovery config: source_impl has unknown source {s!r}; known: "
                              + ", ".join(registry.SOURCE_IMPLS))
         order = [v] if isinstance(v, str) else v
@@ -282,6 +301,33 @@ def min_narrative_coins(cfg: dict) -> int:
 
 def load_config(path: Path | None = None) -> dict:
     return validate_config(json.loads((path or CONFIG_PATH).read_text()))
+
+
+def switch_version(cfg: dict, new_version: dict, last_day: date | str) -> dict:
+    """Pure config switch (FR-9, AC-9): move current version into `weights_history` with `until=last_day`,
+    install `new_version` at top level, validate and return the new config without mutating `cfg`."""
+    import copy
+
+    day_str = last_day.isoformat() if isinstance(last_day, date) else date.fromisoformat(last_day).isoformat()
+    out = copy.deepcopy(cfg)
+    cur_ver = int(out.get("weights_version", 1))
+    hist_entry: dict = {"weights_version": cur_ver, "until": day_str}
+    for key in VERSION_KEYS:
+        if key in out:
+            hist_entry[key] = copy.deepcopy(out[key])
+    history = list(out.get("weights_history") or [])
+    history.append(hist_entry)
+    out["weights_history"] = history
+
+    if not isinstance(new_version, dict) or "weights_version" not in new_version:
+        raise ValueError("switch_version: new_version must be an object with weights_version")
+    out["weights_version"] = new_version["weights_version"]
+    for key in VERSION_KEYS:
+        if key in new_version:
+            out[key] = copy.deepcopy(new_version[key])
+        else:
+            out.pop(key, None)
+    return validate_config(out)
 
 
 def _percentile(vals: list[float], pct: float) -> float:
@@ -410,12 +456,94 @@ def _breadth_for_day(src_store: str, symbol: str, as_of: date) -> int:
 
     stored_days = {d for d, _ in store.read_points(src_store, symbol)}
     rows = registry.clean_rows(src_store, symbol)
+    if src_store == "dex_activity":
+        row = rows.get(as_of)
+        if row is None or as_of not in stored_days:
+            return 0
+        buys = int(row.extra.get("buys") or 0)
+        sells = int(row.extra.get("sells") or 0)
+        return buys + sells
     sketches = {
         d: r.extra["voice_sketch"]
         for d, r in rows.items()
         if d in stored_days and r.extra.get("voice_sketch")
     }
     return scoring_settings.union_breadth(sketches, as_of)
+
+
+def ok_values_by_day(
+    src: str,
+    symbol: str,
+    cfg: dict,
+    days: list[date],
+    *,
+    today: date,
+    window: int = 30,
+    probe_path: Path | None = None,
+    breadth=None,
+    applicable=None,
+    switch_enabled=None,
+) -> dict[date, float]:
+    """Return `{day: value}` for days in `days` where `(src, symbol)` is `ok` under `cfg`.
+
+    Shares the exact v4 gating rules with `build_discovery` / `_gather`:
+    - `end_date` (FR-20): days after `end_date` are excluded (`ended`).
+    - `switch_enabled`: disabled sources are excluded (`switched-off`).
+    - `applicable`: non-applicable coins are excluded (`not-applicable`).
+    - `history_gate` (young): point-in-time count of clean points `<= day` must reach `gate_points(history_gate, window)`.
+    - `breadth_floor` (low-breadth): `_breadth_for_day(impl_store, symbol, day)` must reach `breadth_floor`.
+    """
+    import math
+
+    if not days:
+        return {}
+    if switch_enabled is not None and not switch_enabled(src):
+        return {}
+    if applicable is not None and source_catalog.by_id(src).applicability != "always":
+        if not applicable(src, symbol):
+            return {}
+
+    s_map = scoring_settings.settings_map(cfg)
+    scfg = s_map.get(src, scoring_settings.DEFAULTS)
+    min_days = scoring_settings.gate_points(scfg.history_gate, window)
+    floor = scfg.breadth_floor
+    breadth_cb = breadth if breadth is not None else _breadth_for_day
+    end_date = scfg.end_date
+
+    impls = source_impls(cfg)[src]
+    chosen_store: str | None = None
+    pts: list[tuple[date, float]] = []
+    for st_name in impls:
+        sr = registry.read_series(st_name, symbol, today, probe_path, min_days=1)
+        if sr.points:
+            chosen_store = st_name
+            pts = sorted(sr.points, key=lambda p: p[0])
+            break
+    if chosen_store is None or not pts:
+        return {}
+
+    by_day = {d: float(v) for d, v in pts if v is not None and math.isfinite(float(v)) and float(v) >= 0.0}
+    sorted_dates = sorted(by_day)
+
+    out: dict[date, float] = {}
+    import bisect
+
+    for d in days:
+        if end_date is not None and d > end_date:
+            continue
+        val = by_day.get(d)
+        if val is None:
+            continue
+        # Point-in-time history gate: number of valid stored days <= d must reach min_days
+        have = bisect.bisect_right(sorted_dates, d)
+        if have < min_days:
+            continue
+        if floor > 0:
+            b = breadth_cb(chosen_store, symbol, d)
+            if b is None or b < floor:
+                continue
+        out[d] = val
+    return out
 
 
 def _gather(symbol, cfg, data, end, recent, window, max_lag, frozen=None, *,
@@ -428,6 +556,9 @@ def _gather(symbol, cfg, data, end, recent, window, max_lag, frozen=None, *,
     for src, w in wv["source_weights"].items():
         if w <= 0:
             continue
+        if has_settings and src in day_settings and day_settings[src].end_date is not None:
+            if end > day_settings[src].end_date:
+                continue
         if applicable is not None and source_catalog.by_id(src).applicability != "always":
             if not applicable(src, symbol):
                 not_applicable.append((src, w))
@@ -727,8 +858,15 @@ def build_discovery(window: int, *, today: date, probe_path: Path | None = None,
             gaining_count=sum(r.trigger for r in rows), ranked=len(rows) >= min_coins, coins=rows))
     out.sort(key=lambda c: (not c.ranked, c.score is None, -(c.score or 0.0)))
     shown = {r.symbol for c in out for r in c.coins}
-    return _empty(window, as_of, cats_asof, "ok", "", len(u.rows), len(eligible), out, shown_size=len(shown),
+    resp = _empty(window, as_of, cats_asof, "ok", "", len(u.rows), len(eligible), out, shown_size=len(shown),
                   tradeability_unknown=sum(u.tradeability[s] == "unverified" for s in shown),
                   **_excluded(u, nm, shown),
                   min_category_coins=min_coins, rising_threshold_pct=float(cfg["rising_threshold_pct"]),
                   min_covered_weight=float(cfg["min_covered_weight"]), **flags)
+    if config_path is None:
+        from api.analytics.attention import context_metrics
+        nar_totals = {nid: len(syms) for nid, syms in nm.visible.items()}
+        resp = context_metrics.attach_context_to_discovery(
+            resp, today=today, narrative_totals=nar_totals, probe_path=probe_path,
+        )
+    return resp

@@ -14,6 +14,7 @@ const CHART_COMPONENT_FILES = [
   "components/regime/ComponentPanel.tsx",
   "components/narrative/BasketAttentionChart.tsx",
   "components/narrative/DiscoveryHistoryChart.tsx",
+  "components/narrative/MindshareTab.tsx",
   "components/pairs/SpreadChart.tsx",
   "components/onchain/ChainPanel.tsx",
   "components/onchain/ComparisonOverlay.tsx",

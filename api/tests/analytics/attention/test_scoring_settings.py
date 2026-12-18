@@ -77,7 +77,7 @@ def test_weights_for_day_dict_is_unchanged():
     ({"reddit": {"breadth_floor": -1}}, "breadth_floor"),
     ({"reddit": {"breadth_floor": True}}, "breadth_floor"),
     ({"reddit": {"breadth_floor": 17}}, "breadth_floor|16"),
-    ({"dex_activity": {"breadth_floor": 1}}, "daily_count arrives with P1"),
+    ({"dex_activity": {"breadth_floor": 101}}, "breadth_floor"),
     ({"trends": {"breadth_floor": 1}}, "breadth_floor|breadth_kind"),
     ({"reddit": {"history_gate": "rolling:10"}}, "history_gate"),
     ({"reddit": {"history_gate": "fixed:51"}}, "scoring minimum|history_gate"),

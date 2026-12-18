@@ -108,7 +108,7 @@ def test_p2_panel_helper_rows_off_by_default(isolated_cache, tmp_path, monkeypat
         row = next(r for r in resp.sources if r.id == sid)
         assert row.kind == "helper"
         assert row.weight is None
-        assert row.state == "off"
+        assert row.state == "switched-off"  # P3 AC-16 panel states (pin move)
 
 
 def test_s4_utf8_bom_system_toggles_enables_switch(tmp_path, monkeypatch):

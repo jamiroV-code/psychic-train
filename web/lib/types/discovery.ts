@@ -15,6 +15,34 @@ export interface DiscoverySource {
   coverage_only?: boolean;
 }
 
+export interface DiscoveryCoinContext {
+  funding_binance?: number | null;
+  funding_hyperliquid?: number | null;
+  taker_ratio?: number | null;
+  long_short_ratio?: number | null;
+  buy_share?: number | null;
+  dex_share_of_volume?: number | null;
+  liquidity_growth?: number | null;
+  views?: number | null;
+}
+
+export interface DiscoveryCoinMetrics {
+  rising_groups?: number | null;
+  groups_with_data?: number | null;
+  early_vs_late?: number | null;
+  prior_7d_excess_vs_btc?: number | null;
+  prior_7d_excess_range?: "<= +5%" | "+5% to +20%" | "> +20%" | null;
+}
+
+export interface DiscoveryCategoryMetrics {
+  rising_groups?: number | null;
+  groups_with_data?: number | null;
+  coverage_ratio?: number | null;
+  early_vs_late?: number | null;
+  prior_7d_excess_vs_btc?: number | null;
+  prior_7d_excess_range?: "<= +5%" | "+5% to +20%" | "> +20%" | null;
+}
+
 export interface DiscoveryCoin {
   symbol: string;
   change: number | null;
@@ -32,6 +60,10 @@ export interface DiscoveryCoin {
   thin_volume?: boolean;
   /** "unverified" = tradeability unknown (no fresh Binance or Hyperliquid list has the coin); never excludes. */
   tradeability?: "tradeable" | "unverified";
+  /** Read-only context facts (FR-23); never scored. */
+  context?: DiscoveryCoinContext | null;
+  /** Read-only context metrics (FR-24); never scored. */
+  metrics?: DiscoveryCoinMetrics | null;
 }
 
 export interface DiscoveryCategory {
@@ -45,6 +77,8 @@ export interface DiscoveryCategory {
   /** False when fewer than `min_category_coins` coins were used: the score is kept but not ranked. */
   ranked: boolean;
   coins: DiscoveryCoin[];
+  /** Read-only narrative context metrics (FR-24); never scored. */
+  metrics?: DiscoveryCategoryMetrics | null;
 }
 
 /** @deprecated Legacy counts object, still served for the old web; the UI reads `excluded_counts`. */
@@ -126,7 +160,20 @@ export interface DiscoveryResponse {
   chart_health?: ChartHealth | null;
 }
 
-export type DiscoverySourceState = "ok" | "insufficient-history" | "unavailable" | "not-probed" | "off";
+export type DiscoverySourceState =
+  | "ok"
+  | "insufficient-history"
+  | "unavailable"
+  | "not-probed"
+  | "off"
+  | "young"
+  | "low-breadth"
+  | "not-applicable"
+  | "missing"
+  | "partial"
+  | "paused"
+  | "switched-off"
+  | "ended";
 
 /** One line of GET /api/narrative/sources */
 export interface DiscoverySourceRow {
@@ -147,10 +194,80 @@ export interface DiscoverySourceRow {
   /** W8e2: PC worker sources only; absent without worker state. */
   health?: DiscoverySourceHealth;
   chart_health?: ChartHealth | null;
+  /** P3 AC-16 additive fields. */
+  v3_weight?: number | null;
+  v4_weight?: number | null;
+  requests_used?: number | null;
+  requests_limit?: number | null;
+  universe_coverage_ok?: number | null;
+  universe_coverage_eligible?: number | null;
+  switch_enabled?: boolean | null;
+  terms_status?: string | null;
+  key_present?: boolean | null;
+  end_date?: string | null;
+  pause_reason?: string | null;
+  pause_until?: string | null;
 }
 
 export type DiscoverySourceReason =
-  | "" | "parked" | "x_live_off" | "not_probed" | "stale" | "insufficient_history" | "no_stored_data" | "invalid_file";
+  | "" | "parked" | "x_live_off" | "not_probed" | "stale" | "insufficient_history" | "no_stored_data" | "invalid_file"
+  | "young" | "low_breadth" | "not_applicable" | "missing" | "partial" | "paused" | "switched_off" | "ended"
+  | "unapproved_terms" | "no_key";
+
+export interface ReadinessCoinTypeRow {
+  coin_type: "defi_l1_l2_with_trends" | "other_with_trends" | "without_trends";
+  label: string;
+  coin_count: number;
+  max_coverable_weight: number;
+  median_coverable_weight?: number | null;
+  min_coverable_weight?: number | null;
+  coins_reaching_floor: number;
+  share_reaching_floor?: number | null;
+}
+
+export interface DiscoveryReadinessResponse {
+  as_of: string;
+  window: DiscoveryWindow;
+  weights_version: number;
+  min_covered_weight: number;
+  status: "ok" | "no-data";
+  reason: string;
+  total_coins: number;
+  coins_reaching_floor: number;
+  share_reaching_floor?: number | null;
+  by_coin_type: ReadinessCoinTypeRow[];
+  chart_health?: ChartHealth | null;
+}
+
+export interface MindshareV2Day {
+  date: string;
+  fractional: Record<string, number>;
+  capital_neutral: Record<string, number>;
+}
+
+export interface MindshareV2NarrativeRow {
+  id: string;
+  name: string;
+  fractional_share_pct?: number | null;
+  capital_neutral_share_pct?: number | null;
+  matched_cohort_change_pct?: number | null;
+  winsorised_mean?: number | null;
+  median_value?: number | null;
+  coins_ok: number;
+  coins_total: number;
+  low_data: boolean;
+}
+
+export interface MindshareV2Response {
+  as_of: string;
+  days_requested: number;
+  status: "ok" | "no-data";
+  reason: string;
+  sources_used: string[];
+  narratives: MindshareV2NarrativeRow[];
+  series: MindshareV2Day[];
+  chart_health?: ChartHealth | null;
+}
 
 export type DiscoveryProxyState = "direct" | "unknown" | "healthy" | "quarantined" | "blocked";
 export type DiscoveryProxyReason =

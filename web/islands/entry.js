@@ -6,6 +6,7 @@ import OnchainPanel from "./onchain-panel.svelte";
 import OnchainOverlay from "./onchain-overlay.svelte";
 import SimpleLines from "./simple-lines.svelte";
 import PerpPane from "./perp-pane.svelte";
+import MindshareV2 from "./mindshare-v2.svelte";
 import { createHoverSync, createPanelSync } from "./panel-sync.svelte.js";
 import { createLiveProps } from "./live-props.svelte.js";
 
@@ -123,3 +124,11 @@ export function mountSimpleLines(target, props) {
   return Object.assign(() => unmount(app), { update: (next) => live.set(next) });
 }
 
+/** Mindshare v2 stacked narrative share chart (P4, G-UI). Updated in place via `.update(nextProps)`. */
+const MINDSHARE_V2_KEYS = ["dates", "series", "height", "label"];
+
+export function mountMindshareV2(target, props) {
+  const live = createLiveProps(props, MINDSHARE_V2_KEYS);
+  const app = mount(MindshareV2, { target, props: live.props });
+  return Object.assign(() => unmount(app), { update: (next) => live.set(next) });
+}

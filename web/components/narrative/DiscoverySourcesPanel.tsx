@@ -2,13 +2,20 @@
 
 import { Fragment, useEffect, useState } from "react";
 import { CollectorStatus } from "@/components/narrative/CollectorStatus";
+import { ReadinessBlock } from "@/components/narrative/ReadinessBlock";
 import { fetchDiscoverySources as fetchDefault } from "@/lib/api/discovery";
 import { formatNarrativeReason } from "@/lib/format-unavailable-reason";
 import { sourceHealthLines } from "@/lib/source-health";
-import type { DiscoverySourceRow, DiscoverySourcesResponse } from "@/lib/types/discovery";
+import type {
+  DiscoveryReadinessResponse,
+  DiscoverySourceRow,
+  DiscoverySourcesResponse,
+  DiscoveryWindow,
+} from "@/lib/types/discovery";
 
 export interface DiscoverySourcesPanelProps {
   fetchSources?: () => Promise<DiscoverySourcesResponse>;
+  fetchReadiness?: (window: DiscoveryWindow) => Promise<DiscoveryReadinessResponse>;
 }
 
 const STATE_TEXT: Record<DiscoverySourceRow["state"], string> = {
@@ -17,6 +24,14 @@ const STATE_TEXT: Record<DiscoverySourceRow["state"], string> = {
   unavailable: "unavailable",
   "not-probed": "not probed",
   off: "off",
+  young: "young",
+  "low-breadth": "low breadth",
+  "not-applicable": "not applicable",
+  missing: "missing",
+  partial: "partial",
+  paused: "paused",
+  "switched-off": "switched off",
+  ended: "ended",
 };
 
 function summary(d: DiscoverySourcesResponse): { text: string; tone: "ok" | "partial" | "none" } {
@@ -55,7 +70,7 @@ function watchText(d: DiscoverySourcesResponse): string | null {
 }
 
 /** Compact, collapsed-by-default status of every Discovery input. */
-export function DiscoverySourcesPanel({ fetchSources = fetchDefault }: DiscoverySourcesPanelProps) {
+export function DiscoverySourcesPanel({ fetchSources = fetchDefault, fetchReadiness }: DiscoverySourcesPanelProps) {
   const [data, setData] = useState<DiscoverySourcesResponse | null>(null);
   const [error, setError] = useState(false);
 
@@ -111,6 +126,13 @@ export function DiscoverySourcesPanel({ fetchSources = fetchDefault }: Discovery
             {data.sources.map((r) => {
               const health = sourceHealthLines(r);
               const watch = r.id === "trends" ? watchText(data) : null;
+              const metaParts: string[] = [];
+              if (r.v4_weight !== undefined && r.v4_weight !== null) metaParts.push(`v4: ${r.v4_weight}`);
+              if (r.requests_used != null && r.requests_limit != null) metaParts.push(`quota ${r.requests_used}/${r.requests_limit}`);
+              if (r.terms_status) metaParts.push(`terms: ${r.terms_status}`);
+              if (r.key_present !== undefined && r.key_present !== null) metaParts.push(`key: ${r.key_present ? "present" : "missing"}`);
+              if (r.end_date) metaParts.push(`end: ${r.end_date}`);
+              const rowNote = [note(r, data), ...metaParts].filter(Boolean).join(" · ");
               return (
                 <Fragment key={r.id}>
                   <tr data-testid={`sources-row-${r.id}`} className={r.kind === "exchange-member" ? "discovery-sources__sub" : undefined}>
@@ -122,7 +144,7 @@ export function DiscoverySourcesPanel({ fetchSources = fetchDefault }: Discovery
                     <td className="basket-table__num">{r.kind === "helper" ? r.coins_with_data : `${r.coins_with_data} / ${r.eligible_size}`}</td>
                     <td className="basket-table__num">{r.kind === "helper" ? "—" : r.history_days}</td>
                     <td>{r.newest ?? "—"}</td>
-                    <td className="discovery-muted">{note(r, data)}</td>
+                    <td className="discovery-muted">{rowNote}</td>
                   </tr>
                   {watch && (
                     <tr data-testid="sources-trends-watch">
@@ -147,6 +169,7 @@ export function DiscoverySourcesPanel({ fetchSources = fetchDefault }: Discovery
           </tbody>
         </table>
       </div>
+      <ReadinessBlock fetchReadiness={fetchReadiness} />
     </details>
     </>
   );

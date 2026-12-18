@@ -28,10 +28,10 @@ const resp = (baskets: BasketAttention[], window: AttentionWindow = 30): Attenti
 });
 
 describe("NarrativeTabs", () => {
-  it("has three tabs, My baskets selected first", async () => {
+  it("has four tabs, My baskets selected first", async () => {
     render(<NarrativeTabs fetchAttention={() => Promise.resolve(resp([basket("a")]))} />);
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual(["My baskets", "Discovery", "New coins"]);
+    expect(tabs.map((t) => t.textContent)).toEqual(["My baskets", "Discovery", "New coins", "Mindshare"]);
     expect(tabs[0].getAttribute("aria-selected")).toBe("true");
     await waitFor(() => expect(screen.getByTestId("attention-table")).toBeTruthy());
   });

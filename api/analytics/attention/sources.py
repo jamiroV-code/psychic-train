@@ -678,72 +678,294 @@ def _narratives_row() -> DiscoverySourceRow:
                               ))
 
 
+_V4_ROW_TO_CATALOG: dict[str, str] = {
+    "github_dev_ev": "github_dev",
+    "perp_oi": "perp_oi",
+    "dex_activity": "dex_activity",
+    "telegram_channels": "telegram_channels",
+    "news_gov": "news_gov",
+    "youtube_channels": "youtube_channels",
+    "farcaster": "farcaster",
+    "tiktok_rotated": "tiktok_rotated",
+}
+
+_SOURCE_KEY_ENV: dict[str, str] = {
+    "github_dev_ev": "GITHUB_TOKEN",
+    "youtube_channels": "YOUTUBE_API_KEY",
+    "farcaster": "NEYNAR_API_KEY",
+    "tiktok_rotated": "MONID_API_KEY",
+}
+
+_SOURCE_TERMS_ID: dict[str, tuple[str, ...]] = {
+    "perp_oi": ("binance-usdm-activity", "hyperliquid-activity"),
+    "dex_activity": ("dexscreener-pools",),
+    "telegram_channels": ("telegram-preview",),
+    "news_gov": ("news-feeds", "discourse-forums", "hn-algolia"),
+    "dex_volume_ctx": ("defillama-dex-volume",),
+    "github_dev_ev": ("github-graphql",),
+    "youtube_channels": ("youtube-data-api",),
+    "farcaster": ("neynar-farcaster",),
+    "tiktok_rotated": ("monid-tiktok",),
+}
+
+_SOURCE_BUDGET_KEY: dict[str, str] = {
+    "perp_oi": "binance_futures",
+    "dex_activity": "dexscreener",
+    "telegram_channels": "telegram_preview",
+    "news_gov": "news_feeds",
+    "github_dev_ev": "github_graphql",
+    "youtube_channels": "youtube_data_api",
+    "farcaster": "neynar_farcaster",
+    "tiktok_rotated": "monid",
+}
+
+
+def _load_v4_config_safe() -> dict | None:
+    from api.analytics.attention import discovery as disc_mod
+    p = disc_mod.V4_CONFIG_PATH
+    if not p.exists():
+        return None
+    try:
+        return disc_mod.load_config(p)
+    except Exception:
+        return None
+
+
+def _terms_status_for(sid: str) -> str | None:
+    row_ids = _SOURCE_TERMS_ID.get(sid)
+    if not row_ids:
+        return None
+    from api.analytics.attention import discovery as disc_mod
+    p = disc_mod.V4_CONFIG_PATH.with_name("sources.json")
+    try:
+        doc = json.loads(p.read_text(encoding="utf-8"))
+        rows = {r.get("id"): r for r in (doc.get("sources") or []) if isinstance(r, dict)}
+    except (OSError, ValueError):
+        return None
+    statuses = []
+    for rid in row_ids:
+        r = rows.get(rid)
+        if not r:
+            continue
+        ap = r.get("approval")
+        if isinstance(ap, dict):
+            statuses.append(str(ap.get("status") or "pending"))
+        elif isinstance(ap, str):
+            statuses.append(ap)
+        else:
+            statuses.append(str(r.get("status") or "pending"))
+    if not statuses:
+        return "not_listed"
+    if all(s == "approved" for s in statuses):
+        return "approved"
+    if any(s == "denied" for s in statuses):
+        return "denied"
+    return "pending"
+
+
+def _budget_usage_for(sid: str, now: datetime) -> tuple[int | None, int | None]:
+    bkey = _SOURCE_BUDGET_KEY.get(sid)
+    if not bkey:
+        return None, None
+    try:
+        from api.data.attention import budget_ledger
+        shares = budget_ledger.load_shares()
+        entry = shares.get(bkey)
+        if not isinstance(entry, dict):
+            return None, None
+        limit = entry.get("daily_limit") or entry.get("limit")
+        if not isinstance(limit, int) or limit <= 0:
+            return None, None
+        used = budget_ledger.used_in_window(bkey, now=now, window_seconds=86400)
+        return int(used), int(limit)
+    except Exception:
+        return None, None
+
+
+def _completeness_for(sid: str, day: date) -> tuple[int | None, int | None, str | None]:
+    from api.data import cache
+    p = cache.CACHE_ROOT / "attention" / sid / "_meta" / "_completeness" / f"{day.isoformat()}.json"
+    try:
+        doc = json.loads(p.read_text(encoding="utf-8"))
+        ok = doc.get("coins_ok")
+        elig = doc.get("coins_eligible")
+        st = doc.get("status")
+        return (
+            int(ok) if isinstance(ok, int) else None,
+            int(elig) if isinstance(elig, int) else None,
+            str(st) if isinstance(st, str) else None,
+        )
+    except (OSError, ValueError, TypeError):
+        return None, None, None
+
+
 def _p1a_helper_row(
     sid: str,
     system_id: str,
     store_names: tuple[str, ...],
     eligible: list[str],
     today: date,
+    *,
+    v4_cfg: dict | None = None,
+    now: datetime | None = None,
 ) -> DiscoverySourceRow:
-    """Additive helper row for P1a market sources (`perp_oi`, `dex_activity`, X-9); never weighted."""
-    from api.data.attention import registry
+    """Additive helper row for P1a/P1b/P1c/P2 v4 sources (AC-16, FR-20); never alters live v3 summary."""
+    from api.analytics.attention import discovery as disc_mod
+    from api.data.attention import registry, scoring_settings, source_halt
     from api.scripts import social_gate
 
+    end = today - timedelta(days=1)
+    now_utc = now or datetime.now(UTC)
+    cat_sid = _V4_ROW_TO_CATALOG.get(sid, sid)
+    v4_weight = None
+    end_date_val: date | None = None
+    gate_days = registry.MIN_HISTORY_DAYS
+    breadth_floor = 0
+    if v4_cfg is not None:
+        w = (v4_cfg.get("source_weights") or {}).get(cat_sid)
+        if w is not None:
+            v4_weight = float(w)
+        s_map = scoring_settings.settings_map(v4_cfg)
+        if cat_sid in s_map:
+            scfg = s_map[cat_sid]
+            end_date_val = scfg.end_date
+            gate_days = scoring_settings.gate_points(scfg.history_gate, 30)
+            breadth_floor = scfg.breadth_floor
+
+    terms = _terms_status_for(sid)
+    key_env = _SOURCE_KEY_ENV.get(sid)
+    key_present = bool(os.environ.get(key_env)) if key_env else None
+    req_used, req_limit = _budget_usage_for(sid, now_utc)
+    comp_ok, comp_elig, comp_status = _completeness_for(store_names[0], end)
+
     enabled, reason_text = social_gate.source_enabled(system_id)
-    if not enabled:
+    common = dict(
+        id=sid,
+        label=LABELS[sid],
+        kind="helper",
+        weight=None,
+        eligible_size=len(eligible),
+        v4_weight=v4_weight,
+        requests_used=req_used,
+        requests_limit=req_limit,
+        switch_enabled=enabled,
+        terms_status=terms,
+        key_present=key_present,
+        end_date=end_date_val.isoformat() if end_date_val else None,
+    )
+
+    # FR-20: source end date
+    if end_date_val is not None and end > end_date_val:
         return DiscoverySourceRow(
-            id=sid,
-            label=LABELS[sid],
-            kind="helper",
-            weight=None,
-            state="off",
+            **common,
+            state="ended",
             newest=None,
             history_days=0,
             coins_with_data=0,
-            eligible_size=len(eligible),
-            note=reason_text,
-            reason="parked",
+            universe_coverage_ok=0,
+            universe_coverage_eligible=len(eligible),
+            note=f"ended on {end_date_val.isoformat()}",
+            reason="ended",
             chart_health=chart_health_for_status(
-                "off", source=sid, reason="parked", dataset_id=system_id,
+                "off", source=sid, reason="ended", dataset_id=system_id,
+            ),
+        )
+
+    # Halted / paused via source_halt
+    halted, halt_reason, halt_until = False, None, None
+    try:
+        st_halt = source_halt.read_halt(sid)
+        if st_halt and st_halt.active_at(now_utc):
+            halted = True
+            halt_reason = st_halt.reason_code
+            halt_until = st_halt.until.isoformat() if st_halt.until else None
+    except Exception:
+        pass
+    if halted:
+        return DiscoverySourceRow(
+            **common,
+            state="paused",
+            newest=None,
+            history_days=0,
+            coins_with_data=0,
+            universe_coverage_ok=comp_ok,
+            universe_coverage_eligible=comp_elig if comp_elig is not None else len(eligible),
+            note=f"paused: {halt_reason or 'halted'}",
+            reason="paused",
+            pause_reason=halt_reason,
+            pause_until=halt_until,
+            chart_health=chart_health_for_status(
+                "warning", source=sid, reason="paused", dataset_id=system_id,
+            ),
+        )
+
+    if not enabled:
+        return DiscoverySourceRow(
+            **common,
+            state="switched-off",
+            newest=None,
+            history_days=0,
+            coins_with_data=0,
+            universe_coverage_ok=0,
+            universe_coverage_eligible=len(eligible),
+            note=reason_text,
+            reason="switched_off",
+            chart_health=chart_health_for_status(
+                "off", source=sid, reason="switched_off", dataset_id=system_id,
             ),
         )
 
     ok_coins: set[str] = set()
+    low_breadth_coins: set[str] = set()
     max_days = 0
     newest: date | None = None
     for sym in eligible:
         for st_name in store_names:
-            series = registry.read_series(st_name, sym, today)
+            series = registry.read_series(st_name, sym, today, min_days=gate_days)
             if series.points:
                 max_days = max(max_days, len(series.points))
                 d_last = series.points[-1][0]
                 newest = d_last if newest is None or d_last > newest else newest
                 if series.state == "ok":
+                    if breadth_floor > 0:
+                        b = disc_mod._breadth_for_day(st_name, sym, min(end, d_last))
+                        if b < breadth_floor:
+                            low_breadth_coins.add(sym)
+                            continue
                     ok_coins.add(sym)
 
-    if ok_coins:
-        state, reason, note = "ok", "", ""
+    cov_ok = comp_ok if comp_ok is not None else len(ok_coins)
+    cov_elig = comp_elig if comp_elig is not None else len(eligible)
+
+    if comp_elig == 0 and len(eligible) > 0:
+        state, reason, note = "not-applicable", "not_applicable", "no applicable coins"
+    elif ok_coins:
+        if comp_status == "partial" or (cov_elig > 0 and cov_ok < cov_elig and (cov_ok / cov_elig) < 0.9):
+            state, reason, note = "partial", "partial", f"{cov_ok}/{cov_elig} coins ok"
+        else:
+            state, reason, note = "ok", "", ""
+    elif low_breadth_coins:
+        state, reason, note = "low-breadth", "low_breadth", f"below breadth floor ({breadth_floor})"
     elif max_days > 0:
-        state, reason = "insufficient-history", "insufficient_history"
-        note = f"{max_days}/{registry.MIN_HISTORY_DAYS} days"
+        state, reason = "young", "young"
+        note = f"{max_days}/{gate_days} days"
     else:
-        state, reason, note = "unavailable", "no_stored_data", "no stored data"
+        state, reason, note = "missing", "missing", "no stored data"
 
     newest_iso = newest.isoformat() if newest is not None else None
+    health_state = "ok" if state == "ok" else ("warning" if state in ("young", "low-breadth", "partial", "not-applicable") else "unavailable")
     return DiscoverySourceRow(
-        id=sid,
-        label=LABELS[sid],
-        kind="helper",
-        weight=None,
+        **common,
         state=state,
         newest=newest_iso,
         history_days=max_days,
         coins_with_data=len(ok_coins),
-        eligible_size=len(eligible),
+        universe_coverage_ok=cov_ok,
+        universe_coverage_eligible=cov_elig,
         note=note,
         reason=reason,
         chart_health=chart_health_for_status(
-            state, source=sid, as_of=newest_iso, reason=reason or None, dataset_id=system_id,
+            health_state, source=sid, as_of=newest_iso, reason=reason or None, dataset_id=system_id,
         ),
     )
 
@@ -839,15 +1061,25 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
                                   if not (isinstance(r, dict) and isinstance(r.get("rank"), int) and r["rank"] > 100)]}
     out.append(_helper("universe", snap, "coins", "top-100 snapshot"))
     out.append(_narratives_row())
-    out.append(_p1a_helper_row("perp_oi", "attention_perp_oi", ("perp_oi_binance", "perp_oi_hyperliquid"), eligible, today))
-    out.append(_p1a_helper_row("dex_activity", "attention_dex_activity", ("dex_activity",), eligible, today))
-    out.append(_p1a_helper_row("telegram_channels", "attention_telegram_channels", ("telegram_channels",), eligible, today))
-    out.append(_p1a_helper_row("news_gov", "attention_news_gov", ("news_gov",), eligible, today))
-    out.append(_p1a_helper_row("dex_volume_ctx", "attention_dex_volume_ctx", ("dex_volume_ctx",), eligible, today))
-    out.append(_p1a_helper_row("github_dev_ev", "attention_github_dev", ("github_dev_ev",), eligible, today))
-    out.append(_p1a_helper_row("youtube_channels", "attention_youtube_channels", ("youtube_channels",), eligible, today))
-    out.append(_p1a_helper_row("farcaster", "attention_farcaster", ("farcaster",), eligible, today))
-    out.append(_p1a_helper_row("tiktok_rotated", "attention_tiktok_rotated", ("tiktok_rotated",), eligible, today))
+    v4_cfg = _load_v4_config_safe()
+    if v4_cfg is not None:
+        v4_weights = v4_cfg.get("source_weights") or {}
+        for i, r in enumerate(out):
+            if r.kind == "weighted":
+                w4 = v4_weights.get(r.id)
+                out[i] = r.model_copy(update={
+                    "v3_weight": r.weight,
+                    "v4_weight": float(w4) if w4 is not None else None,
+                })
+    out.append(_p1a_helper_row("perp_oi", "attention_perp_oi", ("perp_oi_binance", "perp_oi_hyperliquid"), eligible, today, v4_cfg=v4_cfg, now=now))
+    out.append(_p1a_helper_row("dex_activity", "attention_dex_activity", ("dex_activity",), eligible, today, v4_cfg=v4_cfg, now=now))
+    out.append(_p1a_helper_row("telegram_channels", "attention_telegram_channels", ("telegram_channels",), eligible, today, v4_cfg=v4_cfg, now=now))
+    out.append(_p1a_helper_row("news_gov", "attention_news_gov", ("news_gov",), eligible, today, v4_cfg=v4_cfg, now=now))
+    out.append(_p1a_helper_row("dex_volume_ctx", "attention_dex_volume_ctx", ("dex_volume_ctx",), eligible, today, v4_cfg=v4_cfg, now=now))
+    out.append(_p1a_helper_row("github_dev_ev", "attention_github_dev", ("github_dev_ev",), eligible, today, v4_cfg=v4_cfg, now=now))
+    out.append(_p1a_helper_row("youtube_channels", "attention_youtube_channels", ("youtube_channels",), eligible, today, v4_cfg=v4_cfg, now=now))
+    out.append(_p1a_helper_row("farcaster", "attention_farcaster", ("farcaster",), eligible, today, v4_cfg=v4_cfg, now=now))
+    out.append(_p1a_helper_row("tiktok_rotated", "attention_tiktok_rotated", ("tiktok_rotated",), eligible, today, v4_cfg=v4_cfg, now=now))
 
     weighted = [r for r in out if r.kind == "weighted" and (r.weight or 0) > 0]
     live = [r for r in weighted if r.state == "ok"]

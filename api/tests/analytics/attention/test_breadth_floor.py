@@ -69,9 +69,10 @@ def test_floor_above_16_refused_for_voice_sources():
         ss.validate_source_settings({"reddit": {"breadth_floor": 17}}, version_name="", recent=7)
 
 
-def test_floor_above_0_refused_for_daily_count_and_for_sources_without_a_breadth_kind():
-    with pytest.raises(ValueError, match="daily_count arrives with P1"):
-        ss.validate_source_settings({"dex_activity": {"breadth_floor": 1}}, version_name="", recent=7)
+def test_floor_above_0_accepted_for_daily_count_and_refused_without_breadth_kind():
+    ss.validate_source_settings({"dex_activity": {"breadth_floor": 50}}, version_name="", recent=7)
+    with pytest.raises(ValueError, match="breadth_floor"):
+        ss.validate_source_settings({"dex_activity": {"breadth_floor": 101}}, version_name="", recent=7)
     with pytest.raises(ValueError, match="breadth_kind"):
         ss.validate_source_settings({"trends": {"breadth_floor": 1}}, version_name="", recent=7)
 

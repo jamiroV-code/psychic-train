@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ContextColumnsCells, ContextColumnsHeader } from "@/components/narrative/ContextColumns";
 import { formatSigned, NO_DATA } from "@/lib/attention-lines";
 import type {
   DiscoveryCategory,
@@ -70,13 +71,14 @@ function chipTone(change: number, threshold: number): "rising" | "falling" | "fl
   return "flat";
 }
 
-function CoinRow({ coin, id, selected, onSelect, risingThresholdPct, minCoveredWeight }: {
+function CoinRow({ coin, id, selected, onSelect, risingThresholdPct, minCoveredWeight, showContext }: {
   coin: DiscoveryCoin;
   id: string;
   selected: boolean;
   onSelect?: (selection: DiscoverySelection) => void;
   risingThresholdPct: number;
   minCoveredWeight: number;
+  showContext: boolean;
 }) {
   const covered = Math.round(coin.covered_weight);
   const lowData = !coin.trigger && coin.covered_weight < minCoveredWeight;
@@ -132,6 +134,7 @@ function CoinRow({ coin, id, selected, onSelect, risingThresholdPct, minCoveredW
       >
         {`${covered} / 100`}
       </td>
+      <ContextColumnsCells expanded={showContext} context={coin.context} metrics={coin.metrics} symbol={coin.symbol} />
     </tr>
   );
 }
@@ -148,6 +151,7 @@ export function DiscoveryTable({
   hiddenNarratives = [],
 }: DiscoveryTableProps) {
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const [showContext, setShowContext] = useState(false);
 
   const empty = categories.filter((c) => c.coins_used === 0);
   const unranked = categories.filter((c) => c.coins_used > 0 && !c.ranked);
@@ -253,6 +257,17 @@ export function DiscoveryTable({
               <tr key={`${c.id}-coins`} className="basket-table__coins" data-testid={`discovery-coins-${c.id}`}>
                 <td colSpan={4}>
                   <div className="table-scroll" role="region" aria-label={`${c.name} coin statistics`} tabIndex={0}>
+                    <div className="discovery-context-toggle">
+                      <button
+                        type="button"
+                        className="board-button"
+                        data-testid={`discovery-context-toggle-${c.id}`}
+                        aria-expanded={showContext}
+                        onClick={() => setShowContext((prev) => !prev)}
+                      >
+                        {showContext ? "Hide context" : "Show context"}
+                      </button>
+                    </div>
                     <table className="discovery-coins">
                       <thead>
                         <tr>
@@ -261,6 +276,7 @@ export function DiscoveryTable({
                           <th scope="col" title={COLUMN_HELP.signal}>Signal</th>
                           <th scope="col" title={COLUMN_HELP.sources}>Sources</th>
                           <th scope="col" className="basket-table__num" title={COLUMN_HELP.coverage}>Coverage</th>
+                          <ContextColumnsHeader expanded={showContext} />
                         </tr>
                       </thead>
                       <tbody>
@@ -273,6 +289,7 @@ export function DiscoveryTable({
                             onSelect={onSelect}
                             risingThresholdPct={risingThresholdPct}
                             minCoveredWeight={minCoveredWeight}
+                            showContext={showContext}
                           />
                         ))}
                       </tbody>

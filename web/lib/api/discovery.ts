@@ -2,9 +2,11 @@ import type {
   DiscoveryCategoryHistory,
   DiscoveryCoinHistory,
   DiscoveryPrice,
+  DiscoveryReadinessResponse,
   DiscoveryResponse,
   DiscoverySourcesResponse,
   DiscoveryWindow,
+  MindshareV2Response,
   OnboardingResponse,
 } from "@/lib/types/discovery";
 
@@ -62,4 +64,14 @@ export function fetchDiscoverySources(): Promise<DiscoverySourcesResponse> {
 /** GET /api/narrative/onboarding: local onboarding evidence only. */
 export function fetchOnboarding(): Promise<OnboardingResponse> {
   return getJson<OnboardingResponse>("/api/narrative/onboarding");
+}
+
+/** GET /api/attention/discovery/readiness: v4 shadow readiness per coin type (FR-8). */
+export function fetchDiscoveryReadiness(window: DiscoveryWindow = 30): Promise<DiscoveryReadinessResponse> {
+  return getJson<DiscoveryReadinessResponse>(`/api/attention/discovery/readiness?window=${window}`);
+}
+
+/** GET /api/attention/discovery/mindshare: Mindshare v2 over Discovery's 11 coin narratives (FR-22). */
+export function fetchDiscoveryMindshare(days = 30): Promise<MindshareV2Response> {
+  return getJson<MindshareV2Response>(`/api/attention/discovery/mindshare?days=${days}`);
 }
