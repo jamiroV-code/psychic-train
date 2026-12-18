@@ -228,6 +228,9 @@ def test_bar_rows_keep_bars_opening_at_lo_and_closing_at_hi():
     one_day = tx.bar_rows({"long": ("a", _series(["2026-11-01"], [1.0]))}, "1d", pd.Timestamp("2026-11-01", tz=UTC),
                           pd.Timestamp("2026-11-02", tz=UTC))
     assert one_day[0]["ts_close_utc"] == "2026-11-02T00:00:00Z"
+    hourly = tx.bar_rows({"long": ("a", _series(["2026-11-01T05:00"], [1.0]))}, "1h",
+                         pd.Timestamp("2026-11-01", tz=UTC), pd.Timestamp("2026-11-02", tz=UTC))
+    assert hourly[0]["ts_close_utc"] == "2026-11-01T06:00:00Z"
     for gone in (None, _series(["2026-11-01"], [1.0], market=None), _series([], [])):
         assert tx.bar_rows({"long": ("a", gone)}, "1h", pd.Timestamp("2026-10-01", tz=UTC),
                            pd.Timestamp("2026-12-01", tz=UTC)) == []
@@ -261,9 +264,9 @@ def test_context_rows_sort_and_carry_gap_codes():
 def test_event_rows_default_and_sort():
     rows = tx.event_rows([{"record": {"id": "b", "prov": {"source_id": "s"}}, "effective_at": "2026-11-02"},
                           {"record": None, "effective_at": None},
-                          {"record": {"id": "a"}, "effective_at": "2026-11-02", "revisions": [{"r": 1}]}])
+                          {"record": {"id": "a"}, "effective_at": "2026-11-02", "revisions": [{"r": 1, "a": 2}]}])
     assert [(r["id"], r["effective_at"]) for r in rows] == [(None, None), ("a", "2026-11-02"), ("b", "2026-11-02")]
-    assert [r["revisions"] for r in rows] == ["[]", '[{"r":1}]', "[]"]
+    assert [r["revisions"] for r in rows] == ["[]", '[{"a":2,"r":1}]', "[]"]
     assert [r["source_id"] for r in rows] == [None, None, "s"]
 
 
@@ -303,4 +306,5 @@ def test_asof_keeps_the_close_at_the_cap(world):
     asof = pd.Timestamp("2026-11-12T00:00Z")
     t = _tables(world, asof=asof)
     assert max(b["ts_close_utc"] for b in t.rows["bars"]) == "2026-11-12T00:00:00Z"
+    assert {(b["leg"], b["coin_id"]) for b in t.rows["bars"]} == {("long", LEGS[0]), ("short", LEGS[1])}
     assert max(r["ts_close_utc"] for r in t.rows["context"]) == "2026-11-12T00:00:00Z"

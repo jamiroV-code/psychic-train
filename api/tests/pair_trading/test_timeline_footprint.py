@@ -733,7 +733,10 @@ def test_missing_records_that_read_nothing_report_zero_bars():
              tf.pair_fields(_frame(), a, nan, _al(), orient="long_minus_short", relation="long"),
              tf.pair_fields(_frame(), a, b, _al(), orient="event_leg_minus_other", relation="both"),
              tf.coin_fields(_frame(newest_idx=K0 + 5), a, _al()),
-             tf.coin_fields(_frame(retained_idx=K0), a, _al()), tf.coin_fields(_frame(), nan, _al())]
+             tf.coin_fields(_frame(retained_idx=K0), a, _al()), tf.coin_fields(_frame(), nan, _al()),
+             tf.pair_fields(_frame(), a, b, tf.Alignment(T0, "hour", "known_after_alignment", T0, False, False),
+                            orient="long_minus_short", relation="long")]
+    read_nothing.add("known_after_alignment")
     seen = set()
     for out in cases:
         for f, m in out.items():
@@ -778,3 +781,17 @@ def test_days_of_adv_coverage_counts_volume_days_and_the_close(world, empty, rea
     _write_days({d0: 2.0 for d0 in days}, {d0: 0.0 if d0 in gone else 1_000_000.0 for d0 in days})
     got = tf.days_of_adv("usd-coin-fixture", "1000", _ms(T_ADV), _adv_frame())
     assert (got["reason"], got["bars_used"], got["bars_expected"]) == (reason, 31 - empty, 31)
+
+
+def test_days_of_adv_without_a_close_on_the_price_date_is_unpriced(world):
+    days = [d0 for d0 in _days() if d0 != date(2026, 11, 9)]
+    _write_days({d0: 2.0 for d0 in days}, {d0: 1_000_000.0 for d0 in days})
+    got = tf.days_of_adv("usd-coin-fixture", "1000", _ms(T_ADV), _adv_frame())
+    assert (got["reason"], got["bars_used"], got["bars_expected"]) == ("context_leg_unpriced", 30, 31)
+
+
+def test_days_of_adv_without_a_close_on_the_price_date_is_unpriced(world):
+    days = [d0 for d0 in _days() if d0 != date(2026, 11, 9)]
+    _write_days({d0: 2.0 for d0 in days}, {d0: 1_000_000.0 for d0 in days})
+    got = tf.days_of_adv("usd-coin-fixture", "1000", _ms(T_ADV), _adv_frame())
+    assert (got["reason"], got["bars_used"], got["bars_expected"]) == ("context_leg_unpriced", 30, 31)

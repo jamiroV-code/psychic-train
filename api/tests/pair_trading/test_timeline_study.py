@@ -281,7 +281,7 @@ def test_paths_at_the_edges_of_the_grid():
     v, c = ts.path(_frame(), x, FIRST + (N - 72) * H, offs)                  # last offset one past the grid
     assert c[-1] == "horizon_not_reached" and v[-2] == pytest.approx(0.71)
     v, c = ts.path(_frame(), x, FIRST + N * H, offs)                         # t0 one past the grid
-    assert np.isnan(v).all() and set(c[24:]) == {"horizon_not_reached"}
+    assert np.isnan(v).all() and set(c) == {"horizon_not_reached"}
     v, c = ts.path(_frame(retained=500), x, FIRST + 524 * H, offs)          # first offset on the oldest close
     assert c[0] is None and v[0] == pytest.approx(-0.24)
     gap = x.copy()
