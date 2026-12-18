@@ -157,3 +157,17 @@ describe("permalinks and Check again (UI-39)", () => {
     expect(String(hashOf.mock.calls[0][0])).toContain("tl_asof=");
   });
 });
+
+describe("quant hand-off (UI 8.8)", () => {
+  it("shows the workspace link only when the catalog answers, else names the export as the hand-off", async () => {
+    const { QuantHandoff } = await import("@/components/pair-trading/shared/QuantHandoff");
+    const off = render(<QuantHandoff seriesIds={["PEPE"]} start={null} end={null} asof={null} probe={() => Promise.resolve(false)} />);
+    await waitFor(() => expect(off.getByTestId("pt-quant-handoff").textContent).toContain("the export above"));
+    expect(off.queryByTestId("pt-quant-open")).toBeNull();
+    off.unmount();
+    const on = render(<QuantHandoff seriesIds={["PEPE", "SHIB"]} start="2026-11-01" end={null} asof="Z" apiBase="http://a"
+                                    probe={() => Promise.resolve(true)} />);
+    await waitFor(() => expect(on.getByTestId("pt-quant-open").getAttribute("href"))
+      .toBe("http://a/api/catalog/series?ids=PEPE%2CSHIB&start=2026-11-01&asof=Z"));
+  });
+});

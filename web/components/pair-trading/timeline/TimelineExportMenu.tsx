@@ -3,6 +3,7 @@
 // Research export menu (Timetable v2 Slice 6, frozen 5.6; Q12): three download links for the view's filters. The
 // server builds the zip (bars, context, events, footprints, manifest with hashes and the lakehouse mapping); nothing
 // is computed or stored here.
+import { QuantHandoff } from "@/components/pair-trading/shared/QuantHandoff";
 import { timelineExportUrl, type ExportFormat } from "@/lib/api/pair-trading/timeline";
 import type { AlignBy, Orient, StudyPreset, TimelineQuery } from "@/lib/types/pair-trading/timeline";
 
@@ -37,6 +38,8 @@ export function TimelineExportMenu({ query, tf, alignBy, orient, hedge, zFit, an
           </li>
         ))}
       </ul>
+      <QuantHandoff seriesIds={[query.long, query.short].filter((s): s is string => Boolean(s))}
+                    start={query.start ?? null} end={query.end ?? null} asof={query.asof ?? null} />
     </details>
   );
 }
