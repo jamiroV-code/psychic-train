@@ -1,10 +1,14 @@
-# Bundle D REPORT (18-12-26): Parts 1 to 3 built; Part 4 in progress (paused)
+# Bundle D REPORT (18-12-26): Parts 1 to 4 built; every gate run
 
 Branch `claude/bundle-d`, PLAN `bundle-D_PLAN_18-12-26.md`, draft PR (see the PR link on the branch).
 
 ## Outcome
 
-Parts 1 (Timetable Slice 6), 2 (PT-UI-5) and 3 (PT-Supply-PIT) are built with their named tests and pushed, one commit per step. Part 4 (Slice 7 + PT-UI-6: `@axe-core/playwright`, 375 px, axe on every view, Appendix B E2E, screenshots, perf record, mutation run, every gate green) is not started. **Resume at step 13** on this branch. The no-flake gate (three full vitest runs, all CI checks green on the head SHA) belongs to the end of Part 4 and has not run.
+All four parts are built, one commit per step, pushed to `claude/bundle-d` (draft PR #317). Part 4 (Slice 7 +
+PT-UI-6) added the axe dependency and helper, the a11y/375 px/touch/motion spec, the Appendix B interaction spec,
+screenshots, the perf record, the mutation run and the final gates. The gate runs found five faults from earlier
+parts; each is fixed (see "Faults found at the gates"). Remaining: CI on the head SHA, the independent review, and the
+three perf budgets this bundle cannot meet inside its file limits (see "Perf record").
 
 ## Part 1: Timetable Slice 6 (TT-48, TT-52 to TT-62, TT-74 to TT-77)
 
@@ -27,7 +31,46 @@ Parts 1 (Timetable Slice 6), 2 (PT-UI-5) and 3 (PT-Supply-PIT) are built with th
 
 - Step 12: a past day-precision unlock in `supply.unlocks()` is valued with the step 1 point-in-time path; future and month-dated unlocks keep today's close with ", not as of the event"; `UnlockEvent.valued_at_event`.
 
-## Checks (UTC 18-12-26)
+## Part 4: Timetable Slice 7 + PT-UI-6 (TT-63 to TT-66, UI-42 to UI-44, UI-68)
+
+- Step 13: `@axe-core/playwright` 4.14.1 (dev, exact, lockfile); one helper `web/e2e/axe.ts` (WCAG 2.0/2.1/2.2 A and AA tags; serious and critical fail).
+- Steps 14-15: `pair-trading-a11y.spec.ts`: every view and state x paper/dusk x 1440/375 px: axe clean, no horizontal page scroll at 375, gate words absent (study list included); 44 px touch targets; reduced motion makes commits and the inspector instant (TT-65); no list rendered twice on the Pair page (UI-68). `pair-trading-interactions.spec.ts`: the Appendix B rows that had no E2E in their new home (I-1, I-5, I-6/I-9, I-7). Fixes: summaries and stand-alone links >= 24 px; links in running text underlined (SC 1.4.1); a 44 px coarse-pointer rule; the "As known on" form wraps under 768 px (closes the Bundle B 375 px follow-up); the context table in a keyboard-reachable scroller; inspector member buttons named by their visible text (SC 2.5.3).
+- Step 16 screenshots: one per view, state, palette and width, written by the a11y spec to `web/e2e/artifacts/bundle-d/` (untracked, 75 files).
+- Step 16 mutation run (throwaway AST runner, each mutant against the module's own golden tests, separate worktree):
+
+| Module | First pass | After guards | Last pass + hand-checked |
+|---|---|---|---|
+| `timeline_footprint.py` | 142 / 297 (48 %) | 241 / 297 (81 %) | 260 / 297 (88 %) |
+| `timeline_study.py` | not run | 79 / 107 (74 %) | 101 / 107 (94 %) |
+| `timeline_export.py` | not run | 31 / 109 (28 %) | 82 / 109 (75 %) |
+
+  Survivors left, all read and judged equivalent or without behaviour: dataclass flags; cache size and TTL; module constants (schema version, 50 MB value, zip timestamp, file mode); JSON encoder flags on values that are never NaN or unsorted; the git-hash lookup; thresholds that no whole bar count can equal (`< 0.8 x 24`, `x 31`, `x 504`); `_flat` threshold variants (zero variance stays zero); window-end checks whose NaN already yields `context_not_collected`; the `-1` shift in price returns before a correlation; frame margins wider than any window (30 d + 20 d + 1 h); `/` for `//` on an exact multiple; branches that cannot run (`t0 ... else 0` after the no-instant return; a volume field with an alignment code, which only exists without t0); `load_price(now=)` not read when a price date is given; the gap-code `start ==` fallback; context-row and attribution guards on states the build never produces.
+- Step 16 perf record (below).
+- Step 17 gates (below).
+
+## Perf record (T 10.6; data copy `step0-copy/cache` of 12-12, API :8150, collectors and refresh worker off, legs BTC/ETH)
+
+| Measure | Budget | Measured | |
+|---|---|---|---|
+| `/timeline` warm server total, p95 of 200 random windows <= 731 d | <= 50 ms | 13.7 ms (median 7.1) | met |
+| `/timeline` cold (index build) | <= 3 s | 2.37 s | met |
+| `/timeline` default payload | <= 300 KB | 141 KB | met |
+| `/timeline/events`, 200 ids, warm p95 | <= 20 ms | 8.1 ms | met |
+| `/timeline/context` per tile, warm p95 | <= 30 ms | 36.8 ms (median 29.3; first run 30.1) | missed |
+| Footprints, 500 events, warm | <= 30 ms | 98 ms over 3 requests (2,068 ms before the cache fix) | missed |
+| Footprints, 500 events, cold | <= 1 s | 8.9 s | missed |
+| `/timeline/study` (no budget) | | 37 ms server | recorded |
+| `/timeline/export` csv, default view (no budget) | | 16.1 s, 210 KB | recorded |
+
+Causes, from profiles on the same copy: a warm context tile spends 31 of 43 ms in `sources.status_rows` reading 68
+source-status files and 10 ms in bar fingerprints; footprints warm spend about a third in bar fingerprints (file
+stats per coin, by design so a stale result is never served) and the rest in event items; footprints cold spend
+4.3 of 8.5 s in the bar read (`bar_store._usd_tail`, `usd_conversion.convert`, row-by-row pandas iteration) and
+1.4 s in the 500 events' arithmetic. `sources.py`, `bar_store.py` and `usd_conversion.py` are stores under
+`api/data/**` (PLAN "Untouched"), so these stay follow-ups. `rolling_spread` does not run on a warm tile, so the
+D-D-6 vectorising follow-up is not what this miss needs.
+
+## Checks (UTC 18-12-26 and 19-12-26)
 
 | Check | Result | SHA |
 |---|---|---|
@@ -44,7 +87,28 @@ Parts 1 (Timetable Slice 6), 2 (PT-UI-5) and 3 (PT-Supply-PIT) are built with th
 | discovery E2E (study spec, 7 tests) | 6 passed, UI-38 count fixed (dev-mode effect re-run); rerun 7 passed (3.9 min) | d56f5419 |
 | supply and unlock-measures tests | 220 passed; `test_supply_pit.py` 5 passed; supply/pair vitest 67 passed | 3d7ac6ed |
 
-Not run yet (Part 4 step 17): full api pytest, full vitest x3, island build, full E2E, axe, mutation, perf record.
+
+Step 17 gates on the final code (`e3bbe228` and its parents):
+
+| Gate | Result |
+|---|---|
+| api pytest, `api/tests/pair_trading` | 2,469 passed, 8 failed: 6 the payload gate on the section export (fixed, `ccf73bf9`); 2 load-sensitive under `-n` (`test_loop_side_cpu_stays_within_10_ms_p95...`, `test_budget_isolation...two_processes`), both green alone with the gate files (122 passed) |
+| api pytest, the rest | 7,791 passed, 4 failed: `test_browser_host` (browser busy), `test_seed_narrative_fixture` x2 (DuckDB `Invalid data`), `test_api_process_smoke` (perp start-up); no bundle file in those areas |
+| `tsc --noEmit` | clean |
+| vitest, three full runs in a row | 1,447 / 1,447 each (after the token fix `b82d8f8a`, and again after `e3bbe228`) |
+| island build | built |
+| a11y + interactions spec alone | 75 / 75 (quiet machine) |
+| full E2E, run 1 (`b82d8f8a`) | 297 passed, 16 failed: baseline onchain:291/462, headlines:82, system-status:6, timeline:68; timeline:181 and :242 (bundle faults, green on `main`, fixed in `e3bbe228`); 9 a11y cases stuck loading (75 / 75 alone) |
+| full E2E, run 2 (`e3bbe228`, final) | 302 passed, 11 failed: baseline onchain:291, headlines:82, screen:114, system-status:6, timeline:68; chart-comparison:51, screen:476 and 4 a11y cases failed waiting for hydration or data (palette attribute empty, `aria-busy` after 60 s); rerun alone: chart-comparison + screen 57 / 57, a11y + interactions 75 / 75 |
+| timeline + study specs after `e3bbe228` | 21 / 21 (timeline 14 / 14 also on `main` 2133073f) |
+
+## Faults found at the gates (fixed)
+
+- Footprint cache never hit across requests: `limits()` put the retention bound to the millisecond into the cache key. Now the first retained close on the hour grid (same comparisons for hourly closes); warm 500 events 2,068 ms to 98 ms. Test: two requests in one hour read bars once.
+- `test_timeline_stubs` expected the version list last on the event model; Slice 6 appends the footprint after it.
+- The payload gate walked the two zip routes; it now skips `UTILITY_PATHS` like the contract test.
+- Study and span strokes used undefined `--text-*`/`--border` tokens (drawn in `currentColor`); now the section ink and axis tokens.
+- The permalink line and the journal tray sat above the timetable plot and pushed it down: Ctrl+wheel landed at the fold (TT-34) and the lanes, mounted by viewport, left the incident row unmounted (TT-40/44). Both now below the ledger; the pre-registration notice says where the journal is.
 
 ## Deviations
 
@@ -60,34 +124,16 @@ Not run yet (Part 4 step 17): full api pytest, full vitest x3, island build, ful
 
 ## Follow-ups
 
-- Part 4 steps 13 to 17 (resume at 13). Then the no-flake gate.
-- `pair-trading-timeline.spec.ts:68`: compare with `main` before blaming the bundle (one seed-clock headline id outside the agenda).
-- Not folded (D-D-6): both-legs double ring on leg rows; `rolling_spread` vectorising (only on a perf miss).
+- Perf, outside this bundle's files: cache or batch `sources.status_rows` per request (context tile warm); vectorise the USD tail and conversion in `bar_store`/`usd_conversion` (footprints cold); a short-lived fingerprint cache would cut warm footprints but trades away the never-stale rule, so it needs an owner decision.
+- `pair-trading-timeline.spec.ts:68` failed once in Part 1 and once in the first full run, passed in every other run: a seed-clock headline (same class as the baseline headlines:68/82).
+- The lanes re-measure their mounted band only on scroll, resize or geometry change; a layout shift above the plot leaves the band stale until the next scroll (Bundle B virtualisation). Not hit after `e3bbe228`.
+- Not folded (D-D-6): both-legs double ring on leg rows.
 
-## Part 4 progress (paused 18-12-26 for the owner; resume here)
 
-Done and committed (this commit):
-- Step 13: `@axe-core/playwright` 4.14.1 (dev, exact; lockfile); shared helper `web/e2e/axe.ts` (U-A12 tags).
-- Steps 14-15: `web/e2e/pair-trading-a11y.spec.ts` (every view and state x paper/dusk x 1440/375: axe serious/critical,
-  no horizontal scroll at 375, gate words incl. study list; touch 44 px; reduced motion TT-65; Pair page lists once
-  UI-68) and `web/e2e/pair-trading-interactions.spec.ts` (Appendix B rows whose E2E was missing: I-1, I-5, I-6/I-9,
-  I-7). Fixes: summaries and stand-alone links >= 24 px, links in running text underlined (SC 1.4.1), coarse-pointer
-  44 px rule, "As known on" form wraps under 768 px, context table in a keyboard-reachable scroller, inspector member
-  buttons named by their visible text (SC 2.5.3).
-- Step 16 (part): mutation run on the Slice 6 golden modules started; footprint module complete: 297 mutants, 142
-  killed (48 %) before guards. Guard tests added to `test_timeline_footprint.py` (exact records, window edges, 80 %
-  thresholds, endpoints, correlated pre window, sub-dollar prices, days-of-ADV codes, flags, limits, compute history)
-  and `test_timeline_study.py` (touching windows, path rounding). Both files green (43 and 25 passed).
+## E2E under a full run
 
-Last a11y run (`bd_a11y5`): 67 of 75 passed; the 8 failures were pages stuck "Loading" while the mutation run and the
-E2E shared the PC (API starved), plus one Next dev "Server Error" dialog. Rerun on a quiet machine first.
-
-Resume order:
-1. Rerun `node test-e2e.mjs e2e/pair-trading-a11y.spec.ts e2e/pair-trading-interactions.spec.ts --trace off` with
-   nothing else running; fix any real finding.
-2. Rerun the mutation run for footprint, study and export with the new guards (throwaway runner, separate worktree);
-   kill remaining non-equivalent survivors; record the score and the equivalent ones (dataclass flags, cache size,
-   unreachable `else 0` branches, constant shifts in price returns before a correlation).
-3. Perf record (10.6) on the data copy `C:\Users\jamir\Documents\step0-copy\cache`, API :8150, collectors off.
-4. Step 17 gates: full api pytest (two halves), full vitest x3, tsc, island build, full E2E once; then the report,
-   CI on the head SHA, review.
+Two full runs on the owner PC failed a different handful of page-load waits each time (palette attribute not set,
+loading markers still on after 60 s, lanes not mounted), in specs this bundle changed and in specs it did not
+(`/equities` comparison chart). Every one passed when its spec ran alone. Free memory was about 1 GB during the runs.
+The new a11y spec loads 75 pages, so it meets this more often than older specs; its waits were not loosened.
+CI's own run decides; if it shows the same, the next step is a hydration-ready wait in the shared E2E helpers.
