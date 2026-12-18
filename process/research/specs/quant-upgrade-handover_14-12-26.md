@@ -142,4 +142,5 @@ review log for what was taken as written, changed, or not taken, and why). Defau
 18-12-26: j sent an audit of r1.2 (PDF; verdict: D-46 conditionally approvable, spec on hold until r1.3). r1.3
 applies what held after checking it; the spec's review log lists what was not taken and why (the Groq limit-cut claim
 is not on the live page, `reasoning_format` is unsupported on gpt-oss-120b, `agent_spend.json` is already `0644` on
-main). Open owner item: approve D-46 (cap stays 5 USD unless j raises it; Groq Developer Plan optional).
+main). j approved D-46 as drafted 18-12-26 (5 USD cap, 2 cycles a day; Groq Developer Plan not adopted). Next for 8A: PLAN
+and builder brief only when j asks, after Step 8 merges.
