@@ -153,4 +153,4 @@ track all my trades, %pnl, etc in a clean/smooth UI"). Result: `step-12-portfoli
 **D-47**. Main change from the upload: the source is the owner's own Hyperliquid account read by public address (no
 key), so every trade is tracked now, not only future exec trades; the exec ledger only annotates exec trades later
 (12C). 12A/12B depend on no other step and should start early, because Hyperliquid serves only the latest 10,000
-fills and 5,000 candles per interval. Open owner items: which accounts/venues (card 18-12-26), D-47.
+fills and 5,000 candles per interval. j chose Hyperliquid + CSV import (card 18-12-26). Open owner item: D-47.
