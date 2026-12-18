@@ -71,8 +71,8 @@ Files: `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline
 
 Rule: this thread writes specs only (no code, no spikes). It writes builder briefs later, only when j asks.
 - Specs live on **11 branches**: `claude/quant-step1-specs`, `quant-step2-catalog-spec`, `quant-step5-backtest-spec`, `quant-step6-validation-spec`, `quant-step7-ai-firewall-spec`, `quant-step8-ai-discovery-spec`, `quant-step9-exec-core-spec`, `quant-step10-nautilus-hl-spec`, `quant-step11-live-tca-decay-spec`, `ops-linux-laptop-server-spec`, `momentum-factor-spec` (all `claude/`). Folder `process/research/specs/`, start with `quant-upgrade-handover_14-12-26.md` and `README.md`.
-- **Sync rule**: any spec change goes to all 11 branches together; check after: `git rev-parse origin/<b>:process/research/specs` must be equal. Verified today: all 11 = `964112b4`.
-- Latest: Step 8A research agent spec r1.2 (16-12), j's review applied. **Open: j approves D-46.**
+- **Sync rule**: any spec change goes to all 11 branches together; check after: `git rev-parse origin/<b>:process/research/specs` must be equal. Verified 18-12 14:25 Brussels: all 11 = `6a2ebba5`.
+- Latest: Step 8A research agent spec **r1.3** (`step-08a-research-agent-spec.md`, pushed 18-12 ~14:20 Brussels). It applies j's audit of r1.2; 3 audit claims were checked and not taken (Groq limits unchanged at 10 RPM / 100 RPD / 8K TPM; gpt-oss-120b has no `reasoning_format`, so `reasoning_effort: low`, `include_reasoning: false`, 2,500 completion tokens; `agent_spend.json` stays readable by the API). The review log in the spec lists every item. Budget: cap stays 5 USD/month, worst case about 4.85 USD/month; the cap only delays work, never overspends. Groq's paid Developer Plan is optional, not needed. **Open: j approves D-46.**
 - Waiting / to do:
   1. D-46 approval (j).
   2. Narrative-sync recheck of the rows in Steps 1, 2, 5, 7, 8, 9 + governance (offered after narrative P0, never started; now due because narrative P0-P5 is complete once #316 merges).
