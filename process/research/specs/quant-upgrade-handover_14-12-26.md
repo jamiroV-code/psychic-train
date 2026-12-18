@@ -41,7 +41,7 @@ governance draft. Every spec is VALIDATED-DRAFT (PENDING POST-MERGE SYNC), no PL
 | 6 | Validation: CPCV, DSR, PBO, trial ledger, `/backtest` (+ MF-5) | `step-06-validation-cpcv-dsr-spec.md` (r2.2) | Steps 1, 2, 5, D-40 |
 | 7 | AI firewall (three zones) + causal DSL (+ MF-7a) | `step-07-ai-firewall-dsl-spec.md` (r2.1) | Steps 1, 2, 5, 6, D-41 |
 | 8 | AI discovery + dossiers (+ MF-7b) | `step-08-ai-discovery-dossiers-spec.md` (r2.1) | Steps 1, 2, 5, 6, 7, D-40, D-41 |
-| 8A | Autonomous research agent (scheduled controller, Zone-1 inspections, rationed Zone-2 nominations, placebo, capped paid LLM spend) | `step-08a-research-agent-spec.md` (r1.2, draft, owner review applied) | Steps 1, 2, 5, 6, 7, 8, D-40, D-41, D-46 |
+| 8A | Autonomous research agent (scheduled controller, Zone-1 inspections, rationed Zone-2 nominations, placebo, capped paid LLM spend) | `step-08a-research-agent-spec.md` (r1.3, draft, owner audit applied) | Steps 1, 2, 5, 6, 7, 8, D-40, D-41, D-46 |
 | 9 | Execution core + allocator, `api/execution/` (+ MF guard) | `step-09-execution-core-allocator-spec.md` (r2) | Steps 1, 5, (6), D-42 |
 | 10 | NautilusTrader + Hyperliquid paper/testnet soak | `step-10-nautilus-hyperliquid-paper-spec.md` (r2) | Step 9, D-42 |
 | 11 | Micro-live rollout, TCA, decay monitors | `step-11-live-rollout-tca-decay-spec.md` (r2.1) | Steps 9, 10, D-42 |
@@ -138,3 +138,8 @@ add openers, so their PLANs must raise those counts in the same change.
 review log for what was taken as written, changed, or not taken, and why). Defaults now: 2 cycles a day, 1 proposal,
 1 inspection, budgets paced over 26 weeks, worst case 4.34 USD a month under the 5 USD cap. The ops umask defect
 (API + worker on `state/research/`) exists without 8A and is noted in the ops spec. Open owner item: approve D-46.
+
+18-12-26: j sent an audit of r1.2 (PDF; verdict: D-46 conditionally approvable, spec on hold until r1.3). r1.3
+applies what held after checking it; the spec's review log lists what was not taken and why (the Groq limit-cut claim
+is not on the live page, `reasoning_format` is unsupported on gpt-oss-120b, `agent_spend.json` is already `0644` on
+main). Open owner item: approve D-46 (cap stays 5 USD unless j raises it; Groq Developer Plan optional).
