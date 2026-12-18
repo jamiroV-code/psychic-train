@@ -1,4 +1,4 @@
-# Bundle D REPORT (18-12-26): Parts 1 to 3 built; Part 4 open
+# Bundle D REPORT (18-12-26): Parts 1 to 3 built; Part 4 in progress (paused)
 
 Branch `claude/bundle-d`, PLAN `bundle-D_PLAN_18-12-26.md`, draft PR (see the PR link on the branch).
 
@@ -63,3 +63,31 @@ Not run yet (Part 4 step 17): full api pytest, full vitest x3, island build, ful
 - Part 4 steps 13 to 17 (resume at 13). Then the no-flake gate.
 - `pair-trading-timeline.spec.ts:68`: compare with `main` before blaming the bundle (one seed-clock headline id outside the agenda).
 - Not folded (D-D-6): both-legs double ring on leg rows; `rolling_spread` vectorising (only on a perf miss).
+
+## Part 4 progress (paused 18-12-26 for the owner; resume here)
+
+Done and committed (this commit):
+- Step 13: `@axe-core/playwright` 4.14.1 (dev, exact; lockfile); shared helper `web/e2e/axe.ts` (U-A12 tags).
+- Steps 14-15: `web/e2e/pair-trading-a11y.spec.ts` (every view and state x paper/dusk x 1440/375: axe serious/critical,
+  no horizontal scroll at 375, gate words incl. study list; touch 44 px; reduced motion TT-65; Pair page lists once
+  UI-68) and `web/e2e/pair-trading-interactions.spec.ts` (Appendix B rows whose E2E was missing: I-1, I-5, I-6/I-9,
+  I-7). Fixes: summaries and stand-alone links >= 24 px, links in running text underlined (SC 1.4.1), coarse-pointer
+  44 px rule, "As known on" form wraps under 768 px, context table in a keyboard-reachable scroller, inspector member
+  buttons named by their visible text (SC 2.5.3).
+- Step 16 (part): mutation run on the Slice 6 golden modules started; footprint module complete: 297 mutants, 142
+  killed (48 %) before guards. Guard tests added to `test_timeline_footprint.py` (exact records, window edges, 80 %
+  thresholds, endpoints, correlated pre window, sub-dollar prices, days-of-ADV codes, flags, limits, compute history)
+  and `test_timeline_study.py` (touching windows, path rounding). Both files green (43 and 25 passed).
+
+Last a11y run (`bd_a11y5`): 67 of 75 passed; the 8 failures were pages stuck "Loading" while the mutation run and the
+E2E shared the PC (API starved), plus one Next dev "Server Error" dialog. Rerun on a quiet machine first.
+
+Resume order:
+1. Rerun `node test-e2e.mjs e2e/pair-trading-a11y.spec.ts e2e/pair-trading-interactions.spec.ts --trace off` with
+   nothing else running; fix any real finding.
+2. Rerun the mutation run for footprint, study and export with the new guards (throwaway runner, separate worktree);
+   kill remaining non-equivalent survivors; record the score and the equivalent ones (dataclass flags, cache size,
+   unreachable `else 0` branches, constant shifts in price returns before a correlation).
+3. Perf record (10.6) on the data copy `C:\Users\jamir\Documents\step0-copy\cache`, API :8150, collectors off.
+4. Step 17 gates: full api pytest (two halves), full vitest x3, tsc, island build, full E2E once; then the report,
+   CI on the head SHA, review.

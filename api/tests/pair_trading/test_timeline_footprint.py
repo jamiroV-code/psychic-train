@@ -426,3 +426,254 @@ def test_ledger_footprint_order_is_by_value_with_missing_last(two_legs, directio
     assert values[-1] is None and ids[-1] == "e-late" and vals[order[-1]][1] == "horizon_not_reached"
     assert sorted(ids) == sorted(snap.id)                             # the id set is independent of the sort
     assert next(v for k, v in vals.items() if snap.id[k] == "e-short")[0] < 0     # short-leg event, own leg first
+
+
+# --- Bundle D step 16: guards from the mutation run (exact records, edges and thresholds) ----------------------------
+
+T0_ISO = "2026-10-11T01:00:00Z"                                         # FIRST + 40 days
+T0_DT = datetime(2026, 10, 11, 1, tzinfo=timezone.utc)
+# field: (window start, window end) as hours from t0, and bars expected (spec 5.3: closes in [start, end])
+WINDOWS = {"change_pre_7d": (-168, 0, 169), "change_pre_24h": (-24, 0, 25), "change_post_24h": (0, 24, 25),
+           "change_post_72h": (0, 72, 73), "change_post_7d": (0, 168, 169), "change_post_14d": (0, 336, 337),
+           "vol_ratio_24h_vs_20d": (-480, 24, 504), "corr_change_7d_vs_30d": (-720, 168, 888)}
+VOLUME_FIELDS = ("volume_relative_24h_long", "volume_relative_24h_short", "volume_relative_24h")
+UNIT = {**{k: "log_return" for k in WINDOWS if k.startswith("change")}, "vol_ratio_24h_vs_20d": "ratio",
+        "corr_change_7d_vs_30d": "correlation_diff", **{k: "ratio" for k in VOLUME_FIELDS}}
+
+
+def _iso(dt: datetime) -> str:
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _want_window(field: str) -> dict:
+    if field in VOLUME_FIELDS:                       # the 20 days before t0's day, then t0 + 24 h
+        return {"start": "2026-09-21T00:00:00Z", "end": _iso(T0_DT + timedelta(hours=24))}
+    h0, h1, _ = WINDOWS[field]
+    return {"start": _iso(T0_DT + timedelta(hours=h0)), "end": _iso(T0_DT + timedelta(hours=h1))}
+
+
+def _want_expected(field: str) -> int:
+    return 504 if field in VOLUME_FIELDS else WINDOWS[field][2]
+
+
+def test_every_field_record_on_a_full_grid_is_exact():
+    assert tf.iso(T0) == T0_ISO
+    a, b = _legs()
+    pair = tf.pair_fields(_frame(), a, b, _al(), orient="long_minus_short", relation="long")
+    coin = tf.coin_fields(_frame(), a, _al())
+    for out in (pair, coin):
+        for f, m in out.items():
+            assert (m["state"], m["reason"], m["unit"]) == ("ok", None, UNIT[f]), f
+            assert m["window"] == _want_window(f), f
+            assert (m["bars_used"], m["bars_expected"]) == (_want_expected(f), _want_expected(f)), f
+
+
+def test_missing_records_keep_their_windows_and_expected_bars():
+    month = tf.Alignment(None, None, "date_not_precise_enough", None, False, False)
+    a, b = _legs()
+    for out in (tf.pair_fields(_frame(), a, b, month, orient="long_minus_short", relation="long"),
+                tf.coin_fields(_frame(), a, month)):
+        for f, m in out.items():
+            assert (m["window"], m["bars_used"], m["bars_expected"]) == (None, 0, _want_expected(f)), f
+    for f, m in tf.no_pair(_al()).items():                 # legs not chosen: windows from t0, nothing read
+        assert (m["reason"], m["window"], m["bars_used"], m["bars_expected"]) \
+            == ("legs_not_chosen", _want_window(f), 0, _want_expected(f)), f
+
+
+def test_a_value_is_kept_only_when_finite_and_without_a_reason():
+    assert tf.measured("change_post_24h", 1.5, T0, T0 + H, 2, 25, "zero_variance")["value"] is None
+    for bad in (None, math.nan, math.inf):
+        m = tf.measured("change_post_24h", bad, T0, T0 + H, 2, 25)
+        assert (m["value"], m["state"], m["reason"]) == (None, "missing", "context_not_collected")
+    assert tf.measured("change_post_24h", 0.25, None, T0, 0, 25)["window"] is None
+    assert tf.measured("change_post_24h", 0.25, T0, None, 0, 25)["window"] is None
+    assert tf.measured("change_post_24h", 0.25, T0, T0 + H, 2, 25)["value"] == 0.25
+
+
+def test_windows_ending_at_the_newest_close_or_starting_at_retention_are_measured():
+    a, b = _legs()
+    out = tf.pair_fields(_frame(newest_idx=K0 + 24), a, b, _al(), orient="long_minus_short", relation="long")
+    assert out["change_post_24h"]["state"] == "ok"                          # hi == newest close
+    assert out["volume_relative_24h_long"]["state"] == "ok"
+    _assert_missing(out["change_post_72h"], "horizon_not_reached")
+    out = tf.pair_fields(_frame(retained_idx=K0 - 24), a, b, _al(), orient="long_minus_short", relation="long")
+    assert out["change_pre_24h"]["state"] == "ok"                           # lo == oldest retained close
+    _assert_missing(out["change_pre_7d"], "bars_not_retained")
+    out = tf.pair_fields(_frame(retained_idx=K0 - 480), a, b, _al(), orient="long_minus_short", relation="long")
+    assert out["vol_ratio_24h_vs_20d"]["state"] == "ok"
+    out = tf.pair_fields(_frame(retained_idx=K0 - 479), a, b, _al(), orient="long_minus_short", relation="long")
+    _assert_missing(out["vol_ratio_24h_vs_20d"], "bars_not_retained")
+    out = tf.pair_fields(_frame(retained_idx=480), a, b, _al(), orient="long_minus_short", relation="long")
+    assert out["volume_relative_24h_long"]["state"] == "ok"                 # first summed close == retained
+    out = tf.pair_fields(_frame(retained_idx=481), a, b, _al(), orient="long_minus_short", relation="long")
+    _assert_missing(out["volume_relative_24h_long"], "bars_not_retained")
+
+
+def _gap(series: tf.Hourly, lo: int, hi: int, *, volume: bool = False) -> tf.Hourly:
+    close, vol = series.close.copy(), series.volume.copy()
+    (vol if volume else close)[lo:hi] = np.nan
+    return tf.Hourly(close, vol, series.priced)
+
+
+def test_coverage_threshold_is_80_percent_inclusive():
+    a, b = _legs()
+    run = lambda aa, bb=b: tf.pair_fields(_frame(), aa, bb, _al(), orient="long_minus_short", relation="long")
+    m = run(_gap(a, K0 + 2, K0 + 7))["change_post_24h"]                    # 20 of 25 closes: exactly 80 %
+    assert (m["state"], m["bars_used"]) == ("ok", 20) and m["value"] == pytest.approx(0.0006 * 24, abs=1e-12)
+    m = run(_gap(a, K0 + 2, K0 + 8))["change_post_24h"]
+    assert (m["reason"], m["bars_used"]) == ("window_coverage_below_80pct", 19)
+    m = run(_gap(a, K0 - 300, K0 - 205))["vol_ratio_24h_vs_20d"]            # 95 closes: 96 returns gone, 384 left
+    assert (m["state"], m["bars_used"]) == ("ok", 384 + 24)
+    m = run(_gap(a, K0 - 300, K0 - 204))["vol_ratio_24h_vs_20d"]
+    assert (m["reason"], m["bars_used"]) == ("window_coverage_below_80pct", 383 + 24)
+    m = run(_gap(a, K0 + 5, K0 + 8))["vol_ratio_24h_vs_20d"]                # post: 20 of 24 returns
+    assert m["state"] == "ok"
+    m = run(_gap(a, K0 + 5, K0 + 9))["vol_ratio_24h_vs_20d"]
+    assert m["reason"] == "window_coverage_below_80pct"
+    m = run(_gap(a, K0 - 600, K0 - 457))["corr_change_7d_vs_30d"]           # 143 closes: 576 of 720 returns left
+    assert m["state"] == "ok"
+    m = run(_gap(a, K0 - 600, K0 - 456))["corr_change_7d_vs_30d"]
+    assert (m["reason"], m["bars_used"]) == ("window_coverage_below_80pct", 575)
+    m = run(_gap(a, K0 + 10, K0 + 42))["corr_change_7d_vs_30d"]             # post: 135 of 168 returns
+    assert (m["state"], m["bars_used"]) == ("ok", 720 + 135)
+    m = run(_gap(a, K0 + 10, K0 + 43))["corr_change_7d_vs_30d"]
+    assert (m["reason"], m["bars_used"]) == ("window_coverage_below_80pct", 720 + 134)
+    m = run(_gap(a, K0 - 300, K0 - 200, volume=True))["volume_relative_24h_long"]   # 404 of 504 bars: incomplete days
+    assert (m["reason"], m["bars_used"]) == ("context_not_collected", 404)
+    m = run(_gap(a, K0 - 300, K0 - 199, volume=True))["volume_relative_24h_long"]
+    assert (m["reason"], m["bars_used"]) == ("window_coverage_below_80pct", 403)
+
+
+def test_a_missing_end_close_is_not_collected_not_a_shorter_change():
+    a, b = _legs()
+    for gone in (K0, K0 + 24):
+        m = tf.pair_fields(_frame(), _gap(a, gone, gone + 1), b, _al(), orient="long_minus_short",
+                           relation="long")["change_post_24h"]
+        assert (m["reason"], m["bars_used"]) == ("context_not_collected", 24)
+
+
+def test_flat_pre_window_is_zero_variance_for_the_volatility_ratio():
+    i = np.arange(N)
+    a = tf.Hourly(np.where(i <= K0, 2.0, np.exp(0.01 * (i % 2))), np.full(N, 10.0))
+    b = tf.Hourly(np.full(N, 3.0), np.full(N, 10.0))
+    m = tf.pair_fields(_frame(), a, b, _al(), orient="long_minus_short", relation="long")["vol_ratio_24h_vs_20d"]
+    _assert_missing(m, "zero_variance")
+
+
+def test_correlation_change_is_post_minus_pre_with_a_correlated_pre_window():
+    rng = np.random.default_rng(11)
+    ra = rng.normal(0, 0.01, N)
+    rb = np.where(np.arange(N) <= K0, ra * 0.8 + rng.normal(0, 0.002, N), rng.normal(0, 0.01, N))
+    a = tf.Hourly(np.exp(np.cumsum(ra)), np.full(N, 10.0))
+    b = tf.Hourly(np.exp(np.cumsum(rb)), np.full(N, 10.0))
+    m = tf.pair_fields(_frame(), a, b, _al(), orient="long_minus_short", relation="long")["corr_change_7d_vs_30d"]
+
+    def r(arr, lo, hi):
+        return [arr[i] / arr[i - 1] - 1 for i in range(lo, hi + 1)]
+    pre = statistics.correlation(r(a.close, K0 - 719, K0), r(b.close, K0 - 719, K0))
+    post = statistics.correlation(r(a.close, K0 + 1, K0 + 168), r(b.close, K0 + 1, K0 + 168))
+    assert pre > 0.9 and abs(post) < 0.5
+    assert m["value"] == pytest.approx(post - pre, abs=1e-9)
+
+
+def test_prices_below_one_dollar_are_measured():
+    i = np.arange(N)
+    tiny = tf.Hourly(1e-5 * np.exp(0.001 * i), np.full(N, 10.0))          # a PEPE-sized price
+    m = tf.coin_fields(_frame(), tiny, _al())["change_post_24h"]
+    assert m["value"] == pytest.approx(0.001 * 24, abs=1e-12)
+
+
+def test_an_unpriced_coin_subject_names_it():
+    nan = tf.Hourly(np.full(N, np.nan), np.full(N, np.nan), priced=False)
+    out = tf.coin_fields(_frame(), nan, _al())
+    _assert_missing(out["change_post_24h"], "context_leg_unpriced")
+    _assert_missing(out["vol_ratio_24h_vs_20d"], "context_leg_unpriced")
+    _assert_missing(out["volume_relative_24h"], "context_leg_unpriced")
+
+
+def _price(state="ok", close=2.0, volumes=(1_000_000.0,) * 30):
+    return lambda *_a, **_k: um.PriceInput(state, date(2026, 11, 9), "no price" if state != "ok" else "",
+                                           close_usd=close, source_id="binance-spot", venue="binance-spot",
+                                           quote="USD", fetched_at="2026-11-10T00:00:00Z",
+                                           volumes_usd=tuple(volumes))
+
+
+def test_days_of_adv_records_name_window_inputs_and_codes():
+    t0 = _ms("2026-11-10T13:00Z")
+    frame = tf.Frame(first_close_ms=FIRST, n=N, newest_close_ms=_ms("2026-12-15T06:00Z"), retained_from_ms=0)
+    m = tf.days_of_adv("c", "1000", t0, frame, "date_not_precise_enough")
+    assert (m["reason"], m["window"], m["bars_used"], m["bars_expected"]) == ("date_not_precise_enough", None, 0, 31)
+    assert tf.days_of_adv("c", "1000", None, frame)["reason"] == "instant_not_stated"
+    win = {"start": "2026-10-10T00:00:00Z", "end": "2026-11-10T00:00:00Z"}   # 30 days before 9 Nov, through 9 Nov
+    m = tf.days_of_adv("c", None, t0, frame)
+    assert (m["reason"], m["window"], m["bars_expected"], m["price_date"]) \
+        == ("context_not_collected", win, 31, "2026-11-09")
+    m = tf.days_of_adv("c", "1000", t0, frame, loader=_price())
+    assert (m["value"], m["bars_used"], m["window"]) == (1000 * 2.0 / 1_000_000.0, 31, win)
+    m = tf.days_of_adv("c", "1000", t0, frame, loader=_price(state="unavailable-input", close=None))
+    assert (m["reason"], m["bars_used"]) == ("context_leg_unpriced", 30)
+    m = tf.days_of_adv("c", "1000", t0, frame, loader=_price(volumes=(None,) * 7 + (1e6,) * 23))
+    assert (m["reason"], m["bars_used"]) == ("window_coverage_below_80pct", 24)
+    m = tf.days_of_adv("c", "1000", t0, frame, loader=_price(volumes=(0.0,) * 7 + (1e6,) * 23))
+    assert (m["reason"], m["bars_used"]) == ("window_coverage_below_80pct", 24)       # a zero volume is not a day
+    m = tf.days_of_adv("c", "1000", t0, frame, loader=_price(volumes=(None,) * 5 + (1e6,) * 25))
+    assert (m["reason"], m["bars_used"]) == ("context_not_collected", 26)
+    m = tf.days_of_adv("c", "1000", t0, frame, loader=_price(close=None))
+    assert (m["reason"], m["bars_used"]) == ("context_not_collected", 30)
+
+
+def test_footprint_flags_and_the_coin_block():
+    a, b = _legs()
+    base = dict(id="e", start_ms=T0, ann_ms=T0, prec="instant", unlock=False, coin_id="c", relation="long")
+    same = tf.footprint(tf.EventRef(known_ms=T0, **base), _frame(), align_by="effective_at",
+                        orient="long_minus_short", legs=(a, b), coin=a)
+    assert (same["known_after_event"], same["known_after_alignment"], same["inside_bar"]) == (False, False, False)
+    assert same["coin"] is not None and same["t0"] == T0_ISO and same["alignment"] == "hour"
+    later = tf.footprint(tf.EventRef(known_ms=T0 + 1, **base), _frame(), align_by="effective_at",
+                         orient="long_minus_short", legs=(a, b), coin=None)
+    assert later["known_after_event"] is True and later["coin"] is None
+    month = tf.footprint(tf.EventRef(known_ms=T0 + H, **{**base, "prec": "month"}), _frame(),
+                         align_by="effective_at", orient="long_minus_short", legs=(a, b), coin=a)
+    assert (month["t0"], month["reason"], month["known_after_alignment"], month["inside_bar"]) \
+        == (None, "date_not_precise_enough", False, False)
+    none = tf.footprint(tf.EventRef(known_ms=T0 + H, **{**base, "ann_ms": tf.INT64_MIN}), _frame(),
+                        align_by="announced_at", orient="long_minus_short", legs=(a, b), coin=a)
+    assert (none["reason"], none["known_after_alignment"], none["inside_bar"]) == ("instant_not_stated", False, False)
+
+
+def test_limits_floor_to_the_hour_and_keep_730_days():
+    now = datetime(2026, 12, 15, 6, 37, 12, tzinfo=timezone.utc)
+    newest, retained = tf.limits(now, None)
+    assert newest == _ms("2026-12-15T06:00Z")
+    assert retained == _ms("2024-12-15T07:37:12Z")                         # now - 730 days + 1 h
+    assert tf.limits(now, _ms("2026-12-10T10:30Z"))[0] == _ms("2026-12-10T10:00Z")
+    assert tf.limits(now, _ms("2026-12-20T00:00Z"))[0] == newest            # asof after now: now's close
+
+
+def test_compute_rejects_an_unknown_alignment_or_orientation_alone(two_legs):
+    snap = _snap()
+    with pytest.raises(ValueError):
+        tf.compute(snap, np.arange(snap.n), legs=None, align_by="nope", orient="long_minus_short", now=LNOW)
+    with pytest.raises(ValueError):
+        tf.compute(snap, np.arange(snap.n), legs=None, align_by="effective_at", orient="nope", now=LNOW)
+
+
+def test_compute_reads_enough_history_for_every_window(two_legs):
+    snap = _snap()
+    fps = tf.compute(snap, np.arange(snap.n), legs=("usd-coin-fixture", "usd-two-fixture"), align_by="known_at",
+                     orient="long_minus_short", now=LNOW)
+    mid = next(f for f in fps if f["event_id"] == "e-mid")                 # t0 15 Nov: 30 d + 20 d of bars stored
+    assert mid["alignment"] == "hour"                                       # a listing, not an unlock
+    for f in ("vol_ratio_24h_vs_20d", "volume_relative_24h_long", "volume_relative_24h_short", "change_post_7d"):
+        m = mid["pair"][f]
+        assert m["state"] == "ok" and m["bars_used"] == m["bars_expected"], f
+    # corr: all 720 pre returns are read; the short leg's smooth path makes them flat (no correlation)
+    m = mid["pair"]["corr_change_7d_vs_30d"]
+    assert (m["reason"], m["bars_used"]) == ("zero_variance", 720)
+
+
+def test_a_leg_without_stored_bars_is_unpriced(two_legs):
+    snap = _snap()
+    fps = tf.compute(snap, np.arange(snap.n), legs=("usd-coin-fixture", "usd-nobars-fixture"),
+                     align_by="effective_at", orient="long_minus_short", now=LNOW)
+    _assert_missing(fps[0]["pair"]["change_post_24h"], "context_leg_unpriced")

@@ -50,16 +50,18 @@ export function ContextBlock({ data }: { data: PairContextResponse }) {
   return (
     <section className="pt-pair-box" data-testid="pt-context" aria-label="Leg context">
       <h3>Leg context: co-movement with BTC ({data.tf}, {data.window})</h3>
-      <table className="pt-pair-table">
-        <thead>
-          <tr><th>Leg</th><th>Corr with BTC (95% range)</th><th>Beta to BTC</th><th>Residual vol</th>
-            <th>7d corr</th><th>90d corr</th><th>Bars used</th></tr>
-        </thead>
-        <tbody>
-          <LegRow leg={long} role="long" />
-          <LegRow leg={short} role="short" />
-        </tbody>
-      </table>
+      <div className="pt-table-scroll" tabIndex={0} role="region" aria-label="Leg context table">
+        <table className="pt-pair-table">
+          <thead>
+            <tr><th>Leg</th><th>Corr with BTC (95% range)</th><th>Beta to BTC</th><th>Residual vol</th>
+              <th>7d corr</th><th>90d corr</th><th>Bars used</th></tr>
+          </thead>
+          <tbody>
+            <LegRow leg={long} role="long" />
+            <LegRow leg={short} role="short" />
+          </tbody>
+        </table>
+      </div>
       <p data-testid="pt-context-spread">
         Pair spread volatility, 30d{" "}
         <Figure value={data.pair_spread_vol_per_day} format={pct} testId="pt-context-spread-value" />{" "}

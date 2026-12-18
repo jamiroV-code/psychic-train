@@ -243,3 +243,26 @@ def test_route_refuses_a_cohort_above_the_cap(world, monkeypatch):
                                     {"orient": "up"}])
 def test_route_rejects_unknown_values(world, params):
     assert client.get(URL, params=params).status_code == 422
+
+
+# --- Bundle D step 16: guards from the mutation run ------------------------------------------------------------------
+
+def test_two_members_with_touching_windows_overlap_and_one_hour_more_does_not():
+    t = _ms("2026-10-10T00:00Z")
+    span = 96                                                            # 24h_72h: [-24 h, +72 h]
+    touch = [ts.Member(_ref("a", t), t, 1.0), ts.Member(_ref("b", t + span * H), t + span * H, 1.0)]
+    assert ts.overlapping_windows(touch, "24h_72h", "pair") == 2         # closed windows share their edge
+    apart = [touch[0], ts.Member(_ref("b", t + (span + 1) * H), t + (span + 1) * H, 1.0)]
+    assert ts.overlapping_windows(apart, "24h_72h", "pair") == 0
+
+
+def test_drawn_paths_are_rounded_to_six_decimals_and_the_statistics_are_not():
+    x = 0.0012345678 * np.arange(N)
+    s = {"a": tf.Hourly(np.exp(x), np.ones(N)), "b": tf.Hourly(np.ones(N), np.ones(N))}
+    t0s = [FIRST + (800 + 7 * k) * H for k in range(5)]
+    members = [ts.Member(_ref(f"e{k}", t), t, 1.0) for k, t in enumerate(t0s)]
+    out = ts.study(members, Counter(), _frame(), s, subject="pair", legs=("a", "b"), preset="24h_72h",
+                   align_by="effective_at", orient="long_minus_short", include_day=False, known_after=False)
+    j = 24 + 1                                                          # +1 h: 0.0012345678 exactly
+    assert out["paths"]["values"][0][j] == 0.001235
+    assert out["stats"]["median"][j] == pytest.approx(0.0012345678, abs=1e-15)
