@@ -146,6 +146,38 @@ def count_records(path: Path | None = None) -> int:
     return sum(1 for r in records if "_corrupt_midline" not in r)
 
 
+def _truncate_torn_tail(p: Path) -> None:
+    """Under the lock, cut the file back to the end of the last complete line (S-1, `daily_facts` pattern)."""
+    if not p.exists():
+        return
+    raw = p.read_bytes()
+    if not raw:
+        return
+
+    def _parses(chunk: bytes) -> bool:
+        try:
+            return isinstance(json.loads(chunk.decode("utf-8")), dict)
+        except (UnicodeDecodeError, ValueError):
+            return False
+
+    keep = len(raw)
+    if raw.endswith(b"\n"):
+        body = raw[:-1]
+        cut = body.rfind(b"\n") + 1
+        tail = body[cut:]
+        if tail.strip() and not _parses(tail):
+            keep = cut
+    else:
+        cut = raw.rfind(b"\n") + 1
+        if not _parses(raw[cut:]):
+            keep = cut
+    if keep != len(raw):
+        with open(p, "r+b") as f:
+            f.truncate(keep)
+            f.flush()
+            os.fsync(f.fileno())
+
+
 def append_trial(
     *,
     run_id: str,
@@ -165,6 +197,7 @@ def append_trial(
     ts = (now_utc or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat()
     with _thread_lock, _os_lock(p):
         p.parent.mkdir(parents=True, exist_ok=True)
+        _truncate_torn_tail(p)
         existing, had_torn = read_records(p)
         valid_existing = [r for r in existing if "_corrupt_midline" not in r]
         seq = len(valid_existing) + 1
