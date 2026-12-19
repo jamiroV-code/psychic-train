@@ -29,6 +29,12 @@ FORMAT = hx.FORMAT
 GDELT_QUERY = ('(bitcoin OR ethereum OR crypto OR cryptocurrency OR stablecoin OR "crypto exchange") '
                "sourcelang:english")                                     # Q-B5
 RATE_LIMIT_TEXT = b"please limit requests"                              # GDELT's throttle notice, sent on HTTP 200
+# GDELT refuses a 15-minute window with HTTP 200 and the text "Timespan is too short." (checked from the owner PC on
+# 19-12-26), so every run with "15min" was rejected; "60min" was accepted but empty and "1d" returned articles (its
+# index lags), so the window is one day. Items repeat across runs; `headline_store.append` is idempotent on `id`.
+GDELT_TIMESPAN = "1d"
+GDELT_TIMEOUT_S = 45.0          # accepted answers took 10 to 25 s, past the shared 20 s client timeout
+TIMESPAN_TEXT = b"timespan is too short"
 # Owner final list 2026-12-09 (Q-B4); ethena, ether-fi, morpho, mantle approved 2026-12-17 (data tracks T-2).
 SPACES = ("aave.eth", "uniswapgovernance.eth", "arbitrumfoundation.eth",
           "ethenagovernance.eth", "etherfi-dao.eth", "morpho.eth", "bitdao.eth")
@@ -152,7 +158,7 @@ def _request(source_id: str) -> tuple[str, dict, dict | None]:
     src = SOURCES[source_id]
     if source_id == "gdelt-crypto":
         q = httpx.QueryParams({"query": GDELT_QUERY, "mode": "artlist", "format": "json", "maxrecords": "75",
-                               "timespan": "15min", "sort": "datedesc"})
+                               "timespan": GDELT_TIMESPAN, "sort": "datedesc"})
         return f"{src.url}?{q}", {"Accept": "application/json"}, None
     if source_id == "github-advisories":
         q = httpx.QueryParams({"type": "reviewed", "sort": "published", "direction": "desc", "per_page": "50"})
@@ -216,6 +222,8 @@ def fetch(ctx, source_id: str, *, client_factory: Callable[[], httpx.Client] | N
         return fetch_snapshot(ctx, SPACES, client_factory=client_factory)
     src = SOURCES[source_id]
     url, headers, body = _request(source_id)
+    if client_factory is None and source_id == "gdelt-crypto":
+        client_factory = lambda: httpx.Client(timeout=GDELT_TIMEOUT_S, follow_redirects=False)  # noqa: E731
     got = hf.gated_fetch(ctx, source_id, src.host, url, method=src.method, headers=headers, json_body=body,
                          client_factory=client_factory)
     if not got.ok:
@@ -227,6 +235,8 @@ def fetch(ctx, source_id: str, *, client_factory: Callable[[], httpx.Client] | N
         if source_id == "gdelt-crypto" and RATE_LIMIT_TEXT in (got.body or b"").lower():
             log.warning("headlines: %s rate-limit notice on HTTP %s", source_id, got.status)
             return hf.FeedResult(False, ab.RATE_LIMITED, got.requests, status=got.status)
+        if source_id == "gdelt-crypto" and TIMESPAN_TEXT in (got.body or b"").lower():
+            log.warning("headlines: %s refused the query window (%s)", source_id, GDELT_TIMESPAN)
         doc = None
     try:
         records = None if doc is None else SHAPES[source_id](doc)
