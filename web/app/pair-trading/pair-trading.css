@@ -322,6 +322,11 @@
 [data-testid="pt-coin-table"] td {
   white-space: nowrap;
 }
+/* As wide as its cells need (the box scrolls): squeezed to the page, a cell's button covered the next column. */
+.pt-section .pt-coin-table {
+  width: max-content;
+  min-width: 100%;
+}
 .app-main .pt-section .pt-table[data-testid="pt-coin-table"] td button {
   min-height: 26px;
   padding: 1px 6px;
@@ -1407,6 +1412,9 @@
   color: var(--an-ink-2);
   pointer-events: auto;
 }
+.pt-tl-ctx-legend {
+  min-width: 0;              /* wraps on a phone; the band measures it and keeps the plot below */
+}
 .pt-tl-ctx-legend__item {
   display: inline-flex;
   align-items: center;
@@ -1430,6 +1438,7 @@
   font-size: 10px;
   line-height: 14px;
   color: var(--an-ink-3);
+  background: var(--an-bg);  /* the line starts at the left edge too: the number stays readable over it */
   font-variant-numeric: tabular-nums;
 }
 .pt-tl-ctx-gap-label {
@@ -1440,8 +1449,11 @@
 .pt-tl-ctx-foot {
   position: absolute;
   right: 4px;
-  bottom: 2px;
+  left: 4px;
+  bottom: 0;
   font-size: 11px;
+  line-height: 12px;
+  text-align: right;
   color: var(--an-ink-3);
 }
 .pt-tl-strip-row {
@@ -1453,6 +1465,10 @@
   position: absolute;
   top: 0;
   right: 4px;
+  max-width: calc(100% - 28px);   /* clear of the status dot */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 10px;
   line-height: 14px;
   color: var(--an-ink-2);
@@ -2104,8 +2120,17 @@
   }
 }
 .app-main .pt-section .pt-context-bar__open {
+  flex: none;
   margin-left: auto;
   min-height: 24px;
+}
+/* The Pair page's phone label column is 64 px: "L1 context" has to end inside it. */
+@media (max-width: 767px) {
+  .pt-tl-ctx-head-label {
+    padding-left: 2px;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
 }
 .pt-context-row {
   display: flex;
@@ -2229,9 +2254,12 @@
   position: relative;
   margin: 0 0 var(--sp-2);
 }
+.pt-market-series__plot {
+  position: relative;
+}
 .pt-market-series__band svg {
   display: block;
-  overflow: visible;
+  overflow: hidden;        /* the year tiles reach before the window: their line stays inside the plot */
 }
 .pt-market-series__legend {
   font-size: var(--fs-2xs);

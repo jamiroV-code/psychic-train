@@ -13,6 +13,7 @@ import type { Win } from "@/components/pair-trading/timeline/layout";
 import type { ChartHealth } from "@/lib/types/screener";
 
 export const L1_HEIGHT = 140;
+const PAD_Y = 10;
 /** The plot keeps clear of the head row (status chip and legend, about 16 px) and of the bottom row (gap phrases and the
  *  footer), so no tick label, legend or line is drawn over another. */
 export const L1_PLOT_TOP = 26;
@@ -29,7 +30,7 @@ export interface ContextGeom {
 /** Display geometry of one channel on a band of `height` px at the window's x scale: a y scale fitted to the values
  *  inside the window (log for ratio channels), the line paths broken at nulls and the gap bands. */
 export function contextGeometry(ch: MergedChannel, win: Win, width: number, height: number,
-                                plotTop = L1_PLOT_TOP, plotBottom = L1_PLOT_BOTTOM): ContextGeom {
+                                pad: { top: number; bottom: number } = { top: PAD_Y, bottom: PAD_Y }): ContextGeom {
   const pxPerMs = width / (win.to - win.from);
   const sx = (t: number) => (t - win.from) * pxPerMs;
   const log = ch.scale === "log";
@@ -51,7 +52,7 @@ export function contextGeometry(ch: MergedChannel, win: Win, width: number, heig
   if (!Number.isFinite(lo)) [lo, hi] = [0, 1];
   if (hi - lo < 1e-12) [lo, hi] = [lo - 0.5, hi + 0.5];
   const span = hi - lo;
-  const y = (v: number) => plotTop + (1 - (tf(v) - lo) / span) * (height - plotTop - plotBottom);
+  const y = (v: number) => pad.top + (1 - (tf(v) - lo) / span) * (height - pad.top - pad.bottom);
   const paths = ch.lines.map((l, k) => ({ key: l.key, d: linePath(l, sx, y, log), dashed: ch.key === "leg-changes" && k === 1 }));
   const gaps = ch.lines[0]?.gaps.flatMap((g) => {
     const a = Math.max(0, sx(g.from));
@@ -149,7 +150,8 @@ export function TimelineContextLayer({ channel, geom, health, asOf, top, newestC
     <div className="pt-tl-ctx-band" data-testid="pt-tl-l1" style={{ top, height }}>
       <div className="pt-tl-ctx-head" ref={head}>
         <ChartStatus health={health} source="Pair Trading timeline context" asOf={asOf} testId="pt-tl-l1-status" />
-        <span className="pt-tl-ctx-legend" data-testid="pt-tl-l1-legend">
+        <span className="pt-tl-ctx-legend" data-testid="pt-tl-l1-legend"
+              title={channel ? [...channel.lines.map((l) => l.label), channel.unit, channel.window, note].filter(Boolean).join(" · ") : title}>
           {channel ? channel.lines.map((l, i) => (
             <span key={l.key} className="pt-tl-ctx-legend__item">
               <span className={`pt-tl-ctx-swatch${channel.key === "leg-changes" && i === 1 ? " pt-tl-ctx-swatch--short" : ""}`}

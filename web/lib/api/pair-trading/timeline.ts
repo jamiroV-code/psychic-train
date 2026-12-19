@@ -1,4 +1,4 @@
-import { getJson } from "@/lib/api/pair-trading/client";
+import { COMPUTED_TIMEOUT_MS, getJson } from "@/lib/api/pair-trading/client";
 import type {
   AlignBy, EventStudyResponse, EvidenceResponse, LedgerDir, LedgerPage, LedgerSort, Orient, StudyPreset, StudySubject,
   TimelineEventsResponse, TimelineQuery, TimelineResponseV2,
@@ -146,5 +146,5 @@ export function getTimelineContext(q: ContextQuery, tile: string, signal?: Abort
 /** GET /api/pair-trading/evidence: five blocks per leg, each with items or a stated reason. */
 export function getEvidence(long: string, short: string): Promise<EvidenceResponse> {
   const params = new URLSearchParams({ long, short });
-  return getJson<EvidenceResponse>(`/api/pair-trading/evidence?${params.toString()}`);
+  return getJson<EvidenceResponse>(`/api/pair-trading/evidence?${params.toString()}`, { timeoutMs: COMPUTED_TIMEOUT_MS });
 }

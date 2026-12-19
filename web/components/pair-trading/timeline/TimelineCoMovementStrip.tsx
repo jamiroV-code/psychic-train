@@ -49,7 +49,8 @@ export function TimelineCoMovementStrip({ strip, health, asOf, top }: {
       {strip.rows.map((r) => (
         <div key={r.channel.key} className="pt-tl-strip-row" style={{ top: r.top, height: r.height }}
              data-testid={`pt-tl-l1b-row-${r.channel.key}`}>
-          <span className="pt-tl-strip-label" data-testid={`pt-tl-l1b-label-${r.channel.key}`}>
+          <span className="pt-tl-strip-label" title={`${NAME[r.channel.key] ?? r.channel.key}${r.channel.window ? ` · ${r.channel.window}` : ""}`}
+                data-testid={`pt-tl-l1b-label-${r.channel.key}`}>
             {NAME[r.channel.key] ?? r.channel.key}{r.channel.window ? ` · ${r.channel.window}` : ""}
           </span>
           {gapLabels(r.geom.gaps).map((g) => (
