@@ -1,7 +1,8 @@
 # Pair Trading section: close-out (19-12-26)
 
-Status: **finished, pending the owner's own test.** What this file covers: what was built, how it was checked, what
-went wrong on the last day and why the tests let it through, and what remains open.
+Status: **not yet handed over for testing.** PR #322 is live (19-12-26 18:29 UTC); the live check after it found two
+API problems (below), which are being fixed before the owner tests. What this file covers: what was built, how it was
+checked, what went wrong on the last day and why the tests let it through, and what remains open.
 
 ## What was built
 
@@ -43,6 +44,17 @@ Why the tests missed them: the E2E suite checked that text was present and that 
 never whether one text covered another; the seeded fixture is small, so the slow cache never showed; and the
 live site was not looked at width by width before the section was called complete. The layout specs above close
 the first gap; the live check is now part of finishing.
+
+## Found on the live check after #322 (19-12-26 evening)
+
+- The API stopped accepting connections for about 2 minutes (19:32 Brussels); the watchdog restarted it. On a test
+  server, uvicorn on the Windows Proactor loop closed its listening socket after accepts failed with WinError 64
+  (clients dropping mid-connection). Fix in progress.
+- After a restart or a new bar write, the cached answers were recomputed inside the request (Market context once over
+  30 s, evidence 23 s). Fix in progress: serve the last result and refresh in the background.
+- Two labels were shortened with "…" (a market-wide row name on the Pair page; the L1b label on a phone): names now
+  wrap and the L1b row grows; the layout spec now also fails on any text cut with "…".
+- The old 24 h GDELT block (set before the new hourly rule) was moved aside with the owner's approval.
 
 ## Open after this
 

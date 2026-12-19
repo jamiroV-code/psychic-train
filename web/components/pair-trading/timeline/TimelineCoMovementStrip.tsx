@@ -5,6 +5,7 @@
 // nulls, hatched gaps with their phrase; no band, no threshold line, no colour by value, no classified state. The
 // paths sit in the timetable's SVG world group (no render during a gesture). Each label names the window, the tier
 // and the return type (D2-6).
+import { useEffect, useRef } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { ContextPaths, contextGeometry, gapLabels, type ContextGeom } from "@/components/pair-trading/timeline/TimelineContextLayer";
 import type { MergedChannel } from "@/components/pair-trading/timeline/context-tiles";
@@ -16,13 +17,33 @@ export const MAX_STACK = 3;
 
 export interface StripGeom {
   rows: { channel: MergedChannel; geom: ContextGeom; top: number; height: number }[];
+  height: number;
 }
 
-/** One 48 px band, or up to three 16 px rows stacked in it. */
-export function stripGeometry(channels: readonly MergedChannel[], win: Win, width: number): StripGeom {
+/** One line of label text. A label that wraps (a phone) adds its extra lines to its row, above the line. */
+const LABEL_LINE_H = 14;
+const PAD_Y = 10;
+const extraOf = (labelH: number | undefined) => Math.max(0, Math.ceil(labelH ?? 0) - LABEL_LINE_H);
+
+/** The band's height for labels of these heights: 48 px plus what wrapped labels add. */
+export function stripHeight(labelHeights: readonly number[]): number {
+  return L1B_HEIGHT + labelHeights.reduce((a, h) => a + extraOf(h), 0);
+}
+
+/** One 48 px band, or up to three 16 px rows stacked in it; a row grows by its label's extra lines. */
+export function stripGeometry(channels: readonly MergedChannel[], win: Win, width: number,
+                              labelHeights: readonly number[] = []): StripGeom {
   const shown = channels.slice(0, MAX_STACK);
   const h = shown.length > 1 ? L1B_HEIGHT / MAX_STACK : L1B_HEIGHT;
-  return { rows: shown.map((channel, i) => ({ channel, geom: contextGeometry(channel, win, width, h), top: i * h, height: h })) };
+  let top = 0;
+  const rows = shown.map((channel, i) => {
+    const extra = extraOf(labelHeights[i]);
+    const pad = shown.length > 1 ? { top: PAD_Y / 2 + extra, bottom: PAD_Y / 2 } : { top: PAD_Y + extra, bottom: PAD_Y };
+    const row = { channel, geom: contextGeometry(channel, win, width, h + extra, pad), top, height: h + extra };
+    top += h + extra;
+    return row;
+  });
+  return { rows, height: Math.max(L1B_HEIGHT, top) };
 }
 
 export function StripPaths({ strip, top, width }: { strip: StripGeom; top: number; width: number }) {
@@ -40,11 +61,26 @@ const NAME: Readonly<Record<string, string>> = {
   corr: "correlation", "vol-ratio": "volatility ratio", "volume-relative": "volume vs the 20 days before", "hedge-ratio": "hedge ratio β",
 };
 
-export function TimelineCoMovementStrip({ strip, health, asOf, top }: {
+export function TimelineCoMovementStrip({ strip, health, asOf, top, onLabels }: {
   strip: StripGeom; health: ChartHealth | null; asOf: string | null; top: number;
+  /** Reports each row label's height and the band's width whenever they change. */
+  onLabels?: (labels: { heights: number[]; width: number }) => void;
 }) {
+  const band = useRef<HTMLDivElement>(null);
+  const keys = strip.rows.map((r) => r.channel.key).join(",");
+  useEffect(() => {
+    const el = band.current;
+    if (!el || !onLabels || typeof ResizeObserver === "undefined") return;
+    const labels = () => [...el.querySelectorAll<HTMLElement>(".pt-tl-strip-label")];
+    const report = () => onLabels({ heights: labels().map((l) => l.offsetHeight), width: el.offsetWidth });
+    const ro = new ResizeObserver(report);
+    ro.observe(el);
+    labels().forEach((l) => ro.observe(l));
+    report();
+    return () => ro.disconnect();
+  }, [onLabels, keys]);
   return (
-    <div className="pt-tl-ctx-band pt-tl-ctx-band--strip" data-testid="pt-tl-l1b" style={{ top, height: L1B_HEIGHT }}>
+    <div className="pt-tl-ctx-band pt-tl-ctx-band--strip" data-testid="pt-tl-l1b" ref={band} style={{ top, height: strip.height }}>
       <ChartStatus health={health} source="Pair Trading co-movement strip" asOf={asOf} testId="pt-tl-l1b-status" />
       {strip.rows.map((r) => (
         <div key={r.channel.key} className="pt-tl-strip-row" style={{ top: r.top, height: r.height }}
